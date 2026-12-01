@@ -46,6 +46,12 @@ does not verify event consumption. This capture
 establishes a longer source-matched bootstrap execution prefix, not completed
 loader handoff, launch, gameplay, or Firestaff parity.
 
+The v6 decision sidecar was re-checked against the checked-in source-byte
+contract. It contains 1,237 rows each at `$E1C0`, `$E1C2`, and `$E1C4`, 74 rows
+each at `$E1E8` and `$E1EA`, and no `$E209` row. These are instruction-PC
+counts only; the captured `p` byte is not used to infer branch outcomes because
+PCE Fast keeps N/Z in lazy internal flags until they are compressed.
+
 ## Retained trace identities
 
 The capture directory on TRV2 is

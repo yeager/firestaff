@@ -115,8 +115,11 @@ authentic cold run exercised schema v2 but the wrapper rejected it after the
 8,192-row decision trace cap. The later v6 capture passed the decision sidecar
 at 3,955 rows, so the old cap is no longer the active blocker; it still lacked
 `$E209` and `$E11D`, and the wrapper stopped before guest-input verification.
-Keep the current schema and allowlist. The next run should use a narrower
-source-bound trace from the observed BIOS path toward `$E209`/`$E11D`, retain
-callback-state and boot-exchange evidence, and require a complete controller
-read receipt. See the [historical rejection report](theron-jp-syscard-decision-v2-cold-capture-20261201.md)
+The source-checked v6 sidecar has 1,237 rows each at `$E1C0/$E1C2/$E1C4` and
+74 each at `$E1E8/$E1EA`, with no `$E209` row. Treat these as PC counts only:
+the recorded `p` byte does not expose the HuC6280 lazy N/Z flags used by the
+branch operations. Keep the current schema and allowlist. The next run should
+use a source-bound successor trace for the comparison branches toward
+`$E209`/`$E11D`, retain callback-state and boot-exchange evidence, and require
+a complete controller-read receipt. See the [historical rejection report](theron-jp-syscard-decision-v2-cold-capture-20261201.md)
 and [v6 capture report](theron-jp-bootstrap-follow-v6-capture-20261201.md).
