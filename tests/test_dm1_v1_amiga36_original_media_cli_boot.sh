@@ -10,9 +10,12 @@ capture_root=${FIRESTAFF_DM1_STARTUP_CAPTURE_DIR:-}
 test_scratch=${FIRESTAFF_TEST_SCRATCH:-"$PWD/.codex-scratch"}
 scan_root=$test_scratch/dm1-amiga36-scan-$$
 menu_runtime_probe=$test_scratch/dm1-amiga36-menu-runtime-$$.json
+direct_runtime_probe=$test_scratch/dm1-amiga36-direct-runtime-$$.json
+direct_runtime_log=${direct_runtime_probe%.json}.log
 
 cleanup() {
     rm -f "$menu_runtime_probe" "${menu_runtime_probe%.json}.log"
+    rm -f "$direct_runtime_probe" "$direct_runtime_log"
     rm -f "$scan_root/dm1/Dungeon-Master_Amiga_36.zip"
     rmdir "$scan_root/dm1" "$scan_root" 2>/dev/null || true
 }
@@ -100,6 +103,45 @@ if (probe["launchedEver"] != 1 or probe["active"] != 1 or
          probe["party"]["championCount"]) != (0, 1, 3, 2, 0)):
     raise SystemExit(f"FAIL: authentic DM1 Amiga 3.6 M12 launch failed: {probe}")
 print("PASS: authentic DM1 Amiga 3.6 M12 reaches its direct runtime frame")
+PY
+
+# Exercise the complete direct CLI route with real SDL key events at the
+# source-owned Amiga entrance, then leave the dungeon through Back. Direct
+# starts must terminate instead of opening the launcher or rescanning media.
+FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
+FIRESTAFF_AUTOTEST_ENTRANCE_INPUT=key:return \
+FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$direct_runtime_probe" \
+FIRESTAFF_DM1_STARTUP_CAPTURE_DIR="${capture_root:+$capture_root/direct-cli}" \
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" --debug \
+    --game dm1 --platform amiga --data-dir "$scan_root" \
+    --script 'wait-game-runtime,back,wait20,enter' --duration 10000 \
+    >"$direct_runtime_log" 2>&1 || {
+        cat "$direct_runtime_log" >&2
+        exit 1
+    }
+grep -Fq "startup-f0441-authenticated-handoff game=dm1 platform=amiga-v36 graphics=$expected_md5 input=keyboard+mouse palette=rgb4 visual-parity=unverified" "$direct_runtime_log"
+grep -Fq 'startup-input-source keyboard command=' "$direct_runtime_log"
+grep -Fq 'firestaff: direct game ended; exiting instead of opening the start menu' "$direct_runtime_log"
+if grep -Fq 'return-menu rescan-complete' "$direct_runtime_log"; then
+    cat "$direct_runtime_log" >&2
+    printf '%s\n' 'FAIL: direct DM1 Amiga CLI route reopened the launcher after Back' >&2
+    exit 1
+fi
+python3 - "$direct_runtime_probe" "$expected_md5" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as probe_file:
+    probe = json.load(probe_file)
+startup = probe["startup"]
+if (probe.get("launchedEver") != 1 or probe.get("active") != 1 or
+        probe.get("sourceId") != "dm1" or
+        probe.get("bootAssetMd5") != sys.argv[2] or
+        startup.get("phase") != "dm1-runtime" or
+        startup.get("levelLoaded") != 1 or
+        startup.get("dm1StartupHandoffExecuted") != 1):
+    raise SystemExit(f"FAIL: direct Amiga CLI did not reach runtime and exit cleanly: {probe}")
+print("PASS: authentic DM1 Amiga 3.6 direct CLI accepts Return, reaches dungeon runtime, and exits after Back")
 PY
 
 printf '%s\n' \

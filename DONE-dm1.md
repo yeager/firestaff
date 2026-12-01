@@ -1,3 +1,12 @@
+- 2026-12-01: Extended the authentic DM1 Amiga 3.6 original-media CLI test to
+  run an interactive direct launch, inject Return through the source-owned
+  F0441 entrance, enter the dungeon runtime, then send Back and confirm the
+  return action. It asserts the direct process exits without reopening the
+  launcher or rescanning game data. The test passed against the installed
+  original `Dungeon-Master_Amiga_36.zip` (graphics MD5
+  `7f9458e4a3972d06e649a6fa85a7f34b`). Input injection uses SDL's dummy driver;
+  physical Amiga input and visual parity remain unverified.
+
 - 2026-11-27: Corrected Apple IIGS rest keyboard dispatch from ReDMCSB
   `COMMAND.C:G0460-G0461` (Return/C146 wakes; Escape/C147 freezes and
   Escape/C148 unfreezes). Ordinary input remains suppressed while resting,
