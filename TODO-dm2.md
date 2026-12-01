@@ -3370,3 +3370,15 @@ coverage; keep gameplay parity PARTIAL until those checks pass.
 2026-11-27 class-5 simple map-chip summary: `dm2_v1_dungeon_magic_map_class5_empty_summary` follows SKProject `DM2_SUMMARIZE_STONE_ROOM`: class 5 takes the simple summary when either raw bit 0x08 or 0x04 is clear, emits summary type 1, and clears bit 0x08 in summary word 1. This branch does not use class 1’s GDAT ceiling selector. Runtime grid collection now carries this bounded no-record branch. Record-bearing routes and all M11 pixel composition remain open.
 
 2026-11-27 map-chip summary subset: `dm2_v1_dungeon_magic_map_class34_summary` now returns the source-shaped eight words for class-3 tiles and bounded class-4 routes, including the source DB0..DB3 root filtering in word 2. Class-4 side mismatch is admitted only when the neighboring record root is empty or a DB type above 3 takes `DM2_query_0cee_1a46`'s source early return; DB0..DB3 decoration queries remain rejected because the available C_LIGHT receipt does not preserve all eight words. The class-1/no-record summary now resolves GDAT 0x6b for the map style and applies the source tick-selected class-10 frame when its selector is animated. Runtime grid collection also handles the class-2/no-record branch with raw bit 0x08 clear, which maps to summary type 1 and the same style selector path. `dm2_v1_runtime_collect_magic_map_grid` carries these bounded summary words on supported cells and counts cells whose summary class remains unbound. No M11 pixel renderer consumes them yet; map activation, other tile classes, record-bearing class-1/2 tiles, full record-derived decoration words, and final chip composition remain open.
+
+2026-11-27 SKProject local wall-decoration table and empty class-0 map summary:
+`test_dm2_v1_map_decoration_real_data` now checks the authenticated map-tail
+span against the source `Map_definitions` counts and verifies the source-shaped
+class-0 empty-chain summary using extracted original media. Local real-media
+coverage passed for DOS EN (44 maps, 121 wall-graphic bytes, 2,723 eligible
+empty tiles), FM Towns (44, 110, 2,742), and Macintosh (44, 121, 2,722).
+References: `SKWINSPX/src/v5/sklodlvl.cpp:1084-1120`,
+`SKWINSPX/src/v0/dme.h:238-246`, and `SKWINSPX/src/v5/skmap.cpp:586-612`.
+This validates data ownership only; `DRAW_MAP_CHIP` still has no production
+M11 pixel consumer, and record-bearing decoration chains and final map-chip
+composition remain open.

@@ -12913,12 +12913,26 @@ endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_move_2fcf_0434.c"
         AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_move_2fcf_0434.c")
+    # The dungeon loader's source-audit receipt calls into the SKProject
+    # model. Keep the model in its own function sections so this focused
+    # executable retains only the map routines it exercises, rather than
+    # acquiring every unrelated model dependency.
+    add_library(dm2_v1_skproject_core_gc OBJECT
+        src/dm2/dm2_v1_skproject_core.c)
+    target_include_directories(dm2_v1_skproject_core_gc PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(MSVC)
+        target_compile_options(dm2_v1_skproject_core_gc PRIVATE /Gy)
+    else()
+        target_compile_options(dm2_v1_skproject_core_gc PRIVATE
+            -O2 -ffunction-sections -fdata-sections)
+    endif()
+
     add_executable(test_dm2_v1_move_2fcf_0434
         tests/test_dm2_v1_move_2fcf_0434.c
         src/dm2/dm2_v1_move_2fcf_0434.c
         src/dm2/dm2_v1_dungeon_loader.c
-        src/dm2/dm2_v1_asset_loader.c
-    )
+        src/dm2/dm2_v1_asset_loader.c)
     if(NOT MSVC)
         target_compile_options(test_dm2_v1_move_2fcf_0434 PRIVATE -Wall -Wextra -O2)
     endif()
@@ -55190,6 +55204,32 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_dungeon_input_owner_rea
              COMMAND test_dm2_v1_dungeon_input_owner_real_data)
 endif()
 
+# Authentic-data regression for SKProject's per-map wall-decoration tables and
+# the empty class-0 map summary. Set FIRESTAFF_DM2_DATA_DIR to an extracted
+# retail data root; absent media remains a skip-safe test, never a synthetic
+# substitute.
+if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_map_decoration_real_data.c")
+    add_executable(test_dm2_v1_map_decoration_real_data
+        tests/test_dm2_v1_map_decoration_real_data.c
+        src/dm2/dm2_v1_dungeon_loader.c
+        src/dm2/dm2_v1_asset_loader.c
+        src/shared/dungeon_decompressor_ftl.c
+        src/shared/asset_find_by_hash.c
+        src/shared/fs_portable_compat.c)
+    target_include_directories(test_dm2_v1_map_decoration_real_data PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(NOT MSVC)
+        target_compile_options(test_dm2_v1_map_decoration_real_data PRIVATE
+            -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm2_v1_map_decoration_real_data
+        COMMAND test_dm2_v1_map_decoration_real_data)
+    set_tests_properties(dm2_v1_map_decoration_real_data PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2"
+        LABELS "tier2;dm2;dos;fmtowns;mac;magic-map;real-media;source-parity;skip-safe")
+endif()
+
 # Theron per-view zone inventory + hit-zone audit: consumes the live
 # theron_touch_click_zone_matrix_pc34_compat.c table (implemented
 # Firestaff chrome geometry — V1 320x240 extended canvas + V2 256x224
@@ -65176,3 +65216,42 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_fmtowns_late_startup_rejec
         ENVIRONMENT "TMPDIR=${CMAKE_CURRENT_BINARY_DIR}/dm1-towns-late-rejection-scratch;FIRESTAFF_DM1_FMTOWNS_LOOSE_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/fmtowns_iso;FIRESTAFF_DM1_PC_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_ATARI_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_Atari-ST_EN_Version-12.zip;FIRESTAFF_DM1_AMIGA_V20_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_Amiga_EN_Version-20.zip;FIRESTAFF_DM1_AMIGA_V36_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_Amiga_36.zip"
         LABELS "dm1;fmtowns;real-media;menu;startup;skip-safe")
 endif()
+
+# Narrow DM2 model executables compile the dungeon loader directly rather
+# than linking a full game runtime. The loader's source-audit receipt now calls
+# into the SKProject map model, so provide that model to every such executable
+# while discarding unrelated model functions at link time. Never add this
+# analysis-only model to the shipped runtime libraries.
+get_property(_firestaff_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(_firestaff_target IN LISTS _firestaff_targets)
+    get_target_property(_firestaff_type "${_firestaff_target}" TYPE)
+    if(_firestaff_type STREQUAL "EXECUTABLE" AND
+       TARGET dm2_v1_skproject_core_gc)
+        get_target_property(_firestaff_sources "${_firestaff_target}" SOURCES)
+        set(_firestaff_has_dm2_loader FALSE)
+        set(_firestaff_has_skproject_core FALSE)
+        foreach(_firestaff_source IN LISTS _firestaff_sources)
+            if(_firestaff_source MATCHES "(^|/)dm2_v1_dungeon_loader\\.c$")
+                set(_firestaff_has_dm2_loader TRUE)
+            endif()
+            if(_firestaff_source MATCHES "(^|/)dm2_v1_skproject_core\\.c$" OR
+               _firestaff_source MATCHES
+                   "TARGET_OBJECTS:dm2_v1_skproject_core_gc")
+                set(_firestaff_has_skproject_core TRUE)
+            endif()
+        endforeach()
+        if(_firestaff_has_dm2_loader AND NOT _firestaff_has_skproject_core)
+            target_sources("${_firestaff_target}" PRIVATE
+                $<TARGET_OBJECTS:dm2_v1_skproject_core_gc>)
+            if(MSVC)
+                target_link_options("${_firestaff_target}" PRIVATE /OPT:REF)
+            elseif(APPLE)
+                target_link_options("${_firestaff_target}" PRIVATE
+                    -Wl,-dead_strip)
+            else()
+                target_link_options("${_firestaff_target}" PRIVATE
+                    -Wl,--gc-sections)
+            endif()
+        endif()
+    endif()
+endforeach()
