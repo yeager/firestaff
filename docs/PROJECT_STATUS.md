@@ -21,6 +21,12 @@ scripted replay failed the guest-read check for its Button I event. These
 captures do not change native-support status; the callback/service return and
 complete game handoff remain open.
 
+A follow-up isolated JP diagnostic applied a five-second Run event at frame
+960, then timed out during BIOS status polling without `$E11D`, a game-owned
+poll, or a rank window. It adds no gameplay evidence. Defer another long
+traced replay until the BIOS return and scripted-input consumption boundary
+are understood; see [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Theron US progression update (2026-12-01):** the native US BRAM Continue
 route now retains the original-body-verified vitals, attributes and skill
 experience across the Track 02 stage roster rebuild. The authentic BRAM plus

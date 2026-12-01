@@ -29,6 +29,12 @@ rank actions until a game-owned menu is established. The next useful capture
 must diagnose the System Card callback/service return and preserve a complete
 `$E11D` handoff.
 
+A follow-up isolated diagnostic applied a five-second Run event at frame 960.
+It timed out with BIOS status polling and no `$E11D`, game-owned poll, or rank
+window. The run is diagnostic only and adds no gameplay evidence. Resolve the
+BIOS return and scripted-input consumption boundary before another long
+traced replay; see the [Theron TODO](../../TODO-theron.md#2026-12-01--obtain-an-inspector-accepted-jp-in-dungeon-state).
+
 The authenticated US Continue route now preserves Theron's original-BRAM-
 verified vitals, attributes and skill experience through the Track 02 stage
 roster rebuild. Its real-media stage-2 regression passed three TRV2 loops.

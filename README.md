@@ -133,6 +133,8 @@ The earlier authentic cold JP active-map capture (2026-12-01) enabled the exact-
 
 The accompanying System Card trace shows `$90` recurring between `$C8`/`$D0` phases, not a continuous permanent stall. Authentic BIOS disassembly shows the `$D0` path reading through `$224C,X` and writing that byte to `$1801`; command meaning remains unknown. The source-verified `boot-exchange` trace now snapshots instruction-local X. A second authentic cold capture passed the full I/O/RAM verifier with 122 `$E97A`/`$E97E` pairs. Its verified RUN event was consumed at System Card poll `$E4C5`, then BIOS followed `$E11B` → `$E14C` → `$E176`/`$CC17` into status polling without `$E11D`; the capture recorded no CD IRQ or game-owned poll. A separate no-input control did not reach System Card status reads. See the [exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
+A follow-up isolated diagnostic applied a five-second Run event at frame 960 and captured BIOS decisions plus controller/status traces. It timed out without `$E11D`, a game-owned poll, or rank window, so it adds no gameplay evidence. See [Theron TODO](TODO-theron.md#2026-12-01--obtain-an-inspector-accepted-jp-in-dungeon-state) for the next gate.
+
 Firestaff runs Theron's Quest through its native C/SDL runtime and admits
 hash-verified US or Japanese Track 02 data with `--theron-native us` or
 `--theron-native jp`. A native macOS Debug run with authentic Japanese Rev. 1

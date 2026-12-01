@@ -9,6 +9,15 @@ Advance until the first-person dungeon HUD is visible, retain a screenshot
 receipt, and require `inspect_theron_mednafen_pce_fast_state.py` to accept the
 state before tracing or claiming gameplay evidence.
 
+An isolated diagnostic replay on 2026-12-01 pressed Run for five seconds
+starting at frame 960. The instrumented PCE Fast module emitted the scheduled
+event, but the replay ended by timeout while the System Card remained in BIOS
+status polling; no `$E11D` handoff, game-owned poll, or rank window was
+observed. The decision trace records BIOS execution only. This is diagnostic
+negative evidence, not a gameplay capture. Do not retry long traced sessions
+until the BIOS return path and the point where scripted input is consumed are
+understood; retain the bounded trace bundle in the external evidence store.
+
 ## Derive native skill levels from authenticated experience
 
 The retail manual says Theron's experience and abilities carry into the next
