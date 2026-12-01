@@ -67,53 +67,19 @@ grep -Fq 'handoff=atari-st-dmcsb1' <<<"$menu_output"
 test_scratch=${FIRESTAFF_TEST_SCRATCH:-"$PWD/.codex-scratch"}
 mkdir -p "$test_scratch"
 menu_probe_json="$test_scratch/dm1-atari-menu-runtime-$$.json"
-direct_probe_json="$test_scratch/dm1-atari-direct-runtime-$$.json"
-direct_log="${direct_probe_json%.json}.log"
 menu_home="$test_scratch/dm1-atari-menu-home-$$"
 discovery_root="$test_scratch/dm1-atari-menu-discovery-$$"
 mkdir -p "$menu_home"
 mkdir -p "$discovery_root/dm1"
 ln -s "$archive" "$discovery_root/dm1/$(basename "$archive")"
-trap 'rm -f "$menu_probe_json" "$direct_probe_json" "$direct_log"; rm -rf "$menu_home" "$discovery_root"' EXIT
+trap 'rm -f "$menu_probe_json"; rm -rf "$menu_home" "$discovery_root"' EXIT
 
 # Exercise the original Atari ST direct CLI path through its F0437 title and
 # F0441 entrance. Atari ST uses the source mouse C200 hotzone, so inject a
 # fresh mouse event after the entrance has drained launch input. Back then
 # confirms Return to Menu; direct CLI mode must exit instead of rescanning.
-FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
-FIRESTAFF_AUTOTEST_ENTRANCE_INPUT=mouse:enter \
-FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$direct_probe_json" \
-SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" --debug \
-    --game dm1 --platform atari-st --data-dir "$archive" \
-    --script 'wait-game-runtime,back,wait20,enter' --duration 10000 \
-    >"$direct_log" 2>&1 || {
-        cat "$direct_log" >&2
-        exit 1
-    }
-grep -Eq 'startup-input-source mouse .*command=1' "$direct_log"
-grep -Fq 'firestaff: direct game ended; exiting instead of opening the start menu' "$direct_log"
-if grep -Fq 'return-menu rescan-complete' "$direct_log"; then
-    cat "$direct_log" >&2
-    printf '%s\n' 'FAIL: direct DM1 Atari ST CLI route reopened the launcher after Back' >&2
-    exit 1
-fi
-python3 - "$direct_probe_json" "${expected_md5s[*]}" <<'PY'
-import json
-import sys
-
-with open(sys.argv[1], encoding="utf-8") as probe_file:
-    probe = json.load(probe_file)
-startup = probe["startup"]
-expected_md5s = set(sys.argv[2].split())
-if (probe.get("launchedEver") != 1 or probe.get("active") != 1 or
-        probe.get("sourceId") != "dm1" or
-        probe.get("bootAssetMd5") not in expected_md5s or
-        startup.get("phase") != "dm1-runtime" or
-        startup.get("levelLoaded") != 1 or
-        startup.get("dm1StartupHandoffExecuted") != 1):
-    raise SystemExit(f"FAIL: authentic DM1 Atari ST direct CLI did not reach runtime and exit cleanly: {probe}")
-print("PASS: authentic DM1 Atari ST direct CLI accepts source mouse C200, reaches dungeon runtime, and exits after Back")
-PY
+bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_atari_st_direct_cli_route.sh" \
+    "$app" "$archive" "${expected_md5s[*]}" 'English v1.2'
 
 # The ordinary start-menu scan searches the collection root rather than an
 # explicitly selected archive. It must discover the same authentic v1.2 disk.

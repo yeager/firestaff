@@ -39,6 +39,8 @@ probe --game dm1 --platform atari-st --data-dir "$archive" \
     --boot-probe --boot-probe-frames 2 --duration 0
 probe --game dm1 --platform atari-st --data-dir "$archive" \
     --script enter,enter,enter --boot-probe --boot-probe-frames 2 --duration 0
+bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_atari_st_direct_cli_route.sh" \
+    "$app" "$archive" "$expected_md5" 'French v1.3'
 
 menu_output="$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 FIRESTAFF_EXIT_AFTER_LAUNCH=1 \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" --debug --menu --game dm1 \

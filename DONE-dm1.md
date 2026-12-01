@@ -1,10 +1,10 @@
-- 2026-12-01: Extended the authentic DM1 Atari ST v1.2 CLI regression to
-  inject a fresh source mouse C200 at the F0441 entrance, enter the dungeon,
-  then confirm Return to Menu with Back. It verifies authentic runtime media,
-  the accepted mouse command, direct-mode process exit, and no launcher rescan.
-  The complete Atari ST original-media CLI/M12/input test passed against the
-  installed preservation ZIP. SDL dummy input does not establish physical
-  mouse behavior or visual parity.
+- 2026-12-01: Extended authentic DM1 Atari ST direct CLI coverage for English
+  v1.2, German v1.2 and French v1.3. A shared real-media test injects fresh
+  source mouse C200 at F0441, enters the dungeon, then confirms Return to Menu
+  with Back. All three authenticated graphics identities reached runtime and
+  exited without opening the launcher or rescanning. The full English Atari
+  ST CLI/M12/input suite also passed. SDL dummy input does not establish
+  physical mouse behavior or visual parity.
 
 - 2026-12-01: Extended the authentic DM1 Amiga 3.6 original-media CLI test to
   run an interactive direct launch, inject Return through the source-owned
