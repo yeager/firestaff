@@ -422,6 +422,12 @@ System Card validators passed. The visible publisher and landscape checkpoints
 were not joined to game-owned execution and do not establish gameplay or
 renderer ownership. See the [capture report](source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 
+The capped System Card status trace has recurring `$90` phases between
+`$C8`/`$D0`; it is not one continuous `$90` stall. The source-locked `$D0`
+path reads `$224C,X` and writes the byte to `$1801`, but the command meaning
+is unknown. Existing `run-path` instrumentation omits this exchange; see the
+[analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
 **JP map-data update (2026-11-01):** an offline scan of an authentic JP
 `.mc0` state found the exact Akutuba descriptor and all four map arrays from
 Track 02 in its inflated payload. A source-locked Mednafen 1.32.1 inspector

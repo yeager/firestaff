@@ -48,7 +48,16 @@ the `$E11D` launch branch, with no CD IRQ, LBA 3674 read, or authenticated
 CD-to-RAM receipt. This resolves the earlier stale-build readiness note for
 that attempt only; it does not make the rejected run accepted gameplay
 evidence. The next capture must preserve a complete cold handoff and game-owned
-poll before attempting the active-map join.
+poll before attempting the active-map join. The capped status trace shows
+`$90` recurring between `$C8`/`$D0` phases; it was not one continuous `$90`
+stall. Authentic BIOS disassembly shows the `$D0` path reading a byte from
+`$224C,X` and writing it to `$1801`, without establishing the loop's role or
+the byte's meaning. The existing `run-path` I/O/RAM filter omits those exchange
+PCs. Implement a separate source-verified `boot-exchange` mode and preserve the
+current filter contract; record the X register with the indexed read and I/O
+write so the ordered events can be related without assuming request semantics.
+See the
+[System Card exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 Everything below this maintained summary is a dated capture and tooling
 runbook. Historical results retain their original scope and may refer to
@@ -527,7 +536,7 @@ It has one controller event at `$44D2`, no mouse-coordinate receipt, and no
 cold CD-to-RAM provenance; the seven identical Track 02 copies remain
 ambiguous. The next pointer trace must produce the `$D530` → `$D588` path and
 join its result to the Button-I consumer before native world clicks can be
-enabled. See the [branch-boundary report](../source-lock/theron-disassembly/theron-jp-d515-alternate-branch-boundary-20261102.md).
+enabled. See the [branch-boundary report](../source-lock/theron-disassembly/theron-jp-d515-alternate-branch-boundary-20261101.md).
 
 A separate US saved-state PCE Fast run loaded its existing state and recorded
 scripted input-apply events. Its shared input trace contains 1,354

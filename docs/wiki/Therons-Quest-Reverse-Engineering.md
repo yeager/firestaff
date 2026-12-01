@@ -6,6 +6,8 @@
 
 **Latest JP cold-capture update (2026-12-01):** an authentic cold run enabled the exact-LBA 3674 filter but was rejected without the `$E11D` handoff, an LBA 3674 read, CD IRQ, or authenticated CD-to-RAM receipt. System Card trace checks passed, while the scripted input remained unjoined to game-owned polling. The changing publisher/landscape screenshots are not source-bound gameplay evidence. See the [cold active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 
+**System Card exchange correction (2026-12-01):** the capped status trace has recurring `$90` phases separated by `$C8`/`$D0`, not a continuous `$90` stall. The authentic BIOS listing shows `$D0` dispatching a queued `$224C,X` byte to `$1801`. The current `run-path` filter omits this exchange; no command meaning or game handoff is established. See the [source-locked exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
 **Latest pointer-path update (2026-11-01):** an authentic JP state-only trace
 enters `$D515`, reads `$FF` at the indexed comparison, and branches around the
 `$D530` call to `$D588`. The single controller event is observed at `$44D2`;

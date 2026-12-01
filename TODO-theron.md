@@ -106,6 +106,15 @@ rejected the run. Its changing authentic screen checkpoints are not joined to
 game-owned execution and cannot establish gameplay or rendering. See the
 [cold capture report](docs/source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md)
 and the [source-sector report](docs/source-lock/theron-disassembly/theron-jp-akutuba-map-source-sector-20261101.md).
+The status trace's 65,536 observed rows contain recurring `$90` phases
+between `$C8`/`$D0` phases, rather than one continuous `$90` interval. The
+authentic BIOS listing shows `$D0` taking an indexed read from `$224C,X` and
+writing the byte to `$1801`; the loop's role and byte meaning remain unknown.
+The existing `run-path` filter omits these boot-exchange PCs. Add a separate
+source-verified `boot-exchange` mode that captures the X register along with
+those accesses and their shared event sequence, then use it in a complete cold
+capture. See the
+[System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 ## 2026-11-01 — define the JP active-map capture acceptance chain
 
