@@ -4159,3 +4159,11 @@ source F0280 candidate route's two `M003_RANDOM(256)` food/water draws at
 REVIVE.C:184-185 are also present in Firestaff. Exact parity still requires
 an original-media C161 run to compare all F0027 draws between startup,
 F0280, and the final rename/accept action.
+
+2026-12-01 Amiga 2.2 German direct-input route: the authentic original A22G
+disk passed `tests/test_dm1_v1_amiga22_german_archive_cli_boot.sh`, including
+the source-mouse helper's C200 entrance action, first dungeon runtime, and
+direct-launch Back exit without rescanning/reopening the launcher. The test
+keeps the original 910,058-byte disk unchanged and exercises the original ZIP
+and raw ADF routes. This is headless input injection, not physical mouse or
+full-edition parity evidence.

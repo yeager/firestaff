@@ -81,6 +81,14 @@ print("PASS: original A22G actual menu reaches active Hall with authenticated or
 PYRUNTIME
     fi
 done
+
+# The original A22G disk also follows the Amiga source C200 entrance action.
+# Exercise that direct CLI input and its Return-to-Menu exit separately from
+# the title/menu launch checks above.
+bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_source_mouse_direct_cli_route.sh" \
+    "$app" amiga "$scratch/original.zip" 0679e39da9dcc2e855cb33c6c64ddcb5 \
+    'Amiga v2.2 German'
+
 python3 - "$scratch/original.adf" "$scratch/original.zip" <<'PYUNCHANGED'
 import hashlib
 from pathlib import Path

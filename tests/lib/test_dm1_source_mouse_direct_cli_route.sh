@@ -12,7 +12,7 @@ archive=$3
 expected_md5s=$4
 edition=$5
 scratch=${FIRESTAFF_TEST_SCRATCH:-"$PWD/.codex-scratch"}
-probe_json="$scratch/dm1-atari-direct-runtime-$$.json"
+probe_json="$scratch/dm1-source-mouse-direct-runtime-$$.json"
 log_file="${probe_json%.json}.log"
 mkdir -p "$scratch"
 trap 'rm -f "$probe_json" "$log_file"' EXIT HUP INT TERM
