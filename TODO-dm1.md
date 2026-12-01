@@ -90,6 +90,17 @@ bitmap behavior remain open.
 
 # Firestaff TODO — DM1
 
+2026-12-01 IIGS startup backlog correction: the 2026-10-16 checklist below
+predates the native G20/G21 installation, graphics, dungeon, metadata, runtime,
+and launcher integration. Current code has separate native IIGS owners; the
+authentic-media regressions cover direct CLI, AUTO platform selection, ZIP
+wrapping, no-game M12 selection of both editions, the title and entrance
+handoff, and first-runtime receipts. See
+`tests/test_firestaff_iigs_cli_real_media.sh`,
+`tests/test_m12_main_menu_game_selection_real_media.sh`, and the 2026-10-30
+and 2026-11-01 entries below. The old startup checklist is superseded; these
+tests do not establish complete IIGS campaign, audio-device, or visual parity.
+
 2026-11-01 ReDMCSB `TEXT.C:F0040/F0041` glyph printing: the callable ledger
 now maps bounded source-font M11 name/damage/UI rendering and trailing-space
 routes instead of unrelated numeric-token hits. General glyph-mask, bitmap,
@@ -3642,59 +3653,12 @@ buffer is reserved before delivery. Extended forks, DOS sector reordering and
 original-media verification; CI compilation is a separate gate. Preflight has
 bounded block/entry/depth/path counts but no cooperative cancellation callback.
 
-Remaining native IIGS startup work:
-
-- Bind GRAPHICS.GAME, DUNGEON.GAME, edition-specific DUNGEON.MASTER and
-  SYSTEM/START to one volume. The preservation archive has six byte-identical
-  graphics/world sources, but only two original START/program owners. A shared
-  graphics digest alone cannot admit a complete edition.
-- Wire the original-media-verified IIGS graphics reader/decoder into an
-  explicitly native startup profile. The shared envelope
-  follows MEMORY.C F0479:1330/1361-1381; native raster commands follow
-  EXPAND.C F0466:324-845. Do not route IIGS through the FM Towns bitmap decoder.
-  Keep record 21 as a native bitmap and record 12 as the unused native font.
-- Connect the original-media-verified native LE 0x8104 dungeon intake to the
-  explicitly native startup profile. It reuses the MSB-first FTL stream
-  decoder (DECOMPDU.C:258-392, including XBA at 380) and the shared full LE
-  world parser; preserve the authentic checksum trailer rather than applying
-  the older BE route's edition-specific subtraction.
-- Connect the original-program-verified native metadata reader to the GS
-  runtime profile, rather than the Amiga M558 adapter. It now copies startup
-  palettes, 17 UI boxes, 70 mandatory indices, object coordinates/aspects,
-  native remaps and all 147 selected wall/floor/door/button frames. Creature
-  and projectile aspect/replacement tables remain separate unfinished inputs.
-  Read-only source/binary comparison found the GS DATA.C:211-230 entrance,
-  interface and six-level dungeon palettes at file offsets 57647, 57679 and
-  57711 in both original G20E/G21E programs. These are candidate locations,
-  not runtime metadata admission; validate full table extents and native
-  executable ownership before wiring them.
-  STARTUP2.C:571-577 excludes IIGS from Atari's 558-562 metadata loads;
-  authentic IIGS 558/562 are placeholders, not usable replacement tables.
-  Independent source/binary comparison also located all 85 native six-byte
-  OBJECT_ASPECT entries (DUNVIEW.C:1216-1302, DEFS.H:2020-2030) at file
-  offset 53809 in both original programs, and the native UI box table starts
-  at 57323. The early Amiga metadata adapter expects a real 4720-byte M558
-  record and cannot be pointed at GS placeholders. Native TEXT.C:2016 loads
-  record 557 unchanged into G1103: 768 bytes, MD5
-  c2e4a7671e51524d85e25430be5ba818. TEXT.C:1094-1207 uses six rows of
-  128 character bytes, glyph bits 4..0, a sixth background pixel, advance 6
-  and top baseline-4. Explicit GS font binding/rendering now preserves these
-  metrics and rejects unsupported codes; wire it into the native UI/text
-  consumers. Generic DrawChar and CEDT metrics remain independent.
-- Follow STARTUP1.C:192-205, STARTUP2.C:1381-1393, GSTHINGS.C F2179 and
-  SWSHIIGS.C for SDL startup. Native audio and first active Hall/input checks
-  remain unfinished. Do not advertise a playable IIGS platform until its own
-  CLI and M12 execution proves that state with unchanged originals.
-
-2026-10-16 IIGS integration map: reuse existing M12_ARCH_APPLE_IIGS
-(menu_startup_m12.h), existing platform display names, asset_status_m12.c
-catalogue/scans and main_loop_m11.c launch handoff. Complete-owner recovery
-must collect every matching graphics candidate, then authenticate that same
-PO chain's program, SYSTEM/START and main world before publishing readiness.
-M11 initialization, the metadata cache and the ornament world reread all need
-explicit GS dispatch; current BE/Towns flags and the Amiga M558 adapter are
-incompatible. Keep FM Towns as AUTO default. Native audio, creature/projectile
-metadata and source timing still need work before whole-platform startup proof.
+2026-10-16 IIGS integration map (superseded): this entry recorded the intended
+catalogue, same-volume ownership, GS runtime and metadata dispatch before those
+owners were connected. Direct CLI and M12 startup for G20/G21 are now covered
+by the authentic-media tests listed in the 2026-12-01 correction above. Native
+audio-device behavior, remaining creature/projectile consumers, and complete
+campaign/platform parity remain separate work.
 
 2026-10-16 native GS audio source audit: SOUND.C F0062:767-791 and
 F2189:809-856 use BE16 sample length plus signed 8-bit PCM, converted to
@@ -3703,19 +3667,17 @@ DATA.C:478-533 owns 34 event specs; later effects use records 563-574, while
 538/548 are unused placeholders. Do not decode only the legacy 533-555 range
 or borrow an Atari RLE/Paula/PIT cadence. F0060:933-1050 uses 15 stereo voice
 pairs, native distance/master-volume quantization and DOC frequency increments.
-Next steps: authenticate program-owned event/volume tables, verify each used
-original sample, then implement native stereo phase/mix transport. Confirm the
-DOC board clock against primary hardware documentation before fixing Hz. The
-existing SDL transport patterns are reusable; other platforms' complete
-playback wrappers are not native GS timing/voice substitutes.
+This source audit predates the native audio owner below, which authenticates
+the program tables and samples and implements stereo transport. Hardware
+recording comparison remains open; other platforms' playback wrappers are not
+native GS timing/voice substitutes.
 
-2026-10-16 IIGS prerequisites: same-disk installation ownership and native audio
-metadata/PCM/volume/pending rules now pass original-media tests. Next connect
-complete owners to catalogue/CLI/M12 selection, then native game-view metadata
-and input. Creature/projectile tables, DOC cadence/15-pair stereo transport,
-actual audible playback and first active Hall movement remain unverified.
-The helpers alone must not mark IIGS playable. Installation candidate-overflow
-and allocation-failure injection are additional test gaps.
+2026-10-16 IIGS prerequisites (historical): same-disk installation ownership,
+catalogue/CLI/M12 startup, game-view metadata, input, and native sound-request
+owners were integrated and covered by later entries. The surviving gaps are
+hardware audio-output verification, unbound source-specific consumers, and
+complete campaign coverage. Installation candidate-overflow and allocation-
+failure injection remain unverified.
 
 2026-10-16 ScummVM source reconnaissance: PC and Amiga use distinct wall banks,
 layout/clipping and palette handling. Check HoC material/parity and completed
@@ -3724,29 +3686,24 @@ composition/presentation against ReDMCSB before changing rendering. ScummVM's
 cross-platform original timing evidence; no new runtime bug was proven by
 this read-only comparison.
 
-2026-10-16 native IIGS runtime integration audit: the actual shared WORLD
-constructor accepts the complete decoded LE original main/bonus worlds and
-preserves their first map, location, south direction and empty party. This
-is a constructor test, not CLI/M12 launch or movement evidence. Before native
-launch, bind GS gameplay profiles between F0881 reset and F0195 activation.
-F0890d currently hardcodes PC creature data, and direct CREATURE_GetProfile
-consumers bypass that accessor. Both sets require per-world profile routing;
-a global mutable platform switch would affect unrelated games. Full GS
-CREATURE_INFO is 27x26 bytes at original program offset 45084, MD5
-a158c8dd19f97c8cd4a8b905ff5d0e6a (both G20/G21). Scorpion Properties is
-0x299B, versus PC 0x29AB. Fresh-pool G0236 values are shared with PC in the
-original source; compiler flags F0306/F0307 are both zero for GS. Native
-rendering/input/audio consumers and catalogue integration remain unfinished.
+2026-10-16 native IIGS runtime integration audit (historical): the original
+WORLD constructor and per-world GS creature profiles were subsequently wired
+into native startup and runtime. Full GS CREATURE_INFO is 27x26 bytes at
+original program offset 45084, MD5 a158c8dd19f97c8cd4a8b905ff5d0e6a (both
+G20/G21). Scorpion Properties is 0x299B, versus PC 0x29AB. Fresh-pool G0236
+values are shared with PC in the original source; compiler flags F0306/F0307
+are both zero for GS. The remaining rendering, input, and audio consumers are
+tracked by the later IIGS entries below.
 
-2026-10-16 IIGS native gameplay profiles: G0243 rows now bind per WORLD after
+2026-10-16 IIGS native gameplay profiles (historical): G0243 rows now bind per WORLD after
 F0881 reset and before F0195 activation. Native-aware WORLD/M11 lookups,
 compiler/skill flags, clone/reset/free and hash identity are implemented and
 covered by targeted original tests/source review. No global platform switch.
 All 27 defense, size and poison helper inputs exactly match GS originals;
-these shared pure helpers can stay shared. Next connect the complete native
-installation, world constructor, graphics/font and metadata consumers into
-actual M11 startup, then CLI/M12. Native playback and first active Hall input
-remain unverified. Save serialization of GS profile/admission is deferred.
+these shared pure helpers can stay shared. The integration steps listed at
+the time were completed in subsequent entries. Native audio-device parity and
+complete campaign coverage remain separate. Save serialization of GS
+profile/admission is deferred.
 Full builds/sanitizers remain on trv2; the host name still fails to resolve,
 so this batch used bounded local builds and local-original targeted checks.
 
