@@ -20,6 +20,11 @@
   authenticated CD-RAM write receipts, but no exact-LBA or game-owned consumer
   join. The trace establishes the BIOS indexed read/write sequence only and
   assigns no command meaning.
+- The same run's `run@480:300` event was independently verified at the System
+  Card `$E4C5` poll. The BIOS read `$2259=$00` and later `$04` at `$E162`, then
+  followed `$E176`/`$CC17` into the status loop. A separate no-input cold
+  control was rejected before any System Card `$1800` reads and does not test
+  the `$E174` path.
 - The focused instrumenter and verifier tests passed three consecutive loops.
   Updated README, Theron TODO, capture readiness, parity matrix and exchange
   analysis. No release was created.

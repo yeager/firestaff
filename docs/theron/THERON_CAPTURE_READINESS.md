@@ -64,8 +64,14 @@ verifier with 122 `$E97A`/`$E97E` pairs. Its first four indexed reads were
 `$224C`/X=`$00` through `$224F`/X=`$03`, each followed by a matching `$1801`
 write. The full capture package remains rejected because it did not observe
 `$E11D` or reach the game handoff; the wrapper also reported no CD IRQ callback.
-The run's 256 authenticated CD-RAM write receipts are not yet joined to an
-exact LBA or game-owned consumer. See the
+The same `run@480:300` input was verified at the System Card `$E4C5` poll with
+active-low `$37`, but the verifier observed no game-owned poll. BIOS flow
+`$E11B` → `$E14C` read `$2259=$00` and later `$04`, then took
+`$E166` → `$E176` → `$E179`/`$CC17` and reached `$E95E` status polling without
+`$E11D`. A separate no-input cold control was rejected before any System Card
+`$1800` read and does not test the `$E174` return. The RUN capture's 256
+authenticated CD-RAM write receipts are not yet joined to an exact LBA or
+game-owned consumer. See the
 [System Card exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 Everything below this maintained summary is a dated capture and tooling

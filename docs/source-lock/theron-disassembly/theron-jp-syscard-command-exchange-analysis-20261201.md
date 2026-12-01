@@ -76,10 +76,24 @@ The overall cold-capture package remains rejected: it did not observe the
 `$E11D` carry branch to the `$4000` launch path, and the wrapper reported no CD
 IRQ callbacks. The run did contain 256 authenticated CD-RAM write receipts, but
 did not enable the exact-LBA 3674 filter or join those writes to a game-owned
-consumer. Next, preserve this verified BIOS exchange while obtaining the
-`$E11D` → `$E12C` → `$E130` handoff and a game-owned poll; then trace the
-authenticated LBA 3674 bytes through their RAM destination and active-map
-consumer. Do not treat the exchange byte as a request.
+consumer. Its scripted `run@480:300` input was independently verified at the
+System Card `$E4C5` poll: active-low value `$37` was returned during frames
+480–779, and the input verifier found one matching System Card poll with no
+game-owned poll. In BIOS flow `$E11B` → `$E14C`, the `$E162` callback read
+`$2259=$00` at event 11291 and `$2259=$04` at event 11976. The next `$E166`
+branch reached `$E176`, then `$E179` called `$CC17`; the bootstrap trace later
+reached the `$E95E` status loop, with no `$E11D`, `$E12C`, or `$E130` fetch.
+Thus this held RUN event took the set-bit service path and does not prove a
+game handoff.
+
+A separate cold control with no scripted input was rejected because it
+produced no `$1800` reads in the System Card status trace. That control never
+reached the BIOS exchange path and does not test the `$E174` clear-carry return.
+Next, preserve the verified BIOS exchange while tracing the callback/service
+route through its return condition; then obtain the `$E11D` → `$E12C` → `$E130`
+handoff and a game-owned poll. After that, trace authenticated LBA 3674 bytes
+through their RAM destination and active-map consumer. Do not treat the
+exchange byte as a request.
 
 The separate December 1 exact-LBA active-map capture was rejected before the
 game handoff and recorded no LBA 3674 read, CD IRQ callback, or authenticated

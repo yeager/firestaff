@@ -119,9 +119,16 @@ with 122 `$E97A`/`$E97E` pairs; the first four reads were `$224C`/X=`$00`,
 `$224D`/X=`$01`, `$224E`/X=`$02`, and `$224F`/X=`$03`, each followed by a
 matching `$1801` write. The capture package still failed the boot gate because
 `$E11D` and the game handoff were not observed; it reported no CD IRQ callback.
-The 256 authenticated CD-RAM writes in that run are not joined to an exact LBA
-or game-owned consumer. Continue with the `$E11D` to `$4000` cold handoff, then
-the LBA 3674 source-to-consumer trace. BIOS exchange meaning remains unknown.
+The same capture's `run@480:300` event was independently consumed at System
+Card poll `$E4C5` with active-low `$37`; the input verifier observed no
+game-owned poll. BIOS flow `$E11B` → `$E14C` read `$2259=$00` and later `$04`,
+then took `$E166` → `$E176` → `$E179`/`$CC17` and returned to the `$E95E`
+status-poll path without `$E11D`. A separate cold no-input control had no
+System Card `$1800` reads and was rejected before it could test `$E174`. The
+256 authenticated CD-RAM writes from the RUN capture are not joined to an exact
+LBA or game-owned consumer. Continue by tracing the callback/service path to
+its return condition and the `$E11D` to `$4000` handoff, then the LBA 3674
+source-to-consumer trace. BIOS exchange meaning remains unknown.
 See the
 [System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
