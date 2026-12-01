@@ -2,17 +2,21 @@
 
 ## 2026-12-01 — document the JP boot-exchange replay boundary
 
-- Added a source-locked report for the authentic 22-event JP replay: the
-  wrapper stopped at the 2,048-row decision-trace cap, and the verifier found
-  no controller-port read exposing the frame-2,880 mask before the next event.
-  The report states that scheduled inputs are not proof of guest consumption
-  and that neither `$E11D` nor gameplay was observed.
+- Updated the source-locked report with the v4 authentic JP 22-event replay
+  from a clean upstream Mednafen 1.32.1 PCE Fast build and hash-identified
+  media. Bounded status, callback, I/O/RAM, decision, 65,536-row bootstrap,
+  and 129-instruction C852 checks passed; the target-follow trace reached its
+  128-row cap. No `$E11D` launch branch was observed, and the controller
+  verifier still found no exposing read for the frame-2,880 mask. Recurring
+  `$44C1/$44D2` reads expose mask `0001` in the later polling window but do not
+  fill the missing frame-2,880 read or establish a downstream consumer. Neither
+  handoff nor gameplay was established.
 - Updated the Theron TODO, capture-readiness summary, README, project status,
   parity and platform-verification pages, reverse-engineering wiki, and
   documentation index to point to the report.
-- Recorded the clean-build instrumentation failures as unresolved work. The
-  current hook and cap edits have not passed a fresh patch-only application or
-  clean TRV2 build. No release was created.
+- Recorded that the instrumentation patch-only application and clean TRV2
+  PCE Fast build succeeded, while capture acceptance still fails at bounded
+  trace caps and input-consumption/handoff gates. No release was created.
 
 ## 2026-12-01 — reach the JP dungeon HUD in a reference run
 

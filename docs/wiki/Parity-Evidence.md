@@ -114,10 +114,14 @@ capture still stopped before `$E11D` and a game-owned poll. See
 the [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md)
 and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
-A later 22-event JP cold replay was rejected at the System Card decision-trace
-cap. The input verifier also found no controller-port read for the frame-2880
-mask before the next event, so the scheduled-event count does not prove guest
-consumption. This attempt adds no handoff or gameplay evidence. See the
+A later 22-event JP cold replay used a clean upstream Mednafen 1.32.1 PCE Fast
+build. Its bounded decision, bootstrap, and C852 validators passed; the
+bootstrap/target traces reached their 65,536/128-row caps. The input verifier
+still found no controller-port read exposing the frame-2,880 mask before the
+next event, and the launch verifier found no `$E11D` branch. Later
+`$44C1/$44D2` reads expose mask `0001` in the polling window but do not fill
+the missing frame-2,880 read or establish a downstream consumer. This attempt
+adds no guest-input-consumption or gameplay evidence. See the
 [input replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
 ### Nexus

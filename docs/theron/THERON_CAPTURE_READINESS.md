@@ -6,13 +6,17 @@ retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the
 [Theron TODO](../../TODO-theron.md), and the [documentation index](../DOCUMENTATION_INDEX.md).
 
-**Latest JP input-replay result (2026-12-01):** an authentic cold replay
-scheduled 22 controller events and recorded 1,055,362 guest reads, but the
-wrapper rejected it at the 2,048-row System Card decision-trace cap. The
-input-consumption verifier also found no controller-port read exposing the
-frame-2,880 mask before the next event. The run did not prove `$E11D`,
-game-owned polling, or gameplay. The decision-trace cap and clean-build hook
-placement are being corrected; those local edits are not yet verified. See
+**Latest JP input-replay result (2026-12-01):** the authentic v4 cold replay
+scheduled 22 controller events and recorded 1,058,336 input reads through
+frame 11,624 before timeout. The clean upstream Mednafen 1.32.1 PCE Fast
+build passed bounded status, callback, I/O/RAM, decision, bootstrap, and C852
+window validation. The decision trace had 6,305 rows; bootstrap and
+target-follow traces reached their 65,536- and 128-row caps. The input
+verifier still found no controller-port read exposing the frame-2,880 mask
+before the next event. The `$44C1/$44D2` reads expose mask `0001` in the later
+polling window but do not fill the missing frame-2,880 read or establish a
+downstream consumer. The launch verifier found no `$E11D` branch. The replay
+proves neither complete input consumption nor gameplay. See
 the [replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md)
 and [Theron TODO](../../TODO-theron.md#2026-12-01--repair-and-rerun-the-jp-boot-exchange-input-trace).
 

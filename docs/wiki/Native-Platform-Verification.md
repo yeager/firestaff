@@ -111,7 +111,7 @@ produced no LBA 3674 read or game-owned CD-to-RAM join. See
 the [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
 and [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 
-**Theron JP input-replay follow-up (2026-12-01):** the 22-event cold replay was rejected when its decision sidecar reached 2,048 rows. Its verifier also found no guest controller read for the frame-2,880 mask before the next event. It does not establish complete input consumption, `$E11D`, or gameplay. The source-anchored instrumentation repair is not yet build-verified; see the [replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
+**Theron JP input-replay follow-up (2026-12-01):** the v4 22-event cold replay used a clean upstream Mednafen 1.32.1 PCE Fast build. Bounded status, callback, I/O/RAM, decision (6,305 rows), bootstrap (65,536 rows), and 129-instruction C852 checks passed; bootstrap and target-follow traces reached their caps. The verifier still found no guest controller read exposing the frame-2,880 mask, and the launch verifier found no `$E11D` branch. Later `$44C1/$44D2` reads expose mask `0001` in the polling window but do not fill the missing frame-2,880 read or establish a downstream consumer; the run establishes neither complete input consumption nor gameplay. See the [replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
 ## Reproduction and evidence
 

@@ -2,22 +2,25 @@
 
 ## 2026-12-01 — repair and rerun the JP boot-exchange input trace
 
-An authentic JP cold replay scheduled all 22 controller events and recorded
-1,055,362 guest-read rows through frame 4,767, below the 8,388,608-row input
-limit. The wrapper rejected the run when the System Card decision sidecar hit
-its 2,048-row cap. The separate input-consumption verifier also found no
-controller-port read exposing the scripted mask for the event at frame 2,880
-before the next event. Event scheduling is therefore not evidence of guest
-consumption; the run proved neither `$E11D` handoff nor game-owned polling.
-
-A clean upstream Mednafen 1.32.1 build then exposed two instrumentation issues:
-the System Card I/O/RAM instrumenter counted an `extern` declaration as a
-definition, and the indirect-jump follow patch's line-number hunks landed in
-the wrong function after an earlier source insertion. The definition match
-and follow hook have been revised in the working tree, and the decision trace
-cap has been raised to 4,096. These changes remain unverified until a fresh
-patch-only pass and clean TRV2 build succeed. Continue with the capture
-procedure and acceptance boundary in the
+The authentic JP v4 cold replay scheduled all 22 controller events and
+recorded 1,058,336 `pce_input_read` rows through frame 11,624, below the
+8,388,608-row input limit. The 8,192-row decision trace recorded 6,305 rows
+and passed. The v5 bootstrap-follow trace recorded 65,536 bootstrap rows and
+reached that cap; its target-follow trace recorded 128 rows and reached its
+cap. The independent bounded bootstrap verifier passed with
+`--allow-missing-launch`, and the 129-instruction C852 window passed its
+source/schema/count check. The complete launch verifier still found no
+`$E11D` BIOS carry-branch handoff. The input-consumption verifier rejected
+the frame-2,880 event because no controller-port read exposed its mask before
+the next event; the capture does not prove complete guest consumption.
+Recurring `$44C1/$44D2` reads mapped to physical `$0D04C1/$0D04D2` under MPR2
+`$68` exposed mask `0001` in the later polling window and returned idle `$3F`
+in zero-mask rows; those reads do not fill the missing frame-2,880 read or
+establish a downstream consumer. This run establishes neither
+launch nor gameplay. The decision-cap failure is resolved for this bounded
+route; the bootstrap window now fills its larger cap, so use source-targeted
+follow-up windows rather than increasing it again. Keep the controller-read
+and `$E11D` acceptance gates. See the
 [source-locked replay report](docs/source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
 ## 2026-12-01 — obtain an inspector-accepted JP in-dungeon state

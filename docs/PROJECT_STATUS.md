@@ -27,12 +27,17 @@ poll, or a rank window. It adds no gameplay evidence. Defer another long
 traced replay until the BIOS return and scripted-input consumption boundary
 are understood; see [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
-**Theron JP input-replay follow-up (2026-12-01):** a later authentic cold
-replay scheduled 22 events, but the wrapper rejected it at the 2,048-row
-decision-trace cap. The input verifier found no controller-port read exposing
-the frame-2,880 mask before the next event. The run proves neither full guest
-input consumption nor `$E11D`/gameplay. Tool corrections are pending a clean
-TRV2 rebuild; see the [replay report](source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
+**Theron JP input-replay follow-up (2026-12-01):** the authentic v4 cold
+replay scheduled 22 events using a clean upstream Mednafen 1.32.1 PCE Fast
+build. Status, callback, I/O/RAM, decision (6,305 rows), bootstrap (65,536
+rows), and 129-instruction C852 checks passed their bounded validators; the
+bootstrap and target-follow traces reached their configured caps. The input
+verifier still found no read exposing the frame-2,880 mask before the next
+event, and the launch verifier found no `$E11D` handoff. Later `$44C1/$44D2`
+reads expose mask `0001` in the later polling window but do not fill the missing
+frame-2,880 read or establish a downstream consumer. This run proves neither complete guest input
+consumption nor gameplay. See
+the [replay report](source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
 **Theron US progression update (2026-12-01):** the native US BRAM Continue
 route now retains the original-body-verified vitals, attributes and skill
