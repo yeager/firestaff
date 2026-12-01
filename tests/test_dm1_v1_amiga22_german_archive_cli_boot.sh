@@ -82,6 +82,57 @@ PYRUNTIME
     fi
 done
 
+# Verify first-run discovery and the no-game picker using only the original
+# A22G media, with an isolated home/config so saved choices cannot mask scan
+# or platform-selection regressions.
+no_game_root="$scratch/no-game-data"
+no_game_home="$scratch/no-game-home"
+mkdir -p "$no_game_root/dm1" "$no_game_home"
+ln -s "$scratch/original.zip" \
+    "$no_game_root/dm1/Dungeon-Master_Amiga_v22_DE.zip"
+no_game_log="$scratch/no-game.log"
+no_game_probe="$scratch/no-game-runtime.json"
+env -u FIRESTAFF_DATA -u FIRESTAFF_ORIGINALS_DIR -u FIRESTAFF_EXIT_AFTER_LAUNCH \
+    FIRESTAFF_CONFIG_PATH="$no_game_home/config.toml" \
+    FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
+    FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$no_game_probe" \
+    HOME="$no_game_home" XDG_CONFIG_HOME="$no_game_home" APPDATA="$no_game_home" \
+    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+    "$app" --debug --width 1920 --height 1080 --data-dir "$no_game_root" \
+        --script 'wait-scan-complete,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait20' \
+        --duration 15000 >"$no_game_log" 2>&1 || {
+            cat "$no_game_log" >&2
+            exit 1
+        }
+if ! grep -Fq 'startup game=none mode=menu' "$no_game_log" ||
+   ! grep -Fq 'launch phase=game-handoff mode=menu game=dm1 platform=Amiga edition=amiga20-de' "$no_game_log" ||
+   ! grep -Fq 'tuple=a22g-four-files phase=title' "$no_game_log" ||
+   ! grep -Fq 'tuple=a22g-four-files phase=entrance' "$no_game_log" ||
+   ! grep -Fq 'phase=dm1-runtime' "$no_game_log"; then
+    grep -E 'startup game=|scan complete|menu-action|launch phase=|DM1 READY|startup-media-authenticated|phase=dm1-runtime|FAIL:|error=' \
+        "$no_game_log" | tail -n 100 >&2 || true
+    echo 'FAIL: first-run M12 menu did not launch authentic Amiga 2.2 German media' >&2
+    exit 1
+fi
+python3 - "$no_game_probe" <<'PYNO_GAME'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    probe = json.load(stream)
+startup = probe["startup"]
+party = probe["party"]
+if (probe.get("launchedEver") != 1 or probe.get("active") != 1 or
+        probe.get("sourceId") != "dm1" or
+        probe.get("bootAssetMd5") != "0679e39da9dcc2e855cb33c6c64ddcb5" or
+        startup.get("phase") != "dm1-runtime" or
+        startup.get("levelLoaded") != 1 or
+        (party.get("mapIndex"), party.get("mapX"), party.get("mapY"),
+         party.get("direction"), party.get("championCount")) != (0, 1, 3, 2, 0)):
+    raise SystemExit(f"FAIL: authentic A22G no-game menu missed the first Hall: {probe}")
+print("PASS: authentic A22G first-run M12 menu selected Amiga 2.2 German and reached the first Hall")
+PYNO_GAME
+
 # The original A22G disk also follows the Amiga source C200 entrance action.
 # Exercise that direct CLI input and its Return-to-Menu exit separately from
 # the title/menu launch checks above.

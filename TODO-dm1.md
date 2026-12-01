@@ -4165,5 +4165,8 @@ disk passed `tests/test_dm1_v1_amiga22_german_archive_cli_boot.sh`, including
 the source-mouse helper's C200 entrance action, first dungeon runtime, and
 direct-launch Back exit without rescanning/reopening the launcher. The test
 keeps the original 910,058-byte disk unchanged and exercises the original ZIP
-and raw ADF routes. This is headless input injection, not physical mouse or
-full-edition parity evidence.
+and raw ADF routes. Its clean no-game scan also selected the Amiga card and
+reached the first Hall through the main M12 launcher; the launcher groups this
+German owner under `amiga20-de`, while the authenticated startup receipt keeps
+the distinct A22G tuple. These are headless input checks, not physical mouse
+or full-edition parity evidence.
