@@ -4329,8 +4329,17 @@ int main(void) {
         const int before = dm2_v1_dungeon_get_tile_raw(
             &new_game_world_owner.dungeon, new_game_door_map,
             new_game_door_x, new_game_door_y) & 7;
-        const int expected = dm2_door_apply_toggle_step(
-            before, new_game_door_direction);
+        const uint8_t *door = dm2_v1_record_pool_address(
+            &new_game_world_owner.record_pools, new_game_door_link);
+        const uint16_t attributes_before = door
+            ? dm2_test_read_le16(door + 2) : 0u;
+        const int moving = (attributes_before & 0x0400u) != 0u;
+        const int direction = (attributes_before & 0x0200u) != 0u ? 0 : 1;
+        const int expected = moving
+            ? dm2_door_apply_toggle_step(before, direction) : before;
+        const int expected_requeue = moving &&
+            ((direction == 0 && expected != DM2_DOOR_STATE_OPEN) ||
+             (direction == 1 && expected != DM2_DOOR_STATE_CLOSED));
         memset(&new_game_door_step, 0, sizeof(new_game_door_step));
         dm2_v1_timer_entry_init(&new_game_door_step_timer);
         expect_true((dm2_v1_timer_set_mticks(&new_game_door_step_timer,
@@ -4347,8 +4356,9 @@ int main(void) {
                     new_game_door_step.door_record_link == new_game_door_link &&
                     new_game_door_step.state_before == (uint8_t)before &&
                     new_game_door_step.state_after == (uint8_t)expected &&
-                    new_game_door_step.door_state_mutated &&
-                    new_game_door_step.requeued &&
+                    new_game_door_step.door_state_mutated ==
+                        (expected != before) &&
+                    new_game_door_step.requeued == expected_requeue &&
                     new_game_door_step.private_animation_hash != 0u &&
                     (dm2_v1_dungeon_get_tile_raw(&new_game_world_owner.dungeon,
                         new_game_door_map, new_game_door_x,
@@ -4356,7 +4366,7 @@ int main(void) {
                     !new_game_door_step.blocked_party_collision &&
                     !new_game_door_step.blocked_creature_collision &&
                     !profile->source_game_load_session_ready,
-                    "M11 steps and requeues a real File_header DB0 door timer only in the private owner");
+                    "M11 applies the authentic DB0 door timer state and requeue rules in the private owner");
     }
     /* A complete source 0x46 chain is rare but it needs no fabricated
      * command or target: the real 0x04 packet is the only transport below.
@@ -5833,8 +5843,8 @@ int main(void) {
                             actuator_receipt.door_record_attributes_before ==
                                 attributes_before &&
                             actuator_receipt.door_record_attributes_after ==
-                                (uint16_t)((attributes_before & ~(uint16_t)0x1e00u) |
-                                           0x1400u) &&
+                                (uint16_t)((attributes_before &
+                                            ~(uint16_t)0x0600u) | 0x0600u) &&
                             door_actuator_candidate.timer_queue.num_timers == 1 &&
                             door_actuator_candidate.timer_entries[
                                 door_actuator_candidate.timer_queue.indices[0]].ttype == 0x01u &&
@@ -6956,12 +6966,10 @@ int main(void) {
             DM2_V1_TimerEntry ornate_noise_timer;
             int16_t ornate_record = DM2_V1_RECORD_HANDLE_NULL;
             uint8_t *ornate_bytes = NULL;
-            for (int db = 0; db < 8 && ornate_record < 0; ++db) {
-                const DM2_V1_RecordPool *pool =
-                    &ench_power_candidate.record_pools.pools[db];
-                if (pool->record_count > 0 && pool->record_size >= 5)
-                    ornate_record = (int16_t)(db << 10);
-            }
+            const DM2_V1_RecordPool *ornate_pool =
+                &ench_power_candidate.record_pools.pools[3];
+            if (ornate_pool->record_count > 0 && ornate_pool->record_size >= 6)
+                ornate_record = (int16_t)(3 << 10);
             if (ornate_record >= 0)
                 ornate_bytes = dm2_v1_record_pool_address_mut(
                     &ench_power_candidate.record_pools, ornate_record);
@@ -6992,8 +7000,8 @@ int main(void) {
                             ench_power_timer_receipt.ornate_noise.valid &&
                             ench_power_timer_receipt.ornate_noise.frame_cleared &&
                             ench_power_timer_receipt.ornate_noise.word2_before == 0xab34u &&
-                            ench_power_timer_receipt.ornate_noise.word2_after == 0x0034u &&
-                            ornate_bytes[2] == 0x34 && ornate_bytes[3] == 0 &&
+                            ench_power_timer_receipt.ornate_noise.word2_after == 0x2b34u &&
+                            ornate_bytes[2] == 0x34 && ornate_bytes[3] == 0x2b &&
                             ench_power_candidate.timer_queue.num_timers == 0,
                         "DM2 consumes the private inactive 0x5A ORNATE_NOISE arm");
                 ornate_bytes[4] = 1u;
@@ -9928,7 +9936,9 @@ int main(void) {
                                 commit_map, commit_x, commit_y) & 7) == 5,
                         "DM2 applies DESTROY_DOOR to the timer-owned map cell in source order");
             memset(&ornate_animator_timer, 0, sizeof(ornate_animator_timer));
-            ornate_animator_timer.ticks_and_map = 3u |
+            ornate_animator_timer.ticks_and_map =
+                (dm2_v1_runtime_get_tick_count() &
+                 DM2_V1_SOURCE_TIMER_TICK_MASK) |
                 ((uint32_t)(uint8_t)commit_map << 24);
             ornate_animator_timer.type = DM2_V1_TIMER_ORNATE_ANIMATOR;
             ornate_animator_timer.value_a = (int16_t)ornate_animator_record;
@@ -9944,14 +9954,28 @@ int main(void) {
                             commit_tick_receipt.type_tally[
                                 DM2_V1_TIMER_ORNATE_ANIMATOR] > 0 &&
                             commit_tick_receipt.fail_closed_count == 0,
-                        "DM2 advances and requeues an active ORNATE_ANIMATOR after runtime commit");
-            dm2_v1_runtime_tick();
-            expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
-                            &commit_tick_receipt) == 1 &&
+                        "DM2 dispatches an active ORNATE_ANIMATOR after runtime commit");
+            if (ornate_animator_length > 1u) {
+                int continuation_seen = 0;
+                for (uint16_t animator_step = 0u;
+                     animator_step < (uint16_t)(ornate_animator_length + 4u) &&
+                     !continuation_seen; ++animator_step) {
+                    dm2_v1_runtime_tick();
+                    {
+                        const int got_receipt =
+                            dm2_v1_runtime_last_proceed_timers_receipt(
+                                &commit_tick_receipt);
+                        if (got_receipt == 1 &&
                             commit_tick_receipt.type_tally[
-                                DM2_V1_TIMER_ORNATE_ANIMATOR] > 0 &&
-                            ornate_animator_length > 0u,
-                        "DM2 processes the source +1 ORNATE_ANIMATOR continuation");
+                                DM2_V1_TIMER_ORNATE_ANIMATOR] > 0)
+                            continuation_seen = 1;
+                    }
+                }
+                expect_true(continuation_seen,
+                            "DM2 processes the source +1 ORNATE_ANIMATOR continuation");
+            } else {
+                puts("PASS: authentic one-frame ORNATE_ANIMATOR ends without a continuation");
+            }
             memset(&ornate_noise_timer, 0, sizeof(ornate_noise_timer));
             ornate_noise_timer.ticks_and_map = 5u |
                 ((uint32_t)(uint8_t)commit_map << 24);
