@@ -99,8 +99,13 @@ identity-checked target with
 [`plan_theron_jp_akutuba_map_trace.py`](tools/plan_theron_jp_akutuba_map_trace.py);
 pass `--dump-grids` to print all four authenticated map arrays as opaque tile
 bytes and descriptor values; unknown fields remain uninterpreted. This does
-not identify the runtime map or tile meaning. See the
-[source-sector report](docs/source-lock/theron-disassembly/theron-jp-akutuba-map-source-sector-20261101.md).
+not identify the runtime map or tile meaning. The December 1 cold capture
+enabled the exact-LBA 3674 filter but recorded no matching CD data-port row,
+no authenticated CD-to-RAM receipt, and no `$E11D` handoff; the wrapper
+rejected the run. Its changing authentic screen checkpoints are not joined to
+game-owned execution and cannot establish gameplay or rendering. See the
+[cold capture report](docs/source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md)
+and the [source-sector report](docs/source-lock/theron-disassembly/theron-jp-akutuba-map-source-sector-20261101.md).
 
 ## 2026-11-01 — define the JP active-map capture acceptance chain
 
@@ -125,17 +130,14 @@ span at LBA 3674. Its format-only fixtures are not game-data evidence. This
 does not prove that the original game read or selected the map; no accepted
 authentic capture has yet used this filter. See the [exact-LBA capture tool note](docs/source-lock/theron-jp-akutuba-exact-lba-capture-tool-20261101.md).
 
-The current Theron patch set has now been applied to a clean Mednafen 1.32.1
-source baseline and the PCE Fast instrumented binary has been rebuilt against
-standalone SDL 2.32.10. Its embedded trace-limit/schema markers and CDDA hook
-are present. The first isolated retry did not reach the capture route: the authentic
-post-Akutuba state was rejected because its save-state sections and variables
-do not match the rebuilt Mednafen version. The wrapper stopped before gameplay
-or CDDA evidence; no command sidecar was produced. Recreate a compatible state
-with the rebuilt emulator or use a bounded cold-start route before retrying.
-Earlier `sdl2-compat` and stale-hook builds remain rejected and must not be
-reused. This is tooling readiness only; it does not change native game support
-or the active-map evidence boundary.
+The December 1 cold JP capture used an isolated instrumented PCE Fast binary
+with authentic MODE1/2048 Track 02 and System Card 3.0. The System Card status,
+callback-state, I/O/RAM, and decision validators passed, but the wrapper
+rejected the run because `$E11D` was absent. It recorded zero LBA 3674 reads,
+CD IRQ callbacks, and authenticated CD-to-RAM receipts; the controller reads
+were not joined to a game-owned poll. This updates the earlier tool-readiness
+note for this binary and route only. It adds no gameplay, active-map, or
+renderer evidence. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 
 The `(2,3)` source bytes distinguish map 0 (`0x20`) from map 2 (`0x00`), but
 use them only after the runtime pose, selected map, and tile consumer are bound.

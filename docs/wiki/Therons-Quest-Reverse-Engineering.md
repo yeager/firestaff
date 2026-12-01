@@ -4,7 +4,7 @@
 > and [Theron TODO](../../TODO-theron.md). Older dated sections below record
 > evidence as it was available and must not be read as current support claims.
 
-**Latest JP cold-capture update (2026-11-01):** the authentic cold map-byte route did not reach the `$E11D` handoff or read LBA 3674. The corrected input verifier fixes serial-index versus controller-slot validation, but at least one scripted event still lacks a matching guest read. The rejected capture establishes no loader provenance or gameplay input; see the [cold JP map-byte capture](../source-lock/theron-disassembly/theron-jp-cold-map-byte-writer-capture-20261101.md).
+**Latest JP cold-capture update (2026-12-01):** an authentic cold run enabled the exact-LBA 3674 filter but was rejected without the `$E11D` handoff, an LBA 3674 read, CD IRQ, or authenticated CD-to-RAM receipt. System Card trace checks passed, while the scripted input remained unjoined to game-owned polling. The changing publisher/landscape screenshots are not source-bound gameplay evidence. See the [cold active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 
 **Latest pointer-path update (2026-11-01):** an authentic JP state-only trace
 enters `$D515`, reads `$FF` at the indexed comparison, and branches around the
@@ -151,9 +151,10 @@ and [capture chain](../../TODO-theron.md#2026-11-01--define-the-jp-active-map-ca
 The PCE Fast capture wrapper now accepts
 `THERON_CAPTURE_PCE_FAST_EXACT_SOURCE_LBA=3674` to reduce the CD data-port and
 FIFO-origin RAM receipt sidecars before their quotas. FIFO provenance remains
-tracked for all sectors, so intervening reads retain their source offsets. No
-accepted authentic run has used this filter; the same-session active-map and
-pose-bound tile-consumer joins remain open. See the
+tracked for all sectors, so intervening reads retain their source offsets. The
+December 1 cold run enabled this filter but produced zero matching data-port
+rows; no accepted authentic run has joined the sector to a game-owned consumer.
+The same-session active-map and pose-bound tile-consumer joins remain open. See the
 [capture-tool note](../source-lock/theron-jp-akutuba-exact-lba-capture-tool-20261101.md).
 
 The black presented capture mentioned in older dated reports is historical;

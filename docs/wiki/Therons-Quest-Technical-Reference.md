@@ -147,8 +147,10 @@
 > select that page. All four arrays are resident, so active selection and the
 > pose-bound tile consumer remain unknown. The capture wrapper supports an
 > exact-LBA 3674 gate for CD data-port rows and FIFO-origin RAM receipts before
-> their quotas. No accepted authentic capture has used it to prove the
-> end-to-end media-byte-authenticated consumer join. Filtering after capture
+> their quotas. The December 1 cold run enabled the gate but recorded zero
+> matching rows and was rejected before game handoff. No accepted authentic
+> capture has proved the end-to-end media-byte-authenticated consumer join.
+> Filtering after capture
 > cannot prevent trace-cap truncation. This is a
 > source-analysis aid only; it does not authorize runtime rendering. See the [source-sector
 > report](../source-lock/theron-disassembly/theron-jp-akutuba-map-source-sector-20261101.md)
