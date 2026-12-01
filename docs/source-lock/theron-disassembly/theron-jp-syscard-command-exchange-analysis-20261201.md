@@ -3,7 +3,7 @@
 ## Evidence and scope
 
 This analysis revisits the authentic System Card 3.0 status and I/O/RAM traces
-from the rejected December 1 cold JP capture. It corrects the interpretation
+from the rejected December 1 cold JP captures. It corrects the interpretation
 of recurring status `$90` and identifies which command-exchange events the
 earlier `run-path`-only capture omitted. It does not establish a game handoff or
 assign undocumented meaning to command bytes.
@@ -55,18 +55,35 @@ captured X register and the source-bound `$2241` index and `$2248` gate reads.
 The verifier checks that `$E97A`'s effective address agrees with X and pairs
 the indexed read with the later `$E97E` write to `$1801` by shared event order
 and byte value. It also checks instruction bytes and MPR mapping against the
-authenticated System Card. Focused instrumenter, verifier and capture-wrapper
-checks passed three consecutive loops. These are tooling checks only; no
-authentic cold capture has exercised the new mode.
+authenticated System Card. The first cold capture exposed a stale register in
+the instrumentation: `HuC6280_Run()` keeps X in `X_local` during instruction
+execution and copies it to `HuCPU.X` only at `SAVE_LOCALS()`. The `RdMem()` hook
+therefore recorded a previous X value even though its address argument was the
+effective address produced by `GetABI()` and `LD_ABX()`.
 
-Next, run the new mode on a cold authentic JP startup and validate the trace
-through the capture wrapper. The `$E97A`/`$E97E` pair establishes only a
-source-bound indexed read/write sequence. Do not infer the loop's role or
-command semantics from byte values alone. The capture must still demonstrate
-`$E11D` and a game-owned poll before it can support gameplay or active-map
-claims. Do not treat the byte as a request.
+The hook now snapshots `X_local` immediately before opcode fetch and emits
+schema v4 with `register_context=instruction-x`. A second cold authentic JP
+capture passed the full I/O/RAM verifier: 202,493 rows, including 122 paired
+`$E97A` reads and `$E97E` writes. Its first reads were `$224C` at X=`$00`,
+`$224D` at X=`$01`, `$224E` at X=`$02`, and `$224F` at X=`$03`; the fetched
+bytes were `BD 4C 22 E8` (`LDA $224C,X; INX`). The paired write bytes matched
+the read values. This source-locked trace proves the BIOS indexed-read and
+following I/O-write sequence in this run. The verified private trace sidecar's
+SHA-256 is `202b909adcc71d683f4c5e293f758627755e082b63c745de80f717ab761489f7`;
+the trace itself remains outside Git. It does not assign command meaning.
 
-The underlying cold capture was rejected before the game handoff and recorded
-no LBA 3674 read, CD IRQ callback, or authenticated CD-to-RAM receipt. See the
+The overall cold-capture package remains rejected: it did not observe the
+`$E11D` carry branch to the `$4000` launch path, and the wrapper reported no CD
+IRQ callbacks. The run did contain 256 authenticated CD-RAM write receipts, but
+did not enable the exact-LBA 3674 filter or join those writes to a game-owned
+consumer. Next, preserve this verified BIOS exchange while obtaining the
+`$E11D` → `$E12C` → `$E130` handoff and a game-owned poll; then trace the
+authenticated LBA 3674 bytes through their RAM destination and active-map
+consumer. Do not treat the exchange byte as a request.
+
+The separate December 1 exact-LBA active-map capture was rejected before the
+game handoff and recorded no LBA 3674 read, CD IRQ callback, or authenticated
+CD-to-RAM receipt. The exchange capture above is a distinct run and did not
+enable the exact-LBA filter. See the
 [cold active-map capture report](theron-jp-active-map-cold-capture-20261201.md)
 and the maintained [capture readiness](../../theron/THERON_CAPTURE_READINESS.md).

@@ -27,8 +27,15 @@ struct FakeCPU {
  void (*PCEWrite[256])(uint32, uint8);
 } HuCPU;
 extern uint32 TheronTraceCDSharedEventSequence;
-extern uint16 TheronTraceInstructionPC;
+uint16 TheronTraceInstructionPC;
 extern uint32 TheronTraceInstructionPhysicalPC;
+static uint8 RdAtPC() { return 0; }
+static void ExecuteInstruction() {
+ uint8 X_local = HuCPU.X;
+ uint8 b1;
+ b1 = RdAtPC();
+ (void)b1;
+}
 #define INLINE inline
 static INLINE uint8 RdMem(unsigned int A)
 {
@@ -46,7 +53,6 @@ static INLINE void WrMem(unsigned int A, uint8 V)
 """
 RUNTIME_MAIN = r"""
 uint32 TheronTraceCDSharedEventSequence = 10;
-uint16 TheronTraceInstructionPC = 0;
 uint32 TheronTraceInstructionPhysicalPC = 0;
 static uint8 code_page[65536];
 static uint8 ReadMemory(uint32) { return 0x04; }
@@ -78,10 +84,14 @@ int main() {
  TheronTraceInstructionPC = 0xE97A;
  TheronTraceInstructionPhysicalPC = 0x00E97A;
  HuCPU.X = 0x04;
+ ExecuteInstruction();
+ HuCPU.X = 0x08;
  RdMem(0x2250);
  TheronTraceInstructionPC = 0xE97E;
  TheronTraceInstructionPhysicalPC = 0x00E97E;
  HuCPU.X = 0x05;
+ ExecuteInstruction();
+ HuCPU.X = 0x00;
  WrMem(0x1801, 0x04);
  return 0;
 }
@@ -113,7 +123,9 @@ def main() -> None:
         assert "pc == 0xEA4D || pc == 0xEA50 || pc == 0xE162" in changed
         assert "boot_exchange_filter &&" in changed
         assert "pc == 0xE900 || pc == 0xE90A || pc == 0xE90D" in changed
-        assert "source=mednafen-pce-fast-system-card-io-ram-v3" in changed
+        assert "source=mednafen-pce-fast-system-card-io-ram-v4" in changed
+        assert "TheronTraceInstructionX = X_local;" in changed
+        assert "(unsigned int)TheronTraceInstructionX" in changed
         assert "x_register=%02x" in changed
         compiler = subprocess.run(
             ["c++", "-std=c++11", "-fsyntax-only", str(source)],

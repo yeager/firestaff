@@ -15,11 +15,33 @@ if text.count(read_marker) != 1 or text.count(write_marker) != 1:
 if "FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_TRACE" in text:
     raise SystemExit("FAIL: System Card I/O/RAM trace is already instrumented")
 
+instruction_fetch_pattern = re.compile(
+    r"^(\s*)b1\s*=\s*RdAtPC\(\);$", re.MULTILINE
+)
+instruction_fetch_matches = list(instruction_fetch_pattern.finditer(text))
+if len(instruction_fetch_matches) != 1:
+    raise SystemExit("FAIL: expected one HuC6280 instruction opcode fetch")
+fetch_match = instruction_fetch_matches[0]
+fetch_indent = fetch_match.group(1)
+text = text[:fetch_match.start()] + (
+    f"{fetch_indent}TheronTraceInstructionX = X_local;\n"
+    f"{fetch_indent}b1 = RdAtPC();"
+) + text[fetch_match.end():]
+instruction_pc_definition = "uint16 TheronTraceInstructionPC;"
+if text.count(instruction_pc_definition) != 1:
+    raise SystemExit("FAIL: expected one HuC6280 instruction PC definition")
+text = text.replace(
+    instruction_pc_definition,
+    instruction_pc_definition + "\nuint8 TheronTraceInstructionX;",
+    1,
+)
+
 helper = r'''#include <string.h>
 
 extern uint32 TheronTraceCDSharedEventSequence;
 extern uint16 TheronTraceInstructionPC;
 extern uint32 TheronTraceInstructionPhysicalPC;
+extern uint8 TheronTraceInstructionX;
 
 static void TheronTraceSystemCardIoRam(const char *access,
                                        unsigned int logical,
@@ -48,7 +70,7 @@ static void TheronTraceSystemCardIoRam(const char *access,
    if(trace)
    {
     if(boot_exchange_filter)
-     fputs("source=mednafen-pce-fast-system-card-io-ram-v3 event_sequence_source=TheronTraceCDSharedEventSequence limit=8388608 pc_filter=boot-exchange logical_ranges=1800-1803,2241,2248,224c-2255,2259,2273-2280,22a4 register_context=x\n", trace);
+     fputs("source=mednafen-pce-fast-system-card-io-ram-v4 event_sequence_source=TheronTraceCDSharedEventSequence limit=8388608 pc_filter=boot-exchange logical_ranges=1800-1803,2241,2248,224c-2255,2259,2273-2280,22a4 register_context=instruction-x\n", trace);
     else
     {
      const char *filter_name = !filter_enabled ? "none" :
@@ -110,7 +132,7 @@ static void TheronTraceSystemCardIoRam(const char *access,
  if(boot_exchange_filter)
   fprintf(trace, "io_ram access=%s index=%u event_sequence=%u logical_address=%04x physical_address=%06x access_mpr=%02x value=%02x x_register=%02x logical_pc=%04x physical_pc=%06x code_bytes=%02x%02x%02x%02x code_physical_bytes=%06x,%06x,%06x,%06x code_valid_mask=%x pc_mpr=%02x mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x mpr4=%02x mpr5=%02x mpr6=%02x mpr7=%02x\n",
           access, rows++, event_sequence, logical, physical, mpr, value,
-          (unsigned int)HuCPU.X, pc, TheronTraceInstructionPhysicalPC,
+          (unsigned int)TheronTraceInstructionX, pc, TheronTraceInstructionPhysicalPC,
           (unsigned int)code_bytes[0], (unsigned int)code_bytes[1],
           (unsigned int)code_bytes[2], (unsigned int)code_bytes[3],
           code_physical_bytes[0], code_physical_bytes[1],

@@ -31,8 +31,8 @@ The PCE Fast reference wrapper now supports the exact source-sector filter
 `THERON_CAPTURE_PCE_FAST_EXACT_SOURCE_LBA=3674`. It gates CD data-port rows and
 FIFO-origin RAM receipts before their trace quotas; CD FIFO origin tracking
 continues across all sectors to preserve byte attribution. This is capture
-tooling only. A cold authentic JP run enabled the filter but recorded zero
-LBA 3674 reads or source-bound rows and was rejected before the game handoff.
+tooling only. The earlier exact-LBA cold authentic JP active-map run enabled the filter but
+recorded zero LBA 3674 reads or source-bound rows and was rejected before the game handoff.
 No accepted capture has joined the LBA to a game-owned active-map or tile
 consumer. The rejected run's authentic screen checkpoints show changing
 publisher and landscape imagery; without a joined handoff they do not prove
@@ -42,23 +42,30 @@ The data-port verifier accepts the authenticated raw BIN and MODE1/2048 ISO
 projection, and can require complete LBA 3674 user-byte coverage for the
 descriptor/map span; see that note for the exact command and fixture boundary.
 
-The December 1 cold attempt used an isolated instrumented PCE Fast binary and
-completed the bounded System Card trace validators. It still timed out before
-the `$E11D` launch branch, with no CD IRQ, LBA 3674 read, or authenticated
-CD-to-RAM receipt. This resolves the earlier stale-build readiness note for
-that attempt only; it does not make the rejected run accepted gameplay
-evidence. The next capture must preserve a complete cold handoff and game-owned
-poll before attempting the active-map join. The capped status trace shows
+The earlier December 1 exact-LBA active-map attempt used an isolated
+instrumented PCE Fast binary and completed the bounded System Card trace
+validators. It still timed out before the `$E11D` launch branch, with no CD
+IRQ, LBA 3674 read, or authenticated CD-to-RAM receipt. A separate cold
+boot-exchange capture later passed the System Card I/O/RAM verifier but also
+stopped before `$E11D`; it recorded 256 authenticated CD-RAM write receipts
+without an exact-LBA or game-owned consumer join. Neither rejected package is
+gameplay evidence. The next capture must preserve a complete cold handoff and
+game-owned poll before attempting the active-map join. The capped status trace
+shows
 `$90` recurring between `$C8`/`$D0` phases; it was not one continuous `$90`
 authentic BIOS disassembly shows the `$D0` path reading from `$224C,X` and
 writing the byte to `$1801`, without establishing the loop's role or command
 semantics. The new source-verified
-`THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER=boot-exchange` mode retains the
-boot exchange while preserving the existing `run-path` contract. Its v3 rows
-include X, and the verifier checks `$E97A`'s indexed address against X before
-matching the read byte to `$E97E`'s `$1801` write. Focused instrumenter,
-verifier and capture-wrapper checks passed three loops; no authentic capture
-has used this mode yet. Next, run it on a cold JP startup. See the
+`THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER=boot-exchange` mode preserves the
+existing `run-path` contract. Schema v4 snapshots instruction-local X before
+opcode fetch; this avoids stale `HuCPU.X` during the interpreter's local
+register window. A second cold authentic capture passed the full I/O/RAM
+verifier with 122 `$E97A`/`$E97E` pairs. Its first four indexed reads were
+`$224C`/X=`$00` through `$224F`/X=`$03`, each followed by a matching `$1801`
+write. The full capture package remains rejected because it did not observe
+`$E11D` or reach the game handoff; the wrapper also reported no CD IRQ callback.
+The run's 256 authenticated CD-RAM write receipts are not yet joined to an
+exact LBA or game-owned consumer. See the
 [System Card exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 Everything below this maintained summary is a dated capture and tooling

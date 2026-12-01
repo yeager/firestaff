@@ -110,11 +110,19 @@ The status trace's 65,536 observed rows contain recurring `$90` phases
 between `$C8`/`$D0` phases, rather than one continuous `$90` interval. The
 authentic BIOS listing shows `$D0` reading through `$224C,X` and writing the
 byte to `$1801`; the loop's role and byte meaning remain unknown. The new
-source-verified `boot-exchange` filter preserves the older `run-path` contract
-and records X with the indexed access. Its verifier binds `$E97A`'s effective
-address to X and pairs the byte with the `$E97E` write. Focused instrumenter,
-verifier and wrapper checks passed three loops. It still needs an authentic
-cold capture; then continue the full handoff trace. See the
+source-verified `boot-exchange` filter preserves the older `run-path` contract.
+Its first authentic cold trace revealed that `HuCPU.X` was stale inside
+`RdMem()` because the executing register lives in `X_local` until
+`SAVE_LOCALS()`. The hook now snapshots instruction-local X immediately before
+opcode fetch. A second cold authentic capture passed the full I/O/RAM verifier
+with 122 `$E97A`/`$E97E` pairs; the first four reads were `$224C`/X=`$00`,
+`$224D`/X=`$01`, `$224E`/X=`$02`, and `$224F`/X=`$03`, each followed by a
+matching `$1801` write. The capture package still failed the boot gate because
+`$E11D` and the game handoff were not observed; it reported no CD IRQ callback.
+The 256 authenticated CD-RAM writes in that run are not joined to an exact LBA
+or game-owned consumer. Continue with the `$E11D` to `$4000` cold handoff, then
+the LBA 3674 source-to-consumer trace. BIOS exchange meaning remains unknown.
+See the
 [System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 ## 2026-11-01 — define the JP active-map capture acceptance chain

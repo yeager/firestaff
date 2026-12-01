@@ -1,5 +1,29 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — capture the cold System Card command exchange
+
+- The first `boot-exchange` capture exposed stale X in the trace hook. The
+  HuC6280 interpreter uses `X_local` during instruction execution and copies it
+  to `HuCPU.X` only at `SAVE_LOCALS()`. The `RdMem()` argument was the effective
+  address; the hook had reported an older register snapshot.
+- Updated the instrumenter to snapshot instruction-local X immediately before
+  opcode fetch and advanced the boot-exchange receipt to schema v4. Rebuilt an
+  isolated PCE Fast reference binary on TRV2 and ran a cold capture with
+  authentic JP media, without save-state autoload.
+- The I/O/RAM verifier accepted 202,493 rows, including 122 paired
+  `$E97A`/`$E97E` accesses. The first four reads were `$224C`/X=`$00`,
+  `$224D`/X=`$01`, `$224E`/X=`$02`, and `$224F`/X=`$03`; every observed pair
+  matched its `$1801` write byte. Their fetched opcode bytes were `BD 4C 22 E8`,
+  matching `LDA $224C,X; INX` in the authenticated System Card.
+- The overall capture package was rejected because `$E11D` and the game handoff
+  were not observed; the wrapper reported no CD IRQ callback. It recorded 256
+  authenticated CD-RAM write receipts, but no exact-LBA or game-owned consumer
+  join. The trace establishes the BIOS indexed read/write sequence only and
+  assigns no command meaning.
+- The focused instrumenter and verifier tests passed three consecutive loops.
+  Updated README, Theron TODO, capture readiness, parity matrix and exchange
+  analysis. No release was created.
+
 ## 2026-12-01 — add a source-verified System Card boot-exchange filter
 
 - Added `boot-exchange` as a separate PCE Fast I/O/RAM PC filter. Its
