@@ -4381,6 +4381,61 @@ static Theron_StartupResult startup_enter_forcefield_with_roster_base(
 #endif
 }
 
+/* Original Backup RAM restore semantics authenticate these Theron fields:
+ * maximum vitals (restored into current and maximum values), seven maximum
+ * attributes, and twenty temporary/persistent skill-experience pairs. Keep
+ * this narrow projection across the stage roster rebuild; the source does not
+ * establish persistence for host inventory, equipment, wounds, or class-level
+ * fields. See docs/source-lock/theron-original-backup-ram-body-layout-2026-09-23.md. */
+typedef struct {
+    int16_t max_health;
+    int16_t max_stamina;
+    int16_t max_mana;
+    int16_t attributes[7];
+    uint16_t skill_temporary_experience[20];
+    uint32_t skill_experience[20];
+} Theron_StartupAuthenticatedProgression;
+
+static void startup_capture_authenticated_theron_progression(
+    Theron_StartupAuthenticatedProgression *snapshot,
+    const Theron_V1_Champion *source) {
+    snapshot->max_health = source->max_health;
+    snapshot->max_stamina = source->max_stamina;
+    snapshot->max_mana = source->max_mana;
+    snapshot->attributes[0] = source->luck;
+    snapshot->attributes[1] = source->strength;
+    snapshot->attributes[2] = source->dexterity;
+    snapshot->attributes[3] = source->wisdom;
+    snapshot->attributes[4] = source->vitality;
+    snapshot->attributes[5] = source->anti_magic;
+    snapshot->attributes[6] = source->anti_fire;
+    memcpy(snapshot->skill_temporary_experience,
+           source->skill_temporary_experience,
+           sizeof(snapshot->skill_temporary_experience));
+    memcpy(snapshot->skill_experience, source->skill_experience,
+           sizeof(snapshot->skill_experience));
+}
+
+static void startup_restore_authenticated_theron_progression(
+    Theron_V1_Champion *destination,
+    const Theron_StartupAuthenticatedProgression *source) {
+    destination->health = destination->max_health = source->max_health;
+    destination->stamina = destination->max_stamina = source->max_stamina;
+    destination->mana = destination->max_mana = source->max_mana;
+    destination->luck = source->attributes[0];
+    destination->strength = source->attributes[1];
+    destination->dexterity = source->attributes[2];
+    destination->wisdom = source->attributes[3];
+    destination->vitality = source->attributes[4];
+    destination->anti_magic = source->attributes[5];
+    destination->anti_fire = source->attributes[6];
+    memcpy(destination->skill_temporary_experience,
+           source->skill_temporary_experience,
+           sizeof(destination->skill_temporary_experience));
+    memcpy(destination->skill_experience, source->skill_experience,
+           sizeof(destination->skill_experience));
+}
+
 Theron_StartupResult theron_v1_startup_enter_forcefield_with_roster(
     Theron_StartupFlow *flow,
     Theron_V1_Party *party,
@@ -4409,6 +4464,8 @@ Theron_StartupResult theron_v1_startup_enter_forcefield_with_track02_roster(
     Theron_V1_Party saved_party;
     Theron_StartupResult result;
     Theron_Track02Variant variant;
+    Theron_StartupAuthenticatedProgression persisted_theron;
+    int preserve_theron_progression;
 
     if (!flow || !party || !track02_data || track02_size == 0u ||
         !md5_hex || !md5_hex[0]) return THERON_STARTUP_ERR_NULL;
@@ -4422,6 +4479,16 @@ Theron_StartupResult theron_v1_startup_enter_forcefield_with_track02_roster(
         variant != THERON_TRACK02_VARIANT_US_ISO &&
         variant != THERON_TRACK02_VARIANT_JP_REV1_ISO)
         return THERON_STARTUP_ERR_NOT_READY;
+    preserve_theron_progression =
+        strcmp(party->champions[THERON_CHAMPION_SLOT_THERON].name,
+               "THERON") == 0;
+    if (preserve_theron_progression) {
+        startup_capture_authenticated_theron_progression(
+            &persisted_theron,
+            &party->champions[THERON_CHAMPION_SLOT_THERON]);
+    } else {
+        memset(&persisted_theron, 0, sizeof(persisted_theron));
+    }
     saved_flow = *flow;
     saved_party = *party;
     result = startup_enter_forcefield_with_roster_base(
@@ -4439,6 +4506,13 @@ Theron_StartupResult theron_v1_startup_enter_forcefield_with_track02_roster(
         *flow = saved_flow;
         *party = saved_party;
         return THERON_STARTUP_ERR_NOT_READY;
+    }
+    if (preserve_theron_progression && party->champion_count > 0 &&
+        strcmp(party->champions[THERON_CHAMPION_SLOT_THERON].name,
+               "THERON") == 0) {
+        startup_restore_authenticated_theron_progression(
+            &party->champions[THERON_CHAMPION_SLOT_THERON],
+            &persisted_theron);
     }
     return THERON_STARTUP_OK;
 }

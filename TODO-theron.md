@@ -1,5 +1,22 @@
 # Firestaff TODO — Theron's Quest
 
+## Derive native skill levels from authenticated experience
+
+The retail manual says Theron's experience and abilities carry into the next
+stage, while belongings and the abilities of recruited heroes do not. The
+production Track 02 stage-entry route now preserves the fields proven by the
+original Backup RAM restore: Theron's maximum vitals, seven attributes and
+twenty temporary/persistent skill-experience pairs. The authentic US
+Akutuba-complete BRAM plus hash-verified US Track 02 integration regression
+passed three consecutive TRV2 loops. Source-authenticated roster records still
+own inventory, equipment and recruited-hero values across the rebuild.
+
+The original level consumer combines persistent and temporary experience to
+evaluate skills, but the host's `fighter_level`/`ninja_level` fields are not
+stored in the verified Backup RAM body. Bind the exact original level update to
+native skill queries before claiming level progression parity. Do not copy
+unverified wound or companion fields across the reset.
+
 The native keyboard Button II chord maps keypad 1/3 to turns alongside the
 existing arrow and A/D bindings. Focused mapping assertions and authentic US
 SDL event-loop routes cover the keypad bindings. On TRV2, the native

@@ -156,6 +156,26 @@ then reclassifies the file and selected ordinal before applying the
 transactional Theron restore; Firestaff-native `.tqsv` and synthetic SRM
 envelopes remain disabled in production.
 
+## Native cross-stage progression regression — 2026-12-01
+
+The production US Track 02 stage-entry route rebuilds the regional champion
+roster after Continue. That rebuild previously replaced the restored Theron
+body fields with roster defaults. The route now preserves only the source-
+verified maximum vitals, seven attributes and twenty temporary/persistent
+skill-experience pairs, and initializes current vitals from the saved maxima
+as the original restore routine does. It does not carry inventory, equipment,
+companion fields or unverified wound state across the rebuild.
+
+The integration regression uses the authentic Akutuba-complete US BRAM
+(MD5 `ffabc8d19b0915d4d9632a7ae2e90a97`) and hash-verified US Track 02
+(MD5 `f23601102138f87c33025877767ebf76`), enters stage 2, and compares the
+resulting Theron body against the decoded BRAM. It passed three consecutive
+TRV2 loops. The original consumer combines temporary and persistent
+experience, but native class-level derivation remains open because the
+verified body does not store Firestaff's `fighter_level`/`ninja_level` fields.
+See [DONE](../../DONE-theron.md#2026-12-01--preserve-source-verified-theron-progression-at-stage-entry)
+and [TODO](../../TODO-theron.md#derive-native-skill-levels-from-authenticated-experience).
+
 The checked-in capture hook is
 `scripts/mednafen_1.32.1_theron_save_manager_code_dump.patch`. The copyrighted
 8 KiB page remains operator-owned data and is not committed to the repository.

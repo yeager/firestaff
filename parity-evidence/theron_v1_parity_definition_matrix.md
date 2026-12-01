@@ -146,6 +146,7 @@ not establish the writer's CD-source ownership. See the
 |------|--------|----------|
 | SRM header classification | PROVEN | `theron_v1_srm_classifier` |
 | SRM body decode | PROVEN | `theron_v1_srm_body_decode` |
+| Native US stage-entry retention of authenticated BRAM body fields | PROVEN | Authentic US BRAM plus hash-verified Track 02 stage-2 integration regression verifies Theron's maxima, seven attributes and 20 temporary/persistent skill-experience pairs survive the roster rebuild; three TRV2 loops passed. Native level derivation, wounds, inventory and companion persistence are not covered. |
 | Firestaff TQSV compatibility-state round-trip | PROVEN | PC34 compatibility receipt; this is Firestaff-owned state, not an original Theron save format |
 | Original retail progressed-save round-trip after gameplay mutation | OPEN | Only an unchanged authentic Akutuba-complete BRAM artifact is round-tripped; changed gameplay progress and JP progressed Continue remain unverified |
 | Firestaff save-browser export/import | PROVEN | M12 quick-resume gate; host/browser behavior only, not evidence of original Theron save semantics |
@@ -167,6 +168,7 @@ same rules; those retail consumers are listed separately.
 | Firestaff fixture/compatibility combat model | PROVEN | Host mechanics tests and fail-closed production gates; not original-game combat parity |
 | Original T500/T600 attack, damage, AI, loot and sound consumers | OPEN | Original runtime consumers are not authenticated |
 | Authenticated champion roster data and Firestaff party-state plumbing | PROVEN | Regional numeric roster records and host initialization only |
+| Native stage-entry preservation of source-verified Theron stats and experience | PROVEN | US authentic BRAM and real Track 02 integration regression; three TRV2 loops; class-level derivation remains open |
 | Original portrait consumer, T900 equipment/inventory rules and runtime persistence ownership | OPEN | Original consumers and state ownership remain unproven |
 | Firestaff fixture shop parser and purchase guards | PROVEN | `theron_v1_shop_price_table`; its price rows are synthetic test-only inputs and never production game data |
 | Authentic retail shop prices and purchase transaction | OPEN | No original price table or shop consumer is authenticated; `theron_v1_shop.c` explicitly makes no source-parity claim |

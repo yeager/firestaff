@@ -6,6 +6,13 @@ retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the
 [Theron TODO](../../TODO-theron.md), and the [documentation index](../DOCUMENTATION_INDEX.md).
 
+The authenticated US Continue route now preserves Theron's original-BRAM-
+verified vitals, attributes and skill experience through the Track 02 stage
+roster rebuild. Its real-media stage-2 regression passed three TRV2 loops.
+Class-level derivation from that experience remains open; inventory, equipment
+and recruited companions continue to come from the stage roster. See the
+[body-layout source lock](../source-lock/theron-original-backup-ram-body-layout-2026-09-23.md#native-cross-stage-progression-regression--2026-12-01).
+
 The latest authenticated JP state-only replay used five scripted controller
 events and verified each event reached a controller read. It recorded zero
 spawn-consumer/register entries, zero RNG samples, and no dungeon transition;

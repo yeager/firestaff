@@ -519,12 +519,16 @@ disc dumps rather than hand-authored data.
 #define THERON_MAX_PARTY                 4
 ```
 
-Persistence rule: **Theron (slot 0)** keeps stats, skills, and equipped
-items across dungeons. **Companions (slots 1–3)** are chosen fresh from
-Soul Room mirrors per dungeon — stats/skills persist where save data
-carries them, but inventories reset each dungeon
-(`THERON_PERSIST_FULL` vs `THERON_PERSIST_PARTIAL`, macro
-`THERON_PERSISTENCE_FOR_SLOT`).
+Persistence rule: **Theron (slot 0)** carries stats and skills across
+dungeons, while belongings and recruited heroes' abilities reset according
+to the retail manual. Firestaff's authenticated US stage-entry route now
+preserves the original-BRAM-verified vitals, attributes and skill-experience
+pairs through the Track 02 roster rebuild; the real-media stage-2 regression
+passed three TRV2 loops. Native class-level derivation from experience
+remains open. **Companions (slots 1–3)** are chosen fresh from Soul Room
+mirrors per dungeon (`THERON_PERSIST_FULL` vs `THERON_PERSIST_PARTIAL`, macro
+`THERON_PERSISTENCE_FOR_SLOT`). See the
+[BRAM body source lock](../source-lock/theron-original-backup-ram-body-layout-2026-09-23.md#native-cross-stage-progression-regression--2026-12-01).
 
 `theron_v1_track02_champion_roster.h` documents the eight-record
 cross-reference (`THERON_TRACK02_CHAMPION_COUNT = 8`) with numeric

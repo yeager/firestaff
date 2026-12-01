@@ -52,13 +52,17 @@
 > hitbox, Button-I, or world-click semantics. See the
 > [source-locked report](../source-lock/theron-disassembly/theron-jp-d515-alternate-branch-boundary-20261101.md).
 
-> **Status reviewed 2026-11-01.** Firestaff runs Theron's Quest in native
+> **Status reviewed 2026-12-01.** Firestaff runs Theron's Quest in native
 > C/SDL using authentic PC Engine CD Track 02 data through bounded Japanese
 > and US routes. The Japanese fresh-start route reaches a loaded dungeon; the
 > US authentic BRAM Continue route reaches dungeon 2 and has bounded native
 > movement and inventory transactions. Source-only loaders cover all seven
 > dungeons in both regions, but do not establish their retail runtime
-> semantics. Native M11 rejects the authentic empty JP BRAM as Continue;
+> semantics. Native US stage entry preserves the original-BRAM-verified
+> vitals, attributes and skill-experience pairs through the Track 02 roster
+> rebuild; the authentic real-media stage-2 regression passed three TRV2
+> loops. Native class-level derivation from experience remains open. Native
+> M11 rejects the authentic empty JP BRAM as Continue;
 > positive JP progress restoration remains unverified because no authentic
 > progressed JP BRAM is available. A cold Japanese emulator route visibly
 > reaches the Akutuba dungeon after a four-second System Card RUN hold. A

@@ -1,5 +1,23 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — preserve source-verified Theron progression at stage entry
+
+- The production Track 02 roster rebuild discarded Theron's existing
+  progression. It now snapshots and restores only the original Backup RAM
+  fields proved by the source lock: maximum vitals, seven attributes and all
+  twenty temporary/persistent skill-experience pairs. Current vitals are
+  initialized from the saved maxima, matching the original restore behavior.
+- The regression uses the authentic US Akutuba-complete BRAM (MD5
+  `ffabc8d19b0915d4d9632a7ae2e90a97`) and hash-verified US Track 02 BIN (MD5
+  `f23601102138f87c33025877767ebf76`). The original BRAM contains nonzero
+  saved XP. The test verifies those fields after a Track 02 stage-2 roster
+  rebuild and passed three consecutive TRV2 loops.
+- Inventory, equipment and companion fields are not copied from the old
+  party. Native class-level derivation from persistent plus temporary XP
+  remains open; the verified BRAM body does not store host class-level fields.
+- See the [Backup RAM body source lock](docs/source-lock/theron-original-backup-ram-body-layout-2026-09-23.md)
+  and the remaining [native skill-level task](TODO-theron.md#derive-native-skill-levels-from-authenticated-experience).
+
 ## 2026-12-01 — capture the cold System Card command exchange
 
 - The first `boot-exchange` capture exposed stale X in the trace hook. The
