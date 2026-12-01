@@ -6,6 +6,16 @@ retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the
 [Theron TODO](../../TODO-theron.md), and the [documentation index](../DOCUMENTATION_INDEX.md).
 
+**Latest JP input-replay result (2026-12-01):** an authentic cold replay
+scheduled 22 controller events and recorded 1,055,362 guest reads, but the
+wrapper rejected it at the 2,048-row System Card decision-trace cap. The
+input-consumption verifier also found no controller-port read exposing the
+frame-2,880 mask before the next event. The run did not prove `$E11D`,
+game-owned polling, or gameplay. The decision-trace cap and clean-build hook
+placement are being corrected; those local edits are not yet verified. See
+the [replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md)
+and [Theron TODO](../../TODO-theron.md#2026-12-01--repair-and-rerun-the-jp-boot-exchange-input-trace).
+
 **JP save-state attempt (2026-12-01):** an isolated PCE Fast run against the
 authentic JP CUE produced a 96,471-byte autosave (`.mca`, SHA-256
 `e7c398a4daf0c77f68e6553e907834d70533c0db9188d745053c36fafadd1e24`). The

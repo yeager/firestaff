@@ -114,6 +114,12 @@ capture still stopped before `$E11D` and a game-owned poll. See
 the [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md)
 and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
+A later 22-event JP cold replay was rejected at the System Card decision-trace
+cap. The input verifier also found no controller-port read for the frame-2880
+mask before the next event, so the scheduled-event count does not prove guest
+consumption. This attempt adds no handoff or gameplay evidence. See the
+[input replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
+
 ### Nexus
 
 Documents covering DGN geometry, MNS materials, Structure2/3, PRS3 topology,

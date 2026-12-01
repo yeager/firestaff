@@ -12,6 +12,8 @@ A separate cold JP PCE Fast visual run reached the first-person dungeon HUD afte
 
 **System Card exchange correction (2026-12-01):** the capped status trace has recurring `$90` phases separated by `$C8`/`$D0`, not a continuous `$90` stall. The authentic BIOS listing shows `$D0` reading through `$224C,X` and writing that byte to `$1801`. A cold authentic capture passed the source-verified `boot-exchange` checks with 122 paired accesses after the trace hook was corrected to use instruction-local X. RUN reached BIOS poll `$E4C5`, then execution entered `$E176`/`$CC17` status polling without `$E11D`, CD IRQ, or game-owned polling. Command meaning and game handoff remain unestablished. See the [source-locked exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
+**JP input-replay follow-up (2026-12-01):** a later authentic cold replay scheduled all 22 events, but its wrapper run was rejected at the decision-trace cap. The guest-input verifier found no controller-port read exposing the frame-2880 mask before the next event. The run does not establish that all scheduled inputs were consumed, nor a game handoff. Clean-build instrumentation repairs are still in progress. See the [replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
+
 **US cold-input follow-up (latest):** two authentic US retries delivered
 RUN and Button I to System Card BIOS polls, including four-second host holds,
 but neither reached `$E11D`, a game-owned poll, or a skill-rank candidate.

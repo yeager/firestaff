@@ -1,5 +1,25 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-01 — repair and rerun the JP boot-exchange input trace
+
+An authentic JP cold replay scheduled all 22 controller events and recorded
+1,055,362 guest-read rows through frame 4,767, below the 8,388,608-row input
+limit. The wrapper rejected the run when the System Card decision sidecar hit
+its 2,048-row cap. The separate input-consumption verifier also found no
+controller-port read exposing the scripted mask for the event at frame 2,880
+before the next event. Event scheduling is therefore not evidence of guest
+consumption; the run proved neither `$E11D` handoff nor game-owned polling.
+
+A clean upstream Mednafen 1.32.1 build then exposed two instrumentation issues:
+the System Card I/O/RAM instrumenter counted an `extern` declaration as a
+definition, and the indirect-jump follow patch's line-number hunks landed in
+the wrong function after an earlier source insertion. The definition match
+and follow hook have been revised in the working tree, and the decision trace
+cap has been raised to 4,096. These changes remain unverified until a fresh
+patch-only pass and clean TRV2 build succeed. Continue with the capture
+procedure and acceptance boundary in the
+[source-locked replay report](docs/source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
+
 ## 2026-12-01 — obtain an inspector-accepted JP in-dungeon state
 
 The r7 autosave remains on the opening landscape/story sequence and fails the

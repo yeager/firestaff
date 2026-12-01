@@ -27,6 +27,13 @@ poll, or a rank window. It adds no gameplay evidence. Defer another long
 traced replay until the BIOS return and scripted-input consumption boundary
 are understood; see [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
+**Theron JP input-replay follow-up (2026-12-01):** a later authentic cold
+replay scheduled 22 events, but the wrapper rejected it at the 2,048-row
+decision-trace cap. The input verifier found no controller-port read exposing
+the frame-2,880 mask before the next event. The run proves neither full guest
+input consumption nor `$E11D`/gameplay. Tool corrections are pending a clean
+TRV2 rebuild; see the [replay report](source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
+
 **Theron US progression update (2026-12-01):** the native US BRAM Continue
 route now retains the original-body-verified vitals, attributes and skill
 experience across the Track 02 stage roster rebuild. The authentic BRAM plus

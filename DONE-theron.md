@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — document the JP boot-exchange replay boundary
+
+- Added a source-locked report for the authentic 22-event JP replay: the
+  wrapper stopped at the 2,048-row decision-trace cap, and the verifier found
+  no controller-port read exposing the frame-2,880 mask before the next event.
+  The report states that scheduled inputs are not proof of guest consumption
+  and that neither `$E11D` nor gameplay was observed.
+- Updated the Theron TODO, capture-readiness summary, README, project status,
+  parity and platform-verification pages, reverse-engineering wiki, and
+  documentation index to point to the report.
+- Recorded the clean-build instrumentation failures as unresolved work. The
+  current hook and cap edits have not passed a fresh patch-only application or
+  clean TRV2 build. No release was created.
+
 ## 2026-12-01 — reach the JP dungeon HUD in a reference run
 
 - An isolated Mednafen 1.32.1 PCE Fast run used authentic JP CUE/Track 02 and
