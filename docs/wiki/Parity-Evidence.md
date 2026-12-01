@@ -103,6 +103,14 @@ projection is byte-matched against its raw BIN source after INDEX 01 and uses
 the same JP decoders. This deliberately does not infer transition,
 presentation, AI, combat or item-action semantics.
 
+The December 1 authentic JP cold capture enabled the exact-LBA 3674 filter but
+was rejected before `$E11D`; it recorded no matching sector read or
+authenticated CD-to-RAM receipt. Its capped System Card trace shows `$90`
+recurring between `$C8`/`$D0`; the BIOS `$D0` path copies a queued byte from
+`$224C,X` to `$1801`, but the command meaning remains unknown. The existing
+`run-path` filter omits this exchange. See the [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md)
+and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
 ### Nexus
 
 Documents covering DGN geometry, MNS materials, Structure2/3, PRS3 topology,

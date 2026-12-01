@@ -25,6 +25,13 @@
 > This page is a technical reference; dated capture notes retain their
 > historical scope and do not supersede the current project-status page.
 
+> **System Card exchange (2026-12-01):** the capped cold JP status trace shows
+> `$90` recurring between `$C8`/`$D0` phases. Authentic BIOS disassembly shows
+> `$D0` reading a queued byte from `$224C,X` and writing it to `$1801`; the
+> command meaning remains unknown. Existing `run-path` instrumentation omits
+> these PCs, and the capture has no `$E11D` handoff or LBA 3674 read. See the
+> [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
 > **Native title input (2026-11-01):** Firestaff gates Theron title
 > accept/action inputs from keyboard, left mouse and mapped gamepad until the
 > input has remained held for at least 3,000 ms; the action dispatches on

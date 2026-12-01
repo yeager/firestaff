@@ -77,6 +77,7 @@ remain at the top of `docs/`.
 - [Theron input controls](theron/theron_input.md) — native keyboard mappings, visible in-dungeon mouse movement panel, and Button I/II behavior
 - [Theron real-data inventory](theron/THERON_REALDATA_INVENTORY.md) — Track 02/19 media identities, admitted source bindings, capture-provenance contract and placeholder boundaries
 - [Theron JP cold active-map capture (2026-12-01)](source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md) — authentic cold PCE Fast run exercised the exact-LBA filter but was rejected before `$E11D`; no source read or game-owned poll was observed
+- [Theron JP System Card exchange analysis (2026-12-01)](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md) — corrects the recurring `$90` status interpretation, documents the source-bound `$224C,X` to `$1801` transfer, and specifies the missing bounded trace
 - [Theron JP host-key cold handoff trace](source-lock/theron-disassembly/theron-jp-hostkey-cold-system-card-handoff-20261101.md) — authentic manual RUN/Button I reads confirmed at the BIOS poll; launch branch and wrapper acceptance still missing. The capture wrapper now preflights selected PCE Fast dependencies before launch
 - [Theron native SDL input on authentic US media](source-lock/theron-native-sdl-input-real-media-20261101.md) — three native event-loop runs on hash-verified US Track 02; tested keyboard, mouse-panel, touch and item actions plus parity limits
 - [Theron V1 parity definition matrix](../parity-evidence/theron_v1_parity_definition_matrix.md) — acceptance criteria and evidence gates; use capture readiness for current route status
@@ -235,6 +236,13 @@ source-locked `$EA4D`, `$EA50` and `$E162` accesses and callback target
 three loops. The later authentic US cold capture used this filter but remained
 rejected at trace caps and live `$45C3` source verification, so native support
 status is unchanged. See [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
+The December 1 JP cold trace shows `$90` recurring between `$C8`/`$D0` phases.
+The source-locked BIOS listing shows `$D0` reading `$224C,X` and writing that
+byte to `$1801`; command semantics remain unknown. The `run-path` filter omits
+these exchange instructions, so capture tooling needs a separate
+source-verified `boot-exchange` mode. See the
+[System Card exchange analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 The 2026-11-01 ISO projection receipt also binds the same eight creature-pointer
 and five regular-spawn zone records from the authenticated US and JP full ISO

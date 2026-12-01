@@ -1,6 +1,6 @@
 # Native platform and startup verification
 
-**Last full review: 2026-09-18; Theron row refreshed 2026-11-01.** This page records what the native Firestaff runtime
+**Last full review: 2026-09-18; Theron row refreshed 2026-12-01.** This page records what the native Firestaff runtime
 has actually admitted from authentic player-supplied media. It is deliberately
 not a compatibility wish-list: a parser, a disassembly reference, or an
 emulator capture does not by itself prove a public start route.
@@ -98,6 +98,14 @@ authentic Akutuba arrays into `HuC.SysCardRAM` and confirms saved MPR3 selects
 physical page `$74` in the `$6000–$7fff` window. All four arrays are resident
 together, so the active map and live tile consumer remain unbound. See the
 [state-map report](../source-lock/theron-us-authentic-standard-pce-state-map-binding-20261101.md).
+
+**Theron JP cold System Card update (2026-12-01):** the capped status trace
+shows `$90` recurring between `$C8`/`$D0`; BIOS source shows the `$D0` path
+copying queued `$224C,X` data to `$1801`. The command's meaning remains
+unknown, and the existing `run-path` filter omits that exchange. The run
+stopped before `$E11D` and produced no LBA 3674 read or CD-to-RAM receipt. See
+the [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
+and [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 
 ## Reproduction and evidence
 

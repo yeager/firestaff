@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — document System Card status recurrence and exchange boundary
+
+- Corrected current Theron summaries to state that `$90` recurs between
+  `$C8`/`$D0` phases in the capped cold trace. Source-locked the `$D0` queued
+  byte transfer from `$224C,X` to `$1801` without assigning command meaning.
+- Documented that existing `run-path` instrumentation omits the exchange and
+  specified a separate source-verified `boot-exchange` trace as the next tool
+step. Linked the analysis from the README, TODO, readiness, project/platform
+status, documentation index, Theron wiki pages, native-platform and parity
+evidence wiki, and parity matrix.
+- Documentation-only update. `git diff --check`, local Markdown-link
+  validation, and Gitleaks over all 13 updated documents passed. No build or
+  runtime capture was performed.
+
 ## 2026-12-01 — document the latest authentic JP cold capture
 
 - Recorded the rejected cold Mednafen run, authentic media identities, exact-LBA

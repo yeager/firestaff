@@ -4,6 +4,12 @@
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 
+**Theron reference update (2026-12-01):** the capped JP System Card trace has
+recurring `$90` phases between `$C8`/`$D0`. Authentic BIOS disassembly shows
+the `$D0` queued-byte transfer from `$224C,X` to `$1801`; command meaning
+remains unknown, and the existing `run-path` filter omits that exchange. See
+the [analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
 This is the short, user-facing status summary for the whole project. Detailed
 source audits and capture receipts remain in the linked game documentation.
 
