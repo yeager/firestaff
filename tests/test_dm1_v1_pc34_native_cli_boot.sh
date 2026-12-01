@@ -658,6 +658,25 @@ if ! grep -Fq \
     exit 1
 fi
 echo "PASS: PC34 selector Resume hitbox selects the existing DM1 Quick Resume launch intent"
+enter_click_status=0
+enter_click_output="$(FIRESTAFF_AUTOTEST_SELECTOR_INPUT=click:enter \
+   HOME="$missing_swsh_home" XDG_CONFIG_HOME="$missing_swsh_home" \
+   APPDATA="$missing_swsh_home" FIRESTAFF_CONFIG_PATH="$missing_swsh_home/config.toml" \
+   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
+   --game dm1 --platform pc --data-dir "$archive" \
+   --debug --duration 12000 2>&1)" || enter_click_status=$?
+if ! grep -Fq \
+       'startup-source-input game=dm1 platform=pc34 phase=selector command=enter' \
+       <<<"$enter_click_output" ||
+   ! grep -Fq \
+       'startup-source-complete game=dm1 platform=pc34 phase=selector' \
+       <<<"$enter_click_output" ||
+   ! grep -Fq 'launch phase=runtime-entered game=dm1' <<<"$enter_click_output"; then
+    printf '%s\n' "$enter_click_output" >&2
+    echo "FAIL: PC34 selector Enter hitbox did not open the entrance and reach runtime (exit $enter_click_status)" >&2
+    exit 1
+fi
+echo "PASS: PC34 selector Enter hitbox opens the authentic entrance and reaches DM1 runtime"
 
 # Real PC34 saves are operator-staged outside the repository. When available,
 # verify both the direct CLI `--save` contract and the selector's Resume input

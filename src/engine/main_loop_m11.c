@@ -8070,6 +8070,14 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
                 freshReturn, sizeof(freshReturn) - 1u);
         } else if (getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT") &&
                    strcmp(getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT"),
+                          "click:enter") == 0) {
+            /* ReDMCSB SELECTOR.C:959 places Enter at source (243,46) with a
+             * 14x13 hitbox. Its center maps to window (723,140) at 960x540. */
+            static const char enterClick[] = "click:723:140";
+            (void)m11_push_script_event_token(
+                enterClick, sizeof(enterClick) - 1u);
+        } else if (getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT") &&
+                   strcmp(getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT"),
                           "key:r") == 0) {
             static const char freshResume[] = "key:r";
             (void)m11_push_script_event_token(

@@ -803,10 +803,10 @@ symlinks. The picker test verified that source archive hashes stayed unchanged.
 - `test_dm1_v1_pc34_native_cli_boot.sh` passed against the authentic PC-34
   archive. Direct CLI, no-platform CLI, and M12 reached the loaded runtime;
   the test covered the 53-frame title, 32 selector-door steps at 70 Hz, the
-  fresh-input selector, Resume/Credits/Quit routes, HoC choice, and the native
-  input matrix. Its debug checks also verified FPS/CPU reporting and explicit
-  GPU-availability reporting. These startup results do not prove full dungeon
-  viewport or gameplay parity.
+  fresh-input selector, Enter keyboard and mouse hitboxes, Resume/Credits/Quit
+  routes, HoC choice, and the native input matrix. Its debug checks also
+  verified FPS/CPU reporting and explicit GPU-availability reporting. These
+  startup results do not prove full dungeon viewport or gameplay parity.
 - `test_dm1_v1_fmtowns_archive_cli_boot.sh` passed against authentic English
   and Japanese FM Towns media. The M12 route reached the first runtime; title
   palette, 60 Hz timing, source-owned entrance cadence, and TMENU/EDM and
