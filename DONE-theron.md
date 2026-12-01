@@ -1,5 +1,16 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — reconcile exact-LBA filter status across Theron documentation
+
+- Corrected current TODO, capture-readiness, platform-status, parity-inventory,
+  and wiki text that still said the LBA 3674 filter was missing. The current
+  docs now state that CD data-port and FIFO-origin RAM rows are filtered before
+  their quotas, while the accepted authentic source-to-consumer capture remains
+  open. Historical capture reports retain their original per-run results.
+- Checked the updated Markdown with `git diff --check` and scanned each changed
+  document with Gitleaks; no whitespace errors or secret findings were found.
+  No build or runtime capture was performed.
+
 ## 2026-11-01 — reconcile current Akutuba capture-tool readiness docs
 
 - Updated the Theron capture TODO and maintained readiness summary to record
