@@ -18,15 +18,15 @@
 > [preservation status](../PRESERVATION_STATUS_2026-08-11.md) and the
 > [documentation index](../DOCUMENTATION_INDEX.md) for the canonical matrix.
 
-**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap trace also reached its cap. No `$E209` or `$E11D` was observed, and the wrapper rejected the run at its launch gate before checking scripted-input consumption. This establishes only a longer source-matched bootstrap prefix. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+**Latest JP System Card decision result (2026-12-01):** the schema-v3 decision trace completed uncapped at 3,893 rows across 16 PCs. The separate v6 bootstrap-follow trace reached its 8,192-row cap in BIOS at `$FCC2` after `$4046`, with 2,081 windows in `$4000-$40E3` source-matched to authentic JP Track 02. A return-follow capture source-mapped `$EC05 → $2CCA → $2CD1 → $4000` and joined the target to a same-run bootstrap receipt. `$E209` and `$E11D` remain unobserved, and the return-follow package failed the frame-2,880 guest-input gate. This is bounded reference evidence, not a verified handoff or gameplay. See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
-> The latest JP v6 capture passed the System Card decision sidecar at 3,955
-> rows, clearing the cap seen in an earlier run. The complete capture package
-> remains rejected: `$E209` and `$E11D` were absent, and the wrapper stopped
-> before guest-input verification. Lazy N/Z flags mean the logged P field
-> does not determine the BNE outcomes at `$E1C4/$E1EA`; capture their computed
-> successors. The cold game handoff and full gameplay
-> remain unverified. See the [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
+> The v3 decision trace completed uncapped at 3,893 rows; the v6 capture's
+> separate decision sidecar had 3,955 rows. The return-follow capture joined
+> `$EC05 → $2CCA → $2CD1 → $4000`, but `$E209`, `$E11D`, and the frame-2,880
+> guest input read remain absent. Lazy N/Z flags mean P does not establish
+> BNE outcomes at `$E1C4/$E1EA`; capture computed successors. The cold handoff
+> and gameplay remain unverified. See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md),
+> [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
 > and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 Firestaff reimplements five classic Dungeon Master game engines with

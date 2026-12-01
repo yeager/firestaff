@@ -118,9 +118,10 @@ the [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map
 and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 The earlier schema-v2 System Card decision capture hit its 8,192-row cap and
-observed `$E206` once, with no `$E209` or `$E11D`. A later v6 authentic capture
-passed the same decision sidecar uncapped at 3,955 rows, but still lacked
-`$E209`/`$E11D`; the wrapper rejected it before guest-input verification.
+observed `$E206` once, with no `$E209` or `$E11D`. A later schema-v3 trace
+completed uncapped at 3,893 rows across 16 PCs. The separate v6 capture had
+3,955 decision rows but still lacked `$E209`/`$E11D`; a return-follow package
+failed the frame-2,880 guest-input gate.
 The logged P field cannot resolve the lazy N/Z outcomes at `$E1C4/$E1EA`; the
 next trace must capture computed successors. The cap report below is historical;
 the current gate is a narrower source-bound follow-up and complete guest-input
@@ -133,7 +134,7 @@ and the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstra
 The System Card decision trace includes source-byte checks for the
 `$E166/$E168/$E16B` branch, `$E174` return, and service checks through `$E209`.
 The earlier schema-v2 capture hit the 8,192-row cap after `$E206`; the later
-v6 run passed the decision sidecar at 3,955 rows without truncation. It still
+v6 run passed a separate decision sidecar at 3,955 rows without truncation. It still
 observed no `$E209` or `$E11D`, and did not pass guest-input verification. See
 the [historical rejection report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md)
 and [decision trace analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).

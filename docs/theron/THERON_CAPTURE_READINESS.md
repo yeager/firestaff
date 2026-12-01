@@ -1,6 +1,6 @@
 # Theron Capture Readiness
 
-**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing the `$4046` BIOS call. Its 2,081 instruction windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes under the recorded MPR2 mapping; the bounded trace and source verifiers passed three loops. The 65,536-row bootstrap trace also reached its cap. Neither `$E209` nor `$E11D` was observed, and the full wrapper rejected the run at the launch gate before checking scripted-input consumption. This supports a source-matched bootstrap prefix only. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+**Latest JP reference boundary (2026-12-01):** the schema-v3 System Card decision trace completed uncapped at 3,893 rows across 16 PCs. Separately, the v6 bootstrap-follow trace reached its 8,192-row cap at BIOS `$FCC2` after `$4046`, with 2,081 fetched windows in `$4000-$40E3` matched to authentic JP Track 02 under MPR2. The v2 return-follow capture source-mapped `$EC05 → $2CCA → $2CD1 → $4000` and joined `$4000` to a same-run bootstrap receipt. `$E209` and `$E11D` were still absent; the package also failed the frame-2,880 guest-input gate. Lazy N/Z flags prevent the logged P field from resolving BNE outcomes at `$E1C4/$E1EA`. These reference results do not prove the BIOS handoff or gameplay. See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
 **Next cold capture:** the standard wrapper now exposes the existing bounded `$E206 → $EC05` System Card return-follow hook through `THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=1`. Select `THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast`; the route rejects state autoload and non-JP/non-raw Track 02 media before launch. The verifier joins instruction/source mappings to the authentic JP BIN, System Card image, and same-run bootstrap-follow target. The retained authentic v2 sidecar was re-verified against those inputs in three TRV2 loops: 45 source-mapped rows joined `$EC05 → $2CCA → $2CD1 → $4000` and the bootstrap target; it reached neither `$E209` nor `$E11D`. This is instrumentation integration only. The next accepted evidence still requires the `$E209`/`$E11D` handoff and complete scripted controller-read consumption; a trace that ends earlier must not be reported as launch or gameplay. See the [Theron TODO](../../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace).
 
@@ -65,9 +65,10 @@ The decision trace/source verifier covers `$E166/$E168/$E16B/$E16D/$E172`,
 three loops. An earlier authentic capture hit the 8,192-row decision cap and
 observed `$E206` once but no `$E209` or `$E11D`; see its
 [historical rejection report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md).
-The later v6 capture passed the decision sidecar at 3,955 rows, clearing that
-cap, but the full package was rejected because `$E209` and `$E11D` were absent.
-The wrapper stopped before checking guest-input consumption. With lazy N/Z
+The schema-v3 decision trace later completed uncapped at 3,893 rows. The separate
+v6 capture had 3,955 decision rows, but the full package was rejected because
+`$E209` and `$E11D` were absent. The wrapper stopped before checking guest-input
+consumption. With lazy N/Z
 flags, the logged P field cannot prove the `$E1C4/$E1EA` BNE outcomes; capture
 the computed successors at the opcode handlers before inferring those
 branches. The active gate is a narrower source-bound trace toward

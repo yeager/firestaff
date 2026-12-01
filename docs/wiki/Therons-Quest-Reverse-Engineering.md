@@ -15,16 +15,17 @@ A separate cold JP PCE Fast visual run reached the first-person dungeon HUD afte
 
 **System Card exchange correction (2026-12-01):** the capped status trace has recurring `$90` phases separated by `$C8`/`$D0`, not a continuous `$90` stall. The authentic BIOS listing shows `$D0` reading through `$224C,X` and writing that byte to `$1801`. A cold authentic capture passed the source-verified `boot-exchange` checks with 122 paired accesses after the trace hook was corrected to use instruction-local X. RUN reached BIOS poll `$E4C5`, then execution entered `$E176`/`$CC17` status polling without `$E11D`, CD IRQ, or game-owned polling. Command meaning and game handoff remain unestablished. See the [source-locked exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
-**System Card decision boundary (2026-12-01):** schema v2 added source-bound
-instruction checks through `$E209`; its first cold run hit the 8,192-row cap.
-The later v6 capture passed the decision sidecar at 3,955 rows but still did
-not observe `$E209` or `$E11D`, and the wrapper stopped before guest-input
-verification. Lazy N/Z flags mean the logged P field does not prove the BNE
-outcomes at `$E1C4/$E1EA`; capture their computed successors. The
-`$1801=$04` response and handoff remain unresolved. See the [historical
-rejection report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
-[v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md),
-[decision trace analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
+**System Card decision boundary (2026-12-01):** schema v3 completed without
+truncation at 3,893 rows across 16 PCs. A separate v6 bootstrap-follow run
+recorded 3,955 decision rows and 2,081 source-matched target windows through
+`$40E3`; the later v2 return-follow capture joined `$EC05 → $2CCA → $2CD1 →
+$4000` to a same-run bootstrap receipt. None observed `$E209` or `$E11D`, and
+the return-follow package failed the frame-2,880 guest-input gate. Lazy N/Z
+flags mean logged P does not prove BNE outcomes at `$E1C4/$E1EA`; capture
+computed successors. The `$1801=$04` response and handoff remain unresolved.
+See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md),
+[v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md),
+[exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 **Earlier JP input-replay result (2026-12-01):** the v4 authentic cold replay scheduled 22 events using a clean upstream Mednafen 1.32.1 PCE Fast build. Its bounded checks passed, but the launch verifier found no `$E11D`; the guest-input verifier found no controller-port read exposing the frame-2,880 mask before the next event. Later `$44C1/$44D2` reads expose mask `0001` but do not fill that missing read or establish a downstream consumer. The separate v6 capture also lacks `$E11D` and stopped before the input-consumption gate. See the [v4 replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md) and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
@@ -48,15 +49,15 @@ the [branch-boundary report](../source-lock/theron-disassembly/theron-jp-d515-al
 bounded original startup transport. It is media evidence, not proof of
 Firestaff's semantic runtime.
 
-**Current native and reference boundary (reviewed 2026-11-01):** authentic Japanese
-Track 02 reaches a loaded dungeon through Firestaff's native C/SDL fresh-start
-route. Authentic US Track 02 plus a matching Ak-Tu-Ba-complete BRAM reaches
-dungeon 2 through Continue, with bounded native movement and item
-transactions. These are host/runtime and real-data receipts, not paired
-retail-parity results. The Firestaff viewport is not yet bound to an
-authenticated dynamic pose/map/VDC/VCE chain. The cold Japanese System Card
-RUN trace binds `$1800=$C8`, `$1801=$04`, `$2259=$04`, and `$E166->$E176`, but
-does not observe a confirmed game-owned handoff. A separate US save-state
+**Current native and reference boundary (reviewed 2026-12-01):** authentic JP
+Track 02 reaches a loaded dungeon through Firestaff native fresh start. Authentic
+US Track 02 plus matching Ak-Tu-Ba-complete BRAM reaches dungeon 2 through native
+Continue, with bounded movement and item transactions. These verify bounded
+native routes, not paired retail parity or complete gameplay. Dynamic viewport
+source, later progression, combat, audio and full save parity remain open. Direct
+launch bypasses Firestaff's Run menu and System Card. The JP emulator reference
+return-follow maps `$EC05 → $2CCA → $2CD1 → $4000`, but does not verify `$E209`,
+BIOS `$E11D`, or the frame-2,880 guest input read. A separate US save-state
 mouse replay proves guest reads and candidate command consumption only; it
 has no runtime CD provenance and establishes no semantic action or movement.
 Three same-state PCE Fast UP runs and neutral controls also show a repeatable

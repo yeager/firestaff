@@ -66,10 +66,10 @@ See the
 
 ## 2026-12-01 — follow the System Card service return after `$E206`
 
-The original decision-sidecar cap was resolved, and the bounded return trace
-now joins `$EC05 → $2CCA → $2CD1 → $4000`. Remaining work is the continuation
-through `$E209` and BIOS `$E11D`, plus the missing frame-2,880 guest input
-read. Keep the `$E11D` and guest-read acceptance gates. See the
+The separate v2 return-follow trace joins `$EC05 → $2CCA → $2CD1 → $4000`;
+the v3 decision schema also completed without truncation. Remaining work is
+the continuation through `$E209` and BIOS `$E11D`, plus the missing frame-2,880
+guest input read. Keep both acceptance gates. See the
 [v3 capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
 
 ## Authenticate a gameplay sound event before wiring the audio backend
