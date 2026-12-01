@@ -1342,6 +1342,8 @@ static void check_scan_progress_uses_display_names(void) {
         {"matching required files", "MATCHING REQUIRED FILES"},
         {"preparing runtime media", "SCANNING GAME DATA"},
         {"refreshing media metadata", "REFRESHING MEDIA METADATA"},
+        {"complete", "SCAN COMPLETE"},
+        {"cancelled", "DATA SCAN CANCELLED"},
         {"ZIP directory incomplete", "SCANNING GAME DATA"},
         {"ZIP inventory incomplete", "SCANNING GAME DATA"},
     };
@@ -1389,6 +1391,9 @@ static void check_scan_progress_uses_display_names(void) {
     CHECK(strcmp(M12_StartupMenu_ScanTaskDisplayForLocale(
                      1, "reusing verified FM Towns media receipt"),
                  "MATCHAR SPELVERSIONER") == 0);
+    CHECK(strcmp(M12_StartupMenu_ScanTaskDisplayForLocale(
+                     1, "complete"),
+                 "SKANNING KLAR") == 0);
 
     for (taskIndex = 0U;
          taskIndex < sizeof(scanTasks) / sizeof(scanTasks[0]); ++taskIndex) {
