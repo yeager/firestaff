@@ -9,6 +9,7 @@
 #include "config_m12.h"
 #include "fs_portable_compat.h"
 #include "firestaff_l10n.h"
+#include "firestaff_zip_extract.h"
 #include "m11_game_view.h"
 #include "menu_startup_m12.h"
 #include <SDL3/SDL.h>
@@ -70,6 +71,59 @@ static int write_original_bytes(const char* path, const unsigned char* bytes, si
     ok=fwrite(bytes,1,size,file)==size;
     if(fclose(file)) ok=0;
     return ok;
+}
+static int read_original_atari_stx(const char* graphicsPath,
+                                   unsigned char** outImage,
+                                   size_t* outImageSize) {
+    char diskPath[ASSET_PATH_MAX];
+    char innerArchivePath[ASSET_PATH_MAX];
+    const char* graphicsSeparator;
+    const char* firstSeparator;
+    const char* diskSeparator;
+    uint8_t* innerArchive=NULL;
+    size_t innerArchiveSize=0U;
+    size_t diskPathSize;
+    int result=0;
+    if (!graphicsPath || !outImage || !outImageSize) return 0;
+    *outImage=NULL;
+    *outImageSize=0U;
+    graphicsSeparator=strstr(graphicsPath,"::");
+    while (graphicsSeparator) {
+        const char* next=strstr(graphicsSeparator+2,"::");
+        if (!next) break;
+        graphicsSeparator=next;
+    }
+    if (!graphicsSeparator) return 0;
+    diskPathSize=(size_t)(graphicsSeparator-graphicsPath);
+    if (!diskPathSize || diskPathSize>=sizeof(diskPath)) return 0;
+    memcpy(diskPath,graphicsPath,diskPathSize);
+    diskPath[diskPathSize]='\0';
+    firstSeparator=strstr(diskPath,"::");
+    diskSeparator=firstSeparator ? strstr(firstSeparator+2,"::") : NULL;
+    if (!diskSeparator)
+        return asset_read_path_alloc(diskPath,outImage,outImageSize);
+
+    /* Some preserved Atari media has two authentic ZIP layers before the
+     * STX image. The production virtual reader can consume GRAPHICS.DAT
+     * directly from this chain, but does not expose the intermediate STX as
+     * a standalone file. Read only the original nested ZIP member into RAM,
+     * then extract the exact STX member named by the production locator. */
+    if ((size_t)(diskSeparator-diskPath)>=sizeof(innerArchivePath)) return 0;
+    memcpy(innerArchivePath,diskPath,(size_t)(diskSeparator-diskPath));
+    innerArchivePath[diskSeparator-diskPath]='\0';
+    if (!asset_read_path_alloc(innerArchivePath,&innerArchive,&innerArchiveSize))
+        goto cleanup_stx;
+    result=firestaff_zip_extract_memory_by_suffix(
+        innerArchive,innerArchiveSize,diskSeparator+2,outImage,outImageSize)==0 &&
+        *outImage && *outImageSize>0U;
+cleanup_stx:
+    free(innerArchive);
+    if (!result) {
+        free(*outImage);
+        *outImage=NULL;
+        *outImageSize=0U;
+    }
+    return result;
 }
 static int check_loose_selected_media(const char* root, const char* original,
     const unsigned char* multilingual, size_t multilingualSize,
@@ -362,7 +416,8 @@ static int check_atari_mixed_extension_selection(const char* root, const char* o
     size_t imageSize=0U;
     char dir[FSP_PATH_MAX]={0}, duplicate[FSP_PATH_MAX]={0};
     char selectedUpper[FSP_PATH_MAX]={0}, selectedMixed[FSP_PATH_MAX]={0};
-    char member[ASSET_PATH_MAX], expectedGraphics[ASSET_PATH_MAX], expectedDungeon[ASSET_PATH_MAX];
+    char member[ASSET_PATH_MAX], graphicsSource[ASSET_PATH_MAX];
+    char expectedGraphics[ASSET_PATH_MAX], expectedDungeon[ASSET_PATH_MAX];
     char imageMd5[33];
     char* last=NULL;
     char* cursor;
@@ -378,15 +433,18 @@ static int check_atari_mixed_extension_selection(const char* root, const char* o
         "locate authentic ST12 graphics within original disk");
     for (cursor=member; (cursor=strstr(cursor,"::"))!=NULL; cursor+=2) last=cursor;
     REQUIRE(last && strstr(member,".stx::"),"original graphics locator identifies its native STX image");
+    REQUIRE(snprintf(graphicsSource,sizeof(graphicsSource),"%s",member)<
+        (int)sizeof(graphicsSource),"preserve complete authentic graphics locator");
     *last='\0';
-    REQUIRE(asset_read_path_alloc(member,&image,&imageSize) && imageSize>0U &&
-        asset_file_md5_hex(member,imageMd5),"read unchanged original STX image into bounded memory");
+    REQUIRE(read_original_atari_stx(graphicsSource,&image,&imageSize) && imageSize>0U,
+        "read unchanged original STX image through its nested ZIP owner");
     REQUIRE(FSP_JoinPath(dir,sizeof(dir),root,"atari-mixed-extension") && FSP_CreateDirectory(dir) &&
         FSP_JoinPath(duplicate,sizeof(duplicate),dir,"000-duplicate.stx") &&
         FSP_JoinPath(selectedUpper,sizeof(selectedUpper),dir,"Z-selected.STX") &&
         FSP_JoinPath(selectedMixed,sizeof(selectedMixed),dir,"Z-selected.StX") &&
         write_original_bytes(duplicate,image,imageSize) && write_original_bytes(selectedUpper,image,imageSize) &&
-        asset_file_matches_md5(duplicate,imageMd5) && asset_file_matches_md5(selectedUpper,imageMd5),
+        asset_file_md5_hex(selectedUpper,imageMd5) &&
+        asset_file_matches_md5(duplicate,imageMd5),
         "stage two byte-identical original STX copies with earlier sibling ordering");
     status=SDL_calloc(1,sizeof(*status));
     REQUIRE(status,"allocate isolated direct STX inventory");
