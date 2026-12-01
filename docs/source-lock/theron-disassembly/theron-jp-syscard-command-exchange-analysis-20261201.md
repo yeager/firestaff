@@ -23,15 +23,17 @@ shows the following control flow:
 
 - `$E95E` reads status from `$1800`, masks the value, and branches to `$E97A`
   when the masked byte is `$D0`.
-- At `$E97A`, the BIOS loads `$224C,X`, increments X, and writes that byte to
-  `$1801` at `$E97E`, then calls `$EA27` and returns to `$E95E`.
+- At `$E97A`, the BIOS performs an indexed read from `$224C,X`, increments X,
+  and writes the byte to `$1801` at `$E97E`, then calls `$EA27` and returns to
+  `$E95E`.
 - Other values are masked with `$B8`; `$98`, `$88`, and `$80` branch to
   `$E98A`, while other values loop back to `$E95E`. Thus `$C8` masks to `$88`
   and follows the `$E98A` path.
 
-This establishes a queued-byte-to-I/O write in the BIOS listing. It does not
-identify the higher-level purpose of the byte or the CD device's full exchange
-semantics. The separate boot sequence at `$E900` waits for `$22A4`, writes
+This establishes an indexed RAM read followed by an I/O write in the BIOS
+listing. It does not show whether the loop serves a request, whether `$EA27`
+leaves X unchanged, the byte's higher-level purpose, or the CD device's full
+exchange semantics. The separate boot sequence at `$E900` waits for `$22A4`, writes
 `$81` to `$1801`, checks `$1800`, writes `$FF`, then proceeds into status
 polling; see the authentic listing in
 [`theron-system-card3-ec05-e209-20261031.asm`](theron-system-card3-ec05-e209-20261031.asm).
@@ -41,15 +43,15 @@ polling; see the authentic listing in
 The current System Card I/O/RAM `run-path` filter admits only `$EA4D`,
 `$EA50`, and `$E162` (plus its callback target `$2259`). It is intentionally
 not a command-exchange trace. The December 1 capture retained only 22 I/O/RAM
-rows, so it cannot show the boot writes at `$E90A`/`$E92A`, the queued-byte
-read at `$E97A`, or its `$E97E` write to `$1801`.
+rows, so it cannot show the boot writes at `$E90A`/`$E92A`, the indexed read
+at `$E97A`, or its `$E97E` write to `$1801`.
 
 Add a separate `boot-exchange` trace mode while preserving the existing
 `run-path` contract. It should retain the source-verified BIOS PCs for boot
-setup, status reads, queue-byte reads, and I/O writes, along with relevant
-registers and RAM values. Join the queue read and `$1801` write using the
-shared `event_sequence`, and keep the existing trace cap/truncation checks.
-Do not infer command semantics from byte values alone. An authentic capture
+setup, status reads, indexed reads, and I/O writes, along with X-register and
+RAM values needed to relate the `$E97A`/`$E97E` instructions. Preserve their
+ordering with the shared `event_sequence`; do not assume the byte is a request
+or infer command semantics from its value. An authentic capture
 must still demonstrate `$E11D` and a game-owned poll before it can support
 gameplay or active-map claims.
 

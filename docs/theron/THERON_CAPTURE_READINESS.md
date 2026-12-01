@@ -50,12 +50,13 @@ that attempt only; it does not make the rejected run accepted gameplay
 evidence. The next capture must preserve a complete cold handoff and game-owned
 poll before attempting the active-map join. The capped status trace shows
 `$90` recurring between `$C8`/`$D0` phases; it was not one continuous `$90`
-stall. Authentic BIOS disassembly shows the `$D0` path reading a queued byte
-from `$224C,X` and writing it to `$1801`, without establishing command
-semantics. The existing `run-path` I/O/RAM filter omits those exchange PCs.
-Implement a separate source-verified `boot-exchange` mode and preserve the
-current filter contract; join queued-byte reads and I/O writes by shared event
-sequence. See the
+stall. Authentic BIOS disassembly shows the `$D0` path reading a byte from
+`$224C,X` and writing it to `$1801`, without establishing the loop's role or
+the byte's meaning. The existing `run-path` I/O/RAM filter omits those exchange
+PCs. Implement a separate source-verified `boot-exchange` mode and preserve the
+current filter contract; record the X register with the indexed read and I/O
+write so the ordered events can be related without assuming request semantics.
+See the
 [System Card exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 Everything below this maintained summary is a dated capture and tooling
