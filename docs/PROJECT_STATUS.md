@@ -44,11 +44,11 @@ and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 **Theron JP save-state attempt (2026-12-01):** an isolated authentic-media
 PCE Fast run created an autosave, but its screenshots remain on the opening
 landscape/story sequence and the source-locked state inspector rejects its
-preview dimensions. It is not a dungeon state and does not provide gameplay or
-rank-trace evidence. A separate earlier r5 screenshot appears to show the
-first-person dungeon HUD, but has no capture receipt tying it to authentic
-media, its emulator session, or the autosave. Reproduce it with a retained
-receipt and an inspector-accepted state before a state-only trace.
+preview dimensions. A separate cold authentic-media PCE Fast run now reached
+the first-person dungeon HUD after twenty Button I taps. Its input trace hit
+the 1,048,576-read cap at frame 2752, its rank trace has no candidate rows,
+and no state was saved, so neither capture supplies an accepted state for
+rank analysis. See the [visual checkpoint report](source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md).
 
 This is the short, user-facing status summary for the whole project. Detailed
 source audits and capture receipts remain in the linked game documentation.

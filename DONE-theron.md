@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — reach the JP dungeon HUD in a reference run
+
+- An isolated Mednafen 1.32.1 PCE Fast run used authentic JP CUE/Track 02 and
+  System Card media, then applied the opening Run/Button I holds and twenty
+  Button I taps. A same-run 1280×800 screenshot shows the first-person dungeon
+  HUD.
+- The input sidecar reached its 1,048,576-read cap at frame 2752; its final
+  guest-read sequence is incomplete. The skill-rank sidecar contains only its
+  header, and this run produced no save state. It is a visual reference
+  checkpoint, not a rank capture or Firestaff runtime evidence.
+- Retained hashes and the next capture gate are in the [visual checkpoint
+  report](docs/source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md).
+
 ## 2026-12-01 — reject the JP opening-sequence autosave as gameplay evidence
 
 - An isolated PCE Fast run using authentic JP media wrote a 96,471-byte

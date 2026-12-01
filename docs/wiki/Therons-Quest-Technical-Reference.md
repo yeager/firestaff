@@ -131,9 +131,11 @@
 > `$44C1` and the shared event order through `$D334` read, `$D349` write, and
 > `$D334` reread of `$2912`, absent in three neutral controls. The order does
 > not prove causality; the byte's meaning and game effect remain unidentified.
-> A cold JP emulator capture also reached a
-> first-person dungeon view, but lacks a game-owned input/loader join and a
-> matched Firestaff frame. The native Firestaff snapshot is nonblack but has no
+> A separate cold JP PCE Fast run reached a first-person dungeon view after
+> twenty Button I taps, but its input trace capped at frame 2752 and it has no
+> accepted save state, rank window, game-owned loader join, or matched Firestaff
+> frame. See the [visual checkpoint report](../source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md).
+> The native Firestaff snapshot is nonblack but has no
 > paired retail frame. Capture tools are research instruments only and are
 > never a Firestaff runtime dependency. See the
 > [current platform status](../PLATFORM_STATUS.md#therons-quest),

@@ -407,6 +407,8 @@ queue acceptance, not audible hardware or retail sound parity.
 
 **Theron progression update (latest):** the authentic US BRAM Continue route preserves verified vitals, attributes and skill-experience pairs through the Track 02 stage roster rebuild; the real-media regression passed three TRV2 loops. Authentic US/JP Track 02 disassembly identifies static skill-rank candidates; an opt-in bounded PCE Fast instruction/MPR trace targets both entries and the isolated TRV2 PCE Fast rebuild compiles and links. Two new authentic US cold captures delivered RUN and Button I to BIOS polls but did not reach `$E11D`, game-owned polling, or a rank window; a scripted input replay also failed the guest-read check for its Button I event. No runtime helper, bank or rank consumer is joined, so native class-level derivation remains open. See [capture readiness](theron/THERON_CAPTURE_READINESS.md), the [static candidate report](source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), and the [trace-tool contract](source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md).
 
+**Theron JP visual checkpoint (2026-12-01):** a separate authentic-media PCE Fast run reached the first-person dungeon HUD after twenty Button I taps. Its input trace capped at frame 2752, the rank trace contains no candidate window, and no state was saved; this is reference-screen evidence only. See the [visual checkpoint report](source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md).
+
 **Native source-receipt update (2026-11-01):** the native `--debug` spawn
 receipt was verified in three JP and three US gameplay-startup loops using
 authentic raw Track 02 BINs, then in three more loops per region using the

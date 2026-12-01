@@ -2,14 +2,15 @@
 
 ## 2026-12-01 — obtain an inspector-accepted JP in-dungeon state
 
-The latest isolated authentic JP PCE Fast attempt only reached the opening
-landscape/story sequence. Its autosave fails the source-locked inspector's
-preview-dimension check, so do not feed it into the state-only rank trace.
-A separate earlier r5 screenshot appears to show the first-person dungeon HUD,
-but it has no capture receipt tying it to authentic media, the emulator
-session, or the r7 autosave. Reproduce the route with a retained screenshot
-receipt and require `inspect_theron_mednafen_pce_fast_state.py` to accept the
-same saved state before tracing or claiming state-bound gameplay evidence.
+The r7 autosave remains on the opening landscape/story sequence and fails the
+source-locked inspector's preview-dimension check; do not feed it into the
+state-only rank trace. A separate cold authentic-media PCE Fast run now reaches
+the first-person dungeon HUD after the initial Run/Button I holds and twenty
+Button I taps. Its input trace hit the 1,048,576-read cap at frame 2752, the
+rank trace contains no candidate window, and no state was saved. Reproduce the
+visual route with a bounded complete guest-read trace, same-session handoff and
+rank windows, and an inspector-accepted state before claiming state-bound
+gameplay evidence. See the [visual checkpoint report](docs/source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md).
 
 An isolated diagnostic replay on 2026-12-01 pressed Run for five seconds
 starting at frame 960. The instrumented PCE Fast module emitted the scheduled

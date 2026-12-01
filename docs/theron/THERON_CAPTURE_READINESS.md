@@ -14,11 +14,12 @@ first-person dungeon HUD. The source-locked state inspector rejects the file
 because its preview dimensions are empty or exceed the supported limit. A
 separate earlier r5 screenshot appears to show the first-person dungeon HUD,
 but it is not tied by a capture receipt to authentic media, that emulator
-session, or this save state. Neither artifact is an accepted state for rank
-tracing. Reproduce the HUD with a retained receipt and pass inspection on the
-same saved state before attempting a state-only trace. The private screenshot
-is `.codex-scratch/theron-authentic-rank-save-20261202/story-i-8-r5.png`
-(SHA-256 `1a4521c3a3f19cb93d7767fdf52dca321569c21f846a843b62cc53401927b0ee`).
+session, or this save state. A separate cold authentic-media PCE Fast run did
+reach the first-person HUD after a scripted input sequence. Its input-read
+trace hit the configured cap, its rank sidecar contains no candidate rows,
+and it produced no accepted save state. See the [visual checkpoint report](../source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md).
+The next rank capture must preserve complete guest reads and pair the HUD with
+an inspector-accepted state before state-only tracing.
 
 **Latest cold-capture audit:** two isolated authentic US cold runs sent RUN
 and Button I through the System Card, including four-second host holds. The
