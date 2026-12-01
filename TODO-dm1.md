@@ -90,6 +90,20 @@ bitmap behavior remain open.
 
 # Firestaff TODO — DM1
 
+2026-12-01 PC34 SWSH retrace timing: ReDMCSB `SWSH.C:F0022` waits on
+`VIDEODRV.C:F8153_VIDRV_07_WaitVerticalBlank`, which polls the VGA status port
+and runs at the PC34 VGA retrace cadence. Firestaff now schedules each I34E
+SWSH wait against a rational 70 Hz source clock instead of treating every
+blank as 20 ms; other shared-logo routes keep their 50 Hz PAL cadence. The
+focused state-machine and PC34 startup gates pass, and the authentic-media
+direct-launch regression reaches FIRES through TITLE and SELECTOR. The local
+SDL dummy-driver log records 30 palette VBlanks at 70 Hz. This does not prove
+physical VGA frame presentation or cross-monitor visual parity. Source audio
+also remains a separate known gap: ReDMCSB's I34E path passes the original
+9,078-byte sample to the selected PC audio driver, while Firestaff currently
+uses the Atari PSG-program emulator on its DM1 PC34 path. Do not treat PC34
+SWSH audio as source-faithful until that sample path is wired and verified.
+
 2026-12-01 IIGS startup backlog correction: the 2026-10-16 checklist below
 predates the native G20/G21 installation, graphics, dungeon, metadata, runtime,
 and launcher integration. Current code has separate native IIGS owners; the

@@ -23,6 +23,7 @@
 #include "firestaff/dm1/v1/startup_sequence_pc34_compat.h"
 #include "swsh_frontend_pc34_compat.h"
 #include "entrance_frontend_pc34_compat.h"
+#include "dm1_v1_vblank_timing.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,6 +57,11 @@ static void expect_u(const char* label, unsigned int got, unsigned int want) {
         ++g_fail;
         printf("FAIL %s: got %u want %u\n", label, got, want);
     }
+}
+
+static unsigned int source_vblank_duration_ms(unsigned int count,
+                                              unsigned int hz) {
+    return (count * 1000u + hz - 1u) / hz;
 }
 
 static void expect_truth(const char* label, int ok) {
@@ -326,23 +332,32 @@ static void check_startup_source_timing_contract(void) {
     expect_truth("startup receipt keeps all original startup surfaces",
                  media.handled && media.play_swsh && media.play_title &&
                      media.play_entrance);
-    expect_u("startup SWSH uses source VBlank cadence",
+    expect_u("startup SWSH uses PC34 VGA retrace frequency",
+             media.swsh_vblank_hz,
+             DM1_V1_VGA_VBLANK_HZ);
+    expect_u("startup SWSH audio retains its program tick cadence",
              media.swsh_vblank_ms,
              SWSH_COMPAT_RUNTIME_VBLANK_MS);
-    expect_u("startup SWSH initial hold comes from source helper",
+    expect_u("startup SWSH initial hold follows source VGA retraces",
              media.swsh_initial_logo_hold_ms,
-             SWSH_Compat_GetRuntimeInitialLogoHoldMs());
-    expect_u("startup SWSH palette wait comes from source helper",
+             source_vblank_duration_ms(
+                 SWSH_COMPAT_SOURCE_INITIAL_LOGO_HOLD_VBLANKS,
+                 DM1_V1_VGA_VBLANK_HZ));
+    expect_u("startup SWSH palette wait follows source VGA retraces",
              media.swsh_palette_wait_ms,
-             SWSH_Compat_GetRuntimeDelayMsForVblankCount(
-                 SWSH_COMPAT_SOURCE_PALETTE_WAIT_VBLANK_COUNT));
-    expect_u("startup SWSH sound wait comes from source helper",
+             source_vblank_duration_ms(
+                 SWSH_COMPAT_SOURCE_PALETTE_WAIT_VBLANK_COUNT,
+                 DM1_V1_VGA_VBLANK_HZ));
+    expect_u("startup SWSH sound wait follows source VGA retraces",
              media.swsh_sound_wait_ms,
-             SWSH_Compat_GetRuntimeDelayMsForVblankCount(
-                 SWSH_COMPAT_SOURCE_SOUND_WAIT_VBLANK_COUNT));
-    expect_u("startup SWSH final hold comes from source helper",
+             source_vblank_duration_ms(
+                 SWSH_COMPAT_SOURCE_SOUND_WAIT_VBLANK_COUNT,
+                 DM1_V1_VGA_VBLANK_HZ));
+    expect_u("startup SWSH final hold follows source VGA retraces",
              media.swsh_final_hold_ms,
-             SWSH_Compat_GetRuntimeFinalHoldMs());
+             source_vblank_duration_ms(
+                 SWSH_COMPAT_SOURCE_FINAL_HOLD_VBLANKS,
+                 DM1_V1_VGA_VBLANK_HZ));
     {
         SWSH_CompatSourceTiming swshTiming =
             SWSH_Compat_GetSourceTimingEvidence();
@@ -380,8 +395,11 @@ static void check_startup_source_timing_contract(void) {
                 expect_truth("DM1 SWSH wait command preserves PC34 VBlank delay",
                              command.wait_vblanks &&
                                  command.vblank_count == swshStep.vblankCount &&
+                                 command.vblank_hz == DM1_V1_VGA_VBLANK_HZ &&
                                  command.delay_ms ==
-                                     swshStep.vblankCount * media.swsh_vblank_ms);
+                                     source_vblank_duration_ms(
+                                         swshStep.vblankCount,
+                                         media.swsh_vblank_hz));
             }
         }
     }

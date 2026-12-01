@@ -56,6 +56,9 @@ typedef struct DM1_V1_StartupFullGraphicsMediaReceipt_PC34 {
     int play_swsh;
     int play_title;
     int play_entrance;
+    /* I34E's VGA retrace clock is distinct from the 20 ms audio-program
+     * cadence retained below for the source sound transport. */
+    unsigned int swsh_vblank_hz;
     unsigned int swsh_vblank_ms;
     unsigned int swsh_initial_logo_hold_ms;
     unsigned int swsh_palette_wait_ms;
@@ -166,6 +169,7 @@ typedef struct DM1_V1_StartupSwooshPresentationCommand_PC34 {
     unsigned int palette_color_value;
     int wait_vblanks;
     unsigned int vblank_count;
+    unsigned int vblank_hz;
     unsigned int delay_ms;
     int run_start_program;
     const char* source_evidence;

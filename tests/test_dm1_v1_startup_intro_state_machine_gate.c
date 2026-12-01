@@ -6,6 +6,7 @@
 #include "firestaff/dm1/v1/startup_sequence_pc34_compat.h"
 #include "dm1_v1_original_save_classifier.h"
 #include "dm1_v1_original_save_pc34_handoff.h"
+#include "dm1_v1_vblank_timing.h"
 #include "fs_portable_compat.h"
 
 #include <stdint.h>
@@ -535,16 +536,20 @@ static void check_title_to_menu_boundary(void) {
                  dm1_v1_startup_entrance_timing_receipt_valid_pc34(
                      &atariMedia),
              1);
-    expect_u("DM1 full graphics media receipt keeps SWSH logo hold",
+    expect_u("DM1 full graphics media receipt uses 70 Hz SWSH VGA clock",
+             media.swsh_vblank_hz,
+             DM1_V1_VGA_VBLANK_HZ);
+    expect_u("DM1 full graphics media receipt keeps source SWSH logo hold",
              media.swsh_initial_logo_hold_ms,
-             SWSH_Compat_GetRuntimeInitialLogoHoldMs());
+             (SWSH_COMPAT_SOURCE_INITIAL_LOGO_HOLD_VBLANKS * 1000u +
+              DM1_V1_VGA_VBLANK_HZ - 1u) / DM1_V1_VGA_VBLANK_HZ);
     expect_u("DM1 full graphics media receipt exposes SWSH vblank",
              media.swsh_vblank_ms,
              SWSH_COMPAT_RUNTIME_VBLANK_MS);
     expect_u("DM1 full graphics media receipt keeps SWSH palette waits",
              media.swsh_palette_wait_ms,
-             SWSH_Compat_GetRuntimeDelayMsForVblankCount(
-                 SWSH_COMPAT_SOURCE_PALETTE_WAIT_VBLANK_COUNT));
+             (SWSH_COMPAT_SOURCE_PALETTE_WAIT_VBLANK_COUNT * 1000u +
+              DM1_V1_VGA_VBLANK_HZ - 1u) / DM1_V1_VGA_VBLANK_HZ);
     expect_u("DM1 full graphics media receipt keeps TITLE PRESENTS hold",
              media.title_presents_hold_ms,
              V1_TitleFrontend_GetRuntimePresentsHoldDelayMs(&titleTiming));
