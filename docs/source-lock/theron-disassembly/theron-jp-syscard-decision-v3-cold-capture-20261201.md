@@ -14,7 +14,11 @@ No `$E209` completion, `$E11D` handoff, game-owned input consumer, or gameplay s
 
 ## Follow-up
 
-Trace the service path around `$2B26` and its return into the System Card decision flow using authentic disassembly and a narrowly scoped follow trace. Keep the independent status trace for hot poll PCs. Retain the frame-2,880 guest-read check and `$E11D` branch as acceptance gates.
+The later [return-follow capture](#return-follow-capture--2026-12-01) resolves
+the `$EC05 → $2CCA → $2CD1 → $4000` path. Remaining acceptance work is to
+trace the target/System Card continuation through `$E209` and the BIOS
+`$E11D` branch, and to obtain the missing frame-2,880 guest controller read.
+Keep both checks as capture gates.
 
 ## Targeted `$E206` service follow-up — 2026-12-01
 
@@ -28,9 +32,11 @@ The first 27 fetched bytes at `$2B26` occur exactly once in the hash-verified
 JP Track 02 raw BIN (MD5 `b7afb338ad31be1025b53f9aff12d73a`) at raw offset
 `0x80D36`. Across the service-code window `$2B26–$2CC7`, all 2,009 captured
 opcode-byte observations match the corresponding bytes at that authentic
-source offset, under the observed MPR mapping. This is an instruction/source
-join for the observed run, not a decoded meaning for the compared string or
-an explanation for why the System Card selected this route.
+source offset, under the observed MPR mapping. At the time of this capture,
+the operand bytes had not yet been recorded; the later MPR1-aware operand
+capture identifies them as the CD-ROM identification string (see
+[Operand capture](#operand-capture--2026-12-01)). The reason the System Card
+selected this route remains unknown.
 
 The source-bound verifier passed three consecutive loops. The capture still
 failed the independent launch/input gates: no `$E11D` BIOS carry branch was
@@ -96,3 +102,87 @@ trace and hash-identified raw media. The trace remains private on TRV2 at
 full capture wrapper still rejected the run: it observed neither the BIOS
 `$E11D` carry-branch handoff nor a controller-port read exposing the scripted
 frame-2,880 input before the next event. Keep both gates in place.
+
+## Authentic Track 02 return continuation
+
+A further source-bound decode continues the mapped routine after `$2CC7`.
+The 11 bytes at raw offset `0x80EDA` occur uniquely in the hash-identified
+JP Track 02 image. After `JSR $E009` returns, `$2CCA` compares A with zero:
+nonzero branches to `$2CD4` and `RTS`; zero resets SP with `LDX #$FF; TXS`
+and jumps indirectly through `$2007`. The extended listing is
+[here](theron-jp-e206-service-follow-20261201.asm).
+
+The authentic operand run's follow hook stopped at the first `$EC05` entry.
+It did not record the helper's return A, the `$2CCA` branch, `$2007`'s target,
+or the subsequent `$E209` carry result. Therefore the decoded zero-result
+branch cannot yet be called a launch path. The next trace must join `$EC05`
+return → `$2CCA` A/next PC → `$2007` target if selected → `$E209` and the
+caller branch at `$E11D`, while preserving the missing frame-2,880 guest-read
+gate.
+
+## Return-follow capture v1 — 2026-12-01
+
+A bounded follow capture joined the service return to its indirect target in
+one authentic JP run. The trace observed `$EC05` return to `$2CCA` with
+`A=$00`, then `$2CCC` fell through to `$2CCE`; `$2CCE/$2CD0` reset the stack,
+and `$2CD1 JMP ($2007)` resolved to logical `$4000`, physical `$100000`, with
+MPR2=`$80`. A separate bootstrap-follow sidecar from that same run records
+the first `$4000` dispatch at event 160214; the return-follow target receipt
+is event 160215 and agrees on logical and physical addresses. This establishes
+the observed control transfer and same-run join, not the ownership or meaning
+of the target code.
+
+The same capture's CD data-port and RAM-write receipts source the first four
+bytes at physical `$100000-$100003` from authentic CUE LBA 4669 at user offsets
+0-3 (`64 00 73 00`). The source-join verifier passed three loops for eight
+read-to-write joins across LBAs 4669-4737. The target trace sampled subsequent
+code through `$4040`, but no `$E209` or `$E11D` was observed. The complete
+capture was rejected: the launch handoff and scripted frame-2,880 guest-read
+gate both remain unmet. `$4000` execution here is therefore not a verified
+game launch or gameplay state.
+
+The source-bound return-follow verifier passed three loops on the captured
+trace and authenticated JP Track 02/System Card images. Its trace reached the
+2,048-row bound during later BIOS polling, so it is a bounded prefix. The
+follow tool was subsequently extended to stop after the indirect-target
+sample; the new schema and capture are documented below. The v1 trace remains
+in the external-disk capture workspace, not in the repository.
+
+## Return-follow capture v2 — 2026-12-01
+
+A fresh state-free authentic JP PCE Fast run used the v2 bounded return hook,
+the 22-event replay plan, authentic JP CUE/Track 02 and System Card, and a
+240-second timeout. The return-follow trace now terminates after the target
+dispatch instead of continuing into BIOS status polling. Its 45
+source-mapped instruction rows show `$EC05` returning to `$2CCA` with A=`$00`,
+then `$2CCC → $2CCE → $2CD0 → $2CD1`; `$2CD1 JMP ($2007)` resolves to logical
+`$4000`, physical `$100000`, under MPR2=`$80`. The target receipt at event
+159708 matches the bootstrap-follow's first `$4000` dispatch at event 159707.
+The hardened source verifier passed three loops, including this same-run
+target join and the observed zero-result branch.
+
+The same run's comparison trace again verified all 74 equal operand pairs
+against the unique authentic Track 02 identification string; its verifier
+passed three loops. The CD data-port trace passed five verification loops
+with 65,536 source-matched bytes and 2,048 reads at LBA 4669. The source-join
+verifier now supports an event-sequence bound; through the first `$4000`
+dispatch at event 160214, it joined each of the first four writes to physical
+`$100000-$100003` to its immediately preceding authentic CD read from LBA
+4669. Three source-join loops passed.
+
+The full wrapper run remained rejected. Its decision trace recorded 3,894
+rows, status 65,536 rows, callback-state 26,847 rows, and I/O/RAM 887,324
+rows. It scheduled all 22 scripted events and recorded
+1,054,474 input reads, but no controller-port read exposed the frame-2,880
+mask before the next event. It also observed neither `$E209` nor the BIOS
+`$E11D` launch branch. The transfer to `$4000` is source- and trace-mapped,
+but its target ownership and game behavior remain unresolved; this capture
+does not establish launch or gameplay.
+
+The return-follow trace is retained at
+`/home/trv2/.codex-scratch/firestaff-theron-return-follow-v2-20261201/capture/return-follow-v2/return-follow.trace`
+(SHA-256
+`e375364cef1e03e8fa47ecb1b2c03bcb6f178c717ffe1c2f4c5d0c2f2fa36113`). The
+same-run bootstrap-follow, operand, CD read, and RAM write sidecars remain in
+that capture directory; game media and BIOS are not checked into the
+repository.

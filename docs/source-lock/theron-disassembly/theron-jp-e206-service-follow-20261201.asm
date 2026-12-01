@@ -4,6 +4,9 @@
 ; Disassembled from the authenticated raw image using MAME unidasm:
 ;   unidasm TQJP02.bin -arch h6280 -basepc 0x2b26
 ;            -skip 0x80d36 -count 0x1a2
+;   unidasm TQJP02.bin -arch h6280 -basepc 0x2cca
+;            -skip 0x80eda -count 0x0b
+; The post-call continuation at raw offset $080EDA is unique in the same BIN.
 ; The live service-follow trace observed PCs $2B26-$2CC7 under MPR1=$F8;
 ; every observed opcode byte within that bounded PC window matched the
 ; corresponding source byte.
@@ -13,11 +16,16 @@
 ; Verifier: scripts/verify_theron_syscard_service_follow.py
 ;
 ; Entry $2B26 clears Y, loads X=$4A and compares 74 bytes from pointers
-; $3020 and $DFB6. Equal bytes advance Y and decrement X; a mismatch returns
-; at $2B3F. This identifies the loop shape only, not the compared data's
-; meaning. Downstream code tests metadata in $300D-$3018 and calls System
-; Card helpers at $E009/$E033/$E03C/$E08A. The selected live route fetched
-; $E009 = JMP $EC05, then terminated at $EC05 without a recorded $E209.
+; $3020 and $DFB6. A separate authentic operand trace identifies the bytes
+; as the PC Engine CD-ROM/Hudson-NEC identification string, uniquely present
+; at raw Track 02 offset $081360. The selected live run took all 74 equal
+; branches. Downstream code tests metadata in $300D-$3018 and calls System
+; Card helpers at $E009/$E033/$E03C/$E08A. The captured $E009 vector jumps
+; to $EC05, but the live trace ends at that entry before the return value,
+; the post-call branch, or BIOS $E209 is observed. A later bounded return-
+; follow capture observed A=$00 at $2CCA, followed the zero branch through
+; $2CD1, and resolved ($2007) to $4000 under MPR2=$80. A same-run bootstrap
+; sidecar confirms the first $4000 dispatch; see the v3 cold-capture report.
 
 002b26: c2                    cly
 002b27: a2 4a                 ldx  #$4A
@@ -199,3 +207,9 @@
 002cbd: 4c e0 df              jmp  $DFE0
 002cc0: 73 05 20 fa 20 02 00  tii  $2005 $20FA $0002
 002cc7: 20 09 e0              jsr  $E009
+002cca: c9 00                 cmp  #$00
+002ccc: d0 06                 bne  $2CD4
+002cce: a2 ff                 ldx  #$FF
+002cd0: 9a                    txs
+002cd1: 6c 07 20              jmp  ($2007)
+002cd4: 60                    rts

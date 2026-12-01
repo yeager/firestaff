@@ -423,6 +423,8 @@ python3 "$repo/scripts/instrument_mednafen_theron_syscard_service_follow.py" \
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_compare_operands.py" \
     "$build_root/source"
+python3 "$repo/scripts/instrument_mednafen_theron_syscard_return_follow.py" \
+    "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_bootstrap_follow.py" \
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" \

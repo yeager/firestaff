@@ -15,8 +15,12 @@
 - Added a static HuC6280 decode from authentic JP Track 02 bytes `$2B26-$2CC7`.
   The `$2B26` entry compares 74 bytes through `$3020` and `$DFB6`; later code
   prepares buffers and invokes System Card vectors. The decode is static and
-  the live sidecar is event-sampled; neither establishes the compared data's
-  meaning. See the [source listing](docs/source-lock/theron-disassembly/theron-jp-e206-service-follow-20261201.asm).
+  the live sidecar is event-sampled. A later operand trace identified the
+  compared bytes as the CD-ROM identification string. The extended static
+  listing shows that `$2CCA` returns on nonzero A and otherwise jumps through
+  `$2007`. The original service-follow capture ended at `$EC05`; a subsequent
+  return-follow capture source-mapped the branch and indirect target below. See
+  the [source listing](docs/source-lock/theron-disassembly/theron-jp-e206-service-follow-20261201.asm).
 - The source-bound verifier now checks that all 74 runtime comparisons take
   `$2B40`, avoid the mismatch return at `$2B3F`, and exit the loop at `$2B44`.
   Three consecutive loops passed against the captured trace and authentic raw
@@ -29,6 +33,28 @@
   offset `0x81360`; the verifier passed three loops. The earlier wrong-MPR
   attempt is invalid. The full run still lacks `$E11D` and a frame-2,880 guest
   input read, so no launch or gameplay is established.
+
+## 2026-12-01 — join the System Card return to its indirect target
+
+- Added a bounded return-follow capture and source verifier. One authentic JP
+  run observed `$EC05` return to `$2CCA` with A=`$00`, followed the zero
+  branch and `$2CD1 JMP ($2007)` to `$4000` at physical `$100000` under
+  MPR2=`$80`. A same-run bootstrap sidecar confirms the first target dispatch.
+- The schema-v2 stop-at-target run recorded 45 source-mapped rows. The hardened
+  verifier checked the zero-result PC sequence, source bytes, `$2007` pointer
+  and target physical mapping, terminal consistency, and adjacent bootstrap
+  dispatch; three loops passed. The older v1 trace's 2,048-row BIOS-poll cap
+  is no longer a limitation for this bounded return window.
+- Joined the first four bytes at `$100000` to authentic CUE LBA 4669 through
+  CD data-port read and RAM-write receipts. The source join passed three
+  loops through event 160214. The CD data-port verifier passed five loops,
+  and the operand verifier reconfirmed all 74 equal identification-string
+  bytes in three loops.
+- The run did not observe `$E209`, BIOS `$E11D`, or the scripted frame-2,880
+  guest read. The capture package remains rejected, and `$4000` target
+  ownership and gameplay meaning are unresolved. All 22 scripted events were
+  scheduled, but the frame-2,880 guest-read gate still failed. See the
+  [v2 capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
 
 ## 2026-12-01 — remove hot polls from the decision-trace budget
 

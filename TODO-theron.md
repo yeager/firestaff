@@ -9,11 +9,17 @@ metadata branches and System Card calls. The observed `$E009` vector jumps to
 `$EC05`, but no `$E209` is fetched. The authentic trace now verifies 74 equal
 comparison branches. The v2 MPR1-aware hook verified 74 equal operand pairs
 that uniquely match the PC Engine CD-ROM identification string at authentic
-JP Track 02 offset `0x81360`; the earlier MPR0 attempt is invalid. Next trace
-the state needed for the service to return through
-`$E209`, reach BIOS `$E11D`, and expose scripted frame 2,880 to a guest
-controller read. Retain both capture acceptance gates; the signature match
-alone does not prove a successful service return. A separate v4
+JP Track 02 offset `0x81360`; the earlier MPR0 attempt is invalid. One bounded
+authentic v2 run joined `$EC05` return → `$2CCA` with A=`00` → the complete
+zero-result path → `$2CD1 JMP ($2007)` → `$4000` under MPR2=`$80` in 45
+source-mapped rows; a same-run bootstrap trace confirms the target dispatch.
+The first four target bytes join to authentic CUE LBA 4669 through CD
+read/write receipts. The hardened return-follow verifier passed three loops.
+The target's owner and behavior remain unknown, and the trace did not reach
+`$E209` or `$E11D`. Next follow the target through the System Card return,
+and expose scripted frame 2,880 to a guest controller read. Retain both
+capture acceptance gates; neither the signature match nor the `$4000` transfer
+proves game launch or gameplay. A separate v4
 bootstrap-follow sidecar observed
 `$2259=$04` selecting `$E176`, then `$E179 → $CC17 → $E17C → $E1A1 → $EC05`;
 it did not reach `$E1A4`, `$E1C0`, `$E209` or `$E11D` before returning to status
@@ -23,12 +29,10 @@ See the
 
 ## 2026-12-01 — follow the System Card service return after `$E206`
 
-The schema-v3 authentic JP cold capture no longer hits the decision-sidecar
-cap: it records 3,893 rows across 16 PCs without truncation. It observes
-`$E206` once but no `$E209` or `$E11D`; the capture wrapper rejects the missing
-BIOS handoff. The frame-2,880 scripted input also lacks a matching guest read.
-Use authentic disassembly around `$2B26` to design a targeted return-path trace.
-Keep both the `$E11D` and guest-read acceptance gates. See the
+The original decision-sidecar cap was resolved, and the bounded return trace
+now joins `$EC05 → $2CCA → $2CD1 → $4000`. Remaining work is the continuation
+through `$E209` and BIOS `$E11D`, plus the missing frame-2,880 guest input
+read. Keep the `$E11D` and guest-read acceptance gates. See the
 [v3 capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
 
 ## Authenticate a gameplay sound event before wiring the audio backend
