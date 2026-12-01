@@ -8,14 +8,14 @@ import sys
 from pathlib import Path
 
 
-CAP = 2048
+CAP = 8192
 PCS = {
     "e11b", "e11d", "e12c", "e130", "e14c", "e174", "e176",
     "ec05", "ec69", "e900", "e9c5", "e209", "e20a",
 }
 HEADER = (
     "source=mednafen-pce-fast-system-card-decision-v1 "
-    "event_sequence_source=TheronTraceCDSharedEventSequence limit=2048 "
+    "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
     "logical_pcs=e11b,e11d,e12c,e130,e14c,e174,e176,ec05,ec69,e900,e9c5,e209,e20a"
 )
 FIELDS = (

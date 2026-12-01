@@ -2641,7 +2641,7 @@ if [[ "$capture_mednafen_module" == pce_fast && "$state_trace_only" != 1 ]]; the
     system_card_decision_rows=${system_card_decision_receipt#*decision rows=}
     system_card_decision_rows=${system_card_decision_rows%% *}
     if [[ ! -s "$system_card_bootstrap_follow_trace" ]] ||
-       ! grep -Fqx 'source=mednafen-pce-fast-system-card-bootstrap-follow-v4 event_sequence_source=TheronTraceCDSharedEventSequence arm_pc=e11b bootstrap_limit=8192 branch_follow_limit=4096 target_pc=4000 target_limit=128' \
+       ! grep -Fqx 'source=mednafen-pce-fast-system-card-bootstrap-follow-v5 event_sequence_source=TheronTraceCDSharedEventSequence arm_pc=e11b bootstrap_limit=65536 branch_follow_limit=4096 target_pc=4000 target_limit=128' \
            "$system_card_bootstrap_follow_trace"; then
         printf '%s\n' 'FAIL: Mednafen did not produce a valid PCE Fast System Card bootstrap-follow trace' >&2
         exit 1
@@ -2706,6 +2706,7 @@ if ! trace_files_are_line_delimited "$trace" "$cd_trace" "$adpcm_playback_trace"
 fi
 if [[ -s "$c852_runtime_window_trace" ]] && ! awk -v capture_id="$capture_id" '
     NR == 1 {
+        count = 0
         if (NF != 3 || $1 != "source=mednafen-pce-fast-theron-c852-runtime-window-v3" ||
             $2 != "event_sequence_source=TheronTraceCDSharedEventSequence" ||
             $3 != ("capture_id=" capture_id)) exit 1

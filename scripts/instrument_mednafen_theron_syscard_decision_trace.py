@@ -27,7 +27,7 @@ block = r'''  {
      system_card_decision_trace = fopen(path, "w");
      if(system_card_decision_trace)
      {
-      fputs("source=mednafen-pce-fast-system-card-decision-v1 event_sequence_source=TheronTraceCDSharedEventSequence limit=2048 logical_pcs=e11b,e11d,e12c,e130,e14c,e174,e176,ec05,ec69,e900,e9c5,e209,e20a\n", system_card_decision_trace);
+      fputs("source=mednafen-pce-fast-system-card-decision-v1 event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 logical_pcs=e11b,e11d,e12c,e130,e14c,e174,e176,ec05,ec69,e900,e9c5,e209,e20a\n", system_card_decision_trace);
       fflush(system_card_decision_trace);
      }
     }
@@ -40,7 +40,7 @@ block = r'''  {
         pc == 0xE14C || pc == 0xE174 || pc == 0xE176 || pc == 0xEC05 ||
         pc == 0xEC69 || pc == 0xE900 || pc == 0xE9C5 || pc == 0xE209 ||
         pc == 0xE20A;
-    if(decision_pc && system_card_decision_trace_rows < 2048)
+    if(decision_pc && system_card_decision_trace_rows < 8192)
     {
      extern uint32 TheronTraceCDSharedEventSequence;
      uint8 opcode_bytes[4] = {0, 0, 0, 0};
@@ -70,9 +70,9 @@ block = r'''  {
              HuCPU.MPR[6], HuCPU.MPR[7]);
      fflush(system_card_decision_trace);
      system_card_decision_trace_rows++;
-     if(system_card_decision_trace_rows == 2048)
+     if(system_card_decision_trace_rows == 8192)
      {
-      fputs("decision_truncated cap=2048\n", system_card_decision_trace);
+      fputs("decision_truncated cap=8192\n", system_card_decision_trace);
       fflush(system_card_decision_trace);
       system_card_decision_trace_truncated = true;
      }
