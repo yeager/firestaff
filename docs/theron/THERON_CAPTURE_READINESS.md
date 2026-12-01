@@ -11,11 +11,14 @@ authentic JP CUE produced a 96,471-byte autosave (`.mca`, SHA-256
 `e7c398a4daf0c77f68e6553e907834d70533c0db9188d745053c36fafadd1e24`). The
 before/after screenshots show the opening landscape/story sequence, not the
 first-person dungeon HUD. The source-locked state inspector rejects the file
-because its preview dimensions are empty or exceed the supported limit. This
-artifact is not an accepted gameplay state and provides no rank-trace evidence.
-The next state capture must first establish the in-dungeon HUD in its screenshot
-receipt, then pass the authentic state inspector before any state-only rank
-trace is attempted.
+because its preview dimensions are empty or exceed the supported limit. A
+separate earlier r5 screenshot appears to show the first-person dungeon HUD,
+but it is not tied by a capture receipt to authentic media, that emulator
+session, or this save state. Neither artifact is an accepted state for rank
+tracing. Reproduce the HUD with a retained receipt and pass inspection on the
+same saved state before attempting a state-only trace. The private screenshot
+is `.codex-scratch/theron-authentic-rank-save-20261202/story-i-8-r5.png`
+(SHA-256 `1a4521c3a3f19cb93d7767fdf52dca321569c21f846a843b62cc53401927b0ee`).
 
 **Latest cold-capture audit:** two isolated authentic US cold runs sent RUN
 and Button I through the System Card, including four-second host holds. The

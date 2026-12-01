@@ -5,9 +5,11 @@
 The latest isolated authentic JP PCE Fast attempt only reached the opening
 landscape/story sequence. Its autosave fails the source-locked inspector's
 preview-dimension check, so do not feed it into the state-only rank trace.
-Advance until the first-person dungeon HUD is visible, retain a screenshot
-receipt, and require `inspect_theron_mednafen_pce_fast_state.py` to accept the
-state before tracing or claiming gameplay evidence.
+A separate earlier r5 screenshot appears to show the first-person dungeon HUD,
+but it has no capture receipt tying it to authentic media, the emulator
+session, or the r7 autosave. Reproduce the route with a retained screenshot
+receipt and require `inspect_theron_mednafen_pce_fast_state.py` to accept the
+same saved state before tracing or claiming state-bound gameplay evidence.
 
 An isolated diagnostic replay on 2026-12-01 pressed Run for five seconds
 starting at frame 960. The instrumented PCE Fast module emitted the scheduled

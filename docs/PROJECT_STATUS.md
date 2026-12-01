@@ -45,8 +45,10 @@ and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 PCE Fast run created an autosave, but its screenshots remain on the opening
 landscape/story sequence and the source-locked state inspector rejects its
 preview dimensions. It is not a dungeon state and does not provide gameplay or
-rank-trace evidence. A valid in-dungeon screenshot and inspector-accepted state
-are required before a state-only trace.
+rank-trace evidence. A separate earlier r5 screenshot appears to show the
+first-person dungeon HUD, but has no capture receipt tying it to authentic
+media, its emulator session, or the autosave. Reproduce it with a retained
+receipt and an inspector-accepted state before a state-only trace.
 
 This is the short, user-facing status summary for the whole project. Detailed
 source audits and capture receipts remain in the linked game documentation.

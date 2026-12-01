@@ -135,6 +135,8 @@ The accompanying System Card trace shows `$90` recurring between `$C8`/`$D0` pha
 
 A follow-up isolated diagnostic applied a five-second Run event at frame 960 and captured BIOS decisions plus controller/status traces. It timed out without `$E11D`, a game-owned poll, or rank window, so it adds no gameplay evidence. See [Theron TODO](TODO-theron.md#2026-12-01--obtain-an-inspector-accepted-jp-in-dungeon-state) for the next gate.
 
+A private earlier r5 screenshot appears to show the first-person dungeon HUD, but has no receipt connecting it to authentic media or the rejected r7 autosave. The screenshot is a route clue, not bound gameplay or state evidence; see [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 Firestaff runs Theron's Quest through its native C/SDL runtime and admits
 hash-verified US or Japanese Track 02 data with `--theron-native us` or
 `--theron-native jp`. A native macOS Debug run with authentic Japanese Rev. 1

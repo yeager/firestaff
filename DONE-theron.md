@@ -11,8 +11,14 @@
 - The save is therefore not accepted as a gameplay state and has not been
   used for rank tracing. The artifact remains in the ignored local scratch
   directory for diagnosis; no user media or BIOS data was added to Git.
-- Next capture gate: show the first-person dungeon HUD, then pass state
-  inspection before tracing.
+- A separate earlier r5 screenshot in the same private scratch directory
+  appears to show the first-person dungeon HUD. It has no capture receipt
+  tying it to the authentic media, emulator session, or r7 autosave, so it
+  does not alter this save-state rejection. The ignored image is
+  `.codex-scratch/theron-authentic-rank-save-20261202/story-i-8-r5.png`
+  (SHA-256 `1a4521c3a3f19cb93d7767fdf52dca321569c21f846a843b62cc53401927b0ee`).
+- Next capture gate: reproduce the HUD with a retained receipt and pass
+  inspection on the same saved state before tracing.
 
 ## 2026-12-01 — record authentic US cold-input blockers
 
