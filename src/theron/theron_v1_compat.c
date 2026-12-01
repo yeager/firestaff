@@ -590,8 +590,8 @@ void theron_v1_creature_ai_tick(Theron_V1_World *world) {
 
 int theron_v1_play_sound(Theron_SoundID id) {
     (void)id;
-    /* Platform-specific backend stub: no audio output in headless builds. */
-    return 0;
+    /* Fail closed until an authentic event-to-ADPCM consumer is bound. */
+    return -1;
 }
 
 int theron_v1_sound_is_valid(Theron_SoundID id) {

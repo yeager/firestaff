@@ -1,5 +1,12 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — make the unauthenticated sound stub report failure
+
+- Changed `theron_v1_play_sound()` to return `-1` until an authentic
+  event-to-ADPCM consumer is established. Its previous stub reported success
+  without producing sound. Sound ID and sample mappings remain open; the
+  existing FIFO/RAM trace proves transport only.
+
 ## 2026-12-01 — document the JP boot-exchange replay boundary
 
 - Updated the source-locked report with the v4 authentic JP 22-event replay

@@ -1,5 +1,16 @@
 # Firestaff TODO — Theron's Quest
 
+## Authenticate a gameplay sound event before wiring the audio backend
+
+`theron_v1_play_sound()` now returns `-1` for every sound ID until an
+original-game event-to-sample path is authenticated. The previous stub returned
+success despite producing no output. Keep event IDs and sample selection
+unmapped until an authentic gameplay capture joins one event to its ADPCM
+buffer, source bytes and playback start. The existing CD-to-ADPCM FIFO/RAM
+receipt proves transport only. See
+[`theron_v1_combat.h`](include/theron_v1_combat.h) and the
+[ADPCM trace boundary](docs/source-lock/theron-disassembly/theron-runtime-spawn-capture.md).
+
 ## 2026-12-01 — repair and rerun the JP boot-exchange input trace
 
 The authentic JP v4 cold replay scheduled all 22 controller events and
