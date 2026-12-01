@@ -28,6 +28,7 @@ struct FakeCPU {
 } HuCPU;
 extern uint32 TheronTraceCDSharedEventSequence;
 uint16 TheronTraceInstructionPC;
+extern uint16 TheronTraceInstructionPC;
 extern uint32 TheronTraceInstructionPhysicalPC;
 static uint8 RdAtPC() { return 0; }
 static void ExecuteInstruction() {

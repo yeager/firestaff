@@ -47,17 +47,19 @@ separate scripted replay applied all four scheduled events, then failed the
 controller-consumption check because the Button I mask was not read before
 the next event. These are failed cold-start attempts, not gameplay or rank
 evidence; extending the hold did not change the handoff boundary. Do not send
-rank actions until a game-owned menu is established. The next useful capture
-must record computed successors for the `$E1C4`/`$E1EA` BNE branches and the
-`$E11D` carry branch, then preserve complete controller-read consumption.
-The standard wrapper already exposes the bounded return-follow trace; see the
-[current decision-trace task](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision).
+rank actions until a game-owned menu is established. The capture wrapper now
+has an opt-in PCE Fast branch-successor trace for the `$E1C4`/`$E1EA` BNE
+branches and `$E11D` carry branch. Its bounded verifier checks actual next PCs,
+BIOS mapping, shared event order and joins each row to a preceding
+source-checked decision instruction. No authentic capture has exercised this
+sidecar yet. The next useful capture must enable it and preserve complete
+controller-read consumption; see the [trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md)
+and [current decision-trace task](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision).
 
 A follow-up isolated diagnostic applied a five-second Run event at frame 960.
 It timed out with BIOS status polling and no `$E11D`, game-owned poll, or rank
-window. The run is diagnostic only and adds no gameplay evidence. The active
-work is the bounded branch-successor trace and complete scripted-input
-consumption check, not another longer hold; see the [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision).
+window. The run is diagnostic only and adds no gameplay evidence. The next capture should enable the bounded branch-successor trace and retain
+the complete scripted-input consumption check, rather than extend the hold; see the [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision).
 
 **System Card decision update (2026-12-01):** the v4 sidecars show `$EA4D`
 reading `$1801=$04`, `$EA50` writing `$04` to `$2259`, and `$E162` reading
@@ -71,9 +73,9 @@ The schema-v3 decision trace later completed uncapped at 3,893 rows. The separat
 v6 capture had 3,955 decision rows, but the full package was rejected because
 `$E209` and `$E11D` were absent. The wrapper stopped before checking guest-input
 consumption. With lazy N/Z
-flags, the logged P field cannot prove the `$E1C4/$E1EA` BNE outcomes; capture
-the computed successors at the opcode handlers before inferring those
-branches. The active gate is a narrower source-bound trace toward
+flags, the logged P field cannot prove the `$E1C4/$E1EA` BNE outcomes. The new
+opcode-local successor sidecar captures those outcomes but still needs an
+authentic run; the active gate is a narrower source-bound trace toward
 `$E209`/`$E11D` plus a complete controller-read receipt. Keep the current
 decision schema and hot-poll allowlist. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md),
 [System Card exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)

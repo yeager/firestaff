@@ -8,7 +8,10 @@ map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 
 **Theron capture-tooling update (2026-12-02):** the standard cold-capture wrapper now exposes the bounded `$E206 → $EC05` System Card return-follow trace as an opt-in route. Its retained authentic v2 sidecar was reverified against the JP Track 02 BIN, System Card image and same-run bootstrap-follow receipt in three TRV2 loops; 45 source-mapped rows join `$EC05 → $2CCA → $2CD1 → $4000`. This fixes capture reproducibility only. The sidecar still lacks `$E209` and `$E11D`, and complete guest-input consumption remains unverified. No game handoff or gameplay claim follows. See the [capture-readiness record](theron/THERON_CAPTURE_READINESS.md) and [Theron TODO](../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace).
 
-**Theron reference update (2026-12-01):** a cold authentic JP capture passed
+**Theron reference update (2026-12-01):**
+
+**Theron branch-successor tooling (2026-12-02):** an opt-in PCE Fast cold-capture sidecar now records actual next PCs after the BIOS `$E1C4`/`$E1EA` BNE and `$E11D` BCC handlers. Its verifier enforces allowed successors, BIOS logical/physical mapping, bounded row count and shared event ordering, then joins rows to earlier source-checked decisions. Focused instrumenter/verifier checks passed three consecutive loops; the isolated TRV2 PCE Fast build completed and its installed executable contains the branch-successor hook. No authentic capture has exercised the sidecar, so this does not establish `$E209`/`$E11D` handoff, guest-input consumption or gameplay. See the [trace contract](source-lock/theron-syscard-branch-successor-trace-tool-20261202.md) and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+ a cold authentic JP capture passed
 the strict System Card I/O/RAM verifier with 122 paired `$E97A`/`$E97E`
 accesses after the trace hook was corrected to snapshot instruction-local X.
 Its verified RUN input reached BIOS poll `$E4C5`; execution then followed

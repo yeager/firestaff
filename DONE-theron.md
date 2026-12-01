@@ -1,5 +1,21 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — add bounded System Card branch-successor capture tooling
+
+- Added PCE Fast opcode-handler instrumentation for actual successors at BIOS
+  `$E11D`, `$E1C4`, and `$E1EA`, plus an opt-in cold-capture wrapper route
+  gated to authentic JP raw Track 02 and paired return-follow/decision traces.
+- Added a bounded verifier for capture identity, branch targets, BIOS address
+  mapping, shared event order and source-checked decision-row joins. Focused
+  instrumenter/verifier tests passed three loops. The wrapper regression passed
+  three loops before the final I/O instrumentation regression fix; its focused
+  regression passed after that fix. The isolated TRV2 PCE Fast build completed and produced an executable
+  containing the branch-successor hook.
+- No authentic capture has exercised the new sidecar. `$E209`/`$E11D` handoff,
+  complete guest-input consumption, game ownership and gameplay remain open.
+  See the [trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
+
+
 ## 2026-12-02 — synchronize current Theron documentation
 
 - Refreshed the README status date, project/platform status pages, capture

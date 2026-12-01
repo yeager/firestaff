@@ -13,6 +13,8 @@ startup runs below are history and should not be read as complete parity.
 
 **Theron capture-tooling update (2026-12-02):** the standard cold-capture wrapper now exposes the bounded `$E206 → $EC05` System Card return-follow trace as an opt-in route. Its retained authentic v2 sidecar was reverified against the JP Track 02 BIN, System Card image and same-run bootstrap-follow receipt in three TRV2 loops; 45 source-mapped rows join `$EC05 → $2CCA → $2CD1 → $4000`. This makes the reference capture reproducible but does not close the missing `$E209`/`$E11D` handoff or guest-input gates. See [capture readiness](theron/THERON_CAPTURE_READINESS.md) and the [Theron TODO](../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace).
 
+**Theron branch-successor tooling (2026-12-02):** the opt-in PCE Fast cold-capture route now records actual successors for the `$E1C4`/`$E1EA` BNE branches and `$E11D` BCC branch, with a verifier that joins them to preceding source-checked decisions. Focused tool checks passed three loops, and the isolated TRV2 PCE Fast build completed with the hook present in the executable. No authentic run has exercised it, and `$E209`/`$E11D` handoff and full guest-input consumption remain open. See [capture readiness](theron/THERON_CAPTURE_READINESS.md) and the [trace contract](source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
+
 The preceding functional revision `e70c460d` had successful GitHub Actions main CI run
 [`40487479502`](https://github.com/yeager/firestaff/actions/runs/40487479502)
 and Pages deployment run

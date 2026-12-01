@@ -27,13 +27,13 @@ text = text[:fetch_match.start()] + (
     f"{fetch_indent}TheronTraceInstructionX = X_local;\n"
     f"{fetch_indent}b1 = RdAtPC();"
 ) + text[fetch_match.end():]
-instruction_pc_definition = "uint16 TheronTraceInstructionPC;"
-if text.count(instruction_pc_definition) != 1:
+instruction_pc_definition = re.compile(
+    r"^uint16 TheronTraceInstructionPC;$", re.MULTILINE
+)
+if len(instruction_pc_definition.findall(text)) != 1:
     raise SystemExit("FAIL: expected one HuC6280 instruction PC definition")
-text = text.replace(
-    instruction_pc_definition,
-    instruction_pc_definition + "\nuint8 TheronTraceInstructionX;",
-    1,
+text = instruction_pc_definition.sub(
+    "uint16 TheronTraceInstructionPC;\nuint8 TheronTraceInstructionX;", text, count=1
 )
 
 helper = r'''#include <string.h>

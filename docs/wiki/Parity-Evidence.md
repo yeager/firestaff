@@ -122,8 +122,10 @@ observed `$E206` once, with no `$E209` or `$E11D`. A later schema-v3 trace
 completed uncapped at 3,893 rows across 16 PCs. The separate v6 capture had
 3,955 decision rows but still lacked `$E209`/`$E11D`; a return-follow package
 failed the frame-2,880 guest-input gate.
-The logged P field cannot resolve the lazy N/Z outcomes at `$E1C4/$E1EA`; the
-next trace must capture computed successors. The cap report below is historical;
+The logged P field cannot resolve the lazy N/Z outcomes at `$E1C4/$E1EA`. An
+opt-in bounded sidecar now records actual successors and joins them to
+source-checked decisions; no authentic capture has exercised it yet. The cap
+report below is historical;
 the current gate is a narrower source-bound follow-up and complete guest-input
 receipt. Separately, a three-loop static
 alias audit found candidate-relative JP `$5B62`/`$5B8D`/`$CF7B` and US raw

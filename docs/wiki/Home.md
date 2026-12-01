@@ -24,7 +24,8 @@
 > separate decision sidecar had 3,955 rows. The return-follow capture joined
 > `$EC05 → $2CCA → $2CD1 → $4000`, but `$E209`, `$E11D`, and the frame-2,880
 > guest input read remain absent. Lazy N/Z flags mean P does not establish
-> BNE outcomes at `$E1C4/$E1EA`; capture computed successors. The cold handoff
+> BNE outcomes at `$E1C4/$E1EA`; the opt-in successor sidecar is implemented,
+> but still needs an authentic capture. The cold handoff
 > and gameplay remain unverified. See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md),
 > [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
 > and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).

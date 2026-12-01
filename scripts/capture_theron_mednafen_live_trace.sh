@@ -67,6 +67,22 @@ if [[ "$pce_fast_syscard_return_follow_trace" == 1 &&
     printf '%s\n' 'FAIL: System Card return-follow tracing requires THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast' >&2
     exit 1
 fi
+pce_fast_syscard_branch_successor_trace=${THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE:-0}
+if [[ "$pce_fast_syscard_branch_successor_trace" != 0 &&
+      "$pce_fast_syscard_branch_successor_trace" != 1 ]]; then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE must be 0 or 1' >&2
+    exit 1
+fi
+if [[ "$pce_fast_syscard_branch_successor_trace" == 1 &&
+      "$capture_mednafen_module" != pce_fast ]]; then
+    printf '%s\n' 'FAIL: System Card branch-successor tracing requires THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast' >&2
+    exit 1
+fi
+if [[ "$pce_fast_syscard_branch_successor_trace" == 1 &&
+      "$pce_fast_syscard_return_follow_trace" != 1 ]]; then
+    printf '%s\n' 'FAIL: System Card branch-successor tracing requires THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=1' >&2
+    exit 1
+fi
 if [[ "$capture_pointer_c1df_trace" == 1 &&
       -z ${THERON_CAPTURE_MEDNAFEN_MODULE:-} ]]; then
     capture_mednafen_module=pce_fast
@@ -92,6 +108,10 @@ if [[ "$pce_fast_syscard_return_follow_trace" == 1 && "$state_trace_only" == 1 ]
     printf '%s\n' 'FAIL: System Card return-follow tracing requires a cold capture' >&2
     exit 1
 fi
+if [[ "$pce_fast_syscard_branch_successor_trace" == 1 && "$state_trace_only" == 1 ]]; then
+    printf '%s\n' 'FAIL: System Card branch-successor tracing requires a cold capture' >&2
+    exit 1
+fi
 if [[ "$state_trace_only" == 1 && -z ${THERON_CAPTURE_AUTOLOAD_STATE:-} ]]; then
     printf '%s\n' 'FAIL: THERON_CAPTURE_STATE_TRACE_ONLY=1 requires THERON_CAPTURE_AUTOLOAD_STATE' >&2
     exit 1
@@ -110,6 +130,9 @@ if [[ "$capture_mednafen_module" == pce_fast &&
         )
         if [[ "$pce_fast_syscard_return_follow_trace" == 1 ]]; then
             pce_fast_capture_helpers+=(verify_theron_syscard_return_follow.py)
+        fi
+        if [[ "$pce_fast_syscard_branch_successor_trace" == 1 ]]; then
+            pce_fast_capture_helpers+=(verify_theron_syscard_branch_successor.py)
         fi
     fi
     if [[ -n ${THERON_CAPTURE_REPLAY_INPUT_SCRIPT:-} ]]; then
@@ -139,6 +162,12 @@ if [[ "$pce_fast_syscard_return_follow_trace" == 1 && -n "$mednafen_bin" &&
       -f "$mednafen_bin" ]] &&
    ! grep -aFq 'FIRESTAFF_THERON_SYSTEM_CARD_RETURN_TRACE' "$mednafen_bin" 2>/dev/null; then
     printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the PCE Fast System Card return-follow hook' >&2
+    exit 1
+fi
+if [[ "$pce_fast_syscard_branch_successor_trace" == 1 && -n "$mednafen_bin" &&
+      -f "$mednafen_bin" ]] &&
+   ! grep -aFq 'FIRESTAFF_THERON_SYSTEM_CARD_BRANCH_SUCCESSOR_TRACE' "$mednafen_bin" 2>/dev/null; then
+    printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the PCE Fast System Card branch-successor hook' >&2
     exit 1
 fi
 huc6280_23ad_trace=${THERON_CAPTURE_HUC6280_23AD_TRACE_OUTPUT:-}
@@ -1015,6 +1044,12 @@ if [[ "$pce_fast_syscard_return_follow_trace" == 1 &&
     printf '%s\n' 'FAIL: System Card return-follow capture currently requires authentic JP raw Track 02' >&2
     exit 1
 fi
+if [[ "$pce_fast_syscard_branch_successor_trace" == 1 &&
+      ( "$track02_mode" != MODE1/2352 ||
+        "$track02_md5" != b7afb338ad31be1025b53f9aff12d73a ) ]]; then
+    printf '%s\n' 'FAIL: System Card branch-successor capture currently requires authentic JP raw Track 02' >&2
+    exit 1
+fi
 mednafen_binary_md5=$(md5_file "$mednafen_bin") || {
     printf '%s\n' 'FAIL: could not hash the instrumented Mednafen binary' >&2
     exit 1
@@ -1711,6 +1746,10 @@ system_card_return_follow_trace=
 if [[ "$pce_fast_syscard_return_follow_trace" == 1 ]]; then
     system_card_return_follow_trace="${trace}.system-card-return-follow"
 fi
+system_card_branch_successor_trace=
+if [[ "$pce_fast_syscard_branch_successor_trace" == 1 ]]; then
+    system_card_branch_successor_trace="${trace}.system-card-branch-successor"
+fi
 profile_sram_manifest="${trace}.profile-sram"
 main_ram_consumer_trace="${trace}.main-ram-consumer"
 pce_fast_code_ram_write_trace=
@@ -1839,7 +1878,7 @@ for pce_fast_snapshot in "$pce_fast_vram_snapshot" "$pce_fast_vce_snapshot" \
 done
 rm -f "$trace" "$memory_trace" "$cd_trace" "$adpcm_playback_trace" "$cdda_command_trace" \
     "$input_trace" "$mouse_trace" "$main_ram_loader_trace" "$indirect_target_trace" "$c852_runtime_window_trace" \
-    "$cd_ram_target_write_trace" "$cd_ram_writer_pc_trace" "$cd_data_port_read_trace" "$system_card_dispatch_trace" "$system_card_code_follow_trace" "$system_card_bootstrap_follow_trace" "$system_card_status_trace" "$system_card_callback_state_trace" "$system_card_decision_trace" "$system_card_io_ram_trace" ${system_card_return_follow_trace:+"$system_card_return_follow_trace"} \
+    "$cd_ram_target_write_trace" "$cd_ram_writer_pc_trace" "$cd_data_port_read_trace" "$system_card_dispatch_trace" "$system_card_code_follow_trace" "$system_card_bootstrap_follow_trace" "$system_card_status_trace" "$system_card_callback_state_trace" "$system_card_decision_trace" "$system_card_io_ram_trace" ${system_card_return_follow_trace:+"$system_card_return_follow_trace"} ${system_card_branch_successor_trace:+"$system_card_branch_successor_trace"} \
     "$profile_sram_manifest" "$main_ram_consumer_trace" "$selected_record_trace" \
     "$main_ram_target_trace" "$ram_provenance_trace" "$record_watch_trace" \
     "$movement_data_read_trace" \
@@ -2135,6 +2174,7 @@ launch=(
     FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE="$system_card_decision_trace" \
     FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_TRACE="$system_card_io_ram_trace" \
     FIRESTAFF_THERON_SYSTEM_CARD_RETURN_TRACE="$system_card_return_follow_trace" \
+    FIRESTAFF_THERON_SYSTEM_CARD_BRANCH_SUCCESSOR_TRACE="$system_card_branch_successor_trace" \
     FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_PC_FILTER="$system_card_io_ram_pc_filter" \
     FIRESTAFF_THERON_PCE_FAST_TRACK02_INDEX1_FILE_OFFSET="$track02_index1_file_offset" \
     FIRESTAFF_THERON_PCE_FAST_TRACK02_SECTOR_BYTES="$track02_sector_bytes" \
@@ -2691,6 +2731,20 @@ if [[ "$capture_mednafen_module" == pce_fast && "$state_trace_only" != 1 ]]; the
             --bootstrap-follow "$system_card_bootstrap_follow_trace") || exit 1
         printf '%s\n' "$system_card_return_follow_receipt"
     fi
+    system_card_branch_successor_rows=0
+    if [[ "$pce_fast_syscard_branch_successor_trace" == 1 ]]; then
+        if [[ ! -s "$system_card_branch_successor_trace" ]]; then
+            printf '%s\n' 'FAIL: Mednafen did not produce the requested System Card branch-successor trace' >&2
+            exit 1
+        fi
+        system_card_branch_successor_receipt=$(python3 \
+            "$script_dir/verify_theron_syscard_branch_successor.py" \
+            "$system_card_branch_successor_trace" "$system_card_decision_trace" \
+            --capture-id "$capture_id") || exit 1
+        printf '%s\n' "$system_card_branch_successor_receipt"
+        system_card_branch_successor_rows=${system_card_branch_successor_receipt#*rows=}
+        system_card_branch_successor_rows=${system_card_branch_successor_rows%% *}
+    fi
     if ! system_card_bootstrap_launch_receipt=$(python3 \
         "$script_dir/verify_theron_jp_syscard_bootstrap_follow.py" \
         "$system_card_bootstrap_follow_trace" 2>&1); then
@@ -2743,13 +2797,18 @@ if [[ ! -s "$trace" ]] || ! grep -Fqx 'source=mednafen-pce-instrumented' "$trace
     printf '%s\n' 'FAIL: Mednafen did not produce a provenance-marked live trace' >&2
     exit 1
 fi
-if ! trace_files_are_line_delimited "$trace" "$cd_trace" "$adpcm_playback_trace" "$cdda_command_trace" "$memory_trace" "$input_trace" "$mouse_trace" "$main_ram_loader_trace" "$indirect_target_trace" "$c852_runtime_window_trace" "$cd_ram_target_write_trace" "$cd_ram_writer_pc_trace" "$cd_data_port_read_trace" "$system_card_dispatch_trace" "$system_card_code_follow_trace" "$system_card_bootstrap_follow_trace" "$system_card_status_trace" "$system_card_callback_state_trace" "$system_card_decision_trace" "$system_card_io_ram_trace" "$profile_sram_manifest" "$main_ram_consumer_trace" ${pce_fast_code_ram_write_trace:+"$pce_fast_code_ram_write_trace"} ${pce_fast_main_ram_target_write_trace:+"$pce_fast_main_ram_target_write_trace"} ${pce_fast_tia_trace:+"$pce_fast_tia_trace"} ${pce_fast_indirect_jump_trace:+"$pce_fast_indirect_jump_trace"} ${pce_fast_indirect_jump_follow_trace:+"$pce_fast_indirect_jump_follow_trace"} "$pce_fast_a1b7_bmt_write_trace" "$pce_fast_a1a9_init_trace" ${pce_fast_c852_fetch_trace:+"$pce_fast_c852_fetch_trace"} ${pce_fast_skill_rank_trace_file:+"$pce_fast_skill_rank_trace_file"} "$pce_fast_pointer_ram_write_trace" "$pce_fast_movement_context_trace" "$main_ram_target_trace" "$ram_provenance_trace" "$record_watch_trace" "$spawn_consumer_trace" "$spawn_register_trace" "$rng_consumer_trace" "$rng_code_trace" "$rng_state_trace" "$rng_generator_context_trace" "$vdc_io_trace" "$command_ram_trace" "$command_consumer_trace" ${huc6280_23ad_trace:+"$huc6280_23ad_trace"}; then
+if ! trace_files_are_line_delimited "$trace" "$cd_trace" "$adpcm_playback_trace" "$cdda_command_trace" "$memory_trace" "$input_trace" "$mouse_trace" "$main_ram_loader_trace" "$indirect_target_trace" "$c852_runtime_window_trace" "$cd_ram_target_write_trace" "$cd_ram_writer_pc_trace" "$cd_data_port_read_trace" "$system_card_dispatch_trace" "$system_card_code_follow_trace" "$system_card_bootstrap_follow_trace" "$system_card_status_trace" "$system_card_callback_state_trace" "$system_card_decision_trace" "$system_card_io_ram_trace" "$profile_sram_manifest" "$main_ram_consumer_trace" ${system_card_branch_successor_trace:+"$system_card_branch_successor_trace"} ${pce_fast_code_ram_write_trace:+"$pce_fast_code_ram_write_trace"} ${pce_fast_main_ram_target_write_trace:+"$pce_fast_main_ram_target_write_trace"} ${pce_fast_tia_trace:+"$pce_fast_tia_trace"} ${pce_fast_indirect_jump_trace:+"$pce_fast_indirect_jump_trace"} ${pce_fast_indirect_jump_follow_trace:+"$pce_fast_indirect_jump_follow_trace"} "$pce_fast_a1b7_bmt_write_trace" "$pce_fast_a1a9_init_trace" ${pce_fast_c852_fetch_trace:+"$pce_fast_c852_fetch_trace"} ${pce_fast_skill_rank_trace_file:+"$pce_fast_skill_rank_trace_file"} "$pce_fast_pointer_ram_write_trace" "$pce_fast_movement_context_trace" "$main_ram_target_trace" "$ram_provenance_trace" "$record_watch_trace" "$spawn_consumer_trace" "$spawn_register_trace" "$rng_consumer_trace" "$rng_code_trace" "$rng_state_trace" "$rng_generator_context_trace" "$vdc_io_trace" "$command_ram_trace" "$command_consumer_trace" ${huc6280_23ad_trace:+"$huc6280_23ad_trace"}; then
     printf '%s\n' 'FAIL: Mednafen emitted a literal backslash-n in a trace record' >&2
     exit 1
 fi
 if [[ -n "$system_card_return_follow_trace" ]] &&
    ! trace_files_are_line_delimited "$system_card_return_follow_trace"; then
     printf '%s\n' 'FAIL: System Card return-follow trace contains a literal backslash-n' >&2
+    exit 1
+fi
+if [[ -n "$system_card_branch_successor_trace" ]] &&
+   ! trace_files_are_line_delimited "$system_card_branch_successor_trace"; then
+    printf '%s\n' 'FAIL: System Card branch-successor trace contains a literal backslash-n' >&2
     exit 1
 fi
 if [[ -s "$c852_runtime_window_trace" ]] && ! awk -v capture_id="$capture_id" '
@@ -3492,6 +3551,7 @@ fi
     printf 'pce_fast_system_card_bootstrap_follow_rows=%s\n' "$system_card_bootstrap_follow_rows"
     printf 'pce_fast_system_card_target_follow_rows=%s\n' "$system_card_target_follow_rows"
     printf 'pce_fast_system_card_decision_rows=%s\n' "${system_card_decision_rows:-0}"
+    printf 'pce_fast_system_card_branch_successor_rows=%s\n' "${system_card_branch_successor_rows:-0}"
     printf 'pce_fast_system_card_io_ram_rows=%s\n' "${system_card_io_ram_rows:-0}"
     printf 'main_ram_target_reads=%s\n' "$transition_main_ram_target_read_count"
     printf 'ram_provenance_seeds=%s\n' "$transition_ram_provenance_seed_count"
