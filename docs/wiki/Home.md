@@ -18,6 +18,11 @@
 > [preservation status](../PRESERVATION_STATUS_2026-08-11.md) and the
 > [documentation index](../DOCUMENTATION_INDEX.md) for the canonical matrix.
 
+> The latest Theron trace-tool change adds source-checked System Card return
+> branches through `$E209`; focused checks passed, but no authentic capture
+> has exercised the new schema. The cold game handoff and full gameplay remain
+> unverified. See the [capture-readiness report](../theron/THERON_CAPTURE_READINESS.md).
+
 Firestaff reimplements five classic Dungeon Master game engines with
 source-locked, native original-data routes. Each platform remains separately
 scoped: a verified parser or startup route is not described as visual or full

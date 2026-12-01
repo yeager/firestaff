@@ -8,6 +8,13 @@ that every menu, save format or visual parity gate is complete.
 For Theron implementation and capture details, use the concise
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md); the dated
 startup runs below are history and should not be read as complete parity.
+
+The latest Theron tooling update extends the source-locked System Card
+decision trace through the `$E166/$E168/$E16B` branch and service checks at
+`$E209`. Its focused instrumentation and verifier checks passed three loops,
+but no authentic capture has exercised schema v2. The cold RUN response,
+`$E11D` handoff, rank consumer and gameplay parity remain open. See the
+[exchange analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 The current T900 item-progression evidence boundary and five authentic US/JP
 ground-placement capture candidates are documented in the
 [T900 evidence report](source-lock/theron_t900_proof_2026-08-08.md) and its

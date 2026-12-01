@@ -12,6 +12,15 @@ A separate cold JP PCE Fast visual run reached the first-person dungeon HUD afte
 
 **System Card exchange correction (2026-12-01):** the capped status trace has recurring `$90` phases separated by `$C8`/`$D0`, not a continuous `$90` stall. The authentic BIOS listing shows `$D0` reading through `$224C,X` and writing that byte to `$1801`. A cold authentic capture passed the source-verified `boot-exchange` checks with 122 paired accesses after the trace hook was corrected to use instruction-local X. RUN reached BIOS poll `$E4C5`, then execution entered `$E176`/`$CC17` status polling without `$E11D`, CD IRQ, or game-owned polling. Command meaning and game handoff remain unestablished. See the [source-locked exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
+**System Card decision trace update (2026-12-01):** schema v2 now captures
+the source-locked `$E166/$E168/$E16B` branch, its `$E174` return, and the
+service checks through `$E209`. The verifier checks the authentic opcode bytes
+at the newly covered addresses; focused instrumentation and verifier tests
+passed three loops. No authentic capture has exercised schema v2, so the
+`$1801=$04` response and path back to `$E11D` remain unresolved. See the
+[decision trace analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 **JP input-replay follow-up (2026-12-01):** the v4 authentic cold replay scheduled all 22 events using a clean upstream Mednafen 1.32.1 PCE Fast build. Bounded status, callback, I/O/RAM, decision, bootstrap, and C852 checks passed; the bootstrap and target-follow traces reached their 65,536/128-row caps. The guest-input verifier still found no controller-port read exposing the frame-2,880 mask, and no `$E11D` handoff was observed. Later `$44C1/$44D2` reads expose mask `0001` but do not fill the missing frame-2,880 read or establish a downstream consumer. See the [replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
 **US cold-input follow-up (latest):** two authentic US retries delivered

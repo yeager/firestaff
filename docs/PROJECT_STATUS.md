@@ -4,6 +4,15 @@
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 
+**Theron System Card trace-tool update (2026-12-01):** the source-locked
+decision trace now includes the missing `$E166/$E168/$E16B` branch, `$E174`
+return, and service checks through `$E209`, with opcode validation for each
+added instruction address. Focused instrumentation and verifier tests passed
+three consecutive loops. This is tooling-only evidence: schema v2 has not yet
+been exercised in an authentic capture, and the `$1801=$04` response and
+`$E11D` handoff remain unexplained. See the [exchange analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Theron reference update (2026-12-01):** a cold authentic JP capture passed
 the strict System Card I/O/RAM verifier with 122 paired `$E97A`/`$E97E`
 accesses after the trace hook was corrected to snapshot instruction-local X.

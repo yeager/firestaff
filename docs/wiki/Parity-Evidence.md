@@ -114,6 +114,13 @@ capture still stopped before `$E11D` and a game-owned poll. See
 the [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md)
 and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
+The System Card decision trace is now schema v2, with source-byte checks for
+the `$E166/$E168/$E16B` branch, `$E174` return, and service checks through
+`$E209`. Focused instrumentation and verifier tests passed three loops, but
+no authentic capture has exercised this schema. The trace update is tooling
+evidence only; the RUN response and `$E11D` handoff remain unproven. See the
+[decision trace analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
 A later 22-event JP cold replay used a clean upstream Mednafen 1.32.1 PCE Fast
 build. Its bounded decision, bootstrap, and C852 validators passed; the
 bootstrap/target traces reached their 65,536/128-row caps. The input verifier

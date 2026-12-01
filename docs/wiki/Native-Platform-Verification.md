@@ -113,6 +113,13 @@ and [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map
 
 **Theron JP input-replay follow-up (2026-12-01):** the v4 22-event cold replay used a clean upstream Mednafen 1.32.1 PCE Fast build. Bounded status, callback, I/O/RAM, decision (6,305 rows), bootstrap (65,536 rows), and 129-instruction C852 checks passed; bootstrap and target-follow traces reached their caps. The verifier still found no guest controller read exposing the frame-2,880 mask, and the launch verifier found no `$E11D` branch. Later `$44C1/$44D2` reads expose mask `0001` in the polling window but do not fill the missing frame-2,880 read or establish a downstream consumer; the run establishes neither complete input consumption nor gameplay. See the [replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
+**Theron System Card trace-tool update (2026-12-01):** decision-trace schema
+v2 covers the previously missing `$E166/$E168/$E16B` branch and follows the
+service checks through `$E209`, with source-byte validation at each added PC.
+Its focused instrumentation and verifier tests passed three loops. No
+authentic run has exercised the new schema, so it establishes no BIOS return
+or game handoff. See the [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
 ## Reproduction and evidence
 
 The status is maintained with the operational matrix and source-locked test

@@ -12,6 +12,13 @@
 > [rank candidate analysis](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
 > and the [JP replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
+> **System Card decision trace update (2026-12-01):** schema v2 adds
+> source-checked instruction coverage for the `$E166/$E168/$E16B` branch,
+> `$E174` return, and service checks through `$E209`. Focused instrumentation
+> and verifier tests passed three loops, but no authentic capture has exercised
+> the new schema. The RUN response and `$E11D` handoff remain unknown; see the
+> [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
 > **Current renderer/audio boundary (2026-11-01):** the accepted latest PCE
 > Fast reference capture is a bounded JP state-only UP/control replay. A
 > rebuilt isolated instrumenter now includes the `$0E8B14` target-write

@@ -137,6 +137,14 @@ A later JP replay scheduled 22 events using a clean upstream Mednafen 1.32.1 PCE
 
 A follow-up isolated diagnostic applied a five-second Run event at frame 960 and captured BIOS decisions plus controller/status traces. It timed out without `$E11D`, a game-owned poll, or rank window, so it adds no gameplay evidence. See [Theron TODO](TODO-theron.md#2026-12-01--obtain-an-inspector-accepted-jp-in-dungeon-state) for the next gate.
 
+The System Card decision trace is now schema v2. It source-checks the missing
+`$E166/$E168/$E16B` branch and follows the service path through `$E209`, so a
+future cold capture can distinguish the `$E174` return from the alternate
+service return. Focused instrumentation and verifier checks passed three
+loops; no authentic capture has exercised this schema yet. This does not
+resolve the RUN response or establish the game handoff. See the [trace
+analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
 A cold authentic-media PCE Fast run now has a same-run screenshot of the first-person dungeon HUD after twenty Button I taps. Its input trace hit the read-row cap, has no rank-candidate rows, and produced no accepted save state; it remains a visual reference checkpoint only. See the [visual checkpoint report](docs/source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md) and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 Firestaff runs Theron's Quest through its native C/SDL runtime and admits
