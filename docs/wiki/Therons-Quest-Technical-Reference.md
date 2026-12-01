@@ -14,13 +14,14 @@
 
 **Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. All 2,081 fetched windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. No `$E209` or `$E11D` was observed, and the wrapper rejected the run at the launch gate before checking scripted-input consumption. This establishes only a longer source-matched bootstrap prefix. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
-> **System Card decision trace update (2026-12-01):** schema v2 adds
+> **Earlier System Card decision-trace capture (2026-12-01):** schema v2 adds
 > source-checked instruction coverage for the `$E166/$E168/$E16B` branch,
-> `$E174` return, and service checks through `$E209`. Focused instrumentation
-> and verifier tests passed three loops. An authentic cold run exercised the
-> schema but was rejected at the 8,192-row cap; it observed `$E206` once and no
-> `$E209` or `$E11D`. The RUN response and handoff remain unknown; see the
-> [rejected capture report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md)
+> `$E174` return, and service checks through `$E209`. That earlier cold run
+> hit its 8,192-row cap and observed `$E206` once, but no `$E209` or `$E11D`.
+> The later v6 capture passed the decision sidecar at 3,955 rows and was still
+> rejected before guest-input verification because `$E209` and `$E11D` were
+> absent. See the [earlier report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
+> [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
 > and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 > **Current renderer/audio boundary (2026-11-01):** the accepted latest PCE
@@ -75,7 +76,7 @@
 > hitbox, Button-I, or world-click semantics. See the
 > [source-locked report](../source-lock/theron-disassembly/theron-jp-d515-alternate-branch-boundary-20261101.md).
 
-> **Skill-rank capture update (latest):** the authentic US/JP static candidates and opt-in bounded trace are documented, but no gameplay capture has reached a rank window. Two US cold retries stopped in the System Card route before `$E11D` and game-owned polling; the scripted replay failed its Button I guest-read check. See the [rank candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+> **Skill-rank capture update (2026-12-01):** a three-loop static alias audit disassembled candidate-relative JP `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies. JP projections vary by copy, as do the US projections; these offsets do not bind live MPR/source pages or establish helper semantics. No authentic gameplay capture has reached a rank window. Two US cold retries stopped in the System Card route before `$E11D` and game-owned polling; the scripted replay failed its Button I guest-read check. See the [rank candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 > **Status reviewed 2026-12-01.** Firestaff runs Theron's Quest in native
 > C/SDL using authentic PC Engine CD Track 02 data through bounded Japanese
 > and US routes. The Japanese fresh-start route reaches a loaded dungeon; the

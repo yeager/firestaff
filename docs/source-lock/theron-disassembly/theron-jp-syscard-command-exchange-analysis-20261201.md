@@ -110,10 +110,13 @@ The v4 sidecars prove the byte-level service selection `$1801=$04` →
 contains `$226A/$226B` accesses. The decision trace schema is now v2 and adds
 source-locked instruction windows at `$E166/$E168/$E16B/$E16D/$E172`,
 `$E174/$E176/$E17C`, and `$E1C0/$E1C2/$E1C4/$E1E8/$E1EA/$E206/$E209`.
-Its source-byte verifier and bounded-hook tests passed three loops. A later
+Its source-byte verifier and bounded-hook tests passed three loops. An earlier
 authentic cold run exercised schema v2 but the wrapper rejected it after the
-8,192-row decision trace cap. The trace reached `$E206` once but did not
-observe `$E209` or `$E11D`; repeated `$E900` and `$E9C5` poll rows consumed more
-than half its budget. The next run should exclude those duplicated
-status-poll PCs from the decision allowlist while retaining both callback-state
-and boot-exchange evidence. See the [rejected decision-trace capture report](theron-jp-syscard-decision-v2-cold-capture-20261201.md).
+8,192-row decision trace cap. The later v6 capture passed the decision sidecar
+at 3,955 rows, so the old cap is no longer the active blocker; it still lacked
+`$E209` and `$E11D`, and the wrapper stopped before guest-input verification.
+Keep the current schema and allowlist. The next run should use a narrower
+source-bound trace from the observed BIOS path toward `$E209`/`$E11D`, retain
+callback-state and boot-exchange evidence, and require a complete controller
+read receipt. See the [historical rejection report](theron-jp-syscard-decision-v2-cold-capture-20261201.md)
+and [v6 capture report](theron-jp-bootstrap-follow-v6-capture-20261201.md).

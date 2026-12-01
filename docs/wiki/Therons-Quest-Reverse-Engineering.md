@@ -7,7 +7,7 @@
 
 **Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows within `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. Neither `$E209` nor `$E11D` was observed. The wrapper rejected the run at its launch gate before checking scripted-input consumption. This proves a longer source-matched bootstrap prefix, not loader completion or gameplay. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
-**Skill-rank and cold-input update (latest):** authentic US and JP Track 02 disassembly identifies static evaluator candidates that combine persistent and temporary XP and repeatedly halve the total against 500. The bounded instruction/MPR trace tool builds on TRV2, but no authentic gameplay capture has exercised it. Two authentic US cold retries delivered RUN and Button I to System Card polls without reaching `$E11D` or a game-owned poll; a scripted replay failed Button I guest-read verification. Runtime bank mapping, helper return semantics and the rank consumer remain unresolved. See the [static candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+**Skill-rank and cold-input update (2026-12-01):** authentic US and JP Track 02 disassembly identifies static evaluator candidates that combine persistent and temporary XP and repeatedly halve the total against 500. A three-loop static alias audit disassembled the JP candidate-relative `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies; their projections vary by copy, as do the US projections. These raw offsets do not bind runtime MPR/source pages or prove helper semantics. The bounded instruction/MPR trace tool builds on TRV2, but no authentic gameplay capture has exercised it. Two authentic US cold retries delivered RUN and Button I to System Card polls without reaching `$E11D` or a game-owned poll; a scripted replay failed Button I guest-read verification. Runtime bank mapping, helper return semantics and the rank consumer remain unresolved. See the [static candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 **Latest JP cold-capture update (2026-12-01):** an authentic cold run enabled the exact-LBA 3674 filter but was rejected without the `$E11D` handoff, an LBA 3674 read, CD IRQ, or authenticated CD-to-RAM receipt. System Card trace checks passed, while the scripted input remained unjoined to game-owned polling. The changing publisher/landscape screenshots are not source-bound gameplay evidence. See the [cold active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 
@@ -15,16 +15,14 @@ A separate cold JP PCE Fast visual run reached the first-person dungeon HUD afte
 
 **System Card exchange correction (2026-12-01):** the capped status trace has recurring `$90` phases separated by `$C8`/`$D0`, not a continuous `$90` stall. The authentic BIOS listing shows `$D0` reading through `$224C,X` and writing that byte to `$1801`. A cold authentic capture passed the source-verified `boot-exchange` checks with 122 paired accesses after the trace hook was corrected to use instruction-local X. RUN reached BIOS poll `$E4C5`, then execution entered `$E176`/`$CC17` status polling without `$E11D`, CD IRQ, or game-owned polling. Command meaning and game handoff remain unestablished. See the [source-locked exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
-**System Card decision trace update (2026-12-01):** schema v2 now captures
-the source-locked `$E166/$E168/$E16B` branch, its `$E174` return, and the
-service checks through `$E209`. The verifier checks the authentic opcode bytes
-at the newly covered addresses; focused instrumentation and verifier tests
-passed three loops. An authentic cold run exercised schema v2 but was
-rejected at the 8,192-row cap: it observed `$E206` once and no `$E209` or
-`$E11D`. Repeated status-poll PCs consumed more than half the trace budget.
-The `$1801=$04` response and handoff remain unresolved. See the
-[rejected capture report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md)
-and [decision trace analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
+**Earlier System Card decision capture (2026-12-01):** schema v2 added source-bound instruction checks through `$E209`; the earlier cold run hit its
+8,192-row cap, observing `$E206` but not `$E209` or `$E11D`. The later v6
+capture passed the decision sidecar at 3,955 rows and was rejected only after
+it failed to observe `$E209`/`$E11D`; the wrapper stopped before guest-input
+verification. The `$1801=$04` response and handoff remain unresolved. See the
+[historical rejection report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
+[v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md),
+[decision trace analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 **Earlier JP input-replay result (2026-12-01):** the v4 authentic cold replay scheduled 22 events using a clean upstream Mednafen 1.32.1 PCE Fast build. Its bounded checks passed, but the launch verifier found no `$E11D`; the guest-input verifier found no controller-port read exposing the frame-2,880 mask before the next event. Later `$44C1/$44D2` reads expose mask `0001` but do not fill that missing read or establish a downstream consumer. The separate v6 capture also lacks `$E11D` and stopped before the input-consumption gate. See the [v4 replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md) and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).

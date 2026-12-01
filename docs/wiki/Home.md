@@ -20,10 +20,12 @@
 
 **Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap trace also reached its cap. No `$E209` or `$E11D` was observed, and the wrapper rejected the run at its launch gate before checking scripted-input consumption. This establishes only a longer source-matched bootstrap prefix. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
-> The latest Theron trace-tool change adds source-checked System Card return
-> branches through `$E209`; focused checks passed, but no authentic capture
-> has exercised the new schema. The cold game handoff and full gameplay remain
-> unverified. See the [capture-readiness report](../theron/THERON_CAPTURE_READINESS.md).
+> The latest JP v6 capture passed the System Card decision sidecar at 3,955
+> rows, clearing the cap seen in an earlier run. The complete capture package
+> remains rejected: `$E209` and `$E11D` were absent, and the wrapper stopped
+> before guest-input verification. The cold game handoff and full gameplay
+> remain unverified. See the [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
+> and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 Firestaff reimplements five classic Dungeon Master game engines with
 source-locked, native original-data routes. Each platform remains separately

@@ -55,22 +55,20 @@ window. The run is diagnostic only and adds no gameplay evidence. Resolve the
 BIOS return and scripted-input consumption boundary before another long
 traced replay; see the [Theron TODO](../../TODO-theron.md#2026-12-01--obtain-an-inspector-accepted-jp-in-dungeon-state).
 
-**System Card route-decision trace update (2026-12-02):** the authentic v4
-I/O/RAM and decision sidecars show `$EA4D` reading `$1801=$04`, `$EA50`
-writing `$04` to `$2259`, and `$E162` reading `$2259=$04` before `$E176`.
-They do not record the `$E168/$E16B` comparison and carry decision, runtime
-`$E209`, or the reason the device returned `$04`. The callback-state trace
-already records `$226A/$226B` accesses. The decision trace and source-byte
-verifier now cover `$E166/$E168/$E16B/$E16D/$E172`, `$E174/$E176/$E17C`, and
-the service checks through `$E209`; their focused tests passed three loops.
-A later authentic cold run exercised schema v2 but was rejected because the
-8,192-row decision trace hit its cap. It observed `$E206` once but no
-`$E209` or `$E11D`; repeated `$E900`/`$E9C5` status polls consumed more than
-half the trace budget. The next capture should retain boot-exchange and
-callback-state receipts while excluding those duplicated hot polls from the
-decision allowlist, then record a complete path through the return and
-`$E11D`. See the
-[rejected decision-trace report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
+**System Card decision update (2026-12-01):** the v4 sidecars show `$EA4D`
+reading `$1801=$04`, `$EA50` writing `$04` to `$2259`, and `$E162` reading
+`$2259=$04` before `$E176`, but do not explain why the device returned `$04`.
+The decision trace/source verifier covers `$E166/$E168/$E16B/$E16D/$E172`,
+`$E174/$E176/$E17C` and service checks through `$E209`; focused checks passed
+three loops. An earlier authentic capture hit the 8,192-row decision cap and
+observed `$E206` once but no `$E209` or `$E11D`; see its
+[historical rejection report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md).
+The later v6 capture passed the decision sidecar at 3,955 rows, clearing that
+cap, but the full package was rejected because `$E209` and `$E11D` were absent.
+The wrapper stopped before checking guest-input consumption. The active gate
+is a narrower source-bound trace toward `$E209`/`$E11D` plus a complete
+controller-read receipt. Keep the current decision schema and hot-poll
+allowlist. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md),
 [System Card exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
 and [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision).
 
@@ -87,6 +85,14 @@ compare a repeatedly shifted total against 500, but category helpers, runtime
 bank mapping and the consuming rank are not source-bound in a gameplay
 session. Native skill-level derivation remains open pending that join; see the
 [candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
+The follow-up static alias audit disassembled candidate-relative JP `$5B62`,
+`$5B8D` and `$CF7B` windows across all seven dungeon copies in three
+reproducible loops. JP projections differ between dungeon 1 and later copies
+at `$5B62`/`$5B8D`, and between dungeon 1–6 and dungeon 7 at `$CF7B`; projected
+US windows also vary across copies. These raw-offset projections do not bind
+live MPR/source pages or establish helper semantics. Native XP-to-rank remains
+open; see the candidate report's alias audit and the
+[completed work note](../../DONE-theron.md#2026-12-02--audit-static-skill-rank-helper-aliases).
 An opt-in PCE Fast trace and verifier now capture bounded instruction/MPR
 windows at the US and JP candidates, including registers, stack return PC,
 zero-page `$B1-$BA`, and shared event sequence. Python and Bash syntax checks

@@ -7,7 +7,8 @@ BIOS code at `$FCC2`, passing the `$4046` call. Of its target rows, 2,081
 instruction windows with logical PCs in `$4000-$40E3` match the hash-verified
 JP Track 02 bytes and MPR2 mapping; the structural and source verifiers passed
 three loops. Both the 65,536-row bootstrap cap and 8,192-row target cap were
-reached, with no `$E209` or `$E11D`. The full wrapper rejected the run at its
+reached; the decision sidecar passed at 3,955 rows. The trace saw no `$E209`
+or `$E11D`. The full wrapper rejected the run at its
 launch gate before checking scripted-input consumption. The earlier 128-row
 cap issue is resolved; narrow the next trace around the BIOS return/decision
 leading to `$E209` and `$E11D`, and independently preserve the guest-input
@@ -90,6 +91,11 @@ and `$E11D` acceptance gates. See the
 
 ## 2026-12-02 — trace the complete System Card return decision
 
+The v6 run passed the decision sidecar at 3,955 rows, clearing the cap seen
+in the earlier attempt. The remaining work is the missing `$E209`/`$E11D`
+source path and complete guest-input consumption, not a decision-trace quota
+increase or hot-poll allowlist change.
+
 The authentic v4 trace proves the immediate service selector only: BIOS
 `$EA4D` reads `$1801=$04`, `$EA50` writes `$04` to `$2259`, and `$E162` reads
 `$2259=$04` before execution enters `$E176`. The decision sidecar did not
@@ -102,16 +108,16 @@ The bounded decision trace and verifier now include the source-locked
 `$E166/$E168/$E16B/$E16D/$E172` branch sequence and `$E176/$E17C` through
 the `$E1C0/$E1C2/$E1C4` and `$E1E8/$E1EA/$E206/$E209` service checks. Their
 focused regression tests passed three consecutive loops. This is tooling
-verification established the trace schema, not a complete capture. An
-authentic cold run exercised schema v2 but was rejected when the decision
-trace hit its 8,192-row cap; it observed `$E206` once and no `$E209` or
-`$E11D`. Repeated `$E900` and `$E9C5` poll rows consumed more than half of
-the cap, although dedicated status tracing already covers those PCs. Rebuild
-the isolated PCE Fast module, retain the boot-exchange and callback-state
-sidecars, and exclude those duplicated hot polls from the decision allowlist.
-Require a complete, uncapped trace through the service return and caller's
-`$E11D` carry branch. See the
-[System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
+verification, not a complete handoff capture. The earlier schema-v2 cold run
+hit its 8,192-row decision cap, but the later v6 capture passed the decision
+sidecar at 3,955 rows. That v6 package still lacked `$E209` and `$E11D`, and
+the wrapper stopped before guest-input verification. Keep the current schema
+and hot-poll allowlist; do not treat the older cap as the active blocker.
+Continue with a narrower trace from the v6 BIOS path toward `$E209` and the
+caller's `$E11D` carry branch, while preserving boot-exchange/callback
+receipts and requiring complete guest-input consumption. See the
+[System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md),
+[v6 capture report](docs/source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 ## 2026-12-01 — obtain an inspector-accepted JP in-dungeon state

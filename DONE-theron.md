@@ -22,11 +22,13 @@
 - Source-checked all 2,081 captured target windows in logical `$4000-$40E3`
   against hash-identified JP Track 02 bytes and MPR2 physical mapping. The
   bounded trace and media-source verifiers passed three loops.
-- The run observed neither `$E209` nor `$E11D`. The full wrapper rejected it
-  at the required launch gate before checking scripted-input consumption; no
-  handoff, gameplay, or complete input-consumption claim follows. The next
-  trace should target the BIOS return/decision path, not raise the broad cap.
-  See the [v6 capture report](docs/source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+- The run observed neither `$E209` nor `$E11D`. Its decision sidecar passed at
+  3,955 rows; the bootstrap and target-follow sidecars reached their respective
+  65,536- and 8,192-row caps. The full wrapper rejected the run at the launch
+  gate before checking scripted-input consumption; no handoff, gameplay, or
+  complete input-consumption claim follows. The next trace should narrowly
+  follow the BIOS path toward `$E209`/`$E11D` and preserve a complete guest-read
+  receipt. See the [v6 capture report](docs/source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
 ## 2026-12-01 — source-match the JP Track 02 bootstrap prefix
 

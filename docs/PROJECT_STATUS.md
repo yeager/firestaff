@@ -4,7 +4,7 @@
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 
-**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. All 2,081 captured windows within `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the source verifier passed three loops. The 65,536-row bootstrap trace also hit its cap. The run did not observe `$E209` or `$E11D`; the wrapper rejected it at the launch gate before scripted-input consumption was checked. This establishes a longer source-matched bootstrap prefix, not loader completion or gameplay. See the [v6 capture report](source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. All 2,081 captured windows within `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the source verifier passed three loops. The 65,536-row bootstrap trace also hit its cap. The decision sidecar passed at 3,955 rows. The run did not observe `$E209` or `$E11D`; the wrapper rejected it at the launch gate before scripted-input consumption was checked. This establishes a longer source-matched bootstrap prefix, not loader completion or gameplay. See the [v6 capture report](source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
 **Theron reference update (2026-12-01):** a cold authentic JP capture passed
 the strict System Card I/O/RAM verifier with 122 paired `$E97A`/`$E97E`
@@ -52,6 +52,7 @@ bounded PCE Fast instruction/MPR trace now targets both candidate entries;
 the isolated TRV2 PCE Fast rebuild now compiles and links, while authentic
 gameplay capture remains pending. See the [candidate report](source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
 [trace-tool contract](source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md),
+[static alias audit, which found candidate-relative raw windows vary across dungeon copies without binding live helpers](source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md#static-helper-address-alias-audit),
 [body source lock](source-lock/theron-original-backup-ram-body-layout-2026-09-23.md#native-cross-stage-progression-regression--2026-12-01)
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
