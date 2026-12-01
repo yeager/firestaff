@@ -63,6 +63,12 @@ CUE LBA 4669 is raw Track 02 sector 4521, user-data offset 16. The captured
 target used MPR2=`$80`; logical `$4000` maps to physical `$100000`, consistent
 with the source-matched bytes.
 
+Added `scripts/verify_theron_jp_bootstrap_target_source.py` to make this
+comparison repeatable. It requires the authenticated JP Track 02 MD5, checks
+the source-window hash and every valid captured byte in each `$4000-$4041`
+fetch window, and enforces the MPR2/physical mapping. The tool passed three
+consecutive loops against the retained compressed trace and authentic raw BIN.
+
 Independent same-run CD data-port and CD-RAM write receipts also source-join
 17 bytes at physical `$100000-$100010` and 18 bytes at `$1000D2-$1000E3` to
 authentic CUE LBA 4669. Each bounded source-join range passed three verifier

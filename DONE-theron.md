@@ -11,6 +11,9 @@
   `$100000-$100010` and 18 bytes at `$1000D2-$1000E3` from authentic CUE LBA
   4669, each across three verification loops. The source mapping supports
   execution of the JP Track 02 bootstrap prefix.
+- Added `scripts/verify_theron_jp_bootstrap_target_source.py`; it authenticates
+  the Track 02 image, checks each captured opcode byte and its MPR2 physical
+  mapping, and passed three loops against the retained trace and raw BIN.
 - The target-follow trace stopped at its 128-row cap at `$4040`, inside the
   zero-clear loop. `$4046`, the later BIOS/MPR/loader path, `$E209`, `$E11D`,
   and gameplay remain unobserved. The wrapper rejected the run for missing
