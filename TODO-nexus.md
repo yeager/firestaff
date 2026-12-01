@@ -44,7 +44,8 @@ The authentic Japanese title-menu capture from a cold boot (Ymir VDP1 frame
 export-time snapshots exactly, including writes whose frame label is `unknown`
 before frame indexing begins. The retail bitmap scan finds zero exact matches
 among 410 decoded surfaces; the TITLE palette bytes occur at CRAM `0x400`, but
-the active NBG0 palette and bitmap owner remain unbound. Reproduce with:
+the active NBG0 palette and bitmap owner for this frame-8037 title-menu capture
+remain unbound. Reproduce with:
 
 ```sh
 python3 scripts/analyze_nexus_vdp2_bitmap_source.py \
@@ -74,8 +75,9 @@ python3 scripts/verify_nexus_title_nbg0_full_run_source.py \
 
 This joins one authentic retail row through the frame-7716 write burst to its
 final storage. It does not identify the complete 131,072-byte bitmap producer,
-the active palette owner, the SH-2 source read at transfer time, or the visible
-layer consumer. Production admission remains blocked.
+the active palette owner for this title-menu bitmap, the SH-2 source read at
+transfer time, or the visible layer consumer. Production admission remains
+blocked.
 
 ## Reconcile MAPD frame-891 layer enable state
 

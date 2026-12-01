@@ -165,13 +165,15 @@ def analyze(cue: Path, source_capture: Path, transfer_capture: Path,
     if bytes(number(row, "value") for row in source_copy[PALT_BYTES:]) != palt:
         raise ValueError("second WRAM copy pass does not equal authentic MENU.BPK PALT")
 
-    clears = [row for row in source_writes.rows
-              if number(row, "pc") == 0x06028744
-              and number(row, "caller_return_address") == 0x06010F80
-              and number(row, "caller_target") == 0x060286A4
-              and number(row, "address") == PALT_SOURCE_ADDRESS + 26
-              and number(row, "width") == 2
-              and number(row, "value") == 0]
+    def is_palt_clear(row: dict[str, str]) -> bool:
+        return (number(row, "pc") == 0x06028744
+                and number(row, "caller_return_address") == 0x06010F80
+                and number(row, "caller_target") == 0x060286A4
+                and number(row, "address") == PALT_SOURCE_ADDRESS + 26
+                and number(row, "width") == 2
+                and number(row, "value") == 0)
+
+    clears = [row for row in source_writes.rows if is_palt_clear(row)]
     if len(clears) != 2:
         raise ValueError("retail loader no longer clears PALT word 0x0d twice")
     copy_indexes = [i for i, row in enumerate(source_writes.rows)
@@ -181,8 +183,7 @@ def analyze(cue: Path, source_capture: Path, transfer_capture: Path,
                     and PALT_SOURCE_ADDRESS <= number(row, "address")
                     < PALT_SOURCE_ADDRESS + PALT_BYTES]
     clear_indexes = [i for i, row in enumerate(source_writes.rows)
-                     if number(row, "pc") == 0x06028744
-                     and number(row, "address") == PALT_SOURCE_ADDRESS + 26]
+                     if is_palt_clear(row)]
     if not (copy_indexes[PALT_BYTES - 1] < clear_indexes[0]
             < copy_indexes[PALT_BYTES] and
             copy_indexes[-1] < clear_indexes[1]):
