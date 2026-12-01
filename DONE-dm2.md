@@ -1,3 +1,15 @@
+- 2026-12-01: Rebuilt the macOS executable and revalidated the authentic DOS
+  startup and Resume routes against the installed original DOS-English ZIP.
+  `dm2_v1_dos_m11_new_game_real_media` passed the INTRO.MVE-to-SKULL handoff,
+  New Game, and title RESUME restoration for source slots 0 and 3.
+  `dm2_v1_dos_sksave_archive_menu_resume` passed direct CLI and M12 Quick
+  Resume, and `dm2_v1_dos_sksave_archive_menu_resume_matrix` passed the full
+  primary/backup slot matrix in 100.46 seconds. The media archive remained
+  outside Git and was read in place. GitHub Actions for source commit
+  `76c0973e` passed on Linux, macOS and Windows. These checks cover the tested
+  DOS startup/save routes only; other DM2 editions, native display/input and
+  complete save-game parity remain open in `TODO-dm2.md`.
+
 - The DOS title RESUME pointer now opens the numbered SKProject-style save
   picker. Authentic DOS archives exercise slots 0 and 3, including page
   navigation, header-derived labels, and restoration of each saved map and
