@@ -30,6 +30,8 @@
 #define M11_AUDIO_SOUND_PACK_MAX_BYTES (64u * 1024u * 1024u)
 #define M11_AUDIO_CSB_SWSH_BYTES 9078
 #define M11_AUDIO_CSB_SWSH_PERIOD 334
+#define M11_AUDIO_DM1_ATARI_SWSH_MAX_SAMPLES \
+    ((M11_AUDIO_SAMPLE_RATE * 20 * 20) / 1000)
 
 /*
  * Guard: SDL3 headers are only included when we actually attempt real audio.
@@ -106,8 +108,8 @@ static unsigned int m11_fnv1a_bytes(const unsigned char* bytes, int count) {
     return hash ? hash : 1u;
 }
 
-/* The PC34 SWSH sound is an Atari ST PSG command stream, not PCM.  Its
- * actual waveform is therefore produced by a cycle-accurate YM2149
+/* The Atari ST SWSH sound is a PSG command stream, not PCM. Its waveform
+ * is produced by a cycle-accurate YM2149
  * noise + envelope emulation from the original register values and
  * original VBlank waits.  Atari ST master clock = 2 MHz.
  *
@@ -153,7 +155,7 @@ static int m11_render_dm1_swsh_psg_segment(M11_SoundBuffer* out,
     total_samples = ((unsigned int)M11_AUDIO_SAMPLE_RATE * vblank_ms *
                      vblank_count) / 1000u;
     if (total_samples == 0u ||
-        total_samples > (unsigned int)M11_AUDIO_MAX_SAMPLES ||
+        total_samples > (unsigned int)M11_AUDIO_DM1_ATARI_SWSH_MAX_SAMPLES ||
         !m11_sound_reserve(out, out->sampleCount + (int)total_samples))
         return 0;
 
@@ -1341,7 +1343,8 @@ void M11_Audio_Shutdown(M11_AudioState* state) {
         }
         m11_sound_free(&state->titleMusic);
         m11_sound_free(&state->titleMusicOverride);
-        m11_sound_free(&state->dm1SwshProgram);
+        m11_sound_free(&state->dm1AtariSwshProgram);
+        m11_sound_free(&state->dm1Pc34SwshPcm);
         m11_sound_free(&state->csbSwshPcm);
         m11_sound_free(&state->csbAtariStPsg);
         m11_sound_free(&state->csbPc34RuntimePcm);
@@ -1383,10 +1386,15 @@ void M11_Audio_Shutdown(M11_AudioState* state) {
     state->queuedSampleCount = 0;
     state->lastMarker = M11_AUDIO_MARKER_NONE;
     state->lastSoundIndex = -1;
-    state->dm1SwshProgramAccepted = 0;
-    state->dm1SwshRegisterWriteCount = 0;
-    state->dm1SwshWaitVblankCount = 0;
-    state->dm1SwshQueuedCount = 0;
+    state->dm1AtariSwshProgramAccepted = 0;
+    state->dm1AtariSwshRegisterWriteCount = 0;
+    state->dm1AtariSwshWaitVblankCount = 0;
+    state->dm1AtariSwshQueuedCount = 0;
+    state->dm1Pc34SwshPcmAccepted = 0;
+    state->dm1Pc34SwshPcmByteCount = 0;
+    state->dm1Pc34SwshPcmSampleRateHz = 0;
+    state->dm1Pc34SwshPcmHash = 0u;
+    state->dm1Pc34SwshPcmQueuedCount = 0;
     state->csbSwshSourceAccepted = 0;
     state->csbSwshSourceByteCount = 0;
     state->csbSwshSourcePeriod = 0;
@@ -1633,7 +1641,7 @@ int M11_Audio_SfxDrained(M11_AudioState* state) {
     return 1;
 }
 
-int M11_Audio_PlayDm1SwshDosoundProgram(M11_AudioState* state,
+int M11_Audio_PlayDm1AtariSwshDosoundProgram(M11_AudioState* state,
                                         const unsigned char* program,
                                         int programBytes,
                                         unsigned int vblankMs) {
@@ -1647,58 +1655,58 @@ int M11_Audio_PlayDm1SwshDosoundProgram(M11_AudioState* state,
 
     if (!state || !state->initialized || !program || programBytes <= 0 ||
         vblankMs != 20u ||
-        !SWSH_Compat_ValidatePc34DosoundProgram(program,
+        !SWSH_Compat_ValidateAtariDosoundProgram(program,
                                                  (unsigned int)programBytes)) {
         if (state) {
-            m11_sound_clear(&state->dm1SwshProgram);
-            state->dm1SwshProgramAccepted = 0;
-            state->dm1SwshRegisterWriteCount = 0;
-            state->dm1SwshWaitVblankCount = 0;
+            m11_sound_clear(&state->dm1AtariSwshProgram);
+            state->dm1AtariSwshProgramAccepted = 0;
+            state->dm1AtariSwshRegisterWriteCount = 0;
+            state->dm1AtariSwshWaitVblankCount = 0;
         }
         return 0;
     }
-    m11_sound_clear(&state->dm1SwshProgram);
-    state->dm1SwshProgramAccepted = 0;
-    state->dm1SwshRegisterWriteCount = 0;
-    state->dm1SwshWaitVblankCount = 0;
+    m11_sound_clear(&state->dm1AtariSwshProgram);
+    state->dm1AtariSwshProgramAccepted = 0;
+    state->dm1AtariSwshRegisterWriteCount = 0;
+    state->dm1AtariSwshWaitVblankCount = 0;
     while (pos + 1u < (unsigned int)programBytes) {
         const unsigned int reg = program[pos++];
         const unsigned int value = program[pos++];
         if (reg == 0xffu) {
             if (value == 0u) {
                 if (pos != (unsigned int)programBytes || writes != 17u ||
-                    waits != 20u || state->dm1SwshProgram.sampleCount == 0) {
-                    m11_sound_clear(&state->dm1SwshProgram);
+                    waits != 20u || state->dm1AtariSwshProgram.sampleCount == 0) {
+                    m11_sound_clear(&state->dm1AtariSwshProgram);
                     return 0;
                 }
-                state->dm1SwshProgramAccepted = 1;
-                state->dm1SwshRegisterWriteCount = (int)writes;
-                state->dm1SwshWaitVblankCount = (int)waits;
+                state->dm1AtariSwshProgramAccepted = 1;
+                state->dm1AtariSwshRegisterWriteCount = (int)writes;
+                state->dm1AtariSwshWaitVblankCount = (int)waits;
 #if M11_HAVE_SDL_AUDIO
                 if (state->backend == M11_AUDIO_BACKEND_SDL3 && state->sdlStream) {
                     if (m11_sdl_queue_samples(state,
-                                              state->dm1SwshProgram.samples,
-                                              state->dm1SwshProgram.sampleCount,
+                                              state->dm1AtariSwshProgram.samples,
+                                              state->dm1AtariSwshProgram.sampleCount,
                                               state->sfxVolume)) {
-                        ++state->dm1SwshQueuedCount;
+                        ++state->dm1AtariSwshQueuedCount;
                     }
                 }
 #endif
                 return 1;
             }
             if (value > 20u || waits > 20u - value ||
-                !m11_render_dm1_swsh_psg_segment(&state->dm1SwshProgram,
+                !m11_render_dm1_swsh_psg_segment(&state->dm1AtariSwshProgram,
                                                   regs, vblankMs, value, &lfsr,
                                                   &envelope_counter,
                                                   &envelope_pos)) {
-                m11_sound_clear(&state->dm1SwshProgram);
+                m11_sound_clear(&state->dm1AtariSwshProgram);
                 return 0;
             }
             waits += value;
             continue;
         }
         if (reg > 0x0du || writes >= 17u) {
-            m11_sound_clear(&state->dm1SwshProgram);
+            m11_sound_clear(&state->dm1AtariSwshProgram);
             return 0;
         }
         regs[reg] = (unsigned char)value;
@@ -1708,8 +1716,63 @@ int M11_Audio_PlayDm1SwshDosoundProgram(M11_AudioState* state,
         }
         ++writes;
     }
-    m11_sound_clear(&state->dm1SwshProgram);
+    m11_sound_clear(&state->dm1AtariSwshProgram);
     return 0;
+}
+
+int M11_Audio_PlayDm1Pc34SwshPcm(M11_AudioState* state,
+                                 const unsigned char* source,
+                                 int sourceBytes,
+                                 unsigned int sourceRateHz,
+                                 unsigned int sourceHash) {
+    unsigned int outputCount;
+    unsigned int outputIndex;
+
+    if (!state || !state->initialized || !source ||
+        sourceBytes != M11_AUDIO_DM1_PC34_SWSH_SAMPLE_BYTES ||
+        sourceRateHz != M11_AUDIO_DM1_PC34_SWSH_SAMPLE_RATE ||
+        sourceHash != SWSH_COMPAT_PC34_SWSHSND_FNV1A ||
+        m11_fnv1a_bytes(source, sourceBytes) != sourceHash) {
+        if (state) {
+            m11_sound_clear(&state->dm1Pc34SwshPcm);
+            state->dm1Pc34SwshPcmAccepted = 0;
+            state->dm1Pc34SwshPcmByteCount = 0;
+            state->dm1Pc34SwshPcmSampleRateHz = 0;
+            state->dm1Pc34SwshPcmHash = 0u;
+        }
+        return 0;
+    }
+    outputCount = ((unsigned int)sourceBytes * M11_AUDIO_SAMPLE_RATE +
+                   sourceRateHz - 1u) / sourceRateHz;
+    if (outputCount == 0u || outputCount > 65536u ||
+        !m11_sound_reserve(&state->dm1Pc34SwshPcm, (int)outputCount)) {
+        m11_sound_clear(&state->dm1Pc34SwshPcm);
+        state->dm1Pc34SwshPcmAccepted = 0;
+        return 0;
+    }
+    for (outputIndex = 0u; outputIndex < outputCount; ++outputIndex) {
+        unsigned int sourceIndex =
+            (outputIndex * sourceRateHz) / M11_AUDIO_SAMPLE_RATE;
+        if (sourceIndex >= (unsigned int)sourceBytes)
+            sourceIndex = (unsigned int)sourceBytes - 1u;
+        state->dm1Pc34SwshPcm.samples[outputIndex] =
+            ((float)(int)source[sourceIndex] - 128.0f) / 128.0f;
+    }
+    state->dm1Pc34SwshPcm.sampleCount = (int)outputCount;
+    state->dm1Pc34SwshPcmAccepted = 1;
+    state->dm1Pc34SwshPcmByteCount = sourceBytes;
+    state->dm1Pc34SwshPcmSampleRateHz = (int)sourceRateHz;
+    state->dm1Pc34SwshPcmHash = sourceHash;
+#if M11_HAVE_SDL_AUDIO
+    if (state->backend == M11_AUDIO_BACKEND_SDL3 && state->sdlStream) {
+        if (m11_sdl_queue_samples(state, state->dm1Pc34SwshPcm.samples,
+                                  state->dm1Pc34SwshPcm.sampleCount,
+                                  state->sfxVolume)) {
+            ++state->dm1Pc34SwshPcmQueuedCount;
+        }
+    }
+#endif
+    return 1;
 }
 
 int M11_Audio_PlayCsbSwshPcm(M11_AudioState* state,

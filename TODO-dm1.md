@@ -98,11 +98,14 @@ blank as 20 ms; other shared-logo routes keep their 50 Hz PAL cadence. The
 focused state-machine and PC34 startup gates pass, and the authentic-media
 direct-launch regression reaches FIRES through TITLE and SELECTOR. The local
 SDL dummy-driver log records 30 palette VBlanks at 70 Hz. This does not prove
-physical VGA frame presentation or cross-monitor visual parity. Source audio
-also remains a separate known gap: ReDMCSB's I34E path passes the original
-9,078-byte sample to the selected PC audio driver, while Firestaff currently
-uses the Atari PSG-program emulator on its DM1 PC34 path. Do not treat PC34
-SWSH audio as source-faithful until that sample path is wired and verified.
+physical VGA frame presentation or cross-monitor visual parity. The PC34 SWSH
+path now extracts the original 4,232-byte unsigned I34E sample from the
+SWOOSH executable, checks its source fingerprint, queues it
+at its 6 kHz source rate, waits for playback to drain, and only then performs
+the 120-VBlank handoff hold. An authentic-media dummy-audio regression checks
+that this source was queued. PC audio-driver
+waveform, mixing, and physical-device parity remain unverified. Atari ST keeps
+its separate PSG-program path.
 
 2026-12-01 IIGS startup backlog correction: the 2026-10-16 checklist below
 predates the native G20/G21 installation, graphics, dungeon, metadata, runtime,

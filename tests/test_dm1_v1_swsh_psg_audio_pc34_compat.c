@@ -1,8 +1,10 @@
-/* DM1 PC34 FTL swoosh audio: consume the exact SWSH.C Dosound program. */
+/* DM1 PC34 and Atari ST FTL SWSH audio source paths. */
 #include "audio_sdl_m11.h"
 #include "main_loop_m11.h"
+#include "asset_find_by_hash.h"
 #include <SDL3/SDL.h>
 #include "swsh_frontend_pc34_compat.h"
+#include "v1_swsh_intro_pathfinder_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -122,11 +124,17 @@ int main(void) {
     unsigned char altered[64];
     char expectedSongPath[1024];
     char expectedGraphicsPath[1024];
+    char expectedSwooshPath[1024];
+    unsigned char* swooshExe = NULL;
+    size_t swooshExeBytes = 0u;
+    unsigned char pc34Pcm[SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT];
+    unsigned int pc34PcmHash = 0u;
     const char* dataRoot;
     unsigned int bytes = 0u;
     int ok = 1;
 
     dataRoot = getenv("FIRESTAFF_DM1_DATA_DIR");
+    memset(pc34Pcm, 0, sizeof(pc34Pcm));
     if (!dataRoot || !dataRoot[0]) {
         puts("SKIP: FIRESTAFF_DM1_DATA_DIR is not selected");
         return 0;
@@ -148,12 +156,26 @@ int main(void) {
     }
 
     memset(&state, 0, sizeof(state));
-    program = SWSH_Compat_GetPc34DosoundProgram(&bytes);
+    ok &= expect(V1_SWSH_Intro_FindLogoPathForGame(
+                     NULL, dataRoot, "dm1", expectedSwooshPath,
+                     sizeof(expectedSwooshPath)) &&
+                     asset_read_path_alloc(expectedSwooshPath, &swooshExe,
+                                           &swooshExeBytes) &&
+                     swooshExe && swooshExeBytes > 0u,
+                 "authentic PC34 SWOOSH executable resolves from selected archive");
+    ok &= expect(swooshExe &&
+                     SWSH_Compat_ExtractDm1Pc34SoundFromExe(
+                         swooshExe, (unsigned int)swooshExeBytes, pc34Pcm,
+                         sizeof(pc34Pcm), &pc34PcmHash) &&
+                         pc34PcmHash == SWSH_COMPAT_PC34_SWSHSND_FNV1A,
+                         "authentic PC34 SWOOSH contains the original I34E sample");
+    free(swooshExe);
+    program = SWSH_Compat_GetAtariDosoundProgram(&bytes);
     ok &= expect(program != NULL && bytes == 56u,
                  "source program has its full fixed byte count");
-    ok &= expect(SWSH_Compat_ValidatePc34DosoundProgram(program, bytes),
+    ok &= expect(SWSH_Compat_ValidateAtariDosoundProgram(program, bytes),
                  "source program validates against immutable ReDMCSB bytes");
-    ok &= expect(SWSH_Compat_GetPc34DosoundProgramFingerprint() != 0u,
+    ok &= expect(SWSH_Compat_GetAtariDosoundProgramFingerprint() != 0u,
                  "source program has a nonzero receipt fingerprint");
     ok &= expect(M11_Audio_Init(&state), "audio state initializes");
     ok &= expect(M11_Audio_OriginalSnd3Available(&state) &&
@@ -222,28 +244,59 @@ int main(void) {
     ok &= expect(M11_BindIntroSongForSelectedGraphics(&state, expectedGraphicsPath),
                  "original song restored for intro volume and source playback checks");
     ok &= check_intro_preferences(&state);
-    ok &= expect(M11_Audio_PlayDm1SwshDosoundProgram(&state, program,
+    ok &= expect(M11_Audio_PlayDm1Pc34SwshPcm(
+                     &state, pc34Pcm, sizeof(pc34Pcm),
+                     SWSH_COMPAT_PC34_PCM_SAMPLE_RATE_HZ, pc34PcmHash),
+                 "DM1 PC34 queues the extracted source PCM at its original 6000 Hz rate");
+    ok &= expect(state.dm1Pc34SwshPcmAccepted &&
+                     state.dm1Pc34SwshPcmByteCount ==
+                         SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT &&
+                     state.dm1Pc34SwshPcmSampleRateHz == 6000 &&
+                     state.dm1Pc34SwshPcmHash == pc34PcmHash,
+                 "DM1 PC34 PCM receipt retains source rate, length, and fingerprint");
+    ok &= expect(state.dm1Pc34SwshPcm.sampleCount ==
+                     (int)((SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT *
+                            M11_AUDIO_SAMPLE_RATE + 5999u) / 6000u),
+                 "DM1 PC34 PCM transport preserves the 4232/6000 source duration");
+    ok &= expect(state.dm1Pc34SwshPcm.samples &&
+                     state.dm1Pc34SwshPcm.samples[0] ==
+                         ((float)(int)pc34Pcm[0] - 128.0f) / 128.0f,
+                 "DM1 PC34 PCM transport preserves unsigned source sample levels");
+    if (M11_Audio_IsAvailable(&state)) {
+        ok &= expect(state.dm1Pc34SwshPcmQueuedCount == 1,
+                     "SDL receives one original I34E SWSH sample stream");
+    }
+    {
+        const unsigned int badHash = pc34PcmHash ^ 1u;
+        ok &= expect(!M11_Audio_PlayDm1Pc34SwshPcm(
+                         &state, pc34Pcm, sizeof(pc34Pcm),
+                         SWSH_COMPAT_PC34_PCM_SAMPLE_RATE_HZ, badHash) &&
+                         !state.dm1Pc34SwshPcmAccepted &&
+                         state.dm1Pc34SwshPcm.sampleCount == 0,
+                     "DM1 PC34 PCM rejects a mismatched source fingerprint without stale audio");
+    }
+    ok &= expect(M11_Audio_PlayDm1AtariSwshDosoundProgram(&state, program,
                                                       (int)bytes, 20u),
                  "exact source program produces the PSG stream");
-    ok &= expect(state.dm1SwshProgramAccepted &&
-                     state.dm1SwshRegisterWriteCount == 17 &&
-                     state.dm1SwshWaitVblankCount == 20,
+    ok &= expect(state.dm1AtariSwshProgramAccepted &&
+                     state.dm1AtariSwshRegisterWriteCount == 17 &&
+                     state.dm1AtariSwshWaitVblankCount == 20,
                  "receipt retains all source register writes and VBlank waits");
-    ok &= expect(state.dm1SwshProgram.sampleCount == 8820,
+    ok &= expect(state.dm1AtariSwshProgram.sampleCount == 8820,
                  "PSG stream duration follows 20 original PAL VBlanks");
-    ok &= expect(state.dm1SwshProgram.sampleCount > 0 &&
-                     state.dm1SwshProgram.samples != NULL,
+    ok &= expect(state.dm1AtariSwshProgram.sampleCount > 0 &&
+                     state.dm1AtariSwshProgram.samples != NULL,
                  "source program yields a concrete audio stream without marker fallback");
 
     memcpy(altered, program, bytes);
     altered[1] ^= 1u;
-    ok &= expect(!M11_Audio_PlayDm1SwshDosoundProgram(&state, altered,
+    ok &= expect(!M11_Audio_PlayDm1AtariSwshDosoundProgram(&state, altered,
                                                        (int)bytes, 20u),
                  "mutated source program fails closed");
-    ok &= expect(!state.dm1SwshProgramAccepted &&
-                     state.dm1SwshProgram.sampleCount == 0,
+    ok &= expect(!state.dm1AtariSwshProgramAccepted &&
+                     state.dm1AtariSwshProgram.sampleCount == 0,
                  "failed program cannot retain a stale startup sound");
-    ok &= expect(!M11_Audio_PlayDm1SwshDosoundProgram(&state, program,
+    ok &= expect(!M11_Audio_PlayDm1AtariSwshDosoundProgram(&state, program,
                                                        (int)bytes, 19u),
                  "non-PC34 VBlank cadence is rejected");
 

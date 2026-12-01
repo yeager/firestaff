@@ -6585,12 +6585,15 @@ static int m11_play_ftl_swoosh_for_game_if_available(
     unsigned char* screenFbPacked = NULL;
     unsigned char* screenFbIndexed = NULL;
     unsigned char* screenRgba = NULL;
+    unsigned char* dm1Pc34SwshPcm = NULL;
     size_t logoImgSize = 0U;
     SWSH_CompatLogoPayload logoPayload;
     unsigned char swshPalette[16][3];
     M11_AudioState swshAudio;
     const unsigned char* dosoundProgram = NULL;
     unsigned int dosoundProgramBytes = 0U;
+    unsigned int dm1Pc34SwshPcmHash = 0U;
+    int dm1Pc34SwshPcmExtracted = 0;
     int swshAudioInitialized = 0;
     int csbSwshAudioInitialized = 0;
     int completed = 0;
@@ -6874,53 +6877,6 @@ static int m11_play_ftl_swoosh_for_game_if_available(
       unsigned int sourceFrames = 0U;
       unsigned int sourceVblanks = 0U;
       Uint64 sourceStartedMs = m11_intro_active_ticks();
-      /* SWSH.C:10-14 starts the immutable V0901005 Dosound program before
-       * it mutates a single palette register.  It is deliberately scoped to
-       * DM1: CSB owns a different F0908 DMA source path.  A media receipt
-       * whose cadence is not the PC34 PAL 20 ms VBlank cannot authorize this
-       * PSG program, so leave audio silent rather than inventing a host cue. */
-      if (gameId && strcmp(gameId, "dm1") == 0 &&
-          (!hasDm1Media ||
-           dm1Media.swsh_vblank_ms == SWSH_COMPAT_RUNTIME_VBLANK_MS) &&
-          M11_Audio_Init(&swshAudio)) {
-          (void)M11_ApplyIntroAudioPreferences(&swshAudio, menuState);
-          dosoundProgram = SWSH_Compat_GetPc34DosoundProgram(
-              &dosoundProgramBytes);
-          if (dosoundProgram &&
-              M11_Audio_PlayDm1SwshDosoundProgram(
-                  &swshAudio,
-                  dosoundProgram,
-                  (int)dosoundProgramBytes,
-                  hasDm1Media ? dm1Media.swsh_vblank_ms :
-                                SWSH_COMPAT_RUNTIME_VBLANK_MS)) {
-              swshAudioInitialized = 1;
-          } else {
-              M11_Audio_Shutdown(&swshAudio);
-          }
-      }
-      /* CSB PC3.4 has its own SWSHSND.C F0908 DMA sample.  The audio
-       * transport accepts that exact source format, but the old M11 prelude
-       * initialized only the DM1 PSG branch.  Scan the selected CSB root
-       * through the normal hash-first boot profile and queue only the
-       * authenticated 9,078-byte source buffer.  Missing media remains
-       * silent: no DM1 cue or generated substitute is permitted. */
-      if (gameId && strcmp(gameId, "csb") == 0 && dataDir && dataDir[0]) {
-          csb_v1_boot_profile_init(&csbBoot);
-          if (csb_v1_boot_scan_assets(&csbBoot, dataDir) == 0 &&
-              csbBoot.swoosh_source_bound && M11_Audio_Init(&swshAudio)) {
-              (void)M11_ApplyIntroAudioPreferences(&swshAudio, menuState);
-              if (M11_Audio_PlayCsbSwshPcm(
-                      &swshAudio,
-                      csbBoot.swoosh_source_bytes,
-                      (int)sizeof(csbBoot.swoosh_source_bytes),
-                      CSB_V1_SWSH_F0908_SOUND_PERIOD_PC34,
-                      csbBoot.swoosh_source_fnv1a)) {
-                  csbSwshAudioInitialized = 1;
-              } else {
-                  M11_Audio_Shutdown(&swshAudio);
-              }
-          }
-      }
       {
           sourceVblankHz =
               hasDm1Media && dm1Media.swsh_vblank_hz != 0U
@@ -6943,6 +6899,88 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                   SWSH_COMPAT_SOURCE_INITIAL_LOGO_HOLD_VBLANKS,
                   sourceVblankHz)) {
               goto cleanup;
+          }
+      }
+      /* SWSH.C holds the static logo for 20 VBlanks before issuing its
+       * START_SOUND event. Queue edition-specific source audio after that
+       * hold so playback keeps the original startup ordering. */
+      if (gameId && strcmp(gameId, "dm1") == 0 &&
+          M11_Audio_Init(&swshAudio)) {
+          (void)M11_ApplyIntroAudioPreferences(&swshAudio, menuState);
+          if (hasDm1Media &&
+              dm1Media.platform == DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+              dm1Media.swsh_vblank_hz == DM1_V1_VGA_VBLANK_HZ) {
+              dm1Pc34SwshPcm = (unsigned char*)malloc(
+                  SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT);
+              if (dm1Pc34SwshPcm) {
+                  dm1Pc34SwshPcmExtracted =
+                      SWSH_Compat_ExtractDm1Pc34SoundFromExe(
+                      logoImg, (unsigned int)logoImgSize, dm1Pc34SwshPcm,
+                      SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT,
+                      &dm1Pc34SwshPcmHash);
+              }
+              if (dm1Pc34SwshPcmExtracted &&
+                  M11_Audio_PlayDm1Pc34SwshPcm(
+                      &swshAudio, dm1Pc34SwshPcm,
+                      SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT,
+                      SWSH_COMPAT_PC34_PCM_SAMPLE_RATE_HZ,
+                      dm1Pc34SwshPcmHash)) {
+                  swshAudioInitialized = 1;
+                  if (g_m11_debug_startup_detail) {
+                      fprintf(stderr,
+                          "firestaff: startup-source-audio game=dm1 platform=pc34 phase=swsh-intro source-event=START_SOUND after-initial-hold-vblanks=%u source=original-u8-sample sample-rate-hz=%u source-bytes=%u source-hash=%08x queued=%d\n",
+                          SWSH_COMPAT_SOURCE_INITIAL_LOGO_HOLD_VBLANKS,
+                          SWSH_COMPAT_PC34_PCM_SAMPLE_RATE_HZ,
+                          SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT,
+                          dm1Pc34SwshPcmHash,
+                          swshAudio.dm1Pc34SwshPcmQueuedCount);
+                  }
+              }
+          } else if (hasDm1Media &&
+                     dm1Media.platform == DM1_V1_STARTUP_MEDIA_PLATFORM_ATARI_ST &&
+                     dm1Media.swsh_vblank_ms == DM1_V1_PAL_VBLANK_MS) {
+              dosoundProgram = SWSH_Compat_GetAtariDosoundProgram(
+                  &dosoundProgramBytes);
+              if (dosoundProgram &&
+                  M11_Audio_PlayDm1AtariSwshDosoundProgram(
+                      &swshAudio, dosoundProgram, (int)dosoundProgramBytes,
+                      dm1Media.swsh_vblank_ms)) {
+                  swshAudioInitialized = 1;
+              }
+          }
+          if (!swshAudioInitialized) {
+              if (g_m11_debug_startup_detail) {
+                  fprintf(stderr,
+                      "firestaff: startup-source-audio-skip game=dm1 platform=%s phase=swsh-intro reason=missing-or-invalid-edition-source media-platform=%u vblank-hz=%u audio-available=%d extracted=%d source-hash=%08x queued=%d\n",
+                      hasDm1Media && dm1Media.platform ==
+                              DM1_V1_STARTUP_MEDIA_PLATFORM_PC34
+                          ? "pc34"
+                          : "other",
+                      hasDm1Media ? (unsigned int)dm1Media.platform : 0u,
+                      hasDm1Media ? dm1Media.swsh_vblank_hz : 0u,
+                      M11_Audio_IsAvailable(&swshAudio),
+                      dm1Pc34SwshPcmExtracted, dm1Pc34SwshPcmHash,
+                      swshAudio.dm1Pc34SwshPcmQueuedCount);
+              }
+              M11_Audio_Shutdown(&swshAudio);
+          }
+      }
+      /* CSB PC3.4 has its own source sample. Scan and queue only the
+       * authenticated 9,078-byte source buffer; absent media remains silent. */
+      if (gameId && strcmp(gameId, "csb") == 0 && dataDir && dataDir[0]) {
+          csb_v1_boot_profile_init(&csbBoot);
+          if (csb_v1_boot_scan_assets(&csbBoot, dataDir) == 0 &&
+              csbBoot.swoosh_source_bound && M11_Audio_Init(&swshAudio)) {
+              (void)M11_ApplyIntroAudioPreferences(&swshAudio, menuState);
+              if (M11_Audio_PlayCsbSwshPcm(
+                      &swshAudio, csbBoot.swoosh_source_bytes,
+                      (int)sizeof(csbBoot.swoosh_source_bytes),
+                      CSB_V1_SWSH_F0908_SOUND_PERIOD_PC34,
+                      csbBoot.swoosh_source_fnv1a)) {
+                  csbSwshAudioInitialized = 1;
+              } else {
+                  M11_Audio_Shutdown(&swshAudio);
+              }
           }
       }
       for (sourceStep = 1U; sourceStep <= SWSH_Compat_GetSourceAnimationStepCount(); ++sourceStep) {
@@ -6980,6 +7018,11 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                * and now (the dead paletteDirty=1 path was never reachable). */
           }
       }
+      if (dm1Pc34SwshPcm && swshAudioInitialized) {
+          while (!M11_Audio_SfxDrained(&swshAudio)) {
+              if (m11_delay_ms_with_intro_event_pump(5u)) goto cleanup;
+          }
+      }
       if (m11_delay_vblanks_with_intro_event_pump(
               SWSH_COMPAT_SOURCE_FINAL_HOLD_VBLANKS, sourceVblankHz)) {
           goto cleanup;
@@ -7008,6 +7051,7 @@ cleanup:
     if (screenFbPacked) free(screenFbPacked);
     if (screenFbIndexed) free(screenFbIndexed);
     if (screenRgba) free(screenRgba);
+    if (dm1Pc34SwshPcm) free(dm1Pc34SwshPcm);
     return completed;
 }
 

@@ -26,6 +26,8 @@ typedef enum {
 #define M11_AUDIO_SAMPLE_RATE 22050
 #define M11_AUDIO_SOURCE_SND3_SAMPLE_RATE 6000
 #define M11_AUDIO_SOURCE_SND8_SAMPLE_RATE 11126
+#define M11_AUDIO_DM1_PC34_SWSH_SAMPLE_RATE 6000
+#define M11_AUDIO_DM1_PC34_SWSH_SAMPLE_BYTES 4232
 #define M11_AUDIO_DM2_FMTOWNS_TITLE_SAMPLE_RATE 5500
 #define M11_AUDIO_DM2_FMTOWNS_TITLE_SAMPLE_BYTES 12862
 #define M11_AUDIO_DM2_FMTOWNS_TITLE_SAMPLE_FNV1A 0x0b829ae7u
@@ -102,7 +104,8 @@ typedef struct {
     M11_SoundBuffer sounds[M11_AUDIO_MARKER_COUNT];
     M11_SoundBuffer originalSounds[M11_AUDIO_ORIGINAL_SOUND_COUNT];
     M11_SoundBuffer titleMusic;
-    M11_SoundBuffer dm1SwshProgram;
+    M11_SoundBuffer dm1AtariSwshProgram;
+    M11_SoundBuffer dm1Pc34SwshPcm;
     M11_SoundBuffer csbSwshPcm;
     M11_SoundBuffer csbAtariStPsg;
     M11_SoundBuffer csbPc34RuntimePcm;
@@ -112,10 +115,15 @@ typedef struct {
     M11_SoundBuffer dm2FmtownsTitlePcm;
     M11_SoundBuffer dm2MacSndPcm;
     M11_SoundBuffer dm2MacMoviePcm;
-    int dm1SwshProgramAccepted;
-    int dm1SwshRegisterWriteCount;
-    int dm1SwshWaitVblankCount;
-    int dm1SwshQueuedCount;
+    int dm1AtariSwshProgramAccepted;
+    int dm1AtariSwshRegisterWriteCount;
+    int dm1AtariSwshWaitVblankCount;
+    int dm1AtariSwshQueuedCount;
+    int dm1Pc34SwshPcmAccepted;
+    int dm1Pc34SwshPcmByteCount;
+    int dm1Pc34SwshPcmSampleRateHz;
+    unsigned int dm1Pc34SwshPcmHash;
+    int dm1Pc34SwshPcmQueuedCount;
     int csbSwshSourceAccepted;
     int csbSwshSourceByteCount;
     int csbSwshSourcePeriod;
@@ -220,12 +228,18 @@ int M11_Audio_EmitSoundIndex(M11_AudioState* state,
 int M11_Audio_EmitSourceSoundIndex(M11_AudioState* state, int soundIndex);
 /* Flush the host SFX stream and report when queued samples have played. */
 int M11_Audio_SfxDrained(M11_AudioState* state);
-/* SWSH.C V0901005 is emulated from its original PSG program.  This does not
- * permit a marker/SND3/procedural substitute when the source program fails. */
-int M11_Audio_PlayDm1SwshDosoundProgram(M11_AudioState* state,
-                                        const unsigned char* program,
-                                        int programBytes,
-                                        unsigned int vblankMs);
+/* Atari ST SWSH.C V0901005: emulate the immutable original PSG program. */
+int M11_Audio_PlayDm1AtariSwshDosoundProgram(M11_AudioState* state,
+                                             const unsigned char* program,
+                                             int programBytes,
+                                             unsigned int vblankMs);
+/* DM1 PC34 SWSH.C passes the exact unsigned 8-bit I34E sample at 6000 Hz.
+ * This transport accepts only that authenticated extracted sample. */
+int M11_Audio_PlayDm1Pc34SwshPcm(M11_AudioState* state,
+                                 const unsigned char* source,
+                                 int sourceBytes,
+                                 unsigned int sourceRateHz,
+                                 unsigned int sourceHash);
 /* CSB PC34 SWSHSND.C F0908 owns a raw signed 8-bit DMA sample.  This
  * accepts only the authenticated 9078-byte source buffer and never falls
  * back to a marker, SND3 effect, or generated waveform. */

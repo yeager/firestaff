@@ -55,12 +55,12 @@ const char* SWSH_Compat_GetSourceAnimationEvidence(void);
 unsigned int SWSH_Compat_GetRuntimeDelayMsForVblankCount(unsigned int vblankCount);
 unsigned int SWSH_Compat_GetRuntimeInitialLogoHoldMs(void);
 unsigned int SWSH_Compat_GetRuntimeFinalHoldMs(void);
-/* The exact PC34 Atari ST XBIOS Dosound() byte program used by SWSH.C.
- * It is source data, not a replacement SND3 sample or a host-generated cue. */
-const unsigned char* SWSH_Compat_GetPc34DosoundProgram(unsigned int* outByteCount);
-unsigned int SWSH_Compat_GetPc34DosoundProgramFingerprint(void);
-int SWSH_Compat_ValidatePc34DosoundProgram(const unsigned char* program,
-                                           unsigned int byteCount);
+/* The Atari ST XBIOS Dosound() byte program used by SWSH.C. This PSG source
+ * is not the PC34 sound path, which uses the unsigned I34E sample. */
+const unsigned char* SWSH_Compat_GetAtariDosoundProgram(unsigned int* outByteCount);
+unsigned int SWSH_Compat_GetAtariDosoundProgramFingerprint(void);
+int SWSH_Compat_ValidateAtariDosoundProgram(const unsigned char* program,
+                                             unsigned int byteCount);
 
 #define SWSH_COMPAT_SOURCE_PALETTE_COMMAND_COUNT 26u
 #define SWSH_COMPAT_SOURCE_PALETTE_COLOR_SET_COUNT 17u
@@ -79,6 +79,16 @@ int SWSH_Compat_ExtractSoundFromExe(const unsigned char* exeData,
                                     unsigned int outCapacity,
                                     unsigned int* outFnv1a);
 #define SWSH_COMPAT_SWSHSND_BYTE_COUNT 9078u
+#define SWSH_COMPAT_PC34_PCM_SAMPLE_RATE_HZ 6000u
+/* ReDMCSB SWSHSDAT.C's I34E/P20JB buffer selected by MEDIA462. */
+#define SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT 4232u
+#define SWSH_COMPAT_PC34_SWSHSND_FNV1A 0x8e5c0295u
+#define SWSH_COMPAT_PC34_SWSHSND_ROLLING_HASH 0x178463b0602d53f2ULL
+int SWSH_Compat_ExtractDm1Pc34SoundFromExe(const unsigned char* exeData,
+                                           unsigned int exeDataBytes,
+                                           unsigned char* outBytes,
+                                           unsigned int outCapacity,
+                                           unsigned int* outFnv1a);
 
 #define SWSH_COMPAT_SOURCE_INITIAL_LOGO_HOLD_VBLANKS 20u
 /* ReDMCSB SWSH.C:3037: the PC 3.4 I34E branch waits 120 VBlanks after
