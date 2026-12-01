@@ -49,6 +49,42 @@ cap. The full instruction sidecar remains private on TRV2 at
 Mednafen reference binary and raw game media are not checked into the
 repository.
 
+## Source-bound bootstrap prefix — 2026-12-01
+
+The paired bootstrap-follow trace from the same authentic JP cold run contains
+128 target rows, the configured cap. Within those rows, 95 instruction-fetch
+windows have PCs in `$4000-$4041`; every four-byte window matches authentic JP
+Track 02 at raw BIN offset `0x2973a0 + (PC - $4000)`. The Track 02 image has MD5
+`b7afb338ad31be1025b53f9aff12d73a`. The first `$42` source bytes at raw offset
+`0x2973a0` have SHA-256
+`76062840b0a7bab3b41dba7c7c6a9d748403162d8f46af663b5986d422dabc16`.
+The offset is derived from the authenticated CUE's +148 absolute-LBA origin:
+CUE LBA 4669 is raw Track 02 sector 4521, user-data offset 16. The captured
+target used MPR2=`$80`; logical `$4000` maps to physical `$100000`, consistent
+with the source-matched bytes.
+
+Independent same-run CD data-port and CD-RAM write receipts also source-join
+17 bytes at physical `$100000-$100010` and 18 bytes at `$1000D2-$1000E3` to
+authentic CUE LBA 4669. Each bounded source-join range passed three verifier
+loops. These receipts and instruction windows establish source-bound execution
+of a JP Track 02 bootstrap prefix, rather than only a target dispatch or a
+four-byte prefix match.
+
+The dynamic follow trace reaches only PC `$4040` at its 128-row cap, within
+the `$403A-$4041` zero-clear loop. It does not record the later `$4046` BIOS
+call, the `$4050-$4069` MPR/copy setup, or the `$4080/$40A9` loader path seen
+in a static decode. Static code alone does not establish those instructions
+executed or determine their higher-level role. The full capture remains
+rejected: `$E209`, BIOS `$E11D`, and the scripted frame-2,880 guest input read
+are still absent. No completed loader handoff or gameplay is established.
+
+The next targeted capture should raise the target-follow bound to at least
+4,096 rows (8,192 preferred), enough to pass the repeated clear loop and
+observe subsequent BIOS/loader behavior. It must retain the existing launch,
+guest-input, and package-acceptance gates. This source-lock addendum documents
+the captured prefix without treating a static listing or screen state as proof
+of a successful game start.
+
 ## Static source disassembly
 
 MAME `unidasm -arch h6280` decoded the authentic raw Track 02 bytes at

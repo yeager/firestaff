@@ -1,5 +1,21 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — source-match the JP Track 02 bootstrap prefix
+
+- Compared the same-run bootstrap-follow instruction windows at `$4000-$4041`
+  with authentic JP Track 02 (MD5
+  `b7afb338ad31be1025b53f9aff12d73a`). All 95 fetched windows match raw offset
+  `0x2973a0 + (PC - $4000)`; the first `$42` bytes hash to
+  `76062840b0a7bab3b41dba7c7c6a9d748403162d8f46af663b5986d422dabc16`.
+- Existing same-run CD read/write joins verify 17 bytes at physical
+  `$100000-$100010` and 18 bytes at `$1000D2-$1000E3` from authentic CUE LBA
+  4669, each across three verification loops. The source mapping supports
+  execution of the JP Track 02 bootstrap prefix.
+- The target-follow trace stopped at its 128-row cap at `$4040`, inside the
+  zero-clear loop. `$4046`, the later BIOS/MPR/loader path, `$E209`, `$E11D`,
+  and gameplay remain unobserved. The wrapper rejected the run for missing
+  handoff and guest-input acceptance. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md#source-bound-bootstrap-prefix-2026-12-01).
+
 ## 2026-12-01 — source-map the `$E206` service follow-up
 
 - Added a bounded PCE Fast service-follow sidecar and source-bound verifier.

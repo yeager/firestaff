@@ -1,5 +1,20 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-01 — extend the source-bound JP bootstrap trace
+
+The authentic JP return-follow capture now has an independently confirmed
+bootstrap prefix: 95 fetched instruction windows from `$4000-$4041` match the
+hash-verified JP Track 02 at raw offset `0x2973a0`. The dynamic trace ends at
+`$4040` when the 128-row target-follow cap is reached, inside the `$403A-$4041`
+clear loop; it does not reach `$4046`, later BIOS calls, or the loader path.
+CD read/write receipts source-join 17 bytes at `$100000-$100010` and 18 bytes
+at `$1000D2-$1000E3` to authentic CUE LBA 4669. Increase the target-follow
+window to at least 4,096 rows (8,192 preferred), then verify the post-loop BIOS
+call, MPR/copy setup, and subsequent loader requests against authentic source.
+Keep the `$E209`, `$E11D`, guest-input, and package-acceptance gates; this
+source-bound bootstrap prefix does not establish launch or gameplay. See the
+[bootstrap-prefix report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md#source-bound-bootstrap-prefix-2026-12-01).
+
 ## 2026-12-01 — resolve the service return and launch gates
 
 The bounded authentic follow trace joins 505 instruction fetches from `$2B26`
@@ -15,11 +30,12 @@ zero-result path → `$2CD1 JMP ($2007)` → `$4000` under MPR2=`$80` in 45
 source-mapped rows; a same-run bootstrap trace confirms the target dispatch.
 The first four target bytes join to authentic CUE LBA 4669 through CD
 read/write receipts. The hardened return-follow verifier passed three loops.
-The target's owner and behavior remain unknown, and the trace did not reach
-`$E209` or `$E11D`. Next follow the target through the System Card return,
-and expose scripted frame 2,880 to a guest controller read. Retain both
-capture acceptance gates; neither the signature match nor the `$4000` transfer
-proves game launch or gameplay. A separate v4
+The target prefix is now source-matched to JP Track 02 through `$4041`, but
+the trace remains capped before the BIOS call at `$4046` and subsequent loader
+path. It did not reach `$E209` or `$E11D`. Next extend the target-follow trace
+through the post-loop BIOS/loader sequence and expose scripted frame 2,880 to a guest
+controller read. Retain both capture acceptance gates; neither the signature
+match nor `$4000` transfer proves game launch or gameplay. A separate v4
 bootstrap-follow sidecar observed
 `$2259=$04` selecting `$E176`, then `$E179 → $CC17 → $E17C → $E1A1 → $EC05`;
 it did not reach `$E1A4`, `$E1C0`, `$E209` or `$E11D` before returning to status
