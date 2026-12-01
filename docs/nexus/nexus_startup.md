@@ -2230,6 +2230,38 @@ and Ghidra decompilation are retained in the external trace bundle's
 `nbg0-menu-source-trace.txt` and
 `nbg0-writers-ghidra-decompilation.log` files.
 
+### Additional unique MENU.BPK row joins (2026-12-01)
+
+The frame-659 capture now has a reproducible scan for unique eight-byte
+signatures across all 162 decoded Japanese `MENU.BPK` surfaces. Outside the
+previously joined surface-60 panel base and 86-byte surface-55 span, the scan
+finds 103 non-overlapping NBG0 row fragments in surfaces 55, 57, 58 and 72.
+They cover 4,179 source bytes, including 3,228 nonzero pixels. Every nonzero
+pixel is present both in the authenticated surface and the retained NBG0
+bitmap, and has the matching frame-536 SH-2 write through retail `DM.BIN`
+writer PC `0x060230e8` plus its paired VDP2 bus write. The source-owned
+fragments also sit within a capture whose CRAM output matches all 43,889
+visible NBG0 pixels (175,556 screenshot subpixels) in the authentic Load
+screenshot.
+
+Reproduce the row joins against the Japanese CUE and retained frame-659
+capture with:
+
+```sh
+python3 scripts/analyze_nexus_load_nbg0_menu_rows.py \
+  /path/to/load-screen-vdp2-trace-20261029 \
+  --cue "/path/to/Dungeon Master Nexus (Japan).cue" \
+  --screenshot /path/to/load-screen.png
+```
+
+The recorded hashes and scope limits are in the
+[row-join receipt](../../parity-evidence/verification/nexus_load_menu_bpk_unique_rows_20261201/README.md).
+
+This adds exact producer evidence for a subset of the visible NBG0 bitmap; it
+does not identify the semantic role of every fragment, bind the remaining
+bitmap bytes or static palette upload, or complete screen composition. The
+Load-panel renderer remains unadmitted.
+
 ### Load-panel MENU.BPK[60] panel-base join (2026-10-29)
 
 The same Japanese `MENU.BPK` contains a unique 228x100 decoded PRS3 surface
