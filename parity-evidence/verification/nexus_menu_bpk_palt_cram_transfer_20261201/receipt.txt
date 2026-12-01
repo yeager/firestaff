@@ -1,0 +1,15 @@
+cue_sha256=878b3bc223bb56e99626dbaa2946d17fb349a2a67a10cd4423742d8ab30b8699
+menu_bpk_sha256=740ab2a864f04b89cddb172ce2560044fcc8c6a7f98ae2fe50461aa8da886636
+palt_sha256=8d0ba5e1a88c2ea9c9d546c38f540ab984212393132d4f778281cb2f6c192f92
+wram_lo_sha256=af206e44b6270d1aebb104e5e67e78930012a8f2a7e0d26514b0ac1ffe84c8cb
+source_copy_passes=2
+source_copy_bytes_per_pass=512
+source_copy_matches_retail=512/512 bytes per pass
+loader_clear=PALT word 0x0d at 0x0024237e; two traced zero stores
+loader_clear_disassembly=add #26,r3; mov.w r13,@r3
+palt_reads=2 complete ordered 256-word passes at 0x060856e8
+cram_writes=2 complete ordered 256-word passes at 0x060856ec
+frame_535_cram_upload=256/256 ordered words match final WRAM-L PALT
+retail_palette_match=255/256 words; only word 0x0d is intentionally cleared
+renderer_permitted=0
+scope=source and CRAM upload verified; menu composition and renderer admission remain open

@@ -494,11 +494,13 @@ an additional row-wise trace join binds unique `MENU.BPK[60]` (228x100) to
 22,800 frame-bounded SH-2 writes at NBG0 `(16,112)`. The retail resource that
 supplied 41 of the 42 visible palette values is the same-index `MENU.BPK` PALT
 word; the remaining index `0x83` is overwritten by a frame-traced retail
-animation. Direct bulk palette transfer, the remaining bitmap producer, and
-complete screen composition remain unbound. No exact MENU/STABG or DGN
-Structure2 palette asset match was found. Identify the full NBG0 producer,
-palette resource owner, and remaining composition before admitting a Firestaff
-Load-panel renderer. See the frame-bounded evidence and reproduction command in
+animation. The 2026-12-01 authentic `--debug` PALT transfer analysis now binds
+the retail bytes through WRAM to the complete frame-535 CRAM upload and
+identifies the loader's intentional zero of palette word `0x0d`. The remaining
+bitmap producer and complete screen composition remain unbound. No exact
+MENU/STABG or DGN Structure2 palette asset match was found. Identify the full
+NBG0 producer and remaining composition before admitting a Firestaff Load-panel
+renderer. See the [PALT transfer receipt](parity-evidence/verification/nexus_menu_bpk_palt_cram_transfer_20261201/README.md) and the frame-bounded evidence and reproduction command in
 [`nexus_startup.md`](docs/nexus/nexus_startup.md#frame-bounded-menu-bpk-to-nbg0-source-span-2026-10-29).
 
 2026-10-28 retail New Game loader route: the M11 retail menu now sends
@@ -1102,7 +1104,16 @@ span. The 4,179 bytes include 3,228 nonzero pixels across surfaces 55, 57, 58,
 and 72. Every nonzero pixel matches the retained NBG0 bitmap, a frame-536
 retail SH-2 write through `0x060230e8`, and a VDP2 bus write; the same capture's
 CRAM contribution matches the Ymir screenshot for all 43,889 visible NBG0
-pixels. This is partial producer/source evidence. Remaining NBG0 pixels and
-the static palette upload still block complete composition and Load-panel
-renderer admission. The reproducible verifier is
+pixels. This is partial producer/source evidence. The same authentic corpus's
+static `MENU.BPK` palette is now traced byte-for-byte from the Japanese retail
+CUE into WRAM and through the frame-535 CRAM upload. DM.BIN disassembly and
+WRAM-write evidence show that the loader deliberately clears word `0x0d`
+before two complete palette transfers; the frame-tagged upload matches all 256
+final WRAM words. Remaining NBG0 pixels and complete composition still block
+Load-panel renderer admission. The reproducible row verifier is
 `scripts/analyze_nexus_load_nbg0_menu_rows.py`.
+
+2026-12-01: `scripts/analyze_nexus_menu_bpk_palt_cram_transfer.py` verifies the
+authentic Japanese CUE member, the retail CD-to-WRAM copies, the loader's
+single-word clear, complete SH-2 source-read and CRAM-write passes, and the
+frame-tagged 256-word CRAM upload. See the [PALT transfer receipt](parity-evidence/verification/nexus_menu_bpk_palt_cram_transfer_20261201/README.md).
