@@ -112,6 +112,10 @@ PY
         exit 1
     fi
     echo "PASS: authentic $version_name start-menu launch reaches runtime"
+
+    bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_source_mouse_direct_cli_route.sh" \
+        "$app" amiga "$archive" "$expected_graphics_md5" \
+        "Amiga v2.$minor English"
 )
 
 run_edition 21

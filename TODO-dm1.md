@@ -4170,3 +4170,11 @@ reached the first Hall through the main M12 launcher; the launcher groups this
 German owner under `amiga20-de`, while the authenticated startup receipt keeps
 the distinct A22G tuple. These are headless input checks, not physical mouse
 or full-edition parity evidence.
+
+2026-12-01 Amiga 2.1/2.2 English direct-input routes: the existing
+`tests/test_dm1_v1_amiga21_22_english_archive_cli_boot.sh` now exercises fresh
+source mouse C200 at F0441 against both byte-verified original ADF images,
+then reaches the first dungeon runtime and exits after Back without reopening
+M12. Its authentic A21E/A22E receipt, direct CLI startup, and explicit-menu
+startup checks all passed locally. This remains headless input evidence, not
+physical mouse or full-edition parity evidence.
