@@ -157,7 +157,9 @@ selection, helper returns and the displayed rank are still not joined. An
 opt-in same-session instruction/MPR trace and verifier now target the US/JP
 candidate entries with bounded windows; rebuild the current revision on TRV2
 and capture authentic gameplay with nonzero XP, then extend the trace to bind
-helper returns and the displayed rank. Derive native levels only from the
+helper returns and the displayed rank. The static helper-address projection
+varies by region and dungeon copy, so it does not identify the called bank or
+replace a live MPR trace. Derive native levels only from the
 confirmed return contract. Do not infer
 thresholds from unrelated tables or apply DM1 formulas. Do not copy unverified
 wound or companion fields across the reset. See the

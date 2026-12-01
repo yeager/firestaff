@@ -43,6 +43,35 @@ US UD `$1DA890`; whether a helper consumes that or another table remains
 unresolved. Do not infer the final skill level, class level, or threshold
 table from this window, and do not apply DM1 formulas.
 
+## Static helper-address alias audit
+
+A follow-up three-loop MAME `unidasm -arch h6280` audit tested a deliberately
+limited hypothesis: whether each helper target can be read from the same raw
+Track 02 copy by applying the candidate window's raw-offset-to-PC delta. In JP,
+the 64-byte windows at projected `$5B62` and `$5B8D` offsets differ in dungeon
+1 and are byte-identical across dungeon copies 2–7. The projected `$CF7B`
+window differs in copies 1 and 7 and is identical across copies 2–6. The
+first-copy `$5B62` decode enters a handler that stores arguments and jumps to
+`$C518`; copies 2–7 disassemble as different register/I/O sequences. This is
+not enough to identify which copy, if any, backs the live call. The US
+projected `$5B62`, `$5B64` and `$5B8F` windows also vary among copies; the
+first-copy `$5B62/$5B8F` windows do not decode as a matching helper body.
+
+For reproducibility, each 64-byte window used
+`raw_offset = candidate_raw_offset + (helper_pc - candidate_pc)`, followed by
+`unidasm WINDOW -arch h6280 -basepc HELPER_PC -count 64`. Disassembly output
+was byte-identical across three runs per window. For the JP projections, the
+SHA-256 prefixes of the first 32 source bytes were `$5B62`: `157cf4dc51`
+(dungeon 1), `a651f3613f` (dungeons 2–7); `$5B8D`: `82bafc68f2` (dungeon 1),
+`ce09cc9efc` (dungeons 2–7); and `$CF7B`: `cc38da86c2` (dungeon 1),
+`8944a10da3` (dungeons 2–6), `0080dcaeb6` (dungeon 7).
+
+These are static offset projections, not observed MPR mappings. Same-address
+bytes vary by copy and region, so neither the projected instructions nor the
+previous `$5B8F` index-helper observation may be assigned to the skill-rank
+call without a same-session physical-bank trace. The capture gate below still
+requires runtime bank, caller, helper entry/return, XP and consumer evidence.
+
 ## Next source gate
 
 Add an opt-in HuC6280 trace for the candidate PCs and helper calls. In one

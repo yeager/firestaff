@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — audit static skill-rank helper aliases
+
+- Disassembled candidate-relative raw Track 02 windows for JP `$5B62`,
+  `$5B8D` and `$CF7B` in all seven dungeon copies. All 64-byte windows
+  reproduced byte-identically over three MAME `unidasm` runs.
+- The JP projections differ between dungeon 1 and later copies at `$5B62` and
+  `$5B8D`; `$CF7B` also differs in dungeon 7. The US projected windows vary
+  across copies. These static results do not identify the live MPR/source page
+  or assign helper semantics. Native XP-to-rank mapping remains open pending
+  an authentic runtime trace of helper entry/return and rank consumption.
+- See the [static candidate and alias audit](docs/source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md)
+  and the remaining [XP-to-rank task](TODO-theron.md#derive-native-skill-levels-from-authenticated-experience).
+
 ## 2026-12-01 — extend the authentic JP bootstrap-follow trace
 
 - Raised the isolated Mednafen 1.32.1 PCE Fast target-follow limit to 8,192.
