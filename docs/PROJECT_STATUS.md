@@ -1,6 +1,6 @@
 # Firestaff project status
 
-**Last status review: 2026-11-02.** This page is the
+**Last status review: 2026-12-02.** This page is the
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 
@@ -13,6 +13,13 @@ IRQ, or a game-owned poll. The run recorded 256 authenticated CD-RAM writes,
 but no exact-LBA or game-owned consumer join. Command meaning and game handoff
 remain unknown. See the [exchange analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
+**Theron cold-capture result (2026-12-02):** two authentic US cold attempts
+delivered RUN and Button I to BIOS polls (including four-second holds), but
+did not reach `$E11D`, a game-owned poll, or a rank candidate. A separate
+scripted replay failed the guest-read check for its Button I event. These
+captures do not change native-support status; the callback/service return and
+complete game handoff remain open.
 
 **Theron US progression update (2026-12-01):** the native US BRAM Continue
 route now retains the original-body-verified vitals, attributes and skill

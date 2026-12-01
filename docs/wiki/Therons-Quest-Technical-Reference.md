@@ -52,7 +52,7 @@
 > hitbox, Button-I, or world-click semantics. See the
 > [source-locked report](../source-lock/theron-disassembly/theron-jp-d515-alternate-branch-boundary-20261101.md).
 
-> **Status reviewed 2026-12-01.** Firestaff runs Theron's Quest in native
+> **Status reviewed 2026-12-02.** Firestaff runs Theron's Quest in native
 > C/SDL using authentic PC Engine CD Track 02 data through bounded Japanese
 > and US routes. The Japanese fresh-start route reaches a loaded dungeon; the
 > US authentic BRAM Continue route reaches dungeon 2 and has bounded native

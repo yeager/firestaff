@@ -8,6 +8,14 @@
 
 **System Card exchange correction (2026-12-01):** the capped status trace has recurring `$90` phases separated by `$C8`/`$D0`, not a continuous `$90` stall. The authentic BIOS listing shows `$D0` reading through `$224C,X` and writing that byte to `$1801`. A cold authentic capture passed the source-verified `boot-exchange` checks with 122 paired accesses after the trace hook was corrected to use instruction-local X. RUN reached BIOS poll `$E4C5`, then execution entered `$E176`/`$CC17` status polling without `$E11D`, CD IRQ, or game-owned polling. Command meaning and game handoff remain unestablished. See the [source-locked exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
+**US cold-input follow-up (2026-12-02):** two authentic US retries delivered
+RUN and Button I to System Card BIOS polls, including four-second host holds,
+but neither reached `$E11D`, a game-owned poll, or a skill-rank candidate.
+The longer hold did not change the route. A scripted replay applied all four
+scheduled inputs but failed to prove that the Button I mask was read before
+the next event. Treat these as blocked cold-start traces, not gameplay
+captures; investigate the callback/service return before another rank trace.
+
 **Latest pointer-path update (2026-11-01):** an authentic JP state-only trace
 enters `$D515`, reads `$FF` at the indexed comparison, and branches around the
 `$D530` call to `$D588`. The single controller event is observed at `$44D2`;

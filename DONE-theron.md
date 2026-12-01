@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — record authentic US cold-input blockers
+
+- Two isolated authentic US cold captures delivered RUN and Button I to
+  System Card BIOS polls, including four-second host holds. Neither reached
+  `$E11D`, game-owned polling, or a skill-rank candidate window; extending the
+  hold did not change the route.
+- A separate scripted replay applied all four scheduled events but failed the
+  controller-consumption check because the Button I mask was not read before
+  the next event. These captures are not gameplay or rank evidence.
+- Updated current capture readiness, project/platform status, real-data
+  inventory, technical/reverse-engineering references, documentation index,
+  and TODO. The callback/service return and complete game-owned handoff remain
+  open. No release was created.
+
 ## 2026-12-01 — document bounded skill-rank trace tooling
 
 - Added an opt-in PCE Fast instruction/MPR trace for the authentic US and JP

@@ -1,5 +1,12 @@
 # Theron skill-rank runtime trace tool (2026-12-01)
 
+**Capture status updated 2026-12-02:** two authentic US cold retries delivered
+RUN and Button I to BIOS polls, including four-second host holds, but produced
+no `$E11D` handoff, game-owned poll, or rank window. A separate scripted input
+replay applied four events but failed to prove that Button I was consumed
+before the next event. The tool has compiled and linked on TRV2; no authentic
+gameplay capture has exercised its rank hook.
+
 ## Purpose
 
 The authenticated US and JP static evaluator candidates combine persistent

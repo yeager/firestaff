@@ -6,6 +6,18 @@ retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the
 [Theron TODO](../../TODO-theron.md), and the [documentation index](../DOCUMENTATION_INDEX.md).
 
+**December 2 capture audit:** two isolated authentic US cold runs sent RUN
+and Button I through the System Card, including four-second host holds. The
+BIOS input trace saw active-low values `$37` and `$3E`, but neither run
+observed `$E11D`, a game-owned poll, or a skill-rank candidate window. A
+separate scripted replay applied all four scheduled events, then failed the
+controller-consumption check because the Button I mask was not read before
+the next event. These are failed cold-start attempts, not gameplay or rank
+evidence; extending the hold did not change the handoff boundary. Do not send
+rank actions until a game-owned menu is established. The next useful capture
+must diagnose the System Card callback/service return and preserve a complete
+`$E11D` handoff.
+
 The authenticated US Continue route now preserves Theron's original-BRAM-
 verified vitals, attributes and skill experience through the Track 02 stage
 roster rebuild. Its real-media stage-2 regression passed three TRV2 loops.

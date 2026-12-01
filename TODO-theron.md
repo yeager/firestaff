@@ -28,6 +28,15 @@ thresholds from unrelated tables or apply DM1 formulas. Do not copy unverified
 wound or companion fields across the reset. See the
 [static candidate report](docs/source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
 
+Two authentic US cold retries on December 2 delivered RUN and Button I to
+System Card BIOS polls, including four-second host holds, but neither reached
+`$E11D`, a game-owned poll, or a rank window. A separate scripted replay
+applied four scheduled events but failed the guest-read check for Button I
+before the next event. These runs do not exercise the rank hook. Diagnose the
+System Card callback/service return and obtain a complete game-owned handoff
+before attempting a rank capture; sending rank actions before that boundary is
+not meaningful.
+
 The native keyboard Button II chord maps keypad 1/3 to turns alongside the
 existing arrow and A/D bindings. Focused mapping assertions and authentic US
 SDL event-loop routes cover the keypad bindings. On TRV2, the native
