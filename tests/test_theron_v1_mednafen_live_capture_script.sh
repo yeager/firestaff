@@ -20,7 +20,7 @@ if invalid_syscard_filter_output=$(env THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILT
     printf '%s\n' 'FAIL: live capture accepted an unknown System Card I/O/RAM PC filter' >&2
     exit 1
 fi
-if ! grep -Fq 'THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER must be none or run-path' \
+if ! grep -Fq 'THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER must be none, run-path, or boot-exchange' \
    <<<"$invalid_syscard_filter_output"; then
     printf '%s\n' 'FAIL: live capture did not explain the invalid System Card I/O/RAM PC filter' >&2
     exit 1
@@ -2056,7 +2056,9 @@ if ! grep -Fq 'code_fetch_scope=targeted-consumer-boundaries' "$system_card_disp
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_PC_FILTER' "$script" ||
    ! grep -Fq 'MEDNAFEN_BIN lacks the source-scoped System Card I/O/RAM filter' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_PC_FILTER="$system_card_io_ram_pc_filter"' "$script" ||
-   ! grep -Fq 'THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER must be none or run-path' "$script" ||
+   ! grep -Fq 'THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER must be none, run-path, or boot-exchange' "$script" ||
+   ! grep -Fq 'boot-exchange' "$repo/scripts/instrument_mednafen_theron_syscard_io_ram_trace.py" ||
+   ! grep -Fq 'BOOT_EXCHANGE_PCS' "$repo/scripts/verify_theron_syscard_io_ram_trace.py" ||
    ! grep -Fq 'verify_theron_syscard_status_trace.py' "$script" ||
    ! grep -Fq 'verify_theron_syscard_decision_trace.py' "$script" ||
    ! grep -Fq 'verify_theron_syscard_io_ram_trace.py' "$script" ||

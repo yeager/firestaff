@@ -63,8 +63,9 @@ fi
 system_card_io_ram_pc_filter=${THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER:-none}
 state_trace_only=${THERON_CAPTURE_STATE_TRACE_ONLY:-0}
 if [[ "$system_card_io_ram_pc_filter" != none &&
-      "$system_card_io_ram_pc_filter" != run-path ]]; then
-    printf '%s\n' 'FAIL: THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER must be none or run-path' >&2
+      "$system_card_io_ram_pc_filter" != run-path &&
+      "$system_card_io_ram_pc_filter" != boot-exchange ]]; then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER must be none, run-path, or boot-exchange' >&2
     exit 1
 fi
 if [[ "$system_card_io_ram_pc_filter" != none &&

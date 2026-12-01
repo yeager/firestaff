@@ -50,13 +50,15 @@ that attempt only; it does not make the rejected run accepted gameplay
 evidence. The next capture must preserve a complete cold handoff and game-owned
 poll before attempting the active-map join. The capped status trace shows
 `$90` recurring between `$C8`/`$D0` phases; it was not one continuous `$90`
-stall. Authentic BIOS disassembly shows the `$D0` path reading a byte from
-`$224C,X` and writing it to `$1801`, without establishing the loop's role or
-the byte's meaning. The existing `run-path` I/O/RAM filter omits those exchange
-PCs. Implement a separate source-verified `boot-exchange` mode and preserve the
-current filter contract; record the X register with the indexed read and I/O
-write so the ordered events can be related without assuming request semantics.
-See the
+authentic BIOS disassembly shows the `$D0` path reading from `$224C,X` and
+writing the byte to `$1801`, without establishing the loop's role or command
+semantics. The new source-verified
+`THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER=boot-exchange` mode retains the
+boot exchange while preserving the existing `run-path` contract. Its v3 rows
+include X, and the verifier checks `$E97A`'s indexed address against X before
+matching the read byte to `$E97E`'s `$1801` write. Focused instrumenter,
+verifier and capture-wrapper checks passed three loops; no authentic capture
+has used this mode yet. Next, run it on a cold JP startup. See the
 [System Card exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 Everything below this maintained summary is a dated capture and tooling
