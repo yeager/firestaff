@@ -129,6 +129,8 @@ and visible response remain open. See [Theron capture readiness](docs/theron/THE
 
 ### Theron's Quest runtime status
 
+**Latest System Card decision capture (2026-12-01):** schema v3 removes the hot `$E900/$E9C5` status-poll PCs from the decision sidecar, leaving those to the independent status trace. The authentic JP cold run completed 3,893 decision rows across 16 PCs without truncation and observed `$E206` once, but no `$E209` or `$E11D`. The capture package remains rejected: the BIOS handoff was absent and the frame-2,880 input event lacked a matching guest controller read. This resolves the decision-row cap only; it proves neither service completion nor gameplay. See the [v3 cold-capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
+
 The earlier authentic cold JP active-map capture (2026-12-01) enabled the exact-LBA 3674 filter but was rejected before the `$E11D` game handoff. That run recorded no LBA 3674 reads, CD IRQ callbacks, or authenticated CD-to-RAM receipts. Its changing screen checkpoints are not joined to game-owned execution and do not establish gameplay or renderer ownership. See the [cold active-map capture report](docs/source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md) and [Theron capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 The accompanying System Card trace shows `$90` recurring between `$C8`/`$D0` phases, not a continuous permanent stall. Authentic BIOS disassembly shows the `$D0` path reading through `$224C,X` and writing that byte to `$1801`; command meaning remains unknown. The source-verified `boot-exchange` trace now snapshots instruction-local X. A second authentic cold capture passed the full I/O/RAM verifier with 122 `$E97A`/`$E97E` pairs. Its verified RUN event was consumed at System Card poll `$E4C5`, then BIOS followed `$E11B` → `$E14C` → `$E176`/`$CC17` into status polling without `$E11D`; the capture recorded no CD IRQ or game-owned poll. A separate no-input control did not reach System Card status reads. See the [exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
@@ -137,16 +139,7 @@ A later JP replay scheduled 22 events using a clean upstream Mednafen 1.32.1 PCE
 
 A follow-up isolated diagnostic applied a five-second Run event at frame 960 and captured BIOS decisions plus controller/status traces. It timed out without `$E11D`, a game-owned poll, or rank window, so it adds no gameplay evidence. See [Theron TODO](TODO-theron.md#2026-12-01--obtain-an-inspector-accepted-jp-in-dungeon-state) for the next gate.
 
-The System Card decision trace is now schema v2. It source-checks the missing
-`$E166/$E168/$E16B` branch and follows the service path through `$E209`, so a
-future cold capture can distinguish the `$E174` return from the alternate
-service return. Focused instrumentation and verifier checks passed three
-loops. An authentic cold run exercised schema v2 but was rejected at the
-8,192-row cap; it observed `$E206` once and no `$E209` or `$E11D`. Repeated
-status-poll PCs consumed more than half the trace budget. This does not
-resolve the RUN response or establish the game handoff. See the
-[rejected capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md)
-and [trace analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+The schema-v2 System Card decision capture documented below is superseded by the schema-v3 run above. Schema v3 completed 3,893 decision rows across 16 PCs without truncation, but still did not observe `$E209` or `$E11D`; the capture remains rejected and does not establish a successful RUN response or gameplay. See the [v3 cold-capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
 
 A cold authentic-media PCE Fast run now has a same-run screenshot of the first-person dungeon HUD after twenty Button I taps. Its input trace hit the read-row cap, has no rank-candidate rows, and produced no accepted save state; it remains a visual reference checkpoint only. See the [visual checkpoint report](docs/source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md) and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 

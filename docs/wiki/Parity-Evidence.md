@@ -5,6 +5,7 @@
 
 ## What Are Pass Documents?
 
+
 The `parity-evidence/` directory contains source-lock evidence documents, each named `pass{NNN}_{description}.md`. Each document anchors a specific behavioral claim to:
 
 1. A reference source location (ReDMCSB function/file/line or skproject symbol)
@@ -87,6 +88,8 @@ Documents covering GDAT material families, G1 record graphs, creature occupancy,
 The authentic Amiga archive route additionally verifies its source-clipped
 RAW4 CHARSHEET frame (121×72 to 119×70) through the native GDAT/palette path.
 This is bounded inventory evidence, not full Amiga campaign parity.
+
+**Latest System Card decision capture (2026-12-01):** schema v3 removes the hot `$E900/$E9C5` status-poll PCs from the decision sidecar, leaving those to the independent status trace. The authentic JP cold run completed 3,893 decision rows across 16 PCs without truncation and observed `$E206` once, but no `$E209` or `$E11D`. The capture package remains rejected: the BIOS handoff was absent and the frame-2,880 input event lacked a matching guest controller read. This resolves the decision-row cap only; it proves neither service completion nor gameplay. See the [v3 cold-capture report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
 
 ### Theron's Quest
 

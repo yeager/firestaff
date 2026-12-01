@@ -4,17 +4,7 @@
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 
-**Theron System Card trace-tool update (2026-12-01):** the source-locked
-decision trace now includes the missing `$E166/$E168/$E16B` branch, `$E174`
-return, and service checks through `$E209`, with opcode validation for each
-added instruction address. Focused instrumentation and verifier tests passed
-three consecutive loops. An authentic cold run exercised schema v2 but was
-rejected at its 8,192-row cap; it reached `$E206` once, with no `$E209` or
-`$E11D`. Repeated `$E900`/`$E9C5` polls consumed more than half the budget.
-The `$1801=$04` response and handoff remain unexplained. See the
-[rejected capture report](source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md) and
-[exchange analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
-and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+**Latest System Card decision capture (2026-12-01):** schema v3 removes the hot `$E900/$E9C5` status-poll PCs from the decision sidecar, leaving those to the independent status trace. The authentic JP cold run completed 3,893 decision rows across 16 PCs without truncation and observed `$E206` once, but no `$E209` or `$E11D`. The capture package remains rejected: the BIOS handoff was absent and the frame-2,880 input event lacked a matching guest controller read. This resolves the decision-row cap only; it proves neither service completion nor gameplay. See the [v3 cold-capture report](source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
 
 **Theron reference update (2026-12-01):** a cold authentic JP capture passed
 the strict System Card I/O/RAM verifier with 122 paired `$E97A`/`$E97E`

@@ -1,5 +1,7 @@
 # Theron Capture Readiness
 
+**Latest System Card decision capture (2026-12-01):** schema v3 removes the hot `$E900/$E9C5` status-poll PCs from the decision sidecar, leaving those to the independent status trace. The authentic JP cold run completed 3,893 decision rows across 16 PCs without truncation and observed `$E206` once, but no `$E209` or `$E11D`. The capture package remains rejected: the BIOS handoff was absent and the frame-2,880 input event lacked a matching guest controller read. This resolves the decision-row cap only; it proves neither service completion nor gameplay. See the [v3 cold-capture report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
+
 **Current summary: 2026-12-01.** This is the maintained evidence overview for
 Theron native runtime and reference captures. Historical source-lock reports
 retain their original capture dates and are not additional current status

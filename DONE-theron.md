@@ -1,5 +1,16 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — remove hot polls from the decision-trace budget
+
+- Updated the bounded System Card decision sidecar to schema v3 and removed
+  `$E900/$E9C5` status-poll rows already covered by the dedicated status trace.
+  The authentic JP cold capture recorded 3,893 decision rows across 16 PCs
+  without truncation; `$E206` occurred once, with no `$E209` or `$E11D`.
+- The capture package remains rejected because it did not observe the BIOS
+  handoff, and scripted event frame 2,880 had no matching guest controller
+  read. This closes only the decision-sidecar cap issue, not service return,
+  input consumption, or gameplay. See the [v3 capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
+
 ## 2026-12-02 — extend source-locked System Card decision tracing
 
 - Versioned the bounded System Card decision trace to v2 and added

@@ -1,5 +1,15 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-01 — follow the System Card service return after `$E206`
+
+The schema-v3 authentic JP cold capture no longer hits the decision-sidecar
+cap: it records 3,893 rows across 16 PCs without truncation. It observes
+`$E206` once but no `$E209` or `$E11D`; the capture wrapper rejects the missing
+BIOS handoff. The frame-2,880 scripted input also lacks a matching guest read.
+Use authentic disassembly around `$2B26` to design a targeted return-path trace.
+Keep both the `$E11D` and guest-read acceptance gates. See the
+[v3 capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
+
 ## Authenticate a gameplay sound event before wiring the audio backend
 
 `theron_v1_play_sound()` now returns `-1` for every sound ID until an

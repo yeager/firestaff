@@ -9,17 +9,7 @@ For Theron implementation and capture details, use the concise
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md); the dated
 startup runs below are history and should not be read as complete parity.
 
-The latest Theron tooling update extends the source-locked System Card
-decision trace through the `$E166/$E168/$E16B` branch and service checks at
-`$E209`. Its focused instrumentation and verifier checks passed three loops. An authentic cold run exercised schema v2 but the wrapper rejected it at
-the 8,192-row cap; it observed `$E206` once and no `$E209` or `$E11D`.
-The cold RUN response, rank consumer and gameplay parity remain open. See the
-[rejected capture report](source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md) and
-[exchange analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
-The current T900 item-progression evidence boundary and five authentic US/JP
-ground-placement capture candidates are documented in the
-[T900 evidence report](source-lock/theron_t900_proof_2026-08-08.md) and its
-[ground-item index](source-lock/theron-t900-ground-item-index-candidates-20261101.md).
+**Latest System Card decision capture (2026-12-01):** schema v3 removes the hot `$E900/$E9C5` status-poll PCs from the decision sidecar, leaving those to the independent status trace. The authentic JP cold run completed 3,893 decision rows across 16 PCs without truncation and observed `$E206` once, but no `$E209` or `$E11D`. The capture package remains rejected: the BIOS handoff was absent and the frame-2,880 input event lacked a matching guest controller read. This resolves the decision-row cap only; it proves neither service completion nor gameplay. See the [v3 cold-capture report](source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
 
 The preceding functional revision `e70c460d` had successful GitHub Actions main CI run
 [`40487479502`](https://github.com/yeager/firestaff/actions/runs/40487479502)
