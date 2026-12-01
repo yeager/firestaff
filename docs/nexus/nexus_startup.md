@@ -51,9 +51,17 @@ fingerprints. `LEV00.DGN` is a title/entry resource; the first playable level
 is `LEV01.DGN`. A co-located retail ISO/CUE is admitted as a supplementary
 source only when its canonical shared `DM.BIN`, regional `RLOWFIX.BIN`, and
 localized resources agree with that extracted owner. If only a recognized
-full ISO is selected, the ISO reader is used directly. A CUE-only directory
-without a recognized extracted owner or full-image identity is not yet
-admitted by M12.
+full ISO is selected, the ISO reader is used directly. An authentic CUE/BIN
+source can also be the selected owner without an extracted or full-image
+sibling: M12 authenticates its data track from canonical `DM.BIN`, regional
+`RLOWFIX.BIN`, and at least two agreeing localized title/menu/font
+fingerprints, validates all declared payloads, and retains the exact CUE
+path. An explicitly selected CUE that fails identity checks is rejected
+instead of falling back to a neighboring disc. The authentic Japanese
+CUE-only regression covers direct CLI and M12 menu handoff, including
+rejection of a non-Nexus CUE beside valid Nexus data. Both valid launch routes
+still stop at `title-vdp-owner-compositor-capture-required`; source admission
+is not a playable title or level handoff. See [the CUE/BIN admission record](../../TODO-nexus.md#2026-10-30--admit-source-bound-saturn-cuebin-media).
 
 After source selection, the engine attempts to read real `RLOWFIX.BIN`, startup
 surfaces, `FACE.BIN`, `FONT256.S2D`, sound metadata, and other source files.

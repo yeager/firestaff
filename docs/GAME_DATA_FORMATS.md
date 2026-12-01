@@ -72,11 +72,16 @@ More detail on GDAT and the G1 record graph is in
 
 Nexus is a Sega Saturn game. Preserve the complete CUE/BIN image or an
 equivalent verified extraction; individual files are useful evidence but are
-not a replacement for the source disc. Current launcher admission requires a
-recognized full-image identity or authenticated extracted resources. A
-CUE-only directory with its tracks but without either recognized owner is not
-yet launchable, even though the Nexus engine can read CUE/BIN media after M12
-admits the source.
+not a replacement for the source disc. The launcher admits a recognized
+full-image identity, authenticated extracted resources, or a CUE whose data
+track is authenticated from canonical `DM.BIN`, regional `RLOWFIX.BIN`, and
+at least two matching localized title/menu/font fingerprints. It validates
+the CUE-declared payloads and retains the selected CUE as the runtime media
+owner. An unverified CUE is rejected rather than replaced by a neighboring
+disc. This proves CLI and menu source admission only: the native title/menu
+handoff still stops at the compositor gate, so Nexus is not yet playable
+through Firestaff. See [Nexus startup status](nexus/nexus_startup.md) and the
+[Nexus TODO](../TODO-nexus.md#2026-10-30--admit-source-bound-saturn-cuebin-media).
 
 | Family | Container or record form | Current use |
 |---|---|---|
