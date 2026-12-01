@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — source-map the `$E206` service follow-up
+
+- Added a bounded PCE Fast service-follow sidecar and source-bound verifier.
+  An authentic JP run recorded 505 instruction fetches from `$2B26` through
+  `$EC05`, including `$E009` (`JMP $EC05`) and no `$E209`. A 27-byte prefix
+  uniquely maps to JP Track 02 offset `0x80D36`; all 2,009 observed opcode
+  bytes in the captured `$2B26–$2CC7` window match that raw source under the
+  observed MPR mapping. The verifier passed three consecutive loops.
+- The run still failed launch/input acceptance: no `$E11D` BIOS carry branch
+  and no guest controller read for scripted frame 2,880. This records a
+  bounded instruction/source join, not gameplay or string semantics. See the
+  [v3 capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
+
 ## 2026-12-01 — remove hot polls from the decision-trace budget
 
 - Updated the bounded System Card decision sidecar to schema v3 and removed

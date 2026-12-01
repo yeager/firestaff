@@ -15,3 +15,34 @@ No `$E209` completion, `$E11D` handoff, game-owned input consumer, or gameplay s
 ## Follow-up
 
 Trace the service path around `$2B26` and its return into the System Card decision flow using authentic disassembly and a narrowly scoped follow trace. Keep the independent status trace for hot poll PCs. Retain the frame-2,880 guest-read check and `$E11D` branch as acceptance gates.
+
+## Targeted `$E206` service follow-up — 2026-12-01
+
+A second fresh authentic JP PCE Fast run enabled the bounded instruction
+follow hook at `$E206`. It recorded 505 instruction fetches from `$2B26`
+through the terminal `$EC05` fetch. The sequence includes `$E009`, whose
+fetched bytes are `4C 05 EC` (a jump to `$EC05`); it contains no `$E209`
+fetch. The hook reached its selected terminal PC with no trace truncation.
+
+The first 27 fetched bytes at `$2B26` occur exactly once in the hash-verified
+JP Track 02 raw BIN (MD5 `b7afb338ad31be1025b53f9aff12d73a`) at raw offset
+`0x80D36`. Across the service-code window `$2B26–$2CC7`, all 2,009 captured
+opcode-byte observations match the corresponding bytes at that authentic
+source offset, under the observed MPR mapping. This is an instruction/source
+join for the observed run, not a decoded meaning for the compared string or
+an explanation for why the System Card selected this route.
+
+The source-bound verifier passed three consecutive loops. The capture still
+failed the independent launch/input gates: no `$E11D` BIOS carry branch was
+observed, and scripted event frame 2,880 had no matching controller-port read
+before the next event. The decision sidecar had 3,894 rows and did not hit its
+cap. The full instruction sidecar remains private on TRV2 at
+`/home/trv2/.codex-scratch/firestaff-theron-service-follow-20261201/capture/service-follow.trace`
+(SHA-256
+`6fa8f6214dccb70b69dd3ef78d5206e6eb6a1a1d8fc400f2ff639a370c28bdfe`). The
+Mednafen reference binary and raw game media are not checked into the
+repository.
+
+Next, disassemble and source-map the complete `$2B26` string comparison and
+the `$E009/$EC05` dispatch path, then determine what state or input is needed
+to reach the BIOS `$E11D` branch. Keep the controller-read and handoff gates.

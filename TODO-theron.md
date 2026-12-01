@@ -1,5 +1,17 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-01 — disassemble the source-mapped service branch
+
+The bounded authentic follow trace now joins 505 instruction fetches from
+`$2B26` through `$EC05` to a unique JP Track 02 source window. It observes
+`$E009` jumping to `$EC05`, but no `$E209`; the cold capture also misses the
+`$E11D` BIOS handoff and the guest read for scripted frame 2,880. Disassemble
+the full string comparison and `$E009/$EC05` dispatch with authentic MPR/source
+mapping, then trace the state needed to reach `$E11D` and the controller read
+at frame 2,880. Retain both capture acceptance gates; do not infer game
+semantics from the matching bytes. See the
+[v3 capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
+
 ## 2026-12-01 — follow the System Card service return after `$E206`
 
 The schema-v3 authentic JP cold capture no longer hits the decision-sidecar
