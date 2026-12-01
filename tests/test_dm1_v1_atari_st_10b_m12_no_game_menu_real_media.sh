@@ -95,6 +95,10 @@ if (probe.get("launchedEver") != 1 or probe.get("active") != 1 or
 print("PASS: DM1 Atari ST 1.0b no-game M12 route reached its authentic first runtime")
 PY
 
+bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_source_mouse_direct_cli_route.sh" \
+    "$app" atari-st "$zip_path" "$expected_graphics_md5" \
+    'Atari ST v1.0b English'
+
 if [[ $(firestaff_sha256_file "$archive") != "$archive_hash" ||
       $(firestaff_sha256_file "$zip_path") != "$repacked_hash" ]]; then
     echo 'FAIL: original or repacked DM1 Atari ST 1.0b data changed during startup' >&2

@@ -4178,3 +4178,11 @@ then reaches the first dungeon runtime and exits after Back without reopening
 M12. Its authentic A21E/A22E receipt, direct CLI startup, and explicit-menu
 startup checks all passed locally. This remains headless input evidence, not
 physical mouse or full-edition parity evidence.
+
+2026-12-01 Atari ST 1.0b direct-input route: the existing
+`tests/test_dm1_v1_atari_st_10b_m12_no_game_menu_real_media.sh` now also runs
+the C200 source-mouse direct CLI route against the original DMWeb STX, wrapped
+with the byte-verified ZIP transport already used by the no-game menu test.
+It reaches the first dungeon runtime and exits after Back without reopening
+the launcher. Both first-run M12 and direct-input checks passed locally; this
+is headless input evidence, not physical mouse or full-edition parity.
