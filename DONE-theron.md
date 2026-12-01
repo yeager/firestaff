@@ -10,8 +10,11 @@
   malformed source mappings. The two focused instrumenter/verifier tests
   passed three consecutive loops.
 - Existing callback-state receipts already record `$226A/$226B`; no unrelated
-  I/O/RAM hook was changed. The new schema has not yet been exercised in an
-  authentic capture, and the RUN-only `$1801=$04` response remains unexplained.
+  I/O/RAM hook was changed. A subsequent authentic cold capture exercised
+  schema v2 but was rejected at the 8,192-row decision-trace cap. It observed
+  `$E206` once, with no `$E209` or `$E11D`; duplicated hot poll PCs consumed
+  more than half the budget. The RUN-only `$1801=$04` response remains
+  unexplained. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md).
 
 ## 2026-12-01 — refresh current Theron documentation summaries
 

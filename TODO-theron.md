@@ -48,11 +48,15 @@ The bounded decision trace and verifier now include the source-locked
 `$E166/$E168/$E16B/$E16D/$E172` branch sequence and `$E176/$E17C` through
 the `$E1C0/$E1C2/$E1C4` and `$E1E8/$E1EA/$E206/$E209` service checks. Their
 focused regression tests passed three consecutive loops. This is tooling
-verification only; no new authentic capture has exercised schema v2. Next,
-rebuild the isolated PCE Fast module, retain the boot-exchange and callback
-state sidecars, and capture the decision trace through either `$E174` or the
-`$E209` return and the caller's `$E11D` carry branch. The current `$8192` row
-cap is retained; source-targeted rows must remain complete. See the
+verification established the trace schema, not a complete capture. An
+authentic cold run exercised schema v2 but was rejected when the decision
+trace hit its 8,192-row cap; it observed `$E206` once and no `$E209` or
+`$E11D`. Repeated `$E900` and `$E9C5` poll rows consumed more than half of
+the cap, although dedicated status tracing already covers those PCs. Rebuild
+the isolated PCE Fast module, retain the boot-exchange and callback-state
+sidecars, and exclude those duplicated hot polls from the decision allowlist.
+Require a complete, uncapped trace through the service return and caller's
+`$E11D` carry branch. See the
 [System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 

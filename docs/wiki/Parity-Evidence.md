@@ -116,10 +116,12 @@ and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-comm
 
 The System Card decision trace is now schema v2, with source-byte checks for
 the `$E166/$E168/$E16B` branch, `$E174` return, and service checks through
-`$E209`. Focused instrumentation and verifier tests passed three loops, but
-no authentic capture has exercised this schema. The trace update is tooling
-evidence only; the RUN response and `$E11D` handoff remain unproven. See the
-[decision trace analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+`$E209`. Focused instrumentation and verifier tests passed three loops. An authentic
+cold capture exercised this schema but was rejected at the 8,192-row cap. It
+observed `$E206` once, with no `$E209` or `$E11D`; repeated status-poll PCs
+consumed more than half its budget. This is diagnostic evidence only; the RUN
+response and handoff remain unproven. See the [rejected capture report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md)
+and [decision trace analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 A later 22-event JP cold replay used a clean upstream Mednafen 1.32.1 PCE Fast
 build. Its bounded decision, bootstrap, and C852 validators passed; the

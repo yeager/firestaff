@@ -110,7 +110,10 @@ The v4 sidecars prove the byte-level service selection `$1801=$04` →
 contains `$226A/$226B` accesses. The decision trace schema is now v2 and adds
 source-locked instruction windows at `$E166/$E168/$E16B/$E16D/$E172`,
 `$E174/$E176/$E17C`, and `$E1C0/$E1C2/$E1C4/$E1E8/$E1EA/$E206/$E209`.
-Its source-byte verifier and bounded-hook tests passed three loops. No new
-authentic capture has yet exercised this schema, so the earlier capture
-boundary remains unchanged. The next run should retain both callback-state
-and boot-exchange evidence and follow the decision trace to `$E11D`.
+Its source-byte verifier and bounded-hook tests passed three loops. A later
+authentic cold run exercised schema v2 but the wrapper rejected it after the
+8,192-row decision trace cap. The trace reached `$E206` once but did not
+observe `$E209` or `$E11D`; repeated `$E900` and `$E9C5` poll rows consumed more
+than half its budget. The next run should exclude those duplicated
+status-poll PCs from the decision allowlist while retaining both callback-state
+and boot-exchange evidence. See the [rejected decision-trace capture report](theron-jp-syscard-decision-v2-cold-capture-20261201.md).

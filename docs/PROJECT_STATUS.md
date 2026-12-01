@@ -8,9 +8,12 @@ map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 decision trace now includes the missing `$E166/$E168/$E16B` branch, `$E174`
 return, and service checks through `$E209`, with opcode validation for each
 added instruction address. Focused instrumentation and verifier tests passed
-three consecutive loops. This is tooling-only evidence: schema v2 has not yet
-been exercised in an authentic capture, and the `$1801=$04` response and
-`$E11D` handoff remain unexplained. See the [exchange analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
+three consecutive loops. An authentic cold run exercised schema v2 but was
+rejected at its 8,192-row cap; it reached `$E206` once, with no `$E209` or
+`$E11D`. Repeated `$E900`/`$E9C5` polls consumed more than half the budget.
+The `$1801=$04` response and handoff remain unexplained. See the
+[rejected capture report](source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md) and
+[exchange analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 **Theron reference update (2026-12-01):** a cold authentic JP capture passed

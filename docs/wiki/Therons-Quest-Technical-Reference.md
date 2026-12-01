@@ -15,9 +15,11 @@
 > **System Card decision trace update (2026-12-01):** schema v2 adds
 > source-checked instruction coverage for the `$E166/$E168/$E16B` branch,
 > `$E174` return, and service checks through `$E209`. Focused instrumentation
-> and verifier tests passed three loops, but no authentic capture has exercised
-> the new schema. The RUN response and `$E11D` handoff remain unknown; see the
-> [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+> and verifier tests passed three loops. An authentic cold run exercised the
+> schema but was rejected at the 8,192-row cap; it observed `$E206` once and no
+> `$E209` or `$E11D`. The RUN response and handoff remain unknown; see the
+> [rejected capture report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md)
+> and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 > **Current renderer/audio boundary (2026-11-01):** the accepted latest PCE
 > Fast reference capture is a bounded JP state-only UP/control replay. A

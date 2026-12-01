@@ -141,9 +141,12 @@ The System Card decision trace is now schema v2. It source-checks the missing
 `$E166/$E168/$E16B` branch and follows the service path through `$E209`, so a
 future cold capture can distinguish the `$E174` return from the alternate
 service return. Focused instrumentation and verifier checks passed three
-loops; no authentic capture has exercised this schema yet. This does not
-resolve the RUN response or establish the game handoff. See the [trace
-analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+loops. An authentic cold run exercised schema v2 but was rejected at the
+8,192-row cap; it observed `$E206` once and no `$E209` or `$E11D`. Repeated
+status-poll PCs consumed more than half the trace budget. This does not
+resolve the RUN response or establish the game handoff. See the
+[rejected capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md)
+and [trace analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 A cold authentic-media PCE Fast run now has a same-run screenshot of the first-person dungeon HUD after twenty Button I taps. Its input trace hit the read-row cap, has no rank-candidate rows, and produced no accepted save state; it remains a visual reference checkpoint only. See the [visual checkpoint report](docs/source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md) and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 

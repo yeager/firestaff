@@ -61,9 +61,14 @@ They do not record the `$E168/$E16B` comparison and carry decision, runtime
 already records `$226A/$226B` accesses. The decision trace and source-byte
 verifier now cover `$E166/$E168/$E16B/$E16D/$E172`, `$E174/$E176/$E17C`, and
 the service checks through `$E209`; their focused tests passed three loops.
-No authentic capture has exercised the new trace schema. Next capture should
-retain boot-exchange and callback-state receipts, then join the decision trace
-through the `$E174` or `$E209` return to `$E11D`. See the
+A later authentic cold run exercised schema v2 but was rejected because the
+8,192-row decision trace hit its cap. It observed `$E206` once but no
+`$E209` or `$E11D`; repeated `$E900`/`$E9C5` status polls consumed more than
+half the trace budget. The next capture should retain boot-exchange and
+callback-state receipts while excluding those duplicated hot polls from the
+decision allowlist, then record a complete path through the return and
+`$E11D`. See the
+[rejected decision-trace report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
 [System Card exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
 and [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision).
 
