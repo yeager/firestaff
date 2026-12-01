@@ -419,6 +419,8 @@ python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_drator_route.py" \
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_system_card_dispatch_trace.py" \
     "$build_root/source"
+python3 "$repo/scripts/instrument_mednafen_theron_syscard_service_follow.py" \
+    "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_bootstrap_follow.py" \
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" \
