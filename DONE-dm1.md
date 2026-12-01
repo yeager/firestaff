@@ -1,3 +1,11 @@
+- 2026-12-01: Extended the authentic DM1 Amiga 2.0 English CLI test to send
+  fresh source mouse C200 at F0441, enter the dungeon, then confirm Return to
+  Menu with Back. The direct process exits without reopening the launcher or
+  rescanning. The full Amiga 2.0 original-media CLI, M12, save/resume, title,
+  entrance-cadence and runtime suite passed. The same source-mouse route also
+  passed for Atari ST English v1.2, German v1.2 and French v1.3. SDL dummy
+  input does not establish physical mouse behavior or visual parity.
+
 - 2026-12-01: Extended authentic DM1 Atari ST direct CLI coverage for English
   v1.2, German v1.2 and French v1.3. A shared real-media test injects fresh
   source mouse C200 at F0441, enters the dungeon, then confirms Return to Menu

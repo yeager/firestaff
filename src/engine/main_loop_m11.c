@@ -5159,12 +5159,12 @@ static M11_EntranceCommand m11_wait_for_redmcsb_entrance_command(
     waitStartedCounter = SDL_GetPerformanceCounter();
     /* Tests can request one fresh entrance input after the launch event has
      * been drained. This exercises the same SDL event path as a physical
-     * Amiga Return key without making normal startup self-advancing. */
+     * source input without making normal startup self-advancing. */
     if (allowHeadlessTimeout && getenv("FIRESTAFF_AUTOTEST_ENTRANCE_INPUT") &&
         strcmp(getenv("FIRESTAFF_AUTOTEST_ENTRANCE_INPUT"), "key:return") == 0) {
         static const char freshReturn[] = "key:return";
         (void)m11_push_script_event_token(freshReturn, sizeof(freshReturn) - 1u);
-    } else if (allowHeadlessTimeout && mouseOnly &&
+    } else if (allowHeadlessTimeout &&
                getenv("FIRESTAFF_AUTOTEST_ENTRANCE_INPUT") &&
                strcmp(getenv("FIRESTAFF_AUTOTEST_ENTRANCE_INPUT"),
                       "mouse:enter") == 0) {
