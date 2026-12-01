@@ -20,8 +20,11 @@ def source_bytes(pc: int) -> bytes:
                        verifier.PCE_HEADER_BYTES + start + 4])
 
 
-def make_row(index: int, event: int, access: str, address: int, pc: int) -> str:
-    value = source_bytes(pc)
+def make_row(
+    index: int, event: int, access: str, address: int, pc: int,
+    x_register: int | None = None, value: int = 0x81,
+) -> str:
+    code_data = source_bytes(pc)
     physical_code = [
         (MPRS[((pc + offset) & 0xFFFF) >> 13] << 13)
         | ((pc + offset) & 0x1FFF)
@@ -32,13 +35,17 @@ def make_row(index: int, event: int, access: str, address: int, pc: int) -> str:
     fields = [
         f"access={access}", f"index={index}", f"event_sequence={event}",
         f"logical_address={address:04x}", f"physical_address={physical_address:06x}",
-        f"access_mpr={MPRS[address >> 13]:02x}", "value=81",
+        f"access_mpr={MPRS[address >> 13]:02x}", f"value={value:02x}",
+    ]
+    if x_register is not None:
+        fields.append(f"x_register={x_register:02x}")
+    fields.extend([
         f"logical_pc={pc:04x}", f"physical_pc={physical_pc:06x}",
-        f"code_bytes={value.hex()}",
+        f"code_bytes={code_data.hex()}",
         "code_physical_bytes=" + ",".join(f"{item:06x}" for item in physical_code),
         "code_valid_mask=f", f"pc_mpr={MPRS[pc >> 13]:02x}",
         *(f"mpr{slot}={mpr:02x}" for slot, mpr in enumerate(MPRS)),
-    ]
+    ])
     return "io_ram " + " ".join(fields)
 
 
@@ -67,10 +74,12 @@ def main() -> None:
     ]
     assert verifier.verify_lines(rows, image) == {
         "rows": 4, "reads": 2, "writes": 2, "addresses": 3,
+        "address_count": len(verifier.ADDRESSES),
         "missing_addresses": len(verifier.ADDRESSES) - 3,
     }
     assert verifier.verify_lines(iter(rows), image) == {
         "rows": 4, "reads": 2, "writes": 2, "addresses": 3,
+        "address_count": len(verifier.ADDRESSES),
         "missing_addresses": len(verifier.ADDRESSES) - 3,
     }
     filtered_rows = [
@@ -80,9 +89,47 @@ def main() -> None:
         make_row(2, 60, "read", 0x2259, 0xE162),
     ]
     assert verifier.verify_lines(filtered_rows, image)["rows"] == 3
+    boot_exchange_rows = [
+        verifier.BOOT_EXCHANGE_HEADER,
+        make_row(0, 71, "read", 0x22A4, 0xE900, x_register=0),
+        make_row(1, 76, "write", 0x1801, 0xE90A, x_register=0),
+        make_row(2, 79, "read", 0x1800, 0xE90D, x_register=0),
+        make_row(3, 81, "read", 0x2248, 0xE98D, x_register=0),
+        make_row(4, 82, "read", 0x2241, 0xE9A4, x_register=0),
+        make_row(5, 83, "read", 0x2250, 0xE97A, x_register=4),
+        make_row(6, 84, "write", 0x1801, 0xE97E, x_register=5),
+        make_row(7, 90, "read", 0x1801, 0xEA4D, x_register=0),
+    ]
+    assert verifier.verify_lines(boot_exchange_rows, image) == {
+        "rows": 8, "reads": 6, "writes": 2, "addresses": 6,
+        "address_count": len(verifier.BOOT_ADDRESSES),
+        "missing_addresses": len(verifier.BOOT_ADDRESSES) - 6,
+        "queue_write_pairs": 1,
+    }
     must_reject(
         [verifier.FILTERED_HEADER, make_row(0, 51, "read", 0x1801, 0xE900)],
         image, "source-locked PC filter", "outside the declared source-locked filter",
+    )
+    must_reject(
+        [verifier.BOOT_EXCHANGE_HEADER,
+         make_row(0, 51, "read", 0x1801, 0xE901, x_register=0)],
+        image, "boot-exchange PC filter", "outside the declared source-locked filter",
+    )
+    must_reject(
+        [verifier.BOOT_EXCHANGE_HEADER,
+         make_row(0, 51, "read", 0x2250, 0xE97A, x_register=3)],
+        image, "indexed X mapping", "indexed queue address disagrees with X",
+    )
+    must_reject(
+        [verifier.BOOT_EXCHANGE_HEADER,
+         make_row(0, 51, "read", 0x2250, 0xE97A, x_register=4),
+         make_row(1, 53, "write", 0x1801, 0xE97E, x_register=5, value=0x82)],
+        image, "queue/write data mismatch", "disagrees with the preceding queue read",
+    )
+    must_reject(
+        [verifier.BOOT_EXCHANGE_HEADER,
+         make_row(0, 51, "read", 0x2250, 0xE97A, x_register=4)],
+        image, "unmatched queue read", "ends with an unmatched queue read",
     )
     valid = make_row(0, 30, "write", 0x224C, 0xEC05)
     must_reject(
