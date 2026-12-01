@@ -1,5 +1,23 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — document bounded skill-rank trace tooling
+
+- Added an opt-in PCE Fast instruction/MPR trace for the authentic US and JP
+  static evaluator entry candidates, with 4,096-instruction windows, an
+  eight-window cap, shared event sequence, registers, stack return PC, MPRs
+  and zero-page `$B1-$BA` capture.
+- Added a verifier for capture identity, complete bounded windows, event
+  ordering, logical/physical mapping and the source-locked entry bytes. Its
+  acceptance proves trace structure only; bank ownership, helper semantics
+  and the downstream rank consumer remain unresolved.
+- Updated current Theron summaries, capture readiness and the documentation
+  index. Python compilation, Bash syntax and `git diff --check` passed. The
+  isolated TRV2 PCE Fast source compiled and linked after duplicate trace
+  blocks in the task-specific scratch tree were removed. Authentic gameplay
+  capture remains pending; no native level formula is claimed.
+- See the [tool contract](docs/source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md)
+  and the remaining [skill-level task](TODO-theron.md#derive-native-skill-levels-from-authenticated-experience).
+
 ## 2026-12-01 — lock static skill-rank evaluator candidates
 
 - Disassembled authenticated US and JP Track 02 windows around the existing

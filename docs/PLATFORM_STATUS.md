@@ -405,7 +405,7 @@ queue acceptance, not audible hardware or retail sound parity.
 
 ## Theron's Quest
 
-**Theron progression update (2026-12-01):** the authentic US BRAM Continue route preserves verified vitals, attributes and skill-experience pairs through the Track 02 stage roster rebuild; the real-media regression passed three TRV2 loops. Authentic US/JP Track 02 disassembly identifies static skill-rank candidates, but no runtime helper, bank or rank consumer is joined. Native class-level derivation remains open. See [capture readiness](theron/THERON_CAPTURE_READINESS.md) and the [static candidate report](source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
+**Theron progression update (2026-12-01):** the authentic US BRAM Continue route preserves verified vitals, attributes and skill-experience pairs through the Track 02 stage roster rebuild; the real-media regression passed three TRV2 loops. Authentic US/JP Track 02 disassembly identifies static skill-rank candidates; an opt-in bounded PCE Fast instruction/MPR trace now targets both entries, but the isolated TRV2 PCE Fast rebuild now compiles and links, while authentic gameplay capture remains pending. No runtime helper, bank or rank consumer is joined, so native class-level derivation remains open. See [capture readiness](theron/THERON_CAPTURE_READINESS.md) and the [static candidate report](source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
 
 **Native source-receipt update (2026-11-01):** the native `--debug` spawn
 receipt was verified in three JP and three US gameplay-startup loops using

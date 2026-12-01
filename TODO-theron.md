@@ -18,9 +18,12 @@ regions reads persistent XP, adds temporary XP, then repeatedly halves the
 32-bit total against 500; it also calls unresolved class/category helpers.
 The seven authentic dungeon copies per region are source-anchored, and each
 listing reproduced three times. Runtime MPR/source page, caller category
-selection, helper returns and the displayed rank are still not joined. Add an
-opt-in same-session instruction/MPR trace for the candidate and helpers, then
-derive native levels only from the confirmed return contract. Do not infer
+selection, helper returns and the displayed rank are still not joined. An
+opt-in same-session instruction/MPR trace and verifier now target the US/JP
+candidate entries with bounded windows; rebuild the current revision on TRV2
+and capture authentic gameplay with nonzero XP, then extend the trace to bind
+helper returns and the displayed rank. Derive native levels only from the
+confirmed return contract. Do not infer
 thresholds from unrelated tables or apply DM1 formulas. Do not copy unverified
 wound or companion fields across the reset. See the
 [static candidate report](docs/source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).

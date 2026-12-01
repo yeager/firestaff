@@ -525,8 +525,13 @@ to the retail manual. Firestaff's authenticated US stage-entry route now
 preserves the original-BRAM-verified vitals, attributes and skill-experience
 pairs through the Track 02 roster rebuild; the real-media stage-2 regression
 passed three TRV2 loops. Static US/JP rank-evaluator candidates combine
-persistent and temporary XP and halve the total against 500; runtime helper
-returns and rank consumption remain open. See the [candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
+persistent and temporary XP and halve the total against 500. An opt-in bounded
+PCE Fast instruction/MPR trace now targets both entries, but its current
+isolated TRV2 PCE Fast rebuild now compiles and links, while authentic
+gameplay capture remains pending; runtime helper returns, bank ownership and
+rank consumption remain open. See the
+[candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md)
+and [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md).
 **Companions (slots 1–3)** are chosen fresh from Soul Room
 mirrors per dungeon (`THERON_PERSIST_FULL` vs `THERON_PERSIST_PARTIAL`, macro
 `THERON_PERSISTENCE_FOR_SLOT`). See the

@@ -19,6 +19,14 @@ compare a repeatedly shifted total against 500, but category helpers, runtime
 bank mapping and the consuming rank are not source-bound in a gameplay
 session. Native skill-level derivation remains open pending that join; see the
 [candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
+An opt-in PCE Fast trace and verifier now capture bounded instruction/MPR
+windows at the US and JP candidates, including registers, stack return PC,
+zero-page `$B1-$BA`, and shared event sequence. Python and Bash syntax checks
+pass, and the isolated TRV2 PCE Fast rebuild compiled and linked. No authentic
+gameplay capture has exercised the trace. The verifier proves only the bounded
+candidate window and address mapping; it does not identify bank ownership,
+helper returns or the rank consumer. See the
+[trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md).
 
 The latest authenticated JP state-only replay used five scripted controller
 events and verified each event reached a controller read. It recorded zero
