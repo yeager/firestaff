@@ -1,5 +1,22 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — expose the bounded System Card return-follow trace
+
+The compiled PCE Fast instrumentation already traces the `$E206 → $EC05`
+service return through `$2CCA/$2CD1`, `$E209`, and the `$E11D` carry branch,
+but the standard cold-capture wrapper did not expose that trace. The wrapper
+now has an opt-in `THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=1`
+route, restricted to an authentic JP raw Track 02 cold capture. It verifies
+the return trace against the raw game BIN, System Card image, and same-run
+bootstrap-follow trace. This makes the missing BIOS-return evidence
+reproducible. The retained authentic v2 sidecar was re-verified against those
+inputs in three TRV2 loops: 45 source-mapped rows joined
+`$EC05 → $2CCA → $2CD1 → $4000`, with a bootstrap target join. It records
+neither `$E209` nor `$E11D`; the capture does not prove the BIOS handoff or
+guest-input consumption. Run the bounded capture on TRV2, then retain the
+`$E209`, `$E11D`, and complete controller-consumption gates. See the
+[capture readiness record](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-01 — extend the source-bound JP bootstrap trace
 
 The v6 authentic JP capture raised the target-follow bound to 8,192 and reached

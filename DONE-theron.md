@@ -1,5 +1,16 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — expose the bounded System Card return-follow trace
+
+- Connected the existing PCE Fast `$E206 → $EC05` return-follow hook to the
+  standard live-capture wrapper as an opt-in cold trace. The wrapper validates
+  the switch, module, hook availability, authentic JP raw Track 02 identity,
+  and source mapping against the same-run bootstrap-follow trace.
+- Added wrapper regression coverage and updated the capture runbook. This
+  makes the missing BIOS-return trace reproducible; it does not establish
+  `$E209`, `$E11D`, guest-input consumption, launch, or gameplay. A bounded
+  authentic TRV2 capture remains required.
+
 ## 2026-12-02 — align the cold-capture wrapper with bootstrap-follow v6
 
 - The retained authentic TRV2 sidecar has the v6 header with a 65,536-row
