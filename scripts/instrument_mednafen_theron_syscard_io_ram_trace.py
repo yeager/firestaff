@@ -33,32 +33,54 @@ static void TheronTraceSystemCardIoRam(const char *access,
  static unsigned int rows = 0;
  static bool filter_enabled = false;
  static bool run_path_filter = false;
+ static bool boot_exchange_filter = false;
  if(!attempted)
  {
   const char *path = getenv("FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_TRACE");
   const char *pc_filter = getenv("FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_PC_FILTER");
   filter_enabled = pc_filter && *pc_filter && strcmp(pc_filter, "none");
   run_path_filter = filter_enabled && !strcmp(pc_filter, "run-path");
+  boot_exchange_filter = filter_enabled && !strcmp(pc_filter, "boot-exchange");
   attempted = true;
   if(path && *path)
   {
    trace = fopen(path, "w");
    if(trace)
    {
-    fprintf(trace, "source=mednafen-pce-fast-system-card-io-ram-v2 event_sequence_source=TheronTraceCDSharedEventSequence limit=8388608 pc_filter=%s logical_ranges=1800-1803,224c-2255,2259,2273-2280,22a4\n",
-            !filter_enabled ? "none" : run_path_filter ? "run-path" : "invalid");
+    if(boot_exchange_filter)
+     fputs("source=mednafen-pce-fast-system-card-io-ram-v3 event_sequence_source=TheronTraceCDSharedEventSequence limit=8388608 pc_filter=boot-exchange logical_ranges=1800-1803,2241,2248,224c-2255,2259,2273-2280,22a4 register_context=x\n", trace);
+    else
+    {
+     const char *filter_name = !filter_enabled ? "none" :
+                               run_path_filter ? "run-path" : "invalid";
+     fprintf(trace, "source=mednafen-pce-fast-system-card-io-ram-v2 event_sequence_source=TheronTraceCDSharedEventSequence limit=8388608 pc_filter=%s logical_ranges=1800-1803,224c-2255,2259,2273-2280,22a4\n",
+             filter_name);
+    }
     fflush(trace);
    }
   }
  }
- if(!trace || truncated ||
-    !((logical >= 0x1800 && logical <= 0x1803) ||
-      (logical >= 0x224C && logical <= 0x2255) || logical == 0x2259 ||
-      (logical >= 0x2273 && logical <= 0x2280) || logical == 0x22A4))
-  return;
  const uint16 pc = TheronTraceInstructionPC;
+ const bool base_address_in_scope =
+    (logical >= 0x1800 && logical <= 0x1803) ||
+    (logical >= 0x224C && logical <= 0x2255) || logical == 0x2259 ||
+    (logical >= 0x2273 && logical <= 0x2280) || logical == 0x22A4;
+ const bool boot_context_address_in_scope = boot_exchange_filter &&
+    (logical == 0x2241 || logical == 0x2248);
+ if(!trace || truncated ||
+    (!base_address_in_scope && !boot_context_address_in_scope))
+  return;
  if(filter_enabled &&
-    (!run_path_filter || (pc != 0xEA4D && pc != 0xEA50 && pc != 0xE162)))
+    !((run_path_filter &&
+       (pc == 0xEA4D || pc == 0xEA50 || pc == 0xE162)) ||
+      (boot_exchange_filter &&
+       (pc == 0xE900 || pc == 0xE90A || pc == 0xE90D || pc == 0xE915 ||
+        pc == 0xE918 || pc == 0xE92A || pc == 0xE92D || pc == 0xE936 ||
+        pc == 0xE93C || pc == 0xE944 || pc == 0xE948 || pc == 0xE95E ||
+        pc == 0xE963 || pc == 0xE97A || pc == 0xE97E || pc == 0xE98A ||
+        pc == 0xE98D || pc == 0xE992 || pc == 0xE999 || pc == 0xE9A4 ||
+        pc == 0xE9A7 || pc == 0xE9AC ||
+        pc == 0xEA4D || pc == 0xEA50 || pc == 0xE162))))
   return;
  if(rows >= 8388608)
  {
@@ -85,18 +107,32 @@ static void TheronTraceSystemCardIoRam(const char *access,
   }
  }
  const uint32 event_sequence = TheronTraceCDSharedEventSequence++;
- fprintf(trace, "io_ram access=%s index=%u event_sequence=%u logical_address=%04x physical_address=%06x access_mpr=%02x value=%02x logical_pc=%04x physical_pc=%06x code_bytes=%02x%02x%02x%02x code_physical_bytes=%06x,%06x,%06x,%06x code_valid_mask=%x pc_mpr=%02x mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x mpr4=%02x mpr5=%02x mpr6=%02x mpr7=%02x\n",
-         access, rows++, event_sequence, logical, physical, mpr, value, pc,
-         TheronTraceInstructionPhysicalPC,
-         (unsigned int)code_bytes[0], (unsigned int)code_bytes[1],
-         (unsigned int)code_bytes[2], (unsigned int)code_bytes[3],
-         code_physical_bytes[0], code_physical_bytes[1],
-         code_physical_bytes[2], code_physical_bytes[3], code_valid_mask,
-         (unsigned int)HuCPU.MPR[pc_slot],
-         (unsigned int)HuCPU.MPR[0], (unsigned int)HuCPU.MPR[1],
-         (unsigned int)HuCPU.MPR[2], (unsigned int)HuCPU.MPR[3],
-         (unsigned int)HuCPU.MPR[4], (unsigned int)HuCPU.MPR[5],
-         (unsigned int)HuCPU.MPR[6], (unsigned int)HuCPU.MPR[7]);
+ if(boot_exchange_filter)
+  fprintf(trace, "io_ram access=%s index=%u event_sequence=%u logical_address=%04x physical_address=%06x access_mpr=%02x value=%02x x_register=%02x logical_pc=%04x physical_pc=%06x code_bytes=%02x%02x%02x%02x code_physical_bytes=%06x,%06x,%06x,%06x code_valid_mask=%x pc_mpr=%02x mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x mpr4=%02x mpr5=%02x mpr6=%02x mpr7=%02x\n",
+          access, rows++, event_sequence, logical, physical, mpr, value,
+          (unsigned int)HuCPU.X, pc, TheronTraceInstructionPhysicalPC,
+          (unsigned int)code_bytes[0], (unsigned int)code_bytes[1],
+          (unsigned int)code_bytes[2], (unsigned int)code_bytes[3],
+          code_physical_bytes[0], code_physical_bytes[1],
+          code_physical_bytes[2], code_physical_bytes[3], code_valid_mask,
+          (unsigned int)HuCPU.MPR[pc_slot],
+          (unsigned int)HuCPU.MPR[0], (unsigned int)HuCPU.MPR[1],
+          (unsigned int)HuCPU.MPR[2], (unsigned int)HuCPU.MPR[3],
+          (unsigned int)HuCPU.MPR[4], (unsigned int)HuCPU.MPR[5],
+          (unsigned int)HuCPU.MPR[6], (unsigned int)HuCPU.MPR[7]);
+ else
+  fprintf(trace, "io_ram access=%s index=%u event_sequence=%u logical_address=%04x physical_address=%06x access_mpr=%02x value=%02x logical_pc=%04x physical_pc=%06x code_bytes=%02x%02x%02x%02x code_physical_bytes=%06x,%06x,%06x,%06x code_valid_mask=%x pc_mpr=%02x mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x mpr4=%02x mpr5=%02x mpr6=%02x mpr7=%02x\n",
+          access, rows++, event_sequence, logical, physical, mpr, value, pc,
+          TheronTraceInstructionPhysicalPC,
+          (unsigned int)code_bytes[0], (unsigned int)code_bytes[1],
+          (unsigned int)code_bytes[2], (unsigned int)code_bytes[3],
+          code_physical_bytes[0], code_physical_bytes[1],
+          code_physical_bytes[2], code_physical_bytes[3], code_valid_mask,
+          (unsigned int)HuCPU.MPR[pc_slot],
+          (unsigned int)HuCPU.MPR[0], (unsigned int)HuCPU.MPR[1],
+          (unsigned int)HuCPU.MPR[2], (unsigned int)HuCPU.MPR[3],
+          (unsigned int)HuCPU.MPR[4], (unsigned int)HuCPU.MPR[5],
+          (unsigned int)HuCPU.MPR[6], (unsigned int)HuCPU.MPR[7]);
  fflush(trace);
 }
 

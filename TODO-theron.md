@@ -108,12 +108,13 @@ game-owned execution and cannot establish gameplay or rendering. See the
 and the [source-sector report](docs/source-lock/theron-disassembly/theron-jp-akutuba-map-source-sector-20261101.md).
 The status trace's 65,536 observed rows contain recurring `$90` phases
 between `$C8`/`$D0` phases, rather than one continuous `$90` interval. The
-authentic BIOS listing shows `$D0` taking an indexed read from `$224C,X` and
-writing the byte to `$1801`; the loop's role and byte meaning remain unknown.
-The existing `run-path` filter omits these boot-exchange PCs. Add a separate
-source-verified `boot-exchange` mode that captures the X register along with
-those accesses and their shared event sequence, then use it in a complete cold
-capture. See the
+authentic BIOS listing shows `$D0` reading through `$224C,X` and writing the
+byte to `$1801`; the loop's role and byte meaning remain unknown. The new
+source-verified `boot-exchange` filter preserves the older `run-path` contract
+and records X with the indexed access. Its verifier binds `$E97A`'s effective
+address to X and pairs the byte with the `$E97E` write. Focused instrumenter,
+verifier and wrapper checks passed three loops. It still needs an authentic
+cold capture; then continue the full handoff trace. See the
 [System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 ## 2026-11-01 — define the JP active-map capture acceptance chain

@@ -20,6 +20,7 @@ using uint16 = unsigned short;
 using uint32 = unsigned int;
 using uintptr_t = unsigned long;
 struct FakeCPU {
+ uint8 X;
  uint8 MPR[8];
  uintptr_t FastPageR[8];
  uint8 (*PCERead[256])(uint32);
@@ -71,6 +72,17 @@ int main() {
  TheronTraceInstructionPC = 0xE900;
  TheronTraceInstructionPhysicalPC = 0x00E900;
  RdMem(0x1800);
+ TheronTraceInstructionPC = 0xE901;
+ TheronTraceInstructionPhysicalPC = 0x00E901;
+ RdMem(0x1800);
+ TheronTraceInstructionPC = 0xE97A;
+ TheronTraceInstructionPhysicalPC = 0x00E97A;
+ HuCPU.X = 0x04;
+ RdMem(0x2250);
+ TheronTraceInstructionPC = 0xE97E;
+ TheronTraceInstructionPhysicalPC = 0x00E97E;
+ HuCPU.X = 0x05;
+ WrMem(0x1801, 0x04);
  return 0;
 }
 """
@@ -97,7 +109,12 @@ def main() -> None:
         assert "FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_PC_FILTER" in changed
         assert "pc_filter=%s" in changed
         assert 'strcmp(pc_filter, "none")' in changed
-        assert "pc != 0xEA4D && pc != 0xEA50 && pc != 0xE162" in changed
+        assert "run_path_filter &&" in changed
+        assert "pc == 0xEA4D || pc == 0xEA50 || pc == 0xE162" in changed
+        assert "boot_exchange_filter &&" in changed
+        assert "pc == 0xE900 || pc == 0xE90A || pc == 0xE90D" in changed
+        assert "source=mednafen-pce-fast-system-card-io-ram-v3" in changed
+        assert "x_register=%02x" in changed
         compiler = subprocess.run(
             ["c++", "-std=c++11", "-fsyntax-only", str(source)],
             check=False, capture_output=True, text=True,
@@ -117,7 +134,9 @@ def main() -> None:
             check=False, capture_output=True, text=True,
         )
         assert compiler.returncode == 0, compiler.stderr
-        for selected_filter, expected_rows in (("none", 4), ("run-path", 3)):
+        for selected_filter, expected_rows in (
+            ("none", 7), ("run-path", 3), ("boot-exchange", 6),
+        ):
             trace_path = root / f"{selected_filter}.trace"
             environment = os.environ.copy()
             environment["FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_TRACE"] = str(trace_path)
@@ -135,6 +154,16 @@ def main() -> None:
                     f"logical_pc={pc:04x}" in line
                     for line, pc in zip(rows[1:], (0xEA4D, 0xEA50, 0xE162))
                 ), rows
+            if selected_filter == "boot-exchange":
+                assert all(
+                    f"logical_pc={pc:04x}" in line
+                    for line, pc in zip(
+                        rows[1:], (0xEA4D, 0xEA50, 0xE162, 0xE900, 0xE97A, 0xE97E)
+                    )
+                ), rows
+                assert "logical_address=2250" in rows[-2]
+                assert "x_register=04" in rows[-2]
+                assert "x_register=05" in rows[-1]
     print("test_instrument_mednafen_theron_syscard_io_ram_trace: PASS")
 
 

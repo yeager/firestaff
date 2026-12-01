@@ -1,16 +1,30 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — add a source-verified System Card boot-exchange filter
+
+- Added `boot-exchange` as a separate PCE Fast I/O/RAM PC filter. Its
+  whitelist follows the authentic System Card BIOS listing and includes the
+  indexed-byte read, `$1801` writes, status and index/gate reads, and known
+  callback PCs. Schema v3 records X and checks the indexed address and paired
+  write byte; the existing `run-path` schema and behavior remain unchanged.
+- Updated the streaming verifier and capture preflight to validate the new
+  mode. Three loops of the focused instrumenter, verifier and capture-wrapper
+  tests passed; syntax checks passed as well.
+- The new filter has not yet been used in an authentic cold capture. Its next
+  evidence target is an ordered queue-read/`$1801` write trace, followed by a
+  verified game handoff. No command semantics are claimed.
+
 ## 2026-12-01 — document System Card status recurrence and exchange boundary
 
 - Corrected current Theron summaries to state that `$90` recurs between
   `$C8`/`$D0` phases in the capped cold trace. Recorded the BIOS `$D0` path's
   indexed read from `$224C,X` followed by a write to `$1801`, without assigning
   a role to the loop or meaning to the byte.
-- Documented that existing `run-path` instrumentation omits the exchange and
-  specified a separate source-verified `boot-exchange` trace as the next tool
-  step. Linked the analysis from the README, TODO, readiness, project/platform
-  status, documentation index, Theron wiki pages, native-platform and parity
-  evidence wiki, and parity matrix.
+- Documented that the earlier `run-path` instrumentation omitted the exchange
+  and specified the separate source-verified `boot-exchange` trace. The
+  following entry implements that filter. Linked the analysis from the README,
+  TODO, readiness, project/platform status, documentation index, Theron wiki
+  pages, native-platform and parity evidence wiki, and parity matrix.
 - Documentation-only update. `git diff --check`, local Markdown-link
   validation, and Gitleaks over all 13 updated documents passed. No build or
   runtime capture was performed.

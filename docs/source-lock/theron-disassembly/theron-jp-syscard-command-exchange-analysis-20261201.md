@@ -5,7 +5,7 @@
 This analysis revisits the authentic System Card 3.0 status and I/O/RAM traces
 from the rejected December 1 cold JP capture. It corrects the interpretation
 of recurring status `$90` and identifies which command-exchange events the
-existing `run-path` filter omits. It does not establish a game handoff or
+earlier `run-path`-only capture omitted. It does not establish a game handoff or
 assign undocumented meaning to command bytes.
 
 The status trace reached its 65,536-row cap. Its observed values were `$90`:
@@ -38,22 +38,33 @@ exchange semantics. The separate boot sequence at `$E900` waits for `$22A4`, wri
 polling; see the authentic listing in
 [`theron-system-card3-ec05-e209-20261031.asm`](theron-system-card3-ec05-e209-20261031.asm).
 
-## Instrumentation gap and next capture
+## Capture status and next evidence
 
-The current System Card I/O/RAM `run-path` filter admits only `$EA4D`,
+The System Card I/O/RAM `run-path` filter admits only `$EA4D`,
 `$EA50`, and `$E162` (plus its callback target `$2259`). It is intentionally
 not a command-exchange trace. The December 1 capture retained only 22 I/O/RAM
 rows, so it cannot show the boot writes at `$E90A`/`$E92A`, the indexed read
 at `$E97A`, or its `$E97E` write to `$1801`.
 
-Add a separate `boot-exchange` trace mode while preserving the existing
-`run-path` contract. It should retain the source-verified BIOS PCs for boot
-setup, status reads, indexed reads, and I/O writes, along with X-register and
-RAM values needed to relate the `$E97A`/`$E97E` instructions. Preserve their
-ordering with the shared `event_sequence`; do not assume the byte is a request
-or infer command semantics from its value. An authentic capture
-must still demonstrate `$E11D` and a game-owned poll before it can support
-gameplay or active-map claims.
+The capture wrapper now offers a separate
+`THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER=boot-exchange` mode while
+preserving the `run-path` contract. Its whitelist covers source-verified boot
+setup, status, queue-byte and I/O access PCs from `$E900` through `$E9AC`,
+along with the three previously traced callback PCs. Schema v3 adds the
+captured X register and the source-bound `$2241` index and `$2248` gate reads.
+The verifier checks that `$E97A`'s effective address agrees with X and pairs
+the indexed read with the later `$E97E` write to `$1801` by shared event order
+and byte value. It also checks instruction bytes and MPR mapping against the
+authenticated System Card. Focused instrumenter, verifier and capture-wrapper
+checks passed three consecutive loops. These are tooling checks only; no
+authentic cold capture has exercised the new mode.
+
+Next, run the new mode on a cold authentic JP startup and validate the trace
+through the capture wrapper. The `$E97A`/`$E97E` pair establishes only a
+source-bound indexed read/write sequence. Do not infer the loop's role or
+command semantics from byte values alone. The capture must still demonstrate
+`$E11D` and a game-owned poll before it can support gameplay or active-map
+claims. Do not treat the byte as a request.
 
 The underlying cold capture was rejected before the game handoff and recorded
 no LBA 3674 read, CD IRQ callback, or authenticated CD-to-RAM receipt. See the
