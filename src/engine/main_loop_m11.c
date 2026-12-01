@@ -1278,6 +1278,50 @@ static void m11_draw_intro_progress_bar(unsigned char* rgba,
     }
 }
 
+static void m11_autotest_close_during_dm2_image_read(
+    M12_StartupMenuState* menuState,
+    int debug) {
+    const char* requested =
+        getenv("FIRESTAFF_AUTOTEST_QUIT_DURING_DM2_IMAGE_INFLATE");
+    const char* alreadyInjected =
+        getenv("FIRESTAFF_AUTOTEST_SCAN_QUIT_INJECTED");
+    M12_AssetScanProgress progress;
+    SDL_Window* window;
+    SDL_Event event;
+
+    if (!menuState || !getenv("FIRESTAFF_AUTOTEST") ||
+        !requested || strcmp(requested, "1") != 0 ||
+        (alreadyInjected && strcmp(alreadyInjected, "1") == 0) ||
+        !M12_StartupMenu_GetDeferredScanProgress(menuState, &progress) ||
+        strcmp(progress.currentGameId, "dm2") != 0 ||
+        strcmp(progress.currentTask, "reading original DM2 disc image") != 0) {
+        return;
+    }
+    if (debug) {
+        m11_debug_log_scan_progress(&progress,
+                                    menuState->settings.languageIndex);
+    }
+
+    window = M11_Render_GetWindow();
+    if (!window) return;
+    memset(&event, 0, sizeof(event));
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    event.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+    event.window.windowID = SDL_GetWindowID(window);
+#else
+    event.type = SDL_WINDOWEVENT;
+    event.window.windowID = SDL_GetWindowID(window);
+    event.window.event = SDL_WINDOWEVENT_CLOSE;
+#endif
+    if (SDL_PushEvent(&event)) {
+        (void)FSP_SetEnv("FIRESTAFF_AUTOTEST_SCAN_QUIT_INJECTED", "1", 1);
+        if (debug) {
+            fprintf(stderr,
+                    "firestaff: autotest injected window-close during DM2 disc image inflate\n");
+        }
+    }
+}
+
 static int m11_play_firestaff_startup_intro(M12_StartupMenuState* menuState) {
     unsigned char* rgba;
     char resourcePath[1024];
@@ -1391,20 +1435,13 @@ static int m11_play_firestaff_startup_intro(M12_StartupMenuState* menuState) {
             {
                 const char* quitAny =
                     getenv("FIRESTAFF_AUTOTEST_QUIT_DURING_SCAN");
-                const char* quitDm2 =
-                    getenv("FIRESTAFF_AUTOTEST_QUIT_DURING_DM2_IMAGE_INFLATE");
                 int requestAny = quitAny && strcmp(quitAny, "1") == 0;
-                int requestDm2 = quitDm2 && strcmp(quitDm2, "1") == 0 &&
-                    strcmp(snap.currentGameId, "dm2") == 0 &&
-                    strcmp(snap.currentTask,
-                           "reading original DM2 disc image") == 0 &&
-                    snap.currentStepPercent > 0U;
                 const char* captureDir = getenv(
                     "FIRESTAFF_AUTOTEST_STARTUP_SCAN_CAPTURE_DIR");
                 const int capturePending = captureDir && captureDir[0];
                 if (!autotestQuitInjected && getenv("FIRESTAFF_AUTOTEST") &&
                     (!capturePending || scanCaptureWritten) &&
-                    (requestAny || requestDm2)) {
+                    requestAny) {
                     SDL_Event event;
                     SDL_Window* window = M11_Render_GetWindow();
                     memset(&event, 0, sizeof(event));
@@ -1423,14 +1460,15 @@ static int m11_play_firestaff_startup_intro(M12_StartupMenuState* menuState) {
                                 "FIRESTAFF_AUTOTEST_SCAN_QUIT_INJECTED",
                                 "1", 1);
                             if (g_m11_debug_startup_detail) {
-                                fprintf(stderr, requestDm2
-                                    ? "firestaff: autotest injected window-close during DM2 disc image inflate\n"
-                                    : "firestaff: autotest injected window-close during startup intro asset scan\n");
+                                fprintf(stderr,
+                                    "firestaff: autotest injected window-close during startup intro asset scan\n");
                             }
                         }
                     }
                 }
             }
+            m11_autotest_close_during_dm2_image_read(
+                menuState, g_m11_debug_startup_detail);
         }
         (void)M11_Render_PresentRGBA(rgba,
                                      M12_STARTUP_INTRO_WIDTH,
@@ -15955,6 +15993,10 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                             eventToken);
                 }
             }
+        }
+        if (!gameView.active) {
+            m11_autotest_close_during_dm2_image_read(
+                &menuState, o->debug);
         }
         if (input == M12_MENU_INPUT_NONE) {
             input = m11_poll_menu_input(&gameView,
