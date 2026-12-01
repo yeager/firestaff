@@ -1,6 +1,20 @@
 # Firestaff DONE — Theron's Quest
 
-## 2026-12-02 — record authentic US cold-input blockers
+## 2026-12-01 — reject the JP opening-sequence autosave as gameplay evidence
+
+- An isolated PCE Fast run using authentic JP media wrote a 96,471-byte
+  autosave (`.mca`, SHA-256
+  `e7c398a4daf0c77f68e6553e907834d70533c0db9188d745053c36fafadd1e24`).
+- Before/after screenshots show the opening landscape/story sequence, not the
+  in-dungeon HUD. The source-locked state inspector rejects the save because
+  its preview dimensions are empty or exceed the supported limit.
+- The save is therefore not accepted as a gameplay state and has not been
+  used for rank tracing. The artifact remains in the ignored local scratch
+  directory for diagnosis; no user media or BIOS data was added to Git.
+- Next capture gate: show the first-person dungeon HUD, then pass state
+  inspection before tracing.
+
+## 2026-12-01 — record authentic US cold-input blockers
 
 - Two isolated authentic US cold captures delivered RUN and Button I to
   System Card BIOS polls, including four-second host holds. Neither reached

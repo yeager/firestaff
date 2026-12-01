@@ -6,7 +6,18 @@ retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the
 [Theron TODO](../../TODO-theron.md), and the [documentation index](../DOCUMENTATION_INDEX.md).
 
-**December 2 capture audit:** two isolated authentic US cold runs sent RUN
+**JP save-state attempt (2026-12-01):** an isolated PCE Fast run against the
+authentic JP CUE produced a 96,471-byte autosave (`.mca`, SHA-256
+`e7c398a4daf0c77f68e6553e907834d70533c0db9188d745053c36fafadd1e24`). The
+before/after screenshots show the opening landscape/story sequence, not the
+first-person dungeon HUD. The source-locked state inspector rejects the file
+because its preview dimensions are empty or exceed the supported limit. This
+artifact is not an accepted gameplay state and provides no rank-trace evidence.
+The next state capture must first establish the in-dungeon HUD in its screenshot
+receipt, then pass the authentic state inspector before any state-only rank
+trace is attempted.
+
+**Latest cold-capture audit:** two isolated authentic US cold runs sent RUN
 and Button I through the System Card, including four-second host holds. The
 BIOS input trace saw active-low values `$37` and `$3E`, but neither run
 observed `$E11D`, a game-owned poll, or a skill-rank candidate window. A

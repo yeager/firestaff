@@ -1,5 +1,14 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-01 — obtain an inspector-accepted JP in-dungeon state
+
+The latest isolated authentic JP PCE Fast attempt only reached the opening
+landscape/story sequence. Its autosave fails the source-locked inspector's
+preview-dimension check, so do not feed it into the state-only rank trace.
+Advance until the first-person dungeon HUD is visible, retain a screenshot
+receipt, and require `inspect_theron_mednafen_pce_fast_state.py` to accept the
+state before tracing or claiming gameplay evidence.
+
 ## Derive native skill levels from authenticated experience
 
 The retail manual says Theron's experience and abilities carry into the next
@@ -28,7 +37,7 @@ thresholds from unrelated tables or apply DM1 formulas. Do not copy unverified
 wound or companion fields across the reset. See the
 [static candidate report](docs/source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
 
-Two authentic US cold retries on December 2 delivered RUN and Button I to
+Two latest authentic US cold retries delivered RUN and Button I to
 System Card BIOS polls, including four-second host holds, but neither reached
 `$E11D`, a game-owned poll, or a rank window. A separate scripted replay
 applied four scheduled events but failed the guest-read check for Button I
