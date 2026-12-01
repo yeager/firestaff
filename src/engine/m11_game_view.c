@@ -2032,6 +2032,15 @@ typedef struct M11_DM2_StartupSaveSlot {
     char label[35];
 } M11_DM2_StartupSaveSlot;
 
+static int m11_dm2_profile_uses_pc_sksave(
+    const DM2_V1_BootProfile *profile)
+{
+    return profile &&
+        (profile->platform == DM2_PLATFORM_PC_EN ||
+         profile->platform == DM2_PLATFORM_PC_FR ||
+         profile->platform == DM2_PLATFORM_PC_JEWEL);
+}
+
 /* SKProject SKWINSPX/src/v5/sksvgame.cpp::DM2_SELECT_LOAD_GAME exposes ten
  * numbered slots, and DM2_GAME_LOAD opens the selected SKSAVE<n>.DAT before
  * trying its same-slot .BAK (1429-1465). Build that exact numbered list from
@@ -2047,8 +2056,9 @@ static int m11_dm2_startup_save_slots(
     int count = 0;
 
     if (out_count) *out_count = 0;
-    if (!state || !out_slots || !out_count ||
-        !state->dm2BootProfile) {
+    if (!state || !out_slots || !out_count || !state->dm2BootProfile ||
+        !m11_dm2_profile_uses_pc_sksave(
+            (const DM2_V1_BootProfile *)state->dm2BootProfile)) {
         return 0;
     }
     profile = (const DM2_V1_BootProfile *)state->dm2BootProfile;
@@ -2106,7 +2116,9 @@ static int m11_dm2_startup_save_path_for_slot(
     uint8_t *bytes = NULL;
     size_t byte_count = 0u;
 
-    if (!state || !out_path || slot >= 10u || !state->dm2BootProfile) {
+    if (!state || !out_path || slot >= 10u || !state->dm2BootProfile ||
+        !m11_dm2_profile_uses_pc_sksave(
+            (const DM2_V1_BootProfile *)state->dm2BootProfile)) {
         return 0;
     }
     out_path[0] = '\0';
@@ -42564,6 +42576,13 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
             return m11_dm2_mac_open_game_show_page(state)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
+        /* SKProject SKWINSPX/src/v5/sksvgame.cpp::DM2_GAME_LOAD (1429-1465)
+         * opens numbered SKSAVE<n>.DAT files. This parser is the DOS owner;
+         * FM Towns and Amiga retain distinct native save owners, so do not
+         * feed them a DOS save just because the slot corpus is populated. */
+        if (!m11_dm2_profile_uses_pc_sksave(profile)) {
+            return M11_GAME_INPUT_IGNORED;
+        }
         state->dm2StartupSaveSelectActive = 1;
         state->dm2StartupSaveSelectPage = 0;
         if (m11_dm2_startup_save_select_show_page(state)) {
@@ -42596,6 +42615,9 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
             state->dm2MacOpenGamePage = 0;
             return m11_dm2_mac_open_game_show_page(state)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
+        if (!m11_dm2_profile_uses_pc_sksave(profile)) {
+            return M11_GAME_INPUT_IGNORED;
         }
         state->dm2StartupSaveSelectActive = 1;
         state->dm2StartupSaveSelectPage = 0;

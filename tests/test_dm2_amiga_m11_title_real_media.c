@@ -306,7 +306,72 @@ int main(void)
     expect(dm2_v1_test_action_hand_pointer_real_media(&view, "Amiga"),
            "Amiga RAW4 hand-zone clicks route every actionable source action");
     M11_GameView_Shutdown(&view);
+
+    /* Amiga's native start-menu Quit does not return immediately.  SKProject
+     * returns from SKULL.EXP into AUTOEXEC's ENDA animation, then the host
+     * may return to M12 only after that original stream completes.  Reboot
+     * the authenticated media so this route starts from the same source
+     * title/menu state as a real launch. */
+    M11_GameView_Init(&view);
+    expect(M11_GameView_Start(&view, &spec) == 1,
+           "the authenticated Amiga media can start again for the Quit route");
+    for (step = 0; step < 10000 && view.dm2FmtownsSwooshActive; ++step) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    }
+    for (step = 0; step < 20000 && !view.dm2FmtownsTitleFinished; ++step) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    }
+    expect(view.dm2FmtownsTitleFinished && view.dm2State.startup_menu_active,
+           "the original Amiga title reaches its native menu before Quit");
+    {
+        DM2_V1_StartupMenuAuxPointerLayout aux_layout;
+        M11_GameInputResult input_result;
+        int quit_x;
+        int quit_y;
+        memset(&aux_layout, 0, sizeof(aux_layout));
+        expect(dm2_v1_boot_startup_menu_aux_pointer_layout(
+                   (DM2_V1_BootProfile *)view.dm2BootProfile, &aux_layout) &&
+                   aux_layout.valid && aux_layout.quit_game.w > 0 &&
+                   aux_layout.quit_game.h > 0,
+               "the authenticated Amiga menu exposes its original Quit rectangle");
+        quit_x = aux_layout.quit_game.x + aux_layout.quit_game.w / 2;
+        quit_y = aux_layout.quit_game.y + aux_layout.quit_game.h / 2;
+        input_result = M11_GameView_HandlePointerButton(
+            &view, quit_x, quit_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (!(input_result == M11_GAME_INPUT_REDRAW &&
+              view.dm2FmtownsEndActive && view.dm2FmtownsTitleBound &&
+              view.dm2FmtownsTitleFrameReceipt.valid &&
+              view.dm2FmtownsTitleFrameReceipt.requested_frame == 0u &&
+              view.dm2FmtownsFrameCount == 442u)) {
+            fprintf(stderr,
+                    "Amiga Quit receipt: input=%d rect=%d,%d %dx%d "
+                    "startup=%d end=%d title=%d frame=%u valid=%d count=%u\n",
+                    (int)input_result, aux_layout.quit_game.x,
+                    aux_layout.quit_game.y, aux_layout.quit_game.w,
+                    aux_layout.quit_game.h, view.dm2State.startup_menu_active,
+                    view.dm2FmtownsEndActive, view.dm2FmtownsTitleBound,
+                    view.dm2FmtownsTitleFrameReceipt.requested_frame,
+                    view.dm2FmtownsTitleFrameReceipt.valid,
+                    view.dm2FmtownsFrameCount);
+        }
+        expect(input_result == M11_GAME_INPUT_REDRAW &&
+                   view.dm2FmtownsEndActive && view.dm2FmtownsTitleBound &&
+                   view.dm2FmtownsTitleFrameReceipt.valid &&
+                   view.dm2FmtownsTitleFrameReceipt.requested_frame == 0u &&
+                   view.dm2FmtownsFrameCount == 442u,
+               "Amiga Quit follows SKULL with AUTOEXEC's original 442-frame ENDA stream");
+    }
+    for (step = 0; step < 20000 && !view.dm2FmtownsEndComplete; ++step) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    }
+    expect(view.dm2FmtownsEndComplete && !view.dm2FmtownsEndActive &&
+               !view.dm2FmtownsTitleBound && view.dm2State.startup_menu_active,
+           "the Amiga Quit route completes ENDA before returning to the launcher");
+    expect(M11_GameView_AdvanceIdleTick(&view) ==
+               M11_GAME_INPUT_RETURN_TO_MENU,
+           "Amiga returns to the launcher only after its original ENDA completes");
+    M11_GameView_Shutdown(&view);
     if (failures) return 1;
-    puts("PASS: DM2 Amiga M11 title reaches the source startup menu");
+    puts("PASS: DM2 Amiga M11 title, New Game, and Quit use authenticated source media");
     return 0;
 }

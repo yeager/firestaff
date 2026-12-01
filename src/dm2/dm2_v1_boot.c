@@ -5412,7 +5412,10 @@ int dm2_v1_boot_startup_execute_original_pointer_from_runtime_state(
     if (pointer_hit.target == DM2_V1_STARTUP_POINTER_TARGET_NEW_GAME) {
         action.kind = DM2_V1_STARTUP_ACTION_NEW_GAME;
     } else if (pointer_hit.target == DM2_V1_STARTUP_POINTER_TARGET_RESUME_GAME &&
-               facts.slot_mask != 0u) {
+               facts.slot_mask != 0u &&
+               (profile->platform == DM2_PLATFORM_PC_EN ||
+                profile->platform == DM2_PLATFORM_PC_FR ||
+                profile->platform == DM2_PLATFORM_PC_JEWEL)) {
         action.kind = DM2_V1_STARTUP_ACTION_CONTINUE;
     } else {
         return 0;

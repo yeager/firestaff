@@ -57,6 +57,8 @@ for expected in \
         exit 1
     fi
 done
+bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_source_mouse_direct_cli_route.sh" \
+    "$app" amiga "$repacked" "$expected_graphics" 'Amiga v2.0 French'
 
 menu_log="$scratch/menu.log"
 menu_probe="$scratch/menu.json"

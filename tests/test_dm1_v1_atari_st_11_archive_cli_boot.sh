@@ -89,6 +89,10 @@ if ! grep -Fq 'FIRESTAFF BOOT PROBE READY: gameId=dm1' <<<"$probe" ||
     exit 1
 fi
 
+bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_source_mouse_direct_cli_route.sh" \
+    "$app" atari-st "$outer" "$expected_graphics_md5" \
+    "Atari ST v$edition English"
+
 menu=$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 FIRESTAFF_EXIT_AFTER_LAUNCH=1 \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" --debug --menu --game dm1 \
     --platform atari-st --data-dir "$outer" \

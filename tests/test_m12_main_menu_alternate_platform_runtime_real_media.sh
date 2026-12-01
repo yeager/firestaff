@@ -272,6 +272,11 @@ if [[ "$route" == dm2-pc || "$route" == dm2-pc-jewelcase ]]; then
         exit 1
     fi
 fi
+if [[ "$route" == dm1-atari-st ]]; then
+    bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_source_mouse_direct_cli_route.sh" \
+        "$app" atari-st "$selected_archive" \
+        b3cfd84e44cdf07ce2eeba47e87f772b 'Atari ST v1.0a English'
+fi
 if [[ $(firestaff_sha256_file "$selected_archive") != "$archive_hash" ]]; then
     printf 'FAIL: original %s source changed during M12 runtime selection\n' "$route" >&2
     exit 1

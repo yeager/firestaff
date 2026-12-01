@@ -90,6 +90,23 @@ bitmap behavior remain open.
 
 # Firestaff TODO — DM1
 
+2026-12-01 PC34 SWSH retrace timing: ReDMCSB `SWSH.C:F0022` waits on
+`VIDEODRV.C:F8153_VIDRV_07_WaitVerticalBlank`, which polls the VGA status port
+and runs at the PC34 VGA retrace cadence. Firestaff now schedules each I34E
+SWSH wait against a rational 70 Hz source clock instead of treating every
+blank as 20 ms; other shared-logo routes keep their 50 Hz PAL cadence. The
+focused state-machine and PC34 startup gates pass, and the authentic-media
+direct-launch regression reaches FIRES through TITLE and SELECTOR. The local
+SDL dummy-driver log records 30 palette VBlanks at 70 Hz. This does not prove
+physical VGA frame presentation or cross-monitor visual parity. The PC34 SWSH
+path now extracts the original 4,232-byte unsigned I34E sample from the
+SWOOSH executable, checks its source fingerprint, queues it
+at its 6 kHz source rate, waits for playback to drain, and only then performs
+the 120-VBlank handoff hold. An authentic-media dummy-audio regression checks
+that this source was queued. PC audio-driver
+waveform, mixing, and physical-device parity remain unverified. Atari ST keeps
+its separate PSG-program path.
+
 2026-12-01 IIGS startup backlog correction: the 2026-10-16 checklist below
 predates the native G20/G21 installation, graphics, dungeon, metadata, runtime,
 and launcher integration. Current code has separate native IIGS owners; the
@@ -100,6 +117,13 @@ handoff, and first-runtime receipts. See
 `tests/test_m12_main_menu_game_selection_real_media.sh`, and the 2026-10-30
 and 2026-11-01 entries below. The old startup checklist is superseded; these
 tests do not establish complete IIGS campaign, audio-device, or visual parity.
+
+2026-12-01 source-mouse direct CLI follow-up: authentic Atari ST English v1.2,
+German v1.2 and French v1.3, plus Amiga 2.0 English, German and French, now
+exercise fresh C200 mouse input at F0441, dungeon entry and direct-mode Return
+to Menu exit. SDL dummy injection does not verify physical mouse delivery.
+Other Amiga/Atari editions remain covered by their existing bounded CLI/M12
+tests rather than this exact interactive route.
 
 2026-11-01 ReDMCSB `TEXT.C:F0040/F0041` glyph printing: the callable ledger
 now maps bounded source-font M11 name/damage/UI rendering and trailing-space
@@ -4152,3 +4176,45 @@ source F0280 candidate route's two `M003_RANDOM(256)` food/water draws at
 REVIVE.C:184-185 are also present in Firestaff. Exact parity still requires
 an original-media C161 run to compare all F0027 draws between startup,
 F0280, and the final rename/accept action.
+
+2026-12-01 Amiga 2.2 German direct-input route: the authentic original A22G
+disk passed `tests/test_dm1_v1_amiga22_german_archive_cli_boot.sh`, including
+the source-mouse helper's C200 entrance action, first dungeon runtime, and
+direct-launch Back exit without rescanning/reopening the launcher. The test
+keeps the original 910,058-byte disk unchanged and exercises the original ZIP
+and raw ADF routes. Its clean no-game scan also selected the Amiga card and
+reached the first Hall through the main M12 launcher; the launcher groups this
+German owner under `amiga20-de`, while the authenticated startup receipt keeps
+the distinct A22G tuple. These are headless input checks, not physical mouse
+or full-edition parity evidence.
+
+2026-12-01 Amiga 2.1/2.2 English direct-input routes: the existing
+`tests/test_dm1_v1_amiga21_22_english_archive_cli_boot.sh` now exercises fresh
+source mouse C200 at F0441 against both byte-verified original ADF images,
+then reaches the first dungeon runtime and exits after Back without reopening
+M12. Its authentic A21E/A22E receipt, direct CLI startup, and explicit-menu
+startup checks all passed locally. This remains headless input evidence, not
+physical mouse or full-edition parity evidence.
+
+2026-12-01 Atari ST 1.0b direct-input route: the existing
+`tests/test_dm1_v1_atari_st_10b_m12_no_game_menu_real_media.sh` now also runs
+the C200 source-mouse direct CLI route against the original DMWeb STX, wrapped
+with the byte-verified ZIP transport already used by the no-game menu test.
+It reaches the first dungeon runtime and exits after Back without reopening
+the launcher. Both first-run M12 and direct-input checks passed locally; this
+is headless input evidence, not physical mouse or full-edition parity.
+
+2026-12-01 Atari ST 1.1 source-input route: the authentic DMWeb STX now also
+passes the shared C200 direct-start test in
+`tests/test_dm1_v1_atari_st_11_archive_cli_boot.sh`. Its full real-media test
+then passed the M12 C127/Hall handoff and live input route for both the
+original archive owner and the selected raw STX owner. The new mouse check is
+headless; physical input and full-edition parity remain open.
+
+2026-12-01 Atari ST 1.0a direct-input route: the authentic English archive
+owner now passes source mouse C200 at F0441 through the shared direct CLI
+helper. `test_m12_main_menu_alternate_platform_runtime_real_media.sh`
+(`dm1-atari-st`) also passed its no-game picker route to the first runtime
+and the C200/Back direct exit. The ordinary M12 runtime capture and C200 input
+check both used original 1.0a media; physical mouse and full-edition parity
+remain open.

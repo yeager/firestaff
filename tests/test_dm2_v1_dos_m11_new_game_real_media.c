@@ -1,4 +1,4 @@
-/* Opt-in M11 regression for DM2 DOS's source-owned NEW GAME handoff. */
+/* Opt-in M11 regression for DM2 DOS NEW/RESUME and non-DOS save boundaries. */
 
 #include "m11_game_view.h"
 #include "render_sdl_m11.h"
@@ -11,6 +11,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int file_readable(const char *path)
+{
+    FILE *file;
+    if (!path || !path[0] || !(file = fopen(path, "rb"))) return 0;
+    fclose(file);
+    return 1;
+}
 
 static int dos_status_pane_runtime_geometry_check(
     DM2_V1_BootProfile *profile)
@@ -42,9 +50,131 @@ static int dos_status_pane_runtime_geometry_check(
     return 0;
 }
 
+static int nonpc_title_resume_rejects_dos_saves(
+    const char *platform_archive,
+    const char *dos_archive,
+    DM2_Platform expected_platform,
+    const char *platform_name)
+{
+    M11_GameViewState view;
+    M11_GameLaunchSpec spec;
+    DM2_V1_BootProfile *profile;
+    DM2_V1_StartupMenuPointerLayout layout;
+    DM2_V1_StartupExecution execution;
+    DM2_V1_StartupHostActionReceipt action_receipt;
+    DM2_SKSaveCorpusReceipt corpus;
+    uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
+    char dos_save_root[1024];
+    unsigned int tick;
+    int result;
+
+    if (!file_readable(platform_archive) || !file_readable(dos_archive)) {
+        printf("SKIP: %s title Resume / DOS-save boundary media is not set\n",
+               platform_name);
+        return 1;
+    }
+    if (snprintf(dos_save_root, sizeof(dos_save_root), "%s::data",
+                 dos_archive) < 0 ||
+        !dm2_v1_sksave_corpus_scan_ordered(dos_save_root, 0, &corpus) ||
+        corpus.valid_slot_mask == 0u) {
+        fprintf(stderr,
+                "FAIL: no authentic DOS SKSAVE<n>.DAT slot was admitted for the %s policy test\n",
+                platform_name);
+        return 0;
+    }
+
+    memset(&spec, 0, sizeof(spec));
+    spec.gameId = "dm2";
+    spec.sourceId = "dm2";
+    spec.title = "DUNGEON MASTER II";
+    spec.dataDir = platform_archive;
+    spec.launcherOptionsBound = 1;
+    spec.presentationWidth = M11_FB_WIDTH;
+    spec.presentationHeight = M11_FB_HEIGHT;
+    M11_GameView_Init(&view);
+    if (!M11_GameView_Start(&view, &spec) || !view.dm2BootProfile) {
+        fprintf(stderr, "FAIL: authentic DM2 %s archive did not enter M11\n",
+                platform_name);
+        return 0;
+    }
+    profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+    if (profile->platform != expected_platform) {
+        fprintf(stderr,
+                "FAIL: DM2 %s test archive resolved to platform %d, expected %d\n",
+                platform_name, (int)profile->platform, (int)expected_platform);
+        M11_GameView_Shutdown(&view);
+        return 0;
+    }
+    M11_GameView_SetBootProbeMode(&view, 1);
+    for (tick = 0u; tick < 20000u &&
+                    !view.dm2State.startup_menu_active &&
+                    !view.dm2FmtownsTitleRejected; ++tick) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    }
+    memset(framebuffer, 0, sizeof(framebuffer));
+    M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    memset(&layout, 0, sizeof(layout));
+    if (!view.dm2State.startup_menu_active || view.dm2State.level_loaded ||
+        !dm2_v1_boot_startup_menu_pointer_layout(profile, &layout) ||
+        !layout.valid || layout.resume_game.w <= 0 ||
+        layout.resume_game.h <= 0) {
+        fprintf(stderr,
+                "FAIL: authentic DM2 %s did not reach a source Resume hitbox\n",
+                platform_name);
+        M11_GameView_Shutdown(&view);
+        return 0;
+    }
+
+    /* A real DOS save is deliberately made visible to this non-DOS profile.
+     * The selected game's title menu must not pass that file to the DOS
+     * SKSAVE loader. */
+    dm2_v1_boot_set_save_root(profile, dos_save_root);
+    snprintf(view.dm2State.startup_save_root,
+             sizeof(view.dm2State.startup_save_root), "%s", dos_save_root);
+    view.dm2State.startup_resume_available = 1;
+    view.dm2State.startup_slot_mask = corpus.valid_slot_mask;
+    memset(&execution, 0, sizeof(execution));
+    memset(&action_receipt, 0, sizeof(action_receipt));
+    if (dm2_v1_boot_startup_execute_original_pointer_from_runtime_state(
+            profile, 1, dos_save_root, 1, corpus.valid_slot_mask, 0,
+            layout.resume_game.x + layout.resume_game.w / 2,
+            layout.resume_game.y + layout.resume_game.h / 2,
+            NULL, NULL, &execution, &action_receipt)) {
+        fprintf(stderr,
+                "FAIL: DM2 %s boot Resume route admitted DOS SKSAVE data\n",
+                platform_name);
+        M11_GameView_Shutdown(&view);
+        return 0;
+    }
+    result = M11_GameView_HandlePointerButton(
+        &view,
+        layout.resume_game.x + layout.resume_game.w / 2,
+        layout.resume_game.y + layout.resume_game.h / 2,
+        DM1_V1_MOUSE_MASK_LEFT_PC34);
+    if (result != M11_GAME_INPUT_IGNORED ||
+        view.dm2StartupSaveSelectActive ||
+        M11_GameView_IsDialogOverlayActive(&view) ||
+        !view.dm2State.startup_menu_active || view.dm2State.level_loaded) {
+        fprintf(stderr,
+                "FAIL: DM2 %s title Resume consumed an authentic DOS SKSAVE slot (result=%d chooser=%d dialog=%d menu=%d level=%d)\n",
+                platform_name, result, view.dm2StartupSaveSelectActive,
+                M11_GameView_IsDialogOverlayActive(&view),
+                view.dm2State.startup_menu_active,
+                view.dm2State.level_loaded);
+        M11_GameView_Shutdown(&view);
+        return 0;
+    }
+    M11_GameView_Shutdown(&view);
+    printf("PASS: authentic DM2 %s title Resume does not consume DOS SKSAVE data\n",
+           platform_name);
+    return 1;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
+    const char *fmtowns_archive = getenv("FIRESTAFF_DM2_FMTOWNS_ARCHIVE");
+    const char *amiga_archive = getenv("FIRESTAFF_DM2_AMIGA_ARCHIVE");
     M11_GameViewState view;
     M11_GameLaunchSpec spec;
     DM2_V1_StartupMenuPointerLayout layout;
@@ -54,8 +184,8 @@ int main(void)
     uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
     int draw_count;
 
-    if (!archive || !archive[0]) {
-        puts("SKIP: FIRESTAFF_DM2_DOS_ARCHIVE is not set");
+    if (!file_readable(archive)) {
+        puts("SKIP: authentic DM2 DOS archive is not staged");
         return 77;
     }
     memset(&spec, 0, sizeof(spec));
@@ -491,6 +621,12 @@ int main(void)
         }
         M11_GameView_Shutdown(&view);
         puts("PASS: DM2 DOS title RESUME pages slots and restores authentic SKSAVE3.DAT");
+    }
+    if (!nonpc_title_resume_rejects_dos_saves(
+            fmtowns_archive, archive, DM2_PLATFORM_FMTOWNS_JA, "FM Towns") ||
+        !nonpc_title_resume_rejects_dos_saves(
+            amiga_archive, archive, DM2_PLATFORM_AMIGA_EN, "Amiga")) {
+        return 1;
     }
     return 0;
 }

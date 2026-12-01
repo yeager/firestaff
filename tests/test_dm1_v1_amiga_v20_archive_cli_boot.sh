@@ -40,6 +40,8 @@ probe --game dm1 --platform amiga --data-dir "$archive" \
     --boot-probe --boot-probe-frames 2 --duration 0
 probe --game dm1 --platform amiga --data-dir "$archive" \
     --script enter,enter,enter --boot-probe --boot-probe-frames 2 --duration 0
+bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_source_mouse_direct_cli_route.sh" \
+    "$app" amiga "$archive" "$expected_md5" 'Amiga v2.0 English'
 
 # The ordinary v2.0 save disk is ZIP -> ADF inside the same preservation
 # package. Exercise its real F0435 session through direct CLI, without

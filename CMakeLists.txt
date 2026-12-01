@@ -4455,8 +4455,8 @@ if(BUILD_TESTING)
     )
     set_tests_properties(dm2_v1_mac_reject_foreign_dos_resume PROPERTIES
         SKIP_RETURN_CODE 77
-        LABELS "tier2;dm2;macintosh;resume;startup;real-media;native;skip-safe"
-        ENVIRONMENT "FIRESTAFF_DM2_MAC_ARCHIVE=${FIRESTAFF_DM2_MAC_RETAIL_ARCHIVE};FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_DATA_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR};FIRESTAFF_DATA=${FIRESTAFF_WORKSPACE_DATA_DIR};FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/dm2-mac-resume-rejection"
+        LABELS "tier2;dm2;non-pc;resume;startup;real-media;native;skip-safe"
+        ENVIRONMENT "FIRESTAFF_DM2_MAC_ARCHIVE=${FIRESTAFF_DM2_MAC_RETAIL_ARCHIVE};FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_AMIGA_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_Amiga_EN.zip;FIRESTAFF_DM2_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip;FIRESTAFF_DM2_DATA_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR};FIRESTAFF_DATA=${FIRESTAFF_WORKSPACE_DATA_DIR};FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/dm2-non-pc-resume-rejection"
         TIMEOUT 30
     )
     add_test(
@@ -4720,7 +4720,7 @@ if(BUILD_TESTING)
             "${Python3_EXECUTABLE}"
     )
     set_tests_properties(dm2_unsupported_platform_cli PROPERTIES
-        LABELS "dm1;csb;dm2;cli;platform-policy"
+        LABELS "dm1;csb;dm2;nexus;theron;cli;platform-policy"
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_REMOVED_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_PC-9821_JA.zip;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/removed-platform-scratch"
         TIMEOUT 30
     )
@@ -18756,8 +18756,8 @@ if(BUILD_TESTING)
     )
     set_tests_properties(dm2_v1_dos_m11_new_game_real_media PROPERTIES
         SKIP_RETURN_CODE 77
-        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
-        LABELS "dm2;dos;new-game;real-media;in-memory;native;skip-safe"
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip;FIRESTAFF_DM2_AMIGA_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_Amiga_EN.zip"
+        LABELS "dm2;dos;fmtowns;amiga;new-game;resume;real-media;in-memory;native;skip-safe"
     )
 
     add_executable(test_dm2_amiga_m12_real_media

@@ -1,5 +1,6 @@
 #include "swsh_frontend_pc34_compat.h"
 #include "lzexe_unpack_v091.h"
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -294,11 +295,11 @@ static const SWSH_CompatPaletteCommand g_swsh_palette_commands[] = {
         {0xF770u, 306u}, {0xE770u, 307u}
 };
 
-/* ReDMCSB SWSH.C V0901005_SoundCommands.  The Atari ST XBIOS Dosound()
+/* ReDMCSB SWSH.C V0901005_SoundCommands. The Atari ST XBIOS Dosound()
  * stream programs PSG registers directly.  ff,n waits n VBlanks and ff,00
  * terminates.  Keep it as immutable source material so a startup caller
  * cannot turn the FTL swoosh into a marker, SND3 effect, or arbitrary tone. */
-static const unsigned char g_swsh_pc34_dosound_program[] = {
+static const unsigned char g_swsh_atari_dosound_program[] = {
     0x08u, 0x10u, 0x09u, 0x10u, 0x0cu, 0x0du, 0x0du, 0x0du,
     0x06u, 0x1fu, 0x07u, 0x27u, 0xffu, 0x02u,
     0x06u, 0x1cu, 0xffu, 0x02u, 0x06u, 0x19u, 0xffu, 0x02u,
@@ -309,8 +310,8 @@ static const unsigned char g_swsh_pc34_dosound_program[] = {
     0xffu, 0x00u
 };
 
-static unsigned int swsh_pc34_dosound_fingerprint(const unsigned char* bytes,
-                                                   unsigned int byte_count) {
+static unsigned int swsh_atari_dosound_fingerprint(const unsigned char* bytes,
+                                                    unsigned int byte_count) {
     unsigned int hash = 2166136261u;
     unsigned int i;
 
@@ -324,25 +325,25 @@ static unsigned int swsh_pc34_dosound_fingerprint(const unsigned char* bytes,
     return hash ? hash : 1u;
 }
 
-const unsigned char* SWSH_Compat_GetPc34DosoundProgram(unsigned int* outByteCount) {
+const unsigned char* SWSH_Compat_GetAtariDosoundProgram(unsigned int* outByteCount) {
     if (outByteCount) {
-        *outByteCount = (unsigned int)sizeof(g_swsh_pc34_dosound_program);
+        *outByteCount = (unsigned int)sizeof(g_swsh_atari_dosound_program);
     }
-    return g_swsh_pc34_dosound_program;
+    return g_swsh_atari_dosound_program;
 }
 
-unsigned int SWSH_Compat_GetPc34DosoundProgramFingerprint(void) {
-    return swsh_pc34_dosound_fingerprint(g_swsh_pc34_dosound_program,
-                                         (unsigned int)sizeof(g_swsh_pc34_dosound_program));
+unsigned int SWSH_Compat_GetAtariDosoundProgramFingerprint(void) {
+    return swsh_atari_dosound_fingerprint(g_swsh_atari_dosound_program,
+                                          (unsigned int)sizeof(g_swsh_atari_dosound_program));
 }
 
-int SWSH_Compat_ValidatePc34DosoundProgram(const unsigned char* program,
-                                           unsigned int byteCount) {
+int SWSH_Compat_ValidateAtariDosoundProgram(const unsigned char* program,
+                                            unsigned int byteCount) {
     return program != NULL &&
-           byteCount == (unsigned int)sizeof(g_swsh_pc34_dosound_program) &&
-           swsh_pc34_dosound_fingerprint(program, byteCount) ==
-               SWSH_Compat_GetPc34DosoundProgramFingerprint() &&
-           memcmp(program, g_swsh_pc34_dosound_program, byteCount) == 0;
+           byteCount == (unsigned int)sizeof(g_swsh_atari_dosound_program) &&
+           swsh_atari_dosound_fingerprint(program, byteCount) ==
+               SWSH_Compat_GetAtariDosoundProgramFingerprint() &&
+           memcmp(program, g_swsh_atari_dosound_program, byteCount) == 0;
 }
 
 static const char* SWSH_Compat_SourceEventLine(SWSH_CompatSourceEventKind kind) {
@@ -534,4 +535,71 @@ int SWSH_Compat_ExtractSoundFromExe(const unsigned char* exeData,
         }
         free(unpacked);
         return 1;
+}
+
+/* ReDMCSB SWSHSDAT.C's P20JB/I34E build uses MEDIA462's 4,232-byte
+ * unsigned 8-bit sample. Its waveform is centered near 0x80 and is distinct
+ * from the 9,078-byte signed source used by other media editions. */
+static int swsh_find_i34e_sample_in_unpacked(const unsigned char* data,
+                                              unsigned int dataBytes,
+                                              unsigned int* outOffset) {
+        const unsigned int sampleBytes = SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT;
+        unsigned int offset;
+        unsigned int i;
+        uint64_t rollingHash = 0u;
+        uint64_t power = 1u;
+
+        if (!data || !outOffset || dataBytes < sampleBytes) return 0;
+        for (i = 1u; i < sampleBytes; ++i) power *= UINT64_C(257);
+        for (i = 0u; i < sampleBytes; ++i) {
+                rollingHash = rollingHash * UINT64_C(257) +
+                              (uint64_t)data[i] + UINT64_C(1);
+        }
+        for (offset = 0u; ; ++offset) {
+                if (rollingHash ==
+                    (uint64_t)SWSH_COMPAT_PC34_SWSHSND_ROLLING_HASH) {
+                        *outOffset = offset;
+                        return 1;
+                }
+                if (offset + sampleBytes >= dataBytes) break;
+                {
+                        const unsigned int outgoing = data[offset];
+                        const unsigned int incoming = data[offset + sampleBytes];
+                        rollingHash -=
+                            ((uint64_t)outgoing + UINT64_C(1)) * power;
+                        rollingHash = rollingHash * UINT64_C(257) +
+                                      (uint64_t)incoming + UINT64_C(1);
+                }
+        }
+        return 0;
+}
+
+int SWSH_Compat_ExtractDm1Pc34SoundFromExe(const unsigned char* exeData,
+                                           unsigned int exeDataBytes,
+                                           unsigned char* outBytes,
+                                           unsigned int outCapacity,
+                                           unsigned int* outFnv1a) {
+        unsigned char* unpacked = NULL;
+        unsigned int unpackedBytes = 0u;
+        unsigned int sampleOffset = 0u;
+        if (outFnv1a) *outFnv1a = 0u;
+        if (!exeData || !outBytes ||
+            outCapacity < SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT ||
+            !V1_LZEXE_UnpackLoadModule091(exeData, exeDataBytes,
+                                          &unpacked, &unpackedBytes)) {
+                return 0;
+        }
+        if (!swsh_find_i34e_sample_in_unpacked(unpacked, unpackedBytes,
+                                               &sampleOffset)) {
+                free(unpacked);
+                return 0;
+        }
+        memcpy(outBytes, unpacked + sampleOffset,
+               SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT);
+        if (outFnv1a) {
+                *outFnv1a = swsh_fnv1a(
+                    outBytes, SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT);
+        }
+        free(unpacked);
+        return !outFnv1a || *outFnv1a == SWSH_COMPAT_PC34_SWSHSND_FNV1A;
 }

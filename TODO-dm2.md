@@ -1,3 +1,8 @@
+2026-12-02 title Resume policy: the M11 D9 route now rejects DOS SKSAVE slots
+for Amiga and FM Towns instead of routing those platform selections through
+the DOS importer. Complete native Amiga/FM Towns save owners and Resume flows
+remain open; Mac continues to use its separate native Open Game route.
+
 2026-11-03 SKProject helper regression update: the full
 `dm2_v1_skproject_core` CTest now passes after correcting source-alignment
 fixtures for map-click vector order, XACT82 callback preconditions, temporary
@@ -3382,3 +3387,12 @@ References: `SKWINSPX/src/v5/sklodlvl.cpp:1084-1120`,
 This validates data ownership only; `DRAW_MAP_CHIP` still has no production
 M11 pixel consumer, and record-bearing decoration chains and final map-chip
 composition remain open.
+
+2026-12-01 authentic DM2 FM Towns no-game launcher retest: the current
+`m12_main_menu_dm2_only_real_media` script passed against the installed
+original Japanese FM Towns ZIP. With only DM2 linked under a clean
+`.firestaff/data/dm2` root and no `--game`, M12 discovered DM2, selected the
+FM Towns edition, reached its title-complete/new-game/first-runtime receipts,
+and then passed Back plus reselection. The original archive hash remained
+unchanged. This verifies that startup route only; it does not address the
+reported HUD or viewport parity gap.

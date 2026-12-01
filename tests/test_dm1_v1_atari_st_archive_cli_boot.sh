@@ -74,6 +74,13 @@ mkdir -p "$discovery_root/dm1"
 ln -s "$archive" "$discovery_root/dm1/$(basename "$archive")"
 trap 'rm -f "$menu_probe_json"; rm -rf "$menu_home" "$discovery_root"' EXIT
 
+# Exercise the original Atari ST direct CLI path through its F0437 title and
+# F0441 entrance. Atari ST uses the source mouse C200 hotzone, so inject a
+# fresh mouse event after the entrance has drained launch input. Back then
+# confirms Return to Menu; direct CLI mode must exit instead of rescanning.
+bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_source_mouse_direct_cli_route.sh" \
+    "$app" atari-st "$archive" "${expected_md5s[*]}" 'English v1.2'
+
 # The ordinary start-menu scan searches the collection root rather than an
 # explicitly selected archive. It must discover the same authentic v1.2 disk.
 discovery_log="$test_scratch/dm1-atari-menu-discovery-$$.log"

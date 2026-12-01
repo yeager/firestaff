@@ -38,6 +38,8 @@ probe --game dm1 --platform atari-st --data-dir "$archive" \
     --boot-probe --boot-probe-frames 2 --duration 0
 probe --game dm1 --platform atari-st --data-dir "$archive" \
     --script enter,enter,enter --boot-probe --boot-probe-frames 2 --duration 0
+bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_source_mouse_direct_cli_route.sh" \
+    "$app" atari-st "$archive" "$expected_md5" 'German v1.2'
 
 menu_output="$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 FIRESTAFF_EXIT_AFTER_LAUNCH=1 \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" --debug --menu --game dm1 \

@@ -560,7 +560,7 @@ if [[ -f "$dm1_iigs_archive" ]]; then
             HOME="$home" XDG_CONFIG_HOME="$home" APPDATA="$home" \
             SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
             "$app" --debug --width 1920 --height 1080 \
-                "${data_dir_args[@]}" \
+                "${data_dir_args[@]+"${data_dir_args[@]}"}" \
                 --script "$navigation" --duration "$duration_ms" \
                 >"$log" 2>&1 || {
                     cat "$log" >&2

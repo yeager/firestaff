@@ -5159,12 +5159,12 @@ static M11_EntranceCommand m11_wait_for_redmcsb_entrance_command(
     waitStartedCounter = SDL_GetPerformanceCounter();
     /* Tests can request one fresh entrance input after the launch event has
      * been drained. This exercises the same SDL event path as a physical
-     * Amiga Return key without making normal startup self-advancing. */
+     * source input without making normal startup self-advancing. */
     if (allowHeadlessTimeout && getenv("FIRESTAFF_AUTOTEST_ENTRANCE_INPUT") &&
         strcmp(getenv("FIRESTAFF_AUTOTEST_ENTRANCE_INPUT"), "key:return") == 0) {
         static const char freshReturn[] = "key:return";
         (void)m11_push_script_event_token(freshReturn, sizeof(freshReturn) - 1u);
-    } else if (allowHeadlessTimeout && mouseOnly &&
+    } else if (allowHeadlessTimeout &&
                getenv("FIRESTAFF_AUTOTEST_ENTRANCE_INPUT") &&
                strcmp(getenv("FIRESTAFF_AUTOTEST_ENTRANCE_INPUT"),
                       "mouse:enter") == 0) {
@@ -5449,6 +5449,37 @@ static int m11_delay_ms_with_intro_event_pump(unsigned int delayMs) {
     return 0;
 }
 
+/* ReDMCSB's I34E F0022 loops wait for the next physical VGA retrace. Use
+ * the current rational source tick and wait for N subsequent ticks. Keeping
+ * the phase in one absolute clock avoids rounding every 70 Hz interval to
+ * 14 ms and accumulating an increasingly fast intro. */
+static int m11_delay_vblanks_with_intro_event_pump(unsigned int vblankCount,
+                                                   unsigned int vblankHz) {
+    Uint64 startMs;
+    Uint64 targetVblank;
+    if (vblankHz == 0U || m11_phase_duration_expired() ||
+        m11_intro_wait_for_focus()) return 1;
+    if (g_m11_intro_delay_fast_forward) {
+        const int quit = M11_Render_PumpEvents();
+        if (quit) g_m11_startup_intro_quit_requested = 1;
+        return quit;
+    }
+    startMs = m11_intro_active_ticks();
+    targetVblank = (startMs * (Uint64)vblankHz) / 1000U + vblankCount;
+    while ((m11_intro_active_ticks() * (Uint64)vblankHz) / 1000U <
+           targetVblank) {
+        if (m11_phase_duration_expired() || m11_intro_wait_for_focus()) {
+            return 1;
+        }
+        if (M11_Render_PumpEvents()) {
+            g_m11_startup_intro_quit_requested = 1;
+            return 1;
+        }
+        SDL_Delay(1U);
+    }
+    return 0;
+}
+
 static void m11_autotest_dm1_swsh_quit_after_first_frame(void) {
     if (getenv("FIRESTAFF_AUTOTEST") &&
         getenv("FIRESTAFF_AUTOTEST_DM1_SWSH_QUIT_AFTER_FRAME") &&
@@ -5516,18 +5547,6 @@ static int m11_dm1_amiga_wait_bovp(Uint64* nextVblankMs,
  * DM1 startup presents SWSH palette waits and TITLE C001 palette/timing in
  * source order.  Keep production rendering on the DM1 receipt so M11 does
  * not infer host cadence independently from the source-locked startup route. */
-static unsigned int m11_startup_media_swsh_wait_ms(
-    const DM1_V1_StartupFullGraphicsMediaReceipt_PC34* media,
-    unsigned int vblankCount) {
-    if (!media || !media->handled || media->swsh_vblank_ms == 0U) {
-        return SWSH_Compat_GetRuntimeDelayMsForVblankCount(vblankCount);
-    }
-    if (vblankCount > (0xffffffffU / media->swsh_vblank_ms)) {
-        return SWSH_Compat_GetRuntimeDelayMsForVblankCount(vblankCount);
-    }
-    return vblankCount * media->swsh_vblank_ms;
-}
-
 /* The launcher has just been rendering a different surface when SWSH takes
  * over.  On composited desktops (most visibly macOS), the first
  * SDL_RenderPresent() can be consumed by the window/compositor handoff.  A
@@ -5541,7 +5560,7 @@ static int m11_prepare_swsh_source_clock_after_launcher_handoff(
     const unsigned char* initialRgba,
     int width,
     int height,
-    unsigned int vblankMs) {
+    unsigned int vblankHz) {
     if (!initialRgba || width <= 0 || height <= 0) {
         return 0;
     }
@@ -5549,7 +5568,7 @@ static int m11_prepare_swsh_source_clock_after_launcher_handoff(
         g_m11_startup_intro_quit_requested = 1;
         return 0;
     }
-    if (vblankMs != 0U && m11_delay_ms_with_intro_event_pump(vblankMs)) {
+    if (m11_delay_vblanks_with_intro_event_pump(1U, vblankHz)) {
         return 0;
     }
     if (M11_Render_PresentRGBA(initialRgba, width, height) != M11_RENDER_OK) {
@@ -5558,7 +5577,7 @@ static int m11_prepare_swsh_source_clock_after_launcher_handoff(
     if (M11_Render_PumpEvents()) {
         return 0;
     }
-    return vblankMs == 0U || !m11_delay_ms_with_intro_event_pump(vblankMs);
+    return !m11_delay_vblanks_with_intro_event_pump(1U, vblankHz);
 }
 
 int M11_BindIntroSongForSelectedGraphics(M11_AudioState* audio,
@@ -6435,7 +6454,7 @@ static int m11_play_dm1_amiga_swsh_if_available(
     m11_autotest_dm1_swsh_quit_after_first_frame();
     if (!m11_prepare_swsh_source_clock_after_launcher_handoff(
             rgba, DM1_V1_AMIGA_SWSH_WIDTH, DM1_V1_AMIGA_SWSH_HEIGHT,
-            vblankMs)) {
+            vblankMs == 0U ? 0U : 1000U / vblankMs)) {
         goto cleanup;
     }
     /* The two-frame launcher handoff is host synchronization, not a
@@ -6566,17 +6585,21 @@ static int m11_play_ftl_swoosh_for_game_if_available(
     unsigned char* screenFbPacked = NULL;
     unsigned char* screenFbIndexed = NULL;
     unsigned char* screenRgba = NULL;
+    unsigned char* dm1Pc34SwshPcm = NULL;
     size_t logoImgSize = 0U;
     SWSH_CompatLogoPayload logoPayload;
     unsigned char swshPalette[16][3];
     M11_AudioState swshAudio;
     const unsigned char* dosoundProgram = NULL;
     unsigned int dosoundProgramBytes = 0U;
+    unsigned int dm1Pc34SwshPcmHash = 0U;
+    int dm1Pc34SwshPcmExtracted = 0;
     int swshAudioInitialized = 0;
     int csbSwshAudioInitialized = 0;
     int completed = 0;
     CSB_V1_BootProfile csbBoot;
     DM1_V1_StartupFullGraphicsMediaReceipt_PC34 dm1Media;
+    unsigned int sourceVblankHz = DM1_V1_PAL_VBLANK_HZ;
     int hasDm1Media = 0;
     g_m11_startup_intro_quit_requested = 0;
     if (g_m11_debug_startup_detail && gameId &&
@@ -6692,7 +6715,8 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                         CSB_V1_AMIGA_SWSH_HEIGHT) == M11_RENDER_OK &&
                     m11_prepare_swsh_source_clock_after_launcher_handoff(
                         rgba, CSB_V1_AMIGA_SWSH_WIDTH,
-                        CSB_V1_AMIGA_SWSH_HEIGHT, 20u)) {
+                        CSB_V1_AMIGA_SWSH_HEIGHT,
+                        DM1_V1_PAL_VBLANK_HZ)) {
                     if (M11_Audio_Init(&amigaAudio)) {
                         amigaAudioInitialized = 1;
                         (void)M11_ApplyIntroAudioPreferences(&amigaAudio,
@@ -6853,45 +6877,103 @@ static int m11_play_ftl_swoosh_for_game_if_available(
       unsigned int sourceFrames = 0U;
       unsigned int sourceVblanks = 0U;
       Uint64 sourceStartedMs = m11_intro_active_ticks();
-      Uint64 sourcePresentationStartedMs = 0U;
-      /* SWSH.C:10-14 starts the immutable V0901005 Dosound program before
-       * it mutates a single palette register.  It is deliberately scoped to
-       * DM1: CSB owns a different F0908 DMA source path.  A media receipt
-       * whose cadence is not the PC34 PAL 20 ms VBlank cannot authorize this
-       * PSG program, so leave audio silent rather than inventing a host cue. */
+      {
+          sourceVblankHz =
+              hasDm1Media && dm1Media.swsh_vblank_hz != 0U
+                  ? dm1Media.swsh_vblank_hz
+                  : DM1_V1_PAL_VBLANK_HZ;
+          m11_swsh_indexed_to_rgba(screenFbIndexed, screenRgba, swshPalette);
+          if (M11_Render_PresentRGBA(screenRgba, M11_FB_WIDTH,
+                                     M11_FB_HEIGHT) != M11_RENDER_OK) {
+              goto cleanup;
+          }
+          m11_autotest_dm1_swsh_quit_after_first_frame();
+          if (!m11_prepare_swsh_source_clock_after_launcher_handoff(
+                  screenRgba, M11_FB_WIDTH, M11_FB_HEIGHT,
+                  sourceVblankHz)) {
+              goto cleanup;
+          }
+          /* The host prelude above is synchronization and does not consume
+           * SWSH.C's source initial hold. */
+          if (m11_delay_vblanks_with_intro_event_pump(
+                  SWSH_COMPAT_SOURCE_INITIAL_LOGO_HOLD_VBLANKS,
+                  sourceVblankHz)) {
+              goto cleanup;
+          }
+      }
+      /* SWSH.C holds the static logo for 20 VBlanks before issuing its
+       * START_SOUND event. Queue edition-specific source audio after that
+       * hold so playback keeps the original startup ordering. */
       if (gameId && strcmp(gameId, "dm1") == 0 &&
-          (!hasDm1Media ||
-           dm1Media.swsh_vblank_ms == SWSH_COMPAT_RUNTIME_VBLANK_MS) &&
           M11_Audio_Init(&swshAudio)) {
           (void)M11_ApplyIntroAudioPreferences(&swshAudio, menuState);
-          dosoundProgram = SWSH_Compat_GetPc34DosoundProgram(
-              &dosoundProgramBytes);
-          if (dosoundProgram &&
-              M11_Audio_PlayDm1SwshDosoundProgram(
-                  &swshAudio,
-                  dosoundProgram,
-                  (int)dosoundProgramBytes,
-                  hasDm1Media ? dm1Media.swsh_vblank_ms :
-                                SWSH_COMPAT_RUNTIME_VBLANK_MS)) {
-              swshAudioInitialized = 1;
-          } else {
+          if (hasDm1Media &&
+              dm1Media.platform == DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+              dm1Media.swsh_vblank_hz == DM1_V1_VGA_VBLANK_HZ) {
+              dm1Pc34SwshPcm = (unsigned char*)malloc(
+                  SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT);
+              if (dm1Pc34SwshPcm) {
+                  dm1Pc34SwshPcmExtracted =
+                      SWSH_Compat_ExtractDm1Pc34SoundFromExe(
+                      logoImg, (unsigned int)logoImgSize, dm1Pc34SwshPcm,
+                      SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT,
+                      &dm1Pc34SwshPcmHash);
+              }
+              if (dm1Pc34SwshPcmExtracted &&
+                  M11_Audio_PlayDm1Pc34SwshPcm(
+                      &swshAudio, dm1Pc34SwshPcm,
+                      SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT,
+                      SWSH_COMPAT_PC34_PCM_SAMPLE_RATE_HZ,
+                      dm1Pc34SwshPcmHash)) {
+                  swshAudioInitialized = 1;
+                  if (g_m11_debug_startup_detail) {
+                      fprintf(stderr,
+                          "firestaff: startup-source-audio game=dm1 platform=pc34 phase=swsh-intro source-event=START_SOUND after-initial-hold-vblanks=%u source=original-u8-sample sample-rate-hz=%u source-bytes=%u source-hash=%08x queued=%d\n",
+                          SWSH_COMPAT_SOURCE_INITIAL_LOGO_HOLD_VBLANKS,
+                          SWSH_COMPAT_PC34_PCM_SAMPLE_RATE_HZ,
+                          SWSH_COMPAT_PC34_SWSHSND_BYTE_COUNT,
+                          dm1Pc34SwshPcmHash,
+                          swshAudio.dm1Pc34SwshPcmQueuedCount);
+                  }
+              }
+          } else if (hasDm1Media &&
+                     dm1Media.platform == DM1_V1_STARTUP_MEDIA_PLATFORM_ATARI_ST &&
+                     dm1Media.swsh_vblank_ms == DM1_V1_PAL_VBLANK_MS) {
+              dosoundProgram = SWSH_Compat_GetAtariDosoundProgram(
+                  &dosoundProgramBytes);
+              if (dosoundProgram &&
+                  M11_Audio_PlayDm1AtariSwshDosoundProgram(
+                      &swshAudio, dosoundProgram, (int)dosoundProgramBytes,
+                      dm1Media.swsh_vblank_ms)) {
+                  swshAudioInitialized = 1;
+              }
+          }
+          if (!swshAudioInitialized) {
+              if (g_m11_debug_startup_detail) {
+                  fprintf(stderr,
+                      "firestaff: startup-source-audio-skip game=dm1 platform=%s phase=swsh-intro reason=missing-or-invalid-edition-source media-platform=%u vblank-hz=%u audio-available=%d extracted=%d source-hash=%08x queued=%d\n",
+                      hasDm1Media && dm1Media.platform ==
+                              DM1_V1_STARTUP_MEDIA_PLATFORM_PC34
+                          ? "pc34"
+                          : "other",
+                      hasDm1Media ? (unsigned int)dm1Media.platform : 0u,
+                      hasDm1Media ? dm1Media.swsh_vblank_hz : 0u,
+                      M11_Audio_IsAvailable(&swshAudio),
+                      dm1Pc34SwshPcmExtracted, dm1Pc34SwshPcmHash,
+                      swshAudio.dm1Pc34SwshPcmQueuedCount);
+              }
               M11_Audio_Shutdown(&swshAudio);
           }
       }
-      /* CSB PC3.4 has its own SWSHSND.C F0908 DMA sample.  The audio
-       * transport accepts that exact source format, but the old M11 prelude
-       * initialized only the DM1 PSG branch.  Scan the selected CSB root
-       * through the normal hash-first boot profile and queue only the
-       * authenticated 9,078-byte source buffer.  Missing media remains
-       * silent: no DM1 cue or generated substitute is permitted. */
+      /* CSB PC3.4 has its own source sample. Scan and queue only the
+       * authenticated 9,078-byte source buffer; absent media remains silent. */
       if (gameId && strcmp(gameId, "csb") == 0 && dataDir && dataDir[0]) {
           csb_v1_boot_profile_init(&csbBoot);
           if (csb_v1_boot_scan_assets(&csbBoot, dataDir) == 0 &&
               csbBoot.swoosh_source_bound && M11_Audio_Init(&swshAudio)) {
               (void)M11_ApplyIntroAudioPreferences(&swshAudio, menuState);
               if (M11_Audio_PlayCsbSwshPcm(
-                      &swshAudio,
-                      csbBoot.swoosh_source_bytes,
+                      &swshAudio, csbBoot.swoosh_source_bytes,
                       (int)sizeof(csbBoot.swoosh_source_bytes),
                       CSB_V1_SWSH_F0908_SOUND_PERIOD_PC34,
                       csbBoot.swoosh_source_fnv1a)) {
@@ -6899,32 +6981,6 @@ static int m11_play_ftl_swoosh_for_game_if_available(
               } else {
                   M11_Audio_Shutdown(&swshAudio);
               }
-          }
-      }
-      {
-          const unsigned int initialHoldMs =
-              hasDm1Media ? dm1Media.swsh_initial_logo_hold_ms :
-                            SWSH_Compat_GetRuntimeInitialLogoHoldMs();
-          const unsigned int vblankMs =
-              hasDm1Media && dm1Media.swsh_vblank_ms != 0U
-                  ? dm1Media.swsh_vblank_ms
-                  : SWSH_COMPAT_RUNTIME_VBLANK_MS;
-          m11_swsh_indexed_to_rgba(screenFbIndexed, screenRgba, swshPalette);
-          sourcePresentationStartedMs = m11_intro_active_ticks();
-          if (M11_Render_PresentRGBA(screenRgba, M11_FB_WIDTH,
-                                     M11_FB_HEIGHT) != M11_RENDER_OK) {
-              goto cleanup;
-          }
-          m11_autotest_dm1_swsh_quit_after_first_frame();
-          if (!m11_prepare_swsh_source_clock_after_launcher_handoff(
-                  screenRgba, M11_FB_WIDTH, M11_FB_HEIGHT, vblankMs)) {
-              goto cleanup;
-          }
-          /* The host prelude above is synchronization and does not consume
-           * SWSH.C's source initial hold. */
-          sourcePresentationStartedMs = 0U;
-          if (m11_delay_ms_with_intro_event_pump(initialHoldMs)) {
-              goto cleanup;
           }
       }
       for (sourceStep = 1U; sourceStep <= SWSH_Compat_GetSourceAnimationStepCount(); ++sourceStep) {
@@ -6938,52 +6994,49 @@ static int m11_play_ftl_swoosh_for_game_if_available(
               SWSH_Compat_ConvertPcSwooshRgbWordToRgb8(step.colorValue,
                                                        swshPalette[step.colorIndex & 0x0FU]);
               m11_swsh_indexed_to_rgba(screenFbIndexed, screenRgba, swshPalette);
-              sourcePresentationStartedMs = m11_intro_active_ticks();
               if (M11_Render_PresentRGBA(screenRgba, M11_FB_WIDTH,
                                          M11_FB_HEIGHT) != M11_RENDER_OK) {
                   goto cleanup;
               }
               ++sourceFrames;
           } else if (step.kind == SWSH_COMPAT_SOURCE_EVENT_WAIT_VBLANKS) {
-              /* ReDMCSB SWSH.C:33-37: each Vsync wait is one 50 Hz vertical
-               * blank (~20 ms).  Use wall-clock timing so high-refresh displays
-               * (e.g. MacBook Pro 120 Hz ProMotion) do not race through the
-               * palette animation faster than the original Atari ST rate.
+              /* ReDMCSB PC3.4 SWSH.C F0022 routes I34E through
+               * VIDEODRV.C F8153, which waits for VGA retrace (~70 Hz).
+               * Other shared-logo routes retain the 50 Hz PAL profile. Use
+               * rational source ticks so host refresh rate cannot race the
+               * palette animation or accumulate rounded-millisecond drift.
                * The previous dead-code `paletteDirty` flag was removed:
                * the WAIT_VBLANKS branch never had a palette to "re-render"
                * because every SET_PALETTE_COLOR step renders its own frame. */
               sourceVblanks += step.vblankCount;
-              {
-                  const unsigned int sourceWaitMs = hasDm1Media
-                      ? m11_startup_media_swsh_wait_ms(&dm1Media,
-                                                        step.vblankCount)
-                      : SWSH_Compat_GetRuntimeDelayMsForVblankCount(
-                            step.vblankCount);
-                  const unsigned int remainingWaitMs =
-                      m11_startup_remaining_delay_ms(
-                          sourceWaitMs, sourcePresentationStartedMs);
-                  sourcePresentationStartedMs = 0U;
-                  if (m11_delay_ms_with_intro_event_pump(remainingWaitMs)) {
-                      goto cleanup;
-                  }
+              if (m11_delay_vblanks_with_intro_event_pump(
+                      step.vblankCount, sourceVblankHz)) {
+                  goto cleanup;
               }
           } else if (step.kind == SWSH_COMPAT_SOURCE_EVENT_RUN_START_PROGRAM) {
               /* No palette was queued between the previous SET_PALETTE_COLOR
                * and now (the dead paletteDirty=1 path was never reachable). */
           }
       }
-      if (m11_delay_ms_with_intro_event_pump(
-              hasDm1Media ? dm1Media.swsh_final_hold_ms :
-                            SWSH_Compat_GetRuntimeFinalHoldMs())) {
+      if (dm1Pc34SwshPcm && swshAudioInitialized) {
+          while (!M11_Audio_SfxDrained(&swshAudio)) {
+              if (m11_delay_ms_with_intro_event_pump(5u)) goto cleanup;
+          }
+      }
+      if (m11_delay_vblanks_with_intro_event_pump(
+              SWSH_COMPAT_SOURCE_FINAL_HOLD_VBLANKS, sourceVblankHz)) {
           goto cleanup;
       }
       completed = 1;
       if (g_m11_debug_startup_detail) {
           fprintf(stderr,
-                  "firestaff: startup-source-complete game=%s phase=swsh-intro frames=%u source-vblanks=%u elapsed-ms=%llu\n",
+                  "firestaff: startup-source-complete game=%s phase=swsh-intro frames=%u source-vblanks=%u source-vblank-hz=%u initial-hold-vblanks=%u final-hold-vblanks=%u elapsed-ms=%llu\n",
                   gameId ? gameId : "unknown",
                   sourceFrames,
                   sourceVblanks,
+                  sourceVblankHz,
+                  SWSH_COMPAT_SOURCE_INITIAL_LOGO_HOLD_VBLANKS,
+                  SWSH_COMPAT_SOURCE_FINAL_HOLD_VBLANKS,
                   (unsigned long long)(m11_intro_active_ticks() -
                                        sourceStartedMs));
       }
@@ -6998,6 +7051,7 @@ cleanup:
     if (screenFbPacked) free(screenFbPacked);
     if (screenFbIndexed) free(screenFbIndexed);
     if (screenRgba) free(screenRgba);
+    if (dm1Pc34SwshPcm) free(dm1Pc34SwshPcm);
     return completed;
 }
 
@@ -15322,7 +15376,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             !M12_StartupMenu_DM2ResumeSupportedOnSelectedPlatform(
                 &menuState)) {
             fprintf(stderr,
-                    "firestaff: DM2 Macintosh Resume is unavailable until its complete original GAME_LOAD path is supported\n");
+                    "firestaff: DM2 Resume is unavailable on the selected platform; no compatible original save loader is implemented\n");
             runRc = 2;
             goto cleanup;
         }

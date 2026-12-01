@@ -2137,6 +2137,10 @@ static const char* m12_scan_task_for_locale(int localeIndex,
     if (strcmp(task, "ZIP directory incomplete") == 0 ||
         strcmp(task, "ZIP inventory incomplete") == 0)
         return m12_translate_for_locale(locale, "SCANNING GAME DATA");
+    if (strcmp(task, "complete") == 0)
+        return m12_translate_for_locale(locale, "SCAN COMPLETE");
+    if (strcmp(task, "cancelled") == 0)
+        return m12_translate_for_locale(locale, "DATA SCAN CANCELLED");
     return task;
 }
 

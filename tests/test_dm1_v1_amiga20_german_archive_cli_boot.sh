@@ -93,6 +93,8 @@ if ! grep -Fq 'platform=amiga-v20 phase=title-f0437' <<<"$trace_output" ||
     exit 1
 fi
 echo 'PASS: direct German Amiga 2.0 launch completes F0437 and F0441'
+bash "$(dirname "${BASH_SOURCE[0]}")/lib/test_dm1_source_mouse_direct_cli_route.sh" \
+    "$app" amiga "$archive" "$expected_graphics_md5" 'Amiga v2.0 German'
 
 # The same authentic package must be discoverable through M12's normal game
 # menu and launch the German edition selected by its media, without synthetic

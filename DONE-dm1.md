@@ -1,3 +1,37 @@
+- 2026-12-01: Extended authentic Amiga 2.0 German and French direct CLI
+  regressions with fresh source C200 mouse input at F0441, dungeon runtime,
+  and Return to Menu exit. Each test extracts and hash-checks its original ADF
+  from the installed DMWeb software archive; the test-only ZIP preserves those
+  exact ADF bytes. Both full original-media CLI/M12 suites passed, including
+  the German Hall handoff and French no-game picker route. Along with Amiga
+  2.0 English, all three language editions now cover the direct C200 route.
+  SDL dummy input does not establish physical mouse behavior or visual parity.
+
+- 2026-12-01: Extended the authentic DM1 Amiga 2.0 English CLI test to send
+  fresh source mouse C200 at F0441, enter the dungeon, then confirm Return to
+  Menu with Back. The direct process exits without reopening the launcher or
+  rescanning. The full Amiga 2.0 original-media CLI, M12, save/resume, title,
+  entrance-cadence and runtime suite passed. The same source-mouse route also
+  passed for Atari ST English v1.2, German v1.2 and French v1.3. SDL dummy
+  input does not establish physical mouse behavior or visual parity.
+
+- 2026-12-01: Extended authentic DM1 Atari ST direct CLI coverage for English
+  v1.2, German v1.2 and French v1.3. A shared real-media test injects fresh
+  source mouse C200 at F0441, enters the dungeon, then confirms Return to Menu
+  with Back. All three authenticated graphics identities reached runtime and
+  exited without opening the launcher or rescanning. The full English Atari
+  ST CLI/M12/input suite also passed. SDL dummy input does not establish
+  physical mouse behavior or visual parity.
+
+- 2026-12-01: Extended the authentic DM1 Amiga 3.6 original-media CLI test to
+  run an interactive direct launch, inject Return through the source-owned
+  F0441 entrance, enter the dungeon runtime, then send Back and confirm the
+  return action. It asserts the direct process exits without reopening the
+  launcher or rescanning game data. The test passed against the installed
+  original `Dungeon-Master_Amiga_36.zip` (graphics MD5
+  `7f9458e4a3972d06e649a6fa85a7f34b`). Input injection uses SDL's dummy driver;
+  physical Amiga input and visual parity remain unverified.
+
 - 2026-11-27: Corrected Apple IIGS rest keyboard dispatch from ReDMCSB
   `COMMAND.C:G0460-G0461` (Return/C146 wakes; Escape/C147 freezes and
   Escape/C148 unfreezes). Ordinary input remains suppressed while resting,

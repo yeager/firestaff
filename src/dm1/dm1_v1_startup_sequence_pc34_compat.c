@@ -10,6 +10,7 @@
 #include "swsh_frontend_pc34_compat.h"
 #include "title_frontend_v1.h"
 #include "vga_palette_pc34_compat.h"
+#include "dm1_v1_vblank_timing.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,12 @@
 #define DM1_V1_STARTUP_TITLE_FRAME_BANK_EQUIVALENT_STEPS_PC34 53u
 #define DM1_V1_STARTUP_TITLE_VBLANK_TICK_MS_PC34 55u
 #define DM1_V1_STARTUP_TITLE_HOST_ZOOM_DISPLAY_VBLANKS_PC34 2u
+
+static unsigned int dm1_v1_startup_swsh_vblank_duration_ms_pc34(
+    unsigned int vblanks) {
+    return (vblanks * 1000u + DM1_V1_VGA_VBLANK_HZ - 1u) /
+           DM1_V1_VGA_VBLANK_HZ;
+}
 
 static unsigned int dm1_v1_startup_entrance_palette_fingerprint_pc34(void) {
     const unsigned int *palette = dm1_v1_palette_entrance_table_pc34();
@@ -4890,16 +4897,22 @@ int dm1_v1_startup_full_graphics_media_receipt_pc34(
     receipt.play_swsh = 1;
     receipt.play_title = 1;
     receipt.play_entrance = 1;
+    receipt.swsh_vblank_hz = DM1_V1_VGA_VBLANK_HZ;
+    /* The audio interpreter keeps its own 20 ms sample-program timing.
+     * Visible I34E F0022 waits below use the original VGA retrace clock. */
     receipt.swsh_vblank_ms = SWSH_COMPAT_RUNTIME_VBLANK_MS;
     receipt.swsh_initial_logo_hold_ms =
-        SWSH_Compat_GetRuntimeInitialLogoHoldMs();
+        dm1_v1_startup_swsh_vblank_duration_ms_pc34(
+            SWSH_COMPAT_SOURCE_INITIAL_LOGO_HOLD_VBLANKS);
     receipt.swsh_palette_wait_ms =
-        SWSH_Compat_GetRuntimeDelayMsForVblankCount(
+        dm1_v1_startup_swsh_vblank_duration_ms_pc34(
             SWSH_Compat_GetSourceTimingEvidence().paletteWaitVblankCount);
     receipt.swsh_sound_wait_ms =
-        SWSH_Compat_GetRuntimeDelayMsForVblankCount(
+        dm1_v1_startup_swsh_vblank_duration_ms_pc34(
             SWSH_Compat_GetSourceTimingEvidence().soundWaitVblankCount);
-    receipt.swsh_final_hold_ms = SWSH_Compat_GetRuntimeFinalHoldMs();
+    receipt.swsh_final_hold_ms =
+        dm1_v1_startup_swsh_vblank_duration_ms_pc34(
+            SWSH_COMPAT_SOURCE_FINAL_HOLD_VBLANKS);
     receipt.title_presents_hold_ms =
         V1_TitleFrontend_GetRuntimePresentsHoldDelayMs(&title_timing);
     receipt.title_zoom_frame_delay_ms =
@@ -5023,7 +5036,7 @@ int dm1_v1_startup_swoosh_presentation_command_pc34(
     memset(out_command, 0, sizeof(*out_command));
     if (!media_receipt || !media_receipt->handled ||
         !media_receipt->play_swsh ||
-        media_receipt->swsh_vblank_ms != SWSH_COMPAT_RUNTIME_VBLANK_MS ||
+        media_receipt->swsh_vblank_hz != DM1_V1_VGA_VBLANK_HZ ||
         !SWSH_Compat_GetSourceAnimationStep(source_step, &source)) {
         return 0;
     }
@@ -5048,11 +5061,9 @@ int dm1_v1_startup_swoosh_presentation_command_pc34(
     case SWSH_COMPAT_SOURCE_EVENT_WAIT_VBLANKS:
         command.wait_vblanks = 1;
         command.vblank_count = source.vblankCount;
-        if (source.vblankCount >
-            0xffffffffU / media_receipt->swsh_vblank_ms) {
-            return 0;
-        }
-        command.delay_ms = source.vblankCount * media_receipt->swsh_vblank_ms;
+        command.vblank_hz = media_receipt->swsh_vblank_hz;
+        command.delay_ms = dm1_v1_startup_swsh_vblank_duration_ms_pc34(
+            source.vblankCount);
         break;
     case SWSH_COMPAT_SOURCE_EVENT_RUN_START_PROGRAM:
         command.run_start_program = 1;
