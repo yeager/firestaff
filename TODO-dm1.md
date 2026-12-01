@@ -4186,3 +4186,10 @@ with the byte-verified ZIP transport already used by the no-game menu test.
 It reaches the first dungeon runtime and exits after Back without reopening
 the launcher. Both first-run M12 and direct-input checks passed locally; this
 is headless input evidence, not physical mouse or full-edition parity.
+
+2026-12-01 Atari ST 1.1 source-input route: the authentic DMWeb STX now also
+passes the shared C200 direct-start test in
+`tests/test_dm1_v1_atari_st_11_archive_cli_boot.sh`. Its full real-media test
+then passed the M12 C127/Hall handoff and live input route for both the
+original archive owner and the selected raw STX owner. The new mouse check is
+headless; physical input and full-edition parity remain open.
