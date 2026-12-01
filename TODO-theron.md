@@ -13,9 +13,17 @@ own inventory, equipment and recruited-hero values across the rebuild.
 
 The original level consumer combines persistent and temporary experience to
 evaluate skills, but the host's `fighter_level`/`ninja_level` fields are not
-stored in the verified Backup RAM body. Bind the exact original level update to
-native skill queries before claiming level progression parity. Do not copy
-unverified wound or companion fields across the reset.
+stored in the verified Backup RAM body. A new static HuC6280 candidate in both
+regions reads persistent XP, adds temporary XP, then repeatedly halves the
+32-bit total against 500; it also calls unresolved class/category helpers.
+The seven authentic dungeon copies per region are source-anchored, and each
+listing reproduced three times. Runtime MPR/source page, caller category
+selection, helper returns and the displayed rank are still not joined. Add an
+opt-in same-session instruction/MPR trace for the candidate and helpers, then
+derive native levels only from the confirmed return contract. Do not infer
+thresholds from unrelated tables or apply DM1 formulas. Do not copy unverified
+wound or companion fields across the reset. See the
+[static candidate report](docs/source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
 
 The native keyboard Button II chord maps keypad 1/3 to turns alongside the
 existing arrow and A/D bindings. Focused mapping assertions and authentic US

@@ -19,7 +19,10 @@ route now retains the original-body-verified vitals, attributes and skill
 experience across the Track 02 stage roster rebuild. The authentic BRAM plus
 hash-verified Track 02 stage-2 regression passed three TRV2 loops. Native
 class-level derivation from experience and positive JP progress restoration
-remain open; see the [source lock](source-lock/theron-original-backup-ram-body-layout-2026-09-23.md#native-cross-stage-progression-regression--2026-12-01)
+remain open. Static US/JP rank-evaluator candidates now show the XP-add and
+divide-by-two path but lack runtime MPR and helper-return joins; see the
+[candidate report](source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
+[body source lock](source-lock/theron-original-backup-ram-body-layout-2026-09-23.md#native-cross-stage-progression-regression--2026-12-01)
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 This is the short, user-facing status summary for the whole project. Detailed

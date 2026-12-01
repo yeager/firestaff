@@ -61,7 +61,8 @@
 > semantics. Native US stage entry preserves the original-BRAM-verified
 > vitals, attributes and skill-experience pairs through the Track 02 roster
 > rebuild; the authentic real-media stage-2 regression passed three TRV2
-> loops. Native class-level derivation from experience remains open. Native
+> loops. Static US/JP XP-rank candidates are documented, but runtime helper
+> returns and rank consumption remain open. Native
 > M11 rejects the authentic empty JP BRAM as Continue;
 > positive JP progress restoration remains unverified because no authentic
 > progressed JP BRAM is available. A cold Japanese emulator route visibly

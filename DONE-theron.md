@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — lock static skill-rank evaluator candidates
+
+- Disassembled authenticated US and JP Track 02 windows around the existing
+  persistent/temporary XP consumer matches. The candidate code combines
+  persistent and temporary XP, then repeatedly shifts its 32-bit value and
+  compares it with 500 to produce a rank counter. Each region has seven
+  source-anchored dungeon copies; each of the 14 candidate listings reproduced
+  three times.
+- Preserved the focused US and JP listings and recorded edition-specific
+  offsets in the [source-lock report](docs/source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
+- This is static candidate evidence only. Runtime MPR mapping, category
+  selection, helper return semantics and rank consumer remain open, so native
+  skill-level derivation is still tracked in `TODO-theron.md`.
+
 ## 2026-12-01 — preserve source-verified Theron progression at stage entry
 
 - The production Track 02 roster rebuild discarded Theron's existing

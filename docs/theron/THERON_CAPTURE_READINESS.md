@@ -13,6 +13,13 @@ Class-level derivation from that experience remains open; inventory, equipment
 and recruited companions continue to come from the stage roster. See the
 [body-layout source lock](../source-lock/theron-original-backup-ram-body-layout-2026-09-23.md#native-cross-stage-progression-regression--2026-12-01).
 
+Static US and JP skill-rank evaluator candidates have now been decoded from
+authentic Track 02 copies. They combine persistent and temporary XP and
+compare a repeatedly shifted total against 500, but category helpers, runtime
+bank mapping and the consuming rank are not source-bound in a gameplay
+session. Native skill-level derivation remains open pending that join; see the
+[candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
+
 The latest authenticated JP state-only replay used five scripted controller
 events and verified each event reached a controller read. It recorded zero
 spawn-consumer/register entries, zero RNG samples, and no dungeon transition;
