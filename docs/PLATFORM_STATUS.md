@@ -1,6 +1,6 @@
 # Game and platform status
 
-**Last status review: 2026-12-01.** This is the
+**Last status review: 2026-12-02.** This is the
 operational status matrix. It separates media recognition, verified runtime
 slices and end-to-end playability. A row marked as supported does not mean
 that every menu, save format or visual parity gate is complete.
@@ -10,6 +10,8 @@ For Theron implementation and capture details, use the concise
 startup runs below are history and should not be read as complete parity.
 
 **Latest JP System Card decision result (2026-12-01):** schema v3 completed without truncation at 3,893 rows across 16 PCs. The separate v6 bootstrap-follow run reached its 8,192-row cap at BIOS `$FCC2` after `$4046`; 2,081 fetched windows in `$4000-$40E3` match authentic JP Track 02 and MPR2 mapping. The return-follow capture source-mapped `$EC05 → $2CCA → $2CD1 → $4000` and joined that target to a same-run bootstrap receipt. `$E209` and `$E11D` remain unobserved, and the return-follow capture failed the frame-2,880 guest-input gate. The P field cannot resolve lazy N/Z outcomes at `$E1C4/$E1EA`. This is source-matched reference execution, not a verified game handoff or gameplay. See the [decision/return-follow report](source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) and [v6 capture report](source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+
+**Theron capture-tooling update (2026-12-02):** the standard cold-capture wrapper now exposes the bounded `$E206 → $EC05` System Card return-follow trace as an opt-in route. Its retained authentic v2 sidecar was reverified against the JP Track 02 BIN, System Card image and same-run bootstrap-follow receipt in three TRV2 loops; 45 source-mapped rows join `$EC05 → $2CCA → $2CD1 → $4000`. This makes the reference capture reproducible but does not close the missing `$E209`/`$E11D` handoff or guest-input gates. See [capture readiness](theron/THERON_CAPTURE_READINESS.md) and the [Theron TODO](../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace).
 
 The preceding functional revision `e70c460d` had successful GitHub Actions main CI run
 [`40487479502`](https://github.com/yeager/firestaff/actions/runs/40487479502)

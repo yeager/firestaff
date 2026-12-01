@@ -1,13 +1,15 @@
 # Theron's Quest Technical Reference
 
-> **Status reviewed 2026-12-01:** native US Continue preserves the
+> **Status reviewed 2026-12-02:** native US Continue preserves the
 > original-BRAM-verified vitals, attributes and skill-experience fields across
 > the Track 02 stage roster rebuild; the authentic stage-2 regression passed
 > three TRV2 loops. Native class-level derivation and positive JP progress
 > restoration remain open. Static US/JP rank-evaluator candidates and an
 > opt-in bounded instruction/MPR trace are documented, but no authentic
-> gameplay capture has reached a rank window. The latest JP cold input replay
-> stops before `$E11D` and does not pass the guest-read acceptance gate. See
+> gameplay capture has reached a rank window. The opt-in cold-capture wrapper
+> now exposes the bounded `$E206 → $EC05` return-follow trace; its retained
+> 45-row authentic sidecar still lacks `$E209`, `$E11D` and complete
+> controller-read consumption. See
 > [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the
 > [rank candidate analysis](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
 > and the [JP replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
@@ -78,7 +80,7 @@
 > [source-locked report](../source-lock/theron-disassembly/theron-jp-d515-alternate-branch-boundary-20261101.md).
 
 > **Skill-rank capture update (2026-12-01):** a three-loop static alias audit disassembled candidate-relative JP `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies. JP projections vary by copy, as do the US projections; these offsets do not bind live MPR/source pages or establish helper semantics. No authentic gameplay capture has reached a rank window. Two US cold retries stopped in the System Card route before `$E11D` and game-owned polling; the scripted replay failed its Button I guest-read check. See the [rank candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
-> **Status reviewed 2026-12-01.** Firestaff runs Theron's Quest in native
+> **Status reviewed 2026-12-02.** Firestaff runs Theron's Quest in native
 > C/SDL using authentic PC Engine CD Track 02 data through bounded Japanese
 > and US routes. The Japanese fresh-start route reaches a loaded dungeon; the
 > US authentic BRAM Continue route reaches dungeon 2 and has bounded native

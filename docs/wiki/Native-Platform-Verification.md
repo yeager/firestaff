@@ -1,6 +1,6 @@
 # Native platform and startup verification
 
-**Last full review: 2026-09-18; Theron row refreshed 2026-12-01.** This page records what the native Firestaff runtime
+**Last full review: 2026-09-18; Theron row refreshed 2026-12-02.** This page records what the native Firestaff runtime
 has actually admitted from authentic player-supplied media. It is deliberately
 not a compatibility wish-list: a parser, a disassembly reference, or an
 emulator capture does not by itself prove a public start route.
@@ -94,6 +94,8 @@ save, audio or pixel parity.
 | Nexus Saturn | The authentic Japanese retail package is read from its existing ZIP/CUE/BIN members in memory. `TITLE.BIN` + `TITLE.CG` MAPD planes and their palette are admitted for bounded asset rendering, not the complete Saturn title/menu; Ymir verifies the retail cold-boot-to-title-menu sequence; DM.BIN HUD/champion tables and the full LEV00–LEV15 face/material corpus remain source-owned. | Firestaff title composition/menu parity; menu/face placement, HUD and dungeon require their own same-revision Saturn VDP consumer captures. No fallback presentation is used. |
 
 **Theron progression and capture update (2026-12-01):** the authentic US BRAM Continue route preserves verified vitals, attributes and skill-experience pairs through the Track 02 stage roster rebuild; the real-media regression passed three TRV2 loops. The schema-v3 JP decision trace completed uncapped at 3,893 rows; the separate v6 capture had 3,955 decision rows but lacked `$E209`/`$E11D` and stopped before guest-input verification. Lazy N/Z flags mean the logged P field does not establish BNE outcomes at `$E1C4/$E1EA`; capture their computed successors. Authentic US/JP Track 02 disassembly identifies static skill-rank candidates; a three-loop alias audit found their candidate-relative raw windows vary across dungeon copies but did not bind live source pages or helper semantics. An opt-in bounded PCE Fast instruction/MPR trace targets both entries and the isolated TRV2 rebuild compiles and links, while authentic gameplay capture remains pending. No runtime helper, bank or rank consumer is joined, so native class-level derivation remains open. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md) and the [static candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
+
+**Theron capture-tooling update (2026-12-02):** the standard cold-capture wrapper now exposes the bounded `$E206 → $EC05` return-follow trace; its retained authentic 45-row sidecar was reverified in three TRV2 loops against the JP Track 02 BIN, System Card image and same-run bootstrap receipt. It still lacks `$E209`/`$E11D` and complete guest controller-read consumption. The bootstrap-follow v6 wrapper gate now delegates header validation to the shared verifier. Neither change establishes game handoff or gameplay. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md) and the [completed wrapper fix](../../DONE-theron.md#2026-12-02--align-the-cold-capture-wrapper-with-bootstrap-follow-v6).
 
 **Theron US saved-state update (2026-11-01):** a read-only join maps all four
 authentic Akutuba arrays into `HuC.SysCardRAM` and confirms saved MPR3 selects

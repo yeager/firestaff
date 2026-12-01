@@ -1,6 +1,6 @@
 # Firestaff Wiki
 
-> **Status reviewed 2026-12-01.** Firestaff has five active game targets.
+> **Status reviewed 2026-12-02.** Firestaff has five active game targets.
 > Each game's verified routes and open parity boundaries are listed in the
 > [current platform status](../PLATFORM_STATUS.md). Theron's Quest runs in
 > Firestaff's native C/SDL runtime: authentic JP fresh start and US Continue
@@ -18,7 +18,7 @@
 > [preservation status](../PRESERVATION_STATUS_2026-08-11.md) and the
 > [documentation index](../DOCUMENTATION_INDEX.md) for the canonical matrix.
 
-**Latest JP System Card decision result (2026-12-01):** the schema-v3 decision trace completed uncapped at 3,893 rows across 16 PCs. The separate v6 bootstrap-follow trace reached its 8,192-row cap in BIOS at `$FCC2` after `$4046`, with 2,081 windows in `$4000-$40E3` source-matched to authentic JP Track 02. A return-follow capture source-mapped `$EC05 → $2CCA → $2CD1 → $4000` and joined the target to a same-run bootstrap receipt. `$E209` and `$E11D` remain unobserved, and the return-follow package failed the frame-2,880 guest-input gate. This is bounded reference evidence, not a verified handoff or gameplay. See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+**Theron reference update (2026-12-02):** the standard cold-capture wrapper now exposes the bounded `$E206 → $EC05` System Card return-follow trace as an opt-in route. Its retained authentic v2 sidecar was reverified in three TRV2 loops and joins 45 source-mapped rows through `$EC05 → $2CCA → $2CD1 → $4000` to a same-run bootstrap receipt. It still lacks `$E209`, BIOS `$E11D` and complete guest controller-read evidence. This updates capture tooling only; the handoff and gameplay remain unverified. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [Theron TODO](../../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace), and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
 > The v3 decision trace completed uncapped at 3,893 rows; the v6 capture's
 > separate decision sidecar had 3,955 rows. The return-follow capture joined

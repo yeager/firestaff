@@ -4,7 +4,7 @@
 
 **Next cold capture:** the standard wrapper now exposes the existing bounded `$E206 → $EC05` System Card return-follow hook through `THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=1`. Select `THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast`; the route rejects state autoload and non-JP/non-raw Track 02 media before launch. The verifier joins instruction/source mappings to the authentic JP BIN, System Card image, and same-run bootstrap-follow target. The retained authentic v2 sidecar was re-verified against those inputs in three TRV2 loops: 45 source-mapped rows joined `$EC05 → $2CCA → $2CD1 → $4000` and the bootstrap target; it reached neither `$E209` nor `$E11D`. This is instrumentation integration only. The next accepted evidence still requires the `$E209`/`$E11D` handoff and complete scripted controller-read consumption; a trace that ends earlier must not be reported as launch or gameplay. See the [Theron TODO](../../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace).
 
-**Current summary: 2026-12-01.** This is the maintained evidence overview for
+**Current summary: 2026-12-02.** This is the maintained evidence overview for
 Theron native runtime and reference captures. Historical source-lock reports
 retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the
@@ -48,14 +48,16 @@ controller-consumption check because the Button I mask was not read before
 the next event. These are failed cold-start attempts, not gameplay or rank
 evidence; extending the hold did not change the handoff boundary. Do not send
 rank actions until a game-owned menu is established. The next useful capture
-must diagnose the System Card callback/service return and preserve a complete
-`$E11D` handoff.
+must record computed successors for the `$E1C4`/`$E1EA` BNE branches and the
+`$E11D` carry branch, then preserve complete controller-read consumption.
+The standard wrapper already exposes the bounded return-follow trace; see the
+[current decision-trace task](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision).
 
 A follow-up isolated diagnostic applied a five-second Run event at frame 960.
 It timed out with BIOS status polling and no `$E11D`, game-owned poll, or rank
-window. The run is diagnostic only and adds no gameplay evidence. Resolve the
-BIOS return and scripted-input consumption boundary before another long
-traced replay; see the [Theron TODO](../../TODO-theron.md#2026-12-01--obtain-an-inspector-accepted-jp-in-dungeon-state).
+window. The run is diagnostic only and adds no gameplay evidence. The active
+work is the bounded branch-successor trace and complete scripted-input
+consumption check, not another longer hold; see the [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision).
 
 **System Card decision update (2026-12-01):** the v4 sidecars show `$EA4D`
 reading `$1801=$04`, `$EA50` writing `$04` to `$2259`, and `$E162` reading

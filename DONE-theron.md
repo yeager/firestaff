@@ -1,5 +1,20 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — synchronize current Theron documentation
+
+- Refreshed the README status date, project/platform status pages, capture
+  readiness, documentation index, wiki landing page, parity evidence,
+  platform-verification summary, technical reference, reverse-engineering
+  guide and reverse-engineering index.
+- Documented that the wrapper exposes the bounded `$E206 → $EC05`
+  return-follow route and accepts bootstrap-follow v6 through the shared
+  verifier. The retained authentic 45-row sidecar still lacks `$E209`,
+  `$E11D` and complete controller-read consumption; no handoff or gameplay
+  claim was added.
+- Updated the next-capture summary to call for computed branch successors at
+  `$E1C4`, `$E1EA` and `$E11D`, while keeping historical capture findings
+  dated and unchanged.
+
 ## 2026-12-01 — document lazy-flag limits in the JP decision trace
 
 - Updated current Theron summaries to use the latest authentic v6 decision
