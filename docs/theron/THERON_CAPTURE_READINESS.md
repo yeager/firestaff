@@ -67,10 +67,12 @@ observed `$E206` once but no `$E209` or `$E11D`; see its
 [historical rejection report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md).
 The later v6 capture passed the decision sidecar at 3,955 rows, clearing that
 cap, but the full package was rejected because `$E209` and `$E11D` were absent.
-The wrapper stopped before checking guest-input consumption. The active gate
-is a narrower source-bound trace toward `$E209`/`$E11D` plus a complete
-controller-read receipt. Keep the current decision schema and hot-poll
-allowlist. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md),
+The wrapper stopped before checking guest-input consumption. With lazy N/Z
+flags, the logged P field cannot prove the `$E1C4/$E1EA` BNE outcomes; capture
+the computed successors at the opcode handlers before inferring those
+branches. The active gate is a narrower source-bound trace toward
+`$E209`/`$E11D` plus a complete controller-read receipt. Keep the current
+decision schema and hot-poll allowlist. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md),
 [System Card exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
 and [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision).
 

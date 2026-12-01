@@ -23,7 +23,9 @@
 > The latest JP v6 capture passed the System Card decision sidecar at 3,955
 > rows, clearing the cap seen in an earlier run. The complete capture package
 > remains rejected: `$E209` and `$E11D` were absent, and the wrapper stopped
-> before guest-input verification. The cold game handoff and full gameplay
+> before guest-input verification. Lazy N/Z flags mean the logged P field
+> does not determine the BNE outcomes at `$E1C4/$E1EA`; capture their computed
+> successors. The cold game handoff and full gameplay
 > remain unverified. See the [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
 > and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 

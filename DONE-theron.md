@@ -1,5 +1,14 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — document lazy-flag limits in the JP decision trace
+
+- Updated current Theron summaries to use the latest authentic v6 decision
+  sidecar count (3,955 rows) and retain the missing `$E209`/`$E11D` handoff
+  boundary.
+- Documented that lazy N/Z flags are not represented by the logged P field;
+  `$E1C4/$E1EA` BNE outcomes remain unproven until an opcode-local computed
+  successor is captured. No launch or gameplay claim was added.
+
 ## 2026-12-02 — expose the bounded System Card return-follow trace
 
 - Connected the existing PCE Fast `$E206 → $EC05` return-follow hook to the

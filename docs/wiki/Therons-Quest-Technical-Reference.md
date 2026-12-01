@@ -14,13 +14,14 @@
 
 **Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. All 2,081 fetched windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. No `$E209` or `$E11D` was observed, and the wrapper rejected the run at the launch gate before checking scripted-input consumption. This establishes only a longer source-matched bootstrap prefix. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
-> **Earlier System Card decision-trace capture (2026-12-01):** schema v2 adds
-> source-checked instruction coverage for the `$E166/$E168/$E16B` branch,
-> `$E174` return, and service checks through `$E209`. That earlier cold run
-> hit its 8,192-row cap and observed `$E206` once, but no `$E209` or `$E11D`.
-> The later v6 capture passed the decision sidecar at 3,955 rows and was still
-> rejected before guest-input verification because `$E209` and `$E11D` were
-> absent. See the [earlier report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
+> **System Card decision-trace boundary (2026-12-01):** source-checked
+> instruction coverage includes the `$E166/$E168/$E16B` branch, `$E174`
+> return, and service checks through `$E209`. The first schema-v2 cold run hit
+> its 8,192-row cap. The later v6 capture passed the decision sidecar at 3,955
+> rows but was still rejected before guest-input verification because
+> `$E209` and `$E11D` were absent. Lazy N/Z flags mean the logged P field does
+> not resolve the BNE outcomes at `$E1C4/$E1EA`; capture computed successors.
+> See the [earlier report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
 > [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
 > and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 

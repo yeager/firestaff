@@ -111,7 +111,12 @@ and `$E11D` acceptance gates. See the
 The v6 run passed the decision sidecar at 3,955 rows, clearing the cap seen
 in the earlier attempt. The remaining work is the missing `$E209`/`$E11D`
 source path and complete guest-input consumption, not a decision-trace quota
-increase or hot-poll allowlist change.
+increase or hot-poll allowlist change. The recorded P field cannot resolve the
+BNE outcomes at `$E1C4/$E1EA` under lazy N/Z flags; add bounded branch-successor
+receipts immediately after those opcode handlers update the PC (`$E209` or
+`$E1C6`; `$E209` or `$E1EC`). Also record the `$E11D` BCC successor (`$E12C`
+or `$E11F`) from the carry branch. The carry bit is available in P, but the
+successor receipt confirms the executed path.
 
 The capture wrapper now delegates bootstrap-follow header validation to the
 shared verifier instead of pinning the obsolete v5/128-row header. The

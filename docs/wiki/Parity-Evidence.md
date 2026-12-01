@@ -121,20 +121,21 @@ The earlier schema-v2 System Card decision capture hit its 8,192-row cap and
 observed `$E206` once, with no `$E209` or `$E11D`. A later v6 authentic capture
 passed the same decision sidecar uncapped at 3,955 rows, but still lacked
 `$E209`/`$E11D`; the wrapper rejected it before guest-input verification.
-The cap report below is historical; the current gate is a narrower source-bound
-follow-up and complete guest-input receipt. Separately, a three-loop static
+The logged P field cannot resolve the lazy N/Z outcomes at `$E1C4/$E1EA`; the
+next trace must capture computed successors. The cap report below is historical;
+the current gate is a narrower source-bound follow-up and complete guest-input
+receipt. Separately, a three-loop static
 alias audit found candidate-relative JP `$5B62`/`$5B8D`/`$CF7B` and US raw
 projections vary across dungeon copies, without binding live helpers. XP-to-rank
 remains open; see the [candidate and alias report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md)
 and the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
-The System Card decision trace is now schema v2, with source-byte checks for
-the `$E166/$E168/$E16B` branch, `$E174` return, and service checks through
-`$E209`. Focused instrumentation and verifier tests passed three loops. An authentic
-cold capture exercised this schema but was rejected at the 8,192-row cap. It
-observed `$E206` once, with no `$E209` or `$E11D`; repeated status-poll PCs
-consumed more than half its budget. This is diagnostic evidence only; the RUN
-response and handoff remain unproven. See the [rejected capture report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md)
+The System Card decision trace includes source-byte checks for the
+`$E166/$E168/$E16B` branch, `$E174` return, and service checks through `$E209`.
+The earlier schema-v2 capture hit the 8,192-row cap after `$E206`; the later
+v6 run passed the decision sidecar at 3,955 rows without truncation. It still
+observed no `$E209` or `$E11D`, and did not pass guest-input verification. See
+the [historical rejection report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md)
 and [decision trace analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 A later 22-event JP cold replay used a clean upstream Mednafen 1.32.1 PCE Fast

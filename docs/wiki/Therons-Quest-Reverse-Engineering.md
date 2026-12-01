@@ -15,12 +15,14 @@ A separate cold JP PCE Fast visual run reached the first-person dungeon HUD afte
 
 **System Card exchange correction (2026-12-01):** the capped status trace has recurring `$90` phases separated by `$C8`/`$D0`, not a continuous `$90` stall. The authentic BIOS listing shows `$D0` reading through `$224C,X` and writing that byte to `$1801`. A cold authentic capture passed the source-verified `boot-exchange` checks with 122 paired accesses after the trace hook was corrected to use instruction-local X. RUN reached BIOS poll `$E4C5`, then execution entered `$E176`/`$CC17` status polling without `$E11D`, CD IRQ, or game-owned polling. Command meaning and game handoff remain unestablished. See the [source-locked exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
-**Earlier System Card decision capture (2026-12-01):** schema v2 added source-bound instruction checks through `$E209`; the earlier cold run hit its
-8,192-row cap, observing `$E206` but not `$E209` or `$E11D`. The later v6
-capture passed the decision sidecar at 3,955 rows and was rejected only after
-it failed to observe `$E209`/`$E11D`; the wrapper stopped before guest-input
-verification. The `$1801=$04` response and handoff remain unresolved. See the
-[historical rejection report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
+**System Card decision boundary (2026-12-01):** schema v2 added source-bound
+instruction checks through `$E209`; its first cold run hit the 8,192-row cap.
+The later v6 capture passed the decision sidecar at 3,955 rows but still did
+not observe `$E209` or `$E11D`, and the wrapper stopped before guest-input
+verification. Lazy N/Z flags mean the logged P field does not prove the BNE
+outcomes at `$E1C4/$E1EA`; capture their computed successors. The
+`$1801=$04` response and handoff remain unresolved. See the [historical
+rejection report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
 [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md),
 [decision trace analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
