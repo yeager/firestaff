@@ -6,17 +6,6 @@
 
 #define THERON_TRACK02_CHAMPION_COUNT 8u
 
-/* DM1 skill level tiers (Neophyte=0 .. Arch Master=15) */
-#define THERON_SKILL_NONE        0u
-#define THERON_SKILL_NEOPHYTE    0u
-#define THERON_SKILL_NOVICE      1u
-#define THERON_SKILL_APPRENTICE  2u
-#define THERON_SKILL_JOURNEYMAN  3u
-#define THERON_SKILL_ARTISAN     4u
-#define THERON_SKILL_ADEPT       5u
-#define THERON_SKILL_EXPERT      6u
-#define THERON_SKILL_MASTER      7u
-
 typedef struct {
     const char *name;
     const char *title;

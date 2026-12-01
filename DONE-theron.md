@@ -11274,3 +11274,13 @@ native rendering, or Theron parity. The private evidence bundle is at
   next filter bounds. Raw traces, game media, firmware, saves and emulator
   builds remain outside Git. This is original-game reference evidence, not
   native Firestaff gameplay or parity.
+
+## 2026-12-01 — remove unused DM1 skill tiers from Theron roster API
+
+- Removed the unused `THERON_SKILL_*` constants from the Theron roster header;
+  their comment incorrectly described them as DM1 skill tiers. A repository-
+  wide code search found no consumers;
+  Theron's authenticated Track 02 skill-rank records use a separate 15-entry
+  source table and the native XP-to-rank mapping remains unverified.
+- This removes a misleading cross-game assumption without changing roster
+  values or claiming a rank formula.
