@@ -228,3 +228,18 @@ The return-follow trace is retained at
 same-run bootstrap-follow, operand, CD read, and RAM write sidecars remain in
 that capture directory; game media and BIOS are not checked into the
 repository.
+
+## Follow-up target capture — v6 (2026-12-01)
+
+The 128-row target-follow limit described above was later raised to 8,192 in
+an isolated PCE Fast build. The fresh authentic JP run passed `$4046` and
+reached BIOS PC `$FCC2` at the target cap. It source-matched 2,081 captured
+instruction windows in `$4000-$40E3` to authentic Track 02 bytes and MPR2
+physical mapping. Both the 65,536-row bootstrap stream and 8,192-row target
+stream reached their limits. The run did not observe `$E209` or `$E11D`; the
+wrapper rejected it at the required `$E11D` launch gate before checking
+scripted-input consumption. Thus the original cap issue is resolved, while
+launch, complete input consumption, loader completion and gameplay remain
+unproven. See the [v6 capture report](theron-jp-bootstrap-follow-v6-capture-20261201.md)
+for the verifier loops, authentic media identities, retained trace hashes and
+next evidence gate.

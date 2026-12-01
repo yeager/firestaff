@@ -1,6 +1,6 @@
 # Theron Capture Readiness
 
-**Latest JP System Card return capture (2026-12-01):** the v2 return-follow trace recorded 45 source-mapped rows and verified `$EC05 → $2CCA` with A=`$00`, the complete zero-result path through `$2CD1`, and the indirect jump to `$4000` at physical `$100000` under MPR2=`$80`. A same-run bootstrap trace confirms the target dispatch. A source comparison matched 95 fetched instruction windows from `$4000-$4041` to authentic JP Track 02 bytes at raw offset `0x2973a0`; CD read/write receipts also source-join 17 bytes at `$100000-$100010` and 18 bytes at `$1000D2-$1000E3` to LBA 4669. The target-follow trace hit its 128-row cap at `$4040` inside a clear loop, before the next BIOS call at `$4046` or later loader code. The run did not observe `$E209`, `$E11D`, or the frame-2,880 guest input read, and the wrapper rejected the package. This establishes execution of a source-bound JP Track 02 bootstrap prefix, not loader completion, game launch, or gameplay. See the [bootstrap-prefix report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md#source-bound-bootstrap-prefix-2026-12-01).
+**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing the `$4046` BIOS call. Its 2,081 instruction windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes under the recorded MPR2 mapping; the bounded trace and source verifiers passed three loops. The 65,536-row bootstrap trace also reached its cap. Neither `$E209` nor `$E11D` was observed, and the full wrapper rejected the run at the launch gate before checking scripted-input consumption. This supports a source-matched bootstrap prefix only. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
 **Current summary: 2026-12-01.** This is the maintained evidence overview for
 Theron native runtime and reference captures. Historical source-lock reports
@@ -8,7 +8,7 @@ retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the
 [Theron TODO](../../TODO-theron.md), and the [documentation index](../DOCUMENTATION_INDEX.md).
 
-**Latest JP input-replay result (2026-12-01):** the authentic v4 cold replay
+**Earlier JP input-replay result (2026-12-01):** the authentic v4 cold replay
 scheduled 22 controller events and recorded 1,058,336 input reads through
 frame 11,624 before timeout. The clean upstream Mednafen 1.32.1 PCE Fast
 build passed bounded status, callback, I/O/RAM, decision, bootstrap, and C852

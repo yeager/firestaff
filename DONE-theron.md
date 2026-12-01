@@ -1,5 +1,20 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — extend the authentic JP bootstrap-follow trace
+
+- Raised the isolated Mednafen 1.32.1 PCE Fast target-follow limit to 8,192.
+  The authentic JP capture passed `$4046` and reached BIOS code at `$FCC2`;
+  both the 65,536-row bootstrap stream and 8,192-row target stream reached
+  their configured caps. The branch-follow stream contained no rows.
+- Source-checked all 2,081 captured target windows in logical `$4000-$40E3`
+  against hash-identified JP Track 02 bytes and MPR2 physical mapping. The
+  bounded trace and media-source verifiers passed three loops.
+- The run observed neither `$E209` nor `$E11D`. The full wrapper rejected it
+  at the required launch gate before checking scripted-input consumption; no
+  handoff, gameplay, or complete input-consumption claim follows. The next
+  trace should target the BIOS return/decision path, not raise the broad cap.
+  See the [v6 capture report](docs/source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+
 ## 2026-12-01 — source-match the JP Track 02 bootstrap prefix
 
 - Compared the same-run bootstrap-follow instruction windows at `$4000-$4041`

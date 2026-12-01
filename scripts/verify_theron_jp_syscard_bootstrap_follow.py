@@ -28,6 +28,11 @@ HEADER_V5 = (
     "event_sequence_source=TheronTraceCDSharedEventSequence "
     "arm_pc=e11b bootstrap_limit=65536 branch_follow_limit=4096 target_pc=4000 target_limit=128"
 )
+HEADER_V6 = (
+    "source=mednafen-pce-fast-system-card-bootstrap-follow-v6 "
+    "event_sequence_source=TheronTraceCDSharedEventSequence "
+    "arm_pc=e11b bootstrap_limit=65536 branch_follow_limit=4096 target_pc=4000 target_limit=8192"
+)
 HEADER = HEADER_V2
 ROW = re.compile(r"^(bootstrap_follow|bootstrap_branch_follow|target_follow) (.+)$")
 def fields(text: str, line_number: int) -> tuple[str, dict[str, str]]:
@@ -45,14 +50,15 @@ def fields(text: str, line_number: int) -> tuple[str, dict[str, str]]:
 
 
 def verify_lines(lines: list[str], require_launch: bool = True) -> dict[str, int]:
-    if not lines or lines[0] not in (HEADER_V2, HEADER_V3, HEADER_V4, HEADER_V5):
+    if not lines or lines[0] not in (HEADER_V2, HEADER_V3, HEADER_V4, HEADER_V5, HEADER_V6):
         raise ValueError("unexpected bootstrap-follow trace header")
     bootstrap_limit = (
-        65536 if lines[0] == HEADER_V5
+        65536 if lines[0] in (HEADER_V5, HEADER_V6)
         else 8192 if lines[0] in (HEADER_V3, HEADER_V4)
         else 512
     )
-    branch_limit = 4096 if lines[0] in (HEADER_V4, HEADER_V5) else 0
+    branch_limit = 4096 if lines[0] in (HEADER_V4, HEADER_V5, HEADER_V6) else 0
+    target_limit = 8192 if lines[0] == HEADER_V6 else 128
     counts = {"bootstrap_follow": 0, "bootstrap_branch_follow": 0, "target_follow": 0}
     bootstrap_rows: list[dict[str, str]] = []
     branch_rows: list[dict[str, str]] = []
@@ -75,8 +81,8 @@ def verify_lines(lines: list[str], require_launch: bool = True) -> dict[str, int
                 raise ValueError("bootstrap branch-follow truncation marker disagrees with row count")
             truncation_seen["bootstrap_branch_follow"] = True
             continue
-        if line == "target_follow_truncated cap=128":
-            if truncation_seen["target_follow"] or counts["target_follow"] != 128:
+        if line == f"target_follow_truncated cap={target_limit}":
+            if truncation_seen["target_follow"] or counts["target_follow"] != target_limit:
                 raise ValueError("target truncation marker disagrees with row count")
             truncation_seen["target_follow"] = True
             continue
@@ -89,7 +95,7 @@ def verify_lines(lines: list[str], require_launch: bool = True) -> dict[str, int
         kind_limit = {
             "bootstrap_follow": bootstrap_limit,
             "bootstrap_branch_follow": branch_limit,
-            "target_follow": 128,
+            "target_follow": target_limit,
         }[kind]
         if kind_limit == 0 or expected_index >= kind_limit:
             raise ValueError(f"{kind} exceeds its configured cap")
@@ -143,7 +149,7 @@ def verify_lines(lines: list[str], require_launch: bool = True) -> dict[str, int
         raise ValueError("target follow did not begin at $4000")
     if not counts["bootstrap_follow"] or not counts["target_follow"]:
         raise ValueError("capture did not observe both the BIOS bootstrap and $4000 target")
-    if lines[0] in (HEADER_V4, HEADER_V5) and require_launch:
+    if lines[0] in (HEADER_V4, HEADER_V5, HEADER_V6) and require_launch:
         verify_launch_branch(branch_rows, target_rows)
     return {"bootstrap_follow": counts["bootstrap_follow"], "target_follow": counts["target_follow"]}
 
