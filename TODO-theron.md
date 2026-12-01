@@ -1,15 +1,21 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-01 — disassemble the source-mapped service branch
+## 2026-12-01 — resolve the service return and launch gates
 
-The bounded authentic follow trace now joins 505 instruction fetches from
-`$2B26` through `$EC05` to a unique JP Track 02 source window. It observes
-`$E009` jumping to `$EC05`, but no `$E209`; the cold capture also misses the
-`$E11D` BIOS handoff and the guest read for scripted frame 2,880. Disassemble
-the full string comparison and `$E009/$EC05` dispatch with authentic MPR/source
-mapping, then trace the state needed to reach `$E11D` and the controller read
-at frame 2,880. Retain both capture acceptance gates; do not infer game
-semantics from the matching bytes. See the
+The bounded authentic follow trace joins 505 instruction fetches from `$2B26`
+through `$EC05` to a unique JP Track 02 source window. Static disassembly
+shows a 74-byte comparison loop through `$3020` and `$DFB6`, followed by
+metadata branches and System Card calls. The observed `$E009` vector jumps to
+`$EC05`, but no `$E209` is fetched. The authentic trace now verifies 74 equal
+comparison branches; capture both operands and establish their source
+ownership. Then trace the state needed for the service to return through
+`$E209`, reach BIOS `$E11D`, and expose scripted frame 2,880 to a guest
+controller read. Retain both capture acceptance gates and do not infer the
+compared data's meaning. A separate v4 decision trace observed
+`$2259=$04` selecting `$E176`, then `$E179 → $CC17 → $E17C → $E1A1 → $EC05`;
+it did not reach `$E1A4`, `$E1C0`, `$E209` or `$E11D` before returning to status
+polling. Join that downstream path to the comparison operands and exit state.
+See the
 [v3 capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
 
 ## 2026-12-01 — follow the System Card service return after `$E206`

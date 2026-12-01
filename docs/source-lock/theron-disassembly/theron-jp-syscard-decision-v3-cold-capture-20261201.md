@@ -43,6 +43,33 @@ cap. The full instruction sidecar remains private on TRV2 at
 Mednafen reference binary and raw game media are not checked into the
 repository.
 
-Next, disassemble and source-map the complete `$2B26` string comparison and
-the `$E009/$EC05` dispatch path, then determine what state or input is needed
-to reach the BIOS `$E11D` branch. Keep the controller-read and handoff gates.
+## Static source disassembly
+
+MAME `unidasm -arch h6280` decoded the authentic raw Track 02 bytes at
+`0x80D36` through logical `$2CC7`. The listing is checked in as
+[`theron-jp-e206-service-follow-20261201.asm`](theron-jp-e206-service-follow-20261201.asm).
+At `$2B26`, `CLY` and `LDX #$4A` initialize a 74-byte comparison loop:
+`($3020),Y` is compared with `($DFB6),Y`; equal bytes increment Y and
+decrement X, while the first mismatch returns at `$2B3F`. That is control-flow
+structure only. The runtime sidecar records all 74 loop iterations taking
+`BEQ $2B40`, no fetch at the mismatch `RTS $2B3F`, and loop exit at `$2B44`
+after X reaches zero. The pairs therefore compare equal in this run, but the
+trace does not identify the compared data's meaning or the right-hand bytes.
+The following code branches on fields at `$300D-$3018`, calls System Card
+helpers, and eventually reaches the `$E009` vector. In the observed run
+`$E009` contains `JMP $EC05`, and the trace terminates at `$EC05` without
+observing `$E209`.
+
+The listing is a static sequential decode. Its runtime comparison is supported
+by source-matched observed opcode bytes, but the event-sampled sidecar omits
+instructions between CD-shared events; it is not full instruction coverage.
+The verifier now also requires the 74-iteration equal-branch sequence and
+successful `$2B44` loop exit. It was copied with the authentic trace and raw
+BIN to the external-disk scratch workspace and passed three consecutive loops
+there, then passed three additional loops after the stronger comparison check.
+
+Next, capture both operands of each `$3020+Y`/`$DFB6+Y` comparison and their
+source ownership. Then determine what state or input causes the
+`$E009/$EC05` branch to return through `$E209`, and what additional state is
+required to reach BIOS `$E11D`. Resolve the missing frame-2,880 guest
+controller read while retaining the controller-read and handoff gates.

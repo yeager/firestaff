@@ -12,6 +12,15 @@
   and no guest controller read for scripted frame 2,880. This records a
   bounded instruction/source join, not gameplay or string semantics. See the
   [v3 capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
+- Added a static HuC6280 decode from authentic JP Track 02 bytes `$2B26-$2CC7`.
+  The `$2B26` entry compares 74 bytes through `$3020` and `$DFB6`; later code
+  prepares buffers and invokes System Card vectors. The decode is static and
+  the live sidecar is event-sampled; neither establishes the compared data's
+  meaning. See the [source listing](docs/source-lock/theron-disassembly/theron-jp-e206-service-follow-20261201.asm).
+- The source-bound verifier now checks that all 74 runtime comparisons take
+  `$2B40`, avoid the mismatch return at `$2B3F`, and exit the loop at `$2B44`.
+  Three consecutive loops passed against the captured trace and authentic raw
+  JP Track 02. Operand bytes and their meaning remain unverified.
 
 ## 2026-12-01 — remove hot polls from the decision-trace budget
 
