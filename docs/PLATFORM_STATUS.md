@@ -415,6 +415,13 @@ verifier. This verifies metadata reporting only; original spawn
 selection/semantics and creature behavior remain unverified. See the
 [receipt report](source-lock/theron-track02-spawn-debug-receipt-20261101.md).
 
+**JP cold active-map capture update (2026-12-01):** the authentic cold
+reference run enabled the exact-LBA 3674 filter but was rejected without the
+`$E11D` handoff, an LBA 3674 read, CD IRQ, or authenticated CD-to-RAM receipt.
+System Card validators passed. The visible publisher and landscape checkpoints
+were not joined to game-owned execution and do not establish gameplay or
+renderer ownership. See the [capture report](source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
+
 **JP map-data update (2026-11-01):** an offline scan of an authentic JP
 `.mc0` state found the exact Akutuba descriptor and all four map arrays from
 Track 02 in its inflated payload. A source-locked Mednafen 1.32.1 inspector

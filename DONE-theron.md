@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — document the latest authentic JP cold capture
+
+- Recorded the rejected cold Mednafen run, authentic media identities, exact-LBA
+  filter setting, System Card validator counts, absent game handoff/CD receipts,
+  and the limited meaning of its changing screen checkpoints.
+- Updated current Theron summaries in README, project/platform status, capture
+  readiness, TODO, documentation index, both technical wiki pages, and the
+  parity matrix. Older capture notes remain historical; the active-map and
+  renderer gates stay open.
+- Documentation-only update. `git diff --check` passed, and Gitleaks reported
+  no findings in the changed documentation. A whole-repository Gitleaks scan
+  surfaced existing findings outside the changed files; no finding details
+  were printed.
+
 ## 2026-12-01 — reconcile exact-LBA filter status across Theron documentation
 
 - Corrected current TODO, capture-readiness, platform-status, parity-inventory,

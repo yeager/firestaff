@@ -1,6 +1,6 @@
 # Theron Capture Readiness
 
-**Current summary: 2026-11-01.** This is the maintained evidence overview for
+**Current summary: 2026-12-01.** This is the maintained evidence overview for
 Theron native runtime and reference captures. Historical source-lock reports
 retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the
@@ -31,19 +31,24 @@ The PCE Fast reference wrapper now supports the exact source-sector filter
 `THERON_CAPTURE_PCE_FAST_EXACT_SOURCE_LBA=3674`. It gates CD data-port rows and
 FIFO-origin RAM receipts before their trace quotas; CD FIFO origin tracking
 continues across all sectors to preserve byte attribution. This is capture
-tooling only. No accepted authentic capture has exercised the filter, and
-LBA 3674 has not yet been joined to a game-owned active-map or tile consumer.
+tooling only. A cold authentic JP run enabled the filter but recorded zero
+LBA 3674 reads or source-bound rows and was rejected before the game handoff.
+No accepted capture has joined the LBA to a game-owned active-map or tile
+consumer. The rejected run's authentic screen checkpoints show changing
+publisher and landscape imagery; without a joined handoff they do not prove
+gameplay or renderer ownership. See the [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 See the [filter implementation and verification note](../source-lock/theron-jp-akutuba-exact-lba-capture-tool-20261101.md).
 The data-port verifier accepts the authenticated raw BIN and MODE1/2048 ISO
 projection, and can require complete LBA 3674 user-byte coverage for the
 descriptor/map span; see that note for the exact command and fixture boundary.
 
-The follow-up Mednafen binary is not yet capture-ready: one build was rejected
-because it linked against `sdl2-compat`, and a later linked binary predates the
-latest indirect-jump fetch-hook call. Reapply and verify the current patch,
-build against standalone SDL2, and pass the runtime linkage/startup check
-before recording a new capture. Do not treat either binary as accepted runtime
-evidence.
+The December 1 cold attempt used an isolated instrumented PCE Fast binary and
+completed the bounded System Card trace validators. It still timed out before
+the `$E11D` launch branch, with no CD IRQ, LBA 3674 read, or authenticated
+CD-to-RAM receipt. This resolves the earlier stale-build readiness note for
+that attempt only; it does not make the rejected run accepted gameplay
+evidence. The next capture must preserve a complete cold handoff and game-owned
+poll before attempting the active-map join.
 
 Everything below this maintained summary is a dated capture and tooling
 runbook. Historical results retain their original scope and may refer to
@@ -205,7 +210,9 @@ pose. All four maps are present, so the active map remains unknown. See the
 [state inspector](../../tools/inspect_theron_mednafen_pce_fast_state.py) and
 [source-state report](../source-lock/theron-disassembly/theron-jp-akutuba-map-source-sector-20261101.md).
 The authenticated source descriptor and all four Akutuba tile arrays map
-to one raw MODE1 sector: Track 02 file sector 308 / disc LBA 3674. Map 0 and
+to one raw MODE1 sector: Track 02 file sector 308 / disc LBA 3674. The
+December 1 cold run enabled this exact-LBA filter but yielded no data-port
+rows, so the option has been exercised without a source hit. Map 0 and
 map 2 discriminating `(2,3)` bytes are at raw BIN offsets `$B10E6` and
 `$B121F`. The capture wrapper supports an exact-LBA 3674 option for both
 CD data-port rows and FIFO-origin RAM receipts, applying each filter before
