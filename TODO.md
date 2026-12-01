@@ -12,6 +12,13 @@ their scripted startup and handoff routes only, not native display, physical
 input, or complete platform parity. GitHub Actions for `803f1d1e` completed
 successfully on Linux, Windows and macOS.
 
+The authentic `m12_main_menu_runtime_real_media` CTest also passed (812.48 s)
+with runtime probes for DM1, CSB and DM2 FM Towns, DM1 Amiga 3.6, DM2 Amiga
+English, and Theron US/JP selection routes. The DM2 FM Towns probe confirms
+the 225/225 intro, a loaded level and accepted original-GDAT runtime frame
+without core fallback. This is SDL dummy-driver runtime evidence, not native
+display or input parity; Nexus remains blocked at its documented title gate.
+
 2026-11-02 startup-menu Unicode fitting: the bitmap-font fallback now truncates
 long panel labels at UTF-8 codepoint boundaries and avoids starting the suffix
 on a continuation byte. The `m12_data_dir_cancel` menu-render integration test
