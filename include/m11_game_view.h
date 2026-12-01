@@ -2043,6 +2043,13 @@ typedef struct {
     uint64_t dm2MacMovieStartUs;
     int dm2MacMovieFrameShown;
     int dm2SaveDialoguePanelActive;
+    /* DM2 title RESUME opens the source's numbered save-slot picker. Keep
+     * only its page and corpus identity; every display/selection rebuilds
+     * the admitted retail SKSave list before acting on a slot. */
+    int dm2StartupSaveSelectActive;
+    int dm2StartupSaveSelectPage;
+    uint8_t dm2StartupSaveSelectVisibleCount;
+    uint8_t dm2StartupSaveSelectVisibleSlots[2];
     /* Macintosh File/Open Game is a source-save chooser, rather than a
      * quickload alias.  It retains only navigation state; each confirmation
      * rescans and imports the exact original candidate in memory. */

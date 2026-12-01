@@ -1,3 +1,16 @@
+- The DOS title RESUME pointer now opens the numbered SKProject-style save
+  picker. Authentic DOS archives exercise slots 0 and 3, including page
+  navigation, header-derived labels, and restoration of each saved map and
+  party pose. Primary slots remain visible based on valid source headers, and
+  the matching `.BAK` is tried when its primary cannot be opened. The test
+  reads the archive in memory and keeps original game data outside Git.
+  References: `SKWIN/SkWinCore.cpp:32016-32020`,
+  `SKWINSPX/src/v5/sksvgame.cpp:1429-1465`, and
+  `SKWINSPX/src/v5/uidialog.cpp:315-347` in the SKProject source tree.
+  Macintosh routes through its existing native open dialog. This verifies
+  the DOS route and Mac dispatch only; other DM2 editions, native display and
+  input behavior, and full save parity remain open in `TODO-dm2.md`.
+
 - 2026-11-03: Corrected four SKProject helper-test fixtures to match source
   semantics for magical-map vector order, XACT82's required transfer context,
   the consuming temporary-cache-hash counter, lift RNG outcomes, and SPX v4

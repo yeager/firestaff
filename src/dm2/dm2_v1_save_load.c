@@ -1355,6 +1355,9 @@ bool dm2_v1_sksave_corpus_scan_ordered(const char *save_base,
         if (status == DM2_SK_CORPUS_VALID) {
             out_receipt->valid_slot_count++;
             out_receipt->valid_slot_mask |= (uint16_t)(1u << slot);
+            snprintf(out_receipt->direct_slots[slot].primary_path,
+                     sizeof(out_receipt->direct_slots[slot].primary_path),
+                     "%s", path);
             dm2_sksave_corpus_accept(out_receipt, path, payload_size);
             dm2_sksave_corpus_classify_payload(out_receipt, path, payload_size,
                                                words_big_endian);
@@ -1370,9 +1373,14 @@ bool dm2_v1_sksave_corpus_scan_ordered(const char *save_base,
         }
         if (status == DM2_SK_CORPUS_VALID) {
             out_receipt->valid_slot_backup_count++;
+            out_receipt->valid_slot_backup_mask |=
+                (uint16_t)(1u << slot);
+            snprintf(out_receipt->direct_slots[slot].backup_path,
+                     sizeof(out_receipt->direct_slots[slot].backup_path),
+                     "%s", path);
             dm2_sksave_corpus_accept(out_receipt, path, payload_size);
-        dm2_sksave_corpus_classify_payload(out_receipt, path, payload_size,
-                                           words_big_endian);
+            dm2_sksave_corpus_classify_payload(out_receipt, path,
+                                               payload_size, words_big_endian);
         } else if (status == DM2_SK_CORPUS_INVALID) {
             out_receipt->invalid_candidate_count++;
         }

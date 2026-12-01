@@ -2027,6 +2027,259 @@ static M11_GameInputResult m11_dm2_mac_open_game_handle_input(
     return M11_GAME_INPUT_IGNORED;
 }
 
+typedef struct M11_DM2_StartupSaveSlot {
+    uint8_t slot;
+    char label[35];
+} M11_DM2_StartupSaveSlot;
+
+/* SKProject SKWINSPX/src/v5/sksvgame.cpp::DM2_SELECT_LOAD_GAME exposes ten
+ * numbered slots, and DM2_GAME_LOAD opens the selected SKSAVE<n>.DAT before
+ * trying its same-slot .BAK (1429-1465). Build that exact numbered list from
+ * the original files admitted by the bounded SKSave corpus scanner. */
+static int m11_dm2_startup_save_slots(
+    const M11_GameViewState *state,
+    M11_DM2_StartupSaveSlot out_slots[10],
+    int *out_count)
+{
+    const DM2_V1_BootProfile *profile;
+    const char *save_root;
+    DM2_SKSaveCorpusReceipt corpus;
+    int count = 0;
+
+    if (out_count) *out_count = 0;
+    if (!state || !out_slots || !out_count ||
+        !state->dm2BootProfile) {
+        return 0;
+    }
+    profile = (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    save_root = state->dm2State.startup_save_root[0]
+        ? state->dm2State.startup_save_root
+        : profile->save_root;
+    if (!save_root[0] ||
+        !dm2_v1_sksave_corpus_scan_ordered(
+            save_root, profile->platform == DM2_PLATFORM_MAC_EN ? 1 : 0,
+            &corpus)) {
+        return 0;
+    }
+
+    for (uint8_t slot = 0u; slot < 10u; ++slot) {
+        uint8_t *bytes = NULL;
+        size_t byte_count = 0u;
+        M11_DM2_StartupSaveSlot *entry;
+        if ((corpus.valid_slot_mask & (uint16_t)(1u << slot)) == 0u) {
+            continue;
+        }
+        if (count >= 10 ||
+            !corpus.direct_slots[slot].primary_path[0] ||
+            !asset_read_path_alloc(
+                corpus.direct_slots[slot].primary_path, &bytes,
+                &byte_count) || byte_count <= 42u) {
+            free(bytes);
+            continue;
+        }
+        entry = &out_slots[count++];
+        memset(entry, 0, sizeof(*entry));
+        entry->slot = slot;
+        for (size_t i = 0u; i < 34u && bytes[2u + i] != 0u; ++i) {
+            unsigned char character = bytes[2u + i];
+            if (character < 0x20u || character > 0x7eu) break;
+            entry->label[i] = (char)character;
+        }
+        free(bytes);
+    }
+    *out_count = count;
+    return count > 0;
+}
+
+/* SELECT_LOAD_GAME opens the selected .DAT first, then the same slot's .BAK
+ * only when that primary file cannot be opened. Check the current source path
+ * again at confirmation so a primary removed while the chooser was open can
+ * still take the source backup route. */
+static int m11_dm2_startup_save_path_for_slot(
+    const M11_GameViewState *state,
+    uint8_t slot,
+    char out_path[256])
+{
+    const DM2_V1_BootProfile *profile;
+    const char *save_root;
+    DM2_SKSaveCorpusReceipt corpus;
+    uint8_t *bytes = NULL;
+    size_t byte_count = 0u;
+
+    if (!state || !out_path || slot >= 10u || !state->dm2BootProfile) {
+        return 0;
+    }
+    out_path[0] = '\0';
+    profile = (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    save_root = state->dm2State.startup_save_root[0]
+        ? state->dm2State.startup_save_root
+        : profile->save_root;
+    if (!save_root[0] ||
+        !dm2_v1_sksave_corpus_scan_ordered(
+            save_root, profile->platform == DM2_PLATFORM_MAC_EN ? 1 : 0,
+            &corpus)) {
+        return 0;
+    }
+    if ((corpus.valid_slot_mask & (uint16_t)(1u << slot)) != 0u &&
+        corpus.direct_slots[slot].primary_path[0] &&
+        asset_read_path_alloc(corpus.direct_slots[slot].primary_path,
+                              &bytes, &byte_count)) {
+        free(bytes);
+        snprintf(out_path, 256u, "%s",
+                 corpus.direct_slots[slot].primary_path);
+        return 1;
+    }
+    free(bytes);
+    bytes = NULL;
+    byte_count = 0u;
+    if ((corpus.valid_slot_backup_mask & (uint16_t)(1u << slot)) != 0u &&
+        corpus.direct_slots[slot].backup_path[0] &&
+        asset_read_path_alloc(corpus.direct_slots[slot].backup_path,
+                              &bytes, &byte_count)) {
+        free(bytes);
+        snprintf(out_path, 256u, "%s",
+                 corpus.direct_slots[slot].backup_path);
+        return 1;
+    }
+    free(bytes);
+    return 0;
+}
+
+static int m11_dm2_startup_save_select_show_page(M11_GameViewState *state)
+{
+    M11_DM2_StartupSaveSlot slots[10];
+    char text[64];
+    char choice1[64];
+    char choice2[64];
+    const char *next = NULL;
+    const char *cancel;
+    int slot_count = 0;
+    int first;
+    int visible;
+
+    if (!state || !m11_dm2_startup_save_slots(
+            state, slots, &slot_count)) {
+        if (state) {
+            state->dm2StartupSaveSelectActive = 0;
+            state->dm2StartupSaveSelectVisibleCount = 0u;
+            m11_set_status(state, NULL, NULL);
+        }
+        return 0;
+    }
+    first = state->dm2StartupSaveSelectPage * 2;
+    if (first < 0 || first >= slot_count) {
+        state->dm2StartupSaveSelectPage = 0;
+        first = 0;
+    }
+    visible = slot_count - first;
+    if (visible > 2) visible = 2;
+    snprintf(text, sizeof(text), "%s %d/%d",
+             m11_translate_for_state(state, "LOAD"), first / 2 + 1,
+             (slot_count + 1) / 2);
+    if (slots[first].label[0]) {
+        snprintf(choice1, sizeof(choice1), "%s", slots[first].label);
+    } else {
+        snprintf(choice1, sizeof(choice1), "%s %u",
+                 m11_translate_for_state(state, "LOAD"),
+                 (unsigned int)slots[first].slot + 1u);
+    }
+    choice2[0] = '\0';
+    if (visible == 2) {
+        if (slots[first + 1].label[0]) {
+            snprintf(choice2, sizeof(choice2), "%s",
+                     slots[first + 1].label);
+        } else {
+            snprintf(choice2, sizeof(choice2), "%s %u",
+                     m11_translate_for_state(state, "LOAD"),
+                     (unsigned int)slots[first + 1].slot + 1u);
+        }
+    }
+    if (first + visible < slot_count) next = "NEXT";
+    cancel = "CANCEL";
+    if (!M11_GameView_ShowDialogOverlayChoices(
+            state, text, choice1, choice2, next, cancel)) {
+        return 0;
+    }
+    state->dm2StartupSaveSelectActive = 1;
+    state->dm2StartupSaveSelectVisibleCount = (uint8_t)visible;
+    state->dm2StartupSaveSelectVisibleSlots[0] = slots[first].slot;
+    state->dm2StartupSaveSelectVisibleSlots[1] = visible > 1
+        ? slots[first + 1].slot : 0u;
+    state->dialogSelectedChoice = 1;
+    return 1;
+}
+
+static M11_GameInputResult m11_dm2_startup_save_select_handle_choice(
+    M11_GameViewState *state, int choice)
+{
+    uint8_t visible_count;
+    int next_choice;
+
+    if (!state || !state->dm2StartupSaveSelectActive || choice <= 0) {
+        return M11_GAME_INPUT_IGNORED;
+    }
+    visible_count = state->dm2StartupSaveSelectVisibleCount;
+    if (choice <= visible_count) {
+        DM2_V1_BootStartupLaunch launch;
+        char save_path[256];
+        const uint8_t slot = state->dm2StartupSaveSelectVisibleSlots[choice - 1];
+        if (!m11_dm2_startup_save_path_for_slot(state, slot, save_path)) {
+            m11_set_status(state, "DM2", "SAVE LOAD FAILED");
+            return M11_GAME_INPUT_REDRAW;
+        }
+        memset(&launch, 0, sizeof(launch));
+        launch.profile = (DM2_V1_BootProfile *)state->dm2BootProfile;
+        if (!m11_dm2_resume_from_save_path(state, &launch, save_path)) {
+            m11_set_status(state, "DM2", "SAVE LOAD FAILED");
+            return M11_GAME_INPUT_REDRAW;
+        }
+        state->dm2StartupSaveSelectActive = 0;
+        state->dm2StartupSaveSelectVisibleCount = 0u;
+        M11_GameView_DismissDialogOverlay(state);
+        m11_set_status(state, NULL, NULL);
+        return M11_GAME_INPUT_REDRAW;
+    }
+    next_choice = (int)visible_count + 1;
+    if (visible_count > 0u && choice == next_choice &&
+        state->dialogChoiceCount > next_choice) {
+        ++state->dm2StartupSaveSelectPage;
+        return m11_dm2_startup_save_select_show_page(state)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
+    state->dm2StartupSaveSelectActive = 0;
+    state->dm2StartupSaveSelectVisibleCount = 0u;
+    state->dm2StartupSaveSelectPage = 0;
+    M11_GameView_DismissDialogOverlay(state);
+    return M11_GAME_INPUT_REDRAW;
+}
+
+static M11_GameInputResult m11_dm2_startup_save_select_handle_input(
+    M11_GameViewState *state, M12_MenuInput input)
+{
+    int count;
+    if (!state || !state->dm2StartupSaveSelectActive) {
+        return M11_GAME_INPUT_IGNORED;
+    }
+    if (input == M12_MENU_INPUT_BACK) {
+        return m11_dm2_startup_save_select_handle_choice(
+            state, state->dialogChoiceCount);
+    }
+    if (input == M12_MENU_INPUT_UP || input == M12_MENU_INPUT_DOWN) {
+        count = state->dialogChoiceCount;
+        if (count <= 0) return M11_GAME_INPUT_IGNORED;
+        state->dialogSelectedChoice =
+            ((state->dialogSelectedChoice - 1 +
+              (input == M12_MENU_INPUT_UP ? count - 1 : 1)) % count) + 1;
+        return M11_GAME_INPUT_REDRAW;
+    }
+    if (input == M12_MENU_INPUT_ACCEPT || input == M12_MENU_INPUT_ACTION) {
+        return m11_dm2_startup_save_select_handle_choice(
+            state, state->dialogSelectedChoice > 0
+                ? state->dialogSelectedChoice : 1);
+    }
+    return M11_GAME_INPUT_IGNORED;
+}
+
 static void m11_dm2_startup_state_receipt_to_m11(
     M11_GameViewState *state,
     const DM2_V1_StartupMenuStateReceipt *receipt)
@@ -40282,6 +40535,9 @@ M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state,
 
     /* Dialog overlay: text plaques dismiss; return-to-menu confirm requires an explicit choice. */
     if (state->dialogOverlayActive) {
+        if (state->dm2StartupSaveSelectActive) {
+            return m11_dm2_startup_save_select_handle_input(state, input);
+        }
         if (state->dm2MacOpenGameActive) {
             return m11_dm2_mac_open_game_handle_input(state, input);
         }
@@ -42201,6 +42457,7 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
     DM2_V1_StartupExecution execution;
     DM2_V1_StartupHostActionReceipt action_receipt;
     DM2_V1_StartupMenuAuxPointerLayout aux_layout;
+    DM2_V1_StartupMenuPointerHitReceipt source_hit;
 
     if (!state ||
         state->sourceKind != M11_GAME_SOURCE_DM2_BOOT ||
@@ -42294,6 +42551,27 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
     if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) {
         return M11_GAME_INPUT_IGNORED;
     }
+    memset(&source_hit, 0, sizeof(source_hit));
+    if (dm2_v1_boot_startup_menu_pointer_hit(
+            (DM2_V1_BootProfile *)state->dm2BootProfile, x, y,
+            &source_hit) && source_hit.valid &&
+        source_hit.target == DM2_V1_STARTUP_POINTER_TARGET_RESUME_GAME) {
+        const DM2_V1_BootProfile *profile =
+            (const DM2_V1_BootProfile *)state->dm2BootProfile;
+        if (m11_dm2_is_mac_profile(profile)) {
+            state->dm2MacOpenGameActive = 1;
+            state->dm2MacOpenGamePage = 0;
+            return m11_dm2_mac_open_game_show_page(state)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
+        state->dm2StartupSaveSelectActive = 1;
+        state->dm2StartupSaveSelectPage = 0;
+        if (m11_dm2_startup_save_select_show_page(state)) {
+            return M11_GAME_INPUT_REDRAW;
+        }
+        state->dm2StartupSaveSelectActive = 0;
+        return M11_GAME_INPUT_IGNORED;
+    }
     if (m11_dm2_preselection_input_active(state)) {
         M11_GameInputResult result = m11_dm2_preselection_mirror_pointer(
             state, x, y);
@@ -42306,6 +42584,25 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
          * 0xD7/0xD9).  Do not fall through to Firestaff's old row/panel
          * layout: it could turn host-invented save rows into a gameplay
          * action. */
+        return M11_GAME_INPUT_IGNORED;
+    }
+    if (action_receipt.input_route.valid &&
+        action_receipt.input_route.action_kind ==
+            DM2_V1_STARTUP_ACTION_CONTINUE) {
+        const DM2_V1_BootProfile *profile =
+            (const DM2_V1_BootProfile *)state->dm2BootProfile;
+        if (m11_dm2_is_mac_profile(profile)) {
+            state->dm2MacOpenGameActive = 1;
+            state->dm2MacOpenGamePage = 0;
+            return m11_dm2_mac_open_game_show_page(state)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
+        state->dm2StartupSaveSelectActive = 1;
+        state->dm2StartupSaveSelectPage = 0;
+        if (m11_dm2_startup_save_select_show_page(state)) {
+            return M11_GAME_INPUT_REDRAW;
+        }
+        state->dm2StartupSaveSelectActive = 0;
         return M11_GAME_INPUT_IGNORED;
     }
     return m11_dm2_startup_apply_host_action_receipt(state, &action_receipt);
@@ -43364,6 +43661,11 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state,
     /* Click dismisses normal dialogs; return-to-menu confirm acts on YES/NO. */
     if (state->dialogOverlayActive) {
         int choice = m11_dialog_choice_at_point(state, x, y);
+        if (state->dm2StartupSaveSelectActive) {
+            return choice > 0
+                ? m11_dm2_startup_save_select_handle_choice(state, choice)
+                : M11_GAME_INPUT_REDRAW;
+        }
         if (state->dm2MacOpenGameActive) {
             if (choice > 0) {
                 return m11_dm2_mac_open_game_handle_choice(state, choice);
@@ -81777,6 +82079,11 @@ int M11_GameView_DismissDialogOverlay(M11_GameViewState* state) {
     state->csbDiskMenuStage = M11_CSB_SAVE_DISK_MENU_NONE;
     state->dm2MacOpenGameActive = 0;
     state->dm2MacOpenGamePage = 0;
+    state->dm2StartupSaveSelectActive = 0;
+    state->dm2StartupSaveSelectPage = 0;
+    state->dm2StartupSaveSelectVisibleCount = 0u;
+    memset(state->dm2StartupSaveSelectVisibleSlots, 0,
+           sizeof(state->dm2StartupSaveSelectVisibleSlots));
     state->dialogOverlayText[0] = '\0';
     state->dialogChoiceCount = 0;
     memset(state->dialogChoices, 0, sizeof(state->dialogChoices));

@@ -1606,3 +1606,8 @@ msgstr ""
 #: po/dm2_source_strings.c:318
 msgid "w SHIELD"
 msgstr ""
+
+#. GDAT string.
+#: po/dm2_source_strings.c:320
+msgid "NEXT"
+msgstr ""

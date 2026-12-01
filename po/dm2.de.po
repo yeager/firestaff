@@ -1653,3 +1653,8 @@ msgstr "VW-SCHILD"
 #: po/dm2_source_strings.c:318
 msgid "w SHIELD"
 msgstr "w SCHILD"
+
+#. GDAT string.
+#: po/dm2_source_strings.c:320
+msgid "NEXT"
+msgstr "WEITER"

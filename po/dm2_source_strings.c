@@ -316,4 +316,6 @@ static const char *const dm2_v1_player_text_gettext_markers[] = {
     /* GDAT 0x11/0x2d/0x18 */ DM2_N_("vw POLEYN"),
     /* GDAT 0x11/0x2f/0x18 */ DM2_N_("vw SHIELD"),
     /* GDAT 0x11/0x2a/0x18 */ DM2_N_("w SHIELD"),
+    /* Firestaff startup save-picker navigation; not a GDAT string. */
+    DM2_N_("NEXT"),
 };

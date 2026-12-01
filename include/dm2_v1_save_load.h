@@ -176,6 +176,7 @@ typedef struct {
     uint8_t  valid_slot_count;
     uint8_t  valid_slot_backup_count;
     uint16_t valid_slot_mask;
+    uint16_t valid_slot_backup_mask;
     bool     has_last_session;
     bool     has_last_session_backup;
     bool     last_session_uses_backup;
@@ -208,6 +209,14 @@ typedef struct {
     DM2_SKSaveCandidateReceipt candidate_receipts[DM2_SK_CORPUS_RECEIPT_MAX];
     char     first_valid_path[256];
     char     first_importable_path[256];
+    /* Direct source slot paths are retained after the 42-byte SKSave header
+     * gate, even when the deeper Firestaff import census cannot decode the
+     * payload. SKProject's SELECT_LOAD_GAME lists headers before GAME_LOAD
+     * attempts the selected stream. */
+    struct {
+        char primary_path[256];
+        char backup_path[256];
+    } direct_slots[10];
     /* A nested source-spelled SKSave candidate is inventory evidence only
      * until its own directory has been scanned in the original direct-load
      * order.  This is never inferred from an arbitrary header-shaped file. */

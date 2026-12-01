@@ -316,5 +316,181 @@ int main(void)
     }
     M11_GameView_Shutdown(&view);
     puts("PASS: DM2 DOS real-GDAT mouse New Game admits map-0 indoor runtime");
+
+    /* A retail title RESUME click enters SELECT_LOAD_GAME, whose selected
+     * numbered slot must reach the same source GAME_LOAD owner as --save.
+     * Use the original SKSAVE0.DAT member in-place from the DOS ZIP. */
+    {
+        DM2_SKSaveCorpusReceipt corpus;
+        DM2_V1_BootProfile *profile;
+        char save_root[1024];
+        int save_root_len;
+
+        save_root_len = snprintf(save_root, sizeof(save_root), "%s::data",
+                                 archive);
+        if (save_root_len < 0 || (size_t)save_root_len >= sizeof(save_root)) {
+            fputs("FAIL: DM2 DOS archive path is too long for source save root\n",
+                  stderr);
+            return 1;
+        }
+        memset(&spec, 0, sizeof(spec));
+        spec.gameId = "dm2";
+        spec.sourceId = "dm2";
+        spec.title = "DUNGEON MASTER II";
+        spec.dataDir = archive;
+        spec.launcherOptionsBound = 1;
+        spec.presentationWidth = M11_FB_WIDTH;
+        spec.presentationHeight = M11_FB_HEIGHT;
+        spec.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+        M11_GameView_Init(&view);
+        if (!M11_GameView_Start(&view, &spec)) {
+            fputs("FAIL: DM2 DOS retail archive could not enter title for RESUME test\n",
+                  stderr);
+            return 1;
+        }
+        view.bootProbeFastForward = 1;
+        for (draw_count = 0; draw_count < 220 &&
+                             !view.dm2DosMveIntroComplete; ++draw_count) {
+            memset(framebuffer, 0, sizeof(framebuffer));
+            M11_GameView_Draw(&view, framebuffer,
+                              M11_FB_WIDTH, M11_FB_HEIGHT);
+        }
+        profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+        if (!profile || !view.dm2State.startup_menu_active ||
+            !dm2_v1_sksave_corpus_scan_ordered(save_root, 0, &corpus) ||
+            (corpus.valid_slot_mask & 1u) == 0u ||
+            !dm2_v1_boot_startup_menu_pointer_layout(profile, &layout) ||
+            !layout.valid || layout.resume_game.w <= 0 ||
+            layout.resume_game.h <= 0) {
+            fputs("FAIL: authentic DM2 DOS save slot 0 or title RESUME hitbox was not admitted\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        dm2_v1_boot_set_save_root(profile, save_root);
+        snprintf(view.dm2State.startup_save_root,
+                 sizeof(view.dm2State.startup_save_root), "%s", save_root);
+        view.dm2State.startup_resume_available = 0;
+        view.dm2State.startup_slot_mask = corpus.valid_slot_mask;
+        if (M11_GameView_HandlePointerButton(
+                &view,
+                layout.resume_game.x + layout.resume_game.w / 2,
+                layout.resume_game.y + layout.resume_game.h / 2,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            !view.dm2StartupSaveSelectActive ||
+            !M11_GameView_IsDialogOverlayActive(&view)) {
+            fputs("FAIL: authentic DM2 DOS title RESUME did not open numbered slot selection\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
+                M11_GAME_INPUT_REDRAW ||
+            view.dm2StartupSaveSelectActive ||
+            M11_GameView_IsDialogOverlayActive(&view) ||
+            view.dm2State.startup_menu_active ||
+            !view.dm2State.level_loaded ||
+            view.dm2State.party_x != 15 || view.dm2State.party_y != 2 ||
+            view.dm2State.party_dir != 3 ||
+            view.world.party.mapIndex != 11) {
+            fprintf(stderr,
+                    "FAIL: selecting authentic DM2 DOS SKSAVE0.DAT did not restore its source pose (menu=%d loaded=%d map=%d party=%d,%d dir=%d)\n",
+                    view.dm2State.startup_menu_active,
+                    view.dm2State.level_loaded,
+                    view.world.party.mapIndex,
+                    view.dm2State.party_x,
+                    view.dm2State.party_y,
+                    view.dm2State.party_dir);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        M11_GameView_Shutdown(&view);
+        puts("PASS: DM2 DOS title RESUME selects and restores authentic SKSAVE0.DAT");
+    }
+    /* A retail archive with four populated slots reaches the second chooser
+     * page. Navigate to the source slot 3 label, then restore its real pose. */
+    {
+        DM2_SKSaveCorpusReceipt corpus;
+        DM2_V1_BootProfile *profile;
+        DM2_V1_StartupMenuPointerLayout resume_layout;
+        char save_root[1024];
+
+        if (snprintf(save_root, sizeof(save_root), "%s::data", archive) < 0 ||
+            !dm2_v1_sksave_corpus_scan_ordered(save_root, 0, &corpus) ||
+            (corpus.valid_slot_mask & 0x0fu) != 0x0fu) {
+            fputs("FAIL: authentic DM2 DOS SKSAVE0-3 slots were not all admitted\n",
+                  stderr);
+            return 1;
+        }
+        memset(&spec, 0, sizeof(spec));
+        spec.gameId = "dm2";
+        spec.sourceId = "dm2";
+        spec.title = "DUNGEON MASTER II";
+        spec.dataDir = archive;
+        spec.launcherOptionsBound = 1;
+        spec.presentationWidth = M11_FB_WIDTH;
+        spec.presentationHeight = M11_FB_HEIGHT;
+        spec.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+        M11_GameView_Init(&view);
+        if (!M11_GameView_Start(&view, &spec)) {
+            fputs("FAIL: DM2 DOS archive could not start second source RESUME check\n",
+                  stderr);
+            return 1;
+        }
+        view.bootProbeFastForward = 1;
+        for (draw_count = 0; draw_count < 220 &&
+                             !view.dm2DosMveIntroComplete; ++draw_count) {
+            memset(framebuffer, 0, sizeof(framebuffer));
+            M11_GameView_Draw(&view, framebuffer,
+                              M11_FB_WIDTH, M11_FB_HEIGHT);
+        }
+        profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+        memset(&resume_layout, 0, sizeof(resume_layout));
+        if (!profile || !dm2_v1_boot_startup_menu_pointer_layout(
+                            profile, &resume_layout) || !resume_layout.valid) {
+            fputs("FAIL: second DM2 DOS RESUME did not admit its source hitbox\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        dm2_v1_boot_set_save_root(profile, save_root);
+        snprintf(view.dm2State.startup_save_root,
+                 sizeof(view.dm2State.startup_save_root), "%s", save_root);
+        view.dm2State.startup_slot_mask = corpus.valid_slot_mask;
+        if (M11_GameView_HandlePointerButton(
+                &view,
+                resume_layout.resume_game.x + resume_layout.resume_game.w / 2,
+                resume_layout.resume_game.y + resume_layout.resume_game.h / 2,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            !view.dm2StartupSaveSelectActive ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) !=
+                M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) !=
+                M11_GAME_INPUT_REDRAW ||
+            M11_GameView_GetDialogSelectedChoice(&view) != 3 ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
+                M11_GAME_INPUT_REDRAW ||
+            !view.dm2StartupSaveSelectActive ||
+            view.dm2StartupSaveSelectPage != 1 ||
+            view.dialogChoiceCount != 3 ||
+            M11_GameView_GetDialogSelectedChoice(&view) != 1 ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) !=
+                M11_GAME_INPUT_REDRAW ||
+            M11_GameView_GetDialogSelectedChoice(&view) != 2 ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
+                M11_GAME_INPUT_REDRAW ||
+            view.dm2StartupSaveSelectActive ||
+            view.dm2State.startup_menu_active ||
+            !view.dm2State.level_loaded || view.world.party.mapIndex != 8 ||
+            view.dm2State.party_x != 8 || view.dm2State.party_y != 21 ||
+            view.dm2State.party_dir != 0) {
+            fputs("FAIL: DM2 DOS title RESUME page navigation did not restore authentic SKSAVE3.DAT\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        M11_GameView_Shutdown(&view);
+        puts("PASS: DM2 DOS title RESUME pages slots and restores authentic SKSAVE3.DAT");
+    }
     return 0;
 }

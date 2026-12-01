@@ -5403,16 +5403,16 @@ int dm2_v1_boot_startup_execute_original_pointer_from_runtime_state(
     }
 
     /* skproject SkWinCore.cpp HANDLE_UI_EVENT:32001-32021 maps 0xD7 to NEW
-     * and 0xD9 to RESUME. Both rectangles came from INTERFACE_GENERAL raw4;
-     * use the admitted startup save scan for RESUME rather than synthetic row
-     * geometry. */
+     * and 0xD9 to RESUME. Both rectangles came from INTERFACE_GENERAL raw4.
+     * The source D9 branch opens SELECT_LOAD_GAME, whose ten rows are the
+     * numbered SKSave slots; a standalone SKSave.dat is not one of those rows. */
     memset(&action, 0, sizeof(action));
     action.row = -1;
     action.slot = -1;
     if (pointer_hit.target == DM2_V1_STARTUP_POINTER_TARGET_NEW_GAME) {
         action.kind = DM2_V1_STARTUP_ACTION_NEW_GAME;
     } else if (pointer_hit.target == DM2_V1_STARTUP_POINTER_TARGET_RESUME_GAME &&
-               facts.resume_available) {
+               facts.slot_mask != 0u) {
         action.kind = DM2_V1_STARTUP_ACTION_CONTINUE;
     } else {
         return 0;
