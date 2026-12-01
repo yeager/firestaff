@@ -96,6 +96,13 @@ in the earlier attempt. The remaining work is the missing `$E209`/`$E11D`
 source path and complete guest-input consumption, not a decision-trace quota
 increase or hot-poll allowlist change.
 
+The capture wrapper now delegates bootstrap-follow header validation to the
+shared verifier instead of pinning the obsolete v5/128-row header. The
+retained authentic v6 sidecar verifies at its 65,536/8,192-row limits, and
+the focused wrapper/verifier regressions passed three loops. This restores
+capture reproducibility but does not close the handoff or guest-input gates;
+see the [completed tooling fix](DONE-theron.md#2026-12-02--align-the-cold-capture-wrapper-with-bootstrap-follow-v6).
+
 The authentic v4 trace proves the immediate service selector only: BIOS
 `$EA4D` reads `$1801=$04`, `$EA50` writes `$04` to `$2259`, and `$E162` reads
 `$2259=$04` before execution enters `$E176`. The decision sidecar did not

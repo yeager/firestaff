@@ -1,5 +1,22 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — align the cold-capture wrapper with bootstrap-follow v6
+
+- The retained authentic TRV2 sidecar has the v6 header with a 65,536-row
+  bootstrap limit and an 8,192-row target limit; its SHA-256 matches the v6
+  capture report. The live-capture wrapper had a redundant v5/128-row header
+  check even though the shared verifier accepts v6, so new v6 runs could not
+  pass that wrapper gate.
+- Removed the duplicate version-specific grep and left header/schema
+  validation to `verify_theron_jp_syscard_bootstrap_follow.py`. Updated the
+  wrapper regression to require the v6 patch/verifier contract and added a
+  verifier case for the expanded v6 header. The retained authentic trace now
+  verifies as 65,536 bootstrap rows and 8,192 target rows with
+  `--allow-missing-launch`.
+- The focused verifier test and capture-wrapper regression each passed three
+  consecutive loops. This repairs reproducible capture validation only; the
+  trace still lacks `$E209`/`$E11D` and does not establish a game handoff.
+
 ## 2026-12-02 — audit static skill-rank helper aliases
 
 - Disassembled candidate-relative raw Track 02 windows for JP `$5B62`,

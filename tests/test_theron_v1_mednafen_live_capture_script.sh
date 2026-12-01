@@ -2038,7 +2038,8 @@ if ! grep -Fq 'code_fetch_scope=targeted-consumer-boundaries' "$system_card_disp
    ! grep -Fq 'bootstrap_branch_follow_truncated cap=4096' "$system_card_bootstrap_follow_patch" ||
    ! grep -Fq -- '--allow-missing-launch' "$script" ||
    ! grep -Fq 'BLOCKED: BIOS-to-$4000 launch branch was not observed' "$script" ||
-   ! grep -Fq 'system-card-bootstrap-follow-v5 event_sequence_source=TheronTraceCDSharedEventSequence' "$system_card_bootstrap_follow_patch" ||
+   ! grep -Fq 'source=mednafen-pce-fast-system-card-bootstrap-follow-v6 event_sequence_source=TheronTraceCDSharedEventSequence arm_pc=e11b bootstrap_limit=65536 branch_follow_limit=4096 target_pc=4000 target_limit=8192' "$system_card_bootstrap_follow_patch" ||
+   ! grep -Fq 'HEADER_V6' "$repo/scripts/verify_theron_jp_syscard_bootstrap_follow.py" ||
    ! grep -Fq 'source=mednafen-pce-fast-cd-ram-target-write event_sequence_source=TheronTraceCDSharedEventSequence' "$cd_shared_event_sequence_patch" ||
    ! grep -Fq 'source=mednafen-pce-fast-cd-data-port-read-with-reader-mpr-context event_sequence_source=TheronTraceCDSharedEventSequence' "$cd_shared_event_sequence_patch" ||
    ! grep -Fq 'static unsigned int bootstrap_started = 0' "$system_card_bootstrap_follow_patch" ||

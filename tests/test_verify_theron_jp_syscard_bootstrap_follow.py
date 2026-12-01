@@ -126,8 +126,20 @@ def test_v4_uses_contiguous_branch_follow_after_independent_window() -> None:
             raise AssertionError(f"{message} was accepted without all encoded instruction bytes")
 
 
+def test_v6_accepts_the_expanded_target_window_header() -> None:
+    rows = [
+        verifier.HEADER_V6,
+        instruction_row("bootstrap_follow", 0, 0xE11B, event_sequence=100),
+        instruction_row("target_follow", 0, 0x4000, 0x80, event_sequence=101),
+    ]
+    counts = verifier.verify_lines(rows, require_launch=False)
+    if counts != {"bootstrap_follow": 1, "target_follow": 1}:
+        raise AssertionError("v6 header did not retain bounded bootstrap/target validation")
+
+
 def main() -> None:
     test_v4_uses_contiguous_branch_follow_after_independent_window()
+    test_v6_accepts_the_expanded_target_window_header()
     rows = [
         verifier.HEADER,
         instruction_row("bootstrap_follow", 0, 0xE11B, event_sequence=100),
