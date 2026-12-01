@@ -77,14 +77,14 @@ remain at the top of `docs/`.
 - [Theron input controls](theron/theron_input.md) — native keyboard mappings, visible in-dungeon mouse movement panel, and Button I/II behavior
 - [Theron real-data inventory](theron/THERON_REALDATA_INVENTORY.md) — Track 02/19 media identities, admitted source bindings, capture-provenance contract and placeholder boundaries
 - [Theron JP cold active-map capture (2026-12-01)](source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md) — authentic cold PCE Fast run exercised the exact-LBA filter but was rejected before `$E11D`; no source read or game-owned poll was observed
-- [Theron JP System Card exchange analysis (2026-12-01)](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md) — corrects the recurring `$90` status interpretation, documents the source-bound indexed `$224C,X` read and `$1801` write, and records the implemented but not yet captured `boot-exchange` filter
+- [Theron JP System Card exchange analysis (2026-12-01)](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md) — documents the corrected instruction-local X trace, 122 verified BIOS read/write pairs, RUN input at `$E4C5`, and the still-missing `$E11D` game handoff
 - [Theron JP host-key cold handoff trace](source-lock/theron-disassembly/theron-jp-hostkey-cold-system-card-handoff-20261101.md) — authentic manual RUN/Button I reads confirmed at the BIOS poll; launch branch and wrapper acceptance still missing. The capture wrapper now preflights selected PCE Fast dependencies before launch
 - [Theron native SDL input on authentic US media](source-lock/theron-native-sdl-input-real-media-20261101.md) — three native event-loop runs on hash-verified US Track 02; tested keyboard, mouse-panel, touch and item actions plus parity limits
 - [Theron V1 parity definition matrix](../parity-evidence/theron_v1_parity_definition_matrix.md) — acceptance criteria and evidence gates; use capture readiness for current route status
 - [Theron ISO spawn-record projection](source-lock/theron-track02-spawn-record-iso-projection-20261101.md) — hash-verified US/JP ISO offsets and raw-BIN parity; pointer records 0–4 statically resolve to the five zone records, without inferring runtime spawn semantics
 - [Theron spawn-source debug receipt](source-lock/theron-track02-spawn-debug-receipt-20261101.md) — native `--debug` output verified in three authentic JP and US runtime loops each against all 8 pointer and 5 zone source records; spawn selection and semantics remain unproven
 - [Theron spawn-receipt verifier](../scripts/verify_theron_spawn_debug_receipt.py) — validates native debug logs against hash-authenticated JP/US raw BINs or MODE1/2048 ISO projections, including every decoded field and source offset
-- [Theron System Card I/O/RAM trace filter](../scripts/instrument_mednafen_theron_syscard_io_ram_trace.py) — `run-path` retains `$EA4D`, `$EA50`, `$E162` and callback `$2259`; `boot-exchange` adds source-verified BIOS PCs, X context and `$E97A`/`$E97E` byte-pair checks. Three-loop tooling checks pass; authentic capture remains outstanding
+- [Theron System Card I/O/RAM trace filter](../scripts/instrument_mednafen_theron_syscard_io_ram_trace.py) — `run-path` retains `$EA4D`, `$EA50`, `$E162` and callback `$2259`; `boot-exchange` adds source-verified BIOS PCs, instruction-local X and `$E97A`/`$E97E` byte-pair checks. The cold capture passed this verifier, but did not reach `$E11D` or a game-owned consumer
 - [Theron Drator row-consumer capture filter](../scripts/capture_theron_mednafen_live_trace.sh) — opt-in PCE Fast `drator-row` mode retains observed US reads at `$CBC9`/`$0DABC9` and `$45C3`/`$0D05C3` for `$1F093B-$1F093D`; the v2 parser checks address provenance only, three tooling loops pass, and the later authentic run's package remained rejected
 - [Theron capture readiness](theron/THERON_CAPTURE_READINESS.md) — canonical current summary of native `--debug` evidence, reference captures, evidence limits, the latest matched JP state-only UP/control data-read trace, the cold JP route and empty BRAM result, and the JP active-map source-to-consumer acceptance chain
 - [Theron JP Akutuba source-sector trace plan](source-lock/theron-disassembly/theron-jp-akutuba-map-source-sector-20261101.md) — identity-verified descriptor and four arrays map to raw Track 02 sector 308 / disc LBA 3674; the authentic JP `.mc0` source span maps to HuC CD-RAM page `$74`, while runtime selection remains unknown
@@ -239,11 +239,11 @@ status is unchanged. See [capture readiness](theron/THERON_CAPTURE_READINESS.md)
 
 The December 1 JP cold trace shows `$90` recurring between `$C8`/`$D0` phases.
 The source-locked BIOS listing shows `$D0` reading `$224C,X` and writing that
-byte to `$1801`; command semantics remain unknown. A separate
-source-verified `boot-exchange` filter now records X and validates that
-indexed read/write pair while preserving `run-path`; three focused tooling
-loops passed. No authentic cold capture has exercised it yet. See the
-[System Card exchange analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+byte to `$1801`; command semantics remain unknown. The source-verified
+`boot-exchange` filter passed on a cold authentic capture with 122 paired
+indexed reads/writes. The run's verified RUN input reached BIOS poll `$E4C5`,
+then followed `$E176`/`$CC17` into status polling without `$E11D`, a CD IRQ, or
+game-owned polling. See the [System Card exchange analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 The 2026-11-01 ISO projection receipt also binds the same eight creature-pointer
 and five regular-spawn zone records from the authenticated US and JP full ISO

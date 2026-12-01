@@ -39,9 +39,10 @@
 - Updated the streaming verifier and capture preflight to validate the new
   mode. Three loops of the focused instrumenter, verifier and capture-wrapper
   tests passed; syntax checks passed as well.
-- The new filter has not yet been used in an authentic cold capture. Its next
-  evidence target is an ordered queue-read/`$1801` write trace, followed by a
-  verified game handoff. No command semantics are claimed.
+- At the time this tooling entry was written, the filter had not yet been used
+  in an authentic cold capture. The later capture and its limited result are
+  recorded in the newer entry above; no command semantics or game handoff are
+  claimed.
 
 ## 2026-12-01 — document System Card status recurrence and exchange boundary
 

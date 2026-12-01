@@ -109,7 +109,8 @@ authenticated CD-to-RAM receipt. Its capped System Card trace shows `$90`
 recurring between `$C8`/`$D0`; the BIOS `$D0` path copies a queued byte from
 `$224C,X` to `$1801`, but the command meaning remains unknown. A new
 source-verified `boot-exchange` filter records X and validates the indexed
-read/write pair, although an authentic capture using it is still needed. See
+read/write pair on a cold authentic capture with 122 paired accesses; the
+capture still stopped before `$E11D` and a game-owned poll. See
 the [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md)
 and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 

@@ -425,9 +425,11 @@ renderer ownership. See the [capture report](source-lock/theron-disassembly/ther
 The capped System Card status trace has recurring `$90` phases between
 `$C8`/`$D0`; it is not one continuous `$90` stall. The source-locked `$D0`
 path reads `$224C,X` and writes the byte to `$1801`, but the command meaning
-is unknown. A separate source-verified `boot-exchange` filter now records X
-and verifies the indexed read/write pair while preserving `run-path`; an
-authentic capture is still needed. See the
+is unknown. The source-verified `boot-exchange` filter passed on a cold
+authentic capture with 122 paired indexed read/write accesses after the trace
+hook was corrected to snapshot instruction-local X. RUN reached BIOS poll
+`$E4C5`; execution then followed `$E176`/`$CC17` into status polling without
+`$E11D`, CD IRQ, or game-owned polling. See the
 [analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 **JP map-data update (2026-11-01):** an offline scan of an authentic JP

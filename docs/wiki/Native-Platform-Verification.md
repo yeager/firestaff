@@ -102,10 +102,10 @@ together, so the active map and live tile consumer remain unbound. See the
 **Theron JP cold System Card update (2026-12-01):** the capped status trace
 shows `$90` recurring between `$C8`/`$D0`; BIOS source shows the `$D0` path
 copying queued `$224C,X` data to `$1801`. The command's meaning remains
-unknown. A separate source-verified `boot-exchange` filter now records X and
-verifies the indexed read/write pair, but has not yet been used in an
-authentic capture. The run
-stopped before `$E11D` and produced no LBA 3674 read or CD-to-RAM receipt. See
+unknown. The source-verified `boot-exchange` filter passed on a cold authentic
+capture with 122 paired indexed read/write accesses after the trace hook was
+corrected to use instruction-local X. The run stopped before `$E11D` and
+produced no LBA 3674 read or game-owned CD-to-RAM join. See
 the [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
 and [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 

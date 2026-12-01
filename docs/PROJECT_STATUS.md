@@ -4,13 +4,15 @@
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 
-**Theron reference update (2026-12-01):** the capped JP System Card trace has
-recurring `$90` phases between `$C8`/`$D0`. Authentic BIOS disassembly shows
-the `$D0` queued-byte transfer from `$224C,X` to `$1801`; command meaning
-remains unknown. A separate source-verified `boot-exchange` filter records X
-and verifies the indexed read/write pair; focused tooling checks pass, but an
-authentic cold capture is still needed. See
-the [analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+**Theron reference update (2026-12-01):** a cold authentic JP capture passed
+the strict System Card I/O/RAM verifier with 122 paired `$E97A`/`$E97E`
+accesses after the trace hook was corrected to snapshot instruction-local X.
+Its verified RUN input reached BIOS poll `$E4C5`; execution then followed
+`$E11B` → `$E14C` → `$E176`/`$CC17` into status polling without `$E11D`, CD
+IRQ, or a game-owned poll. The run recorded 256 authenticated CD-RAM writes,
+but no exact-LBA or game-owned consumer join. Command meaning and game handoff
+remain unknown. See the [exchange analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 This is the short, user-facing status summary for the whole project. Detailed
 source audits and capture receipts remain in the linked game documentation.

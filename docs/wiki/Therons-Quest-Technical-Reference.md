@@ -28,10 +28,11 @@
 > **System Card exchange (2026-12-01):** the capped cold JP status trace shows
 > `$90` recurring between `$C8`/`$D0` phases. Authentic BIOS disassembly shows
 > `$D0` reading a queued byte from `$224C,X` and writing it to `$1801`; the
-> command meaning remains unknown. The new source-verified `boot-exchange`
-> filter records X and validates the indexed read/write pair, but no authentic
-> capture has exercised it; the cold run has no `$E11D` handoff or LBA 3674
-> read. See the
+> command meaning remains unknown. The source-verified `boot-exchange` filter
+> passed on a cold authentic capture with 122 paired accesses after the trace
+> hook was corrected to snapshot instruction-local X. RUN reached BIOS poll
+> `$E4C5`, then execution entered `$E176`/`$CC17` status polling without
+> `$E11D`, CD IRQ, or a game-owned poll. See the
 > [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 > **Native title input (2026-11-01):** Firestaff gates Theron title
