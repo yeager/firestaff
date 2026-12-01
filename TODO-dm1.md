@@ -4193,3 +4193,11 @@ passes the shared C200 direct-start test in
 then passed the M12 C127/Hall handoff and live input route for both the
 original archive owner and the selected raw STX owner. The new mouse check is
 headless; physical input and full-edition parity remain open.
+
+2026-12-01 Atari ST 1.0a direct-input route: the authentic English archive
+owner now passes source mouse C200 at F0441 through the shared direct CLI
+helper. `test_m12_main_menu_alternate_platform_runtime_real_media.sh`
+(`dm1-atari-st`) also passed its no-game picker route to the first runtime
+and the C200/Back direct exit. The ordinary M12 runtime capture and C200 input
+check both used original 1.0a media; physical mouse and full-edition parity
+remain open.
