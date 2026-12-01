@@ -867,12 +867,46 @@ if not re.search(
     raise SystemExit("FAIL: DM1 PC debug omitted actual renderer, VSync or drawable scale")
 swsh = re.search(
     r"startup-source-complete game=dm1 phase=swsh-intro "
-    r"frames=(\d+) source-vblanks=(\d+) elapsed-ms=(\d+)",
+    r"frames=(\d+) source-vblanks=(\d+) source-vblank-hz=(\d+) "
+    r"initial-hold-vblanks=(\d+) final-hold-vblanks=(\d+) elapsed-ms=(\d+)",
     trace,
 )
-if swsh is None or int(swsh.group(1)) != 17 or int(swsh.group(2)) != 30 or int(swsh.group(3)) < 3000:
-    raise SystemExit("FAIL: DM1 PC original-media debug trace did not preserve SWSH intro source cadence")
-print("PASS: DM1 PC original-media debug trace records SWSH intro source cadence")
+audio = re.search(
+    r"startup-source-audio game=dm1 platform=pc34 phase=swsh-intro "
+    r"source-event=START_SOUND after-initial-hold-vblanks=(\d+) "
+    r"source=original-u8-sample sample-rate-hz=(\d+) source-bytes=(\d+) "
+    r"source-hash=[0-9a-f]{8} queued=(\d+)",
+    trace,
+)
+if swsh is None or int(swsh.group(1)) != 17 or int(swsh.group(2)) != 30:
+    raise SystemExit("FAIL: DM1 PC original-media debug trace omitted SWSH source frames/waits")
+if audio is None:
+    raise SystemExit("FAIL: DM1 PC original-media debug trace omitted authenticated SWSH audio")
+frames, source_vblanks, vblank_hz, initial_hold, final_hold, elapsed = map(
+    int, swsh.groups())
+audio_initial_hold, sample_rate, sample_bytes, queued = map(int, audio.groups())
+if (vblank_hz != 70 or initial_hold != 20 or final_hold != 120 or
+        audio_initial_hold != initial_hold or sample_rate != 6000 or
+        sample_bytes != 4232 or queued != 1):
+    raise SystemExit(
+        "FAIL: DM1 PC SWSH timing/audio receipt differs from the original edition: "
+        f"timing={swsh.groups()} audio={audio.groups()}")
+# ReDMCSB SWSH.C holds the logo for 20 VBlanks, starts the authentic PCM,
+# applies 30 source VBlanks while that sample plays, waits for the longer of
+# those two intervals, then holds 120 VBlanks before START.PRG. The SDL dummy
+# audio clock can add scheduling jitter, so compare against that source-derived
+# schedule instead of a fixed 3-second threshold.
+expected_ms = ((initial_hold + final_hold) * 1000 / vblank_hz +
+               max(source_vblanks * 1000 / vblank_hz,
+                   sample_bytes * 1000 / sample_rate))
+if elapsed + 30 < expected_ms:
+    raise SystemExit(
+        "FAIL: DM1 PC SWSH intro completed before its source waits/audio: "
+        f"elapsed={elapsed}ms expected-at-least={expected_ms:.1f}ms "
+        f"frames={frames}")
+print(
+    f"PASS: DM1 PC original-media debug trace records {frames} SWSH frames, "
+    f"{source_vblanks} source VBlanks and {elapsed}ms of source-paced startup")
 ' || {
         printf '%s\n' "$dm1_pc_debug" >&2
         exit 1
