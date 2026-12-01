@@ -3975,6 +3975,16 @@ source graphics digest and leaves the original PO payload unchanged. This
 supersedes the 2026-10-16 notes that CLI/M12 IIGS startup integration was
 still pending. SDL's dummy driver does not verify physical IIGS hardware,
 native audio output, first active Hall movement, or visual parity.
+
+2026-12-01 Apple IIGS split-root menu recovery: the no-game M12 route now has
+an authentic-media regression for a first `FIRESTAFF_DATA` root containing only
+the original Savedisk.po and a later `FIRESTAFF_ORIGINALS_DIR` root containing
+the complete original Software.7z archive. Split-root G20 reaches the native
+first dungeon frame; the existing single-root G20 and G21 routes also pass.
+Archive and savedisk hashes are checked. This covers default-root recovery
+through the IIGS menu; an explicit `--data-dir` remains scoped to the requested
+root, and this result does not establish full IIGS campaign, physical-audio, or
+visual parity.
 # ReDMCSB F0906/F0907 — Amiga retail original-disk check
 
 The ReDMCSB A20 startup path checks sector 11 for its release copyright;

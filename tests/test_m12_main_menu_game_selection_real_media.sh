@@ -16,6 +16,7 @@ dm2_archive="$data_root/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip"
 nexus_dm="$data_root/nexus/DM.BIN"
 nexus_cue="$data_root/nexus/Dungeon Master Nexus (Japan).cue"
 theron_track="$data_root/theron/TQUS02.bin"
+dm1_iigs_archive="$data_root/dm1/Game,Dungeon_Master,Apple_IIGS,Software.7z"
 
 has_authentic_nexus_cue() {
     [[ -f "$nexus_cue" ]] || return 1
@@ -39,14 +40,23 @@ if [[ ! -x "$app" ]]; then
     echo 'SKIP: Firestaff executable is unavailable'
     exit 77
 fi
-if [[ ${FIRESTAFF_PICKER_PLATFORM_ONLY:-0} != 1 &&
+if [[ ${FIRESTAFF_PICKER_IIGS_ONLY:-0} == 1 ]]; then
+    if [[ ! -f "$data_root/dm1/Game,Dungeon_Master,Apple_IIGS,Software.7z" ]] ||
+       ! command -v 7zz >/dev/null 2>&1; then
+        echo 'SKIP: authentic DM1 Apple IIGS archive and 7zz are required'
+        exit 77
+    fi
+fi
+if [[ ${FIRESTAFF_PICKER_IIGS_ONLY:-0} != 1 &&
+      ${FIRESTAFF_PICKER_PLATFORM_ONLY:-0} != 1 &&
       ${FIRESTAFF_PICKER_PRIORITY_SCAN_EARLY_ONLY:-0} != 1 &&
       ${FIRESTAFF_PICKER_PRIORITY_POINTER_ONLY:-0} != 1 &&
       ( ! -f "$dm1_archive" || ! -f "$csb_archive" || ! -f "$dm2_archive" ) ]]; then
     echo 'SKIP: authentic DM1, CSB and DM2 FM Towns archives are required'
     exit 77
 fi
-if [[ ${FIRESTAFF_PICKER_PLATFORM_ONLY:-0} != 1 &&
+if [[ ${FIRESTAFF_PICKER_IIGS_ONLY:-0} != 1 &&
+      ${FIRESTAFF_PICKER_PLATFORM_ONLY:-0} != 1 &&
       ${FIRESTAFF_PICKER_PRIORITY_SCAN_EARLY_ONLY:-0} != 1 &&
       ${FIRESTAFF_PICKER_PRIORITY_POINTER_ONLY:-0} != 1 &&
       ${FIRESTAFF_PICKER_PRIORITY_DM1_CSB_DM2_ONLY:-0} != 1 &&
@@ -54,7 +64,8 @@ if [[ ${FIRESTAFF_PICKER_PLATFORM_ONLY:-0} != 1 &&
     echo 'SKIP: authentic Nexus DM.BIN or Japanese CUE/BIN media and Theron TQUS02.bin are required for the five-game selector test'
     exit 77
 fi
-if [[ ${FIRESTAFF_PICKER_PLATFORM_ONLY:-0} != 1 &&
+if [[ ${FIRESTAFF_PICKER_IIGS_ONLY:-0} != 1 &&
+      ${FIRESTAFF_PICKER_PLATFORM_ONLY:-0} != 1 &&
       ${FIRESTAFF_PICKER_PRIORITY_SCAN_EARLY_ONLY:-0} != 1 &&
       ${FIRESTAFF_PICKER_PRIORITY_POINTER_ONLY:-0} != 1 &&
       ${FIRESTAFF_PICKER_PRIORITY_DM1_CSB_DM2_ONLY:-0} != 1 &&
@@ -163,8 +174,13 @@ if [[ ${FIRESTAFF_PICKER_PRIORITY_DM1_CSB_DM2_ONLY:-0} != 1 && -f "$theron_track
     original_sources+=("$theron_track")
     original_source_hashes+=("$(firestaff_sha256_file "$theron_track")")
 fi
+if [[ ${FIRESTAFF_PICKER_IIGS_ONLY:-0} == 1 && -f "$dm1_iigs_archive" ]]; then
+    original_sources+=("$dm1_iigs_archive")
+    original_source_hashes+=("$(firestaff_sha256_file "$dm1_iigs_archive")")
+fi
 
-if [[ ${#original_sources[@]} == 0 ]]; then
+if [[ ${#original_sources[@]} == 0 &&
+      ${FIRESTAFF_PICKER_IIGS_ONLY:-0} != 1 ]]; then
     echo 'SKIP: no authentic top-level ZIP archives are available for DM1, CSB or DM2'
     exit 77
 fi
@@ -363,7 +379,8 @@ run_alternate_platform_picker_case() {
 
 alternate_platform_cases=0
 
-if [[ ${FIRESTAFF_PICKER_PLATFORM_ONLY:-0} != 1 &&
+if [[ ${FIRESTAFF_PICKER_IIGS_ONLY:-0} != 1 &&
+      ${FIRESTAFF_PICKER_PLATFORM_ONLY:-0} != 1 &&
       ${FIRESTAFF_PICKER_PRIORITY_SCAN_EARLY_ONLY:-0} != 1 &&
       ${FIRESTAFF_PICKER_PRIORITY_POINTER_ONLY:-0} != 1 ]]; then
     run_game_picker_case dm1 "$main_menu_data_root/dm1/$(basename "$dm1_archive")" \
@@ -474,7 +491,6 @@ fi
 # The Apple IIGS original archive contains both authenticated retail disks.
 # Exercise each version from the no-game M12 picker and reach its native first
 # runtime frame, using only an isolated view of this untouched original.
-dm1_iigs_archive="$data_root/dm1/Game,Dungeon_Master,Apple_IIGS,Software.7z"
 if [[ -f "$dm1_iigs_archive" ]]; then
     iigs_picker_root="$scratch/dm1-iigs-picker-data"
     mkdir -p "$iigs_picker_root/dm1"
@@ -485,6 +501,7 @@ if [[ -f "$dm1_iigs_archive" ]]; then
         local version=$1
         local version_id=$2
         local program_version=$3
+        local split_roots=${4:-0}
         local case_id="dm1-iigs-$version"
         local home="$scratch/$case_id-home"
         local log="$scratch/$case_id.log"
@@ -492,6 +509,32 @@ if [[ -f "$dm1_iigs_archive" ]]; then
         local source_sha256
         local navigation
         local duration_ms=${FIRESTAFF_PICKER_IIGS_DURATION_MS:-30000}
+        local env_args=(-u FIRESTAFF_EXIT_AFTER_LAUNCH -u FIRESTAFF_DATA -u FIRESTAFF_ORIGINALS_DIR)
+        local data_dir_args=(--data-dir "$iigs_picker_root")
+
+        if [[ "$split_roots" == 1 ]]; then
+            local incomplete_root="$scratch/dm1-iigs-incomplete-root"
+            mkdir -p "$incomplete_root/dm1"
+            # This is the untouched original savedisk member from the user's
+            # IIGS archive. It is authentic media, but contains no bootable
+            # installation; the complete original archive remains in the
+            # later default originals root.
+            7zz x -so "$dm1_iigs_archive" \
+                'Dungeon Master for Apple IIGS (English) Savedisk.po' \
+                > "$incomplete_root/dm1/Savedisk.po"
+            if [[ $(firestaff_sha256_file "$incomplete_root/dm1/Savedisk.po") != \
+                6b0ad106b29ab3e93c06323d2148a4a37db53b15e9bac2f89e3c4a826a0f39e4 ]]; then
+                echo 'FAIL: extracted IIGS savedisk does not match the authentic original member' >&2
+                return 1
+            fi
+            case_id+="-split-roots"
+            home="$scratch/$case_id-home"
+            log="$scratch/$case_id.log"
+            probe="$scratch/$case_id-runtime.json"
+            env_args+=("FIRESTAFF_DATA=$incomplete_root" \
+                "FIRESTAFF_ORIGINALS_DIR=$iigs_picker_root")
+            data_dir_args=()
+        fi
 
         source_sha256=$(firestaff_sha256_file "$dm1_iigs_archive")
         mkdir -p "$home"
@@ -510,14 +553,14 @@ if [[ -f "$dm1_iigs_archive" ]]; then
             navigation+=",key:enter"
         fi
 
-        env -u FIRESTAFF_EXIT_AFTER_LAUNCH \
+        env "${env_args[@]}" \
             FIRESTAFF_CONFIG_PATH="$home/config.toml" \
             FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
             FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$probe" \
             HOME="$home" XDG_CONFIG_HOME="$home" APPDATA="$home" \
             SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
             "$app" --debug --width 1920 --height 1080 \
-                --data-dir "$iigs_picker_root" \
+                "${data_dir_args[@]}" \
                 --script "$navigation" --duration "$duration_ms" \
                 >"$log" 2>&1 || {
                     cat "$log" >&2
@@ -558,6 +601,14 @@ PY
 
     run_iigs_menu_boot_case 2.0 iigs20-en 20
     run_iigs_menu_boot_case 2.1 iigs21-en 21
+    if command -v 7zz >/dev/null 2>&1; then
+        run_iigs_menu_boot_case 2.0 iigs20-en 20 1
+    else
+        echo 'SKIP: 7zz is unavailable for the authentic DM1 IIGS split-root menu case'
+    fi
+fi
+if [[ ${FIRESTAFF_PICKER_IIGS_ONLY:-0} == 1 ]]; then
+    exit 0
 fi
 
 csb_amiga_archive="$data_root/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip"
