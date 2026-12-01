@@ -69,9 +69,18 @@ ENGLISH_TITLE_MENU_PALETTE_OFFSETS = (
 )
 JAPANESE_TITLE_MENU_PALETTE_OFFSETS = (
     0x02F6, 0x0426, 0x0556, 0x0686, 0x07B6, 0x0986, 0x1F06,
-    0x15D6, 0x1B16,
+    0x15D6, 0x1B16, 0x1726,
 )
 JAPANESE_NEW_GAME_DRAW_ROLES = (
+    # This is one authenticated animation frame of the New Game marker.
+    (0x1746, 24, 24, 192, (104, 144)),
+    (0x1746, 24, 24, 192, (191, 144)),
+    (0x0446, 64, 8, 313, (129, 153)),
+    (0x0576, 64, 8, 293, (128, 165)),
+    (0x07D6, 104, 8, 463, (109, 177)),
+)
+JAPANESE_NEW_GAME_15F6_DRAW_ROLES = (
+    # Preserve the other authenticated New Game marker frame.
     (0x15F6, 24, 24, 213, (104, 144)),
     (0x15F6, 24, 24, 213, (191, 144)),
     (0x0446, 64, 8, 313, (129, 153)),
@@ -107,7 +116,8 @@ ENGLISH_CONTINUE_DRAW_ROLES = (
 def title_menu_layouts(source: bytes):
     source_hash = hashlib.sha256(source).hexdigest()
     if source_hash == JAPANESE_TITLE_SHA256:
-        return (("japanese-new-game", JAPANESE_NEW_GAME_DRAW_ROLES),
+        return (("japanese-new-game", JAPANESE_NEW_GAME_15F6_DRAW_ROLES),
+                ("japanese-new-game", JAPANESE_NEW_GAME_DRAW_ROLES),
                 ("japanese-continue", JAPANESE_CONTINUE_DRAW_ROLES))
     if source_hash == ENGLISH_TITLE_SHA256:
         return (("english-new-game", ENGLISH_NEW_GAME_DRAW_ROLES),
@@ -223,6 +233,7 @@ def verify(bundle: Path, screenshot: Path, title_source: Path,
                 allowed_offsets = JAPANESE_TITLE_MENU_PALETTE_OFFSETS
                 icon_palette_offsets = {
                     0x15F6: (0x15D6,),
+                    0x1746: (0x1726,),
                     0x1B36: (0x1B16,),
                 }
                 expected_offsets = icon_palette_offsets.get(

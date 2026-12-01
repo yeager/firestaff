@@ -216,6 +216,14 @@ not establish the unbound title background, full-screen composition, New Game
 destination execution, Continue/save loading, or the Configuration page
 controls.
 
+The Japanese New Game sprite verifier accepts two authenticated animation
+frames for the selected marker. The newly retained frame uses `TITLE.BIN`
+offset `0x1746` with palette offset `0x1726`, and its 192 nontransparent
+pixels per marker match the paired Ymir screenshot. The earlier frame at
+`0x15f6` / `0x15d6` remains supported. The verifier still checks each frame's
+source bytes, placement, captured palette, and screenshot pixels; this does
+not establish the title background or admit the full renderer.
+
 
 An authenticated producer trace narrows the `TITLE.CG` result further. In
 the retail JP transition interval after frame 12500, SH-2 PC `0x06041fa0`

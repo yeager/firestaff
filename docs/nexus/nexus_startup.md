@@ -1590,6 +1590,24 @@ VDP1 palette pixels and NBG0 overlays. The pixel counts and input digests are
 recorded in
 [`NEXUS_MENU_BPK_VDP1_SNAPSHOT_JOIN.md`](NEXUS_MENU_BPK_VDP1_SNAPSHOT_JOIN.md).
 
+## Japanese New Game marker animation frame (2026-12-01)
+
+A Ymir 0.4.2-dev `--debug` replay of the authenticated Japanese retail disc
+captured the title menu with New Game selected at VDP1 frame 8390. The VDP1
+trace and register receipts bind that frame, the retained screenshot, and the
+full 178-command display list. `scripts/verify_nexus_title_sprite_screenshot.py`
+now accepts this authentic animation frame alongside the previously retained
+New Game marker frame. Both 24x24 markers join to `TITLE.BIN` offset `0x1746`
+and the 32-byte palette at offset `0x1726`; all 192 nontransparent pixels at
+each marker's screenshot position match. The three text draws join to offsets
+`0x0446`, `0x0576`, and `0x07d6`, with 313, 293, and 463 matching pixels.
+The paired run log reports `timing=same_capture_run`.
+
+This verifies the captured New Game selection animation frame and its five
+foreground sprites. It does not bind the screenshot save time to VDP1 frame
+8390, identify the background's complete retail source, or admit the Nexus
+renderer for production.
+
 ## Japanese Configuration selection rendering (2026-10-28)
 
 A `--debug` Ymir replay loaded the authenticated Japanese retail title-menu
