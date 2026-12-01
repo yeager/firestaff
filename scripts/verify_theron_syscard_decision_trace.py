@@ -10,13 +10,15 @@ from pathlib import Path
 
 CAP = 8192
 PCS = {
-    "e11b", "e11d", "e12c", "e130", "e14c", "e174", "e176",
-    "ec05", "ec69", "e900", "e9c5", "e209", "e20a",
+    "e11b", "e11d", "e12c", "e130", "e14c", "e166", "e168",
+    "e16b", "e16d", "e172", "e174", "e176", "e17c", "e1c0",
+    "e1c2", "e1c4", "e1e8", "e1ea", "e206", "ec05", "ec69",
+    "e900", "e9c5", "e209", "e20a",
 }
 HEADER = (
-    "source=mednafen-pce-fast-system-card-decision-v1 "
+    "source=mednafen-pce-fast-system-card-decision-v2 "
     "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
-    "logical_pcs=e11b,e11d,e12c,e130,e14c,e174,e176,ec05,ec69,e900,e9c5,e209,e20a"
+    "logical_pcs=e11b,e11d,e12c,e130,e14c,e166,e168,e16b,e16d,e172,e174,e176,e17c,e1c0,e1c2,e1c4,e1e8,e1ea,e206,ec05,ec69,e900,e9c5,e209,e20a"
 )
 FIELDS = (
     "index", "event_sequence", "logical_pc", "physical_pc", "bytes",
@@ -28,8 +30,12 @@ FIELDS = (
 # disassembly gives a complete instruction at the requested PC.
 SOURCE_BYTES = {
     "e11b": "442f", "e11d": "900d", "e12c": "a904",
-    "e130": "4c0040", "e14c": "ad6a22", "e174": "18",
-    "e176": "8d6922", "ec05": "9c7322", "ec69": "9008",
+    "e130": "4c0040", "e14c": "ad6a22", "e166": "d00e",
+    "e168": "cd6b22", "e16b": "b007", "e16d": "f8",
+    "e172": "80db", "e174": "18", "e176": "8d6922",
+    "e17c": "73f82074", "e1c0": "b2ec", "e1c2": "d2ee",
+    "e1c4": "d043", "e1e8": "b2ec", "e1ea": "d01d",
+    "e206": "20262b", "ec05": "9c7322", "ec69": "9008",
     "e900": "ada422", "e9c5": "ad9b22", "e209": "38", "e20a": "60",
 }
 

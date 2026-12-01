@@ -34,6 +34,28 @@ follow-up windows rather than increasing it again. Keep the controller-read
 and `$E11D` acceptance gates. See the
 [source-locked replay report](docs/source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
+## 2026-12-02 — trace the complete System Card return decision
+
+The authentic v4 trace proves the immediate service selector only: BIOS
+`$EA4D` reads `$1801=$04`, `$EA50` writes `$04` to `$2259`, and `$E162` reads
+`$2259=$04` before execution enters `$E176`. The decision sidecar did not
+record `$E166`, `$E168`, `$E16B`, the `$E174` clear-carry return, or runtime
+`$E209`; the callback-state trace does contain `$226A/$226B` accesses, but
+there is no instruction-level join through the return path. The source does
+not establish why the device returned `$04` for the RUN-only session.
+
+The bounded decision trace and verifier now include the source-locked
+`$E166/$E168/$E16B/$E16D/$E172` branch sequence and `$E176/$E17C` through
+the `$E1C0/$E1C2/$E1C4` and `$E1E8/$E1EA/$E206/$E209` service checks. Their
+focused regression tests passed three consecutive loops. This is tooling
+verification only; no new authentic capture has exercised schema v2. Next,
+rebuild the isolated PCE Fast module, retain the boot-exchange and callback
+state sidecars, and capture the decision trace through either `$E174` or the
+`$E209` return and the caller's `$E11D` carry branch. The current `$8192` row
+cap is retained; source-targeted rows must remain complete. See the
+[System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-01 — obtain an inspector-accepted JP in-dungeon state
 
 The r7 autosave remains on the opening landscape/story sequence and fails the

@@ -53,6 +53,20 @@ window. The run is diagnostic only and adds no gameplay evidence. Resolve the
 BIOS return and scripted-input consumption boundary before another long
 traced replay; see the [Theron TODO](../../TODO-theron.md#2026-12-01--obtain-an-inspector-accepted-jp-in-dungeon-state).
 
+**System Card route-decision trace update (2026-12-02):** the authentic v4
+I/O/RAM and decision sidecars show `$EA4D` reading `$1801=$04`, `$EA50`
+writing `$04` to `$2259`, and `$E162` reading `$2259=$04` before `$E176`.
+They do not record the `$E168/$E16B` comparison and carry decision, runtime
+`$E209`, or the reason the device returned `$04`. The callback-state trace
+already records `$226A/$226B` accesses. The decision trace and source-byte
+verifier now cover `$E166/$E168/$E16B/$E16D/$E172`, `$E174/$E176/$E17C`, and
+the service checks through `$E209`; their focused tests passed three loops.
+No authentic capture has exercised the new trace schema. Next capture should
+retain boot-exchange and callback-state receipts, then join the decision trace
+through the `$E174` or `$E209` return to `$E11D`. See the
+[System Card exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
+and [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision).
+
 The authenticated US Continue route now preserves Theron's original-BRAM-
 verified vitals, attributes and skill experience through the Track 02 stage
 roster rebuild. Its real-media stage-2 regression passed three TRV2 loops.

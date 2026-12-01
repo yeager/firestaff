@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — extend source-locked System Card decision tracing
+
+- Versioned the bounded System Card decision trace to v2 and added
+  instruction windows for the `$E166/$E168/$E16B` branch, its clear-carry
+  `$E174` return, and the `$E176` service path through `$E209`.
+- Extended the verifier with authentic System Card opcode bytes for every new
+  PC and regression cases that accept the branch/service rows while rejecting
+  malformed source mappings. The two focused instrumenter/verifier tests
+  passed three consecutive loops.
+- Existing callback-state receipts already record `$226A/$226B`; no unrelated
+  I/O/RAM hook was changed. The new schema has not yet been exercised in an
+  authentic capture, and the RUN-only `$1801=$04` response remains unexplained.
+
 ## 2026-12-01 — refresh current Theron documentation summaries
 
 - Updated the wiki landing page, parity-evidence guide, technical reference,
