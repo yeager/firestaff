@@ -15322,7 +15322,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             !M12_StartupMenu_DM2ResumeSupportedOnSelectedPlatform(
                 &menuState)) {
             fprintf(stderr,
-                    "firestaff: DM2 Macintosh Resume is unavailable until its complete original GAME_LOAD path is supported\n");
+                    "firestaff: DM2 Resume is unavailable on the selected platform; no compatible original save loader is implemented\n");
             runRc = 2;
             goto cleanup;
         }
