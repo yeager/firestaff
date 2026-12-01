@@ -12933,15 +12933,6 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_move_2fcf_0434.c"
         src/dm2/dm2_v1_move_2fcf_0434.c
         src/dm2/dm2_v1_dungeon_loader.c
         src/dm2/dm2_v1_asset_loader.c)
-    target_sources(test_dm2_v1_move_2fcf_0434 PRIVATE
-        $<TARGET_OBJECTS:dm2_v1_skproject_core_gc>)
-    if(MSVC)
-        target_link_options(test_dm2_v1_move_2fcf_0434 PRIVATE /OPT:REF)
-    elseif(APPLE)
-        target_link_options(test_dm2_v1_move_2fcf_0434 PRIVATE -Wl,-dead_strip)
-    else()
-        target_link_options(test_dm2_v1_move_2fcf_0434 PRIVATE -Wl,--gc-sections)
-    endif()
     if(NOT MSVC)
         target_compile_options(test_dm2_v1_move_2fcf_0434 PRIVATE -Wall -Wextra -O2)
     endif()
@@ -55225,18 +55216,8 @@ if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_map_d
         src/shared/dungeon_decompressor_ftl.c
         src/shared/asset_find_by_hash.c
         src/shared/fs_portable_compat.c)
-    target_sources(test_dm2_v1_map_decoration_real_data PRIVATE
-        $<TARGET_OBJECTS:dm2_v1_skproject_core_gc>)
     target_include_directories(test_dm2_v1_map_decoration_real_data PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    if(MSVC)
-        target_link_options(test_dm2_v1_map_decoration_real_data PRIVATE /OPT:REF)
-    elseif(APPLE)
-        target_link_options(test_dm2_v1_map_decoration_real_data PRIVATE -Wl,-dead_strip)
-    else()
-        target_link_options(test_dm2_v1_map_decoration_real_data PRIVATE
-            -Wl,--gc-sections)
-    endif()
     if(NOT MSVC)
         target_compile_options(test_dm2_v1_map_decoration_real_data PRIVATE
             -Wall -Wextra -Werror -O2)
@@ -65235,3 +65216,42 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_fmtowns_late_startup_rejec
         ENVIRONMENT "TMPDIR=${CMAKE_CURRENT_BINARY_DIR}/dm1-towns-late-rejection-scratch;FIRESTAFF_DM1_FMTOWNS_LOOSE_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/fmtowns_iso;FIRESTAFF_DM1_PC_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_ATARI_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_Atari-ST_EN_Version-12.zip;FIRESTAFF_DM1_AMIGA_V20_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_Amiga_EN_Version-20.zip;FIRESTAFF_DM1_AMIGA_V36_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_Amiga_36.zip"
         LABELS "dm1;fmtowns;real-media;menu;startup;skip-safe")
 endif()
+
+# Narrow DM2 model executables compile the dungeon loader directly rather
+# than linking a full game runtime. The loader's source-audit receipt now calls
+# into the SKProject map model, so provide that model to every such executable
+# while discarding unrelated model functions at link time. Never add this
+# analysis-only model to the shipped runtime libraries.
+get_property(_firestaff_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(_firestaff_target IN LISTS _firestaff_targets)
+    get_target_property(_firestaff_type "${_firestaff_target}" TYPE)
+    if(_firestaff_type STREQUAL "EXECUTABLE" AND
+       TARGET dm2_v1_skproject_core_gc)
+        get_target_property(_firestaff_sources "${_firestaff_target}" SOURCES)
+        set(_firestaff_has_dm2_loader FALSE)
+        set(_firestaff_has_skproject_core FALSE)
+        foreach(_firestaff_source IN LISTS _firestaff_sources)
+            if(_firestaff_source MATCHES "(^|/)dm2_v1_dungeon_loader\\.c$")
+                set(_firestaff_has_dm2_loader TRUE)
+            endif()
+            if(_firestaff_source MATCHES "(^|/)dm2_v1_skproject_core\\.c$" OR
+               _firestaff_source MATCHES
+                   "TARGET_OBJECTS:dm2_v1_skproject_core_gc")
+                set(_firestaff_has_skproject_core TRUE)
+            endif()
+        endforeach()
+        if(_firestaff_has_dm2_loader AND NOT _firestaff_has_skproject_core)
+            target_sources("${_firestaff_target}" PRIVATE
+                $<TARGET_OBJECTS:dm2_v1_skproject_core_gc>)
+            if(MSVC)
+                target_link_options("${_firestaff_target}" PRIVATE /OPT:REF)
+            elseif(APPLE)
+                target_link_options("${_firestaff_target}" PRIVATE
+                    -Wl,-dead_strip)
+            else()
+                target_link_options("${_firestaff_target}" PRIVATE
+                    -Wl,--gc-sections)
+            endif()
+        endif()
+    endif()
+endforeach()
