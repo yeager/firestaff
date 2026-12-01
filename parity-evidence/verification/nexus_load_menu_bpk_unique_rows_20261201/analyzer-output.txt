@@ -1,0 +1,118 @@
+capture_frame=659
+unique_menu_bpk_row_spans=103
+unique_menu_bpk_source_bytes=4179
+nonzero_menu_bpk_source_pixels=3228
+matched_sh2_blitter_pixels=3228/3228
+matched_vdp2_bus_pixels=3228/3228
+visible_nbg0_screenshot_pixels=43889
+screenshot_subpixels_matched=175556
+screenshot_sha256=77a4b83a39692c3c3e9789e411452bea82e20ed714f411cf587c0bec60e5de26
+MENU.BPK[55]_nonzero_source_pixels=929
+MENU.BPK[57]_nonzero_source_pixels=734
+MENU.BPK[58]_nonzero_source_pixels=1510
+MENU.BPK[72]_nonzero_source_pixels=55
+source_row=MENU.BPK[55]+0x3b destination=176,6 bytes=21 nonzero=15
+source_row=MENU.BPK[55]+0xbf destination=148,8 bytes=49 nonzero=37
+source_row=MENU.BPK[55]+0xf1 destination=118,9 bytes=79 nonzero=64
+source_row=MENU.BPK[55]+0x17e destination=179,10 bytes=18 nonzero=17
+source_row=MENU.BPK[55]+0x1af destination=148,11 bytes=49 nonzero=46
+source_row=MENU.BPK[55]+0x1e4 destination=121,12 bytes=76 nonzero=70
+source_row=MENU.BPK[55]+0x230 destination=117,13 bytes=80 nonzero=74
+source_row=MENU.BPK[55]+0x280 destination=117,14 bytes=80 nonzero=74
+source_row=MENU.BPK[55]+0x2e4 destination=137,15 bytes=60 nonzero=60
+source_row=MENU.BPK[55]+0x398 destination=157,17 bytes=40 nonzero=40
+source_row=MENU.BPK[55]+0x3d1 destination=134,18 bytes=63 nonzero=63
+source_row=MENU.BPK[55]+0x411 destination=118,19 bytes=79 nonzero=77
+source_row=MENU.BPK[55]+0x467 destination=124,20 bytes=73 nonzero=70
+source_row=MENU.BPK[55]+0x4b8 destination=125,21 bytes=72 nonzero=68
+source_row=MENU.BPK[55]+0x50d destination=130,22 bytes=70 nonzero=65
+source_row=MENU.BPK[55]+0x572 destination=151,23 bytes=49 nonzero=36
+source_row=MENU.BPK[55]+0x5ae destination=131,24 bytes=69 nonzero=53
+source_row=MENU.BPK[58]+0x154 destination=260,30 bytes=60 nonzero=36
+source_row=MENU.BPK[57]+0x19e destination=46,31 bytes=61 nonzero=48
+source_row=MENU.BPK[58]+0x1c2 destination=242,31 bytes=78 nonzero=54
+source_row=MENU.BPK[57]+0x21c destination=44,32 bytes=63 nonzero=50
+source_row=MENU.BPK[58]+0x24f destination=255,32 bytes=65 nonzero=41
+source_row=MENU.BPK[57]+0x292 destination=34,33 bytes=73 nonzero=60
+source_row=MENU.BPK[58]+0x2ad destination=221,33 bytes=99 nonzero=75
+source_row=MENU.BPK[57]+0x313 destination=35,34 bytes=72 nonzero=59
+source_row=MENU.BPK[58]+0x325 destination=213,34 bytes=107 nonzero=83
+source_row=MENU.BPK[57]+0x392 destination=34,35 bytes=73 nonzero=60
+source_row=MENU.BPK[58]+0x3a6 destination=214,35 bytes=90 nonzero=82
+source_row=MENU.BPK[57]+0x407 destination=23,36 bytes=84 nonzero=84
+source_row=MENU.BPK[58]+0x41b destination=203,36 bytes=101 nonzero=101
+source_row=MENU.BPK[57]+0x48b destination=27,37 bytes=80 nonzero=80
+source_row=MENU.BPK[58]+0x49d destination=205,37 bytes=99 nonzero=99
+source_row=MENU.BPK[57]+0x50f destination=31,38 bytes=76 nonzero=76
+source_row=MENU.BPK[58]+0x522 destination=210,38 bytes=94 nonzero=94
+source_row=MENU.BPK[57]+0x591 destination=33,39 bytes=74 nonzero=74
+source_row=MENU.BPK[58]+0x5a1 destination=209,39 bytes=95 nonzero=95
+source_row=MENU.BPK[57]+0x61d destination=45,40 bytes=62 nonzero=62
+source_row=MENU.BPK[58]+0x622 destination=210,40 bytes=94 nonzero=94
+source_row=MENU.BPK[57]+0x6a2 destination=50,41 bytes=57 nonzero=57
+source_row=MENU.BPK[58]+0x6a4 destination=212,41 bytes=92 nonzero=92
+source_row=MENU.BPK[58]+0x74c destination=252,42 bytes=52 nonzero=52
+source_row=MENU.BPK[57]+0x978 destination=136,46 bytes=8 nonzero=8
+source_row=MENU.BPK[58]+0x900 destination=176,46 bytes=128 nonzero=128
+source_row=MENU.BPK[57]+0x9f8 destination=136,47 bytes=8 nonzero=8
+source_row=MENU.BPK[58]+0x980 destination=176,47 bytes=128 nonzero=128
+source_row=MENU.BPK[57]+0xa78 destination=136,48 bytes=8 nonzero=8
+source_row=MENU.BPK[58]+0xa00 destination=176,48 bytes=128 nonzero=128
+source_row=MENU.BPK[72]+0x3e destination=143,49 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,50 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,51 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,52 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,53 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,54 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,55 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,56 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,57 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,58 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,59 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,60 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,61 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,62 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,63 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,64 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,65 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,66 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,67 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,68 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,69 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,70 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,71 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,72 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,73 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,74 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,75 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,76 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,77 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,78 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,79 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,80 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,81 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,82 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,83 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,84 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,85 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,86 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,87 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,88 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,89 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,90 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,91 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,92 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,93 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,94 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,95 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,96 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,97 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,98 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,99 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,100 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,101 bytes=13 nonzero=1
+source_row=MENU.BPK[72]+0x3e destination=143,102 bytes=13 nonzero=1
+source_row=MENU.BPK[58]+0x2500 destination=176,102 bytes=128 nonzero=128
+source_row=MENU.BPK[72]+0x3e destination=143,103 bytes=13 nonzero=1
+full_screen_composition=unbound
+semantic_admission=blocked

@@ -1095,3 +1095,14 @@ admitting a Load-panel renderer. See
 `docs/nexus/nexus_startup.md` and the external trace bundle's
 `nbg0-menu-source-trace.txt`, `nbg0-palette-screenshot-join.txt`, and Ghidra
 decompilation logs.
+
+2026-12-01: an additional authentic frame-659 scan finds 103 unique
+`MENU.BPK` row fragments outside the already joined panel base and 86-byte
+span. The 4,179 bytes include 3,228 nonzero pixels across surfaces 55, 57, 58,
+and 72. Every nonzero pixel matches the retained NBG0 bitmap, a frame-536
+retail SH-2 write through `0x060230e8`, and a VDP2 bus write; the same capture's
+CRAM contribution matches the Ymir screenshot for all 43,889 visible NBG0
+pixels. This is partial producer/source evidence. Remaining NBG0 pixels and
+the static palette upload still block complete composition and Load-panel
+renderer admission. The reproducible verifier is
+`scripts/analyze_nexus_load_nbg0_menu_rows.py`.
