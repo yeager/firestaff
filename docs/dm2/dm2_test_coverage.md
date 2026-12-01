@@ -16,7 +16,7 @@ when no corpus is configured, and use the mounted PC-DOS data when
 
 | Area | Evidence | Honest status |
 | --- | --- | --- |
-| Boot, title and menu | Original `TITLE` and `INTERFACE_GENERAL` GDAT records, source pointer rectangles and palette receipts | Real-data startup is covered. Full original keyboard-event translation remains open. |
+| Boot, title and menu | Original `TITLE` and `INTERFACE_GENERAL` GDAT records, source pointer rectangles and palette receipts | Real-data startup is covered. The original title menu is pointer-driven; the complete in-game menu/HUD event path remains open. |
 | GDAT | PC-DOS, Mac, Amiga, FM Towns and Mega-CD parser boundaries; raw image, palette, animation and command plans | Decoding and provenance are covered; every presentation family still needs a live runtime owner. |
 | Dungeon and G1 | Map header, first-map, record-base, tile links, scene/material, static object and local-palette gates | Real input is decoded and bounded. Complete live dungeon rendering and mechanics remain open. |
 | HUD and viewport | GDAT HUD-command receipts, portraits, item/creature local palettes, M11 material handoffs | The active path is source-owned and rejects generated overlays. It is not yet full original GUI/viewport parity. |
@@ -111,8 +111,12 @@ placeholders or synthetic state:
 
 - Original SKSAVE writing, exhaustive record-link restoration, possessions
   and live allocation parity beyond the verified DOS corpus are not complete.
-- The complete source menu/HUD event loop, including keyboard/controller
-  translation and live champion GUI state.
+- The complete in-game menu/HUD event loop, including keyboard/controller
+  translation and live champion GUI state. This is separate from the
+  title-menu loop: SKProject's [`DM2_SHOW_MENU_SCREEN`](https://github.com/gbsphenx/skproject/blob/834f117e2c10ba9b000cbf937da9ce1670889442/SKWINSPX/src/v5/startend.cpp#L306-L328)
+  calls [`event_1031_098e`](https://github.com/gbsphenx/skproject/blob/834f117e2c10ba9b000cbf937da9ce1670889442/SKWINSPX/src/v5/skeventq.cpp#L180-L184),
+  which drains queued keyboard input before processing the pointer event
+  queue. Title-menu actions are reached through the [source UI event codes](https://github.com/gbsphenx/skproject/blob/834f117e2c10ba9b000cbf937da9ce1670889442/SKWINSPX/src/v5/uiinput.cpp#L504-L516).
 - Full G1 dungeon/viewport composition, object chains, door state, lighting
   and outdoor environment selection in the M11 runtime.
 - HMP playback timing and a source-proven music backend for PC-DOS music.
