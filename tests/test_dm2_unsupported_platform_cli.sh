@@ -40,7 +40,15 @@ assert_rejected_before_scan() {
     esac
 }
 
-for game in dm1 csb dm2; do
+if [ "$priority_games_only" = 1 ]; then
+    tested_games='dm1 csb dm2'
+else
+    tested_games='dm1 csb dm2 nexus theron'
+fi
+
+# PC-98 is not currently a parsed launch platform. Every game must reject
+# these historical aliases before touching its data directory.
+for game in $tested_games; do
     for platform in pc98 pc-98 pc9821 pc-9821; do
         for route in direct menu; do
             menu_arg=
@@ -63,25 +71,9 @@ for game in dm1 csb dm2; do
         done
     done
 done
-for route in direct menu; do
-    menu_arg=
-    if [ "$route" = menu ]; then menu_arg=--menu; fi
-    if output=$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
-        --game dm2 --platform atari --data-dir "$archive" \
-        $menu_arg --debug --duration 0 2>&1); then
-        echo "FAIL: unsupported DM2 Atari ST platform was accepted ($route)" >&2
-        exit 1
-    fi
-    case "$output" in
-        *"firestaff: game 'dm2' has no launchable version for --platform Atari ST"*) ;;
-        *) printf '%s\n' "$output" >&2; exit 1 ;;
-    esac
-    assert_rejected_before_scan "$output" "dm2/atari/$route"
-done
-
-# Keep the shared game/platform compatibility guard covered for the other
-# priority titles as well: CSB had no DOS release, and DM1 has no Saturn
-# release. These fail before the media scan on both direct and menu routes.
+# Check every parsed platform against the launch catalogue. This table makes
+# the expected supported editions explicit and ensures all other pairs fail
+# before scanning, both for direct launches and game-menu launches.
 expect_unsupported_pair() {
     game=$1
     platform=$2
@@ -110,27 +102,30 @@ expect_unsupported_pair() {
     done
 }
 
-expect_unsupported_pair csb pc PC
-expect_unsupported_pair dm1 saturn Saturn
-expect_unsupported_pair dm1 mac Macintosh
-expect_unsupported_pair dm1 pce 'PC Engine'
-expect_unsupported_pair csb mac Macintosh
-expect_unsupported_pair csb pce 'PC Engine'
-expect_unsupported_pair csb saturn Saturn
-expect_unsupported_pair csb apple-iigs 'Apple IIGS'
-expect_unsupported_pair dm2 atari-st 'Atari ST'
-expect_unsupported_pair dm2 pce 'PC Engine'
-expect_unsupported_pair dm2 saturn Saturn
-expect_unsupported_pair dm2 apple-iigs 'Apple IIGS'
-# The same common CLI guard covers the two other game owners. Keep these
-# checks enabled by default; the priority-only switch lets the DM1/CSB/DM2
-# owners run their requested slice without executing Nexus/Theron cases.
+platforms='pc amiga atari-st fm-towns mac pce saturn apple-iigs'
+for game in $tested_games; do
+    for platform in $platforms; do
+        case "$game:$platform" in
+            dm1:pc|dm1:amiga|dm1:atari-st|dm1:fm-towns|dm1:apple-iigs|csb:amiga|csb:atari-st|csb:fm-towns|dm2:pc|dm2:amiga|dm2:fm-towns|dm2:mac|nexus:saturn|theron:pce)
+                continue
+                ;;
+        esac
+        case "$platform" in
+            pc) platform_label=PC ;;
+            amiga) platform_label=Amiga ;;
+            atari-st) platform_label='Atari ST' ;;
+            fm-towns) platform_label='FM Towns' ;;
+            mac) platform_label=Macintosh ;;
+            pce) platform_label='PC Engine' ;;
+            saturn) platform_label=Saturn ;;
+            apple-iigs) platform_label='Apple IIGS' ;;
+            *) echo "FAIL: test has no label for platform $platform" >&2; exit 2 ;;
+        esac
+        expect_unsupported_pair "$game" "$platform" "$platform_label"
+    done
+done
+
 if [ "$priority_games_only" != 1 ]; then
-    expect_unsupported_pair nexus pc PC
-    expect_unsupported_pair nexus amiga Amiga
-    expect_unsupported_pair theron pc PC
-    expect_unsupported_pair theron amiga Amiga
-    expect_unsupported_pair theron saturn Saturn
     echo 'PASS: unsupported platform pairs across all five games are rejected for direct and menu launches'
 else
     echo 'PASS: unsupported platform pairs for DM1/CSB/DM2 are rejected for direct and menu launches'
