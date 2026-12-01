@@ -627,6 +627,13 @@ states for these missing real-data joins. See the [Theron TODO](../../TODO-thero
 [native platform status](../PLATFORM_STATUS.md#therons-quest) for the current
 work order and detailed evidence.
 
+For replay-input captures, the default guest input-read trace window is
+8,388,608 rows, the wrapper's existing maximum. This keeps late scripted
+events from appearing in the host sidecar after the guest-read trace has
+capped; set `THERON_CAPTURE_INPUT_TRACE_LIMIT` explicitly to request a smaller
+bounded window. Hitting the limit still requires treating later guest reads as
+incomplete.
+
 ## 2026-10-31 — authentic US PCE mouse-input capture boundary
 
 The preserved US gameplay state (MD5 `f17f377df210b4a3ae904a13fb85a7f0`)

@@ -320,7 +320,11 @@ if [[ -n "$replay_input_script" || -n "$host_key" || -n "$host_key_sequence" ]];
     # waits through startup grace before its first event. Keep enough
     # post-event reads to prove controller polling rather than treating the
     # event log itself as proof of input delivery.
-    input_trace_limit_default=1048576
+    # Full cold-start replays can contain several million BIOS and game input
+    # reads before late scripted events. Use the wrapper's maximum bounded
+    # window by default so the event sidecar is not silently ahead of guest
+    # read evidence; callers can still request a smaller explicit limit.
+    input_trace_limit_default=8388608
 fi
 input_trace_limit=${THERON_CAPTURE_INPUT_TRACE_LIMIT:-$input_trace_limit_default}
 input_trace_start_frame=${THERON_CAPTURE_INPUT_TRACE_START_FRAME:-}

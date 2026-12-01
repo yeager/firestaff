@@ -1548,7 +1548,7 @@ if ! grep -Fq 'THERON_CAPTURE_INPUT_TRACE_LIMIT' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_INPUT_TRACE_START_FRAME="$input_trace_start_frame"' "$script" ||
    ! grep -Fq 'input_trace_start_frame=$((earliest_replay_frame - 120))' "$script" ||
    ! grep -Fq 'input_trace_limit_default=65536' "$script" ||
-   ! grep -Fq 'input_trace_limit_default=1048576' "$script" ||
+   ! grep -Fq 'input_trace_limit_default=8388608' "$script" ||
    ! grep -Fq '|| -n "$host_key" || -n "$host_key_sequence"' "$script" ||
    ! grep -Fq 'input_trace_limit < 65536 || input_trace_limit > 8388608' "$script" ||
    ! grep -Fq 'read_limit > 8388608' "$scripted_input_consumption_verifier" ||
