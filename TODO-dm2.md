@@ -1,3 +1,8 @@
+2026-12-02 title Resume policy: the M11 D9 route now rejects DOS SKSAVE slots
+for Amiga and FM Towns instead of routing those platform selections through
+the DOS importer. Complete native Amiga/FM Towns save owners and Resume flows
+remain open; Mac continues to use its separate native Open Game route.
+
 2026-11-03 SKProject helper regression update: the full
 `dm2_v1_skproject_core` CTest now passes after correcting source-alignment
 fixtures for map-click vector order, XACT82 callback preconditions, temporary

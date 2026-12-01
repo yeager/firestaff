@@ -46,11 +46,12 @@ This is separate from the DOS little-endian loader: a Mac-shaped header is not
 admitted to Resume until the remaining `DM2_GAME_LOAD` record and possession
 stream has a live source owner.
 
-M12 offers the current DOS `SKSave` Quick Resume path only when the selected
-DM2 architecture is PC. Amiga and FM Towns use distinct native save owners;
-their Resume paths remain closed until those complete importers are available.
-An AUTO selection follows the host's actual matched-platform priority before
-the Resume gate is evaluated.
+M12 Quick Resume and the title-screen numbered-slot Resume use the DOS
+`SKSave` importer only when the selected DM2 architecture is PC. Amiga and FM
+Towns use distinct native save owners; their Resume paths remain closed until
+those complete importers are available. Macintosh uses its separate native
+Open Game chooser. An AUTO selection follows the host's actual matched-platform
+priority before the launcher Resume gate is evaluated.
 
 No Mac save file is currently present in `.firestaff/data/dm2`, so this is
 format support and preservation evidence, not a claim that Mac Resume is

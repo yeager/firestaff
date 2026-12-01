@@ -1,3 +1,14 @@
+- 2026-12-02: Restricted the title-screen numbered SKSave picker to DOS PC
+  profiles. FM Towns and Amiga title Resume now ignore DOS saves, matching the
+  launcher policy and preventing a shared/configured DOS save root from being
+  loaded through another platform's owner. `dm2_v1_dos_m11_new_game_real_media`
+  passed with authentic DOS, FM Towns and Amiga archives: DOS slots 0 and 3
+  restored, and the same DOS save corpus was rejected by the FM Towns and
+  Amiga title Resume routes. `dm2_v1_startup_menu_action_contract`,
+  `dm2_v1_m11_startup_profile_gate`, and
+  `dm2_v1_startup_pointer_hit_contract` also passed. Native Amiga/FMTowns
+  Resume remains unimplemented; see `TODO-dm2.md`.
+
 - 2026-12-01: Rebuilt the macOS executable and revalidated the authentic DOS
   startup and Resume routes against the installed original DOS-English ZIP.
   `dm2_v1_dos_m11_new_game_real_media` passed the INTRO.MVE-to-SKULL handoff,
