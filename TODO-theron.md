@@ -29,12 +29,16 @@ zero-result path → `$2CD1 JMP ($2007)` → `$4000` under MPR2=`$80` in 45
 source-mapped rows; a same-run bootstrap trace confirms the target dispatch.
 The first four target bytes join to authentic CUE LBA 4669 through CD
 read/write receipts. The hardened return-follow verifier passed three loops.
-The target prefix is now source-matched to JP Track 02 through `$4041`, but
-the trace remains capped before the BIOS call at `$4046` and subsequent loader
-path. It did not reach `$E209` or `$E11D`. Next extend the target-follow trace
-through the post-loop BIOS/loader sequence and expose scripted frame 2,880 to a guest
-controller read. Retain both capture acceptance gates; neither the signature
-match nor `$4000` transfer proves game launch or gameplay. A separate v4
+The v3 target prefix was source-matched to JP Track 02 through `$4041`, but
+that trace stopped before the BIOS call at `$4046`. The later v6 capture passed
+`$4046` and matched 2,081 fetched instruction windows through `$40E3` to
+authentic JP Track 02 bytes and MPR2 mapping. It still did not reach `$E209` or
+`$E11D`, and the wrapper rejected it before checking scripted-input
+consumption. Continue with a narrow trace of the BIOS return/decision path and
+retain both acceptance gates; neither the signature nor a longer source-matched
+prefix proves game launch or gameplay. See the [v3 capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md)
+and the [v6 capture report](docs/source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+A separate v4
 bootstrap-follow sidecar observed
 `$2259=$04` selecting `$E176`, then `$E179 → $CC17 → $E17C → $E1A1 → $EC05`;
 it did not reach `$E1A4`, `$E1C0`, `$E209` or `$E11D` before returning to status
