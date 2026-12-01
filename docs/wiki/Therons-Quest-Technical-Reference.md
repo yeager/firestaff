@@ -1,5 +1,17 @@
 # Theron's Quest Technical Reference
 
+> **Status reviewed 2026-12-01:** native US Continue preserves the
+> original-BRAM-verified vitals, attributes and skill-experience fields across
+> the Track 02 stage roster rebuild; the authentic stage-2 regression passed
+> three TRV2 loops. Native class-level derivation and positive JP progress
+> restoration remain open. Static US/JP rank-evaluator candidates and an
+> opt-in bounded instruction/MPR trace are documented, but no authentic
+> gameplay capture has reached a rank window. The latest JP cold input replay
+> stops before `$E11D` and does not pass the guest-read acceptance gate. See
+> [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the
+> [rank candidate analysis](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
+> and the [JP replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
+
 > **Current renderer/audio boundary (2026-11-01):** the accepted latest PCE
 > Fast reference capture is a bounded JP state-only UP/control replay. A
 > rebuilt isolated instrumenter now includes the `$0E8B14` target-write

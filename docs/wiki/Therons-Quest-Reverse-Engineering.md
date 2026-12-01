@@ -211,38 +211,37 @@ derivative), 256x224 (NTSC) / 320x224 resolution, 512-color palette with
 
 ## 1. Module Registry
 
-Firestaff currently keeps Theron logic almost entirely in headers (bounded
-receipt structs + function prototypes); implementation lives in a single
-boot-profile source file plus `.c` files that pair with most headers under
-`src/theron/` and `src/tqr/`.
+Firestaff implements Theron across public interfaces, native runtime modules,
+real-media readers and isolated evidence tooling. At this review, the tree has
+175 Theron-named public headers and 184 Theron-named C source files. The
+implementation is distributed across `include/theron_*.h`, `src/theron/` and
+the boot-profile layer in `src/tqr/`; it is not concentrated in a single
+source file. Capture and emulator-instrumentation tools support research and
+verification only. Firestaff's production runtime remains native C/SDL and
+does not launch or depend on an emulator or System Card.
 
 ```
-src/tqr/tqr_v1_boot_profile.c   — the sole file directly under src/tqr/ (421 lines)
-include/theron_*.h              — 157 headers (bounded receipts, decoders, tables)
+include/theron_*.h              — 175 public headers at 2026-12-01
+src/theron/theron_*.c           — 184 native implementation files at 2026-12-01
+src/tqr/                        — boot-profile implementation
 ```
 
-### Header categories (157 total)
+Representative module families:
 
-| Category | Count (approx.) | Representative headers |
+| Category | Representative headers or responsibilities |
 |---|---|---|
-| **Boot / IPL / System Card handoff** | ~18 | `theron_v1_boot.h`, `theron_v1_stage2_runtime_handoff.h`, `theron_v1_stage3_irq2_dispatch.h`, `theron_v1_stage3_mode1_header.h`, `theron_v1_stage3_manifest_evidence.h`, `theron_v1_system_card_irq2_entry_gate.h`, `theron_v1_system_card_irq2_cd_state_gate.h`, `theron_v1_system_card_irq2_first_transfer.h`, `theron_v1_system_card_irq2_state_handoff.h`, `theron_v1_irq2_live_trace_gate.h`, `theron_v1_raw_loader_trace.h` |
-| **Track 02 core / variant identity** | ~6 | `theron_v1_track02.h`, `theron_v1_track02_boot_record_topology.h`, `theron_v1_track02_dynamic_cd_read_ownership.h`, `theron_v1_track02_raw_media_intake.h`, `theron_v1_track_media_availability.h`, `theron_v1_media_inventory.h` |
-| **Dungeon/level descriptors & loading** | ~12 | `theron_v1_track02_dungeon_descriptor.h`, `theron_v1_track02_dungeon_loader.h`, `theron_v1_track02_dungeon_map.h`, `theron_v1_track02_dungeon_text.h`, `theron_v1_track02_dungeon_lore.h`, `theron_v1_level_descriptor.h`, `theron_v1_track02_level_data_blocks.h`, `theron_v1_track02_level_labels.h`, `theron_v1_track02_level_object_descriptor_capture_intake.h`, `theron_v1_track02_level_object_trace_preparation.h`, `theron_v1_dungeon_handoff.h`, `theron_v1_dungeon_progression.h` |
-| **Thing/object tables** | ~10 | `theron_v1_track02_thing_data.h`, `theron_v1_track02_door.h`, `theron_v1_track02_ground_ref.h`, `theron_v1_track02_item_categories.h`, `theron_v1_track02_item_id_map.h`, `theron_v1_track02_item_names.h`, `theron_v1_track02_full_item_names.h`, `theron_v1_track02_item_properties.h`, `theron_v1_track02_dm1_item_names.h`, `theron_v1_track19_inventory.h`, `theron_v1_track19_item_names.h` |
-| **Creatures / combat / spells** | ~6 | `theron_v1_track02_creature_names.h`, `theron_v1_track02_creature_spawn.h`, `theron_v1_track02_combat_messages.h`, `theron_v1_combat.h`, `theron_v1_track02_spell_action_names.h`, `theron_v1_track02_spell_descriptors.h` |
-| **Champions / candidate data tables** | ~8 | `theron_v1_champions.h`, `theron_v1_track02_champion_roster.h`, `theron_v1_track02_champion_strings.h`, `theron_v1_track02_class_base_stats.h`, `theron_v1_track02_class_skill_params.h`, `theron_v1_track02_experience_table.h`, `theron_v1_mechanics.h` |
-| **Text / strings / fonts** | ~9 | `theron_v1_track02_text_alphabet.h`, `theron_v1_track02_text_decode.h`, `theron_v1_track02_text_strings.h`, `theron_v1_track02_hud_strings.h`, `theron_v1_track02_ui_strings.h`, `theron_v1_track02_save_strings.h`, `theron_v1_track02_font_glyphs.h`, `theron_v1_save_menu_font.h`, `theron_v1_chapter_marker.h` |
-| **Bitmap / palette / VRAM capture** | ~7 | `theron_v1_palette.h`, `theron_v1_palette_runtime_admission.h`, `theron_v1_track02_palette_route.h`, `theron_v1_bitmap_capture_runtime_admission.h`, `theron_v1_track02_descriptor_bitmap_palette_capture_intake.h`, `theron_v1_vram_trace_loader.h`, `theron_v1_track02_dungeon_handoff_capture_plan_admission.h` |
-| **Capture/trace pipeline** | ~35 | Source-media capture, trace validation and provenance headers. These are implementation evidence, not a user-facing execution requirement. |
-| **Startup / launch / media gating** | ~13 | `theron_v1_startup_flow.h`, `theron_v1_startup_media.h`, `theron_v1_startup_media_identity.h`, `theron_v1_startup_receipt.h`, `theron_v1_startup_runtime_entry.h`, `theron_v1_startup_save_resume.h`, `theron_v1_launch_decision.h`, `theron_v1_launch_media_gate.h`, `theron_v1_runtime_admission.h`, `theron_v1_profile_launch_status.h`, `theron_v1_profile_media_audio_status.h`, `theron_v1_profile_media_availability.h`, `theron_v1_profile_status_serialization.h`, `theron_v1_profile_status_transition.h` |
-| **Save (SRM) system** | ~9 | `theron_v1_save_load.h`, `theron_v1_srm_runtime.h`, `theron_v1_srm_classifier.h`, `theron_v1_srm_corpus_manifest.h`, `theron_v1_srm_launch_discovery.h`, `theron_v1_srm_opaque_admission.h`, `theron_v1_srm_opaque_runtime.h`, `theron_v1_srm_operator_attestation.h`, `theron_v1_srm_campaign_replay_receipt.h` |
-| **CD-DA / audio** | ~1 | `theron_v1_cd_audio_availability.h` |
-| **Shop / world / viewport** | ~5 | `theron_v1_shop.h`, `theron_v1_world.h`, `theron_v1_viewport.h`, `theron_v1_iso_end_receipt.h`, `theron_touch_click_zone_matrix_pc34_compat.h` |
-| **V2 presentation layer (modern rendering)** | ~13 | `theron_v22_inplace_draw_pc34.h`, `theron_v22_modern_assets_pc34.h`, `theron_v22_shape_cache_pc34.h`, `theron_v22_shapes.h`, `theron_v2_filter_config_pc34.h`, `theron_v2_hud_launch_mode_pc34.h`, `theron_v2_hud_overlay_pc34.h`, `theron_v2_hud_target_size_pc34.h`, `theron_v2_hud_widget_assets_pc34.h`, `theron_v2_phase_gate_pc34.h`, `theron_v2_presentation_mode_pc34.h`, `theron_v2_settings_pc34.h`, `theron_v2_smooth_movement.h`, `theron_v2_texture_upscale_pc34.h`, `theron_v2_touch_controller_affordance.h`, `theron_v2_touch_runtime.h` |
+| **Boot and platform input** | IPL/System Card handoff, native startup routes, keyboard/gamepad input and mouse-panel input |
+| **Authentic media and source readers** | Regional Track 02/19 identities, raw-sector and ISO projection readers, roster and text data |
+| **Dungeon runtime** | Level framing, dungeon maps, object tables, world state, movement and bounded transitions |
+| **Champions and saves** | Champion records, regional Backup RAM admission, between-dungeon Continue and skill-experience fields |
+| **Presentation and audio** | Native viewport/HUD contracts, screenshot admission, palette/VRAM evidence and CD-audio availability |
+| **Reverse engineering and capture** | HuC6280 disassembly, emulator instrumentation, trace parsing and source/runtime provenance gates; these are research tools, not runtime dependencies |
 
 The naming convention `theron_v1_*` marks source-locked/provenance-bound
-modules tied to real disc bytes; `theron_v22_*`/`theron_v2_*` mark the
-modern presentation layer (equivalent role to `dm1v2` for DM1).
+modules tied to real disc bytes and runtime contracts; `theron_v22_*` /
+`theron_v2_*` identify presentation and enhancement modules. Neither naming
+family by itself implies complete retail parity; use the current capture-
+readiness and platform-status summaries for verified scope.
 
 The Track 02 dungeon loader retains each authenticated little-endian text
 word in live world state alongside the transient load receipt. This is a

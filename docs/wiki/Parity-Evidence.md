@@ -124,6 +124,15 @@ the missing frame-2,880 read or establish a downstream consumer. This attempt
 adds no guest-input-consumption or gameplay evidence. See the
 [input replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
+The December 1 rank-capture work source-anchors US/JP static evaluator
+candidates and adds an opt-in bounded PCE Fast instruction/MPR trace for
+those entries. No authentic gameplay capture has reached a candidate window;
+native XP-to-rank derivation remains unimplemented. Two US cold retries stop
+before `$E11D`, and the scripted replay does not pass its Button I guest-read
+check. See the [candidate analysis](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
+[trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 ### Nexus
 
 Documents covering DGN geometry, MNS materials, Structure2/3, PRS3 topology,

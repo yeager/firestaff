@@ -1,5 +1,16 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-01 — refresh current Theron documentation summaries
+
+- Updated the wiki landing page, parity-evidence guide, technical reference,
+  documentation index, and reverse-engineering module registry to reflect the
+  December 1 authentic cold-capture boundary and current skill-rank research.
+- Linked the static rank-candidate analysis, bounded trace-tool contract, JP
+  replay report, and maintained capture-readiness page. The summaries
+  distinguish verified native BRAM progression from the unimplemented
+  XP-to-rank mapping and incomplete reference capture.
+- No parity or gameplay claim was advanced.
+
 ## 2026-12-01 — make the unauthenticated sound stub report failure
 
 - Changed `theron_v1_play_sound()` to return `-1` until an authentic

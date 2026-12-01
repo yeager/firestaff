@@ -1,6 +1,6 @@
 # Firestaff Wiki
 
-> **Status reviewed 2026-11-01.** Firestaff has five active game targets.
+> **Status reviewed 2026-12-01.** Firestaff has five active game targets.
 > Each game's verified routes and open parity boundaries are listed in the
 > [current platform status](../PLATFORM_STATUS.md). Theron's Quest runs in
 > Firestaff's native C/SDL runtime: authentic JP fresh start and US Continue
@@ -10,7 +10,10 @@
 > evidence, not Firestaff runtime support.
 > A source-bound comparison maps all four US Akutuba arrays into an authentic
 > standard-PCE save state's selected CD-RAM page, but does not identify the
-> active map.
+> active map. The latest authentic JP cold input replay still stops in the
+> System Card route before `$E11D`; its guest-read and rank-capture gates remain
+> open. US/JP static skill-rank candidates and their bounded trace tool are
+> documented, but no gameplay capture has reached a rank window.
 > See [Project status](https://github.com/yeager/firestaff/blob/main/docs/PROJECT_STATUS.md),
 > [preservation status](../PRESERVATION_STATUS_2026-08-11.md) and the
 > [documentation index](../DOCUMENTATION_INDEX.md) for the canonical matrix.
