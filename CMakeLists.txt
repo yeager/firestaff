@@ -12913,12 +12913,35 @@ endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_move_2fcf_0434.c"
         AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_move_2fcf_0434.c")
+    # The dungeon loader's source-audit receipt calls into the SKProject
+    # model. Keep the model in its own function sections so this focused
+    # executable retains only the map routines it exercises, rather than
+    # acquiring every unrelated model dependency.
+    add_library(dm2_v1_skproject_core_gc OBJECT
+        src/dm2/dm2_v1_skproject_core.c)
+    target_include_directories(dm2_v1_skproject_core_gc PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(MSVC)
+        target_compile_options(dm2_v1_skproject_core_gc PRIVATE /Gy)
+    else()
+        target_compile_options(dm2_v1_skproject_core_gc PRIVATE
+            -O2 -ffunction-sections -fdata-sections)
+    endif()
+
     add_executable(test_dm2_v1_move_2fcf_0434
         tests/test_dm2_v1_move_2fcf_0434.c
         src/dm2/dm2_v1_move_2fcf_0434.c
         src/dm2/dm2_v1_dungeon_loader.c
-        src/dm2/dm2_v1_asset_loader.c
-    )
+        src/dm2/dm2_v1_asset_loader.c)
+    target_sources(test_dm2_v1_move_2fcf_0434 PRIVATE
+        $<TARGET_OBJECTS:dm2_v1_skproject_core_gc>)
+    if(MSVC)
+        target_link_options(test_dm2_v1_move_2fcf_0434 PRIVATE /OPT:REF)
+    elseif(APPLE)
+        target_link_options(test_dm2_v1_move_2fcf_0434 PRIVATE -Wl,-dead_strip)
+    else()
+        target_link_options(test_dm2_v1_move_2fcf_0434 PRIVATE -Wl,--gc-sections)
+    endif()
     if(NOT MSVC)
         target_compile_options(test_dm2_v1_move_2fcf_0434 PRIVATE -Wall -Wextra -O2)
     endif()
@@ -55188,6 +55211,42 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_dungeon_input_owner_rea
     endif()
     add_test(NAME dm2_v1_dungeon_input_owner_real_data
              COMMAND test_dm2_v1_dungeon_input_owner_real_data)
+endif()
+
+# Authentic-data regression for SKProject's per-map wall-decoration tables and
+# the empty class-0 map summary. Set FIRESTAFF_DM2_DATA_DIR to an extracted
+# retail data root; absent media remains a skip-safe test, never a synthetic
+# substitute.
+if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_map_decoration_real_data.c")
+    add_executable(test_dm2_v1_map_decoration_real_data
+        tests/test_dm2_v1_map_decoration_real_data.c
+        src/dm2/dm2_v1_dungeon_loader.c
+        src/dm2/dm2_v1_asset_loader.c
+        src/shared/dungeon_decompressor_ftl.c
+        src/shared/asset_find_by_hash.c
+        src/shared/fs_portable_compat.c)
+    target_sources(test_dm2_v1_map_decoration_real_data PRIVATE
+        $<TARGET_OBJECTS:dm2_v1_skproject_core_gc>)
+    target_include_directories(test_dm2_v1_map_decoration_real_data PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(MSVC)
+        target_link_options(test_dm2_v1_map_decoration_real_data PRIVATE /OPT:REF)
+    elseif(APPLE)
+        target_link_options(test_dm2_v1_map_decoration_real_data PRIVATE -Wl,-dead_strip)
+    else()
+        target_link_options(test_dm2_v1_map_decoration_real_data PRIVATE
+            -Wl,--gc-sections)
+    endif()
+    if(NOT MSVC)
+        target_compile_options(test_dm2_v1_map_decoration_real_data PRIVATE
+            -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm2_v1_map_decoration_real_data
+        COMMAND test_dm2_v1_map_decoration_real_data)
+    set_tests_properties(dm2_v1_map_decoration_real_data PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2"
+        LABELS "tier2;dm2;dos;fmtowns;mac;magic-map;real-media;source-parity;skip-safe")
 endif()
 
 # Theron per-view zone inventory + hit-zone audit: consumes the live
