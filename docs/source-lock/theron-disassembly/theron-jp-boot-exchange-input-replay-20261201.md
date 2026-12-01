@@ -29,6 +29,15 @@ acceptance gates; the bounded trace verifiers reported the results below.
   writes); 15 of its 32 required addresses were observed.
 - The decision trace passed with 6,305 rows across six distinct PCs under the
   8,192-row limit.
+- The separate bounded bootstrap-follow sidecar records the source-locked
+  `$E166/$E168/$E16B` path. Its first `$E166` falls through to `$E168`; the
+  `$E16B` carry branch falls through to `$E16D` (rows 561–564, event sequence
+  11306–11309), then `$E172` returns to the loop. A later `$E166` takes
+  `$E176` (rows 1128–1129); the observed path continues `$E179 → $CC17 →
+  $E17C → $E1A1 → $EC05`. It does not reach `$E1A4`, `$E1C0`, `$E209`, or
+  `$E11D` before returning to status polling. The branch outcomes are supported
+  by consecutive next-PC observations; instruction-start P values are not
+  used to infer lazy N/Z flags.
 - The v5 bootstrap-follow verifier passed in bounded mode with
   `--allow-missing-launch`: 65,536 bootstrap rows and 128 `$4000` target
   rows. Both streams reached their configured caps. The branch-follow stream

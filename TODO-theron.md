@@ -11,7 +11,7 @@ comparison branches; capture both operands and establish their source
 ownership. Then trace the state needed for the service to return through
 `$E209`, reach BIOS `$E11D`, and expose scripted frame 2,880 to a guest
 controller read. Retain both capture acceptance gates and do not infer the
-compared data's meaning. A separate v4 decision trace observed
+compared data's meaning. A separate v4 bootstrap-follow sidecar observed
 `$2259=$04` selecting `$E176`, then `$E179 → $CC17 → $E17C → $E1A1 → $EC05`;
 it did not reach `$E1A4`, `$E1C0`, `$E209` or `$E11D` before returning to status
 polling. Join that downstream path to the comparison operands and exit state.
