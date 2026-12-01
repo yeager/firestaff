@@ -20,7 +20,15 @@
 - The source-bound verifier now checks that all 74 runtime comparisons take
   `$2B40`, avoid the mismatch return at `$2B3F`, and exit the loop at `$2B44`.
   Three consecutive loops passed against the captured trace and authentic raw
-  JP Track 02. Operand bytes and their meaning remain unverified.
+  JP Track 02. At that stage, the service-follow trace did not record operands;
+  the later v2 capture below resolves the compared byte sequence.
+- Added a v2 operand-capture hook and source verifier for `$3020+Y` versus
+  `$DFB6+Y`, including MPR1 zero-page pointer mapping. A fresh authentic JP
+  trace verified 74 equal byte pairs and a unique match to the 74-byte
+  `PC Engine CD-ROM SYSTEM` / Hudson-NEC identification string at raw Track 02
+  offset `0x81360`; the verifier passed three loops. The earlier wrong-MPR
+  attempt is invalid. The full run still lacks `$E11D` and a frame-2,880 guest
+  input read, so no launch or gameplay is established.
 
 ## 2026-12-01 — remove hot polls from the decision-trace budget
 

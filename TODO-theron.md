@@ -7,11 +7,14 @@ through `$EC05` to a unique JP Track 02 source window. Static disassembly
 shows a 74-byte comparison loop through `$3020` and `$DFB6`, followed by
 metadata branches and System Card calls. The observed `$E009` vector jumps to
 `$EC05`, but no `$E209` is fetched. The authentic trace now verifies 74 equal
-comparison branches; capture both operands and establish their source
-ownership. Then trace the state needed for the service to return through
+comparison branches. The v2 MPR1-aware hook verified 74 equal operand pairs
+that uniquely match the PC Engine CD-ROM identification string at authentic
+JP Track 02 offset `0x81360`; the earlier MPR0 attempt is invalid. Next trace
+the state needed for the service to return through
 `$E209`, reach BIOS `$E11D`, and expose scripted frame 2,880 to a guest
-controller read. Retain both capture acceptance gates and do not infer the
-compared data's meaning. A separate v4 bootstrap-follow sidecar observed
+controller read. Retain both capture acceptance gates; the signature match
+alone does not prove a successful service return. A separate v4
+bootstrap-follow sidecar observed
 `$2259=$04` selecting `$E176`, then `$E179 → $CC17 → $E17C → $E1A1 → $EC05`;
 it did not reach `$E1A4`, `$E1C0`, `$E209` or `$E11D` before returning to status
 polling. Join that downstream path to the comparison operands and exit state.

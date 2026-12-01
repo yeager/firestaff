@@ -53,8 +53,9 @@ At `$2B26`, `CLY` and `LDX #$4A` initialize a 74-byte comparison loop:
 decrement X, while the first mismatch returns at `$2B3F`. That is control-flow
 structure only. The runtime sidecar records all 74 loop iterations taking
 `BEQ $2B40`, no fetch at the mismatch `RTS $2B3F`, and loop exit at `$2B44`
-after X reaches zero. The pairs therefore compare equal in this run, but the
-trace does not identify the compared data's meaning or the right-hand bytes.
+after X reaches zero. The initial service-follow trace proved only equal branch outcomes; it did
+not record the runtime operands. The later operand capture below identifies
+the matched byte sequence.
 The following code branches on fields at `$300D-$3018`, calls System Card
 helpers, and eventually reaches the `$E009` vector. In the observed run
 `$E009` contains `JMP $EC05`, and the trace terminates at `$EC05` without
@@ -68,8 +69,30 @@ successful `$2B44` loop exit. It was copied with the authentic trace and raw
 BIN to the external-disk scratch workspace and passed three consecutive loops
 there, then passed three additional loops after the stronger comparison check.
 
-Next, capture both operands of each `$3020+Y`/`$DFB6+Y` comparison and their
-source ownership. Then determine what state or input causes the
-`$E009/$EC05` branch to return through `$E209`, and what additional state is
-required to reach BIOS `$E11D`. Resolve the missing frame-2,880 guest
-controller read while retaining the controller-read and handoff gates.
+## Operand capture — 2026-12-01
+
+A fresh authentic JP PCE Fast replay captured the comparison operands after
+correcting the zero-page mapping. The first attempt is invalid and must not be
+used as evidence: its hook read `$FA-$FD` through MPR0, while HuC6280 maps
+zero-page accesses through `HU_Page1` and MPR1. The corrected v2 hook reads
+through `HU_Page1` and records those physical pointer addresses.
+
+The v2 trace contains all 74 left/right byte pairs at `$2B3B`, with pointers
+`$3020` and `$DFB6`, valid MPR mappings, 74 equal comparison branches, the
+loop exit at `$2B44`, and terminal `$EC05`. Each byte pair is equal. The
+74-byte sequence uniquely matches authentic JP Track 02 raw BIN offset
+`0x81360` (media MD5 `b7afb338ad31be1025b53f9aff12d73a`):
+`PC Engine CD-ROM SYSTEM\0Copyright HUDSON SOFT / NEC Home Electronics,Ltd.\0`.
+The runtime left operand mapped from physical `$1F1020-$1F1069`; the right
+operand mapped from `$03FFB6-$03FFFF`. This establishes a successful
+System Card identification-string comparison in this run; it does not
+establish game launch or gameplay.
+
+The operand verifier passed three consecutive loops against the captured
+trace and hash-identified raw media. The trace remains private on TRV2 at
+`/home/trv2/.codex-scratch/firestaff-theron-compare-operands-r2-20261201/capture/compare-operands.trace`
+(SHA-256
+`4d8655668e04b3da1191283c882cec8e25a1f11675509536dffe0d37cb544f5b`). The
+full capture wrapper still rejected the run: it observed neither the BIOS
+`$E11D` carry-branch handoff nor a controller-port read exposing the scripted
+frame-2,880 input before the next event. Keep both gates in place.
