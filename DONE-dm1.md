@@ -1,3 +1,12 @@
+- 2026-12-01: Extended authentic Amiga 2.0 German and French direct CLI
+  regressions with fresh source C200 mouse input at F0441, dungeon runtime,
+  and Return to Menu exit. Each test extracts and hash-checks its original ADF
+  from the installed DMWeb software archive; the test-only ZIP preserves those
+  exact ADF bytes. Both full original-media CLI/M12 suites passed, including
+  the German Hall handoff and French no-game picker route. Along with Amiga
+  2.0 English, all three language editions now cover the direct C200 route.
+  SDL dummy input does not establish physical mouse behavior or visual parity.
+
 - 2026-12-01: Extended the authentic DM1 Amiga 2.0 English CLI test to send
   fresh source mouse C200 at F0441, enter the dungeon, then confirm Return to
   Menu with Back. The direct process exits without reopening the launcher or

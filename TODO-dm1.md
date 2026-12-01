@@ -102,11 +102,11 @@ and 2026-11-01 entries below. The old startup checklist is superseded; these
 tests do not establish complete IIGS campaign, audio-device, or visual parity.
 
 2026-12-01 source-mouse direct CLI follow-up: authentic Atari ST English v1.2,
-German v1.2 and French v1.3, plus Amiga 2.0 English, now exercise fresh C200
-mouse input at F0441, dungeon entry and direct-mode Return to Menu exit. SDL
-dummy injection does not verify physical mouse delivery. Other Amiga/Atari
-editions remain covered by their existing bounded CLI/M12 tests rather than
-this exact interactive route.
+German v1.2 and French v1.3, plus Amiga 2.0 English, German and French, now
+exercise fresh C200 mouse input at F0441, dungeon entry and direct-mode Return
+to Menu exit. SDL dummy injection does not verify physical mouse delivery.
+Other Amiga/Atari editions remain covered by their existing bounded CLI/M12
+tests rather than this exact interactive route.
 
 2026-11-01 ReDMCSB `TEXT.C:F0040/F0041` glyph printing: the callable ledger
 now maps bounded source-font M11 name/damage/UI rendering and trailing-space
