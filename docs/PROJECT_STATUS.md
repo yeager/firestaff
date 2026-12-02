@@ -63,10 +63,7 @@ projection, and the 64 reads per loop fall within the source Map 3 range. Bank
 see the [MPR3 report](source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md)
 and [`$AE66` report](source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md).
 
-**Latest JP System Card reference capture (2026-12-02, callback run 1):** the
-scoped decision, branch-successor, exchange-operand, return-follow, bootstrap,
-status, callback-state, and I/O/RAM checks passed individually after a stale
-TRV2 verifier copy was corrected; the full wrapper was not rerun. A subsequent
+**Latest JP System Card reference capture (2026-12-02, callback run 1):** scoped decision, branch-successor, return-follow, bootstrap, status, callback-state, and I/O/RAM checks passed individually after a stale TRV2 verifier copy was corrected; the full wrapper was not rerun. Exclude the operand verifier's 74 historical `$E1E8` scan rows because `B2 EC` is `LDA ($EC)`, without Y indexing. Only 1,237 `$E1C2` compare joins retain scoped evidence. The corrected v2 observer/verifier use the pointer address; CI and an authentic v2 recapture remain pending. A subsequent
 source check matched 2,081 target-follow fetch rows in `$4000-$40E3` to
 authentic JP Track 02 bytes. All 11 scripted inputs ended at System Card
 polls. `$E209`/`$E11D`, CD IRQ, and a game-owned poll were absent, so the
