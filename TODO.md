@@ -1,5 +1,13 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-02 current-main priority-game picker retest at `cae5a315`: the
+authentic-media `m12_main_menu_priority_games_selection_real_media` CTest
+passed in 295.85 seconds. Its DM1/CSB/DM2-only selector route exercised the
+no-game M12 picker, isolated original-media selection and supported platform
+choices; the test's source-hash receipts confirmed that original game archives
+remained unchanged. This headless test establishes only its scripted menu and
+handoff routes, not native input/display or complete platform parity.
+
 2026-12-02 current-main startup/return recheck at `6e0e60f7`: the authentic
 `return_to_menu_rescans_dm1_csb_dm2_real_media` CTest passed in 1,570.25 s
 across the installed DM1, CSB and DM2 media routes. The separate
