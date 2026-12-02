@@ -1843,10 +1843,10 @@ static int m11_dm2_resume_from_save_path(M11_GameViewState *state,
     if (!state || !launch || !save_path || !save_path[0]) {
         return 0;
     }
-    /* Original DOS/Amiga/FM Towns/Mac SKSave files must enter through the
-     * source GAME_LOAD owner.  This path restores the save-owned map/record
-     * graph, binds the current DUNGEON.DAT layout and performs the source
-     * RESET_CAII -> FILL_ORPHAN_CAII order before publication. */
+    /* A supported original SKSave must enter through the source GAME_LOAD
+     * owner. This path restores the save-owned map/record graph, binds the
+     * current DUNGEON.DAT layout and performs the source RESET_CAII ->
+     * FILL_ORPHAN_CAII order before publication. */
     if (dm2_v1_boot_prepare_sksave_resume_path(launch, save_path)) {
         if (!dm2_v1_boot_commit_sksave_resume_session(launch->profile)) {
             return 0;
@@ -42679,9 +42679,10 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
         /* SKProject SKWINSPX/src/v5/sksvgame.cpp::DM2_GAME_LOAD (1429-1465)
-         * opens numbered SKSAVE<n>.DAT files. This parser is the DOS owner;
-         * FM Towns and Amiga retain distinct native save owners, so do not
-         * feed them a DOS save just because the slot corpus is populated. */
+         * opens numbered SKSAVE<n>.DAT files. This parser is the DOS owner.
+         * Amiga and FM Towns binaries share the slot-name strings, but their
+         * serialized format and native load callers are still unproven; do
+         * not feed them a DOS save merely because a slot corpus is populated. */
         if (!m11_dm2_profile_uses_pc_sksave(profile)) {
             return M11_GAME_INPUT_IGNORED;
         }
