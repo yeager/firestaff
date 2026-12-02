@@ -1,3 +1,17 @@
+- 2026-12-02: Built the current `main` source for Apple Silicon and passed
+  `dm1_v1_pc34_native_cli_boot` against the installed authentic PC 3.4 media.
+  Direct CLI, `--game` default selection, clean-config AUTO menu, source-owned
+  I34E title/selector/Entrance handoff, missing optional SWSH fallback, and
+  issue #13's mixed-root dungeon pairing all reached the expected runtime.
+  The regression also passed selector key/mouse Resume, Enter, Credits and
+  Quit routes, HoC C040 presentation and click handling, and pointer/action
+  debug receipts. The title test recorded 53 original ANIM/TITLE frames over
+  2,886 ms; the selector door used 32 source-sized steps at 70 Hz over
+  520 ms, followed by a 317 ms audio drain. `--debug-full-redraw` reported
+  measured full-redraw FPS, CPU/frame-time data, and explicit GPU availability.
+  This verifies the tested PC34 startup and input routes on the current source;
+  SDL dummy presentation is not native-display or full visual-parity evidence.
+
 - 2026-12-02: Added `dm1_v1_fmtowns_incomplete_root_fallback_real_media` for
   the native launcher cross-root case. The test removes `TMENU.EXP` from an
   isolated copy of the authentic first root and keeps a second complete copy
