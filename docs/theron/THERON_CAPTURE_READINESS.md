@@ -19,6 +19,16 @@ click targets, or actions, and do not establish cold-load provenance,
 gameplay, rendering, or native parity. See the [pointer/input follow-up
 report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
 
+**Latest `$D220` pointer recapture (2026-12-02):** three one-second
+state-only PCE Fast loops retained 1,342, 1,769, and 1,342 register rows at
+`$D220`, without a pointer-sidecar truncation marker. The runs stopped during
+neutral input before any nonzero mouse delta or button sample; all reported
+zero watched pointer-RAM writes, zero CD data-port reads, zero authenticated
+CD-to-RAM receipts, and `transition=missing`. They verify that the expanded
+reference trace window records the branch destination from the generated
+state, but do not bind its code to a loaded Track 02 occurrence or establish
+mouse movement, gameplay, or parity. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-d220-pointer-capture-20261202.md).
+
 **Pointer trace tooling update (2026-12-02):** the optional Mednafen
 instrumenter now covers `$D220-$D25F` and permits a bounded 100,000-row
 pointer sidecar. Three local instrumenter checks passed, and the PCE Fast

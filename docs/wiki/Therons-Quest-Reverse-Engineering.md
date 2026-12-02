@@ -25,6 +25,13 @@ verified runtime capture has exercised that expanded window; this is tooling
 evidence only. See the [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
+**Latest `$D220` state-only pointer recapture (2026-12-02):** three bounded
+loops retained 1,342, 1,769, and 1,342 register rows at `$D220` without a
+sidecar truncation marker. They ended during neutral input, before the scripted
+mouse deltas or button sample, and recorded no watched pointer-RAM writes.
+Their generated state has no cold CD/RAM provenance and `transition=missing`;
+this is an instrumentation observation only. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-d220-pointer-capture-20261202.md).
+
 **Latest authentic JP operand recapture (v2, 2026-12-02):** the corrected pointer observer passed three source/branch verifier loops for 1,237 comparisons and 74 scan reads. The full package remains rejected after only 8 of 11 inputs and no game handoff. See the [capture report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
 **Latest JP state-only consumer-context replay (r22, 2026-12-02):** three loops verified bounded instruction windows at `$5999`, `$599D`, and `$C208` against authenticated JP Track 02, and both scripted events were read at `$44C1`. The emulator-generated save remains rejected by Firestaff's inspector; the broader trace hit its cap. No cold-loader source join, active-map/pose semantics, VDC-I/O, paired frame, gameplay, or native parity is established. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).

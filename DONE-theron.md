@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — exercise the expanded pointer window in bounded state-only loops
+
+- Ran three one-second PCE Fast state-only captures with authentic JP Rev. 1
+  Track 02 projection and the verified System Card. Each wrapper accepted the
+  state autoload and retained the `$D220` window without a pointer-sidecar
+  truncation marker: 1,342, 1,769, and 1,342 register rows.
+- The runs stopped during neutral mouse samples before any nonzero delta or
+  button sample. They recorded zero watched pointer-RAM writes, no CD data-port
+  reads, no authenticated CD-to-RAM receipts, and `transition=missing`.
+- This closes the bounded instrumentation exercise only. The generated state
+  is not cold-load evidence; mouse movement, pointer semantics, gameplay,
+  rendering, and native parity remain open. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-state-only-d220-pointer-capture-20261202.md).
+
 ## 2026-12-02 — extend the bounded state-only pointer trace window
 
 - The optional Mednafen pointer instrumenter now traces the observed

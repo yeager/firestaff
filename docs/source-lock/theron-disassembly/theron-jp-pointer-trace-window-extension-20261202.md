@@ -29,7 +29,9 @@ installed binary contains the 100,000-row truncation marker, and the patched
 source contains the `$D220-$D25F` range. The build directory is
 `/home/trv2/.codex-scratch/theron-pointer-window-build-20261202a`.
 
-No new authentic runtime capture has exercised the expanded window. Next,
-repeat bounded controlled-input captures and retain results only with the
-required media, source-byte, and instruction-context provenance. No native
-gameplay or parity claim follows from this tooling change.
+The subsequent [state-only `$D220` capture](theron-jp-state-only-d220-pointer-capture-20261202.md)
+exercises the expanded window in three bounded loops. It does not provide a
+cold source-bound runtime capture: all loops use an emulator-generated state,
+stop during neutral mouse input, and lack a CD/RAM handoff. Continue with
+controlled movement and instruction/source joins. No native gameplay or
+parity claim follows from this tooling change.

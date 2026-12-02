@@ -137,9 +137,15 @@
 
 > **Pointer trace tooling update (2026-12-02):** optional Mednafen tracing now
 > covers `$D220-$D25F` and allows at most 100,000 pointer rows. Local focused
-> checks and an isolated TRV2 PCE Fast build passed; no retained, verified
-> runtime capture has exercised the expanded window. This does not establish
+> checks and an isolated TRV2 PCE Fast build passed; later state-only captures
+> exercise `$D220`, but no cold, source-bound capture exists. This does not establish
 > pointer or click semantics. See the [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
+
+> **Latest `$D220` state-only pointer recapture (2026-12-02):** three bounded
+> loops retained 1,342, 1,769, and 1,342 `$D220` register rows without a
+> sidecar truncation marker. They ended during neutral input before any mouse
+> delta or button sample, with zero watched pointer-RAM writes and no cold
+> CD/RAM provenance. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-d220-pointer-capture-20261202.md).
 
 > **Skill-rank capture update (2026-12-01):** a three-loop static alias audit disassembled candidate-relative JP `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies. JP projections vary by copy, as do the US projections; these offsets do not bind live MPR/source pages or establish helper semantics. No authentic gameplay capture has reached a rank window. Two US cold retries stopped in the System Card route before `$E11D` and game-owned polling; the scripted replay failed its Button I guest-read check. See the [rank candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 > **Status reviewed 2026-12-02.** Firestaff runs Theron's Quest in native

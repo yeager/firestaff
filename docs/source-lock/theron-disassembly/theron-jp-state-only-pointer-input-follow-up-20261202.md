@@ -55,6 +55,15 @@ instrumentation target, not an interpretation of the branch or its data. The
 observed state at `$D1BE-$D1E0` has `A=00`, `X=01`, and `Y=00`; no field
 semantics are assigned.
 
+## Follow-up — bounded `$D220` state-only capture
+
+Three later one-second loops retained `$D220` register observations without
+the pointer-sidecar cap marker. They all stopped during the initial neutral
+mouse samples before scripted movement or button input, and provide no cold
+source provenance or watched pointer-RAM writes. See the [follow-up capture
+report](theron-jp-state-only-d220-pointer-capture-20261202.md). This covers the
+instrumentation boundary only and leaves mouse/game semantics unresolved.
+
 ## Limits and next step
 
 The state remains rejected by the Firestaff save inspector. No cold CD/RAM
