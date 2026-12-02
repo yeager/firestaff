@@ -5,7 +5,7 @@
  * files from Mac 68k and Amiga platforms.
  *
  * Amiga EN: ~/.firestaff/data/dm2-extras/amiga-en-extracted/GRAPHICS.DAT (3,493,879 bytes)
- * Mac EN:   ~/.firestaff/data/dm2-extras/mac-en-v1/Dungeon Master II/DMFiles/Graphics.dat (8,157,169 bytes)
+ * Mac EN:   ~/.firestaff/data/dm2/mac-en/Dungeon Master II/DMFiles/Graphics.dat (8,157,169 bytes)
  */
 
 #include "dm2_v1_asset_loader.h"
@@ -36,7 +36,7 @@ static uint8_t *read_file(const char *path, size_t *out_size) {
     return data;
 }
 
-static void test_be_gdat(const char *path, const char *platform) {
+static int test_be_gdat(const char *path, const char *platform) {
     uint8_t *data;
     size_t data_size;
     DM2_V1_AssetLoader loader;
@@ -45,7 +45,7 @@ static void test_be_gdat(const char *path, const char *platform) {
     data = read_file(path, &data_size);
     if (!data) {
         printf("  SKIP: cannot read %s GRAPHICS.DAT at %s\n", platform, path);
-        return;
+        return -1;
     }
 
     printf("  %s GRAPHICS.DAT: %zu bytes\n", platform, data_size);
@@ -55,10 +55,10 @@ static void test_be_gdat(const char *path, const char *platform) {
 
     result = dm2_v1_asset_loader_init(&loader, data, data_size);
     if (result != 0) {
-        printf("  SKIP: %s GRAPHICS.DAT init failed (result=%d) — format not yet supported\n",
+        printf("  FAIL: %s GRAPHICS.DAT init failed (result=%d)\n",
                platform, result);
         free(data);
-        return;
+        return 0;
     }
 
     printf("  PASS: %s GDAT loaded, version=%u, big_endian=%d\n",
@@ -101,9 +101,10 @@ static void test_be_gdat(const char *path, const char *platform) {
     dm2_v1_asset_loader_free(&loader);
     free(data);
     printf("  PASS: %s BE GDAT loader complete\n", platform);
+    return 1;
 }
 
-static void test_pc_still_works(const char *path) {
+static int test_pc_still_works(const char *path) {
     uint8_t *data;
     size_t data_size;
     DM2_V1_AssetLoader loader;
@@ -111,7 +112,7 @@ static void test_pc_still_works(const char *path) {
     data = read_file(path, &data_size);
     if (!data) {
         printf("  SKIP: cannot read PC GRAPHICS.DAT at %s\n", path);
-        return;
+        return -1;
     }
 
     assert(dm2_v1_asset_loader_init(&loader, data, data_size) == 0);
@@ -122,40 +123,63 @@ static void test_pc_still_works(const char *path) {
 
     dm2_v1_asset_loader_free(&loader);
     free(data);
+    return 1;
 }
 
 int main(void) {
     const char *home;
     char amiga_path[512], mac_path[512], pc_path[512];
+    int available_data = 0;
+    int failed = 0;
 
     printf("DM2 big-endian GDAT asset loader tests:\n");
 
     home = getenv("HOME");
     if (!home) {
         printf("  SKIP: HOME not set\n");
-        return 0;
+        return 77;
     }
 
     snprintf(amiga_path, sizeof(amiga_path),
              "%s/.firestaff/data/dm2-extras/amiga-en-extracted/GRAPHICS.DAT", home);
-    test_be_gdat(amiga_path, "Amiga");
+    {
+        int result = test_be_gdat(amiga_path, "Amiga EN");
+        if (result > 0) available_data++;
+        else if (result == 0) failed = 1;
+    }
 
     snprintf(mac_path, sizeof(mac_path),
-             "%s/.firestaff/data/dm2-extras/mac-en-v1/Dungeon Master II/DMFiles/Graphics.dat",
+             "%s/.firestaff/data/dm2/mac-en/Dungeon Master II/DMFiles/Graphics.dat",
              home);
-    test_be_gdat(mac_path, "Mac");
+    {
+        int result = test_be_gdat(mac_path, "Mac EN");
+        if (result > 0) available_data++;
+        else if (result == 0) failed = 1;
+    }
 
     {
         char megacd_path[512];
         snprintf(megacd_path, sizeof(megacd_path),
                  "%s/.firestaff/data/dm2-extras/mega-cd-jp-extracted/GRAPHICS.DAT", home);
-        test_be_gdat(megacd_path, "Mega CD");
+        int result = test_be_gdat(megacd_path, "Mega CD");
+        if (result > 0) available_data++;
+        else if (result == 0) failed = 1;
     }
 
     snprintf(pc_path, sizeof(pc_path),
-             "%s/.firestaff/data/dm2/GRAPHICS.DAT", home);
-    test_pc_still_works(pc_path);
+             "%s/.firestaff/data/dm2/dos_extract/data/graphics.dat", home);
+    {
+        int result = test_pc_still_works(pc_path);
+        if (result > 0) available_data++;
+        else if (result == 0) failed = 1;
+    }
 
-    printf("\nAll BE GDAT tests passed.\n");
+    if (failed) return 1;
+    if (available_data == 0) {
+        printf("SKIP: no authentic DM2 graphics data is installed\n");
+        return 77;
+    }
+
+    printf("\nPASS: all available authentic BE and DOS GDAT checks passed.\n");
     return 0;
 }

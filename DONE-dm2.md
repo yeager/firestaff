@@ -1,3 +1,14 @@
+- 2026-12-02: Corrected DM2 original-media test paths and edition claims.
+  The available Mac EN files are read from `.firestaff/data/dm2/mac-en`; the
+  French-labelled SIT is not counted as a separate platform because it matches
+  the English data. DOS English, Mac English, and FM Towns Japanese authentic
+  `DUNGEON.DAT` inputs declare 44 maps, and tests now compare parser output with
+  that source header instead of asserting an incorrect 28. The real-media
+  dungeon, GDAT, and Macintosh music-map checks pass. Missing optional Amiga
+  loose files and Mega CD extracted media report CTest skips rather than false
+  passes. This records loader-test coverage only; it does not prove complete
+  cross-platform gameplay or Macintosh French support.
+
 - 2026-12-02: Restricted the title-screen numbered SKSave picker to DOS PC
   profiles. FM Towns and Amiga title Resume now ignore DOS saves, matching the
   launcher policy and preventing a shared/configured DOS save root from being

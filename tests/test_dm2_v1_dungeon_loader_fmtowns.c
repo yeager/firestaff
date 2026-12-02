@@ -40,7 +40,7 @@ static uint8_t *read_file(const char *path, size_t *out_size) {
     return data;
 }
 
-static void test_fmtowns_load(const char *path) {
+static int test_fmtowns_load(const char *path) {
     uint8_t *data;
     size_t data_size;
     DM2_V1_DungeonData dungeon;
@@ -49,7 +49,7 @@ static void test_fmtowns_load(const char *path) {
     data = read_file(path, &data_size);
     if (!data) {
         printf("  SKIP: cannot read FM Towns DUNGEON.DAT at %s\n", path);
-        return;
+        return 0;
     }
 
     printf("  FM Towns DUNGEON.DAT: %zu bytes\n", data_size);
@@ -60,6 +60,10 @@ static void test_fmtowns_load(const char *path) {
 
     result = dm2_v1_dungeon_load(&dungeon, data, (int)data_size);
     assert(result == 0);
+    assert(dungeon.level_count == data[4]);
+    assert(dungeon.level_count == 44);
+    printf("  PASS: %d maps match the source nMaps header\n",
+           dungeon.level_count);
     printf("  PASS: FM Towns DUNGEON.DAT loaded successfully\n");
     {
         int mirrors = 0;
@@ -383,9 +387,10 @@ static void test_fmtowns_load(const char *path) {
 
     printf("  PASS: FM Towns dungeon loader\n");
     free(data);
+    return 1;
 }
 
-static void test_pc_still_works(const char *path) {
+static int test_pc_still_works(const char *path) {
     uint8_t *data;
     size_t data_size;
     DM2_V1_DungeonData dungeon;
@@ -394,7 +399,7 @@ static void test_pc_still_works(const char *path) {
     data = read_file(path, &data_size);
     if (!data) {
         printf("  SKIP: cannot read PC DUNGEON.DAT at %s\n", path);
-        return;
+        return 0;
     }
 
     /* Magic should be 0x3147 = 'G1' */
@@ -402,31 +407,40 @@ static void test_pc_still_works(const char *path) {
 
     result = dm2_v1_dungeon_load(&dungeon, data, (int)data_size);
     assert(result == 0);
-    assert(dungeon.level_count == 28);
-    printf("  PASS: PC DUNGEON.DAT still loads\n");
+    assert(dungeon.level_count == data[4]);
+    assert(dungeon.level_count == 44);
+    printf("  PASS: PC DUNGEON.DAT still loads (%d maps)\n",
+           dungeon.level_count);
 
     free(data);
+    return 1;
 }
 
 int main(void) {
     const char *home;
     char fm_path[512], pc_path[512];
+    int available_data = 0;
 
     printf("DM2 FM Towns dungeon loader tests:\n");
 
     home = getenv("HOME");
     if (!home) {
         printf("  SKIP: HOME not set\n");
-        return 0;
+        return 77;
     }
 
     snprintf(fm_path, sizeof(fm_path),
              "%s/.firestaff/data/dm2/fmtowns_iso/DATA/DUNGEON.DAT", home);
-    test_fmtowns_load(fm_path);
+    available_data += test_fmtowns_load(fm_path);
 
     snprintf(pc_path, sizeof(pc_path),
-             "%s/.firestaff/data/dm2/DUNGEON.DAT", home);
-    test_pc_still_works(pc_path);
+             "%s/.firestaff/data/dm2/dos_extract/data/dungeon.dat", home);
+    available_data += test_pc_still_works(pc_path);
+
+    if (available_data == 0) {
+        printf("SKIP: no authentic FM Towns or DOS DUNGEON.DAT is installed\n");
+        return 77;
+    }
 
     printf("\nAll FM Towns dungeon loader tests passed.\n");
     return 0;

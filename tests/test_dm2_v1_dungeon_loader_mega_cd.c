@@ -48,7 +48,7 @@ int main(void) {
     home = getenv("HOME");
     if (!home) {
         printf("  SKIP: HOME not set\n");
-        return 0;
+        return 77;
     }
 
     snprintf(path, sizeof(path),
@@ -57,7 +57,7 @@ int main(void) {
     data = read_file(path, &data_size);
     if (!data) {
         printf("  SKIP: cannot read Mega CD DUNGEON.DAT at %s\n", path);
-        return 0;
+        return 77;
     }
 
     printf("  Mega CD DUNGEON.DAT: %zu bytes\n", data_size);
@@ -71,9 +71,10 @@ int main(void) {
     assert(result == 0);
     printf("  PASS: dungeon loaded\n");
 
-    /* 28 maps, same as PC/Mac/Amiga */
-    assert(dungeon.level_count == 28);
-    printf("  PASS: 28 maps\n");
+    /* The edition-specific File_header::nMaps field is at byte 4. */
+    assert(dungeon.level_count == data[4]);
+    printf("  PASS: %d maps match the source nMaps header\n",
+           dungeon.level_count);
 
     /* Byte squares */
     assert(dungeon.square_bytes == 1);

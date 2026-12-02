@@ -22,12 +22,11 @@ typedef struct {
 } PlatformDef;
 
 static const PlatformDef g_platforms[] = {
-    {"PC EN",      "dm2-extras/dos-en/data/GRAPHICS.DAT",          0},
+    {"PC EN",      "dm2/dos_extract/data/graphics.dat",             0},
     {"PC FR",      "dm2-extras/pc-fr/DATA/GRAPHICS.DAT",           0},
     {"PC DE",      "dm2-extras/pc-de/DATA/GRAPHICS.DAT",           0},
-    {"Mac EN",     "dm2-extras/mac-en-v1/Dungeon Master II/DMFiles/Graphics.dat", 1},
-    {"Mac FR",     "dm2-extras/mac-fr/Dungeon Master II/DMFiles/Graphics.dat", 1},
-    {"FM Towns",   "dm2-extras/fm-towns-ja/extracted/GRAPHICS.DAT",0},
+    {"Mac EN",     "dm2/mac-en/Dungeon Master II/DMFiles/Graphics.dat", 1},
+    {"FM Towns",   "dm2/fmtowns_iso/DATA/GRAPHICS.DAT",             0},
     {"Amiga EN",   "dm2-extras/amiga-en-extracted/GRAPHICS.DAT",   1},
     {"Mega CD",    "dm2-extras/mega-cd-jp-extracted/GRAPHICS.DAT", 1},
 };
@@ -90,6 +89,7 @@ int main(void) {
     const char *home;
     char path[1024];
     int loaded_count = 0;
+    int failed = 0;
 
     uint16_t totals[PLATFORM_COUNT];
     uint16_t cat_counts[PLATFORM_COUNT][MAX_CATEGORY + 1];
@@ -99,7 +99,7 @@ int main(void) {
     printf("DM2 cross-platform GDAT comparison:\n\n");
 
     home = getenv("HOME");
-    if (!home) { printf("SKIP: HOME not set\n"); return 0; }
+    if (!home) { printf("SKIP: HOME not set\n"); return 77; }
 
     memset(totals, 0, sizeof(totals));
     memset(cat_counts, 0, sizeof(cat_counts));
@@ -124,6 +124,7 @@ int main(void) {
         if (rc != 0) {
             printf("  FAIL: %-10s — init returned %d\n",
                    g_platforms[p].label, rc);
+            failed = 1;
             free(data);
             continue;
         }
@@ -143,9 +144,10 @@ int main(void) {
         free(data);
     }
 
+    if (failed) return 1;
     if (loaded_count < 2) {
         printf("\nNeed at least 2 platforms to compare. SKIP.\n");
-        return 0;
+        return 77;
     }
 
     /* Print comparison matrix */
