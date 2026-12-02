@@ -2,6 +2,9 @@
 #include "menu_startup_m12.h"
 #include "config_m12.h"
 #include "fs_portable_compat.h"
+#include "m11_game_view.h"
+#include "csb_v1_boot.h"
+#include "dm2_v1_boot.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +28,94 @@ static int SDLCALL complete_on_worker(void* data)
     Completion* completion = (Completion*)data;
     M12_StartupMenu_CompleteDataDirDialog(completion->token, completion->path);
     return 0;
+}
+
+static void verify_reopened_game_launch(M12_StartupMenuState* menu,
+                                        const char* gameId,
+                                        int gameSlot,
+                                        const char* selectedVersionId)
+{
+    const M12_AssetVersionStatus* version = NULL;
+    const M12_MenuEntry* entry = NULL;
+    M12_LaunchIntent intent;
+    M11_GameViewState* view = NULL;
+    M11_GameSourceKind expectedSource;
+    int entryIndex = -1;
+    int architecture;
+    size_t versionIndex;
+
+    if (!menu || !gameId || !selectedVersionId || !selectedVersionId[0]) {
+        CHECK(0, "reopened game has an authenticated edition for M11 launch");
+        return;
+    }
+    versionIndex = (size_t)menu->gameOptions[gameSlot].versionIndex;
+    version = M12_AssetStatus_GetVersion(&menu->assetStatus, gameId,
+                                         versionIndex);
+    architecture = M12_AssetStatus_GetVersionArchitecture(gameId,
+                                                            versionIndex);
+    for (int i = 0; i < M12_StartupMenu_GetEntryCount(); ++i) {
+        entry = M12_StartupMenu_GetEntry(menu, i);
+        if (entry && entry->kind == M12_MENU_ENTRY_GAME && entry->gameId &&
+            strcmp(entry->gameId, gameId) == 0) {
+            entryIndex = i;
+            break;
+        }
+    }
+    CHECK(version && version->matched && version->versionId &&
+          strcmp(version->versionId, selectedVersionId) == 0 &&
+          architecture >= 0,
+          "reopened edition remains authenticated before M11 launch");
+    CHECK(entryIndex >= 0, "reopened selected game has an M12 game entry");
+    if (!version || !version->matched || entryIndex < 0 || architecture < 0)
+        return;
+
+    menu->selectedIndex = entryIndex;
+    menu->activatedIndex = entryIndex;
+    menu->launchRequested = 1;
+    menu->settings.graphicsIndex = M12_PRESENTATION_V1_ORIGINAL;
+    menu->gameOptions[gameSlot].presentationModeIndex =
+        M12_PRESENTATION_V1_ORIGINAL;
+    menu->gameOptions[gameSlot].architectureIndex = architecture;
+    intent = M12_StartupMenu_GetLaunchIntent(menu);
+    CHECK(intent.valid && intent.gameId && intent.versionId &&
+          strcmp(intent.gameId, gameId) == 0 &&
+          strcmp(intent.versionId, selectedVersionId) == 0 &&
+          intent.options.architectureIndex == architecture,
+          "reopened authenticated edition produces its selected M12 launch intent");
+    if (!intent.valid) return;
+
+    view = (M11_GameViewState*)SDL_calloc(1, sizeof(*view));
+    CHECK(view != NULL, "allocate M11 view for selected folder launch");
+    if (!view) return;
+    M11_GameView_Init(view);
+    CHECK(M11_GameView_OpenSelectedMenuEntry(view, menu) == 1,
+          "selected original-media folder launches through M12-to-M11 handoff");
+    expectedSource = strcmp(gameId, "dm1") == 0
+        ? M11_GAME_SOURCE_BUILTIN_CATALOG
+        : strcmp(gameId, "csb") == 0
+            ? M11_GAME_SOURCE_CSB_BOOT
+            : M11_GAME_SOURCE_DM2_BOOT;
+    CHECK(view->active && view->startedFromLauncher &&
+          view->sourceKind == expectedSource && view->sourceId[0] &&
+          strcmp(view->sourceId, gameId) == 0,
+          "selected folder reaches the matching game's M11 runtime adapter");
+    CHECK(version->matchedMd5[0] && view->bootAssetMd5[0] &&
+          strcmp(view->bootAssetMd5, version->matchedMd5) == 0,
+          "M11 runtime owns the exact authenticated edition selected after folder scan");
+    if (strcmp(gameId, "csb") == 0) {
+        const CSB_V1_BootProfile* profile =
+            (const CSB_V1_BootProfile*)view->csbBootProfile;
+        CHECK(profile && profile->variant_id != CSB_V1_VARIANT_UNKNOWN,
+              "selected CSB folder binds its authenticated native edition profile");
+    } else if (strcmp(gameId, "dm2") == 0) {
+        const DM2_V1_BootProfile* profile =
+            (const DM2_V1_BootProfile*)view->dm2BootProfile;
+        CHECK(profile && profile->platform >= 0 &&
+              profile->platform < DM2_PLATFORM_COUNT,
+              "selected DM2 folder binds its authenticated native platform profile");
+    }
+    M11_GameView_Shutdown(view);
+    SDL_free(view);
 }
 
 int main(int argc, char** argv)
@@ -184,6 +275,9 @@ int main(int argc, char** argv)
     (void)M12_Config_Load(&config, NULL);
     CHECK(strcmp(config.dataDir, expected) == 0,
           "game startup does not replace persisted media with default root");
+    if (!failures) {
+        verify_reopened_game_launch(menu, gameId, gameSlot, selectedVersionId);
+    }
 cleanup:
     if (menu) { M12_StartupMenu_Destroy(menu); SDL_free(menu); }
     if (created) {

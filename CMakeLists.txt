@@ -57123,7 +57123,8 @@ if(BUILD_TESTING)
     set_tests_properties(m12_menu_data_root_policy PROPERTIES LABELS "menu;data-root")
 
     add_executable(test_m12_data_dir_dialog_real tests/test_m12_data_dir_dialog_real.c)
-    target_link_libraries(test_m12_data_dir_dialog_real PRIVATE firestaff_m12 SDL3::SDL3)
+    target_link_libraries(test_m12_data_dir_dialog_real PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10 SDL3::SDL3)
     if(NOT MSVC)
         target_compile_options(test_m12_data_dir_dialog_real PRIVATE -Wall -Wextra -O2)
     endif()
