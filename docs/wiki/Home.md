@@ -5,11 +5,13 @@
 > [current platform status](../PLATFORM_STATUS.md). Theron's Quest runs in
 > Firestaff's native C/SDL runtime: authentic JP fresh start and US Continue
 > routes reach loaded dungeons, while full gameplay and visual parity remain
-> open. The latest authentic JP operand replay is run 2: it passed the
-> source-joined `$E1C2`/`$E1E8` operand checks, but the complete cold capture
-> was rejected because game handoff and CD IRQ evidence were absent and only
-> 10 of 11 inputs were emitted. Run 7 remains the latest accepted
-> handoff-oriented trace; it also stopped before a game-owned poll or handoff.
+> open. The latest authentic JP callback/operand replay is callback-branch run
+> 1: its source-joined decision, branch, operand, return-follow, and related
+> System Card checks passed, including three observed callback successors.
+> All 11 inputs ended at System Card polls, with no `$E209`/`$E11D` or
+> game-owned poll, so the complete capture does not establish a handoff. Run 7
+> remains the prior handoff-oriented trace; it also stopped before a
+> game-owned poll or handoff.
 > These are BIOS reference results only. Emulator traces are reference
 > evidence, not Firestaff runtime support.
 > A source-bound comparison maps all four US Akutuba arrays into an authentic
@@ -24,14 +26,30 @@
 
 **Theron reference update (2026-12-02):** the standard cold-capture wrapper now exposes the bounded `$E206 → $EC05` System Card return-follow trace as an opt-in route. Its retained authentic v2 sidecar was reverified in three TRV2 loops and joins 45 source-mapped rows through `$EC05 → $2CCA → $2CD1 → $4000` to a same-run bootstrap receipt. It still lacks `$E209`, BIOS `$E11D` and complete guest controller-read evidence. This updates capture tooling only; the handoff and gameplay remain unverified. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [Theron TODO](../../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace), and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
+**Theron callback branch capture (2026-12-02):** the extended source-joined
+branch sidecar passed with 1,314 rows and observed `$E166 → $E168`,
+`$E16B → $E16D`, and `$E166 → $E176`. The scoped decision (2,625), branch
+(1,314), exchange-operand (1,311), return-follow (45), bootstrap, status,
+callback-state, and I/O/RAM validators pass. All 11 scripted inputs reached
+System Card polls; zero reached a non-System-Card poll. The first wrapper
+attempt stopped on a stale copied decision verifier, which has since been
+corrected; the full wrapper has not been rerun. `$E209`/`$E11D` and a
+game-owned poll remain unobserved, so the handoff/gameplay gate is still open.
+See the [trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 > The optional `$E1C2`/`$E1E8` exchange-operand trace and verifier are implemented. Run 1 exposed a missing `$E1E8` Y index and was rejected; corrected run 2 passed its operand/source/branch joins, while the full cold capture remained rejected without game handoff. Run 7 is the latest accepted handoff-oriented trace. See the [run 1 rejection report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md), [trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#optional-exchange-operand-observer), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 >
 > The v3 decision trace completed uncapped at 3,893 rows; the v6 capture's
 > separate decision sidecar had 3,955 rows. The return-follow capture joined
 > `$EC05 → $2CCA → $2CD1 → $4000`, but `$E209`, `$E11D`, and the frame-2,880
 > guest input read remain absent. Lazy N/Z flags mean P does not establish
-> BNE outcomes at `$E1C4/$E1EA`; the opt-in successor sidecar is implemented,
-> but still needs an authentic capture. The cold handoff
+> BNE outcomes at `$E1C4/$E1EA`; the earlier v1 successor sidecar captured its
+> original branch scope, and the callback extension later observed 1,314
+> source-joined branches. The scoped validators now pass after correcting a
+> stale copied decision verifier; the full wrapper has not been rerun. All 11
+> scripted inputs reached System Card polls, with zero non-System-Card polls.
+> The cold handoff
 > and gameplay remain unverified. See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md),
 > [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
 > and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).

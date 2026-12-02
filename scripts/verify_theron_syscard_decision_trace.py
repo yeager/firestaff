@@ -15,27 +15,29 @@ PCS = {
     "e1c2", "e1c4", "e1e8", "e1ea", "e206", "ec05", "ec69",
     "e900", "e9c5", "e209", "e20a",
 }
-BRANCH_SUCCESSOR_PCS = {"e11d", "e1c4", "e1ea"}
-EXCHANGE_OPERAND_PCS = {"e11d", "e1c2", "e1c4", "e1e8", "e1ea"}
+BRANCH_SUCCESSOR_PCS = {"e11d", "e166", "e16b", "e1c4", "e1ea"}
+EXCHANGE_OPERAND_PCS = {
+    "e11d", "e166", "e16b", "e1c2", "e1c4", "e1e8", "e1ea"
+}
 HEADER = (
     "source=mednafen-pce-fast-system-card-decision-v2 "
     "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
     "logical_pcs=e11b,e11d,e12c,e130,e14c,e166,e168,e16b,e16d,e172,e174,e176,e17c,e1c0,e1c2,e1c4,e1e8,e1ea,e206,ec05,ec69,e900,e9c5,e209,e20a"
 )
 BRANCH_SUCCESSOR_HEADER = (
-    "source=mednafen-pce-fast-system-card-decision-v3 "
+    "source=mednafen-pce-fast-system-card-decision-v5 "
     "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
-    "logical_pcs=e11d,e1c4,e1ea"
+    "logical_pcs=e11d,e166,e16b,e1c4,e1ea"
 )
 EXCHANGE_OPERAND_HEADER = (
-    "source=mednafen-pce-fast-system-card-decision-v4 "
+    "source=mednafen-pce-fast-system-card-decision-v6 "
     "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
-    "logical_pcs=e11d,e1c2,e1c4,e1e8,e1ea"
+    "logical_pcs=e11d,e166,e16b,e1c2,e1c4,e1e8,e1ea"
 )
 EXCHANGE_OPERAND_BASE_HEADER = (
-    "source=mednafen-pce-fast-system-card-decision-v3 "
+    "source=mednafen-pce-fast-system-card-decision-v5 "
     "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
-    "logical_pcs=e11d,e1c4,e1ea"
+    "logical_pcs=e11d,e166,e16b,e1c4,e1ea"
 )
 FIELDS = (
     "index", "event_sequence", "logical_pc", "physical_pc", "bytes",

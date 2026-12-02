@@ -1,5 +1,25 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — extend source-joined callback branch tracing
+
+- Extended the bounded branch-successor sidecar with authentic BIOS branches
+  `$E166` BNE and `$E16B` BCS. Updated the branch-successor decision scope,
+  versioned schemas, and successor verifier to require source-decision joins.
+- The initial focused instrumenter, decision, and branch-verifier tests passed
+  three consecutive loops. The authentic capture exposed a missing callback-PC
+  allowlist entry in the exchange decision verifier; after correcting it, the
+  captured sidecars passed their scoped validators. The focused tests were not
+  rerun after that allowlist correction. Authentic JP capture
+  `6ea21ffeb70c472ab108ea1a3a8e23e2`
+  recorded 1,314 joined branch rows, including `$E166 → $E168`, `$E16B →
+  $E16D`, and `$E166 → $E176`. Operand, return-follow, bootstrap, status,
+  callback-state, and I/O/RAM validators also passed. The first wrapper check
+  stopped at a stale TRV2 copy of the decision verifier; the corrected verifier
+  then passed manually, but the wrapper was not rerun. The full capture remains
+  unaccepted because `$E209`/`$E11D` and a game-owned poll were absent; all 11
+  inputs were read by System Card polls. This reference trace does not interpret
+  callback bytes or prove handoff or gameplay. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md).
+
 ## 2026-12-02 — verify bounded System Card exchange-operand tracing
 
 - Added opt-in PCE Fast instrumentation for the BIOS `$E1C2` compare and
@@ -10909,6 +10929,26 @@ improvement only: it does not implement an inventory screen or establish
 T900/original inventory semantics. No synthetic media was used.
 
 # Firestaff DONE — Theron's Quest
+
+## 2026-12-02 — extend source-joined callback branch tracing
+
+- Extended the bounded branch-successor sidecar with authentic BIOS branches
+  `$E166` BNE and `$E16B` BCS. Updated the branch-successor decision scope,
+  versioned schemas, and successor verifier to require source-decision joins.
+- The initial focused instrumenter, decision, and branch-verifier tests passed
+  three consecutive loops. The authentic capture exposed a missing callback-PC
+  allowlist entry in the exchange decision verifier; after correcting it, the
+  captured sidecars passed their scoped validators. The focused tests were not
+  rerun after that allowlist correction. Authentic JP capture
+  `6ea21ffeb70c472ab108ea1a3a8e23e2`
+  recorded 1,314 joined branch rows, including `$E166 → $E168`, `$E16B →
+  $E16D`, and `$E166 → $E176`. Operand, return-follow, bootstrap, status,
+  callback-state, and I/O/RAM validators also passed. The first wrapper check
+  stopped at a stale TRV2 copy of the decision verifier; the corrected verifier
+  then passed manually, but the wrapper was not rerun. The full capture remains
+  unaccepted because `$E209`/`$E11D` and a game-owned poll were absent; all 11
+  inputs were read by System Card polls. This reference trace does not interpret
+  callback bytes or prove handoff or gameplay. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md).
 
 ## 2026-11-01 — source-trace the JP `$D515` alternate-branch boundary
 

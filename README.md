@@ -31,6 +31,15 @@ Saturn title compositor gate and is not a playable route. These SDL dummy and
 CLI checks do not verify native display, audio, or physical input, and do not
 establish complete game parity.
 
+Theron's latest JP reference capture (2026-12-02) passed the scoped
+source-joined callback decision, branch, operand, return-follow, and related
+System Card checks, including the observed `$E166 → $E168`, `$E16B → $E16D`,
+and `$E166 → $E176` branch destinations. Its 11 scheduled inputs ended at
+System Card polls; `$E209`/`$E11D` and a game-owned poll were absent, so the
+capture does not establish a game handoff or gameplay. See the [capture
+report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md)
+and [readiness record](docs/theron/THERON_CAPTURE_READINESS.md).
+
 Firestaff detects real media and exposes paths only after their handoff gates
 pass. Edition ownership is checked per route. Extracted Nexus JP/EN/FR owners
 now use regional identity hashes, and supplemental discs must match the owner;

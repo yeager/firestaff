@@ -49,8 +49,8 @@ def main() -> None:
         changed = source.read_text()
         assert changed.count('getenv("FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE")') == 1
         assert "FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE_SCOPE" in changed
-        assert "system-card-decision-v3" in changed
-        assert "pc == 0xE11D || pc == 0xE1C4 || pc == 0xE1EA" in changed
+        assert "system-card-decision-v5" in changed
+        assert "pc == 0xE11D || pc == 0xE166 || pc == 0xE16B || pc == 0xE1C4 || pc == 0xE1EA" in changed
         assert changed.index("decision_truncated cap=8192") < changed.index(MARKER)
         assert all(
             f"pc == 0x{pc:04X}" in changed

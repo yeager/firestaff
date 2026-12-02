@@ -2134,7 +2134,7 @@ if ! grep -Fq 'code_fetch_scope=targeted-consumer-boundaries' "$system_card_disp
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE_SCOPE="$pce_fast_syscard_decision_scope"' "$script" ||
    ! grep -Fq 'BRANCH_SUCCESSOR_HEADER' "$repo/scripts/verify_theron_syscard_decision_trace.py" ||
-   ! grep -Fq 'logical_pcs=e11d,e1c4,e1ea' "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" ||
+   ! grep -Fq 'logical_pcs=e11d,e166,e16b,e1c4,e1ea' "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_TRACE' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_PC_FILTER' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_RETURN_TRACE="$system_card_return_follow_trace"' "$script" ||

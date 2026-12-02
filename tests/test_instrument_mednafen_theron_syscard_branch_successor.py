@@ -16,6 +16,7 @@ REPO = Path(__file__).resolve().parents[1]
 INSTRUMENTER = REPO / "scripts/instrument_mednafen_theron_syscard_branch_successor.py"
 ANCHOR = "#define BMT_PREHONK(pork) HuCPU.in_block_move = IBM_##pork;\n"
 OPS = """case 0x90: JR(!(HU_P&C_FLAG)); break;
+case 0xB0: JR(HU_P&C_FLAG); break;
 #ifdef HUC6280_LAZY_FLAGS
 case 0xD0: JR((HU_ZNFlags & 0xFF)); break;
 #else
@@ -41,7 +42,8 @@ def main() -> None:
         source_text = source.read_text(encoding="utf-8")
         ops_text = ops.read_text(encoding="utf-8")
         assert source_text.count("FIRESTAFF_THERON_SYSTEM_CARD_BRANCH_SUCCESSOR_TRACE") == 1
-        assert ops_text.count("TheronTraceSystemCardBranchSuccessor(branch_pc") == 3
+        assert ops_text.count("TheronTraceSystemCardBranchSuccessor(branch_pc") == 4
+        assert "targets=e11d,e166,e16b,e1c4,e1ea" in source_text
         assert "TheronSystemCardBranchSuccessorTraceRows >= 8192" in source_text
 
         compiler = shlex.split(os.environ.get("CXX", "c++"))

@@ -1,5 +1,26 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — capture the System Card callback return branches
+
+Extended the source-checked branch trace through `$E166` BNE and `$E16B` BCS
+in the `$E14C` callback. Initial focused tooling tests passed three loops,
+and the isolated PCE Fast build completed on TRV2. The authentic capture then
+exposed a missing callback-PC allowlist entry in the exchange decision
+verifier; after correction, the captured sidecars passed their scoped
+validators, but the focused tests were not rerun. Authentic JP cold capture
+`6ea21ffeb70c472ab108ea1a3a8e23e2` recorded 1,314 branch rows joined to
+source-checked decisions, including `$E166 → $E168`, `$E16B → $E16D`, and
+`$E166 → $E176`. Operand, return-follow, bootstrap, status, callback-state,
+and I/O/RAM verifiers also passed. The first wrapper validation used a stale
+TRV2 copy of the decision verifier and stopped; after copying the corrected
+verifier, the scoped checks passed, but the wrapper was not rerun. The full
+capture remains unaccepted: the return-follow trace has no `$E209` or `$E11D`,
+all 11 scripted events ended at System Card polls, and no non-System-Card poll
+or game handoff was observed. Continue source-bound tracing of the command and
+input path while retaining those handoff gates. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md),
+[trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#callback-boundary-branch-extension),
+and [System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
 ## 2026-12-02 — capture operands for the JP System Card response branches
 
 Run 2's authentic operand trace passed its source-decision and actual-branch
@@ -177,14 +198,17 @@ and `$E11D` acceptance gates. See the
 The v6 run passed the decision sidecar at 3,955 rows, clearing the cap seen
 in the earlier attempt. The remaining work is the missing `$E209`/`$E11D`
 source path and complete guest-input consumption, not a decision-trace quota
-increase or hot-poll allowlist change. The recorded P field cannot resolve the BNE outcomes at `$E1C4/$E1EA` under
-lazy N/Z flags. A bounded PCE Fast branch-successor instrumenter and verifier
-now record the actual PC after the `$E1C4`/`$E1EA` BNE handlers (`$E209` or
-`$E1C6`; `$E209` or `$E1EC`) and the `$E11D` BCC handler (`$E12C` or `$E11F`).
-The verifier joins every row to a preceding source-checked decision row. This
-is implemented tooling only; no authentic capture has exercised it yet. Preserve
-the `$E209`/`$E11D` handoff and complete controller-read consumption gates. See
-the [branch-successor trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
+increase or hot-poll allowlist change. The recorded P field cannot resolve the
+BNE outcomes at `$E1C4/$E1EA` under lazy N/Z flags. The bounded branch-successor
+tool records actual PCs for those branches and `$E11D`; callback-branch run 1
+also exercised the v2 `$E166`/`$E16B` extension. Its 1,314 rows joined
+source-checked decision rows and included `$E166 → $E168`, `$E16B → $E16D`,
+and `$E166 → $E176`. The first wrapper check stopped at a stale TRV2 verifier
+copy; the corrected verifier and scoped capture validators passed individually,
+though the full wrapper was not rerun. The package still lacks `$E209`/`$E11D`
+and game-owned polling. Preserve those handoff and input gates. See the [run 1
+capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md)
+and [branch-successor trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
 
 The capture wrapper now delegates bootstrap-follow header validation to the
 shared verifier instead of pinning the obsolete v5/128-row header. The

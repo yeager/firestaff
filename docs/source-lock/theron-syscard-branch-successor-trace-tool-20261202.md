@@ -1,35 +1,54 @@
 # Theron System Card branch-successor trace tool
 
 **Status (2026-12-02):** the bounded PCE Fast instrumenter, capture-wrapper
-integration, and verifier are implemented. The focused instrumenter/verifier
-tests passed three consecutive loops. The live-capture wrapper regression
-passed three consecutive loops before the final I/O instrumentation regression
-fix; that focused I/O regression passed after the fix. The complete isolated
-TRV2 PCE Fast build for the branch-successor hook finished and installed the
-Mednafen executable. A read-only check confirmed that the binary contains the
-branch-successor trace hook string. Authentic run 4 exercised the all-PC
-sidecar, recording `$E1C4` and `$E1EA` successors but no `$E11D` row; its
-capped decision stream prevented the required source-joined verifier from
-passing. This is rejected diagnostic evidence, not an accepted handoff
-capture. The opt-in exchange-operand observer/verifier was corrected after
-authentic run 1 showed that `$E1E8` uses `LDA ($EC),Y`; the first version
+integration, and verifier are implemented. The initial focused
+instrumenter/verifier tests passed three consecutive loops. The live-capture
+wrapper regression passed three consecutive loops before the final I/O
+instrumentation regression fix; that focused I/O regression passed after the
+fix. Authentic callback-
+branch run 1 passed the 2,625-row decision verifier, the 1,314-row
+source-joined branch verifier, and the 1,311-row exchange-operand verifier.
+It observed `$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`. The first
+wrapper validation stopped on a stale TRV2 copy of the decision verifier; the
+capture also exposed that the exchange decision verifier's operand allowlist
+needed the new callback PCs. After correcting both copies, the scoped
+validators passed individually. Focused tests were not rerun after the local
+allowlist correction, and the full wrapper was not rerun. The capture still lacks
+`$E209`/`$E11D` and a game-owned poll, so it does not establish handoff or
+gameplay. See the [run 1 capture report](theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md).
+The opt-in exchange-operand observer/verifier was corrected after
+operand-observer correction run 1 showed that `$E1E8` uses `LDA ($EC),Y`; the first version
 omitted Y and treated pre-instruction A as the loaded byte. The corrected
 tooling passed three focused loops and the isolated TRV2 rebuild. Authentic
-run 2 passed all 1,311 operand rows and their source-decision/branch joins
-(1,237 compares and 74 scans). Its full capture remains rejected: `$E11D` and
-`$E209` were absent, CD IRQ and `$E009` counts were zero, and only 10 of 11
-inputs were emitted. A separate input check verified those 10 events at BIOS
-polls. See the [run 2 report](theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md)
+operand run 2 passed all 1,311 operand rows and their source-decision/branch
+joins (1,237 compares and 74 scans). Its full capture remains rejected:
+`$E11D` and `$E209` were absent, and only 10 of 11 inputs were emitted. A
+separate input check verified those 10 events at BIOS polls. See the [run 2 report](theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md)
 and [run 1 correction report](theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md).
 
-## Latest authentic operand capture
+## Latest authentic callback and operand capture
 
-Run 2 is the latest operand capture: its 1,237 `$E1C2` comparisons and 74
-Y-indexed `$E1E8` scans joined source-checked decisions and actual successors.
-The full cold package was rejected because it emitted only 10 of 11 planned
-inputs and lacked `$E209`/`$E11D`, CD IRQ, and game-owned polling. Run 7 remains
-the latest accepted handoff-oriented capture; it verified all 11 inputs at
-System Card polls but also stopped before game-owned polling or handoff.
+Callback-branch run 1 is the latest capture containing the exchange-operand
+trace. Its 1,237 `$E1C2` comparisons and 74 Y-indexed `$E1E8` scans joined
+source-checked decisions and actual successors; the same run recorded 1,314
+branch rows and all 11 scheduled inputs at System Card polls. The scoped
+validators pass, but the full wrapper was not rerun after fixing a stale
+verifier copy and the package remains unaccepted: `$E209`/`$E11D` and a
+game-owned poll were absent. Run 7 remains the latest handoff-oriented capture
+whose bounded sidecars passed; it also stopped before game-owned polling or
+handoff.
+
+## Callback-boundary branch extension
+
+The v2 successor sidecar also records the source-authenticated callback
+branches at `$E166` (BNE) and `$E16B` (BCS). This captures whether the `$E14C`
+callback returns at `$E174`, enters setup at `$E176`, or retries at `$E16D`,
+without deriving carry or zero from the logged status byte. The decision scope
+includes these two PCs, and the verifier requires each successor to join its
+preceding source-checked decision row. Authentic callback-branch run 1 observed
+`$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`; it did not observe the
+`$E166 → $E174` route. These actual next PCs do not assign meaning to
+`$2259`/`$226B` or `$1801` values, or establish game handoff.
 
 ## Capture contract
 
@@ -42,20 +61,24 @@ projection, using the raw BIN for source-byte joins. State-only autoload and
 other module/media routes are rejected by the wrapper. The optional
 `THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE=branch-successor` additionally
 requires branch-successor tracing and limits the decision stream to
-`$E11D/$E1C4/$E1EA`, excluding hot polling PCs. Authentic run 5 exercised this
-scope: 1,311 decisions and 1,311 joined successors passed their verifiers,
-but the complete capture was rejected for missing `$E209`/`$E11D` and
-incomplete guest-input consumption. The instrumenter is installed by
+`$E11D/$E166/$E16B/$E1C4/$E1EA`, excluding hot polling PCs. Authentic run 5
+predates the callback extension and exercised the earlier v1 scope. Callback-
+branch run 1 exercised the new v2 scope: 2,625 decision rows and 1,314 joined
+successors passed their individual verifiers. Its 11 input events all reached
+System Card polls, but `$E209`/`$E11D` and game-owned polling were absent, so
+the full package remains unaccepted. The instrumenter is installed by
 `scripts/build_mednafen_theron_irq2_trace.sh` into an isolated Mednafen source
 copy; it adds no guest memory reads.
 
-The v1 sidecar is bounded to 8,192 rows and carries the capture ID, a shared
+The v2 sidecar is bounded to 8,192 rows and carries the capture ID, a shared
 event sequence, logical and physical instruction PCs, actual next PC, and all
 eight MPR values. It records only the selected BIOS branch instructions:
 
 | Instruction PC | Opcode path | Accepted next PCs |
 | --- | --- | --- |
 | `$E11D` | BCC | `$E12C`, `$E11F` |
+| `$E166` | BNE | `$E176`, `$E168` |
+| `$E16B` | BCS | `$E174`, `$E16D` |
 | `$E1C4` | BNE | `$E209`, `$E1C6` |
 | `$E1EA` | BNE | `$E209`, `$E1EC` |
 
