@@ -1,10 +1,12 @@
 # Theron JP System Card exchange-operand capture run 2
 
-**Operand trace status: verified. Full capture status: rejected.** This
+**Operand trace status: partially invalid. Full capture status: rejected.** This
 authentic JP PCE Fast cold run exercised the corrected `$E1C2`/`$E1E8`
-observer. The operand verifier accepted all 1,311 rows, joined them to
-source-checked decisions and actual branch successors, and confirmed the
-captured bytes agree with the observed branches. The enclosing capture did
+observer. The operand verifier accepted 1,311 rows, including 1,237
+`$E1C2` comparisons and 74 `$E1E8` scans. The `$E1C2` comparison joins remain
+scoped evidence. The 74 scan rows are invalid because the observer used
+`pointer + Y`, while source opcode `B2 EC` is `LDA ($EC)` and reads at the
+pointer itself. Their verifier acceptance does not validate those rows. The enclosing capture did
 not establish a game handoff: `$E11D` and `$E209` were absent, there were no
 CD IRQ callbacks or `$E009` dispatches, and only 10 of 11 scheduled input
 events were emitted. The wrapper produced no transition receipt.
@@ -28,17 +30,19 @@ events were emitted. The wrapper produced no transition receipt.
 The schema-v4 source-checked decision verifier passed 2,622 rows. The paired
 branch-successor verifier passed 1,311 rows. The return-follow verifier
 source-mapped 45 rows through `$EC05 → $2CCA → $2CD1 → $4000`; it still found
-zero `$E209` and `$E11D` executions. The operand verifier passed:
+zero `$E209` and `$E11D` executions. The operand verifier reported PASS, but that result does not authenticate the
+74 incorrectly addressed scan rows:
 
 ```text
 PASS: System Card exchange operands operand_rows=1311 comparisons=1237 scanned_bytes=74 source_and_branch_joins=complete
 ```
 
-The `$E1E8` rows carry the Y-indexed effective address. For example, pointer
-`$2CD6` plus Y=`$FF` maps to logical `$2DD5`, physical `$1F0DD5`, where the
-observed byte is `$00`; the actual following `$E1EA` successor is checked
-against that byte. The verifier treats A as pre-instruction state and does
-not confuse it with the value loaded by `LDA ($EC),Y`.
+At `$E1E8`, source opcode bytes `B2 EC` decode as `LDA ($EC)` on HuC6280;
+the effective address is the zero-page pointer value, without Y indexing.
+The recorded `$2CD6 + $FF = $2DD5` address therefore does not identify the
+byte loaded by the instruction. The reported successor join cannot validate
+the `$E1E8` scan byte. Correct the observer, verifier and fixtures, then
+recapture before using scan rows as evidence.
 
 The operand sidecar SHA-256 is
 `47d24a7e3bfa31b2d520ff58cb90be70c86c249dfd652eb4863432e1c9bb74dd`.
