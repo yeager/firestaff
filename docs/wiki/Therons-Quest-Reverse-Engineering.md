@@ -4,6 +4,8 @@
 > and [Theron TODO](../../TODO-theron.md). Older dated sections below record
 > evidence as it was available and must not be read as current support claims.
 
+**US standard-PCE state-only source map (2026-12-02):** an isolated run summary reports contexts at `$5999`, `$599D`, and `$C208` from authentic US states. Each 64-byte window has seven repeated Track 02 occurrences, independently rechecked against the available media. The trace logs are unavailable locally, and both cold-route packages were rejected for missing provenance. This is not gameplay or native-parity evidence. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
+
 **Earlier exchange-operand trace (run 2, 2026-12-02):** the corrected `$E1C2`/`$E1E8` sidecar passed 1,311 source-decision and branch joins (1,237 comparisons, 74 scans). The enclosing cold capture remains rejected: 10 of 11 inputs reached BIOS polls, with no `$E209`/`$E11D` or game-owned poll. The later callback-branch run 1 also captured and passed the same scoped operand checks. See the [run 2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md), [callback run 1 report](../source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md), [trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#optional-exchange-operand-observer), and [TODO](../../TODO-theron.md#2026-12-02--capture-operands-for-the-jp-system-card-response-branches).
 
 **Callback branch capture (2026-12-02):** the extended source-joined branch

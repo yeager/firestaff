@@ -93,6 +93,9 @@ This is bounded inventory evidence, not full Amiga campaign parity.
 
 ### Theron's Quest
 
+The 2026-12-02 US standard-PCE state-only source-map report records an isolated run summary for three instruction windows. Each 64-byte window has seven repeated raw Track 02 candidates, independently rechecked against the authentic source image. Runtime logs are unavailable locally and both cold-capture packages were rejected; this does not establish gameplay or native parity. See the [source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
+
+
 Documents covering Track 02 IPL/stage-two handoff, the authentic JP Rev 1
 MODE1/2352 initial Akutuba runtime handoff, level envelope and multi-level
 object tables. The JP runtime proof is bounded; it does not claim later-level

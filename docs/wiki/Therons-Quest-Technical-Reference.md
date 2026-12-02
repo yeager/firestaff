@@ -19,6 +19,8 @@
 > and the [JP replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
 
+> **US standard-PCE state-only source map (2026-12-02):** an isolated run summary reports contexts at `$5999`, `$599D`, and `$C208`; each has seven repeated source candidates verified against authentic US Track 02. The trace logs are unavailable locally and both packages were rejected for missing cold-route provenance. Runtime mappings remain provisional; no gameplay or native parity is established. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
+
 > **Latest state-only map-reader follow-up (r20, 2026-12-02):** 90 scratch
 > reads at `$AEC0-$AEC2` match their latest preceding writes; three analyzer
 > invocations produced identical output. The full package was rejected because

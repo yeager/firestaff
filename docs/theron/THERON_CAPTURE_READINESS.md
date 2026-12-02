@@ -1,5 +1,7 @@
 # Theron Capture Readiness
 
+**US standard-PCE source-map follow-up (2026-12-02):** an isolated run summary reports two authentic US state replays with 64-byte contexts at `$5999`, `$599D`, and `$C208`; each context has seven repeated Track 02 candidates. I independently rechecked the source bytes and all seven raw offsets for each window against authentic US Track 02. The save states and raw traces are unavailable locally, so runtime MPR mapping and trace counts remain provisional. Both packages were rejected for incomplete cold-route provenance. This does not establish a selected load source, gameplay consumer, JP/PCE Fast equivalence, or native parity. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
+
 **Latest state-only map-reader follow-up (r20, 2026-12-02):** both scripted
 input events passed verification, and the scoped trace classified 623 reads to
 candidate Map 0 and 30 reads to Map 3. It also joined 90 `$AEC0-$AEC2`

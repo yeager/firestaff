@@ -5,6 +5,8 @@ has actually admitted from authentic player-supplied media. It is deliberately
 not a compatibility wish-list: a parser, a disassembly reference, or an
 emulator capture does not by itself prove a public start route.
 
+**Theron US reference boundary (2026-12-02):** source bytes for three reported standard-PCE instruction windows were checked against authentic US Track 02, with seven repeated occurrences each. The trace logs are unavailable locally and both cold-capture packages were rejected. This does not change the native platform status or establish gameplay parity. See the [source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
+
 ## Terms
 
 | Term | Meaning |

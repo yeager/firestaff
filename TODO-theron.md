@@ -1,5 +1,20 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — join US consumer PCs to cold source provenance
+
+An isolated run summary reports two authentic US state-only standard-PCE
+traces with 64-byte instruction windows at `$5999`, `$599D`, and `$C208`.
+Each window has seven repeated raw Track 02 candidates; the authentic media
+bytes and all listed offsets were independently rechecked. The state and trace
+artifacts are unavailable locally, so runtime rows and MPR mappings remain
+provisional. Both wrapper packages were rejected because cold-route receipts
+and authenticated CD-to-RAM provenance were absent. Restore and audit the raw
+traces, then join the PCs to a cold source/load receipt and accepted gameplay
+consumer before assigning semantics. This is separate from JP PCE Fast r20
+state-only work and does not prove gameplay or native parity. See the
+[US source-map report](docs/source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
+
+
 ## 2026-12-02 — trace JP map-reader outputs and disassemble `$4FA7`
 
 Three original reader-context loops passed scripted-input verification and
