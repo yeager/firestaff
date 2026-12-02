@@ -2,8 +2,8 @@
 """Exercise authentic payload projection and consumer-context verification.
 
 Synthetic raw-sector fixtures cover boundaries only. Set THERON_TRACK02_BIN to
-run the optional static source-candidate check against authentic JP Track 02;
-its generated trace rows are not runtime evidence.
+run the optional static source-candidate check against authentic JP or US
+Track 02; its generated trace rows are not runtime evidence.
 """
 
 from __future__ import annotations
@@ -85,14 +85,23 @@ def run(trace_lines: list[str], source: bytes) -> tuple[int, str]:
         return result, output.getvalue()
 
 
-def verify_authentic_jp_source(source_path: Path) -> None:
+def verify_authentic_source(source_path: Path) -> None:
     raw = source_path.read_bytes()
     projected = verifier.project_mode1_user_data(raw, 2352, 16, 2048)
-    raw_candidates = {
-        0x5999: (0x968C9, 0xE00C9, 0x1298C9, 0x1730C9, 0x1BC8C9, 0x2060C9, 0x24F8CC),
-        0x599D: (0x968CD, 0xE00CD, 0x1298CD, 0x1730CD, 0x1BC8CD, 0x2060CD, 0x24F8D0),
-        0xC208: (0x97268, 0xE0A68, 0x12A268, 0x173A68, 0x1BD268, 0x206A68),
+    media_md5 = hashlib.md5(raw).hexdigest()
+    candidates_by_md5 = {
+        "b7afb338ad31be1025b53f9aff12d73a": {
+            0x5999: (0x968C9, 0xE00C9, 0x1298C9, 0x1730C9, 0x1BC8C9, 0x2060C9, 0x24F8CC),
+            0x599D: (0x968CD, 0xE00CD, 0x1298CD, 0x1730CD, 0x1BC8CD, 0x2060CD, 0x24F8D0),
+            0xC208: (0x97268, 0xE0A68, 0x12A268, 0x173A68, 0x1BD268, 0x206A68),
+        },
+        "f23601102138f87c33025877767ebf76": {
+            0x5999: (0x971F9, 0xE09F9, 0x12A1F9, 0x1739F9, 0x1BD1F9, 0x2069F9, 0x2501F9),
+            0x599D: (0x971FD, 0xE09FD, 0x12A1FD, 0x1739FD, 0x1BD1FD, 0x2069FD, 0x2501FD),
+            0xC208: (0x97B98, 0xE1398, 0x12AB98, 0x174398, 0x1BDB98, 0x207398, 0x250B98),
+        },
     }
+    raw_candidates = candidates_by_md5[media_md5]
 
     def to_projected_offset(raw_offset: int) -> int:
         sector, in_sector = divmod(raw_offset, 2352)
@@ -116,7 +125,8 @@ def verify_authentic_jp_source(source_path: Path) -> None:
         trace_path = Path(name) / "context.trace"
         trace_path.write_text("\n".join([HEADER, *trace_lines, ""]), encoding="ascii")
         edition, _, _, matches, _ = verifier.verify(trace_path, source_path)
-    assert edition == "JP-Rev1"
+    expected_edition = "JP-Rev1" if media_md5.startswith("b7afb") else "US"
+    assert edition == expected_edition
     for pc, expected_offsets in raw_candidates.items():
         actual = set(matches[pc])
         expected_pairs = {
@@ -168,7 +178,7 @@ def main() -> None:
 
     authentic_path = os.environ.get("THERON_TRACK02_BIN")
     if authentic_path:
-        verify_authentic_jp_source(Path(authentic_path))
+        verify_authentic_source(Path(authentic_path))
 
     result, output = run(valid[:-1], bytes(source))
     assert result == 2 and "missing required consumer PCs" in output

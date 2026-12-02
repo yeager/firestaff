@@ -42,13 +42,32 @@ For example, raw `$968c9` is in sector 262 at payload offset `$199`, giving
 all-sector projected offset `$83199`. Raw `$97268` is in sector 263 at payload
 offset `$208`, giving projected offset `$83a08`.
 
+## Authentic US source check
+
+Three TRV2 loops also ran the regression with the authentic US Track 02 image
+at `/home/trv2/.codex-scratch/theron-us-consumer-capture-20261202a/media/TQUS02.bin`.
+It matched MD5 `f23601102138f87c33025877767ebf76` and SHA-256
+`f0474eae8f7c660b94dba7053b2a8e32b7c41330d7e7d3f255b113489731f565` in each
+loop. As with the JP check, bounded trace rows were reconstructed from
+previously recorded authentic source windows and offsets. These runs did not
+replay or validate runtime trace rows.
+
+The US candidates for `$5999`, `$599D`, and `$C208` remained exact in-payload
+matches: 7, 7, and 7 occurrences, respectively.
+
+| Logical PC | Raw BIN offsets | All-sector projected offsets |
+| --- | --- | --- |
+| `$5999` | `0x971f9, 0xe09f9, 0x12a1f9, 0x1739f9, 0x1bd1f9, 0x2069f9, 0x2501f9` | `0x83999, 0xc3999, 0x103999, 0x143999, 0x183999, 0x1c3999, 0x203999` |
+| `$599D` | `0x971fd, 0xe09fd, 0x12a1fd, 0x1739fd, 0x1bd1fd, 0x2069fd, 0x2501fd` | `0x8399d, 0xc399d, 0x10399d, 0x14399d, 0x18399d, 0x1c399d, 0x20399d` |
+| `$C208` | `0x97b98, 0xe1398, 0x12ab98, 0x174398, 0x1bdb98, 0x207398, 0x250b98` | `0x84208, 0xc4208, 0x104208, 0x144208, 0x184208, 0x1c4208, 0x204208` |
+
 ## Test coverage and evidence limits
 
 The focused verifier test covers an in-payload match, a raw header-origin
 match, a match crossing payload boundaries, and all existing sequence, MPR,
 site-coverage, and truncation checks. It passed three local fixture loops and
-three TRV2 loops using authentic JP media. No raw gameplay trace or save state
-was added to Git.
+three TRV2 loops each using authentic JP and US media. No raw gameplay trace or
+save state was added to Git.
 
 This verifies static byte-candidate provenance more narrowly. Repeated copies
 remain possible; the verifier does not select the loaded occurrence or prove
