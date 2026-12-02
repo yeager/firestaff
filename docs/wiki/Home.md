@@ -5,14 +5,17 @@
 > [current platform status](../PLATFORM_STATUS.md). Theron's Quest runs in
 > Firestaff's native C/SDL runtime: authentic JP fresh start and US Continue
 > routes reach loaded dungeons, while full gameplay and visual parity remain
-> open. An authentic JP state-only pointer trace branches around `$D588` and
-> does not establish world-click semantics. Emulator traces are reference
-> evidence, not Firestaff runtime support.
+> open. The latest authentic JP reference replay is run 7: it passed its
+> bounded BIOS decision/successor and return-follow joins, and all 11 scripted
+> inputs were read by System Card polls. It observed zero game-owned polls,
+> `$E209`/`$E11D` handoff, or CD IRQ callbacks, so the wrapper rejected the
+> capture. This is BIOS input-consumption evidence only. Emulator traces are
+> reference evidence, not Firestaff runtime support.
 > A source-bound comparison maps all four US Akutuba arrays into an authentic
 > standard-PCE save state's selected CD-RAM page, but does not identify the
-> active map. The latest authentic JP cold input replay still stops in the
-> System Card route before `$E11D`; its guest-read and rank-capture gates remain
-> open. US/JP static skill-rank candidates and their bounded trace tool are
+> active map. The latest authentic JP cold reference replay stops in the
+> System Card route before `$E11D`; the game-owned input and rank-capture gates
+> remain open. US/JP static skill-rank candidates and their bounded trace tool are
 > documented, but no gameplay capture has reached a rank window.
 > See [Project status](https://github.com/yeager/firestaff/blob/main/docs/PROJECT_STATUS.md),
 > [preservation status](../PRESERVATION_STATUS_2026-08-11.md) and the
