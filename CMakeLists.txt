@@ -16557,6 +16557,27 @@ if(BUILD_TESTING)
         COMMAND test_dm2_v1_missing_graphics_profile_gate
     )
 
+    add_executable(test_dm2_v1_missing_graphics_real_media
+        tests/test_dm2_v1_missing_graphics_real_media.c
+    )
+    target_link_libraries(test_dm2_v1_missing_graphics_real_media PRIVATE firestaff_m12)
+    if(NOT MSVC)
+        target_compile_options(test_dm2_v1_missing_graphics_real_media PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(
+        NAME dm2_v1_missing_graphics_real_media
+        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_missing_graphics_real_media.sh"
+            "$<TARGET_FILE:test_dm2_v1_missing_graphics_real_media>"
+            "$<TARGET_FILE:firestaff>"
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}"
+    )
+    set_tests_properties(dm2_v1_missing_graphics_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch"
+        LABELS "dm2;main-menu;real-media;missing-graphics;skip-safe"
+        TIMEOUT 30
+    )
+
     # M12 launch-res floor contract for CSB: V2.0/V2.1/V2.2 with
     # stored 320x200 must promote to 640x400 at launch time
     # (firestaff_m12_startup_menu_probe INV_M12_18 keeps the full
