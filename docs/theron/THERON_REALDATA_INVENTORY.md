@@ -88,6 +88,11 @@ the same component and complete-image hash checks used for the US split pair.
   three-loop receipt is bounded to that source object and input route; it does
   not claim regional inventory semantics beyond the tested transaction. See
   the [native JP SDL evidence](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md).
+- The JP/US map-reader consumer-context source verifier now matches instruction
+  windows only within hash-authenticated MODE1/2352 user-data payloads. Its
+  source-only regression was repeated against authentic JP Track 02; it does
+  not identify which repeated source copy was loaded. See the
+  [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
 - The eight creature-pointer records and five regular-spawn zone records are
   now source-bound from both raw BINs and the complete regional MODE1/2048 ISO
   projections. The ISO decoder uses the pregap-normalized shared offset

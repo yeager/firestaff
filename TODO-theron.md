@@ -1,5 +1,18 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — bind payload-valid map-reader candidates to the cold loader
+
+The map-reader context verifier now authenticates MODE1/2352 user-data
+payloads and rejects header/trailer and cross-payload matches. Three TRV2
+loops using the authentic JP BIN preserve the previously reported 7/7/6 static
+candidates at `$5999`, `$599D`, and `$C208`. Repeated payload occurrences do
+not identify the loaded code copy. Obtain a cold authenticated CD-to-RAM and
+instruction-fetch join for these windows, then bind the selected consumer to
+the active map, party pose, and an atomic VDC/VCE/VRAM frame. Keep the r22
+save-state traces as reference only; they establish no gameplay or native
+parity. See the [projection report](docs/source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md)
+and [r22 report](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).
+
 ## 2026-12-02 — trace the state-only mouse path beyond the pointer sidecar cap
 
 Three authentic-media mouse replays and a Button I replay used an

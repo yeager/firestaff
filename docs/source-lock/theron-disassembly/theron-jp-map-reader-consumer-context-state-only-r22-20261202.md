@@ -64,3 +64,16 @@ selection, rendering, cold-loader behavior, or native parity. The capture
 remains state-only reference evidence. See [capture readiness](../../theron/THERON_CAPTURE_READINESS.md),
 the [verifier](../../../scripts/verify_theron_map_reader_consumer_context.py),
 and [Theron TODO](../../../TODO-theron.md).
+
+## Follow-up: hash-authenticated sector-payload source matching
+
+The original r22 verifier matched each instruction window against all raw BIN
+bytes, including sector headers and trailers. Its runtime rows remain as
+captured, but that source-match method was too broad. A later
+[source-verifier hardening report](theron-jp-map-reader-payload-projection-verifier-20261202.md)
+projects every authenticated MODE1/2352 sector to its 2048-byte user-data
+payload and rejects windows crossing a payload boundary. Three source-only
+TRV2 loops using authentic JP Track 02 revalidated all 7/7/6 candidate offsets
+reported here. The original runtime traces were not rerun with the revised
+verifier; repeated payload copies still do not identify the loaded source
+occurrence or establish cold loading, gameplay, or rendering.

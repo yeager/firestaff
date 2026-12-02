@@ -1,5 +1,20 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — constrain map-reader source matches to authentic sector payloads
+
+- Hardened `scripts/verify_theron_map_reader_consumer_context.py` to search
+  only within authenticated MODE1/2352 user-data payloads for both regional
+  Track 02 identities. A 64-byte candidate must remain inside one 2048-byte
+  payload; output reports both all-sector projected and raw BIN offsets.
+- Added fixture coverage for a payload match, a header-origin false match, a
+  payload-boundary crossing, and the existing sequence/MPR/truncation gates.
+- The focused verifier test passed three local fixture loops and three TRV2
+  loops using the authentic JP Rev. 1 BIN. All previously reported `$5999`,
+  `$599D`, and `$C208` raw candidate offsets revalidated as payload matches.
+  This improves source-candidate accuracy only; it does not select a loaded
+  occurrence or establish cold loading, gameplay, rendering, or parity. See
+  the [projection report](docs/source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
+
 ## 2026-12-02 — correct System Card operand evidence and map-reader consumer-context verification
 
 - Opcode bytes `B2 EC` at `$E1E8` decode as HuC6280 `LDA ($EC)`, without Y indexing. The later operand observer/verifier added Y to the pointer; its 74 `$E1E8` rows in run 2 and callback run 1 are therefore invalid evidence even though the verifier reported PASS. The 1,237 `$E1C2` compare joins retain their narrower scope. The observer/verifier now use v2 and the pointer address, with a negative fixture for `pointer + Y`. CI passed for the corrected v2 implementation at its code-tested revision. The authentic v2 recapture now passes three verifier loops; the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md) records the accepted operand scope and the rejected full-package boundary.

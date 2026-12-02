@@ -36,17 +36,23 @@ Theron's latest JP cold-start System Card reference capture (2026-12-02) passed 
 Theron map-reader analysis now has an opt-in verifier for bounded 64-byte
 instruction windows at `$5999`, `$599D`, and `$C208`. It checks trace order,
 logical-to-physical MPR mapping, site coverage, truncation, and exact candidates
-in authenticated JP or US Track 02. Three state-only JP replay loops passed
-this verifier and observed both scripted input reads; repeated byte matches do
-not identify the loaded source occurrence or prove gameplay. The save state is
-rejected by Firestaff's inspector, and the broader traces remain incomplete.
+inside hash-authenticated JP or US MODE1 sector payloads; candidates crossing a
+payload boundary are rejected. The original r22 state-only loops passed the
+then-current structural verifier and observed both scripted input reads. A
+separate three-loop static check with authentic JP media revalidated the
+reported source offsets under the stricter payload rule; the original raw
+traces were not rerun. Repeated byte matches do not identify the loaded source
+occurrence or prove gameplay. The save state is rejected by Firestaff's
+inspector, and the broader traces remain incomplete.
 An r20 source-join now matches 30 `$AE66` Map 3 reads and 90 indexed lookup
 writes to authentic JP Track 02 bytes; active-map, pose, and tile semantics
 remain unproven. The scratch-flow analyzer's event counter was corrected from
 hexadecimal to decimal, preserving all 90 write/read joins with 3–5 event
 distances. See the [lookup report](docs/source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md),
 [r22 report](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md)
-and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md). A focused
+follow-up rechecked the static JP candidates against authentic raw sectors;
+loaded-source ownership and gameplay semantics remain unproven.
 
 Recent state-only mouse and Button I replays use an emulator-generated save.
 Their pointer sidecars hit the 20,000-event cap, `$D1BE/$D1DD` read streams

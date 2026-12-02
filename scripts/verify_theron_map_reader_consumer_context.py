@@ -24,11 +24,17 @@ TRACK02_IDENTITIES = {
         "b7afb338ad31be1025b53f9aff12d73a",
         "d076b2dd64476256803e84985f10c1b4460364dd064ba351c2b7bc89d70d09fb",
         "JP-Rev1",
+        2352,
+        16,
+        2048,
     ),
     8_104_992: (
         "f23601102138f87c33025877767ebf76",
         "f0474eae8f7c660b94dba7053b2a8e32b7c41330d7e7d3f255b113489731f565",
         "US",
+        2352,
+        16,
+        2048,
     ),
 }
 CONSUMER_PCS = (0x5999, 0x599D, 0xC208)
@@ -42,18 +48,50 @@ def fail(message: str) -> int:
     return 2
 
 
-def matching_offsets(source: bytes, window: bytes) -> list[int]:
-    offsets: list[int] = []
+def project_mode1_user_data(
+    raw: bytes, sector_bytes: int, user_data_offset: int, user_data_bytes: int
+) -> bytes:
+    if sector_bytes <= 0 or user_data_offset < 0 or user_data_bytes <= 0:
+        raise ValueError("invalid MODE1/2352 sector layout")
+    if user_data_offset + user_data_bytes > sector_bytes:
+        raise ValueError("MODE1 user-data span exceeds its raw sector")
+    if not raw or len(raw) % sector_bytes:
+        raise ValueError("Track 02 is not a whole number of raw sectors")
+    return b"".join(
+        raw[offset + user_data_offset : offset + user_data_offset + user_data_bytes]
+        for offset in range(0, len(raw), sector_bytes)
+    )
+
+
+def matching_offsets(
+    source: bytes,
+    window: bytes,
+    user_data_bytes: int,
+    sector_bytes: int,
+    user_data_offset: int,
+) -> list[tuple[int, int]]:
+    """Return (all-sector projected offset, raw offset) payload-only matches."""
+    offsets: list[tuple[int, int]] = []
     offset = source.find(window)
     while offset >= 0:
-        offsets.append(offset)
+        in_sector_offset = offset % user_data_bytes
+        if in_sector_offset + len(window) <= user_data_bytes:
+            raw_sector = offset // user_data_bytes
+            raw_offset = raw_sector * sector_bytes + user_data_offset + in_sector_offset
+            offsets.append((offset, raw_offset))
         offset = source.find(window, offset + 1)
     return offsets
 
 
 def verify(
     trace_path: Path, source_path: Path
-) -> tuple[str, int, dict[int, int], dict[int, list[int]]]:
+) -> tuple[
+    str,
+    int,
+    dict[int, int],
+    dict[int, list[tuple[int, int]]],
+    tuple[int, int, int],
+]:
     try:
         lines = trace_path.read_text(encoding="ascii").splitlines()
         source = source_path.read_bytes()
@@ -64,11 +102,21 @@ def verify(
     expected_identity = TRACK02_IDENTITIES.get(len(source))
     if expected_identity is None:
         raise ValueError("input is not authenticated JP Rev. 1 or US Track 02")
-    expected_md5, expected_sha256, edition = expected_identity
+    (
+        expected_md5,
+        expected_sha256,
+        edition,
+        sector_bytes,
+        user_data_offset,
+        user_data_bytes,
+    ) = expected_identity
     actual_md5 = hashlib.md5(source).hexdigest()
     actual_sha256 = hashlib.sha256(source).hexdigest()
     if actual_md5 != expected_md5 or actual_sha256 != expected_sha256:
         raise ValueError("Track 02 hash does not match an authenticated edition")
+    projected_source = project_mode1_user_data(
+        source, sector_bytes, user_data_offset, user_data_bytes
+    )
 
     counts = {pc: 0 for pc in CONSUMER_PCS}
     matches = {pc: set() for pc in CONSUMER_PCS}
@@ -114,7 +162,15 @@ def verify(
             raise ValueError(f"invalid 64-byte opcode window on line {line_number}")
 
         counts[pc] += 1
-        matches[pc].update(matching_offsets(source, window))
+        matches[pc].update(
+            matching_offsets(
+                projected_source,
+                window,
+                user_data_bytes,
+                sector_bytes,
+                user_data_offset,
+            )
+        )
         rows += 1
         expected_sequence += 1
         previous_event_sequence = event_sequence
@@ -125,7 +181,13 @@ def verify(
     if missing:
         rendered = ",".join(f"${pc:04X}" for pc in missing)
         raise ValueError(f"missing required consumer PCs: {rendered}")
-    return edition, rows, counts, {pc: sorted(offsets) for pc, offsets in matches.items()}
+    return (
+        edition,
+        rows,
+        counts,
+        {pc: sorted(offsets) for pc, offsets in matches.items()},
+        (sector_bytes, user_data_offset, user_data_bytes),
+    )
 
 
 def main() -> int:
@@ -134,16 +196,25 @@ def main() -> int:
     parser.add_argument("track02", type=Path, help="authentic JP Rev. 1 or US Track 02 BIN")
     args = parser.parse_args()
     try:
-        edition, rows, counts, matches = verify(args.trace, args.track02)
+        edition, rows, counts, matches, layout = verify(args.trace, args.track02)
     except ValueError as error:
         return fail(str(error))
 
     print(f"PASS: structurally_valid_consumer_rows={rows} source=authentic-{edition}-track02")
+    sector_bytes, user_data_offset, _ = layout
     for pc in CONSUMER_PCS:
-        rendered = ",".join(f"0x{offset:x}" for offset in matches[pc]) or "none"
+        rendered = ",".join(
+            "projected=0x{:x}/raw=0x{:x}/sector={}/payload=0x{:x}".format(
+                projected,
+                raw,
+                raw // sector_bytes,
+                raw % sector_bytes - user_data_offset,
+            )
+            for projected, raw in matches[pc]
+        ) or "none"
         print(
             f"pc=${pc:04X} rows={counts[pc]} "
-            f"jp_track02_raw_candidates={rendered}"
+            f"track02_payload_candidates={rendered}"
         )
     print("boundary=static byte candidates only; source selection and cold-route provenance remain unproven")
     return 0

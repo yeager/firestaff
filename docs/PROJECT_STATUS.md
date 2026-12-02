@@ -1,5 +1,12 @@
 # Firestaff project status
 
+**Map-reader source-verifier update (2026-12-02):** the 64-byte context
+verifier now matches only inside authenticated MODE1 user-data payloads and
+rejects windows crossing sector payload boundaries. Three TRV2 loops using
+authentic JP Track 02 revalidated the reported 7/7/6 candidates. This does not
+identify the loaded source occurrence or prove cold loading, gameplay, or
+native parity. See the [projection report](source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
+
 **Latest state-only pointer/input follow-up (2026-12-02):** three mouse
 replays and a Button I replay used an emulator-generated save. The watched
 sidecars hit their 20,000-event cap, the retained `$D1BE/$D1DD` reads did not
@@ -14,7 +21,7 @@ report](source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow
 
 **Latest US reference disassembly (2026-12-02):** an isolated run summary reports state-only standard-PCE contexts at `$5999`, `$599D`, and `$C208`, each with seven repeated US Track 02 candidates. The authentic source bytes and all offsets were independently rechecked; trace logs and states are unavailable locally, so runtime mapping remains provisional. Both packages were rejected for missing cold-route provenance. This does not prove a selected code source, gameplay consumer, or native parity. See the [US source-map report](source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
 
-**Latest JP map-reader consumer-context capture (r22, 2026-12-02):** three 45-second state-only PCE Fast replay loops passed the bounded 64-byte verifier against hash-authenticated JP Rev. 1 Track 02. Each captured `$5999`, `$599D`, and `$C208` with consistent repeated source-candidate offsets and no per-PC context truncation; both scripted input events were read at `$44C1`. The emulator-generated state remains rejected by Firestaff's inspector, and the broader main-RAM trace hit its cap; no cold loader, active-map/pose semantics, VDC-I/O, paired frame, or native parity is established. See the [r22 report](source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md), [capture readiness](theron/THERON_CAPTURE_READINESS.md), and [verifier](../scripts/verify_theron_map_reader_consumer_context.py).
+**Latest JP map-reader consumer-context capture (r22, 2026-12-02):** three 45-second state-only PCE Fast loops passed the then-current 64-byte verifier against hash-authenticated JP Rev. 1 Track 02. The reported windows and 7/7/6 raw candidates were later checked against the sector-payload projection in three source-only TRV2 loops; the original runtime traces were not rerun with the hardened verifier. Both scripted input events were read at `$44C1`, but the emulator-generated state remains rejected by Firestaff's inspector, the broader main-RAM trace hit its cap, and no cold loader, active-map/pose semantics, VDC-I/O, paired frame, gameplay, or native parity is established. See the [r22 report](source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md), [projection report](source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md), [capture readiness](theron/THERON_CAPTURE_READINESS.md), and [verifier](../scripts/verify_theron_map_reader_consumer_context.py).
 
 **JP `$AE66` source-joined lookup (r20, 2026-12-02):** all 30 state-only Map 3 reads and 90 following `$AEC0-$AEC2` scratch writes correlate with indexed table bytes in authenticated JP Track 02. Three analyzer loops passed after fixing decimal event-sequence parsing; all scratch write/read joins remain valid at 3–5 event steps. The trace package was rejected without indexed `$40E1` dispatch, and this source/data correlation does not establish a loaded code occurrence, active-map selection, party pose, tile meaning, or rendering. See the [lookup report](source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md) and [analyzer](../scripts/analyze_theron_jp_ae66_map3_lookup.py).
 

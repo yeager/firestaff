@@ -95,6 +95,8 @@ This is bounded inventory evidence, not full Amiga campaign parity.
 
 **Authentic JP System Card operand recapture (v2, 2026-12-02):** three verifier loops passed for 1,237 `$E1C2` comparisons and 74 corrected `$E1E8` pointer reads. The full capture wrapper rejected the run after 8 of 11 planned inputs; no game handoff or gameplay is claimed. See the [v2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
+**Map-reader source verifier correction (2026-12-02):** source windows are matched only within hash-authenticated MODE1/2352 user-data payloads, and cross-payload windows are rejected. Three TRV2 loops using authentic JP Track 02 revalidated the reported 7/7/6 candidates. This does not identify a loaded occurrence or prove gameplay. See the [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
+
 **State-only pointer/input follow-up (2026-12-02):** three mouse replays and a Button I replay recorded scripted device input against an emulator-generated state. Their pointer sidecars reached the 20,000-event cap; `$D1BE/$D1DD` read streams were identical across the different scripts, and no `$D515->$D530->$D588` path was observed. This does not establish pointer coordinates, click actions, gameplay, or native parity. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
 
 The latest System Card operand audit found that opcode `B2 EC` at `$E1E8` is
@@ -112,14 +114,17 @@ The 2026-12-02 JP r21 state-only report records passing bounded BIOS-helper and 
 
 The 2026-12-02 US standard-PCE state-only source-map report records an isolated run summary for three instruction windows. Each 64-byte window has seven repeated raw Track 02 candidates, independently rechecked against the authentic source image. Runtime logs are unavailable locally and both cold-capture packages were rejected; this does not establish gameplay or native parity. See the [source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
 
-Three r22 state-only PCE Fast replay loops passed the opt-in map-reader
-consumer-context verifier against hash-authenticated JP Track 02. Each loop
-retained `$5999`, `$599D`, and `$C208` without per-PC truncation and reported
-the same repeated source candidates; both scripted inputs were read at
-`$44C1`. The emulator-generated state remains rejected by the Firestaff
-inspector, the broader main-RAM trace hit its cap, and no cold-loader, selected
-source occurrence, or gameplay semantics are established. See the [r22
-report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md),
+Three r22 state-only PCE Fast replay loops passed the then-current opt-in
+map-reader consumer-context verifier against hash-authenticated JP Track 02.
+Each loop retained `$5999`, `$599D`, and `$C208` without per-PC truncation and
+reported the same repeated source candidates; both scripted inputs were read
+at `$44C1`. A later source-only check revalidated the reported candidates
+inside sector payloads; the original runtime traces were not rerun with the
+hardened verifier. The emulator-generated state remains rejected by the
+Firestaff inspector, the broader main-RAM trace hit its cap, and no cold-loader,
+selected source occurrence, or gameplay semantics are established. See the
+[r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md),
+[projection report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md),
 [capture readiness](../theron/THERON_CAPTURE_READINESS.md), and
 [verifier](../../scripts/verify_theron_map_reader_consumer_context.py).
 

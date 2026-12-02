@@ -1,5 +1,13 @@
 # Theron Capture Readiness
 
+**Map-reader source-verifier hardening (2026-12-02):** JP and US Track 02
+windows are now matched only inside hash-authenticated MODE1/2352 user-data
+payloads, and a 64-byte window may not cross a payload boundary. Three TRV2
+loops using authentic JP Track 02 revalidated all previously listed 7/7/6
+static candidates at `$5999`, `$599D`, and `$C208`. This validates payload
+locations, not the loaded code copy, cold loader, map/pose semantics, gameplay,
+rendering, or native parity. See the [verifier report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
+
 **Latest state-only mouse/Button I follow-up (2026-12-02):** three mouse
 replays and one Button I replay recorded scripted device input and repeated
 guest reads, but the watched pointer sidecars reached their 20,000-event cap.
@@ -15,7 +23,10 @@ report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-fol
 
 **Latest JP map-reader consumer-context capture (r22, 2026-12-02):** three
 45-second state-only PCE Fast replay loops passed the capture wrapper and the
-64-byte context verifier against hash-authenticated JP Rev. 1 Track 02. Each
+then-current raw-byte 64-byte context verifier against hash-authenticated JP
+Rev. 1 Track 02. A later source-only check revalidated the reported 7/7/6
+candidate offsets inside sector payloads; the original raw traces were not
+rerun with the hardened verifier. Each
 retained `$5999`, `$599D`, and `$C208` with the same repeated source-candidate
 offsets and no per-PC context truncation. Both scripted events were applied
 and read at non-System-Card `$44C1` polls. The emulator-generated save remains

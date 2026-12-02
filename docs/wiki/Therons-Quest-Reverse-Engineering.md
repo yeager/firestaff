@@ -4,6 +4,13 @@
 > and [Theron TODO](../../TODO-theron.md). Older dated sections below record
 > evidence as it was available and must not be read as current support claims.
 
+**Map-reader payload-verifier update (2026-12-02):** the source verifier now
+accepts a 64-byte window only when it lies wholly inside an authenticated
+MODE1/2352 user-data payload. Three TRV2 loops using authentic JP media
+revalidated the reported 7/7/6 `$5999/$599D/$C208` candidates. These repeated
+source copies do not identify the loaded occurrence or prove gameplay. See
+the [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
+
 **Latest state-only pointer/input follow-up (2026-12-02):** mouse and Button I
 replays used an emulator-generated save. Their pointer sidecars hit the
 20,000-event cap, the retained `$D1BE/$D1DD` reads did not vary with scripted

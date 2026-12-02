@@ -10,6 +10,12 @@
 
 > **Latest JP map-reader consumer-context capture (r22, 2026-12-02):** three 45-second state-only loops verified bounded `$5999`, `$599D`, and `$C208` instruction windows against authenticated JP Track 02; both scripted events were read at `$44C1`. The save remains rejected by the inspector, and the broader trace hit its cap. No cold-loader provenance, active-map/pose binding, VDC-I/O join, paired frame, gameplay, or native parity is established. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).
 
+> The follow-up source verifier projects each hash-authenticated MODE1/2352
+> sector to its 2048-byte payload and rejects candidate windows crossing a
+> payload boundary. The 7/7/6 static source candidates were rechecked against
+> authentic JP Track 02 in three TRV2 loops. Source occurrence selection is
+> still unresolved; see the [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
+
 > **US standard-PCE state-only source map (2026-12-02):** an isolated run summary reports contexts at `$5999`, `$599D`, and `$C208`; each has seven repeated source candidates verified against authentic US Track 02. The trace logs are unavailable locally and both packages were rejected for missing cold-route provenance. Runtime mappings remain provisional; no gameplay or native parity is established. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
 
 > **Earlier caller/scratch byte-flow follow-up (r20, 2026-12-02):** 90 scratch
