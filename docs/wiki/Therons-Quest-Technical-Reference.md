@@ -20,9 +20,11 @@
 > uncapped at 3,893 rows across 16 PCs. The separate v6 capture recorded
 > 3,955 decision rows and source-matched target windows through `$40E3`; the
 > return-follow trace joined `$EC05 → $2CCA → $2CD1 → $4000`. `$E209`,
-> `$E11D`, and the frame-2,880 guest input read remain absent. Lazy N/Z flags
-> mean the logged P field does not resolve BNE outcomes at `$E1C4/$E1EA`. The
-> opt-in successor sidecar is implemented but has no authentic capture yet.
+> `$E11D`, and complete guest-input consumption remain unverified. Lazy N/Z flags
+> mean the logged P field does not resolve BNE outcomes at `$E1C4/$E1EA`. Run 5
+> exercised the opt-in successor sidecar against authentic media: 1,311 rows
+> joined to source-checked decisions, but the complete capture was rejected
+> with 18 of 21 inputs emitted and frame 2,400 unconsumed.
 > See the [earlier report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
 > [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
 > and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).

@@ -123,11 +123,12 @@ completed uncapped at 3,893 rows across 16 PCs. The separate v6 capture had
 3,955 decision rows but still lacked `$E209`/`$E11D`; a return-follow package
 failed the frame-2,880 guest-input gate.
 The logged P field cannot resolve the lazy N/Z outcomes at `$E1C4/$E1EA`. An
-opt-in bounded sidecar now records actual successors and joins them to
-source-checked decisions; no authentic capture has exercised it yet. The cap
-report below is historical;
-the current gate is a narrower source-bound follow-up and complete guest-input
-receipt. Separately, a three-loop static
+opt-in bounded sidecar records actual successors and joins them to
+source-checked decisions. Run 5 exercised the narrow scope against authentic
+media: its 1,311 decision/successor rows passed their join verifier, but the
+capture still lacks `$E209`/`$E11D` and complete guest-input consumption. The
+cap report below is historical; the current gate is input delivery/consumption
+plus a verified handoff. Separately, a three-loop static
 alias audit found candidate-relative JP `$5B62`/`$5B8D`/`$CF7B` and US raw
 projections vary across dungeon copies, without binding live helpers. XP-to-rank
 remains open; see the [candidate and alias report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md)

@@ -1,5 +1,17 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — verify the bounded JP branch-successor decision scope
+
+- Run 5's 1,311-row narrow decision trace and all 1,311 joined successor rows
+  passed three TRV2 verifier loops. The 45-row return-follow/source join also
+  passed three loops.
+- The full authentic capture remains rejected: `$E209`/`$E11D` were absent,
+  and scripted input stopped at 18 of 21 events with frame 2,400 unconsumed.
+  No launch or gameplay is claimed. See the [run 5 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md).
+- Added the run 5 report and updated the trace contract, readiness, README,
+  project status, and reverse-engineering reference with the verified and
+  rejected evidence boundaries.
+
 ## 2026-12-02 — document the rejected JP return-follow capture (run 4)
 
 - Added a source-lock report for run 4, including the authentic raw-BIN to
@@ -9,8 +21,9 @@
   absence of `$E209`/`$E11D`, and the frame-2,760 input rejection. The report
   does not claim handoff, gameplay, or T900 semantics.
 - Updated current Theron status, capture-readiness, TODO, wiki, index, and
-  platform summaries to point at run 4 and its unexercised narrow decision
-  scope. No release was created.
+  platform summaries to point at run 4; at that point the narrow decision
+  scope had not yet been exercised. Run 5's later result is recorded above.
+  No release was created.
 
 ## 2026-12-02 — record rejected JP T900 consumer capture
 
@@ -39,9 +52,9 @@
   three loops before the final I/O instrumentation regression fix; its focused
   regression passed after that fix. The isolated TRV2 PCE Fast build completed and produced an executable
   containing the branch-successor hook.
-- Run 4 exercised the sidecar: it recorded `$E1C4/$E1EA` successors but no
-  `$E11D`, and the capped decision stream prevented the joined verifier from
-  passing. The new narrow decision scope is not yet exercised. Handoff,
+- At the time of run 4, its all-PC sidecar recorded `$E1C4/$E1EA` successors
+  but no `$E11D`, and the capped decision stream prevented the joined verifier
+  from passing. Handoff,
   complete guest-input consumption, game ownership and gameplay remain open.
   See the [trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md)
   and [run 4 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md).

@@ -1,5 +1,18 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — investigate incomplete JP replay input and missing handoff (run 5)
+
+Run 5 exercised the narrow branch-successor decision scope against authentic
+JP media. The 1,311-row decision stream completed uncapped; all 1,311
+successors joined to their decision instructions, and the 45-row return-follow
+trace joined `$EC05 → $2CCA → $2CD1 → $4000`. The complete capture remains
+rejected: neither `$E209` nor `$E11D` was observed, and only 18 of 21 planned
+input events were emitted. The guest-input verifier repeatedly blocks at
+frame 2,400. Investigate event delivery and consumption while retaining both
+the handoff and full input gates. This establishes no launch, gameplay, or
+T900 semantics. See the [run 5 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-02 — reject the bounded JP return-follow capture (run 4)
 
 Run 4 used the authentic JP MODE1/2048 CUE after the wrapper verified all

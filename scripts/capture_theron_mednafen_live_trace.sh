@@ -69,7 +69,7 @@ if [[ "$pce_fast_syscard_return_follow_trace" == 1 &&
     exit 1
 fi
 pce_fast_syscard_branch_successor_trace=${THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE:-0}
- pce_fast_syscard_decision_scope=${THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE:-all}
+pce_fast_syscard_decision_scope=${THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE:-all}
 if [[ "$pce_fast_syscard_decision_scope" != all &&
       "$pce_fast_syscard_decision_scope" != branch-successor ]]; then
     printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE must be all or branch-successor' >&2
