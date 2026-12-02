@@ -5224,10 +5224,7 @@ static int m12_dm1_default_dungeon_identity(const char* graphics,
          * discovery. A missing named sibling may be replaced by one unique
          * same-directory match; an invalid or ambiguous named sibling is a
          * terminal ownership failure, not permission to use another file. */
-        if (found == 0 &&
-            (!namedSiblingPresent ||
-             strcmp(graphicsMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
-             strcmp(graphicsMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0) &&
+        if (found == 0 && !namedSiblingPresent &&
             !namedSiblingMatches &&
             (strcmp(graphicsMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
              strcmp(graphicsMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0 ||
