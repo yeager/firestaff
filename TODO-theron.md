@@ -4,12 +4,14 @@
 
 The state-only r21 replay passed bounded A1A9 and A1B7 verifier checks and
 read two scripted inputs at BIOS/game polls. It did not bind those observations
-to authentic cold media: the generated save was autoloaded, `TQJP.sbi` was
-missing, the main receipt reported `variant=unknown`, and no CD source/read or
+to an authenticated cold route: the generated save was autoloaded, the main
+receipt reported `variant=unknown`, and no CD source/read or
 loader-writer sidecars were present. Map-reader contexts were absent, and the
 close-time VRAM/VCE snapshots had no VDC-I/O trace or paired in-game frame.
-Next capture from cold media with authenticated identity and required
-subchannel data; retain the bounded checks and join CD source bytes through
+The emulator logged an attempted open for `TQJP.sbi`, but the local authentic
+archive has no SBI and its CUE does not reference one; establish whether this
+route needs it without fabricating data. Retain the bounded checks and, from an
+authenticated cold session, join CD source bytes through
 RAM and map-reader consumers to an atomic VDC/VCE frame plus screenshot. See
 the [r21 rejection report](docs/source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
 

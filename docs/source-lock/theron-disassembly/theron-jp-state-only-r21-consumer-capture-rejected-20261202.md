@@ -59,11 +59,15 @@ The close-time VRAM, VCE, and VDC-state hashes are respectively
 This run does not establish a cold CD-to-RAM transfer, a complete System Card
 game handoff, authenticated map-reader execution, active-map or party-pose
 selection, a source-to-consumer code join, a VRAM/BAT update caused by input,
-or a paired rendered frame. The missing SBI and `variant=unknown` receipt are
-media/provenance blockers for interpreting this as an authentic cold route.
+or a paired rendered frame. The trace did not attest media identity. Mednafen
+logged an attempted `TQJP.sbi` open, but the local archive has no SBI and its
+CUE does not reference one; whether an SBI is required for this route remains
+unverified. The state autoload and unknown variant independently make this a
+non-cold, unauthenticated route.
 
 The next capture must start from a cold session with authenticated media
-identity and required subchannel data. Preserve the A1A9, A1B7, and guest-input
+identity. Resolve the emulator SBI warning against the authentic CUE/archive
+without fabricating subchannel data. Preserve the A1A9, A1B7, and guest-input
 checks, but add CD data-port and loader-writer receipts, bounded map-reader
 contexts, and VDC-I/O tied to an atomic frame and screenshot. Keep the existing
 source, transition, completeness, and non-synthetic-data gates. Do not infer

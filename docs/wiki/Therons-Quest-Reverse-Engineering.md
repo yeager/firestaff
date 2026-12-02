@@ -4,7 +4,7 @@
 > and [Theron TODO](../../TODO-theron.md). Older dated sections below record
 > evidence as it was available and must not be read as current support claims.
 
-**JP state-only consumer replay r21 (2026-12-02):** bounded A1A9, A1B7, and guest-input checks pass, but the autoload state, missing expected `TQJP.sbi`, unknown media variant, absent CD/RAM provenance and absent map-reader/VDC-I/O traces make the package unsuitable for cold-loader or gameplay claims. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
+**JP state-only consumer replay r21 (2026-12-02):** bounded A1A9, A1B7, and guest-input checks pass, but the autoload state, unknown media variant, absent CD/RAM provenance and absent map-reader/VDC-I/O traces make the package unsuitable for cold-loader or gameplay claims. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
 
 **US standard-PCE state-only source map (2026-12-02):** an isolated run summary reports contexts at `$5999`, `$599D`, and `$C208` from authentic US states. Each 64-byte window has seven repeated Track 02 occurrences, independently rechecked against the available media. The trace logs are unavailable locally, and both cold-route packages were rejected for missing provenance. This is not gameplay or native-parity evidence. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
 
