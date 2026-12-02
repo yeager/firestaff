@@ -143,16 +143,18 @@ the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callb
 [trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#callback-boundary-branch-extension),
 and [System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
-## 2026-12-02 — correct `$E1E8` operand addressing before recapture
+## 2026-12-02 — complete the authentic v2 `$E1E8` operand recapture
 
 - Source bytes at `$E1E8` are `B2 EC`; HuC6280 decodes this as `LDA ($EC)`, not `LDA ($EC),Y`. The observer and verifier currently use `pointer + Y`, so the 74 scan rows reported in run 2 and callback run 1 are invalid, despite their verifier result.
-- Updated the instrumenter and verifier to read the mapped byte at the pointer, versioned the sidecar as v2, and added a negative fixture for `pointer + Y`. Three focused test loops passed, the isolated Mednafen PCE Fast target built successfully on TRV2, and the corrected implementation passed CI at its code-tested revision. The remaining task is an authentic JP recapture with the v2 observer/verifier.
-- Re-run source and branch joins for the new v2 capture. Keep the 1,237 historical `$E1C2` comparison joins separate; they do not validate the `$E1E8` scan semantics. Promote scan evidence only after the v2 authentic rows pass.
+- Updated the instrumenter and verifier to read the mapped byte at the pointer, versioned the sidecar as v2, and added a negative fixture for `pointer + Y`. Three focused test loops passed, the isolated Mednafen PCE Fast target built successfully on TRV2, and the corrected implementation passed CI at its code-tested revision. The authentic JP v2 operand capture is recorded in [the v2 report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md): three verifier loops passed for 1,237 compares and 74 pointer reads. The capture package remains rejected because it emitted only 8 of 11 inputs and did not reach `$E11D`; continue the separate handoff investigation below.
+- The v2 source and branch joins now pass on authentic rows. Keep historical `$E1C2` comparisons separate from the corrected `$E1E8` scan. The remaining cold-capture gap is complete input delivery and a game-owned handoff.
 
 ## 2026-12-02 — capture operands for the JP System Card response branches
 
 Run 2's authentic operand trace passed its source-decision and actual-branch
-joins: 1,237 `$E1C2` comparison rows; the 74 `$E1E8` scan rows are invalid because of incorrect Y indexing and must be recaptured. The
+joins for 1,237 `$E1C2` comparison rows. Its 74 `$E1E8` scan rows used incorrect
+Y indexing; the corrected v2 observer later recaptured 74 pointer reads and
+passed three verifier loops (see [the v2 report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md)). The
 separate scripted-input check verified all 10 emitted events at System Card
 polls, but event 11 was not emitted before timeout. `$E209`, `$E11D`, CD IRQ,
 and game-owned polling remain absent, so the complete cold capture was rejected

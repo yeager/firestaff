@@ -93,11 +93,13 @@ This is bounded inventory evidence, not full Amiga campaign parity.
 
 ### Theron's Quest
 
+**Authentic JP System Card operand recapture (v2, 2026-12-02):** three verifier loops passed for 1,237 `$E1C2` comparisons and 74 corrected `$E1E8` pointer reads. The full capture wrapper rejected the run after 8 of 11 planned inputs; no game handoff or gameplay is claimed. See the [v2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
+
 The latest System Card operand audit found that opcode `B2 EC` at `$E1E8` is
 HuC6280 `LDA ($EC)`, without Y indexing. The 74 scan rows reported in run 2
 and callback run 1 were recorded at `pointer + Y` and are invalid; only the
 `$E1C2` comparison joins retain their scoped result. The v2 observer, verifier and negative fixture now use the pointer address;
-CI passed for the corrected v2 implementation at its code-tested revision; an authentic recapture remains pending. See the
+CI passed for the corrected implementation at its code-tested revision; an authentic v2 capture now verifies 1,237 compare joins and 74 pointer reads in three loops. The full wrapper rejected that run after only 8 of 11 inputs, and game handoff remains open. See the
 [run 2 correction](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 

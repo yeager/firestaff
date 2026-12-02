@@ -2,7 +2,13 @@
 
 ## 2026-12-02 — correct System Card operand evidence and map-reader consumer-context verification
 
-- Opcode bytes `B2 EC` at `$E1E8` decode as HuC6280 `LDA ($EC)`, without Y indexing. The later operand observer/verifier added Y to the pointer; its 74 `$E1E8` rows in run 2 and callback run 1 are therefore invalid evidence even though the verifier reported PASS. The 1,237 `$E1C2` compare joins retain their narrower scope. The observer/verifier now use v2 and the pointer address, with a negative fixture for `pointer + Y`. CI passed for the corrected v2 implementation at its code-tested revision. Restore scan claims only after an authentic v2 recapture passes.
+- Opcode bytes `B2 EC` at `$E1E8` decode as HuC6280 `LDA ($EC)`, without Y indexing. The later operand observer/verifier added Y to the pointer; its 74 `$E1E8` rows in run 2 and callback run 1 are therefore invalid evidence even though the verifier reported PASS. The 1,237 `$E1C2` compare joins retain their narrower scope. The observer/verifier now use v2 and the pointer address, with a negative fixture for `pointer + Y`. CI passed for the corrected v2 implementation at its code-tested revision. The authentic v2 recapture now passes three verifier loops; the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md) records the accepted operand scope and the rejected full-package boundary.
+
+## 2026-12-02 — recapture authentic JP System Card operands with v2
+
+- Captured authenticated JP raw Track 02 and its verified MODE1/2048 projection with the corrected v2 observer. The source/branch verifier passed three loops over 1,237 `$E1C2` comparisons and 74 `$E1E8` pointer reads.
+- The complete wrapper correctly rejected the package after only 8 of 11 planned inputs were emitted and no `$E11D` handoff, CD IRQ, game dispatch, or loader TII transfer was observed. This closes the operand recapture task only; it does not establish launch or gameplay.
+- Preserved capture hashes, media identity, and scope in the [v2 report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
 ## 2026-12-02 — add bounded map-reader consumer-context verification
 
