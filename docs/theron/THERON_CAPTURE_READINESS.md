@@ -59,15 +59,17 @@ comparisons and 74 scan rows joined by a verifier that incorrectly assumed Y ind
 and 45-row return-follow checks also passed. All 10 input events emitted in
 this 240-second run were verified at BIOS `$E4C5` polls, but event 11 was not
 emitted. `$E209`, `$E11D`, CD IRQ callbacks, and game-owned polling were absent;
-the wrapper rejected the full capture. These operand rows are accepted as
-reference evidence only and do not establish device semantics or gameplay.
+the wrapper rejected the full capture. Only the `$E1C2` comparison rows retain scoped reference evidence; the
+invalid `$E1E8` scan rows establish no operand or device semantics.
 See the [run 2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md),
 [run 1 correction report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md),
 and [trace-tool contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#optional-exchange-operand-observer).
 
 **Latest callback-branch capture (run 1, 2026-12-02):** the v2 callback
-extension passed its 2,625-row decision, 1,314-row branch, and 1,311-row
-operand verifiers. It observed `$E166 → $E168`, `$E16B → $E16D`, and
+extension passed its 2,625-row decision and 1,314-row branch verifiers.
+The operand verifier reported 1,311 rows, but its 74 `$E1E8` scan addresses
+used invalid Y indexing for opcode `B2 EC` (`LDA ($EC)`); only its 1,237
+`$E1C2` compare joins retain scoped evidence. It observed `$E166 → $E168`, `$E16B → $E16D`, and
 `$E166 → $E176`; all 11 scheduled inputs ended at System Card polls. The
 return-follow verifier found no `$E209` or `$E11D`, and there were no
 non-System-Card polls. The first wrapper check stopped at an outdated verifier
