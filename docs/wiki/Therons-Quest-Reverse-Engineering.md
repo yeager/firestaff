@@ -241,7 +241,13 @@ seven identical JP Track 02 copies. A matched neutral run reached frame 4240
 with 23 events consumed and no D349 trigger, so the trace difference is
 conditioned on the scripted UP interval. Both wrappers still reject the full
 route without `$E11D` or a completed transition; the loaded code copy and
-movement effect remain unknown. See the [tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
+movement effect remain unknown. The UP main-RAM trace also contains a
+source-matched `$D334` read of `$2912=$00` before the `$D349` row, followed
+eight event-sequence numbers after the follow window by `$D334` reading
+`$2912=$10` twelve times. This is a consumer-read correlation only; the
+loaded copy, branch outcome and gameplay effect remain unknown. See the
+[consumer-read report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
+[tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 [UP run 2 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md)
 and [neutral control](../source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md).
 The follow-up UP/neutral trace reproduces the latch order, but the F5 save

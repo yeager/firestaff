@@ -23,6 +23,9 @@ and still-rejected handoff are documented in the [trace-tool contract](source-lo
 [UP run 2](source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md),
 [neutral run 1](source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md)
 and [short UP run 1 rejection](source-lock/theron-disassembly/theron-jp-d349-up-cold-run1-rejected-20261202.md).
+The same cold UP capture now has a repeated source-checked `$D334` read join
+around the `$D349` write; its remaining limits are in the [consumer-read
+report](source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md).
 
 ## Current project boundary
 

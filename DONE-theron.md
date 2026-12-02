@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — join cold `$D349` writes to `$D334` RAM reads
+
+- Three verification loops re-read the retained authentic cold-UP and matched
+  neutral sidecars and matched both instruction windows to all seven known
+  byte-identical JP Rev. 1 Track 02 candidates. In UP, `$D334` read
+  `$2912=$00` immediately before the `$D349` follow; the first later read
+  occurred eight event-sequence numbers after the bounded follow ended and
+  observed `$10`, followed by eleven more `$10` reads. The neutral sidecars
+  contain no corresponding `$D349` trigger or `$D334` read.
+- This verifies a bounded source-matched read correlation only. It does not
+  identify the loaded copy, establish the later comparison branch outcome,
+  or demonstrate gameplay semantics. Both cold wrappers remain without a
+  completed game handoff. See the [consumer-read report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md).
+
 ## 2026-12-02 — isolate Theron from shared M11 item-use effects
 
 - `M11_GameView_UseItem()` now rejects Theron states before inspecting the

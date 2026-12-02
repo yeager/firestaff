@@ -276,6 +276,13 @@
 > `$44C1` and the shared event order through `$D334` read, `$D349` write, and
 > `$D334` reread of `$2912`, absent in three neutral controls. The order does
 > not prove causality; the byte's meaning and game effect remain unidentified.
+> A later cold UP trace matches the D349 instruction and the `$D334` reader
+> bytes to seven repeated JP Track 02 copies. Its main-RAM sidecar records
+> `$D334` reading `$2912=$00` just before the follow window and twelve later
+> reads of `$10`, the first eight event-sequence numbers after the window ends.
+> The matched neutral sidecar has neither a D349 trigger nor a D334 `$2912`
+> read. The loaded copy and branch outcome are unresolved. See the
+> [cold read-correlation report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md).
 > A separate cold JP PCE Fast run reached a first-person dungeon view after
 > twenty Button I taps, but its input trace capped at frame 2752 and it has no
 > accepted save state, rank window, game-owned loader join, or matched Firestaff

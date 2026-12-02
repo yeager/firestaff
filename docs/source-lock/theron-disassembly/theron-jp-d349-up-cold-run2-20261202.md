@@ -38,16 +38,24 @@ source-lock report](theron-jp-runtime-input-poll-bank-alias-20261009.md).
 
 The D349 start record has shared event sequence `3122171`; the preceding
 controller-read witness is at frame 3695, sequence `3122166`, while the
-scheduled UP hold spans frames 3660–3779. The matched [neutral control](theron-jp-d349-neutral-cold-run1-20261202.md)
+scheduled UP hold spans frames 3660–3779. Re-analysis of the same-session
+main-RAM consumer sidecar finds a `$D334` read of `$2912=$00` at event
+`3122170`, before the `$D349` row, then twelve later `$D334` reads of
+`$2912=$10`; the first later read is event `3124240`, eight sequence numbers
+after the follow window ends. The exact `$D334` bytes match the seven
+corresponding authentic JP source candidates. See the [consumer-read
+correlation](theron-jp-d349-input-consumer-read-20261202.md) for hashes and
+limits. The matched [neutral control](theron-jp-d349-neutral-cold-run1-20261202.md)
 reached frame 4240 with 23/23 startup and Button I events consumed but no
 D349 trigger. Together, these captures show that the observed trigger falls
 inside the UP replay interval and was absent from the matched neutral run.
 They do not assign an effect to the input or state field.
 
 This establishes an authentic-byte match for the executing instruction
-window, but the seven candidates remain indistinguishable and the trace does
-not identify which occurrence was loaded. No causal state consumer has yet
-been verified.
+window and subsequent `$D334` reads, but the seven candidates remain
+indistinguishable and the trace does not identify which occurrence was
+loaded. The later read does not prove a comparison branch outcome, a causal
+input effect, or a gameplay state change.
 
 ## Rejection and limits
 

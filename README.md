@@ -47,6 +47,10 @@ transition, and neither identifies a unique loaded copy or gameplay effect.
 See the [tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 [UP report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md)
 and [neutral report](docs/source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md).
+The UP main-RAM sidecar also records a source-matched `$D334` read of
+`$2912=$00` before the follow window and twelve reads of `$10` afterward;
+the matched neutral sidecar has no such read. This does not establish a branch
+outcome or gameplay effect. See the [read-correlation report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md).
 
 Theron's latest JP cold-start System Card reference capture (2026-12-02) passed scoped decision, branch-successor, return-follow, bootstrap, status, callback-state, and I/O/RAM checks. The operand verifier's 74 `$E1E8` scan rows are invalid: opcode `B2 EC` is `LDA ($EC)`, without Y indexing. Only 1,237 `$E1C2` compare joins retain scoped evidence. The v2 observer and verifier now use the pointer address; CI passed for the corrected implementation at its code-tested revision; an authentic v2 capture now verifies 1,237 compare joins and 74 pointer reads in three loops. The full wrapper rejected that run after only 8 of 11 inputs, and game handoff remains open. A separate source check matched 2,081 target-follow fetch rows in `$4000-$40E3` to authentic JP Track 02. All 11 scheduled inputs ended at System Card polls; `$E209`/`$E11D` and a game-owned poll were absent, so the capture does not establish a game handoff or gameplay. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md), [operand run 2 report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md), and [readiness record](docs/theron/THERON_CAPTURE_READINESS.md). The [authentic v2 operand recapture](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md) passes its scoped verifier but is not a handoff capture.
 

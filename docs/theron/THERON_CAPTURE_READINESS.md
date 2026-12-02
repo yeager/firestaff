@@ -20,10 +20,15 @@ recorded 2,048 rows at `$D349` with A=`$10`; three source comparisons matched
 every row to seven byte-identical authentic JP Track 02 occurrences. Its
 matched 300-second neutral run reached frame 4240; three verifier loops
 confirmed all 23/23 events and no D349 trigger. This input-conditioned trace
-difference assigns no gameplay effect. Both full wrappers still lack `$E11D` and completed transition
-receipts, and the loaded source occurrence remains ambiguous. Join the
-executing window to a unique CD-to-RAM load and a state consumer before
-claiming movement or gameplay. See the [UP run 2 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md),
+difference assigns no gameplay effect. A three-loop re-analysis then matched
+the UP/neutral main-RAM consumer sidecars to the authentic JP BIN: `$D334`
+read `$2912=$00` just before the `$D349` row, and twelve later `$D334` reads
+observed `$10`, beginning eight event-sequence numbers after the follow window
+ended. This strengthens the byte-read join but does not show the later branch
+successor, a unique loaded source occurrence, or gameplay semantics. Both full
+wrappers still lack `$E11D` and completed transition receipts. See the
+[consumer-read report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
+[UP run 2 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md),
 [neutral control report](../source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md),
 [short run 1 rejection](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run1-rejected-20261202.md),
 [tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)

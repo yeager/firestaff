@@ -13,15 +13,34 @@ with the PCE Fast build selected. A 300-second cold JP UP capture applied all
 comparison loops matched every row to seven byte-identical JP Track 02 copies.
 The matched 300-second neutral control reached frame 4240; three verifier
 loops confirmed all 23/23 startup/Button I events and no D349 trigger. The
-observed trigger falls within the UP hold and is absent from the neutral run. Both full wrappers
-remain rejected: `$E11D` and completed transition receipts are absent, and the
-loaded occurrence and state consumer remain unknown. Join the executing
-window to a unique CD-to-RAM load occurrence and consumer before assigning
-movement or state semantics. See the [UP run 2 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md),
+observed trigger falls within the UP hold and is absent from the neutral run.
+Both full wrappers remain rejected: `$E11D` and completed transition receipts
+are absent, and the loaded occurrence remains unknown. The following `$D334`
+reads of `$2912` are joined in the [consumer-read report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
+but no comparison branch outcome or gameplay state change is established.
+Bind the executing bytes to a unique cold CD-to-RAM load occurrence and follow
+the later consumer before assigning movement semantics. See the [UP run 2
+report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md),
 [matched neutral control](docs/source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md),
 [short run 1 rejection](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run1-rejected-20261202.md),
 [trace-tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
+## 2026-12-02 — join the `$D349` writer to `$D334` reads
+
+Three loops re-read the retained cold-UP and matched-neutral consumer sidecars
+and checked their `$D334` instruction bytes against all seven corresponding
+copies in authentic JP Rev. 1 Track 02. UP read `$2912=$00` at `$D334` just
+before the `$D349` row, whose first instruction row has A=`$10` and
+`STA $2912`; the next recorded `$D334` read came eight event-sequence numbers
+after the 2,048-row window ended and saw `$10`, followed by eleven more reads
+of `$10`. The neutral trace contains no D349 trigger or `$D334` read of
+`$2912`. This is a byte- and sequence-bound read correlation, not evidence of
+branch outcome, field semantics, causality, or movement. The seven source
+copies remain indistinguishable, and both cold wrappers still lack `$E11D`
+and a completed transition. Next bind the executing bytes to a unique cold
+CD-to-RAM occurrence and trace the consumer successor. See the [consumer-read
+report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md).
 
 ## 2026-12-02 — keep Theron item use within its verified source boundary
 
