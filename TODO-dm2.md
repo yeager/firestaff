@@ -1,3 +1,12 @@
+2026-12-02 authentic missing-graphics launch gate: added the
+`dm2_v1_missing_graphics_real_media` CTest using the installed DOS English
+original. It extracts only the archive's byte-identical `DUNGEON.DAT` into an
+isolated test root and leaves `GRAPHICS.DAT` absent. The real M12 scanner marks
+the PC edition unavailable, the menu names only the missing graphics file,
+and the direct CLI rejects the launch before runtime. The test hashes the
+original ZIP before and after. This confirms the incomplete-media gate for
+this DOS route only; it does not establish parity for other DM2 editions.
+
 2026-12-02 authentic dungeon-header test correction: installed DOS English,
 FM Towns Japanese, and Macintosh English `DUNGEON.DAT` files all declare 44
 maps in `File_header::nMaps` at byte 4. Earlier platform tests incorrectly
