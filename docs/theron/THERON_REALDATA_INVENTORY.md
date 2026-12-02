@@ -93,6 +93,13 @@ the same component and complete-image hash checks used for the US split pair.
   source-only regression was repeated against authentic JP Track 02; it does
   not identify which repeated source copy was loaded. See the
   [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
+- The JP `$AE66` Map 3 lookup has a bounded native raw-data decoder backed by
+  authentic JP Track 02. Its real-media regression verifies two observed input
+  indexes and the three source bytes `$3C/$63/$18`; the API rejects wrong
+  variants, decimal mode, out-of-range indexes, and truncated projections.
+  The returned bytes remain opaque and are not used for active-map selection,
+  movement, collision, or rendering. See the
+  [lookup and decoder report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
 - The eight creature-pointer records and five regular-spawn zone records are
   now source-bound from both raw BINs and the complete regional MODE1/2048 ISO
   projections. The ISO decoder uses the pregap-normalized shared offset

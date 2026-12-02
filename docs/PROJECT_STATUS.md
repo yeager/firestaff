@@ -57,6 +57,8 @@ report](source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-c
 
 **JP `$AE66` source-joined lookup (r20, 2026-12-02):** all 30 state-only Map 3 reads and 90 following `$AEC0-$AEC2` scratch writes correlate with indexed table bytes in authenticated JP Track 02. Three analyzer loops passed after fixing decimal event-sequence parsing; all scratch write/read joins remain valid at 3–5 event steps. The trace package was rejected without indexed `$40E1` dispatch, and this source/data correlation does not establish a loaded code occurrence, active-map selection, party pose, tile meaning, or rendering. See the [lookup report](source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md) and [analyzer](../scripts/analyze_theron_jp_ae66_map3_lookup.py).
 
+**Native JP Map 3 source decoder (2026-12-02):** Firestaff now exposes the bounded `$AE66` sequence as three opaque bytes from authentic JP Track 02. A real-media regression checks both observed X inputs, which produce index `$1F` and bytes `$3C/$63/$18`; bounds, media variant, decimal mode, and truncated input are also guarded. The values do not feed gameplay, map selection, or rendering. This source-decoder addition does not change the Theron parity score or close the active-map/pose/consumer gap. See the [source-correlation report](source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
+
 **Last status review: 2026-12-02.** This page is the
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).

@@ -34,6 +34,13 @@ package was rejected without indexed `$40E1`; these joins do not establish
 active-map, pose, movement, or rendering semantics. See the [r20 report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
+**Theron JP Map 3 raw decoder (2026-12-02):** the native source layer now
+exposes the bounded `$AE66` table lookup as three opaque bytes. Real-media
+checks cover both observed X inputs, index `$1F`, and outputs `$3C/$63/$18`.
+The values are not used by gameplay or rendering, and active-map/pose
+semantics remain open. See the [source-correlation report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 > Historical `$E1C2`/`$E1E8` traces have an evidence defect: run 1's pre-load A comparison was invalid, and the later observer added Y indexing although opcode `B2 EC` is `LDA ($EC)`. Run 2's 74 scan rows remain invalid; `$E1C2` compare joins retain scoped evidence. The v2 observer/verifier now use the pointer address, CI passed for the corrected implementation at its code-tested revision; an authentic v2 capture now verifies 1,237 compare joins and 74 pointer reads in three loops. The full wrapper rejected that run after only 8 of 11 inputs, and game handoff remains open. Run 7 is a rejected handoff-oriented capture with accepted partial evidence. See the [run 1 rejection report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md), [trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#optional-exchange-operand-observer), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 >
 > The v3 decision trace completed uncapped at 3,893 rows; the v6 capture's

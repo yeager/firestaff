@@ -6,6 +6,11 @@ This is a conservative 100-point parity-completion model. A point is counted onl
 
 Public wording should stay honest: these numbers describe verified Firestaff evidence coverage, not a claim that every listed game is fully playable.
 
+Theron's native JP `$AE66` Map 3 raw decoder is now documented and checked
+against authentic Track 02 bytes. Its outputs remain opaque and are not
+connected to an active map, pose, or tile consumer, so this source-data access
+does not change the Theron completion score. See the [decoder evidence](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
+
 ## Current roll-up
 
 The matrix currently contains **9 runtime targets** and **41 recognised

@@ -72,7 +72,12 @@ sequence and the r20 state-only trace join 30 Map 3 reads and 90 indexed
 scratch writes to authentic Track 02 bytes. This byte correspondence does not
 identify a loaded source occurrence, active map, party pose, or tile use. The
 scratch-flow analyzer's decimal event-sequence parsing was corrected; all 90
-write/read joins still pass. See the [source-join report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
+write/read joins still pass. Firestaff now exposes the bounded `$AE66` lookup
+as three opaque bytes from authentic JP media; the real-media regression
+checks X=`$07/$09` → index `$1F` → `$3C/$63/$18`, plus the input bounds and
+rejection cases. These bytes are not used by gameplay or rendering. See the
+[source-join and decoder report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 **JP state-only consumer replay r21 (2026-12-02):** bounded A1A9, A1B7, and guest-input checks pass, but the autoload state, unknown media variant, absent CD/RAM provenance and absent map-reader/VDC-I/O traces make the package unsuitable for cold-loader or gameplay claims. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
 

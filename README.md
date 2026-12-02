@@ -57,7 +57,10 @@ An r20 source-join now matches 30 `$AE66` Map 3 reads and 90 indexed lookup
 writes to authentic JP Track 02 bytes; active-map, pose, and tile semantics
 remain unproven. The scratch-flow analyzer's event counter was corrected from
 hexadecimal to decimal, preserving all 90 write/read joins with 3–5 event
-distances. See the [lookup report](docs/source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md),
+distances. Firestaff now exposes the bounded `$AE66` lookup as three opaque
+JP source bytes; the real-media test verifies `$3C/$63/$18` at index `$1F`.
+Those bytes are not connected to map selection, movement, collision, or
+rendering. See the [lookup report](docs/source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md),
 [r22 report](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md). A focused
 follow-up rechecked the static JP candidates against authentic raw sectors;

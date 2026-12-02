@@ -116,6 +116,13 @@ preview-dimension check. See the [caller/scratch observer report](../source-lock
 [combined trace](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#map-reader-callerscratch-observer-follow-up-r20-package-rejected),
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
+**Theron JP Map 3 raw source access (2026-12-02):** the native Track 02 layer
+exposes the bounded `$AE66` indexed lookup as opaque bytes for authentic JP
+media. The real-media regression checks both observed X inputs, index `$1F`,
+and the three bytes `$3C/$63/$18`, plus its rejection boundaries. The decoder
+does not feed map selection, movement, collision, or rendering and does not
+change the parity status. See the [decoder report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
+
 **Theron JP map-reader consumer-context update (r22, 2026-12-02):** three
 45-second state-only loops verified the `$5999`, `$599D`, and `$C208`
 instruction windows against authenticated JP Track 02 without per-site

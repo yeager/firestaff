@@ -47,6 +47,18 @@ arrays to the `HuC.SysCardRAM` bytes selected by saved MPR3. The report records
 the source offsets, dimensions and hashes; active-map selection and a
 pose-bound tile consumer remain open. See the [US state-map source lock](../source-lock/theron-us-authentic-standard-pce-state-map-binding-20261101.md).
 
+## JP Map 3 raw lookup decoder
+
+The source-matched `$AE66` sequence now has a bounded native decoder,
+`theron_v1_track02_jp_map3_lookup_raw()`, which returns its three indexed table
+bytes from authentic JP Track 02. The real-media regression checks both
+observed X values (`$07` and `$09`), their computed index `$1F`, and raw bytes
+`$3C/$63/$18`; it also checks variant, decimal-mode, range, and truncation
+rejections. The decoded prefix is deliberately opaque and is not consumed by
+map selection, movement, collision, or rendering. Loaded-source ownership,
+active-map and pose binding, and tile semantics remain open. See the
+[source-correlation report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
+
 ## Authenticated startup handoff (2026-08-08)
 
 **Native status (2026-11-01):** Firestaff's bounded JP fresh-start and US

@@ -18,6 +18,15 @@
 > cap before event frame 3300; a later cold replay passed a scoped poll check.
 > See the [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md).
 
+> **JP Map 3 source decoder (2026-12-02):** the native Track 02 source layer
+> exposes the source-matched `$AE66` indexed lookup as three opaque bytes.
+> Its real-media regression verifies both observed X inputs (`$07/$09`),
+> computed index `$1F`, and outputs `$3C/$63/$18`, with variant, mode, bounds,
+> and truncation checks. This narrow decoder is not connected to active-map
+> selection, movement, collision, or rendering. See the [source and decoder
+> report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md)
+> and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 > **Status reviewed 2026-12-02:** Firestaff runs Theron's Quest in its native C/SDL runtime. Native US Continue preserves the original-BRAM-verified vitals, attributes, and skill-experience fields across the Track 02 stage roster rebuild; the authentic stage-2 regression passed three TRV2 loops. Native class-level derivation and positive JP progress restoration remain open. Static US/JP rank-evaluator candidates and an opt-in bounded instruction/MPR trace are documented, but no authentic gameplay capture has reached a rank window.
 >
 > The opt-in cold-capture wrapper exposes the bounded `$E206 → $EC05` return-follow trace; its retained 45-row authentic sidecar joins `$EC05 → $2CCA → $2CD1 → $4000`. Callback run 1's 74 historical `$E1E8` scan rows are invalid: opcode `B2 EC` is `LDA ($EC)`, without Y indexing. Only 1,237 `$E1C2` compare joins retain scoped evidence. The v2 observer/verifier now use the pointer address; CI passed for the corrected implementation at its code-tested revision; an authentic v2 capture now verifies 1,237 compare joins and 74 pointer reads in three loops. The full wrapper rejected that run after only 8 of 11 inputs, and game handoff remains open. See the [v2 capture report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
