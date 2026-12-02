@@ -22617,6 +22617,7 @@ endif()
             "$<TARGET_FILE:test_csb_v1_m11_launcher_handoff_boundary>"
     )
     set_tests_properties(csb_v1_atari_st_m12_m11_real_media_handoff PROPERTIES
+        SKIP_RETURN_CODE 77
         LABELS "tier2;csb;atari-st;m12;m11;launcher;startup;real_data;skip_safe"
         ENVIRONMENT "FIRESTAFF_CSB_ATARI_ST_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z"
         TIMEOUT 180

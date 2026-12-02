@@ -1,3 +1,9 @@
+- 2026-12-02: Marked `csb_v1_atari_st_m12_m11_real_media_handoff` as skip-safe
+  in CTest. Its wrapper returns 77 when the authentic Atari ST game/utility
+  disk pair or required archive extractor is unavailable; CTest previously
+  treated that intentional media skip as a test failure. This only corrects
+  missing-media reporting and does not add Atari startup or gameplay coverage.
+
 - 2026-11-01: Verified CSB Atari player melee through M11's production pointer
   input path. The authentic campaign test opened the C127 champion's source
   G0489 actions and selected PUNCH from the menu; original map-1 C04 `0x1003`
