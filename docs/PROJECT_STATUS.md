@@ -14,6 +14,17 @@ dimensions. Active-map selection, pose-bound tile consumption, movement
 semantics, and rendering remain unproven. See the [trace report](source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md)
 and [Theron capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
+The latest r17–r19 extension retained seven independently quota-limited sites,
+including caller-filtered `$44E7` and the separate `$AE66` reader. Each loop
+records 1,005 caller-verified `$44E7` calls deriving MPR3=`$74`, whose immediate
+array reads target Map 0; each also records 64 source-range-verified Map 3
+reads at `$AE66`. The 64-byte `$AE66` code prefix matches authentic JP Track 02
+once in the MODE1/2048 projection; the full 160-byte runtime window does not.
+This distinguishes two read paths but does not identify active-map selection,
+party pose, or a tile/render consumer. The save remains state-only and rejected
+by the inspector. See the [Map 3 disassembly report](source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md)
+and [combined trace report](source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#caller-filtered-mpr3-helper-follow-up-r17r19).
+
 **Original expanded reader-context follow-up (r7–r9):** three fresh loops included `$50E4/$50E7/$50E9`
 and repeated a candidate A:X-to-array-read join in 682 of 902 bounded nearby
 pairs per run. This binds some reader outputs to addresses; active map, party
@@ -29,8 +40,12 @@ bank `$68`; its 11-byte entry has seven authentic Track 02 projection
 candidates, so no unique load path or gameplay meaning is claimed. See the
 [callee report](source-lock/theron-disassembly/theron-jp-state-mapped-4fa7-callee-20261202.md).
 Three caller-filtered loops also join `$44E7`'s A + Page1 `$00` result to
-MPR3=`$74` and the next map-array read. Bank `$74` contains all four maps, so
-active-map and pose semantics remain open; see the [MPR3 report](source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
+MPR3=`$74` and the next Map 0 read; separate Map 3 reads occur at `$AE66`.
+The 64-byte `$AE66` prefix matches authentic JP Track 02 uniquely in the ISO
+projection, and the 64 reads per loop fall within the source Map 3 range. Bank
+`$74` contains all four maps, so active-map and pose semantics remain open;
+see the [MPR3 report](source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md)
+and [`$AE66` report](source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md).
 
 **Latest JP System Card reference capture (2026-12-02, callback run 1):** the
 scoped decision, branch-successor, exchange-operand, return-follow, bootstrap,

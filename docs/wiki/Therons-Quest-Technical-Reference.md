@@ -75,6 +75,14 @@
 > Since all four maps reside there, active-map selection remains unresolved.
 > See the [MPR3 report](../source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
 
+> The later r17–r19 report attributes 64 distinct Map 3 reads per loop to
+> `$AE66`, whose 64-byte instruction prefix uniquely matches the authentic JP
+> Track 02 projection. The full runtime window is not an exact source match.
+> These reads are separate from `$44E7`'s immediate Map 0 path and do not
+> establish active-map, pose, or render semantics. See the
+> [`$AE66` report](../source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md)
+> and [combined trace](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#caller-filtered-mpr3-helper-follow-up-r17r19).
+
 > Current evidence overview: [Theron capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 > The latest authentic cold JP map-byte capture was rejected: `$E11D` handoff and LBA 3674 reads were absent, and the corrected input verifier still found an event interval without a matching guest controller read. See the [cold JP map-byte capture](../source-lock/theron-disassembly/theron-jp-cold-map-byte-writer-capture-20261101.md). This is not loader-provenance or gameplay-input evidence.
 > The latest v4 map-reader evidence is a state-only UP/control replay, not a

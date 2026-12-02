@@ -91,8 +91,17 @@ report](../source-lock/theron-disassembly/theron-jp-state-mapped-4fa7-callee-202
 
 Three caller-filtered loops also verify the `$44E7` A + Page1 `$00` result as
 MPR3=`$74`, followed two shared trace events later by a map-array read through
-that bank. Bank `$74` holds all four map arrays; active-map selection and pose
+that bank. The immediate reads target Map 0; separate Map 3 reads occur at
+`$AE66`. Bank `$74` holds all four map arrays; active-map selection and pose
 binding remain unproven. See the [MPR3 helper report](../source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
+
+The newer r17–r19 capture attributes each of 64 Map 3 reads per loop to the
+separate `$AE66` site. Its `ADC $6DF6,X` entry prefix is uniquely matched to
+the authentic JP Track 02 projection, while the full runtime window is not.
+The observed A/X values address `$6DFD/$6DFF` inside the source Map 3 range.
+This establishes a distinct Map 3 read path, not active-map selection, pose,
+or tile-render semantics. See the [state-mapped `$AE66` report](../source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md)
+and the [combined trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#caller-filtered-mpr3-helper-follow-up-r17r19).
 
 **Earlier JP input-replay result (2026-12-01):** the authentic v4 cold replay
 scheduled 22 controller events and recorded 1,058,336 input reads through

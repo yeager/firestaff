@@ -173,6 +173,17 @@ four arrays present in bank `$74` or bind an index to party pose. The
 state-mapped `$44E7` disassembly and repeated source candidates are detailed
 in the [MPR3 helper report](theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
 
+More narrowly, all 1,005 captured `$50D2/$50D6/$4FA7/$50E4/$50E7/$50E9`
+contexts in each loop retained Page1 `$2A/$2B`=`$6A99`. The `$4FA7` return
+context had A=`$6B` and Y=`$0C`; its following `$44E7` call mapped MPR3 to
+`$74`. Every such call's next array read targeted logical `$6Bxx` in Map 0:
+per loop, those immediate reads were observed at `$4FD4` (290), `$50FE` (554),
+or `$4FFC` (161). The remaining Map 3 reads (64 per loop) were all attributed
+to the separate `$AE66` read site, not to that immediate `$44E7`-to-reader
+join. Page1 `$2A/$2B` therefore identifies the locator-list base used by this
+state-only path; its gameplay meaning and relationship to the active map are
+not established.
+
 | Loop | Input SHA-256 | Context SHA-256 |
 | --- | --- | --- |
 | r17 | `0b09e7a2e1cbcc93a6c4b3cb35c439689205c9c0db65b3f9fc74a02282290df0` | `b6eb4b8e2219f1a3be08aa98ba70e87b8d3f55b9664870b00c46a6ca76da383a` |

@@ -370,8 +370,11 @@ and render semantics remain open; details are in the dated trace report.
 The runtime `$4FA7` helper is now disassembled through state-mapped MPR2, with
 its seven repeated source candidates documented in the [callee report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-4fa7-callee-20261202.md).
 Three caller-filtered loops now join `$44E7` to MPR3=`$74` and the subsequent
-map-array read; the bank contains all four maps, so active-map selection
-remains open. See the [MPR3 helper report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
+Map 0 read; separate Map 3 reads occur at `$AE66`. Its 64-byte entry prefix
+source-matches authentic JP Track 02, and repeated `$6DFD/$6DFF` reads fall
+inside Map 3. The bank contains all four maps, so active-map selection remains
+open. See the [MPR3 helper report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md)
+and [`$AE66` Map 3 report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md).
 
 This table is a summary. Use [Platform status](docs/PLATFORM_STATUS.md) for
 the exact feature boundary and [Project status](docs/PROJECT_STATUS.md) for

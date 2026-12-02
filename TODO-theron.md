@@ -14,13 +14,16 @@ save remains rejected by the inspector's zero preview dimensions. See the
 [per-PC trace report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
 
 The `$4FA7` and `$44E7` routines are disassembled from state-mapped MPR2=`$68`
-bytes. Three loops join the `$44E7` return to MPR3=`$74` and the subsequent
-map-array read. Both short entries have repeated Track 02 projection
-candidates, so no unique load path is established. Next, bind the selected
-array to the active-map selector, party pose, a tile consumer, and atomic
-video state. Keep save-state and cold-loader claims separate. See the
+bytes. Three loops join `$44E7` to MPR3=`$74` and the subsequent Map 0 read;
+the separate Map 3 reads occur at `$AE66`, whose source-matched entry and
+runtime addresses are documented separately. The short helper entries have
+repeated Track 02 projection candidates, so no unique load path is established.
+Next, bind the `$6A99` locator-list reads, Map 0 addresses and `$AE66` Map 3
+reads to the active-map selector, party pose, tile consumer, and atomic video
+state. Keep save-state and cold-loader claims separate. See the
 [`$4FA7` report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-4fa7-callee-20261202.md)
-and [`$44E7` MPR3 report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
+and [`$44E7` MPR3 report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md),
+plus the [`$AE66` Map 3 report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md).
 
 ## 2026-12-02 — capture input and map-reader context from a first-person save
 

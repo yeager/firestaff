@@ -57,6 +57,14 @@ scripted UP interval, all three loops retained 238 such caller-to-array-read
 joins among 314 bounded nearby read pairs. No movement-command or
 movement-state write was observed.
 
+The caller contexts retained Page1 `$2A/$2B`=`$6A99`; the matching
+`$4FA7` return contexts had A=`$6B`, Y=`$0C`. Each `$44E7` call's next array
+read targeted `$6Bxx` in Map 0. Those immediate reads were attributed to
+`$4FD4` (290), `$50FE` (554), and `$4FFC` (161) per loop. The other Map 3
+reads (64 per loop) came from the separate `$AE66` read site. The state-only
+path therefore repeatedly maps bank `$74` before a Map 0 read, while the
+trace leaves the pointer-list's role, active map, and pose binding unresolved.
+
 This establishes repeatable execution of the bank-mapping helper before the
 observed map-array reads. Bank `$74` contains all four authentic Akutuba map
 arrays; the trace does not select which array is active, bind an index to

@@ -101,6 +101,16 @@ save, audio or pixel parity.
 
 **Theron JP capture update (2026-12-02):** callback-branch run 1 passed scoped decision, successor, operand, return-follow and related System Card checks. A subsequent source validation matched 2,081 target-follow fetch rows in `$4000-$40E3` to authentic Track 02. The full wrapper was not rerun; all 11 inputs ended at System Card polls and no `$E209`/`$E11D` handoff or game-owned poll was observed. This remains reference evidence, not gameplay. See [the run report](../source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md) and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
+**Theron JP map-reader update (2026-12-02):** three fresh state-only loops
+separate the caller-filtered `$44E7` path, whose immediate map-array reads
+target Map 0 through MPR3=`$74`, from 64 Map 3 reads per loop at `$AE66`.
+The `$AE66` entry prefix is uniquely matched to authentic JP Track 02; its full
+runtime window is not. These results do not identify the active map, party
+pose, or rendered tile. The save remains rejected by the preview-dimension
+check. See the [Map 3 disassembly report](../source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md),
+[combined trace](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#caller-filtered-mpr3-helper-follow-up-r17r19),
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 **Theron US saved-state update (2026-11-01):** a read-only join maps all four
 authentic Akutuba arrays into `HuC.SysCardRAM` and confirms saved MPR3 selects
 physical page `$74` in the `$6000–$7fff` window. All four arrays are resident
