@@ -114,3 +114,71 @@ party-pose binding, or VDC/VCE/VRAM output.
 | Replay | Input SHA-256 | Context SHA-256 |
 | --- | --- | --- |
 | r10 | `70e5d063a3f5827b6437a2606b83d4a715b797c3e533b29ab1aeafb1f2e05d5c` | `f73e1433f365822830c6897412eeb072c616b573d9e4bc9d294f0cc94c11ac47` |
+
+## Per-PC context quota follow-up (r11–r13)
+
+The context instrumenter now keeps a separate sample counter and truncation
+marker for each observed reader/store PC. The prior shared 4,096-row counter
+could spend its budget on the frequent `$50D2/$50D6` instructions before
+retaining equivalent context for `$4FA7/$50E4/$50E7/$50E9`. The per-PC change
+does not alter emulated CPU behavior or the configured per-PC maximum.
+
+Three fresh state-only loops used the same authentic state and
+`right@61:1,up@181:120` plan, with context sampling starting at frame 175. All
+six reader/store PCs were retained at the same count in each run, with no
+per-PC truncation marker: 1,013 rows each in r11, 1,011 in r12, and 1,005 in
+r13. Scripted-input verification passed in all runs: both events were applied
+and guest-read at `$44C1`, with zero System Card polls. No
+movement-command or movement-state writes were recorded. The captures contain
+1,405, 1,402, and 1,391 map-array reads respectively; all fell in the
+source-authenticated Map 0 or Map 3 spans.
+
+The bounded eight-event output/read join matched 1,013 of 1,339 nearby pairs
+in r11, 1,011 of 1,337 in r12, and 1,005 of 1,327 in r13. Within frames
+175–301, all three reproduced 238 exact matches among the same 314 nearby
+pairs. This confirms repeatability of the observed candidate address
+production and shows that per-PC quotas retain the lower-frequency sites. It
+still does not identify the active map, bind reads to party pose, explain
+nonmatching reads, or establish movement and rendering semantics.
+
+| Loop | Input SHA-256 | Context SHA-256 |
+| --- | --- | --- |
+| r11 | `ac53851179a5a1bd54c8ab601519d75a0bc10b02daeb25a8bfc03a7344795cc8` | `84a1a1098a9e94386ee2e1b0e47f4cc430c7724ddf0e520131a80ae5368c6e90` |
+| r12 | `bfe02a1a27dfd7f40d16353b19cb594f11bd425d72d56c4b6ed037ed5f12c921` | `680f4ef57421bdd52928bebce7ca834e52955102362408547e03be08a6c018ee` |
+| r13 | `feb7735a30a7da40f0339e93635a7d05b4de1d30a79881e8dcd978fafa554dd9` | `b87b84cf0478329a4e9eb46c43194ab80dc83d7b2e6ca2b9316f5e3caed0ad54` |
+
+The isolated per-PC diagnostic Mednafen binary SHA-256 is
+`2f8a680d2eb6a43f4076e9a1419fa8d265a5decc7c41f2a41000feec5d4def01`.
+Trace artifacts remain outside Git; the emulator-created save remains
+rejected by the inspector's zero-preview-dimension check.
+
+## Caller-filtered MPR3 helper follow-up (r17–r19)
+
+The context instrumenter now also records the source-matched `$50EC` caller's
+`$44E7` callee entry. It checks the pushed return address through the PCE Fast
+stack mapping and retains only `$44E7` calls that return to `$50EF`. The
+record includes Page1 `$00`, needed to calculate the MPR3 value written by the
+callee's `ADC $00; TAM #$08` sequence.
+
+Three fresh loops passed the two-event scripted-input verifier and retained
+1,005 caller-verified `$44E7` calls each, without truncation. Every call had
+A=`$0C` and Page1 `$00`=`$68`, producing `$74`. In every run, the next
+map-array read occurred two shared trace events later with MPR3=`$74`; all
+1,004 subsequent `$50D2` reader contexts retained in each trace also showed
+MPR3=`$74`. All map-array reads in these captures fell in authentic Map 0 or
+Map 3 spans. During frames 175–301, all three loops retained 238
+caller-to-array-read joins among 314 bounded nearby pairs. This joins a
+runtime bank mapping to later map-array reads, but does not choose among the
+four arrays present in bank `$74` or bind an index to party pose. The
+state-mapped `$44E7` disassembly and repeated source candidates are detailed
+in the [MPR3 helper report](theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
+
+| Loop | Input SHA-256 | Context SHA-256 |
+| --- | --- | --- |
+| r17 | `0b09e7a2e1cbcc93a6c4b3cb35c439689205c9c0db65b3f9fc74a02282290df0` | `b6eb4b8e2219f1a3be08aa98ba70e87b8d3f55b9664870b00c46a6ca76da383a` |
+| r18 | `0b09e7a2e1cbcc93a6c4b3cb35c439689205c9c0db65b3f9fc74a02282290df0` | `b6eb4b8e2219f1a3be08aa98ba70e87b8d3f55b9664870b00c46a6ca76da383a` |
+| r19 | `0b09e7a2e1cbcc93a6c4b3cb35c439689205c9c0db65b3f9fc74a02282290df0` | `b6eb4b8e2219f1a3be08aa98ba70e87b8d3f55b9664870b00c46a6ca76da383a` |
+
+The isolated caller-filtered diagnostic Mednafen binary SHA-256 is
+`49720d0fb803020e8430064b7ed5d747e081f4d7d0aeac545abc13be65eb9409`.
+Trace artifacts remain outside Git.

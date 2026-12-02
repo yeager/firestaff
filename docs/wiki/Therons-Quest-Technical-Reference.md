@@ -47,24 +47,33 @@
 > [capture readiness](../theron/THERON_CAPTURE_READINESS.md) and
 > [Theron TODO](../../TODO-theron.md).
 
-> **JP first-person state-only input traces (2026-12-02):** authentic
+> **Initial JP first-person state-only input traces, r4/r5 (2026-12-02):** authentic
 > emulator-created save-state replays passed the scripted-input guest-read
 > verifier at `$44C1`. Their map-reader context reached its 4,096-row cap and
 > produced no movement-command or movement-state write. The state inspector
 > rejects this save's zero preview dimensions. The traces establish neither
 > movement nor an active-map/pose/tile/render join. See the [bounded report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
 
-> The three-loop follow-up captures `$50E4/$50E7/$50E9` and repeatedly observes
+> The original three-loop follow-up (r7–r9) captures `$50E4/$50E7/$50E9` and repeatedly observes
 > a candidate A:X output matching a nearby map-array address in 682/902
 > bounded pairs. This advances the reader-output join; it does not identify an
 > active map or party pose. All three contexts cap at 4,096 rows. See the
 > [expanded trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#expanded-reader-context-follow-up-three-loops).
 
-> A fourth focused replay (r10) starts reader sampling at frame 175 and covers
-> the scripted UP interval before reaching its context cap around frame 527.
-> In frames 175–301, 238 of 314 nearby output/read pairs match A:X. This single
-> run adds no active-map, pose, movement, or rendering conclusion; see the
-> [r10 report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#start-frame-focused-follow-up-r10).
+> Three follow-up loops with per-PC quotas retain 1,005–1,013 rows at each of
+> six reader/store PCs without truncation. Each repeats 238 exact A:X matches
+> among 314 nearby output/read pairs during frames 175–301. Active map, pose,
+> movement, and rendering remain unresolved; see the [three-loop report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#per-pc-context-quota-follow-up-r11r13).
+
+> The state-mapped `$4FA7` callee disassembles to an 11-byte A/Y normalization
+> loop. Its entry occurs at seven offsets in the authentic JP Track 02
+> projection, so the load/copy occurrence is not unique and data semantics
+> remain unknown. See the [callee report](../source-lock/theron-disassembly/theron-jp-state-mapped-4fa7-callee-20261202.md).
+
+> A caller-filtered `$44E7` trace derives MPR3=`$74` from A=`$0C` plus Page1
+> `$00`=`$68`; the next map-array read uses that bank in all three loops.
+> Since all four maps reside there, active-map selection remains unresolved.
+> See the [MPR3 report](../source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
 
 > Current evidence overview: [Theron capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 > The latest authentic cold JP map-byte capture was rejected: `$E11D` handoff and LBA 3674 reads were absent, and the corrected input verifier still found an event interval without a matching guest controller read. See the [cold JP map-byte capture](../source-lock/theron-disassembly/theron-jp-cold-map-byte-writer-capture-20261101.md). This is not loader-provenance or gameplay-input evidence.

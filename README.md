@@ -356,17 +356,22 @@ packaging. Generated `.mo` files are not stored in the source tree.
 | Nexus | — | Saturn disc/resource parsing and bounded rendering of authentic MAPD title planes | Saturn demo/fan translations | — |
 | Theron's Quest | — | PC Engine/TurboGrafx Japanese Rev. 1 title-to-Akutuba route; US authentic Continue to dungeon 2 level 0 with bounded movement-command dispatch; native US sandals and JP wooden-shield pickup/select/drop routes; all seven US/JP dungeon sources load | Original transitions, T900 item use/placement, broader campaign/save, presentation, combat and audio parity remain evidence-gated; five same-index ground placements are documented as capture candidates only | — |
 
-Latest Theron map investigation: three authentic JP state-only trace loops
+Initial Theron map investigation: three authentic JP state-only trace loops
 reproduced a candidate `$50E4/$50E7/$50E9` output-to-array-read join, while
 remaining capped and recording no movement writes. The save inspector rejects
 the emulator-created state because preview dimensions are zero; active-map,
 pose-to-tile, and render joins remain open. See the [dated trace report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
-A fourth, focused replay (r10) sampled the scripted UP interval before its
-context cap and matched 238 of 314 nearby output/read pairs in that interval.
-It is a single state-only run and does not resolve active-map, pose, movement,
-or render semantics; details are in the dated trace report.
+Three follow-up state-only loops with per-PC context quotas retained all six
+reader/store sites without truncation and each matched 238 of 314 nearby
+output/read pairs during the scripted UP interval. Active-map, pose, movement,
+and render semantics remain open; details are in the dated trace report.
+The runtime `$4FA7` helper is now disassembled through state-mapped MPR2, with
+its seven repeated source candidates documented in the [callee report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-4fa7-callee-20261202.md).
+Three caller-filtered loops now join `$44E7` to MPR3=`$74` and the subsequent
+map-array read; the bank contains all four maps, so active-map selection
+remains open. See the [MPR3 helper report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
 
 This table is a summary. Use [Platform status](docs/PLATFORM_STATUS.md) for
 the exact feature boundary and [Project status](docs/PROJECT_STATUS.md) for

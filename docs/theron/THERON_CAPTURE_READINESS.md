@@ -58,16 +58,16 @@ retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the
 [Theron TODO](../../TODO-theron.md), and the [documentation index](../DOCUMENTATION_INDEX.md).
 
-**JP first-person state-only input traces (2026-12-02):** two emulator-created
-save-state replays verified scripted inputs at `$44C1` and exercised the
-instrumented map-reader sites. Their reader-context rows hit the 4,096 sample
-cap; neither recorded a movement-command or movement-state write. The state
-inspector rejects the save because preview dimensions are zero. These traces
-do not establish movement, active-map selection, a pose-bound tile read, or
-rendering. See the [trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
+**Initial JP first-person state-only input traces, r4/r5 (2026-12-02):** two
+emulator-created save-state replays verified scripted inputs at `$44C1` and
+exercised the instrumented map-reader sites. Their reader-context rows hit
+the 4,096 sample cap; neither recorded a movement-command or movement-state
+write. The state inspector rejects the save because preview dimensions are
+zero. These traces do not establish movement, active-map selection, a
+pose-bound tile read, or rendering. See the [trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
 
-The expanded reader-context trace now includes `$50E4/$50E7/$50E9` and passed
-three fresh loops. In 682 of 902 bounded nearby output/read pairs per loop,
+The original expanded reader-context loops (r7–r9) included `$50E4/$50E7/$50E9`.
+In 682 of 902 bounded nearby output/read pairs per loop,
 the captured A:X result matches a following map-array read address. This is a
 candidate pointer-output join only; active-map identity, party pose, movement,
 and renderer output remain unbound. The same traces reached the 4,096 context
@@ -75,13 +75,24 @@ cap. Details and hashes are in the [follow-up report](../source-lock/theron-disa
 All 682 matching addresses fall inside the authentic Map 0 and Map 3 spans;
 Map 1 and Map 2 were not read in these bounded runs.
 
-A fourth, start-frame-focused replay (r10) began context sampling at frame 175
-so the bounded capture covered the scripted UP interval before reaching the
-4,096-row cap around frame 527. Within frames 175–301, 238 of 314 nearby
-output/read pairs matched A:X; the capture read 909 Map 0 and 44 Map 3 bytes.
-This is a single focused run, not a three-loop confirmation. It does not
-resolve active-map identity, pose binding, movement semantics, or rendering.
-See the r10 hashes and details in the [trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#start-frame-focused-follow-up-r10).
+The start-frame-focused r10 capture covered the scripted UP interval before
+reaching its shared 4,096-row cap. A per-PC quota update was then confirmed in
+three fresh loops (r11–r13): each retained 1,005–1,013 rows at every one of
+the six reader/store PCs without truncation. In frames 175–301, all three
+matched 238 of 314 nearby output/read pairs; their map-array reads fell in
+authentic Map 0 and Map 3 spans. These are candidate address-production
+joins only. Active-map identity, pose binding, movement semantics, and
+rendering remain open. See the [three-loop quota report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#per-pc-context-quota-follow-up-r11r13).
+
+The runtime `$4FA7` callee is separately disassembled from state-mapped MPR2
+bank `$68`; its entry has seven Track 02 projection candidates. This does not
+bind its load path or caller-data semantics. See the [state-mapped callee
+report](../source-lock/theron-disassembly/theron-jp-state-mapped-4fa7-callee-20261202.md).
+
+Three caller-filtered loops also verify the `$44E7` A + Page1 `$00` result as
+MPR3=`$74`, followed two shared trace events later by a map-array read through
+that bank. Bank `$74` holds all four map arrays; active-map selection and pose
+binding remain unproven. See the [MPR3 helper report](../source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
 
 **Earlier JP input-replay result (2026-12-01):** the authentic v4 cold replay
 scheduled 22 controller events and recorded 1,058,336 input reads through

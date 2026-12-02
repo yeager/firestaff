@@ -1,31 +1,26 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-02 — join the JP map-reader output to following array reads
+## 2026-12-02 — trace JP map-reader outputs and disassemble `$4FA7`
 
-An isolated PCE Fast diagnostic build added source-matched context at
-`$50E4/$50E7/$50E9`. Three fresh TRV2 loops passed the two-event input verifier
-and reproduced 1,728 map-array reads each. In the first captured iterations,
-`$50E7/$50E9` exposed X:A outputs `$22:$6B` and `$1B:$6B`, followed by reads at
-`$6B22` and `$6B1B`; a bounded shared-event join matched 682 of 902 nearby
-array reads to the most recent composed A:X value in each loop. Every matched
-address falls inside the authentic Map 0 or Map 3 source arrays; no Map 1 or
-Map 2 reads occurred. This is a candidate reader-output/address join, not
-active-map or pose semantics. All three reader-context captures hit their
-4,096-row cap and show no
-movement-command or movement-state writes. The emulator-created save remains
-rejected by the inspector's zero preview dimensions. See the [expanded trace
-report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
+Three original reader-context loops passed scripted-input verification and
+matched 682 of 902 bounded nearby `$50E7/$50E9` outputs to map-array read
+addresses. A later per-PC quota update retained 1,005–1,013 rows at each of
+six reader/store PCs in three fresh loops, without truncation. All three
+matched 238 of 314 nearby output/read pairs during frames 175–301. The observed
+map-array reads fell in authentic Map 0 or Map 3 ranges; these remain candidate
+address joins without active-map or pose semantics. None of the loops
+observed a movement-command or movement-state write. The emulator-created
+save remains rejected by the inspector's zero preview dimensions. See the
+[per-PC trace report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
 
-Next: split or raise bounded trace quotas while preserving input receipts;
-classify the 220 nearby nonmatching reads and other array producers, then join
-the source-backed selector and party pose to a tile consumer and atomic video
-state. Keep save-state and cold-loader claims separate.
-
-A focused follow-up, r10, started context sampling at frame 175 and retained
-the scripted UP interval before hitting the cap around frame 527. It recorded
-238 exact A:X-to-array-read matches among 314 nearby pairs during frames
-175–301. This single run does not resolve the gaps above; see the r10 section
-of the [trace report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#start-frame-focused-follow-up-r10).
+The `$4FA7` and `$44E7` routines are disassembled from state-mapped MPR2=`$68`
+bytes. Three loops join the `$44E7` return to MPR3=`$74` and the subsequent
+map-array read. Both short entries have repeated Track 02 projection
+candidates, so no unique load path is established. Next, bind the selected
+array to the active-map selector, party pose, a tile consumer, and atomic
+video state. Keep save-state and cold-loader claims separate. See the
+[`$4FA7` report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-4fa7-callee-20261202.md)
+and [`$44E7` MPR3 report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
 
 ## 2026-12-02 — capture input and map-reader context from a first-person save
 
