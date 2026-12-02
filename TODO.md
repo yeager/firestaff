@@ -1,5 +1,16 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-02 launcher/CLI retest on `914e879d`: the authentic-media priority
+M12 picker script passed for DM1, CSB and DM2, including the default
+`.firestaff/data` routes and the supported edition choices exercised by that
+script. Six direct CLI probes selected the expected DM1 PC/FM Towns, CSB FM
+Towns/Amiga and DM2 PC/Amiga editions; five more selected DM1 Amiga/Atari ST,
+CSB Atari ST and DM2 FM Towns/Macintosh. Seven focused CTests passed for DM1
+PC/FM Towns/Atari ST, CSB Atari ST, DM2 PC/Amiga and unsupported
+game/platform rejection before renderer startup. All runtime checks used SDL
+dummy video/audio and authentic local originals. This evidence covers only
+these bounded startup/selection routes, not every release or gameplay parity.
+
 2026-12-02 authentic no-game menu retest on `cffa59d8`: the isolated
 `m12_main_menu_dm1_only_real_media`, `m12_main_menu_csb_only_real_media`,
 and `m12_main_menu_dm2_only_real_media` scripts each discovered only that
