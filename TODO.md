@@ -1673,3 +1673,11 @@ DM1 PC, CSB FM Towns and DM2 PC, reopened the persisted collection, and
 confirmed each stable ID restored the intended edition. This covers the
 exercised launcher configuration path only; it does not establish full
 platform or gameplay parity.
+
+2026-12-02 deferred-scan edition persistence: extended the authentic-media
+`m12_persisted_root_original_handoff` regression to exercise both synchronous
+and loading-screen deferred startup scans. For DM1 PC, CSB FM Towns and DM2 PC,
+the test seeds a stale catalogue ordinal with the intended stable edition ID,
+then verifies that each startup path restores the authentic selected edition.
+The focused CTest passed in 44.27 seconds; this covers those three launcher
+configurations and scan paths, not all platform/gameplay parity.

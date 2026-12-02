@@ -448,6 +448,55 @@ int main(void)
               "stable edition ID overrides a stale catalogue index");
     }
 
+    /* The graphical launcher can defer its first expensive scan until its
+     * loading screen is active. Exercise that path with the same conflicting
+     * indices so both synchronous and deferred startup restore the edition. */
+    CHECK(M12_Config_Load(&config, NULL),
+          "load config before deferred stable edition-ID check");
+    for (game = 0; game < 3; ++game) {
+        int wanted = M12_AssetStatus_FindVersionIndex(games[game],
+                                                      versions[game]);
+        int architecture = game == 1 ? M12_ARCH_FM_TOWNS : M12_ARCH_PC;
+        int stale = -1;
+        size_t candidate;
+        for (candidate = 0;
+             candidate < M12_AssetStatus_GetVersionCount(games[game]);
+             ++candidate) {
+            if (candidate != (size_t)wanted &&
+                M12_AssetStatus_GetVersionArchitecture(
+                    games[game], (size_t)candidate) == architecture) {
+                stale = (int)candidate;
+                break;
+            }
+        }
+        CHECK(wanted >= 0 && stale >= 0,
+              "deferred stable-ID test has a same-platform stale index");
+        if (wanted >= 0 && stale >= 0) {
+            config.gameArchitectureIndex[game] = architecture;
+            config.gameVersionIndex[game] = stale;
+            snprintf(config.gameVersionId[game],
+                     sizeof(config.gameVersionId[game]), "%s",
+                     versions[game]);
+        }
+    }
+    CHECK(M12_Config_Save(&config),
+          "save stale indices before deferred scan");
+    M12_StartupMenu_Destroy(menu);
+    memset(menu, 0, sizeof(*menu));
+    options.skipAssetScan = 1;
+    M12_StartupMenu_InitWithOptions(menu, NULL, NULL, &options);
+    CHECK(menu->deferredScanPending,
+          "launcher startup defers its authentic-media scan");
+    M12_StartupMenu_RunDeferredScan(menu, NULL, NULL);
+    CHECK(!menu->deferredScanPending,
+          "deferred original-media scan completes");
+    for (game = 0; game < 3; ++game) {
+        int wanted = M12_AssetStatus_FindVersionIndex(games[game],
+                                                      versions[game]);
+        CHECK(menu->gameOptions[game].versionIndex == wanted,
+              "deferred scan restores the stable edition ID");
+    }
+
     /* Direct --game scanning narrows a collection to that game's leaf, while
      * the visible menu above continues to own the entire persisted root. */
     for (game = 0; game < 3 && !failures; ++game) {
