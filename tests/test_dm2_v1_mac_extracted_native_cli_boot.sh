@@ -84,7 +84,7 @@ def resource_fork(path):
                          bytes(16), 1, 2, header_size, len(fork))
     return header + fork
 
-with zipfile.ZipFile(sys.argv[2], "w", compression=zipfile.ZIP_STORED) as archive:
+with zipfile.ZipFile(sys.argv[2], "w", compression=zipfile.ZIP_DEFLATED) as archive:
     for path in sorted(source.iterdir()):
         if path.is_file():
             archive.write(path, "HFS/DMFiles/" + path.name)
