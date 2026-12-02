@@ -37,10 +37,13 @@ indirect-jump-follow installer was repaired with a count-checked,
 source-anchored installer. Three patch-only loops and the full PCE Fast TRV2
 build passed. Fresh r20 input verification passed both events; its retained
 trace contains 623 Map 0 and 30 Map 3 reads, plus 90 matching
-`$AEC0-$AEC2` write/read pairs. A new analyzer reproduces the 90/90 latest
-write-to-read joins and maps consumers to their observed MPR/physical-PC
-values; this does not authenticate their instruction bytes or semantics. The
-full capture package was rejected because `$40E1` was not observed.
+`$AEC0-$AEC2` write/read pairs. The analyzer reproduced all 90 latest
+write-to-read joins and mapped consumers to observed MPR/physical-PC values;
+three invocations produced identical output (SHA-256
+`a596c0b3c73bf55ba4af163d3e0f32ab3864c3d95d7d9e2382655a27bbf46ea5`). This
+proves byte-flow ordering only, not instruction-byte authenticity or consumer
+semantics. The full capture package was rejected because `$40E1` was not
+observed.
 `$0D08/$0D0A` remain unverified stack-value candidates. Next, authenticate
 runtime code windows for `$5999/$599D/$C208`, then source-map the stack values
 and join the consumers to active-map selection, party pose, and atomic video

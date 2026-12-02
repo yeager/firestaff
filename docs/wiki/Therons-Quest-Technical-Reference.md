@@ -18,6 +18,14 @@
 > [rank candidate analysis](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
 > and the [JP replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
+
+> **Latest state-only map-reader follow-up (r20, 2026-12-02):** 90 scratch
+> reads at `$AEC0-$AEC2` match their latest preceding writes; three analyzer
+> invocations produced identical output. The full package was rejected because
+> indexed `$40E1` was absent. The byte-flow join does not establish consumer
+> semantics, active-map selection, pose, or renderer behavior. See the [r20
+> report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
+
 **Earlier JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. All 2,081 fetched windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. No `$E209` or `$E11D` was observed, and the wrapper rejected the run at the launch gate before checking scripted-input consumption. This establishes only a longer source-matched bootstrap prefix. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
 > **System Card decision-trace boundary (2026-12-01):** schema v3 completed

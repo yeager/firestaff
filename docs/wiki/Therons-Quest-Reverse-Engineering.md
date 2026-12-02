@@ -86,8 +86,9 @@ and [combined trace report](../source-lock/theron-disassembly/theron-jp-first-pe
 **Map-reader scratch observer (r20, 2026-12-02):** the source-anchored PCE
 Fast observer passed a full TRV2 build. A fresh state-only replay passed both
 scripted input events and joined 90 `$AEC0-$AEC2` reads to their latest
-preceding writes; 623 reads map to candidate Map 0 and 30 to Map 3. The full
-package was rejected because no indexed `$40E1` dispatch occurred. Stack
+preceding writes; 623 reads map to candidate Map 0 and 30 to Map 3. Three
+analyzer invocations produced identical output. The full package was rejected
+because no indexed `$40E1` dispatch occurred. Stack
 return candidates `$0D08/$0D0A` remain unverified, and active map, pose, and
 consumer semantics are still open. See the [r20 caller/scratch report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md#fresh-state-only-capture-r20-full-package-rejected).
 

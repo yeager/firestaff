@@ -106,6 +106,12 @@ projection is byte-matched against its raw BIN source after INDEX 01 and uses
 the same JP decoders. This deliberately does not infer transition,
 presentation, AI, combat or item-action semantics.
 
+A state-only JP r20 reference replay passed both scripted input reads and
+joined all 90 `$AEC0-$AEC2` scratch reads to their latest preceding writes.
+Three analyzer invocations produced identical output. The capture package
+was rejected because indexed `$40E1` was absent; these bounded joins do not
+prove active-map selection, pose, movement, or rendering. See the [r20 report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
+
 The December 1 authentic JP cold capture enabled the exact-LBA 3674 filter but
 was rejected before `$E11D`; it recorded no matching sector read or
 authenticated CD-to-RAM receipt. Its capped System Card trace shows `$90`

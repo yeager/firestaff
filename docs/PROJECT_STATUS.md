@@ -4,15 +4,25 @@
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 
-**Latest JP map-reader evidence (2026-12-02):** three fresh state-only loops
-with per-PC quotas retained 1,005–1,013 rows at each of six reader/store PCs
-without truncation. All three passed scripted-input guest-read checks and
-reproduced 238 exact A:X-to-array-read matches among 314 nearby pairs during
-frames 175–301. None observed a movement-command or movement-state write. The
-state inspector still rejects the emulator-created save for zero preview
-dimensions. Active-map selection, pose-bound tile consumption, movement
-semantics, and rendering remain unproven. See the [trace report](source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md)
-and [Theron capture readiness](theron/THERON_CAPTURE_READINESS.md).
+**Latest JP map-reader evidence (r20, 2026-12-02):** an authentic-data
+state-only reference replay passed both scripted input reads and recorded 623
+candidate Map 0 reads, 30 Map 3 reads, and 90 `$AEC0-$AEC2` scratch reads each
+matching the latest preceding same-byte write. The scratch analyzer produced
+identical output across three invocations (SHA-256
+`a596c0b3c73bf55ba4af163d3e0f32ab3864c3d95d7d9e2382655a27bbf46ea5`). The
+full capture package was rejected because no indexed `$40E1` dispatch occurred;
+the save inspector also rejects the emulator-created state for zero preview
+dimensions. This establishes repeatable byte-flow ordering only. Active-map
+selection, pose-bound tile use, movement semantics, and rendering remain
+unproven. See the [caller/scratch report](source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md),
+[combined trace report](source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md),
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
+**Earlier per-PC map-reader evidence (2026-12-02):** three fresh state-only
+loops retained 1,005–1,013 rows at each of six reader/store PCs without
+truncation. All passed guest-read checks and reproduced 238 exact A:X-to-array
+read matches among 314 nearby pairs during frames 175–301. None observed a
+movement-command or movement-state write. See the [trace report](source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
 
 The latest r17–r19 extension retained seven independently quota-limited sites,
 including caller-filtered `$44E7` and the separate `$AE66` reader. Each loop

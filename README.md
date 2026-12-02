@@ -382,9 +382,11 @@ PCE Fast observer now records `$AE66` stack-return candidates and
 `$AEC0-$AEC2` accesses. After repairing the indirect-jump-follow hooks, three
 patch-only loops and the full TRV2 PCE Fast build passed. Fresh r20 input
 verification passed both events; its scoped trace records 623 Map 0 reads, 30
-Map 3 reads, and 90 matching scratch write/read pairs. The full capture package
-was rejected because no `$40E1` indexed dispatch occurred, and caller/pose
-semantics remain open. See the [caller/scratch observer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
+Map 3 reads, and 90 matching scratch write/read pairs. The analyzer verified
+all 90 reads against their latest preceding writes and produced identical
+output in three invocations. The full capture package was rejected because no
+`$40E1` indexed dispatch occurred, and caller/pose semantics remain open. See
+the [caller/scratch observer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
 
 This table is a summary. Use [Platform status](docs/PLATFORM_STATUS.md) for
 the exact feature boundary and [Project status](docs/PROJECT_STATUS.md) for

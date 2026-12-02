@@ -38,6 +38,13 @@ game-owned poll remain unobserved, so the handoff/gameplay gate is still open.
 See the [trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
+**Theron map-reader state-only follow-up (r20, 2026-12-02):** both scripted
+inputs passed. The observer joined 90 scratch reads to their latest preceding
+writes, and three analyzer invocations produced identical output. The full
+package was rejected without indexed `$40E1`; these joins do not establish
+active-map, pose, movement, or rendering semantics. See the [r20 report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 > The optional `$E1C2`/`$E1E8` exchange-operand trace and verifier are implemented. Run 1 exposed a missing `$E1E8` Y index and was rejected; corrected run 2 passed its operand/source/branch joins, while the full cold capture remained rejected without game handoff. Run 7 is the latest accepted handoff-oriented trace. See the [run 1 rejection report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md), [trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#optional-exchange-operand-observer), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 >
 > The v3 decision trace completed uncapped at 3,893 rows; the v6 capture's

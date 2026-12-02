@@ -3,8 +3,10 @@
 **Latest state-only map-reader follow-up (r20, 2026-12-02):** both scripted
 input events passed verification, and the scoped trace classified 623 reads to
 candidate Map 0 and 30 reads to Map 3. It also joined 90 `$AEC0-$AEC2`
-scratch reads to their latest preceding writes. The full capture package was
-rejected because the indexed `$40E1` dispatch was absent; the emulator-created
+scratch reads to their latest preceding writes. Three analyzer invocations
+produced identical output (SHA-256
+`a596c0b3c73bf55ba4af163d3e0f32ab3864c3d95d7d9e2382655a27bbf46ea5`).
+The full capture package was rejected because the indexed `$40E1` dispatch was absent; the emulator-created
 save remains rejected by Firestaff's zero-preview-dimension check. Return
 addresses `$0D08/$0D0A`, active-map selection, party pose, and scratch-consumer
 semantics remain unresolved. This is reference instrumentation evidence, not
