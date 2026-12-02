@@ -25,6 +25,15 @@ state. Keep save-state and cold-loader claims separate. See the
 and [`$44E7` MPR3 report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md),
 plus the [`$AE66` Map 3 report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md).
 
+The next instrumentation target is the `$AE66` caller and the consumer of
+scratch bytes `$AEC0-$AEC2`. The current repeatable traces bind its indexed
+reads to Map 3 source addresses, but do not retain the stack-mapped return
+address or follow those scratch bytes. Use the existing authentic-data
+analyzer to classify observed map-array addresses against the JP Track 02
+dimensions before interpreting them; its output is candidate locations only.
+Do not promote any map as active until the runtime selector and pose are
+source-bound in the same trace. See the [analyzer contract](docs/source-lock/theron-disassembly/theron-jp-map-reader-address-analyzer-20261202.md).
+
 ## 2026-12-02 — capture input and map-reader context from a first-person save
 
 Two isolated authentic JP PCE Fast save-state replays passed scripted-input
