@@ -93,6 +93,14 @@ This is bounded inventory evidence, not full Amiga campaign parity.
 
 ### Theron's Quest
 
+The latest System Card operand audit found that opcode `B2 EC` at `$E1E8` is
+HuC6280 `LDA ($EC)`, without Y indexing. The 74 scan rows reported in run 2
+and callback run 1 were recorded at `pointer + Y` and are invalid; only the
+`$E1C2` comparison joins retain their scoped result. Corrected observer,
+verifier and fixtures plus an authentic recapture remain required. See the
+[run 2 correction](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 The 2026-12-02 JP r21 state-only report records passing bounded BIOS-helper and guest-input checks but rejects the package for missing media identity, cold source traces, map-reader context, and paired VDC/VCE frame evidence. It does not establish gameplay or native parity. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
 
 The 2026-12-02 US standard-PCE state-only source-map report records an isolated run summary for three instruction windows. Each 64-byte window has seven repeated raw Track 02 candidates, independently rechecked against the authentic source image. Runtime logs are unavailable locally and both cold-capture packages were rejected; this does not establish gameplay or native parity. See the [source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
