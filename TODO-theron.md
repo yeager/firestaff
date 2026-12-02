@@ -4,9 +4,11 @@
 
 The optional Mednafen pointer instrumenter now includes the observed branch
 successor `$D220-$D25F` and raises its bounded pointer sidecar quota from
-20,000 to 100,000 rows. Three local instrumenter regression loops passed, and
-the PCE Fast reference emulator was rebuilt successfully on TRV2 from an
-isolated Mednafen 1.32.1 source copy. Three one-second state-only loops now
+20,000 to 100,000 rows. Three local instrumenter regression loops and the live-capture contract checks
+passed. An opt-in D220-only mode now samples every 64th instruction entry in
+the `$D220-$D25F` window; the PCE Fast reference emulator was rebuilt on TRV2
+with this hook from an isolated Mednafen 1.32.1 source copy. A retained capture
+with the sampler has not yet been verified. Three one-second state-only loops now
 retain `$D220` rows without hitting the sidecar cap; each stops during neutral
 mouse samples before the scripted deltas. The generated state is not cold-load
 gameplay evidence, and the executing bytes are not bound to a unique loaded

@@ -25,6 +25,22 @@ if ! grep -Fq 'THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER must be none, run-pat
     printf '%s\n' 'FAIL: live capture did not explain the invalid System Card I/O/RAM PC filter' >&2
     exit 1
 fi
+if invalid_d220_filter=$(env THERON_CAPTURE_POINTER_TRACE_D220_ONLY=invalid "$script" 2>&1); then
+    printf '%s\n' 'FAIL: live capture accepted an invalid D220-only pointer filter setting' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_POINTER_TRACE_D220_ONLY must be 0 or 1' <<<"$invalid_d220_filter"; then
+    printf '%s\n' 'FAIL: invalid D220-only pointer filter lacked a precise diagnostic' >&2
+    exit 1
+fi
+if d220_filter_missing_c1df=$(env THERON_CAPTURE_POINTER_TRACE_D220_ONLY=1 "$script" 2>&1); then
+    printf '%s\n' 'FAIL: D220-only pointer filter was accepted without pointer tracing' >&2
+    exit 1
+fi
+if ! grep -Fq 'D220-only pointer tracing requires C1DF tracing and the PCE Fast module' <<<"$d220_filter_missing_c1df"; then
+    printf '%s\n' 'FAIL: D220-only pointer filter did not require its parent trace and core' >&2
+    exit 1
+fi
 if invalid_return_trace=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=invalid \
     "$script" 2>&1); then
     printf '%s\n' 'FAIL: live capture accepted an invalid System Card return-follow trace setting' >&2
@@ -1798,8 +1814,10 @@ if ! grep -Fq -- '-force_module "$capture_mednafen_module"' "$script" ||
 fi
 if ! grep -Fq -- 'FIRESTAFF_THERON_PCE_FAST_POINTER_TRACE_SUPPORT' "$build_script" ||
    ! grep -Fq -- '"$capture_pointer_c1df_trace" == 1' "$script" ||
+   ! grep -Fq -- 'THERON_CAPTURE_POINTER_TRACE_D220_ONLY must be 0 or 1' "$script" ||
+   ! grep -Fq -- 'FIRESTAFF_THERON_POINTER_TRACE_D220_ONLY="$capture_pointer_trace_d220_only"' "$script" ||
    ! grep -Fq -- 'capture_mednafen_module=pce_fast' "$script"; then
-    printf '%s\n' 'FAIL: C1DF pointer tracing must build and capture with the PCE Fast core' >&2
+    printf '%s\n' 'FAIL: bounded pointer tracing must be gated and captured with the PCE Fast core' >&2
     exit 1
 fi
 if ! grep -Fq -- 'A == 0x21D6 || (A >= 0x28FC && A <= 0x2905)' "$pointer_instrumenter" ||

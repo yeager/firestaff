@@ -30,6 +30,8 @@ def main() -> int:
     from instrument_mednafen_theron_mouse_trace import (
         mouse_input_parser_source,
         pointer_c1df_trace_gate_source,
+        pointer_d220_only_trace_gate_source,
+        pointer_d220_sample_source,
     )
 
     source = '''#include <stdbool.h>
@@ -97,15 +99,23 @@ int main(int argc, char **)
         gate_cpp.write_text(
             '#include <stdbool.h>\n#include <stdlib.h>\n#include <stdio.h>\n'
             + pointer_c1df_trace_gate_source()
-            + '\nint main(void) { puts(TheronIsPointerC1DFTraceEnabled() ? "on" : "off"); return 0; }\n'
+            + pointer_d220_only_trace_gate_source()
+            + pointer_d220_sample_source()
+            + '\nint main(void) { unsigned sampled = 0; printf("%d:%d:", TheronIsPointerC1DFTraceEnabled(), TheronIsPointerD220OnlyTraceEnabled()); if(TheronPointerD220TraceSampleNext(0xD21F)) return 3; for(unsigned i = 0; i < 65; i++) sampled += TheronPointerD220TraceSampleNext(0xD220); (void)TheronPointerD220CurrentInstructionSample; printf("%u\\n", sampled); return 0; }\n'
         )
         subprocess.run(
             command + ["-std=c++11", "-Wall", "-Wextra", "-Werror", str(gate_cpp), "-o", str(gate_binary)],
             check=True,
         )
-        for value, expected in (("0", "off"), ("1", "on"), ("true", "off")):
+        for value, d220, expected in (
+            ("0", "0", "0:0:2"),
+            ("1", "0", "1:0:2"),
+            ("true", "1", "0:1:2"),
+            ("1", "true", "1:0:2"),
+        ):
             environment = os.environ.copy()
             environment["FIRESTAFF_THERON_POINTER_C1DF_TRACE"] = value
+            environment["FIRESTAFF_THERON_POINTER_TRACE_D220_ONLY"] = d220
             result = subprocess.run(
                 [str(gate_binary)], check=True, text=True, capture_output=True, env=environment
             ).stdout.strip()
@@ -115,6 +125,10 @@ int main(int argc, char **)
     instrumenter = (ROOT / "scripts/instrument_mednafen_theron_mouse_trace.py").read_text()
     if 'pc >= 0xD220 && pc <= 0xD25F' not in instrumenter:
         raise SystemExit("FAIL: pointer trace omits the observed $D220 branch successor window")
+    if ('TheronIsPointerD220OnlyTraceEnabled()' not in instrumenter or
+            'FIRESTAFF_THERON_POINTER_TRACE_D220_ONLY' not in instrumenter or
+            'TheronPointerD220TraceSampleNext(TheronTraceInstructionPC)' not in instrumenter):
+        raise SystemExit("FAIL: pointer trace omits the opt-in sampled D220-only filter")
     if 'TheronPointerTraceCount >= 100000' not in instrumenter or 'trace_truncated limit=100000' not in instrumenter:
         raise SystemExit("FAIL: pointer trace still truncates at the previous 20000-row cap")
     if instrumenter.count("+ mouse_input_parser_source()") != 2:
@@ -128,7 +142,9 @@ int main(int argc, char **)
     capture_script = (ROOT / "scripts/capture_theron_mednafen_live_trace.sh").read_text()
     if 'FIRESTAFF_THERON_POINTER_C1DF_TRACE=\"$capture_pointer_c1df_trace\"' not in capture_script:
         raise SystemExit("FAIL: capture flag is not passed to the C1DF trace gate")
-    print("PASS: mouse parser bounds pass and C1DF tracing is opt-in behind the capture flag")
+    if 'capture_pointer_trace_d220_only' not in capture_script or 'FIRESTAFF_THERON_POINTER_TRACE_D220_ONLY' not in capture_script:
+        raise SystemExit("FAIL: D220-only capture filter is not wired into the live capture")
+    print("PASS: mouse parser bounds pass and pointer tracing is opt-in behind capture flags")
     return 0
 
 

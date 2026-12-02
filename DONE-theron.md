@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — add sampled D220-only pointer capture mode
+
+- Added the opt-in `THERON_CAPTURE_POINTER_TRACE_D220_ONLY=1` capture mode for
+  PCE Fast pointer tracing. It retains only `$D220-$D25F` instruction rows and
+  samples every 64th instruction entry, keeping the global 100,000-row hard
+  limit while leaving default tracing behavior unchanged.
+- Three parser/instrumenter regression loops passed, the live-capture contract
+  suite passed, shell syntax and whitespace checks passed, and the isolated
+  PCE Fast Mednafen 1.32.1 build completed on TRV2 with the new sampler hook.
+- No retained capture has exercised this build yet. The change provides bounded
+  reference instrumentation only and proves no mouse semantics, gameplay, or
+  native parity. See the [tooling report](docs/source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md)
+  and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-02 — exercise the expanded pointer window in bounded state-only loops
 
 - Ran three one-second PCE Fast state-only captures with authentic JP Rev. 1

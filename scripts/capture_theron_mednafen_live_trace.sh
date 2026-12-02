@@ -56,6 +56,7 @@ capture_sound=${THERON_CAPTURE_SOUND:-0}
 # own module list advertises it. This only changes the emulator core; it never
 # changes admitted media bytes.
 capture_pointer_c1df_trace=${THERON_CAPTURE_POINTER_C1DF_TRACE:-0}
+capture_pointer_trace_d220_only=${THERON_CAPTURE_POINTER_TRACE_D220_ONLY:-0}
 capture_mednafen_module=${THERON_CAPTURE_MEDNAFEN_MODULE:-pce}
 pce_fast_syscard_return_follow_trace=${THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE:-0}
 if [[ "$pce_fast_syscard_return_follow_trace" != 0 &&
@@ -110,6 +111,17 @@ fi
 if [[ "$capture_pointer_c1df_trace" == 1 &&
       -z ${THERON_CAPTURE_MEDNAFEN_MODULE:-} ]]; then
     capture_mednafen_module=pce_fast
+fi
+if [[ "$capture_pointer_trace_d220_only" != 0 &&
+      "$capture_pointer_trace_d220_only" != 1 ]]; then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_POINTER_TRACE_D220_ONLY must be 0 or 1' >&2
+    exit 1
+fi
+if [[ "$capture_pointer_trace_d220_only" == 1 &&
+      ( "$capture_pointer_c1df_trace" != 1 ||
+        "$capture_mednafen_module" != pce_fast ) ]]; then
+    printf '%s\n' 'FAIL: D220-only pointer tracing requires C1DF tracing and the PCE Fast module' >&2
+    exit 1
 fi
 system_card_io_ram_pc_filter=${THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER:-none}
 state_trace_only=${THERON_CAPTURE_STATE_TRACE_ONLY:-0}
@@ -1696,6 +1708,11 @@ require_instrumented_mednafen_binary() {
         printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the C1DF pointer hook; enable FIRESTAFF_THERON_PCE_FAST_POINTER_TRACE_SUPPORT when building it' >&2
         return 1
     fi
+    if [[ "$capture_pointer_trace_d220_only" == 1 ]] &&
+       ! grep -aFq 'FIRESTAFF_THERON_POINTER_TRACE_D220_ONLY' "$binary" 2>/dev/null; then
+        printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the D220-only pointer filter; rebuild it with scripts/build_mednafen_theron_irq2_trace.sh' >&2
+        return 1
+    fi
     return 0
 }
 
@@ -2228,6 +2245,7 @@ launch=(
     FIRESTAFF_THERON_MOUSE_TRACE="$mouse_trace" \
     FIRESTAFF_THERON_MOUSE_INPUT_SCRIPT="$mouse_input_script" \
     FIRESTAFF_THERON_POINTER_C1DF_TRACE="$capture_pointer_c1df_trace" \
+    FIRESTAFF_THERON_POINTER_TRACE_D220_ONLY="$capture_pointer_trace_d220_only" \
     FIRESTAFF_THERON_INPUT_TRACE_LIMIT="$input_trace_limit" \
     FIRESTAFF_THERON_INPUT_TRACE_START_FRAME="$input_trace_start_frame" \
     FIRESTAFF_THERON_REPLAY_INPUT_SCRIPT="$replay_input_script" \

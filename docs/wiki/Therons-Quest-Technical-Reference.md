@@ -136,10 +136,12 @@
 > or click semantics are established. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
 
 > **Pointer trace tooling update (2026-12-02):** optional Mednafen tracing now
-> covers `$D220-$D25F` and allows at most 100,000 pointer rows. Local focused
-> checks and an isolated TRV2 PCE Fast build passed; later state-only captures
-> exercise `$D220`, but no cold, source-bound capture exists. This does not establish
-> pointer or click semantics. See the [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
+> covers `$D220-$D25F` and allows at most 100,000 pointer rows. Its opt-in
+> `THERON_CAPTURE_POINTER_TRACE_D220_ONLY=1` mode samples every 64th instruction
+> entry in that window and requires PCE Fast plus C1DF tracing. Instrumenter and
+> capture-contract checks passed, and the TRV2 PCE Fast build includes the hook.
+> The sampler has no retained runtime capture yet, and no cold, source-bound
+> capture or pointer/click semantics are established. See the [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
 
 > **Latest `$D220` state-only pointer recapture (2026-12-02):** three bounded
 > loops retained 1,342, 1,769, and 1,342 `$D220` register rows without a

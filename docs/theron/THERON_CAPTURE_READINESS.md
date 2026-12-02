@@ -30,13 +30,14 @@ state, but do not bind its code to a loaded Track 02 occurrence or establish
 mouse movement, gameplay, or parity. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-d220-pointer-capture-20261202.md).
 
 **Pointer trace tooling update (2026-12-02):** the optional Mednafen
-instrumenter now covers `$D220-$D25F` and permits a bounded 100,000-row
-pointer sidecar. Three local instrumenter checks passed, and the PCE Fast
-reference emulator rebuilt on TRV2. The expanded window has not been
-exercised in a retained, verified capture; do not treat the tool build as
-runtime evidence. The earlier state-only observations above remain the latest
-retained pointer runtime evidence and do not establish cold load, gameplay, or
-parity. See the
+instrumenter covers `$D220-$D25F`, with a hard 100,000-row sidecar limit. Its
+opt-in `THERON_CAPTURE_POINTER_TRACE_D220_ONLY=1` mode samples every 64th
+instruction entry in that window and requires PCE Fast plus
+`THERON_CAPTURE_POINTER_C1DF_TRACE=1`. The regression loops and live-capture
+contract checks pass, and the PCE Fast reference emulator rebuilt on TRV2 with
+the sampler hook. This build has not yet produced a retained, verified capture;
+the earlier state-only observations above remain the latest retained pointer
+runtime evidence and do not establish cold load, gameplay, or parity. See the
 [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
 
 **Latest authentic JP System Card operand capture (v2, 2026-12-02):** three verifier loops passed for 1,237 source- and branch-joined `$E1C2` comparisons and 74 corrected `$E1E8` pointer reads against authenticated JP media. The full wrapper rejected the package because only 8 of 11 inputs were emitted; `$E11D`, CD IRQ, game dispatch, and loader TII were absent. This closes the operand recapture only, not the cold handoff or gameplay gate. See the [v2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).

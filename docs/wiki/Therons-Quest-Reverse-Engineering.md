@@ -19,10 +19,12 @@ next untraced window at `$D220`. No pointer-coordinate, click, gameplay, or
 native-parity semantics are established. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
 
 **Pointer trace tooling update (2026-12-02):** optional Mednafen tracing now
-covers `$D220-$D25F` and allows at most 100,000 pointer rows. The focused
-instrumenter checks and isolated TRV2 PCE Fast build passed. No retained,
-verified runtime capture has exercised that expanded window; this is tooling
-evidence only. See the [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md)
+covers `$D220-$D25F` and allows at most 100,000 pointer rows. Its opt-in
+`THERON_CAPTURE_POINTER_TRACE_D220_ONLY=1` mode samples every 64th instruction
+entry in that window and requires PCE Fast plus C1DF tracing. The focused
+instrumenter and live-capture checks passed, and the isolated TRV2 PCE Fast
+build includes the hook. No retained capture has exercised the sampler; this
+is tooling evidence only. See the [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 **Latest `$D220` state-only pointer recapture (2026-12-02):** three bounded
