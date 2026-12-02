@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-    printf 'usage: %s <firestaff> [original-PC34-install-directory]\n' "$0" >&2
+. "$(dirname "$0")/lib/portable_sha256.sh"
+if [[ $# -lt 1 || $# -gt 3 ]]; then
+    printf 'usage: %s <firestaff> [original-PC34-install-directory] [original-PC34-zip]\n' "$0" >&2
     exit 2
 fi
 app=$1
 original=${2:-${FIRESTAFF_DM1_PC34_LOOSE_INSTALL:-}}
-if [[ ! -x "$app" || ! -d "$original" ]] || ! command -v python3 >/dev/null 2>&1; then
-    echo 'SKIP: Firestaff or original PC34 loose installation is unavailable'
+archive=${3:-${FIRESTAFF_DM1_PC34_ARCHIVE:-}}
+if [[ ! -x "$app" ]] || ! command -v python3 >/dev/null 2>&1; then
+    echo 'SKIP: Firestaff or Python 3 is unavailable'
     exit 77
 fi
 scratch_root=${FIRESTAFF_TEST_SCRATCH:-"$PWD/.codex-scratch"}
@@ -25,6 +27,69 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+archive_hash_before=
+if [[ ! -d "$original" ]]; then
+    if [[ -z "$archive" || ! -f "$archive" ]]; then
+        echo 'SKIP: original PC34 loose installation or ZIP archive is unavailable'
+        exit 77
+    fi
+    archive_hash_before=$(firestaff_sha256_file "$archive")
+    mkdir -p "$scratch/extracted"
+    python3 - "$archive" "$scratch/extracted" <<'PYZIP'
+import pathlib
+import stat
+import struct
+import sys
+import zipfile
+
+archive, destination = map(pathlib.Path, sys.argv[1:])
+root = destination.resolve()
+local_names = {}
+with zipfile.ZipFile(archive) as source:
+    for member in source.infolist():
+        # This original DOS ZIP stores backslashes in local headers and
+        # forward slashes in its central directory. Read each member by its
+        # central-directory record, accepting the local spelling only after
+        # verifying its normalized path is identical.
+        normalized = member.filename.replace("\\", "/")
+        relative = pathlib.PurePosixPath(normalized)
+        if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
+            raise SystemExit(f"FAIL: unsafe path in original PC34 archive: {member.filename!r}")
+        with open(archive, "rb") as raw:
+            raw.seek(member.header_offset)
+            header = raw.read(30)
+            if len(header) != 30 or header[:4] != b"PK\x03\x04":
+                raise SystemExit(f"FAIL: invalid local header in original PC34 archive: {member.filename!r}")
+            name_length, extra_length = struct.unpack_from("<HH", header, 26)
+            local_name = raw.read(name_length).decode("utf-8")
+            raw.seek(extra_length, 1)
+        if local_name.replace("\\", "/") != normalized:
+            raise SystemExit(f"FAIL: conflicting path in original PC34 archive: {member.filename!r}")
+        local_names[member.header_offset] = local_name
+        target = (destination / pathlib.Path(*relative.parts)).resolve()
+        if target != root and root not in target.parents:
+            raise SystemExit(f"FAIL: unsafe path in original PC34 archive: {member.filename!r}")
+        if stat.S_ISLNK(member.external_attr >> 16):
+            raise SystemExit(f"FAIL: symlink in original PC34 archive: {member.filename!r}")
+    for member in source.infolist():
+        normalized = member.filename.replace("\\", "/")
+        target = destination.joinpath(*pathlib.PurePosixPath(normalized).parts)
+        if member.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        # zipfile normally rejects this archive's intentional DOS separator
+        # difference. Point its consistency check at the verified local name.
+        member.orig_filename = local_names[member.header_offset]
+        with source.open(member) as data, target.open("wb") as output:
+            output.write(data.read())
+PYZIP
+    original=$scratch/extracted
+fi
+if [[ ! -d "$original" ]]; then
+    echo 'SKIP: original PC34 loose installation is unavailable'
+    exit 77
+fi
 unset FIRESTAFF_DATA FIRESTAFF_ORIGINALS_DIR FIRESTAFF_EXIT_AFTER_LAUNCH FIRESTAFF_ENABLE_EXTERNAL_ARCHIVE_TOOLS
 python3 - "$original" "$scratch" <<'PYDATA'
 import hashlib
@@ -211,4 +276,11 @@ actual = {str(p.relative_to(original)): hashlib.sha256(p.read_bytes()).hexdigest
 if actual != expected:
     raise SystemExit("FAIL: original PC34 installation changed during startup checks")
 PYHASH
+if [[ -n "$archive_hash_before" ]]; then
+    archive_hash_after=$(firestaff_sha256_file "$archive")
+    if [[ "$archive_hash_before" != "$archive_hash_after" ]]; then
+        echo 'FAIL: original PC34 archive changed during startup checks' >&2
+        exit 1
+    fi
+fi
 echo 'PASS: original PC34 loose startup path ownership'
