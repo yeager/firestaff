@@ -1,5 +1,22 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — verify long-hold input consumption in cold first-person runs
+
+- Raised the authentic JP Rev. 1 cold PCE Fast controller-read limit to
+  8,388,608 and held each of 20 subsequent Button I events for 100 frames,
+  separated by 20 neutral frames. The earlier one-frame input missed the
+  poll at frame 1140; its following frame-1149 BIOS read was neutral.
+- Three independent cold loops passed the scripted-input consumption
+  verifier: 23/23 applied events were followed by matching controller reads
+  in every loop, with 19 System Card and four non-System-Card poll witnesses.
+  The `$44C1/$44D2` game-region read candidates appeared, but no resulting
+  action, handoff, or gameplay semantics were verified.
+- Retained the unique run 2 and run 3 input traces and the same-run run 3
+  screenshot in ignored task scratch. Run 2 and run 4 traces were byte
+  identical. This completes the bounded poll-receipt task only; the
+  zero-preview state remains rejected by default and native parity remains
+  open. See the [poll receipt](docs/source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
+
 ## 2026-12-02 — add diagnostic parsing for zero-preview Mednafen states
 
 - Added opt-in `--diagnostic-empty-preview` parsing to the source-locked

@@ -1,14 +1,27 @@
 # Firestaff project status
 
+**Latest JP first-person cold input receipt (2026-12-02):** three authentic
+JP Rev. 1 cold PCE Fast replay loops passed the 23-event input-consumption
+verifier with 100-frame Button I holds and an 8,388,608-read producer limit.
+All 23 events per loop were followed by matching controller reads; 19 reads
+were witnessed in System Card code and four at non-System-Card sites, including
+the observed `$44C1/$44D2` game-region pair. This is poll evidence, not proof
+of handoff, input effect, movement, or native gameplay. The previous one-frame
+event missed a poll; the earlier read-cap result belongs to that separate run.
+The empty-preview state remains rejected by default. See the [cold input
+receipt](source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Cold JP first-person checkpoint (2026-12-02):** authentic JP Rev. 1 PCE Fast
 media reached the first-person Akutuba HUD and produced a 230,518-byte state
 with an empty preview. The default Firestaff inspector rejects it; the new
 opt-in diagnostic parses its named sections for source analysis only. The
 Akutuba descriptor/map span is present at HuC CD RAM `$0E891D` on page `$74`,
-mapped by saved MPR slot 3. The input trace hit its cap before event frame
-3300, and the independent verifier rejected the scripted-input package.
-Loader provenance, active-map/pose/render joins, gameplay input, and native
-parity remain unproven. See the [source-bind report](source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
+mapped by saved MPR slot 3. The initial input trace hit its cap before event
+frame 3300 and that run's independent verifier rejected its package. A later
+cold replay passed the scoped poll-consumption check; loader provenance,
+active-map/pose/render joins, gameplay effects, and native parity remain
+unproven. See the [source-bind report](source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 **Map-reader source-verifier update (2026-12-02):** the 64-byte context

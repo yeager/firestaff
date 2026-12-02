@@ -93,6 +93,8 @@ This is bounded inventory evidence, not full Amiga campaign parity.
 
 ### Theron's Quest
 
+**Latest cold first-person input poll receipt (2026-12-02):** three authentic JP Rev. 1 cold PCE Fast loops verified all 23 scripted events against following controller reads, including four non-System-Card witnesses at `$44C1/$44D2` game-region sites. This verifies polling only, not a complete handoff, gameplay effect, or native parity. The zero-preview state remains rejected by default. See the [poll receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
+
 **Authentic JP System Card operand recapture (v2, 2026-12-02):** three verifier loops passed for 1,237 `$E1C2` comparisons and 74 corrected `$E1E8` pointer reads. The full capture wrapper rejected the run after 8 of 11 planned inputs; no game handoff or gameplay is claimed. See the [v2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
 **Map-reader source verifier correction (2026-12-02):** source windows are matched only within hash-authenticated MODE1/2352 user-data payloads, and cross-payload windows are rejected. Three TRV2 loops using authentic JP Track 02 revalidated the reported 7/7/6 candidates. This does not identify a loaded occurrence or prove gameplay. See the [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).

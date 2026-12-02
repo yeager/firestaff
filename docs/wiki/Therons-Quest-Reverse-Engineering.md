@@ -1,12 +1,22 @@
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
+**Latest cold first-person input receipt (2026-12-02):** three authentic JP
+Rev. 1 cold PCE Fast replay loops passed the 23-event scripted-input poll
+verifier with 100-frame Button I holds. Every event was followed by a matching
+controller read; 19 witnesses were in System Card code and four were at
+non-System-Card sites, including the observed `$44C1/$44D2` pair. This records
+poll consumption, not a complete handoff, gameplay effect, or native parity.
+The zero-preview state remains rejected by default. See the [receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 **Cold first-person source-bind diagnostic (2026-12-02):** a cold run on
 authentic JP Rev. 1 media reached the first-person Akutuba screen. The
 zero-preview state remains rejected by default; a new explicit diagnostic
 option parses it without changing Firestaff save admission. The Akutuba source
 span is present in HuC CD RAM page `$74` at `$0E891D`, but loaded-source
-provenance and active-map/pose/render consumers are unresolved. The input
-trace hit its cap before event frame 3300. See the [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
+provenance and active-map/pose/render consumers are unresolved. The initial
+input trace hit its cap before event frame 3300; a later cold replay passed a
+scoped poll-consumption check. See the [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 > Current summary and task order: [Theron capture readiness](../theron/THERON_CAPTURE_READINESS.md)

@@ -1,5 +1,15 @@
 # Theron Capture Readiness
 
+**Latest JP first-person cold input poll receipt (2026-12-02):** three
+authentic JP Rev. 1 cold PCE Fast loops passed the 23-event input-consumption
+verifier using 100-frame Button I holds and an 8,388,608-read limit. Each loop
+verified all 23 events against following matching controller reads, with 19
+System Card and four non-System-Card poll witnesses; `$44C1/$44D2` were among
+the observed non-System-Card sites. A one-frame negative control missed the
+poll at frame 1140. This verifies observed polling only, not a complete
+handoff, input effect, movement, or gameplay. The zero-preview state remains
+rejected by default. See the [poll receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
+
 **Cold JP first-person checkpoint and empty-preview diagnostic (2026-12-02):**
 a fresh PCE Fast run on authentic JP Rev. 1 media reached the first-person
 Akutuba dungeon screen and produced a 230,518-byte emulator state. The HUD is
@@ -9,8 +19,9 @@ visible in the same-run screenshot, but the state preview dimensions are
 analysis only and prints an admission-rejected marker. It located the
 Akutuba descriptor/map span in HuC CD RAM page `$74` at physical `$0E891D`,
 which appears in saved MPR slot 3; no contiguous BaseRAM map copy was found.
-The input trace hit its read cap before event frame 3300, so its independent
-consumer verifier rejected the scripted-input package. This establishes
+The initial input trace hit its read cap before event frame 3300 and its
+independent verifier rejected that package; a later cold replay passed a
+scoped poll-consumption check (linked above). This establishes
 neither an accepted save nor cold loader provenance, active-map selection,
 movement, rendering ownership, gameplay input, or native parity. See the
 [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)

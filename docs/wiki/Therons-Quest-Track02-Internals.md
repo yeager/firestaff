@@ -1,11 +1,18 @@
 # Theron's Quest Track 02 Internals
 
+> **Cold first-person input poll update (2026-12-02):** three authentic JP
+> Rev. 1 cold PCE Fast loops verified all 23 scripted events at following
+> matching controller reads, including four non-System-Card witnesses at the
+> observed `$44C1/$44D2` game-region sites. This verifies poll consumption,
+> not a complete game handoff or an input effect. See the [poll
+> receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
+
 > **Cold JP state source-span update (2026-12-02):** the authentic Akutuba
 > descriptor/map span is present in the new cold first-person Mednafen state
 > at HuC CD RAM physical `$0E891D`, page `$74`, and current MPR slot 3 maps that
 > page. The state has a zero-sized preview and is rejected by the normal
 > inspector; diagnostic parsing does not confer save admission. The capture
-> lacks a verified input-consumption receipt and source-to-runtime writer join.
+> later input poll receipt does not provide the source-to-runtime writer join.
 > See the [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md).
 
 > **Current source-map note (2026-11-01):** The authenticated JP Akutuba

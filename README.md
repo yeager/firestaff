@@ -31,6 +31,15 @@ Saturn title compositor gate and is not a playable route. These SDL dummy and
 CLI checks do not verify native display, audio, or physical input, and do not
 establish complete game parity.
 
+Theron's latest JP first-person cold emulator replay passed three loops of a
+scoped 23-event controller-poll verifier using authentic JP Rev. 1 media.
+Each event was followed by a matching controller read; the witnesses include
+System Card polls and four non-System-Card reads at `$44C1/$44D2` game-region
+candidates. This does not establish a complete handoff, gameplay effect, or
+native parity. The zero-preview state remains rejected by the normal Firestaff
+inspector. See the [poll receipt](docs/source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 Theron's latest JP cold-start System Card reference capture (2026-12-02) passed scoped decision, branch-successor, return-follow, bootstrap, status, callback-state, and I/O/RAM checks. The operand verifier's 74 `$E1E8` scan rows are invalid: opcode `B2 EC` is `LDA ($EC)`, without Y indexing. Only 1,237 `$E1C2` compare joins retain scoped evidence. The v2 observer and verifier now use the pointer address; CI passed for the corrected implementation at its code-tested revision; an authentic v2 capture now verifies 1,237 compare joins and 74 pointer reads in three loops. The full wrapper rejected that run after only 8 of 11 inputs, and game handoff remains open. A separate source check matched 2,081 target-follow fetch rows in `$4000-$40E3` to authentic JP Track 02. All 11 scheduled inputs ended at System Card polls; `$E209`/`$E11D` and a game-owned poll were absent, so the capture does not establish a game handoff or gameplay. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md), [operand run 2 report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md), and [readiness record](docs/theron/THERON_CAPTURE_READINESS.md). The [authentic v2 operand recapture](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md) passes its scoped verifier but is not a handoff capture.
 
 Theron map-reader analysis now has an opt-in verifier for bounded 64-byte

@@ -9,6 +9,13 @@ For Theron implementation and capture details, use the concise
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md); the dated
 startup runs below are history and should not be read as complete parity.
 
+**Latest JP first-person cold input receipt (2026-12-02):** three authentic
+JP Rev. 1 cold PCE Fast replay loops verified all 23 scripted inputs at
+following matching reads, including four non-System-Card poll witnesses at
+the observed `$44C1/$44D2` game-region sites. This is input-poll evidence, not
+a complete handoff or gameplay effect. The zero-preview state remains
+rejected by default. See the [poll receipt](source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
+
 **Map-reader verifier update (2026-12-02):** source matching now rejects
 MODE1/2352 headers, trailers, and candidates crossing a 2048-byte payload
 boundary. Three authentic-JP-media test loops revalidated the static
@@ -33,15 +40,16 @@ full reference package was rejected without indexed `$40E1`; active-map,
 pose, movement, and renderer semantics remain open. See [capture readiness](theron/THERON_CAPTURE_READINESS.md)
 and the [r20 report](source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
 
-**Cold JP first-person checkpoint (2026-12-02):** a new authentic-media PCE
+**Earlier cold JP first-person checkpoint (2026-12-02):** an authentic-media PCE
 Fast run reached the Akutuba first-person HUD and generated a 230,518-byte
 state with a zero-sized preview. The normal Firestaff inspector rejects it;
 the new explicit diagnostic option reads it for source analysis only. The
 Akutuba source span appears at HuC CD RAM `$0E891D` on page `$74`, mapped by
 saved MPR slot 3. Its input trace hit the read cap before event frame 3300,
-and the consumer verifier rejected the package. This adds no accepted save,
-verified handoff, active-map binding, gameplay input, renderer, or parity
-evidence. See the [source-bind report](source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
+and the consumer verifier rejected that package; a later run passed a scoped
+poll-consumption check. This adds no accepted save, verified handoff,
+active-map binding, gameplay effect, renderer, or parity evidence. See the
+[source-bind report](source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 **Earlier JP System Card decision baseline (2026-12-01):** schema v3 completed without truncation at 3,893 rows across 16 PCs. The separate v6 bootstrap-follow run reached its 8,192-row cap at BIOS `$FCC2` after `$4046`; 2,081 fetched windows in `$4000-$40E3` match authentic JP Track 02 and MPR2 mapping. The return-follow capture source-mapped `$EC05 → $2CCA → $2CD1 → $4000` and joined that target to a same-run bootstrap receipt. `$E209` and `$E11D` remain unobserved, and the return-follow capture failed the frame-2,880 guest-input gate. The P field cannot resolve lazy N/Z outcomes at `$E1C4/$E1EA`. This is source-matched reference execution, not a verified game handoff or gameplay. See the [decision/return-follow report](source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) and [v6 capture report](source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).

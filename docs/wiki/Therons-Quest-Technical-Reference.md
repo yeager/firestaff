@@ -1,13 +1,22 @@
 # Theron's Quest Technical Reference
 
+> **Latest cold input poll receipt (2026-12-02):** three authentic JP Rev. 1
+> cold PCE Fast replay loops passed the 23-event verifier using 100-frame
+> Button I holds. All events were followed by matching controller reads,
+> including four non-System-Card poll witnesses at `$44C1/$44D2` game-region
+> candidates. This does not establish a complete handoff or gameplay effect;
+> the zero-preview state remains rejected by default. See the [poll
+> receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
+
 > **Cold JP first-person checkpoint (2026-12-02):** authentic JP Rev. 1 media
 > produced a first-person Akutuba screenshot and a zero-preview Mednafen state.
 > The default Firestaff inspector rejects the state. Its explicit
 > `--diagnostic-empty-preview` mode exposes named sections for source analysis
 > while retaining an admission-rejected label. The source span appears in HuC
 > CD RAM page `$74` at `$0E891D`, mapped by saved MPR slot 3; this does not
-> identify the loader writer or active map. The input trace hit its cap before
-> event frame 3300. See the [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md).
+> identify the loader writer or active map. The initial input trace hit its
+> cap before event frame 3300; a later cold replay passed a scoped poll check.
+> See the [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md).
 
 > **Status reviewed 2026-12-02:** Firestaff runs Theron's Quest in its native C/SDL runtime. Native US Continue preserves the original-BRAM-verified vitals, attributes, and skill-experience fields across the Track 02 stage roster rebuild; the authentic stage-2 regression passed three TRV2 loops. Native class-level derivation and positive JP progress restoration remain open. Static US/JP rank-evaluator candidates and an opt-in bounded instruction/MPR trace are documented, but no authentic gameplay capture has reached a rank window.
 >
