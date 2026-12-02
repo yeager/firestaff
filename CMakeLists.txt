@@ -49338,6 +49338,16 @@ if(BUILD_TESTING AND THERON_SOURCES)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_syscard_return_follow_sequence.py
     )
     add_test(
+        NAME theron_syscard_exchange_operand_instrumenter
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_instrument_mednafen_theron_syscard_exchange_operands.py
+    )
+    add_test(
+        NAME theron_syscard_exchange_operand_verifier
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_verify_theron_syscard_exchange_operands.py
+    )
+    add_test(
         NAME theron_jp_stage2_instruction_snapshot_source_verifier
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_verify_theron_jp_stage2_instruction_snapshot_source.py

@@ -2,8 +2,8 @@
 
 This is the documentation map for the Firestaff project. It covers
 all five supported games, the shared launcher and engine layers, data setup,
-CI, source-lock evidence and release packaging. For Theron, the current
-authentic JP return-follow boundary and next capture route are linked from the
+CI, source-lock evidence and release packaging. For Theron, the latest JP exchange-operand result, the still-rejected full
+cold capture, and the next capture route are linked from the
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md) and
 [reverse-engineering wiki](wiki/Therons-Quest-Reverse-Engineering.md).
 
@@ -91,6 +91,10 @@ remain at the top of `docs/`.
 - [Earlier Theron JP System Card decision and return-follow captures (2026-12-01)](source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) — the 45-row return trace joins `$EC05/$2CCA/$2CD1` to `$4000`; its earlier 128-row follow capture stopped at `$4040` before the later v6 capture extended the trace
 - [Theron System Card service-follow instrumenter](../scripts/instrument_mednafen_theron_syscard_service_follow.py) and [source verifier](../scripts/verify_theron_syscard_service_follow.py) — bounded authentic instruction/MPR capture after `$E206`; verifier joins observed opcode bytes to the unique JP Track 02 source window, checks 74 equal comparison iterations and the `$EC05` terminal route
 - [Theron System Card return-follow instrumenter](../scripts/instrument_mednafen_theron_syscard_return_follow.py) and [source verifier](../scripts/verify_theron_syscard_return_follow.py) — schema v2 stops after the indirect-target sample; the authentic trace source-maps the complete zero-result branch and joins `$2007` to `$4000` under MPR2=`$80`, with a same-run bootstrap dispatch receipt; the verifier checks source bytes, branch PCs, register result, pointer and target mappings, terminal consistency, and event join
+- [Theron System Card exchange-operand instrumenter](../scripts/instrument_mednafen_theron_syscard_exchange_operands.py) and [source/branch verifier](../scripts/verify_theron_syscard_exchange_operands.py) — opt-in bounded `$E1C2` compare and `$E1E8` zero-scan operands joined to source-checked decisions and actual successors; run 1 rejected the initial observer; corrected capture pending
+- [Theron JP System Card exchange-operand run 2 (verified operands; full capture rejected)](source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md) — 1,237 comparisons and 74 Y-indexed scans join to source-checked decisions and actual branches; all 10 emitted inputs reached BIOS polls, but `$E209`/`$E11D` and the eleventh event are absent
+- [Theron JP System Card exchange-operand run 1 (rejected)](source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md) — authentic capture exposed an omitted `$E1E8` Y index and invalid pre-load A comparison; corrected observer passed its isolated TRV2 rebuild; another authentic capture is pending
+- [Theron System Card exchange-operand trace contract](source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#optional-exchange-operand-observer) — describes opt-in capture requirements, joined evidence and limits; corrected isolated rebuild passed, follow-up authentic capture pending
 - [Theron System Card branch-successor instrumenter](../scripts/instrument_mednafen_theron_syscard_branch_successor.py) and [verifier](../scripts/verify_theron_syscard_branch_successor.py) — bounded PCE Fast sidecar for actual BIOS successors at `$E11D`, `$E1C4`, and `$E1EA`; run 7's 1,311 successor rows joined to decisions, while no `$E11D` outcome was observed. See the [trace contract](source-lock/theron-syscard-branch-successor-trace-tool-20261202.md)
 - [Theron Track 02 raw/ISO projection verifier](../scripts/verify_theron_track02_raw_iso_projection.py) — verifies the complete authenticated JP raw Track 02 and MODE1/2048 ISO sector projection before the ISO capture is source-checked against the raw BIN
 - [Theron JP bootstrap-target source verifier](../scripts/verify_theron_jp_bootstrap_target_source.py) — authentic JP Track 02 MD5 and source-window SHA-256 gate, per-fetch opcode-byte comparison, MPR2/physical mapping checks; three loops passed on the captured `$4000-$4041` prefix

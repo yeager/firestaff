@@ -1,6 +1,6 @@
 # Theron Capture Readiness
 
-**Latest consumer-trace rejection (2026-12-02):** run 7 replayed the authentic
+**Handoff-oriented cold capture (run 7, 2026-12-02):** run 7 replayed the authentic
 JP MODE1/2048 CUE for 240 seconds through frame 3,101. The 1,311-row decision
 stream, all 1,311 joined branch-successor rows, and the 45-row return-follow
 join `$EC05 → $2CCA → $2CD1 → $4000` passed their bounded checks. All 11
@@ -14,13 +14,26 @@ or T900 semantics. See the [run 7 report](../source-lock/theron-disassembly/ther
 [earlier rejection](../source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md),
 and [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-jp-system-card-game-handoff-after-run-7).
 
+**Latest exchange-operand capture (run 2, 2026-12-02):** the corrected
+instrumenter/verifier passed the authentic `$E1C2`/`$E1E8` trace: 1,237
+comparisons and 74 Y-indexed scan bytes, all joined to source-checked
+instructions and actual successors. The source-decision, branch-successor,
+and 45-row return-follow checks also passed. All 10 input events emitted in
+this 240-second run were verified at BIOS `$E4C5` polls, but event 11 was not
+emitted. `$E209`, `$E11D`, CD IRQ callbacks, and game-owned polling were absent;
+the wrapper rejected the full capture. These operand rows are accepted as
+reference evidence only and do not establish device semantics or gameplay.
+See the [run 2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md),
+[run 1 correction report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md),
+and [trace-tool contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#optional-exchange-operand-observer).
+
 **Earlier broad JP reference boundary (2026-12-01):** the schema-v3 System Card decision trace completed uncapped at 3,893 rows across 16 PCs. Separately, the v6 bootstrap-follow trace reached its 8,192-row cap at BIOS `$FCC2` after `$4046`, with 2,081 fetched windows in `$4000-$40E3` matched to authentic JP Track 02 under MPR2. The v2 return-follow capture source-mapped `$EC05 → $2CCA → $2CD1 → $4000` and joined `$4000` to a same-run bootstrap receipt. `$E209` and `$E11D` were still absent; the package also failed the frame-2,880 guest-input gate. Lazy N/Z flags prevent the logged P field from resolving BNE outcomes at `$E1C4/$E1EA`. These reference results do not prove the BIOS handoff or gameplay. See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
-**Next cold capture:** use the verified run 7 BIOS receipts and disassembly to
-identify the command/status sequence and controls needed to reach a game-owned
-poll. All 11 scripted events now pass their BIOS-poll joins, so the remaining
-input gap is downstream of System Card consumption. Keep the narrow
-`branch-successor` decision scope and return-follow trace enabled. Acceptance
+**Next cold capture:** use the run 7 BIOS receipts and run 2 operand/source joins
+to investigate the command/status sequence and controls needed to reach a
+game-owned poll. Run 2 emitted 10 of 11 planned inputs, all verified at BIOS
+polls; run 7 verified all 11 at BIOS polls. Keep the narrow `branch-successor`
+decision scope and return-follow trace enabled. Acceptance
 still requires the `$E209`/`$E11D` handoff and a game-owned input receipt. See
 the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md)
 and [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-jp-system-card-game-handoff-after-run-7).

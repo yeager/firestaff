@@ -16,12 +16,23 @@ PCS = {
     "e900", "e9c5", "e209", "e20a",
 }
 BRANCH_SUCCESSOR_PCS = {"e11d", "e1c4", "e1ea"}
+EXCHANGE_OPERAND_PCS = {"e11d", "e1c2", "e1c4", "e1e8", "e1ea"}
 HEADER = (
     "source=mednafen-pce-fast-system-card-decision-v2 "
     "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
     "logical_pcs=e11b,e11d,e12c,e130,e14c,e166,e168,e16b,e16d,e172,e174,e176,e17c,e1c0,e1c2,e1c4,e1e8,e1ea,e206,ec05,ec69,e900,e9c5,e209,e20a"
 )
 BRANCH_SUCCESSOR_HEADER = (
+    "source=mednafen-pce-fast-system-card-decision-v3 "
+    "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
+    "logical_pcs=e11d,e1c4,e1ea"
+)
+EXCHANGE_OPERAND_HEADER = (
+    "source=mednafen-pce-fast-system-card-decision-v4 "
+    "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
+    "logical_pcs=e11d,e1c2,e1c4,e1e8,e1ea"
+)
+EXCHANGE_OPERAND_BASE_HEADER = (
     "source=mednafen-pce-fast-system-card-decision-v3 "
     "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
     "logical_pcs=e11d,e1c4,e1ea"
@@ -47,11 +58,17 @@ SOURCE_BYTES = {
 
 
 def verify_lines(lines: list[str]) -> dict[str, int]:
-    if not lines or lines[0] not in (HEADER, BRANCH_SUCCESSOR_HEADER):
+    if not lines or lines[0] not in (
+        HEADER, BRANCH_SUCCESSOR_HEADER, EXCHANGE_OPERAND_HEADER,
+        EXCHANGE_OPERAND_BASE_HEADER
+    ):
         raise ValueError("unexpected System Card decision trace header")
-    permitted_pcs = (
-        BRANCH_SUCCESSOR_PCS if lines[0] == BRANCH_SUCCESSOR_HEADER else PCS
-    )
+    if lines[0] == EXCHANGE_OPERAND_HEADER:
+        permitted_pcs = EXCHANGE_OPERAND_PCS
+    elif lines[0] in (BRANCH_SUCCESSOR_HEADER, EXCHANGE_OPERAND_BASE_HEADER):
+        permitted_pcs = BRANCH_SUCCESSOR_PCS
+    else:
+        permitted_pcs = PCS
     rows = 0
     previous_event = -1
     truncated = False

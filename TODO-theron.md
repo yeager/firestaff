@@ -1,5 +1,18 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — capture operands for the JP System Card response branches
+
+Run 2's authentic operand trace passed its source-decision and actual-branch
+joins: 1,237 `$E1C2` comparisons and 74 Y-indexed `$E1E8` scan bytes. The
+separate scripted-input check verified all 10 emitted events at System Card
+polls, but event 11 was not emitted before timeout. `$E209`, `$E11D`, CD IRQ,
+and game-owned polling remain absent, so the complete cold capture was rejected
+and no game handoff is established. The next step is to disassemble and trace
+the remaining command/status route and input timing toward a game-owned poll,
+retaining the source and branch joins. See the [run 2 report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md),
+[run 1 instrumentation rejection](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md),
+and [trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
+
 ## 2026-12-02 — trace the JP System Card game handoff after run 7
 
 Run 7 replayed authentic JP media for 240 seconds through frame 3,101. All 11

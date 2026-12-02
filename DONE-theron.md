@@ -1,5 +1,24 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — verify bounded System Card exchange-operand tracing
+
+- Added opt-in PCE Fast instrumentation for the BIOS `$E1C2` compare and
+  `$E1E8` zero scan, plus a verifier joining each row to source-checked
+  decisions and actual branch successors. Added focused instrumenter/verifier
+  tests and wired the opt-in sidecar into the capture wrapper and build.
+- Authentic run 1 rejected the initial observer because it omitted the
+  `$E1E8` Y index and compared pre-instruction A to the loaded byte. The
+  corrected observer/verifier passed three focused loops; the isolated TRV2
+  rebuild completed and installed successfully.
+- Authentic run 2 passed all 1,311 operand rows (1,237 compares, 74 scans),
+  source-decision joins, and actual-branch joins. The full capture was rejected:
+  the BIOS did not branch through `$E11D`, and only 10 of 11 planned inputs
+  were emitted. A separate input check verified all 10 at System Card polls.
+  This is reference evidence only; game handoff and gameplay remain open. See
+  the [run 2 report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md),
+  [run 1 correction report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md),
+  and [tool contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#optional-exchange-operand-observer).
+
 ## 2026-12-02 — document authentic JP cold-capture run 7
 
 - Added the run 7 source-lock report with media identities, source-joined

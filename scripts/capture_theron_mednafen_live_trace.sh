@@ -69,6 +69,7 @@ if [[ "$pce_fast_syscard_return_follow_trace" == 1 &&
     exit 1
 fi
 pce_fast_syscard_branch_successor_trace=${THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE:-0}
+pce_fast_syscard_exchange_operand_trace=${THERON_CAPTURE_PCE_FAST_SYSCARD_EXCHANGE_OPERAND_TRACE:-0}
 pce_fast_syscard_decision_scope=${THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE:-all}
 if [[ "$pce_fast_syscard_decision_scope" != all &&
       "$pce_fast_syscard_decision_scope" != branch-successor ]]; then
@@ -93,6 +94,17 @@ fi
 if [[ "$pce_fast_syscard_branch_successor_trace" == 1 &&
       "$pce_fast_syscard_return_follow_trace" != 1 ]]; then
     printf '%s\n' 'FAIL: System Card branch-successor tracing requires THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=1' >&2
+    exit 1
+fi
+if [[ "$pce_fast_syscard_exchange_operand_trace" != 0 &&
+      "$pce_fast_syscard_exchange_operand_trace" != 1 ]]; then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_SYSCARD_EXCHANGE_OPERAND_TRACE must be 0 or 1' >&2
+    exit 1
+fi
+if [[ "$pce_fast_syscard_exchange_operand_trace" == 1 &&
+      ( "$capture_mednafen_module" != pce_fast ||
+        "$pce_fast_syscard_branch_successor_trace" != 1 ) ]]; then
+    printf '%s\n' 'FAIL: System Card exchange operand tracing requires PCE Fast branch-successor tracing' >&2
     exit 1
 fi
 if [[ "$capture_pointer_c1df_trace" == 1 &&
@@ -146,6 +158,9 @@ if [[ "$capture_mednafen_module" == pce_fast &&
         if [[ "$pce_fast_syscard_branch_successor_trace" == 1 ]]; then
             pce_fast_capture_helpers+=(verify_theron_syscard_branch_successor.py)
         fi
+        if [[ "$pce_fast_syscard_exchange_operand_trace" == 1 ]]; then
+            pce_fast_capture_helpers+=(verify_theron_syscard_exchange_operands.py)
+        fi
     fi
     if [[ -n ${THERON_CAPTURE_REPLAY_INPUT_SCRIPT:-} ]]; then
         pce_fast_capture_helpers+=(verify_theron_scripted_input_consumption.sh)
@@ -180,6 +195,12 @@ if [[ "$pce_fast_syscard_branch_successor_trace" == 1 && -n "$mednafen_bin" &&
       -f "$mednafen_bin" ]] &&
    ! grep -aFq 'FIRESTAFF_THERON_SYSTEM_CARD_BRANCH_SUCCESSOR_TRACE' "$mednafen_bin" 2>/dev/null; then
     printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the PCE Fast System Card branch-successor hook' >&2
+    exit 1
+fi
+if [[ "$pce_fast_syscard_exchange_operand_trace" == 1 && -n "$mednafen_bin" &&
+      -f "$mednafen_bin" ]] &&
+   ! grep -aFq 'FIRESTAFF_THERON_SYSTEM_CARD_EXCHANGE_OPERAND_TRACE' "$mednafen_bin" 2>/dev/null; then
+    printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the PCE Fast System Card exchange operand hook' >&2
     exit 1
 fi
 huc6280_23ad_trace=${THERON_CAPTURE_HUC6280_23AD_TRACE_OUTPUT:-}
@@ -1780,6 +1801,10 @@ system_card_branch_successor_trace=
 if [[ "$pce_fast_syscard_branch_successor_trace" == 1 ]]; then
     system_card_branch_successor_trace="${trace}.system-card-branch-successor"
 fi
+system_card_exchange_operand_trace=
+if [[ "$pce_fast_syscard_exchange_operand_trace" == 1 ]]; then
+    system_card_exchange_operand_trace="${trace}.system-card-exchange-operands"
+fi
 profile_sram_manifest="${trace}.profile-sram"
 main_ram_consumer_trace="${trace}.main-ram-consumer"
 pce_fast_code_ram_write_trace=
@@ -2212,6 +2237,7 @@ launch=(
     FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_TRACE="$system_card_io_ram_trace" \
     FIRESTAFF_THERON_SYSTEM_CARD_RETURN_TRACE="$system_card_return_follow_trace" \
     FIRESTAFF_THERON_SYSTEM_CARD_BRANCH_SUCCESSOR_TRACE="$system_card_branch_successor_trace" \
+    FIRESTAFF_THERON_SYSTEM_CARD_EXCHANGE_OPERAND_TRACE="$system_card_exchange_operand_trace" \
     FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_PC_FILTER="$system_card_io_ram_pc_filter" \
     FIRESTAFF_THERON_PCE_FAST_TRACK02_INDEX1_FILE_OFFSET="$track02_index1_file_offset" \
     FIRESTAFF_THERON_PCE_FAST_TRACK02_SECTOR_BYTES="$track02_sector_bytes" \
@@ -2781,6 +2807,20 @@ if [[ "$capture_mednafen_module" == pce_fast && "$state_trace_only" != 1 ]]; the
         printf '%s\n' "$system_card_branch_successor_receipt"
         system_card_branch_successor_rows=${system_card_branch_successor_receipt#*rows=}
         system_card_branch_successor_rows=${system_card_branch_successor_rows%% *}
+    fi
+    system_card_exchange_operand_rows=0
+    if [[ "$pce_fast_syscard_exchange_operand_trace" == 1 ]]; then
+        if [[ ! -s "$system_card_exchange_operand_trace" ]]; then
+            printf '%s\n' 'FAIL: Mednafen did not produce the requested System Card exchange operand trace' >&2
+            exit 1
+        fi
+        system_card_exchange_operand_receipt=$(python3 \
+            "$script_dir/verify_theron_syscard_exchange_operands.py" \
+            "$system_card_exchange_operand_trace" "$system_card_decision_trace" \
+            "$system_card_branch_successor_trace" --capture-id "$capture_id") || exit 1
+        printf '%s\n' "$system_card_exchange_operand_receipt"
+        system_card_exchange_operand_rows=${system_card_exchange_operand_receipt#*operand_rows=}
+        system_card_exchange_operand_rows=${system_card_exchange_operand_rows%% *}
     fi
     if ! system_card_bootstrap_launch_receipt=$(python3 \
         "$script_dir/verify_theron_jp_syscard_bootstrap_follow.py" \
@@ -3591,6 +3631,8 @@ fi
     printf 'pce_fast_system_card_target_follow_rows=%s\n' "$system_card_target_follow_rows"
     printf 'pce_fast_system_card_decision_rows=%s\n' "${system_card_decision_rows:-0}"
     printf 'pce_fast_system_card_decision_scope=%s\n' "$pce_fast_syscard_decision_scope"
+    printf 'pce_fast_system_card_exchange_operand_trace=%s\n' "$pce_fast_syscard_exchange_operand_trace"
+    printf 'pce_fast_system_card_exchange_operand_rows=%s\n' "${system_card_exchange_operand_rows:-0}"
     printf 'pce_fast_system_card_branch_successor_rows=%s\n' "${system_card_branch_successor_rows:-0}"
     printf 'pce_fast_system_card_io_ram_rows=%s\n' "${system_card_io_ram_rows:-0}"
     printf 'main_ram_target_reads=%s\n' "$transition_main_ram_target_read_count"

@@ -5,12 +5,13 @@
 > [current platform status](../PLATFORM_STATUS.md). Theron's Quest runs in
 > Firestaff's native C/SDL runtime: authentic JP fresh start and US Continue
 > routes reach loaded dungeons, while full gameplay and visual parity remain
-> open. The latest authentic JP reference replay is run 7: it passed its
-> bounded BIOS decision/successor and return-follow joins, and all 11 scripted
-> inputs were read by System Card polls. It observed zero game-owned polls,
-> `$E209`/`$E11D` handoff, or CD IRQ callbacks, so the wrapper rejected the
-> capture. This is BIOS input-consumption evidence only. Emulator traces are
-> reference evidence, not Firestaff runtime support.
+> open. The latest authentic JP operand replay is run 2: it passed the
+> source-joined `$E1C2`/`$E1E8` operand checks, but the complete cold capture
+> was rejected because game handoff and CD IRQ evidence were absent and only
+> 10 of 11 inputs were emitted. Run 7 remains the latest accepted
+> handoff-oriented trace; it also stopped before a game-owned poll or handoff.
+> These are BIOS reference results only. Emulator traces are reference
+> evidence, not Firestaff runtime support.
 > A source-bound comparison maps all four US Akutuba arrays into an authentic
 > standard-PCE save state's selected CD-RAM page, but does not identify the
 > active map. The latest authentic JP cold reference replay stops in the
@@ -23,6 +24,8 @@
 
 **Theron reference update (2026-12-02):** the standard cold-capture wrapper now exposes the bounded `$E206 → $EC05` System Card return-follow trace as an opt-in route. Its retained authentic v2 sidecar was reverified in three TRV2 loops and joins 45 source-mapped rows through `$EC05 → $2CCA → $2CD1 → $4000` to a same-run bootstrap receipt. It still lacks `$E209`, BIOS `$E11D` and complete guest controller-read evidence. This updates capture tooling only; the handoff and gameplay remain unverified. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [Theron TODO](../../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace), and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
+> The optional `$E1C2`/`$E1E8` exchange-operand trace and verifier are implemented. Run 1 exposed a missing `$E1E8` Y index and was rejected; corrected run 2 passed its operand/source/branch joins, while the full cold capture remained rejected without game handoff. Run 7 is the latest accepted handoff-oriented trace. See the [run 1 rejection report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md), [trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#optional-exchange-operand-observer), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+>
 > The v3 decision trace completed uncapped at 3,893 rows; the v6 capture's
 > separate decision sidecar had 3,955 rows. The return-follow capture joined
 > `$EC05 → $2CCA → $2CD1 → $4000`, but `$E209`, `$E11D`, and the frame-2,880
