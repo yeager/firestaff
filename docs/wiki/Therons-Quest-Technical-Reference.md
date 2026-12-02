@@ -11,7 +11,9 @@
 > 45-row authentic sidecar joins `$EC05 → $2CCA → $2CD1 → $4000`. Callback-branch
 > run 1 passed its scoped decision and successor checks. Its 74 `$E1E8` scan
 > rows are invalid because the observer used `pointer + Y` for opcode `B2 EC`
-> (`LDA ($EC)`); only the 1,237 `$E1C2` compare joins retain scoped evidence.
+> (`LDA ($EC)`); only the 1,237 `$E1C2` compare joins retain scoped evidence. The v2 scan
+observer/verifier now use the unindexed pointer address; CI and an authentic
+recapture are pending.
 > a later source check matched 2,081 target-follow fetch rows in `$4000-$40E3`
 > to authentic JP Track 02. All 11 scripted inputs ended at System Card polls;
 > no game-owned poll, `$E209`, `$E11D` or CD IRQ was observed. BIOS input
