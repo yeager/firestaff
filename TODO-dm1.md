@@ -814,6 +814,16 @@ that entrance from I34E's separate 32-step selector door. Added
 M11 backward-movement input from the authentic HoC corridor at (4,15) onto
 the original stairs at (3,15); the PC34 archive confirms those tile types,
 and GitHub Actions compiled and linked the test on Linux, macOS and Windows.
+2026-12-02 PC34 door timing follow-up: the local `--debug` run against the
+original DOS 3.4 ZIP recorded all 32 I34E `SELECTOR.C:F8360` frames at
+16-17 ms intervals (531 ms from the animation epoch to the final frame).
+ReDMCSB `SELECTOR.C:F8353` waits for one VGA retrace after each four-pixel
+step; Firestaff models this with a rational 70 Hz deadline. The complete
+`dm1_v1_pc34_native_cli_boot` real-media test now asserts all 32 ordered frames
+and rejects intervals below the source retrace. The local run used SDL's
+dummy video driver and cannot establish the reported MacBook Pro M5's physical
+presentation timing or compare perceived speed with the original executable;
+keep that native timing report open until a paired capture exists.
 On 2026-10-26 the test target was built and run locally against the installed
 original `Dungeon-Master_DOS_EN.zip`; its ordinary M11 backward input entered
 the authentic stairs and next level, and the original torch remained equipped
