@@ -82,6 +82,12 @@ the same component and complete-image hash checks used for the US split pair.
   offset `0x0B3D98`: eight newline/NUL-framed records decode their numeric
   fields from the A–P nibble representation. A wrong regional MD5, offset
   mutation or malformed field rejects the receipt.
+- The authentic JP native SDL route now reaches the property-verified wooden
+  shield at level-0 coordinate `(4,0)` through the open corridor and checks
+  pickup, source-slot selection, and drop against the Japanese raw BIN. Its
+  three-loop receipt is bounded to that source object and input route; it does
+  not claim regional inventory semantics beyond the tested transaction. See
+  the [native JP SDL evidence](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md).
 - The eight creature-pointer records and five regular-spawn zone records are
   now source-bound from both raw BINs and the complete regional MODE1/2048 ISO
   projections. The ISO decoder uses the pregap-normalized shared offset

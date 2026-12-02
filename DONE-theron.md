@@ -16,6 +16,13 @@
   See the [trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
 
 
+## 2026-12-02 — verify native JP wooden-shield input transaction
+
+- Extended the authentic Japanese Rev. 1 SDL regression through the source-bound Ak-Tu-Ba level-0 corridor to pick up, select, and drop the property-verified wooden shield.
+- The JP route passed three native event-loop runs; the US SDL input and authentic US BRAM Continue controls also passed three loops each.
+- Added source-locked evidence and updated the README, project/platform status, documentation index, input reference, real-data inventory, and native-platform verification wiki.
+- This closes only a bounded JP item-input route; retail item semantics and complete Theron parity remain open. No release was created.
+
 ## 2026-12-02 — synchronize current Theron documentation
 
 - Refreshed the README status date, project/platform status pages, capture

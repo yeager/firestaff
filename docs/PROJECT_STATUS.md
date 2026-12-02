@@ -10,6 +10,8 @@ map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 
 **Theron reference update (2026-12-01):**
 
+**Theron native input update (2026-12-02):** the authentic JP SDL input regression now follows the loaded Ak-Tu-Ba level-0 corridor to its source-bound wooden shield and verifies native keyboard pickup, same-source inventory selection, and drop. The expanded JP route passed three loops; US SDL and US BRAM Continue controls passed three loops each. This is bounded interaction coverage, not full inventory or campaign parity. See the [native JP evidence](source-lock/theron-native-jp-sdl-item-transaction-20261202.md) and [input controls](theron/theron_input.md).
+
 **Theron branch-successor tooling (2026-12-02):** an opt-in PCE Fast cold-capture sidecar now records actual next PCs after the BIOS `$E1C4`/`$E1EA` BNE and `$E11D` BCC handlers. Its verifier enforces allowed successors, BIOS logical/physical mapping, bounded row count and shared event ordering, then joins rows to earlier source-checked decisions. Focused instrumenter/verifier checks passed three consecutive loops; the isolated TRV2 PCE Fast build completed and its installed executable contains the branch-successor hook. No authentic capture has exercised the sidecar, so this does not establish `$E209`/`$E11D` handoff, guest-input consumption or gameplay. See the [trace contract](source-lock/theron-syscard-branch-successor-trace-tool-20261202.md) and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
  a cold authentic JP capture passed
 the strict System Card I/O/RAM verifier with 122 paired `$E97A`/`$E97E`
