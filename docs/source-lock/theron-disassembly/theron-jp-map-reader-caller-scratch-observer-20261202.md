@@ -90,8 +90,11 @@ python3 scripts/analyze_theron_jp_map_reader_scratch.py "$R20_CONTEXT_TRACE"
 ```
 
 It verified 90/90 reads against the latest preceding same-byte write and
-reported the consumer PC/MPR mappings above. This is a repeatable byte-flow
-join, not an assignment of gameplay meaning or proof of a retail code path.
+reported the consumer PC/MPR mappings above. Three independent invocations
+produced identical stdout (SHA-256
+`a596c0b3c73bf55ba4af163d3e0f32ab3864c3d95d7d9e2382655a27bbf46ea5`). This
+is a repeatable byte-flow join, not an assignment of gameplay meaning or
+proof of a retail code path.
 
 At `$AE66`, the raw stack-mapped return candidates are `$0D08` and `$0D0A`,
 15 occurrences each. No corresponding callsite has yet been source-verified,

@@ -16,7 +16,10 @@
   retained r20 trace. It verifies all 90 scratch reads against the latest
   preceding same-byte write and reports the observed consumer PCs/MPRs and
   physical PCs. Two sidecar rows intervene in each pair; event-sequence
-  deltas range from 3 to 1,642. This establishes byte-flow ordering only.
+  deltas range from 3 to 1,642. Three independent invocations produced
+  identical output (SHA-256
+  `a596c0b3c73bf55ba4af163d3e0f32ab3864c3d95d7d9e2382655a27bbf46ea5`).
+  This establishes byte-flow ordering only.
 
 
 
