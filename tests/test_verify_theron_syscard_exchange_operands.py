@@ -70,7 +70,7 @@ def main() -> None:
     )
     scan = (
         "exchange_scan index=1 event_sequence=21 logical_pc=e1e8 a=49 "
-        "pointer=4000 pointer_bytes=00,40 y=ff logical=40ff physical=1000ff "
+        "pointer=4000 pointer_bytes=00,40 y=ff logical=4000 physical=100000 "
         "pointer_mpr=f8 data_mpr=80 data_value=00 remaining=004a valid_mask=5 "
         "mpr0=ff mpr1=f8 mpr2=80 mpr3=81 mpr4=82 mpr5=83 mpr6=01 mpr7=00"
     )
@@ -88,6 +88,19 @@ def main() -> None:
             root / "trace", root / "decisions", root / "branches", CAPTURE_ID
         )
         assert result == {"operand_rows": 2, "comparisons": 1, "scanned_bytes": 1}
+        bad_indexed_scan = trace.copy()
+        bad_indexed_scan[2] = bad_indexed_scan[2].replace(
+            "logical=4000 physical=100000", "logical=40ff physical=1000ff"
+        )
+        (root / "trace").write_text("\\n".join(bad_indexed_scan) + "\\n", encoding="ascii")
+        try:
+            verifier.verify(
+                root / "trace", root / "decisions", root / "branches", CAPTURE_ID
+            )
+        except ValueError as error:
+            assert "unindexed scan address mismatch" in str(error)
+        else:
+            raise AssertionError("accepted an incorrectly Y-indexed LDA ($EC) operand")
         mutated = trace.copy()
         mutated[1] = mutated[1].replace("right_value=44", "right_value=45")
         (root / "trace").write_text("\n".join(mutated) + "\n", encoding="ascii")
