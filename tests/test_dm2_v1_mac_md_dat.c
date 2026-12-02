@@ -43,13 +43,13 @@ int main(void) {
     printf("DM2 Mac md.dat music mapping tests:\n");
 
     home = getenv("HOME");
-    if (!home) { printf("  SKIP: HOME not set\n"); return 0; }
+    if (!home) { printf("  SKIP: HOME not set\n"); return 77; }
 
     snprintf(path, sizeof(path),
-             "%s/.firestaff/data/dm2-extras/mac-en-v1/Dungeon Master II/DMFiles/md.dat",
+             "%s/.firestaff/data/dm2/mac-en/Dungeon Master II/DMFiles/md.dat",
              home);
     data = read_file(path, &data_size);
-    if (!data) { printf("  SKIP: cannot read %s\n", path); return 0; }
+    if (!data) { printf("  SKIP: cannot read %s\n", path); return 77; }
 
     printf("  Mac md.dat: %zu bytes\n", data_size);
     assert(data_size == DM2_AMIGA_CD_DAT_SIZE);

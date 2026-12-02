@@ -44,11 +44,13 @@ if [ ! -x "$app" ] ||
      [ "$test_mode" != csb-atari-only ] &&
      [ "$test_mode" != dm1-atari ] && [ "$test_mode" != dm1-amiga36 ] &&
      [ "$test_mode" != direct-exit ] &&
+     [ "$test_mode" != priority-direct-exit ] &&
      [ "$test_mode" != mouse-return ] &&
      [ "$test_mode" != return-window-close ] &&
      { [ ! -f "$dm1_archive" ] || [ ! -f "$dm1_fmtowns_archive" ] ||
        [ ! -f "$csb_archive" ] || [ ! -f "$dm2_archive" ]; }; } ||
-   { [ "$test_mode" = direct-exit ] &&
+   { { [ "$test_mode" = direct-exit ] ||
+       [ "$test_mode" = priority-direct-exit ]; } &&
      { [ ! -f "$dm1_fmtowns_archive" ] || [ ! -f "$csb_archive" ] ||
        [ ! -f "$dm2_archive" ]; }; } ||
    { [ "$test_mode" = mouse-return ] &&
@@ -345,6 +347,10 @@ run_direct_game_exit_matrix() {
     run_direct_game_exit_case dm1
     run_direct_game_exit_case csb
     run_direct_game_exit_case dm2
+}
+
+run_all_game_direct_exit_matrix() {
+    run_direct_game_exit_matrix
     run_direct_game_exit_case nexus
     run_direct_game_exit_case theron
 }
@@ -526,7 +532,9 @@ done
 # the return-confirmation interaction can pass. Each game also covers the
 # shared mouse-driven YES branch through an authentic game session.
 if [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
-   [ "$test_mode" = direct-exit ] || [ "$test_mode" = mouse-return ] ||
+   [ "$test_mode" = direct-exit ] ||
+   [ "$test_mode" = priority-direct-exit ] ||
+   [ "$test_mode" = mouse-return ] ||
    [ "$test_mode" = return-window-close ] ||
    [ "$test_mode" = csb-atari ] || [ "$test_mode" = csb-amiga ] ||
    [ "$test_mode" = dm2-dos ] || [ "$test_mode" = dm2-mac ] ||
@@ -539,10 +547,11 @@ if [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
     if [ "$test_mode" = all ] || [ "$test_mode" = returns ]; then
         run_return_menu_window_close_matrix
     fi
-    if [ "$test_mode" = direct-exit ]; then
-        run_direct_game_exit_matrix
+    if [ "$test_mode" = direct-exit ] || [ "$test_mode" = all ]; then
+        run_all_game_direct_exit_matrix
     fi
-    if [ "$test_mode" = all ] || [ "$test_mode" = returns ]; then
+    if [ "$test_mode" = priority-direct-exit ] ||
+       [ "$test_mode" = returns ]; then
         run_direct_game_exit_matrix
     run_return_to_menu_case dm1 pc \
         'key:enter,key:enter,key:enter,wait:12,key:escape,key:enter' \

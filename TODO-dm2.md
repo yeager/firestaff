@@ -1,3 +1,15 @@
+2026-12-02 authentic dungeon-header test correction: installed DOS English,
+FM Towns Japanese, and Macintosh English `DUNGEON.DAT` files all declare 44
+maps in `File_header::nMaps` at byte 4. Earlier platform tests incorrectly
+expected 28, and Macintosh test paths pointed at an English payload extracted
+under a French label. The corrected tests use `~/.firestaff/data/dm2` originals,
+compare the parsed count with the source header, and report absent optional
+media as CTest skips. Authentic DOS, FM Towns and Macintosh dungeon checks,
+plus the three-edition GDAT comparison and Macintosh music-map checks, pass.
+Amiga loose-file and Mega CD dungeon tests remain unverified here; the
+French-labelled Macintosh SIT remains English-identical and is not French
+edition evidence. This change corrects test evidence only, not a loader bug.
+
 2026-12-02 title Resume policy: the M11 D9 route now rejects DOS SKSAVE slots
 for Amiga and FM Towns instead of routing those platform selections through
 the DOS importer. Complete native Amiga/FM Towns save owners and Resume flows

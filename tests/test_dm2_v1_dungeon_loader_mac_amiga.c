@@ -4,7 +4,7 @@
  * Validates DM2 dungeon loader against real Mac and Amiga DUNGEON.DAT files.
  * Both platforms use 68k big-endian format with magic 0x313b.
  *
- * Mac EN:   ~/.firestaff/data/dm2-extras/mac-en-v1/Dungeon Master II/DMFiles/Dungeon.dat (39,411 bytes)
+ * Mac EN:   ~/.firestaff/data/dm2/mac-en/Dungeon Master II/DMFiles/Dungeon.dat (39,411 bytes)
  * Amiga EN: ~/.firestaff/data/dm2-extras/amiga-en-extracted/DUNGEON.DAT (39,411 bytes)
  */
 
@@ -36,7 +36,7 @@ static uint8_t *read_file(const char *path, size_t *out_size) {
     return data;
 }
 
-static void test_be_load(const char *path, const char *platform) {
+static int test_be_load(const char *path, const char *platform) {
     uint8_t *data;
     size_t data_size;
     DM2_V1_DungeonData dungeon;
@@ -45,7 +45,7 @@ static void test_be_load(const char *path, const char *platform) {
     data = read_file(path, &data_size);
     if (!data) {
         printf("  SKIP: cannot read %s DUNGEON.DAT at %s\n", platform, path);
-        return;
+        return 0;
     }
 
     printf("  %s DUNGEON.DAT: %zu bytes\n", platform, data_size);
@@ -58,27 +58,23 @@ static void test_be_load(const char *path, const char *platform) {
     assert(result == 0);
     printf("  PASS: %s DUNGEON.DAT loaded successfully\n", platform);
 
-    /* 28 maps, same as PC */
-    assert(dungeon.level_count == 28);
-    printf("  PASS: 28 maps\n");
+    /* Each release owns its map count in File_header::nMaps at byte 4. */
+    assert(dungeon.level_count == data[4]);
+    assert(dungeon.level_count == 44);
+    printf("  PASS: %d maps match the source nMaps header\n",
+           dungeon.level_count);
 
     /* Byte-sized squares */
     assert(dungeon.square_bytes == 1);
     printf("  PASS: byte squares\n");
 
-    /* Thing type counts — Mac/Amiga may differ slightly from PC */
-    printf("  Thing counts: doors=%d teleporters=%d text=%d actuators=%d creatures=%d\n",
-           dungeon.thing_type_counts[0], dungeon.thing_type_counts[1],
-           dungeon.thing_type_counts[2], dungeon.thing_type_counts[3],
-           dungeon.thing_type_counts[4]);
-
-    /* thing_type_counts read from header offset 14 + i*2 */
-    assert(dungeon.thing_type_counts[0] == 217);
-    assert(dungeon.thing_type_counts[1] == 576);
-    assert(dungeon.thing_type_counts[2] == 1020);
-    assert(dungeon.thing_type_counts[3] == 299);
-    assert(dungeon.thing_type_counts[4] == 173);
-    printf("  PASS: thing type counts\n");
+    /* The record count table starts at byte 12 and stores 16-bit BE values. */
+    for (int type = 0; type < 6; ++type) {
+        unsigned offset = 12u + (unsigned)type * 2u;
+        unsigned expected = ((unsigned)data[offset] << 8) | data[offset + 1u];
+        assert(dungeon.thing_type_counts[type] == (int)expected);
+    }
+    printf("  PASS: thing type counts match the source header\n");
 
     /* Map 0 should be OUTDOOR */
     assert(dungeon.level_types[0] == DM2_LEVEL_OUTDOOR);
@@ -121,29 +117,31 @@ static void test_be_load(const char *path, const char *platform) {
 
     printf("  PASS: %s dungeon loader complete\n", platform);
     free(data);
+    return 1;
 }
 
 int main(void) {
     const char *home;
     char mac_path[512], amiga_path[512], pc_path[512];
+    int mac_or_amiga_loaded = 0;
 
     printf("DM2 Mac/Amiga big-endian dungeon loader tests:\n");
 
     home = getenv("HOME");
     if (!home) {
         printf("  SKIP: HOME not set\n");
-        return 0;
+        return 77;
     }
 
     snprintf(mac_path, sizeof(mac_path),
-             "%s/.firestaff/data/dm2-extras/mac-en-v1/Dungeon Master II/DMFiles/Dungeon.dat",
+             "%s/.firestaff/data/dm2/mac-en/Dungeon Master II/DMFiles/Dungeon.dat",
              home);
-    test_be_load(mac_path, "Mac");
+    mac_or_amiga_loaded += test_be_load(mac_path, "Mac EN");
 
     snprintf(amiga_path, sizeof(amiga_path),
              "%s/.firestaff/data/dm2-extras/amiga-en-extracted/DUNGEON.DAT",
              home);
-    test_be_load(amiga_path, "Amiga");
+    mac_or_amiga_loaded += test_be_load(amiga_path, "Amiga EN");
 
     /* Verify PC still works */
     {
@@ -152,16 +150,23 @@ int main(void) {
         DM2_V1_DungeonData dungeon;
 
         snprintf(pc_path, sizeof(pc_path),
-                 "%s/.firestaff/data/dm2/DUNGEON.DAT", home);
+                 "%s/.firestaff/data/dm2/dos_extract/data/dungeon.dat", home);
         data = read_file(pc_path, &data_size);
         if (data) {
             assert(dm2_v1_dungeon_load(&dungeon, data, (int)data_size) == 0);
-            assert(dungeon.level_count == 28);
-            printf("  PASS: PC DUNGEON.DAT still loads\n");
+            assert(dungeon.level_count == data[4]);
+            assert(dungeon.level_count == 44);
+            printf("  PASS: PC DUNGEON.DAT still loads (%d maps)\n",
+                   dungeon.level_count);
             free(data);
         }
     }
 
-    printf("\nAll Mac/Amiga dungeon loader tests passed.\n");
+    if (mac_or_amiga_loaded == 0) {
+        printf("SKIP: no authentic Macintosh or Amiga Dungeon.dat media is installed\n");
+        return 77;
+    }
+
+    printf("\nPASS: all available authentic Mac/Amiga dungeon checks passed.\n");
     return 0;
 }

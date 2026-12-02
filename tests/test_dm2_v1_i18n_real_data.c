@@ -1,9 +1,9 @@
 /*
  * test_dm2_v1_i18n_real_data.c
  *
- * Validates DM2 i18n text extraction against real GRAPHICS.DAT files.
- * Loads EN, FR, DE, Mac FR, and FM Towns JP GDAT files
- * and extracts text entries from each.
+ * Validates the DM2 English text bridge against the selected real PC-DOS
+ * GRAPHICS.DAT corpus. Do not list untested locales or the French-labelled
+ * Macintosh archive here: that archive contains the English Macintosh data.
  */
 
 #include "dm2_v1_i18n.h"
@@ -177,7 +177,7 @@ static int test_builtin_matches_pc_archive(const char *archive) {
         !data) {
         printf("  SKIP: PC-English archive unavailable for built-in bridge correlation\n");
         free(data);
-        return 1;
+        return 2;
     }
 
     dm2_v1_i18n_init(&source);
@@ -250,7 +250,14 @@ int main(void) {
             archive = path;
         }
     }
-    passed &= test_builtin_matches_pc_archive(archive);
+    {
+        int bridge_result = test_builtin_matches_pc_archive(archive);
+        if (bridge_result == 2 && (!data_dir || !data_dir[0])) {
+            puts("SKIP: no authentic DM2 PC-English corpus is installed");
+            return 77;
+        }
+        if (bridge_result != 2) passed &= bridge_result;
+    }
 
     if ((!data_dir || !data_dir[0]) && (!archive || !archive[0])) {
         puts("SKIP: set FIRESTAFF_DM2_DATA_DIR or FIRESTAFF_DM2_DOS_ARCHIVE");

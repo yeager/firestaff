@@ -19414,6 +19414,7 @@ endif()
         NAME dm2_v1_dungeon_loader_fmtowns
         COMMAND test_dm2_v1_dungeon_loader_fmtowns
     )
+    set_tests_properties(dm2_v1_dungeon_loader_fmtowns PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(test_dm2_v1_dungeon_loader_mac_amiga
         tests/test_dm2_v1_dungeon_loader_mac_amiga.c
@@ -19431,6 +19432,7 @@ endif()
         NAME dm2_v1_dungeon_loader_mac_amiga
         COMMAND test_dm2_v1_dungeon_loader_mac_amiga
     )
+    set_tests_properties(dm2_v1_dungeon_loader_mac_amiga PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(test_dm2_v1_dungeon_loader_mega_cd
         tests/test_dm2_v1_dungeon_loader_mega_cd.c
@@ -19448,6 +19450,7 @@ endif()
         NAME dm2_v1_dungeon_loader_mega_cd
         COMMAND test_dm2_v1_dungeon_loader_mega_cd
     )
+    set_tests_properties(dm2_v1_dungeon_loader_mega_cd PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(test_dm2_v1_asset_loader_be
         tests/test_dm2_v1_asset_loader_be.c
@@ -19464,39 +19467,7 @@ endif()
         NAME dm2_v1_asset_loader_be
         COMMAND test_dm2_v1_asset_loader_be
     )
-
-    add_executable(test_dm2_v1_asset_loader_mac_fr
-        tests/test_dm2_v1_asset_loader_mac_fr.c
-        src/dm2/dm2_v1_asset_loader.c
-    )
-    target_include_directories(test_dm2_v1_asset_loader_mac_fr PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/shared
-    )
-    if(NOT MSVC)
-        target_compile_options(test_dm2_v1_asset_loader_mac_fr PRIVATE -Wall -Wextra -O2)
-    endif()
-    add_test(
-        NAME dm2_v1_asset_loader_mac_fr
-        COMMAND test_dm2_v1_asset_loader_mac_fr
-    )
-
-    add_executable(test_dm2_v1_dungeon_loader_mac_fr
-        tests/test_dm2_v1_dungeon_loader_mac_fr.c
-        src/dm2/dm2_v1_dungeon_loader.c
-        src/dm2/dm2_v1_asset_loader.c
-    )
-    target_include_directories(test_dm2_v1_dungeon_loader_mac_fr PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/shared
-    )
-    if(NOT MSVC)
-        target_compile_options(test_dm2_v1_dungeon_loader_mac_fr PRIVATE -Wall -Wextra -O2)
-    endif()
-    add_test(
-        NAME dm2_v1_dungeon_loader_mac_fr
-        COMMAND test_dm2_v1_dungeon_loader_mac_fr
-    )
+    set_tests_properties(dm2_v1_asset_loader_be PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(test_dm2_v1_c_map_tile_access
         tests/test_dm2_v1_c_map_tile_access.c
@@ -21425,6 +21396,7 @@ endif()
         NAME dm2_v1_music_map
         COMMAND test_dm2_v1_music_map
     )
+    set_tests_properties(dm2_v1_music_map PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(test_dm2_v1_mac_md_dat
         tests/test_dm2_v1_mac_md_dat.c
@@ -21441,6 +21413,7 @@ endif()
         NAME dm2_v1_mac_md_dat
         COMMAND test_dm2_v1_mac_md_dat
     )
+    set_tests_properties(dm2_v1_mac_md_dat PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(test_dm2_v1_cdda_cd_dat
         tests/test_dm2_v1_cdda_cd_dat.c
@@ -21471,6 +21444,7 @@ endif()
         NAME dm2_v1_gdat_cross_platform
         COMMAND test_dm2_v1_gdat_cross_platform
     )
+    set_tests_properties(dm2_v1_gdat_cross_platform PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(test_dm2_v1_platform_music_system
         tests/test_dm2_v1_platform_music_system.c
@@ -21515,6 +21489,7 @@ endif()
         NAME dm2_v1_i18n_real_data
         COMMAND test_dm2_v1_i18n_real_data
     )
+    set_tests_properties(dm2_v1_i18n_real_data PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(test_dm2_v1_save_load_real_data
         tests/test_dm2_v1_save_load_real_data.c
@@ -22642,6 +22617,7 @@ endif()
             "$<TARGET_FILE:test_csb_v1_m11_launcher_handoff_boundary>"
     )
     set_tests_properties(csb_v1_atari_st_m12_m11_real_media_handoff PROPERTIES
+        SKIP_RETURN_CODE 77
         LABELS "tier2;csb;atari-st;m12;m11;launcher;startup;real_data;skip_safe"
         ENVIRONMENT "FIRESTAFF_CSB_ATARI_ST_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z"
         TIMEOUT 180

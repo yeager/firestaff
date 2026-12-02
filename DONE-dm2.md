@@ -1,3 +1,36 @@
+- 2026-12-02: The current-main authentic three-game M12 selector suite also
+  passed DM2 no-game handoffs for DOS English, DOS German Jewel Case, Amiga,
+  Macintosh English, and FM Towns Japanese. The DM2-only FM Towns menu test
+  separately reached its original first runtime and passed Escape/reselect;
+  the earlier DOS native CLI test verified the DOS first runtime and input
+  matrix. Original archives were hash-checked by the tests. The focused CLI
+  unsupported-platform matrix rejected unavailable DM1/CSB/DM2 platform pairs
+  and removed PC-9821 aliases before data scanning on both direct and menu
+  routes. These automated checks do not prove physical input, native display,
+  or complete gameplay parity.
+
+- 2026-12-02: Rebuilt from current `main` (`e5b73977`) and passed the
+  authentic DM2 DOS native CLI startup and the DM2-only FM Towns M12 menu
+  route. DOS checks verified the INTRO palette digest, a visible startup menu,
+  a visible first dungeon/HUD frame, direct `--game dm2`, AUTO discovery, and
+  the New Game input matrix. The FM Towns check used only the original Japanese
+  archive and verified no-game scanning, launch to the original first runtime,
+  and backing out of platform selection before selecting DM2 again. The tests
+  verified original archive integrity. These automated dummy-display checks
+  do not prove physical display/input parity or complete cross-platform
+  gameplay parity; see `TODO-dm2.md`.
+
+- 2026-12-02: Corrected DM2 original-media test paths and edition claims.
+  The available Mac EN files are read from `.firestaff/data/dm2/mac-en`; the
+  French-labelled SIT is not counted as a separate platform because it matches
+  the English data. DOS English, Mac English, and FM Towns Japanese authentic
+  `DUNGEON.DAT` inputs declare 44 maps, and tests now compare parser output with
+  that source header instead of asserting an incorrect 28. The real-media
+  dungeon, GDAT, and Macintosh music-map checks pass. Missing optional Amiga
+  loose files and Mega CD extracted media report CTest skips rather than false
+  passes. This records loader-test coverage only; it does not prove complete
+  cross-platform gameplay or Macintosh French support.
+
 - 2026-12-02: Restricted the title-screen numbered SKSave picker to DOS PC
   profiles. FM Towns and Amiga title Resume now ignore DOS saves, matching the
   launcher policy and preventing a shared/configured DOS save root from being

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <limits.h>
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -307,6 +308,138 @@ static int zip_extract_impl(const char *zip_path,
     }
     fclose(fp);
     return -1;
+}
+
+int firestaff_zip_extract_stored_range_by_name(
+    const char *zip_path, const char *filename, uint64_t offset,
+    size_t requested_size, uint8_t **out_data, size_t *out_size) {
+    FILE *fp = NULL;
+    long file_size;
+    long search_start;
+    long eocd_offset = -1;
+    unsigned char *tail = NULL;
+    size_t tail_size;
+    uint32_t cd_offset = 0U, cd_size = 0U, pos;
+    uint16_t entry_count = 0U;
+    uint64_t cd_end;
+    int result = -1;
+
+    if (out_data) *out_data = NULL;
+    if (out_size) *out_size = 0U;
+    if (!zip_path || !filename || !filename[0] || !out_data || !out_size)
+        return -1;
+    fp = fopen(zip_path, "rb");
+    if (!fp || fseek(fp, 0L, SEEK_END) != 0 ||
+        (file_size = ftell(fp)) < 22L) goto done;
+
+    tail_size = (size_t)(file_size < 65557L ? file_size : 65557L);
+    search_start = file_size - (long)tail_size;
+    tail = (unsigned char *)malloc(tail_size);
+    if (!tail || fseek(fp, search_start, SEEK_SET) != 0 ||
+        fread(tail, 1U, tail_size, fp) != tail_size) goto done;
+    for (long j = (long)tail_size - 22L; j >= 0L; --j) {
+        if (tail[j] == 0x50 && tail[j + 1L] == 0x4b &&
+            tail[j + 2L] == 0x05 && tail[j + 3L] == 0x06) {
+            eocd_offset = search_start + j;
+            entry_count = zr_u16le(tail + j + 10L);
+            cd_size = zr_u32le(tail + j + 12L);
+            cd_offset = zr_u32le(tail + j + 16L);
+            break;
+        }
+    }
+    free(tail);
+    tail = NULL;
+    cd_end = (uint64_t)cd_offset + (uint64_t)cd_size;
+    if (eocd_offset < 0L || cd_end > (uint64_t)file_size ||
+        cd_end > UINT32_MAX) goto done;
+
+    pos = cd_offset;
+    for (uint16_t i = 0U; i < entry_count &&
+         (uint64_t)pos + 46U <= cd_end; ++i) {
+        unsigned char hdr[46];
+        uint16_t flags, method, name_len, extra_len, comment_len;
+        uint32_t compressed_size, uncompressed_size, local_offset;
+        char name[512];
+        uint64_t next_pos;
+
+        if (fseek(fp, (long)pos, SEEK_SET) != 0 ||
+            fread(hdr, 1U, sizeof(hdr), fp) != sizeof(hdr) ||
+            zr_u32le(hdr) != 0x02014b50U) goto done;
+        flags = zr_u16le(hdr + 8U);
+        method = zr_u16le(hdr + 10U);
+        compressed_size = zr_u32le(hdr + 20U);
+        uncompressed_size = zr_u32le(hdr + 24U);
+        name_len = zr_u16le(hdr + 28U);
+        extra_len = zr_u16le(hdr + 30U);
+        comment_len = zr_u16le(hdr + 32U);
+        local_offset = zr_u32le(hdr + 42U);
+        next_pos = (uint64_t)pos + 46U + name_len + extra_len + comment_len;
+        if (next_pos > cd_end) goto done;
+        if (name_len == 0U || name_len >= sizeof(name)) {
+            pos = (uint32_t)next_pos;
+            continue;
+        }
+        if (fread(name, 1U, name_len, fp) != name_len) goto done;
+        name[name_len] = '\0';
+        pos = (uint32_t)next_pos;
+        if (name[name_len - 1U] == '/' ||
+            strcasecmp(basename_of(name), filename) != 0) continue;
+
+        if (flags & 1U) goto done; /* Encrypted ZIP members are unsupported. */
+        if (method != 0U) {
+            result = 1;
+            goto done;
+        }
+        if (compressed_size != uncompressed_size || offset >= uncompressed_size)
+            goto done;
+        {
+            unsigned char local[30];
+            unsigned char local_name[512];
+            uint16_t local_name_len, local_extra_len;
+            uint64_t data_offset, range_size;
+            uint8_t *range;
+
+#if LONG_MAX < 4294967295L
+            if (local_offset > (uint32_t)LONG_MAX) goto done;
+#endif
+            if (fseek(fp, (long)local_offset, SEEK_SET) != 0 ||
+                fread(local, 1U, sizeof(local), fp) != sizeof(local) ||
+                zr_u32le(local) != 0x04034b50U) goto done;
+            local_name_len = zr_u16le(local + 26U);
+            local_extra_len = zr_u16le(local + 28U);
+            if (local_name_len != name_len ||
+                fread(local_name, 1U, local_name_len, fp) != local_name_len ||
+                memcmp(local_name, name, name_len) != 0) goto done;
+            data_offset = (uint64_t)local_offset + sizeof(local) +
+                          local_name_len + local_extra_len;
+            if (data_offset > (uint64_t)file_size ||
+                compressed_size > (uint64_t)file_size - data_offset)
+                goto done;
+            range_size = requested_size == 0U
+                ? (uint64_t)uncompressed_size - offset
+                : (uint64_t)requested_size;
+            if (range_size == 0U ||
+                range_size > (uint64_t)uncompressed_size - offset ||
+                range_size > SIZE_MAX ||
+                fseek(fp, (long)(data_offset + offset), SEEK_SET) != 0)
+                goto done;
+            range = (uint8_t *)malloc((size_t)range_size);
+            if (!range) goto done;
+            if (fread(range, 1U, (size_t)range_size, fp) !=
+                (size_t)range_size) {
+                free(range);
+                goto done;
+            }
+            *out_data = range;
+            *out_size = (size_t)range_size;
+            result = 0;
+            goto done;
+        }
+    }
+done:
+    free(tail);
+    if (fp) fclose(fp);
+    return result;
 }
 
 int firestaff_zip_extract_by_suffix(const char *zip_path,

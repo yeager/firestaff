@@ -5170,14 +5170,33 @@ static M11_EntranceCommand m11_wait_for_redmcsb_entrance_command(
                       "mouse:enter") == 0) {
         int windowWidth = M11_Render_GetWindowWidth();
         int windowHeight = M11_Render_GetWindowHeight();
-        float scale = (float)windowWidth / (float)M11_FB_WIDTH;
-        float heightScale = (float)windowHeight / (float)M11_FB_HEIGHT;
+        int drawableWidth = 0;
+        int drawableHeight = 0;
+        int presentX = 0;
+        int presentY = 0;
+        int presentWidth = 0;
+        int presentHeight = 0;
         float x, y;
-        if (heightScale < scale) scale = heightScale;
-        x = ((float)windowWidth - (float)M11_FB_WIDTH * scale) * 0.5f +
-            270.0f * scale;
-        y = ((float)windowHeight - (float)M11_FB_HEIGHT * scale) * 0.5f +
-            52.0f * scale;
+        if (!M11_Render_GetWindowAndDrawableSize(
+                &windowWidth, &windowHeight, &drawableWidth,
+                &drawableHeight) ||
+            M11_Render_GetPresentRect(&presentX, &presentY,
+                                      &presentWidth, &presentHeight) !=
+                M11_RENDER_OK ||
+            drawableWidth <= 0 || drawableHeight <= 0 ||
+            presentWidth <= 0 || presentHeight <= 0) {
+            return M11_ENTRANCE_COMMAND_NONE;
+        }
+        /* Synthesize the center of the source C407 box through the same
+         * drawable-to-window transform used by presentation. Scaling from
+         * window dimensions alone is wrong on HiDPI and fractional-scale
+         * displays because the rendered rectangle lives in drawable pixels. */
+        x = ((float)presentX + (270.5f * (float)presentWidth /
+                                (float)M11_FB_WIDTH)) *
+            (float)windowWidth / (float)drawableWidth;
+        y = ((float)presentY + (52.5f * (float)presentHeight /
+                                (float)M11_FB_HEIGHT)) *
+            (float)windowHeight / (float)drawableHeight;
         memset(&ev, 0, sizeof(ev));
 #if SDL_VERSION_ATLEAST(3, 0, 0)
         ev.type = SDL_EVENT_MOUSE_BUTTON_DOWN;

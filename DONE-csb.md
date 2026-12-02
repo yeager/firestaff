@@ -1,3 +1,38 @@
+2026-12-02 Current-main authentic no-game menu verification: the CSB-only
+FM Towns route scanned a data root containing only the original CSB archive,
+reached the first runtime, returned from platform selection, and successfully
+reselected CSB. The focused DM1/CSB/DM2 game-picker suite also handed off to
+original CSB FM Towns, Atari ST, Amiga 3.1, and Amiga multilingual editions;
+the Amiga language/version row accepted Right-arrow selection. Original source
+archives were hash-checked. These dummy-driver routes verify the tested menu
+selection and CSB-only runtime path, not physical input, native display, or
+visual parity.
+
+- 2026-12-02: Re-ran the mixed authentic-media M12 launcher matrix on current
+  source. With FM Towns, Atari ST, and Amiga media installed, automatic
+  selection chose the FM Towns campaign; platform cards selected the original
+  Atari and Amiga campaigns, and explicit CLI platforms retained the expected
+  edition identifiers. Bare `--game csb` and the default per-user data root
+  also reached the authentic FM Towns title/startup route. The regression
+  checked original media hashes unchanged. This covers startup routing and
+  first-runtime handoff, not full gameplay or visual parity.
+
+- 2026-12-02: CSB FM Towns CDDA now reads only the selected audio track from
+  the original stored BIN member in its ZIP. The previous path allocated the
+  full 507,062,976-byte disc image on each track request; the authentic CUE
+  track 02 read is 8,467,200 bytes. Deflated ZIP members and other media keep
+  the existing fallback. The ZIP range regression matched interior and
+  end-of-member bytes against the original image, and both authentic English
+  and Japanese FM Towns M11 handoff tests passed while requiring the live
+  original track 02 stream. This verifies that source-audio path, not complete
+  FM Towns audio or gameplay parity.
+
+- 2026-12-02: Marked `csb_v1_atari_st_m12_m11_real_media_handoff` as skip-safe
+  in CTest. Its wrapper returns 77 when the authentic Atari ST game/utility
+  disk pair or required archive extractor is unavailable; CTest previously
+  treated that intentional media skip as a test failure. This only corrects
+  missing-media reporting and does not add Atari startup or gameplay coverage.
+
 - 2026-11-01: Verified CSB Atari player melee through M11's production pointer
   input path. The authentic campaign test opened the C127 champion's source
   G0489 actions and selected PUNCH from the menu; original map-1 C04 `0x1003`

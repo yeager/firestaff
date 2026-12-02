@@ -1,3 +1,37 @@
+- 2026-12-02: Rebuilt from current `main` source (`e5b73977`) and passed
+  the authentic DM1 no-game picker routes. `test_m12_main_menu_dm1_only_real_media.sh`
+  detected only the installed FM Towns archive, reached the original first
+  runtime, and returned to the game card before a successful reselection. The
+  focused `test_m12_main_menu_game_selection_real_media.sh` run also reached
+  DM1's authentic PC 3.4, Atari ST, Amiga 2.0, and Apple IIGS 2.0/2.1 selector
+  handoffs, including the incomplete-root/complete-root IIGS case. The real
+  source archives were hash-checked. These SDL dummy-input checks establish
+  menu selection and the explicitly checked IIGS/DM1-only runtime routes; they
+  do not prove physical input, native display, or visual parity.
+
+- 2026-12-02: Re-ran the mixed authentic-media M12 launcher matrix on current
+  source. With DM1 Towns, PC34, Atari, Amiga, and IIGS media installed,
+  automatic selection chose FM Towns; bare `--game dm1` reached the same
+  original start route. Direct launches reached the authentic Atari ST, Amiga
+  2.0, and PC3.4 startup states, and explicit platform selection from M12
+  reached Atari, Amiga, and PC startup. From the default FM Towns route,
+  keyboard selection also reached the PC route. These checks cover media
+  routing and startup handoff, not full gameplay or visual parity.
+
+- 2026-12-02: Built the current `main` source for Apple Silicon and passed
+  `dm1_v1_pc34_native_cli_boot` against the installed authentic PC 3.4 media.
+  Direct CLI, `--game` default selection, clean-config AUTO menu, source-owned
+  I34E title/selector/Entrance handoff, missing optional SWSH fallback, and
+  issue #13's mixed-root dungeon pairing all reached the expected runtime.
+  The regression also passed selector key/mouse Resume, Enter, Credits and
+  Quit routes, HoC C040 presentation and click handling, and pointer/action
+  debug receipts. The title test recorded 53 original ANIM/TITLE frames over
+  2,886 ms; the selector door used 32 source-sized steps at 70 Hz over
+  520 ms, followed by a 317 ms audio drain. `--debug-full-redraw` reported
+  measured full-redraw FPS, CPU/frame-time data, and explicit GPU availability.
+  This verifies the tested PC34 startup and input routes on the current source;
+  SDL dummy presentation is not native-display or full visual-parity evidence.
+
 - 2026-12-02: Added `dm1_v1_fmtowns_incomplete_root_fallback_real_media` for
   the native launcher cross-root case. The test removes `TMENU.EXP` from an
   isolated copy of the authentic first root and keeps a second complete copy
