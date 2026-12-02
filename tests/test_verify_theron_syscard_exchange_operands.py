@@ -92,7 +92,7 @@ def main() -> None:
         bad_indexed_scan[2] = bad_indexed_scan[2].replace(
             "logical=4000 physical=100000", "logical=40ff physical=1000ff"
         )
-        (root / "trace").write_text("\\n".join(bad_indexed_scan) + "\\n", encoding="ascii")
+        (root / "trace").write_text("\n".join(bad_indexed_scan) + "\n", encoding="ascii")
         try:
             verifier.verify(
                 root / "trace", root / "decisions", root / "branches", CAPTURE_ID
