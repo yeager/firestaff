@@ -1,5 +1,18 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-02 persisted-root edition fallback: the authentic-media
+`m12_persisted_root_original_handoff` CTest passed on current `main` (`56107edb`)
+in 52.66 seconds. After switching the saved collection root, the M12 picker
+recovered DM1 PC 3.4 English to the authentic multilingual PC edition, CSB
+Amiga 3.1 English to its authentic multilingual edition, and DM2 DOS English
+to the authentic French DOS edition. It verified the refreshed stable edition
+IDs and M12-to-M11 handoffs, including the CSB A31M boot profile and the DM2
+French DOS New Game route. The input archives were read and copied unchanged
+into an isolated test root. GitHub Actions run
+[`46934914571`](https://github.com/yeager/firestaff/actions/runs/46934914571)
+passed on Linux, Windows, and macOS. This documents only these three fallback
+routes, not all edition combinations or complete startup/gameplay parity.
+
 2026-12-02 launcher/CLI retest on `914e879d`: the authentic-media priority
 M12 picker script passed for DM1, CSB and DM2, including the default
 `.firestaff/data` routes and the supported edition choices exercised by that
