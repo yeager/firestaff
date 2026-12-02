@@ -18,6 +18,13 @@ input, and no `$D515->$D530->$D588` path was observed. `$D1E0` branches to the
 next untraced window at `$D220`. No pointer-coordinate, click, gameplay, or
 native-parity semantics are established. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
 
+**Pointer trace tooling update (2026-12-02):** optional Mednafen tracing now
+covers `$D220-$D25F` and allows at most 100,000 pointer rows. The focused
+instrumenter checks and isolated TRV2 PCE Fast build passed. No retained,
+verified runtime capture has exercised that expanded window; this is tooling
+evidence only. See the [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 **Latest authentic JP operand recapture (v2, 2026-12-02):** the corrected pointer observer passed three source/branch verifier loops for 1,237 comparisons and 74 scan reads. The full package remains rejected after only 8 of 11 inputs and no game handoff. See the [capture report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
 **Latest JP state-only consumer-context replay (r22, 2026-12-02):** three loops verified bounded instruction windows at `$5999`, `$599D`, and `$C208` against authenticated JP Track 02, and both scripted events were read at `$44C1`. The emulator-generated save remains rejected by Firestaff's inspector; the broader trace hit its cap. No cold-loader source join, active-map/pose semantics, VDC-I/O, paired frame, gameplay, or native parity is established. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).

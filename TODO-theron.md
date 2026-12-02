@@ -6,9 +6,12 @@ The optional Mednafen pointer instrumenter now includes the observed branch
 successor `$D220-$D25F` and raises its bounded pointer sidecar quota from
 20,000 to 100,000 rows. Three local instrumenter regression loops passed, and
 the PCE Fast reference emulator was rebuilt successfully on TRV2 from an
-isolated Mednafen 1.32.1 source copy. No new authentic runtime capture has
-exercised the window yet. Capture on TRV2; do not infer pointer or action
-semantics until cold source and guest instruction evidence is joined. See the
+isolated Mednafen 1.32.1 source copy. Subsequent state-only capture planning
+does not provide retained runtime rows for the expanded window; those generated
+save-state observations are not accepted as cold gameplay evidence. Keep the
+capture pending until its bounded outputs and receipts are retained and
+verified. Do not infer pointer or action semantics until cold source and guest
+instruction evidence is joined. See the
 [tooling report](docs/source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
 
 ## 2026-12-02 — bind payload-valid map-reader candidates to the cold loader
@@ -31,14 +34,19 @@ emulator-generated state. Their pointer sidecars all reached the 20,000-event
 cap. The retained `$D1BE/$D1DD` read-value streams were identical across the
 different scripted inputs, and the Button I run did not reach `$D515`,
 `$D530`, or `$D588`. `$D1E0` branches to `$D220`. The optional instrumenter
-now covers `$D220-$D25F` and raises its pointer-sidecar cap to 100,000, but
-that revision is not yet rebuilt or captured. Next, rebuild and exercise that
-bounded trace, source-map the `$D1BE/$D1DD` routines, and capture a reproducible
+now covers `$D220-$D25F` and raises its pointer-sidecar cap to 100,000; the
+TRV2 build is complete, but no retained runtime rows from the expanded window
+are available here. Next, capture and retain that bounded trace, source-map the
+`$D1BE/$D1DD` routines, and capture a reproducible
 path through `$D515->$D530->$D588`. Require cold source provenance and
 instruction-context joins before assigning pointer or action semantics. The
 current state-only results establish no world-space mouse behavior or native
 parity. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
+**Status correction:** the expanded instrumenter was rebuilt on TRV2, as
+recorded in the tooling report and DONE log. Rebuilding is not the current
+blocker; source-authenticated capture and retained, verified output are.
 
 ## 2026-12-02 — capture the cold game-owned map and video path after r21
 
