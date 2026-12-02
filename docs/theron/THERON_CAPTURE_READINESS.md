@@ -55,8 +55,7 @@ and [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-jp-system-card-game
 
 **Earlier exchange-operand capture (run 2, 2026-12-02):** the corrected
 instrumenter/verifier passed the authentic `$E1C2`/`$E1E8` trace: 1,237
-comparisons and 74 Y-indexed scan bytes, all joined to source-checked
-instructions and actual successors. The source-decision, branch-successor,
+comparisons and 74 scan rows joined by a verifier that incorrectly assumed Y indexing. Source opcode `B2 EC` is `LDA ($EC)`; exclude those rows from evidence pending a corrected observer, verifier, fixtures and authentic recapture. The source-decision, branch-successor,
 and 45-row return-follow checks also passed. All 10 input events emitted in
 this 240-second run were verified at BIOS `$E4C5` polls, but event 11 was not
 emitted. `$E209`, `$E11D`, CD IRQ callbacks, and game-owned polling were absent;
