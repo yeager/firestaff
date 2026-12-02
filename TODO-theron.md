@@ -4,11 +4,12 @@
 
 The optional Mednafen pointer instrumenter now includes the observed branch
 successor `$D220-$D25F` and raises its bounded pointer sidecar quota from
-20,000 to 100,000 rows. Three local instrumenter regression loops passed, but
-the modified instrumenter has not yet been applied to a fresh emulator source
-tree, rebuilt, or used in a new authentic capture. Rebuild and capture on
-TRV2; do not infer pointer or action semantics until cold source and guest
-instruction evidence is joined. See the [tooling report](docs/source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
+20,000 to 100,000 rows. Three local instrumenter regression loops passed, and
+the PCE Fast reference emulator was rebuilt successfully on TRV2 from an
+isolated Mednafen 1.32.1 source copy. No new authentic runtime capture has
+exercised the window yet. Capture on TRV2; do not infer pointer or action
+semantics until cold source and guest instruction evidence is joined. See the
+[tooling report](docs/source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
 
 ## 2026-12-02 — bind payload-valid map-reader candidates to the cold loader
 

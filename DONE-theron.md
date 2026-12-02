@@ -5,9 +5,10 @@
 - The optional Mednafen pointer instrumenter now traces the observed
   `$D220-$D25F` branch-successor window and caps its pointer sidecar at
   100,000 rows, up from 20,000.
-- The focused instrumenter regression passed three local loops. This verifies
-  the script-level window and cap contract only; the changed instrumenter has
-  not yet been rebuilt on TRV2 or used for a new authentic runtime capture.
+- The focused instrumenter regression passed three local loops. The PCE Fast
+  Mednafen 1.32.1 reference emulator rebuilt successfully on TRV2 from an
+  isolated source copy; the patched source and installed binary both contain
+  the new window/cap. No new authentic runtime capture has exercised it.
 - No pointer coordinates, click actions, gameplay, or mouse parity are proven.
   See the [tooling report](docs/source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
 

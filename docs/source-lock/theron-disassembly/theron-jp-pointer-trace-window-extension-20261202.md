@@ -22,9 +22,14 @@ checks the `$D220-$D25F` target window and the matching 100,000-row truncation
 bound, in addition to the existing parser and opt-in gate checks. Python
 syntax validation and `git diff --check` passed.
 
-The updated instrumenter has not yet been applied to a fresh Mednafen source
-tree or rebuilt on TRV2, and no new authentic runtime capture has exercised
-the expanded window. Rebuild the reference emulator, then repeat bounded
-controlled-input captures and retain the result only with the required media,
-source-byte, and instruction-context provenance. No native gameplay or parity
-claim follows from this tooling change.
+The instrumenter was applied to an isolated Mednafen 1.32.1 source copy on
+TRV2 and the PCE Fast build completed. The source archive SHA-256 was
+`de7eb94ab66212ae7758376524368a8ab208234b33796625ca630547dbc83832`; the
+installed binary contains the 100,000-row truncation marker, and the patched
+source contains the `$D220-$D25F` range. The build directory is
+`/home/trv2/.codex-scratch/theron-pointer-window-build-20261202a`.
+
+No new authentic runtime capture has exercised the expanded window. Next,
+repeat bounded controlled-input captures and retain results only with the
+required media, source-byte, and instruction-context provenance. No native
+gameplay or parity claim follows from this tooling change.
