@@ -1,5 +1,17 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — expose the authentic JP Map 3 lookup bytes
+
+- Added a bounded source decoder for the disassembled `$AE66` `ADC` and three
+  indexed reads. It returns opaque bytes from authentic JP Track 02 without
+  assigning gameplay semantics or feeding movement, collision, or rendering.
+- The JP real-media regression uses the hash-authenticated Rev. 1 BIN and
+  retained source-matched r20 trace. Both observed X inputs (`$07` and `$09`)
+  reproduce lookup index `$1F` and output bytes `$3C/$63/$18`; wrong-variant,
+  unsupported decimal mode, out-of-window index, and truncated data are
+  rejected.
+- See the [source-correlation report](docs/source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
+
 ## 2026-12-02 — verify long-hold input consumption in cold first-person runs
 
 - Raised the authentic JP Rev. 1 cold PCE Fast controller-read limit to

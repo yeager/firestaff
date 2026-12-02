@@ -534,6 +534,46 @@ static void test_jp_maps(const uint8_t *ud, size_t ud_size) {
     };
     Theron_QuestBlockOffsets qb;
 
+    /* A source-matched `$AE66` context has A=$1E, X=$07 or $09, carry clear,
+     * and decimal mode clear. The decoded output remains three opaque bytes. */
+    {
+        static const uint8_t observed_x[] = { 0x07u, 0x09u };
+        for (size_t i = 0u; i < sizeof(observed_x); ++i) {
+            Theron_JpMap3RawLookup lookup;
+            assert(theron_v1_track02_jp_map3_lookup_raw(
+                ud, ud_size, THERON_TRACK02_VARIANT_JP_BIN,
+                0x1Eu, observed_x[i], 0u, 0u, &lookup));
+            assert(lookup.x_table_byte == 0x01u);
+            assert(lookup.lookup_index == 0x1Fu);
+            assert(lookup.table_6e1d_byte == 0x3Cu);
+            assert(lookup.table_6e4f_byte == 0x63u);
+            assert(lookup.table_6e81_byte == 0x18u);
+        }
+
+        Theron_JpMap3RawLookup rejected = {
+            1u, 1u, 1u, 1u, 1u
+        };
+        assert(!theron_v1_track02_jp_map3_lookup_raw(
+            ud, ud_size, THERON_TRACK02_VARIANT_US_BIN,
+            0x1Eu, 0x07u, 0u, 0u, &rejected));
+        assert(rejected.x_table_byte == 0u && rejected.lookup_index == 0u &&
+               rejected.table_6e1d_byte == 0u &&
+               rejected.table_6e4f_byte == 0u &&
+               rejected.table_6e81_byte == 0u);
+        assert(!theron_v1_track02_jp_map3_lookup_raw(
+            ud, ud_size, THERON_TRACK02_VARIANT_JP_BIN,
+            0x1Eu, 0x27u, 0u, 0u, &rejected));
+        assert(!theron_v1_track02_jp_map3_lookup_raw(
+            ud, ud_size, THERON_TRACK02_VARIANT_JP_BIN,
+            0x1Eu, 0x07u, 0u, 1u, &rejected));
+        assert(!theron_v1_track02_jp_map3_lookup_raw(
+            ud, ud_size, THERON_TRACK02_VARIANT_JP_BIN,
+            0x32u, 0x00u, 0u, 0u, &rejected));
+        assert(!theron_v1_track02_jp_map3_lookup_raw(
+            ud, 0x9A6B2u, THERON_TRACK02_VARIANT_JP_BIN,
+            0x1Eu, 0x07u, 0u, 0u, &rejected));
+    }
+
     for (unsigned int d = 0; d < 7; d++) {
         Theron_DungeonData dd;
         assert(theron_v1_track02_dungeon_map_quest_block_offsets_for_variant(

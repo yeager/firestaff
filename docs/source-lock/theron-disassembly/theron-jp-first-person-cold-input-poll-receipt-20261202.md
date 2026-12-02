@@ -52,7 +52,9 @@ Loops 2 and 4 were byte-identical. The same-run loop 3 screenshot is 864×696
 and has SHA-256
 `f66487b587ca99ffe81177711f9809ad13714692e9b1672712f354b963705953`; it
 shows the first-person Theron dungeon HUD and corridor. It is an emulator
-reference frame, not a native Firestaff frame.
+reference frame, not a native Firestaff frame. The two retained input logs are
+gzip-compressed in ignored scratch; the table hashes identify their decoded
+original bytes.
 
 ## Boundaries
 

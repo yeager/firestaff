@@ -54,6 +54,21 @@ the same byte. With the corrected decimal parsing of the instrumenter's `%u`
 event sequence, the write-to-read distance is 3–5 events; two retained rows
 intervene in every pair.
 
+## Native source decoder
+
+`theron_v1_track02_jp_map3_lookup_raw` now exposes this bounded byte flow from
+the complete 2048-byte-per-sector Track 02 user-data projection. It performs
+the observed binary-mode addition from the `$6DF6,X` byte and returns the
+three raw bytes read at `$6E1D/$6E4F/$6E81`. It rejects non-JP variants,
+decimal-mode calls, X indexes outside the 39-byte preceding lookup window,
+computed indexes outside the first 50 output bytes, and truncated projections.
+The 50-byte range is the API's verified prefix; it does not claim full table
+length. An authentic-media regression on JP Rev. 1 BIN verifies both observed
+X values `$07/$09` produce lookup index `$1F` and raw outputs `$3C/$63/$18`,
+and checks the failure boundaries. The decoder does not feed map selection,
+movement, collision, or rendering. It does not resolve source-load ownership,
+active-map/pose binding, or the meaning of the bytes.
+
 Reproduce the scoped joins with:
 
 ```sh

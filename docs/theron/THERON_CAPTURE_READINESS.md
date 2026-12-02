@@ -103,6 +103,12 @@ distances. The r20 wrapper still rejected the package without indexed
 unproven. See the [lookup report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md)
 and [r20 trace report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
 
+The native source layer now exposes the bounded `$AE66` lookup as three
+opaque bytes for authentic JP Track 02. The real-media regression verifies
+the captured index `$1F` outputs `$3C/$63/$18` for both observed X inputs.
+No gameplay consumer uses the values; active-map, pose, and rendering remain
+unresolved. See the [source-correlation report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
+
 **Latest JP state-only capture (r21, 2026-12-02):** the generated first-person state replay passed the A1A9 verifier (2,176 rows, 17 calls), the A1B7 verifier (340 writes / 17 complete 20-byte transfers), and scripted input verification for `right@61` and `up@181` at 554 polls, including two non-System-Card reads. The package is rejected because the media variant and stage-3 record were unknown, CD source/loader-writer traces and map-reader contexts were absent, and the main-RAM trace truncated at its per-offset cap. Mednafen logged an attempted `TQJP.sbi` open; however, the local authentic archive contains no SBI and its CUE does not reference one, so the warning’s significance is unverified. Close-time VRAM/VCE/VDC snapshots have no VDC-I/O receipt or paired in-game frame. This is state-only instrumentation evidence, not cold-loader or gameplay evidence. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
 
 **US standard-PCE source-map follow-up (2026-12-02):** an isolated run summary reports two authentic US state replays with 64-byte contexts at `$5999`, `$599D`, and `$C208`; each context has seven repeated Track 02 candidates. I independently rechecked the source bytes and all seven raw offsets for each window against authentic US Track 02. The save states and raw traces are unavailable locally, so runtime MPR mapping and trace counts remain provisional. Both packages were rejected for incomplete cold-route provenance. This does not establish a selected load source, gameplay consumer, JP/PCE Fast equivalence, or native parity. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).

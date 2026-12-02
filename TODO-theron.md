@@ -15,6 +15,11 @@ input receipt](docs/source-lock/theron-disassembly/theron-jp-first-person-cold-i
 [source-bind report](docs/source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md),
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
+The authenticated `$AE66` JP Map 3 lookup now has a bounded native decoder
+for its observed raw byte sequence. Continue by binding this decoded source
+to the loaded code occurrence and actual active-map/pose consumer before
+using it in movement or rendering. See the [source-correlation report](docs/source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
+
 ## 2026-12-02 — source-map the `$D220` pointer path under controlled movement
 
 The optional Mednafen pointer instrumenter now includes the observed branch

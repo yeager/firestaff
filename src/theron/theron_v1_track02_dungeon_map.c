@@ -54,6 +54,20 @@ static const uint16_t g_text_data_size[THERON_TRACK02_DUNGEON_COUNT] = {
     0x013C, 0x00D0, 0x00E0, 0x00E8, 0x00E0, 0x00D9, 0x00E8,
 };
 
+/* Source-matched JP Akutuba `$AE66` lookup locations in the complete
+ * 2048-byte-per-sector Track 02 projection. The preceding byte window ends
+ * immediately before `$6E1D`; the exposed output window is deliberately
+ * limited to the first 50 indexes at each address. This is a safe decoded
+ * prefix, not a claim about the full tables' semantic or allocated lengths. See
+ * docs/source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md.
+ */
+#define JP_AE66_X_TABLE_OFFSET       0x0009A5F6u
+#define JP_AE66_X_TABLE_SIZE         0x27u
+#define JP_AE66_TABLE_6E1D_OFFSET    0x0009A61Du
+#define JP_AE66_TABLE_6E4F_OFFSET    0x0009A64Fu
+#define JP_AE66_TABLE_6E81_OFFSET    0x0009A681u
+#define JP_AE66_OUTPUT_TABLE_SIZE    0x32u
+
 uint16_t theron_v1_track02_dungeon_text_data_size(unsigned int dungeon_index) {
     if (dungeon_index >= THERON_TRACK02_DUNGEON_COUNT) return 0;
     return g_text_data_size[dungeon_index];
@@ -241,5 +255,47 @@ int theron_v1_track02_dungeon_map_load_for_variant(
         }
     }
 
+    return 1;
+}
+
+int theron_v1_track02_jp_map3_lookup_raw(
+    const uint8_t *user_data,
+    size_t user_data_size,
+    Theron_Track02Variant variant,
+    uint8_t accumulator,
+    uint8_t x_index,
+    uint8_t carry_in,
+    uint8_t decimal_mode,
+    Theron_JpMap3RawLookup *out)
+{
+    unsigned int lookup_index;
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!user_data || variant != THERON_TRACK02_VARIANT_JP_BIN ||
+        carry_in > 1u || decimal_mode != 0u ||
+        x_index >= JP_AE66_X_TABLE_SIZE ||
+        !theron_map_range_fits(JP_AE66_X_TABLE_OFFSET,
+                               JP_AE66_X_TABLE_SIZE, user_data_size) ||
+        !theron_map_range_fits(JP_AE66_TABLE_6E1D_OFFSET,
+                               JP_AE66_OUTPUT_TABLE_SIZE, user_data_size) ||
+        !theron_map_range_fits(JP_AE66_TABLE_6E4F_OFFSET,
+                               JP_AE66_OUTPUT_TABLE_SIZE, user_data_size) ||
+        !theron_map_range_fits(JP_AE66_TABLE_6E81_OFFSET,
+                               JP_AE66_OUTPUT_TABLE_SIZE, user_data_size)) {
+        return 0;
+    }
+
+    out->x_table_byte = user_data[JP_AE66_X_TABLE_OFFSET + x_index];
+    lookup_index = (unsigned int)accumulator + out->x_table_byte + carry_in;
+    lookup_index &= 0xffu;
+    if (lookup_index >= JP_AE66_OUTPUT_TABLE_SIZE) {
+        memset(out, 0, sizeof(*out));
+        return 0;
+    }
+
+    out->lookup_index = (uint8_t)lookup_index;
+    out->table_6e1d_byte = user_data[JP_AE66_TABLE_6E1D_OFFSET + lookup_index];
+    out->table_6e4f_byte = user_data[JP_AE66_TABLE_6E4F_OFFSET + lookup_index];
+    out->table_6e81_byte = user_data[JP_AE66_TABLE_6E81_OFFSET + lookup_index];
     return 1;
 }
