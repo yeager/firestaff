@@ -68,6 +68,14 @@ def main() -> None:
     ])
     assert result == {"rows": 9, "pcs": 8}
 
+    branch_scope = verifier.verify_lines([
+        verifier.BRANCH_SUCCESSOR_HEADER,
+        row(0, 100, "e1c4"),
+        row(1, 120, "e1ea"),
+        row(2, 140, "e11d"),
+    ])
+    assert branch_scope == {"rows": 3, "pcs": 3}
+
     mutations = (
         (row(0, 30, "e209").replace("physical_pc=000209", "physical_pc=000208"),
          "logical/physical PC mapping mismatch"),
@@ -84,6 +92,11 @@ def main() -> None:
     )
     for bad, message in mutations:
         expect_rejected([verifier.HEADER, bad], message)
+
+    expect_rejected(
+        [verifier.BRANCH_SUCCESSOR_HEADER, row(0, 30, "e900")],
+        "decision row has an unrequested PC",
+    )
 
     expect_rejected(
         [verifier.HEADER, row(0, 30, "e209"), row(1, 29, "e20a")],

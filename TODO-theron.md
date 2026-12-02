@@ -1,5 +1,20 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — reject the bounded JP return-follow capture (run 4)
+
+Run 4 used the authentic JP MODE1/2048 CUE after the wrapper verified all
+3,221 ISO sectors against the authenticated raw Track 02 projection. The
+45-row return-follow trace joined `$EC05 → $2CCA → $2CD1 → $4000` and the
+same-run bootstrap target. The broad decision trace and v6 target trace still
+hit their 8,192-row caps. The branch sidecar recorded 1,237 `$E1C4 → $E1C6`
+and 74 `$E1EA → $E1EC` successors, but no `$E11D` successor; its paired
+decision trace was capped, so the source-joined verifier did not pass. The
+input gate rejected frame 2,760. This establishes neither handoff, launch,
+gameplay nor T900 semantics. Next, exercise the new bounded
+`branch-successor` decision scope in an authentic capture and keep the full
+guest-input gate. See the [run 4 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-02 — reject the bounded JP T900 consumer capture
 
 An isolated authentic JP ISO cold run emitted all 22 scheduled input events
@@ -10,10 +25,8 @@ bootstrap-follow traces each reached their 8,192-row caps, the wrapper wrote
 no accepted transition report, and BIOS `$E11D` was absent. The narrow RAM
 trace observed reads and writes in logical `$2600-$27FF` (40,189 reads and
 29,091 writes), but does not assign T900, map-item, or inventory semantics to
-that region. Do not change runtime behavior from this capture. Next, narrow the
-BIOS-return trace enough to avoid both caps while retaining `$E209`/`$E11D` and
-complete guest-input acceptance checks. See the [rejected capture report]
-(docs/source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md).
+that region. Do not change runtime behavior from this capture. This earlier
+result motivated the bounded follow-up documented above. See the [rejected capture report](docs/source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md).
 
 ## 2026-12-02 — expose the bounded System Card return-follow trace
 
@@ -21,16 +34,15 @@ The compiled PCE Fast instrumentation already traces the `$E206 → $EC05`
 service return through `$2CCA/$2CD1`, `$E209`, and the `$E11D` carry branch,
 but the standard cold-capture wrapper did not expose that trace. The wrapper
 now has an opt-in `THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=1`
-route, restricted to an authentic JP raw Track 02 cold capture. It verifies
-the return trace against the raw game BIN, System Card image, and same-run
-bootstrap-follow trace. This makes the missing BIOS-return evidence
-reproducible. The retained authentic v2 sidecar was re-verified against those
-inputs in three TRV2 loops: 45 source-mapped rows joined
-`$EC05 → $2CCA → $2CD1 → $4000`, with a bootstrap target join. It records
-neither `$E209` nor `$E11D`; the capture does not prove the BIOS handoff or
-guest-input consumption. Run the bounded capture on TRV2, then retain the
-`$E209`, `$E11D`, and complete controller-consumption gates. See the
-[capture readiness record](docs/theron/THERON_CAPTURE_READINESS.md).
+route, restricted to an authentic JP raw Track 02 cold capture or its
+sector-verified MODE1/2048 projection. It verifies the return trace against
+the raw game BIN, System Card image, and same-run bootstrap-follow trace. The
+retained authentic v2 sidecar was re-verified against those inputs in three
+TRV2 loops: 45 source-mapped rows joined `$EC05 → $2CCA → $2CD1 → $4000`, with
+a bootstrap target join. Run 4 exercised the wrapper through the ISO
+projection but still reached neither `$E209` nor `$E11D`, and did not pass
+guest-input consumption. See the [capture readiness record](docs/theron/THERON_CAPTURE_READINESS.md)
+and [run 4 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md).
 
 ## 2026-12-01 — extend the source-bound JP bootstrap trace
 

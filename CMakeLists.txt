@@ -49317,6 +49317,16 @@ if(BUILD_TESTING AND THERON_SOURCES)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_verify_theron_jp_syscard_bootstrap_follow.py
     )
     add_test(
+        NAME theron_jp_track02_raw_iso_projection_verifier
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_verify_theron_track02_raw_iso_projection.py
+    )
+    add_test(
+        NAME theron_syscard_return_follow_sequence
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_syscard_return_follow_sequence.py
+    )
+    add_test(
         NAME theron_jp_stage2_instruction_snapshot_source_verifier
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_verify_theron_jp_stage2_instruction_snapshot_source.py

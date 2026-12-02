@@ -51,6 +51,14 @@ def integer(fields: dict[str, str], key: str, base: int = 16) -> int:
         raise ValueError(f"invalid or missing {key} field") from error
 
 
+def target_receipt_sequence_is_adjacent(target_event: int, receipt_event: int) -> bool:
+    """Allow the jump receipt, terminal row, then the first target fetch."""
+    return (
+        target_event <= receipt_event <= target_event + 1
+        or receipt_event <= target_event <= receipt_event + 2
+    )
+
+
 def verify(
     trace_path: Path,
     track02_path: Path,
@@ -230,7 +238,7 @@ def verify(
                 fail("bootstrap-follow target physical address differs from the mapped jump target")
             target_event = integer(target_start, "event_sequence", 10)
             receipt_event = integer(target, "event_sequence", 10)
-            if not target_event <= receipt_event <= target_event + 1:
+            if not target_receipt_sequence_is_adjacent(target_event, receipt_event):
                 fail("target-fetch and indirect-jump receipts are not adjacent in the shared event sequence")
             target_follow_join = 1
     nonzero_return = 0x2CD4 in row_pc

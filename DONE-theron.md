@@ -1,5 +1,17 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — document the rejected JP return-follow capture (run 4)
+
+- Added a source-lock report for run 4, including the authentic raw-BIN to
+  MODE1/2048 ISO projection check and the verified 45-row return-follow join
+  through `$4000`.
+- Recorded the remaining decision/target row caps, the unjoined branch sidecar,
+  absence of `$E209`/`$E11D`, and the frame-2,760 input rejection. The report
+  does not claim handoff, gameplay, or T900 semantics.
+- Updated current Theron status, capture-readiness, TODO, wiki, index, and
+  platform summaries to point at run 4 and its unexercised narrow decision
+  scope. No release was created.
+
 ## 2026-12-02 — record rejected JP T900 consumer capture
 
 - Captured an isolated authentic JP Track 02 ISO cold run with the instrumented
@@ -19,16 +31,20 @@
 
 - Added PCE Fast opcode-handler instrumentation for actual successors at BIOS
   `$E11D`, `$E1C4`, and `$E1EA`, plus an opt-in cold-capture wrapper route
-  gated to authentic JP raw Track 02 and paired return-follow/decision traces.
+  gated to authentic JP raw Track 02 or its sector-verified MODE1/2048
+  projection, with paired return-follow/decision traces.
 - Added a bounded verifier for capture identity, branch targets, BIOS address
   mapping, shared event order and source-checked decision-row joins. Focused
   instrumenter/verifier tests passed three loops. The wrapper regression passed
   three loops before the final I/O instrumentation regression fix; its focused
   regression passed after that fix. The isolated TRV2 PCE Fast build completed and produced an executable
   containing the branch-successor hook.
-- No authentic capture has exercised the new sidecar. `$E209`/`$E11D` handoff,
+- Run 4 exercised the sidecar: it recorded `$E1C4/$E1EA` successors but no
+  `$E11D`, and the capped decision stream prevented the joined verifier from
+  passing. The new narrow decision scope is not yet exercised. Handoff,
   complete guest-input consumption, game ownership and gameplay remain open.
-  See the [trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
+  See the [trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md)
+  and [run 4 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md).
 
 
 ## 2026-12-02 — verify native JP wooden-shield input transaction

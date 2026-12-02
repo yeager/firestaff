@@ -4,17 +4,19 @@
 > and [Theron TODO](../../TODO-theron.md). Older dated sections below record
 > evidence as it was available and must not be read as current support claims.
 
-**Latest JP consumer-trace result (2026-12-02):** an authentic cold ISO run
-recorded 40,189 reads and 29,091 writes in `$2600-$27FF`, but the decision and
-bootstrap-follow traces hit their 8,192-row caps, the wrapper emitted no
-accepted transition report, `$E11D` was absent, and the guest-input verifier
-rejected frame 2,880. The RAM activity does not identify T900 or item data.
-See the [rejected capture report](../source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md).
+**Latest JP consumer-trace result (2026-12-02):** run 4 authenticated the
+MODE1/2048 ISO against all 3,221 user-data sectors of the raw BIN projection.
+Its 45-row return-follow trace joined `$EC05 → $2CCA → $2CD1 → $4000`, but the
+decision and v6 target traces still hit their 8,192-row caps. The branch
+sidecar recorded 1,237 `$E1C4 → $E1C6` and 74 `$E1EA → $E1EC` successors, with
+no `$E11D` successor; the input verifier rejected frame 2,760. This does not
+prove handoff, gameplay, or T900/item semantics. See the [run 4 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md)
+and the [earlier consumer-trace rejection](../source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md).
 
 
 **Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows within `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. Neither `$E209` nor `$E11D` was observed. The wrapper rejected the run at its launch gate before checking scripted-input consumption. This proves a longer source-matched bootstrap prefix, not loader completion or gameplay. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
-**Capture tooling update (2026-12-02):** the standard wrapper exposes the bounded `$E206 → $EC05` return-follow trace, and its v6 bootstrap-follow header check now delegates to the shared verifier instead of rejecting the current 65,536/8,192-row schema. The retained authentic return-follow sidecar verifies in three TRV2 loops, but still records no `$E209` or `$E11D` and does not satisfy complete controller-read consumption. A new opt-in branch-successor sidecar records actual PCs after `$E1C4`, `$E1EA` and `$E11D`, avoiding inference from lazy N/Z flags. No authentic run has exercised it, so this is capture-tooling progress, not handoff or gameplay evidence. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [TODO entry](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision) and [completed wrapper fix](../../DONE-theron.md#2026-12-02--align-the-cold-capture-wrapper-with-bootstrap-follow-v6).
+**Capture tooling update (2026-12-02):** the wrapper exposes the bounded `$E206 → $EC05` trace and verifies an authentic raw-BIN/ISO projection pair before using raw bytes for source joins. Run 4 exercised the branch-successor sidecar, but it recorded only `$E1C4/$E1EA` outcomes; the `$E11D` outcome was absent and the capped decision stream prevented the source-joined branch verifier from passing. A new opt-in `branch-successor` decision scope limits that stream to `$E11D`, `$E1C4`, and `$E1EA` so the next capture can avoid hot-poll row caps. That narrow scope has not been exercised. These changes do not prove handoff or gameplay. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [run 4 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md), [Theron TODO](../../TODO-theron.md#2026-12-02--reject-the-bounded-jp-return-follow-capture-run-4), and [branch-successor trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
 
 **Skill-rank and cold-input update (2026-12-01):** authentic US and JP Track 02 disassembly identifies static evaluator candidates that combine persistent and temporary XP and repeatedly halve the total against 500. A three-loop static alias audit disassembled the JP candidate-relative `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies; their projections vary by copy, as do the US projections. These raw offsets do not bind runtime MPR/source pages or prove helper semantics. The bounded instruction/MPR trace tool builds on TRV2, but no authentic gameplay capture has exercised it. Two authentic US cold retries delivered RUN and Button I to System Card polls without reaching `$E11D` or a game-owned poll; a scripted replay failed Button I guest-read verification. Runtime bank mapping, helper return semantics and the rank consumer remain unresolved. See the [static candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
@@ -30,10 +32,11 @@ recorded 3,955 decision rows and 2,081 source-matched target windows through
 `$40E3`; the later v2 return-follow capture joined `$EC05 → $2CCA → $2CD1 →
 $4000` to a same-run bootstrap receipt. None observed `$E209` or `$E11D`, and
 the return-follow package failed the frame-2,880 guest-input gate. Lazy N/Z
-flags mean logged P does not prove BNE outcomes at `$E1C4/$E1EA`. An opt-in
-bounded sidecar now records their actual successors and joins source-checked
-decision rows; no authentic run has exercised it. The `$1801=$04` response and
-handoff remain unresolved.
+flags mean logged P does not prove BNE outcomes at `$E1C4/$E1EA`. At the time
+of this December 1 capture, the opt-in bounded sidecar had not yet been run;
+run 4 later exercised the sidecar but did not pass its source join. The new
+narrow decision scope remains untested. The `$1801=$04` response and handoff
+remain unresolved.
 See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md),
 [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md),
 [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)

@@ -33,6 +33,7 @@ mednafen_bin=${MEDNAFEN_BIN:-}
 cue=${THERON_US_CUE:-${THERON_CUE:-}}
 system_card=${THERON_SYSTEM_CARD:-}
 trace=${THERON_LIVE_TRACE_OUTPUT:-}
+track02_raw_source_bin=${THERON_CAPTURE_PCE_FAST_TRACK02_SOURCE_BIN:-}
 seconds=${THERON_CAPTURE_SECONDS:-45}
 capture_output_budget_bytes=${THERON_CAPTURE_MAX_OUTPUT_BYTES:-1073741824}
 if [[ ! "$capture_output_budget_bytes" =~ ^[0-9]+$ ]] ||
@@ -68,6 +69,17 @@ if [[ "$pce_fast_syscard_return_follow_trace" == 1 &&
     exit 1
 fi
 pce_fast_syscard_branch_successor_trace=${THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE:-0}
+ pce_fast_syscard_decision_scope=${THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE:-all}
+if [[ "$pce_fast_syscard_decision_scope" != all &&
+      "$pce_fast_syscard_decision_scope" != branch-successor ]]; then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE must be all or branch-successor' >&2
+    exit 1
+fi
+if [[ "$pce_fast_syscard_decision_scope" == branch-successor &&
+      "$pce_fast_syscard_branch_successor_trace" != 1 ]]; then
+    printf '%s\n' 'FAIL: branch-successor decision scope requires THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE=1' >&2
+    exit 1
+fi
 if [[ "$pce_fast_syscard_branch_successor_trace" != 0 &&
       "$pce_fast_syscard_branch_successor_trace" != 1 ]]; then
     printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE must be 0 or 1' >&2
@@ -1038,16 +1050,34 @@ if [[ "$capture_clonecd_track02" == 0 ]]; then
         exit 1
     }
 fi
+track02_source_path="$track02_path"
+track02_raw_source_md5=not_provided
+track02_raw_iso_projection=not_requested
+if [[ -n "$track02_raw_source_bin" ]]; then
+    if [[ "$track02_mode" != MODE1/2048 || "$capture_mednafen_module" != pce_fast ]]; then
+        printf '%s\n' 'FAIL: a raw Track 02 source BIN may be paired only with a PCE Fast MODE1/2048 CUE' >&2
+        exit 1
+    fi
+    projection_receipt=$(python3 "$script_dir/verify_theron_track02_raw_iso_projection.py" \
+        "$track02_raw_source_bin" "$track02_path") || exit 1
+    printf '%s\n' "$projection_receipt"
+    track02_source_path="$track02_raw_source_bin"
+    track02_raw_source_md5=${projection_receipt#*raw_md5=}
+    track02_raw_source_md5=${track02_raw_source_md5%% *}
+    track02_raw_iso_projection=passed
+fi
 if [[ "$pce_fast_syscard_return_follow_trace" == 1 &&
       ( "$track02_mode" != MODE1/2352 ||
-        "$track02_md5" != b7afb338ad31be1025b53f9aff12d73a ) ]]; then
-    printf '%s\n' 'FAIL: System Card return-follow capture currently requires authentic JP raw Track 02' >&2
+        "$track02_md5" != b7afb338ad31be1025b53f9aff12d73a ) &&
+      "$track02_raw_iso_projection" != passed ]]; then
+    printf '%s\n' 'FAIL: System Card return-follow capture requires authenticated JP raw Track 02 or its verified ISO projection' >&2
     exit 1
 fi
 if [[ "$pce_fast_syscard_branch_successor_trace" == 1 &&
       ( "$track02_mode" != MODE1/2352 ||
-        "$track02_md5" != b7afb338ad31be1025b53f9aff12d73a ) ]]; then
-    printf '%s\n' 'FAIL: System Card branch-successor capture currently requires authentic JP raw Track 02' >&2
+        "$track02_md5" != b7afb338ad31be1025b53f9aff12d73a ) &&
+      "$track02_raw_iso_projection" != passed ]]; then
+    printf '%s\n' 'FAIL: System Card branch-successor capture requires authenticated JP raw Track 02 or its verified ISO projection' >&2
     exit 1
 fi
 mednafen_binary_md5=$(md5_file "$mednafen_bin") || {
@@ -1947,6 +1977,12 @@ else
             ;;
     esac
 fi
+if [[ "$track02_mode" == 'MODE1/2352' &&
+      "$track02_md5" == b7afb338ad31be1025b53f9aff12d73a ]]; then
+    track02_source_path="$track02_path"
+    track02_raw_source_md5="$track02_md5"
+    track02_raw_iso_projection=not_needed
+fi
 if [[ "$pce_fast_code_fetch_source_verify" == 1 &&
       ( "$track02_mode" != 'MODE1/2352' ||
         "$track02_md5" != f23601102138f87c33025877767ebf76 ) ]]; then
@@ -2172,6 +2208,7 @@ launch=(
     FIRESTAFF_THERON_SYSTEM_CARD_STATUS_TRACE="$system_card_status_trace" \
     FIRESTAFF_THERON_SYSTEM_CARD_CALLBACK_STATE_TRACE="$system_card_callback_state_trace" \
     FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE="$system_card_decision_trace" \
+    FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE_SCOPE="$pce_fast_syscard_decision_scope" \
     FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_TRACE="$system_card_io_ram_trace" \
     FIRESTAFF_THERON_SYSTEM_CARD_RETURN_TRACE="$system_card_return_follow_trace" \
     FIRESTAFF_THERON_SYSTEM_CARD_BRANCH_SUCCESSOR_TRACE="$system_card_branch_successor_trace" \
@@ -2727,7 +2764,7 @@ if [[ "$capture_mednafen_module" == pce_fast && "$state_trace_only" != 1 ]]; the
             exit 1
         fi
         system_card_return_follow_receipt=$(python3 "$script_dir/verify_theron_syscard_return_follow.py" \
-            "$system_card_return_follow_trace" "$track02_path" "$system_card" \
+            "$system_card_return_follow_trace" "$track02_source_path" "$system_card" \
             --bootstrap-follow "$system_card_bootstrap_follow_trace") || exit 1
         printf '%s\n' "$system_card_return_follow_receipt"
     fi
@@ -3436,6 +3473,8 @@ fi
     printf 'mednafen_binary_md5=%s\n' "$mednafen_binary_md5"
     printf 'track02_mode=%s\n' "$track02_mode"
     printf 'track02_md5=%s\n' "$track02_md5"
+    printf 'track02_source_md5=%s\n' "$track02_raw_source_md5"
+    printf 'track02_source_binding=%s\n' "$track02_raw_iso_projection"
     printf 'track02_index1_file_offset=%s\n' "$track02_index1_file_offset"
     printf 'track02_sector_bytes=%s\n' "$track02_sector_bytes"
     printf 'system_card_md5=%s\n' "$system_card_md5"
@@ -3551,6 +3590,7 @@ fi
     printf 'pce_fast_system_card_bootstrap_follow_rows=%s\n' "$system_card_bootstrap_follow_rows"
     printf 'pce_fast_system_card_target_follow_rows=%s\n' "$system_card_target_follow_rows"
     printf 'pce_fast_system_card_decision_rows=%s\n' "${system_card_decision_rows:-0}"
+    printf 'pce_fast_system_card_decision_scope=%s\n' "$pce_fast_syscard_decision_scope"
     printf 'pce_fast_system_card_branch_successor_rows=%s\n' "${system_card_branch_successor_rows:-0}"
     printf 'pce_fast_system_card_io_ram_rows=%s\n' "${system_card_io_ram_rows:-0}"
     printf 'main_ram_target_reads=%s\n' "$transition_main_ram_target_read_count"

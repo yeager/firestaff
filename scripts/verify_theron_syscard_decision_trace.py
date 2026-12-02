@@ -15,10 +15,16 @@ PCS = {
     "e1c2", "e1c4", "e1e8", "e1ea", "e206", "ec05", "ec69",
     "e900", "e9c5", "e209", "e20a",
 }
+BRANCH_SUCCESSOR_PCS = {"e11d", "e1c4", "e1ea"}
 HEADER = (
     "source=mednafen-pce-fast-system-card-decision-v2 "
     "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
     "logical_pcs=e11b,e11d,e12c,e130,e14c,e166,e168,e16b,e16d,e172,e174,e176,e17c,e1c0,e1c2,e1c4,e1e8,e1ea,e206,ec05,ec69,e900,e9c5,e209,e20a"
+)
+BRANCH_SUCCESSOR_HEADER = (
+    "source=mednafen-pce-fast-system-card-decision-v3 "
+    "event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 "
+    "logical_pcs=e11d,e1c4,e1ea"
 )
 FIELDS = (
     "index", "event_sequence", "logical_pc", "physical_pc", "bytes",
@@ -41,8 +47,11 @@ SOURCE_BYTES = {
 
 
 def verify_lines(lines: list[str]) -> dict[str, int]:
-    if not lines or lines[0] != HEADER:
+    if not lines or lines[0] not in (HEADER, BRANCH_SUCCESSOR_HEADER):
         raise ValueError("unexpected System Card decision trace header")
+    permitted_pcs = (
+        BRANCH_SUCCESSOR_PCS if lines[0] == BRANCH_SUCCESSOR_HEADER else PCS
+    )
     rows = 0
     previous_event = -1
     truncated = False
@@ -76,7 +85,7 @@ def verify_lines(lines: list[str]) -> dict[str, int]:
         if mprs[7] != 0:
             raise ValueError(f"instruction is not mapped to the System Card BIOS at line {line_number}")
         pc = values["logical_pc"]
-        if pc not in PCS:
+        if pc not in permitted_pcs:
             raise ValueError(f"decision row has an unrequested PC at line {line_number}")
         pcs.add(pc)
         if not re.fullmatch(r"[0-9a-f]{8}", values["bytes"]):

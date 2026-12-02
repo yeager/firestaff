@@ -16,6 +16,7 @@ MARKER = "    TheronPCEFastDratorMenuRouteStep(TheronTraceInstructionPC);"
 HARNESS = """#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 using uint8 = unsigned char;
 using uint16 = unsigned short;
 using uint32 = unsigned int;
@@ -46,7 +47,10 @@ def main() -> None:
         )
         assert result.returncode == 0, result.stderr
         changed = source.read_text()
-        assert changed.count("FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE") == 1
+        assert changed.count('getenv("FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE")') == 1
+        assert "FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE_SCOPE" in changed
+        assert "system-card-decision-v3" in changed
+        assert "pc == 0xE11D || pc == 0xE1C4 || pc == 0xE1EA" in changed
         assert changed.index("decision_truncated cap=8192") < changed.index(MARKER)
         assert all(
             f"pc == 0x{pc:04X}" in changed

@@ -75,6 +75,33 @@ if ! grep -Fq 'System Card branch-successor tracing requires THERON_CAPTURE_PCE_
     printf '%s\n' 'FAIL: missing return-follow dependency lacked a precise diagnostic' >&2
     exit 1
 fi
+if invalid_decision_scope=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE=unknown \
+    "$script" 2>&1); then
+    printf '%s\n' 'FAIL: live capture accepted an unknown System Card decision scope' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE must be all or branch-successor' \
+    <<<"$invalid_decision_scope"; then
+    printf '%s\n' 'FAIL: invalid System Card decision scope lacked a precise diagnostic' >&2
+    exit 1
+fi
+if branch_scope_without_successor=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE=branch-successor \
+    "$script" 2>&1); then
+    printf '%s\n' 'FAIL: branch-successor decision scope did not require its branch trace' >&2
+    exit 1
+fi
+if ! grep -Fq 'branch-successor decision scope requires THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE=1' \
+    <<<"$branch_scope_without_successor"; then
+    printf '%s\n' 'FAIL: decision-scope dependency lacked a precise diagnostic' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_PCE_FAST_TRACK02_SOURCE_BIN' "$script" ||
+   ! grep -Fq 'verify_theron_track02_raw_iso_projection.py' "$script" ||
+   ! grep -Fq '"$track02_source_path" "$system_card"' "$script" ||
+   ! grep -Fq 'track02_source_binding=%s' "$script"; then
+    printf '%s\n' 'FAIL: raw Track 02 source projection is not bound to return-follow verification and the capture receipt' >&2
+    exit 1
+fi
 if invalid_output_budget=$(env THERON_CAPTURE_MAX_OUTPUT_BYTES=1024 "$script" 2>&1); then
     printf '%s\n' 'FAIL: live capture accepted an output budget below 1 MiB' >&2
     exit 1
@@ -2105,6 +2132,9 @@ if ! grep -Fq 'code_fetch_scope=targeted-consumer-boundaries' "$system_card_disp
    ! grep -Fq 'instrument_mednafen_theron_syscard_io_ram_trace.py' "$build_script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_STATUS_TRACE' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE' "$script" ||
+   ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE_SCOPE="$pce_fast_syscard_decision_scope"' "$script" ||
+   ! grep -Fq 'BRANCH_SUCCESSOR_HEADER' "$repo/scripts/verify_theron_syscard_decision_trace.py" ||
+   ! grep -Fq 'logical_pcs=e11d,e1c4,e1ea' "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_TRACE' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_PC_FILTER' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_RETURN_TRACE="$system_card_return_follow_trace"' "$script" ||
