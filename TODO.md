@@ -1,5 +1,12 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-02 direct CLI default-platform recheck: with `FIRESTAFF_FAIL_IF_NO_LAUNCH=1`,
+each of `--game dm1`, `--game csb`, and `--game dm2` reached an authentic boot
+probe using only its own `~/.firestaff/data/<game>` root and no `--platform`.
+DM1 and CSB selected FM Towns English; DM2 selected FM Towns Japanese. These
+headless probes verify platform resolution and boot handoff, not full gameplay
+or native display/input behavior.
+
 2026-12-02 persisted-root startup handoff recheck: the authentic-media
 `m12_persisted_root_original_handoff` CTest passed in 33.78 seconds. It
 reopened the configured collection root and verified that selected DM1, CSB,
