@@ -8,10 +8,15 @@
 - The verifier checks trace schema, event sequence, logical-to-physical MPR
   mapping, all required sites, per-site truncation and exact source candidates.
   The focused verifier fixture test and the live-capture script test passed.
-- No fresh emulator capture has passed this verifier. Repeated static matches
-  remain candidates and do not identify a loaded source occurrence, gameplay,
-  or native parity. See the [capture readiness record](docs/theron/THERON_CAPTURE_READINESS.md)
-  and [verifier](scripts/verify_theron_map_reader_consumer_context.py).
+- Three state-only emulator replay loops passed the verifier against
+  authenticated JP Track 02 and preserved all three consumer PCs without
+  per-site truncation. The emulator-generated save remains rejected by the
+  Firestaff inspector, the broader trace hit its main-RAM cap, and static
+  matches do not identify a loaded source occurrence, gameplay, or native
+  parity. See the [r22 capture report](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md)
+  and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+  Repeated static matches remain candidates and do not identify gameplay or
+  native parity. See the [verifier](scripts/verify_theron_map_reader_consumer_context.py).
 
 ## 2026-12-02 — repair the JP map-reader trace build
 

@@ -1,5 +1,16 @@
 # Theron Capture Readiness
 
+**Latest JP map-reader consumer-context capture (r22, 2026-12-02):** three
+45-second state-only PCE Fast replay loops passed the capture wrapper and the
+64-byte context verifier against hash-authenticated JP Rev. 1 Track 02. Each
+retained `$5999`, `$599D`, and `$C208` with the same repeated source-candidate
+offsets and no per-PC context truncation. Both scripted events were applied
+and read at non-System-Card `$44C1` polls. The emulator-generated save remains
+rejected by the Firestaff inspector; the broader main-RAM trace hit its cap,
+`transition=missing`, and there is no CD-to-RAM join, VDC-I/O trace, or paired
+in-game screenshot. This verifies bounded trace tooling only, not loaded-source
+ownership, gameplay, rendering, or native parity. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).
+
 **Latest JP state-only capture (r21, 2026-12-02):** the generated first-person state replay passed the A1A9 verifier (2,176 rows, 17 calls), the A1B7 verifier (340 writes / 17 complete 20-byte transfers), and scripted input verification for `right@61` and `up@181` at 554 polls, including two non-System-Card reads. The package is rejected because the media variant and stage-3 record were unknown, CD source/loader-writer traces and map-reader contexts were absent, and the main-RAM trace truncated at its per-offset cap. Mednafen logged an attempted `TQJP.sbi` open; however, the local authentic archive contains no SBI and its CUE does not reference one, so the warning’s significance is unverified. Close-time VRAM/VCE/VDC snapshots have no VDC-I/O receipt or paired in-game frame. This is state-only instrumentation evidence, not cold-loader or gameplay evidence. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
 
 **US standard-PCE source-map follow-up (2026-12-02):** an isolated run summary reports two authentic US state replays with 64-byte contexts at `$5999`, `$599D`, and `$C208`; each context has seven repeated Track 02 candidates. I independently rechecked the source bytes and all seven raw offsets for each window against authentic US Track 02. The save states and raw traces are unavailable locally, so runtime MPR mapping and trace counts remain provisional. Both packages were rejected for incomplete cold-route provenance. This does not establish a selected load source, gameplay consumer, JP/PCE Fast equivalence, or native parity. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
@@ -21,12 +32,12 @@ and [combined trace report](../source-lock/theron-disassembly/theron-jp-first-pe
 **Bounded consumer-context tooling (2026-12-02):** the updated PCE Fast
 instrumenter records 64-byte instruction windows at `$5999`, `$599D`, and
 `$C208`. `scripts/verify_theron_map_reader_consumer_context.py` checks trace
-sequence, MPR-to-PC mapping, all required sites, per-site truncation, and
-exact byte candidates in authenticated JP or US Track 02. Enable it with
+sequence, MPR-to-PC mapping, all required sites, per-site truncation, and exact
+byte candidates in authenticated JP or US Track 02. Enable it with
 `THERON_CAPTURE_PCE_FAST_MAP_READER_CONTEXT_VERIFY=1` for the capture wrapper.
-Only constructed trace-shape checks have passed; no new emulator capture has
-yet passed this verifier. Its source offsets are candidates and do not resolve
-loaded occurrence or cold-loader provenance.
+The authentic-media state-only r22 loops passed this verifier; repeated source
+offsets remain candidates and do not resolve loaded occurrence or cold-loader
+provenance.
 
 **Handoff-oriented cold capture (run 7, 2026-12-02):** run 7 replayed the authentic
 JP MODE1/2048 CUE for 240 seconds through frame 3,101. The 1,311-row decision

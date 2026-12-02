@@ -88,10 +88,16 @@ instrumenter emits bounded 64-byte windows at the three consumer PCs, and
 sequence, MPR-to-PC mapping, per-site coverage, truncation, and exact candidates
 in hash-authenticated JP or US Track 02. Set
 `THERON_CAPTURE_PCE_FAST_MAP_READER_CONTEXT_VERIFY=1` to require this receipt
-in the capture wrapper. The verifier has only passed constructed trace-shape
-checks so far; a fresh emulator capture remains necessary. Even a matching
-window is a repeated source candidate until a cold CD/load receipt identifies
-the selected occurrence. See
+in the capture wrapper. Three 45-second state-only replays from an
+emulator-generated first-person state passed the wrapper and verifier against
+authentic JP media; each retained all three PCs without per-site truncation and
+reported the same repeated source candidates. The save state remains rejected
+by Firestaff's inspector, and each broader trace hit its main-RAM consumer cap.
+No cold CD/load receipt identifies the selected code occurrence. These are
+state-only reference traces, not gameplay or native-parity evidence. See the
+[r22 report](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).
+Even a matching window remains a repeated source candidate until a cold
+CD/load receipt identifies the selected occurrence. See
 the [address-analyzer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-address-analyzer-20261202.md)
 and [caller/scratch observer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md),
 plus the [cross-edition window comparison](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#cross-edition-static-consumer-window-comparison).

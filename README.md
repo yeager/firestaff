@@ -31,7 +31,7 @@ Saturn title compositor gate and is not a playable route. These SDL dummy and
 CLI checks do not verify native display, audio, or physical input, and do not
 establish complete game parity.
 
-Theron's latest JP reference capture (2026-12-02) passed the scoped
+Theron's latest JP cold-start System Card reference capture (2026-12-02) passed the scoped
 source-joined callback decision, branch, operand, return-follow, and related
 System Card checks, including the observed `$E166 → $E168`, `$E16B → $E16D`,
 and `$E166 → $E176` branch destinations. An independent source check matched
@@ -45,9 +45,12 @@ and [readiness record](docs/theron/THERON_CAPTURE_READINESS.md).
 Theron map-reader analysis now has an opt-in verifier for bounded 64-byte
 instruction windows at `$5999`, `$599D`, and `$C208`. It checks trace order,
 logical-to-physical MPR mapping, site coverage, truncation, and exact candidates
-in authenticated JP or US Track 02. Constructed trace fixtures pass, but no new
-emulator capture has passed this verifier; repeated byte matches do not identify
-the loaded source occurrence or prove gameplay. See the [tooling status](docs/theron/THERON_CAPTURE_READINESS.md).
+in authenticated JP or US Track 02. Three state-only JP replay loops passed
+this verifier and observed both scripted input reads; repeated byte matches do
+not identify the loaded source occurrence or prove gameplay. The save state is
+rejected by Firestaff's inspector, and the broader traces remain incomplete.
+See the [r22 report](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 Firestaff detects real media and exposes paths only after their handoff gates
 pass. Edition ownership is checked per route. Extracted Nexus JP/EN/FR owners
