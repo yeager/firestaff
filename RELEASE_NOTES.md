@@ -2,7 +2,12 @@
 
 ## User-facing changes
 
+- `DM2 native Quit`: complete the original Amiga and FM Towns end stream before returning to the launcher and rescanning installed games.
 - `DM1 group-entry sounds`: carry creature movement and attack sound requests through map and group arrivals, preserving audible teleporter, creature and group-generation request order.
+
+## Developer changes
+
+- `DM2 native Quit regression coverage`: exercise authentic Amiga and FM Towns startup-menu Quit actions through the launcher loop and verify the return scan begins only after the source end stream.
 
 # Firestaff v3.0.426
 

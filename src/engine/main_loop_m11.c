@@ -12111,6 +12111,9 @@ static int m11_script_event_token_is_valid(const char* token, size_t len) {
     if (strcmp(buffer, "click:dm2-new-game") == 0) {
         return 1;
     }
+    if (strcmp(buffer, "click:dm2-quit") == 0) {
+        return 1;
+    }
     if (strcmp(buffer, "wait-dm2-menu") == 0) {
         return 1;
     }
@@ -12728,16 +12731,25 @@ static M12_MenuInput m11_next_script_input(const char** cursor,
             return M12_MENU_INPUT_NONE;
         }
     }
-    if ((size_t)(end - start) == sizeof("click:dm2-new-game") - 1U &&
-        strncmp(start, "click:dm2-new-game",
-                sizeof("click:dm2-new-game") - 1U) == 0) {
+    if (((size_t)(end - start) == sizeof("click:dm2-new-game") - 1U &&
+         strncmp(start, "click:dm2-new-game",
+                 sizeof("click:dm2-new-game") - 1U) == 0) ||
+        ((size_t)(end - start) == sizeof("click:dm2-quit") - 1U &&
+         strncmp(start, "click:dm2-quit",
+                 sizeof("click:dm2-quit") - 1U) == 0)) {
         int x = 0;
         int y = 0;
         int w = 0;
         int h = 0;
+        const int isQuit = strncmp(start, "click:dm2-quit",
+                                   sizeof("click:dm2-quit") - 1U) == 0;
         char event[64];
-        if (!M11_GameView_GetDm2StartupMenuNewGameHitRect(
-                gameView, &x, &y, &w, &h)) {
+        int rectReady = isQuit
+            ? M11_GameView_GetDm2StartupMenuQuitHitRect(
+                  gameView, &x, &y, &w, &h)
+            : M11_GameView_GetDm2StartupMenuNewGameHitRect(
+                  gameView, &x, &y, &w, &h);
+        if (!rectReady) {
             /* Keep this command at the head of the script until the original
              * platform title/menu handoff and GDAT hit rectangle are ready. */
             *cursor = start;
@@ -12749,7 +12761,8 @@ static M12_MenuInput m11_next_script_input(const char** cursor,
         (void)snprintf(event, sizeof(event), "click:%d:%d", x, y);
         if (debug) {
             fprintf(stderr,
-                    "firestaff: autotest dm2-new-game source-rect=%d,%d %dx%d click=%d,%d\n",
+                    "firestaff: autotest dm2-%s source-rect=%d,%d %dx%d click=%d,%d\n",
+                    isQuit ? "quit" : "new-game",
                     x - w / 2, y - h / 2, w, h, x, y);
         }
         (void)m11_push_script_event_token(event, strlen(event));
@@ -16409,6 +16422,38 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                    idleAccumulatorMs >= (uint32_t)gameTickInterval) {
                 M11_GameInputResult tickResult =
                     M11_GameView_AdvanceIdleTick(&gameView);
+                /* SKProject SKWINSPX/src/v5/startend.cpp::DM2_SHOW_MENU_SCREEN
+                 * (lines 291-333) leaves the source menu when its event
+                 * changes the active screen. Amiga and FM Towns Quit then
+                 * finish the source-owned end stream on idle ticks; dispatch
+                 * that final result through the same launcher handoff. */
+                if (tickResult == M11_GAME_INPUT_RETURN_TO_MENU) {
+                    if (o->directLaunch) {
+                        if (o->debug) {
+                            fprintf(stderr,
+                                    "firestaff: direct game ended; exiting instead of opening the start menu\n");
+                        }
+                        quitRequested = 1;
+                    } else {
+                        (void)M12_StartupMenu_SetDM1HoCPresentedCaptureReceipt(
+                            &menuState, NULL);
+                        M11_GameView_Shutdown(&gameView);
+                        M11_GameView_Init(&gameView);
+                        DM1_V1_PendingMotionQueue_ClearPc34Compat(
+                            &pendingDm1V1MotionQueue);
+                        idleAccumulatorMs = 0;
+                        gameFrameNeedsPresent = 0;
+                        m11_rescan_launcher_asset_status(
+                            &menuState, launcherFramebuffer, modernRgba,
+                            useModern, o->debug, &quitRequested);
+                        if (!quitRequested) {
+                            M11_ApplyStartupMenuRuntime(&menuState);
+                            m11_draw_launcher(&menuState, launcherFramebuffer,
+                                              modernRgba, useModern);
+                        }
+                    }
+                    break;
+                }
                 m11_debug_dm1_combat_tick(&gameView);
                 m11_debug_game_events(&gameView);
                 /* DM2 FM Towns TWANIM is clocked by source Timer-A ticks.
@@ -16456,6 +16501,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                     break;
                 }
             }
+            if (quitRequested) break;
             if (dm2TimedMediaRedraw) {
                 m11_draw_game_frame_for_loop(&gameView, o->debug,
                     &perfLoopDrawMs, &perfLoopDrawCount);

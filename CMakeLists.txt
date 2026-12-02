@@ -4606,6 +4606,28 @@ if(BUILD_TESTING)
         TIMEOUT 1800
     )
     add_test(
+        NAME return_to_menu_dm2_amiga_native_quit_real_media
+        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_native_quit_returns_launcher_real_media.sh"
+            "$<TARGET_FILE:firestaff>" "${FIRESTAFF_WORKSPACE_DATA_DIR}" amiga
+    )
+    set_tests_properties(return_to_menu_dm2_amiga_native_quit_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "tier2;dm2;amiga;startup;launcher;return-to-menu;real-media;skip-safe"
+        ENVIRONMENT "FIRESTAFF_DM2_AMIGA_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_Amiga_EN.zip;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch"
+        TIMEOUT 150
+    )
+    add_test(
+        NAME return_to_menu_dm2_fmtowns_native_quit_real_media
+        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_native_quit_returns_launcher_real_media.sh"
+            "$<TARGET_FILE:firestaff>" "${FIRESTAFF_WORKSPACE_DATA_DIR}" fmtowns
+    )
+    set_tests_properties(return_to_menu_dm2_fmtowns_native_quit_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "tier2;dm2;fmtowns;startup;launcher;return-to-menu;real-media;skip-safe"
+        ENVIRONMENT "FIRESTAFF_DM2_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch"
+        TIMEOUT 240
+    )
+    add_test(
         NAME return_to_menu_rescans_csb_atari_only_real_media
         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_return_to_menu_rescans_dm1_csb_dm2_real_media.sh"
             "$<TARGET_FILE:firestaff>"

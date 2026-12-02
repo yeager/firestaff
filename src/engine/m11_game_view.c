@@ -3184,6 +3184,40 @@ int M11_GameView_GetDm2StartupMenuNewGameHitRect(
     return 1;
 }
 
+int M11_GameView_GetDm2StartupMenuQuitHitRect(
+    const M11_GameViewState* state,
+    int* outX, int* outY, int* outW, int* outH)
+{
+    const DM2_V1_BootProfile* profile;
+    DM2_V1_StartupMenuAuxPointerLayout layout;
+    if (outX) *outX = 0;
+    if (outY) *outY = 0;
+    if (outW) *outW = 0;
+    if (outH) *outH = 0;
+    if (!state || !outX || !outY || !outW || !outH ||
+        state->sourceKind != M11_GAME_SOURCE_DM2_BOOT ||
+        !state->dm2FmtownsTitleFinished ||
+        !state->dm2State.startup_menu_active ||
+        !(profile = (const DM2_V1_BootProfile*)state->dm2BootProfile) ||
+        (!(m11_dm2_is_fmtowns_profile(profile) &&
+           m11_dm2_fmtowns_skull_menu_ready(state)) &&
+         !(m11_dm2_is_amiga_profile(profile) &&
+           m11_dm2_amiga_startup_menu_ready(state)))) {
+        return 0;
+    }
+    memset(&layout, 0, sizeof(layout));
+    if (!dm2_v1_boot_startup_menu_aux_pointer_layout(
+            (DM2_V1_BootProfile*)profile, &layout) || !layout.valid ||
+        layout.quit_game.w <= 0 || layout.quit_game.h <= 0) {
+        return 0;
+    }
+    *outX = layout.quit_game.x;
+    *outY = layout.quit_game.y;
+    *outW = layout.quit_game.w;
+    *outH = layout.quit_game.h;
+    return 1;
+}
+
 /* The HME-242 menu is an IMG2 surface with its own 16×4 IRGB record, rather
  * than the PC raw 64000-byte screen consumed by the generic M11 executor.
  * Present it only through the boot-owned GDAT query after its exact source
