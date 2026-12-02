@@ -16,7 +16,9 @@ and [Theron capture readiness](theron/THERON_CAPTURE_READINESS.md).
 **Expanded reader-context follow-up:** three fresh loops included `$50E4/$50E7/$50E9`
 and repeated a candidate A:X-to-array-read join in 682 of 902 bounded nearby
 pairs per run. This binds some reader outputs to addresses; active map, party
-pose, and rendering remain unresolved. The traces remain capped, and no
+pose, and rendering remain unresolved. All matched addresses fall in the
+authentic Map 0 or Map 3 source spans; Maps 1 and 2 were not read. The traces
+remain capped, and no
 movement writes were observed. See the [three-loop trace details](source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#expanded-reader-context-follow-up-three-loops).
 
 **Latest JP System Card reference capture (2026-12-02, callback run 1):** the

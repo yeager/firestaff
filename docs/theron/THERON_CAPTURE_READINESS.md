@@ -72,6 +72,8 @@ the captured A:X result matches a following map-array read address. This is a
 candidate pointer-output join only; active-map identity, party pose, movement,
 and renderer output remain unbound. The same traces reached the 4,096 context
 cap. Details and hashes are in the [follow-up report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#expanded-reader-context-follow-up-three-loops).
+All 682 matching addresses fall inside the authentic Map 0 and Map 3 spans;
+Map 1 and Map 2 were not read in these bounded runs.
 
 **Earlier JP input-replay result (2026-12-01):** the authentic v4 cold replay
 scheduled 22 controller events and recorded 1,058,336 input reads through

@@ -7,9 +7,11 @@ An isolated PCE Fast diagnostic build added source-matched context at
 and reproduced 1,728 map-array reads each. In the first captured iterations,
 `$50E7/$50E9` exposed X:A outputs `$22:$6B` and `$1B:$6B`, followed by reads at
 `$6B22` and `$6B1B`; a bounded shared-event join matched 682 of 902 nearby
-array reads to the most recent composed A:X value in each loop. This is a
-candidate reader-output/address join, not active-map or pose semantics. All
-three reader-context captures hit their 4,096-row cap and show no
+array reads to the most recent composed A:X value in each loop. Every matched
+address falls inside the authentic Map 0 or Map 3 source arrays; no Map 1 or
+Map 2 reads occurred. This is a candidate reader-output/address join, not
+active-map or pose semantics. All three reader-context captures hit their
+4,096-row cap and show no
 movement-command or movement-state writes. The emulator-created save remains
 rejected by the inspector's zero preview dimensions. See the [expanded trace
 report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).

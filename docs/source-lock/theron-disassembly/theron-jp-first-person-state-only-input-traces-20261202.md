@@ -72,11 +72,13 @@ first captured iterations at frame 55, `$50E4` calls `$4FA7`; the following
 reads `$6B22`. In the next iteration the corresponding output is X=`$1B`,
 A=`$6B`, followed by a read at `$6B1B`. Across each loop, 902 map-array rows
 had a preceding `$50E7/$50E9` output within eight shared events; 682 of those
-addresses matched the composed A:X value. The same counts occurred in all
-three traces. This is evidence that the callee produces a candidate map-array
-address in these rows. It does not identify which map is active, bind the
-index to the party pose, explain the nonmatching rows, or prove that this is
-the sole array-address producer.
+addresses matched the composed A:X value. All 682 matching addresses lie in
+the source-authenticated Map 0 or Map 3 arrays; per run, the trace read 1,648
+Map 0 bytes and 80 Map 3 bytes, with no Map 1 or Map 2 reads. The same counts
+occurred in all three traces. This is evidence that the callee produces a
+candidate map-array address in these rows. It does not identify which map is
+active, bind the index to the party pose, explain the nonmatching rows, or
+prove that this is the sole array-address producer.
 
 | Loop | Input SHA-256 | Context SHA-256 |
 | --- | --- | --- |
