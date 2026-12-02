@@ -22,7 +22,7 @@ TRACE_BLOCK = r'''{
    if(exchange_operand_trace)
    {
     fprintf(exchange_operand_trace,
-            "source=mednafen-pce-fast-theron-syscard-exchange-operands-v1 event_sequence_source=TheronTraceCDSharedEventSequence capture_id=%s limit=8192 pcs=e1c2,e1e8\n",
+            "source=mednafen-pce-fast-theron-syscard-exchange-operands-v2 event_sequence_source=TheronTraceCDSharedEventSequence capture_id=%s limit=8192 pcs=e1c2,e1e8\n",
             capture_id);
     fflush(exchange_operand_trace);
    }
@@ -106,7 +106,7 @@ TRACE_BLOCK = r'''{
    else
    {
     const uint8 scan_y = HU_Y;
-    logical = (uint16)(pointer + scan_y);
+    logical = pointer;
     const unsigned slot = logical >> 13;
     const uintptr_t mapping = HuCPU.FastPageR[slot];
     if(mapping)
