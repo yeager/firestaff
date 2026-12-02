@@ -40,6 +40,12 @@ The return-follow verifier passed 45 source-mapped rows and joined its
 mode. The System Card status, callback-state, and I/O/RAM verifiers also passed:
 65,536 status rows, 382 callback-state rows, and 441,624 I/O/RAM rows.
 
+An independent source check was subsequently run on the 8,192-row target-follow
+sidecar. It matched 2,081 fetch rows in `$4000-$40E3` to authentic JP Track 02
+bytes, using the source window beginning at raw BIN offset `0x2973a0`.
+This verifies the bounded fetch-to-disc-byte relation within that window; it
+does not identify the fetched code as game-owned or establish a launch.
+
 The branch sidecar SHA-256 is
 `012e4bc857ec65e6b60340f15d7254cc636c7a27bfc7dab535f4a334343dddc1`;
 the decision sidecar SHA-256 is

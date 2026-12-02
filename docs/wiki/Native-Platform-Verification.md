@@ -99,6 +99,8 @@ save, audio or pixel parity.
 
 **Theron capture-tooling update (2026-12-02):** the standard cold-capture wrapper now exposes the bounded `$E206 → $EC05` return-follow trace; its retained authentic 45-row sidecar was reverified in three TRV2 loops against the JP Track 02 BIN, System Card image and same-run bootstrap receipt. It still lacks `$E209`/`$E11D` and complete guest controller-read consumption. The bootstrap-follow v6 wrapper gate now delegates header validation to the shared verifier. Neither change establishes game handoff or gameplay. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md) and the [completed wrapper fix](../../DONE-theron.md#2026-12-02--align-the-cold-capture-wrapper-with-bootstrap-follow-v6).
 
+**Theron JP capture update (2026-12-02):** callback-branch run 1 passed scoped decision, successor, operand, return-follow and related System Card checks. A subsequent source validation matched 2,081 target-follow fetch rows in `$4000-$40E3` to authentic Track 02. The full wrapper was not rerun; all 11 inputs ended at System Card polls and no `$E209`/`$E11D` handoff or game-owned poll was observed. This remains reference evidence, not gameplay. See [the run report](../source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md) and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 **Theron US saved-state update (2026-11-01):** a read-only join maps all four
 authentic Akutuba arrays into `HuC.SysCardRAM` and confirms saved MPR3 selects
 physical page `$74` in the `$6000–$7fff` window. All four arrays are resident

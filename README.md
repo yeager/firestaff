@@ -34,9 +34,11 @@ establish complete game parity.
 Theron's latest JP reference capture (2026-12-02) passed the scoped
 source-joined callback decision, branch, operand, return-follow, and related
 System Card checks, including the observed `$E166 → $E168`, `$E16B → $E16D`,
-and `$E166 → $E176` branch destinations. Its 11 scheduled inputs ended at
-System Card polls; `$E209`/`$E11D` and a game-owned poll were absent, so the
-capture does not establish a game handoff or gameplay. See the [capture
+and `$E166 → $E176` branch destinations. An independent source check matched
+2,081 target-follow fetch rows in `$4000-$40E3` to authentic JP Track 02 bytes.
+Its 11 scheduled inputs ended at System Card polls; `$E209`/`$E11D` and a
+game-owned poll were absent, so the capture does not establish a game handoff
+or gameplay. See the [capture
 report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md)
 and [readiness record](docs/theron/THERON_CAPTURE_READINESS.md).
 
@@ -138,8 +140,6 @@ and visible response remain open. See [Theron capture readiness](docs/theron/THE
 
 ### Theron's Quest runtime status
 
-**Earlier JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing the `$4046` BIOS call. Its 2,081 instruction windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifier passed three loops. The 65,536-row bootstrap stream also reached its cap. No `$E209` or `$E11D` handoff was observed, so the wrapper rejected the run at its launch gate before checking scripted-input consumption. This is source-matched bootstrap execution, not loader completion or gameplay. See the [v6 capture report](docs/source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
-
 The v3 System Card decision trace completed uncapped at 3,893 rows across 16 PCs. The v6 bootstrap-follow capture separately recorded 3,955 decision rows and 2,081 source-matched target windows through `$40E3`. Run 4 verified the authentic MODE1/2048 ISO against all raw Track 02 payload sectors and source-mapped 45 return-follow rows through `$EC05 → $2CCA → $2CD1 → $4000`, but its broad decision and target traces capped; input consumption failed at frame 2,760. Run 5 exercised the narrow branch-successor decision scope: 1,311 decisions and all 1,311 joined successor rows passed their verifiers, and the 45-row return-follow join passed. Run 7 repeated these joins. All 11 scripted inputs were consumed at System Card polls, but no game-owned poll, `$E209`/`$E11D` handoff, or CD IRQ was observed. Neither run establishes gameplay or T900 semantics. See [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md), the [run 7 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md), the [run 5 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md), the [run 4 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md), and the [decision/return-follow report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
 
 The earlier authentic cold JP active-map capture (2026-12-01) enabled the exact-LBA 3674 filter but was rejected before the `$E11D` game handoff. That run recorded no LBA 3674 reads, CD IRQ callbacks, or authenticated CD-to-RAM receipts. Its changing screen checkpoints are not joined to game-owned execution and do not establish gameplay or renderer ownership. See the [cold active-map capture report](docs/source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md) and [Theron capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
@@ -151,6 +151,8 @@ An earlier JP replay scheduled 22 events using a clean upstream Mednafen 1.32.1 
 A follow-up isolated diagnostic applied a five-second Run event at frame 960 and captured BIOS decisions plus controller/status traces. It timed out without `$E11D`, a game-owned poll, or rank window, so it adds no gameplay evidence. See [Theron TODO](TODO-theron.md#2026-12-01--obtain-an-inspector-accepted-jp-in-dungeon-state) for the next gate.
 
 A three-loop static alias audit disassembled the candidate-relative JP `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies. JP projections differ between dungeon 1 and later copies at `$5B62`/`$5B8D`, and between dungeons 1–6 and 7 at `$CF7B`; projected US windows also vary. These raw-offset results do not bind live MPR/source pages or establish helper semantics, so XP-to-rank remains open. See the [static candidate and alias report](docs/source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
+
+The latest callback-branch run (2026-12-02) passed scoped decision, successor, operand, return-follow and status checks; a later independent check also matched 2,081 `$4000-$40E3` target-follow fetch rows to authentic JP Track 02 bytes. All 11 scripted inputs ended at System Card polls. No `$E209`/`$E11D`, CD IRQ, or game-owned poll was observed, so this is not gameplay evidence. See [the run 1 report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md) and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 The earlier schema-v2 System Card decision capture hit its 8,192-row cap. The v6 capture passed its decision sidecar at 3,955 rows but did not observe `$E209` or `$E11D`. Run 7 repeated the 1,311-row decision/successor join and consumed all 11 scripted inputs at System Card polls, with no game-owned poll or `$E209`/`$E11D` handoff. Logged P values alone cannot establish lazy N/Z outcomes at `$E1C4/$E1EA`. See the [branch-successor trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md), [run 7 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md), [run 5 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md), [v6 capture report](docs/source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md) and [earlier rejection report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md).
 

@@ -34,13 +34,16 @@ operand verifiers. It observed `$E166 → $E168`, `$E16B → $E16D`, and
 return-follow verifier found no `$E209` or `$E11D`, and there were no
 non-System-Card polls. The first wrapper check stopped at an outdated verifier
 copy; after that copy was fixed, the scoped validators passed individually,
-but the full wrapper was not rerun. This reference capture does not establish
+but the full wrapper was not rerun. A subsequent independent source check
+matched 2,081 target-follow fetch rows in `$4000-$40E3` to authentic JP Track
+02 bytes. This reference capture does not establish
 handoff or gameplay. See the [run 1 report](../source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md)
 and [callback trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#callback-boundary-branch-extension).
 
 **Earlier broad JP reference boundary (2026-12-01):** the schema-v3 System Card decision trace completed uncapped at 3,893 rows across 16 PCs. Separately, the v6 bootstrap-follow trace reached its 8,192-row cap at BIOS `$FCC2` after `$4046`, with 2,081 fetched windows in `$4000-$40E3` matched to authentic JP Track 02 under MPR2. The v2 return-follow capture source-mapped `$EC05 → $2CCA → $2CD1 → $4000` and joined `$4000` to a same-run bootstrap receipt. `$E209` and `$E11D` were still absent; the package also failed the frame-2,880 guest-input gate. Lazy N/Z flags prevent the logged P field from resolving BNE outcomes at `$E1C4/$E1EA`. These reference results do not prove the BIOS handoff or gameplay. See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
-**Next cold capture:** use the run 7 BIOS receipts and run 1 callback plus run 2 operand/source joins
+**Next cold capture:** use the run 7 BIOS receipts, run 1 callback and
+target-follow source joins, and run 2 operand/source joins
 to investigate the command/status sequence and controls needed to reach a
 game-owned poll. Run 2 emitted 10 of 11 planned inputs, all verified at BIOS
 polls; runs 1 and 7 verified all 11 at BIOS polls. Keep the narrow `branch-successor`
@@ -100,7 +103,9 @@ decision instruction. Run 5 exercised the earlier v1 scope. Callback-branch
 run 1 exercised the v2 callback extension and passed the scoped decision,
 branch, exchange-operand, return-follow, bootstrap, status, callback-state, and
 I/O/RAM verifiers. It recorded 1,314 joined branch rows, including
-`$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`. All 11 scheduled inputs
+`$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`. A later independent
+source check matched 2,081 target-follow fetch rows in `$4000-$40E3` to
+authentic JP Track 02 bytes. All 11 scheduled inputs
 were read by System Card polls, with zero non-System-Card polls. The first
 wrapper check stopped at a stale TRV2 copy of the decision verifier; after
 updating that copy, the individual validators passed, but the full wrapper was

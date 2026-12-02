@@ -8,10 +8,12 @@
 > opt-in bounded instruction/MPR trace are documented, but no authentic
 > gameplay capture has reached a rank window. The opt-in cold-capture wrapper
 > now exposes the bounded `$E206 → $EC05` return-follow trace; its retained
-> 45-row authentic sidecar joins `$EC05 → $2CCA → $2CD1 → $4000`. Run 7
-> verified 11/11 scripted input reads at System Card polls, but observed no
-> game-owned poll, `$E209`, `$E11D` or CD IRQ. BIOS input consumption is not
-> game input or gameplay. See the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md),
+> 45-row authentic sidecar joins `$EC05 → $2CCA → $2CD1 → $4000`. Callback-branch
+> run 1 additionally passed its scoped decision, successor and operand checks;
+> a later source check matched 2,081 target-follow fetch rows in `$4000-$40E3`
+> to authentic JP Track 02. All 11 scripted inputs ended at System Card polls;
+> no game-owned poll, `$E209`, `$E11D` or CD IRQ was observed. BIOS input
+> consumption is not game input or gameplay. See the [run 1 report](../source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md),
 > [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the
 > [rank candidate analysis](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
 > and the [JP replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).

@@ -16,8 +16,11 @@ TRV2 copy of the decision verifier and stopped; after copying the corrected
 verifier, the scoped checks passed, but the wrapper was not rerun. The full
 capture remains unaccepted: the return-follow trace has no `$E209` or `$E11D`,
 all 11 scripted events ended at System Card polls, and no non-System-Card poll
-or game handoff was observed. Continue source-bound tracing of the command and
-input path while retaining those handoff gates. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md),
+or game handoff was observed. A subsequent independent check matched 2,081
+target-follow fetch rows in `$4000-$40E3` to authentic JP Track 02 bytes; this
+does not establish that the target code is game-owned. Continue source-bound
+tracing of the command and input path while retaining those handoff gates. See
+the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md),
 [trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#callback-boundary-branch-extension),
 and [System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
