@@ -14,6 +14,24 @@ tests establish only their scripted routes; they do not prove native display,
 physical input or complete platform parity. No source or original game-data
 files were changed.
 
+2026-12-02 isolated and mixed-platform launcher follow-up on the same source
+baseline: the single-game no-CLI menu tests passed for DM1 (120.87 s), CSB
+(121.67 s) and DM2 (361.00 s), each with only that game's authentic media in
+the documented user-data tree. Mixed-library default selection passed for
+DM2 FM Towns with Macintosh media also present (361.82 s), and for CSB FM
+Towns with Amiga (121.73 s) and Atari ST (121.06 s) media also present.
+`asset_scan_access_denied` (3.32 s), `menu_hit_launch_direct_click_m12`
+(0.06 s), `m12_data_dir_cancel` (10.40 s), and
+`missing_selected_data_root` (15.23 s) passed. These checks cover no-game
+discovery, platform defaults, menu back/reselection, permission recovery,
+direct-click launch, picker cancellation and offline selected-folder
+persistence. Runtime tests use SDL dummy and establish only their scripted
+routes, not native display, physical input or complete game parity.
+The authentic DM1 Atari ST 1.0b no-game menu route (9.23 s), DM1 Amiga 2.0
+no-game menu route through title and Entrance (15.22 s), and shared DM1/CSB
+collection selection route (62.51 s) also passed. Their original archives
+were preserved by the test checks.
+
 2026-12-01 current-main authentic startup rerun: the local
 `firestaff_cli_startup_diagnostics_real_media` CTest passed against the
 installed original-media collection for the five game IDs. The separate
