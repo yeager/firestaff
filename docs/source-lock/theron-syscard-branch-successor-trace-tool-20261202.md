@@ -6,8 +6,9 @@ and verifier are implemented. The callback run's decision and branch sidecars
 passed their scoped checks. The `$E1C2` compare joins also retain scoped evidence.
 The 74 `$E1E8` scan rows from run 2 and callback run 1 are invalid: source opcode
 bytes `B2 EC` decode as HuC6280 `LDA ($EC)`, while the later observer and verifier
-used `pointer + Y`. Correct the instrumenter, verifier and fixtures before using
-those scan rows or collecting a replacement authentic capture. The complete cold
+used `pointer + Y`. The instrumenter and verifier now use the unindexed pointer address in v2,
+and a fixture rejects the old `pointer + Y` calculation. CI and a replacement
+authentic capture remain pending; old scan rows remain invalid. The complete cold
 captures remain rejected without `$E209`/`$E11D` and a game-owned poll; no handoff
 or gameplay is established. See the [run 2 report](theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md),
 [callback capture report](theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md),
@@ -97,11 +98,11 @@ instrumentation.
 The separate `THERON_CAPTURE_PCE_FAST_SYSCARD_EXCHANGE_OPERAND_TRACE=1`
 route supplements branch successors with bounded samples immediately before
 the BIOS instructions at `$E1C2` and `$E1E8`. At `$E1C2` it records A, both
-zero-page pointers and the pointed-to bytes; at `$E1E8` it currently records the pointer, Y-indexed address, mapped byte
-and remaining count. That address calculation is known to be wrong for opcode
-`B2 EC` (`LDA ($EC)`): the effective address is the pointer itself, without Y.
-Those scan rows must not be treated as verified until the instrumenter,
-verifier and fixtures are corrected and an authentic trace is rechecked. Both row types include the eight MPRs,
+zero-page pointers and the pointed-to bytes; the v1 sidecar recorded the pointer, Y-indexed address, mapped byte and
+remaining count. That address calculation is wrong for opcode `B2 EC`
+(`LDA ($EC)`). The v2 implementation now reads at the pointer itself and the
+verifier rejects Y-indexed addresses. Its tests and CI are pending, and an
+authentic v2 trace must pass before scan rows are accepted. Both row types include the eight MPRs,
 logical/physical mappings, shared event sequence and capture ID. The observer
 reads only the already mapped pointer and data locations; it does not change
 guest memory or synthesize an exchange result. It is installed by
