@@ -56,8 +56,12 @@ or T900 semantics. See the [run 7 report](../source-lock/theron-disassembly/ther
 and [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-jp-system-card-game-handoff-after-run-7).
 
 **Earlier exchange-operand capture (run 2, 2026-12-02):** the corrected
-instrumenter/verifier passed the authentic `$E1C2`/`$E1E8` trace: 1,237
-comparisons and 74 scan rows joined by a verifier that incorrectly assumed Y indexing. Source opcode `B2 EC` is `LDA ($EC)`; exclude those rows from evidence pending a corrected observer, verifier, fixtures and authentic recapture. The source-decision, branch-successor,
+instrumenter/verifier produced 1,237 `$E1C2` comparisons and 74 `$E1E8` scan
+rows, but the scan verifier incorrectly assumed Y indexing. Source opcode
+`B2 EC` is `LDA ($EC)`, so those historical scan rows remain invalid. A
+corrected v2 observer, verifier, and fixture have since been implemented and
+the authentic pointer-read recapture is documented in the [v2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
+The source-decision, branch-successor,
 and 45-row return-follow checks also passed. All 10 input events emitted in
 this 240-second run were verified at BIOS `$E4C5` polls, but event 11 was not
 emitted. `$E209`, `$E11D`, CD IRQ callbacks, and game-owned polling were absent;

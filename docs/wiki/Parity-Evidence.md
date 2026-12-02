@@ -97,10 +97,13 @@ This is bounded inventory evidence, not full Amiga campaign parity.
 
 The latest System Card operand audit found that opcode `B2 EC` at `$E1E8` is
 HuC6280 `LDA ($EC)`, without Y indexing. The 74 scan rows reported in run 2
-and callback run 1 were recorded at `pointer + Y` and are invalid; only the
-`$E1C2` comparison joins retain their scoped result. The v2 observer, verifier and negative fixture now use the pointer address;
-CI passed for the corrected implementation at its code-tested revision; an authentic v2 capture now verifies 1,237 compare joins and 74 pointer reads in three loops. The full wrapper rejected that run after only 8 of 11 inputs, and game handoff remains open. See the
-[run 2 correction](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md)
+and callback run 1 used `pointer + Y` and remain invalid. The corrected v2
+observer, verifier, and negative fixture use the pointer address. An authentic
+recapture passed three verifier loops for 1,237 `$E1C2` comparison joins and
+74 `$E1E8` pointer reads. The full capture wrapper rejected that run after 8
+of 11 planned inputs; no game handoff or gameplay is established. See the
+[v2 capture report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md),
+[run 2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md),
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 The 2026-12-02 JP r21 state-only report records passing bounded BIOS-helper and guest-input checks but rejects the package for missing media identity, cold source traces, map-reader context, and paired VDC/VCE frame evidence. It does not establish gameplay or native parity. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).

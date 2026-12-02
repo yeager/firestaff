@@ -5,14 +5,13 @@
 > [current platform status](../PLATFORM_STATUS.md). Theron's Quest runs in
 > Firestaff's native C/SDL runtime: authentic JP fresh start and US Continue
 > routes reach loaded dungeons, while full gameplay and visual parity remain
-> open. The latest authentic JP callback/operand replay is callback-branch run
-> 1: its source-joined decision, branch, operand, return-follow, and related
-> System Card checks passed, including three observed callback successors.
-> All 11 inputs ended at System Card polls, with no `$E209`/`$E11D` or
-> game-owned poll, so the complete capture does not establish a handoff. Run 7
-> remains the prior handoff-oriented trace; it also stopped before a
-> game-owned poll or handoff.
-> These are BIOS reference results only. Emulator traces are reference
+> open. The latest authentic JP operand recapture uses the corrected v2
+> pointer observer: three verifier loops passed for 1,237 `$E1C2` comparisons
+> and 74 `$E1E8` pointer reads. Its full wrapper rejected the package after
+> only 8 of 11 inputs; `$E11D`, CD IRQ, game dispatch and loader TII were
+> absent, so the run does not establish a handoff. The preceding callback
+> branch capture passed scoped source joins but likewise ended at System Card
+> polls. These are BIOS reference results only. Emulator traces are reference
 > evidence, not Firestaff runtime support.
 > A source-bound comparison maps all four US Akutuba arrays into an authentic
 > standard-PCE save state's selected CD-RAM page, but does not identify the
