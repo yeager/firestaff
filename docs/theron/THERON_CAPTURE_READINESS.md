@@ -1,5 +1,14 @@
 # Theron Capture Readiness
 
+**Latest consumer-trace rejection (2026-12-02):** the authentic JP ISO cold
+run reached frame 5,557 and emitted the 22-event input plan, but the verifier
+rejected frame 2,880 for missing guest-read evidence. The decision and
+bootstrap-follow sidecars hit 8,192 rows; no accepted transition report or
+`$E11D` handoff was produced. Narrow RAM traces saw 40,189 reads and 29,091
+writes in `$2600-$27FF`, without identifying T900 semantics. Keep runtime
+behavior gated. See the [capture report](../source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md)
+and [Theron TODO](../../TODO-theron.md#2026-12-02--reject-the-bounded-jp-t900-consumer-capture).
+
 **Latest JP reference boundary (2026-12-01):** the schema-v3 System Card decision trace completed uncapped at 3,893 rows across 16 PCs. Separately, the v6 bootstrap-follow trace reached its 8,192-row cap at BIOS `$FCC2` after `$4046`, with 2,081 fetched windows in `$4000-$40E3` matched to authentic JP Track 02 under MPR2. The v2 return-follow capture source-mapped `$EC05 → $2CCA → $2CD1 → $4000` and joined `$4000` to a same-run bootstrap receipt. `$E209` and `$E11D` were still absent; the package also failed the frame-2,880 guest-input gate. Lazy N/Z flags prevent the logged P field from resolving BNE outcomes at `$E1C4/$E1EA`. These reference results do not prove the BIOS handoff or gameplay. See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
 **Next cold capture:** the standard wrapper now exposes the existing bounded `$E206 → $EC05` System Card return-follow hook through `THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=1`. Select `THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast`; the route rejects state autoload and non-JP/non-raw Track 02 media before launch. The verifier joins instruction/source mappings to the authentic JP BIN, System Card image, and same-run bootstrap-follow target. The retained authentic v2 sidecar was re-verified against those inputs in three TRV2 loops: 45 source-mapped rows joined `$EC05 → $2CCA → $2CD1 → $4000` and the bootstrap target; it reached neither `$E209` nor `$E11D`. This is instrumentation integration only. The next accepted evidence still requires the `$E209`/`$E11D` handoff and complete scripted controller-read consumption; a trace that ends earlier must not be reported as launch or gameplay. See the [Theron TODO](../../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace).

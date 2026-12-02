@@ -4,6 +4,13 @@
 > and [Theron TODO](../../TODO-theron.md). Older dated sections below record
 > evidence as it was available and must not be read as current support claims.
 
+**Latest JP consumer-trace result (2026-12-02):** an authentic cold ISO run
+recorded 40,189 reads and 29,091 writes in `$2600-$27FF`, but the decision and
+bootstrap-follow traces hit their 8,192-row caps, the wrapper emitted no
+accepted transition report, `$E11D` was absent, and the guest-input verifier
+rejected frame 2,880. The RAM activity does not identify T900 or item data.
+See the [rejected capture report](../source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md).
+
 
 **Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows within `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. Neither `$E209` nor `$E11D` was observed. The wrapper rejected the run at its launch gate before checking scripted-input consumption. This proves a longer source-matched bootstrap prefix, not loader completion or gameplay. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 

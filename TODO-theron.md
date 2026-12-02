@@ -1,5 +1,20 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — reject the bounded JP T900 consumer capture
+
+An isolated authentic JP ISO cold run emitted all 22 scheduled input events
+and recorded 1,056,942 port reads, but the independent input verifier still
+rejected the frame-2,880 event because its mask was not exposed before the
+next event. The 300-second run reached frame 5,557; the decision and
+bootstrap-follow traces each reached their 8,192-row caps, the wrapper wrote
+no accepted transition report, and BIOS `$E11D` was absent. The narrow RAM
+trace observed reads and writes in logical `$2600-$27FF` (40,189 reads and
+29,091 writes), but does not assign T900, map-item, or inventory semantics to
+that region. Do not change runtime behavior from this capture. Next, narrow the
+BIOS-return trace enough to avoid both caps while retaining `$E209`/`$E11D` and
+complete guest-input acceptance checks. See the [rejected capture report]
+(docs/source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md).
+
 ## 2026-12-02 — expose the bounded System Card return-follow trace
 
 The compiled PCE Fast instrumentation already traces the `$E206 → $EC05`

@@ -1,5 +1,20 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — record rejected JP T900 consumer capture
+
+- Captured an isolated authentic JP Track 02 ISO cold run with the instrumented
+  Mednafen PCE Fast build. The run reached frame 5,557 and emitted the planned
+  22 controller events, but input acceptance failed for frame 2,880.
+- Narrowed RAM traces recorded 40,189 reads and 29,091 writes in logical
+  `$2600-$27FF`; address activity does not establish T900/item semantics.
+- The decision and bootstrap-follow traces hit their 8,192-row caps. No accepted
+  transition report, BIOS `$E11D`, CD IRQ callback, raw-sector span, or game-owned
+  `$E009` dispatch was observed. This is a rejected diagnostic capture, not
+  gameplay or parity evidence.
+- Full evidence remains on TRV2; no game media or large logs were added to Git.
+  See [the capture report](docs/source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md).
+
+
 ## 2026-12-02 — add bounded System Card branch-successor capture tooling
 
 - Added PCE Fast opcode-handler instrumentation for actual successors at BIOS
