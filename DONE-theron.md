@@ -1,5 +1,9 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — correct System Card operand evidence and map-reader consumer-context verification
+
+- Opcode bytes `B2 EC` at `$E1E8` decode as HuC6280 `LDA ($EC)`, without Y indexing. The later operand observer/verifier added Y to the pointer; its 74 `$E1E8` rows in run 2 and callback run 1 are therefore invalid evidence even though the verifier reported PASS. The 1,237 `$E1C2` compare joins retain their narrower scope. Correct the observer, verifier and fixtures, then recapture authentic media before restoring scan claims.
+
 ## 2026-12-02 — add bounded map-reader consumer-context verification
 
 - Extended the PCE Fast movement-context trace to record 64-byte instruction
@@ -71,7 +75,7 @@
   `$E1E8` Y index and compared pre-instruction A to the loaded byte. The
   corrected observer/verifier passed three focused loops; the isolated TRV2
   rebuild completed and installed successfully.
-- Authentic run 2 passed all 1,311 operand rows (1,237 compares, 74 scans),
+- Authentic run 2 passed all 1,311 operand rows (1,237 compares, 74 scan rows;
   source-decision joins, and actual-branch joins. The full capture was rejected:
   the BIOS did not branch through `$E11D`, and only 10 of 11 planned inputs
   were emitted. A separate input check verified all 10 at System Card polls.
