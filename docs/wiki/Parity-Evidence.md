@@ -93,6 +93,8 @@ This is bounded inventory evidence, not full Amiga campaign parity.
 
 ### Theron's Quest
 
+The 2026-12-02 JP r21 state-only report records passing bounded BIOS-helper and guest-input checks but rejects the package for missing media identity, cold source traces, map-reader context, and paired VDC/VCE frame evidence. It does not establish gameplay or native parity. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
+
 The 2026-12-02 US standard-PCE state-only source-map report records an isolated run summary for three instruction windows. Each 64-byte window has seven repeated raw Track 02 candidates, independently rechecked against the authentic source image. Runtime logs are unavailable locally and both cold-capture packages were rejected; this does not establish gameplay or native parity. See the [source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
 
 

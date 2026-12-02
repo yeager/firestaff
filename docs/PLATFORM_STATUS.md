@@ -424,6 +424,9 @@ queue acceptance, not audible hardware or retail sound parity.
 
 ## Theron's Quest
 
+**Latest reference replay (JP-labelled r21, 2026-12-02):** bounded BIOS helper and guest-input verifiers pass on an emulator-generated state. Missing SBI/media identity, cold CD/RAM traces, map-reader contexts, VDC-I/O, and paired screenshot keep the package rejected. This does not change the native support status or prove gameplay. See the [r21 report](source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
+
+
 **US standard-PCE source-map update (2026-12-02):** an isolated run summary reports two US state-only replays and contexts at `$5999`, `$599D`, and `$C208`; each has seven repeated raw Track 02 candidates. The media bytes and offsets were independently rechecked, but the states and trace logs are unavailable locally, leaving runtime mappings provisional. The wrapper rejected both packages for missing cold-route provenance. This does not establish gameplay, selected source ownership, JP/PCE Fast equivalence, or native parity. See the [source-map report](source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
 
 

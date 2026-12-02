@@ -1,5 +1,19 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — capture the cold game-owned map and video path after r21
+
+The state-only r21 replay passed bounded A1A9 and A1B7 verifier checks and
+read two scripted inputs at BIOS/game polls. It did not bind those observations
+to authentic cold media: the generated save was autoloaded, `TQJP.sbi` was
+missing, the main receipt reported `variant=unknown`, and no CD source/read or
+loader-writer sidecars were present. Map-reader contexts were absent, and the
+close-time VRAM/VCE snapshots had no VDC-I/O trace or paired in-game frame.
+Next capture from cold media with authenticated identity and required
+subchannel data; retain the bounded checks and join CD source bytes through
+RAM and map-reader consumers to an atomic VDC/VCE frame plus screenshot. See
+the [r21 rejection report](docs/source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
+
+
 ## 2026-12-02 — join US consumer PCs to cold source provenance
 
 An isolated run summary reports two authentic US state-only standard-PCE

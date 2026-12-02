@@ -1,5 +1,7 @@
 # Firestaff project status
 
+**Latest Theron state-only replay (r21, 2026-12-02):** bounded A1A9, A1B7, and two-event input checks passed against an emulator-generated JP first-person state. The package was rejected because SBI/media identity, cold CD-to-RAM traces, map-reader contexts, and a paired VDC/VCE frame were missing. This provides no cold-loader, gameplay, or native-parity claim. See the [r21 report](source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
+
 **Latest US reference disassembly (2026-12-02):** an isolated run summary reports state-only standard-PCE contexts at `$5999`, `$599D`, and `$C208`, each with seven repeated US Track 02 candidates. The authentic source bytes and all offsets were independently rechecked; trace logs and states are unavailable locally, so runtime mapping remains provisional. Both packages were rejected for missing cold-route provenance. This does not prove a selected code source, gameplay consumer, or native parity. See the [US source-map report](source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
 
 **Last status review: 2026-12-02.** This page is the

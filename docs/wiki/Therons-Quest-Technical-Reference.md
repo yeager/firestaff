@@ -19,6 +19,8 @@
 > and the [JP replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
 
+> **JP state-only consumer replay r21 (2026-12-02):** the A1A9, A1B7, and scripted-input checks pass, but missing SBI/media identity, CD-to-RAM provenance, map-reader contexts, VDC-I/O, and a paired frame reject the package. No gameplay or native-parity result follows. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
+
 > **US standard-PCE state-only source map (2026-12-02):** an isolated run summary reports contexts at `$5999`, `$599D`, and `$C208`; each has seven repeated source candidates verified against authentic US Track 02. The trace logs are unavailable locally and both packages were rejected for missing cold-route provenance. Runtime mappings remain provisional; no gameplay or native parity is established. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
 
 > **Latest state-only map-reader follow-up (r20, 2026-12-02):** 90 scratch
