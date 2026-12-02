@@ -1,3 +1,14 @@
+- 2026-12-02: Rebuilt from current `main` (`e5b73977`) and passed the
+  authentic DM2 DOS native CLI startup and the DM2-only FM Towns M12 menu
+  route. DOS checks verified the INTRO palette digest, a visible startup menu,
+  a visible first dungeon/HUD frame, direct `--game dm2`, AUTO discovery, and
+  the New Game input matrix. The FM Towns check used only the original Japanese
+  archive and verified no-game scanning, launch to the original first runtime,
+  and backing out of platform selection before selecting DM2 again. The tests
+  verified original archive integrity. These automated dummy-display checks
+  do not prove physical display/input parity or complete cross-platform
+  gameplay parity; see `TODO-dm2.md`.
+
 - 2026-12-02: Corrected DM2 original-media test paths and edition claims.
   The available Mac EN files are read from `.firestaff/data/dm2/mac-en`; the
   French-labelled SIT is not counted as a separate platform because it matches
