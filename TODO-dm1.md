@@ -3428,13 +3428,13 @@ pass. Virtual archive admission is unchanged and no per-frame I/O is added.
 Duplicate native launcher owners are now searched in bounded, hash-matched
 loose candidates before edition publication. A broken first copy no longer
 hides a complete English copy; the authentic menu handoff and stale-source
-rejection are covered. Invalid earlier roots are bypassed when another ready
-root exists (cross-root behavior is source-reviewed, not runtime-tested).
-Per-selected-edition diagnostics in mixed ready collections and native Windows
-original-media staging remain open. Missing/wrong-language dungeon ownership
-and recovery to a complete duplicate now have authentic local coverage; both
-English and Japanese loose native worlds start with their own buffer decoder.
-Cross-root runtime evidence and native Windows staging remain separate gaps.
+rejection are covered. Cross-root fallback is also covered by
+`dm1_v1_fmtowns_incomplete_root_fallback_real_media` on Linux with authentic
+loose FM Towns files. Per-selected-edition diagnostics in mixed ready
+collections and native Windows original-media staging remain open.
+Missing/wrong-language dungeon ownership and recovery to a complete duplicate
+now have authentic local coverage; both English and Japanese loose native
+worlds start with their own buffer decoder.
 
 2026-10-15 explicit Towns file selection: complete loose GRAPHICS.DAT requests
 retain their exact owner; incomplete requested owners reject without selecting

@@ -1,3 +1,12 @@
+- 2026-12-02: Added `dm1_v1_fmtowns_incomplete_root_fallback_real_media` for
+  the native launcher cross-root case. The test removes `TMENU.EXP` from an
+  isolated copy of the authentic first root and keeps a second complete copy
+  intact. On Linux, direct `--game dm1 --platform fm-towns` and the no-game
+  launcher both selected the second root and reached the first runtime frame.
+  The original loose media was not modified; this verifies Linux source
+  selection and does not establish Windows native-file staging or visual
+  parity.
+
 - 2026-12-01: Extended authentic Amiga 2.0 German and French direct CLI
   regressions with fresh source C200 mouse input at F0441, dungeon runtime,
   and Return to Menu exit. Each test extracts and hash-checks its original ADF

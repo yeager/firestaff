@@ -5113,6 +5113,17 @@ if(BUILD_TESTING)
         TIMEOUT 600
     )
     add_test(
+        NAME dm1_v1_fmtowns_incomplete_root_fallback_real_media
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_v1_fmtowns_reject_incomplete_root_fallback.sh
+            $<TARGET_FILE:firestaff>
+    )
+    set_tests_properties(dm1_v1_fmtowns_incomplete_root_fallback_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "dm1;fmtowns;real-media;cli;menu;startup;root-priority;skip-safe"
+        ENVIRONMENT "FIRESTAFF_DM1_FMTOWNS_LOOSE_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/fmtowns_iso;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch"
+        TIMEOUT 180
+    )
+    add_test(
         NAME dm1_v1_m12_auto_multi_platform_menu
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_v1_m12_auto_multi_platform_menu.sh
             $<TARGET_FILE:firestaff>
