@@ -14,8 +14,9 @@ and the capture proves the cap is distinguished from target completion, but
 the target is still unobserved. A separate observer now arms on a source-
 matched `$D349` fetch with A=`$10` and `STA $2912` bytes, then waits for the
 exact JP `$D334` byte window `CD 12 29 D0 0D EE 20 29`. It records the
-pre-execution `$D337` BNE and Z flag, then requires the very next opcode fetch
-to match its predicted `$D339` or `$D346` successor. A different next PC ends
+pre-execution `$D337` BNE, P, and lazy `HuCPU.ZNFlags`; PCE Fast's BNE handler
+uses the low byte of `HuCPU.ZNFlags`, so the very next opcode fetch must match
+the predicted `$D339` or `$D346` successor. A different next PC ends
 as `unexpected_successor`; the main-RAM writer trace must independently confirm
 the `$D349` store. Its one-million-instruction cap does not extend the
 unrelated D349 follow window. Run a cold authentic replay, join the instruction
@@ -29,6 +30,16 @@ provenance. See the [run 4 report](docs/source-lock/theron-disassembly/theron-jp
 [tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 [consumer-read report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
+The 2026-12-03 first cold replay for this observer ended
+`unexpected_successor`: the earlier P-bit predictor expected `$D346` from
+P=`$95`, but the immediate next fetch was `$D339`. This does not establish a
+game branch mismatch; PCE Fast's source uses lazy `HuCPU.ZNFlags` for BNE, so
+the observer prediction was invalid. The main-RAM target-writer filter also
+used a logical address where the observer expects a physical address, leaving
+that sidecar empty. Rebuild with the lazy-flag observer and rerun with physical
+`$1F0912` as the writer filter before drawing any capture conclusion. This run
+did not observe BIOS `$E11D` or establish gameplay parity.
 
 ## 2026-12-02 — initial cold `$D349` UP-follow capture (historical)
 

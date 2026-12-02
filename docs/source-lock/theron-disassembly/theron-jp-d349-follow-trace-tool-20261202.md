@@ -32,8 +32,10 @@ The capture wrapper exposes
 and values `1` through `8192` enabling it. The 8,192 value is a fail-safe
 ceiling, not an evidence-based guarantee that the consumer branch fits. The
 observer records the pre-execution `$D337` BNE fetch and predicts its next PC
-from the Z flag; the very next opcode fetch must match `$D339` or `$D346` for
-`status=target_successor`. A different next fetch ends with
+from lazy `HuCPU.ZNFlags`; PCE Fast's BNE handler in
+`src/pce_fast/huc6280_ops.inc` tests the low byte, not `P_local`. A nonzero low
+byte predicts `$D346`, while zero predicts fall-through `$D339`. The very next
+opcode fetch must match that address for `status=target_successor`. A different next fetch ends with
 `status=unexpected_successor`; a nonmatching branch opcode ends with
 `status=branch_mismatch`; the row cap ends with `status=row_limit`. Any
 partial trace is reported separately by the wrapper. An enabled
@@ -84,8 +86,8 @@ separate execution paths. The companion
 arms on a D349 instruction fetch with A=`$10`, opcode `$8D`, and bytes
 `8D 12 29`, then waits for logical PC `$D334` with the exact eight-byte JP
 reader window `cd1229d00dee2029`. It records the D334 fetch, the
-pre-execution `$D337` BNE fetch and Z flag, then requires the very next opcode
-fetch to match the predicted `$D339` or `$D346` address. A different PC is
+pre-execution `$D337` BNE fetch, P, and lazy `HuCPU.ZNFlags`, then requires the
+very next opcode fetch to match the predicted `$D339` or `$D346` address. A different PC is
 `unexpected_successor`; it cannot be mistaken for a later fetch at either
 address. The main-RAM writer sidecar must independently confirm the `$D349`
 store. The capture wrapper exposes

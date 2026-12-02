@@ -244,7 +244,7 @@ D349 trigger. The UP main-RAM trace contains a source-matched `$D334` read of
 `$2912=$00` before the `$D349` row and later reads of `$10`; this remains a
 read correlation, not an instruction-branch result. The separate D334
 observer now checks the exact JP reader bytes and requires the immediate
-post-BNE fetch to match the pre-execution Z-flag route. Its cold capture and
+post-BNE fetch to match the PCE Fast lazy `HuCPU.ZNFlags` route. Its cold capture and
 same-run `$2912` writer/read join are pending. The loaded copy, branch outcome,
 gameplay effect, and `$E11D` handoff remain unproven. See the [D334 observer
 contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),

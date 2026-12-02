@@ -284,8 +284,8 @@
 > later reads of `$10`, the first eight event-sequence numbers after the
 > window ends. The matched neutral sidecar has neither a D349 trigger nor a
 > D334 `$2912` read. A separate D334 observer now checks the exact JP reader
-> byte window and requires the immediate post-BNE fetch to match the
-> pre-execution Z-flag route; its cold capture and RAM read join remain
+> byte window and requires the immediate post-BNE fetch to match the PCE Fast
+> lazy `HuCPU.ZNFlags` route; its cold capture and RAM read join remain
 > pending. The loaded copy, branch outcome, `$E11D` handoff, and gameplay effect
 > remain unresolved. See the [D334 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 > [run 4 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),

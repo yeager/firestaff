@@ -19,8 +19,9 @@ full wrapper timed out without `$E11D` and rejected the package. The eight-event
 sequence gap after a capped trace does not bound missing instruction count.
 The wrapper now exposes a separate D334 observer armed on a source-matched
 `$D349` fetch with A=`$10` and `STA $2912` bytes. It requires the exact
-authentic JP reader byte window, records the pre-execution `$D337` BNE and Z
-flag, and requires the next opcode fetch to match `$D339` or `$D346`. A
+authentic JP reader byte window, records the pre-execution `$D337` BNE, P, and
+lazy `HuCPU.ZNFlags`, and requires the next opcode fetch to match the BNE
+route's `$D339` or `$D346` successor. A
 different PC is reported as `unexpected_successor`; the main-RAM writer trace
 must confirm the store. The observer has its own one-million-instruction
 ceiling. A cold capture and `$2912` RAM-read event-sequence join

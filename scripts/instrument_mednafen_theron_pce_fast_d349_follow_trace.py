@@ -94,14 +94,17 @@ TRACE_BLOCK = r'''  {
      }
      else if(TheronTraceInstructionPC == 0xD337)
      {
-      expected_successor = (P_local & 0x02) ? 0xD339 : 0xD346;
+      /* Mednafen 1.32.1 PCE Fast BNE tests lazy ZNFlags in
+       * src/pce_fast/huc6280_ops.inc (HuC6280_Run, BNE case), not P_local. */
+      expected_successor = (HuCPU.ZNFlags & 0xFF) ? 0xD346 : 0xD339;
       if(b1 == 0xD0 && code_length >= 2 &&
          code[0] == 0xD0 && code[1] == 0x0D)
       {
        branch_seen = true;
        fprintf(trace,
-           "d349_follow_branch_fetch row=%u event_sequence=%u expected_successor=%04x p=%02x\n",
-           row, event_sequence, expected_successor, P_local);
+           "d349_follow_branch_fetch row=%u event_sequence=%u expected_successor=%04x p=%02x zn_flags=%08x\n",
+           row, event_sequence, expected_successor, P_local,
+           (unsigned)HuCPU.ZNFlags);
       }
       else
       {

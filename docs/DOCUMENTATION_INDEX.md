@@ -36,7 +36,7 @@ without `$E11D` and rejected the package. The [run 4 report](source-lock/theron-
 records the observed cap. A separate D334 observer now arms on a source-
 matched `$D349` fetch with A=`$10` and `STA $2912` bytes, checks the exact
 eight-byte JP reader window, and validates the immediate post-BNE fetch against
-the pre-execution Z-flag route under an independent one-million-instruction
+PCE Fast's lazy `HuCPU.ZNFlags` route under an independent one-million-instruction
 cap. The cold recapture and event-sequence join remain pending;
 see the [D334 observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 [D349 trace contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),

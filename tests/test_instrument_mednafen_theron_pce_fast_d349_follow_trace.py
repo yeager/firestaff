@@ -52,7 +52,8 @@ def main() -> None:
         assert "parsed >= 1 && parsed <= 8192" in installed
         assert "TheronTraceInstructionPC == 0xD337" in installed
         assert "b1 == 0xD0 && code_length >= 2" in installed
-        assert "expected_successor = (P_local & 0x02) ? 0xD339 : 0xD346" in installed
+        assert "expected_successor = (HuCPU.ZNFlags & 0xFF) ? 0xD346 : 0xD339" in installed
+        assert "zn_flags=%08x" in installed
         assert "TheronTraceInstructionPC == expected_successor" in installed
         assert "d349_follow_branch_fetch" in installed
         assert "status=target_successor" in installed

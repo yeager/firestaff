@@ -142,12 +142,14 @@ TRACE_BLOCK = r'''  {
         snprintf(code_bytes + i * 2, 3, "%02x", code[i]);
        code_bytes[code_length * 2] = '\0';
        const uint32 event_sequence = TheronTraceCDSharedEventSequence++;
-       expected_successor = (P_local & 0x02) ? 0xD339 : 0xD346;
+       /* Mednafen 1.32.1 PCE Fast BNE tests lazy ZNFlags in
+        * src/pce_fast/huc6280_ops.inc (HuC6280_Run, BNE case), not P_local. */
+       expected_successor = (HuCPU.ZNFlags & 0xFF) ? 0xD346 : 0xD339;
        fprintf(trace,
-           "d334_follow_branch_fetch event_sequence=%u logical_pc=%04x physical_pc=%06x opcode=%02x code_bytes=%s a=%02x p=%02x expected_successor=%04x\n",
+           "d334_follow_branch_fetch event_sequence=%u logical_pc=%04x physical_pc=%06x opcode=%02x code_bytes=%s a=%02x p=%02x zn_flags=%08x expected_successor=%04x\n",
            event_sequence, TheronTraceInstructionPC,
            TheronTraceInstructionPhysicalPC, b1, code_bytes, HuCPU.A, P_local,
-           expected_successor);
+           (unsigned)HuCPU.ZNFlags, expected_successor);
        if(fflush(trace) != 0)
         fputs("FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write\n", stderr);
        if(b1 == 0xD0 && code_length >= 2 &&
