@@ -375,6 +375,16 @@ source-matches authentic JP Track 02, and repeated `$6DFD/$6DFF` reads fall
 inside Map 3. The bank contains all four maps, so active-map selection remains
 open. See the [MPR3 helper report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md)
 and [`$AE66` Map 3 report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md).
+The source-address analyzer classifies each of three r17-r19 traces as 1,327
+Map 0 and 64 Map 3 reads, with no unmatched addresses. `$6DFD/$6DFF` identify
+candidate Map 3 cells `(12,0)` and `(12,2)`, not an active map or pose. The
+PCE Fast observer now records `$AE66` stack-return candidates and
+`$AEC0-$AEC2` accesses. After repairing the indirect-jump-follow hooks, three
+patch-only loops and the full TRV2 PCE Fast build passed. Fresh r20 input
+verification passed both events; its scoped trace records 623 Map 0 reads, 30
+Map 3 reads, and 90 matching scratch write/read pairs. The full capture package
+was rejected because no `$40E1` indexed dispatch occurred, and caller/pose
+semantics remain open. See the [caller/scratch observer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
 
 This table is a summary. Use [Platform status](docs/PLATFORM_STATUS.md) for
 the exact feature boundary and [Project status](docs/PROJECT_STATUS.md) for

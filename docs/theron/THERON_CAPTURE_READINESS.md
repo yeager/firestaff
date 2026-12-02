@@ -1,5 +1,17 @@
 # Theron Capture Readiness
 
+**Latest state-only map-reader follow-up (r20, 2026-12-02):** both scripted
+input events passed verification, and the scoped trace classified 623 reads to
+candidate Map 0 and 30 reads to Map 3. It also joined 90 `$AEC0-$AEC2`
+scratch reads to their latest preceding writes. The full capture package was
+rejected because the indexed `$40E1` dispatch was absent; the emulator-created
+save remains rejected by Firestaff's zero-preview-dimension check. Return
+addresses `$0D08/$0D0A`, active-map selection, party pose, and scratch-consumer
+semantics remain unresolved. This is reference instrumentation evidence, not
+accepted gameplay or native-parity evidence. See the [r20 caller/scratch
+report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md)
+and [combined trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#map-reader-callerscratch-observer-follow-up-r20-package-rejected).
+
 **Handoff-oriented cold capture (run 7, 2026-12-02):** run 7 replayed the authentic
 JP MODE1/2048 CUE for 240 seconds through frame 3,101. The 1,311-row decision
 stream, all 1,311 joined branch-successor rows, and the 45-row return-follow
@@ -102,6 +114,22 @@ The observed A/X values address `$6DFD/$6DFF` inside the source Map 3 range.
 This establishes a distinct Map 3 read path, not active-map selection, pose,
 or tile-render semantics. See the [state-mapped `$AE66` report](../source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md)
 and the [combined trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#caller-filtered-mpr3-helper-follow-up-r17r19).
+
+The authenticated-address analyzer classifies each retained r17-r19 trace as
+1,327 Map 0 reads and 64 `$AE66` Map 3 reads, with no Map 1/Map 2 or unmatched
+addresses. The two Map 3 addresses correspond to candidate cells `(12,0)` and
+`(12,2)` in the source array. The movement-context instrumenter now captures
+`$AE66`'s stack value as an unverified return candidate and observes reads and
+writes at `$AEC0-$AEC2`. Its initial full TRV2 build exposed misplaced hooks in the separate
+indirect-jump-follow patch (`WrMem` and the `ROL` macro). The contextless patch
+was replaced with a count-checked, idempotent source-anchored installer. Three
+patch-only loops passed, and the full PCE Fast build compiled, linked, and
+installed on TRV2. Fresh r20 input verification passed both planned events; the
+trace records 623 Map 0 and 30 Map 3 reads plus 90 scratch-byte writes and 90
+matching reads. The full wrapper rejected the package because no `$40E1`
+indexed dispatch occurred. `$0D08/$0D0A` are still unverified return
+candidates, and scratch-consumer semantics remain open. See the
+[caller/scratch observer report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
 
 **Earlier JP input-replay result (2026-12-01):** the authentic v4 cold replay
 scheduled 22 controller events and recorded 1,058,336 input reads through

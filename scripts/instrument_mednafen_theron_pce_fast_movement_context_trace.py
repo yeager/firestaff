@@ -44,6 +44,8 @@ static FILE *TheronPCEFastMovementContextTrace;
 static unsigned TheronPCEFastMovementDataReadCount;
 static unsigned TheronPCEFastMapArrayReadCount;
 static bool TheronPCEFastMapArrayReadTruncated;
+static unsigned TheronPCEFastMapReaderScratchCount;
+static bool TheronPCEFastMapReaderScratchTruncated;
 static unsigned TheronPCEFastMovementCommandWriteCount;
 static unsigned TheronPCEFastInputLatchWriteCount;
 static unsigned TheronPCEFastRuntimeStateWriteCount;
@@ -99,6 +101,60 @@ static bool TheronPCEFastMovementContextMainRAMRangeContains(uint32 physical_add
   enabled = true;
  }
  return enabled && physical_address >= first && physical_address <= last;
+}
+static unsigned TheronPCEFastMapReaderScratchLimit(void)
+{
+ static unsigned limit;
+ if(!limit)
+ {
+  const char *text = getenv("FIRESTAFF_THERON_PCE_FAST_MAP_READER_SCRATCH_SAMPLE_LIMIT");
+  const unsigned long parsed = text && *text ? strtoul(text, NULL, 10) : 2048;
+  limit = parsed >= 1 && parsed <= 65536 ? (unsigned)parsed : 2048;
+ }
+ return limit;
+}
+static void TheronPCEFastMapReaderScratchAccess(
+    const char *kind, unsigned int logical_address,
+    unsigned int physical_address, uint8 value)
+{
+ if(TheronPCEFastScriptFrame < TheronPCEFastMovementContextStartFrame())
+  return;
+ if(TheronPCEFastMapReaderScratchCount >= TheronPCEFastMapReaderScratchLimit())
+ {
+  if(!TheronPCEFastMapReaderScratchTruncated && TheronPCEFastMovementContextTrace)
+  {
+   TheronPCEFastMapReaderScratchTruncated = true;
+   fprintf(TheronPCEFastMovementContextTrace,
+           "map_reader_scratch_truncated=sample_limit count=%u limit=%u\n",
+           TheronPCEFastMapReaderScratchCount,
+           TheronPCEFastMapReaderScratchLimit());
+   fflush(TheronPCEFastMovementContextTrace);
+  }
+  return;
+ }
+ if(!TheronPCEFastMovementContextTrace)
+ {
+  const char *path = getenv("FIRESTAFF_THERON_PCE_FAST_MOVEMENT_CONTEXT_TRACE");
+  if(path && *path)
+  {
+   TheronPCEFastMovementContextTrace = fopen(path, "w");
+   if(TheronPCEFastMovementContextTrace)
+    fputs("source=mednafen-pce-fast-theron-movement-context-v4 event_sequence_source=TheronTraceCDSharedEventSequence\n", TheronPCEFastMovementContextTrace);
+  }
+ }
+ if(!TheronPCEFastMovementContextTrace)
+  return;
+ const uint16 pc = TheronTraceInstructionPC;
+ const uint8 pc_mpr = HuCPU.MPR[pc >> 13];
+ const uint32 event_sequence = TheronTraceCDSharedEventSequence++;
+ fprintf(TheronPCEFastMovementContextTrace,
+         "map_reader_scratch_%s sequence=%u event_sequence=%u frame=%u logical_address=%04x physical_address=%06x value=%02x pc=%04x pc_mpr=%02x physical_pc=%06x mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x mpr4=%02x mpr5=%02x mpr6=%02x mpr7=%02x\n",
+         kind, TheronPCEFastMapReaderScratchCount++, event_sequence,
+         TheronPCEFastScriptFrame, logical_address, physical_address, value,
+         pc, pc_mpr, (pc_mpr << 13) | (pc & 0x1fff), HuCPU.MPR[0],
+         HuCPU.MPR[1], HuCPU.MPR[2], HuCPU.MPR[3], HuCPU.MPR[4],
+         HuCPU.MPR[5], HuCPU.MPR[6], HuCPU.MPR[7]);
+ fflush(TheronPCEFastMovementContextTrace);
 }
 typedef struct {
  unsigned sequence;
@@ -190,6 +246,7 @@ static void TheronPCEFastMapReaderInstructionContext(
   return;
 
  uint16 caller_return_pc = 0xFFFF;
+ uint16 stack_return_candidate_pc = 0xFFFF;
  if(pc == 0x44E7)
  {
   if(HuCPU.MPR[1] != 0xF8)
@@ -201,6 +258,14 @@ static void TheronPCEFastMapReaderInstructionContext(
   caller_return_pc = (uint16)((((uint16)high << 8) | low) + 1);
   if(caller_return_pc != 0x50EF)
    return;
+ }
+ else if(pc == 0xAE66)
+ {
+  /* Preserve the raw stack-mapped caller for later source mapping. */
+  const uint8 *stack_page = HuCPU.FastMap[HuCPU.MPR[1]];
+  const uint8 low = stack_page[0x100 + (uint8)(HuCPU.S + 1)];
+  const uint8 high = stack_page[0x100 + (uint8)(HuCPU.S + 2)];
+  stack_return_candidate_pc = (uint16)((((uint16)high << 8) | low) + 1);
  }
 
  unsigned pc_slot;
@@ -252,12 +317,12 @@ static void TheronPCEFastMapReaderInstructionContext(
  }
  const uint32 event_sequence = TheronTraceCDSharedEventSequence++;
  fprintf(TheronPCEFastMovementContextTrace,
-         "%s sequence=%u event_sequence=%u frame=%u pc=%04x pc_mpr=%02x physical_pc=%06x caller_return_pc=%04x opcode=%02x code_window_peek=%02x%02x%02x%02x a=%02x x=%02x y=%02x p_raw=%02x znflags=%08x s=%02x page1_00=%02x page1_14=%02x page1_15=%02x page1_2a=%02x page1_2b=%02x page1_2c=%02x page1_2d=%02x page1_2e=%02x page1_2f=%02x page1_30=%02x page1_31=%02x page1_32=%02x page1_33=%02x mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x mpr4=%02x mpr5=%02x mpr6=%02x mpr7=%02x\n",
+         "%s sequence=%u event_sequence=%u frame=%u pc=%04x pc_mpr=%02x physical_pc=%06x caller_return_pc=%04x stack_return_candidate_pc=%04x opcode=%02x code_window_peek=%02x%02x%02x%02x a=%02x x=%02x y=%02x p_raw=%02x znflags=%08x s=%02x page1_00=%02x page1_14=%02x page1_15=%02x page1_2a=%02x page1_2b=%02x page1_2c=%02x page1_2d=%02x page1_2e=%02x page1_2f=%02x page1_30=%02x page1_31=%02x page1_32=%02x page1_33=%02x mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x mpr4=%02x mpr5=%02x mpr6=%02x mpr7=%02x\n",
          map_array_pc ? "map_array_instruction_context" :
                         "map_index_reader_instruction_context",
          map_array_pc ? map_array_sequence++ : map_index_sequence++,
          event_sequence, TheronPCEFastScriptFrame, pc, mpr,
-         physical_pc, caller_return_pc, opcode,
+         physical_pc, caller_return_pc, stack_return_candidate_pc, opcode,
          peek_bytes[0], peek_bytes[1], peek_bytes[2], peek_bytes[3],
          accumulator, index_x, index_y, status, HuCPU.ZNFlags, HuCPU.S,
          page1[0x00], page1[0x14], page1[0x15], page1[0x2A], page1[0x2B],
@@ -466,9 +531,9 @@ static void TheronPCEFastMovementStateWrite(const char *write_path,
 }
 '''
     replace_once(huc, "static INLINE uint8 RdMem(unsigned int A)\n{\n uint8 wmpr = HuCPU.MPR[A >> 13];\n uint32 physical_address = (wmpr << 13) | (A & 0x1FFF);\n uint8 value = HuCPU.PCERead[wmpr](physical_address);\n if(TheronPointerAddress(A) ||\n    TheronPointerCodePC(TheronTraceInstructionPC))\n  TheronTracePointerAccess(\"guest_read\", A, physical_address, value, wmpr);\n TheronTraceMainRAMConsumerRead(A, physical_address, value);\n return(value);\n}\n",
-                 helpers + "\nstatic INLINE uint8 RdMem(unsigned int A)\n{\n uint8 wmpr = HuCPU.MPR[A >> 13];\n uint32 physical_address = (wmpr << 13) | (A & 0x1FFF);\n uint8 value = HuCPU.PCERead[wmpr](physical_address);\n if(TheronPointerAddress(A) ||\n    TheronPointerCodePC(TheronTraceInstructionPC))\n  TheronTracePointerAccess(\"guest_read\", A, physical_address, value, wmpr);\n TheronTraceMainRAMConsumerRead(A, physical_address, value);\n if(physical_address >= 0x0e8a00 && physical_address <= 0x0e8aff)\n  TheronPCEFastMovementContext(\"movement_data_read\", A, physical_address, value);\n if(physical_address >= 0x0e8b03 && physical_address < 0x0e8e09)\n  TheronPCEFastMovementContext(\"map_array_read\", A, physical_address, value);\n return(value);\n}\n")
+                 helpers + "\nstatic INLINE uint8 RdMem(unsigned int A)\n{\n uint8 wmpr = HuCPU.MPR[A >> 13];\n uint32 physical_address = (wmpr << 13) | (A & 0x1FFF);\n uint8 value = HuCPU.PCERead[wmpr](physical_address);\n if(TheronPointerAddress(A) ||\n    TheronPointerCodePC(TheronTraceInstructionPC))\n  TheronTracePointerAccess(\"guest_read\", A, physical_address, value, wmpr);\n TheronTraceMainRAMConsumerRead(A, physical_address, value);\n if(A >= 0xAEC0 && A <= 0xAEC2)\n  TheronPCEFastMapReaderScratchAccess(\"read\", A, physical_address, value);\n if(physical_address >= 0x0e8a00 && physical_address <= 0x0e8aff)\n  TheronPCEFastMovementContext(\"movement_data_read\", A, physical_address, value);\n if(physical_address >= 0x0e8b03 && physical_address < 0x0e8e09)\n  TheronPCEFastMovementContext(\"map_array_read\", A, physical_address, value);\n return(value);\n}\n")
     replace_once(huc, "static INLINE void WrMem(unsigned int A, uint8 V)\n{\n uint8 wmpr = HuCPU.MPR[A >> 13];\n uint32 physical = (wmpr << 13) | (A & 0x1FFF);\n if(TheronPointerAddress(A) || TheronPointerCandidateAddress(A) ||\n    TheronPointerCodePC(TheronTraceInstructionPC))\n  TheronTracePointerAccess(\"guest_write\", A, physical, V, wmpr);\n HuCPU.PCEWrite[wmpr](physical, V);\n}\n",
-                 "static INLINE void WrMem(unsigned int A, uint8 V)\n{\n uint8 wmpr = HuCPU.MPR[A >> 13];\n uint32 physical = (wmpr << 13) | (A & 0x1FFF);\n if(TheronPointerAddress(A) || TheronPointerCandidateAddress(A) ||\n    TheronPointerCodePC(TheronTraceInstructionPC))\n  TheronTracePointerAccess(\"guest_write\", A, physical, V, wmpr);\n if(A == 0x2905)\n  TheronPCEFastMovementContext(\"movement_command_write\", A, physical, V);\n if(TheronTraceInstructionPC == 0xC1FC && HuCPU.in_block_move == IBM_TII &&\n    HuCPU.MPR[1] == 0xF8 && A >= 0x2040 && A <= 0x2041)\n  TheronPCEFastMovementTIICandidateStateTransfer(A, physical, V);\n if(A == 0x2911 || A == 0x2912 || A == 0x2920)\n  TheronPCEFastMovementContext(\"input_latch_write\", A, physical, V);\n if(TheronPCEFastMovementContextMainRAMRangeContains(physical))\n  TheronPCEFastMovementContext(\"main_ram_write\", A, physical, V);\n if(A == 0x2031 || (A >= 0x203f && A <= 0x2041))\n  TheronPCEFastMovementContext(\"runtime_state_write\", A, physical, V);\n HuCPU.PCEWrite[wmpr](physical, V);\n}\n")
+                 "static INLINE void WrMem(unsigned int A, uint8 V)\n{\n uint8 wmpr = HuCPU.MPR[A >> 13];\n uint32 physical = (wmpr << 13) | (A & 0x1FFF);\n if(TheronPointerAddress(A) || TheronPointerCandidateAddress(A) ||\n    TheronPointerCodePC(TheronTraceInstructionPC))\n  TheronTracePointerAccess(\"guest_write\", A, physical, V, wmpr);\n if(A >= 0xAEC0 && A <= 0xAEC2)\n  TheronPCEFastMapReaderScratchAccess(\"write\", A, physical, V);\n if(A == 0x2905)\n  TheronPCEFastMovementContext(\"movement_command_write\", A, physical, V);\n if(TheronTraceInstructionPC == 0xC1FC && HuCPU.in_block_move == IBM_TII &&\n    HuCPU.MPR[1] == 0xF8 && A >= 0x2040 && A <= 0x2041)\n  TheronPCEFastMovementTIICandidateStateTransfer(A, physical, V);\n if(A == 0x2911 || A == 0x2912 || A == 0x2920)\n  TheronPCEFastMovementContext(\"input_latch_write\", A, physical, V);\n if(TheronPCEFastMovementContextMainRAMRangeContains(physical))\n  TheronPCEFastMovementContext(\"main_ram_write\", A, physical, V);\n if(A == 0x2031 || (A >= 0x203f && A <= 0x2041))\n  TheronPCEFastMovementContext(\"runtime_state_write\", A, physical, V);\n HuCPU.PCEWrite[wmpr](physical, V);\n}\n")
 
     replace_once(
         huc,

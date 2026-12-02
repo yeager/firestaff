@@ -1,5 +1,20 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — repair the JP map-reader trace build
+
+- Replaced contextless indirect-jump-follow patch hunks that had landed inside
+  `WrMem` and the `ROL` macro with a count-checked, idempotent source-anchored
+  installer and a standalone helper include.
+- Three isolated patch-only loops verified unique arm/fetch hook placement.
+  The full PCE Fast reference build compiled, linked, and installed on TRV2.
+- Fresh r20 input verification passed both planned events. Its scoped trace
+  records 623 Map 0 reads, 30 Map 3 reads, and 90 matching scratch
+  write/read pairs. The full package was rejected because no indexed `$40E1`
+  dispatch occurred; `$0D08/$0D0A` stack candidates and caller/pose semantics
+  remain open. No release was created.
+
+
+
 ## 2026-12-02 — extend source-joined callback branch tracing
 
 - Extended the bounded branch-successor sidecar with authentic BIOS branches

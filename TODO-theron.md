@@ -26,13 +26,24 @@ and [`$44E7` MPR3 report](docs/source-lock/theron-disassembly/theron-jp-state-ma
 plus the [`$AE66` Map 3 report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md).
 
 The next instrumentation target is the `$AE66` caller and the consumer of
-scratch bytes `$AEC0-$AEC2`. The current repeatable traces bind its indexed
-reads to Map 3 source addresses, but do not retain the stack-mapped return
-address or follow those scratch bytes. Use the existing authentic-data
-analyzer to classify observed map-array addresses against the JP Track 02
-dimensions before interpreting them; its output is candidate locations only.
-Do not promote any map as active until the runtime selector and pose are
-source-bound in the same trace. See the [analyzer contract](docs/source-lock/theron-disassembly/theron-jp-map-reader-address-analyzer-20261202.md).
+scratch bytes `$AEC0-$AEC2`. The address analyzer has now been run against the
+authenticated JP Track 02 BIN: each r17-r19 trace has 1,327 candidate Map 0
+reads and 64 Map 3 reads from `$AE66`, with no unmatched addresses. The Map 3
+addresses classify as candidate cells `(12,0)` and `(12,2)`; these are not
+active-map, pose, collision, or rendering semantics. The instrumenter now
+records `$AE66`'s stack value as an unverified return candidate and traces
+reads/writes of `$AEC0-$AEC2`. A misplaced-hook defect in the separate
+indirect-jump-follow installer was repaired with a count-checked,
+source-anchored installer. Three patch-only loops and the full PCE Fast TRV2
+build passed. Fresh r20 input verification passed both events; its retained
+trace contains 623 Map 0 and 30 Map 3 reads, plus 90 matching
+`$AEC0-$AEC2` write/read pairs. The full capture package was rejected because
+`$40E1` was not observed. `$0D08/$0D0A` remain unverified stack-return
+candidates. Next, source-map those candidates and the `$5999/$599D/$C208`
+consumers before joining them to active-map selection, party pose, and atomic
+video state. See
+the [address-analyzer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-address-analyzer-20261202.md)
+and [caller/scratch observer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
 
 ## 2026-12-02 — capture input and map-reader context from a first-person save
 

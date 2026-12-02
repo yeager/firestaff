@@ -83,6 +83,14 @@ does not identify the active map, party pose, or rendered tile. See the
 [`$AE66` Map 3 report](../source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md)
 and [combined trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#caller-filtered-mpr3-helper-follow-up-r17r19).
 
+**Map-reader scratch observer (r20, 2026-12-02):** the source-anchored PCE
+Fast observer passed a full TRV2 build. A fresh state-only replay passed both
+scripted input events and joined 90 `$AEC0-$AEC2` reads to their latest
+preceding writes; 623 reads map to candidate Map 0 and 30 to Map 3. The full
+package was rejected because no indexed `$40E1` dispatch occurred. Stack
+return candidates `$0D08/$0D0A` remain unverified, and active map, pose, and
+consumer semantics are still open. See the [r20 caller/scratch report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md#fresh-state-only-capture-r20-full-package-rejected).
+
 **Skill-rank and cold-input update (2026-12-01):** authentic US and JP Track 02 disassembly identifies static evaluator candidates that combine persistent and temporary XP and repeatedly halve the total against 500. A three-loop static alias audit disassembled the JP candidate-relative `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies; their projections vary by copy, as do the US projections. These raw offsets do not bind runtime MPR/source pages or prove helper semantics. The bounded instruction/MPR trace tool builds on TRV2, but no authentic gameplay capture has exercised it. Two authentic US cold retries delivered RUN and Button I to System Card polls without reaching `$E11D` or a game-owned poll; a scripted replay failed Button I guest-read verification. Runtime bank mapping, helper return semantics and the rank consumer remain unresolved. See the [static candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 **Earlier JP cold-capture update (2026-12-01):** an authentic cold run enabled the exact-LBA 3674 filter but was rejected without the `$E11D` handoff, an LBA 3674 read, CD IRQ, or authenticated CD-to-RAM receipt. System Card trace checks passed, while the scripted input remained unjoined to game-owned polling. The changing publisher/landscape screenshots are not source-bound gameplay evidence. See the [cold active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).

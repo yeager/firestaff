@@ -193,3 +193,41 @@ not established.
 The isolated caller-filtered diagnostic Mednafen binary SHA-256 is
 `49720d0fb803020e8430064b7ed5d747e081f4d7d0aeac545abc13be65eb9409`.
 Trace artifacts remain outside Git.
+## Map-reader caller/scratch observer follow-up (r20; package rejected)
+
+A fresh PCE Fast replay used the same emulator-created first-person state,
+authentic JP Track 02 media and `right@61:1,up@181:120`. The capture wrapper's
+raw-BIN/MODE1-ISO projection preflight passed. The independent scripted-input
+verifier passed both planned events: two events applied and guest-read, with
+zero System Card polls and two non-System-Card poll witnesses. The save state
+remains rejected by the Firestaff inspector because its preview dimensions are
+zero; this is reference-only save-state evidence.
+
+The new movement-context trace contains 653 source-range reads: 623 candidate
+Map 0 and 30 Map 3, with no Map 1/Map 2 or unmatched addresses. All 30 Map 3
+reads are `$AE66` accesses to `$6DFD` or `$6DFF` (15 each), corresponding to
+candidate cells `(12,0)` and `(12,2)` in the authenticated source array. This
+does not select the active map or bind either cell to pose/render semantics.
+
+The bounded `$AEC0-$AEC2` stream contains 90 writes and 90 reads. Each byte has
+30 writes from `$AE6D/$AE73/$AE79` and 30 reads from `$5999/$599D/$C208`,
+respectively. All 90 reads match the latest preceding write for that byte,
+with 3–5 shared events between write and read. The stack-mapped
+`stack_return_candidate_pc` values at `$AE66` are `$0D08` and `$0D0A` (15 each);
+no call instruction or caller is yet source-verified.
+
+The full package was rejected because no indexed `$40E1` indirect-jump trace
+row was produced; its follow sidecar contains only the header. Thus the input
+verification and map/scratch sidecars are usable for their narrow joins, but
+this is not a wrapper-accepted capture, cold-loader evidence, or gameplay
+parity proof. The observed input/read and map/scratch traces are retained
+outside Git. See the [caller/scratch observer report](theron-jp-map-reader-caller-scratch-observer-20261202.md).
+
+| Artifact | SHA-256 |
+| --- | --- |
+| r20 movement-context trace | `3f61a17c9a3fa899c05bb4a7fdb95dfae60f980be995d7ef6a8b408da9f84310` |
+| r20 input trace | `5b788d7e9a6fda56f839bdd25a7ce860206572cfd5b6ca5ac05040492e59f0e1` |
+| r20 indirect-jump-follow sidecar (header only) | `bab7b706fb778e2ef46067a0cf825f814ef93c5bd9f4028a966e089f34398d25` |
+
+The isolated Mednafen 1.32.1 PCE Fast binary SHA-256 was
+`53862e32c3f245e9ec65c653e3a248c268914776ccfe2d0e4709f3b6ccc885a2`.

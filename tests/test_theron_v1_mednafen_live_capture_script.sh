@@ -2305,14 +2305,18 @@ if [[ ! -f "$indirect_jump_patch" ]] ||
     printf '%s\n' 'FAIL: indexed indirect-jump evidence must preserve actual reads and match their next fetched target' >&2
     exit 1
 fi
-indirect_jump_follow_patch="$repo/scripts/mednafen_1.32.1_theron_pce_fast_indirect_jump_follow_trace.patch"
+indirect_jump_follow_helpers="$repo/scripts/theron_pce_fast_indirect_jump_follow_helpers.inc"
+indirect_jump_follow_installer="$repo/scripts/instrument_mednafen_theron_pce_fast_indirect_jump_follow_trace.py"
 indirect_jump_follow_verifier="$repo/scripts/verify_theron_jp_indirect_jump_follow_trace.py"
-if [[ ! -f "$indirect_jump_follow_patch" || ! -f "$indirect_jump_follow_verifier" ]] ||
-   ! grep -Fq 'mednafen_1.32.1_theron_pce_fast_indirect_jump_follow_trace.patch' "$build_script" ||
+if [[ ! -f "$indirect_jump_follow_helpers" || ! -f "$indirect_jump_follow_installer" || ! -f "$indirect_jump_follow_verifier" ]] ||
+   ! grep -Fq 'instrument_mednafen_theron_pce_fast_indirect_jump_follow_trace.py' "$build_script" ||
+   grep -Fq '< "$repo/scripts/mednafen_1.32.1_theron_pce_fast_indirect_jump_follow_trace.patch"' "$build_script" ||
    ! grep -Fq 'FIRESTAFF_THERON_INDIRECT_JUMP_FOLLOW_TRACE="$pce_fast_indirect_jump_follow_trace"' "$script" ||
    ! grep -Fq 'verify_theron_jp_indirect_jump_follow_trace.py' "$script" ||
-   ! grep -Fq 'per_window_limit=256 total_limit=16384' "$indirect_jump_follow_patch" ||
-   ! grep -Fq 'TheronIndirectJumpFollowTotalRows >= 16384' "$indirect_jump_follow_patch"; then
+   ! grep -Fq 'window_limit=64 per_window_limit=256 total_limit=16384' "$indirect_jump_follow_helpers" ||
+   ! grep -Fq 'TheronIndirectJumpFollowTotalRows >= 16384' "$indirect_jump_follow_helpers" ||
+   ! grep -Fq 'TheronTraceIndirectJumpFollowArm(target, event_sequence)' "$indirect_jump_follow_installer" ||
+   ! grep -Fq 'b1 = RdAtPC();' "$indirect_jump_follow_installer"; then
     printf '%s\n' 'FAIL: per-dispatch code follows must use bounded windows and validate the trace' >&2
     exit 1
 fi

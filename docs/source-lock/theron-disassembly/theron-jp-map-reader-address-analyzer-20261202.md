@@ -33,8 +33,6 @@ dimensions and candidate address counts and ends with the evidence boundary.
 
 ## Follow-up
 
-The next trace should capture `$AE66`'s PCE Fast stack-mapped return address,
-source-map its caller, and follow the reads and uses of `$AEC0-$AEC2` in shared
-event order. Join those observations to an independently source-bound active
-selector and party pose before calling any read a pose-bound tile consumer.
+The r20 trace now captures `$AE66` stack-return candidates and shared-order
+reads/writes of `$AEC0-$AEC2`; see the [caller/scratch observer report](theron-jp-map-reader-caller-scratch-observer-20261202.md). Source-map the `$0D08/$0D0A` candidates to a real call instruction, then map the `$5999/$599D/$C208` scratch consumers. Join those observations to an independently source-bound active selector and party pose before calling any read a pose-bound tile consumer.
 Keep the save-state result separate from cold CD-to-RAM loader evidence.

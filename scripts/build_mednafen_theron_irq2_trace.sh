@@ -448,10 +448,9 @@ fi
 python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_indirect_jump_trace.py" \
     "$build_root/source" \
     "$repo/scripts/mednafen_1.32.1_theron_pce_fast_indirect_jump_trace.patch"
-patch -d "$build_root/source" -p1 --batch --forward \
-    < "$repo/scripts/mednafen_1.32.1_theron_pce_fast_indirect_jump_follow_trace.patch"
-python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_indirect_jump_follow_declaration.py" \
-    "$build_root/source"
+python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_indirect_jump_follow_trace.py" \
+    "$build_root/source" \
+    "$repo/scripts/theron_pce_fast_indirect_jump_follow_helpers.inc"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_branch_successor.py" \
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_exchange_operands.py" \
