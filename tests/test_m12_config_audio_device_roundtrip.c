@@ -21,16 +21,22 @@ int main(void) {
     M12_Config_SetDefaults(&config);
     snprintf(config.audioDeviceName, sizeof(config.audioDeviceName), "%s",
              expected);
+    snprintf(config.gameVersionId[0], sizeof(config.gameVersionId[0]),
+             "%s", "dm1-pc34-stable-id");
 
     ok &= check(M12_Config_Save(&config), "save escaped audio device name");
     ok &= check(M12_Config_Load(&loaded, NULL), "load saved config");
     ok &= check(strcmp(loaded.audioDeviceName, expected) == 0,
                  "first load preserves quotes and backslashes");
+    ok &= check(strcmp(loaded.gameVersionId[0], "dm1-pc34-stable-id") == 0,
+                 "first load preserves stable version IDs");
 
     ok &= check(M12_Config_Save(&loaded), "save loaded config again");
     ok &= check(M12_Config_Load(&config, NULL), "reload saved config");
     ok &= check(strcmp(config.audioDeviceName, expected) == 0,
                  "repeated save/load preserves the original value");
+    ok &= check(strcmp(config.gameVersionId[0], "dm1-pc34-stable-id") == 0,
+                 "repeated save/load preserves stable version IDs");
 
     for (int i = 0; i < 3; ++i) {
         FILE* config_file = fopen(config.path, "w");

@@ -7,6 +7,7 @@
 #include "csb_v1_boot.h"
 #include "dm2_v1_boot.h"
 #include "render_sdl_m11.h"
+#include "asset_find_by_hash.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +19,30 @@ unsigned char* G2160_puc_Bitmap_Destination;
 
 static int failures;
 #define CHECK(c, m) do { if (!(c)) { fprintf(stderr, "FAIL: %s\n", m); ++failures; } } while (0)
+
+static int copy_original_archive(const char* source, const char* destination) {
+    unsigned char buffer[16384];
+    FILE* input = source ? fopen(source, "rb") : NULL;
+    FILE* output;
+    size_t count;
+    int ok = 1;
+    if (!input) return 0;
+    output = fopen(destination, "wb");
+    if (!output) {
+        fclose(input);
+        return 0;
+    }
+    while ((count = fread(buffer, 1, sizeof(buffer), input)) > 0) {
+        if (fwrite(buffer, 1, count, output) != count) {
+            ok = 0;
+            break;
+        }
+    }
+    if (ferror(input)) ok = 0;
+    if (fclose(input) != 0) ok = 0;
+    if (fclose(output) != 0) ok = 0;
+    return ok;
+}
 
 static void run_dm2_m12_dos_or_mac_handoff(M12_StartupMenuState* menu,
                                             const char* version_id,
@@ -32,6 +57,8 @@ static void run_dm2_m12_dos_or_mac_handoff(M12_StartupMenuState* menu,
     M11_GameViewState* view;
     DM2_V1_BootProfile* profile;
     unsigned char framebuffer[320u * 200u];
+    int dosPlatform = platform == DM2_PLATFORM_PC_EN ||
+                      platform == DM2_PLATFORM_PC_FR;
     int frame;
 
     if (!version || !version->matched) {
@@ -72,7 +99,7 @@ static void run_dm2_m12_dos_or_mac_handoff(M12_StartupMenuState* menu,
          * original DOS MVE or Mac QuickTime frame and normal source inputs. */
         M11_GameView_SetBootProbeMode(view, 1);
         for (frame = 0; frame < 4000; ++frame) {
-            int intro_active = platform == DM2_PLATFORM_PC_EN ?
+            int intro_active = dosPlatform ?
                 view->dm2DosMveIntroActive : view->dm2MacMovieActive;
             if (!intro_active) break;
             memset(framebuffer, 0, sizeof(framebuffer));
@@ -95,7 +122,7 @@ static void run_dm2_m12_dos_or_mac_handoff(M12_StartupMenuState* menu,
                           DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                           M11_GAME_INPUT_REDRAW,
                       "M12-selected DM2 New Game follows its source pointer path");
-                if (platform == DM2_PLATFORM_PC_EN) {
+                if (dosPlatform) {
                     CHECK(!view->dm2State.startup_menu_active &&
                           view->dm2State.level_loaded &&
                           view->world.party.championCount > 0,
@@ -401,6 +428,101 @@ int main(void)
     CHECK(strcmp(M12_StartupMenu_GetVisibleDataDir(menu), physical) == 0 &&
           strcmp(M12_AssetStatus_GetDataDir(&menu->assetStatus), physical) == 0,
           "reopened menu scans the persisted root");
+
+    /* Catalogue indices are implementation details. Persist deliberately
+     * stale indices alongside the intended stable IDs and require the menu
+     * to restore each authenticated edition after scanning the collection. */
+    CHECK(M12_Config_Load(&config, NULL),
+          "load isolated config before stable edition-ID check");
+    for (game = 0; game < 3; ++game) {
+        int wanted = M12_AssetStatus_FindVersionIndex(games[game],
+                                                      versions[game]);
+        int architecture = game == 1 ? M12_ARCH_FM_TOWNS : M12_ARCH_PC;
+        int stale = -1;
+        size_t candidate;
+        CHECK(wanted >= 0 && M12_AssetStatus_GetVersion(
+                  &menu->assetStatus, games[game], (size_t)wanted)->matched,
+              "stable edition-ID test target exists in original media");
+        for (candidate = 0;
+             candidate < M12_AssetStatus_GetVersionCount(games[game]);
+             ++candidate) {
+            if (candidate != (size_t)wanted &&
+                M12_AssetStatus_GetVersionArchitecture(
+                    games[game], (size_t)candidate) == architecture) {
+                stale = candidate;
+                break;
+            }
+        }
+        CHECK(stale >= 0,
+              "stable edition-ID test has a conflicting same-platform index");
+        if (wanted >= 0 && stale >= 0) {
+            config.gameArchitectureIndex[game] = architecture;
+            config.gameVersionIndex[game] = stale;
+            snprintf(config.gameVersionId[game],
+                     sizeof(config.gameVersionId[game]), "%s",
+                     versions[game]);
+        }
+    }
+    CHECK(M12_Config_Save(&config),
+          "save deliberately stale indices with stable edition IDs");
+    M12_StartupMenu_Destroy(menu);
+    memset(menu, 0, sizeof(*menu));
+    M12_StartupMenu_InitWithOptions(menu, NULL, NULL, &options);
+    for (game = 0; game < 3; ++game) {
+        int wanted = M12_AssetStatus_FindVersionIndex(games[game],
+                                                      versions[game]);
+        CHECK(menu->gameOptions[game].versionIndex == wanted,
+              "stable edition ID overrides a stale catalogue index");
+    }
+
+    /* The graphical launcher can defer its first expensive scan until its
+     * loading screen is active. Exercise that path with the same conflicting
+     * indices so both synchronous and deferred startup restore the edition. */
+    CHECK(M12_Config_Load(&config, NULL),
+          "load config before deferred stable edition-ID check");
+    for (game = 0; game < 3; ++game) {
+        int wanted = M12_AssetStatus_FindVersionIndex(games[game],
+                                                      versions[game]);
+        int architecture = game == 1 ? M12_ARCH_FM_TOWNS : M12_ARCH_PC;
+        int stale = -1;
+        size_t candidate;
+        for (candidate = 0;
+             candidate < M12_AssetStatus_GetVersionCount(games[game]);
+             ++candidate) {
+            if (candidate != (size_t)wanted &&
+                M12_AssetStatus_GetVersionArchitecture(
+                    games[game], (size_t)candidate) == architecture) {
+                stale = (int)candidate;
+                break;
+            }
+        }
+        CHECK(wanted >= 0 && stale >= 0,
+              "deferred stable-ID test has a same-platform stale index");
+        if (wanted >= 0 && stale >= 0) {
+            config.gameArchitectureIndex[game] = architecture;
+            config.gameVersionIndex[game] = stale;
+            snprintf(config.gameVersionId[game],
+                     sizeof(config.gameVersionId[game]), "%s",
+                     versions[game]);
+        }
+    }
+    CHECK(M12_Config_Save(&config),
+          "save stale indices before deferred scan");
+    M12_StartupMenu_Destroy(menu);
+    memset(menu, 0, sizeof(*menu));
+    options.skipAssetScan = 1;
+    M12_StartupMenu_InitWithOptions(menu, NULL, NULL, &options);
+    CHECK(menu->deferredScanPending,
+          "launcher startup defers its authentic-media scan");
+    M12_StartupMenu_RunDeferredScan(menu, NULL, NULL);
+    CHECK(!menu->deferredScanPending,
+          "deferred original-media scan completes");
+    for (game = 0; game < 3; ++game) {
+        int wanted = M12_AssetStatus_FindVersionIndex(games[game],
+                                                      versions[game]);
+        CHECK(menu->gameOptions[game].versionIndex == wanted,
+              "deferred scan restores the stable edition ID");
+    }
 
     /* Direct --game scanning narrows a collection to that game's leaf, while
      * the visible menu above continues to own the entire persisted root. */
@@ -776,6 +898,274 @@ int main(void)
         M11_GameView_Shutdown(view);
         SDL_free(view);
     }
+
+    /* Changing the selected collection can make a persisted edition ID
+     * unavailable while another authentic edition for the same platform is
+     * present. Recover to that original and persist its stable ID. */
+    if (!failures) {
+        char alternateRoot[FSP_PATH_MAX] = {0};
+        char alternateDm1Dir[FSP_PATH_MAX] = {0};
+        char alternateCsbDir[FSP_PATH_MAX] = {0};
+        char alternateDm2Dir[FSP_PATH_MAX] = {0};
+        char alternateArchive[FSP_PATH_MAX] = {0};
+        char alternateCsbArchive[FSP_PATH_MAX] = {0};
+        char alternateDm2Archive[FSP_PATH_MAX] = {0};
+        char originalArchive[FSP_PATH_MAX] = {0};
+        char originalCsbArchive[FSP_PATH_MAX] = {0};
+        char originalDm2Archive[FSP_PATH_MAX] = {0};
+        char originalEnglishArchive[FSP_PATH_MAX] = {0};
+        char alternateSwoosh[FSP_PATH_MAX] = {0};
+        int oldVersion = M12_AssetStatus_FindVersionIndex("dm1", "pc34-en");
+        int oldCsbVersion = M12_AssetStatus_FindVersionIndex("csb", "amiga31-en");
+        int oldDm2Version = M12_AssetStatus_FindVersionIndex("dm2", "pc-en");
+        int alternateVersion = M12_AssetStatus_FindVersionIndex(
+            "dm1", "pc34-multi");
+        const M12_AssetVersionStatus* oldDm1 = oldVersion < 0 ? NULL :
+            M12_AssetStatus_GetVersion(&menu->assetStatus, "dm1",
+                                       (size_t)oldVersion);
+        const M12_AssetVersionStatus* oldCsb = oldCsbVersion < 0 ? NULL :
+            M12_AssetStatus_GetVersion(&menu->assetStatus, "csb",
+                                       (size_t)oldCsbVersion);
+        const M12_AssetVersionStatus* oldDm2 = oldDm2Version < 0 ? NULL :
+            M12_AssetStatus_GetVersion(&menu->assetStatus, "dm2",
+                                       (size_t)oldDm2Version);
+
+        CHECK(FSP_JoinPath(alternateRoot, sizeof(alternateRoot), scratch,
+                           "selected-edition-fallback") &&
+              FSP_JoinPath(alternateDm1Dir, sizeof(alternateDm1Dir),
+                           alternateRoot, "dm1") &&
+              FSP_JoinPath(alternateCsbDir, sizeof(alternateCsbDir),
+                           alternateRoot, "csb") &&
+              FSP_JoinPath(alternateDm2Dir, sizeof(alternateDm2Dir),
+                           alternateRoot, "dm2") &&
+              FSP_JoinPath(originalArchive, sizeof(originalArchive), root,
+                           "dm1/Dungeon-Master_DOS_FR_EUDATA.zip") &&
+              FSP_JoinPath(originalCsbArchive, sizeof(originalCsbArchive), root,
+                           "csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip") &&
+              FSP_JoinPath(originalDm2Archive,
+                           sizeof(originalDm2Archive), root,
+                           "dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip") &&
+              FSP_JoinPath(originalEnglishArchive,
+                           sizeof(originalEnglishArchive), root,
+                           "dm1/Dungeon-Master_DOS_EN_Version-34.zip") &&
+              FSP_JoinPath(alternateArchive, sizeof(alternateArchive),
+                           alternateDm1Dir,
+                           "Dungeon-Master_DOS_FR_EUDATA.zip") &&
+              FSP_JoinPath(alternateCsbArchive, sizeof(alternateCsbArchive),
+                           alternateCsbDir,
+                           "Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip") &&
+              FSP_JoinPath(alternateDm2Archive,
+                           sizeof(alternateDm2Archive), alternateDm2Dir,
+                           "Dungeon-Master-II-Skullkeep_DOS_FR.zip") &&
+              FSP_JoinPath(alternateSwoosh, sizeof(alternateSwoosh),
+                           alternateDm1Dir, "SWOOSH") &&
+              oldDm1 && oldDm1->matched && oldCsb && oldCsb->matched &&
+              oldDm2 && oldDm2->matched && alternateVersion >= 0,
+              "prepare fallback between authenticated DM1, CSB, and DM2 editions");
+        if (!failures) {
+            M12_Config fallbackConfig;
+            CHECK(FSP_CreateDirectoryRecursive(alternateDm1Dir) &&
+                  FSP_CreateDirectoryRecursive(alternateCsbDir) &&
+                  FSP_CreateDirectoryRecursive(alternateDm2Dir) &&
+                  copy_original_archive(originalArchive, alternateArchive) &&
+                  copy_original_archive(originalCsbArchive,
+                                        alternateCsbArchive) &&
+                  copy_original_archive(originalDm2Archive,
+                                        alternateDm2Archive),
+                  "stage unchanged DM1, CSB, and DM2 editions in an isolated root");
+            {
+                char virtualSwoosh[FSP_PATH_MAX * 2];
+                CHECK(snprintf(virtualSwoosh, sizeof(virtualSwoosh),
+                               "%s::SWOOSH", originalEnglishArchive) > 0 &&
+                      asset_extract_virtual_path(virtualSwoosh,
+                                                 alternateSwoosh),
+                      "stage the unchanged authentic PC 3.4 startup logo needed by French data");
+            }
+            CHECK(M12_Config_Load(&fallbackConfig, NULL),
+                  "load config before changing the selected media root");
+            fallbackConfig.gameArchitectureIndex[0] = M12_ARCH_PC;
+            fallbackConfig.gameVersionIndex[0] = oldVersion;
+            snprintf(fallbackConfig.gameVersionId[0],
+                     sizeof(fallbackConfig.gameVersionId[0]), "%s", "pc34-en");
+            fallbackConfig.gameArchitectureIndex[1] = M12_ARCH_AMIGA;
+            fallbackConfig.gameVersionIndex[1] = oldCsbVersion;
+            snprintf(fallbackConfig.gameVersionId[1],
+                     sizeof(fallbackConfig.gameVersionId[1]), "%s", "amiga31-en");
+            fallbackConfig.gameArchitectureIndex[2] = M12_ARCH_PC;
+            fallbackConfig.gameVersionIndex[2] = oldDm2Version;
+            snprintf(fallbackConfig.gameVersionId[2],
+                     sizeof(fallbackConfig.gameVersionId[2]), "%s", "pc-en");
+            CHECK(M12_Config_Save(&fallbackConfig),
+                  "persist DM1, CSB, and DM2 editions before changing roots");
+            menu->gameOptions[0].architectureIndex = M12_ARCH_PC;
+            menu->gameOptions[0].versionIndex = oldVersion;
+            menu->gameOptions[1].architectureIndex = M12_ARCH_AMIGA;
+            menu->gameOptions[1].versionIndex = oldCsbVersion;
+            menu->gameOptions[2].architectureIndex = M12_ARCH_PC;
+            menu->gameOptions[2].versionIndex = oldDm2Version;
+            CHECK(M12_StartupMenu_SetDataDirectory(menu, alternateRoot),
+                  "scan the alternate root containing authentic fallback media for all three games");
+            alternateVersion = M12_AssetStatus_FindVersionIndex("dm1",
+                                                                 "pc34-multi");
+            {
+                const M12_AssetVersionStatus* matched = alternateVersion < 0 ? NULL :
+                M12_AssetStatus_GetVersion(&menu->assetStatus, "dm1",
+                                           (size_t)alternateVersion);
+                if (!matched || !matched->matched ||
+                    menu->gameOptions[0].architectureIndex != M12_ARCH_PC ||
+                    menu->gameOptions[0].versionIndex != alternateVersion) {
+                    fprintf(stderr,
+                            "fallback detail: found=%d matched=%d requested=%d actual=%d architecture=%d dataDir=%s\n",
+                            alternateVersion, matched ? matched->matched : 0,
+                            alternateVersion, menu->gameOptions[0].versionIndex,
+                            menu->gameOptions[0].architectureIndex,
+                            M12_AssetStatus_GetDataDir(&menu->assetStatus));
+                }
+                CHECK(matched && matched->matched &&
+                      menu->gameOptions[0].architectureIndex == M12_ARCH_PC &&
+                      menu->gameOptions[0].versionIndex == alternateVersion,
+                      "missing persisted edition recovers to matched same-platform media");
+            }
+            if (!M12_Config_Load(&fallbackConfig, NULL) ||
+                strcmp(fallbackConfig.gameVersionId[0], "pc34-multi") != 0) {
+                fprintf(stderr, "fallback config detail: id=%s\n",
+                        fallbackConfig.gameVersionId[0]);
+                CHECK(0, "recovered edition replaces the unavailable persisted ID");
+            }
+            {
+                int frenchDm2Version = M12_AssetStatus_FindVersionIndex(
+                    "dm2", "pc-fr");
+                const M12_AssetVersionStatus* frenchDm2 = frenchDm2Version < 0 ? NULL :
+                    M12_AssetStatus_GetVersion(&menu->assetStatus, "dm2",
+                                               (size_t)frenchDm2Version);
+                if (!frenchDm2 || !frenchDm2->matched ||
+                    menu->gameOptions[2].architectureIndex != M12_ARCH_PC ||
+                    menu->gameOptions[2].versionIndex != frenchDm2Version) {
+                    fprintf(stderr,
+                            "DM2 fallback detail: found=%d matched=%d requested=%d actual=%d architecture=%d dataDir=%s\n",
+                            frenchDm2Version, frenchDm2 ? frenchDm2->matched : 0,
+                            frenchDm2Version, menu->gameOptions[2].versionIndex,
+                            menu->gameOptions[2].architectureIndex,
+                            M12_AssetStatus_GetDataDir(&menu->assetStatus));
+                }
+                CHECK(frenchDm2 && frenchDm2->matched &&
+                      menu->gameOptions[2].architectureIndex == M12_ARCH_PC &&
+                      menu->gameOptions[2].versionIndex == frenchDm2Version,
+                      "missing persisted DM2 English PC edition recovers to authentic French PC media");
+            }
+            if (!M12_Config_Load(&fallbackConfig, NULL) ||
+                strcmp(fallbackConfig.gameVersionId[2], "pc-fr") != 0) {
+                fprintf(stderr, "DM2 fallback config detail: id=%s\n",
+                        fallbackConfig.gameVersionId[2]);
+                CHECK(0, "recovered DM2 edition replaces the unavailable persisted ID");
+            }
+            {
+                int alternateCsbVersion = M12_AssetStatus_FindVersionIndex(
+                    "csb", "amiga31-multi");
+                const M12_AssetVersionStatus* alternateCsb = alternateCsbVersion < 0 ? NULL :
+                    M12_AssetStatus_GetVersion(&menu->assetStatus, "csb",
+                                               (size_t)alternateCsbVersion);
+                CHECK(alternateCsb && alternateCsb->matched &&
+                      menu->gameOptions[1].architectureIndex == M12_ARCH_AMIGA &&
+                      menu->gameOptions[1].versionIndex == alternateCsbVersion,
+                      "missing persisted CSB Amiga English edition recovers to authentic multilingual media");
+            }
+            if (!M12_Config_Load(&fallbackConfig, NULL) ||
+                strcmp(fallbackConfig.gameVersionId[1], "amiga31-multi") != 0) {
+                fprintf(stderr, "CSB fallback config detail: id=%s\n",
+                        fallbackConfig.gameVersionId[1]);
+                CHECK(0, "recovered CSB edition replaces the unavailable persisted ID");
+            }
+            if (!failures) {
+                int alternateCsbVersion = M12_AssetStatus_FindVersionIndex(
+                    "csb", "amiga31-multi");
+                M12_LaunchIntent recoveredIntent;
+                M11_GameViewState* recoveredView;
+                const CSB_V1_BootProfile* profile;
+                menu->selectedIndex = 1;
+                menu->activatedIndex = 1;
+                menu->launchRequested = 1;
+                menu->settings.graphicsIndex = M12_PRESENTATION_V1_ORIGINAL;
+                menu->gameOptions[1].architectureIndex = M12_ARCH_AMIGA;
+                menu->gameOptions[1].versionIndex = alternateCsbVersion;
+                recoveredIntent = M12_StartupMenu_GetLaunchIntent(menu);
+                CHECK(recoveredIntent.valid && recoveredIntent.gameId &&
+                      recoveredIntent.versionId &&
+                      strcmp(recoveredIntent.gameId, "csb") == 0 &&
+                      strcmp(recoveredIntent.versionId, "amiga31-multi") == 0,
+                      "recovered CSB edition produces a valid authenticated launch intent");
+                recoveredView = (M11_GameViewState*)SDL_calloc(1,
+                                                               sizeof(*recoveredView));
+                CHECK(recoveredView != NULL,
+                      "allocate game view for recovered CSB edition");
+                if (recoveredView && recoveredIntent.valid) {
+                    M11_GameView_Init(recoveredView);
+                    CHECK(M11_GameView_OpenSelectedMenuEntry(recoveredView,
+                                                              menu) == 1,
+                          "recovered CSB edition opens through M12-to-M11 handoff");
+                    profile = (const CSB_V1_BootProfile*)recoveredView->csbBootProfile;
+                    CHECK(recoveredView->active &&
+                          recoveredView->startedFromLauncher &&
+                          recoveredView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                          strcmp(recoveredView->sourceId, "csb") == 0 && profile &&
+                          profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI,
+                          "recovered CSB edition reaches its source-owned A31M runtime");
+                    M11_GameView_Shutdown(recoveredView);
+                    SDL_free(recoveredView);
+                } else if (recoveredView) {
+                    SDL_free(recoveredView);
+                }
+            }
+            if (!failures) {
+                M12_LaunchIntent recoveredIntent;
+                M11_GameViewState* recoveredView;
+                menu->selectedIndex = 0;
+                menu->activatedIndex = 0;
+                menu->launchRequested = 1;
+                menu->settings.graphicsIndex = M12_PRESENTATION_V1_ORIGINAL;
+                menu->gameOptions[0].architectureIndex = M12_ARCH_PC;
+                menu->gameOptions[0].versionIndex = alternateVersion;
+                recoveredIntent = M12_StartupMenu_GetLaunchIntent(menu);
+                CHECK(recoveredIntent.valid && recoveredIntent.gameId &&
+                      recoveredIntent.versionId &&
+                      strcmp(recoveredIntent.gameId, "dm1") == 0 &&
+                      strcmp(recoveredIntent.versionId, "pc34-multi") == 0,
+                      "recovered DM1 edition produces a valid authenticated launch intent");
+                recoveredView = (M11_GameViewState*)SDL_calloc(1,
+                                                               sizeof(*recoveredView));
+                CHECK(recoveredView != NULL,
+                      "allocate game view for recovered DM1 edition");
+                if (recoveredView && recoveredIntent.valid) {
+                    M11_GameView_Init(recoveredView);
+                    CHECK(M11_GameView_OpenSelectedMenuEntry(recoveredView,
+                                                              menu) == 1,
+                          "recovered DM1 edition opens through M12-to-M11 handoff");
+                    CHECK(recoveredView->active &&
+                          recoveredView->startedFromLauncher &&
+                          recoveredView->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG &&
+                          strcmp(recoveredView->sourceId, "dm1") == 0,
+                          "recovered DM1 edition reaches its source-owned PC runtime");
+                    M11_GameView_Shutdown(recoveredView);
+                    SDL_free(recoveredView);
+                } else if (recoveredView) {
+                    SDL_free(recoveredView);
+                }
+            }
+            if (!failures) {
+                run_dm2_m12_dos_or_mac_handoff(menu, "pc-fr", M12_ARCH_PC,
+                                               DM2_PLATFORM_PC_FR);
+            }
+        }
+        if (alternateArchive[0]) (void)SDL_RemovePath(alternateArchive);
+        if (alternateCsbArchive[0]) (void)SDL_RemovePath(alternateCsbArchive);
+        if (alternateDm2Archive[0]) (void)SDL_RemovePath(alternateDm2Archive);
+        if (alternateSwoosh[0]) (void)SDL_RemovePath(alternateSwoosh);
+        if (alternateDm1Dir[0]) (void)SDL_RemovePath(alternateDm1Dir);
+        if (alternateCsbDir[0]) (void)SDL_RemovePath(alternateCsbDir);
+        if (alternateDm2Dir[0]) (void)SDL_RemovePath(alternateDm2Dir);
+        if (alternateRoot[0]) (void)SDL_RemovePath(alternateRoot);
+    }
+
 cleanup:
     if (menu) { M12_StartupMenu_Destroy(menu); SDL_free(menu); }
     (void)remove(configPath);

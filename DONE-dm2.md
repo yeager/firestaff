@@ -1,3 +1,15 @@
+- 2026-12-02: Fixed DM2 Amiga and FM Towns native Quit in the application
+  loop. Their source end animations complete on idle ticks, so the loop now
+  dispatches the final return-to-menu result through the same cleanup and
+  rescan path as pointer and keyboard returns. Original-media CTests select
+  each platform's Quit rectangle from its mounted interface RAW4 table,
+  verify the return scan starts after the original end stream, and check that
+  the source archive remains unchanged. Both passed on the current macOS build
+  with SDL's dummy video driver. FM Towns uses a longer test duration so its
+  420-frame HME-242 TITLE's final source hold and native END stream can finish.
+  These tests verify scripted launcher handoff; physical display and input
+  parity remain open.
+
 - 2026-12-02: The current-main authentic three-game M12 selector suite also
   passed DM2 no-game handoffs for DOS English, DOS German Jewel Case, Amiga,
   Macintosh English, and FM Towns Japanese. The DM2-only FM Towns menu test

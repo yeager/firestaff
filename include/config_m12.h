@@ -10,6 +10,7 @@ extern "C" {
 enum {
     M12_CONFIG_PATH_CAPACITY = 512,
     M12_CONFIG_DATA_DIR_CAPACITY = 512,
+    M12_CONFIG_VERSION_ID_CAPACITY = 96,
     M12_CONFIG_LAST_SAVE_PATH_CAPACITY = 256,
     M12_CONFIG_SAVE_EXPORT_PATH_CAPACITY = 512,
     M12_CONFIG_GAME_COUNT = 5  /* DM1, CSB, DM2, Nexus, Theron */
@@ -53,6 +54,7 @@ typedef struct {
     int gameArchitectureIndex[M12_CONFIG_GAME_COUNT];
     int gameUsePatch[M12_CONFIG_GAME_COUNT];
     int gameVersionIndex[M12_CONFIG_GAME_COUNT];
+    char gameVersionId[M12_CONFIG_GAME_COUNT][M12_CONFIG_VERSION_ID_CAPACITY];
     int gameLanguageIndex[M12_CONFIG_GAME_COUNT];
     int gameCheatsEnabled[M12_CONFIG_GAME_COUNT];
     int gameGodMode[M12_CONFIG_GAME_COUNT];

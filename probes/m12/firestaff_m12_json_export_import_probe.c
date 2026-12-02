@@ -177,6 +177,9 @@ int main(void) {
         for (g = 0; g < M12_CONFIG_GAME_COUNT; ++g) {
             cfg_write.gameUsePatch[g]       = (g % 2);
             cfg_write.gameVersionIndex[g]   = g + 1;
+            snprintf(cfg_write.gameVersionId[g],
+                     sizeof(cfg_write.gameVersionId[g]),
+                     "stable-version-%d", g + 1);
             cfg_write.gameLanguageIndex[g]  = (g + 1) % M12_CONFIG_GAME_COUNT;
             cfg_write.gameCheatsEnabled[g]  = (g % 3 == 0) ? 1 : 0;
             cfg_write.gameSpeed[g]          = 50 + g * 25;
@@ -266,6 +269,10 @@ int main(void) {
     rec(&t, "JSON_39",
         cfg_read.gameVersionIndex[3] == 4 && cfg_read.gameVersionIndex[4] == 5,
         "gameVersionIndex survives for DM4/DM5 slots");
+    rec(&t, "JSON_39B",
+        strcmp(cfg_read.gameVersionId[0], "stable-version-1") == 0 &&
+            strcmp(cfg_read.gameVersionId[4], "stable-version-5") == 0,
+        "stable version IDs survive for first and fifth game slots");
     rec(&t, "JSON_40",
         cfg_read.gameSpeed[0] == 50 && cfg_read.gameSpeed[4] == 150,
         "gameSpeed array survives");

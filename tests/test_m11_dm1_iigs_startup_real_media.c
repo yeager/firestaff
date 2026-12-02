@@ -739,7 +739,12 @@ static int check_iigs_creature_combat(M11_GameViewState *view) {
         struct PartyState_Compat before=view->world.party;
         int ticks,action=route[--routeCount];
         (void)M11_GameView_HandleInput(view,inputs[action]);
-        for (ticks=0;ticks<8 && before.mapX==view->world.party.mapX &&
+        /* F0843's authentic move cooldown varies with champion burden and
+         * wounds. Eight ticks only worked for some ReadTimeHex-seeded
+         * IIGS routes, so wait a bounded two seconds for the ordinary move
+         * admission instead of misclassifying a still-cooling champion as
+         * a rejected/collision-blocked route step. */
+        for (ticks=0;ticks<128 && before.mapX==view->world.party.mapX &&
              before.mapY==view->world.party.mapY &&
              before.direction==view->world.party.direction;++ticks)
             (void)M11_GameView_AdvanceIdleTick(view);
@@ -767,12 +772,14 @@ static int check_iigs_creature_combat(M11_GameViewState *view) {
     }
     if (firstAttackSeen && targetGroup>=0 &&
         targetGroup<view->world.things->groupCount &&
-        view->world.things->groups[targetGroup].health[0]!=0) {
+        check_iigs_group_health(view,targetGroup)!=0u) {
         /* After proving real native damage, protect the party so the
          * recurrence probe measures the original group timeline instead of
-         * ending early through champion death. */
+         * ending early through champion death. Keep the player's attack
+         * probe after this check: it mutates group health, behavior and RNG,
+         * so running it first makes the source-timeline assertion depend on
+         * the IIGS ReadTimeHex seed and can kill group 169 before recurrence. */
         view->world.magic.partyShieldDefense=100u;
-        if (!check_iigs_player_attack(view,targetGroup)) return 0;
         attackAfterFirst=view->world.lifecycle.lastCreatureAttackTime;
         for (unsigned tick=0u;tick<1500u;++tick) {
             (void)M11_GameView_AdvanceIdleTick(view);
@@ -786,13 +793,43 @@ static int check_iigs_creature_combat(M11_GameViewState *view) {
             }
             if (view->world.lifecycle.lastCreatureAttackTime>
                     attackAfterFirst && repeatedAttacks>0 &&
-                view->world.things->groups[targetGroup].health[0]!=0)
+                check_iigs_group_health(view,targetGroup)!=0u) {
+                if (!check_iigs_player_attack(view,targetGroup)) return 0;
                 return 1;
+            }
         }
-        fprintf(stderr,"FAIL: authentic IIGS group %d did not attack again in 21 seconds (attacks=%d tick=%u attack=%u->%u)\n",
-            targetGroup,repeatedAttacks,(unsigned)view->world.gameTick,
-            (unsigned)attackAfterFirst,
-            (unsigned)view->world.lifecycle.lastCreatureAttackTime);
+        {
+            int aiIndex=-1;
+            for (int i=0;i<view->world.creatureAICount;++i) {
+                if (view->world.creatureAI[i].reserved0==targetGroup) {
+                    aiIndex=i;
+                    break;
+                }
+            }
+            fprintf(stderr,"FAIL: authentic IIGS group %d did not attack again in 21 seconds (attacks=%d tick=%u attack=%u->%u behavior=%u count=%u cells=%02x hp=%u,%u,%u,%u ai=%d state=%d pos=%d,%d cells=%02x dir=%d turn=%d atkcd=%d movecd=%d aspect=%02x,%02x,%02x,%02x)\n",
+                targetGroup,repeatedAttacks,(unsigned)view->world.gameTick,
+                (unsigned)attackAfterFirst,
+                (unsigned)view->world.lifecycle.lastCreatureAttackTime,
+                (unsigned)view->world.things->groups[targetGroup].behavior,
+                (unsigned)view->world.things->groups[targetGroup].count,
+                (unsigned)view->world.things->groups[targetGroup].cells,
+                (unsigned)view->world.things->groups[targetGroup].health[0],
+                (unsigned)view->world.things->groups[targetGroup].health[1],
+                (unsigned)view->world.things->groups[targetGroup].health[2],
+                (unsigned)view->world.things->groups[targetGroup].health[3],
+                aiIndex,aiIndex>=0?view->world.creatureAI[aiIndex].stateKind:-1,
+                aiIndex>=0?view->world.creatureAI[aiIndex].groupMapX:-1,
+                aiIndex>=0?view->world.creatureAI[aiIndex].groupMapY:-1,
+                aiIndex>=0?view->world.creatureAI[aiIndex].groupCells:-1,
+                aiIndex>=0?view->world.creatureAI[aiIndex].groupDirection:-1,
+                aiIndex>=0?view->world.creatureAI[aiIndex].turnCounter:-1,
+                aiIndex>=0?view->world.creatureAI[aiIndex].attackCooldownTicks:-1,
+                aiIndex>=0?view->world.creatureAI[aiIndex].movementCooldownTicks:-1,
+                aiIndex>=0?view->world.creatureAI[aiIndex].aspect[0]:0,
+                aiIndex>=0?view->world.creatureAI[aiIndex].aspect[1]:0,
+                aiIndex>=0?view->world.creatureAI[aiIndex].aspect[2]:0,
+                aiIndex>=0?view->world.creatureAI[aiIndex].aspect[3]:0);
+        }
         return 0;
     }
     fprintf(stderr,"FAIL: authentic IIGS group %d no damage after route pose=%d,%d,d%d tick=%u attack=%u->%u hp=%u->",
@@ -1581,9 +1618,13 @@ static int check_session(const char *root, int version, const char *owner) {
         REQUIRE(check_native_wall_bump(view),"authentic native wall collision damage and source sound");
         REQUIRE(check_equipped_heroes(view,frame),"authentic native equipment modifier and activation lifecycle");
         REQUIRE(check_first_descent(view,frame),"actual native first descent and functional lighting");
-        REQUIRE(check_iigs_creature_combat(view),"authentic IIGS monster approaches and damages the naturally routed party");
         REQUIRE(check_native_inventory(view,frame),"actual native inventory source transactions and modifier inverse");
         REQUIRE(check_native_floor_item_roundtrip(view,frame),"original IIGS torch drop, floor pickup and champion-hand roundtrip");
+        /* Keep the item ownership roundtrip before the live monster encounter:
+         * native IIGS creatures continue attacking during ordinary input, so
+         * running this transaction afterward made its result depend on the
+         * time-seeded encounter damage and whether the active champion died. */
+        REQUIRE(check_iigs_creature_combat(view),"authentic IIGS monster approaches and damages the naturally routed party");
         REQUIRE(check_native_hoc_stair_torch(root,version,view,frame),"authentic HoC stair torch remains usable before first descent");
         M11_GameView_Shutdown(view); M11_GameView_Shutdown(view);
         REQUIRE(!view->active && !view->dm1IigsActive && !view->world.iigsCreatureProfileBound &&

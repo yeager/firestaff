@@ -548,6 +548,41 @@ if ! grep -Fq "dm1 platform=PC edition=pc34-en matched source=$pair_only_data_ro
     echo "FAIL: absent optional SWSH prevented the authentic PC 3.4 dungeon from reaching runtime" >&2
     exit 1
 fi
+# ReDMCSB SELECTOR.C:F8360 (lines 621-651) moves each door by G8248=4px;
+# SELECTOR.C:F8353 and its caller (lines 539-542, 1030-1037) wait one VGA
+# retrace after each presented step. Lock that real-media cadence, separately
+# from the later 31-frame ENTRANCE.C:F0438 transition used by other editions.
+python3 - "$missing_swsh_output" <<'CHECK_SELECTOR_CADENCE'
+import re
+import sys
+
+frames = []
+for line in sys.argv[1].splitlines():
+    match = re.search(
+        r"phase=selector-door frame=(\d+)/(\d+) elapsed-ms=(\d+) "
+        r"interval-ms=(\d+) present-ms=(\d+) vsync=(\d+) source-step-px=4$",
+        line)
+    if match:
+        frames.append(tuple(map(int, match.groups())))
+
+if len(frames) != 32 or [row[0] for row in frames] != list(range(1, 33)):
+    raise SystemExit(
+        f"FAIL: authentic PC34 selector did not present all 32 source door steps: {frames}")
+if any(row[1] != 32 or row[5] != 1 for row in frames):
+    raise SystemExit(
+        f"FAIL: PC34 selector door frame count or VSync receipt changed: {frames}")
+intervals = [row[3] for row in frames[1:]]
+if any(interval < 14 for interval in intervals):
+    raise SystemExit(
+        f"FAIL: PC34 selector door advanced faster than its 70 Hz VGA retrace: {intervals}")
+elapsed = frames[-1][2]
+if elapsed < 430:
+    raise SystemExit(
+        f"FAIL: PC34 selector door completed before its 31 source retrace intervals: {elapsed} ms")
+print(
+    f"PASS: authentic PC34 selector presented 32 door frames at "
+    f"{min(intervals)}-{max(intervals)} ms intervals ({elapsed} ms total)")
+CHECK_SELECTOR_CADENCE
 echo "PASS: DM1 skips absent optional SWSH, runs I34E title and selector, then reaches PC 3.4 runtime"
 repeat_title_output="$(FIRESTAFF_AUTOTEST=1 \
    FIRESTAFF_AUTOTEST_DM1_TITLE_KEY_AFTER_FRAME=1 \

@@ -47,11 +47,17 @@ admitted to Resume until the remaining `DM2_GAME_LOAD` record and possession
 stream has a live source owner.
 
 M12 Quick Resume and the title-screen numbered-slot Resume use the DOS
-`SKSave` importer only when the selected DM2 architecture is PC. Amiga and FM
-Towns use distinct native save owners; their Resume paths remain closed until
-those complete importers are available. Macintosh uses its separate native
-Open Game chooser. An AUTO selection follows the host's actual matched-platform
-priority before the launcher Resume gate is evaluated.
+`SKSave` importer only when the selected DM2 architecture is PC. Amiga
+`SKUL.FTL` and FM Towns `SKULL.EXP` contain the same `SKSAVE*.DAT`/`.BAK`
+filename templates as DOS `SKULL.EXE`. The Amiga installation script also
+creates a `save` directory, whose retail archive contains only a four-byte
+`NOOP.DAT` placeholder. This establishes shared slot naming, but not a shared
+serialized format or a source-equivalent load transaction. No authentic Amiga
+or FM Towns save payload is present in `.firestaff/data/dm2`, and the native
+load callers remain unbound; foreign DOS saves therefore stay rejected.
+Macintosh uses its separate native Open Game chooser. An AUTO selection
+follows the host's actual matched-platform priority before the launcher Resume
+gate is evaluated.
 
 No Mac save file is currently present in `.firestaff/data/dm2`, so this is
 format support and preservation evidence, not a claim that Mac Resume is

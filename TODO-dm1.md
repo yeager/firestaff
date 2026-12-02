@@ -234,6 +234,16 @@ the newly triggered C01 pair and its full stereo volume; no game-data fixture
 or gameplay behavior was changed. This covers monster attacks on IIGS, not
 champion combat actions, HUD pixels, native audio output, or every encounter.
 
+2026-12-02 IIGS test stability follow-up: repeated authentic-media runs exposed
+two test-order assumptions rather than a runtime regression. The corridor BFS
+now waits up to 128 source ticks for F0843's champion-specific movement
+cooldown, and the repeated-monster-attack probe runs before the player's attack
+can mutate the group or RNG. The floor-item ownership roundtrip also runs
+before the live encounter, so a time-seeded monster cannot kill its active
+champion during that independent object test. The complete IIGS 2.0/2.1 test
+passed five consecutive runs against the original disk archive. No runtime
+combat or object behavior changed; native hardware parity remains separate.
+
 2026-11-01 ReDMCSB `DUNGEON.C:F0173` same-map behavior: both Firestaff
 adapters preserve the source early return when the selected map is already
 current. The metadata-aware adapter still lets F0174 refresh its separate
@@ -814,6 +824,16 @@ that entrance from I34E's separate 32-step selector door. Added
 M11 backward-movement input from the authentic HoC corridor at (4,15) onto
 the original stairs at (3,15); the PC34 archive confirms those tile types,
 and GitHub Actions compiled and linked the test on Linux, macOS and Windows.
+2026-12-02 PC34 door timing follow-up: the local `--debug` run against the
+original DOS 3.4 ZIP recorded all 32 I34E `SELECTOR.C:F8360` frames at
+16-17 ms intervals (531 ms from the animation epoch to the final frame).
+ReDMCSB `SELECTOR.C:F8353` waits for one VGA retrace after each four-pixel
+step; Firestaff models this with a rational 70 Hz deadline. The complete
+`dm1_v1_pc34_native_cli_boot` real-media test now asserts all 32 ordered frames
+and rejects intervals below the source retrace. The local run used SDL's
+dummy video driver and cannot establish the reported MacBook Pro M5's physical
+presentation timing or compare perceived speed with the original executable;
+keep that native timing report open until a paired capture exists.
 On 2026-10-26 the test target was built and run locally against the installed
 original `Dungeon-Master_DOS_EN.zip`; its ordinary M11 backward input entered
 the authentic stairs and next level, and the original torch remained equipped

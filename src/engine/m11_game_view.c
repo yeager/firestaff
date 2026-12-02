@@ -1843,10 +1843,10 @@ static int m11_dm2_resume_from_save_path(M11_GameViewState *state,
     if (!state || !launch || !save_path || !save_path[0]) {
         return 0;
     }
-    /* Original DOS/Amiga/FM Towns/Mac SKSave files must enter through the
-     * source GAME_LOAD owner.  This path restores the save-owned map/record
-     * graph, binds the current DUNGEON.DAT layout and performs the source
-     * RESET_CAII -> FILL_ORPHAN_CAII order before publication. */
+    /* A supported original SKSave must enter through the source GAME_LOAD
+     * owner. This path restores the save-owned map/record graph, binds the
+     * current DUNGEON.DAT layout and performs the source RESET_CAII ->
+     * FILL_ORPHAN_CAII order before publication. */
     if (dm2_v1_boot_prepare_sksave_resume_path(launch, save_path)) {
         if (!dm2_v1_boot_commit_sksave_resume_session(launch->profile)) {
             return 0;
@@ -3181,6 +3181,40 @@ int M11_GameView_GetDm2StartupMenuNewGameHitRect(
     *outY = layout.new_game.y;
     *outW = layout.new_game.w;
     *outH = layout.new_game.h;
+    return 1;
+}
+
+int M11_GameView_GetDm2StartupMenuQuitHitRect(
+    const M11_GameViewState* state,
+    int* outX, int* outY, int* outW, int* outH)
+{
+    const DM2_V1_BootProfile* profile;
+    DM2_V1_StartupMenuAuxPointerLayout layout;
+    if (outX) *outX = 0;
+    if (outY) *outY = 0;
+    if (outW) *outW = 0;
+    if (outH) *outH = 0;
+    if (!state || !outX || !outY || !outW || !outH ||
+        state->sourceKind != M11_GAME_SOURCE_DM2_BOOT ||
+        !state->dm2FmtownsTitleFinished ||
+        !state->dm2State.startup_menu_active ||
+        !(profile = (const DM2_V1_BootProfile*)state->dm2BootProfile) ||
+        (!(m11_dm2_is_fmtowns_profile(profile) &&
+           m11_dm2_fmtowns_skull_menu_ready(state)) &&
+         !(m11_dm2_is_amiga_profile(profile) &&
+           m11_dm2_amiga_startup_menu_ready(state)))) {
+        return 0;
+    }
+    memset(&layout, 0, sizeof(layout));
+    if (!dm2_v1_boot_startup_menu_aux_pointer_layout(
+            (DM2_V1_BootProfile*)profile, &layout) || !layout.valid ||
+        layout.quit_game.w <= 0 || layout.quit_game.h <= 0) {
+        return 0;
+    }
+    *outX = layout.quit_game.x;
+    *outY = layout.quit_game.y;
+    *outW = layout.quit_game.w;
+    *outH = layout.quit_game.h;
     return 1;
 }
 
@@ -42645,9 +42679,10 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
         /* SKProject SKWINSPX/src/v5/sksvgame.cpp::DM2_GAME_LOAD (1429-1465)
-         * opens numbered SKSAVE<n>.DAT files. This parser is the DOS owner;
-         * FM Towns and Amiga retain distinct native save owners, so do not
-         * feed them a DOS save just because the slot corpus is populated. */
+         * opens numbered SKSAVE<n>.DAT files. This parser is the DOS owner.
+         * Amiga and FM Towns binaries share the slot-name strings, but their
+         * serialized format and native load callers are still unproven; do
+         * not feed them a DOS save merely because a slot corpus is populated. */
         if (!m11_dm2_profile_uses_pc_sksave(profile)) {
             return M11_GAME_INPUT_IGNORED;
         }

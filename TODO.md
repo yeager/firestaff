@@ -1,5 +1,84 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-02 launcher/CLI retest on `914e879d`: the authentic-media priority
+M12 picker script passed for DM1, CSB and DM2, including the default
+`.firestaff/data` routes and the supported edition choices exercised by that
+script. Six direct CLI probes selected the expected DM1 PC/FM Towns, CSB FM
+Towns/Amiga and DM2 PC/Amiga editions; five more selected DM1 Amiga/Atari ST,
+CSB Atari ST and DM2 FM Towns/Macintosh. Seven focused CTests passed for DM1
+PC/FM Towns/Atari ST, CSB Atari ST, DM2 PC/Amiga and unsupported
+game/platform rejection before renderer startup. All runtime checks used SDL
+dummy video/audio and authentic local originals. This evidence covers only
+these bounded startup/selection routes, not every release or gameplay parity.
+
+2026-12-02 authentic no-game menu retest on `cffa59d8`: the isolated
+`m12_main_menu_dm1_only_real_media`, `m12_main_menu_csb_only_real_media`,
+and `m12_main_menu_dm2_only_real_media` scripts each discovered only that
+game under the documented `.firestaff/data/<game>` layout, selected the
+original FM Towns edition, and reached the first runtime. Their Back/reselect
+flows also returned to the game list and reached exactly one authentic
+handoff. The tests verify each original archive hash before and after the
+run. SDL dummy video/audio verifies these scripted menu routes and source
+ownership, not native display, physical input or full platform parity.
+`m12_data_dir_cancel` and `dm2_unsupported_platform_cli` also passed; the
+latter rejects unsupported game/platform pairs before scanning on direct and
+menu routes. This is launcher/CLI evidence only, not a claim that the many
+remaining DM1, CSB and DM2 gameplay gaps are closed.
+
+2026-12-02 direct CLI default-platform recheck: with `FIRESTAFF_FAIL_IF_NO_LAUNCH=1`,
+each of `--game dm1`, `--game csb`, and `--game dm2` reached an authentic boot
+probe using only its own `~/.firestaff/data/<game>` root and no `--platform`.
+DM1 and CSB selected FM Towns English; DM2 selected FM Towns Japanese. These
+headless probes verify platform resolution and boot handoff, not full gameplay
+or native display/input behavior.
+
+2026-12-02 persisted-root startup handoff recheck: the authentic-media
+`m12_persisted_root_original_handoff` CTest passed in 33.78 seconds. It
+reopened the configured collection root and verified that selected DM1, CSB,
+and DM2 editions reach their source-owned M11 adapters; it also advanced the
+DM2 FM Towns title to its source New Game menu. This confirms those tested
+launcher handoffs only, not native input/display parity or complete gameplay.
+
+2026-12-02 current-main priority-game picker retest at `cae5a315`: the
+authentic-media `m12_main_menu_priority_games_selection_real_media` CTest
+passed in 295.85 seconds. Its DM1/CSB/DM2-only selector route exercised the
+no-game M12 picker, isolated original-media selection and supported platform
+choices; the test's source-hash receipts confirmed that original game archives
+remained unchanged. This headless test establishes only its scripted menu and
+handoff routes, not native input/display or complete platform parity.
+
+2026-12-02 current-main startup/return recheck at `6e0e60f7`: the authentic
+`return_to_menu_rescans_dm1_csb_dm2_real_media` CTest passed in 1,570.25 s
+across the installed DM1, CSB and DM2 media routes. The separate
+`return_to_menu_rescans_media_mutations_real_media` test passed in 106.39 s,
+checking that return-to-menu scanning reflects authentic CSB media removed or
+added while DM1 is running. `return_to_menu_dm2_amiga_native_quit_real_media`
+passed in 103.24 s, including the original Amiga exit animation and launcher
+return. The DM1/CSB/DM2 picker selection, pointer selection, selection while
+scanning, unsupported-platform rejection, Swedish scan/debug localization,
+and scan-progress capture tests also passed on this binary. These SDL dummy
+tests establish only their scripted routes; they do not prove native display,
+physical input or complete platform parity. No source or original game-data
+files were changed.
+
+2026-12-02 isolated and mixed-platform launcher follow-up on the same source
+baseline: the single-game no-CLI menu tests passed for DM1 (120.87 s), CSB
+(121.67 s) and DM2 (361.00 s), each with only that game's authentic media in
+the documented user-data tree. Mixed-library default selection passed for
+DM2 FM Towns with Macintosh media also present (361.82 s), and for CSB FM
+Towns with Amiga (121.73 s) and Atari ST (121.06 s) media also present.
+`asset_scan_access_denied` (3.32 s), `menu_hit_launch_direct_click_m12`
+(0.06 s), `m12_data_dir_cancel` (10.40 s), and
+`missing_selected_data_root` (15.23 s) passed. These checks cover no-game
+discovery, platform defaults, menu back/reselection, permission recovery,
+direct-click launch, picker cancellation and offline selected-folder
+persistence. Runtime tests use SDL dummy and establish only their scripted
+routes, not native display, physical input or complete game parity.
+The authentic DM1 Atari ST 1.0b no-game menu route (9.23 s), DM1 Amiga 2.0
+no-game menu route through title and Entrance (15.22 s), and shared DM1/CSB
+collection selection route (62.51 s) also passed. Their original archives
+were preserved by the test checks.
+
 2026-12-01 current-main authentic startup rerun: the local
 `firestaff_cli_startup_diagnostics_real_media` CTest passed against the
 installed original-media collection for the five game IDs. The separate
@@ -1592,3 +1671,24 @@ recorded in `DONE-<game>.md`. Historical mixed logs are retained in
 
 Current authoritative status: `docs/PROJECT_STATUS.md`,
 `docs/PLATFORM_STATUS.md`, and `docs/MISSING_FUNCTIONS_BY_GAME.md`.
+
+2026-12-02 stable edition-selection persistence: launcher configuration now
+stores each selected edition's stable catalogue ID alongside the legacy numeric
+index. When an explicit platform is selected, startup and completed scans
+resolve that ID before normalizing the selection; AUTO remains governed by
+the existing platform policy. TOML and settings JSON round trips preserve the
+IDs. `m12_config_audio_device_roundtrip`, the JSON export/import probe (61/61
+invariants), and the authentic-media `m12_persisted_root_original_handoff`
+passed. The latter deliberately wrote conflicting same-platform indices for
+DM1 PC, CSB FM Towns and DM2 PC, reopened the persisted collection, and
+confirmed each stable ID restored the intended edition. This covers the
+exercised launcher configuration path only; it does not establish full
+platform or gameplay parity.
+
+2026-12-02 deferred-scan edition persistence: extended the authentic-media
+`m12_persisted_root_original_handoff` regression to exercise both synchronous
+and loading-screen deferred startup scans. For DM1 PC, CSB FM Towns and DM2 PC,
+the test seeds a stale catalogue ordinal with the intended stable edition ID,
+then verifies that each startup path restores the authentic selected edition.
+The focused CTest passed in 44.27 seconds; this covers those three launcher
+configurations and scan paths, not all platform/gameplay parity.

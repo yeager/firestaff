@@ -3244,6 +3244,11 @@ uint32_t M11_GameView_GetDm2InventoryObject(const M11_GameViewState* state,
 int M11_GameView_GetDm2StartupMenuNewGameHitRect(
     const M11_GameViewState* state,
     int* outX, int* outY, int* outW, int* outH);
+/* Return the authentic DM2 startup-menu Quit hit rectangle for deterministic
+ * input tests. The rectangle comes from the mounted source RAW4 event table. */
+int M11_GameView_GetDm2StartupMenuQuitHitRect(
+    const M11_GameViewState* state,
+    int* outX, int* outY, int* outW, int* outH);
 /* True once the source GAME_LOAD New Game world is prepared for the
  * authenticated mirror-selection input. Intended for deterministic
  * automation; ordinary input remains driven by the game. */
