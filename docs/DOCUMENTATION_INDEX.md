@@ -2,10 +2,10 @@
 
 This is the documentation map for the Firestaff project. It covers
 all five supported games, the shared launcher and engine layers, data setup,
-CI, source-lock evidence and release packaging. For Theron, the latest JP
-exchange-operand result, the still-rejected full cold capture, state-only
-first-person map-reader traces, and the next capture route are linked from the
-[capture-readiness summary](theron/THERON_CAPTURE_READINESS.md) and
+CI, source-lock evidence and release packaging. For Theron, the latest
+state-only pointer-input trace, JP exchange-operand result, still-rejected full
+cold capture, first-person map-reader traces, and the next capture route are
+linked from the [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md) and
 [reverse-engineering wiki](wiki/Therons-Quest-Reverse-Engineering.md).
 
 ## Current project boundary

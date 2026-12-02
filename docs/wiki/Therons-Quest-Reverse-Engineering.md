@@ -11,12 +11,13 @@ revalidated the reported 7/7/6 `$5999/$599D/$C208` candidates. These repeated
 source copies do not identify the loaded occurrence or prove gameplay. See
 the [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
 
-**Latest state-only pointer/input follow-up (2026-12-02):** mouse and Button I
+**Earlier state-only pointer/input follow-up (2026-12-02):** mouse and Button I
 replays used an emulator-generated save. Their pointer sidecars hit the
 20,000-event cap, the retained `$D1BE/$D1DD` reads did not vary with scripted
 input, and no `$D515->$D530->$D588` path was observed. `$D1E0` branches to the
-next untraced window at `$D220`. No pointer-coordinate, click, gameplay, or
-native-parity semantics are established. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
+next pointer window to instrument at `$D220`. No pointer-coordinate, click,
+gameplay, or native-parity semantics are established. See the [capture
+report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
 
 **Pointer trace tooling update (2026-12-02):** optional Mednafen tracing now
 covers `$D220-$D25F` and allows at most 100,000 pointer rows. Its opt-in
@@ -30,7 +31,13 @@ watched pointer-RAM writes. See the [sampled capture report](../source-lock/ther
 and [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
-**Latest `$D220` state-only pointer recapture (2026-12-02):** three bounded
+The sampled replay supersedes the earlier same-day D220 attempts that ended
+during neutral input before any mouse delta or button sample. It still uses a
+generated save state and has no cold CD/RAM handoff; the changed input sequence
+did not change the four watched RAM writes. No pointer-coordinate, click, or
+gameplay behavior is established.
+
+**Initial `$D220` state-only pointer recapture (2026-12-02):** three bounded
 loops retained 1,342, 1,769, and 1,342 register rows at `$D220` without a
 sidecar truncation marker. They ended during neutral input, before the scripted
 mouse deltas or button sample, and recorded no watched pointer-RAM writes.

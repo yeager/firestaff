@@ -8,18 +8,18 @@ static candidates at `$5999`, `$599D`, and `$C208`. This validates payload
 locations, not the loaded code copy, cold loader, map/pose semantics, gameplay,
 rendering, or native parity. See the [verifier report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
 
-**Latest state-only mouse/Button I follow-up (2026-12-02):** three mouse
+**Earlier state-only mouse/Button I follow-up (2026-12-02):** three mouse
 replays and one Button I replay recorded scripted device input and repeated
 guest reads, but the watched pointer sidecars reached their 20,000-event cap.
 The `$D1BE/$D1DD` read streams were identical across the different scripts;
 none of the Button I rows reached `$D515`, `$D530`, or `$D588`. The `$D1E0`
-branch targets uninstrumented `$D220`, which is the next bounded trace window.
+branch targets `$D220`, which motivated the bounded trace expansion below.
 These emulator-generated-state captures do not identify pointer coordinates,
 click targets, or actions, and do not establish cold-load provenance,
 gameplay, rendering, or native parity. See the [pointer/input follow-up
 report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
 
-**Latest `$D220` pointer recapture (2026-12-02):** three one-second
+**Initial `$D220` pointer recapture (2026-12-02):** three one-second
 state-only PCE Fast loops retained 1,342, 1,769, and 1,342 register rows at
 `$D220`, without a pointer-sidecar truncation marker. The runs stopped during
 neutral input before any nonzero mouse delta or button sample; all reported

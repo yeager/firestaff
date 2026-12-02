@@ -7,13 +7,21 @@ authentic JP Track 02 revalidated the reported 7/7/6 candidates. This does not
 identify the loaded source occurrence or prove cold loading, gameplay, or
 native parity. See the [projection report](source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
 
-**Latest state-only pointer/input follow-up (2026-12-02):** three mouse
+**Earlier state-only pointer/input follow-up (2026-12-02):** three mouse
 replays and a Button I replay used an emulator-generated save. The watched
 sidecars hit their 20,000-event cap, the retained `$D1BE/$D1DD` reads did not
 vary with scripted input, and no `$D515->$D530->$D588` path was observed.
 `$D1E0` branches to untraced `$D220`. This does not establish pointer or click
 semantics, cold loading, gameplay, or native parity. See the [capture
 report](source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
+
+**Later sampled pointer replay (2026-12-02):** a 45-second state-only run
+completed all 41 scripted mouse-device updates and retained 2,472 sampled
+`$D220` rows without truncation. Four watched pointer-RAM writes were unchanged
+from earlier replays. The generated state has no cold CD-to-RAM provenance and
+`transition=missing`; the run establishes neither pointer/click semantics nor
+gameplay or native parity. See the [capture
+report](source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-capture-20261202.md).
 
 **Latest authentic JP System Card operand capture (v2, 2026-12-02):** the corrected observer and source/branch verifier passed three loops over 1,237 `$E1C2` comparisons and 74 `$E1E8` pointer reads. The raw BIN-to-ISO projection was authenticated. The full package was rejected after only 8 of 11 inputs were emitted, without `$E11D`, a CD IRQ, game dispatch, or loader TII. This is scoped operand evidence, not game handoff or gameplay. See the [v2 report](source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 

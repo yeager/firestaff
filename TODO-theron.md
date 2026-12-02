@@ -43,19 +43,13 @@ now covers `$D220-$D25F` and raises its pointer-sidecar cap to 100,000. Three
 one-second state-only loops retained 1,342, 1,769, and 1,342 `$D220` register
 rows without a sidecar truncation marker. Each loop ended during neutral input;
 none applied a nonzero delta or button sample, and all three receipts lack cold
-source provenance and report zero watched pointer-RAM writes. Next, complete
-the controlled movement and button sequence, source-map the `$D1BE/$D1DD`
-routines, and capture a reproducible
-path through `$D515->$D530->$D588`. Require cold source provenance and
-instruction-context joins before assigning pointer or action semantics. The
-current state-only results establish no world-space mouse behavior or native
-parity. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md)
-and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
-
-The focused state-only result is recorded in
-[`$D220` capture report](docs/source-lock/theron-disassembly/theron-jp-state-only-d220-pointer-capture-20261202.md).
-The expanded instrumenter rebuild is complete; the remaining work is cold
-source provenance and controlled movement evidence.
+source provenance and report zero watched pointer-RAM writes. A later sampled
+replay completed the controlled device sequence; see the current top-level
+TODO entry and the [sampled capture report](docs/source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-capture-20261202.md).
+The remaining work is to bind the executing code through a cold loader and join
+input-dependent RAM changes to their consumer before assigning pointer or
+action semantics. State-only captures establish no world-space mouse behavior
+or native parity. See the [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 ## 2026-12-02 — capture the cold game-owned map and video path after r21
 
