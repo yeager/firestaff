@@ -1,5 +1,10 @@
 # Firestaff Wiki
 
+**Theron item-use boundary (2026-12-02):** normal in-dungeon `USE_ITEM`
+dispatch reaches the Theron facing-cell door attempt; original T900 item
+effects and retail door actuation remain unbound. See the [source-locked
+routing report](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
+
 > **Status reviewed 2026-12-02.** Firestaff has five active game targets.
 > Each game's verified routes and open parity boundaries are listed in the
 > [current platform status](../PLATFORM_STATUS.md). Theron's Quest runs in

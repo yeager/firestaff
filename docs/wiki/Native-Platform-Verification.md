@@ -1,5 +1,10 @@
 # Native platform and startup verification
 
+**Theron item-use boundary (2026-12-02):** native Theron input routes
+`USE_ITEM` to the facing-cell door attempt. No T900 held-item effect or retail
+door actuation is established, and normal Theron input bypasses the shared M11
+DM1 item-use function. See the [routing report](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
+
 **Last full review: 2026-09-18; Theron row refreshed 2026-12-02.** This page records what the native Firestaff runtime
 has actually admitted from authentic player-supplied media. It is deliberately
 not a compatibility wish-list: a parser, a disassembly reference, or an

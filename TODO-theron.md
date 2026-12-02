@@ -1,5 +1,19 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — keep Theron item use within its verified source boundary
+
+The native in-dungeon Theron dispatcher sends `USE_ITEM` through the Theron
+boot runtime to `THERON_CMD_USE` on the facing cell. Current mechanics only
+attempt a door action, whose retail actuator remains source-gated. The
+standard Theron path does not enter the shared M11 item-use routine, although
+a direct call to that routine with a Theron state could still apply DM1 potion
+or generic food/water behavior. No authentic Theron item-use effect is ready
+to port: the JP wooden-shield regression proves pickup/select/drop only. Keep
+item effects fail-closed until an authentic T900 consumer and resulting state
+are captured and bound. See the [routing boundary report](docs/source-lock/theron-native-use-item-routing-boundary-20261202.md),
+[JP item transaction](docs/source-lock/theron-native-jp-sdl-item-transaction-20261202.md),
+and [T900 proof boundary](docs/source-lock/theron_t900_proof_2026-08-08.md).
+
 ## 2026-12-02 — join cold first-person input polls to gameplay consumers
 
 The longer-hold recapture closed the earlier input-trace-cap blocker: three

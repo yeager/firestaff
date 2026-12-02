@@ -207,6 +207,11 @@ original-emulator capture. The original graphics-bank binding, palette and
 dungeon tile mapping are not yet connected to a validated renderer. These
 runs confirm native startup, input
 and tick-loop progress, not a visually playable game or complete parity.
+In-dungeon `USE_ITEM` routes to the Theron facing-cell door attempt; the
+original T900 item consumer and retail door actuator remain unbound. Normal
+Theron input bypasses the shared M11 DM1 item-use routine, and authentic JP
+item coverage proves pickup/select/drop only. See the [item-use routing
+boundary](docs/source-lock/theron-native-use-item-routing-boundary-20261202.md).
 Source-only verification of all seven dungeon records establishes data
 admission, not campaign parity. Native movement, transitions, combat, audio,
 presentation and save parity remain open.

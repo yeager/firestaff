@@ -5,6 +5,12 @@ operational status matrix. It separates media recognition, verified runtime
 slices and end-to-end playability. A row marked as supported does not mean
 that every menu, save format or visual parity gate is complete.
 
+**Theron item-use status (2026-12-02):** in-dungeon `USE_ITEM` reaches the
+Theron facing-cell door attempt. The original T900 held-item consumer and
+retail door actuator remain unbound; normal Theron dispatch bypasses the shared
+M11 DM1 item-use routine. Authentic JP input coverage proves pickup,
+selection, and drop only. See the [routing boundary report](source-lock/theron-native-use-item-routing-boundary-20261202.md).
+
 For Theron implementation and capture details, use the concise
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md); the dated
 startup runs below are history and should not be read as complete parity.

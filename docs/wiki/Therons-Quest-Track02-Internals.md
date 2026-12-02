@@ -1,5 +1,14 @@
 # Theron's Quest Track 02 Internals
 
+## Native item-use routing
+
+In-dungeon `USE_ITEM` is intercepted by the Theron branch in M11 and mapped by
+the boot runtime to `THERON_CMD_USE` on the facing cell. The current mechanic
+attempts a door action only; the original T900 item consumer and retail door
+actuator are not bound. The common M11 DM1 potion and generic food/water
+branches are not reached by normal Theron input and are not evidence for
+Theron. See the [source-locked routing boundary](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
+
 > **Cold first-person input poll update (2026-12-02):** three authentic JP
 > Rev. 1 cold PCE Fast loops verified all 23 scripted events at following
 > matching controller reads, including four non-System-Card witnesses at the

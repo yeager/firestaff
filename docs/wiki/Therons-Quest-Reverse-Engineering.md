@@ -1,5 +1,12 @@
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
+**Native item-use boundary (2026-12-02):** in-dungeon `USE_ITEM` reaches the
+Theron `THERON_CMD_USE` route on the facing cell. That route currently only
+attempts a door action, whose retail state change is unbound. It does not
+establish a held-item effect or invoke the shared M11 DM1 potion/food/water
+logic. The JP shield evidence covers pickup/select/drop only. See the
+[routing boundary report](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
+
 **Latest cold first-person input receipt (2026-12-02):** three authentic JP
 Rev. 1 cold PCE Fast replay loops passed the 23-event scripted-input poll
 verifier with 100-frame Button I holds. Every event was followed by a matching

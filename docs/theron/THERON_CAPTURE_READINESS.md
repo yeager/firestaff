@@ -715,8 +715,12 @@ Firestaff runs Theron in its native C/SDL runtime and skips the Firestaff Run
 menu and System Card on direct launch. Authentic JP fresh-start and US
 Continue routes reach loaded dungeons. The native input panel has bounded
 keyboard and mouse regressions for movement, champion selection, wait, and
-US pickup/reselect/drop; USE command effects remain unverified. Native JP M11
-rejects the authentic empty BRAM, while positive JP progress restoration remains
+US pickup/reselect/drop; USE command effects remain unverified. The standard
+route dispatches to the Theron facing-cell `THERON_CMD_USE` door attempt, while
+the T900 item consumer and retail door actuator remain unbound. Normal Theron
+input bypasses the shared M11 DM1 item-use function. See the [routing boundary
+report](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
+Native JP M11 rejects the authentic empty BRAM, while positive JP progress restoration remains
 untested. Current claims are bounded routes, not complete gameplay or visual
 parity.
 

@@ -86,8 +86,14 @@ the same component and complete-image hash checks used for the US split pair.
   shield at level-0 coordinate `(4,0)` through the open corridor and checks
   pickup, source-slot selection, and drop against the Japanese raw BIN. Its
   three-loop receipt is bounded to that source object and input route; it does
-  not claim regional inventory semantics beyond the tested transaction. See
-  the [native JP SDL evidence](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md).
+  not claim regional inventory semantics beyond the tested transaction or
+  item-use behavior. Theron `USE_ITEM` currently routes to a facing-cell
+  `THERON_CMD_USE`; only the door attempt is implemented, and its retail
+  actuator remains source-gated. The standard Theron dispatcher bypasses the
+  shared M11 DM1 item-use routine, whose direct-call potion and generic
+  food/water branches are not Theron evidence. See the [native JP SDL
+  evidence](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md)
+  and [item-use routing boundary](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
 - The JP/US map-reader consumer-context source verifier now matches instruction
   windows only within hash-authenticated MODE1/2352 user-data payloads. Its
   source-only regression was repeated against authentic JP Track 02; it does

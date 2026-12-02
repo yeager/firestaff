@@ -16,6 +16,8 @@ input-poll receipt, still-rejected full cold handoff capture, map-reader traces,
 and the next capture route are
 linked from the [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md) and
 [reverse-engineering wiki](wiki/Therons-Quest-Reverse-Engineering.md).
+The current native item-use dispatch and the unverified T900/door effects are
+summarized in the [source-locked routing boundary](source-lock/theron-native-use-item-routing-boundary-20261202.md).
 
 ## Current project boundary
 

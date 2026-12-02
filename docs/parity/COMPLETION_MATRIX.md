@@ -4,6 +4,11 @@ Last reviewed: 2026-12-02 (evidence scores unchanged)
 
 This is a conservative 100-point parity-completion model. A point is counted only when the repo has source, runtime, or CI evidence for that criterion. `completionPercent` is therefore a verified evidence score, not optimism, effort spent, or pass count.
 
+Theron `USE_ITEM` currently routes to a facing-cell door attempt; its original
+T900 item consumer and retail door actuator remain unbound. The shared M11 DM1
+item-use branches are bypassed during normal Theron dispatch. This boundary
+does not change the current evidence score; see the [routing report](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
+
 Public wording should stay honest: these numbers describe verified Firestaff evidence coverage, not a claim that every listed game is fully playable.
 
 Theron's native JP `$AE66` Map 3 raw decoder is now documented and checked

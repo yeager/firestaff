@@ -1,5 +1,15 @@
 # Theron's Quest Technical Reference
 
+> **Native item-use boundary (2026-12-02):** in-dungeon `USE_ITEM` routes
+> through the Theron boot runtime to `THERON_CMD_USE` on the facing cell. The
+> current mechanic only attempts a door action; its retail actuator and the
+> T900 held-item consumer remain unbound. Normal Theron dispatch bypasses the
+> shared M11 DM1 potion/food/water routine, though a direct call with a Theron
+> state could still reach those unsupported branches. The authentic JP
+> wooden-shield route proves pickup/select/drop only. See the [routing
+> boundary report](../source-lock/theron-native-use-item-routing-boundary-20261202.md)
+> and [JP item transaction](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md).
+
 > **Latest cold input poll receipt (2026-12-02):** three authentic JP Rev. 1
 > cold PCE Fast replay loops passed the 23-event verifier using 100-frame
 > Button I holds. All events were followed by matching controller reads,
