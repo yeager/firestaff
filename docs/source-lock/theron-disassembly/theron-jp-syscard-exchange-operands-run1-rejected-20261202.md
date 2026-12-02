@@ -4,8 +4,10 @@
 run exercised the new `$E1C2`/`$E1E8` operand sidecar. The source-joined
 decision and branch-successor checks passed, but the operand verifier rejected
 the first non-zero-scan sample because the observer read the base pointer
-without applying the instruction's Y index and compared against A before the
-load instruction executed. The trace is retained privately on TRV2; no
+at the zero-page pointer and compared that byte with A before the load
+instruction executed. Opcode bytes `B2 EC` mean `LDA ($EC)` on HuC6280, so
+reading the pointer was the correct address; the verifier's assumption that
+the loaded byte had to equal pre-instruction A was invalid. The trace is retained privately on TRV2; no
 transition receipt, handoff, or gameplay claim is made from this run.
 
 ## Capture identity
@@ -30,19 +32,18 @@ return-follow sidecar source-mapped 45 rows. The operand sidecar contained
 `8ad3197057a6123723578527e6ef2f050b9c3061c60994273c9c57d8d47ddc6e`.
 
 The verifier failed at scan sample 1238. The source-checked instruction bytes
-at `$E1E8` are `B2 EC`, `LDA ($EC),Y`; `$E1EA` is `BNE`. At that sample the
+at `$E1E8` are `B2 EC`, `LDA ($EC)`; `$E1EA` is `BNE`. At that sample the
 captured zero-page base was `$2CD6`, Y was `$FF`, and the pre-instruction A was
-`$49`. The first observer version read the byte at the base address and
-incorrectly required it to equal A. That is not the bus address for this
-indexed load, and A is the register value before the load. The observed
-successor cannot be interpreted from that invalid operand row.
+`$49`. The first observer version read the byte at the zero-page pointer, which is
+the instruction's effective address, but incorrectly required that byte to
+equal pre-instruction A. The observed successor cannot be interpreted from
+that invalid comparison.
 
-The observer now records Y and reads the mapped byte at the 16-bit effective
-address `pointer + Y`; the verifier checks that address mapping and uses the
-loaded byte against the actual `$E1EA` successor without treating pre-load A
-as the result. Focused instrumenter and verifier tests pass three consecutive
-loops after this correction. A fresh isolated TRV2 rebuild and authentic
-capture are required before these operand rows can be accepted.
+The later observer added Y to the pointer, but that is also incorrect:
+`B2 EC` is `LDA ($EC)` and reads at the pointer itself. The 74 scan rows from
+the later implementation are not valid operand evidence, even where their
+verifier passed. The observer, verifier and fixtures require correction, then
+a fresh authentic capture and recheck.
 
 Decision trace SHA-256:
 `a3daab5801dcb9a8520f039466bae0d83bdd5c2411bfd5bf56efe29bf01ccc0c`.
