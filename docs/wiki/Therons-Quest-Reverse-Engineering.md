@@ -1,5 +1,14 @@
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
+**Cold first-person source-bind diagnostic (2026-12-02):** a cold run on
+authentic JP Rev. 1 media reached the first-person Akutuba screen. The
+zero-preview state remains rejected by default; a new explicit diagnostic
+option parses it without changing Firestaff save admission. The Akutuba source
+span is present in HuC CD RAM page `$74` at `$0E891D`, but loaded-source
+provenance and active-map/pose/render consumers are unresolved. The input
+trace hit its cap before event frame 3300. See the [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 > Current summary and task order: [Theron capture readiness](../theron/THERON_CAPTURE_READINESS.md)
 > and [Theron TODO](../../TODO-theron.md). Older dated sections below record
 > evidence as it was available and must not be read as current support claims.

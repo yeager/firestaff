@@ -1,5 +1,13 @@
 # Theron's Quest Track 02 Internals
 
+> **Cold JP state source-span update (2026-12-02):** the authentic Akutuba
+> descriptor/map span is present in the new cold first-person Mednafen state
+> at HuC CD RAM physical `$0E891D`, page `$74`, and current MPR slot 3 maps that
+> page. The state has a zero-sized preview and is rejected by the normal
+> inspector; diagnostic parsing does not confer save admission. The capture
+> lacks a verified input-consumption receipt and source-to-runtime writer join.
+> See the [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md).
+
 > **Current source-map note (2026-11-01):** The authenticated JP Akutuba
 > descriptor and four tile arrays are located in raw Track 02 sector 308
 > (relative LBA 84, disc LBA 3674). The identity-checked

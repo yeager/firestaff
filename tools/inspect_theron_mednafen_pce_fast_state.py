@@ -123,8 +123,15 @@ def _parse_section_variables(
     return variables
 
 
-def parse_state_payload(payload: bytes) -> PCEFastState:
-    """Parse the named-section save format used by Mednafen 1.32.1."""
+def parse_state_payload(
+    payload: bytes, *, allow_empty_preview_diagnostic: bool = False
+) -> PCEFastState:
+    """Parse the named-section state format used by Mednafen 1.32.1.
+
+    Empty previews remain rejected by default. The opt-in diagnostic mode lets
+    source-analysis tools inspect CPU/RAM sections in a complete emulator state
+    that lacks a preview, without treating that state as Firestaff-acceptable.
+    """
     if len(payload) < 32 or payload[:8] != b"MDFNSVST":
         raise StateFormatError("missing MDFNSVST header")
     version = _u32(payload, 16)
@@ -139,7 +146,10 @@ def parse_state_payload(payload: bytes) -> PCEFastState:
             "this reader is source-locked to 1.32.1"
         )
     preview_pixels = width * height
-    if not width or not height or preview_pixels > MAX_PREVIEW_PIXELS:
+    empty_preview = width == 0 and height == 0
+    if ((not width or not height) and
+            not (allow_empty_preview_diagnostic and empty_preview)) or \
+            preview_pixels > MAX_PREVIEW_PIXELS:
         raise StateFormatError("preview dimensions are empty or exceed the limit")
     section_cursor = 32 + preview_pixels * 3
     if total_length != len(payload) or section_cursor > total_length:
@@ -184,9 +194,13 @@ def parse_state_payload(payload: bytes) -> PCEFastState:
     )
 
 
-def read_state(path: Path) -> tuple[bytes, PCEFastState]:
+def read_state(
+    path: Path, *, allow_empty_preview_diagnostic: bool = False
+) -> tuple[bytes, PCEFastState]:
     compressed, payload = _decompress_state(path)
-    return compressed, parse_state_payload(payload)
+    return compressed, parse_state_payload(
+        payload, allow_empty_preview_diagnostic=allow_empty_preview_diagnostic
+    )
 
 
 def _require_variable(
@@ -365,6 +379,11 @@ def print_report(compressed: bytes, state: PCEFastState, report: dict[str, objec
         f"{report['preview_width']}x{report['preview_height']} "
         f"rgb_sha256={report['preview_sha256']}"
     )
+    if state.preview_width == 0 and state.preview_height == 0:
+        print(
+            "state_admission=diagnostic_only_empty_preview_rejected; "
+            "not_a_Firestaff_acceptable_save"
+        )
     print(
         "source=authentic JP Rev. 1 Track 02 "
         f"user=[0x{report['source_user_start']:x},0x{report['source_user_end']:x}) "
@@ -414,9 +433,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("state", type=Path, help="authentic Mednafen .mc0 save state")
     parser.add_argument("track02", type=Path, help="authentic Japanese Rev. 1 TQJP02.bin")
+    parser.add_argument(
+        "--diagnostic-empty-preview",
+        action="store_true",
+        help=("inspect source/state sections in a zero-preview capture; "
+              "this does not admit the state as a Firestaff save"),
+    )
     args = parser.parse_args(argv)
     try:
-        compressed, state = read_state(args.state)
+        compressed, state = read_state(
+            args.state,
+            allow_empty_preview_diagnostic=args.diagnostic_empty_preview,
+        )
         raw_track02 = args.track02.read_bytes()
         report = inspect_authentic_state(state, raw_track02)
     except (OSError, StateFormatError, gzip.BadGzipFile) as exc:

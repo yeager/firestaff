@@ -1,5 +1,19 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — join the cold first-person state to loader and gameplay consumers
+
+A cold authentic JP Rev. 1 PCE Fast run reached the Akutuba first-person HUD
+and saved a 230,518-byte state, but its zero-sized preview remains rejected
+by Firestaff's normal state inspector. The opt-in diagnostic parser identifies
+the Akutuba descriptor/map span in HuC CD RAM page `$74` at `$0E891D` and its
+saved MPR slot 3 mapping. The capture input trace hit its read cap before
+event frame 3300, so the input-consumption verifier rejected the package.
+Next, raise the producer-side trace limit and repeat the cold route, then join
+the authenticated CD-to-RAM writer, active-map selection, pose/tile consumer,
+and video frame. Do not treat the diagnostic-only state as an accepted save
+or infer runtime semantics from MPR mapping. See the [source-bind report](docs/source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-02 — source-map the `$D220` pointer path under controlled movement
 
 The optional Mednafen pointer instrumenter now includes the observed branch

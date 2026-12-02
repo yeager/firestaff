@@ -1,5 +1,21 @@
 # Theron Capture Readiness
 
+**Cold JP first-person checkpoint and empty-preview diagnostic (2026-12-02):**
+a fresh PCE Fast run on authentic JP Rev. 1 media reached the first-person
+Akutuba dungeon screen and produced a 230,518-byte emulator state. The HUD is
+visible in the same-run screenshot, but the state preview dimensions are
+`0x0`; Firestaff's normal inspector continues to reject it. The explicit
+`--diagnostic-empty-preview` option parses named state sections for source
+analysis only and prints an admission-rejected marker. It located the
+Akutuba descriptor/map span in HuC CD RAM page `$74` at physical `$0E891D`,
+which appears in saved MPR slot 3; no contiguous BaseRAM map copy was found.
+The input trace hit its read cap before event frame 3300, so its independent
+consumer verifier rejected the scripted-input package. This establishes
+neither an accepted save nor cold loader provenance, active-map selection,
+movement, rendering ownership, gameplay input, or native parity. See the
+[source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
+and [inspector](../../tools/inspect_theron_mednafen_pce_fast_state.py).
+
 **Map-reader source-verifier hardening (2026-12-02):** JP and US Track 02
 windows are now matched only inside hash-authenticated MODE1/2352 user-data
 payloads, and a 64-byte window may not cross a payload boundary. Three TRV2

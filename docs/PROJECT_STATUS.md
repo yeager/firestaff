@@ -1,5 +1,16 @@
 # Firestaff project status
 
+**Cold JP first-person checkpoint (2026-12-02):** authentic JP Rev. 1 PCE Fast
+media reached the first-person Akutuba HUD and produced a 230,518-byte state
+with an empty preview. The default Firestaff inspector rejects it; the new
+opt-in diagnostic parses its named sections for source analysis only. The
+Akutuba descriptor/map span is present at HuC CD RAM `$0E891D` on page `$74`,
+mapped by saved MPR slot 3. The input trace hit its cap before event frame
+3300, and the independent verifier rejected the scripted-input package.
+Loader provenance, active-map/pose/render joins, gameplay input, and native
+parity remain unproven. See the [source-bind report](source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Map-reader source-verifier update (2026-12-02):** the 64-byte context
 verifier now matches only inside authenticated MODE1 user-data payloads and
 rejects windows crossing sector payload boundaries. Three TRV2 loops using

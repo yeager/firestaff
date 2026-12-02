@@ -1,5 +1,14 @@
 # Theron's Quest Technical Reference
 
+> **Cold JP first-person checkpoint (2026-12-02):** authentic JP Rev. 1 media
+> produced a first-person Akutuba screenshot and a zero-preview Mednafen state.
+> The default Firestaff inspector rejects the state. Its explicit
+> `--diagnostic-empty-preview` mode exposes named sections for source analysis
+> while retaining an admission-rejected label. The source span appears in HuC
+> CD RAM page `$74` at `$0E891D`, mapped by saved MPR slot 3; this does not
+> identify the loader writer or active map. The input trace hit its cap before
+> event frame 3300. See the [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md).
+
 > **Status reviewed 2026-12-02:** Firestaff runs Theron's Quest in its native C/SDL runtime. Native US Continue preserves the original-BRAM-verified vitals, attributes, and skill-experience fields across the Track 02 stage roster rebuild; the authentic stage-2 regression passed three TRV2 loops. Native class-level derivation and positive JP progress restoration remain open. Static US/JP rank-evaluator candidates and an opt-in bounded instruction/MPR trace are documented, but no authentic gameplay capture has reached a rank window.
 >
 > The opt-in cold-capture wrapper exposes the bounded `$E206 → $EC05` return-follow trace; its retained 45-row authentic sidecar joins `$EC05 → $2CCA → $2CD1 → $4000`. Callback run 1's 74 historical `$E1E8` scan rows are invalid: opcode `B2 EC` is `LDA ($EC)`, without Y indexing. Only 1,237 `$E1C2` compare joins retain scoped evidence. The v2 observer/verifier now use the pointer address; CI passed for the corrected implementation at its code-tested revision; an authentic v2 capture now verifies 1,237 compare joins and 74 pointer reads in three loops. The full wrapper rejected that run after only 8 of 11 inputs, and game handoff remains open. See the [v2 capture report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).

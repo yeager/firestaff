@@ -33,6 +33,17 @@ full reference package was rejected without indexed `$40E1`; active-map,
 pose, movement, and renderer semantics remain open. See [capture readiness](theron/THERON_CAPTURE_READINESS.md)
 and the [r20 report](source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
 
+**Cold JP first-person checkpoint (2026-12-02):** a new authentic-media PCE
+Fast run reached the Akutuba first-person HUD and generated a 230,518-byte
+state with a zero-sized preview. The normal Firestaff inspector rejects it;
+the new explicit diagnostic option reads it for source analysis only. The
+Akutuba source span appears at HuC CD RAM `$0E891D` on page `$74`, mapped by
+saved MPR slot 3. Its input trace hit the read cap before event frame 3300,
+and the consumer verifier rejected the package. This adds no accepted save,
+verified handoff, active-map binding, gameplay input, renderer, or parity
+evidence. See the [source-bind report](source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Earlier JP System Card decision baseline (2026-12-01):** schema v3 completed without truncation at 3,893 rows across 16 PCs. The separate v6 bootstrap-follow run reached its 8,192-row cap at BIOS `$FCC2` after `$4046`; 2,081 fetched windows in `$4000-$40E3` match authentic JP Track 02 and MPR2 mapping. The return-follow capture source-mapped `$EC05 → $2CCA → $2CD1 → $4000` and joined that target to a same-run bootstrap receipt. `$E209` and `$E11D` remain unobserved, and the return-follow capture failed the frame-2,880 guest-input gate. The P field cannot resolve lazy N/Z outcomes at `$E1C4/$E1EA`. This is source-matched reference execution, not a verified game handoff or gameplay. See the [decision/return-follow report](source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) and [v6 capture report](source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
 **Previous JP bounded return-follow capture (2026-12-02):** run 4 verified every sector of the authentic MODE1/2048 ISO against the raw Track 02 projection, then source-mapped 45 return-follow rows through `$EC05 → $2CCA → $2CD1 → $4000` and joined the target to the same-run bootstrap trace. The broad decision trace and target-follow trace still hit their 8,192-row caps. The branch sidecar recorded 1,237 `$E1C4 → $E1C6` and 74 `$E1EA → $E1EC` successors, with no `$E11D` successor; the capped decision stream prevented the joined verifier from passing. The input gate rejected frame 2,760. This is not a verified handoff, launch, gameplay, or T900 result. See the [run 4 report](source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md) and [capture readiness](theron/THERON_CAPTURE_READINESS.md).

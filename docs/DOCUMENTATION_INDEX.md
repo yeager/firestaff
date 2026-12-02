@@ -1,5 +1,10 @@
 # Firestaff documentation
 
+**Theron source-analysis update (2026-12-02):** the cold JP first-person
+checkpoint, rejected zero-preview state, diagnostic-only inspector option,
+and remaining source-consumer gaps are recorded in the [source-bind report](source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
+and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md).
+
 This is the documentation map for the Firestaff project. It covers
 all five supported games, the shared launcher and engine layers, data setup,
 CI, source-lock evidence and release packaging. For Theron, the latest
@@ -88,6 +93,7 @@ remain at the top of `docs/`.
 - [Theron JP bounded return-follow run 5 (2026-12-02)](source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md) — historical authentic run exercising the narrow decision scope; 1,311 decisions and source-joined successors pass, while `$E209`/`$E11D` handoff is absent and 3 of 21 input events were not emitted
 - [Theron current capture-tooling status (2026-12-02)](theron/THERON_CAPTURE_READINESS.md) — run 7 validates the narrow decision/successor and return-follow joins; all inputs reached System Card polls, but `$E209`, `$E11D`, and a game-owned poll remain absent. See the [TODO](../TODO-theron.md) and [completed tooling record](../DONE-theron.md#2026-12-02--verify-the-bounded-jp-branch-successor-decision-scope)
 - [Theron JP first-person state-only input traces (2026-12-02)](source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md) — three per-PC-quota loops retain all six reader/store sites without truncation and repeat the candidate address join; active-map/pose/render semantics remain open
+- [Theron JP cold first-person empty-preview source bind (2026-12-02)](source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md) — authentic cold run reached the first-person HUD; diagnostic parsing found the Akutuba source span in mapped CD RAM, while the zero-preview state and capped input trace remain rejected
 - [Theron JP first-person state-only input traces (2026-12-02)](source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#map-reader-callerscratch-observer-follow-up-r20-package-rejected) — r20 passed both scripted input events and produced the scoped map/scratch joins; the wrapper rejected the full package because the indexed `$40E1` dispatch was absent
 - [Theron map-reader consumer-context verifier](../scripts/verify_theron_map_reader_consumer_context.py) — validates bounded `$5999/$599D/$C208` instruction windows, MPR mapping, sequence and truncation; source matches must lie wholly inside hash-authenticated JP/US MODE1 user-data payloads
 - [Theron JP map-reader payload-projection verifier (2026-12-02)](source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md) — three TRV2 loops using authentic JP media revalidate 7/7/6 static source candidates at `$5999/$599D/$C208`; no loaded-source occurrence is selected

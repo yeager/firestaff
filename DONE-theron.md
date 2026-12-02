@@ -1,5 +1,21 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — add diagnostic parsing for zero-preview Mednafen states
+
+- Added opt-in `--diagnostic-empty-preview` parsing to the source-locked
+  Mednafen PCE Fast state inspector. Default inspection and Firestaff save
+  admission continue to reject states with empty preview dimensions; the
+  diagnostic explicitly labels its result as rejected for admission.
+- A cold run on authentic JP Rev. 1 media reached the first-person Akutuba
+  screen and generated a 230,518-byte state. The diagnostic matched the
+  descriptor/map span at HuC CD RAM physical `$0E891D`, page `$74`, mapped in
+  saved MPR slot 3. No BaseRAM copy was found. The input trace hit its cap
+  before frame 3300 and failed the independent input-consumption verifier.
+- Focused parser tests and authentic-state diagnostics passed three loops
+  with identical output. This completes diagnostic tooling only; the state
+  is not an accepted save and does not establish loader provenance, gameplay,
+  or parity. See the [source-bind report](docs/source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md).
+
 ## 2026-12-02 — verify sampled D220 trace with a complete mouse script
 
 - A 45-second PCE Fast state-only replay used authentic JP Rev. 1 media and the
