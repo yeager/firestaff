@@ -146,7 +146,7 @@ and [System Card exchange analysis](docs/source-lock/theron-disassembly/theron-j
 ## 2026-12-02 — correct `$E1E8` operand addressing before recapture
 
 - Source bytes at `$E1E8` are `B2 EC`; HuC6280 decodes this as `LDA ($EC)`, not `LDA ($EC),Y`. The observer and verifier currently use `pointer + Y`, so the 74 scan rows reported in run 2 and callback run 1 are invalid, despite their verifier result.
-- Updated the instrumenter and verifier to read the mapped byte at the pointer, versioned the sidecar as v2, and added a negative fixture for `pointer + Y`. PR CI is pending; verify the test suite, then rebuild the isolated Mednafen PCE Fast target on TRV2 and capture authentic JP media.
+- Updated the instrumenter and verifier to read the mapped byte at the pointer, versioned the sidecar as v2, and added a negative fixture for `pointer + Y`. Three focused test loops passed, the isolated Mednafen PCE Fast target built successfully on TRV2, and the corrected implementation passed CI at its code-tested revision. The remaining task is an authentic JP recapture with the v2 observer/verifier.
 - Re-run source and branch joins for the new v2 capture. Keep the 1,237 historical `$E1C2` comparison joins separate; they do not validate the `$E1E8` scan semantics. Promote scan evidence only after the v2 authentic rows pass.
 
 ## 2026-12-02 — capture operands for the JP System Card response branches

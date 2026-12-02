@@ -2,7 +2,7 @@
 
 ## 2026-12-02 — correct System Card operand evidence and map-reader consumer-context verification
 
-- Opcode bytes `B2 EC` at `$E1E8` decode as HuC6280 `LDA ($EC)`, without Y indexing. The later operand observer/verifier added Y to the pointer; its 74 `$E1E8` rows in run 2 and callback run 1 are therefore invalid evidence even though the verifier reported PASS. The 1,237 `$E1C2` compare joins retain their narrower scope. The observer/verifier now use v2 and the pointer address, with a negative fixture for `pointer + Y`. CI and an authentic recapture remain pending before restoring scan claims.
+- Opcode bytes `B2 EC` at `$E1E8` decode as HuC6280 `LDA ($EC)`, without Y indexing. The later operand observer/verifier added Y to the pointer; its 74 `$E1E8` rows in run 2 and callback run 1 are therefore invalid evidence even though the verifier reported PASS. The 1,237 `$E1C2` compare joins retain their narrower scope. The observer/verifier now use v2 and the pointer address, with a negative fixture for `pointer + Y`. CI passed for the corrected v2 implementation at its code-tested revision. Restore scan claims only after an authentic v2 recapture passes.
 
 ## 2026-12-02 — add bounded map-reader consumer-context verification
 
