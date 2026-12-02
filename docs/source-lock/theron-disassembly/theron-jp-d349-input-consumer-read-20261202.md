@@ -54,7 +54,11 @@ callbacks, and `transition=missing`. `$2912` remains an opaque field. This
 correlation proves neither a causal input effect, movement, coordinates,
 rendering, gameplay parity, nor native Firestaff parity. Continue by binding
 the executed bytes to a unique cold CD-to-RAM load and capturing the
-instruction successor after the later `$D334` read. See the [UP run 2
+instruction successor after the later `$D334` read. The separate
+[D334-follow observer](theron-jp-d334-follow-trace-tool-20261203.md) now
+records that candidate byte window, executed branch, and successor under its
+own bounded instruction budget; a matched cold capture and exact RAM-read join
+remain outstanding. See the [UP run 2
 report](theron-jp-d349-up-cold-run2-20261202.md), [matched neutral
 control](theron-jp-d349-neutral-cold-run1-20261202.md), [trace-tool
 contract](theron-jp-d349-follow-trace-tool-20261202.md), and [current Theron

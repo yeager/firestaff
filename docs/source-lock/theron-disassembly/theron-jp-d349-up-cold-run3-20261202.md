@@ -56,4 +56,4 @@ The status-aware 8,192-row follow-up is documented in the [run 4 report](theron-
 its row ceiling was reached without the consumer branch. Neither capture is a
 verified parity result. See the [tool contract](theron-jp-d349-follow-trace-tool-20261202.md),
 [consumer correlation](theron-jp-d349-input-consumer-read-20261202.md), and
-[current Theron TODO](../../../TODO-theron.md#2026-12-02--verify-the-d349-consumer-branch-successor).
+[current Theron TODO](../../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).

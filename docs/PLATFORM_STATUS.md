@@ -1,6 +1,6 @@
 # Game and platform status
 
-**Last status review: 2026-12-02.** This is the
+**Last status review: 2026-12-03.** This is the
 operational status matrix. It separates media recognition, verified runtime
 slices and end-to-end playability. A row marked as supported does not mean
 that every menu, save format or visual parity gate is complete.
@@ -22,6 +22,14 @@ applied and read back all 24 scripted inputs, then filled the status-aware
 and rejected the package. The post-cap event gap does not bound the missing
 instruction count. See the [run 4 report](source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
 [tool contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
+**D334 consumer-follow tooling (2026-12-03):** a separate opt-in PCE Fast
+observer now arms on the source-matched `$D349` fetch, waits for the exact JP
+`$D334` reader bytes, records the pre-execution `$D337` BNE, and accepts only
+the immediate successor predicted from Z. This is instrumentation coverage;
+the cold capture, same-run `$2912` writer/read join, `$E11D` handoff, and
+gameplay semantics remain unverified. See the [D334 observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 **Latest JP first-person cold input receipt (2026-12-02):** three authentic

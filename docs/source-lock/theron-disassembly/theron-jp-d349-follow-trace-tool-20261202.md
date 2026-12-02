@@ -31,9 +31,11 @@ The capture wrapper exposes
 `THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT`, with `0` disabling the observer
 and values `1` through `8192` enabling it. The 8,192 value is a fail-safe
 ceiling, not an evidence-based guarantee that the consumer branch fits. The
-observer tracks the executed `$D337` BNE followed by its actual successor at
-`$D339` or `$D346`; it terminates with `status=target_successor` only when
-that successor is observed, or `status=row_limit` if the cap wins first. Any
+observer records the pre-execution `$D337` BNE fetch and predicts its next PC
+from the Z flag; the very next opcode fetch must match `$D339` or `$D346` for
+`status=target_successor`. A different next fetch ends with
+`status=unexpected_successor`; a nonmatching branch opcode ends with
+`status=branch_mismatch`; the row cap ends with `status=row_limit`. Any
 partial trace is reported separately by the wrapper. An enabled
 observer requires
 `THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast`. It writes a dedicated
@@ -74,15 +76,34 @@ controller-wait patch test explicitly selects the PCE Fast configuration
 because its assertions cover that core's trace path; its clean-source patch
 dry-run is part of the final verification record.
 
+## Companion D334 consumer observer
+
+The D349 post-store instruction window and the later D334 comparison are
+separate execution paths. The companion
+`scripts/instrument_mednafen_theron_pce_fast_d334_follow_trace.py` observer
+arms on a D349 instruction fetch with A=`$10`, opcode `$8D`, and bytes
+`8D 12 29`, then waits for logical PC `$D334` with the exact eight-byte JP
+reader window `cd1229d00dee2029`. It records the D334 fetch, the
+pre-execution `$D337` BNE fetch and Z flag, then requires the very next opcode
+fetch to match the predicted `$D339` or `$D346` address. A different PC is
+`unexpected_successor`; it cannot be mistaken for a later fetch at either
+address. The main-RAM writer sidecar must independently confirm the `$D349`
+store. The capture wrapper exposes
+`THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT`, with `0` disabling it and values
+`1` through `1000000` bounding post-arm instruction fetches. Its sidecar and
+receipt are independent of the D349 row cap. The observer does not read
+`$2912`; join its shared event sequence with the main-RAM consumer sidecar.
+Seven identical raw JP source candidates remain, so the byte window does not
+identify which copy was loaded. The branch and successor alone do not assign
+field, movement, or gameplay semantics. See the [D334 contract](theron-jp-d334-follow-trace-tool-20261203.md).
+
 ## Next evidence step
 
 The matched neutral capture reached frame 4240 with no D349 trigger, while
 the UP capture triggered during its scheduled UP hold. The 8,192-row status-aware
-run still did not reach the consumer branch. Trace
-how execution leaves the `$D349` window and where the later `$D334` read is
-performed; then increase the bounded observation only with a justified
-capture budget or arm a source-anchored observer at the consumer. Preserve an
-explicit row-limit outcome. Bind runtime-bank instruction bytes through
+run still did not reach the consumer branch. Use the independent D334 observer
+for a cold capture and join its instruction events to the main-RAM `$2912` read.
+Preserve an explicit instruction-limit outcome. Bind runtime-bank instruction bytes through
 code-write provenance and join the executing window to a unique CD-to-RAM load
 occurrence. Close the `$E11D` handoff/transition gate. Do not assign
 movement or coordinate semantics from the follow window alone. See the [UP run 2 report](theron-jp-d349-up-cold-run2-20261202.md),
@@ -90,5 +111,5 @@ movement or coordinate semantics from the follow window alone. See the [UP run 2
 [UP run 4 report](theron-jp-d349-up-cold-run4-20261202.md),
 [neutral control report](theron-jp-d349-neutral-cold-run1-20261202.md),
 [run 1 short-capture rejection](theron-jp-d349-up-cold-run1-rejected-20261202.md),
-[current Theron TODO](../../../TODO-theron.md#2026-12-02--verify-the-d349-consumer-branch-successor)
+[current Theron TODO](../../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor)
 and [capture readiness](../../theron/THERON_CAPTURE_READINESS.md).

@@ -17,6 +17,7 @@ TRACE_BLOCK = r'''  {
    static bool branch_seen = false;
    static unsigned row_count = 0;
    static unsigned row_limit = 0;
+   static unsigned expected_successor = 0;
    if(!initialized)
    {
     const char *path = getenv("FIRESTAFF_THERON_D349_FOLLOW_TRACE");
@@ -76,17 +77,38 @@ TRACE_BLOCK = r'''  {
          HuCPU.A, X_local, Y_local, P_local, HuCPU.S,
          HuCPU.MPR[0], HuCPU.MPR[1], HuCPU.MPR[2], HuCPU.MPR[3],
          HuCPU.MPR[4], HuCPU.MPR[5], HuCPU.MPR[6], HuCPU.MPR[7]);
-     if(branch_seen && (TheronTraceInstructionPC == 0xD339 ||
-                        TheronTraceInstructionPC == 0xD346))
+     if(branch_seen)
      {
-      fprintf(trace,
-          "d349_follow_target_successor row=%u event_sequence=%u logical_pc=%04x\n"
-          "d349_follow_end rows=%u status=target_successor\n",
-          row, event_sequence, TheronTraceInstructionPC, row_count);
+      if(TheronTraceInstructionPC == expected_successor)
+       fprintf(trace,
+           "d349_follow_target_successor row=%u event_sequence=%u logical_pc=%04x\n"
+           "d349_follow_end rows=%u status=target_successor\n",
+           row, event_sequence, TheronTraceInstructionPC, row_count);
+      else
+       fprintf(trace,
+           "d349_follow_next_fetch row=%u event_sequence=%u expected_pc=%04x actual_pc=%04x opcode=%02x\n"
+           "d349_follow_end rows=%u status=unexpected_successor\n",
+           row, event_sequence, expected_successor,
+           TheronTraceInstructionPC, b1, row_count);
       complete = true;
      }
-     else if(TheronTraceInstructionPC == 0xD337 && b1 == 0xD0)
-      branch_seen = true;
+     else if(TheronTraceInstructionPC == 0xD337)
+     {
+      expected_successor = (P_local & 0x02) ? 0xD339 : 0xD346;
+      if(b1 == 0xD0 && code_length >= 2 &&
+         code[0] == 0xD0 && code[1] == 0x0D)
+      {
+       branch_seen = true;
+       fprintf(trace,
+           "d349_follow_branch_fetch row=%u event_sequence=%u expected_successor=%04x p=%02x\n",
+           row, event_sequence, expected_successor, P_local);
+      }
+      else
+      {
+       fprintf(trace, "d349_follow_end rows=%u status=branch_mismatch\n", row_count);
+       complete = true;
+      }
+     }
      if(!complete && row_count == row_limit)
      {
       fprintf(trace, "d349_follow_end rows=%u status=row_limit\n", row_count);

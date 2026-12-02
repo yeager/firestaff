@@ -17,13 +17,21 @@ observer emitted 8,192 rows, validated every PC mapping, and explicitly ended
 were absent. The main-RAM consumer trace was truncated at 65,536 samples. The
 full wrapper timed out without `$E11D` and rejected the package. The eight-event
 sequence gap after a capped trace does not bound missing instruction count.
-The next step is to trace the path to the later consumer and arm a
-source-anchored observer or justify a larger capture budget. See the
+The wrapper now exposes a separate D334 observer armed on a source-matched
+`$D349` fetch with A=`$10` and `STA $2912` bytes. It requires the exact
+authentic JP reader byte window, records the pre-execution `$D337` BNE and Z
+flag, and requires the next opcode fetch to match `$D339` or `$D346`. A
+different PC is reported as `unexpected_successor`; the main-RAM writer trace
+must confirm the store. The observer has its own one-million-instruction
+ceiling. A cold capture and `$2912` RAM-read event-sequence join
+are still pending; the observer does not identify which of seven identical raw
+source copies was loaded or establish field semantics. See the
 [run 4 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
 [run 3 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run3-20261202.md),
 [consumer-read report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
 [tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
-and [Theron TODO](../../TODO-theron.md#2026-12-02--verify-the-d349-consumer-branch-successor).
+[D334 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
+and [Theron TODO](../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
 
 **Cold JP first-person checkpoint and empty-preview diagnostic (2026-12-02):**
 a fresh PCE Fast run on authentic JP Rev. 1 media reached the first-person
@@ -874,8 +882,10 @@ remain unproven. See the [guest-read
 receipt](../source-lock/theron-disassembly/theron-jp-pce-fast-scripted-input-receipt-20261031.md)
 and [same-state comparison](../source-lock/theron-disassembly/theron-jp-pcefast-input-state-compare-20261031.md).
 
-A follow-up single UP/neutral pair reproduces the `$D334` read → `$D349` write
-→ `$D334` read sequence. The authenticated F5 pose faces a wall: separate UP,
+A separate follow-up UP/neutral pair from the authenticated wall-facing F5 state
+also reproduces the `$D334` read → `$D349` write → `$D334` read sequence; it
+is distinct from the earlier three-UP/three-neutral event-sequence comparison.
+The authenticated F5 pose faces a wall: separate UP,
 neutral, and DOWN screenshots retain the same front wall, and the bounded
 observer records no `$C1FC` TII or `$2040/$2041` position write. This is a
 blocked-wall observation, not a gameplay or renderer result. A later matched

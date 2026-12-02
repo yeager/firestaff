@@ -1,6 +1,6 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-02 — verify the `$D349` consumer branch successor
+## 2026-12-03 — capture the `$D334` consumer branch successor
 
 An authentic cold UP capture using the status-aware observer applied and read
 back all 24 scheduled inputs, then emitted 8,192 instruction rows. It explicitly
@@ -11,10 +11,20 @@ without `$E11D` and rejected the package. The prior eight-event sequence gap
 cannot estimate missing instruction count because instruction fetches stop
 contributing to that sequence after the follow cap. The binary built on TRV2
 and the capture proves the cap is distinguished from target completion, but
-the target is still unobserved. Trace the path between the D349 follow and
-later consumer, then add a source-anchored observer or justify a larger capture
-budget. Preserve the row-limit status and bind runtime-bank code through
-write provenance. See the [run 4 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
+the target is still unobserved. A separate observer now arms on a source-
+matched `$D349` fetch with A=`$10` and `STA $2912` bytes, then waits for the
+exact JP `$D334` byte window `CD 12 29 D0 0D EE 20 29`. It records the
+pre-execution `$D337` BNE and Z flag, then requires the very next opcode fetch
+to match its predicted `$D339` or `$D346` successor. A different next PC ends
+as `unexpected_successor`; the main-RAM writer trace must independently confirm
+the `$D349` store. Its one-million-instruction cap does not extend the
+unrelated D349 follow window. Run a cold authentic replay, join the instruction
+events to the main-RAM `$2912` read by event sequence, and retain
+the explicit limit outcome if no successor is reached. The seven identical raw
+source candidates remain ambiguous; do not infer which copy was loaded or
+assign `$2912` gameplay semantics. Bind runtime-bank code through write
+provenance. See the [run 4 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
+[D334 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 [run 3 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run3-20261202.md),
 [tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 [consumer-read report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),

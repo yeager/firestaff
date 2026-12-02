@@ -93,6 +93,38 @@ if [[ "$d349_limit_zero_padded_output" != *'CUE has no safe TRACK 02 MODE1/2352 
     printf '%s\n' 'FAIL: zero-padded D349 limit was not parsed consistently as decimal' >&2
     exit 1
 fi
+if d334_limit_invalid=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d334-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT=1000001 "$script" 2>&1); then
+    printf '%s\n' 'FAIL: live capture accepted a D334 follow limit above 1000000 instructions' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT must be an integer from 0 through 1000000' \
+    <<<"$d334_limit_invalid"; then
+    printf '%s\n' 'FAIL: invalid D334 follow limit lacked the 1000000-instruction bound diagnostic' >&2
+    exit 1
+fi
+if d334_limit_max_output=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d334-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT=1000000 "$script" 2>&1); then
+    :
+fi
+if [[ "$d334_limit_max_output" != *'CUE has no safe TRACK 02 MODE1/2352 or MODE1/2048 member'* ]]; then
+    printf '%s\n' 'FAIL: maximum D334 follow limit did not pass validation to the next CUE check' >&2
+    exit 1
+fi
+if d334_limit_zero_padded_output=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d334-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT=00001000000 "$script" 2>&1); then
+    :
+fi
+if [[ "$d334_limit_zero_padded_output" != *'CUE has no safe TRACK 02 MODE1/2352 or MODE1/2048 member'* ]]; then
+    printf '%s\n' 'FAIL: zero-padded D334 limit was not parsed consistently as decimal' >&2
+    exit 1
+fi
 if invalid_branch_successor_trace=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE=invalid \
     "$script" 2>&1); then
     printf '%s\n' 'FAIL: live capture accepted an invalid System Card branch-successor setting' >&2

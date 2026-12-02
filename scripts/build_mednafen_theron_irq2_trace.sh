@@ -385,6 +385,8 @@ python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_c852_fetch_trace.py" 
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_d349_follow_trace.py" \
     "$build_root/source"
+python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_d334_follow_trace.py" \
+    "$build_root/source"
 if [[ "$pce_fast_huc6280_23ad_trace" == 1 ]]; then
     python3 "$repo/scripts/apply_mednafen_theron_huc6280_23ad_trace.py" \
         "$build_root/source"

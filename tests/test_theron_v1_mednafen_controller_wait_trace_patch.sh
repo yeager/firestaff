@@ -589,8 +589,12 @@ fi
 if ! grep -Fq 'instrument_mednafen_theron_pce_fast_d349_follow_trace.py' "$build_script" ||
    ! grep -Fq 'THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT' "$capture_script" ||
    ! grep -Fq 'FIRESTAFF_THERON_D349_FOLLOW_TRACE="$d349_follow_trace"' "$capture_script" ||
-   ! grep -Fq 'd349_follow_trace_sha256=%s' "$capture_script"; then
-    printf '%s\n' 'FAIL: source-gated D349 follow trace is missing from the capture path' >&2
+   ! grep -Fq 'd349_follow_trace_sha256=%s' "$capture_script" ||
+   ! grep -Fq 'instrument_mednafen_theron_pce_fast_d334_follow_trace.py' "$build_script" ||
+   ! grep -Fq 'THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT' "$capture_script" ||
+   ! grep -Fq 'FIRESTAFF_THERON_D334_FOLLOW_TRACE="$d334_follow_trace"' "$capture_script" ||
+   ! grep -Fq 'd334_follow_trace_sha256=%s' "$capture_script"; then
+    printf '%s\n' 'FAIL: source-gated D349/D334 follow traces are missing from the capture path' >&2
     exit 1
 fi
 if ! grep -Fq 'theron_pce_fast_cd_ram_target_write_trace.patch' "$build_script" ||

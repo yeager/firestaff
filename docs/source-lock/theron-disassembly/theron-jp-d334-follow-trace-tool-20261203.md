@@ -1,0 +1,58 @@
+# Theron JP D334 Consumer-Follow Trace Tool (2026-12-03)
+
+## Purpose and evidence boundary
+
+The cold `$D349` post-store window does not follow the later `$D334` consumer
+path. This companion observer arms at the source-matched `$D349` instruction
+fetch and waits independently for the later input comparison, without
+increasing the unrelated D349 row window. The arm is a fetch observation, not
+proof that the store completed; join it with the same-run main-RAM writer
+record for `$2912`.
+
+The observer is reference instrumentation only. It does not establish a
+gameplay effect, movement, coordinate semantics, rendering, a complete boot
+handoff, or native Theron parity. `$2912` remains an opaque field until its
+read, branch, and resulting game-owned state transition are joined.
+
+## Contract
+
+`scripts/instrument_mednafen_theron_pce_fast_d334_follow_trace.py` installs a
+separate sidecar at the PCE Fast opcode dispatch. It arms only after logical PC
+`$D349` is fetched with A=`$10`, opcode `$8D`, and bytes `8D 12 29`. It then
+waits for logical PC `$D334` with opcode `$CD` and the complete byte window
+`CD 12 29 D0 0D EE 20 29`. It records that reader fetch and the pre-execution
+fetch of the `$D337` BNE with bytes `D0 0D`. The BNE's pre-execution Z flag
+predicts `$D339` when set and `$D346` when clear; the very next opcode fetch
+must match that address for `status=target_successor`. Any other next fetch is
+recorded as `status=unexpected_successor` and is not accepted as a branch
+result. The observer uses the existing shared event sequence and records
+logical/physical PCs, registers, and MPRs. The main-RAM
+consumer sidecar remains the source for the `$2912` read value; the instruction
+observer does not add a side-effecting RAM read.
+
+The capture wrapper exposes
+`THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT`. Zero disables the observer;
+values `1` through `1000000` bound guest instruction fetches after the D349
+trigger. The independent receipt distinguishes `target_successor`,
+`instruction_limit`, `branch_mismatch`, `unexpected_successor`,
+`observer_error`, and an unobserved trace, and records the sidecar SHA-256. An
+enabled observer requires
+`THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast`.
+
+The eight-byte reader window appears at seven identical offsets in the
+authentic JP raw BIN: `0x9cf74`, `0xe6774`, `0x12ff74`, `0x179774`, `0x1c2f74`,
+`0x20c774`, and `0x255f74`. Matching those bytes at runtime does not identify
+which source copy was loaded. Bind the executing bytes to a unique cold
+CD-to-RAM load before making source-ownership claims.
+
+## Verification
+
+The focused instrumenter test covers unique fetch/dispatch anchors, idempotent
+installation, the D349 A=`$10`/`STA $2912` byte arm, exact reader-byte matching,
+the pre-execution BNE status prediction, the immediate successor check, the
+one-million-instruction bound, and build/wrapper wiring.
+It also rejects missing and duplicate source anchors. The wrapper test covers
+the configured limit boundary and leading-zero decimal parsing. These tests
+verify instrumentation contracts; an authentic cold capture must still
+establish that the observer reaches the consumer and that its event sequence
+joins to the same-run `$2912` RAM read.
