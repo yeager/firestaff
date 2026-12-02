@@ -28,12 +28,17 @@ and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 The native in-dungeon Theron dispatcher sends `USE_ITEM` through the Theron
 boot runtime to `THERON_CMD_USE` on the facing cell. Current mechanics only
 attempt a door action, whose retail actuator remains source-gated. The
-standard Theron path does not enter the shared M11 item-use routine, although
-a direct call to that routine with a Theron state could still apply DM1 potion
-or generic food/water behavior. No authentic Theron item-use effect is ready
-to port: the JP wooden-shield regression proves pickup/select/drop only. Keep
-item effects fail-closed until an authentic T900 consumer and resulting state
-are captured and bound. See the [routing boundary report](docs/source-lock/theron-native-use-item-routing-boundary-20261202.md),
+standard Theron path does not enter the shared M11 item-use routine, and that
+public routine now rejects Theron state before any DM1 potion or legacy
+food/water behavior. The dedicated isolation regression verifies the call
+leaves Theron state unchanged in three consecutive TRV2 loops. The broader
+launcher-boundary target did not pass on TRV2: it lacked staged authentic
+Theron media and reported 13 failures in title-hold and input-control checks;
+rerun that target on the media-equipped runtime and resolve any reproduced
+failures. No authentic Theron item-use effect is ready to port:
+the JP wooden-shield regression proves pickup/select/drop only. Keep item
+effects fail-closed until an authentic T900 consumer and resulting state are
+captured and bound. See the [routing boundary report](docs/source-lock/theron-native-use-item-routing-boundary-20261202.md),
 [JP item transaction](docs/source-lock/theron-native-jp-sdl-item-transaction-20261202.md),
 and [T900 proof boundary](docs/source-lock/theron_t900_proof_2026-08-08.md).
 

@@ -19,6 +19,17 @@ therefore apply behavior that has not been established for Theron. No such
 effect is reached through the standard in-dungeon Theron input route described
 above.
 
+`M11_GameView_UseItem()` now rejects Theron states before inspecting inventory
+or changing state. The dedicated
+`test_theron_v1_m11_shared_item_use_isolation` regression calls this public
+entry point with a Theron state and verifies it returns without mutating that
+state; the focused regression passed three consecutive TRV2 loops. The broader
+launcher-boundary test did not pass in that media-free TRV2 checkout: it
+reported 13 failures in title-hold and input-control checks and skipped
+media-dependent checks. Rerun that integration target where authentic Theron
+media is staged. This closes the direct cross-game call path; it does not add
+or verify a Theron item-use effect.
+
 ## Evidence boundary
 
 Authentic JP Track 02 input tests establish pickup, selection, and drop of a

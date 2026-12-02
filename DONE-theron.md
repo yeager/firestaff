@@ -1,5 +1,16 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — isolate Theron from shared M11 item-use effects
+
+- `M11_GameView_UseItem()` now rejects Theron states before inspecting the
+  inventory or applying DM1 potion and legacy food/water effects. The normal
+  Theron input route remains owned by the Theron boot runtime.
+- Added a focused Theron isolation regression that confirms the shared entry
+  point returns without mutating a Theron state; the regression passed three
+  consecutive loops on TRV2. This closes an unsafe direct
+  call path; authentic Theron item-use semantics remain unverified. See the
+  [routing boundary report](docs/source-lock/theron-native-use-item-routing-boundary-20261202.md).
+
 ## 2026-12-02 — add bounded PCE Fast `$D349` follow tracing
 
 - Added an opt-in source-anchored Mednafen PCE Fast hook at logical PC
