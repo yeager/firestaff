@@ -71,12 +71,13 @@
   `$E1E8` zero scan, plus a verifier joining each row to source-checked
   decisions and actual branch successors. Added focused instrumenter/verifier
   tests and wired the opt-in sidecar into the capture wrapper and build.
-- Authentic run 1 rejected the initial observer because it omitted the
-  `$E1E8` Y index and compared pre-instruction A to the loaded byte. The
-  corrected observer/verifier passed three focused loops; the isolated TRV2
-  rebuild completed and installed successfully.
-- Authentic run 2 passed all 1,311 operand rows (1,237 compares, 74 scan rows;
-  source-decision joins, and actual-branch joins. The full capture was rejected:
+- Authentic run 1 exposed an invalid comparison between a pointed-to byte and
+  pre-instruction A. Opcode bytes `B2 EC` at `$E1E8` decode as `LDA ($EC)`, so
+  the effective address is the pointer without Y indexing. The later observer
+  and verifier incorrectly used `pointer + Y`; its 74 scan rows in run 2 and
+  callback run 1 are invalid despite a PASS. Only the 1,237 `$E1C2` compare
+  joins retain their scoped result. Correct the observer, verifier and fixtures
+  before an authentic recapture. The full capture was rejected:
   the BIOS did not branch through `$E11D`, and only 10 of 11 planned inputs
   were emitted. A separate input check verified all 10 at System Card polls.
   This is reference evidence only; game handoff and gameplay remain open. See
