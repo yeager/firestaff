@@ -65,20 +65,7 @@ See the [run 2 report](../source-lock/theron-disassembly/theron-jp-syscard-excha
 [run 1 correction report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md),
 and [trace-tool contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#optional-exchange-operand-observer).
 
-**Latest callback-branch capture (run 1, 2026-12-02):** the v2 callback
-extension passed its 2,625-row decision and 1,314-row branch verifiers.
-The operand verifier reported 1,311 rows, but its 74 `$E1E8` scan addresses
-used invalid Y indexing for opcode `B2 EC` (`LDA ($EC)`); only its 1,237
-`$E1C2` compare joins retain scoped evidence. It observed `$E166 → $E168`, `$E16B → $E16D`, and
-`$E166 → $E176`; all 11 scheduled inputs ended at System Card polls. The
-return-follow verifier found no `$E209` or `$E11D`, and there were no
-non-System-Card polls. The first wrapper check stopped at an outdated verifier
-copy; after that copy was fixed, the scoped validators passed individually,
-but the full wrapper was not rerun. A subsequent independent source check
-matched 2,081 target-follow fetch rows in `$4000-$40E3` to authentic JP Track
-02 bytes. This reference capture does not establish
-handoff or gameplay. See the [run 1 report](../source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md)
-and [callback trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#callback-boundary-branch-extension).
+**Latest callback-branch capture (run 1, 2026-12-02):** the 2,625-row decision and 1,314-row branch verifiers passed. Exclude its 74 historical `$E1E8` scan rows: opcode `B2 EC` is `LDA ($EC)`, without Y indexing. Only 1,237 `$E1C2` compare joins retain scoped evidence. The corrected v2 operand observer/verifier use the pointer address; CI and an authentic v2 recapture remain pending. The trace observed `$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`; all 11 inputs ended at System Card polls, with none at a non-System-Card poll. The return-follow verifier found no `$E209` or `$E11D`. After a stale verifier copy was corrected, scoped validators passed individually, but the full wrapper was not rerun. A separate source check matched 2,081 target-follow fetch rows in `$4000-$40E3` to authentic JP Track 02 bytes. This reference capture does not establish handoff or gameplay. See the [run 1 report](../source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md), [run 2 operand report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md), and [callback trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#callback-boundary-branch-extension).
 
 **Earlier broad JP reference boundary (2026-12-01):** the schema-v3 System Card decision trace completed uncapped at 3,893 rows across 16 PCs. Separately, the v6 bootstrap-follow trace reached its 8,192-row cap at BIOS `$FCC2` after `$4046`, with 2,081 fetched windows in `$4000-$40E3` matched to authentic JP Track 02 under MPR2. The v2 return-follow capture source-mapped `$EC05 → $2CCA → $2CD1 → $4000` and joined `$4000` to a same-run bootstrap receipt. `$E209` and `$E11D` were still absent; the package also failed the frame-2,880 guest-input gate. Lazy N/Z flags prevent the logged P field from resolving BNE outcomes at `$E1C4/$E1EA`. These reference results do not prove the BIOS handoff or gameplay. See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
