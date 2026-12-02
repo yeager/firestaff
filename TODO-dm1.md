@@ -234,6 +234,16 @@ the newly triggered C01 pair and its full stereo volume; no game-data fixture
 or gameplay behavior was changed. This covers monster attacks on IIGS, not
 champion combat actions, HUD pixels, native audio output, or every encounter.
 
+2026-12-02 IIGS test stability follow-up: repeated authentic-media runs exposed
+two test-order assumptions rather than a runtime regression. The corridor BFS
+now waits up to 128 source ticks for F0843's champion-specific movement
+cooldown, and the repeated-monster-attack probe runs before the player's attack
+can mutate the group or RNG. The floor-item ownership roundtrip also runs
+before the live encounter, so a time-seeded monster cannot kill its active
+champion during that independent object test. The complete IIGS 2.0/2.1 test
+passed five consecutive runs against the original disk archive. No runtime
+combat or object behavior changed; native hardware parity remains separate.
+
 2026-11-01 ReDMCSB `DUNGEON.C:F0173` same-map behavior: both Firestaff
 adapters preserve the source early return when the selected map is already
 current. The metadata-aware adapter still lets F0174 refresh its separate
