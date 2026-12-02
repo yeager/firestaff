@@ -1,32 +1,17 @@
 # Theron System Card branch-successor trace tool
 
-**Status (2026-12-02):** the bounded PCE Fast instrumenter, capture-wrapper
-integration, and verifier are implemented. The initial focused
-instrumenter/verifier tests passed three consecutive loops. The live-capture
-wrapper regression passed three consecutive loops before the final I/O
-instrumentation regression fix; that focused I/O regression passed after the
-fix. Authentic callback-
-branch run 1 passed the 2,625-row decision verifier, the 1,314-row
-source-joined branch verifier, and the 1,311-row exchange-operand verifier.
-It observed `$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`. The first
-wrapper validation stopped on a stale TRV2 copy of the decision verifier; the
-capture also exposed that the exchange decision verifier's operand allowlist
-needed the new callback PCs. After correcting both copies, the scoped
-validators passed individually. Focused tests were not rerun after the local
-allowlist correction, and the full wrapper was not rerun. The capture still lacks
-`$E209`/`$E11D` and a game-owned poll, so it does not establish handoff or
-gameplay. See the [run 1 capture report](theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md).
-The opt-in exchange-operand observer/verifier was changed after run 1 exposed
-an invalid comparison of the pointed-to byte with pre-instruction A. Source
-opcode bytes `B2 EC` at `$E1E8` decode as HuC6280 `LDA ($EC)`, without Y
-indexing. The later implementation incorrectly added Y and its verifier
-accepted that assumption. Authentic run 2 therefore retains 1,237 scoped
-`$E1C2` comparison joins, but its 74 `$E1E8` scan rows and callback run 1's
-corresponding rows are invalid. Correct the observer, verifier and fixtures
-before another authentic capture. Its full capture remains rejected:
-`$E11D` and `$E209` were absent, and only 10 of 11 inputs were emitted. A
-separate input check verified those 10 events at BIOS polls. See the [run 2 report](theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md)
-and [run 1 correction report](theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md).
+
+**Status (2026-12-02):** the branch-successor instrumenter, wrapper integration,
+and verifier are implemented. The callback run's decision and branch sidecars
+passed their scoped checks. The `$E1C2` compare joins also retain scoped evidence.
+The 74 `$E1E8` scan rows from run 2 and callback run 1 are invalid: source opcode
+bytes `B2 EC` decode as HuC6280 `LDA ($EC)`, while the later observer and verifier
+used `pointer + Y`. Correct the instrumenter, verifier and fixtures before using
+those scan rows or collecting a replacement authentic capture. The complete cold
+captures remain rejected without `$E209`/`$E11D` and a game-owned poll; no handoff
+or gameplay is established. See the [run 2 report](theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md),
+[callback capture report](theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md),
+and [run 1 report](theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md).
 
 ## Latest authentic callback and operand capture
 
@@ -123,9 +108,10 @@ guest memory or synthesize an exchange result. It is installed by
 `scripts/build_mednafen_theron_irq2_trace.sh` and writes at most 8,192 rows.
 
 Run `scripts/verify_theron_syscard_exchange_operands.py` with the operand,
-decision and branch-successor sidecars and the capture ID. The verifier checks
-the source-verified instruction rows, actual successor rows, operand/data
-mapping, comparison/zero-scan relation, order and truncation. This can explain
+decision and branch-successor sidecars and the capture ID. The verifier currently checks source-verified instruction rows, actual
+successor rows, operand/data mapping, comparison/scan relation, order and
+truncation, but its `$E1E8` address model is wrong. It must be corrected to
+validate the unindexed pointer address before scan rows can be trusted. This can explain
 the observed compare and scan outcomes for that capture; it does not identify
 the device protocol, prove game ownership, or replace the handoff and
 game-owned-input gates. See the [current Theron TODO](../../TODO-theron.md#2026-12-02--capture-operands-for-the-jp-system-card-response-branches).
