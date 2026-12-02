@@ -23,8 +23,11 @@ covers `$D220-$D25F` and allows at most 100,000 pointer rows. Its opt-in
 `THERON_CAPTURE_POINTER_TRACE_D220_ONLY=1` mode samples every 64th instruction
 entry in that window and requires PCE Fast plus C1DF tracing. The focused
 instrumenter and live-capture checks passed, and the isolated TRV2 PCE Fast
-build includes the hook. No retained capture has exercised the sampler; this
-is tooling evidence only. See the [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md)
+build includes the hook. A retained state-only replay completed 41 scripted
+mouse-device updates and captured 2,472 D220-only pointer rows without
+truncation, but had no cold CD/RAM handoff and showed no change in the four
+watched pointer-RAM writes. See the [sampled capture report](../source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-capture-20261202.md)
+and [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 **Latest `$D220` state-only pointer recapture (2026-12-02):** three bounded

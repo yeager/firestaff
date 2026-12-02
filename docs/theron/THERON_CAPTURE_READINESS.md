@@ -29,16 +29,26 @@ reference trace window records the branch destination from the generated
 state, but do not bind its code to a loaded Track 02 occurrence or establish
 mouse movement, gameplay, or parity. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-d220-pointer-capture-20261202.md).
 
+**Latest sampled `$D220` mouse replay (2026-12-02):** one 45-second state-only
+PCE Fast run completed all 41 scripted mouse-device updates and recorded 838
+guest reads at `$44C1`. The D220-only sampler retained 2,472 pointer rows (all
+at `$D220`) without truncation. Its four watched pointer-RAM writes have the
+same hash as the earlier mouse replays despite the positive/negative deltas
+and button sample; this does not establish how the game consumes those inputs.
+The generated state has no cold CD/RAM handoff and reports `transition=missing`.
+See the [sampled capture report](../source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-capture-20261202.md).
+
 **Pointer trace tooling update (2026-12-02):** the optional Mednafen
 instrumenter covers `$D220-$D25F`, with a hard 100,000-row sidecar limit. Its
 opt-in `THERON_CAPTURE_POINTER_TRACE_D220_ONLY=1` mode samples every 64th
 instruction entry in that window and requires PCE Fast plus
 `THERON_CAPTURE_POINTER_C1DF_TRACE=1`. The regression loops and live-capture
 contract checks pass, and the PCE Fast reference emulator rebuilt on TRV2 with
-the sampler hook. This build has not yet produced a retained, verified capture;
-the earlier state-only observations above remain the latest retained pointer
-runtime evidence and do not establish cold load, gameplay, or parity. See the
-[tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
+the sampler hook. A retained state-only capture now records all 41 scripted
+device updates without sidecar truncation; it still has no cold load or CD/RAM
+handoff and establishes no gameplay or parity. See the [sampled capture
+report](../source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-capture-20261202.md)
+and [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
 
 **Latest authentic JP System Card operand capture (v2, 2026-12-02):** three verifier loops passed for 1,237 source- and branch-joined `$E1C2` comparisons and 74 corrected `$E1E8` pointer reads against authenticated JP media. The full wrapper rejected the package because only 8 of 11 inputs were emitted; `$E11D`, CD IRQ, game dispatch, and loader TII were absent. This closes the operand recapture only, not the cold handoff or gameplay gate. See the [v2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 

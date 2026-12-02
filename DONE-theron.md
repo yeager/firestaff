@@ -1,5 +1,16 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — verify sampled D220 trace with a complete mouse script
+
+- A 45-second PCE Fast state-only replay used authentic JP Rev. 1 media and the
+  canonical System Card, verified the state autoload and media projection, and
+  emitted all 41 scripted mouse-device updates plus 838 guest reads at `$44C1`.
+- D220-only sampling retained 1,236 `pointer_pc` and 1,236 `pointer_regs` rows,
+  all at `$D220`, with no truncation. Four watched pointer-RAM writes matched
+  earlier state-only runs exactly; no input effect or pointer meaning follows.
+- The receipt has `transition=missing`, zero CD data-port reads, and no cold
+  CD/RAM handoff. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-capture-20261202.md).
+
 ## 2026-12-02 — add sampled D220-only pointer capture mode
 
 - Added the opt-in `THERON_CAPTURE_POINTER_TRACE_D220_ONLY=1` capture mode for
@@ -9,7 +20,7 @@
 - Three parser/instrumenter regression loops passed, the live-capture contract
   suite passed, shell syntax and whitespace checks passed, and the isolated
   PCE Fast Mednafen 1.32.1 build completed on TRV2 with the new sampler hook.
-- No retained capture has exercised this build yet. The change provides bounded
+- The follow-up capture verifies the sampler without truncation; it provides bounded
   reference instrumentation only and proves no mouse semantics, gameplay, or
   native parity. See the [tooling report](docs/source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md)
   and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).

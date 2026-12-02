@@ -25,7 +25,7 @@ checks the `$D220-$D25F` target window, exact one-in-64 sampling cadence, opt-in
 gate semantics, and the 100,000-row truncation bound. The live-capture contract
 suite and shell syntax checks passed. TRV2 rebuilt the PCE Fast reference
 emulator from the isolated Mednafen 1.32.1 source copy with the sampler hook.
-The rebuilt binary has not yet been used for a retained, verified capture.
+The rebuilt binary was subsequently exercised in the retained sampled capture described below.
 
 The instrumenter was applied to an isolated Mednafen 1.32.1 source copy on
 TRV2 and the PCE Fast build completed. The source archive SHA-256 was
@@ -34,9 +34,10 @@ installed binary contains the 100,000-row truncation marker, and the patched
 source contains the `$D220-$D25F` range. The build directory is
 `/home/trv2/.codex-scratch/theron-pointer-window-capture-20261202a/build`.
 
-The subsequent [state-only `$D220` capture](theron-jp-state-only-d220-pointer-capture-20261202.md)
-exercises the expanded window in three bounded loops. It does not provide a
-cold source-bound runtime capture: all loops use an emulator-generated state,
-stop during neutral mouse input, and lack a CD/RAM handoff. Continue with
-controlled movement and instruction/source joins. No native gameplay or
-parity claim follows from this tooling change.
+The [three-run `$D220` capture](theron-jp-state-only-d220-pointer-capture-20261202.md)
+records the earlier neutral-only observations. A later [sampled mouse replay](theron-jp-state-only-d220-sampled-mouse-capture-20261202.md)
+completed all 41 scripted device updates and retained 2,472 D220-only rows
+without truncation. It still uses an emulator-generated state, has no CD/RAM
+handoff, and its watched pointer-RAM writes match earlier replays. Continue with
+a cold source-bound run or join controlled input to a game-owned consumer. No
+native gameplay or parity claim follows from this tooling change.

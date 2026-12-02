@@ -7,14 +7,16 @@ successor `$D220-$D25F` and raises its bounded pointer sidecar quota from
 20,000 to 100,000 rows. Three local instrumenter regression loops and the live-capture contract checks
 passed. An opt-in D220-only mode now samples every 64th instruction entry in
 the `$D220-$D25F` window; the PCE Fast reference emulator was rebuilt on TRV2
-with this hook from an isolated Mednafen 1.32.1 source copy. A retained capture
-with the sampler has not yet been verified. Three one-second state-only loops now
-retain `$D220` rows without hitting the sidecar cap; each stops during neutral
-mouse samples before the scripted deltas. The generated state is not cold-load
+with this hook from an isolated Mednafen 1.32.1 source copy. A 45-second
+state-only capture then completed all 41 scripted device updates and retained
+2,472 pointer rows at `$D220` with no truncation. The four watched pointer-RAM
+writes matched the earlier state-only runs; no controlled input effect is
+established. The generated state is not cold-load
 gameplay evidence, and the executing bytes are not bound to a unique loaded
 Track 02 occurrence. Capture completed controlled deltas, bind the code through
 the authentic loader, and join changed RAM to its consumer before assigning
-pointer/action semantics. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-state-only-d220-pointer-capture-20261202.md)
+pointer/action semantics. See the [sampled mouse capture report](docs/source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-capture-20261202.md),
+[earlier capture report](docs/source-lock/theron-disassembly/theron-jp-state-only-d220-pointer-capture-20261202.md),
 and [tooling report](docs/source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
 
 ## 2026-12-02 — bind payload-valid map-reader candidates to the cold loader

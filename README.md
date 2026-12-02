@@ -57,10 +57,13 @@ loaded-source ownership and gameplay semantics remain unproven.
 Recent state-only mouse and Button I replays use an emulator-generated save.
 Their pointer sidecars hit the 20,000-event cap, `$D1BE/$D1DD` read streams
 remain identical across scripted inputs, and no `$D515->$D530->$D588` path
-was observed. The reference instrumenter now includes an opt-in, one-in-64
-sampled `$D220-$D25F` mode; its hook has been rebuilt on TRV2 but has no
-retained capture yet. These tools and runs do not establish pointer coordinates
-or click actions. See the [pointer/input report](docs/source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
+was observed. The reference instrumenter includes an opt-in, one-in-64
+sampled `$D220-$D25F` mode. A state-only replay completed all 41 scripted mouse
+device updates and retained 2,472 D220-only pointer rows without truncation,
+but the four watched RAM writes were identical to earlier replays and there
+was no cold CD/RAM handoff. These results do not establish pointer coordinates
+or click actions. See the [sampled capture report](docs/source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-capture-20261202.md)
+and [pointer/input report](docs/source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
 
 Firestaff detects real media and exposes paths only after their handoff gates
 pass. Edition ownership is checked per route. Extracted Nexus JP/EN/FR owners
