@@ -65135,8 +65135,15 @@ if(BUILD_TESTING AND UNIX)
         LABELS "csb;amiga;real-media;archive;startup;skip-safe")
     set(FIRESTAFF_DM1_PC34_LOOSE_INSTALL "" CACHE PATH
         "Original DM1 PC 3.4 installation for loose startup path verification")
-    set(FIRESTAFF_DM1_PC34_ARCHIVE "" CACHE FILEPATH
-        "Original DM1 PC 3.4 ZIP archive for loose startup path verification")
+    if(NOT FIRESTAFF_DM1_PC34_ARCHIVE)
+        set(FIRESTAFF_DM1_PC34_ARCHIVE
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_DOS_EN_Version-34.zip"
+            CACHE FILEPATH
+            "Original DM1 PC 3.4 ZIP archive for loose startup path verification" FORCE)
+    else()
+        set(FIRESTAFF_DM1_PC34_ARCHIVE "${FIRESTAFF_DM1_PC34_ARCHIVE}" CACHE FILEPATH
+            "Original DM1 PC 3.4 ZIP archive for loose startup path verification")
+    endif()
     add_test(NAME dm1_v1_pc34_loose_startup_paths_real_media
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_v1_pc34_loose_startup_paths.sh
             $<TARGET_FILE:firestaff> "${FIRESTAFF_DM1_PC34_LOOSE_INSTALL}"
