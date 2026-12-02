@@ -8,6 +8,15 @@ archives were hash-checked. These dummy-driver routes verify the tested menu
 selection and CSB-only runtime path, not physical input, native display, or
 visual parity.
 
+- 2026-12-02: Re-ran the mixed authentic-media M12 launcher matrix on current
+  source. With FM Towns, Atari ST, and Amiga media installed, automatic
+  selection chose the FM Towns campaign; platform cards selected the original
+  Atari and Amiga campaigns, and explicit CLI platforms retained the expected
+  edition identifiers. Bare `--game csb` and the default per-user data root
+  also reached the authentic FM Towns title/startup route. The regression
+  checked original media hashes unchanged. This covers startup routing and
+  first-runtime handoff, not full gameplay or visual parity.
+
 - 2026-12-02: Marked `csb_v1_atari_st_m12_m11_real_media_handoff` as skip-safe
   in CTest. Its wrapper returns 77 when the authentic Atari ST game/utility
   disk pair or required archive extractor is unavailable; CTest previously

@@ -9,6 +9,15 @@
   menu selection and the explicitly checked IIGS/DM1-only runtime routes; they
   do not prove physical input, native display, or visual parity.
 
+- 2026-12-02: Re-ran the mixed authentic-media M12 launcher matrix on current
+  source. With DM1 Towns, PC34, Atari, Amiga, and IIGS media installed,
+  automatic selection chose FM Towns; bare `--game dm1` reached the same
+  original start route. Direct launches reached the authentic Atari ST, Amiga
+  2.0, and PC3.4 startup states, and explicit platform selection from M12
+  reached Atari, Amiga, and PC startup. From the default FM Towns route,
+  keyboard selection also reached the PC route. These checks cover media
+  routing and startup handoff, not full gameplay or visual parity.
+
 - 2026-12-02: Built the current `main` source for Apple Silicon and passed
   `dm1_v1_pc34_native_cli_boot` against the installed authentic PC 3.4 media.
   Direct CLI, `--game` default selection, clean-config AUTO menu, source-owned
