@@ -75,6 +75,14 @@ cap. Details and hashes are in the [follow-up report](../source-lock/theron-disa
 All 682 matching addresses fall inside the authentic Map 0 and Map 3 spans;
 Map 1 and Map 2 were not read in these bounded runs.
 
+A fourth, start-frame-focused replay (r10) began context sampling at frame 175
+so the bounded capture covered the scripted UP interval before reaching the
+4,096-row cap around frame 527. Within frames 175–301, 238 of 314 nearby
+output/read pairs matched A:X; the capture read 909 Map 0 and 44 Map 3 bytes.
+This is a single focused run, not a three-loop confirmation. It does not
+resolve active-map identity, pose binding, movement semantics, or rendering.
+See the r10 hashes and details in the [trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#start-frame-focused-follow-up-r10).
+
 **Earlier JP input-replay result (2026-12-01):** the authentic v4 cold replay
 scheduled 22 controller events and recorded 1,058,336 input reads through
 frame 11,624 before timeout. The clean upstream Mednafen 1.32.1 PCE Fast

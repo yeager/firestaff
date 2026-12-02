@@ -363,6 +363,11 @@ the emulator-created state because preview dimensions are zero; active-map,
 pose-to-tile, and render joins remain open. See the [dated trace report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
+A fourth, focused replay (r10) sampled the scripted UP interval before its
+context cap and matched 238 of 314 nearby output/read pairs in that interval.
+It is a single state-only run and does not resolve active-map, pose, movement,
+or render semantics; details are in the dated trace report.
+
 This table is a summary. Use [Platform status](docs/PLATFORM_STATUS.md) for
 the exact feature boundary and [Project status](docs/PROJECT_STATUS.md) for
 cross-game evidence rules.

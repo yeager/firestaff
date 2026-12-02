@@ -91,3 +91,26 @@ The isolated diagnostic Mednafen binary SHA-256 is
 These hashes and counts do not promote the save to accepted gameplay state;
 its zero-sized preview remains an inspector rejection. The loop traces and
 state remain outside Git.
+
+## Start-frame focused follow-up (r10)
+
+A fourth fresh state-only replay used the same two-event input plan and began
+movement-context sampling at frame 175, before the scripted UP interval
+(frames 181–301). Input verification passed: both events were applied and
+guest-read at `$44C1`, with no System Card polls. The input trace recorded
+1,064 reads. The focused context contained 953 map-array reads and matching
+instruction contexts, 2,216 movement-data reads, and 1,416 runtime-state
+writes; it still recorded no movement-command or movement-state writes. Its
+4,096 index-reader context cap was reached later, around frame 527, after the
+target input interval.
+
+Within frames 175–301, 314 nearby output/read pairs were observed and 238
+addresses matched the composed `$50E7/$50E9` A:X output. Across the focused
+capture, 909 reads fell in Map 0 and 44 in Map 3; Maps 1 and 2 were not read.
+This start-frame adjustment retains the same state-only and capped-trace
+limitations. It does not establish movement semantics, active-map identity,
+party-pose binding, or VDC/VCE/VRAM output.
+
+| Replay | Input SHA-256 | Context SHA-256 |
+| --- | --- | --- |
+| r10 | `70e5d063a3f5827b6437a2606b83d4a715b797c3e533b29ab1aeafb1f2e05d5c` | `f73e1433f365822830c6897412eeb072c616b573d9e4bc9d294f0cc94c11ac47` |

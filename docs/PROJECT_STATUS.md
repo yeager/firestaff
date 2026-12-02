@@ -21,6 +21,13 @@ authentic Map 0 or Map 3 source spans; Maps 1 and 2 were not read. The traces
 remain capped, and no
 movement writes were observed. See the [three-loop trace details](source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#expanded-reader-context-follow-up-three-loops).
 
+An additional start-frame-focused replay (r10) sampled from frame 175 through
+the scripted UP interval. It recorded 238 exact A:X-to-array-read matches
+among 314 nearby pairs during frames 175–301; the context cap was reached
+later, around frame 527. This is one focused replay, not an additional loop
+confirmation, and it leaves the active-map/pose/render gaps unchanged. Its
+hashes and counts are in the same trace report.
+
 **Latest JP System Card reference capture (2026-12-02, callback run 1):** the
 scoped decision, branch-successor, exchange-operand, return-follow, bootstrap,
 status, callback-state, and I/O/RAM checks passed individually after a stale

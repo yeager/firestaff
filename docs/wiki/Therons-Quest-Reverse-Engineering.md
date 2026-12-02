@@ -46,9 +46,9 @@ and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 **Capture tooling update (2026-12-02):** the wrapper exposes the bounded `$E206 → $EC05` trace and verifies an authentic raw-BIN/ISO projection pair before using raw bytes for source joins. Run 7 passed the earlier 1,311-row v1 `branch-successor` join and verified 11/11 System Card input reads. The later callback extension passed 1,314 source-joined branch rows, including `$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`; its scoped validators pass after correcting a stale copied decision verifier. The full wrapper has not been rerun. All 11 scripted inputs reached System Card polls and zero reached a non-System-Card poll; `$E209`/`$E11D` and a game-owned poll remain absent. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md), [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-jp-system-card-game-handoff-after-run-7), and [branch-successor trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
 
-**JP first-person state-only input traces (2026-12-02):** two bounded replays
+**JP first-person state-only input traces (2026-12-02):** bounded replays
 passed exact input-consumption checks and exercised map-reader contexts from
-an emulator-created save. Both reader-context traces capped at 4,096 rows and
+an emulator-created save. Reader-context traces capped at 4,096 rows and
 neither observed a movement-command or movement-state write. The inspector
 rejects the save's zero preview dimensions. This does not establish movement,
 active-map selection, or rendering. See the [trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
@@ -57,6 +57,12 @@ The three-loop expanded-context follow-up additionally joins `$50E7/$50E9`
 register outputs to 682 of 902 nearby map-array reads per run. It identifies
 a repeated candidate array-address output, while active-map, party-pose, and
 render semantics remain unproven. See the [expanded trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#expanded-reader-context-follow-up-three-loops).
+
+A fourth start-frame-focused state replay (r10) sampled across the scripted UP
+interval before its reader-context cap. It repeated 238 exact candidate
+A:X-to-array-read matches among 314 nearby pairs during frames 175–301. This
+single run does not bind the active map or party pose and provides no movement
+or render semantics. See the [r10 report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#start-frame-focused-follow-up-r10).
 
 **Skill-rank and cold-input update (2026-12-01):** authentic US and JP Track 02 disassembly identifies static evaluator candidates that combine persistent and temporary XP and repeatedly halve the total against 500. A three-loop static alias audit disassembled the JP candidate-relative `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies; their projections vary by copy, as do the US projections. These raw offsets do not bind runtime MPR/source pages or prove helper semantics. The bounded instruction/MPR trace tool builds on TRV2, but no authentic gameplay capture has exercised it. Two authentic US cold retries delivered RUN and Button I to System Card polls without reaching `$E11D` or a game-owned poll; a scripted replay failed Button I guest-read verification. Runtime bank mapping, helper return semantics and the rank consumer remain unresolved. See the [static candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 

@@ -21,6 +21,12 @@ classify the 220 nearby nonmatching reads and other array producers, then join
 the source-backed selector and party pose to a tile consumer and atomic video
 state. Keep save-state and cold-loader claims separate.
 
+A focused follow-up, r10, started context sampling at frame 175 and retained
+the scripted UP interval before hitting the cap around frame 527. It recorded
+238 exact A:X-to-array-read matches among 314 nearby pairs during frames
+175–301. This single run does not resolve the gaps above; see the r10 section
+of the [trace report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#start-frame-focused-follow-up-r10).
+
 ## 2026-12-02 — capture input and map-reader context from a first-person save
 
 Two isolated authentic JP PCE Fast save-state replays passed scripted-input
