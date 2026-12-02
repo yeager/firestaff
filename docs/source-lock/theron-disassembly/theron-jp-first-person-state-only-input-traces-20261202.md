@@ -53,3 +53,39 @@ those rows to a source-backed selector, current party pose, and a pose-bound
 tile read, then capture VDC/VCE/VRAM state in the same replay. Keep the
 inspector's preview-dimension rejection intact and keep the result classified
 as state-only evidence until loader provenance is established.
+
+## Expanded reader-context follow-up (three loops)
+
+The diagnostic PCE Fast build expanded the source-matched instruction context
+allowlist in `scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py`
+to include `$50E4/$50E7/$50E9`. Three isolated runs (r7-1, r8, r9)
+replayed `right@61:1,up@181:120` from the same authentic state. The scripted
+input verifier passed in all three: two applied events, two guest-read masks
+at `$44C1`, and no System Card polls. Each recorded exactly 4,096 index-reader
+contexts, 1,728 map-array reads with matching instruction-context rows, 4,016
+movement-data reads, zero movement-command writes, and zero movement-state
+writes. Each trace therefore remains capped and state-only.
+
+The expanded context gives a repeatable candidate output-to-read join. In the
+first captured iterations at frame 55, `$50E4` calls `$4FA7`; the following
+`$50E7` and `$50E9` rows expose X=`$22` and A=`$6B`, then the map-array reader
+reads `$6B22`. In the next iteration the corresponding output is X=`$1B`,
+A=`$6B`, followed by a read at `$6B1B`. Across each loop, 902 map-array rows
+had a preceding `$50E7/$50E9` output within eight shared events; 682 of those
+addresses matched the composed A:X value. The same counts occurred in all
+three traces. This is evidence that the callee produces a candidate map-array
+address in these rows. It does not identify which map is active, bind the
+index to the party pose, explain the nonmatching rows, or prove that this is
+the sole array-address producer.
+
+| Loop | Input SHA-256 | Context SHA-256 |
+| --- | --- | --- |
+| r7-1 | `9f970f998cc7486d9e76060ea3d62f370d744aa9ae37dd076e318f6b517721d4` | `419dc5ed4674b66dbf194b13a3a464a027d32617597d7891f78600d9fdf40145` |
+| r8 | `40026cce5f72a8f0da270a04e53434a5220207b84247ef937fd071bc0c398b58` | `2101fd971da3cd2d8ec7f6a5d96c3a998dafd8bd8b36f3e3e9dfe6f3cd33631c` |
+| r9 | `405416a2a28c265163a94efe2bb76e0fd36654375cef1a1534db4a0a221d145c` | `f51784756fcce67d103d088dd08b043acf744180be72a89852a22a7054366fd0` |
+
+The isolated diagnostic Mednafen binary SHA-256 is
+`2e9fe05c845934fa10c551632ed5bbe6da764e24d2446ad1fb87a48765d994d3`.
+These hashes and counts do not promote the save to accepted gameplay state;
+its zero-sized preview remains an inspector rejection. The loop traces and
+state remain outside Git.

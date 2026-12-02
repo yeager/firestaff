@@ -1,5 +1,24 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — join the JP map-reader output to following array reads
+
+An isolated PCE Fast diagnostic build added source-matched context at
+`$50E4/$50E7/$50E9`. Three fresh TRV2 loops passed the two-event input verifier
+and reproduced 1,728 map-array reads each. In the first captured iterations,
+`$50E7/$50E9` exposed X:A outputs `$22:$6B` and `$1B:$6B`, followed by reads at
+`$6B22` and `$6B1B`; a bounded shared-event join matched 682 of 902 nearby
+array reads to the most recent composed A:X value in each loop. This is a
+candidate reader-output/address join, not active-map or pose semantics. All
+three reader-context captures hit their 4,096-row cap and show no
+movement-command or movement-state writes. The emulator-created save remains
+rejected by the inspector's zero preview dimensions. See the [expanded trace
+report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
+
+Next: split or raise bounded trace quotas while preserving input receipts;
+classify the 220 nearby nonmatching reads and other array producers, then join
+the source-backed selector and party pose to a tile consumer and atomic video
+state. Keep save-state and cold-loader claims separate.
+
 ## 2026-12-02 — capture input and map-reader context from a first-person save
 
 Two isolated authentic JP PCE Fast save-state replays passed scripted-input

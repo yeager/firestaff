@@ -356,11 +356,11 @@ packaging. Generated `.mo` files are not stored in the source tree.
 | Nexus | — | Saturn disc/resource parsing and bounded rendering of authentic MAPD title planes | Saturn demo/fan translations | — |
 | Theron's Quest | — | PC Engine/TurboGrafx Japanese Rev. 1 title-to-Akutuba route; US authentic Continue to dungeon 2 level 0 with bounded movement-command dispatch; native US sandals and JP wooden-shield pickup/select/drop routes; all seven US/JP dungeon sources load | Original transitions, T900 item use/placement, broader campaign/save, presentation, combat and audio parity remain evidence-gated; five same-index ground placements are documented as capture candidates only | — |
 
-Latest Theron map investigation: two authentic JP emulator-created first-person
-save-state traces passed scripted-input reads but capped their map-reader
-context and did not observe movement writes. The save inspector rejects the
-state's missing preview dimensions; active-map, pose-to-tile, and render joins
-remain open. See the [dated trace report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md)
+Latest Theron map investigation: three authentic JP state-only trace loops
+reproduced a candidate `$50E4/$50E7/$50E9` output-to-array-read join, while
+remaining capped and recording no movement writes. The save inspector rejects
+the emulator-created state because preview dimensions are zero; active-map,
+pose-to-tile, and render joins remain open. See the [dated trace report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 This table is a summary. Use [Platform status](docs/PLATFORM_STATUS.md) for

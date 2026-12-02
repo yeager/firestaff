@@ -66,6 +66,13 @@ inspector rejects the save because preview dimensions are zero. These traces
 do not establish movement, active-map selection, a pose-bound tile read, or
 rendering. See the [trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
 
+The expanded reader-context trace now includes `$50E4/$50E7/$50E9` and passed
+three fresh loops. In 682 of 902 bounded nearby output/read pairs per loop,
+the captured A:X result matches a following map-array read address. This is a
+candidate pointer-output join only; active-map identity, party pose, movement,
+and renderer output remain unbound. The same traces reached the 4,096 context
+cap. Details and hashes are in the [follow-up report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#expanded-reader-context-follow-up-three-loops).
+
 **Earlier JP input-replay result (2026-12-01):** the authentic v4 cold replay
 scheduled 22 controller events and recorded 1,058,336 input reads through
 frame 11,624 before timeout. The clean upstream Mednafen 1.32.1 PCE Fast

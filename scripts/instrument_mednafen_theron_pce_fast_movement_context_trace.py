@@ -177,7 +177,8 @@ static void TheronPCEFastMapReaderInstructionContext(
  static bool map_index_truncated;
  const bool map_array_pc = pc == 0x50FE || pc == 0x4FFC ||
                            pc == 0x4FD4 || pc == 0xAE66;
- const bool map_index_pc = pc == 0x50D2 || pc == 0x50D6 || pc == 0x4FA7;
+ const bool map_index_pc = pc == 0x50D2 || pc == 0x50D6 || pc == 0x4FA7 ||
+                           pc == 0x50E4 || pc == 0x50E7 || pc == 0x50E9;
  if(!map_array_pc && !map_index_pc)
   return;
  if(TheronPCEFastScriptFrame < TheronPCEFastMovementContextStartFrame())

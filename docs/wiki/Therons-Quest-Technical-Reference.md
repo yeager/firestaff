@@ -54,6 +54,12 @@
 > rejects this save's zero preview dimensions. The traces establish neither
 > movement nor an active-map/pose/tile/render join. See the [bounded report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
 
+> The three-loop follow-up captures `$50E4/$50E7/$50E9` and repeatedly observes
+> a candidate A:X output matching a nearby map-array address in 682/902
+> bounded pairs. This advances the reader-output join; it does not identify an
+> active map or party pose. All three contexts cap at 4,096 rows. See the
+> [expanded trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#expanded-reader-context-follow-up-three-loops).
+
 > Current evidence overview: [Theron capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 > The latest authentic cold JP map-byte capture was rejected: `$E11D` handoff and LBA 3674 reads were absent, and the corrected input verifier still found an event interval without a matching guest controller read. See the [cold JP map-byte capture](../source-lock/theron-disassembly/theron-jp-cold-map-byte-writer-capture-20261101.md). This is not loader-provenance or gameplay-input evidence.
 > The latest v4 map-reader evidence is a state-only UP/control replay, not a
