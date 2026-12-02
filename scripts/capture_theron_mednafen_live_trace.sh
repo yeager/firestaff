@@ -735,9 +735,21 @@ if [[ ! "$pce_fast_44d2_follow_limit" =~ ^[0-9]+$ ]] ||
     printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_44D2_FOLLOW_LIMIT must be an integer from 1 through 2048' >&2
     exit 1
 fi
-if [[ ! "$pce_fast_d349_follow_limit" =~ ^[0-9]+$ ]] ||
-   (( pce_fast_d349_follow_limit > 2048 )); then
-    printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT must be an integer from 0 through 2048' >&2
+if [[ ! "$pce_fast_d349_follow_limit" =~ ^[0-9]+$ ]]; then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT must be an integer from 0 through 8192' >&2
+    exit 1
+fi
+while [[ "$pce_fast_d349_follow_limit" == 0* &&
+         "$pce_fast_d349_follow_limit" != 0 ]]; do
+    pce_fast_d349_follow_limit=${pce_fast_d349_follow_limit#0}
+done
+if (( ${#pce_fast_d349_follow_limit} > 4 )); then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT must be an integer from 0 through 8192' >&2
+    exit 1
+fi
+pce_fast_d349_follow_limit=$((10#$pce_fast_d349_follow_limit))
+if (( pce_fast_d349_follow_limit > 8192 )); then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT must be an integer from 0 through 8192' >&2
     exit 1
 fi
 if (( pce_fast_d349_follow_limit > 0 )) &&
@@ -3550,16 +3562,23 @@ if [[ -s "$c852_runtime_window_trace" ]]; then
     }
 fi
 d349_follow_status=not_requested
+d349_follow_stop_reason=not_requested
 d349_follow_sha256=unavailable
 if (( pce_fast_d349_follow_limit > 0 )); then
     d349_follow_status=not_observed
+    d349_follow_stop_reason=incomplete
     if [[ -s "$d349_follow_trace" ]]; then
         d349_follow_sha256=$(sha256_file "$d349_follow_trace") || {
             printf '%s\n' 'FAIL: could not hash the D349 follow trace' >&2
             exit 1
         }
         if grep -Fq 'd349_follow_end ' "$d349_follow_trace"; then
-            d349_follow_status=complete
+            d349_follow_stop_reason=$(sed -n 's/^d349_follow_end .*status=//p' "$d349_follow_trace" | tail -n 1)
+            if [[ "$d349_follow_stop_reason" == target_successor ]]; then
+                d349_follow_status=complete
+            else
+                d349_follow_status=$d349_follow_stop_reason
+            fi
         elif grep -Fq 'd349_follow_start ' "$d349_follow_trace"; then
             d349_follow_status=incomplete
         fi
@@ -3632,6 +3651,7 @@ fi
     printf 'c852_runtime_window_sha256=%s\n' "$transition_c852_runtime_window_sha256"
     printf 'd349_follow_limit=%s\n' "$pce_fast_d349_follow_limit"
     printf 'd349_follow_status=%s\n' "$d349_follow_status"
+    printf 'd349_follow_stop_reason=%s\n' "$d349_follow_stop_reason"
     printf 'd349_follow_trace=%s\n' "$d349_follow_trace"
     printf 'd349_follow_trace_sha256=%s\n' "$d349_follow_sha256"
     printf 'pce_fast_main_ram_target_write_rows=%s\n' \

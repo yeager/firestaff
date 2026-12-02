@@ -61,6 +61,38 @@ if ! grep -Fq 'System Card return-follow tracing requires THERON_CAPTURE_MEDNAFE
     printf '%s\n' 'FAIL: System Card return-follow trace did not require PCE Fast' >&2
     exit 1
 fi
+if d349_limit_invalid=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d349-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT=8193 "$script" 2>&1); then
+    printf '%s\n' 'FAIL: live capture accepted a D349 follow limit above 8192 rows' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT must be an integer from 0 through 8192' \
+    <<<"$d349_limit_invalid"; then
+    printf '%s\n' 'FAIL: invalid D349 follow limit lacked the 8192-row bound diagnostic' >&2
+    exit 1
+fi
+if d349_limit_max_output=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d349-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT=8192 "$script" 2>&1); then
+    :
+fi
+if [[ "$d349_limit_max_output" != *'CUE has no safe TRACK 02 MODE1/2352 or MODE1/2048 member'* ]]; then
+    printf '%s\n' 'FAIL: maximum D349 follow limit did not pass validation to the next CUE check' >&2
+    exit 1
+fi
+if d349_limit_zero_padded_output=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d349-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT=00008192 "$script" 2>&1); then
+    :
+fi
+if [[ "$d349_limit_zero_padded_output" != *'CUE has no safe TRACK 02 MODE1/2352 or MODE1/2048 member'* ]]; then
+    printf '%s\n' 'FAIL: zero-padded D349 limit was not parsed consistently as decimal' >&2
+    exit 1
+fi
 if invalid_branch_successor_trace=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE=invalid \
     "$script" 2>&1); then
     printf '%s\n' 'FAIL: live capture accepted an invalid System Card branch-successor setting' >&2

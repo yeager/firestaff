@@ -35,4 +35,4 @@ retained outside Git under
 
 Fix the cold launch route before repeating the authentic UP capture and its
 matched neutral control. See the [tool contract](theron-jp-d349-follow-trace-tool-20261202.md)
-and [current Theron TODO](../../../TODO-theron.md#2026-12-02--capture-the-cold-d349-up-follow-trace).
+and [current Theron TODO](../../../TODO-theron.md#2026-12-02--verify-the-d349-consumer-branch-successor).

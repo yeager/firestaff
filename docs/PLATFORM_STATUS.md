@@ -15,12 +15,13 @@ For Theron implementation and capture details, use the concise
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md); the dated
 startup runs below are history and should not be read as complete parity.
 
-**Latest `$D349` trace-tool update (2026-12-02):** the tested PCE Fast follow
-limit now permits up to 4,096 instruction rows; the retained authentic UP
-capture still contains the historical 2,048-row window, which ends just
-before the later `$D334` consumer read. The expanded-bound TRV2 build is
-complete; a cold recapture remains open. This tooling change adds no gameplay or parity
-evidence. See the [tool contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)
+**Latest `$D349` trace result (2026-12-02):** an authentic cold UP capture
+applied and read back all 24 scripted inputs, then filled the status-aware
+8,192-row follow window at `$5145`. It ended `status=row_limit` without
+`$D334/$D337` or the branch successor. Its wrapper timed out without `$E11D`
+and rejected the package. The post-cap event gap does not bound the missing
+instruction count. See the [run 4 report](source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
+[tool contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 **Latest JP first-person cold input receipt (2026-12-02):** three authentic

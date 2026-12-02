@@ -8,13 +8,16 @@ starts at the `$D349` instruction fetch only when the accumulator is `$10`,
 then records a bounded instruction window for later comparison with authentic
 JP Track 02 bytes and a cold neutral control.
 
-An authentic cold UP capture triggered the hook and produced 2,048 rows. All
-rows match seven previously identified byte-identical occurrences in the
-authentic JP Track 02 image, but the loaded occurrence remains unknown and the
-full wrapper rejected the run without a completed handoff. See the [run 2
-report](theron-jp-d349-up-cold-run2-20261202.md). The hook alone cannot
-establish RAM-field semantics, party coordinates, movement, gameplay, or
-native Theron parity.
+An authentic cold UP capture with a 4,096-row bound applied all 24 scheduled
+inputs and emitted the full window. It still stopped before the later
+`$D334/$D337` consumer branch and the wrapper rejected the capture: no
+`$E11D` handoff was observed before timeout. Eight shared event-sequence
+increments between the end of the instruction window and a later `$D334` read
+do not bound the missing instruction count because the capped observer no
+longer increments that sequence. Some emitted instruction windows also do
+not occur in the raw BIN, so they require runtime-write provenance. The hook
+alone cannot establish RAM-field semantics, party coordinates, movement,
+gameplay, or native Theron parity.
 
 ## Contract
 
@@ -26,9 +29,12 @@ marker is present; missing or duplicate anchors fail closed.
 
 The capture wrapper exposes
 `THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT`, with `0` disabling the observer
-and values `1` through `4096` enabling it. The previous cold UP capture used
-the historical 2,048-row bound; the larger bound is intended to include the
-consumer branch successor that fell just beyond that capture. An enabled
+and values `1` through `8192` enabling it. The 8,192 value is a fail-safe
+ceiling, not an evidence-based guarantee that the consumer branch fits. The
+observer tracks the executed `$D337` BNE followed by its actual successor at
+`$D339` or `$D346`; it terminates with `status=target_successor` only when
+that successor is observed, or `status=row_limit` if the cap wins first. Any
+partial trace is reported separately by the wrapper. An enabled
 observer requires
 `THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast`. It writes a dedicated
 `${THERON_LIVE_TRACE_OUTPUT}.d349-follow` sidecar and reports its status and
@@ -41,18 +47,27 @@ PCs, registers, all eight MPR values, and a shared capture event sequence.
 
 The focused instrumenter test covers the source anchors, trigger predicate,
 row bound, marker idempotence, duplicate/missing anchor rejection, and build
-and wrapper integration. The updated 4,096-row bound and capture-wrapper
-validation passed three TRV2 loops. An isolated Mednafen 1.32.1 PCE Fast build
-completed on TRV2; the resulting binary contains marker
-`FIRESTAFF_THERON_PCE_FAST_D349_FOLLOW_TRACE_V1` and has SHA-256
-`c559d862681fb069ad1bb3a8f3f67db61115ceaf054ae9c8b85d69e39d351e4e`. The
-previously installed binary from the original 2,048-row implementation had
-SHA-256 `8a9654b3653a51688352a4fd82c34f64a1783e17ed96994aeaa1b3c00f011f99`.
-The broader controller-wait patch test also passed its clean-source patch
-dry-run after its invocation was corrected to enable the PCE Fast core tested
-by that suite. On authentic cold run 2, three source-comparison loops matched
-all 2,048 emitted instruction rows to each of seven known JP Track 02 copies;
-the result verifies bytes but does not disambiguate the loaded occurrence.
+and wrapper integration. The 4,096-row capture used a binary with SHA-256
+`c559d862681fb069ad1bb3a8f3f67db61115ceaf054ae9c8b85d69e39d351e4e`; its
+sidecar SHA-256 is `0b33a0bba1e2dc797119fd0bd75f055ba26b1471d09af695d2bbc46d8cf3852a`.
+Three authentic-source comparison loops verified matching windows where
+present but found 36 captured eight-byte windows absent from the raw BIN,
+including runtime-bank code near `$C6xx`. The raw bytes alone therefore do
+not bind every executed row to a retail source occurrence. The earlier
+2,048-row binary SHA-256 was
+`8a9654b3653a51688352a4fd82c34f64a1783e17ed96994aeaa1b3c00f011f99`.
+The status-aware successor extension passed three focused instrumenter loops
+on TRV2. The broader capture-wrapper test passed once locally and once on TRV2;
+its optional USA Backup RAM case skipped because that authentic file was
+unavailable in the TRV2 checkout. The extension built successfully in an
+isolated Mednafen 1.32.1 PCE Fast tree. The resulting
+binary has MD5 `bd2c6840ddb9991c83d4a55d5ac4b331` and SHA-256
+`f41c8d920667e63841a84ea6578a6a0e4b2fe9f223cbfedbb9bb5b07163c9cb4`; it
+contains the trace marker. An authentic cold UP capture with that binary
+emitted all 8,192 rows, validated their logical-to-physical mappings, and
+ended explicitly with `status=row_limit`. It did not contain `$D334`, `$D337`,
+`$D339`, or `$D346`; the successor stop has not yet been reached. See the [run
+4 report](theron-jp-d349-up-cold-run4-20261202.md).
 
 These checks verify instrumentation and build integration only. The
 controller-wait patch test explicitly selects the PCE Fast configuration
@@ -62,14 +77,18 @@ dry-run is part of the final verification record.
 ## Next evidence step
 
 The matched neutral capture reached frame 4240 with no D349 trigger, while
-the UP capture triggered during its scheduled UP hold. Repeat the same
-authentic cold UP route with the 4,096-row bound and verify whether the
-`$D334` comparison and branch successor are captured.
-Join the executing window to a unique CD-to-RAM load occurrence and close the
-`$E11D` handoff/transition gate. Do not assign
-movement or coordinate semantics from the follow window alone. See the [UP
-run 2 report](theron-jp-d349-up-cold-run2-20261202.md),
+the UP capture triggered during its scheduled UP hold. The 8,192-row status-aware
+run still did not reach the consumer branch. Trace
+how execution leaves the `$D349` window and where the later `$D334` read is
+performed; then increase the bounded observation only with a justified
+capture budget or arm a source-anchored observer at the consumer. Preserve an
+explicit row-limit outcome. Bind runtime-bank instruction bytes through
+code-write provenance and join the executing window to a unique CD-to-RAM load
+occurrence. Close the `$E11D` handoff/transition gate. Do not assign
+movement or coordinate semantics from the follow window alone. See the [UP run 2 report](theron-jp-d349-up-cold-run2-20261202.md),
+[UP run 3 report](theron-jp-d349-up-cold-run3-20261202.md),
+[UP run 4 report](theron-jp-d349-up-cold-run4-20261202.md),
 [neutral control report](theron-jp-d349-neutral-cold-run1-20261202.md),
 [run 1 short-capture rejection](theron-jp-d349-up-cold-run1-rejected-20261202.md),
-[current Theron TODO](../../../TODO-theron.md#2026-12-02--capture-the-cold-d349-up-follow-trace)
+[current Theron TODO](../../../TODO-theron.md#2026-12-02--verify-the-d349-consumer-branch-successor)
 and [capture readiness](../../theron/THERON_CAPTURE_READINESS.md).

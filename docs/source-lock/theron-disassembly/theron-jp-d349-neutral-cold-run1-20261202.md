@@ -44,4 +44,4 @@ Raw files are retained outside Git under
 `/home/trv2/.cache/firestaff-theron-d349-hook-20261202/captures/d349-neutral-01/`.
 See the [UP run 2 report](theron-jp-d349-up-cold-run2-20261202.md),
 [trace-tool contract](theron-jp-d349-follow-trace-tool-20261202.md), and
-[current Theron TODO](../../../TODO-theron.md#2026-12-02--capture-the-cold-d349-up-follow-trace).
+[current Theron TODO](../../../TODO-theron.md#2026-12-02--verify-the-d349-consumer-branch-successor).

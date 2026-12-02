@@ -10,33 +10,20 @@ poll at frame 1140. This verifies observed polling only, not a complete
 handoff, input effect, movement, or gameplay. The zero-preview state remains
 rejected by default. See the [poll receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
 
-**Cold `$D349` instruction-follow tooling (2026-12-02):** the PCE Fast
-instrumenter has an opt-in one-shot trigger at logical PC `$D349` with
-A=`$10`; the updated wrapper accepts bounds through 4,096 following
-instruction rows, including leading-zero decimal values. The previous cold
-UP capture used the historical 2,048-row bound and records code bytes,
-registers, MPRs, logical/physical PCs, and capture event sequence. The updated
-instrumenter and wrapper tests passed three TRV2 loops; a fresh isolated PCE
-Fast build with the larger bound completed on TRV2. A 300-second cold UP capture applied all 24 scripted events, then
-recorded 2,048 rows at `$D349` with A=`$10`; three source comparisons matched
-every row to seven byte-identical authentic JP Track 02 occurrences. Its
-matched 300-second neutral run reached frame 4240; three verifier loops
-confirmed all 23/23 events and no D349 trigger. This input-conditioned trace
-difference assigns no gameplay effect. A three-loop re-analysis then matched
-the UP/neutral main-RAM consumer sidecars to the authentic JP BIN: `$D334`
-read `$2912=$00` just before the `$D349` row, and twelve later `$D334` reads
-observed `$10`, beginning eight event-sequence numbers after the follow window
-ended. This strengthens the byte-read join but does not show the later branch
-successor, a unique loaded source occurrence, or gameplay semantics. The next
-evidence step is to repeat the same cold UP route with the 4,096-row bound,
-then verify the consumer branch successor. Both full wrappers
-still lack `$E11D` and completed transition receipts. See the
+**Cold `$D349` consumer-follow result (2026-12-02):** a fourth authentic JP
+cold UP capture applied and read back all 24 scheduled inputs. The status-aware
+observer emitted 8,192 rows, validated every PC mapping, and explicitly ended
+`status=row_limit` at `$5145`; `$D334`, `$D337`, and both possible successors
+were absent. The main-RAM consumer trace was truncated at 65,536 samples. The
+full wrapper timed out without `$E11D` and rejected the package. The eight-event
+sequence gap after a capped trace does not bound missing instruction count.
+The next step is to trace the path to the later consumer and arm a
+source-anchored observer or justify a larger capture budget. See the
+[run 4 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
+[run 3 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run3-20261202.md),
 [consumer-read report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
-[UP run 2 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md),
-[neutral control report](../source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md),
-[short run 1 rejection](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run1-rejected-20261202.md),
-[tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)
-and [Theron TODO](../../TODO-theron.md#2026-12-02--capture-the-cold-d349-up-follow-trace).
+[tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
+and [Theron TODO](../../TODO-theron.md#2026-12-02--verify-the-d349-consumer-branch-successor).
 
 **Cold JP first-person checkpoint and empty-preview diagnostic (2026-12-02):**
 a fresh PCE Fast run on authentic JP Rev. 1 media reached the first-person

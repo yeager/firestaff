@@ -1,5 +1,31 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — verify bounded `$D349` successor tracing on TRV2
+
+- The observer now stops after the actual `$D337` BNE successor at `$D339` or
+  `$D346`, and marks a ceiling exit as `row_limit`. Three TRV2 focused test
+  loops passed; an isolated PCE Fast build completed with binary SHA-256
+  `f41c8d920667e63841a84ea6578a6a0e4b2fe9f223cbfedbb9bb5b07163c9cb4`.
+- An authentic cold UP run applied and read back all 24 scripted events, then
+  emitted 8,192 rows and ended `status=row_limit` at `$5145`. The targeted
+  `$D334/$D337` sequence and successor are absent, and the full capture was
+  rejected without `$E11D`. The result verifies explicit cap reporting only;
+  it does not prove a consumer branch or gameplay effect. See the [run 4
+  report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md)
+  and [tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md).
+
+## 2026-12-02 — record the 4,096-row cold `$D349` UP capture
+
+- The authentic cold replay applied all 24 scheduled inputs and emitted 4,096
+  D349 instruction rows. The `$D334/$D337` branch and successor were not
+  captured; the full wrapper timed out without the `$E11D` handoff and
+  rejected the package.
+- The first later `$D334` read is eight shared event-sequence increments after
+  the trace end, but that gap does not bound the missing instruction count.
+  Thirty-six captured byte windows are absent from the raw BIN and need
+  runtime code-write provenance. No movement or gameplay conclusion follows.
+  See the [run 3 capture report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run3-20261202.md).
+
 ## 2026-12-02 — join cold `$D349` writes to `$D334` RAM reads
 
 - Three verification loops re-read the retained authentic cold-UP and matched
@@ -18,11 +44,15 @@
 
 - Raised the opt-in PCE Fast follow maximum from 2,048 to 4,096 instruction
   rows and made the wrapper parse zero-padded numeric limits consistently.
+  The later authentic run filled this limit without reaching the consumer
+  branch; the result and rejection are documented above.
 - The focused instrumenter and capture-wrapper checks passed three TRV2
   loops. The isolated Mednafen 1.32.1 PCE Fast build completed and contains
   the trace marker; its SHA-256 is recorded in the [tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md).
-- This verifies the instrumentation and build only. The authentic cold UP
-  recapture using the expanded bound remains open; see the [TODO](TODO-theron.md#2026-12-02--extend-the-cold-d349-follow-window).
+- This verifies the 4,096-row instrumentation and build. The authentic cold
+  recapture filled that bound without capturing the consumer branch; see the
+  [run 3 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run3-20261202.md)
+  and [successor-trace TODO](TODO-theron.md#2026-12-02--verify-the-d349-consumer-branch-successor).
 
 ## 2026-12-02 — isolate Theron from shared M11 item-use effects
 

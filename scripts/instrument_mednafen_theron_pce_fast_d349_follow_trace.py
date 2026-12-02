@@ -14,6 +14,7 @@ TRACE_BLOCK = r'''  {
    static bool initialized = false;
    static bool started = false;
    static bool complete = false;
+   static bool branch_seen = false;
    static unsigned row_count = 0;
    static unsigned row_limit = 0;
    if(!initialized)
@@ -25,7 +26,7 @@ TRACE_BLOCK = r'''  {
      ? strtoul(limit_text, &limit_end, 10) : 0;
     initialized = true;
     if(limit_text && *limit_text && limit_end && !*limit_end &&
-       parsed >= 1 && parsed <= 2048 && path && *path)
+       parsed >= 1 && parsed <= 8192 && path && *path)
     {
      row_limit = (unsigned)parsed;
      trace = fopen(path, "w");
@@ -67,16 +68,28 @@ TRACE_BLOCK = r'''  {
      for(unsigned i = 0; i < code_length; i++)
       snprintf(code_bytes + i * 2, 3, "%02x", code[i]);
      code_bytes[code_length * 2] = '\0';
+     const unsigned row = row_count++;
      fprintf(trace,
          "d349_follow_row row=%u event_sequence=%u logical_pc=%04x physical_pc=%06x opcode=%02x code_length=%u code_bytes=%s a=%02x x=%02x y=%02x p=%02x s=%02x mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x mpr4=%02x mpr5=%02x mpr6=%02x mpr7=%02x\n",
-         row_count++, event_sequence, TheronTraceInstructionPC,
+         row, event_sequence, TheronTraceInstructionPC,
          TheronTraceInstructionPhysicalPC, b1, code_length, code_bytes,
          HuCPU.A, X_local, Y_local, P_local, HuCPU.S,
          HuCPU.MPR[0], HuCPU.MPR[1], HuCPU.MPR[2], HuCPU.MPR[3],
          HuCPU.MPR[4], HuCPU.MPR[5], HuCPU.MPR[6], HuCPU.MPR[7]);
-     if(row_count == row_limit)
+     if(branch_seen && (TheronTraceInstructionPC == 0xD339 ||
+                        TheronTraceInstructionPC == 0xD346))
      {
-      fprintf(trace, "d349_follow_end rows=%u status=complete\n", row_count);
+      fprintf(trace,
+          "d349_follow_target_successor row=%u event_sequence=%u logical_pc=%04x\n"
+          "d349_follow_end rows=%u status=target_successor\n",
+          row, event_sequence, TheronTraceInstructionPC, row_count);
+      complete = true;
+     }
+     else if(TheronTraceInstructionPC == 0xD337 && b1 == 0xD0)
+      branch_seen = true;
+     if(!complete && row_count == row_limit)
+     {
+      fprintf(trace, "d349_follow_end rows=%u status=row_limit\n", row_count);
       complete = true;
      }
      if(fflush(trace) != 0)

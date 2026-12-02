@@ -49,8 +49,12 @@ def main() -> None:
         assert installed.count("FIRESTAFF_THERON_PCE_FAST_D349_FOLLOW_TRACE_V1") == 1
         assert "TheronTraceInstructionPC == 0xD349 && HuCPU.A == 0x10" in installed
         assert "row_count < row_limit" in installed
-        assert "parsed >= 1 && parsed <= 2048" in installed
-        assert "d349_follow_end rows=%u status=complete" in installed
+        assert "parsed >= 1 && parsed <= 8192" in installed
+        assert "TheronTraceInstructionPC == 0xD337 && b1 == 0xD0" in installed
+        assert "TheronTraceInstructionPC == 0xD339" in installed
+        assert "TheronTraceInstructionPC == 0xD346" in installed
+        assert "status=target_successor" in installed
+        assert "status=row_limit" in installed
         before_repeat = source.read_bytes()
         repeated = run_installer(root)
         assert repeated.returncode == 0, repeated.stderr
@@ -79,8 +83,13 @@ def main() -> None:
         "instrument_mednafen_theron_pce_fast_d349_follow_trace.py"
     )
     assert "THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT" in capture
+    assert "pce_fast_d349_follow_limit > 8192" in capture
+    assert "THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT must be an integer from 0 through 8192" in capture
     assert "FIRESTAFF_THERON_D349_FOLLOW_TRACE=\"$d349_follow_trace\"" in capture
     assert "d349_follow_trace_sha256=%s" in capture
+    assert "d349_follow_stop_reason=%s" in capture
+    assert 'd349_follow_status=$d349_follow_stop_reason' in capture
+    assert 'd349_follow_stop_reason" == target_successor' in capture
     print("test_instrument_mednafen_theron_pce_fast_d349_follow_trace: PASS")
 
 

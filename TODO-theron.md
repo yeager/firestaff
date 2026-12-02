@@ -1,8 +1,28 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-02 — capture the cold `$D349` UP-follow trace
+## 2026-12-02 — verify the `$D349` consumer branch successor
 
-An opt-in PCE Fast follow hook is installed at the unique instruction-fetch
+An authentic cold UP capture using the status-aware observer applied and read
+back all 24 scheduled inputs, then emitted 8,192 instruction rows. It explicitly
+ended `status=row_limit` at logical PC `$5145`; it did not include `$D334`,
+`$D337`, or either branch successor, `$D339/$D346`. The filtered main-RAM
+consumer trace was itself truncated at 65,536 samples. The wrapper timed out
+without `$E11D` and rejected the package. The prior eight-event sequence gap
+cannot estimate missing instruction count because instruction fetches stop
+contributing to that sequence after the follow cap. The binary built on TRV2
+and the capture proves the cap is distinguished from target completion, but
+the target is still unobserved. Trace the path between the D349 follow and
+later consumer, then add a source-anchored observer or justify a larger capture
+budget. Preserve the row-limit status and bind runtime-bank code through
+write provenance. See the [run 4 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
+[run 3 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run3-20261202.md),
+[tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
+[consumer-read report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
+## 2026-12-02 — initial cold `$D349` UP-follow capture (historical)
+
+The first bounded PCE Fast follow capture is installed at the unique instruction-fetch
 and dispatch anchors. It triggers once when logical PC is `$D349` and A is
 `$10`, then records a bounded instruction window with code bytes, physical
 and logical PCs, registers, MPRs, and capture event sequence. The focused
@@ -26,18 +46,15 @@ report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202
 [trace-tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
-## 2026-12-02 — extend the cold `$D349` follow window
+## 2026-12-02 — extend the cold `$D349` follow window (historical)
 
-The previous authentic UP run ended its 2,048-row follow eight shared event
-sequence numbers before the next `$D334` read of `$2912`; the comparison and
-branch successor therefore remain outside observed instruction rows. The
-instrumenter and capture wrapper now accept a maximum of 4,096 rows, including
-zero-padded decimal input. The focused instrumenter and wrapper tests passed
-three TRV2 loops. A fresh isolated PCE Fast build with the expanded bound
-completed on TRV2; next repeat the authentic cold UP route and check
-whether the read, comparison, and branch successor are captured. Preserve the
-old run as historical 2,048-row evidence. Do not assign field or movement
-semantics from the extended trace alone. See the [tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)
+The observer maximum was raised to 4,096 rows and zero-padded decimal input
+was normalized. A fresh isolated PCE Fast build completed on TRV2, and the
+subsequent authentic cold UP run filled all 4,096 rows without capturing the
+consumer branch. The eight-event sequence gap after the capped window does not
+bound the missing instruction count. This historical capture and its rejection
+are documented in the [run 3 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run3-20261202.md).
+Do not assign field or movement semantics from the bounded trace. See the [tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)
 and [capture-readiness summary](docs/theron/THERON_CAPTURE_READINESS.md).
 
 ## 2026-12-02 — join the `$D349` writer to `$D334` reads
