@@ -1,5 +1,19 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-02 current-main startup/return recheck at `6e0e60f7`: the authentic
+`return_to_menu_rescans_dm1_csb_dm2_real_media` CTest passed in 1,570.25 s
+across the installed DM1, CSB and DM2 media routes. The separate
+`return_to_menu_rescans_media_mutations_real_media` test passed in 106.39 s,
+checking that return-to-menu scanning reflects authentic CSB media removed or
+added while DM1 is running. `return_to_menu_dm2_amiga_native_quit_real_media`
+passed in 103.24 s, including the original Amiga exit animation and launcher
+return. The DM1/CSB/DM2 picker selection, pointer selection, selection while
+scanning, unsupported-platform rejection, Swedish scan/debug localization,
+and scan-progress capture tests also passed on this binary. These SDL dummy
+tests establish only their scripted routes; they do not prove native display,
+physical input or complete platform parity. No source or original game-data
+files were changed.
+
 2026-12-01 current-main authentic startup rerun: the local
 `firestaff_cli_startup_diagnostics_real_media` CTest passed against the
 installed original-media collection for the five game IDs. The separate
