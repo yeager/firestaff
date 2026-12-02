@@ -33,7 +33,9 @@ source-checked decision row. It includes these observed callback successors:
 | `$E166` BNE | `$E176` | 1 |
 
 The exchange-operand verifier passed 1,311 rows: 1,237 `$E1C2` comparisons
-and 74 Y-indexed `$E1E8` scan bytes, with source-decision and branch joins.
+and 74 `$E1E8` scan rows whose `pointer + Y` address is invalid for source
+opcode `B2 EC` (`LDA ($EC)`). Exclude those scan rows from verified operand
+evidence; the `$E1C2` comparison rows retain their scoped joins.
 The return-follow verifier passed 45 source-mapped rows and joined its
 `$4000` indirect target to the bootstrap trace. The bootstrap verifier accepted
 65,536 bounded bootstrap rows and 8,192 target rows in allow-missing-launch
