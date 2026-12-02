@@ -34,20 +34,19 @@ source-checked decisions and actual successors; the same run recorded 1,314
 branch rows and all 11 scheduled inputs at System Card polls. The scoped
 validators pass, but the full wrapper was not rerun after fixing a stale
 verifier copy and the package remains unaccepted: `$E209`/`$E11D` and a
-game-owned poll were absent. Run 7 remains the latest handoff-oriented capture
-whose bounded sidecars passed; it also stopped before game-owned polling or
-handoff.
+game-owned poll were absent. Run 7 is a rejected capture with accepted partial evidence: its bounded
+sidecars passed, but it stopped before game-owned polling or handoff.
 
 ## Callback-boundary branch extension
 
 The v2 successor sidecar also records the source-authenticated callback
-branches at `$E166` (BNE) and `$E16B` (BCS). This captures whether the `$E14C`
-callback returns at `$E174`, enters setup at `$E176`, or retries at `$E16D`,
-without deriving carry or zero from the logged status byte. The decision scope
+branches at `$E166` (BNE) and `$E16B` (BCS). The two branch sites record the callback path: `$E166` branches to `$E176`
+or `$E168`, and `$E16B` branches to `$E174` or `$E16D`. This avoids deriving
+carry or zero from the logged status byte. The decision scope
 includes these two PCs, and the verifier requires each successor to join its
 preceding source-checked decision row. Authentic callback-branch run 1 observed
-`$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`; it did not observe the
-`$E166 → $E174` route. These actual next PCs do not assign meaning to
+`$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`; it did not observe
+`$E16B → $E174`. These actual next PCs do not assign meaning to
 `$2259`/`$226B` or `$1801` values, or establish game handoff.
 
 ## Capture contract
@@ -109,8 +108,11 @@ instrumentation.
 The separate `THERON_CAPTURE_PCE_FAST_SYSCARD_EXCHANGE_OPERAND_TRACE=1`
 route supplements branch successors with bounded samples immediately before
 the BIOS instructions at `$E1C2` and `$E1E8`. At `$E1C2` it records A, both
-zero-page pointers and the pointed-to bytes; at `$E1E8` it records the scan
-pointer, Y-indexed effective address, mapped byte and remaining count. Both row types include the eight MPRs,
+zero-page pointers and the pointed-to bytes; at `$E1E8` it currently records the pointer, Y-indexed address, mapped byte
+and remaining count. That address calculation is known to be wrong for opcode
+`B2 EC` (`LDA ($EC)`): the effective address is the pointer itself, without Y.
+Those scan rows must not be treated as verified until the instrumenter,
+verifier and fixtures are corrected and an authentic trace is rechecked. Both row types include the eight MPRs,
 logical/physical mappings, shared event sequence and capture ID. The observer
 reads only the already mapped pointer and data locations; it does not change
 guest memory or synthesize an exchange result. It is installed by
