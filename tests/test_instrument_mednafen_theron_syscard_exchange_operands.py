@@ -63,12 +63,16 @@ def main() -> None:
             "TheronTraceInstructionPC == 0xE1E8",
             "left_pointer_bytes",
             "right_pointer_bytes",
+            "source=mednafen-pce-fast-theron-syscard-exchange-operands-v2",
+            "logical = pointer;",
             "remaining=%04x",
             "HuCPU.FastPageR[slot]",
             "exchange_operand_truncated cap=8192",
         ):
             if token not in changed:
                 raise SystemExit(f"FAIL: installed hook is missing {token}")
+        if "logical = (uint16)(pointer + scan_y);" in changed:
+            raise SystemExit("FAIL: $E1E8 operand address must not add Y to its zero-page pointer")
         if changed.count("FIRESTAFF_THERON_SYSTEM_CARD_EXCHANGE_OPERAND_TRACE") != 1:
             raise SystemExit("FAIL: hook installed more than once")
         compiler = shlex.split(os.environ.get("CXX", "c++"))
