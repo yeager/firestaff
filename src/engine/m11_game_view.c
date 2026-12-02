@@ -13354,6 +13354,67 @@ static int m11_csb_read_fmtowns_cdda_media(const CSB_V1_BootProfile *profile,
                                              out_image, out_image_size);
 }
 
+/* A stored Towns ZIP keeps its original BIN range directly seekable. Read
+ * only the selected CDDA track instead of allocating and copying the full
+ * 507 MiB disc image for every source music request. Compressed ZIP entries
+ * return the documented unsupported result and retain the existing fallback
+ * below. */
+static int m11_csb_read_stored_fmtowns_cdda_track(
+    const CSB_V1_BootProfile *profile, uint16_t source_track,
+    uint8_t **out_pcm, size_t *out_pcm_size)
+{
+    uint8_t *cue_bytes = NULL;
+    size_t cue_size = 0U;
+    char image_member[M11_GAME_VIEW_PATH_CAPACITY];
+    CSB_V1_FmtownsCddaLayout layout;
+    const CSB_V1_FmtownsCddaTrack *track = NULL;
+    uint64_t image_offset;
+    size_t requested_size;
+    int result = 0;
+
+    if (out_pcm) *out_pcm = NULL;
+    if (out_pcm_size) *out_pcm_size = 0U;
+    if (!profile || !profile->asset_root[0] || !out_pcm || !out_pcm_size ||
+        !FSP_FileExists(profile->asset_root) ||
+        FSP_DirExists(profile->asset_root)) return 0;
+    if (firestaff_zip_extract_by_suffix(profile->asset_root, ".cue",
+                                        &cue_bytes, &cue_size) != 0 ||
+        !cue_bytes || cue_size == 0U || cue_size > 64U * 1024U ||
+        !fmtowns_cue_parse_image_member((const char *)cue_bytes, cue_size,
+                                        image_member,
+                                        sizeof(image_member)) ||
+        csb_v1_fmtowns_cdda_parse_cue((const char *)cue_bytes, cue_size,
+                                      &layout) != 0 || !layout.valid ||
+        layout.track_count != (int)CSB_FMTOWNS_CD_CDDA_TRACK_COUNT) {
+        free(cue_bytes);
+        return 0;
+    }
+    free(cue_bytes);
+    for (int i = 0; i < layout.track_count; ++i) {
+        if (layout.tracks[i].track_number == source_track) {
+            track = &layout.tracks[i];
+            break;
+        }
+    }
+    if (!track) return 0;
+    image_offset = (uint64_t)track->start_sector *
+                   CSB_FMTOWNS_CD_RAW_SECTOR_SIZE;
+    if (image_offset > SIZE_MAX) return 0;
+    requested_size = track->sector_count == 0U ? 0U :
+        (size_t)track->sector_count * CSB_FMTOWNS_CD_RAW_SECTOR_SIZE;
+    result = firestaff_zip_extract_stored_range_by_name(
+        profile->asset_root, image_member, image_offset, requested_size,
+        out_pcm, out_pcm_size);
+    if (result != 0 || !*out_pcm || *out_pcm_size == 0U ||
+        *out_pcm_size % CSB_FMTOWNS_CD_RAW_SECTOR_SIZE != 0U) {
+        free(*out_pcm);
+        *out_pcm = NULL;
+        *out_pcm_size = 0U;
+        return 0;
+    }
+    return 1;
+}
+
 static int m11_csb_load_fmtowns_m653_font_buffer(const uint8_t *graphics,
                                                  size_t graphics_size,
                                                  M11_FontState *font)
@@ -13426,6 +13487,7 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
     size_t pcm_size = 0u;
     CSB_V1_FmtownsCddaLayout layout;
     const CSB_V1_FmtownsCddaTrack *track = NULL;
+    int pcm_loaded_from_stored_zip = 0;
     int i;
 
     if (!state || source_track < CSB_FMTOWNS_CD_CDDA_FIRST_TRACK ||
@@ -13442,34 +13504,40 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
         state->csbFmtownsCddaPlaying = 0;
         state->csbFmtownsCddaPaused = 0;
     }
-    if (!m11_csb_read_fmtowns_cdda_media(profile, &cue_bytes, &cue_size,
-                                         &image_bytes, &image_size) ||
-        cue_size == 0U || cue_size > 64U * 1024U || image_size == 0U) {
-        free(cue_bytes);
-        free(image_bytes);
-        return;
-    }
-    if (csb_v1_fmtowns_cdda_parse_cue((const char *)cue_bytes, cue_size, &layout) != 0 ||
-        !layout.valid ||
-        layout.track_count != (int)CSB_FMTOWNS_CD_CDDA_TRACK_COUNT) {
-        free(cue_bytes);
-        free(image_bytes);
-        return;
-    }
-    free(cue_bytes);
-    for (i = 0; i < layout.track_count; ++i) {
-        if (layout.tracks[i].track_number == source_track) {
-            track = &layout.tracks[i];
-            break;
+    pcm_loaded_from_stored_zip = m11_csb_read_stored_fmtowns_cdda_track(
+        profile, source_track, &pcm, &pcm_size);
+    if (!pcm_loaded_from_stored_zip) {
+        if (!m11_csb_read_fmtowns_cdda_media(profile, &cue_bytes, &cue_size,
+                                             &image_bytes, &image_size) ||
+            cue_size == 0U || cue_size > 64U * 1024U || image_size == 0U) {
+            free(cue_bytes);
+            free(image_bytes);
+            return;
         }
-    }
-    if (!track || csb_v1_fmtowns_cdda_read_alloc(image_bytes, image_size,
-                                                  track, &pcm, &pcm_size) != 0) {
+        if (csb_v1_fmtowns_cdda_parse_cue((const char *)cue_bytes, cue_size,
+                                          &layout) != 0 || !layout.valid ||
+            layout.track_count !=
+                (int)CSB_FMTOWNS_CD_CDDA_TRACK_COUNT) {
+            free(cue_bytes);
+            free(image_bytes);
+            return;
+        }
+        free(cue_bytes);
+        for (i = 0; i < layout.track_count; ++i) {
+            if (layout.tracks[i].track_number == source_track) {
+                track = &layout.tracks[i];
+                break;
+            }
+        }
+        if (!track || csb_v1_fmtowns_cdda_read_alloc(
+                          image_bytes, image_size, track, &pcm,
+                          &pcm_size) != 0) {
+            free(image_bytes);
+            free(pcm);
+            return;
+        }
         free(image_bytes);
-        free(pcm);
-        return;
     }
-    free(image_bytes);
     /* F0719's CD mtplay uses the next CUE track as the end boundary. It is
      * not a host loop; replay occurs only if a later source TR asks for it. */
     if (M11_Audio_PlayCdda(&state->audioState, pcm, pcm_size, 0)) {

@@ -72,8 +72,11 @@ static int test_dm2_fmtowns_cue(void) {
 
 static int test_csb_fmtowns_zip_progress(void) {
     const char *zip = getenv("FIRESTAFF_CSB_FMTOWNS_ZIP");
-    const char *imageName =
-        "Dungeon Master Chaos Strikes Back (1990)(Victor)(Jp-En).img";
+    static const char *const imageNames[] = {
+        "Chaos Strikes Back for FM-Towns.bin",
+        "Dungeon Master Chaos Strikes Back (1990)(Victor)(Jp-En).img"
+    };
+    const char *imageName = NULL;
     FILE *fp = NULL;
     uint8_t *data = NULL;
     size_t size = 0U;
@@ -86,10 +89,19 @@ static int test_csb_fmtowns_zip_progress(void) {
         return 0;
     }
     fclose(fp);
-    memset(&probe, 0, sizeof(probe));
-    rc = firestaff_zip_extract_by_name_with_progress(
-        zip, imageName, &data, &size, observe_zip_progress, &probe);
-    if (rc != 0 || !data || size == 0U || probe.callbacks < 2U ||
+    for (size_t i = 0U; i < sizeof(imageNames) / sizeof(imageNames[0]); ++i) {
+        memset(&probe, 0, sizeof(probe));
+        rc = firestaff_zip_extract_by_name_with_progress(
+            zip, imageNames[i], &data, &size, observe_zip_progress, &probe);
+        if (rc == 0 && data && size > 0U) {
+            imageName = imageNames[i];
+            break;
+        }
+        free(data);
+        data = NULL;
+        size = 0U;
+    }
+    if (!imageName || rc != 0 || !data || size == 0U || probe.callbacks < 2U ||
         probe.lastCompleted != size || probe.totalBytes != size) {
         fprintf(stderr,
                 "FAIL: CSB original IMG progress receipt rc=%d size=%zu "
@@ -98,6 +110,46 @@ static int test_csb_fmtowns_zip_progress(void) {
                 (unsigned long long)probe.totalBytes, probe.callbacks);
         free(data);
         return 1;
+    }
+
+    {
+        uint8_t *range = NULL;
+        size_t range_size = 0U;
+        const size_t sample_size = 4096U;
+        int range_rc = firestaff_zip_extract_stored_range_by_name(
+            zip, imageName, 12345U, sample_size, &range, &range_size);
+        if (range_rc == 1) {
+            printf("SKIP: authentic CSB FM Towns IMG is compressed, not stored\n");
+        } else if (range_rc != 0 || !range || range_size != sample_size ||
+                   memcmp(range, data + 12345U, sample_size) != 0) {
+            fprintf(stderr,
+                    "FAIL: stored-range extraction differs from authentic IMG "
+                    "rc=%d size=%zu\n", range_rc, range_size);
+            free(range);
+            free(data);
+            return 1;
+        }
+        if (range_rc == 0) {
+            printf("OK: authentic CSB FM Towns IMG range matches full member\n");
+            free(range);
+            range = NULL;
+            range_size = 0U;
+            range_rc = firestaff_zip_extract_stored_range_by_name(
+                zip, imageName, (uint64_t)size - sample_size, 0U,
+                &range, &range_size);
+            if (range_rc != 0 || !range || range_size != sample_size ||
+                memcmp(range, data + size - sample_size, sample_size) != 0) {
+                fprintf(stderr,
+                        "FAIL: stored-range to-member-end differs from "
+                        "authentic IMG rc=%d size=%zu\n",
+                        range_rc, range_size);
+                free(range);
+                free(data);
+                return 1;
+            }
+            printf("OK: authentic CSB FM Towns IMG end-range matches full member\n");
+        }
+        free(range);
     }
     free(data);
     printf("OK: authentic CSB FM Towns IMG reported %u monotonic progress callbacks\n",

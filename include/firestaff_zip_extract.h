@@ -58,6 +58,15 @@ int firestaff_zip_extract_by_name_with_progress(
     uint8_t **out_data, size_t *out_size,
     FirestaffZipExtractProgressFn progressFn, void *userData);
 
+/* Read a bounded byte range from a stored (uncompressed) ZIP member without
+ * allocating or reading the rest of that member. A requested size of zero
+ * reads from offset to the member end. On success, *out_data is malloc'd and
+ * *out_size is set. Returns 0 on success, 1 when the matching member is not
+ * stored, and -1 for malformed archives, invalid ranges, or I/O errors. */
+int firestaff_zip_extract_stored_range_by_name(
+    const char *zip_path, const char *filename, uint64_t offset,
+    size_t requested_size, uint8_t **out_data, size_t *out_size);
+
 /* Same bounded stored/deflate ZIP extraction, but from an already resident
  * byte buffer.  This is for nested game media and never creates a file. */
 int firestaff_zip_extract_memory_by_suffix(const uint8_t *zip_data,

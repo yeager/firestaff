@@ -17,6 +17,16 @@ visual parity.
   checked original media hashes unchanged. This covers startup routing and
   first-runtime handoff, not full gameplay or visual parity.
 
+- 2026-12-02: CSB FM Towns CDDA now reads only the selected audio track from
+  the original stored BIN member in its ZIP. The previous path allocated the
+  full 507,062,976-byte disc image on each track request; the authentic CUE
+  track 02 read is 8,467,200 bytes. Deflated ZIP members and other media keep
+  the existing fallback. The ZIP range regression matched interior and
+  end-of-member bytes against the original image, and both authentic English
+  and Japanese FM Towns M11 handoff tests passed while requiring the live
+  original track 02 stream. This verifies that source-audio path, not complete
+  FM Towns audio or gameplay parity.
+
 - 2026-12-02: Marked `csb_v1_atari_st_m12_m11_real_media_handoff` as skip-safe
   in CTest. Its wrapper returns 77 when the authentic Atari ST game/utility
   disk pair or required archive extractor is unavailable; CTest previously
