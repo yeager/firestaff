@@ -237,3 +237,24 @@ outside Git. See the [caller/scratch observer report](theron-jp-map-reader-calle
 
 The isolated Mednafen 1.32.1 PCE Fast binary SHA-256 was
 `53862e32c3f245e9ec65c653e3a248c268914776ccfe2d0e4709f3b6ccc885a2`.
+
+## Cross-edition static consumer-window comparison
+
+I compared the 64-byte US standard-PCE windows reported at `$5999`, `$599D`,
+and `$C208` in the [US source-map report](theron-us-map-reader-consumer-instruction-source-map-20261202.md)
+against authenticated Japanese Rev. 1 Track 02 (MD5
+`b7afb338ad31be1025b53f9aff12d73a`, SHA-256
+`d076b2dd64476256803e84985f10c1b4460364dd064ba351c2b7bc89d70d09fb`).
+The `$5999` window occurs at raw BIN offsets `0x968c7`, `0xe00c7`,
+`0x1298c7`, `0x1730c7`, `0x1bc8c7`, `0x2060c7`, and `0x24f8ca`; the
+overlapping `$599D` window occurs at `0x968cb`, `0xe00cb`, `0x1298cb`,
+`0x1730cb`, `0x1bc8cb`, `0x2060cb`, and `0x24f8ce`. The `$C208` US window
+has no exact 64-byte match in JP Track 02.
+
+This establishes repeated static cross-edition byte candidates for two
+contexts, not live JP fetches or selection of one duplicate. The US runtime
+trace artifacts are unavailable locally, and these US standard-PCE contexts
+are not the JP PCE Fast r20 execution context. No source ownership, consumer
+semantics, active map, pose, or render result follows. A future accepted cold
+JP capture must identify the loaded source occurrence before these bytes can
+be used as a runtime disassembly anchor.

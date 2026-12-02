@@ -57,7 +57,11 @@ and [`$44E7` MPR3 report](docs/source-lock/theron-disassembly/theron-jp-state-ma
 plus the [`$AE66` Map 3 report](docs/source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md).
 
 The next instrumentation target is the `$AE66` caller and the consumer of
-scratch bytes `$AEC0-$AEC2`. The address analyzer has now been run against the
+scratch bytes `$AEC0-$AEC2`. A static cross-edition check found both US
+`$5999/$599D` 64-byte contexts at seven repeated offsets apiece in authentic
+JP Track 02, while the US `$C208` window has no exact JP match. These are
+source candidates only; they do not prove which JP copy is loaded or that
+these US standard-PCE contexts execute in JP PCE Fast. The address analyzer has now been run against the
 authenticated JP Track 02 BIN: each r17-r19 trace has 1,327 candidate Map 0
 reads and 64 Map 3 reads from `$AE66`, with no unmatched addresses. The Map 3
 addresses classify as candidate cells `(12,0)` and `(12,2)`; these are not
@@ -75,12 +79,13 @@ three invocations produced identical output (SHA-256
 proves byte-flow ordering only, not instruction-byte authenticity or consumer
 semantics. The full capture package was rejected because `$40E1` was not
 observed.
-`$0D08/$0D0A` remain unverified stack-value candidates. Next, authenticate
-runtime code windows for `$5999/$599D/$C208`, then source-map the stack values
-and join the consumers to active-map selection, party pose, and atomic video
-state. See
+`$0D08/$0D0A` remain unverified stack-value candidates. Next, obtain accepted
+cold JP code-fetch receipts to select loaded source occurrences for
+`$5999/$599D`, map the `$AE66` stack candidates, and join the consumers to
+active-map selection, party pose, and atomic video state. See
 the [address-analyzer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-address-analyzer-20261202.md)
-and [caller/scratch observer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
+and [caller/scratch observer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md),
+plus the [cross-edition window comparison](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#cross-edition-static-consumer-window-comparison).
 
 ## 2026-12-02 — capture input and map-reader context from a first-person save
 
