@@ -55,6 +55,9 @@ N/Z outcomes from the logged status register. It identifies which branch path
 executed in that capture; it does not explain the BIOS/device decision, prove
 game ownership, or by itself verify the `$E209`/`$E11D` handoff. An accepted
 capture must also retain complete scripted controller-read consumption and
-the other source/mapping receipts. Run 5 still lacks `$E209` and `$E11D`, and
-its input verifier rejected frame 2,400. No gameplay or native parity claim
-follows from adding this reference-only instrumentation.
+the other source/mapping receipts. Run 5 did not observe `$E209`/`$E11D` and
+its input verifier rejected frame 2,400. Run 7 later verified all 11 inputs at
+System Card polls, but observed no game-owned poll or handoff; see the [run 7
+report](theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md).
+No gameplay or native parity claim follows from this reference-only
+instrumentation.

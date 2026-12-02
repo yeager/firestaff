@@ -1,5 +1,17 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — document authentic JP cold-capture run 7
+
+- Added the run 7 source-lock report with media identities, source-joined
+  decision/successor and return-follow results, and the complete 11-event
+  System Card input receipt.
+- Updated current Theron readiness, TODO/DONE, project/platform status,
+  README, documentation index, and reverse-engineering wiki. The report keeps
+  the boundary explicit: all input was read by System Card polls, no
+  game-owned poll or `$E209`/`$E11D` handoff was observed, and no gameplay is
+  claimed.
+- Capture and game media remain on TRV2; no release was created.
+
 ## 2026-12-02 — verify the bounded JP branch-successor decision scope
 
 - Run 5's 1,311-row narrow decision trace and all 1,311 joined successor rows

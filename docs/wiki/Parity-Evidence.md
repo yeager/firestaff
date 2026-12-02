@@ -89,7 +89,7 @@ The authentic Amiga archive route additionally verifies its source-clipped
 RAW4 CHARSHEET frame (121×72 to 119×70) through the native GDAT/palette path.
 This is bounded inventory evidence, not full Amiga campaign parity.
 
-**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap trace also reached its cap. No `$E209` or `$E11D` was observed, and the wrapper rejected the run at its launch gate before checking scripted-input consumption. This establishes only a longer source-matched bootstrap prefix. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+**Earlier JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap trace also reached its cap. No `$E209` or `$E11D` was observed, and the wrapper rejected the run at its launch gate before checking scripted-input consumption. This establishes only a longer source-matched bootstrap prefix. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
 ### Theron's Quest
 
@@ -124,11 +124,11 @@ completed uncapped at 3,893 rows across 16 PCs. The separate v6 capture had
 failed the frame-2,880 guest-input gate.
 The logged P field cannot resolve the lazy N/Z outcomes at `$E1C4/$E1EA`. An
 opt-in bounded sidecar records actual successors and joins them to
-source-checked decisions. Run 5 exercised the narrow scope against authentic
-media: its 1,311 decision/successor rows passed their join verifier, but the
-capture still lacks `$E209`/`$E11D` and complete guest-input consumption. The
-cap report below is historical; the current gate is input delivery/consumption
-plus a verified handoff. Separately, a three-loop static
+source-checked decisions. Run 7 exercised the narrow scope against authentic
+media: its 1,311 decision/successor rows passed their join verifier and all 11
+scripted inputs were read by System Card polls. No game-owned poll or `$E209`/
+`$E11D` handoff was observed. The earlier capped captures are historical; the current
+gate is a game-owned poll plus verified handoff. Separately, a three-loop static
 alias audit found candidate-relative JP `$5B62`/`$5B8D`/`$CF7B` and US raw
 projections vary across dungeon copies, without binding live helpers. XP-to-rank
 remains open; see the [candidate and alias report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md)

@@ -1,6 +1,19 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-02 — investigate incomplete JP replay input and missing handoff (run 5)
+## 2026-12-02 — trace the JP System Card game handoff after run 7
+
+Run 7 replayed authentic JP media for 240 seconds through frame 3,101. All 11
+scheduled inputs were applied and followed by a System Card controller read,
+but there were zero non-System-Card polls. The 1,311-row decision/successor
+join and 45-row return-follow join passed; `$E209`/`$E11D`, CD IRQ callbacks,
+and game-owned handoff were absent, so the wrapper rejected the full package.
+Disassemble the command/status exchange and determine what authentic control
+sequence reaches a game-owned poll. Keep the BIOS input, source-join, and
+handoff gates; BIOS input consumption is not evidence of game input or
+gameplay. See the [run 7 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
+## 2026-12-02 — investigate incomplete JP replay input and missing handoff (run 5, historical)
 
 Run 5 exercised the narrow branch-successor decision scope against authentic
 JP media. The 1,311-row decision stream completed uncapped; all 1,311

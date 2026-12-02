@@ -8,23 +8,25 @@
 > opt-in bounded instruction/MPR trace are documented, but no authentic
 > gameplay capture has reached a rank window. The opt-in cold-capture wrapper
 > now exposes the bounded `$E206 → $EC05` return-follow trace; its retained
-> 45-row authentic sidecar still lacks `$E209`, `$E11D` and complete
-> controller-read consumption. See
+> 45-row authentic sidecar joins `$EC05 → $2CCA → $2CD1 → $4000`. Run 7
+> verified 11/11 scripted input reads at System Card polls, but observed no
+> game-owned poll, `$E209`, `$E11D` or CD IRQ. BIOS input consumption is not
+> game input or gameplay. See the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md),
 > [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the
 > [rank candidate analysis](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
 > and the [JP replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
 
-**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. All 2,081 fetched windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. No `$E209` or `$E11D` was observed, and the wrapper rejected the run at the launch gate before checking scripted-input consumption. This establishes only a longer source-matched bootstrap prefix. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+**Earlier JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. All 2,081 fetched windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. No `$E209` or `$E11D` was observed, and the wrapper rejected the run at the launch gate before checking scripted-input consumption. This establishes only a longer source-matched bootstrap prefix. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
 > **System Card decision-trace boundary (2026-12-01):** schema v3 completed
 > uncapped at 3,893 rows across 16 PCs. The separate v6 capture recorded
 > 3,955 decision rows and source-matched target windows through `$40E3`; the
-> return-follow trace joined `$EC05 → $2CCA → $2CD1 → $4000`. `$E209`,
-> `$E11D`, and complete guest-input consumption remain unverified. Lazy N/Z flags
-> mean the logged P field does not resolve BNE outcomes at `$E1C4/$E1EA`. Run 5
-> exercised the opt-in successor sidecar against authentic media: 1,311 rows
-> joined to source-checked decisions, but the complete capture was rejected
-> with 18 of 21 inputs emitted and frame 2,400 unconsumed.
+> return-follow trace joined `$EC05 → $2CCA → $2CD1 → $4000`. `$E209` and
+> `$E11D` remain unobserved. Lazy N/Z flags mean the logged P field does not
+> resolve BNE outcomes at `$E1C4/$E1EA`. Run 7 exercised the opt-in successor
+> sidecar against authentic media: 1,311 rows joined to source-checked
+> decisions, and all 11 scripted events were read at System Card polls. No
+> game-owned poll or handoff was observed.
 > See the [earlier report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
 > [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
 > and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).

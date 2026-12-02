@@ -4,25 +4,27 @@
 > and [Theron TODO](../../TODO-theron.md). Older dated sections below record
 > evidence as it was available and must not be read as current support claims.
 
-**Latest JP consumer-trace result (2026-12-02):** run 5 authenticated the
-MODE1/2048 ISO against all 3,221 user-data sectors of the raw BIN projection.
-Its 1,311-row narrow decision stream and all 1,311 source-joined successor
-rows passed verification; its 45-row return-follow trace also joined
-`$EC05 → $2CCA → $2CD1 → $4000`. The complete capture remains rejected:
-`$E209`/`$E11D` were absent, and only 18 of 21 inputs were emitted, leaving
-frame 2,400 unconsumed. This does not prove handoff, gameplay, or T900/item
-semantics. See the [run 5 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md),
+**Latest JP consumer-trace result (2026-12-02):** run 7 replayed the authentic
+MODE1/2048 ISO after raw Track 02 projection verification. Its 1,311-row
+narrow decision stream and all 1,311 source-joined successors passed
+verification; its 45-row return-follow trace also joined
+`$EC05 → $2CCA → $2CD1 → $4000`. All 11 scripted inputs were read by System
+Card polls, but zero non-System-Card polls occurred. `$E209`/`$E11D`, CD IRQ,
+and game-owned handoff were absent, so the wrapper rejected the full capture.
+This verifies BIOS input consumption only; it does not prove game input,
+handoff, gameplay, or T900/item semantics. See the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md),
+[run 5 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md),
 [run 4 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md),
 and the [earlier consumer-trace rejection](../source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md).
 
 
-**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows within `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. Neither `$E209` nor `$E11D` was observed. The wrapper rejected the run at its launch gate before checking scripted-input consumption. This proves a longer source-matched bootstrap prefix, not loader completion or gameplay. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+**Earlier JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows within `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. Neither `$E209` nor `$E11D` was observed. The wrapper rejected the run at its launch gate before checking scripted-input consumption. This proves a longer source-matched bootstrap prefix, not loader completion or gameplay. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
-**Capture tooling update (2026-12-02):** the wrapper exposes the bounded `$E206 → $EC05` trace and verifies an authentic raw-BIN/ISO projection pair before using raw bytes for source joins. Run 5 exercised the narrow `branch-successor` decision scope; the decision and source-joined successor verifiers passed three loops. The capture still lacked `$E209`/`$E11D` and complete guest-input consumption. These results do not prove handoff or gameplay. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [run 5 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md), [Theron TODO](../../TODO-theron.md#2026-12-02--investigate-incomplete-jp-replay-input-and-missing-handoff-run-5), and [branch-successor trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
+**Capture tooling update (2026-12-02):** the wrapper exposes the bounded `$E206 → $EC05` trace and verifies an authentic raw-BIN/ISO projection pair before using raw bytes for source joins. Run 7 repeated the 1,311-row narrow `branch-successor` join and verified 11/11 System Card input reads. It observed no game-owned poll, `$E209`/`$E11D`, or CD IRQ; the full capture remains rejected. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md), [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-jp-system-card-game-handoff-after-run-7), and [branch-successor trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
 
 **Skill-rank and cold-input update (2026-12-01):** authentic US and JP Track 02 disassembly identifies static evaluator candidates that combine persistent and temporary XP and repeatedly halve the total against 500. A three-loop static alias audit disassembled the JP candidate-relative `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies; their projections vary by copy, as do the US projections. These raw offsets do not bind runtime MPR/source pages or prove helper semantics. The bounded instruction/MPR trace tool builds on TRV2, but no authentic gameplay capture has exercised it. Two authentic US cold retries delivered RUN and Button I to System Card polls without reaching `$E11D` or a game-owned poll; a scripted replay failed Button I guest-read verification. Runtime bank mapping, helper return semantics and the rank consumer remain unresolved. See the [static candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
-**Latest JP cold-capture update (2026-12-01):** an authentic cold run enabled the exact-LBA 3674 filter but was rejected without the `$E11D` handoff, an LBA 3674 read, CD IRQ, or authenticated CD-to-RAM receipt. System Card trace checks passed, while the scripted input remained unjoined to game-owned polling. The changing publisher/landscape screenshots are not source-bound gameplay evidence. See the [cold active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
+**Earlier JP cold-capture update (2026-12-01):** an authentic cold run enabled the exact-LBA 3674 filter but was rejected without the `$E11D` handoff, an LBA 3674 read, CD IRQ, or authenticated CD-to-RAM receipt. System Card trace checks passed, while the scripted input remained unjoined to game-owned polling. The changing publisher/landscape screenshots are not source-bound gameplay evidence. See the [cold active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 
 A separate cold JP PCE Fast visual run reached the first-person dungeon HUD after the initial Run/Button I holds and twenty Button I taps. Its input trace capped at frame 2752, the rank trace contains no candidate window, and no save state was produced. This is a visual route checkpoint only; it does not bind source ownership or rank semantics. See the [visual checkpoint report](../source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md).
 
@@ -74,9 +76,10 @@ native routes, not paired retail parity or complete gameplay. Dynamic viewport
 source, later progression, combat, audio and full save parity remain open. Direct
 launch bypasses Firestaff's Run menu and System Card. The latest JP emulator
 reference return-follow maps `$EC05 → $2CCA → $2CD1 → $4000`; its narrow
-decision/successor join passes, but the capture does not verify `$E209`, BIOS
-`$E11D`, or complete guest-input consumption (18 of 21 events, frame 2,400
-unconsumed). A separate US save-state
+decision/successor join passes, and all 11 scripted inputs were read by System
+Card polls. No game-owned poll, `$E209`/`$E11D` handoff, or CD IRQ occurred, so
+the result proves BIOS input consumption only. See the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md).
+A separate US save-state
 mouse replay proves guest reads and candidate command consumption only; it
 has no runtime CD provenance and establishes no semantic action or movement.
 Three same-state PCE Fast UP runs and neutral controls also show a repeatable
