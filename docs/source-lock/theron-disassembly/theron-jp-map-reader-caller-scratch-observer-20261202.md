@@ -77,8 +77,21 @@ reads are from `$AE66`: 15 at `$6DFD` and 15 at `$6DFF`, candidate cells
 `(12,0)` and `(12,2)`. The observer recorded 90 writes and 90 reads across
 `$AEC0-$AEC2`. Each byte was written 30 times at `$AE6D/$AE73/$AE79` and read
 30 times at `$5999/$599D/$C208`, respectively. Every read matched the latest
-preceding write to the same byte, 3–5 shared events earlier. This is a
-repeatable byte-flow join, not an assignment of gameplay meaning.
+preceding write to the same byte. The consumer PCs execute under different
+MPR slots: `$5999/$599D` use MPR2=`$68` (physical PC `$0D1999/$0D199D`), while
+`$C208` uses MPR6=`$69` (physical PC `$0D2208`). Each writer/reader pair has
+two intervening rows in this retained sidecar; the shared event-sequence
+distance ranges from 3 to 1,642 because it also advances for events not
+retained in this sidecar. The bounded analyzer reproduces the byte/value,
+physical-address, and ordering checks:
+
+```sh
+python3 scripts/analyze_theron_jp_map_reader_scratch.py "$R20_CONTEXT_TRACE"
+```
+
+It verified 90/90 reads against the latest preceding same-byte write and
+reported the consumer PC/MPR mappings above. This is a repeatable byte-flow
+join, not an assignment of gameplay meaning or proof of a retail code path.
 
 At `$AE66`, the raw stack-mapped return candidates are `$0D08` and `$0D0A`,
 15 occurrences each. No corresponding callsite has yet been source-verified,
@@ -101,8 +114,8 @@ trace report](theron-jp-first-person-state-only-input-traces-20261202.md#map-rea
 
 ## Next evidence step
 
-Source-map the r20 `$0D08/$0D0A` return candidates and verify a real call
-instruction before attributing a caller. Source-map the `$5999/$599D/$C208`
+Source-map the r20 `$0D08/$0D0A` stack-value candidates and verify their
+runtime mapping before attributing a caller. Source-map the `$5999/$599D/$C208`
 scratch consumers and join the scratch values to the active-map selector, party
 pose, and atomic VDC/VRAM state. Obtain an indexed `$40E1` dispatch if the
 follow window is still needed; retain the wrapper rejection until its indexed

@@ -12,6 +12,11 @@
   write/read pairs. The full package was rejected because no indexed `$40E1`
   dispatch occurred; `$0D08/$0D0A` stack candidates and caller/pose semantics
   remain open. No release was created.
+- Added `scripts/analyze_theron_jp_map_reader_scratch.py` and ran it on the
+  retained r20 trace. It verifies all 90 scratch reads against the latest
+  preceding same-byte write and reports the observed consumer PCs/MPRs and
+  physical PCs. Two sidecar rows intervene in each pair; event-sequence
+  deltas range from 3 to 1,642. This establishes byte-flow ordering only.
 
 
 

@@ -37,11 +37,14 @@ indirect-jump-follow installer was repaired with a count-checked,
 source-anchored installer. Three patch-only loops and the full PCE Fast TRV2
 build passed. Fresh r20 input verification passed both events; its retained
 trace contains 623 Map 0 and 30 Map 3 reads, plus 90 matching
-`$AEC0-$AEC2` write/read pairs. The full capture package was rejected because
-`$40E1` was not observed. `$0D08/$0D0A` remain unverified stack-return
-candidates. Next, source-map those candidates and the `$5999/$599D/$C208`
-consumers before joining them to active-map selection, party pose, and atomic
-video state. See
+`$AEC0-$AEC2` write/read pairs. A new analyzer reproduces the 90/90 latest
+write-to-read joins and maps consumers to their observed MPR/physical-PC
+values; this does not authenticate their instruction bytes or semantics. The
+full capture package was rejected because `$40E1` was not observed.
+`$0D08/$0D0A` remain unverified stack-value candidates. Next, authenticate
+runtime code windows for `$5999/$599D/$C208`, then source-map the stack values
+and join the consumers to active-map selection, party pose, and atomic video
+state. See
 the [address-analyzer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-address-analyzer-20261202.md)
 and [caller/scratch observer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
 
