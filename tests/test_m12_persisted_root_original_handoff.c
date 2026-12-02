@@ -7,6 +7,7 @@
 #include "csb_v1_boot.h"
 #include "dm2_v1_boot.h"
 #include "render_sdl_m11.h"
+#include "asset_find_by_hash.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +19,30 @@ unsigned char* G2160_puc_Bitmap_Destination;
 
 static int failures;
 #define CHECK(c, m) do { if (!(c)) { fprintf(stderr, "FAIL: %s\n", m); ++failures; } } while (0)
+
+static int copy_original_archive(const char* source, const char* destination) {
+    unsigned char buffer[16384];
+    FILE* input = source ? fopen(source, "rb") : NULL;
+    FILE* output;
+    size_t count;
+    int ok = 1;
+    if (!input) return 0;
+    output = fopen(destination, "wb");
+    if (!output) {
+        fclose(input);
+        return 0;
+    }
+    while ((count = fread(buffer, 1, sizeof(buffer), input)) > 0) {
+        if (fwrite(buffer, 1, count, output) != count) {
+            ok = 0;
+            break;
+        }
+    }
+    if (ferror(input)) ok = 0;
+    if (fclose(input) != 0) ok = 0;
+    if (fclose(output) != 0) ok = 0;
+    return ok;
+}
 
 static void run_dm2_m12_dos_or_mac_handoff(M12_StartupMenuState* menu,
                                             const char* version_id,
@@ -871,6 +896,96 @@ int main(void)
         M11_GameView_Shutdown(view);
         SDL_free(view);
     }
+
+    /* Changing the selected collection can make a persisted edition ID
+     * unavailable while another authentic edition for the same platform is
+     * present. Recover to that original and persist its stable ID. */
+    if (!failures) {
+        char alternateRoot[FSP_PATH_MAX] = {0};
+        char alternateDm1Dir[FSP_PATH_MAX] = {0};
+        char alternateArchive[FSP_PATH_MAX] = {0};
+        char originalArchive[FSP_PATH_MAX] = {0};
+        char originalEnglishArchive[FSP_PATH_MAX] = {0};
+        char alternateSwoosh[FSP_PATH_MAX] = {0};
+        int oldVersion = M12_AssetStatus_FindVersionIndex("dm1", "pc34-en");
+        int alternateVersion = M12_AssetStatus_FindVersionIndex(
+            "dm1", "pc34-multi");
+
+        CHECK(FSP_JoinPath(alternateRoot, sizeof(alternateRoot), scratch,
+                           "selected-edition-fallback") &&
+              FSP_JoinPath(alternateDm1Dir, sizeof(alternateDm1Dir),
+                           alternateRoot, "dm1") &&
+              FSP_JoinPath(originalArchive, sizeof(originalArchive), root,
+                           "dm1/Dungeon-Master_DOS_FR_EUDATA.zip") &&
+              FSP_JoinPath(originalEnglishArchive,
+                           sizeof(originalEnglishArchive), root,
+                           "dm1/Dungeon-Master_DOS_EN_Version-34.zip") &&
+              FSP_JoinPath(alternateArchive, sizeof(alternateArchive),
+                           alternateDm1Dir,
+                           "Dungeon-Master_DOS_FR_EUDATA.zip") &&
+              FSP_JoinPath(alternateSwoosh, sizeof(alternateSwoosh),
+                           alternateDm1Dir, "SWOOSH") &&
+              oldVersion >= 0 && alternateVersion >= 0,
+              "prepare fallback between two authenticated DM1 PC editions");
+        if (!failures) {
+            M12_Config fallbackConfig;
+            CHECK(FSP_CreateDirectoryRecursive(alternateDm1Dir) &&
+                  copy_original_archive(originalArchive, alternateArchive),
+                  "stage the unchanged French DM1 original in an isolated root");
+            {
+                char virtualSwoosh[FSP_PATH_MAX * 2];
+                CHECK(snprintf(virtualSwoosh, sizeof(virtualSwoosh),
+                               "%s::SWOOSH", originalEnglishArchive) > 0 &&
+                      asset_extract_virtual_path(virtualSwoosh,
+                                                 alternateSwoosh),
+                      "stage the unchanged authentic PC 3.4 startup logo needed by French data");
+            }
+            CHECK(M12_Config_Load(&fallbackConfig, NULL),
+                  "load config before changing the selected media root");
+            fallbackConfig.gameArchitectureIndex[0] = M12_ARCH_PC;
+            fallbackConfig.gameVersionIndex[0] = oldVersion;
+            snprintf(fallbackConfig.gameVersionId[0],
+                     sizeof(fallbackConfig.gameVersionId[0]), "%s", "pc34-en");
+            CHECK(M12_Config_Save(&fallbackConfig),
+                  "persist the English PC edition before changing roots");
+            menu->gameOptions[0].architectureIndex = M12_ARCH_PC;
+            menu->gameOptions[0].versionIndex = oldVersion;
+            CHECK(M12_StartupMenu_SetDataDirectory(menu, alternateRoot),
+                  "scan the alternate root containing only authentic French DM1");
+            alternateVersion = M12_AssetStatus_FindVersionIndex("dm1",
+                                                                 "pc34-multi");
+            {
+                const M12_AssetVersionStatus* matched = alternateVersion < 0 ? NULL :
+                M12_AssetStatus_GetVersion(&menu->assetStatus, "dm1",
+                                           (size_t)alternateVersion);
+                if (!matched || !matched->matched ||
+                    menu->gameOptions[0].architectureIndex != M12_ARCH_PC ||
+                    menu->gameOptions[0].versionIndex != alternateVersion) {
+                    fprintf(stderr,
+                            "fallback detail: found=%d matched=%d requested=%d actual=%d architecture=%d dataDir=%s\n",
+                            alternateVersion, matched ? matched->matched : 0,
+                            alternateVersion, menu->gameOptions[0].versionIndex,
+                            menu->gameOptions[0].architectureIndex,
+                            M12_AssetStatus_GetDataDir(&menu->assetStatus));
+                }
+                CHECK(matched && matched->matched &&
+                      menu->gameOptions[0].architectureIndex == M12_ARCH_PC &&
+                      menu->gameOptions[0].versionIndex == alternateVersion,
+                      "missing persisted edition recovers to matched same-platform media");
+            }
+            if (!M12_Config_Load(&fallbackConfig, NULL) ||
+                strcmp(fallbackConfig.gameVersionId[0], "pc34-multi") != 0) {
+                fprintf(stderr, "fallback config detail: id=%s\n",
+                        fallbackConfig.gameVersionId[0]);
+                CHECK(0, "recovered edition replaces the unavailable persisted ID");
+            }
+        }
+        if (alternateArchive[0]) (void)SDL_RemovePath(alternateArchive);
+        if (alternateSwoosh[0]) (void)SDL_RemovePath(alternateSwoosh);
+        if (alternateDm1Dir[0]) (void)SDL_RemovePath(alternateDm1Dir);
+        if (alternateRoot[0]) (void)SDL_RemovePath(alternateRoot);
+    }
+
 cleanup:
     if (menu) { M12_StartupMenu_Destroy(menu); SDL_free(menu); }
     (void)remove(configPath);
