@@ -42,6 +42,13 @@ or gameplay. See the [capture
 report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md)
 and [readiness record](docs/theron/THERON_CAPTURE_READINESS.md).
 
+Theron map-reader analysis now has an opt-in verifier for bounded 64-byte
+instruction windows at `$5999`, `$599D`, and `$C208`. It checks trace order,
+logical-to-physical MPR mapping, site coverage, truncation, and exact candidates
+in authenticated JP or US Track 02. Constructed trace fixtures pass, but no new
+emulator capture has passed this verifier; repeated byte matches do not identify
+the loaded source occurrence or prove gameplay. See the [tooling status](docs/theron/THERON_CAPTURE_READINESS.md).
+
 Firestaff detects real media and exposes paths only after their handoff gates
 pass. Edition ownership is checked per route. Extracted Nexus JP/EN/FR owners
 now use regional identity hashes, and supplemental discs must match the owner;

@@ -177,6 +177,9 @@ if [[ "$capture_mednafen_module" == pce_fast &&
     if [[ ${THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_TRACE:-0} == 1 ]]; then
         pce_fast_capture_helpers+=(merge_theron_pce_fast_source_graphics_events.py)
     fi
+    if [[ ${THERON_CAPTURE_PCE_FAST_MAP_READER_CONTEXT_VERIFY:-0} == 1 ]]; then
+        pce_fast_capture_helpers+=(verify_theron_map_reader_consumer_context.py)
+    fi
     if [[ "$state_trace_only" == 1 ]]; then
         require_capture_helpers 'PCE Fast state capture' \
             "${pce_fast_capture_helpers[@]}" || exit 1
@@ -389,6 +392,7 @@ pce_fast_indirect_jump_follow_trace_enabled=$pce_fast_indirect_jump_trace_enable
 movement_data_read_sample_limit=${THERON_CAPTURE_MOVEMENT_DATA_READ_SAMPLE_LIMIT:-128}
 vdc_io_trace_limit=${THERON_CAPTURE_VDC_IO_TRACE_LIMIT:-65536}
 capture_pce_fast_vram_commit_trace=${THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_TRACE:-0}
+pce_fast_map_reader_context_verify=${THERON_CAPTURE_PCE_FAST_MAP_READER_CONTEXT_VERIFY:-0}
 pce_fast_vram_commit_trace_limit=${THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_TRACE_LIMIT:-65536}
 pce_fast_vram_commit_start_at_track02=${THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_START_AT_TRACK02:-0}
 pce_fast_vram_commit_start_at_input=${THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_START_AT_INPUT:-}
@@ -665,6 +669,16 @@ fi
 if [[ "$capture_pce_fast_vram_commit_trace" != 0 &&
       "$capture_pce_fast_vram_commit_trace" != 1 ]]; then
     printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_TRACE must be 0 or 1' >&2
+    exit 1
+fi
+if [[ "$pce_fast_map_reader_context_verify" != 0 &&
+      "$pce_fast_map_reader_context_verify" != 1 ]]; then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_MAP_READER_CONTEXT_VERIFY must be 0 or 1' >&2
+    exit 1
+fi
+if [[ "$pce_fast_map_reader_context_verify" == 1 &&
+      "$capture_mednafen_module" != pce_fast ]]; then
+    printf '%s\n' 'FAIL: map-reader consumer-context verification requires the pce_fast module' >&2
     exit 1
 fi
 if [[ "$pce_fast_vram_commit_start_at_track02" != 0 &&
@@ -1086,6 +1100,17 @@ if [[ -n "$track02_raw_source_bin" ]]; then
     track02_raw_source_md5=${projection_receipt#*raw_md5=}
     track02_raw_source_md5=${track02_raw_source_md5%% *}
     track02_raw_iso_projection=passed
+fi
+if [[ "$pce_fast_map_reader_context_verify" == 1 ]]; then
+    map_reader_track02_md5=$track02_md5
+    if [[ -n "$track02_raw_source_bin" ]]; then
+        map_reader_track02_md5=$track02_raw_source_md5
+    fi
+    if [[ "$map_reader_track02_md5" != b7afb338ad31be1025b53f9aff12d73a &&
+          "$map_reader_track02_md5" != f23601102138f87c33025877767ebf76 ]]; then
+        printf '%s\n' 'FAIL: map-reader context verification requires authenticated raw JP or US Track 02' >&2
+        exit 1
+    fi
 fi
 if [[ "$pce_fast_syscard_return_follow_trace" == 1 &&
       ( "$track02_mode" != MODE1/2352 ||
@@ -2877,6 +2902,19 @@ fi
 if ! trace_files_are_line_delimited "$trace" "$cd_trace" "$adpcm_playback_trace" "$cdda_command_trace" "$memory_trace" "$input_trace" "$mouse_trace" "$main_ram_loader_trace" "$indirect_target_trace" "$c852_runtime_window_trace" "$cd_ram_target_write_trace" "$cd_ram_writer_pc_trace" "$cd_data_port_read_trace" "$system_card_dispatch_trace" "$system_card_code_follow_trace" "$system_card_bootstrap_follow_trace" "$system_card_status_trace" "$system_card_callback_state_trace" "$system_card_decision_trace" "$system_card_io_ram_trace" "$profile_sram_manifest" "$main_ram_consumer_trace" ${system_card_branch_successor_trace:+"$system_card_branch_successor_trace"} ${pce_fast_code_ram_write_trace:+"$pce_fast_code_ram_write_trace"} ${pce_fast_main_ram_target_write_trace:+"$pce_fast_main_ram_target_write_trace"} ${pce_fast_tia_trace:+"$pce_fast_tia_trace"} ${pce_fast_indirect_jump_trace:+"$pce_fast_indirect_jump_trace"} ${pce_fast_indirect_jump_follow_trace:+"$pce_fast_indirect_jump_follow_trace"} "$pce_fast_a1b7_bmt_write_trace" "$pce_fast_a1a9_init_trace" ${pce_fast_c852_fetch_trace:+"$pce_fast_c852_fetch_trace"} ${pce_fast_skill_rank_trace_file:+"$pce_fast_skill_rank_trace_file"} "$pce_fast_pointer_ram_write_trace" "$pce_fast_movement_context_trace" "$main_ram_target_trace" "$ram_provenance_trace" "$record_watch_trace" "$spawn_consumer_trace" "$spawn_register_trace" "$rng_consumer_trace" "$rng_code_trace" "$rng_state_trace" "$rng_generator_context_trace" "$vdc_io_trace" "$command_ram_trace" "$command_consumer_trace" ${huc6280_23ad_trace:+"$huc6280_23ad_trace"}; then
     printf '%s\n' 'FAIL: Mednafen emitted a literal backslash-n in a trace record' >&2
     exit 1
+fi
+if [[ "$pce_fast_map_reader_context_verify" == 1 ]]; then
+    if [[ ! -s "$pce_fast_movement_context_trace" ]]; then
+        printf '%s\n' 'FAIL: requested map-reader consumer-context trace is missing or empty' >&2
+        exit 1
+    fi
+    if ! map_reader_context_receipt=$(python3 \
+        "$script_dir/verify_theron_map_reader_consumer_context.py" \
+        "$pce_fast_movement_context_trace" "$track02_source_path" 2>&1); then
+        printf '%s\n' "$map_reader_context_receipt" >&2
+        exit 1
+    fi
+    printf '%s\n' "$map_reader_context_receipt"
 fi
 if [[ -n "$system_card_return_follow_trace" ]] &&
    ! trace_files_are_line_delimited "$system_card_return_follow_trace"; then

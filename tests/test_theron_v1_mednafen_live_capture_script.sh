@@ -1476,6 +1476,9 @@ if [[ ! -f "$movement_data_instrumenter" ]] ||
 fi
 if [[ ! -f "$pce_fast_movement_context_instrumenter" ]] ||
    ! grep -Fq 'RdOp' "$pce_fast_movement_context_instrumenter" ||
+   ! grep -Fq 'uint8 peek_bytes[64]' "$pce_fast_movement_context_instrumenter" ||
+   ! grep -Fq 'code_window=' "$pce_fast_movement_context_instrumenter" ||
+   ! grep -Fq 'map_reader_scratch_consumer_instruction_context' "$pce_fast_movement_context_instrumenter" ||
    ! grep -Fq 'movement_command_write' "$pce_fast_movement_context_instrumenter" ||
    ! grep -Fq 'input_latch_write' "$pce_fast_movement_context_instrumenter" ||
    ! grep -Fq 'runtime_state_write' "$pce_fast_movement_context_instrumenter" ||
@@ -1536,6 +1539,12 @@ if ! grep -Fq 'pce_fast_movement_context_trace="${trace}.pce-fast-movement-conte
    ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_MOVEMENT_CONTEXT_START_FRAME="${THERON_CAPTURE_PCE_FAST_MOVEMENT_CONTEXT_START_FRAME:-$input_trace_start_frame}"' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_MOVEMENT_CONTEXT_MAIN_RAM_RANGE="${THERON_CAPTURE_PCE_FAST_MOVEMENT_CONTEXT_MAIN_RAM_RANGE:-}"' "$script"; then
     printf '%s\n' 'FAIL: capture must own and bound the PCE Fast movement-context trace' >&2
+    exit 1
+fi
+if [[ ! -r "$repo/scripts/verify_theron_map_reader_consumer_context.py" ]] ||
+   ! grep -Fq 'THERON_CAPTURE_PCE_FAST_MAP_READER_CONTEXT_VERIFY' "$script" ||
+   ! grep -Fq 'verify_theron_map_reader_consumer_context.py' "$script"; then
+    printf '%s\n' 'FAIL: capture must expose and verify bounded map-reader consumer contexts' >&2
     exit 1
 fi
 if [[ ! -f "$ram_provenance_patch" ]] ||
@@ -2794,6 +2803,7 @@ if [[ "$output" != 'SKIP: MEDNAFEN_BIN, THERON_US_CUE/THERON_CUE, THERON_SYSTEM_
 fi
 
 python3 "$repo/tests/test_verify_theron_pce_fast_code_fetch_source.py"
+python3 "$repo/tests/test_verify_theron_map_reader_consumer_context.py"
 python3 "$repo/tests/test_theron_capture_output_budget.py"
 
 printf 'PASS: live capture script requires explicit authentic inputs\n'

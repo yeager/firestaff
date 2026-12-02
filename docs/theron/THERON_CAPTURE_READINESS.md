@@ -18,6 +18,16 @@ accepted gameplay or native-parity evidence. See the [r20 caller/scratch
 report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md)
 and [combined trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#map-reader-callerscratch-observer-follow-up-r20-package-rejected).
 
+**Bounded consumer-context tooling (2026-12-02):** the updated PCE Fast
+instrumenter records 64-byte instruction windows at `$5999`, `$599D`, and
+`$C208`. `scripts/verify_theron_map_reader_consumer_context.py` checks trace
+sequence, MPR-to-PC mapping, all required sites, per-site truncation, and
+exact byte candidates in authenticated JP or US Track 02. Enable it with
+`THERON_CAPTURE_PCE_FAST_MAP_READER_CONTEXT_VERIFY=1` for the capture wrapper.
+Only constructed trace-shape checks have passed; no new emulator capture has
+yet passed this verifier. Its source offsets are candidates and do not resolve
+loaded occurrence or cold-loader provenance.
+
 **Handoff-oriented cold capture (run 7, 2026-12-02):** run 7 replayed the authentic
 JP MODE1/2048 CUE for 240 seconds through frame 3,101. The 1,311-row decision
 stream, all 1,311 joined branch-successor rows, and the 45-row return-follow

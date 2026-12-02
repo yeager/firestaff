@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — add bounded map-reader consumer-context verification
+
+- Extended the PCE Fast movement-context trace to record 64-byte instruction
+  windows at `$5999`, `$599D`, and `$C208` and added an opt-in capture-wrapper
+  check against hash-authenticated JP or US Track 02.
+- The verifier checks trace schema, event sequence, logical-to-physical MPR
+  mapping, all required sites, per-site truncation and exact source candidates.
+  The focused verifier fixture test and the live-capture script test passed.
+- No fresh emulator capture has passed this verifier. Repeated static matches
+  remain candidates and do not identify a loaded source occurrence, gameplay,
+  or native parity. See the [capture readiness record](docs/theron/THERON_CAPTURE_READINESS.md)
+  and [verifier](scripts/verify_theron_map_reader_consumer_context.py).
+
 ## 2026-12-02 — repair the JP map-reader trace build
 
 - Replaced contextless indirect-jump-follow patch hunks that had landed inside

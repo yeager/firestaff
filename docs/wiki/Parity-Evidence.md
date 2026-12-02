@@ -97,6 +97,13 @@ The 2026-12-02 JP r21 state-only report records passing bounded BIOS-helper and 
 
 The 2026-12-02 US standard-PCE state-only source-map report records an isolated run summary for three instruction windows. Each 64-byte window has seven repeated raw Track 02 candidates, independently rechecked against the authentic source image. Runtime logs are unavailable locally and both cold-capture packages were rejected; this does not establish gameplay or native parity. See the [source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
 
+The opt-in map-reader consumer-context tooling now records and checks 64-byte
+instruction windows at `$5999`, `$599D`, and `$C208` against hash-authenticated
+JP or US Track 02. Constructed trace-shape tests pass; no fresh emulator capture
+has passed this verifier. Repeated static byte matches remain candidates and do
+not identify a loaded occurrence or prove gameplay. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md)
+and the [verifier](../../scripts/verify_theron_map_reader_consumer_context.py).
+
 
 Documents covering Track 02 IPL/stage-two handoff, the authentic JP Rev 1
 MODE1/2352 initial Akutuba runtime handoff, level envelope and multi-level

@@ -4,6 +4,8 @@
 
 **Latest US reference disassembly (2026-12-02):** an isolated run summary reports state-only standard-PCE contexts at `$5999`, `$599D`, and `$C208`, each with seven repeated US Track 02 candidates. The authentic source bytes and all offsets were independently rechecked; trace logs and states are unavailable locally, so runtime mapping remains provisional. Both packages were rejected for missing cold-route provenance. This does not prove a selected code source, gameplay consumer, or native parity. See the [US source-map report](source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
 
+**Map-reader verifier tooling (2026-12-02):** the capture instrumenter and verifier now handle bounded 64-byte instruction windows at `$5999`, `$599D`, and `$C208`, including MPR-to-physical mapping, event sequence, required-site coverage, truncation, and exact byte candidates in authenticated JP/US Track 02. The constructed trace-shape test passes; no fresh emulator capture has passed the verifier. Static repeated matches remain candidates and do not establish loaded source ownership or gameplay. See [capture readiness](theron/THERON_CAPTURE_READINESS.md) and the [verifier](../scripts/verify_theron_map_reader_consumer_context.py).
+
 **Last status review: 2026-12-02.** This page is the
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
