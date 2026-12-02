@@ -5222,13 +5222,14 @@ static int m12_dm1_default_dungeon_identity(const char* graphics,
         }
         /* Only PC34 and the split Japanese Towns package allow renamed world
          * discovery. A missing named sibling may be replaced by one unique
-         * same-directory match; an invalid or ambiguous named sibling is a
-         * terminal ownership failure, not permission to use another file. */
-        if (found == 0 &&
+         * same-directory match. For PC34, also search its fixed extraction
+         * subtree when an unrelated edition's DUNGEON.DAT occupies the root;
+         * the nested result still needs a catalogued hash and unique owner.
+         * Invalid named siblings remain terminal for all other editions. */
+        if (found == 0 && !namedSiblingMatches &&
             (!namedSiblingPresent ||
              strcmp(graphicsMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
              strcmp(graphicsMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0) &&
-            !namedSiblingMatches &&
             (strcmp(graphicsMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
              strcmp(graphicsMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0 ||
              ((language == 1 || language == 2) &&

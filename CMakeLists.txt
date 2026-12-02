@@ -5113,6 +5113,17 @@ if(BUILD_TESTING)
         TIMEOUT 600
     )
     add_test(
+        NAME dm1_v1_fmtowns_incomplete_root_fallback_real_media
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_v1_fmtowns_reject_incomplete_root_fallback.sh
+            $<TARGET_FILE:firestaff>
+    )
+    set_tests_properties(dm1_v1_fmtowns_incomplete_root_fallback_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "dm1;fmtowns;real-media;cli;menu;startup;root-priority;skip-safe"
+        ENVIRONMENT "FIRESTAFF_DM1_FMTOWNS_LOOSE_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/fmtowns_iso;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch"
+        TIMEOUT 180
+    )
+    add_test(
         NAME dm1_v1_m12_auto_multi_platform_menu
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_v1_m12_auto_multi_platform_menu.sh
             $<TARGET_FILE:firestaff>
@@ -65125,8 +65136,16 @@ if(BUILD_TESTING AND UNIX)
         LABELS "dm2;real-media;cli;menu;startup;ownership;skip-safe")
     set(FIRESTAFF_CSB_AMIGA35_ENGLISH_LOOSE_MEDIA "" CACHE PATH
         "Original CSB Amiga 3.5 English loose files for startup package verification")
-    set(FIRESTAFF_CSB_AMIGA_MULTI_LOOSE_MEDIA "" CACHE PATH
-        "Original CSB Amiga multilingual loose files for selected-owner verification")
+    if(NOT FIRESTAFF_CSB_AMIGA_MULTI_LOOSE_MEDIA)
+        set(FIRESTAFF_CSB_AMIGA_MULTI_LOOSE_MEDIA
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/amiga33-original"
+            CACHE PATH
+            "Original CSB Amiga multilingual loose files for selected-owner verification" FORCE)
+    else()
+        set(FIRESTAFF_CSB_AMIGA_MULTI_LOOSE_MEDIA
+            "${FIRESTAFF_CSB_AMIGA_MULTI_LOOSE_MEDIA}" CACHE PATH
+            "Original CSB Amiga multilingual loose files for selected-owner verification")
+    endif()
     set(FIRESTAFF_CSB_AMIGA_MULTI_ADF "" CACHE FILEPATH
         "Original CSB Amiga multilingual ADF for archive candidate-bound verification")
     add_test(NAME csb_v1_amiga35_english_package_real_media
@@ -65145,14 +65164,31 @@ if(BUILD_TESTING AND UNIX)
         LABELS "csb;amiga;real-media;archive;startup;skip-safe")
     set(FIRESTAFF_DM1_PC34_LOOSE_INSTALL "" CACHE PATH
         "Original DM1 PC 3.4 installation for loose startup path verification")
+    if(NOT FIRESTAFF_DM1_PC34_ARCHIVE)
+        set(FIRESTAFF_DM1_PC34_ARCHIVE
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_DOS_EN_Version-34.zip"
+            CACHE FILEPATH
+            "Original DM1 PC 3.4 ZIP archive for loose startup path verification" FORCE)
+    else()
+        set(FIRESTAFF_DM1_PC34_ARCHIVE "${FIRESTAFF_DM1_PC34_ARCHIVE}" CACHE FILEPATH
+            "Original DM1 PC 3.4 ZIP archive for loose startup path verification")
+    endif()
     add_test(NAME dm1_v1_pc34_loose_startup_paths_real_media
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_v1_pc34_loose_startup_paths.sh
-            $<TARGET_FILE:firestaff> "${FIRESTAFF_DM1_PC34_LOOSE_INSTALL}")
+            $<TARGET_FILE:firestaff> "${FIRESTAFF_DM1_PC34_LOOSE_INSTALL}"
+            "${FIRESTAFF_DM1_PC34_ARCHIVE}")
     set_tests_properties(dm1_v1_pc34_loose_startup_paths_real_media PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 300
         LABELS "dm1;pc;real-media;case-sensitive;cli;menu;startup;skip-safe")
-    set(FIRESTAFF_CSB_AMIGA_LOOSE_MEDIA "" CACHE PATH
-        "Original CSB Amiga 3.3 multilingual loose files for case-sensitive verification")
+    if(NOT FIRESTAFF_CSB_AMIGA_LOOSE_MEDIA)
+        set(FIRESTAFF_CSB_AMIGA_LOOSE_MEDIA
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/amiga33-original"
+            CACHE PATH
+            "Original CSB Amiga 3.3 multilingual loose files for case-sensitive verification" FORCE)
+    else()
+        set(FIRESTAFF_CSB_AMIGA_LOOSE_MEDIA "${FIRESTAFF_CSB_AMIGA_LOOSE_MEDIA}" CACHE PATH
+            "Original CSB Amiga 3.3 multilingual loose files for case-sensitive verification")
+    endif()
     add_test(NAME csb_v1_amiga_loose_case_real_media
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_amiga_loose_case_real_media.sh
             $<TARGET_FILE:firestaff> "${FIRESTAFF_CSB_AMIGA_LOOSE_MEDIA}")
