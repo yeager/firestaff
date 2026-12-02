@@ -1989,6 +1989,37 @@ static void m12_apply_auto_platform_versions(M12_StartupMenuState* state) {
     }
 }
 
+/* Version indices are catalogue positions and may change between releases.
+ * Resolve persisted IDs after each scan, while keeping legacy index-only
+ * configurations usable. */
+static void m12_apply_persisted_version_ids(
+    M12_StartupMenuState* state, const M12_Config* config) {
+    static const char* const gameIds[M12_CONFIG_GAME_COUNT] = {
+        "dm1", "csb", "dm2", "nexus", "theron"
+    };
+    int gi;
+    if (!state || !config) return;
+    for (gi = 0; gi < M12_CONFIG_GAME_COUNT; ++gi) {
+        const char* versionId = config->gameVersionId[gi];
+        int architecture = state->gameOptions[gi].architectureIndex;
+        int versionIndex;
+        if (architecture == M12_ARCH_AUTO || !versionId[0]) continue;
+        versionIndex = M12_AssetStatus_FindVersionIndex(gameIds[gi], versionId);
+        if (versionIndex >= 0 &&
+            M12_AssetStatus_GetVersionArchitecture(
+                gameIds[gi], (size_t)versionIndex) == architecture) {
+            state->gameOptions[gi].versionIndex = versionIndex;
+        } else {
+            /* A removed catalogue entry must not leave the old ordinal free
+             * to select an unrelated edition after the catalogue changes. */
+            versionIndex = M12_AssetStatus_FindFirstMatchedVersionForArchitecture(
+                &state->assetStatus, gameIds[gi], architecture);
+            if (versionIndex >= 0)
+                state->gameOptions[gi].versionIndex = versionIndex;
+        }
+    }
+}
+
 static M12_NavLevel g_nav_level = M12_NAV_MAIN;
 
 static void m12_set_buffered_message(M12_StartupMenuState* state,
@@ -2573,11 +2604,14 @@ static void m12_free_data_dir_scan_job(M12_DataDirScanJob* job) {
 
 static void m12_apply_completed_asset_scan(M12_StartupMenuState* state) {
     int gameIndex;
+    M12_Config config;
     if (!state) {
         return;
     }
     m12_sync_entries_from_assets(state);
     m12_apply_auto_platform_versions(state);
+    (void)M12_Config_Load(&config, NULL);
+    m12_apply_persisted_version_ids(state, &config);
     /* A data-directory rescan can invalidate a persisted release index while
      * leaving its explicit platform selection intact.  Repair the selected
      * version just as InitWithOptions does after a synchronous scan, so the
@@ -2585,6 +2619,9 @@ static void m12_apply_completed_asset_scan(M12_StartupMenuState* state) {
     for (gameIndex = 0; gameIndex < M12_CONFIG_GAME_COUNT; ++gameIndex) {
         m12_normalize_game_version_index(state, gameIndex, 1);
     }
+    m12_apply_persisted_version_ids(state, &config);
+    for (gameIndex = 0; gameIndex < M12_CONFIG_GAME_COUNT; ++gameIndex)
+        m12_normalize_game_version_index(state, gameIndex, 1);
     m12_publish_game_availability(state);
     m12_sync_card_art(state);
     M12_CreatureArt_Init(&state->creatureArt,
@@ -4447,6 +4484,9 @@ void M12_StartupMenu_SaveConfig(M12_StartupMenuState* state) {
 }
 
 static void m12_save_config(M12_StartupMenuState* state) {
+    static const char* const gameIds[M12_CONFIG_GAME_COUNT] = {
+        "dm1", "csb", "dm2", "nexus", "theron"
+    };
     M12_Config config;
     const char* activeDataDir;
     int gi;
@@ -4571,6 +4611,19 @@ static void m12_save_config(M12_StartupMenuState* state) {
         m12_clamp_game_options(&opts);
         config.gameArchitectureIndex[gi] = opts.architectureIndex;
         config.gameVersionIndex[gi] = opts.versionIndex;
+        config.gameVersionId[gi][0] = '\0';
+        if (opts.architectureIndex != M12_ARCH_AUTO && opts.versionIndex >= 0) {
+            const M12_AssetVersionStatus* version = M12_AssetStatus_GetVersion(
+                &state->assetStatus, gameIds[gi], (size_t)opts.versionIndex);
+            if (version && version->versionId &&
+                M12_AssetStatus_GetVersionArchitecture(
+                    gameIds[gi], (size_t)opts.versionIndex) ==
+                    opts.architectureIndex) {
+                snprintf(config.gameVersionId[gi],
+                         sizeof(config.gameVersionId[gi]), "%s",
+                         version->versionId);
+            }
+        }
         config.gameUsePatch[gi] = opts.usePatch;
         config.gameLanguageIndex[gi] = opts.languageIndex;
         config.gameCheatsEnabled[gi] = opts.cheatsEnabled;
@@ -5395,6 +5448,11 @@ static void m12_apply_loaded_config(M12_StartupMenuState* state,
         m12_normalize_game_version_index(state, gi,
             !state->deferredScanPending && !state->assetStatus.scanProgress.cancelled);
     }
+    if (!state->deferredScanPending) {
+        m12_apply_persisted_version_ids(state, &config);
+        for (gi = 0; gi < M12_CONFIG_GAME_COUNT; ++gi)
+            m12_normalize_game_version_index(state, gi, 1);
+    }
 }
 
 
@@ -5457,6 +5515,7 @@ void M12_StartupMenu_RunDeferredScan(M12_StartupMenuState* state,
     M12_Config_Save(&config);
     m12_sync_entries_from_assets(state);
     m12_apply_auto_platform_versions(state);
+    m12_apply_persisted_version_ids(state, &config);
     {
         int gameIndex;
         for (gameIndex = 0; gameIndex < M12_CONFIG_GAME_COUNT; ++gameIndex) {
@@ -14641,6 +14700,8 @@ static int m12_update_deferred_startup_scan(M12_StartupMenuState* state) {
     if (partialSnapshotPublished) {
         m12_sync_entries_from_assets(state);
         m12_apply_auto_platform_versions(state);
+        (void)M12_Config_Load(&config, NULL);
+        m12_apply_persisted_version_ids(state, &config);
         m12_publish_game_availability(state);
         m12_sync_card_art(state);
         if (state->debugStartup) {

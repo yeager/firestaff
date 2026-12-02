@@ -402,6 +402,52 @@ int main(void)
           strcmp(M12_AssetStatus_GetDataDir(&menu->assetStatus), physical) == 0,
           "reopened menu scans the persisted root");
 
+    /* Catalogue indices are implementation details. Persist deliberately
+     * stale indices alongside the intended stable IDs and require the menu
+     * to restore each authenticated edition after scanning the collection. */
+    CHECK(M12_Config_Load(&config, NULL),
+          "load isolated config before stable edition-ID check");
+    for (game = 0; game < 3; ++game) {
+        int wanted = M12_AssetStatus_FindVersionIndex(games[game],
+                                                      versions[game]);
+        int architecture = game == 1 ? M12_ARCH_FM_TOWNS : M12_ARCH_PC;
+        int stale = -1;
+        size_t candidate;
+        CHECK(wanted >= 0 && M12_AssetStatus_GetVersion(
+                  &menu->assetStatus, games[game], (size_t)wanted)->matched,
+              "stable edition-ID test target exists in original media");
+        for (candidate = 0;
+             candidate < M12_AssetStatus_GetVersionCount(games[game]);
+             ++candidate) {
+            if (candidate != (size_t)wanted &&
+                M12_AssetStatus_GetVersionArchitecture(
+                    games[game], (size_t)candidate) == architecture) {
+                stale = candidate;
+                break;
+            }
+        }
+        CHECK(stale >= 0,
+              "stable edition-ID test has a conflicting same-platform index");
+        if (wanted >= 0 && stale >= 0) {
+            config.gameArchitectureIndex[game] = architecture;
+            config.gameVersionIndex[game] = stale;
+            snprintf(config.gameVersionId[game],
+                     sizeof(config.gameVersionId[game]), "%s",
+                     versions[game]);
+        }
+    }
+    CHECK(M12_Config_Save(&config),
+          "save deliberately stale indices with stable edition IDs");
+    M12_StartupMenu_Destroy(menu);
+    memset(menu, 0, sizeof(*menu));
+    M12_StartupMenu_InitWithOptions(menu, NULL, NULL, &options);
+    for (game = 0; game < 3; ++game) {
+        int wanted = M12_AssetStatus_FindVersionIndex(games[game],
+                                                      versions[game]);
+        CHECK(menu->gameOptions[game].versionIndex == wanted,
+              "stable edition ID overrides a stale catalogue index");
+    }
+
     /* Direct --game scanning narrows a collection to that game's leaf, while
      * the visible menu above continues to own the entire persisted root. */
     for (game = 0; game < 3 && !failures; ++game) {

@@ -581,6 +581,14 @@ static void m12_parse_line(M12_Config* config, char* line) {
                 config->gameVersionIndex[gameIndex] = m12_parse_int(value, config->gameVersionIndex[gameIndex]);
                 return;
             }
+            if (m12_string_equals(field, "version_id")) {
+                if (m12_read_quoted_value(quoted, sizeof(quoted), value)) {
+                    m12_copy_string(config->gameVersionId[gameIndex],
+                                    sizeof(config->gameVersionId[gameIndex]),
+                                    quoted);
+                }
+                return;
+            }
             if (m12_string_equals(field, "language_index")) {
                 config->gameLanguageIndex[gameIndex] = m12_parse_int(value, config->gameLanguageIndex[gameIndex]);
                 return;
@@ -1099,6 +1107,9 @@ int M12_Config_Save(const M12_Config* config) {
             fprintf(fp, "game_%d_use_patch = %d\n", gi, config->gameUsePatch[gi]);
             fprintf(fp, "game_%d_architecture_index = %d\n", gi, config->gameArchitectureIndex[gi]);
             fprintf(fp, "game_%d_version_index = %d\n", gi, config->gameVersionIndex[gi]);
+            fprintf(fp, "game_%d_version_id = ", gi);
+            m12_escape_and_write(fp, config->gameVersionId[gi]);
+            fputc('\n', fp);
             fprintf(fp, "game_%d_language_index = %d\n", gi, config->gameLanguageIndex[gi]);
             fprintf(fp, "game_%d_cheats_enabled = %d\n", gi, config->gameCheatsEnabled[gi]);
             fprintf(fp, "game_%d_god_mode = %d\n", gi, config->gameGodMode[gi]);
@@ -1532,6 +1543,9 @@ int M12_Config_ExportJSON(const M12_Config* config, const char* exportPath) {
         fprintf(fp, "      \"use_patch\": %d,\n", config->gameUsePatch[gi]);
         fprintf(fp, "      \"architecture_index\": %d,\n", config->gameArchitectureIndex[gi]);
         fprintf(fp, "      \"version_index\": %d,\n", config->gameVersionIndex[gi]);
+        fprintf(fp, "      \"version_id\": ");
+        m12_json_write_string(fp, config->gameVersionId[gi]);
+        fprintf(fp, ",\n");
         fprintf(fp, "      \"language_index\": %d,\n", config->gameLanguageIndex[gi]);
         fprintf(fp, "      \"cheats_enabled\": %d,\n", config->gameCheatsEnabled[gi]);
         fprintf(fp, "      \"god_mode\": %d,\n", config->gameGodMode[gi]);
@@ -1916,6 +1930,13 @@ int M12_Config_ImportJSON(M12_Config* config, const char* importPath) {
                             config->gameArchitectureIndex[gi] = m12_parse_int(t2, config->gameArchitectureIndex[gi]);
                         } else if (strcmp(key, "version_index") == 0) {
                             config->gameVersionIndex[gi] = m12_parse_int(t2, config->gameVersionIndex[gi]);
+                        } else if (strcmp(key, "version_id") == 0) {
+                            char versionId[M12_CONFIG_VERSION_ID_CAPACITY];
+                            m12_json_read_string_content(t2, versionId,
+                                                         sizeof(versionId));
+                            m12_copy_string(config->gameVersionId[gi],
+                                            sizeof(config->gameVersionId[gi]),
+                                            versionId);
                         } else if (strcmp(key, "language_index") == 0) {
                             config->gameLanguageIndex[gi] = m12_parse_int(t2, config->gameLanguageIndex[gi]);
                         } else if (strcmp(key, "cheats_enabled") == 0) {

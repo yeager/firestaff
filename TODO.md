@@ -1660,3 +1660,16 @@ recorded in `DONE-<game>.md`. Historical mixed logs are retained in
 
 Current authoritative status: `docs/PROJECT_STATUS.md`,
 `docs/PLATFORM_STATUS.md`, and `docs/MISSING_FUNCTIONS_BY_GAME.md`.
+
+2026-12-02 stable edition-selection persistence: launcher configuration now
+stores each selected edition's stable catalogue ID alongside the legacy numeric
+index. When an explicit platform is selected, startup and completed scans
+resolve that ID before normalizing the selection; AUTO remains governed by
+the existing platform policy. TOML and settings JSON round trips preserve the
+IDs. `m12_config_audio_device_roundtrip`, the JSON export/import probe (61/61
+invariants), and the authentic-media `m12_persisted_root_original_handoff`
+passed. The latter deliberately wrote conflicting same-platform indices for
+DM1 PC, CSB FM Towns and DM2 PC, reopened the persisted collection, and
+confirmed each stable ID restored the intended edition. This covers the
+exercised launcher configuration path only; it does not establish full
+platform or gameplay parity.
