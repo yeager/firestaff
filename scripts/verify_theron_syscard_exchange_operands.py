@@ -11,7 +11,7 @@ from pathlib import Path
 
 CAP = 8192
 HEADER_PREFIX = (
-    "source=mednafen-pce-fast-theron-syscard-exchange-operands-v1 "
+    "source=mednafen-pce-fast-theron-syscard-exchange-operands-v2 "
     "event_sequence_source=TheronTraceCDSharedEventSequence "
 )
 HEADER_SUFFIX = " limit=8192 pcs=e1c2,e1e8"
@@ -170,9 +170,11 @@ def verify(trace: Path, decisions: Path, branches: Path, capture_id: str) -> dic
         else:
             pointer_bytes = pair(row, "pointer_bytes")
             pointer = (pointer_bytes[1] << 8) | pointer_bytes[0]
-            effective = (pointer + number(row, "y")) & 0xFFFF
-            if number(row, "pointer") != pointer or number(row, "logical") != effective:
-                raise ValueError(f"line {line_number}: indexed scan address mismatch")
+            scan_y = number(row, "y")
+            if scan_y > 0xFF:
+                raise ValueError(f"line {line_number}: invalid Y register value")
+            if number(row, "pointer") != pointer or number(row, "logical") != pointer:
+                raise ValueError(f"line {line_number}: unindexed scan address mismatch")
             logical = number(row, "logical")
             mpr = number(row, "data_mpr")
             if mpr != mprs[logical >> 13] or number(row, "physical") != (mpr << 13) | (logical & 0x1FFF):
