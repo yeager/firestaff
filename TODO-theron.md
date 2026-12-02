@@ -26,6 +26,20 @@ report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202
 [trace-tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
+## 2026-12-02 — extend the cold `$D349` follow window
+
+The previous authentic UP run ended its 2,048-row follow eight shared event
+sequence numbers before the next `$D334` read of `$2912`; the comparison and
+branch successor therefore remain outside observed instruction rows. The
+instrumenter and capture wrapper now accept a maximum of 4,096 rows, including
+zero-padded decimal input. The focused instrumenter and wrapper tests passed
+three TRV2 loops. A fresh isolated PCE Fast build with the expanded bound
+completed on TRV2; next repeat the authentic cold UP route and check
+whether the read, comparison, and branch successor are captured. Preserve the
+old run as historical 2,048-row evidence. Do not assign field or movement
+semantics from the extended trace alone. See the [tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)
+and [capture-readiness summary](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-02 — join the `$D349` writer to `$D334` reads
 
 Three loops re-read the retained cold-UP and matched-neutral consumer sidecars

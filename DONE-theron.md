@@ -14,6 +14,16 @@
   or demonstrate gameplay semantics. Both cold wrappers remain without a
   completed game handoff. See the [consumer-read report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md).
 
+## 2026-12-02 — extend the `$D349` follow limit
+
+- Raised the opt-in PCE Fast follow maximum from 2,048 to 4,096 instruction
+  rows and made the wrapper parse zero-padded numeric limits consistently.
+- The focused instrumenter and capture-wrapper checks passed three TRV2
+  loops. The isolated Mednafen 1.32.1 PCE Fast build completed and contains
+  the trace marker; its SHA-256 is recorded in the [tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md).
+- This verifies the instrumentation and build only. The authentic cold UP
+  recapture using the expanded bound remains open; see the [TODO](TODO-theron.md#2026-12-02--extend-the-cold-d349-follow-window).
+
 ## 2026-12-02 — isolate Theron from shared M11 item-use effects
 
 - `M11_GameView_UseItem()` now rejects Theron states before inspecting the
@@ -28,7 +38,8 @@
 ## 2026-12-02 — add bounded PCE Fast `$D349` follow tracing
 
 - Added an opt-in source-anchored Mednafen PCE Fast hook at logical PC
-  `$D349` with accumulator `$10`. It records the trigger and up to 2,048
+  `$D349` with accumulator `$10`. At this initial implementation, it recorded
+  the trigger and up to 2,048
   subsequent instruction rows, including source bytes, logical/physical PCs,
   registers, MPRs, and the shared capture event sequence.
 - Added wrapper limit validation, a dedicated sidecar and receipt fields, and

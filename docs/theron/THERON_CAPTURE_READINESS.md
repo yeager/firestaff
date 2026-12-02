@@ -11,11 +11,13 @@ handoff, input effect, movement, or gameplay. The zero-preview state remains
 rejected by default. See the [poll receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
 
 **Cold `$D349` instruction-follow tooling (2026-12-02):** the PCE Fast
-instrumenter now has an opt-in one-shot trigger at logical PC `$D349` with
-A=`$10`; it records up to 2,048 following instruction rows with code bytes,
-registers, MPRs, logical/physical PCs, and capture event sequence. Three
-focused instrumenter-test loops passed, and an isolated TRV2 build contains
-the hook. A 300-second cold UP capture applied all 24 scripted events, then
+instrumenter has an opt-in one-shot trigger at logical PC `$D349` with
+A=`$10`; the updated wrapper accepts bounds through 4,096 following
+instruction rows, including leading-zero decimal values. The previous cold
+UP capture used the historical 2,048-row bound and records code bytes,
+registers, MPRs, logical/physical PCs, and capture event sequence. The updated
+instrumenter and wrapper tests passed three TRV2 loops; a fresh isolated PCE
+Fast build with the larger bound completed on TRV2. A 300-second cold UP capture applied all 24 scripted events, then
 recorded 2,048 rows at `$D349` with A=`$10`; three source comparisons matched
 every row to seven byte-identical authentic JP Track 02 occurrences. Its
 matched 300-second neutral run reached frame 4240; three verifier loops
@@ -25,8 +27,10 @@ the UP/neutral main-RAM consumer sidecars to the authentic JP BIN: `$D334`
 read `$2912=$00` just before the `$D349` row, and twelve later `$D334` reads
 observed `$10`, beginning eight event-sequence numbers after the follow window
 ended. This strengthens the byte-read join but does not show the later branch
-successor, a unique loaded source occurrence, or gameplay semantics. Both full
-wrappers still lack `$E11D` and completed transition receipts. See the
+successor, a unique loaded source occurrence, or gameplay semantics. The next
+evidence step is to repeat the same cold UP route with the 4,096-row bound,
+then verify the consumer branch successor. Both full wrappers
+still lack `$E11D` and completed transition receipts. See the
 [consumer-read report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
 [UP run 2 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md),
 [neutral control report](../source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md),

@@ -15,6 +15,14 @@ For Theron implementation and capture details, use the concise
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md); the dated
 startup runs below are history and should not be read as complete parity.
 
+**Latest `$D349` trace-tool update (2026-12-02):** the tested PCE Fast follow
+limit now permits up to 4,096 instruction rows; the retained authentic UP
+capture still contains the historical 2,048-row window, which ends just
+before the later `$D334` consumer read. The expanded-bound TRV2 build is
+complete; a cold recapture remains open. This tooling change adds no gameplay or parity
+evidence. See the [tool contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Latest JP first-person cold input receipt (2026-12-02):** three authentic
 JP Rev. 1 cold PCE Fast replay loops verified all 23 scripted inputs at
 following matching reads, including four non-System-Card poll witnesses at

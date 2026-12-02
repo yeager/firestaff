@@ -26,7 +26,10 @@ marker is present; missing or duplicate anchors fail closed.
 
 The capture wrapper exposes
 `THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT`, with `0` disabling the observer
-and values `1` through `2048` enabling it. An enabled observer requires
+and values `1` through `4096` enabling it. The previous cold UP capture used
+the historical 2,048-row bound; the larger bound is intended to include the
+consumer branch successor that fell just beyond that capture. An enabled
+observer requires
 `THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast`. It writes a dedicated
 `${THERON_LIVE_TRACE_OUTPUT}.d349-follow` sidecar and reports its status and
 SHA-256 in the capture receipt. The emulator trace records the one-shot trigger
@@ -38,10 +41,13 @@ PCs, registers, all eight MPR values, and a shared capture event sequence.
 
 The focused instrumenter test covers the source anchors, trigger predicate,
 row bound, marker idempotence, duplicate/missing anchor rejection, and build
-and wrapper integration. It passed three local loops. An isolated Mednafen
-1.32.1 PCE Fast build completed on TRV2; the installed binary contains marker
+and wrapper integration. The updated 4,096-row bound and capture-wrapper
+validation passed three TRV2 loops. An isolated Mednafen 1.32.1 PCE Fast build
+completed on TRV2; the resulting binary contains marker
 `FIRESTAFF_THERON_PCE_FAST_D349_FOLLOW_TRACE_V1` and has SHA-256
-`8a9654b3653a51688352a4fd82c34f64a1783e17ed96994aeaa1b3c00f011f99`.
+`c559d862681fb069ad1bb3a8f3f67db61115ceaf054ae9c8b85d69e39d351e4e`. The
+previously installed binary from the original 2,048-row implementation had
+SHA-256 `8a9654b3653a51688352a4fd82c34f64a1783e17ed96994aeaa1b3c00f011f99`.
 The broader controller-wait patch test also passed its clean-source patch
 dry-run after its invocation was corrected to enable the PCE Fast core tested
 by that suite. On authentic cold run 2, three source-comparison loops matched
@@ -56,9 +62,11 @@ dry-run is part of the final verification record.
 ## Next evidence step
 
 The matched neutral capture reached frame 4240 with no D349 trigger, while
-the UP capture triggered during its scheduled UP hold. Next, join the
-executing window to a unique CD-to-RAM load occurrence and a resulting state
-consumer, and close the `$E11D` handoff/transition gate. Do not assign
+the UP capture triggered during its scheduled UP hold. Repeat the same
+authentic cold UP route with the 4,096-row bound and verify whether the
+`$D334` comparison and branch successor are captured.
+Join the executing window to a unique CD-to-RAM load occurrence and close the
+`$E11D` handoff/transition gate. Do not assign
 movement or coordinate semantics from the follow window alone. See the [UP
 run 2 report](theron-jp-d349-up-cold-run2-20261202.md),
 [neutral control report](theron-jp-d349-neutral-cold-run1-20261202.md),

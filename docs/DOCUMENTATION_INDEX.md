@@ -26,6 +26,10 @@ and [short UP run 1 rejection](source-lock/theron-disassembly/theron-jp-d349-up-
 The same cold UP capture now has a repeated source-checked `$D334` read join
 around the `$D349` write; its remaining limits are in the [consumer-read
 report](source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md).
+The follow tool's tested configurable maximum is now 4,096 rows; the existing
+authentic capture and all reported observations still use the historical
+2,048-row bound. The expanded-bound TRV2 build and cold recapture are tracked
+in the [Theron TODO](../TODO-theron.md#2026-12-02--extend-the-cold-d349-follow-window).
 
 ## Current project boundary
 
