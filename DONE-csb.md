@@ -1,3 +1,13 @@
+2026-12-02 Current-main authentic no-game menu verification: the CSB-only
+FM Towns route scanned a data root containing only the original CSB archive,
+reached the first runtime, returned from platform selection, and successfully
+reselected CSB. The focused DM1/CSB/DM2 game-picker suite also handed off to
+original CSB FM Towns, Atari ST, Amiga 3.1, and Amiga multilingual editions;
+the Amiga language/version row accepted Right-arrow selection. Original source
+archives were hash-checked. These dummy-driver routes verify the tested menu
+selection and CSB-only runtime path, not physical input, native display, or
+visual parity.
+
 - 2026-12-02: Marked `csb_v1_atari_st_m12_m11_real_media_handoff` as skip-safe
   in CTest. Its wrapper returns 77 when the authentic Atari ST game/utility
   disk pair or required archive extractor is unavailable; CTest previously

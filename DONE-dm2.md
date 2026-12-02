@@ -1,3 +1,14 @@
+- 2026-12-02: The current-main authentic three-game M12 selector suite also
+  passed DM2 no-game handoffs for DOS English, DOS German Jewel Case, Amiga,
+  Macintosh English, and FM Towns Japanese. The DM2-only FM Towns menu test
+  separately reached its original first runtime and passed Escape/reselect;
+  the earlier DOS native CLI test verified the DOS first runtime and input
+  matrix. Original archives were hash-checked by the tests. The focused CLI
+  unsupported-platform matrix rejected unavailable DM1/CSB/DM2 platform pairs
+  and removed PC-9821 aliases before data scanning on both direct and menu
+  routes. These automated checks do not prove physical input, native display,
+  or complete gameplay parity.
+
 - 2026-12-02: Rebuilt from current `main` (`e5b73977`) and passed the
   authentic DM2 DOS native CLI startup and the DM2-only FM Towns M12 menu
   route. DOS checks verified the INTRO palette digest, a visible startup menu,

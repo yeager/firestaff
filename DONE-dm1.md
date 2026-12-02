@@ -1,3 +1,14 @@
+- 2026-12-02: Rebuilt from current `main` source (`e5b73977`) and passed
+  the authentic DM1 no-game picker routes. `test_m12_main_menu_dm1_only_real_media.sh`
+  detected only the installed FM Towns archive, reached the original first
+  runtime, and returned to the game card before a successful reselection. The
+  focused `test_m12_main_menu_game_selection_real_media.sh` run also reached
+  DM1's authentic PC 3.4, Atari ST, Amiga 2.0, and Apple IIGS 2.0/2.1 selector
+  handoffs, including the incomplete-root/complete-root IIGS case. The real
+  source archives were hash-checked. These SDL dummy-input checks establish
+  menu selection and the explicitly checked IIGS/DM1-only runtime routes; they
+  do not prove physical input, native display, or visual parity.
+
 - 2026-12-02: Built the current `main` source for Apple Silicon and passed
   `dm1_v1_pc34_native_cli_boot` against the installed authentic PC 3.4 media.
   Direct CLI, `--game` default selection, clean-config AUTO menu, source-owned
