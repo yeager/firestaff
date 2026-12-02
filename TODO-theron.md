@@ -1,5 +1,22 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — capture input and map-reader context from a first-person save
+
+Two isolated authentic JP PCE Fast save-state replays passed scripted-input
+verification at `$44C1`: r4 applied/read `up@61:120`, and r5 applied/read
+`right@61:1,up@181:120`. Both map-index context traces reached the 4,096-row
+cap. The runs recorded 2,545 and 2,602 map-array reads, respectively, and no
+movement-command or movement-state write. The emulator-created state is from a
+first-person dungeon session, but the project inspector rejects its zero
+preview dimensions. Treat these as bounded reference traces only. Active-map
+selection, pose-bound tile reads, movement semantics, video-state joins, and
+native rendering remain unproven. See the [trace report](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
+
+Next: expand/split map-reader capture beyond the sample cap, include the
+disassembly-identified `$50E4/$50E7/$50E9` contexts, and join selector, party
+pose, tile consumer, and atomic video state in one authenticated replay. Keep
+the inspector fail-closed on missing preview dimensions.
+
 ## 2026-12-02 — capture the System Card callback return branches
 
 Extended the source-checked branch trace through `$E166` BNE and `$E16B` BCS

@@ -47,6 +47,13 @@
 > [capture readiness](../theron/THERON_CAPTURE_READINESS.md) and
 > [Theron TODO](../../TODO-theron.md).
 
+> **JP first-person state-only input traces (2026-12-02):** two authentic
+> emulator-created save-state replays passed the scripted-input guest-read
+> verifier at `$44C1`. Their map-reader context reached its 4,096-row cap and
+> produced no movement-command or movement-state write. The state inspector
+> rejects this save's zero preview dimensions. The traces establish neither
+> movement nor an active-map/pose/tile/render join. See the [bounded report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
+
 > Current evidence overview: [Theron capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 > The latest authentic cold JP map-byte capture was rejected: `$E11D` handoff and LBA 3674 reads were absent, and the corrected input verifier still found an event interval without a matching guest controller read. See the [cold JP map-byte capture](../source-lock/theron-disassembly/theron-jp-cold-map-byte-writer-capture-20261101.md). This is not loader-provenance or gameplay-input evidence.
 > The latest v4 map-reader evidence is a state-only UP/control replay, not a

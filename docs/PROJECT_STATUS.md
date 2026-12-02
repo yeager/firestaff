@@ -4,6 +4,15 @@
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 
+**Latest JP map-reader evidence (2026-12-02):** two authentic emulator-created
+first-person save-state traces passed scripted-input guest-read checks and
+observed map-array reads, but their map-index context hit the 4,096-row cap and
+neither observed a movement-command or movement-state write. The state
+inspector rejects its zero preview dimensions. Active-map selection,
+pose-bound tile consumption, movement semantics, and rendering remain
+unproven. See the [trace report](source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md)
+and [Theron capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Latest JP System Card reference capture (2026-12-02, callback run 1):** the
 scoped decision, branch-successor, exchange-operand, return-follow, bootstrap,
 status, callback-state, and I/O/RAM checks passed individually after a stale

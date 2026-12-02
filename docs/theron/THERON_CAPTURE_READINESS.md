@@ -58,6 +58,14 @@ retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the
 [Theron TODO](../../TODO-theron.md), and the [documentation index](../DOCUMENTATION_INDEX.md).
 
+**JP first-person state-only input traces (2026-12-02):** two emulator-created
+save-state replays verified scripted inputs at `$44C1` and exercised the
+instrumented map-reader sites. Their reader-context rows hit the 4,096 sample
+cap; neither recorded a movement-command or movement-state write. The state
+inspector rejects the save because preview dimensions are zero. These traces
+do not establish movement, active-map selection, a pose-bound tile read, or
+rendering. See the [trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
+
 **Earlier JP input-replay result (2026-12-01):** the authentic v4 cold replay
 scheduled 22 controller events and recorded 1,058,336 input reads through
 frame 11,624 before timeout. The clean upstream Mednafen 1.32.1 PCE Fast

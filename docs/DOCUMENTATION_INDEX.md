@@ -2,8 +2,9 @@
 
 This is the documentation map for the Firestaff project. It covers
 all five supported games, the shared launcher and engine layers, data setup,
-CI, source-lock evidence and release packaging. For Theron, the latest JP exchange-operand result, the still-rejected full
-cold capture, and the next capture route are linked from the
+CI, source-lock evidence and release packaging. For Theron, the latest JP
+exchange-operand result, the still-rejected full cold capture, state-only
+first-person map-reader traces, and the next capture route are linked from the
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md) and
 [reverse-engineering wiki](wiki/Therons-Quest-Reverse-Engineering.md).
 
@@ -86,6 +87,7 @@ remain at the top of `docs/`.
 - [Theron JP bounded return-follow run 7 (2026-12-02)](source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md) — 1,311 decision/successor rows and the 45-row return-follow join pass; all 11 inputs are read by System Card polls, with zero game-owned polls and no `$E209`/`$E11D` handoff
 - [Theron JP bounded return-follow run 5 (2026-12-02)](source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md) — historical authentic run exercising the narrow decision scope; 1,311 decisions and source-joined successors pass, while `$E209`/`$E11D` handoff is absent and 3 of 21 input events were not emitted
 - [Theron current capture-tooling status (2026-12-02)](theron/THERON_CAPTURE_READINESS.md) — run 7 validates the narrow decision/successor and return-follow joins; all inputs reached System Card polls, but `$E209`, `$E11D`, and a game-owned poll remain absent. See the [TODO](../TODO-theron.md) and [completed tooling record](../DONE-theron.md#2026-12-02--verify-the-bounded-jp-branch-successor-decision-scope)
+- [Theron JP first-person state-only input traces (2026-12-02)](source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md) — two emulator-created save-state replays pass input-read checks and observe map-array reads; context caps and no movement writes leave active-map, pose/tile, and render joins unresolved
 - [Theron JP System Card exchange analysis and decision trace (2026-12-01)](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md) — documents the corrected instruction-local X trace, 122 verified BIOS read/write pairs, RUN input at `$E4C5`, and v6 decision-sidecar result: 3,955 rows without `$E209`/`$E11D`. Lazy N/Z flags mean the logged P field does not prove the BNE outcomes at `$E1C4/$E1EA`
 - [Theron JP bootstrap-follow v6 capture (2026-12-01)](source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md) — 8,192 target rows reach BIOS `$FCC2` after `$4046`; 2,081 fetched windows in `$4000-$40E3` match authentic JP Track 02 and MPR2 mapping. Bootstrap/target caps are reached; the 3,955-row decision sidecar passes, but `$E209`/`$E11D` are absent and the wrapper stops before checking scripted-input consumption. The P field does not resolve lazy N/Z branch outcomes at `$E1C4/$E1EA`
 - [Earlier Theron JP System Card decision and return-follow captures (2026-12-01)](source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) — the 45-row return trace joins `$EC05/$2CCA/$2CD1` to `$4000`; its earlier 128-row follow capture stopped at `$4040` before the later v6 capture extended the trace
