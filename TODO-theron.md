@@ -143,10 +143,16 @@ the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callb
 [trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#callback-boundary-branch-extension),
 and [System Card exchange analysis](docs/source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
+## 2026-12-02 — correct `$E1E8` operand addressing before recapture
+
+- Source bytes at `$E1E8` are `B2 EC`; HuC6280 decodes this as `LDA ($EC)`, not `LDA ($EC),Y`. The observer and verifier currently use `pointer + Y`, so the 74 scan rows reported in run 2 and callback run 1 are invalid, despite their verifier result.
+- Fix the instrumenter to read the mapped byte at the pointer, update the verifier and adversarial fixtures to reject `pointer + Y`, then rebuild and recapture authentic JP media. Keep the 1,237 `$E1C2` comparison joins separate; they do not validate `$E1E8` scan semantics.
+- Update affected source-lock reports and status summaries only after the corrected authentic capture is independently checked.
+
 ## 2026-12-02 — capture operands for the JP System Card response branches
 
 Run 2's authentic operand trace passed its source-decision and actual-branch
-joins: 1,237 `$E1C2` comparisons and 74 Y-indexed `$E1E8` scan bytes. The
+joins: 1,237 `$E1C2` comparison rows; the 74 `$E1E8` scan rows are invalid because of incorrect Y indexing and must be recaptured. The
 separate scripted-input check verified all 10 emitted events at System Card
 polls, but event 11 was not emitted before timeout. `$E209`, `$E11D`, CD IRQ,
 and game-owned polling remain absent, so the complete cold capture was rejected
