@@ -1,5 +1,12 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-02 persisted-root startup handoff recheck: the authentic-media
+`m12_persisted_root_original_handoff` CTest passed in 33.78 seconds. It
+reopened the configured collection root and verified that selected DM1, CSB,
+and DM2 editions reach their source-owned M11 adapters; it also advanced the
+DM2 FM Towns title to its source New Game menu. This confirms those tested
+launcher handoffs only, not native input/display parity or complete gameplay.
+
 2026-12-02 current-main priority-game picker retest at `cae5a315`: the
 authentic-media `m12_main_menu_priority_games_selection_real_media` CTest
 passed in 295.85 seconds. Its DM1/CSB/DM2-only selector route exercised the
