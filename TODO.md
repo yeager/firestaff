@@ -1,5 +1,19 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-02 authentic no-game menu retest on `cffa59d8`: the isolated
+`m12_main_menu_dm1_only_real_media`, `m12_main_menu_csb_only_real_media`,
+and `m12_main_menu_dm2_only_real_media` scripts each discovered only that
+game under the documented `.firestaff/data/<game>` layout, selected the
+original FM Towns edition, and reached the first runtime. Their Back/reselect
+flows also returned to the game list and reached exactly one authentic
+handoff. The tests verify each original archive hash before and after the
+run. SDL dummy video/audio verifies these scripted menu routes and source
+ownership, not native display, physical input or full platform parity.
+`m12_data_dir_cancel` and `dm2_unsupported_platform_cli` also passed; the
+latter rejects unsupported game/platform pairs before scanning on direct and
+menu routes. This is launcher/CLI evidence only, not a claim that the many
+remaining DM1, CSB and DM2 gameplay gaps are closed.
+
 2026-12-02 direct CLI default-platform recheck: with `FIRESTAFF_FAIL_IF_NO_LAUNCH=1`,
 each of `--game dm1`, `--game csb`, and `--game dm2` reached an authentic boot
 probe using only its own `~/.firestaff/data/<game>` root and no `--platform`.
