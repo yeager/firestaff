@@ -8,9 +8,11 @@
 
 > **JP state-only consumer replay r21 (2026-12-02):** the A1A9, A1B7, and scripted-input checks pass, but media identity, CD-to-RAM provenance, map-reader contexts, VDC-I/O, and a paired frame are missing. Mednafen logged an SBI open attempt, though the local authentic CUE/archive does not reference or contain SBI; its role is unverified. No gameplay or native-parity result follows. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
 
+> **Latest JP map-reader consumer-context capture (r22, 2026-12-02):** three 45-second state-only loops verified bounded `$5999`, `$599D`, and `$C208` instruction windows against authenticated JP Track 02; both scripted events were read at `$44C1`. The save remains rejected by the inspector, and the broader trace hit its cap. No cold-loader provenance, active-map/pose binding, VDC-I/O join, paired frame, gameplay, or native parity is established. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).
+
 > **US standard-PCE state-only source map (2026-12-02):** an isolated run summary reports contexts at `$5999`, `$599D`, and `$C208`; each has seven repeated source candidates verified against authentic US Track 02. The trace logs are unavailable locally and both packages were rejected for missing cold-route provenance. Runtime mappings remain provisional; no gameplay or native parity is established. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
 
-> **Latest state-only map-reader follow-up (r20, 2026-12-02):** 90 scratch
+> **Earlier caller/scratch byte-flow follow-up (r20, 2026-12-02):** 90 scratch
 > reads at `$AEC0-$AEC2` match their latest preceding writes; three analyzer
 > invocations produced identical output. The full package was rejected because
 > indexed `$40E1` was absent. The byte-flow join does not establish consumer

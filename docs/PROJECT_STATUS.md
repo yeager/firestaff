@@ -14,7 +14,7 @@
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 
-**Latest JP map-reader evidence (r20, 2026-12-02):** an authentic-data
+**JP caller/scratch byte-flow follow-up (r20, 2026-12-02):** an authentic-data
 state-only reference replay passed both scripted input reads and recorded 623
 candidate Map 0 reads, 30 Map 3 reads, and 90 `$AEC0-$AEC2` scratch reads each
 matching the latest preceding same-byte write. The scratch analyzer produced

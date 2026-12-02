@@ -116,6 +116,15 @@ preview-dimension check. See the [caller/scratch observer report](../source-lock
 [combined trace](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#map-reader-callerscratch-observer-follow-up-r20-package-rejected),
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
+**Theron JP map-reader consumer-context update (r22, 2026-12-02):** three
+45-second state-only loops verified the `$5999`, `$599D`, and `$C208`
+instruction windows against authenticated JP Track 02 without per-site
+truncation; both scripted input events were consumed at `$44C1`. The save is
+rejected by the inspector, and the wider main-RAM trace hit its cap. This adds
+no cold-loader provenance, active-map/pose binding, VDC-I/O/frame join,
+gameplay, or parity evidence. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 **Theron US saved-state update (2026-11-01):** a read-only join maps all four
 authentic Akutuba arrays into `HuC.SysCardRAM` and confirms saved MPR3 selects
 physical page `$74` in the `$6000–$7fff` window. All four arrays are resident
