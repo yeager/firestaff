@@ -96,8 +96,8 @@ This is bounded inventory evidence, not full Amiga campaign parity.
 The latest System Card operand audit found that opcode `B2 EC` at `$E1E8` is
 HuC6280 `LDA ($EC)`, without Y indexing. The 74 scan rows reported in run 2
 and callback run 1 were recorded at `pointer + Y` and are invalid; only the
-`$E1C2` comparison joins retain their scoped result. Corrected observer,
-verifier and fixtures plus an authentic recapture remain required. See the
+`$E1C2` comparison joins retain their scoped result. The v2 observer, verifier and negative fixture now use the pointer address;
+CI and an authentic recapture remain pending. See the
 [run 2 correction](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
