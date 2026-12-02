@@ -26,17 +26,7 @@
 
 **Theron reference update (2026-12-02):** the standard cold-capture wrapper now exposes the bounded `$E206 → $EC05` System Card return-follow trace as an opt-in route. Its retained authentic v2 sidecar was reverified in three TRV2 loops and joins 45 source-mapped rows through `$EC05 → $2CCA → $2CD1 → $4000` to a same-run bootstrap receipt. It still lacks `$E209`, BIOS `$E11D` and complete guest controller-read evidence. This updates capture tooling only; the handoff and gameplay remain unverified. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [Theron TODO](../../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace), and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
 
-**Theron callback branch capture (2026-12-02):** the extended source-joined
-branch sidecar passed with 1,314 rows and observed `$E166 → $E168`,
-`$E16B → $E16D`, and `$E166 → $E176`. The scoped decision (2,625), branch
-(1,314), exchange-operand (1,311), return-follow (45), bootstrap, status,
-callback-state, and I/O/RAM validators pass. All 11 scripted inputs reached
-System Card polls; zero reached a non-System-Card poll. The first wrapper
-attempt stopped on a stale copied decision verifier, which has since been
-corrected; the full wrapper has not been rerun. `$E209`/`$E11D` and a
-game-owned poll remain unobserved, so the handoff/gameplay gate is still open.
-See the [trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md)
-and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+**Theron callback branch capture (2026-12-02):** the source-joined branch sidecar passed with 1,314 rows and observed `$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`. Scoped decision (2,625), branch-successor (1,314), return-follow (45), bootstrap, status, callback-state, and I/O/RAM checks passed individually after a stale verifier copy was corrected; the full wrapper was not rerun. Exclude the 74 historical `$E1E8` operand rows because `B2 EC` is `LDA ($EC)`, without Y indexing. Only 1,237 `$E1C2` compare joins retain scoped evidence. The v2 observer/verifier use the pointer address; CI and authentic recapture remain pending. All 11 inputs ended at System Card polls; none reached a non-System-Card poll. `$E209`/`$E11D` and a game-owned poll remain unobserved, so handoff/gameplay is not established. See the [trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md), [run 2 operand report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 **Theron map-reader state-only follow-up (r20, 2026-12-02):** both scripted
 inputs passed. The observer joined 90 scratch reads to their latest preceding
