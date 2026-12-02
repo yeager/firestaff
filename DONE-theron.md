@@ -43,11 +43,19 @@
 - Added `scripts/analyze_theron_jp_map_reader_scratch.py` and ran it on the
   retained r20 trace. It verifies all 90 scratch reads against the latest
   preceding same-byte write and reports the observed consumer PCs/MPRs and
-  physical PCs. Two sidecar rows intervene in each pair; event-sequence
-  deltas range from 3 to 1,642. Three independent invocations produced
-  identical output (SHA-256
-  `a596c0b3c73bf55ba4af163d3e0f32ab3864c3d95d7d9e2382655a27bbf46ea5`).
+  physical PCs. Two sidecar rows intervene in each pair. A follow-up audit
+  found that the analyzer parsed the instrumenter's decimal `%u` event
+  sequence as hexadecimal; the corrected 90/90 joins report 3–5 event
+  distances and passed three independent invocations. The old 1,642 maximum
+  and stdout hash describe the incorrect conversion and are superseded.
   This establishes byte-flow ordering only.
+- Source-matched and disassembled the unique 64-byte `$AE66` entry at JP
+  Track 02 projection offset `0x92666`. The new
+  `scripts/analyze_theron_jp_ae66_map3_lookup.py` joins all 30 state-only r20
+  Map 3 reads and 90 following `$AEC0-$AEC2` writes to the indexed values in
+  authentic Track 02, passing three invocations. It confirms byte
+  correspondence, not active-map, pose, tile, or rendering semantics. See the
+  [lookup report](docs/source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
 
 
 

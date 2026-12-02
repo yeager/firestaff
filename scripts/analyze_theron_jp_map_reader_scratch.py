@@ -13,7 +13,7 @@ from typing import Dict, List, Tuple, Union
 
 ROW_PREFIXES = ("map_reader_scratch_write ", "map_reader_scratch_read ")
 HEX_FIELDS = (
-    "event_sequence", "logical_address", "physical_address", "value",
+    "logical_address", "physical_address", "value",
     "pc", "pc_mpr", "physical_pc", "mpr0", "mpr1", "mpr2", "mpr3",
     "mpr4", "mpr5", "mpr6", "mpr7",
 )
@@ -40,7 +40,10 @@ def parse_trace(path: Path) -> Tuple[str, str, List[Row], List[int]]:
     for line in lines[1:]:
         common_fields = dict(re.findall(r"([a-z0-9_]+)=([0-9a-fA-F]+)", line))
         if "event_sequence" in common_fields:
-            event_sequences.append(int(common_fields["event_sequence"], 16))
+            # TheronTraceCDSharedEventSequence is printed with %u in the
+            # instrumenter. Treating it as hexadecimal distorts deltas when
+            # its decimal digit count changes (for example 999 -> 1000).
+            event_sequences.append(int(common_fields["event_sequence"], 10))
         prefix = next((p for p in ROW_PREFIXES if line.startswith(p)), None)
         if prefix is None:
             if "map_reader_scratch_truncated" in line:
@@ -49,13 +52,14 @@ def parse_trace(path: Path) -> Tuple[str, str, List[Row], List[int]]:
         fields = dict(re.findall(r"([a-z0-9_]+)=([0-9a-fA-F]+)", line))
         kind = prefix.split()[0]
         required = ("event_sequence", "logical_address", "physical_address",
-                    "value", "pc", "pc_mpr", "physical_pc", *HEX_FIELDS[7:])
+                    "value", "pc", "pc_mpr", "physical_pc", *HEX_FIELDS[6:])
         missing = [key for key in required if key not in fields]
         if missing:
             raise ValueError(f"missing fields {missing}: {line[:160]}")
         row: Row = {"kind": kind}
         for key in HEX_FIELDS:
             row[key] = int(fields[key], 16)
+        row["event_sequence"] = int(fields["event_sequence"], 10)
         rows.append(row)
     return digest, source, rows, event_sequences
 

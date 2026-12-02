@@ -80,10 +80,12 @@ reads are from `$AE66`: 15 at `$6DFD` and 15 at `$6DFF`, candidate cells
 preceding write to the same byte. The consumer PCs execute under different
 MPR slots: `$5999/$599D` use MPR2=`$68` (physical PC `$0D1999/$0D199D`), while
 `$C208` uses MPR6=`$69` (physical PC `$0D2208`). Each writer/reader pair has
-two intervening rows in this retained sidecar; the shared event-sequence
-distance ranges from 3 to 1,642 because it also advances for events not
-retained in this sidecar. The bounded analyzer reproduces the byte/value,
-physical-address, and ordering checks:
+two intervening rows in this retained sidecar. After correcting the analyzer
+to parse the instrumenter's `%u` event sequence as decimal, writer-to-reader
+distances range from 3 to 5 events. The previous maximum of 1,642 was a
+base-conversion error at decimal digit boundaries and should be disregarded.
+The bounded analyzer reproduces the byte/value, physical-address, and ordering
+checks:
 
 ```sh
 python3 scripts/analyze_theron_jp_map_reader_scratch.py "$R20_CONTEXT_TRACE"

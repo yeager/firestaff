@@ -40,7 +40,12 @@ in authenticated JP or US Track 02. Three state-only JP replay loops passed
 this verifier and observed both scripted input reads; repeated byte matches do
 not identify the loaded source occurrence or prove gameplay. The save state is
 rejected by Firestaff's inspector, and the broader traces remain incomplete.
-See the [r22 report](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md)
+An r20 source-join now matches 30 `$AE66` Map 3 reads and 90 indexed lookup
+writes to authentic JP Track 02 bytes; active-map, pose, and tile semantics
+remain unproven. The scratch-flow analyzer's event counter was corrected from
+hexadecimal to decimal, preserving all 90 write/read joins with 3–5 event
+distances. See the [lookup report](docs/source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md),
+[r22 report](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 Firestaff detects real media and exposes paths only after their handoff gates

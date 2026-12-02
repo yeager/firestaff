@@ -102,6 +102,22 @@ the [address-analyzer report](docs/source-lock/theron-disassembly/theron-jp-map-
 and [caller/scratch observer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md),
 plus the [cross-edition window comparison](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#cross-edition-static-consumer-window-comparison).
 
+**Additional r20 disassembly and source correlation:** the exact 64-byte
+`$AE66` entry is unique at JP Track 02 projection offset `0x92666`. Its
+source-matched instructions add the indexed Map 3 byte to A, move the result
+to X, read three indexed tables at `$6E1D/$6E4F/$6E81`, and write
+`$AEC0-$AEC2`. A new analyzer joined all 30 r20 Map 3 reads and all 90
+following scratch writes to authentic BIN bytes; three analyzer loops passed.
+Each observed `$01` Map 3 byte with A=`$1E` and carry clear gives index `$1F`,
+whose retail table bytes `$3C/$63/$18` match the runtime writes. This is a
+byte correlation only: it does not prove a loaded source occurrence, active
+map, pose, or tile semantics. The same r20 scratch-flow analyzer had treated
+the instrumenter's decimal `%u` event sequence as hexadecimal, inflating the
+reported maximum distance to 1,642. After correcting that conversion, all 90
+write/read joins still pass with 3–5 event distances and two intervening
+retained rows. See the [lookup report](docs/source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md)
+and [analyzer](scripts/analyze_theron_jp_ae66_map3_lookup.py).
+
 ## 2026-12-02 — capture input and map-reader context from a first-person save
 
 Two isolated authentic JP PCE Fast save-state replays passed scripted-input

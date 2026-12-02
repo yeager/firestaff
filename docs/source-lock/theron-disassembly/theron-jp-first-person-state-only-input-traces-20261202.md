@@ -212,9 +212,10 @@ does not select the active map or bind either cell to pose/render semantics.
 The bounded `$AEC0-$AEC2` stream contains 90 writes and 90 reads. Each byte has
 30 writes from `$AE6D/$AE73/$AE79` and 30 reads from `$5999/$599D/$C208`,
 respectively. All 90 reads match the latest preceding write for that byte.
-Each pair has two intervening rows in this retained sidecar; the shared
-event-sequence distance ranges from 3 to 1,642 because the sequence also
-advances for events not retained in this sidecar. `$5999/$599D` execute with
+Each pair has two intervening rows in this retained sidecar; after parsing the
+instrumenter's decimal `%u` event sequence correctly, the event distance ranges
+from 3 to 5. The earlier maximum of 1,642 was a base-conversion error at
+decimal digit boundaries. `$5999/$599D` execute with
 MPR2=`$68` at physical PCs `$0D1999/$0D199D`; `$C208` executes with MPR6=`$69`
 at physical PC `$0D2208`. The [scratch analyzer](../../../scripts/analyze_theron_jp_map_reader_scratch.py)
 reproduces the byte, address, and ordering join against the retained trace.

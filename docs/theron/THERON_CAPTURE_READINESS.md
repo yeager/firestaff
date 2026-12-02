@@ -13,6 +13,16 @@ rejected by the Firestaff inspector; the broader main-RAM trace hit its cap,
 in-game screenshot. This verifies bounded trace tooling only, not loaded-source
 ownership, gameplay, rendering, or native parity. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).
 
+**JP `$AE66` lookup correlation (r20, 2026-12-02):** a source-matched
+disassembly and three analyzer invocations join all 30 observed Map 3 reads
+and 90 subsequent scratch writes to byte values in authentic JP Track 02.
+The scratch-flow analyzer was also corrected to parse the instrumenter's
+decimal event sequence correctly; its 90/90 joins now report 3–5 event
+distances. The r20 wrapper still rejected the package without indexed
+`$40E1`; active-map selection, pose, tile meaning, and rendering remain
+unproven. See the [lookup report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md)
+and [r20 trace report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md).
+
 **Latest JP state-only capture (r21, 2026-12-02):** the generated first-person state replay passed the A1A9 verifier (2,176 rows, 17 calls), the A1B7 verifier (340 writes / 17 complete 20-byte transfers), and scripted input verification for `right@61` and `up@181` at 554 polls, including two non-System-Card reads. The package is rejected because the media variant and stage-3 record were unknown, CD source/loader-writer traces and map-reader contexts were absent, and the main-RAM trace truncated at its per-offset cap. Mednafen logged an attempted `TQJP.sbi` open; however, the local authentic archive contains no SBI and its CUE does not reference one, so the warning’s significance is unverified. Close-time VRAM/VCE/VDC snapshots have no VDC-I/O receipt or paired in-game frame. This is state-only instrumentation evidence, not cold-loader or gameplay evidence. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
 
 **US standard-PCE source-map follow-up (2026-12-02):** an isolated run summary reports two authentic US state replays with 64-byte contexts at `$5999`, `$599D`, and `$C208`; each context has seven repeated Track 02 candidates. I independently rechecked the source bytes and all seven raw offsets for each window against authentic US Track 02. The save states and raw traces are unavailable locally, so runtime MPR mapping and trace counts remain provisional. Both packages were rejected for incomplete cold-route provenance. This does not establish a selected load source, gameplay consumer, JP/PCE Fast equivalence, or native parity. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).

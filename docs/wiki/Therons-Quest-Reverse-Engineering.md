@@ -6,6 +6,13 @@
 
 **Latest authentic JP operand recapture (v2, 2026-12-02):** the corrected pointer observer passed three source/branch verifier loops for 1,237 comparisons and 74 scan reads. The full package remains rejected after only 8 of 11 inputs and no game handoff. See the [capture report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
+**JP `$AE66` lookup correlation (2026-12-02):** a source-matched instruction
+sequence and the r20 state-only trace join 30 Map 3 reads and 90 indexed
+scratch writes to authentic Track 02 bytes. This byte correspondence does not
+identify a loaded source occurrence, active map, party pose, or tile use. The
+scratch-flow analyzer's decimal event-sequence parsing was corrected; all 90
+write/read joins still pass. See the [source-join report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
+
 **JP state-only consumer replay r21 (2026-12-02):** bounded A1A9, A1B7, and guest-input checks pass, but the autoload state, unknown media variant, absent CD/RAM provenance and absent map-reader/VDC-I/O traces make the package unsuitable for cold-loader or gameplay claims. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
 
 **US standard-PCE state-only source map (2026-12-02):** an isolated run summary reports contexts at `$5999`, `$599D`, and `$C208` from authentic US states. Each 64-byte window has seven repeated Track 02 occurrences, independently rechecked against the available media. The trace logs are unavailable locally, and both cold-route packages were rejected for missing provenance. This is not gameplay or native-parity evidence. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
