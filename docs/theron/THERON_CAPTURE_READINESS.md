@@ -1,5 +1,16 @@
 # Theron Capture Readiness
 
+**Latest state-only mouse/Button I follow-up (2026-12-02):** three mouse
+replays and one Button I replay recorded scripted device input and repeated
+guest reads, but the watched pointer sidecars reached their 20,000-event cap.
+The `$D1BE/$D1DD` read streams were identical across the different scripts;
+none of the Button I rows reached `$D515`, `$D530`, or `$D588`. The `$D1E0`
+branch targets uninstrumented `$D220`, which is the next bounded trace window.
+These emulator-generated-state captures do not identify pointer coordinates,
+click targets, or actions, and do not establish cold-load provenance,
+gameplay, rendering, or native parity. See the [pointer/input follow-up
+report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
+
 **Latest authentic JP System Card operand capture (v2, 2026-12-02):** three verifier loops passed for 1,237 source- and branch-joined `$E1C2` comparisons and 74 corrected `$E1E8` pointer reads against authenticated JP media. The full wrapper rejected the package because only 8 of 11 inputs were emitted; `$E11D`, CD IRQ, game dispatch, and loader TII were absent. This closes the operand recapture only, not the cold handoff or gameplay gate. See the [v2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
 **Latest JP map-reader consumer-context capture (r22, 2026-12-02):** three

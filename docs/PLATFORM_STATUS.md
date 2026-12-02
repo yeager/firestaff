@@ -11,6 +11,8 @@ startup runs below are history and should not be read as complete parity.
 
 **Latest authentic JP operand recapture (2026-12-02):** v2 passed three source/branch verifier loops for 1,237 compare joins and 74 pointer reads. The full package was rejected after 8/11 inputs and still lacks the `$E11D` game handoff. See the [capture report](source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
+**Latest state-only pointer/input follow-up (2026-12-02):** three mouse replays and a Button I replay used an emulator-generated save. Their pointer sidecars hit the 20,000-event cap, the retained `$D1BE/$D1DD` reads did not vary with scripted input, and no `$D515->$D530->$D588` path was observed. This adds no pointer/click or gameplay evidence. See the [capture report](source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
+
 **Latest JP state-only map-reader follow-up (r20, 2026-12-02):** both input
 reads passed, and 90 `$AEC0-$AEC2` reads matched their latest preceding
 same-byte writes. Three analyzer invocations produced identical output. The

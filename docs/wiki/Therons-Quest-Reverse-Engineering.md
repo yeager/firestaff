@@ -4,6 +4,13 @@
 > and [Theron TODO](../../TODO-theron.md). Older dated sections below record
 > evidence as it was available and must not be read as current support claims.
 
+**Latest state-only pointer/input follow-up (2026-12-02):** mouse and Button I
+replays used an emulator-generated save. Their pointer sidecars hit the
+20,000-event cap, the retained `$D1BE/$D1DD` reads did not vary with scripted
+input, and no `$D515->$D530->$D588` path was observed. `$D1E0` branches to the
+next untraced window at `$D220`. No pointer-coordinate, click, gameplay, or
+native-parity semantics are established. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
+
 **Latest authentic JP operand recapture (v2, 2026-12-02):** the corrected pointer observer passed three source/branch verifier loops for 1,237 comparisons and 74 scan reads. The full package remains rejected after only 8 of 11 inputs and no game handoff. See the [capture report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
 **Latest JP state-only consumer-context replay (r22, 2026-12-02):** three loops verified bounded instruction windows at `$5999`, `$599D`, and `$C208` against authenticated JP Track 02, and both scripted events were read at `$44C1`. The emulator-generated save remains rejected by Firestaff's inspector; the broader trace hit its cap. No cold-loader source join, active-map/pose semantics, VDC-I/O, paired frame, gameplay, or native parity is established. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).

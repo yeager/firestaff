@@ -95,6 +95,8 @@ This is bounded inventory evidence, not full Amiga campaign parity.
 
 **Authentic JP System Card operand recapture (v2, 2026-12-02):** three verifier loops passed for 1,237 `$E1C2` comparisons and 74 corrected `$E1E8` pointer reads. The full capture wrapper rejected the run after 8 of 11 planned inputs; no game handoff or gameplay is claimed. See the [v2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
+**State-only pointer/input follow-up (2026-12-02):** three mouse replays and a Button I replay recorded scripted device input against an emulator-generated state. Their pointer sidecars reached the 20,000-event cap; `$D1BE/$D1DD` read streams were identical across the different scripts, and no `$D515->$D530->$D588` path was observed. This does not establish pointer coordinates, click actions, gameplay, or native parity. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
+
 The latest System Card operand audit found that opcode `B2 EC` at `$E1E8` is
 HuC6280 `LDA ($EC)`, without Y indexing. The 74 scan rows reported in run 2
 and callback run 1 used `pointer + Y` and remain invalid. The corrected v2

@@ -1,6 +1,6 @@
 # Firestaff Completion Matrix
 
-Last reviewed: 2026-11-02 (evidence scores unchanged)
+Last reviewed: 2026-12-02 (evidence scores unchanged)
 
 This is a conservative 100-point parity-completion model. A point is counted only when the repo has source, runtime, or CI evidence for that criterion. `completionPercent` is therefore a verified evidence score, not optimism, effort spent, or pass count.
 
@@ -65,6 +65,7 @@ This matrix reflects the parity evidence recorded in the current source and docu
 
 | Area | Evidence now counted |
 |---|---|
+| Theron V1 | December 2 state-only mouse/Button I follow-up records scripted reads but hits the 20,000-event sidecar cap; `$D1BE/$D1DD` reads are unchanged across scripts, and no `$D515->$D530->$D588` path was observed. This does not change the score or establish pointer semantics. |
 | DM1 V1 | Hall of Champions mirror/portrait runtime probes across many ordinals and routes; resurrect survival/load regression; chest runtime matrix; food/water warning tick; door-bash sound/no-open; projectile grate/pass-through; spell-rune repeat input; champion-panel disabled icon and mana repaint gates; movement/data-root CTest hardening. |
 | DM1 V2 | Runtime presentation smoke for V2.0/V2.1; source-route and side-by-side seed gates; HUD overlay/interaction gates; lighting/effects/field projectile VFX gates; selected-resolution and 4K input mapping; per-mode material-signature and renderer readback probes. |
 | CSB V1 | Authentic native Atari STX and nested-ZIP, including the supplied French preservation ZIP → protected STX route, Amiga ADF-archive, and English/Japanese FM Towns-CD startup paths now prove title → runtime and start-menu handoff. Atari, Amiga and FM Towns independently cover their complete initial input matrices. Additional evidence includes CSB save runtime boundary; command-chain/input/runtime tick slices; dungeon header/loader/world gates; utility/CMP import; DSA trigger; save import path; viewport source-lock slices and CustomBackgrounds coverage; hidden-code skip tables. |

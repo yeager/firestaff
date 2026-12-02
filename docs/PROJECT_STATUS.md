@@ -1,5 +1,13 @@
 # Firestaff project status
 
+**Latest state-only pointer/input follow-up (2026-12-02):** three mouse
+replays and a Button I replay used an emulator-generated save. The watched
+sidecars hit their 20,000-event cap, the retained `$D1BE/$D1DD` reads did not
+vary with scripted input, and no `$D515->$D530->$D588` path was observed.
+`$D1E0` branches to untraced `$D220`. This does not establish pointer or click
+semantics, cold loading, gameplay, or native parity. See the [capture
+report](source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
+
 **Latest authentic JP System Card operand capture (v2, 2026-12-02):** the corrected observer and source/branch verifier passed three loops over 1,237 `$E1C2` comparisons and 74 `$E1E8` pointer reads. The raw BIN-to-ISO projection was authenticated. The full package was rejected after only 8 of 11 inputs were emitted, without `$E11D`, a CD IRQ, game dispatch, or loader TII. This is scoped operand evidence, not game handoff or gameplay. See the [v2 report](source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
 **Latest Theron state-only replay (r21, 2026-12-02):** bounded A1A9, A1B7, and two-event input checks passed against an emulator-generated first-person state on a JP-labelled route whose media identity was not attested. The package was rejected because cold CD-to-RAM traces, map-reader contexts, and a paired VDC/VCE frame were missing. Mednafen logged an SBI open attempt, but the local authentic CUE/archive does not reference or contain SBI; its role is unverified. This provides no cold-loader, gameplay, or native-parity claim. See the [r21 report](source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).

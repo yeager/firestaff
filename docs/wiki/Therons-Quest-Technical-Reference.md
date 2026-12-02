@@ -122,6 +122,13 @@
 > hitbox, Button-I, or world-click semantics. See the
 > [source-locked report](../source-lock/theron-disassembly/theron-jp-d515-alternate-branch-boundary-20261101.md).
 
+> **Latest state-only pointer/input follow-up (2026-12-02):** three mouse
+> replays and a Button I replay use an emulator-generated state; the pointer
+> sidecars hit their 20,000-event cap, and the retained `$D1BE/$D1DD` reads do
+> not vary with scripted input. No `$D515->$D530->$D588` path was observed.
+> `$D1E0` branches to the next untraced `$D220` window. No pointer-coordinate
+> or click semantics are established. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
+
 > **Skill-rank capture update (2026-12-01):** a three-loop static alias audit disassembled candidate-relative JP `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies. JP projections vary by copy, as do the US projections; these offsets do not bind live MPR/source pages or establish helper semantics. No authentic gameplay capture has reached a rank window. Two US cold retries stopped in the System Card route before `$E11D` and game-owned polling; the scripted replay failed its Button I guest-read check. See the [rank candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 > **Status reviewed 2026-12-02.** Firestaff runs Theron's Quest in native
 > C/SDL using authentic PC Engine CD Track 02 data through bounded Japanese

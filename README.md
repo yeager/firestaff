@@ -48,6 +48,12 @@ distances. See the [lookup report](docs/source-lock/theron-disassembly/theron-jp
 [r22 report](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
+Recent state-only mouse and Button I replays use an emulator-generated save.
+Their pointer sidecars hit the 20,000-event cap, `$D1BE/$D1DD` read streams
+remain identical across scripted inputs, and no `$D515->$D530->$D588` path
+was observed. These runs do not establish pointer coordinates or click
+actions. See the [pointer/input report](docs/source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
+
 Firestaff detects real media and exposes paths only after their handoff gates
 pass. Edition ownership is checked per route. Extracted Nexus JP/EN/FR owners
 now use regional identity hashes, and supplemental discs must match the owner;

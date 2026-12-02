@@ -1,5 +1,20 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — trace the state-only mouse path beyond the pointer sidecar cap
+
+Three authentic-media mouse replays and a Button I replay used an
+emulator-generated state. Their pointer sidecars all reached the 20,000-event
+cap. The retained `$D1BE/$D1DD` read-value streams were identical across the
+different scripted inputs, and the Button I run did not reach `$D515`,
+`$D530`, or `$D588`. `$D1E0` branches to `$D220`, outside the current bounded
+trace window. Extend the trace through `$D220-$D25F`, increase the bounded
+event quota, source-map the `$D1BE/$D1DD` routines, and capture a reproducible
+path through `$D515->$D530->$D588`. Require cold source provenance and
+instruction-context joins before assigning pointer or action semantics. The
+current state-only results establish no world-space mouse behavior or native
+parity. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-02 — capture the cold game-owned map and video path after r21
 
 The state-only r21 replay passed bounded A1A9 and A1B7 verifier checks and
