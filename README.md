@@ -31,16 +31,7 @@ Saturn title compositor gate and is not a playable route. These SDL dummy and
 CLI checks do not verify native display, audio, or physical input, and do not
 establish complete game parity.
 
-Theron's latest JP cold-start System Card reference capture (2026-12-02) passed the scoped
-source-joined callback decision, branch, operand, return-follow, and related
-System Card checks, including the observed `$E166 → $E168`, `$E16B → $E16D`,
-and `$E166 → $E176` branch destinations. An independent source check matched
-2,081 target-follow fetch rows in `$4000-$40E3` to authentic JP Track 02 bytes.
-Its 11 scheduled inputs ended at System Card polls; `$E209`/`$E11D` and a
-game-owned poll were absent, so the capture does not establish a game handoff
-or gameplay. See the [capture
-report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md)
-and [readiness record](docs/theron/THERON_CAPTURE_READINESS.md).
+Theron's latest JP cold-start System Card reference capture (2026-12-02) passed scoped decision, branch-successor, return-follow, bootstrap, status, callback-state, and I/O/RAM checks. The operand verifier's 74 `$E1E8` scan rows are invalid: opcode `B2 EC` is `LDA ($EC)`, without Y indexing. Only 1,237 `$E1C2` compare joins retain scoped evidence. The v2 observer and verifier now use the pointer address; CI and an authentic v2 recapture remain pending. A separate source check matched 2,081 target-follow fetch rows in `$4000-$40E3` to authentic JP Track 02. All 11 scheduled inputs ended at System Card polls; `$E209`/`$E11D` and a game-owned poll were absent, so the capture does not establish a game handoff or gameplay. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md), [operand run 2 report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md), and [readiness record](docs/theron/THERON_CAPTURE_READINESS.md).
 
 Theron map-reader analysis now has an opt-in verifier for bounded 64-byte
 instruction windows at `$5999`, `$599D`, and `$C208`. It checks trace order,
@@ -162,7 +153,7 @@ A follow-up isolated diagnostic applied a five-second Run event at frame 960 and
 
 A three-loop static alias audit disassembled the candidate-relative JP `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies. JP projections differ between dungeon 1 and later copies at `$5B62`/`$5B8D`, and between dungeons 1–6 and 7 at `$CF7B`; projected US windows also vary. These raw-offset results do not bind live MPR/source pages or establish helper semantics, so XP-to-rank remains open. See the [static candidate and alias report](docs/source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
 
-The latest callback-branch run (2026-12-02) passed scoped decision, successor, operand, return-follow and status checks; a later independent check also matched 2,081 `$4000-$40E3` target-follow fetch rows to authentic JP Track 02 bytes. All 11 scripted inputs ended at System Card polls. No `$E209`/`$E11D`, CD IRQ, or game-owned poll was observed, so this is not gameplay evidence. See [the run 1 report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md) and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+The latest callback-branch run (2026-12-02) passed scoped decision, branch-successor, return-follow, bootstrap, status, callback-state, and I/O/RAM checks. Exclude its 74 historical `$E1E8` operand rows because `B2 EC` is `LDA ($EC)`, without Y indexing; only 1,237 `$E1C2` compare joins retain scoped evidence. The v2 observer/verifier use the pointer address, with CI and authentic recapture pending. A separate source check matched 2,081 `$4000-$40E3` fetch rows to authentic JP Track 02. All 11 inputs ended at System Card polls; no `$E209`/`$E11D`, CD IRQ, or game-owned poll was observed. This is not gameplay evidence. See [run 1](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md), [run 2 operands](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md), and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 The earlier schema-v2 System Card decision capture hit its 8,192-row cap. The v6 capture passed its decision sidecar at 3,955 rows but did not observe `$E209` or `$E11D`. Run 7 repeated the 1,311-row decision/successor join and consumed all 11 scripted inputs at System Card polls, with no game-owned poll or `$E209`/`$E11D` handoff. Logged P values alone cannot establish lazy N/Z outcomes at `$E1C4/$E1EA`. See the [branch-successor trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md), [run 7 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md), [run 5 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md), [v6 capture report](docs/source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md) and [earlier rejection report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md).
 
