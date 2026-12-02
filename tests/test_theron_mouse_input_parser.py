@@ -113,6 +113,10 @@ int main(int argc, char **)
                 raise SystemExit(f"FAIL: pointer trace flag {value!r} returned {result!r}")
 
     instrumenter = (ROOT / "scripts/instrument_mednafen_theron_mouse_trace.py").read_text()
+    if 'pc >= 0xD220 && pc <= 0xD25F' not in instrumenter:
+        raise SystemExit("FAIL: pointer trace omits the observed $D220 branch successor window")
+    if 'TheronPointerTraceCount >= 100000' not in instrumenter or 'trace_truncated limit=100000' not in instrumenter:
+        raise SystemExit("FAIL: pointer trace still truncates at the previous 20000-row cap")
     if instrumenter.count("+ mouse_input_parser_source()") != 2:
         raise SystemExit("FAIL: standard PCE and PCE Fast do not share the mouse parser")
     if instrumenter.count("+ pointer_c1df_trace_gate_source()") != 1:

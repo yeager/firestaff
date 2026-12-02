@@ -19,6 +19,13 @@ click targets, or actions, and do not establish cold-load provenance,
 gameplay, rendering, or native parity. See the [pointer/input follow-up
 report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
 
+**Pointer trace tooling update (2026-12-02):** the optional Mednafen
+instrumenter now covers `$D220-$D25F` and permits a bounded 100,000-row
+pointer sidecar. Three local instrumenter checks passed. It has not yet been
+rebuilt or exercised in an authentic capture, so the state-only observations
+above remain the latest runtime evidence. See the
+[tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
+
 **Latest authentic JP System Card operand capture (v2, 2026-12-02):** three verifier loops passed for 1,237 source- and branch-joined `$E1C2` comparisons and 74 corrected `$E1E8` pointer reads against authenticated JP media. The full wrapper rejected the package because only 8 of 11 inputs were emitted; `$E11D`, CD IRQ, game dispatch, and loader TII were absent. This closes the operand recapture only, not the cold handoff or gameplay gate. See the [v2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
 
 **Latest JP map-reader consumer-context capture (r22, 2026-12-02):** three

@@ -1,5 +1,15 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — rebuild and exercise the expanded pointer trace window
+
+The optional Mednafen pointer instrumenter now includes the observed branch
+successor `$D220-$D25F` and raises its bounded pointer sidecar quota from
+20,000 to 100,000 rows. Three local instrumenter regression loops passed, but
+the modified instrumenter has not yet been applied to a fresh emulator source
+tree, rebuilt, or used in a new authentic capture. Rebuild and capture on
+TRV2; do not infer pointer or action semantics until cold source and guest
+instruction evidence is joined. See the [tooling report](docs/source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
+
 ## 2026-12-02 — bind payload-valid map-reader candidates to the cold loader
 
 The map-reader context verifier now authenticates MODE1/2352 user-data
@@ -19,9 +29,10 @@ Three authentic-media mouse replays and a Button I replay used an
 emulator-generated state. Their pointer sidecars all reached the 20,000-event
 cap. The retained `$D1BE/$D1DD` read-value streams were identical across the
 different scripted inputs, and the Button I run did not reach `$D515`,
-`$D530`, or `$D588`. `$D1E0` branches to `$D220`, outside the current bounded
-trace window. Extend the trace through `$D220-$D25F`, increase the bounded
-event quota, source-map the `$D1BE/$D1DD` routines, and capture a reproducible
+`$D530`, or `$D588`. `$D1E0` branches to `$D220`. The optional instrumenter
+now covers `$D220-$D25F` and raises its pointer-sidecar cap to 100,000, but
+that revision is not yet rebuilt or captured. Next, rebuild and exercise that
+bounded trace, source-map the `$D1BE/$D1DD` routines, and capture a reproducible
 path through `$D515->$D530->$D588`. Require cold source provenance and
 instruction-context joins before assigning pointer or action semantics. The
 current state-only results establish no world-space mouse behavior or native

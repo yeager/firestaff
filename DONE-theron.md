@@ -1,5 +1,16 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — extend the bounded state-only pointer trace window
+
+- The optional Mednafen pointer instrumenter now traces the observed
+  `$D220-$D25F` branch-successor window and caps its pointer sidecar at
+  100,000 rows, up from 20,000.
+- The focused instrumenter regression passed three local loops. This verifies
+  the script-level window and cap contract only; the changed instrumenter has
+  not yet been rebuilt on TRV2 or used for a new authentic runtime capture.
+- No pointer coordinates, click actions, gameplay, or mouse parity are proven.
+  See the [tooling report](docs/source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md).
+
 ## 2026-12-02 — constrain map-reader source matches to authentic sector payloads
 
 - Hardened `scripts/verify_theron_map_reader_consumer_context.py` to search
