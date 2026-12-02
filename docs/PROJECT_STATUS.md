@@ -8,6 +8,8 @@
 
 **Latest JP map-reader consumer-context capture (r22, 2026-12-02):** three 45-second state-only PCE Fast replay loops passed the bounded 64-byte verifier against hash-authenticated JP Rev. 1 Track 02. Each captured `$5999`, `$599D`, and `$C208` with consistent repeated source-candidate offsets and no per-PC context truncation; both scripted input events were read at `$44C1`. The emulator-generated state remains rejected by Firestaff's inspector, and the broader main-RAM trace hit its cap; no cold loader, active-map/pose semantics, VDC-I/O, paired frame, or native parity is established. See the [r22 report](source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md), [capture readiness](theron/THERON_CAPTURE_READINESS.md), and [verifier](../scripts/verify_theron_map_reader_consumer_context.py).
 
+**JP `$AE66` source-joined lookup (r20, 2026-12-02):** all 30 state-only Map 3 reads and 90 following `$AEC0-$AEC2` scratch writes correlate with indexed table bytes in authenticated JP Track 02. Three analyzer loops passed after fixing decimal event-sequence parsing; all scratch write/read joins remain valid at 3–5 event steps. The trace package was rejected without indexed `$40E1` dispatch, and this source/data correlation does not establish a loaded code occurrence, active-map selection, party pose, tile meaning, or rendering. See the [lookup report](source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md) and [analyzer](../scripts/analyze_theron_jp_ae66_map3_lookup.py).
+
 **Last status review: 2026-12-02.** This page is the
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
