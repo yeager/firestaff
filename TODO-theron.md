@@ -82,7 +82,13 @@ observed.
 `$0D08/$0D0A` remain unverified stack-value candidates. Next, obtain accepted
 cold JP code-fetch receipts to select loaded source occurrences for
 `$5999/$599D`, map the `$AE66` stack candidates, and join the consumers to
-active-map selection, party pose, and atomic video state. See
+active-map selection, party pose, and atomic video state. The current shared
+instrumentation draft records only a four-byte instruction peek and has no
+independent verifier for the three consumer sites or their trace caps. Extend
+it to emit bounded full instruction windows and verify row format, MPR-to-PC
+mapping, per-site completeness, and truncation before using it for source
+mapping. Even a matching window remains a repeated source candidate until a
+cold CD/load receipt identifies the selected occurrence. See
 the [address-analyzer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-address-analyzer-20261202.md)
 and [caller/scratch observer report](docs/source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md),
 plus the [cross-edition window comparison](docs/source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#cross-edition-static-consumer-window-comparison).
