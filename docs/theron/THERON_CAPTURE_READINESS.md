@@ -10,6 +10,25 @@ poll at frame 1140. This verifies observed polling only, not a complete
 handoff, input effect, movement, or gameplay. The zero-preview state remains
 rejected by default. See the [poll receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
 
+**Cold `$D349` instruction-follow tooling (2026-12-02):** the PCE Fast
+instrumenter now has an opt-in one-shot trigger at logical PC `$D349` with
+A=`$10`; it records up to 2,048 following instruction rows with code bytes,
+registers, MPRs, logical/physical PCs, and capture event sequence. Three
+focused instrumenter-test loops passed, and an isolated TRV2 build contains
+the hook. A 300-second cold UP capture applied all 24 scripted events, then
+recorded 2,048 rows at `$D349` with A=`$10`; three source comparisons matched
+every row to seven byte-identical authentic JP Track 02 occurrences. Its
+matched 300-second neutral run reached frame 4240; three verifier loops
+confirmed all 23/23 events and no D349 trigger. This input-conditioned trace
+difference assigns no gameplay effect. Both full wrappers still lack `$E11D` and completed transition
+receipts, and the loaded source occurrence remains ambiguous. Join the
+executing window to a unique CD-to-RAM load and a state consumer before
+claiming movement or gameplay. See the [UP run 2 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md),
+[neutral control report](../source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md),
+[short run 1 rejection](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run1-rejected-20261202.md),
+[tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)
+and [Theron TODO](../../TODO-theron.md#2026-12-02--capture-the-cold-d349-up-follow-trace).
+
 **Cold JP first-person checkpoint and empty-preview diagnostic (2026-12-02):**
 a fresh PCE Fast run on authentic JP Rev. 1 media reached the first-person
 Akutuba dungeon screen and produced a 230,518-byte emulator state. The HUD is

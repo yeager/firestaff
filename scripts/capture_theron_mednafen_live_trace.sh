@@ -410,6 +410,7 @@ pce_fast_vram_commit_start_at_track02=${THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_STAR
 pce_fast_vram_commit_start_at_input=${THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_START_AT_INPUT:-}
 pce_fast_vce_write_trace_limit=${THERON_CAPTURE_PCE_FAST_VCE_WRITE_TRACE_LIMIT:-65536}
 pce_fast_44d2_follow_limit=${THERON_CAPTURE_PCE_FAST_44D2_FOLLOW_LIMIT:-128}
+pce_fast_d349_follow_limit=${THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT:-0}
 cd_data_read_trace_limit=${THERON_CAPTURE_PCE_FAST_CD_DATA_READ_TRACE_LIMIT:-65536}
 cd_data_read_start_at_track02=${THERON_CAPTURE_PCE_FAST_CD_DATA_READ_START_AT_TRACK02:-0}
 cd_exact_source_lba=${THERON_CAPTURE_PCE_FAST_EXACT_SOURCE_LBA:-}
@@ -732,6 +733,16 @@ fi
 if [[ ! "$pce_fast_44d2_follow_limit" =~ ^[0-9]+$ ]] ||
    (( pce_fast_44d2_follow_limit < 1 || pce_fast_44d2_follow_limit > 2048 )); then
     printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_44D2_FOLLOW_LIMIT must be an integer from 1 through 2048' >&2
+    exit 1
+fi
+if [[ ! "$pce_fast_d349_follow_limit" =~ ^[0-9]+$ ]] ||
+   (( pce_fast_d349_follow_limit > 2048 )); then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT must be an integer from 0 through 2048' >&2
+    exit 1
+fi
+if (( pce_fast_d349_follow_limit > 0 )) &&
+   [[ "$capture_mednafen_module" != pce_fast ]]; then
+    printf '%s\n' 'FAIL: D349 follow tracing requires THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast' >&2
     exit 1
 fi
 if [[ ! "$input_trace_limit" =~ ^[0-9]+$ ]] ||
@@ -1815,6 +1826,7 @@ input_trace="${trace}.input"
 mouse_trace="${trace}.mouse"
 main_ram_loader_trace="${trace}.main-ram-loader"
 indirect_target_trace="${trace}.3879-indirect-target"
+d349_follow_trace="${trace}.d349-follow"
 c852_runtime_window_trace="${trace}.c852-runtime-window"
 skill_rank_trace="${trace}.skill-rank"
 skill_rank_trace_env=
@@ -2258,6 +2270,8 @@ launch=(
     FIRESTAFF_THERON_MENU_ROUTE="$menu_route" \
     FIRESTAFF_THERON_MAIN_RAM_LOADER_TRACE="$main_ram_loader_trace" \
     FIRESTAFF_THERON_3879_TRACE="$indirect_target_trace" \
+    FIRESTAFF_THERON_D349_FOLLOW_TRACE="$d349_follow_trace" \
+    FIRESTAFF_THERON_D349_FOLLOW_LIMIT="$pce_fast_d349_follow_limit" \
     FIRESTAFF_THERON_C852_RUNTIME_WINDOW_TRACE="$c852_runtime_window_trace" \
     FIRESTAFF_THERON_SKILL_RANK_TRACE="$skill_rank_trace_env" \
     FIRESTAFF_THERON_CAPTURE_ID="$capture_id" \
@@ -2917,7 +2931,7 @@ if [[ ! -s "$trace" ]] || ! grep -Fqx 'source=mednafen-pce-instrumented' "$trace
     printf '%s\n' 'FAIL: Mednafen did not produce a provenance-marked live trace' >&2
     exit 1
 fi
-if ! trace_files_are_line_delimited "$trace" "$cd_trace" "$adpcm_playback_trace" "$cdda_command_trace" "$memory_trace" "$input_trace" "$mouse_trace" "$main_ram_loader_trace" "$indirect_target_trace" "$c852_runtime_window_trace" "$cd_ram_target_write_trace" "$cd_ram_writer_pc_trace" "$cd_data_port_read_trace" "$system_card_dispatch_trace" "$system_card_code_follow_trace" "$system_card_bootstrap_follow_trace" "$system_card_status_trace" "$system_card_callback_state_trace" "$system_card_decision_trace" "$system_card_io_ram_trace" "$profile_sram_manifest" "$main_ram_consumer_trace" ${system_card_branch_successor_trace:+"$system_card_branch_successor_trace"} ${pce_fast_code_ram_write_trace:+"$pce_fast_code_ram_write_trace"} ${pce_fast_main_ram_target_write_trace:+"$pce_fast_main_ram_target_write_trace"} ${pce_fast_tia_trace:+"$pce_fast_tia_trace"} ${pce_fast_indirect_jump_trace:+"$pce_fast_indirect_jump_trace"} ${pce_fast_indirect_jump_follow_trace:+"$pce_fast_indirect_jump_follow_trace"} "$pce_fast_a1b7_bmt_write_trace" "$pce_fast_a1a9_init_trace" ${pce_fast_c852_fetch_trace:+"$pce_fast_c852_fetch_trace"} ${pce_fast_skill_rank_trace_file:+"$pce_fast_skill_rank_trace_file"} "$pce_fast_pointer_ram_write_trace" "$pce_fast_movement_context_trace" "$main_ram_target_trace" "$ram_provenance_trace" "$record_watch_trace" "$spawn_consumer_trace" "$spawn_register_trace" "$rng_consumer_trace" "$rng_code_trace" "$rng_state_trace" "$rng_generator_context_trace" "$vdc_io_trace" "$command_ram_trace" "$command_consumer_trace" ${huc6280_23ad_trace:+"$huc6280_23ad_trace"}; then
+if ! trace_files_are_line_delimited "$trace" "$cd_trace" "$adpcm_playback_trace" "$cdda_command_trace" "$memory_trace" "$input_trace" "$mouse_trace" "$main_ram_loader_trace" "$indirect_target_trace" "$d349_follow_trace" "$c852_runtime_window_trace" "$cd_ram_target_write_trace" "$cd_ram_writer_pc_trace" "$cd_data_port_read_trace" "$system_card_dispatch_trace" "$system_card_code_follow_trace" "$system_card_bootstrap_follow_trace" "$system_card_status_trace" "$system_card_callback_state_trace" "$system_card_decision_trace" "$system_card_io_ram_trace" "$profile_sram_manifest" "$main_ram_consumer_trace" ${system_card_branch_successor_trace:+"$system_card_branch_successor_trace"} ${pce_fast_code_ram_write_trace:+"$pce_fast_code_ram_write_trace"} ${pce_fast_main_ram_target_write_trace:+"$pce_fast_main_ram_target_write_trace"} ${pce_fast_tia_trace:+"$pce_fast_tia_trace"} ${pce_fast_indirect_jump_trace:+"$pce_fast_indirect_jump_trace"} ${pce_fast_indirect_jump_follow_trace:+"$pce_fast_indirect_jump_follow_trace"} "$pce_fast_a1b7_bmt_write_trace" "$pce_fast_a1a9_init_trace" ${pce_fast_c852_fetch_trace:+"$pce_fast_c852_fetch_trace"} ${pce_fast_skill_rank_trace_file:+"$pce_fast_skill_rank_trace_file"} "$pce_fast_pointer_ram_write_trace" "$pce_fast_movement_context_trace" "$main_ram_target_trace" "$ram_provenance_trace" "$record_watch_trace" "$spawn_consumer_trace" "$spawn_register_trace" "$rng_consumer_trace" "$rng_code_trace" "$rng_state_trace" "$rng_generator_context_trace" "$vdc_io_trace" "$command_ram_trace" "$command_consumer_trace" ${huc6280_23ad_trace:+"$huc6280_23ad_trace"}; then
     printf '%s\n' 'FAIL: Mednafen emitted a literal backslash-n in a trace record' >&2
     exit 1
 fi
@@ -3535,6 +3549,22 @@ if [[ -s "$c852_runtime_window_trace" ]]; then
         exit 1
     }
 fi
+d349_follow_status=not_requested
+d349_follow_sha256=unavailable
+if (( pce_fast_d349_follow_limit > 0 )); then
+    d349_follow_status=not_observed
+    if [[ -s "$d349_follow_trace" ]]; then
+        d349_follow_sha256=$(sha256_file "$d349_follow_trace") || {
+            printf '%s\n' 'FAIL: could not hash the D349 follow trace' >&2
+            exit 1
+        }
+        if grep -Fq 'd349_follow_end ' "$d349_follow_trace"; then
+            d349_follow_status=complete
+        elif grep -Fq 'd349_follow_start ' "$d349_follow_trace"; then
+            d349_follow_status=incomplete
+        fi
+    fi
+fi
 transition_c852_runtime_window_status=not_observed
 if [[ "$transition_c852_runtime_window_complete" -gt 0 ]]; then
     transition_c852_runtime_window_status=complete
@@ -3600,6 +3630,10 @@ fi
     printf 'c852_runtime_window_complete=%s\n' "$transition_c852_runtime_window_complete"
     printf 'c852_runtime_window_status=%s\n' "$transition_c852_runtime_window_status"
     printf 'c852_runtime_window_sha256=%s\n' "$transition_c852_runtime_window_sha256"
+    printf 'd349_follow_limit=%s\n' "$pce_fast_d349_follow_limit"
+    printf 'd349_follow_status=%s\n' "$d349_follow_status"
+    printf 'd349_follow_trace=%s\n' "$d349_follow_trace"
+    printf 'd349_follow_trace_sha256=%s\n' "$d349_follow_sha256"
     printf 'pce_fast_main_ram_target_write_rows=%s\n' \
         "$transition_main_ram_target_write_rows"
     printf 'pce_fast_main_ram_target_write_sha256=%s\n' \

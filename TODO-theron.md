@@ -1,5 +1,28 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-02 — capture the cold `$D349` UP-follow trace
+
+An opt-in PCE Fast follow hook is installed at the unique instruction-fetch
+and dispatch anchors. It triggers once when logical PC is `$D349` and A is
+`$10`, then records a bounded instruction window with code bytes, physical
+and logical PCs, registers, MPRs, and capture event sequence. The focused
+instrumenter regression passed three loops and the isolated TRV2 build
+contains the hook; the clean-source controller-wait patch dry-run also passes
+with the PCE Fast build selected. A 300-second cold JP UP capture applied all
+24 scripted events, triggered the hook and completed 2,048 rows; three source
+comparison loops matched every row to seven byte-identical JP Track 02 copies.
+The matched 300-second neutral control reached frame 4240; three verifier
+loops confirmed all 23/23 startup/Button I events and no D349 trigger. The
+observed trigger falls within the UP hold and is absent from the neutral run. Both full wrappers
+remain rejected: `$E11D` and completed transition receipts are absent, and the
+loaded occurrence and state consumer remain unknown. Join the executing
+window to a unique CD-to-RAM load occurrence and consumer before assigning
+movement or state semantics. See the [UP run 2 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md),
+[matched neutral control](docs/source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md),
+[short run 1 rejection](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run1-rejected-20261202.md),
+[trace-tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-02 — keep Theron item use within its verified source boundary
 
 The native in-dungeon Theron dispatcher sends `USE_ITEM` through the Theron

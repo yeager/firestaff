@@ -234,6 +234,16 @@ shared event order from `$44C1` poll (2342) through `$D334` read `$00` (3000),
 consumer/writer path appears in controls. This does not establish causality,
 identify the byte's semantics, or prove movement. See the
 [source-locked comparison](../source-lock/theron-disassembly/theron-jp-pcefast-input-state-compare-20261031.md).
+A dedicated opt-in PCE Fast follow at `$D349` with A=`$10` is now built for
+cold tracing. The longer authentic UP run applied all 24 scripted inputs and
+recorded 2,048 instruction rows; three source comparisons match every row to
+seven identical JP Track 02 copies. A matched neutral run reached frame 4240
+with 23 events consumed and no D349 trigger, so the trace difference is
+conditioned on the scripted UP interval. Both wrappers still reject the full
+route without `$E11D` or a completed transition; the loaded code copy and
+movement effect remain unknown. See the [tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
+[UP run 2 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md)
+and [neutral control](../source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md).
 The follow-up UP/neutral trace reproduces the latch order, but the F5 save
 faces a wall: UP, neutral, and DOWN reference screenshots retain the same
 front wall, with no `$C1FC` TII or `$2040/$2041` position write observed by the

@@ -1,5 +1,29 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-02 — add bounded PCE Fast `$D349` follow tracing
+
+- Added an opt-in source-anchored Mednafen PCE Fast hook at logical PC
+  `$D349` with accumulator `$10`. It records the trigger and up to 2,048
+  subsequent instruction rows, including source bytes, logical/physical PCs,
+  registers, MPRs, and the shared capture event sequence.
+- Added wrapper limit validation, a dedicated sidecar and receipt fields, and
+  focused installer/capture-wiring checks. The instrumenter regression passed
+  three loops. An isolated TRV2 PCE Fast Mednafen build completed and its
+  binary contains the hook marker. The clean-source controller-wait patch
+  dry-run passes with the PCE Fast core selected.
+- The first authentic cold UP attempt was rejected before game handoff and
+  produced no D349 trigger because it stopped after four of 24 planned inputs.
+  A longer cold UP capture then applied all 24 events and filled the 2,048-row
+  hook. Three comparisons matched every instruction row to seven known
+  byte-identical JP Track 02 occurrences. A matched 300-second neutral run
+  reached frame 4240; three verifier loops confirmed 23/23 events and no D349
+  trigger. This input-conditioned trace difference assigns no gameplay effect. Both full
+  wrappers remain rejected because `$E11D` and completed transition receipts
+  are absent; the loaded source occurrence remains ambiguous. See the [UP run 2 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md),
+  [neutral control report](docs/source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md),
+  [run 1 rejection](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run1-rejected-20261202.md)
+  and [tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md).
+
 ## 2026-12-02 — expose the authentic JP Map 3 lookup bytes
 
 - Added a bounded source decoder for the disassembled `$AE66` `ADC` and three

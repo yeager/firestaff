@@ -18,6 +18,11 @@ linked from the [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md) 
 [reverse-engineering wiki](wiki/Therons-Quest-Reverse-Engineering.md).
 The current native item-use dispatch and the unverified T900/door effects are
 summarized in the [source-locked routing boundary](source-lock/theron-native-use-item-routing-boundary-20261202.md).
+The opt-in cold `$D349` hook, byte-matched UP trace, matched neutral control,
+and still-rejected handoff are documented in the [trace-tool contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
+[UP run 2](source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md),
+[neutral run 1](source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md)
+and [short UP run 1 rejection](source-lock/theron-disassembly/theron-jp-d349-up-cold-run1-rejected-20261202.md).
 
 ## Current project boundary
 
