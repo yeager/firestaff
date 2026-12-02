@@ -12,8 +12,17 @@ edition evidence. This change corrects test evidence only, not a loader bug.
 
 2026-12-02 title Resume policy: the M11 D9 route now rejects DOS SKSAVE slots
 for Amiga and FM Towns instead of routing those platform selections through
-the DOS importer. Complete native Amiga/FM Towns save owners and Resume flows
-remain open; Mac continues to use its separate native Open Game route.
+the DOS importer. Original-binary inspection now shows that Amiga `SKUL.FTL`
+(SHA-256 `6511445e72a9d49abf2b3c818b4e4fdf34949ca2bc17690448495542a6f1c0f2`),
+FM Towns `SKULL.EXP` (`068218bb31a7ed3700974394cbf11cb51c9a9da694511e748114b5dd7ee07671`),
+and DOS `SKULL.EXE` contain the same `SKSAVE*.DAT`/`.BAK` filename templates.
+The Amiga retail LZX also contains `save/NOOP.DAT` (four bytes), and its
+installer script creates the `save` directory. This confirms a shared slot
+naming convention, not a shared serialized format or load path: no authentic
+Amiga/FM Towns save payload is installed here, and their native load callers
+remain unbound. Keep foreign DOS saves rejected until platform-specific
+headers, stream byte order and runtime commit behavior are proven. Mac
+continues to use its separate native Open Game route.
 
 2026-11-03 SKProject helper regression update: the full
 `dm2_v1_skproject_core` CTest now passes after correcting source-alignment
