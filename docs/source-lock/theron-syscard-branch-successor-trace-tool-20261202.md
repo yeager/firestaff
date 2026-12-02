@@ -16,12 +16,14 @@ validators passed individually. Focused tests were not rerun after the local
 allowlist correction, and the full wrapper was not rerun. The capture still lacks
 `$E209`/`$E11D` and a game-owned poll, so it does not establish handoff or
 gameplay. See the [run 1 capture report](theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md).
-The opt-in exchange-operand observer/verifier was corrected after
-operand-observer correction run 1 showed that `$E1E8` uses `LDA ($EC),Y`; the first version
-omitted Y and treated pre-instruction A as the loaded byte. The corrected
-tooling passed three focused loops and the isolated TRV2 rebuild. Authentic
-operand run 2 passed all 1,311 operand rows and their source-decision/branch
-joins (1,237 compares and 74 scans). Its full capture remains rejected:
+The opt-in exchange-operand observer/verifier was changed after run 1 exposed
+an invalid comparison of the pointed-to byte with pre-instruction A. Source
+opcode bytes `B2 EC` at `$E1E8` decode as HuC6280 `LDA ($EC)`, without Y
+indexing. The later implementation incorrectly added Y and its verifier
+accepted that assumption. Authentic run 2 therefore retains 1,237 scoped
+`$E1C2` comparison joins, but its 74 `$E1E8` scan rows and callback run 1's
+corresponding rows are invalid. Correct the observer, verifier and fixtures
+before another authentic capture. Its full capture remains rejected:
 `$E11D` and `$E209` were absent, and only 10 of 11 inputs were emitted. A
 separate input check verified those 10 events at BIOS polls. See the [run 2 report](theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md)
 and [run 1 correction report](theron-disassembly/theron-jp-syscard-exchange-operands-run1-rejected-20261202.md).
@@ -29,8 +31,10 @@ and [run 1 correction report](theron-disassembly/theron-jp-syscard-exchange-oper
 ## Latest authentic callback and operand capture
 
 Callback-branch run 1 is the latest capture containing the exchange-operand
-trace. Its 1,237 `$E1C2` comparisons and 74 Y-indexed `$E1E8` scans joined
-source-checked decisions and actual successors; the same run recorded 1,314
+trace. Its 1,237 `$E1C2` comparison rows joined source-checked decisions and actual
+successors. The 74 `$E1E8` rows are invalid operand evidence because the
+observer used `pointer + Y` although opcode `B2 EC` is `LDA ($EC)`. The same
+run recorded 1,314
 branch rows and all 11 scheduled inputs at System Card polls. The scoped
 validators pass, but the full wrapper was not rerun after fixing a stale
 verifier copy and the package remains unaccepted: `$E209`/`$E11D` and a
