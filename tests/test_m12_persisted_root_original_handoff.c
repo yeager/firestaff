@@ -1082,6 +1082,8 @@ int main(void)
                 M12_LaunchIntent recoveredIntent;
                 M11_GameViewState* recoveredView;
                 const CSB_V1_BootProfile* profile;
+                M11_BootProbeReceipt boot;
+                int frame;
                 menu->selectedIndex = 1;
                 menu->activatedIndex = 1;
                 menu->launchRequested = 1;
@@ -1109,7 +1111,47 @@ int main(void)
                           recoveredView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                           strcmp(recoveredView->sourceId, "csb") == 0 && profile &&
                           profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI,
-                          "recovered CSB edition reaches its source-owned A31M runtime");
+                          "recovered CSB edition binds its source-owned A31M runtime");
+                    if (recoveredView->active && profile &&
+                        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI) {
+                        /* A31M starts in native TITL.DAT, then waits for its
+                         * source APPB language selection before entering C03. */
+                        for (frame = 0; frame < 2000 &&
+                             recoveredView->csbAmigaTitlVbl < 606u; ++frame) {
+                            (void)M11_GameView_AdvanceIdleTick(recoveredView);
+                        }
+                        CHECK(recoveredView->csbState.startup_title_active &&
+                              recoveredView->csbAmigaAppbSelectionActive &&
+                              recoveredView->csbAmigaTitlVbl >= 606u,
+                              "recovered CSB A31M advances authentic TITL.DAT to APPB");
+                        CHECK(M11_GameView_HandlePointerButtonRelease(
+                                  recoveredView, 99, 100,
+                                  DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                                  M11_GAME_INPUT_REDRAW &&
+                              !recoveredView->csbAmigaAppbSelectionActive &&
+                              recoveredView->csbState.startup_entrance_active &&
+                              profile->runtime.state == CSB_STATE_GAME,
+                              "recovered CSB A31M APPB selection enters native Prison");
+                        CHECK(M11_GameView_HandlePointerButton(
+                                  recoveredView, 250, 50,
+                                  DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                                  M11_GAME_INPUT_REDRAW &&
+                              recoveredView->csbState.startup_entrance_opening_active,
+                              "recovered CSB A31M accepts the source Prison Enter action");
+                        for (frame = 0; frame < 64 &&
+                             recoveredView->csbState.startup_entrance_active;
+                             ++frame) {
+                            (void)M11_GameView_AdvanceIdleTick(recoveredView);
+                        }
+                        CHECK(frame < 64 &&
+                              !recoveredView->csbState.startup_entrance_active &&
+                              recoveredView->csbState.startup_entrance_dismissed &&
+                              profile->runtime.state == CSB_STATE_GAME &&
+                              M11_GameView_GetBootProbeReceipt(recoveredView,
+                                                               &boot) == 1 &&
+                              boot.levelLoaded && boot.mapIndex >= 0,
+                              "recovered CSB A31M completes its native entrance into loaded gameplay");
+                    }
                     M11_GameView_Shutdown(recoveredView);
                     SDL_free(recoveredView);
                 } else if (recoveredView) {
@@ -1119,6 +1161,8 @@ int main(void)
             if (!failures) {
                 M12_LaunchIntent recoveredIntent;
                 M11_GameViewState* recoveredView;
+                M11_BootProbeReceipt boot;
+                unsigned char framebuffer[320u * 200u];
                 menu->selectedIndex = 0;
                 menu->activatedIndex = 0;
                 menu->launchRequested = 1;
@@ -1144,7 +1188,23 @@ int main(void)
                           recoveredView->startedFromLauncher &&
                           recoveredView->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG &&
                           strcmp(recoveredView->sourceId, "dm1") == 0,
-                          "recovered DM1 edition reaches its source-owned PC runtime");
+                          "recovered DM1 edition binds its source-owned PC runtime");
+                    if (recoveredView->active &&
+                        recoveredView->sourceKind ==
+                            M11_GAME_SOURCE_BUILTIN_CATALOG &&
+                        strcmp(recoveredView->sourceId, "dm1") == 0) {
+                        memset(framebuffer, 0, sizeof(framebuffer));
+                        M11_GameView_Draw(recoveredView, framebuffer, 320, 200);
+                        (void)M11_GameView_AdvanceIdleTick(recoveredView);
+                        CHECK(M11_GameView_GetBootProbeReceipt(recoveredView,
+                                                               &boot) == 1 &&
+                              boot.levelLoaded && boot.mapIndex >= 0 &&
+                              recoveredView->world.dungeon &&
+                              recoveredView->world.dungeon->loaded &&
+                              recoveredView->world.things &&
+                              recoveredView->world.things->loaded,
+                              "recovered DM1 PC34 source receipt reaches loaded first gameplay runtime");
+                    }
                     M11_GameView_Shutdown(recoveredView);
                     SDL_free(recoveredView);
                 } else if (recoveredView) {
