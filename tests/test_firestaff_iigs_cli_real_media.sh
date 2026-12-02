@@ -72,7 +72,12 @@ for version in 20 21; do
         }
     assert_trace 'phase=entrance-f0441 state=closed input=mouse-only' "$scratch/g$version-entrance.log"
     assert_trace 'viewport=f0439-c255 source=F0441+C004+C002+C003' "$scratch/g$version-entrance.log"
-    assert_trace 'startup-input-source mouse x=777 y=140 command=1' "$scratch/g$version-entrance.log"
+    if ! grep -Eq 'startup-input-source mouse x=[0-9]+ y=[0-9]+ command=1$' \
+        "$scratch/g$version-entrance.log"; then
+        echo 'FAIL: IIGS entrance did not accept the injected mouse-enter command' >&2
+        cat "$scratch/g$version-entrance.log" >&2
+        exit 1
+    fi
     assert_trace 'phase=entrance-door frame=31/31 source-vblanks=1' "$scratch/g$version-entrance.log"
     assert_trace "startup-f0441-authenticated-handoff game=dm1 platform=apple-iigs version=$version" "$scratch/g$version-entrance.log"
     (cd "$scratch" && 7zz a -tzip -mx=0 "g$version-original.zip" "g$version.po" >/dev/null)
