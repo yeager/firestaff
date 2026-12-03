@@ -27967,8 +27967,16 @@ endif()
         NAME firestaff_zip_extract_unit
         COMMAND test_firestaff_zip_extract
     )
+    set(FIRESTAFF_CSB_AMIGA_ZIP_PATH
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip")
+    set(FIRESTAFF_ZIP_EXTRACT_TEST_ENVIRONMENT
+        "FIRESTAFF_CSB_FMTOWNS_ZIP=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip")
+    if(EXISTS "${FIRESTAFF_CSB_AMIGA_ZIP_PATH}")
+        list(APPEND FIRESTAFF_ZIP_EXTRACT_TEST_ENVIRONMENT
+            "FIRESTAFF_CSB_AMIGA_ZIP=${FIRESTAFF_CSB_AMIGA_ZIP_PATH}")
+    endif()
     set_tests_properties(firestaff_zip_extract_unit PROPERTIES
-        ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_ZIP=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_CSB_AMIGA_ZIP=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip")
+        ENVIRONMENT "${FIRESTAFF_ZIP_EXTRACT_TEST_ENVIRONMENT}")
 
     # ── Accessibility manifest writer unit test ────────────────────
     # Locks the fs_ax_* JSON contract used by both M11 game-view and

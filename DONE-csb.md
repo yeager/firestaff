@@ -5,7 +5,8 @@ spelling. Native companion selection previously constructed uppercase
 `DUNGEON.DAT`, causing an otherwise complete archive to be rejected before
 launch. The ZIP central-directory resolver now returns the exact sibling
 member path and preserves the selected archive owner; the ZIP unit test uses
-the installed original archive when present. The focused Amiga CLI/M12/AUTO
+the installed original archive when present, and nested ZIP virtual paths
+retain their existing member chain. The focused Amiga CLI/M12/AUTO
 real-media script passed, reaching the authentic runtime from direct startup,
 the start menu, and AUTO discovery. This verifies that installed ZIP route,
 not loose AmigaDOS, ADF, or complete CSB Amiga parity.

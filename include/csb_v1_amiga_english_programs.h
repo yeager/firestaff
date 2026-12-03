@@ -11,14 +11,17 @@
 static inline int csb_v1_amiga_selected_companion(const char *graphics_path,
     const char *name, char *out, size_t out_size)
 {
-    const char *member = NULL, *cursor, *slash;
+    const char *member = NULL, *cursor, *slash, *first_separator = NULL;
     char parent[FSP_PATH_MAX];
     size_t prefix;
     int written;
     if (!graphics_path || !name || !out || !out_size) return 0;
     for (cursor = graphics_path; (cursor = strstr(cursor, "::")) != NULL;
-         cursor += 2) member = cursor + 2;
-    if (member && !strstr(member, "::")) {
+         cursor += 2) {
+        if (!first_separator) first_separator = cursor;
+        member = cursor + 2;
+    }
+    if (member && first_separator == member - 2) {
         size_t archive_length = (size_t)(member - graphics_path) - 2u;
         char archive_path[FSP_PATH_MAX];
         char resolved_member[FSP_PATH_MAX];
