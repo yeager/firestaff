@@ -1,3 +1,12 @@
+2026-12-03 authentic launcher recheck: `m12_main_menu_dm1_amiga_runtime_real_media`
+selected the installed original Amiga 3.6 package from the no-game menu and
+reached the first runtime. `test_dm1_v1_atari_st_10b_m12_no_game_menu_real_media.sh`
+also passed with the original DMWeb Atari ST 1.0b STX extracted byte-for-byte
+from its 7z archive into a temporary ZIP. The M12 route reached the authentic
+runtime; the direct CLI route accepted the C200 input and exited on Back. Both
+tests preserved their source archives. These are scripted SDL-headless launch
+checks, not physical hardware or visual-parity evidence.
+
 2026-11-26 ReDMCSB `SOUND.C:F0064/F0065` Amiga 3.6 effects now resolve the
 original MEDIA719 sample rows from authenticated A36 GRAPHICS.DAT items,
 resample source PCM with the Paula audio clock and ReDMCSB's `ioa_Period`

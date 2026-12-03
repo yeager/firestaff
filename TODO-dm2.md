@@ -1,3 +1,14 @@
+2026-12-03 authentic alternate-platform startup recheck: the original Amiga
+ZIP passed both direct CLI and M12 menu launches through the native title and
+into a presented dungeon/HUD frame. The runtime receipt accepted only original
+Amiga assets, and the script exercised keyboard movement, pointer movement,
+and Back. The Macintosh original ZIP also passed direct CLI and M12 menu paths
+through Title.MooV, mirror selection, and post-launch movement. On macOS, AUTO
+selected FM Towns when Macintosh and DOS media were also installed, while an
+explicit Macintosh selection remained stable. Source archive hashes were
+checked after the runs. These are scripted SDL-headless startup/input checks;
+they do not establish native display/audio timing or complete platform parity.
+
 2026-12-03 authentic missing-dungeon launch gate: added the
 `dm2_v1_missing_dungeon_real_media` CTest using the installed DOS English and
 Macintosh English originals. It stages the byte-identical PC `GRAPHICS.DAT`

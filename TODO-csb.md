@@ -1,5 +1,12 @@
 # Firestaff TODO — CSB
 
+2026-12-03 authentic Amiga 3.5 menu selection recheck: the real-media
+`test_m12_csb_amiga_version_menu_real_media` passed with the installed Amiga
+archive. Keyboard and production pointer input both selected `amiga35-en` and
+produced a CSB/Amiga launch intent retaining that exact edition. The check ends
+at launch intent; it does not start the runtime or establish gameplay or visual
+parity.
+
 2026-12-03 authentic M12 pointer launch coverage: the isolated priority-game
 pointer route now also selects CSB Amiga from the platform cards and launches
 the hash-matched original A31/A33/A35 archive through the Original presentation
