@@ -1,13 +1,14 @@
 # Firestaff documentation
 
-**Theron source-analysis update (2026-12-03):** authentic JP cold run 14
-joined `$20C9=$02` to the `$D365` comparison and not-taken `$D36B` successor;
-the wrapper and three repeated verifier loops passed that bounded join. The
-full wrapper rejected handoff because BIOS `$E11D`, CD IRQ, game dispatch, and
-loader TII were absent. Seven identical `$D365` byte windows remain in Track
-02, and the watched code-RAM range provided no writer provenance, so the
-loaded source copy and gameplay meaning are unresolved. See the [run 14
-report](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
+**Theron source-analysis update (2026-12-03):** authentic JP cold run 18
+joined `$20C9=$02` to the `$D365` comparison and not-taken `$D36B` successor,
+and source-bound an eight-byte `$3809` BaseRAM copy to LBA 3740 user offsets
+9–16 and unique raw BIN offset `0x81C79`. Both focused verifiers passed three
+repeated loops. The wrapper still rejected handoff because BIOS `$E11D`, CD
+IRQ, game dispatch, and loader TII were absent. The `$3809` transfer semantics
+and the separate `$D365` code source remain unresolved; this is reference
+disassembly evidence, not gameplay or native parity. See the [run 18 report](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md),
+[run 14 D365 report](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
 [observer contract](source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
 and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md).
 
@@ -170,7 +171,9 @@ remain at the top of `docs/`.
 - [Theron PCE Fast exact-frame snapshot guide](theron/THERON_EXACT_FRAME_SNAPSHOT.md) — capture-hook setup, bundle format and evidence limits
 - [Theron JP PCE Fast frame 3800 capture (2026-12-03)](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md) — aligned authentic-media display frame; wrapper rejected handoff and source-to-pixel ownership remains open
 - [Theron JP frame 3800 consumer trace, run 11 (2026-12-03)](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md) — extends the main-RAM consumer trace past the frame event; the cold handoff and `$C9` field meaning remain unverified
-- [Theron JP D365 cold comparison follow, run 14 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md) — authentic `$20C9=$02` read joins to the `$D365` compare and `$D36B` successor; D365 and input checks pass, while the full wrapper rejects the missing game handoff
+- [Theron JP `$3809` BaseRAM source window, run 18 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md) — eight CD bytes from authentic LBA 3740 join to sequential BaseRAM writes and the unique raw BIN occurrence at `0x81C79`; bounded D365 join passes, while handoff remains missing
+- [Theron JP D365 cold comparison follow, run 14 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md) — historical authentic `$20C9=$02` to `$D365` comparison and `$D36B` successor join; full wrapper rejected the missing game handoff
+- [Theron JP cold RAM source-window verifier](../scripts/verify_theron_jp_cold_ram_source_window.py) — authentic raw/ISO identity, CD-read to BaseRAM event joins, and byte-window validation
 - [Theron JP D365 follow-tool contract (2026-12-03)](source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md) — opt-in reference observer, exact operand join, configurable code-RAM destination range and limits
 - [Theron JP cold active-map capture (2026-12-01)](source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md) — authentic cold PCE Fast run exercised the exact-LBA filter but was rejected before `$E11D`; no source read or game-owned poll was observed
 - [Theron JP System Card decision and return-follow capture (2026-12-01)](source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) — records the uncapped schema-v3 decision trace (3,893 rows) and the separate v2 return-follow capture joining `$EC05 → $2CCA → $2CD1 → $4000`; `$E209`, `$E11D`, and frame-2,880 guest input remain unobserved

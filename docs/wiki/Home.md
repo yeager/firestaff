@@ -1,12 +1,13 @@
-**Theron D365 cold trace (2026-12-03):** run 14 joined `$20C9=$02` to the
-comparison and not-taken `$D36B` successor; the wrapper and three repeated
-verifier loops passed. The wrapper rejected the full handoff because BIOS
-`$E11D`, CD IRQ, game dispatch and loader TII were absent. Seven identical
-Track 02 byte windows remain, and the watched code-RAM destination range
-provided no writer provenance; loaded-source identity and gameplay meaning
-remain open. This is reference instruction/operand evidence, not native
-parity. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md)
-and [tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
+**Theron source-analysis capture (2026-12-03):** cold run 18 joined
+`$20C9=$02` to the `$D365` comparison and not-taken `$D36B` successor, and
+joined eight authentic LBA 3740 bytes to sequential writes at `$1F1809–$1F1810`.
+The source window occurs once at raw BIN offset `0x81C79`; the focused source
+and D365 verifiers each passed three loops. The wrapper rejected the full
+handoff because BIOS `$E11D`, CD IRQ, game dispatch and loader TII were absent.
+The `$3809` transfer semantics and separate `$D365` code source remain open;
+this evidence does not establish gameplay or parity. See the [run 18
+report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)
+and [D365 tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
 
 **Theron experimental run 16 (2026-12-03):** the retry with the corrected
 physical `$1F00C9` writer filter was stopped by the 1 GiB capture-output

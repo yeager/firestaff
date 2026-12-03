@@ -43,6 +43,12 @@ filtered code-RAM writer sidecar also contains only its header. Thus run 16
 does not repeat the run 14 `$20C9`/`$D365` comparison join and adds no source
 identity, branch, handoff, or parity result.
 
+Cold run 18 later source-bound this exact eight-byte window to the unique
+authentic raw BIN occurrence at `0x81C79`, by joining LBA 3740 user offsets
+9–16 to same-run BaseRAM writes at `$1F1809–$1F1810`. That later copy receipt
+does not make run 16 complete and does not bind the separate `$D365` code
+window. See the [run 18 source-window report](theron-jp-ram-code-source-window-run18-20261203.md).
+
 ## Trace identities
 
 | Artifact | SHA-256 |
