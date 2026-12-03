@@ -82,6 +82,11 @@ remain unknown. The wrapper still rejected handoff (no BIOS `$E11D`, no CD IRQ,
 native parity are not established. See the [run 25 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md),
 [observer](scripts/instrument_mednafen_theron_pce_fast_tai_source_window.py),
 and [verifier](scripts/verify_theron_pce_fast_tai_source_window.py).
+The later run 26 source-capture attempt used the incorrect LBA 3964 filter and
+was rejected; its `$EA9C` destination writes were not joined to CD reads.
+The corrected code window is at LBA 3740 user offset 9, already joined to
+BaseRAM writes in run 18. Run 26 adds no source, handoff, or gameplay evidence;
+see its [rejection report](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md).
 An authentic JP save-state probe also paired a frame-350 skill-screen snapshot
 with a frame-340 instruction window. It shows the four Apprentice labels and
 two `$D588` helper visits followed by a `$D534` store of `$06` to `$C8`, but

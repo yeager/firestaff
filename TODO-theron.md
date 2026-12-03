@@ -1,5 +1,17 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — reject the misfiltered cold code-source attempt (run 26)
+
+Run 26 targeted LBA 3964 due to a raw-payload/ISO projection offset error; the
+unique TAI byte window is at LBA 3740 user offset 9. The trace saw `$EA9C`
+write the bytes to `$1F1809–$1F1810`, but retained no CD reads for its filter,
+so it adds no source-to-RAM evidence. It also lacked `$E11D`, CD IRQ, and an
+accepted transition. The temporary capture output was removed. Use run 18's
+same-event source-copy join as the valid evidence; do not merge run 26 into the
+run 25 execution claim. See the [rejection report](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md),
+[run 18](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md),
+and [run 25](docs/source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md).
+
 ## 2026-12-03 — resolve the `$AE66` stack candidates to their mapped image
 
 The 99 r20 `$AE66` contexts report `MPR0=$FF`, `MPR1=$F8` and

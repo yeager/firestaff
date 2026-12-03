@@ -1,5 +1,17 @@
 # Firestaff project status
 
+**Theron JP rejected source-capture attempt (run 26, 2026-12-03):** the cold
+capture filtered LBA 3964 because a raw-payload offset was mistaken for an ISO
+projection offset. It observed `$EA9C` writes of the eight-byte TAI sequence
+to `$1F1809–$1F1810`, but retained no matching CD reads and establishes no
+source-to-RAM join. The corrected location is LBA 3740 user offset 9; run 18
+already proves that source copy in its own event sequence. Run 26 had no BIOS
+`$E11D`, CD IRQ, or accepted transition, and its temporary output was removed.
+It does not change run 25's separate execution result. See the [run 26
+rejection report](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md),
+[run 18](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md),
+and [run 25](source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md).
+
 **Theron JP `$AE66` stack-candidate mapping correction (2026-12-03):** all 99 r20 reader contexts have `MPR0=$FF`, `MPR1=$F8`, and no decoded caller (`$FFFF`). Under the recorded mapping, `$0D08/$0D0A` resolve through Mednafen's I/O bank, not System Card ROM. The earlier BIOS-bank projection was incorrect and is withdrawn. The bounded instrumenter now records stack bytes/addresses and a preceding instruction window for future captures; this adds no call proof. Caller attribution and possible MPR changes remain open. See the [mapping-correction report](source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-mapping-correction-20261203.md) and [instrumenter](../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py).
 
 **Latest Theron JP skill-display trace (probe 18, 2026-12-03):** an authentic Akutuba F5 state reached the four Apprentice labels. A frame-350 snapshot and frame-340 instruction trace were paired with a complete targeted BaseRAM read range: two `$D588` fetches join reads of `$2E7A=$45`, and two `$D59F` fetches join reads of `$2E1C=$00`. The broad consumer stream separately capped at `$00B4`; the rank sidecar remains header-only. These bytes are not linked to XP or rank semantics, `$C8` write provenance is absent, and the state replay has no cold handoff. Native parity is unproven. See the [probe 18 report](source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md), [verifier](../scripts/verify_theron_skill_display_memory_trace.py), and [rank trace contract](source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md).
