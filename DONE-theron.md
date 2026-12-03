@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — record exact-frame JP title and story observations
+
+- Captured exact rendered frames during an authentic JP Rev. 1 cold replay:
+  file selection at frame 600 and a Japanese story screen at frame 2500.
+- Recorded surface, frame, and transition receipt hashes and documented the
+  wrapper rejection. BIOS `$E11D`, CD IRQ, game `$E009`, and complete
+  CD-to-RAM handoff receipts were absent; the event at frame 2220 did not pass
+  its following-controller-read check.
+- These frames are emulator display observations, not proof of game handoff,
+  input consumption for every scheduled event, dungeon gameplay, or native
+  parity. Raw captures remain outside Git. See the
+  [frame follow-up report](docs/source-lock/theron-disassembly/theron-jp-title-frame-followup-20261203.md).
+
 ## 2026-12-03 — document the native start-pose provenance boundary
 
 - Audited the production level loaders and runtime-entry gate against the

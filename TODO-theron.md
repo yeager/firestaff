@@ -1,5 +1,19 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — continue the cold JP title-to-dungeon capture
+
+An exact-frame replay of authentic JP Rev. 1 media shows the file-selection
+screen at frame 600 and a story screen at frame 2500 after the recorded input
+timeline. The run is not accepted as a game handoff: BIOS `$E11D`, CD IRQ,
+game `$E009`, and complete CD-to-RAM receipts are absent. The verifier also
+could not confirm the event scheduled at frame 2220 at a following controller
+poll, so do not count every short story input as consumed. Continue with
+poll-aligned inputs and capture through the first-person dungeon, joining the
+active map, party coordinates and heading, tile consumer, and authenticated
+source bytes in one cold session. Keep the native entry gate tied to a
+source-bound pose. See the [title/story frame report](docs/source-lock/theron-disassembly/theron-jp-title-frame-followup-20261203.md)
+and [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## 2026-12-03 — bind the native start pose to retail evidence
 
 The production Track 02 loader still chooses the first cell classified as

@@ -99,6 +99,13 @@ fallback, and the JP cold capture did not join an active map to a party-pose
 consumer. Keep that route gated until a source-bound pose is captured; see the
 [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md)
 and [open Theron work](TODO-theron.md).
+An additional exact-frame cold replay showed the authentic Japanese file
+selection screen at frame 600 and a story screen at frame 2500 after its
+recorded input timeline. The wrapper rejected the run without `$E11D`, CD IRQ,
+game `$E009`, or a complete CD-to-RAM handoff; one late scripted input also
+failed its controller-read check. These are display observations only and do
+not establish gameplay, active-map identity, party pose, or parity. See the
+[frame follow-up](docs/source-lock/theron-disassembly/theron-jp-title-frame-followup-20261203.md).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and
 triggered during its UP hold; a matched neutral run reached frame 4240 without
