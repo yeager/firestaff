@@ -111,6 +111,16 @@ current source build; the local original-media pointer run is the runtime
 evidence. Both use SDL dummy drivers and do not establish native input,
 display/audio output, or complete gameplay parity.
 
+On 2026-12-03, the current `598bebfe` application and `05aa6acd` picker test
+passed both `FIRESTAFF_PICKER_PRIORITY_POINTER_ONLY=1` and
+`FIRESTAFF_PICKER_PRIORITY_SCAN_EARLY_ONLY=1` against the installed authentic
+media. The pointer matrix reached launch intent for DM1 PC/Amiga, CSB
+Amiga/Atari ST, and DM2 Amiga/Macintosh, with unchanged source archive hashes.
+The scan-time matrix confirmed DM1 PC, CSB Atari ST, and DM2 Amiga input is
+gated before scan completion and succeeds after the user retries. These are
+scripted SDL-headless menu checks; they do not prove physical pointer behavior,
+native display, or complete game parity.
+
 ### 2026-11-02 DM1/CSB/DM2 focused picker recheck
 
 On current `main` at `12ecef6c`,
