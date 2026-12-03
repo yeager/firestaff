@@ -24,6 +24,13 @@ tile semantics. The first-floor start fallback remains gated. See the [static
 dataflow note](source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md)
 and [start-pose audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
+**Theron JP static target-copy audit (2026-12-04):** the authentic projection
+has six `$C5AE` candidate callers targeting `$5D5C` and a seventh targeting
+`$5D5F`; all seven `$C5DC` candidates target `$C160`, whose seventh candidate
+body differs from the other six. These matches identify static candidates but
+do not establish runtime MPR/source mapping or pose/map semantics. Keep the
+native start-pose fallback gated. See the [target-copy audit](source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
+
 **Theron delayed-door target provenance guard (2026-12-03):** native queued
 door events now mutate a target only when both the live target and live source
 actuator match their authenticated ledger records, including raw bytes. The

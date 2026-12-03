@@ -1,0 +1,68 @@
+# JP candidate-reader static target-copy audit (2026-12-04)
+
+## Authenticated source and method
+
+This audit uses authentic Japanese Rev. 1 `TQJP02.bin` (8,102,640 bytes,
+MD5 `b7afb338ad31be1025b53f9aff12d73a`, SHA-256
+`d076b2dd64476256803e84985f10c1b4460364dd064ba351c2b7bc89d70d09fb`). The
+MODE1/2048 user-data projection is 6,596,608 bytes with MD5
+`62a39bbf43415c9739c41c2481080a49`. Offsets below use the normalized
+projection after dropping its initial `0x70000` bytes. Repeated matches are
+static source candidates; they do not prove which copy is loaded at runtime.
+
+## Caller and target candidates
+
+The seven normalized `$C5AE` caller candidates occur at
+`0x1DDAE + n*0x40000`, `n=0..6`. The first six contain
+`A6 40 A4 41 20 5C 5D F0 14` (`LDX $40; LDY $41; JSR $5D5C; BEQ +$14`).
+The seventh instead contains `A6 40 A4 41 20 5F 5D F0 14`, which calls
+`$5D5F`. The sixteen-byte candidate body beginning at normalized offset
+`0x1755C + n*0x40000` is identical in all seven copies:
+`36 BD 0B 2E 85 37 A9 FF 9D 0A 2E A9 FF 9D 0B 2E`. This confirms recurring
+static bytes at the `$5D5C` candidate and a distinct call target in the seventh
+caller; it does not determine the entry semantics or identify the loaded
+instance.
+
+The seven `$C5DC` caller candidates at `0x1DDDC + n*0x40000` all begin
+`A6 40 A4 41 20 60 C1` (`LDX $40; LDY $41; JSR $C160`). The corresponding
+same-window target candidates at `0x1D960 + n*0x40000` begin
+`44 EC 4C 4A 5D 44 E7 20 BB 5D 60 86 B6 84 B7 73` in copies 0–5. Copy 6
+instead begins `44 EC 4C 4D 5D 44 E7 20 BE 5D 60 86 B6 84 B7 73`. The
+caller-to-target offsets align by the logical address difference `$C5DC-$C160`
+within the normalized projection, but the variant target bytes show that
+address arithmetic alone cannot identify shared behavior.
+
+## Bounded HuC6280 disassembly
+
+On TRV2, `unidasm -arch h6280 -basepc` was run on 32-byte excerpts at the
+candidate offsets above. The first `$C160` excerpt decodes as
+`BSR $C14E; JMP $5D4A; BSR $C14E; JSR $5DBB; RTS`; copy 6 changes those
+destinations to `$5D4D` and `$5DBE`. This is a plausible code sequence, but
+the excerpt was selected by static address arithmetic and is not an observed
+runtime code page.
+
+The candidate excerpt at `$5D5C` decodes as `ROL $BD,X`, then an undefined
+`$0B` opcode, followed by bytes that disassemble from `$5D5F` as `ROL $3785`.
+The seventh `$C5AE` caller targets that `$5D5F` boundary. Because this
+unmapped candidate's instruction stream is ambiguous, neither the `$5D5C`
+nor `$5D5F` excerpt is treated as an authenticated routine. The target may be
+data, a different mapped copy, or an incorrectly associated static window;
+the disassembly alone does not distinguish these cases.
+
+## Evidence boundary and next step
+
+These are source-byte and static caller-target correlations only. They do not
+bind the logical addresses to a runtime MPR page, choose a physical occurrence,
+name the `$40/$41/$3F` fields, or prove map, pose, heading, or tile semantics.
+The `$C5AE` seventh-call target and `$C160` seventh target variant must remain
+separate candidates. Do not change the native first-floor fallback from this
+audit.
+
+The next useful capture must record instruction fetches at `$C5AE`, `$C5DC`,
+`$5D5C`, `$5D5F`, and `$C160` together with physical PC, all MPRs, fetched
+bytes, JSR destination/return context, and the authenticated source projection
+identity. A retail start-pose claim still requires a same-route active-map,
+party-coordinate, heading, and tile-consumer join. See the [caller dataflow
+audit](theron-jp-candidate-reader-static-caller-dataflow-20261203.md),
+[candidate reader report](theron-jp-candidate-2040-2041-readers-run18-20261203.md),
+and [start-pose source audit](theron-runtime-start-pose-source-audit-20261203.md).

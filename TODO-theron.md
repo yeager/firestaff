@@ -49,6 +49,12 @@ identity, followed by a same-route active-map/pose/tile-consumer join. See the
 [static caller dataflow note](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md),
 [candidate-reader report](docs/source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md),
 and [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+The follow-up static target-copy audit finds six `$C5AE` copies calling
+`$5D5C` and a seventh calling `$5D5F`; the seven `$C5DC` callers all call
+`$C160`, but their seventh candidate target body differs. These remain static
+offset correlations. Trace the candidate fetches with physical PC and MPRs
+before assigning runtime source ownership or semantics. See the [target-copy
+audit](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
 
 ## 2026-12-03 — delayed-door source integrity is covered; retail semantics remain open
 
