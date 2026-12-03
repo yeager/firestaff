@@ -1,3 +1,18 @@
+2026-12-04 A36 sound raw-index and channel-reuse follow-up: ReDMCSB
+`DATA.C:G0060`/MEDIA719 assigns Amiga 3.6 effects to GRAPHICS.DAT indices
+671–712, while the shared raw reader incorrectly capped the 0x8001 table at
+the legacy Amiga count of 575. The bounded reader now derives its entry count
+from the source header, bounds skipped entries by their packed byte counts,
+and validates the complete table extent. The synthetic
+transport regression reads index 671 and verifies F0709's quieter-pair
+selection and wait-before-reuse behavior through SDL's dummy audio device.
+F0502 ties continue to select pair 0 as in the source. The authentic-media
+test also exercises three A36 sounds, but the A36 archive is not present in
+this checkout, so that test skipped and
+original-media playback remains unverified. A36's source clock still does
+not establish Firestaff's 3,579,545 Hz conversion; verify it with authentic
+playback evidence before changing that conversion.
+
 2026-12-03 authentic M12 platform-launch matrix: original PC 3.4, FM Towns,
 Atari ST 1.0/1.1/1.2 English/1.2 German/1.3 French, Amiga 2.0/3.6, and Apple
 IIGS 2.0/2.1 packages passed their no-game-menu routes to an authentic first

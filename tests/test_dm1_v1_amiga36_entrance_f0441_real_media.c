@@ -4,6 +4,8 @@
 #include "asset_status_m12.h"
 #include "asset_find_by_hash.h"
 #include "asset_loader_m11.h"
+#include "audio_sdl_m11.h"
+#include "dm1_v1_amiga_graphics_dat.h"
 #include "fs_portable_compat.h"
 #include <SDL3/SDL.h>
 
@@ -247,6 +249,79 @@ static int check_localized_graphics(const SelectedMedia* media)
     return 1;
 }
 
+static int check_a36_busy_pair_wait(const SelectedMedia *media)
+{
+    M11_AudioState audio;
+    uint8_t raw[65535];
+    size_t raw_size = 0u;
+    const uint16_t graphic = 671u;
+    const unsigned int period = 112u;
+    unsigned int device_period, source_rate, sample_count;
+    Uint64 started, elapsed_ns;
+    SDL_AudioStream *first, *second;
+    int ok = 0;
+
+    memset(&audio, 0, sizeof(audio));
+    if (!media || !media->graphics ||
+        !dm1_v1_amiga36_graphic_read_raw(media->graphics,
+                media->graphics_bytes, graphic, raw, sizeof(raw), &raw_size) ||
+        raw_size <= 2u || !M11_Audio_Init(&audio) ||
+        audio.backend != M11_AUDIO_BACKEND_SDL3) {
+        fputs("FAIL: A36 SDL audio test requires original media and SDL audio\n",
+              stderr);
+        goto done;
+    }
+    device_period = 72800u / period;
+    source_rate = 3579545u / device_period;
+    sample_count = (unsigned int)(((raw_size - 2u) * M11_AUDIO_SAMPLE_RATE +
+        source_rate - 1u) / source_rate);
+    if (sample_count < M11_AUDIO_SAMPLE_RATE / 5u ||
+        !M11_Audio_PlayDm1Amiga36Sound(&audio, media->graphics,
+            media->graphics_bytes, 0, 10u, 10u) ||
+        !M11_Audio_PlayDm1Amiga36Sound(&audio, media->graphics,
+            media->graphics_bytes, 0, 20u, 20u)) {
+        fputs("FAIL: original A36 samples did not occupy both audio pairs\n",
+              stderr);
+        goto done;
+    }
+    first = (SDL_AudioStream *)audio.dm1AmigaStereoStream[0];
+    second = (SDL_AudioStream *)audio.dm1AmigaStereoStream[1];
+    if (!first || !second ||
+        (SDL_GetAudioStreamQueued(first) <= 0 &&
+         SDL_GetAudioStreamAvailable(first) <= 0) ||
+        (SDL_GetAudioStreamQueued(second) <= 0 &&
+         SDL_GetAudioStreamAvailable(second) <= 0)) {
+        fputs("FAIL: A36 fixture did not leave both stereo pairs busy\n", stderr);
+        goto done;
+    }
+    /* F0502 selects pair 1 as louder; F0709 must wait for pair 0 before
+     * starting this third authentic sample. */
+    started = SDL_GetTicksNS();
+    if (!M11_Audio_PlayDm1Amiga36Sound(&audio, media->graphics,
+            media->graphics_bytes, 0, 15u, 15u)) {
+        fputs("FAIL: A36 third sound was not admitted after pair completion\n",
+              stderr);
+        goto done;
+    }
+    elapsed_ns = SDL_GetTicksNS() - started;
+    if (audio.dm1AmigaStereoStream[0] != first ||
+        audio.dm1AmigaStereoStream[1] != second ||
+        audio.dm1AmigaStereoLeftVolume[0] != 15u ||
+        audio.dm1AmigaStereoLeftVolume[1] != 20u ||
+        elapsed_ns < (Uint64)sample_count * 1000000000u /
+                     M11_AUDIO_SAMPLE_RATE / 2u) {
+        fprintf(stderr,
+                "FAIL: A36 F0709 pair reuse did not wait/select quieter pair (elapsed=%llu ns)\n",
+                (unsigned long long)elapsed_ns);
+        goto done;
+    }
+    puts("PASS: authentic A36 F0709 waits for the quieter busy stereo pair before reuse");
+    ok = 1;
+done:
+    M11_Audio_Shutdown(&audio);
+    return ok;
+}
+
 int main(void) {
     const char *archive = getenv("FIRESTAFF_DM1_AMIGA36_ARCHIVE");
     uint8_t *adf = NULL;
@@ -285,6 +360,7 @@ int main(void) {
         fprintf(stderr, "FAIL: could not read authentic A36 GRAPHICS.DAT\n");
         goto cleanup;
     }
+    if (!check_a36_busy_pair_wait(&media)) goto cleanup;
     if (!dm1_v1_amiga36_entrance_f0441_receipt(
             media.graphics, media.graphics_bytes, &receipt)) {
         fprintf(stderr, "FAIL: authentic A36 F0441 receipt rejected\n");

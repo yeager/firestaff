@@ -1,4 +1,5 @@
 #include "dm1_v1_amiga_graphics_dat.h"
+#include "audio_sdl_m11.h"
 #include "dm1_v1_amiga_swsh.h"
 #include "dm1_v1_amiga_title_f0437.h"
 #include "dm1_v1_original_save_amiga_handoff.h"
@@ -12,6 +13,7 @@
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "dm1_v1_event_timer_pc34_compat.h"
+#include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -118,6 +120,118 @@ static void test_compressed_rejection(void) {
     buf[2 + count * 2] = 0x00; buf[2 + count * 2 + 1] = 0x20;
     CHECK(dm1_v1_amiga_graphics_probe(buf, total) == 0, "compressed_rejected");
     free(buf);
+}
+
+static void test_a36_raw_extended_sound_index(void) {
+    const uint16_t count = 1024u;
+    const uint16_t index = 671u; /* DATA.C MEDIA719 A36 C00 sound. */
+    const size_t payload = 4u + (size_t)count * 8u;
+    const size_t previous_bytes = 2u;
+    const size_t size = payload + previous_bytes + 4u;
+    uint8_t *buf = calloc(size, 1u);
+    uint8_t output[8] = {0};
+    size_t output_size = 0u;
+    const uint8_t expected[4] = {0x00u, 0x02u, 0x7fu, 0x80u};
+    if (!buf) {
+        CHECK(0, "a36_raw_allocate");
+        return;
+    }
+    buf[0] = 0x80u;
+    buf[1] = 0x01u;
+    buf[2] = (uint8_t)(count >> 8u);
+    buf[3] = (uint8_t)count;
+    buf[4u + (size_t)index * 2u] = 0u;
+    buf[5u + (size_t)index * 2u] = sizeof(expected);
+    buf[4u + (size_t)count * 2u + (size_t)index * 2u] = 0u;
+    buf[5u + (size_t)count * 2u + (size_t)index * 2u] = sizeof(expected);
+    /* A preceding F0466 bitmap has different packed and expanded sizes.
+     * F0490's NOT_EXPANDED route skips its packed bytes without expanding it. */
+    buf[4u + 10u * 2u + 1u] = (uint8_t)previous_bytes;
+    buf[4u + (size_t)count * 2u + 10u * 2u + 1u] = 4u;
+    buf[payload] = 0xa5u;
+    buf[payload + 1u] = 0x5au;
+    memcpy(buf + payload + previous_bytes, expected, sizeof(expected));
+    CHECK(dm1_v1_amiga36_graphic_read_raw(buf, size, index, output,
+              sizeof(output), &output_size) == 1 &&
+          output_size == sizeof(expected) &&
+          memcmp(output, expected, sizeof(expected)) == 0,
+          "a36_raw_reads_media719_index_above_legacy_575");
+    CHECK(dm1_v1_amiga36_graphic_read_raw(buf, size, count, output,
+              sizeof(output), &output_size) == 0 && output_size == 0u,
+          "a36_raw_rejects_index_outside_source_count");
+    CHECK(dm1_v1_amiga36_graphic_read_raw(buf, payload - 1u, index, output,
+              sizeof(output), &output_size) == 0 && output_size == 0u,
+          "a36_raw_rejects_truncated_index_tables");
+    free(buf);
+}
+
+static void test_a36_audio_busy_pair_reuse(void) {
+    const uint16_t count = 1024u;
+    const uint16_t index = 671u;
+    const size_t sample_bytes = 2048u;
+    const size_t item_bytes = sample_bytes + 2u;
+    const size_t payload = 4u + (size_t)count * 8u;
+    const size_t total = payload + item_bytes;
+    uint8_t *graphics = calloc(total, 1u);
+    M11_AudioState audio;
+    SDL_AudioStream *first, *second;
+    unsigned int device_period = 72800u / 112u;
+    unsigned int source_rate = 3579545u / device_period;
+    unsigned int samples = (unsigned int)((sample_bytes *
+        M11_AUDIO_SAMPLE_RATE + source_rate - 1u) / source_rate);
+    Uint64 started, elapsed;
+    if (!graphics) {
+        CHECK(0, "a36_audio_fixture_allocate");
+        return;
+    }
+    memset(&audio, 0, sizeof(audio));
+    graphics[0] = 0x80u;
+    graphics[1] = 0x01u;
+    graphics[2] = (uint8_t)(count >> 8u);
+    graphics[3] = (uint8_t)count;
+    graphics[4u + (size_t)index * 2u] = (uint8_t)(item_bytes >> 8u);
+    graphics[5u + (size_t)index * 2u] = (uint8_t)item_bytes;
+    graphics[4u + (size_t)count * 2u + (size_t)index * 2u] =
+        (uint8_t)(item_bytes >> 8u);
+    graphics[5u + (size_t)count * 2u + (size_t)index * 2u] =
+        (uint8_t)item_bytes;
+    graphics[payload] = 0u;
+    graphics[payload + 1u] = 2u;
+    for (size_t i = 0u; i < sample_bytes; ++i)
+        graphics[payload + 2u + i] = (uint8_t)(i * 37u);
+    if (!M11_Audio_Init(&audio) || audio.backend != M11_AUDIO_BACKEND_SDL3 ||
+        !M11_Audio_PlayDm1Amiga36Sound(&audio, graphics, total, 0, 10u, 10u) ||
+        !M11_Audio_PlayDm1Amiga36Sound(&audio, graphics, total, 0, 20u, 20u)) {
+        CHECK(0, "a36_audio_two_busy_pairs");
+        goto done;
+    }
+    first = (SDL_AudioStream *)audio.dm1AmigaStereoStream[0];
+    second = (SDL_AudioStream *)audio.dm1AmigaStereoStream[1];
+    if (!first || !second ||
+        (SDL_GetAudioStreamQueued(first) <= 0 &&
+         SDL_GetAudioStreamAvailable(first) <= 0) ||
+        (SDL_GetAudioStreamQueued(second) <= 0 &&
+         SDL_GetAudioStreamAvailable(second) <= 0)) {
+        CHECK(0, "a36_audio_both_pairs_remain_busy");
+        goto done;
+    }
+    started = SDL_GetTicksNS();
+    if (!M11_Audio_PlayDm1Amiga36Sound(&audio, graphics, total, 0,
+                                       15u, 15u)) {
+        CHECK(0, "a36_audio_third_request_admitted");
+        goto done;
+    }
+    elapsed = SDL_GetTicksNS() - started;
+    CHECK(audio.dm1AmigaStereoStream[0] == first &&
+          audio.dm1AmigaStereoStream[1] == second &&
+          audio.dm1AmigaStereoLeftVolume[0] == 15u &&
+          audio.dm1AmigaStereoLeftVolume[1] == 20u &&
+          elapsed >= (Uint64)samples * 1000000000u /
+                     M11_AUDIO_SAMPLE_RATE / 2u,
+          "a36_audio_waits_for_quieter_pair_before_reuse");
+done:
+    M11_Audio_Shutdown(&audio);
+    free(graphics);
 }
 
 typedef struct {
@@ -1124,6 +1238,8 @@ int main(int argc, char **argv) {
     test_zeroed_header_rejection();
     test_receipt_null();
     test_compressed_rejection();
+    test_a36_raw_extended_sound_index();
+    test_a36_audio_busy_pair_reuse();
     test_real_amiga_v20_graphics_receipt();
     test_real_amiga_v20_save_disk_receipt();
     test_real_atari_v10_save_receipt();

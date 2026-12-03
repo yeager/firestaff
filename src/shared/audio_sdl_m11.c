@@ -54,6 +54,48 @@ SDL_AudioStream *FIRESTAFF_M11_SDL_OPEN_AUDIO_DEVICE_STREAM(
 #endif
 #endif
 
+#if M11_HAVE_SDL_AUDIO
+/* ReDMCSB SOUND.C F0709 sends ADCMD_FINISH, WaitIOs both channels, then
+ * starts the replacement sample (SOUND.C:397-420). SDL's push stream has no
+ * matching command, so wait for the selected pair to drain before reusing it.
+ * Keep a bound for removed/failed devices and never wait through host pause. */
+static int m11_dm1_a36_wait_for_pair(M11_AudioState *state,
+                                    SDL_AudioStream *stream)
+{
+    const Uint64 start = SDL_GetTicks();
+    if (!state || !stream) return 0;
+    /* A focus-paused stream cannot drain. Keep the new request queued so the
+     * normal host-resume path can play it after focus returns. */
+    if (state->hostPaused) return -1;
+    if (SDL_AudioStreamDevicePaused(stream)) return 0;
+    if (!SDL_FlushAudioStream(stream)) return 0;
+    while (SDL_GetAudioStreamQueued(stream) > 0 ||
+           SDL_GetAudioStreamAvailable(stream) > 0) {
+        if (state->hostPaused) return -1;
+        if (SDL_AudioStreamDevicePaused(stream)) return 0;
+        if (SDL_GetTicks() - start >= 10000u) return 0;
+        SDL_Delay(1u);
+    }
+    /* SDL's stream is drained once the device has pulled its last chunk, but
+     * that chunk can still be in the device buffer. Wait one device period so
+     * the prior pair is finished before matching F0709's WaitIO return. */
+    {
+        SDL_AudioSpec device_spec;
+        int sample_frames = 0;
+        SDL_AudioDeviceID device = SDL_GetAudioStreamDevice(stream);
+        if (device && SDL_GetAudioDeviceFormat(device, &device_spec,
+                                               &sample_frames) &&
+            device_spec.freq > 0 && sample_frames > 0) {
+            Uint64 delay_ms = ((Uint64)(unsigned int)sample_frames * 1000u +
+                               (unsigned int)device_spec.freq - 1u) /
+                              (unsigned int)device_spec.freq;
+            SDL_Delay((Uint32)delay_ms);
+        }
+    }
+    return 1;
+}
+#endif
+
 /* ── helpers ─────────────────────────────────────────────────────── */
 
 static int m11_clamp_volume(int value) {
@@ -1991,6 +2033,7 @@ int M11_Audio_PlayDm1Amiga36Sound(M11_AudioState* state,
     if (state->backend == M11_AUDIO_BACKEND_SDL3 &&
         m11_sdl_audio_backend_enabled()) {
         int streamIndex = -1;
+        int waitForPair = 0;
         for (int i = 0; i < 2; ++i) {
             SDL_AudioStream* candidate = (SDL_AudioStream*)
                 state->dm1AmigaStereoStream[i];
@@ -2001,6 +2044,7 @@ int M11_Audio_PlayDm1Amiga36Sound(M11_AudioState* state,
             }
         }
         if (streamIndex < 0) {
+            waitForPair = 1;
             int class0 = state->dm1AmigaStereoLeftVolume[0] +
                          state->dm1AmigaStereoRightVolume[0] > 25 ? 2 :
                          state->dm1AmigaStereoLeftVolume[0] +
@@ -2013,6 +2057,13 @@ int M11_Audio_PlayDm1Amiga36Sound(M11_AudioState* state,
         }
         SDL_AudioStream* stream = (SDL_AudioStream*)
             state->dm1AmigaStereoStream[streamIndex];
+        if (waitForPair) {
+            int drained = m11_dm1_a36_wait_for_pair(state, stream);
+            if (drained == 0) {
+                accepted = 0;
+                goto done;
+            }
+        }
         if (!stream) {
             SDL_AudioSpec spec;
             SDL_zero(spec);

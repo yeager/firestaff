@@ -64571,7 +64571,7 @@ target_link_libraries(test_dm1_v1_amiga_graphics_dat PRIVATE
     firestaff_zip_extract firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
 add_test(NAME test_dm1_v1_amiga_graphics_dat COMMAND test_dm1_v1_amiga_graphics_dat)
 set_tests_properties(test_dm1_v1_amiga_graphics_dat PROPERTIES
-    ENVIRONMENT "FIRESTAFF_DM1_AMIGA_V20_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_Amiga_EN_Version-20.zip;FIRESTAFF_DM1_AMIGA_DISASSEMBLY=1"
+    ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_AMIGA_V20_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_Amiga_EN_Version-20.zip;FIRESTAFF_DM1_AMIGA_DISASSEMBLY=1"
     LABELS "dm1;amiga;graphics;real-data;in-memory;skip-safe")
 
 add_executable(test_dm1_v1_amiga_original_disk_check
@@ -64686,7 +64686,7 @@ add_test(NAME test_dm1_v1_amiga36_entrance_f0441_real_media
     COMMAND test_dm1_v1_amiga36_entrance_f0441_real_media)
 set_tests_properties(test_dm1_v1_amiga36_entrance_f0441_real_media PROPERTIES
     SKIP_RETURN_CODE 77
-    ENVIRONMENT "FIRESTAFF_DM1_AMIGA36_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_Amiga_36.zip"
+    ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_AMIGA36_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_Amiga_36.zip"
     LABELS "dm1;amiga;entrance;real-media;in-memory;skip-safe")
 
 add_executable(test_csb_v1_amiga_graphics_dat

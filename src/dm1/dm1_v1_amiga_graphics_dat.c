@@ -242,22 +242,33 @@ int dm1_v1_amiga36_graphic_read_raw(const uint8_t *data, size_t size,
                                    uint16_t graphic_index,
                                    uint8_t *out_bytes, size_t capacity,
                                    size_t *out_size) {
-    const size_t count = DM1_AMIGA_GRAPHICS_EXPECTED_COUNT;
+    size_t count;
     const size_t counts_offset = 4u;
-    const size_t expanded_counts_offset = counts_offset + count * 2u;
-    const size_t payload_offset = 4u + count * 8u;
-    size_t offset = payload_offset;
+    size_t expanded_counts_offset;
+    size_t payload_offset;
+    size_t offset;
     size_t item_size = 0u;
     if (out_size) *out_size = 0u;
-    if (!data || !out_bytes || !out_size || graphic_index >= count ||
-        size < payload_offset || data[0] != 0x80u || data[1] != 0x01u ||
-        rd16be(data + 2u) != count) return 0;
+    if (!data || !out_bytes || !out_size || size < 4u ||
+        data[0] != 0x80u || data[1] != 0x01u) return 0;
+    /* A36's source DATA.C MEDIA719 uses sound graphic indices 671..712.
+     * Do not apply the 575-entry legacy-Amiga table bound to its IMG3 owner. */
+    count = rd16be(data + 2u);
+    if (count == 0u || graphic_index >= count ||
+        count > (size - 4u) / 8u) return 0;
+    expanded_counts_offset = counts_offset + count * 2u;
+    payload_offset = 4u + count * 8u;
+    offset = payload_offset;
     for (size_t i = 0u; i < count; ++i) {
         size_t compressed = rd16be(data + counts_offset + i * 2u);
         size_t expanded = rd16be(data + expanded_counts_offset + i * 2u);
-        if (compressed != expanded || compressed > size - offset) return 0;
+        if (compressed > size - offset) return 0;
         if (i == graphic_index) {
-            item_size = compressed;
+            /* F0709 consumes the native sample bytes after the two-byte
+             * prefix. A compressed target is not a PCM sample, even though
+             * compressed bitmap entries before it are valid table members. */
+            if (compressed != expanded) return 0;
+            item_size = expanded;
             if (item_size > capacity) return 0;
             memcpy(out_bytes, data + offset, item_size);
             *out_size = item_size;
