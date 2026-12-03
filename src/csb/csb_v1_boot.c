@@ -2797,6 +2797,43 @@ static int csb_v1_boot_read_fmtowns_archive_member_pc34(
     return asset_read_virtual_path_alloc(virtual_path, out_bytes, out_size);
 }
 
+/* The Towns BIN/IMG is hundreds of MiB. Keep its temporary storage outside
+ * the general-purpose heap so releasing it after the bounded ISO reads does
+ * not leave the full image resident in malloc's reusable large regions. ZIP
+ * members that cannot use this path (including non-ZIP containers) retain
+ * the existing byte-reader fallback. */
+static int csb_v1_boot_read_fmtowns_archive_image_pc34(
+    const char *archive_path, const char *member_name,
+    uint8_t **out_image, size_t *out_image_size, int *out_image_mapped)
+{
+    int result;
+
+    if (out_image) *out_image = NULL;
+    if (out_image_size) *out_image_size = 0U;
+    if (out_image_mapped) *out_image_mapped = 0;
+    if (!archive_path || !member_name || !out_image || !out_image_size ||
+        !out_image_mapped) return 0;
+
+    result = firestaff_zip_extract_by_name_mapped(
+        archive_path, member_name, out_image, out_image_size);
+    if (result == 0 && *out_image && *out_image_size > 0U) {
+        *out_image_mapped = 1;
+        return 1;
+    }
+    firestaff_zip_free_mapped(*out_image, *out_image_size);
+    *out_image = NULL;
+    *out_image_size = 0U;
+    return csb_v1_boot_read_fmtowns_archive_member_pc34(
+        archive_path, member_name, out_image, out_image_size);
+}
+
+static void csb_v1_boot_free_fmtowns_archive_image_pc34(
+    uint8_t *image, size_t image_size, int image_mapped)
+{
+    if (image_mapped) firestaff_zip_free_mapped(image, image_size);
+    else free(image);
+}
+
 static int csb_v1_boot_read_loose_file_pc34(const char *path,
                                              uint8_t **out_bytes,
                                              size_t *out_size)
@@ -3010,6 +3047,7 @@ static int csb_v1_boot_reselect_fmtowns_variant_pc34(
     if (FSP_FileExists(data_dir) && !FSP_DirExists(data_dir)) {
         uint8_t *image = NULL;
         size_t image_size = 0u;
+        int image_mapped = 0;
         uint8_t *cue = NULL;
         size_t cue_size = 0u;
         char image_member[ASSET_PATH_MAX];
@@ -3041,11 +3079,12 @@ static int csb_v1_boot_reselect_fmtowns_variant_pc34(
         if (!fmtowns_cue_parse_image_member((const char *)cue, cue_size,
                                             image_member,
                                             sizeof(image_member)) ||
-            !csb_v1_boot_read_fmtowns_archive_member_pc34(
-                data_dir, image_member, &image, &image_size) ||
+            !csb_v1_boot_read_fmtowns_archive_image_pc34(
+                data_dir, image_member, &image, &image_size, &image_mapped) ||
             csb_v1_fmtowns_cd_parse(image, image_size, &layout) != 0) {
             free(cue);
-            free(image);
+            csb_v1_boot_free_fmtowns_archive_image_pc34(
+                image, image_size, image_mapped);
             return 0;
         }
         free(cue);
@@ -3131,7 +3170,8 @@ static int csb_v1_boot_reselect_fmtowns_variant_pc34(
                                       profile->fmtowns_utility_bytes,
                                       utility_entry->size) != 0) {
             csb_v1_boot_free_fmtowns_media(profile);
-            free(image);
+            csb_v1_boot_free_fmtowns_archive_image_pc34(
+                image, image_size, image_mapped);
             return 0;
         }
         profile->fmtowns_graphics_size = graphics_entry->size;
@@ -3153,7 +3193,8 @@ static int csb_v1_boot_reselect_fmtowns_variant_pc34(
                 if (profile->fmtowns_portrait_count >= 24u ||
                     portrait->size != CSB_FMTOWNS_PORTRAIT_FILE_SIZE) {
                     csb_v1_boot_free_fmtowns_media(profile);
-                    free(image);
+                    csb_v1_boot_free_fmtowns_archive_image_pc34(
+                        image, image_size, image_mapped);
                     return 0;
                 }
                 {
@@ -3168,7 +3209,8 @@ static int csb_v1_boot_reselect_fmtowns_variant_pc34(
                         free(profile->fmtowns_portrait_bytes[index]);
                         profile->fmtowns_portrait_bytes[index] = NULL;
                         csb_v1_boot_free_fmtowns_media(profile);
-                        free(image);
+                        csb_v1_boot_free_fmtowns_archive_image_pc34(
+                            image, image_size, image_mapped);
                         return 0;
                     }
                     snprintf(profile->fmtowns_portrait_names[index],
@@ -3181,7 +3223,8 @@ static int csb_v1_boot_reselect_fmtowns_variant_pc34(
         }
         if (profile->fmtowns_portrait_count != 24u) {
             csb_v1_boot_free_fmtowns_media(profile);
-            free(image);
+            csb_v1_boot_free_fmtowns_archive_image_pc34(
+                image, image_size, image_mapped);
             return 0;
         }
         snprintf(profile->graphics_path, sizeof(profile->graphics_path),
@@ -3199,7 +3242,8 @@ static int csb_v1_boot_reselect_fmtowns_variant_pc34(
         profile->dungeon_verified = 1;
         profile->assets_verified = 1;
         csb_v1_boot_startup_assets_resolve_pc34(profile);
-        free(image);
+        csb_v1_boot_free_fmtowns_archive_image_pc34(
+            image, image_size, image_mapped);
         return 1;
     }
 
@@ -9595,7 +9639,8 @@ int csb_v1_boot_profile_from_startup_real_receipt_pc34(
     return 1;
 }
 
-int csb_v1_boot_scan_assets(CSB_V1_BootProfile *profile, const char *data_dir)
+static int csb_v1_boot_scan_assets_impl(CSB_V1_BootProfile *profile,
+                                       const char *data_dir)
 {
     char graphics_path[ASSET_PATH_MAX];
     char dungeon_path[ASSET_PATH_MAX];
@@ -9921,6 +9966,19 @@ static int csb_v1_boot_scan_selected_graphics_pc34(
                      graphics_md5);
     profile->state = CSB_V1_BOOT_STATE_ASSETS_READY;
     return 1;
+}
+
+int csb_v1_boot_scan_assets(CSB_V1_BootProfile *profile, const char *data_dir)
+{
+    int result;
+
+    /* A CSB boot checks many source-owned hash alternatives. Keep one
+     * persistent-cache inventory open for the entire transaction so each
+     * lookup does not reload, grow, and free the large cache independently. */
+    asset_scan_cache_batch_begin();
+    result = csb_v1_boot_scan_assets_impl(profile, data_dir);
+    asset_scan_cache_batch_end();
+    return result;
 }
 
 int csb_v1_boot_probe_available(const char *data_dir)
