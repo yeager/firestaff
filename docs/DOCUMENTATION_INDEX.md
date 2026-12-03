@@ -106,6 +106,14 @@ input-poll receipt, native JP SDL input regression, still-rejected full cold
 handoff capture, map-reader traces, and the next capture route are
 linked from the [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md) and
 [reverse-engineering wiki](wiki/Therons-Quest-Reverse-Engineering.md).
+The current native regional regression note records three repeated runs of
+the focused Track 02 dungeon-loader suite against authentic JP/US BIN media,
+the verified JP ISO projection, and authentic regional suffix/Track 19 inputs,
+plus three-loop JP/US native SDL input routes. It documents bounded loader and
+input coverage only; it does not establish a source-bound JP retail start pose,
+physical mouse parity, or full gameplay/render/audio parity. See the [regional
+regression record](source-lock/theron-native-regional-runtime-regressions-20261203.md)
+and [start-pose source audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 The exact-frame PCE Fast guide and frame-3800/frame-5400 reports document
 authentic-media display observations; neither scene is accepted as gameplay
 because the cold handoff and complete CD-to-RAM provenance remain unverified.
@@ -223,6 +231,7 @@ remain at the top of `docs/`.
 - [Theron JP code-source attempt rejection, run 26 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md) — incorrect LBA 3964 filter retained no CD reads; observed destination writes do not add a source-to-RAM join
 - [Theron JP candidate `$2040/$2041` reader windows, runs 17 and 18 re-analysis (2026-12-03)](source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md) — two separate cold captures repeat the same source-matched reader contexts against authentic Track 02; loaded-copy, pose and map semantics remain unproved
 - [Theron JP candidate-reader static caller dataflow (2026-12-03)](source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md) — exact caller-level register flow and branch behavior at four recurring windows; MPR-bound callee/source mapping and pose/map/tile semantics remain open
+- [Theron native regional runtime regression (2026-12-03)](source-lock/theron-native-regional-runtime-regressions-20261203.md) — three-loop authentic JP/US dungeon-loader and native SDL input verification with explicit parity limits
 - [Theron JP map-locator cold capture, run 1 (2026-12-03)](source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md) — the observer watched instruction PC `$6A99`, a data-table address; zero PC hits are not a locator-read result, and the cold route was rejected before handoff
 - [Theron JP map-locator read observer](../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py) — emits bounded `$50D2/$50D6` data-read rows for `$6A91-$6B02` through MPR3 `$74`; this does not retroactively add rows to cold run 1
 - [Theron JP map-locator read analyzer](../scripts/analyze_theron_jp_map_locator_context.py) — validates read rows, effective addresses, MPR mapping, event ordering, and values against authentic JP Rev. 1 media

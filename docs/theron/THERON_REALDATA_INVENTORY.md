@@ -19,6 +19,14 @@ ISO files so a valid-looking image cannot be attached to the wrong loader.
 
 ## Authenticated local media
 
+The latest native regional regression used authentic JP Rev. 1 and US Track
+02 BINs, the verified full JP MODE1/2048 projection assembled from authentic
+ISO components, the JP end suffix and Track 19. The raw BIN, assembled
+projection and suffix were checked together; see the [regional regression
+record](../source-lock/theron-native-regional-runtime-regressions-20261203.md).
+These checks establish bounded loader and input routes, not complete retail
+campaign or presentation parity.
+
 | File | Size | MD5 | Ownership in Firestaff |
 |---|---:|---|---|
 | `TQUS02.bin` | 8,104,992 | `f23601102138f87c33025877767ebf76` | US Track 02, raw MODE1/2352 |

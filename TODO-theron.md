@@ -1,5 +1,16 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — re-run native regional gameplay routes on authentic media
+
+Three loops of the full Track 02 loader regression passed for authentic JP
+Rev. 1 and US raw media, with the verified full JP ISO projection, authentic
+empty suffix, and Track 19. Three loops each of the native JP SDL
+keyboard/keypad/Button II/mouse-panel/touch/interaction route and the native
+US SDL keyboard-action route also passed. This verifies bounded native
+regional data and input routes, not complete rendering/audio parity, physical
+mouse behavior, campaign/save parity, or a source-bound JP retail start pose.
+See the [regional runtime regression record](docs/source-lock/theron-native-regional-runtime-regressions-20261203.md).
+
 ## 2026-12-03 — correct the `$6A99` locator observation
 
 `$6A99` is an authentic JP Track 02 data-table address, not an instruction

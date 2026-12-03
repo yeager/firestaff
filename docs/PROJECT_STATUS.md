@@ -1,5 +1,18 @@
 # Firestaff project status
 
+**Theron native regional runtime regression (2026-12-03):** three loops of
+the focused Track 02 dungeon-loader suite passed with authentic JP/US raw BIN
+media, the verified JP full ISO projection, authentic JP suffix and Track 19.
+The JP SDL input-event suite and keyboard-action suite also passed three loops
+against authentic media. Coverage includes bounded dungeon data, source-backed
+interactions and selected native keyboard, keypad, mouse-panel and touch routes.
+This does not prove a physically attached mouse, retail input timing, rendering,
+audio, or full gameplay parity. The JP first-floor start candidate remains
+gated because no source-bound retail start coordinate and heading are known.
+See the [regional regression record](source-lock/theron-native-regional-runtime-regressions-20261203.md),
+[capture readiness](theron/THERON_CAPTURE_READINESS.md), and
+[start-pose audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 **Theron JP candidate-reader static caller dataflow (2026-12-03):** four
 recurring authentic Track 02 windows now have caller-level register-flow
 notes. `$C5AE` branches on the `$5D5C` return's Z flag; `$C5DC` calls `$C160`
