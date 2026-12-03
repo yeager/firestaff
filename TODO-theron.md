@@ -12,10 +12,14 @@ contexts to the retail table. A different autoloaded state-only trace records
 handoff or gameplay capture. No same-run locator-list read receipt was
 collected in run 1. Replace the PC watch with a bounded data-read observer at
 the mapped `$6A91-$6B02` source span, joined to `$50D2/$50D6` contexts and
-authenticated JP bytes. The read analyzer and tests enforce the address and
-source-byte joins, but the capture instrumenter does not yet emit this schema.
-Keep the rejected-run and evidence-boundary report, and do not infer active-map
-or pose semantics. See the [read analyzer contract](docs/source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md),
+authenticated JP bytes. The trace instrumenter now emits bounded
+`$50D2/$50D6` data-read rows for the mapped span through MPR3 `$74`; its counter
+and truncation marker are separate from the map-array observer. The analyzer
+and tests enforce address and source-byte joins. Run 1 predates this observer,
+so retain its rejected-run and evidence-boundary report; do not infer active-
+map or pose semantics. The next useful trace must pair the new reads with
+context, identify the loaded source copy, and join downstream active-map/pose
+consumers. See the [read analyzer contract](docs/source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md),
 [analyzer](scripts/analyze_theron_jp_map_locator_context.py), and [corrected
 run 1 report](docs/source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
 [authentic table analysis](docs/source-lock/theron-disassembly/theron-jp-akutuba-map-index-reader-20261101.md),

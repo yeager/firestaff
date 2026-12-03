@@ -96,12 +96,15 @@ see its [rejection report](docs/source-lock/theron-disassembly/theron-jp-ram-cod
 The initial JP `$6A99` observer watched for instruction execution at that
 address, but `$6A99` is a data-table address. Its zero PC hits in cold run 1 do
 not report table reads; the run had no locator-list memory-read observer, and
-the retained `$50D2/$50D6` contexts had a zero pointer under MPR2 `$80`. A
-separate autoloaded state-only trace records reads from `$6A9D/$6A9E` through
-MPR3 `$74`, without establishing a cold handoff or gameplay. A revised analyzer
-defines source-byte, effective-address, and MPR checks for future `$50D2/$50D6`
-read rows, but the capture instrumenter still needs to emit that schema. A
-source-bound trace joined to active-map/pose consumers remains open. See the [corrected run 1 report](docs/source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
+the retained `$50D2/$50D6` contexts had a zero pointer under MPR2 `$80`. The
+trace instrumenter now records bounded `$50D2/$50D6` reads from `$6A91-$6B02`
+through MPR3 `$74`, with physical-address checks and a separate quota. This
+observer change does not add capture evidence: run 1 predates it, and its
+handoff was rejected. A separate autoloaded state-only trace records reads
+from `$6A9D/$6A9E` through MPR3 `$74`, without establishing a cold handoff or
+gameplay. The analyzer validates source bytes, effective addresses, MPR mapping
+and event-order joins for new read rows. A source-bound cold trace joined to
+active-map/pose consumers remains open. See the [corrected run 1 report](docs/source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
 [read analyzer contract](docs/source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md),
 [analyzer](scripts/analyze_theron_jp_map_locator_context.py),
 [authentic table analysis](docs/source-lock/theron-disassembly/theron-jp-akutuba-map-index-reader-20261101.md),

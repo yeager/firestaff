@@ -27,11 +27,16 @@ table. It does not identify which loaded source copy supplied the executed
 reader, interpret the table entries, or prove active-map selection, pose,
 tile, gameplay, or native parity.
 
-The existing cold run 1 predates this data-read observer and recorded no
-`map_locator_list_read` rows; its rejected handoff remains bounded negative
-evidence only. No accepted gameplay capture with joined locator reads is
-currently documented. A capture must retain both reader-context and data-read
-rows without quota truncation before the analyzer can report a positive result.
+The movement-context instrumenter now emits `map_locator_list_read` rows from
+the mapped `$6A91-$6B02` span only while `$50D2` or `$50D6` is the current
+instruction PC, MPR3 is `$74`, and the logical-to-physical mapping agrees. The
+observer has a separate counter and truncation marker. Its structural test
+applies the source instrumenter twice to check that the patch is idempotent.
+The existing cold run 1 predates this observer and recorded no such rows; its
+rejected handoff remains bounded negative evidence only. No accepted gameplay
+capture with joined locator reads is currently documented. A capture must
+retain both reader-context and data-read rows without quota truncation before
+the analyzer can report a positive result.
 
 ## Tooling checks
 

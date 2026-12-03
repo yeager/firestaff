@@ -5,10 +5,14 @@ the authentic JP Track 02 address is a data table. Cold run 1's zero PC hits do
 not indicate whether the table was read; it retained no locator-list data-read
 receipts, and the `$50D2/$50D6` contexts had a zero Page1 pointer under MPR2
 `$80`. A separate autoloaded state-only trace records reads from `$6A9D/$6A9E`
-through MPR3 `$74`, without proving a cold handoff or gameplay. The revised
-analyzer now defines byte, effective-address, and MPR checks for bounded
-`$50D2/$50D6` data reads, but the capture instrumenter still needs to emit its
-schema. Then join the loaded source to active-map, pose, and tile consumers.
+through MPR3 `$74`, without proving a cold handoff or gameplay. The movement-
+context instrumenter now records bounded `$50D2/$50D6` data reads from
+`$6A91-$6B02` through MPR3 `$74`, with its own quota and physical-address
+check. Run 1 predates this observer, so this is tooling coverage rather than a
+new capture result. The analyzer validates source bytes, pointer-plus-Y
+effective addresses, MPR mapping, and event-order joins. The next capture must
+retain both context and read rows without truncation, then join the loaded
+source to active-map, pose, and tile consumers.
 See the [read analyzer contract](../source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md),
 [analyzer](../../scripts/analyze_theron_jp_map_locator_context.py), and [corrected run 1 report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
 [authentic table analysis](../source-lock/theron-disassembly/theron-jp-akutuba-map-index-reader-20261101.md),

@@ -6,7 +6,10 @@ had a zero Page1 pointer under MPR2 `$80`. A separate autoloaded state-only
 trace observed `$6A9D/$6A9E` reads through MPR3 `$74`, but did not establish
 cold handoff or gameplay. The revised analyzer defines byte,
 effective-address, and MPR checks for mapped data reads, but the capture
-instrumenter still needs to emit its schema. See the [read analyzer contract](../source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md),
+instrumenter now records bounded `$50D2/$50D6` reads from `$6A91-$6B02`
+through MPR3 `$74`; the analyzer checks source bytes, effective addresses,
+physical mapping, and event order. Run 1 predates this observer and provides
+no such read rows. See the [read analyzer contract](../source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md),
 [analyzer](../../scripts/analyze_theron_jp_map_locator_context.py), and [corrected run 1 report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
 [table analysis](../source-lock/theron-disassembly/theron-jp-akutuba-map-index-reader-20261101.md),
 and [static caller dataflow note](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md).
