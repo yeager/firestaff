@@ -1,3 +1,15 @@
+2026-12-03 authentic M12 platform-launch matrix: original PC 3.4, Atari ST
+1.2, Amiga 3.6, and Apple IIGS 2.0/2.1 packages passed their no-game-menu
+routes to an authentic first runtime frame. The PC route was checked with
+`test_m12_main_menu_alternate_platform_runtime_real_media.sh dm1-pc`, Atari
+with `... dm1-atari-st-12`, Amiga with
+`FIRESTAFF_MAIN_MENU_GAME=dm1-amiga test_m12_main_menu_runtime_real_media.sh`,
+and IIGS with `FIRESTAFF_PICKER_IIGS_ONLY=1
+test_m12_main_menu_game_selection_real_media.sh`. Real-media CLI diagnostics
+also passed for PC/FM Towns selection and source-paced PC/SWSH startup. These
+checks use SDL dummy drivers and establish launch/runtime receipts only; they
+do not establish native display, physical input, or visual parity.
+
 2026-12-03 macOS Swedish scan-label recheck: an app-bundle-shaped test with
 `Contents/MacOS/Firestaff`, `Contents/Resources`, and the packaged
 `Contents/po/startup-menu.sv.po` loaded the saved `language_index = 1` without

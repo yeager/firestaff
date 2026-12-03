@@ -1,5 +1,14 @@
 # Firestaff TODO — CSB
 
+2026-12-03 authentic Amiga 3.5 M12 runtime recheck: the English CTRaw original
+passed `test_m12_main_menu_csb_amiga35_runtime_real_media.sh` from the no-game
+picker through the Amiga launch intent, authenticated SWSH intro, and first
+runtime frame. The separate authentic Amiga 3.5 menu test passed both keyboard
+and production pointer selection through launch intent. The runtime script
+checks the source archive hash before and after the session. These are SDL
+dummy-driver startup checks; native display, physical input, and visual or
+gameplay parity remain unverified.
+
 2026-12-03 authentic Amiga 3.5 menu selection recheck: the real-media
 `test_m12_csb_amiga_version_menu_real_media` passed with the installed Amiga
 archive. Keyboard and production pointer input both selected `amiga35-en` and

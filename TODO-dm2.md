@@ -1,3 +1,13 @@
+2026-12-03 authentic DM2 startup-route recheck: the real-media CLI diagnostic
+passed explicit Macintosh startup, PC and FM Towns AUTO selection, and mixed
+roots selecting PC, FM Towns, and Amiga editions. The no-game M12 route also
+selected the original Amiga package, reached its native New Game screen, and
+entered the first dungeon/HUD runtime; the test checks the authentic squad
+panel source plan and preserves the archive. DM1/CSB/DM2 unsupported
+platform-pair checks passed for direct CLI and menu routes. These are
+SDL-headless admission/runtime checks, not native display, physical input, or
+visual-parity evidence.
+
 2026-12-03 authentic alternate-platform startup recheck: the original Amiga
 ZIP passed both direct CLI and M12 menu launches through the native title and
 into a presented dungeon/HUD frame. The runtime receipt accepted only original
