@@ -12,6 +12,11 @@ the [tool contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-t
 and [run 2 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md).
 The report confirms a same-run `$2912` writer/read join and `$D339` BNE
 successor; full handoff remains rejected without `$E11D`.
+The instrumenter now validates `$D33C-$D341`, the threshold successor, and the
+optional `$D3BC` call entry. Its synthetic harness passed three focused test
+loops, but no authentic capture has verified the V2 continuation; the run 2
+evidence remains limited to `$D339`. See the [updated contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)
+and [Theron TODO](../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
 
 This is the documentation map for the Firestaff project. It covers
 all five supported games, the shared launcher and engine layers, data setup,

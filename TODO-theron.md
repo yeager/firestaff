@@ -13,18 +13,27 @@ does not identify the loaded one of seven identical raw source copies, assign
 `$2912` gameplay semantics, prove UP causality, or establish native parity.
 The earlier status-aware capture applied and read back 24 inputs, then emitted
 8,192 instruction rows and ended `status=row_limit` at `$5145`; it did not
-include `$D334/$D337` or either branch successor. Its filtered main-RAM
-consumer trace was truncated at 65,536 samples. The post-cap sequence gap
-cannot estimate missing instruction count. The current observer arms on a
+include `$D334/$D337` or either branch successor. The Dec. 3 D334 capture
+retained 23,205 general main-RAM read rows and was truncated at the per-offset
+limit of 16 for offset `0241`; its separate global limit was 65,536. The
+relevant D334 row is retained. The capture continued to frame 5,435 before
+Mednafen was stopped with SIGTERM, before its configured 900-second limit. The current observer arms on a
 source-matched `$D349` fetch with A=`$10` and `STA $2912` bytes, waits for the
 exact JP `$D334` byte window `CD 12 29 D0 0D EE 20 29`, and checks the immediate
 post-BNE fetch from PCE Fast's lazy `HuCPU.ZNFlags`. The main-RAM writer trace
 and consumer sidecar join to this observation by event sequence. The seven
 identical raw source candidates remain ambiguous; bind runtime-bank code
-through write provenance before assigning source ownership. Extend the bounded
-observer through `$D33C-$D343` to record the `$D341` threshold branch and its
-successor, continue into the `$D3BC` call path, and join `$2920` reads/writes
-to the input and code-fetch sequence. See the [corrected cold
+through write provenance before assigning source ownership. The V2 observer
+implementation now checks `$D33C`, `$D33F`, and `$D341`, then validates the
+`$D346` threshold route or follows `$D343 → $D3BC` through the `$D4EC`
+call-entry fetch. Its synthetic CPU fixture exercises both threshold outcomes
+and the call path; the focused harness passed three loops. An isolated TRV2
+rebuild is still needed, and no authentic runtime capture has verified the V2
+continuation. Next rebuild the instrumented PCE Fast module, repeat the bounded
+cold UP capture on authentic JP media, and join `$2920` reads/writes to the
+input and instruction-fetch sequence. Preserve the existing V1 run as the
+verified limit at `$D339`; do not infer `$2920` semantics or native parity.
+See the [corrected cold
 run](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
 [D334 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 [run 4 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),

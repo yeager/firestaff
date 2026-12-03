@@ -17,7 +17,8 @@ read, branch, and resulting game-owned state transition are joined.
 ## Contract
 
 `scripts/instrument_mednafen_theron_pce_fast_d334_follow_trace.py` installs a
-separate sidecar at the PCE Fast opcode dispatch. It arms only after logical PC
+separate sidecar at the PCE Fast opcode dispatch. The current V2 implementation
+arms only after logical PC
 `$D349` is fetched with A=`$10`, opcode `$8D`, and bytes `8D 12 29`. It then
 waits for logical PC `$D334` with opcode `$CD` and the complete byte window
 `CD 12 29 D0 0D EE 20 29`. It records that reader fetch and the pre-execution
@@ -25,20 +26,28 @@ fetch of the `$D337` BNE with bytes `D0 0D`. Mednafen 1.32.1 PCE Fast keeps
 N/Z lazily in `HuCPU.ZNFlags`; its BNE handler in
 `src/pce_fast/huc6280_ops.inc` tests the low byte, not the `P_local` Z bit. The
 observer records both fields and predicts `$D346` when `ZNFlags & 0xFF` is
-nonzero, or fall-through `$D339` when it is zero. The very next opcode fetch
-must match that address for `status=target_successor`. Any other next fetch is
-recorded as `status=unexpected_successor` and is not accepted as a branch
-result. The observer uses the existing shared event sequence and records
-logical/physical PCs, registers, and MPRs. The main-RAM
-consumer sidecar remains the source for the `$2912` read value; the instruction
-observer does not add a side-effecting RAM read.
+nonzero, or fall-through `$D339` when it is zero. A match at the immediate next
+fetch verifies that BNE route. For `$D339`, V2 continues through `$D33C`
+(`LDX $2920`), `$D33F` (`CPX #$0C`), and `$D341` (`BCS $D346`). It predicts
+the BCS successor from PCE Fast's carry bit, verifies the exact successor
+opcode bytes, and then ends `threshold_taken` at `$D346` or follows `$D343`
+(`JMP $D3BC`) and the `$D3BC` JSR `$D4EC` through its call-entry fetch, ending
+`call_entry`. An unexpected PC, opcode, or instruction bytes end as
+`continuation_mismatch`; the independently verified initial BNE route ends as
+`target_successor` when it takes `$D346`. The observer uses the existing shared
+event sequence and records logical/physical PCs and CPU registers for each
+continuation step. The main-RAM consumer sidecar remains the source for the
+`$2912` read value; the instruction observer does not add a side-effecting RAM
+read. The V2 continuation is implemented and its focused synthetic harness passed
+three loops; no authentic capture has yet verified these later steps.
 
 The capture wrapper exposes
 `THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT`. Zero disables the observer;
 values `1` through `1000000` bound guest instruction fetches after the D349
 trigger. The independent receipt distinguishes `target_successor`,
-`instruction_limit`, `branch_mismatch`, `unexpected_successor`,
-`observer_error`, and an unobserved trace, and records the sidecar SHA-256. An
+`threshold_taken`, `call_entry`, `continuation_mismatch`, `instruction_limit`,
+`branch_mismatch`, `unexpected_successor`, `observer_error`, and an unobserved
+trace, and records the sidecar SHA-256. An
 enabled observer requires
 `THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast`.
 
@@ -51,11 +60,12 @@ CD-to-RAM load before making source-ownership claims.
 ## Verification
 
 The focused instrumenter test compiles the installed trace block in a small
-synthetic CPU harness to exercise both lazy-ZN BNE routes and an unexpected
-immediate successor. It also covers unique fetch/dispatch anchors, idempotent
-installation, the D349 A=`$10`/`STA $2912` byte arm, exact reader-byte matching,
-the one-million-instruction bound, and build/wrapper wiring. The harness is a
-tool-behavior fixture; authentic JP media remains required for gameplay trace
+synthetic CPU harness to exercise both lazy-ZN BNE routes, the `$D341` BCS
+taken and fall-through routes, the `$D3BC` call entry, and an unexpected
+immediate successor. It also covers unique fetch/dispatch and BNE/BCS source
+anchors, idempotent installation, the D349 A=`$10`/`STA $2912` byte arm, exact
+reader-byte matching, the one-million-instruction bound, and build/wrapper
+wiring; it passed three loops. The harness is a tool-behavior fixture; authentic JP media remains required for gameplay trace
 evidence.
 It also rejects missing and duplicate source anchors. The wrapper test covers
 the configured limit boundary and leading-zero decimal parsing. These tests

@@ -1,5 +1,17 @@
 # Firestaff project status
 
+**Latest D334 consumer-follow result (2026-12-03):** an authentic cold JP UP
+capture joined the `$D349` write and `$D334` read of `$2912=$10`, the lazy
+`HuCPU.ZNFlags` BNE route, and the immediate `$D339` successor. The complete
+wrapper rejected the package without BIOS `$E11D`, CD IRQ, or a full CD-to-game
+handoff. The V2 observer now instruments `$D339-$D341` and the threshold or
+`$D3BC` call-entry route; its focused synthetic harness passed three loops,
+but it has not yet been rebuilt on TRV2 or checked by an authentic capture.
+Loaded source identity, `$2920` semantics, input causality, gameplay effect,
+and native parity remain unproven. See the [run 2 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
+[observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Latest JP first-person cold input receipt (2026-12-02):** three authentic
 JP Rev. 1 cold PCE Fast replay loops passed the 23-event input-consumption
 verifier with 100-frame Button I holds and an 8,388,608-read producer limit.
@@ -59,7 +71,7 @@ report](source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-c
 
 **Native JP Map 3 source decoder (2026-12-02):** Firestaff now exposes the bounded `$AE66` sequence as three opaque bytes from authentic JP Track 02. A real-media regression checks both observed X inputs, which produce index `$1F` and bytes `$3C/$63/$18`; bounds, media variant, decimal mode, and truncated input are also guarded. The values do not feed gameplay, map selection, or rendering. This source-decoder addition does not change the Theron parity score or close the active-map/pose/consumer gap. See the [source-correlation report](source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
 
-**Last status review: 2026-12-02.** This page is the
+**Last status review: 2026-12-03.** This page is the
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 

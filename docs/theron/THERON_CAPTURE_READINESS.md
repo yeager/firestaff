@@ -36,6 +36,18 @@ input causality, gameplay effect, and native parity remain unproven. See the
 [D334 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 and [Theron TODO](../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
 
+**D334 continuation status:** the V2 observer code now follows `$D339` through
+`$D33C`, `$D33F`, and `$D341`, validates the `$D346` threshold route or
+`$D343 → $D3BC → $D4EC` call-entry route, and checks source-handler anchors for
+lazy BNE and carry BCS behavior. Its focused synthetic harness passed three
+loops. This implementation has not yet been rebuilt and run against authentic media;
+the only accepted runtime observation remains the V1 immediate `$D339` fetch
+described above. Keep loaded source identity, `$2920` semantics, input
+causality, gameplay effect, and native parity open until a same-run authentic
+capture and independent sidecar joins verify the continuation. See the
+[updated contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)
+and [current task](../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
+
 **Cold JP first-person checkpoint and empty-preview diagnostic (2026-12-02):**
 a fresh PCE Fast run on authentic JP Rev. 1 media reached the first-person
 Akutuba dungeon screen and produced a 230,518-byte emulator state. The HUD is

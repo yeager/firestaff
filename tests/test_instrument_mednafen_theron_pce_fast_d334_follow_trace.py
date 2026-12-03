@@ -52,6 +52,11 @@ def make_source(
         + suffix,
         encoding="utf-8",
     )
+    (root / "src/pce_fast/huc6280_ops.inc").write_text(
+        "case 0xD0: JR((HU_ZNFlags & 0xFF)); break;\n"
+        "case 0xB0: JR(HU_P&C_FLAG); break;\n",
+        encoding="utf-8",
+    )
     return source
 
 
@@ -67,10 +72,11 @@ def check_branch_behavior(root: Path, source: Path) -> None:
     )
     assert built.returncode == 0, built.stderr
 
-    for name, lazy_zn_flags, next_pc, expected_status, expected_pc in (
-        ("z-set", 0x00, 0xD339, "target_successor", "d339"),
-        ("z-clear", 0x01, 0xD346, "target_successor", "d346"),
-        ("unexpected", 0x00, 0xD346, "unexpected_successor", "d339"),
+    for name, lazy_zn_flags, next_pc, expected_status, expected_pc, threshold_p in (
+        ("fallthrough-call", 0x00, 0xD339, "call_entry", "d4ec", 0x10),
+        ("threshold-taken", 0x00, 0xD339, "threshold_taken", "d346", 0x95),
+        ("bne-taken", 0x01, 0xD346, "target_successor", "d346", 0x10),
+        ("unexpected", 0x00, 0xD346, "unexpected_successor", "d339", 0x10),
     ):
         trace = root / f"{name}.trace"
         env = os.environ.copy()
@@ -79,6 +85,7 @@ def check_branch_behavior(root: Path, source: Path) -> None:
                 "FIRESTAFF_THERON_D334_FOLLOW_TRACE": str(trace),
                 "FIRESTAFF_THERON_D334_FOLLOW_LIMIT": "32",
                 "FIRESTAFF_THERON_CAPTURE_ID": name,
+                "D334_HARNESS_THRESHOLD_P": str(threshold_p),
             }
         )
         ran = subprocess.run(
@@ -96,6 +103,9 @@ def check_branch_behavior(root: Path, source: Path) -> None:
             assert f"expected_pc={expected_pc} actual_pc=d346" in output, output
         else:
             assert f"logical_pc={expected_pc}" in output, output
+        if expected_status == "call_entry":
+            assert "logical_pc=d33c" in output and "logical_pc=d341" in output, output
+            assert "expected_successor=d343" in output and "logical_pc=d3bc" in output, output
 
 
 def main() -> None:
@@ -105,7 +115,7 @@ def main() -> None:
         result = run_installer(root)
         assert result.returncode == 0, result.stderr
         installed = source.read_text(encoding="utf-8")
-        assert installed.count("FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V1") == 1
+        assert installed.count("FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V2") == 1
         assert "TheronTraceInstructionPC == 0xD349 &&" in installed
         assert "HuCPU.A == 0x10 && b1 == 0x8D" in installed
         assert "code[0] == 0x8D" in installed
@@ -124,6 +134,9 @@ def main() -> None:
         assert "status=target_successor" in installed
         assert "status=instruction_limit" in installed
         assert "status=unexpected_successor" in installed
+        assert "status=continuation_mismatch" in installed
+        assert "status=threshold_taken" in installed
+        assert "status=call_entry" in installed
         assert "d334_follow_branch_fetch" in installed
         assert "FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=open" in installed
         assert "FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write" in installed
@@ -136,6 +149,7 @@ def main() -> None:
 #include <cstdio>
 #include <cstdlib>
 using uint8 = std::uint8_t;
+using uint16 = std::uint16_t;
 using uint32 = std::uint32_t;
 struct FakeHuCPU {
  int A = 0;
@@ -155,11 +169,11 @@ uint32 GetRealPC() { return TheronTraceInstructionPC; }
 uint8 RdAtPC() { return next_opcode; }
 void ADDCYC(int) {}
 void interpreter();
-void run_one(uint32 pc, uint8 opcode, int a, int flags) {
+void run_one(uint32 pc, uint8 opcode, int a, int flags, int status = 0x95) {
  TheronTraceInstructionPC = pc;
  TheronTraceInstructionPhysicalPC = pc;
  HuCPU.A = a;
- P_local = 0x95;
+ P_local = status;
  HuCPU.ZNFlags = static_cast<uint32>(flags);
  next_opcode = opcode;
  interpreter();
@@ -176,10 +190,44 @@ int main(int argc, char **argv) {
  code_memory[0xD34B] = 0x29;
  code_memory[0xD337] = 0xD0;
  code_memory[0xD338] = 0x0D;
+ code_memory[0xD339] = 0xEE;
+ code_memory[0xD33A] = 0x20;
+ code_memory[0xD33B] = 0x29;
+ code_memory[0xD33C] = 0xAE;
+ code_memory[0xD33D] = 0x20;
+ code_memory[0xD33E] = 0x29;
+ code_memory[0xD33F] = 0xE0;
+ code_memory[0xD340] = 0x0C;
+ code_memory[0xD341] = 0xB0;
+ code_memory[0xD342] = 0x03;
+ code_memory[0xD343] = 0x4C;
+ code_memory[0xD344] = 0xBC;
+ code_memory[0xD345] = 0xD3;
+ code_memory[0xD346] = 0x9C;
+ code_memory[0xD347] = 0x20;
+ code_memory[0xD348] = 0x29;
+ code_memory[0xD3BC] = 0x20;
+ code_memory[0xD3BD] = 0xEC;
+ code_memory[0xD3BE] = 0xD4;
+ code_memory[0xD4EC] = 0xEA;
  run_one(0xD349, 0x8D, 0x10, 0);
  run_one(0xD334, 0xCD, 0x10, 0);
  run_one(0xD337, 0xD0, 0x10, std::atoi(argv[1]));
- run_one(static_cast<uint32>(std::strtoul(argv[2], nullptr, 0)), 0xEA, 0x10, 0);
+ const uint32 next_pc = static_cast<uint32>(std::strtoul(argv[2], nullptr, 0));
+ run_one(next_pc, next_pc == 0xD339 ? 0xEE : 0x9C, 0x10, 0);
+ if(next_pc == 0xD339) {
+  run_one(0xD33C, 0xAE, 0x10, 0);
+  run_one(0xD33F, 0xE0, 0x10, 0);
+  const int branch_p = std::atoi(std::getenv("D334_HARNESS_THRESHOLD_P"));
+  run_one(0xD341, 0xB0, 0x10, 0, branch_p);
+  if((branch_p & 0x01) == 0) {
+   run_one(0xD343, 0x4C, 0x10, 0);
+   run_one(0xD3BC, 0x20, 0x10, 0);
+   run_one(0xD4EC, 0xEA, 0x10, 0);
+  } else {
+   run_one(0xD346, 0x9C, 0x10, 0);
+  }
+ }
  return 0;
 }
 '''
@@ -196,13 +244,18 @@ int main(int argc, char **argv) {
         result = run_installer(root)
         assert result.returncode != 0
         assert "unique PCE Fast opcode-fetch and dispatch anchors" in result.stderr
-        assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V1" not in source.read_text()
+        assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V2" not in source.read_text()
 
     with temporary_directory("theron-d334-missing-") as temp:
         root = Path(temp)
         source = root / "src/pce_fast/huc6280.cpp"
         source.parent.mkdir(parents=True)
         source.write_text("void empty() {}\n", encoding="utf-8")
+        (source.parent / "huc6280_ops.inc").write_text(
+            "case 0xD0: JR((HU_ZNFlags & 0xFF)); break;\n"
+            "case 0xB0: JR(HU_P&C_FLAG); break;\n",
+            encoding="utf-8",
+        )
         result = run_installer(root)
         assert result.returncode != 0
         assert "unique PCE Fast opcode-fetch and dispatch anchors" in result.stderr
@@ -217,9 +270,11 @@ int main(int argc, char **argv) {
     assert "FIRESTAFF_THERON_D334_FOLLOW_TRACE=\"$d334_follow_trace\"" in capture
     assert "d334_follow_trace_sha256=%s" in capture
     assert 'd334_follow_stop_reason" == target_successor' in capture
+    assert 'd334_follow_stop_reason" == threshold_taken' in capture
+    assert 'd334_follow_stop_reason" == call_entry' in capture
     assert 'd334_follow_status=observer_error' in capture
     assert "FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=open" in capture
-    assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V1" in capture
+    assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V2" in capture
     assert '"$d349_follow_trace" "$d334_follow_trace"' in capture
     print("test_instrument_mednafen_theron_pce_fast_d334_follow_trace: PASS")
 

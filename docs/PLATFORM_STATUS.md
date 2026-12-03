@@ -24,6 +24,14 @@ instruction count. See the [run 4 report](source-lock/theron-disassembly/theron-
 [tool contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
+**D334 V2 continuation (in progress):** the instrumenter code now follows the
+`$D339` path through the `$D341` carry branch and checks either `$D346` or the
+`$D343 → $D3BC → $D4EC` call-entry sequence. Its synthetic CPU harness passed three focused loops; no rebuilt
+authentic-media capture has confirmed this continuation.
+The Dec. 3 runtime result above remains limited to the `$D339` fetch. See the
+[tool contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Latest D334 consumer-follow result (2026-12-03):** an authentic cold JP UP
 capture joined the `$D349` write of `$10` to physical `$1F0912`, the following
 `$D334` read of `$10`, the `$D337` BNE with lazy `HuCPU.ZNFlags=0`, and the

@@ -253,6 +253,10 @@ contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-202
 [D349 tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 [UP run 2 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md)
 and [neutral control](../source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md).
+The V2 observer implementation follows `$D339` through `$D341` and checks the
+threshold or `$D3BC` call-entry route, its focused synthetic harness passed three loops, but the TRV2 rebuild and
+authentic capture are still pending. The verified runtime boundary remains
+the immediate `$D339` fetch; see the [updated observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
 The follow-up UP/neutral trace reproduces the latch order, but the F5 save
 faces a wall: UP, neutral, and DOWN reference screenshots retain the same
 front wall, with no `$C1FC` TII or `$2040/$2041` position write observed by the
