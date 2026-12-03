@@ -24758,7 +24758,7 @@ static int dm2_runtime_attack_creature_at(
     int hand;
     int slot;
     int16_t field;
-    uint16_t dbspec_word[10] = {0};
+    uint16_t dbspec_word[16] = {0};
     int skill;
     int have_wield_power;
     int have_wield_flags;
@@ -24893,11 +24893,11 @@ static int dm2_runtime_attack_creature_at(
      * is not the level source for attack-strength calculation. */
     if (request.skill_type < 0 || request.skill_type >= 20) return 0;
     skill = request.skill_type / 4 + 1;
-    /* COMPUTE_PLAYER_ATTACK_OR_THROW_STRENGTH consumes only the source
-     * weapon words 1, 5, 8 and 9.  Other DB5 weapon words are optional
-     * payloads for unrelated actions and must not reject a valid WIELD. */
-    for (int i = 0; i < 4; ++i) {
-        static const int required_words[4] = { 1, 5, 8, 9 };
+    /* COMPUTE_PLAYER_ATTACK_OR_THROW_STRENGTH consumes words 1, 5, 8 and 9;
+     * CALC_PLAYER_ATTACK_DAMAGE separately reads word 13 for poison. Other
+     * DB5 words remain optional and must not reject a valid WIELD. */
+    for (int i = 0; i < 5; ++i) {
+        static const int required_words[5] = { 1, 5, 8, 9, 13 };
         int word = required_words[i];
         int16_t value = dm2_v1_query_gdat_dbspec_word_value(
             item, (uint8_t)word, &dbspec, rt);
@@ -24926,6 +24926,7 @@ static int dm2_runtime_attack_creature_at(
     request.dbspec_word5 = dbspec_word[5];
     request.dbspec_word8 = dbspec_word[8];
     request.dbspec_word9 = dbspec_word[9];
+    request.dbspec_word13 = dbspec_word[13];
     request.hero_max_load = (uint16_t)dm2_v1_hero_get_max_load_raw(hero, 0);
     /* c_querydb.cpp:2237-2378 first builds RG3 (ability + load + skill and
      * DBSPEC bonuses), then passes that value to c_hero::get_stamina_adj.
@@ -25002,7 +25003,6 @@ static int dm2_runtime_attack_creature_at(
     request.rand_hit = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
     request.rand_defense = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
     request.rand_armor = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
-    request.rand_poison = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
     g_dm2_last_wield_attack.command_power = request.power_base;
     memset(&calculation, 0, sizeof(calculation));
     memset(&attack, 0, sizeof(attack));
@@ -25019,7 +25019,11 @@ static int dm2_runtime_attack_creature_at(
     g_dm2_last_wield_attack.calculation_miss = calculation.miss;
     g_dm2_last_wield_attack.calculation_fail_closed = calculation.fail_closed;
     g_dm2_last_wield_attack.raw_damage = calculation.raw_damage;
+    g_dm2_last_wield_attack.poison_adjustment =
+        calculation.poison_adjustment;
     g_dm2_last_wield_attack.final_damage = calculation.final_damage;
+    g_dm2_last_wield_attack.skill_exp_awarded =
+        calculation.skill_exp_awarded;
     /* A valid source miss does not enter ATTACK_CREATURE and therefore does
      * not apply HP.  It must remain a blocked collision: callers use this
      * result to prevent the party from treating a failed WIELD as a hit. */

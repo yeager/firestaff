@@ -1506,7 +1506,9 @@ typedef struct DM2_V1_RuntimeWieldAttackReceipt {
     int calculation_miss;
     int calculation_fail_closed;
     int16_t raw_damage;
+    int16_t poison_adjustment;
     int16_t final_damage;
+    int16_t skill_exp_awarded;
     int hp_applied;
 } DM2_V1_RuntimeWieldAttackReceipt;
 /* Read-only DB4 provenance used by real-media combat fixtures and the live
