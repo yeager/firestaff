@@ -8423,14 +8423,15 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
         }
         /* SELECTOR.C F8353 -> VIDEODRV.C F8153 polls VGA status port 0x3DA
          * until the next vertical retrace. Model that retrace with Firestaff's
-         * shared 70 Hz VGA clock (DM1_V1_VGA_VBLANK_HZ), using a rational
-         * deadline so 32 frames do not drift from rounding to 14 ms each.
-         * This path must not use ANIM/TITLE's 18.2 Hz DOS-tick wait. */
+         * shared 70 Hz VGA clock (DM1_V1_VGA_VBLANK_HZ). Keep the rational
+         * epoch phase, but skip missed retraces so a slow present cannot make
+         * the following door frames catch up in a burst. This path must not
+         * use ANIM/TITLE's 18.2 Hz DOS-tick wait. */
         {
+            const uint64_t elapsedMs =
+                m11_intro_active_ticks() - vblankStartMs;
             const uint64_t targetMs =
-                ((uint64_t)(step + 1u) * 1000u +
-                 DM1_V1_VGA_VBLANK_HZ - 1u) /
-                DM1_V1_VGA_VBLANK_HZ;
+                DM1_V1_VBlankTiming_NextVgaRetraceDeadlineMs(elapsedMs);
             while (m11_intro_active_ticks() - vblankStartMs < targetMs) {
                 SDL_Delay(1u);
             }

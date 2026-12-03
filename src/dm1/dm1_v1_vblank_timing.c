@@ -34,6 +34,20 @@
  * is 17% too fast.  This implementation corrects to authentic PAL timing.
  */
 
+uint64_t DM1_V1_VBlankTiming_NextVgaRetraceDeadlineMs(uint64_t elapsedMs)
+{
+    const uint64_t hz = DM1_V1_VGA_VBLANK_HZ;
+    uint64_t elapsedTicks;
+    uint64_t nextTick;
+
+    if (elapsedMs > UINT64_MAX / hz) return UINT64_MAX;
+    elapsedTicks = (elapsedMs * hz) / 1000u;
+    nextTick = elapsedTicks + 1u;
+    if (nextTick > (UINT64_MAX - (hz - 1u)) / 1000u)
+        return UINT64_MAX;
+    return (nextTick * 1000u + hz - 1u) / hz;
+}
+
 void DM1_V1_VBlankTiming_Init(DM1_V1_VBlankTimingState* state)
 {
     if (!state) return;

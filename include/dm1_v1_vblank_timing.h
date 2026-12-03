@@ -40,6 +40,11 @@ extern "C" {
 #define DM1_V1_VGA_VBLANK_HZ                70
 #define DM1_V1_VGA_VBLANK_MS                14
 
+/* Return the first rational VGA retrace deadline strictly after elapsedMs.
+ * This lets a caller that missed one or more retraces wait for the next one
+ * instead of emitting catch-up frames. */
+uint64_t DM1_V1_VBlankTiming_NextVgaRetraceDeadlineMs(uint64_t elapsedMs);
+
 /* PAL vertical blank frequency: 50 Hz */
 #define DM1_V1_PAL_VBLANK_HZ                50
 
