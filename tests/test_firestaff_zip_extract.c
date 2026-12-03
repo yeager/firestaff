@@ -172,11 +172,41 @@ static int test_csb_fmtowns_zip_progress(void) {
     return 0;
 }
 
+static int test_csb_amiga_zip_sibling_case(void) {
+    const char *zip = getenv("FIRESTAFF_CSB_AMIGA_ZIP");
+    char resolved[512];
+    uint8_t *dungeon = NULL;
+    size_t dungeon_size = 0u;
+    int result;
+
+    if (!zip || !zip[0]) {
+        printf("SKIP: FIRESTAFF_CSB_AMIGA_ZIP not set\n");
+        return 0;
+    }
+    result = firestaff_zip_resolve_sibling_name(
+        zip, "Graphics.DAT", "DUNGEON.DAT", resolved, sizeof(resolved));
+    if (result != 1 || strcmp(resolved, "Dungeon.DAT") != 0 ||
+        firestaff_zip_extract_by_name(zip, resolved, &dungeon,
+                                      &dungeon_size) != 0 ||
+        dungeon_size != 2098u) {
+        fprintf(stderr,
+                "FAIL: CSB Amiga ZIP sibling spelling was not retained "
+                "(result=%d member=%s size=%zu)\n",
+                result, resolved, dungeon_size);
+        free(dungeon);
+        return 1;
+    }
+    free(dungeon);
+    printf("OK: authentic CSB Amiga ZIP resolved sibling as %s\n", resolved);
+    return 0;
+}
+
 int main(void) {
     int fails = 0;
     fails += test_null_args();
     fails += test_nonexistent_file();
     fails += test_dm2_fmtowns_cue();
     fails += test_csb_fmtowns_zip_progress();
+    fails += test_csb_amiga_zip_sibling_case();
     return fails ? 1 : 0;
 }

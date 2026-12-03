@@ -460,6 +460,118 @@ int firestaff_zip_extract_by_name(const char *zip_path,
                             out_data, out_size, NULL, NULL, 0);
 }
 
+int firestaff_zip_resolve_sibling_name(const char *zip_path,
+                                       const char *reference_member,
+                                       const char *sibling_basename,
+                                       char *out_name,
+                                       size_t out_name_size)
+{
+    FILE *fp = NULL;
+    long file_size;
+    long search_start;
+    long eocd_offset = -1;
+    unsigned char *tail = NULL;
+    size_t tail_size;
+    uint32_t cd_offset = 0u, cd_size = 0u, pos;
+    uint16_t entry_count = 0u;
+    uint64_t cd_end;
+    const char *reference_slash;
+    size_t reference_parent_len;
+    int result = -1;
+
+    if (out_name && out_name_size > 0u) out_name[0] = '\0';
+    if (!zip_path || !reference_member || !reference_member[0] ||
+        !sibling_basename || !sibling_basename[0] || !out_name ||
+        out_name_size == 0u || strchr(sibling_basename, '/') ||
+        strchr(sibling_basename, '\\')) {
+        return -1;
+    }
+
+    reference_slash = strrchr(reference_member, '/');
+    reference_parent_len = reference_slash
+        ? (size_t)(reference_slash - reference_member + 1)
+        : 0u;
+
+    fp = fopen(zip_path, "rb");
+    if (!fp || fseek(fp, 0L, SEEK_END) != 0 ||
+        (file_size = ftell(fp)) < 22L) goto done;
+
+    tail_size = (size_t)(file_size < 65557L ? file_size : 65557L);
+    search_start = file_size - (long)tail_size;
+    tail = (unsigned char *)malloc(tail_size);
+    if (!tail || fseek(fp, search_start, SEEK_SET) != 0 ||
+        fread(tail, 1u, tail_size, fp) != tail_size) goto done;
+    for (long j = (long)tail_size - 22L; j >= 0L; --j) {
+        if (tail[j] == 0x50 && tail[j + 1L] == 0x4b &&
+            tail[j + 2L] == 0x05 && tail[j + 3L] == 0x06) {
+            eocd_offset = search_start + j;
+            entry_count = zr_u16le(tail + j + 10L);
+            cd_size = zr_u32le(tail + j + 12L);
+            cd_offset = zr_u32le(tail + j + 16L);
+            break;
+        }
+    }
+    free(tail);
+    tail = NULL;
+    cd_end = (uint64_t)cd_offset + (uint64_t)cd_size;
+    if (eocd_offset < 0L || cd_end > (uint64_t)file_size ||
+        cd_end > UINT32_MAX) goto done;
+
+    pos = cd_offset;
+    result = 0;
+    for (uint16_t i = 0u; i < entry_count &&
+         (uint64_t)pos + 46u <= cd_end; ++i) {
+        unsigned char hdr[46];
+        uint16_t name_len, extra_len, comment_len;
+        char name[512];
+        const char *slash;
+        size_t parent_len;
+        uint64_t next_pos;
+
+        if (fseek(fp, (long)pos, SEEK_SET) != 0 ||
+            fread(hdr, 1u, sizeof(hdr), fp) != sizeof(hdr) ||
+            zr_u32le(hdr) != 0x02014b50u) {
+            result = -1;
+            break;
+        }
+        name_len = zr_u16le(hdr + 28u);
+        extra_len = zr_u16le(hdr + 30u);
+        comment_len = zr_u16le(hdr + 32u);
+        next_pos = (uint64_t)pos + 46u + name_len + extra_len + comment_len;
+        if (next_pos > cd_end) {
+            result = -1;
+            break;
+        }
+        pos = (uint32_t)next_pos;
+        if (name_len == 0u || name_len >= sizeof(name)) continue;
+        if (fread(name, 1u, name_len, fp) != name_len) {
+            result = -1;
+            break;
+        }
+        name[name_len] = '\0';
+        if (name[name_len - 1u] == '/') continue;
+        slash = strrchr(name, '/');
+        parent_len = slash ? (size_t)(slash - name + 1) : 0u;
+        if (parent_len != reference_parent_len ||
+            strncasecmp(name, reference_member, parent_len) != 0 ||
+            strcasecmp(basename_of(name), sibling_basename) != 0) {
+            continue;
+        }
+        if ((size_t)name_len >= out_name_size) {
+            result = -1;
+            break;
+        }
+        memcpy(out_name, name, (size_t)name_len + 1u);
+        result = 1;
+        break;
+    }
+
+done:
+    free(tail);
+    if (fp) fclose(fp);
+    return result;
+}
+
 int firestaff_zip_extract_by_name_mapped(const char *zip_path,
                                          const char *filename,
                                          uint8_t **out_data,

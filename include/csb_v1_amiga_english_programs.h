@@ -3,6 +3,8 @@
 
 #include "asset_find_by_hash.h"
 #include "fs_portable_compat.h"
+#include "firestaff_zip_extract.h"
+#include <stdio.h>
 #include <string.h>
 
 /* Preserve the final disk/member directory; never search another package. */
@@ -12,9 +14,36 @@ static inline int csb_v1_amiga_selected_companion(const char *graphics_path,
     const char *member = NULL, *cursor, *slash;
     char parent[FSP_PATH_MAX];
     size_t prefix;
+    int written;
     if (!graphics_path || !name || !out || !out_size) return 0;
     for (cursor = graphics_path; (cursor = strstr(cursor, "::")) != NULL;
          cursor += 2) member = cursor + 2;
+    if (member && !strstr(member, "::")) {
+        size_t archive_length = (size_t)(member - graphics_path) - 2u;
+        char archive_path[FSP_PATH_MAX];
+        char resolved_member[FSP_PATH_MAX];
+        if (archive_length == 0u || archive_length >= sizeof(archive_path))
+            return 0;
+        memcpy(archive_path, graphics_path, archive_length);
+        archive_path[archive_length] = '\0';
+        {
+            const char *extension = strrchr(archive_path, '.');
+            if (!extension || strcasecmp(extension, ".zip") != 0) {
+                goto retain_virtual_spelling;
+            }
+        }
+        if (firestaff_zip_resolve_sibling_name(
+                archive_path, member, name, resolved_member,
+                sizeof(resolved_member)) != 1) return 0;
+        written = snprintf(out, out_size, "%s::%s", archive_path,
+                           resolved_member);
+        if (written <= 0 || (size_t)written >= out_size) {
+            out[0] = '\0';
+            return 0;
+        }
+        return 1;
+    }
+retain_virtual_spelling:
     if (!member) return FSP_ParentDir(parent, sizeof(parent), graphics_path) &&
         FSP_FindUniqueFileIgnoreCase(parent, name, out, out_size) == 1;
     slash = strrchr(member, '/');

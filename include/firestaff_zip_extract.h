@@ -34,6 +34,17 @@ int firestaff_zip_extract_by_name(const char *zip_path,
                                   uint8_t **out_data,
                                   size_t *out_size);
 
+/* Resolve a sibling ZIP member by basename without extracting it.  The
+ * returned member path preserves the spelling and directory from the ZIP's
+ * central directory.  The requested member must share the reference
+ * member's parent path (case-insensitive).  Returns 1 when found, 0 when no
+ * such sibling exists, and -1 for invalid input or malformed ZIP metadata. */
+int firestaff_zip_resolve_sibling_name(const char *zip_path,
+                                       const char *reference_member,
+                                       const char *sibling_basename,
+                                       char *out_name,
+                                       size_t out_name_size);
+
 /* Extract one member to a temporary memory mapping. This is for large
  * original disc images whose bytes are consumed in place and then released;
  * it does not write game data to disk. Release the returned buffer with
