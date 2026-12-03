@@ -90,6 +90,19 @@ bitmap behavior remain open.
 
 # Firestaff TODO — DM1
 
+2026-12-03 authentic first-encounter combat recheck: the original-media CTests
+`m11_dm1_pc34_first_monster_combat_real`,
+`m11_dm1_amiga20_first_monster_combat_real`,
+`m11_dm1_atari_st_first_monster_combat_real`,
+`m11_dm1_fmtowns_first_monster_combat_real`, and
+`m11_dm1_amiga36_first_monster_combat_real` passed against the installed
+original game archives. The Apple IIGS `m11_dm1_iigs_startup_real_media` test
+also passed against its original software. The build's gameplay sources match
+main at `4cf2e847`; the difference from the prior build revision `706d9a53`
+is the CSB evidence note only. These bounded tests cover the first HoC combat
+encounter and IIGS creature-damage route; they do not prove every combat action,
+later campaign encounter, native input/audio, or visual parity.
+
 2026-12-01 PC34 SWSH retrace timing: ReDMCSB `SWSH.C:F0022` waits on
 `VIDEODRV.C:F8153_VIDRV_07_WaitVerticalBlank`, which polls the VGA status port
 and runs at the PC34 VGA retrace cadence. Firestaff now schedules each I34E

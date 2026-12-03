@@ -1,5 +1,14 @@
 # Firestaff TODO — CSB
 
+2026-12-03 Atari ST original-media campaign combat recheck:
+`csb_v1_atari_campaign_group_events_real` passed against the installed
+original Atari ST STX and campaign MINI data. Its controlled scenario uses
+original map, group, and champion records; production M11 pointer input
+selected PUNCH and reduced group `0x1003` HP from 411 to 401. This verifies
+that bounded Atari ST combat route only. The scenario does not prove normal
+campaign navigation to that encounter, physical input, other platforms,
+complete combat behavior, or viewport/HUD parity.
+
 2026-12-03 authentic Atari ST launcher route: the
 `m12_main_menu_csb-atari-st_runtime_real_media` CTest passed against the
 installed original Atari ST media (121.65 seconds). It selected CSB from the
