@@ -1,5 +1,15 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-03 current-main priority-game picker recheck: the authentic-media
+`m12_main_menu_priority_games_selection_real_media` CTest passed in 290.30
+seconds using the build from `706d9a53`; only documentation changed between
+that binary and `main` (`3eeb67f0`). Its restricted matrix exercised the
+no-game M12 menu, original-media admission and scripted platform/edition
+selection for DM1, CSB and DM2. The test verifies its source archives remain
+unchanged. This headless test proves only its scripted menu and handoff paths;
+it does not establish native input/display or complete platform/gameplay
+parity.
+
 2026-12-02 persisted-root edition fallback: the authentic-media
 `m12_persisted_root_original_handoff` CTest passed on current `main` (`56107edb`)
 in 52.66 seconds. After switching the saved collection root, the M12 picker
