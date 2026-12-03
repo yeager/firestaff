@@ -841,6 +841,9 @@ int dm2_v1_runtime_collect_magic_map_grid(
     DM2_V1_RuntimeMagicMapGridReceipt receipt;
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     DM2_V1_DungeonData *dungeon;
+    DM2_V1_GameLoadRuntimeSessionCandidate *saved_candidate = NULL;
+    DM2_V1_SksaveMapOwner *saved_map_owner = NULL;
+    const DM2_V1_MagicMapSelectorReceipt *saved_selectors = NULL;
     DM2_V1_MagicMapSelectorReceipt map_selectors;
     DM2_V1_SkprojectMapDescriptor maps[DM2_V1_MAX_LEVELS];
     uint8_t candidates[DM2_V1_MAX_LEVELS + 1];
@@ -862,6 +865,42 @@ int dm2_v1_runtime_collect_magic_map_grid(
         !rt->boot->dungeon_data || rt->outdoor || party_map < 0 ||
         party_map >= DM2_V1_MAX_LEVELS) return 0;
     dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    /* A committed SKSAVE candidate retains an independent mutable c_map
+ * owner. Use its saved tile bytes and selector as provenance. The source
+ * builds v1e03d4 from saved TextMode-0 dungeon text in
+ * SKULLWIN/c_savegame.cpp::DM2_savegame_2066_2498 (lines 129-220), then
+ * DRAW_MAP_CHIP consumes it for class-1/raw-bit-0x08 cells in
+ * SKULLWIN/c_gui_draw.cpp (lines 2532-2562). Summary helpers still require
+ * the mounted DungeonData record view and remain unavailable for this route. */
+    if (rt->boot->source_game_load_session_ready &&
+        rt->boot->game_load_runtime_session_candidate) {
+        saved_candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+            rt->boot->game_load_runtime_session_candidate;
+        /* Commit transfers timers, pools, CAII and sound owners out of this
+         * candidate, so full candidate validity is intentionally false after
+         * publication. The retained map/view receipts and transaction tag
+         * have independent validation below. */
+        if (!saved_candidate->valid || saved_candidate->candidate_hash == 0u ||
+            saved_candidate->source_transaction_hash == 0u) return 0;
+    } else if (rt->boot->source_game_load_session_ready &&
+               rt->game_load_candidate &&
+               rt->game_load_candidate->valid &&
+               rt->game_load_candidate->candidate_hash != 0u &&
+               rt->game_load_candidate->source_transaction_hash != 0u) {
+        saved_candidate = rt->game_load_candidate;
+    }
+    if (saved_candidate && saved_candidate->sksave_map_owner_valid &&
+        saved_candidate->sksave_map_owner.valid) {
+        saved_map_owner = &saved_candidate->sksave_map_owner;
+        if (saved_candidate->sksave_magic_map_selectors_valid)
+            saved_selectors = &saved_candidate->sksave_magic_map_selectors;
+        if (!saved_map_owner->dungeon ||
+            !saved_map_owner->dungeon->valid ||
+            party_map >= saved_map_owner->dungeon->map_count ||
+            saved_map_owner->dungeon->map_count != dungeon->level_count ||
+            saved_map_owner->dungeon->map_level_numbers[party_map] !=
+                dungeon->map_level_number[party_map]) return 0;
+    }
     memset(&map_selectors, 0, sizeof(map_selectors));
     if (party_map >= dungeon->level_count ||
         dungeon->level_count > DM2_V1_MAX_LEVELS ||
@@ -907,8 +946,20 @@ int dm2_v1_runtime_collect_magic_map_grid(
                 /* LOCATE_OTHER_LEVEL leaves its inputs untouched on a
                  * miss, so x/y remain the attempted source-map coordinates. */
             }
-            tile_value = dm2_v1_dungeon_c_map_get_tile_value(
-                dungeon, selected_map, x, y);
+            if (saved_map_owner) {
+                const int width = saved_map_owner->dungeon->map_widths[selected_map];
+                const int height = saved_map_owner->dungeon->map_heights[selected_map];
+                if (x >= 0 && x < width && y >= 0 && y < height) {
+                    tile_value = saved_map_owner->map_tiles[
+                        (size_t)saved_map_owner->map_tile_offsets[selected_map] +
+                        (size_t)x * (size_t)height + (size_t)y];
+                } else {
+                    tile_value = -1;
+                }
+            } else {
+                tile_value = dm2_v1_dungeon_c_map_get_tile_value(
+                    dungeon, selected_map, x, y);
+            }
             cell = &receipt.cells[receipt.cell_count++];
             cell->x = x;
             cell->y = y;
@@ -925,21 +976,36 @@ int dm2_v1_runtime_collect_magic_map_grid(
                 (cell->tile_value & 0x08u) != 0u) {
                 const unsigned level_number =
                     dungeon->map_level_number[selected_map];
-                if (!map_selectors_attempted) {
+                if (saved_map_owner) {
+                    map_selectors_attempted = 1;
+                    if (saved_selectors &&
+                        dungeon->map_level_number[selected_map] <
+                            saved_selectors->selector_count) {
+                        cell->map_graphic_selector = saved_selectors->selectors[
+                            dungeon->map_level_number[selected_map]];
+                        cell->map_graphic_selector_valid = 1u;
+                    }
+                } else if (!map_selectors_attempted) {
                     (void)dm2_v1_dungeon_resolve_magic_map_selectors(
                         dungeon, &map_selectors);
                     map_selectors_attempted = 1;
                 }
-                if (map_selectors.valid &&
+                if (!saved_map_owner && map_selectors.valid &&
                     level_number < map_selectors.selector_count) {
                     cell->map_graphic_selector =
                         map_selectors.selectors[level_number];
                     cell->map_graphic_selector_valid = 1u;
-                } else {
+                }
+                if (!cell->map_graphic_selector_valid) {
                     ++receipt.missing_selector_count;
                 }
             }
-            if (cell->tile_type == 0u && selected_map == party_map) {
+            if (saved_map_owner) {
+                /* The saved tile may not have the same dynamic record root as
+                 * the mounted DungeonData view. Do not attach a summary from
+                 * that unrelated record graph to this saved tile. */
+                ++receipt.missing_summary_count;
+            } else if (cell->tile_type == 0u && selected_map == party_map) {
                 DM2_V1_MagicMapTileSummaryReceipt summary;
                 if (dm2_v1_dungeon_magic_map_class0_empty_summary(
                         dungeon, selected_map, x, y, heading, &summary) &&

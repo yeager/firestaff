@@ -1,3 +1,35 @@
+2026-12-03 saved magic-map selector receipt: the bounded SKSAVE owner now
+resolves the class-1 level selector through the saved map-0 tile chain to its
+first DB2 Text record, requires TextMode 0, and decodes `dunTextData` from the
+authenticated saved text span using the save's byte order. The map-0 start
+pose comes from saved File_header `w8` at byte 8; selector count uses each
+saved map descriptor's `w8 & 0x3f`, not the mounted `DUNGEON.DAT` values. Six
+focused checks passed for DOS little-endian and Mac big-endian paths,
+saved-vs-static pose/level differences, TextMode rejection, and text-hash
+rejection. The authentic DOS_EN SKSAVE corpus also passes the selector receipt
+checks. Local DMWeb/Greatstone references do not establish these byte-level
+SKSAVE semantics; keep SKProject and edition-matched original media as
+authority for this DM2 path.
+
+2026-12-03 SKSAVE magic-map grid input: after source GAME_LOAD commit,
+`dm2_v1_runtime_collect_magic_map_grid` now reads in-bounds tile bytes from
+the retained mutable SKSAVE `c_map` owner and uses its optional saved selector
+receipt for class-1/raw-bit-0x08 cells. It rejects geometry disagreement and
+counts saved-map edge cells outside the retained map bounds as missing rather
+than borrowing mounted DUNGEON.DAT tile bytes. This is only an input seam:
+map-overlap and teleporter selection plus all tile-summary helpers still use
+the mounted `DungeonData`/record view. An authentic DOS_EN Resume regression
+now proves the committed grid reads candidate-owned saved tile bytes by
+temporarily changing one candidate-owned center tile, observing it in the
+grid, and restoring it; 35 in-bounds cells matched and 9 edge cells remained
+explicitly missing. That save pose exposed no selector-bearing grid cells, so
+the same regression injects a temporary class-1/raw-bit-0x08 tile only into the
+candidate-owned copy and verifies its selector against the authentic saved
+selector receipt; the original save pose still makes no claim about seeing
+that tile. Keep this pixel-independent input proof separate from source
+visuals. Keep saved-map summaries, full map overlap/teleporter selection and
+M11 pixel output unclaimed until their record owners are bound.
+
 2026-12-03 authentic Japanese Mega CD media and loader verification: the
 original mixed-mode CUE/BIN set under `~/.firestaff/data/dm2/megacd/disc/` now
 feeds the dungeon, big-endian GDAT, CD.DAT, and cross-platform GDAT tests

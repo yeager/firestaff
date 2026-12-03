@@ -2364,6 +2364,40 @@ int dm2_v1_game_load_runtime_session_candidate_is_valid(
         candidate->event_queue.button0x2) {
         return 0;
     }
+    if ((candidate->sksave_magic_map_selectors_valid != 0 &&
+         candidate->sksave_magic_map_selectors_valid != 1) ||
+        candidate->sksave_magic_map_selectors_valid !=
+            candidate->sksave_magic_map_selectors.valid) {
+        return 0;
+    }
+    if (candidate->sksave_magic_map_selectors_valid) {
+        const DM2_V1_MagicMapSelectorReceipt *selectors =
+            &candidate->sksave_magic_map_selectors;
+        if (!candidate->sksave_map_owner_valid ||
+            selectors->maximum_level >= DM2_V1_MAX_LEVELS ||
+            selectors->selector_count == 0u ||
+            selectors->selector_count != selectors->maximum_level + 1u ||
+            selectors->decoded_character_count == 0u ||
+            selectors->decoded_character_count >= 200u ||
+            dm2_v1_record_handle_pool((int16_t)selectors->source_text_link) != 2 ||
+            selectors->source_text_index > 0x1fffu) {
+            return 0;
+        }
+        for (unsigned i = 0u; i < selectors->selector_count; ++i) {
+            if (selectors->selectors[i] > 7u) return 0;
+        }
+    } else if (candidate->sksave_magic_map_selectors.selector_count != 0u ||
+               candidate->sksave_magic_map_selectors.maximum_level != 0u ||
+               candidate->sksave_magic_map_selectors.source_text_link != 0u ||
+               candidate->sksave_magic_map_selectors.source_text_index != 0u ||
+               candidate->sksave_magic_map_selectors.decoded_character_count != 0u) {
+        return 0;
+    } else {
+        for (unsigned i = 0u; i < DM2_V1_MAX_LEVELS; ++i) {
+            if (candidate->sksave_magic_map_selectors.selectors[i] != 0u)
+                return 0;
+        }
+    }
     return 1;
 }
 
@@ -10738,6 +10772,12 @@ int dm2_v1_game_load_runtime_session_candidate_init_from_sksave(
     candidate.sksave_dungeon_receipt = *source->map_owner.dungeon;
     candidate.sksave_map_owner.dungeon = &candidate.sksave_dungeon_receipt;
     candidate.sksave_map_owner_valid = 1;
+    /* Selector text is an optional partial-map input. Preserve it when the
+     * saved DB2/Text and dunTextData evidence resolve, but let Resume proceed
+     * when that evidence is absent or edition-specific. */
+    candidate.sksave_magic_map_selectors_valid =
+        dm2_v1_sksave_game_load_owner_resolve_magic_map_selectors(
+            source, &candidate.sksave_magic_map_selectors);
     candidate.timer_capacity = source->runtime_timer_capacity;
     candidate.timer_entries = calloc(candidate.timer_capacity,
                                      sizeof(*candidate.timer_entries));
@@ -10830,6 +10870,28 @@ int dm2_v1_game_load_runtime_session_candidate_init_from_sksave(
     if (candidate.source_transaction_hash == 0u) goto fail;
     hash = dm2_v1_game_load_owner_hash_step(hash,
         candidate.source_transaction_hash);
+    hash = dm2_v1_game_load_owner_hash_step(hash,
+        candidate.sksave_map_owner_valid);
+    hash = dm2_v1_game_load_owner_hash_step(hash,
+        candidate.sksave_magic_map_selectors_valid);
+    if (candidate.sksave_magic_map_selectors_valid) {
+        const DM2_V1_MagicMapSelectorReceipt *selectors =
+            &candidate.sksave_magic_map_selectors;
+        hash = dm2_v1_game_load_owner_hash_step(hash,
+            selectors->source_text_link);
+        hash = dm2_v1_game_load_owner_hash_step(hash,
+            selectors->source_text_index);
+        hash = dm2_v1_game_load_owner_hash_step(hash,
+            selectors->decoded_character_count);
+        hash = dm2_v1_game_load_owner_hash_step(hash,
+            selectors->maximum_level);
+        hash = dm2_v1_game_load_owner_hash_step(hash,
+            selectors->selector_count);
+        for (i = 0; i < (int)selectors->selector_count; ++i) {
+            hash = dm2_v1_game_load_owner_hash_step(hash,
+                selectors->selectors[i]);
+        }
+    }
     hash = dm2_v1_game_load_owner_hash_step(hash,
         source->sound_owner.receipt_hash);
     hash = dm2_v1_game_load_owner_hash_step(hash,

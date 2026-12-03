@@ -755,6 +755,11 @@ typedef struct {
      * File_header roots would bind records from a different transaction. */
     DM2_V1_SksaveMapOwner sksave_map_owner;
     int sksave_map_owner_valid;
+    /* Optional SKSAVE-owned magic-map selector evidence. Failure to resolve
+     * this partial visual input does not invalidate Resume; no M11 panel
+     * consumer is bound by retaining this receipt. */
+    DM2_V1_MagicMapSelectorReceipt sksave_magic_map_selectors;
+    int sksave_magic_map_selectors_valid;
     /* The candidate owns c_map's selected descriptor/tile/column view plus
      * the global first-thing record-root table, separately from party
      * coordinates.  It is initialized through the

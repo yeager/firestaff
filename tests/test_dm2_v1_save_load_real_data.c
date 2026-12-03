@@ -36,6 +36,7 @@ static DM2_V1_BootProfile live_resume_profile;
 static int live_resume_profile_initialized;
 static int live_resume_checked;
 static int live_resume_result;
+static int optional_magic_map_candidate_checked;
 
 static int verify_live_sksave_resume_once(
     const char *root, DM2_V1_SksaveGameLoadOwner *source)
@@ -66,6 +67,105 @@ static int verify_live_sksave_resume_once(
         dm2_v1_runtime_get_tick_count() != (int)underlay.state.game_tick ||
         !dm2_v1_runtime_source_movement_snapshot(&movement_before)) {
         goto done;
+    }
+    {
+        DM2_V1_RuntimeMagicMapGridReceipt grid;
+        const DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+            (const DM2_V1_GameLoadRuntimeSessionCandidate *)
+                live_resume_profile.game_load_runtime_session_candidate;
+        unsigned saved_tiles_checked = 0u;
+        unsigned saved_selectors_checked = 0u;
+        int saved_center_checked = 0;
+        int grid_result = 0;
+        const unsigned saved_map = underlay.state.party_map;
+        const unsigned saved_x = underlay.state.party_x;
+        const unsigned saved_y = underlay.state.party_y;
+        size_t center_tile_offset = 0u;
+        uint8_t center_tile_before = 0u;
+        uint8_t center_tile_probe = 0u;
+
+        memset(&grid, 0, sizeof(grid));
+        if (!candidate || !candidate->sksave_map_owner_valid ||
+            !candidate->sksave_map_owner.valid ||
+            saved_map >= candidate->sksave_map_owner.dungeon->map_count ||
+            saved_x >= candidate->sksave_map_owner.dungeon->map_widths[saved_map] ||
+            saved_y >= candidate->sksave_map_owner.dungeon->map_heights[saved_map])
+            goto done;
+        center_tile_offset =
+            (size_t)candidate->sksave_map_owner.map_tile_offsets[saved_map] +
+            (size_t)saved_x * candidate->sksave_map_owner.dungeon->map_heights[saved_map] +
+            saved_y;
+        center_tile_before = candidate->sksave_map_owner.map_tiles[center_tile_offset];
+        /* Inject a selector-bearing class-1 tile only in the candidate's
+         * private map owner so the post-commit selector consumer is exercised
+         * even when this authentic save's party pose has none in view. */
+        center_tile_probe = 0x28u;
+        candidate->sksave_map_owner.map_tiles[center_tile_offset] =
+            center_tile_probe;
+        grid_result = dm2_v1_runtime_collect_magic_map_grid(
+                (int16_t)underlay.state.party_x,
+                (int16_t)underlay.state.party_y,
+                (int16_t)underlay.state.party_map,
+                (int16_t)underlay.state.party_direction, 0, 0, &grid);
+        candidate->sksave_map_owner.map_tiles[center_tile_offset] =
+            center_tile_before;
+        if (!candidate || !candidate->sksave_map_owner_valid ||
+            !candidate->sksave_map_owner.valid || grid.cell_count == 0u) {
+            goto done;
+        }
+        (void)grid_result; /* edge cells may correctly make the receipt partial */
+        for (unsigned cell_index = 0u; cell_index < grid.cell_count;
+             ++cell_index) {
+            const DM2_V1_RuntimeMagicMapCell *cell =
+                &grid.cells[cell_index];
+            const DM2_V1_OriginalRawDungeonReceipt *saved =
+                candidate->sksave_map_owner.dungeon;
+            int width;
+            int height;
+            if (cell->map < 0 || cell->map >= saved->map_count) goto done;
+            width = saved->map_widths[cell->map];
+            height = saved->map_heights[cell->map];
+            if (cell->map != underlay.state.party_map ||
+                cell->x < 0 || cell->x >= width || cell->y < 0 ||
+                cell->y >= height) continue;
+            if (cell->x == (int)saved_x && cell->y == (int)saved_y) {
+                if (cell->tile_value != center_tile_probe) goto done;
+                saved_center_checked = 1;
+            } else if (cell->tile_value != candidate->sksave_map_owner.map_tiles[
+                    (size_t)candidate->sksave_map_owner.map_tile_offsets[
+                        cell->map] +
+                    (size_t)cell->x * (size_t)height + (size_t)cell->y]) {
+                fprintf(stderr, "saved-grid mismatch map=%d xy=%d,%d got=%u expected=%u\n",
+                        cell->map, cell->x, cell->y, cell->tile_value,
+                        candidate->sksave_map_owner.map_tiles[
+                            (size_t)candidate->sksave_map_owner.map_tile_offsets[
+                                cell->map] +
+                            (size_t)cell->x * (size_t)height + (size_t)cell->y]);
+                goto done;
+            }
+            ++saved_tiles_checked;
+            if (cell->tile_type == 1u && (cell->tile_value & 0x08u) != 0u &&
+                candidate->sksave_magic_map_selectors_valid) {
+                const unsigned level =
+                    candidate->sksave_map_owner.dungeon->map_level_numbers[
+                        cell->map];
+                if (!cell->map_graphic_selector_valid ||
+                    level >= candidate->sksave_magic_map_selectors.selector_count ||
+                    cell->map_graphic_selector !=
+                        candidate->sksave_magic_map_selectors.selectors[level])
+                    goto done;
+                ++saved_selectors_checked;
+            }
+        }
+        if (saved_tiles_checked == 0u || !saved_center_checked ||
+            (candidate->sksave_magic_map_selectors_valid &&
+             saved_selectors_checked == 0u) ||
+            (!candidate->sksave_magic_map_selectors_valid &&
+             grid.missing_selector_count == 0u)) goto done;
+        printf("  PASS: committed SKSAVE magic-map grid reads candidate-owned tile bytes (%u cells, %u saved selectors; partial edges=%u)\n",
+               saved_tiles_checked, saved_selectors_checked,
+               grid.missing_cell_count);
+        (void)grid_result; /* edge cells may correctly make the receipt partial */
     }
     if (dm2_v1_dungeon_is_outdoor(&underlay.source_dungeon,
                                   (int)underlay.state.party_map)) {
@@ -1332,6 +1432,8 @@ static void test_real_raw_save(const char *path, const char *root,
         DM2_V1_SksaveGameLoadOwner recycler_boundary_owner;
         DM2_V1_SksaveGameLoadOwner runtime_underlay_clone;
         DM2_V1_GameLoadRuntimeSessionCandidate resume_candidate;
+        DM2_V1_SksaveGameLoadOwner *optional_selector_source = NULL;
+        DM2_V1_GameLoadRuntimeSessionCandidate *optional_selector_candidate = NULL;
         DM2_V1_SksaveRuntimeCandidateAdmissionReceipt candidate_admission;
         DM2_V1_SksaveCaiiAdmissionReceipt caii_admission;
         DM2_V1_SksaveCaiiResetFillPreview caii_reset_fill_preview;
@@ -1488,6 +1590,71 @@ static void test_real_raw_save(const char *path, const char *root,
         const int resume_candidate_ok = runtime_underlay_clone_ok &&
             dm2_v1_game_load_runtime_session_candidate_init_from_sksave(
                 &resume_candidate, &runtime_underlay_clone);
+        if (runtime_underlay_clone_ok) {
+            DM2_V1_MagicMapSelectorReceipt expected_selectors;
+            int expected_selectors_valid;
+            memset(&expected_selectors, 0, sizeof(expected_selectors));
+            expected_selectors_valid =
+                dm2_v1_sksave_game_load_owner_resolve_magic_map_selectors(
+                    &runtime_underlay_clone, &expected_selectors);
+            CHECK(resume_candidate_ok &&
+                      dm2_v1_game_load_runtime_session_candidate_is_valid(
+                          &resume_candidate) &&
+                      resume_candidate.sksave_magic_map_selectors_valid ==
+                          expected_selectors_valid &&
+                      resume_candidate.sksave_magic_map_selectors.valid ==
+                          expected_selectors_valid &&
+                      (!expected_selectors_valid ||
+                       (resume_candidate.sksave_magic_map_selectors.source_text_link ==
+                            expected_selectors.source_text_link &&
+                        resume_candidate.sksave_magic_map_selectors.source_text_index ==
+                            expected_selectors.source_text_index &&
+                        resume_candidate.sksave_magic_map_selectors.selector_count ==
+                            expected_selectors.selector_count &&
+                        memcmp(resume_candidate.sksave_magic_map_selectors.selectors,
+                               expected_selectors.selectors,
+                               expected_selectors.selector_count) == 0)),
+                  "SKSAVE runtime candidate retains a resolved selector receipt when available");
+
+            if (resume_candidate_ok && !optional_magic_map_candidate_checked) {
+                int fallback_candidate_ok = 0;
+                optional_selector_source = (DM2_V1_SksaveGameLoadOwner *)
+                    malloc(sizeof(*optional_selector_source));
+                optional_selector_candidate =
+                    (DM2_V1_GameLoadRuntimeSessionCandidate *)
+                    calloc(1u, sizeof(*optional_selector_candidate));
+                if (optional_selector_source && optional_selector_candidate) {
+                    *optional_selector_source = runtime_underlay_clone;
+                    optional_selector_source->state.dungeon.text_hash ^= 1u;
+                    optional_selector_source->map_owner.dungeon =
+                        &optional_selector_source->state.dungeon;
+                    fallback_candidate_ok =
+                        dm2_v1_game_load_runtime_session_candidate_init_from_sksave(
+                            optional_selector_candidate,
+                            optional_selector_source);
+                }
+                CHECK(fallback_candidate_ok &&
+                          dm2_v1_game_load_runtime_session_candidate_is_valid(
+                              optional_selector_candidate) &&
+                          !optional_selector_candidate->
+                              sksave_magic_map_selectors_valid &&
+                          !optional_selector_candidate->
+                              sksave_magic_map_selectors.valid &&
+                          (!resume_candidate.sksave_magic_map_selectors_valid ||
+                           optional_selector_candidate->candidate_hash !=
+                               resume_candidate.candidate_hash),
+                      "unresolved optional SKSAVE selectors do not block Resume and affect candidate identity when present");
+                if (optional_selector_candidate) {
+                    dm2_v1_game_load_runtime_session_candidate_free(
+                        optional_selector_candidate);
+                    free(optional_selector_candidate);
+                }
+                free(optional_selector_source);
+                optional_selector_source = NULL;
+                optional_selector_candidate = NULL;
+                optional_magic_map_candidate_checked = 1;
+            }
+        }
         uint16_t resume_day_start_hour = 0u;
         if (runtime_underlay_clone.asset_loader) {
             (void)dm2_v1_query_gdat_entry_data_index(
