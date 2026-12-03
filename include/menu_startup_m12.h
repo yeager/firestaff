@@ -750,6 +750,13 @@ void M12_StartupMenu_CancelDeferredScan(M12_StartupMenuState* state);
 int M12_StartupMenu_GetDeferredScanProgress(
     const M12_StartupMenuState* state,
     M12_AssetScanProgress* outProgress);
+void M12_StartupMenu_DebugScanTraceBegin(const void* owner, int enabled,
+                                         int languageIndex,
+                                         uint64_t startedMs);
+void M12_StartupMenu_DebugScanTraceRecord(
+    const void* owner, const M12_AssetScanProgress* progress);
+void M12_StartupMenu_DebugScanTraceDrain(const void* owner);
+void M12_StartupMenu_DebugScanTraceDestroy(const void* owner);
 /* UI thread only, after a deferred scan worker has completed and joined,
  * or after synchronous RescanAllGames returns. Never call from the worker.
  * Pending, incomplete and cancelled scans do not publish modal messages. */

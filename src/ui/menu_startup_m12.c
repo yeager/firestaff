@@ -4975,7 +4975,7 @@ static int m12_deferred_startup_scan_progress(
     completedMask = job->scanAllGames
         ? m12_deferred_completed_game_mask(progress) : 0U;
     if (job->mutex) SDL_LockMutex(job->mutex);
-    job->progress = *progress;
+    job->progress = *progress; M12_StartupMenu_DebugScanTraceRecord(job, progress);
     if (completedMask > job->publishedGameMask &&
         !progress->cancelled && !progress->cancelRequested &&
         SDL_GetAtomicInt(&job->cancelRequested) == 0) {
@@ -5010,7 +5010,7 @@ static int SDLCALL m12_deferred_startup_scan_thread(void* userData) {
         m12_deferred_startup_scan_progress,
         job);
     if (job->mutex) SDL_LockMutex(job->mutex);
-    job->progress = job->scanState.assetStatus.scanProgress;
+    job->progress = job->scanState.assetStatus.scanProgress; M12_StartupMenu_DebugScanTraceRecord(job, &job->progress);
     if (job->mutex) SDL_UnlockMutex(job->mutex);
     job->result = 1;
     SDL_SetAtomicInt(&job->done, 1);
@@ -5021,7 +5021,7 @@ static void m12_free_deferred_startup_scan_job(
     M12_DeferredStartupScanJob* job) {
     if (!job) return;
     if (job->mutex) SDL_DestroyMutex(job->mutex);
-    free(job);
+    M12_StartupMenu_DebugScanTraceDestroy(job); free(job);
 }
 
 static void m12_cancel_deferred_startup_scan_and_join(
@@ -5063,7 +5063,7 @@ int M12_StartupMenu_BeginDeferredScan(M12_StartupMenuState* state) {
     snprintf(job->config.dataDir, sizeof(job->config.dataDir), "%s",
              state->deferredDataDir);
     job->config.languageExplicit = state->languageExplicit;
-    job->config.languageIndex = state->settings.languageIndex;
+    job->config.languageIndex = state->settings.languageIndex; M12_StartupMenu_DebugScanTraceBegin(job, state->debugStartup, state->settings.languageIndex, job->startedMs);
     for (gameIndex = 0; gameIndex < M12_CONFIG_GAME_COUNT; ++gameIndex) {
         job->config.gameLanguageIndex[gameIndex] =
             state->gameOptions[gameIndex].languageIndex;
@@ -14688,7 +14688,7 @@ static int m12_update_deferred_startup_scan(M12_StartupMenuState* state) {
     int partialSnapshotPublished = 0;
     M12_Config config;
     if (!state || !state->deferredScanJob) return 0;
-    job = (M12_DeferredStartupScanJob*)state->deferredScanJob;
+    job = (M12_DeferredStartupScanJob*)state->deferredScanJob; M12_StartupMenu_DebugScanTraceDrain(job);
     if (job->mutex) SDL_LockMutex(job->mutex);
     state->deferredScanProgress = job->progress;
     if (job->publishedGameMask > state->deferredScanCompletedGameMask) {
@@ -14721,7 +14721,7 @@ static int m12_update_deferred_startup_scan(M12_StartupMenuState* state) {
     }
     if (!SDL_GetAtomicInt(&job->done)) return 1;
     if (job->thread) SDL_WaitThread(job->thread, &threadStatus);
-    (void)threadStatus;
+    (void)threadStatus; M12_StartupMenu_DebugScanTraceDrain(job);
     state->deferredScanJob = NULL;
     state->deferredScanActive = 0;
     state->deferredScanProgress = job->scanState.assetStatus.scanProgress;

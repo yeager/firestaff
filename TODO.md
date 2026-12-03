@@ -1,3 +1,30 @@
+2026-12-03 deferred scan debug-event loss: the authentic
+`firestaff_cli_startup_diagnostics_real_media` test initially failed because
+the background scanner overwrote fast Nexus/Theron progress updates before the
+UI-thread debug logger sampled them. Deferred startup scans now retain distinct
+progress events for `--debug` and drain them on the UI thread with localized
+game/task names. The same real-media CLI test passed afterward in 161.24
+seconds, including its Swedish no-game scan assertions and the subsequent
+DM1/CSB/DM2 authentic startup probes. This verifies debug-event retention and
+the named CLI checks; it does not prove native UI behavior or complete
+platform/gameplay parity.
+
+2026-12-03 cold/warm authentic-media scan sample on Apple M4: ran the local
+`--scan-data --debug` build against symlinked original DM1, CSB and DM2 data,
+using a fresh isolated HOME/cache. The cold scan took 17.29 seconds and the
+subsequent warm scan took 4.97 seconds; all three priority games reported
+READY. This build did not enable external archive tools, and it explicitly
+skipped original 7z/RAR/SIT candidates, so these results do not prove every
+installed edition is discovered. A candidate cache for ISO member MD5s passed
+its focused ISO regression test, but produced no measurable total warm-scan
+improvement over the earlier roughly five-second sample, so it was discarded.
+The broader `asset_find_by_hash` test has a stale assertion for the pre-v2
+cache filename. With that test-only path corrected experimentally, it advances
+to a separate nested 7z/ADF duplicate-match failure. Both need investigation
+before changing scanner-cache behavior. Build-folder inspection
+found no stale Firestaff build safe to delete: the sole external build was
+used during this session.
+
 # Firestaff TODO — active cross-game work
 
 2026-12-03 authentic priority-game picker regression: the local M4 build at
