@@ -1,12 +1,13 @@
 # Firestaff project status
 
 **Theron delayed-door target provenance guard (2026-12-03):** native queued
-door events now mutate a target only when its live source identity and full raw
-record match an authenticated category-door ledger record. The focused real-
-media regression rejects sixteen altered target identity fields, then
-completes the restored four-tick transition; it passed three TRV2 loops with
-authentic US and JP Track 02 data. This verifies integrity gating, not retail
-actuator semantics or full gameplay parity. See the [source-lock note](source-lock/theron-delayed-door-target-provenance-20261203.md).
+door events now mutate a target only when both the live target and live source
+actuator match their authenticated ledger records, including raw bytes. The
+focused real-media regression rejects sixteen target identity mutations and a
+post-queue actuator-byte mutation, then completes the restored four-tick
+transition; it passed three TRV2 loops with authentic US and JP Track 02 data.
+This verifies integrity gating, not retail actuator semantics or full gameplay
+parity. See the [source-lock note](source-lock/theron-delayed-door-target-provenance-20261203.md).
 
 **Theron documentation status (2026-12-03):** the authentic-media inventory,
 capture runbook, and public status now distinguish native source-backed slices

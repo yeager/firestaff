@@ -16,6 +16,13 @@ remains closed; after restoring the authentic record, the original four-tick
 door transition proceeds. The focused real-media CTest passed three repeated
 loops on TRV2 with both authenticated US and JP Track 02 files supplied.
 
+The dispatcher also requires the live source actuator itself to continue
+matching its authenticated ledger record before an event is eligible for
+dispatch. The regression mutates one byte in the live actuator's raw source
+record after queueing; the due event remains pending and the door stays closed.
+Restoring that byte allows the existing four-tick transition to proceed. This
+actuator-provenance case passed in the same three TRV2 real-media loops.
+
 This is a native data-integrity guard and a scoped regression result. It does
 not establish that retail delayed-door timing, actuator interpretation, or
 all door behavior matches Theron's Quest, and it does not establish full

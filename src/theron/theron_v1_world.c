@@ -3085,6 +3085,10 @@ int theron_v1_world_bind_track02_source_object(
     return 0;
 }
 
+static int theron_v1_world_live_object_matches_source_record(
+    const Theron_V1_Object *object,
+    const Theron_V1_SourceObjectRecord *source);
+
 static Theron_V1_Object *theron_v1_world_live_source_actuator(
     Theron_V1_World *world, const Theron_V1_SourceObjectRecord *source)
 {
@@ -3096,7 +3100,9 @@ static Theron_V1_Object *theron_v1_world_live_source_actuator(
             object->level == source->level && object->x == source->x &&
             object->y == source->y &&
             object->source_ref == source->source_ref &&
-            object->source_index == source->source_index)
+            object->source_index == source->source_index &&
+            theron_v1_world_live_object_matches_source_record(
+                object, source))
             return object;
     }
     return NULL;
@@ -3691,7 +3697,8 @@ static void theron_v1_world_dispatch_source_actuator_events(
                   event.effect == TQ_ACT_EFFECT_CLEAR));
             if (!effect_matches || event.local_effect != actuator.local_effect ||
                 event.sound != actuator.sound || event.delay != actuator.delay ||
-                event.local_multiple != actuator.local_multiple)
+                event.local_multiple != actuator.local_multiple ||
+                !theron_v1_world_live_source_actuator(world, source))
                 continue;
             if (actuator.local_effect) {
                 if (event.target_x != source->x ||

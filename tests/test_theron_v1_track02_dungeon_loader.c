@@ -4774,6 +4774,7 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
     {
         const Theron_V1_SourceObjectRecord *trigger_source = NULL;
         const Theron_V1_SourceObjectRecord *door_source = NULL;
+        Theron_V1_Object *source_actuator = NULL;
         Theron_V1_Object *door = NULL;
         Theron_Actuator trigger;
         int trigger_direction = -1;
@@ -4792,6 +4793,7 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         uint8_t valid_source_dungeon = 0u;
         uint8_t valid_source_x = 0u;
         uint8_t valid_source_y = 0u;
+        uint8_t valid_actuator_raw_first = 0u;
         int valid_dungeon_id = 0;
         int valid_level = 0;
         int valid_x = 0;
@@ -4892,6 +4894,25 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
             }
         }
         assert(door_source != NULL);
+        for (int i = 0; i < world.object_count; ++i) {
+            Theron_V1_Object *candidate = &world.objects[i];
+            if (candidate->type == THERON_OBJTYPE_SOURCE_ACTUATOR &&
+                candidate->dungeon_id == trigger_source->dungeon_id &&
+                candidate->level == trigger_source->level &&
+                candidate->x == trigger_source->x &&
+                candidate->y == trigger_source->y &&
+                candidate->source_ref == trigger_source->source_ref &&
+                candidate->source_index == trigger_source->source_index) {
+                source_actuator = candidate;
+                break;
+            }
+        }
+        assert(source_actuator != NULL &&
+               source_actuator->source_origin_valid == 1u &&
+               source_actuator->source_raw_size == trigger_source->raw_size &&
+               memcmp(source_actuator->source_raw, trigger_source->raw,
+                      trigger_source->raw_size) == 0);
+        valid_actuator_raw_first = source_actuator->source_raw[0];
         {
             static const uint8_t expected_trigger_raw[8] = {
                 0xfe, 0xff, 0x03, 0x00, 0xd0, 0x00, 0x80, 0x18
@@ -5016,6 +5037,24 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
             door->y = valid_y;
         }
         assert(door->state == THERON_DOOR_STATE_CLOSED);
+        source_actuator->source_raw[0] ^= 1u;
+        theron_v1_world_tick(&world);
+        assert(door->state == THERON_DOOR_STATE_CLOSED);
+        {
+            int event_pending = 0;
+            for (unsigned int i = 0;
+                 i < world.source_actuator_event_count; ++i) {
+                if (world.source_actuator_events[i].source_ref ==
+                        trigger_source->source_ref &&
+                    world.source_actuator_events[i].source_index ==
+                        trigger_source->source_index) {
+                    event_pending = 1;
+                    break;
+                }
+            }
+            assert(event_pending);
+        }
+        source_actuator->source_raw[0] = valid_actuator_raw_first;
         for (int frame = 1; frame <= 4; ++frame) {
             theron_v1_world_tick(&world);
             assert(door->state == frame);
@@ -5032,7 +5071,8 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
                    world.source_actuator_events[i].source_index !=
                        trigger_source->source_index);
         printf("  authentic delayed door TOGGLE rejects sixteen altered target "
-               "provenance fields, then animates for four ticks OK\n");
+               "fields and mutated actuator provenance, then animates for "
+               "four ticks OK\n");
     }
 
     {

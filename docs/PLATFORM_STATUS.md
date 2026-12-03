@@ -1,12 +1,13 @@
 # Game and platform status
 
 **Theron delayed-door target integrity (2026-12-03):** queued remote events
-now require an exact live-object match to the authenticated door source record,
-including its complete raw bytes. Sixteen altered identity fields are rejected
-by the authentic US regression; the restored target completes the existing
-four-tick transition. Three TRV2 real-media loops passed with both regional
-Track 02 inputs. Retail actuator semantics and full gameplay parity remain
-open. See the [source-lock note](source-lock/theron-delayed-door-target-provenance-20261203.md).
+now require exact live-object matches for both the authenticated door target
+and source actuator, including their complete raw bytes. The authentic US
+regression rejects sixteen target identity fields and a post-queue actuator
+byte mutation; restored source data completes the four-tick transition. Three
+TRV2 real-media loops passed with both regional Track 02 inputs. Retail
+actuator semantics and full gameplay parity remain open. See the
+[source-lock note](source-lock/theron-delayed-door-target-provenance-20261203.md).
 
 **Last status review: 2026-12-03.** This is the
 operational status matrix. It separates media recognition, verified runtime

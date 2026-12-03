@@ -1,5 +1,17 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — bind queued door dispatch to the live actuator record
+
+- Delayed source-actuator events now require the live actuator to match its
+  authenticated source-ledger record, including provenance fields and raw
+  bytes, at dispatch time.
+- Extended the authentic US door regression to mutate an actuator raw byte
+  after queueing. The due event stayed pending and the target door stayed
+  closed; restoring the authentic byte allowed the four-tick transition.
+- The focused CTest passed three TRV2 loops with authentic US and JP Track 02
+  inputs. This verifies the source-integrity guard, not retail actuator
+  semantics or complete gameplay parity. See the [source-lock note](docs/source-lock/theron-delayed-door-target-provenance-20261203.md).
+
 ## 2026-12-03 — bind delayed-door mutation to the authenticated target record
 
 - Delayed source-actuator door events now require the live target's complete

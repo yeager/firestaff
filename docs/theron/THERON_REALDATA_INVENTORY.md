@@ -43,12 +43,13 @@ the same component and complete-image hash checks used for the US split pair.
 
 ## 2026-12-03 evidence update
 
-The focused native delayed-door regression now mutates sixteen live target
-identity fields independently. Each altered target remains closed with the
-event pending; restoring the authentic source identity permits the existing
-four-tick transition. Three TRV2 loops passed with authenticated US and JP
-Track 02 inputs. This guards the source-ledger boundary and does not establish
-retail actuator behavior. See the [target provenance source lock](../source-lock/theron-delayed-door-target-provenance-20261203.md).
+The focused native delayed-door regression independently mutates sixteen live
+target identity fields and mutates a live actuator raw byte after queueing.
+Each invalid case leaves the target closed with the event pending; restoring
+authentic source data permits the existing four-tick transition. Three TRV2
+loops passed with authenticated US and JP Track 02 inputs. This guards the
+source-ledger boundary and does not establish retail actuator behavior. See
+the [target provenance source lock](../source-lock/theron-delayed-door-target-provenance-20261203.md).
 
 Recent JP reference work includes a cold-run TAI execution/write join and
 state-only skill-memory reads. The TAI run does not bind its executed copy to
@@ -63,12 +64,13 @@ and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-po
 
 ## Real bindings currently admitted
 
-The native delayed-door dispatcher now verifies that its live door target
-matches the complete authenticated category-door source record before applying
-a queued remote event. A real-media regression rejects sixteen independently
-altered identity fields and passed three loops on TRV2 with both US and JP
-Track 02 inputs. This protects the runtime-to-ledger identity boundary; it does
-not verify retail actuator semantics or full gameplay parity. See the
+The native delayed-door dispatcher now verifies both the live door target and
+the live source actuator against their complete authenticated ledger records
+before applying a queued remote event. The real-media regression rejects
+sixteen independently altered target fields and a live actuator-byte mutation;
+it passed three loops on TRV2 with both US and JP Track 02 inputs. This protects
+the runtime-to-ledger identity boundary; it does not verify retail actuator
+semantics or full gameplay parity. See the
 [delayed-door provenance note](../source-lock/theron-delayed-door-target-provenance-20261203.md).
 
 Recent reference traces do not add new production data bindings. JP cold run

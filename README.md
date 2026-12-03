@@ -40,11 +40,12 @@ candidates. This does not establish a complete handoff, gameplay effect, or
 native parity. The zero-preview state remains rejected by the normal Firestaff
 inspector. See the [poll receipt](docs/source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
-The native delayed-door dispatcher also verifies its live target against the
-authenticated source record before applying a queued event. Its real-media
-regression rejects sixteen altered identity fields and passed three TRV2 loops;
-this integrity guard does not establish retail door semantics or full gameplay
-parity. See the [source-lock note](docs/source-lock/theron-delayed-door-target-provenance-20261203.md).
+The native delayed-door dispatcher verifies both the live target and live
+source actuator against their authenticated records before applying a queued
+event. Its real-media regression rejects sixteen target-identity mutations and
+a post-queue actuator-byte mutation; it passed three TRV2 loops. This integrity
+guard does not establish retail door semantics or full gameplay parity. See the
+[source-lock note](docs/source-lock/theron-delayed-door-target-provenance-20261203.md).
 An exact-frame PCE Fast snapshot from a separate authentic-media cold replay
 now aligns frame 3800 with its scripted-input frame and captures VDC, VCE,
 SAT and rendered-surface data. The display rectangle contains a corridor-like
