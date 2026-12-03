@@ -3,10 +3,14 @@ passed explicit Macintosh startup, PC and FM Towns AUTO selection, and mixed
 roots selecting PC, FM Towns, and Amiga editions. The no-game M12 route also
 selected the original Amiga package, reached its native New Game screen, and
 entered the first dungeon/HUD runtime; the test checks the authentic squad
-panel source plan and preserves the archive. DM1/CSB/DM2 unsupported
-platform-pair checks passed for direct CLI and menu routes. These are
-SDL-headless admission/runtime checks, not native display, physical input, or
-visual-parity evidence.
+panel source plan and preserves the archive. The longer
+`m12_main_menu_dm2_fmtowns_default_with_mac_real_media` test passed with both
+original FM Towns and Macintosh media installed: AUTO chose FM Towns, the M12
+route reached New Game and the dungeon runtime, and Back/reselect repeated the
+same correct edition handoff. DM1/CSB/DM2 unsupported platform-pair checks
+passed for direct CLI and menu routes. These are SDL-headless
+admission/runtime checks, not native display, physical input, or visual-parity
+evidence.
 
 2026-12-03 authentic alternate-platform startup recheck: the original Amiga
 ZIP passed both direct CLI and M12 menu launches through the native title and
