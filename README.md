@@ -87,6 +87,11 @@ was rejected; its `$EA9C` destination writes were not joined to CD reads.
 The corrected code window is at LBA 3740 user offset 9, already joined to
 BaseRAM writes in run 18. Run 26 adds no source, handoff, or gameplay evidence;
 see its [rejection report](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md).
+An authenticated-data re-analysis of run 18 also source-matched recurring
+reader code windows around candidate BaseRAM `$2040/$2041` accesses. This does
+not identify party pose or active-map semantics. See the [candidate-reader
+report](docs/source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md)
+and [analyzer](scripts/analyze_theron_jp_candidate_pose_field_reads.py).
 An authentic JP save-state probe also paired a frame-350 skill-screen snapshot
 with a frame-340 instruction window. It shows the four Apprentice labels and
 two `$D588` helper visits followed by a `$D534` store of `$06` to `$C8`, but

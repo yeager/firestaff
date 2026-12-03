@@ -39,6 +39,14 @@ See the [run 25 report](../source-lock/theron-disassembly/theron-jp-ram-code-tai
 [observer](../../scripts/instrument_mednafen_theron_pce_fast_tai_source_window.py),
 and [verifier](../../scripts/verify_theron_pce_fast_tai_source_window.py).
 
+The run 18 consumer trace also contains 32 reads of candidate BaseRAM
+`$2040/$2041`. Three loops of the new analyzer source-matched 18 of 20 distinct
+reader contexts to recurring authentic Track 02 code windows. Some matched
+windows load the values into X/Y or add them with `$3F`; the evidence does not
+assign pose, selector, or tile semantics. See the [candidate-reader
+report](../source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md)
+and [analyzer](../../scripts/analyze_theron_jp_candidate_pose_field_reads.py).
+
 Run 26's follow-up source-capture attempt was rejected: it filtered LBA 3964
 after confusing raw-payload and ISO-projection offsets. The unique TAI window
 is at raw user-data offset `0x71009`, ISO projection offset `0x1009`, raw BIN

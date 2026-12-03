@@ -1,0 +1,50 @@
+# JP candidate BaseRAM `$2040/$2041` reader windows — run 18
+
+## Scope and input identity
+
+This analysis re-reads the bounded run 18 main-RAM consumer trace against the
+authenticated Japanese Rev. 1 raw Track 02 BIN. The BIN MD5 is
+`b7afb338ad31be1025b53f9aff12d73a` and SHA-256 is
+`d076b2dd64476256803e84985f10c1b4460364dd064ba351c2b7bc89d70d09fb`. The
+trace sidecar SHA-256 is
+`849255f23a428b109ed1d663805ccd9774641e496ac1244c0c9422bff4384b08`; its
+capture association is documented in the [run 18 report](theron-jp-ram-code-source-window-run18-20261203.md).
+
+The new analyzer passed three consecutive loops over the raw BIN and trace.
+Each loop found 32 reads of physical BaseRAM `$1F0040/$1F0041`, grouped into 20
+distinct address/value/reader/code-window contexts. Eighteen contexts' exact
+eight-byte reader windows occur in the authenticated MODE1/2048 projection;
+two reads at PC `$CB11` / physical PC `$002B11` have no byte-window match.
+Matched code windows recur at multiple static Track 02 offsets, so none
+identifies which source copy was loaded.
+
+The reader windows show the candidate bytes being loaded into X/Y before
+calls at `$C5AE` and `$C5DC`, and combined with `$3F` in code at `$A007/$A097`.
+For example, the `$A097` prefix decodes as:
+
+```asm
+LDA $40
+CLC
+ADC $41
+CLC
+ADC $3F
+```
+
+This is disassembly of source-matching instruction bytes and observed reads;
+it does not establish that `$2040/$2041` are party coordinates, that `$3F` is
+a map selector or width, or that these routines read the active map for a
+pose-bound tile. The same sidecar contains an independent truncation marker
+for offset `$0241`; the report does not treat the candidate-address reads as
+complete movement or gameplay coverage. No runtime behavior changed.
+
+Run the analyzer with the authentic local BIN and retained run 18 sidecar:
+
+```sh
+python3 scripts/analyze_theron_jp_candidate_pose_field_reads.py \
+  .firestaff/data/theron/TQJP02.bin \
+  .codex-scratch/theron-run18-source-window-20261203/theron.trace.main-ram-consumer
+```
+
+See the [start-pose audit](theron-runtime-start-pose-source-audit-20261203.md)
+and [map-reader context report](theron-jp-map-reader-caller-scratch-observer-20261202.md)
+for the remaining active-map, pose, and tile-consumer gates.

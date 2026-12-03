@@ -1,5 +1,14 @@
 # Firestaff project status
 
+**Theron JP candidate `$2040/$2041` reader windows (run 18 re-analysis, 2026-12-03):**
+three analyzer loops over authentic JP Rev. 1 Track 02 and the retained run 18
+consumer trace found 32 reads in 20 distinct contexts; 18 reader code windows
+match multiple static Track 02 copies. Some windows load the bytes into X/Y
+or add them with `$3F`, but no party-pose, active-map, or tile semantics are
+proved. The sidecar also has an unrelated truncation marker for `$0241`.
+See the [candidate-reader report](source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md)
+and [analyzer](../scripts/analyze_theron_jp_candidate_pose_field_reads.py).
+
 **Theron JP rejected source-capture attempt (run 26, 2026-12-03):** the cold
 capture filtered LBA 3964 because a raw-payload offset was mistaken for an ISO
 projection offset. It observed `$EA9C` writes of the eight-byte TAI sequence

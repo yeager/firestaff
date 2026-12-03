@@ -1,5 +1,21 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — source-match candidate BaseRAM `$2040/$2041` reader windows
+
+The run 18 main-RAM consumer sidecar contains 32 reads of physical `$1F0040`
+and `$1F0041`. A new authentic-data analyzer passed three loops and matched
+18 of 20 distinct reader contexts' exact code windows to JP Rev. 1 Track 02;
+the matched windows recur at multiple static copies. Some readers load the
+bytes into X/Y, while other code combines them with `$3F`. This remains a
+source-byte correlation only: it does not prove party-position, map-selector,
+or tile semantics, nor select the loaded source copy. The sidecar's unrelated
+`$0241` truncation remains recorded. Next, statically identify the candidate
+reader/caller routines and prove their source mapping before instrumenting
+candidate fields in a fresh retail route. See the [run 18 candidate-reader
+report](docs/source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md),
+[analyzer](scripts/analyze_theron_jp_candidate_pose_field_reads.py), and
+[start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## 2026-12-03 — reject the misfiltered cold code-source attempt (run 26)
 
 Run 26 targeted LBA 3964 due to a raw-payload/ISO projection offset error; the
