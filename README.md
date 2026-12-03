@@ -21,7 +21,7 @@ work, especially for Chaos Strikes Back, Nexus and Theron's Quest.
 
 ## Current status
 
-The cross-game status pages were last broadly reviewed on 2026-11-01; the
+The cross-game status pages were last broadly reviewed on 2026-12-03; the
 Theron status was refreshed on 2026-12-03. The
 latest full five-card authentic-media selection check verified keyboard and
 mouse selection plus default-root handoff for DM1, CSB, DM2, Nexus and Theron.

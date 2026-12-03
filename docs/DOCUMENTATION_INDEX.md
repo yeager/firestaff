@@ -347,7 +347,7 @@ documents above and in the per-game TODO/DONE logs.
 | CSB (`docs/csb/`) | [graphics gaps](csb/csb_gap_graphics.md), [mechanics gaps](csb/csb_gap_mechanics.md) |
 | DM2 (`docs/dm2/`) | [overview](dm2/dm2_overview.md), [platform variants](dm2/dm2_variants_platform.md) |
 | Nexus (`docs/nexus/`) | [startup](nexus/nexus_startup.md), [file classification](nexus/NEXUS_FILE_CLASSIFICATION.md), [frame 119 menu source joins](nexus_vdp1_menu_frame119_source_join.md), [frame 13162 DGN command replay](nexus_vdp1_frame13162_dgn_window.md), [Ymir gameplay VDP priority composition](nexus_ymir_vdp_priority_composition.md), [cold-boot frame 13162 composition](nexus_vdp1_coldboot_frame13162_composition.md) |
-| Theron's Quest (`docs/theron/`) | [capture readiness](theron/THERON_CAPTURE_READINESS.md), [real-data inventory](theron/THERON_REALDATA_INVENTORY.md) |
+| Theron's Quest (`docs/theron/`) | [capture readiness](theron/THERON_CAPTURE_READINESS.md), [exact-frame snapshots](theron/THERON_EXACT_FRAME_SNAPSHOT.md), [capture runbook](theron/THERON_MAC_SDL_MEDNAFEN_LOCAL.md), [real-data inventory](theron/THERON_REALDATA_INVENTORY.md), [input guide](theron/theron_input.md) |
 | Shared engine and UI (`docs/shared/`) | [launcher options](shared/menu_options.md), [DM1 original entrance reference](shared/menu_startup.md), [champions](shared/champ_classes.md), [AI](shared/ai_creature.md) |
 
 ## Active per-game work logs

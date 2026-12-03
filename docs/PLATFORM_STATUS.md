@@ -13,6 +13,19 @@ operational status matrix. It separates media recognition, verified runtime
 slices and end-to-end playability. A row marked as supported does not mean
 that every menu, save format or visual parity gate is complete.
 
+**Theron capture and runtime boundary (2026-12-03):** native US delayed-door
+dispatch now rejects a target unless its complete live identity and raw bytes
+match the authenticated source record; the real-media mutation regression
+passed three TRV2 loops. JP cold-reference runs and authentic state probes add
+instruction, memory-read, input-poll, and exact-frame observations, but the
+cold wrapper still rejects handoff and those state observations do not bind
+XP/rank, start pose, or active map to a unique loaded source copy. These are
+source-analysis results, not additional native gameplay coverage. See the
+[door provenance lock](source-lock/theron-delayed-door-target-provenance-20261203.md),
+[JP TAI run 25](source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md),
+[skill-memory probe 18](source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md),
+and [start-pose audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 **Theron JP source-analysis update (2026-12-03):** cold run 25 joined both
 `$3809/$3810` TAI instructions to 4,570 independent destination writes; the
 focused verifier passed three loops. Same-run BIN/LBA provenance and transfer

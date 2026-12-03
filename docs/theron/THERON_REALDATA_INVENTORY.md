@@ -41,6 +41,26 @@ projection from the authentic raw BIN. The tail alone remains incomplete and
 is rejected as launch media. Native intake now materializes this JP pair with
 the same component and complete-image hash checks used for the US split pair.
 
+## 2026-12-03 evidence update
+
+The focused native delayed-door regression now mutates sixteen live target
+identity fields independently. Each altered target remains closed with the
+event pending; restoring the authentic source identity permits the existing
+four-tick transition. Three TRV2 loops passed with authenticated US and JP
+Track 02 inputs. This guards the source-ledger boundary and does not establish
+retail actuator behavior. See the [target provenance source lock](../source-lock/theron-delayed-door-target-provenance-20261203.md).
+
+Recent JP reference work includes a cold-run TAI execution/write join and
+state-only skill-memory reads. The TAI run does not bind its executed copy to
+a same-run authenticated BIN/LBA source and leaves transfer-buffer meaning
+unknown; the wrapper rejected game handoff. Skill reads are not linked to XP
+or a rank consumer. The start pose and active-map consumer also remain
+unbound, so the native first-floor candidate remains fallback-only. These
+observations do not add production data bindings or parity. See the [TAI
+report](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md),
+[skill-memory report](../source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md),
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## Real bindings currently admitted
 
 The native delayed-door dispatcher now verifies that its live door target

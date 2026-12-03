@@ -8,6 +8,15 @@ sidecars outside the repository.
 
 ## Current status
 
+The 2026-12-03 evidence update includes a three-loop native real-media
+regression for delayed-door target identity, plus JP PCE Fast cold traces and
+state-only skill-memory observations. The latter remain reference evidence:
+the cold wrapper has not accepted a game handoff, the observed TAI transfer
+buffer has no established semantic meaning, and the skill reads are not joined
+to XP or a rank consumer. The native start pose is also still a fallback and
+is not admitted as retail provenance. Use the linked reports below only for
+their stated scope.
+
 Use the [capture-readiness record](THERON_CAPTURE_READINESS.md) for the
 current native/runtime boundary and source-locked capture evidence. The
 [real-data inventory](THERON_REALDATA_INVENTORY.md) lists the verified Track

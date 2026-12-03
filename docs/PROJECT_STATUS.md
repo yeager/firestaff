@@ -8,6 +8,15 @@ completes the restored four-tick transition; it passed three TRV2 loops with
 authentic US and JP Track 02 data. This verifies integrity gating, not retail
 actuator semantics or full gameplay parity. See the [source-lock note](source-lock/theron-delayed-door-target-provenance-20261203.md).
 
+**Theron documentation status (2026-12-03):** the authentic-media inventory,
+capture runbook, and public status now distinguish native source-backed slices
+from emulator-only observations. JP cold captures remain below accepted game
+handoff; state-only skill traces do not establish XP/rank semantics, and the
+native start-pose fallback remains gated. The new capture reports are linked
+from the [Theron real-data inventory](theron/THERON_REALDATA_INVENTORY.md),
+[capture runbook](theron/THERON_MAC_SDL_MEDNAFEN_LOCAL.md), and
+[open work](../TODO-theron.md).
+
 **Theron JP candidate `$2040/$2041` reader windows (runs 17 and 18, 2026-12-03):**
 three analyzer loops over authentic JP Rev. 1 Track 02 and each of two distinct
 cold consumer traces found 32 reads in 20 distinct contexts; 18 reader code
