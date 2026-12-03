@@ -19503,6 +19503,7 @@ endif()
         tests/test_dm2_v1_dungeon_loader_mega_cd.c
         src/dm2/dm2_v1_dungeon_loader.c
         src/dm2/dm2_v1_asset_loader.c
+        src/shared/firestaff_fmtowns_disc.c
     )
     target_include_directories(test_dm2_v1_dungeon_loader_mega_cd PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include

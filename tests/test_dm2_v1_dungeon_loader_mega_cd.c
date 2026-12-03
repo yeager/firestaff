@@ -8,6 +8,7 @@
  */
 
 #include "dm2_v1_dungeon_loader.h"
+#include "firestaff_fmtowns_disc.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -38,8 +39,10 @@ static uint8_t *read_file(const char *path, size_t *out_size) {
 int main(void) {
     const char *home;
     char path[512];
-    uint8_t *data;
+    uint8_t *data = NULL;
     size_t data_size;
+    uint8_t *track_image = NULL;
+    size_t track_image_size = 0;
     DM2_V1_DungeonData dungeon;
     int result;
 
@@ -51,12 +54,37 @@ int main(void) {
         return 77;
     }
 
+    /* Prefer the user's original mixed-mode disc layout. This keeps the
+     * real-media test aligned with Firestaff's documented .firestaff/data
+     * tree and verifies extraction from the retail data track itself. */
     snprintf(path, sizeof(path),
-             "%s/.firestaff/data/dm2-extras/mega-cd-jp-extracted/DUNGEON.DAT",
-             home);
-    data = read_file(path, &data_size);
+             "%s/.firestaff/data/dm2/megacd/disc/"
+             "Dungeon Master II - Skullkeep (Japan) (Track 1).bin", home);
+    track_image = read_file(path, &track_image_size);
+    if (track_image) {
+        FmtownsDiscProbeResult disc;
+        const FmtownsIsoEntry *entry;
+        if (fmtowns_disc_probe(track_image, track_image_size,
+                               FMTOWNS_SECTOR_2352, &disc) == 0 &&
+            (entry = fmtowns_disc_find(&disc, "DUNGEON.DAT")) != NULL) {
+            (void)fmtowns_disc_extract_alloc(track_image, track_image_size,
+                                             FMTOWNS_SECTOR_2352, entry,
+                                             &data, &data_size);
+        }
+        free(track_image);
+        track_image = NULL;
+    }
+
+    /* Older manual test setups may already contain the extracted ISO files. */
     if (!data) {
-        printf("  SKIP: cannot read Mega CD DUNGEON.DAT at %s\n", path);
+        snprintf(path, sizeof(path),
+                 "%s/.firestaff/data/dm2-extras/mega-cd-jp-extracted/"
+                 "DUNGEON.DAT", home);
+        data = read_file(path, &data_size);
+    }
+    if (!data) {
+        printf("  SKIP: cannot read Mega CD DUNGEON.DAT from the original "
+               "disc or extracted-media fallback\n");
         return 77;
     }
 

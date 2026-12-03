@@ -412,9 +412,12 @@ gain uses the attacker's AI-spec word `w22` at offset `0x16`, taking its
 high byte's low nibble, multiplying by final damage, shifting right four,
 then adding three; it calls
 `DM2_ADJUST_SKILLS` for the wielding hero and selected skill. Firestaff now
-reads the source `w22` factor in its receipt, but it still only records a
-poison-applied flag instead of the source resistance adjustment, and the
-runtime does not apply the receipt through `dm2_v1_adjust_skills`.
+reads the source `w22` factor in its receipt. On 2026-12-03, the live WIELD
+route was corrected to read optional weapon DBSpec word 13 and apply the
+source poison-resistance adjustment from AI-spec word 0x18, with conditional
+RAND/RANDDIR draws in the source combat bridge. `--debug` now reports the
+poison adjustment and calculated skill-XP amount. The runtime still does not
+apply the receipt through `dm2_v1_adjust_skills`.
 Skproject's `ddat.v1d26a4` starts at `0xffffff38`, is restored from save field
 `l_16`, and is advanced by creature AI paths; its combat-window halving and
 doubling affect skill IDs 4-11. Firestaff has no authoritative live owner for
@@ -422,7 +425,7 @@ that field, XP scale, skill mutation, or level-up RNG/UI effects. Therefore
 combat skill XP and level-up effects remain an open parity gap; do not treat
 the existing helper or receipt as production coverage. Source anchors:
 `SKULLWIN/c_hero.cpp:232-430,1166-1360`,
-`SKULLWIN/dm2data.cpp:1105`, `SKULLWIN/c_creature.cpp:1088,1880`, and
+`SKULLWIN/c_creature.cpp:34-56,1088,1880`, `SKULLWIN/dm2data.cpp:1105`, and
 `SKULLWIN/c_savegame.cpp:1494`.
 
 2026-11-01 skproject `DM2_ENGAGE_COMMAND` hand-action epilogue:
