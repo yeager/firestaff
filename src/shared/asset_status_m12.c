@@ -7152,8 +7152,8 @@ static int m12_admit_explicit_dm1_atari_image(M12_AssetStatus* status,
     return 0;
 }
 
-static int m12_csb_amiga31_startup_media_ready(const char* graphicsPath,
-                                                const char* versionId);
+static int m12_csb_amiga31_startup_package_identity_ready(
+    const char* graphicsPath, const char* versionId);
 
 static void m12_admit_csb_amiga31_english_program_package(
     M12_AssetStatus* status, int gameIndex,
@@ -7198,7 +7198,7 @@ static void m12_admit_csb_amiga31_english_program_package(
             strcmp(version->matchedMd5, hashes[edition]) == 0 &&
             csb_v1_amiga_english_package_ready(version->matchedPath,
                                                ids[edition]) &&
-            (edition != 0u || m12_csb_amiga31_startup_media_ready(
+            (edition != 0u || m12_csb_amiga31_startup_package_identity_ready(
                                   version->matchedPath, ids[edition]))) {
             admitted = 1;
         }
@@ -7230,7 +7230,7 @@ static void m12_admit_csb_amiga31_english_program_package(
                 for (candidate = 0; candidate < count; ++candidate) {
                     if ((pass && !m12_path_is_virtual_asset(paths[candidate])) ||
                         !csb_v1_amiga_english_package_ready(paths[candidate], ids[edition]) ||
-                        (edition == 0u && !m12_csb_amiga31_startup_media_ready(
+                        (edition == 0u && !m12_csb_amiga31_startup_package_identity_ready(
                             paths[candidate], ids[edition]))) continue;
                     version->matched = admitted = 1;
                     m12_copy_string(version->matchedPath, sizeof(version->matchedPath), paths[candidate]);
@@ -7341,8 +7341,8 @@ static void m12_admit_csb_amiga31_title_package(
                 }
                 if (!m12_path_md5_hex(graphicsPath, md5) ||
                     strcmp(md5, graphicsMd5) != 0 ||
-                    !m12_csb_amiga31_startup_media_ready(graphicsPath,
-                                                         "amiga31-multi")) {
+                    !m12_csb_amiga31_startup_package_identity_ready(
+                        graphicsPath, "amiga31-multi")) {
                     continue;
                 }
                 status->versions[gameIndex][versionIndex].matched = 1;
@@ -7422,19 +7422,18 @@ static int m12_csb_graphics_has_amiga31_title(const char* graphicsPath) {
 /* ReDMCSB COMPILE.H:199-243 gives A31E its APPB.FTL/BJELoad_R route; lines
  * 246-269 bind the A31M/A33M language selector and versioned KAOS.FTL.
  * APPA.C:51-81 reaches APPB through APPA.FTL and ANIM.FTL; APPA also starts
- * the optional original SWSH.FTL presentation. A graphics/title match without
- * the selected edition's required same-package handoff can be displayed as
- * installed by M12, then stall before the player can start CSB. */
-static int m12_csb_amiga31_startup_media_ready(const char* graphicsPath,
-                                               const char* versionId) {
+ * the optional original SWSH.FTL presentation. Keep this identity check
+ * separate from the required DUNGEON.DAT role: ReDMCSB LOADSAVE.C:F0435
+ * opens the dungeon after selecting a valid edition. M12's required-file
+ * inventory must still report an absent dungeon and block launch, while
+ * retaining the matched graphics receipt for a useful diagnosis. */
+static int m12_csb_amiga31_startup_package_identity_ready(
+    const char* graphicsPath, const char* versionId) {
     static const char* const multiStartupLabels[] = {
         "APPA.FTL", "ANIM.FTL", "APPB.FTL", "KAOS.FTL", NULL
     };
     static const char* const englishStartupLabels[] = {
         "APPB.FTL", "BJELoad_R", NULL
-    };
-    static const char* const dungeonNames[] = {
-        "Dungeon.DAT", "DUNGEON.DAT", "dungeon.dat", NULL
     };
     const char* const* startupLabels;
     char parent[M12_ASSET_DATA_DIR_CAPACITY];
@@ -7464,22 +7463,6 @@ static int m12_csb_amiga31_startup_media_ready(const char* graphicsPath,
     } else if (!FSP_ParentDir(parent, sizeof(parent), graphicsPath)) {
         return 0;
     }
-
-    for (index = 0U; dungeonNames[index] != NULL; ++index) {
-        char startupPath[ASSET_PATH_MAX];
-        char md5[M12_ASSET_MD5_CAPACITY];
-        if (prefixLength > 0U) {
-            if (snprintf(startupPath, sizeof(startupPath), "%.*s%s",
-                         (int)prefixLength, graphicsPath,
-                         dungeonNames[index]) >= (int)sizeof(startupPath)) continue;
-        } else if (FSP_FindUniqueFileIgnoreCase(parent, dungeonNames[index],
-                                                startupPath, sizeof(startupPath)) != 1) continue;
-        if (m12_path_md5_hex(startupPath, md5) &&
-            strcmp(md5, "6695d2acebce49f95db1d8f3a5c733de") == 0) {
-            break;
-        }
-    }
-    if (dungeonNames[index] == NULL) return 0;
 
     for (index = 0U; startupLabels[index] != NULL; ++index) {
         char startupPath[ASSET_PATH_MAX];
@@ -7537,8 +7520,8 @@ static void m12_require_csb_amiga31_package_identity(
         return;
     }
     if (m12_csb_graphics_has_amiga31_title(amiga->matchedPath) &&
-        m12_csb_amiga31_startup_media_ready(amiga->matchedPath,
-                                            "amiga31-multi")) {
+        m12_csb_amiga31_startup_package_identity_ready(
+            amiga->matchedPath, "amiga31-multi")) {
         return;
     }
     /* These graphics bytes also appear in development/reference corpora.
@@ -8025,7 +8008,7 @@ static void m12_select_csb_english_loose_file(M12_AssetStatus *status,
         version->matched = strcmp(version->versionId, id) == 0 &&
             csb_v1_amiga_english_package_ready(selected, id) &&
             (strcmp(id, "amiga31-en") != 0 ||
-             m12_csb_amiga31_startup_media_ready(selected, id));
+             m12_csb_amiga31_startup_package_identity_ready(selected, id));
         version->matchedPath[0] = version->matchedMd5[0] = '\0';
         if (version->matched) {
             m12_copy_string(version->matchedPath, sizeof(version->matchedPath), selected);
@@ -8121,9 +8104,16 @@ static int m12_fill_required_files(M12_AssetStatus* status,
                    (strcmp(m12_first_matched_required_version(status, gameIndex, spec)->versionId,
                            "amiga31-en") == 0 ||
                     strcmp(m12_first_matched_required_version(status, gameIndex, spec)->versionId,
+                           "amiga31-multi") == 0 ||
+                    strcmp(m12_first_matched_required_version(status, gameIndex, spec)->versionId,
                            "amiga35-en") == 0)) {
             const M12_AssetVersionStatus *owner =
                 m12_first_matched_required_version(status, gameIndex, spec);
+            /* A31M/A33M share the PC graphics digest. Their dungeon remains
+             * an edition-local source file; a generic CSB hash search can
+             * otherwise borrow CDATA data for an incomplete Amiga package.
+             * ReDMCSB COMPILE.H:246-272 selects the Amiga program family and
+             * LOADSAVE.C:F0435 opens DUNGEON.DAT from that selected package. */
             if (csb_v1_amiga_selected_companion(owner->matchedPath, "DUNGEON.DAT",
                     fileStatus->matchedPath, sizeof(fileStatus->matchedPath)) &&
                 asset_file_matches_md5(fileStatus->matchedPath,
