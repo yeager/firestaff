@@ -1,5 +1,19 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — reach the JP skill display, then trace its producer
+
+Using the authentic JP Akutuba F5 state, a bounded PCE Fast replay opened the
+status screen and briefly displayed Apprentice Fighter, Ninja, Priest, and
+Wizard. Five scripted controller events were applied and read by the
+controller observer. The existing rank hook still recorded only its header:
+the visible result is not joined to the `$66A7` candidate, helper returns,
+experience fields, or an exact same-run Track 02 source occurrence. The state
+replay also has no cold System Card handoff. Instrument a bounded instruction
+window around the transient skill-display action, then bind the executed
+rank-producing path and displayed result before implementing XP-derived
+levels. See the [skill-display probe report](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md)
+and [rank trace tool contract](docs/source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md).
+
 ## 2026-12-03 — exercise rank tracing from the JP autoloaded dungeon state
 
 Three bounded PCE Fast loops replayed the inspector-accepted authentic JP
@@ -781,10 +795,10 @@ regions reads persistent XP, adds temporary XP, then repeatedly halves the
 The seven authentic dungeon copies per region are source-anchored, and each
 listing reproduced three times. Runtime MPR/source page, caller category
 selection, helper returns and the displayed rank are still not joined. An
-opt-in same-session instruction/MPR trace and verifier now target the US/JP
-candidate entries with bounded windows; rebuild the current revision on TRV2
-and capture authentic gameplay with nonzero XP, then extend the trace to bind
-helper returns and the displayed rank. The static helper-address projection
+authentic JP save-state probe now shows four Apprentice ranks on the information
+screen, but the existing hook missed the execution and the loaded code is not
+source-bound. Capture a bounded instruction window around that screen action,
+then bind helper returns and the displayed rank. The static helper-address projection
 varies by region and dungeon copy, so it does not identify the called bank or
 replace a live MPR trace. Derive native levels only from the
 confirmed return contract. Do not infer

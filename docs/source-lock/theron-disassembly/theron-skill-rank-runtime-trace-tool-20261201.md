@@ -5,11 +5,15 @@ the authentic Akutuba F5 save state verified autoload and observed active
 mapped Theron/Stage-2 selector execution. The rank sidecar contained no
 complete candidate window in any loop, and the loaded runtime was not bound to
 a same-run Track 02 source occurrence. Runs 2 and 3 observed controller polls
-and scheduled input delivery, without a rank consumer join. This exercises the
-hook in a state-autoload route, not a cold start or a complete gameplay
-capture. The next state-only probe should operate the in-game status/skill
-display and capture candidate calls, helper returns, and the rank consumer.
-See the [capture report](theron-jp-skill-rank-autoload-state-capture-run1-20261203.md).
+and scheduled input delivery, without a rank consumer join. A later bounded
+state-only probe opened the status screen and visibly displayed four
+Apprentice ranks, but the entry-PC hook remained header-only. This exercises
+the screen route, not the evaluator; the loaded runtime is still not joined to
+a same-run Track 02 source occurrence. The next state-only trace must cover
+the transient skill-display action and identify the actual rank producer,
+helper returns, and displayed-rank consumer. See the [skill-display probe
+report](theron-jp-skill-display-state-probe-20261203.md) and the [autoload
+capture report](theron-jp-skill-rank-autoload-state-capture-run1-20261203.md).
 
 Earlier US cold retries delivered RUN and Button I to BIOS polls, including
 four-second host holds, but produced no `$E11D` handoff or game-owned poll. A
