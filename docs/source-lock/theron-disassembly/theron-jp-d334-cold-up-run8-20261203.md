@@ -58,7 +58,11 @@ All 24 scheduled replay events were followed by matching controller reads:
 the reference emulator, not that UP caused the branch or byte value. The
 separate filtered consumer trace recorded one `$1F00C8` read before the D334
 arm and no later read in its observed window; it does not rule out reads via
-other direct-page paths.
+direct zero-page opcodes that bypass the `RdMem()` hook. A later source audit
+confirmed that `LD_ZP*`, `RMW_ZP*`, and pointer setup macros read `HU_Page1`
+directly. The new [direct-page observer note](../theron-pce-fast-direct-page-consumer-read-20261203.md)
+documents the trace coverage fix; run 8's absence of later `$C8` reads is not
+an exhaustive consumer result.
 
 ## Capture boundary
 

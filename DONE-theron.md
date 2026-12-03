@@ -1,5 +1,11 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — cover direct-page reads in the PCE Fast consumer observer
+
+- Added a capture-only observer for PCE Fast `HU_Page1` direct reads from zero-page and indirect-pointer opcodes. It resolves MPR1 to physical BaseRAM addresses and joins the existing consumer event, PC, and code-byte receipt.
+- The extracted-hook regression covers MPR1 `$F8/$F9` address translation, ignores non-BaseRAM `$F7`, preserves input values, instruments all eight direct-read macro families, avoids changing store destinations, and verifies idempotence. The patched Mednafen 1.32.1 PCE Fast source rebuilt on TRV2 (SHA-256 `3215d8e0ab93b6bccf3464fc97a8e54d2903323c4c7e94327b57a83a974e3372`).
+- No authentic consumer capture has used the new observer; run 8's absence of later `$1F00C8` reads remains incomplete evidence. See the [direct-page observer note](docs/source-lock/theron-pce-fast-direct-page-consumer-read-20261203.md).
+
 ## 2026-12-03 — verify native Japanese SDL input routes on real media
 
 - The native Linux Debug build passed three consecutive runs of the JP SDL input-event regression against authentic Japanese Rev. 1 `TQJP02.bin` (MD5 `b7afb338ad31be1025b53f9aff12d73a`). The test checked keyboard and Button II routes, keypad 1/3 turns while Button II is held, mouse movement/actions, touch movement/turn, and pickup/select/drop of the source-backed wooden shield, including expected party state and debug receipts. A separate JP keyboard-action test also passed three loops for G/I/P/U and Return.

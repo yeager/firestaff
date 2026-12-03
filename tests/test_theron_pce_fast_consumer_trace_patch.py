@@ -13,6 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PATCH = ROOT / "scripts/mednafen_1.32.1_theron_pce_fast_main_ram_consumer_read.patch"
+DIRECT_PAGE_INSTRUMENTER = (
+    ROOT / "scripts/instrument_mednafen_theron_pce_fast_main_ram_consumer_direct_page.py"
+)
 
 
 def hook_source() -> str:
@@ -47,10 +50,12 @@ HARNESS = r"""
 using uint8 = uint8_t;
 using uint16 = uint16_t;
 using uint32 = uint32_t;
+#define INLINE inline
 
 struct FakeHuCPU
 {
  uintptr_t FastPageR[8] = {};
+ uint8 MPR[8] = {};
  uint8 A = 0, X = 0, Y = 0, S = 0, P = 0;
 } HuCPU;
 
@@ -60,6 +65,7 @@ uint32 TheronTraceInstructionPhysicalPC = 0x1FEA80;
 uint32 TheronTraceCDSharedEventSequence = 0;
 
 HOOK
+HELPER
 
 int main(int argc, char **argv)
 {
@@ -72,6 +78,16 @@ int main(int argc, char **argv)
   TheronTraceInstructionPhysicalPC = 0x1F1000;
   for(unsigned i = 0; i < 17; i++)
    TheronTraceMainRAMConsumerRead(0x2000, 0x1F0000, 0x5A);
+  return 0;
+ }
+ if(argv[1][0] == 'd')
+ {
+  HuCPU.MPR[1] = 0xF8;
+  if(TheronTraceDirectPageRead(0xC8, 0xFF) != 0xFF) return 3;
+  HuCPU.MPR[1] = 0xF9;
+  if(TheronTraceDirectPageRead(0xC8, 0xA5) != 0xA5) return 4;
+  HuCPU.MPR[1] = 0xF7;
+  if(TheronTraceDirectPageRead(0xC8, 0x5A) != 0x5A) return 5;
   return 0;
  }
  for(unsigned i = 0; i < 4096; i++)
@@ -92,6 +108,56 @@ int main(int argc, char **argv)
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise AssertionError(message)
+
+
+def direct_page_fixture(directory: Path) -> str:
+    source_root = directory / "source"
+    pce_fast = source_root / "src/pce_fast"
+    pce_fast.mkdir(parents=True)
+    fixture = pce_fast / "huc6280.cpp"
+    fixture.write_text(
+        """static INLINE uint16 RdMem16(unsigned int A);
+#define GetIND(target) { target=HU_Page1[tmp]; target|=HU_Page1[tmp]<<8; }
+#define GetIX(target) { target=HU_Page1[tmp]; target|=HU_Page1[tmp]<<8; }
+#define GetIY(target) { rt=HU_Page1[tmp]; rt|=HU_Page1[tmp]<<8; }
+#define RMW_ZP(op) { x=HU_Page1[EA]; HU_Page1[EA]=x; }
+#define RMW_ZPX(op) { x=HU_Page1[EA]; HU_Page1[EA]=x; }
+#define LD_ZP(op) { x=HU_Page1[EA]; }
+#define LD_ZPX(op) { x=HU_Page1[EA]; }
+#define LD_ZPY(op) { x=HU_Page1[EA]; }
+""",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        ["python3", str(DIRECT_PAGE_INSTRUMENTER), str(source_root)],
+        check=True,
+    )
+    transformed = fixture.read_text(encoding="utf-8")
+    require("TheronTraceDirectPageRead(EA, HU_Page1[EA]) =" not in transformed,
+            "direct-page instrumentation rewrote a zero-page store destination")
+    for name in ("GetIND", "GetIX", "GetIY", "RMW_ZP", "RMW_ZPX",
+                 "LD_ZP", "LD_ZPX", "LD_ZPY"):
+        line = next(line for line in transformed.splitlines()
+                    if line.startswith(f"#define {name}("))
+        require("TheronTraceDirectPageRead" in line,
+                f"direct-page instrumentation missed {name}")
+    build_script = (ROOT / "scripts/build_mednafen_theron_irq2_trace.sh").read_text(
+        encoding="utf-8"
+    )
+    require(
+        "instrument_mednafen_theron_pce_fast_main_ram_consumer_direct_page.py" in build_script,
+        "the direct-page observer is not installed by the production build script",
+    )
+    subprocess.run(
+        ["python3", str(DIRECT_PAGE_INSTRUMENTER), str(source_root)],
+        check=True,
+    )
+    require(fixture.read_text(encoding="utf-8") == transformed,
+            "direct-page instrumentation was not idempotent")
+    marker = "static INLINE uint8 TheronTraceDirectPageRead("
+    start = transformed.index(marker)
+    end = transformed.index("static INLINE uint16 RdMem16", start)
+    return transformed[start:end]
 
 
 def run(executable: Path, mode: str, trace: Path, *, bad_path: bool = False) -> str:
@@ -119,7 +185,11 @@ def main() -> int:
         directory = Path(temp)
         source = directory / "consumer_hook.cpp"
         executable = directory / "consumer_hook"
-        source.write_text(HARNESS.replace("HOOK", hook_source()), encoding="utf-8")
+        direct_page_helper = direct_page_fixture(directory)
+        source.write_text(
+            HARNESS.replace("HOOK", hook_source()).replace("HELPER", direct_page_helper),
+            encoding="utf-8",
+        )
         build = subprocess.run(
             compiler + ["-std=c++11", "-Wall", "-Wextra", "-Werror", str(source), "-o", str(executable)],
             check=False,
@@ -154,11 +224,22 @@ def main() -> int:
         require(sum("reason=per_offset_sample_limit" in line for line in per_offset_lines) == 1,
                 "a dropped per-address read did not produce a truncation marker")
 
+        direct_trace = directory / "direct-page.trace"
+        run(executable, "d", direct_trace)
+        direct_lines = [line for line in direct_trace.read_text(encoding="utf-8").splitlines()
+                        if line.startswith("main_ram_consumer_read ")]
+        require(len(direct_lines) == 2,
+                "direct zero-page reads were not reported through the consumer hook")
+        require("logical_address=20c8 physical_address=1f00c8 value=ff" in direct_lines[0],
+                "MPR1 F8 direct-page read did not resolve to physical $1F00C8")
+        require("logical_address=20c8 physical_address=1f20c8 value=a5" in direct_lines[1],
+                "MPR1 F9 direct-page read did not retain its physical bank")
+
         open_error = run(executable, "e", directory / "not-created", bad_path=True)
         require("FIRESTAFF_THERON_PCE_FAST_MAIN_RAM_CONSUMER_TRACE_ERROR error=open" in open_error,
                 "trace-open failure was not reported to the capture process")
 
-    print("PASS: PCE Fast consumer hook preserves independent budgets and reports actual truncation")
+    print("PASS: PCE Fast consumer hook covers direct-page reads and preserves trace budgets")
     return 0
 
 
