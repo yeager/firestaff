@@ -4,22 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-int FSP_ParentDir(char *out, size_t out_size, const char *path) {
-    (void)out;
-    (void)out_size;
-    (void)path;
-    return 0;
-}
-
-int FSP_FindUniqueFileIgnoreCase(const char *directory, const char *name,
-                                 char *out, size_t out_size) {
-    (void)directory;
-    (void)name;
-    (void)out;
-    (void)out_size;
-    return 0;
-}
-
 typedef struct {
     uint64_t lastCompleted;
     uint64_t totalBytes;
