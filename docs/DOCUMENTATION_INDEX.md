@@ -1,5 +1,13 @@
 # Firestaff documentation
 
+**Theron JP candidate-reader caller dataflow (2026-12-03):** static analysis
+of authentic Track 02 records register flow and branch behavior for four
+recurring reader windows. Callee MPR/source mapping and pose/map/tile meanings
+remain unproven; the native start-pose fallback stays gated. See the [static
+dataflow note](source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md),
+[candidate-reader report](source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md),
+and [start-pose audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 **Theron `$AE66` caller investigation (2026-12-03):** the r20 stack candidates are `$0D08/$0D0A` while `MPR0=$FF`, which Mednafen
 models as I/O, not System Card ROM. The trace has no decoded caller and does
 not prove either value is an executed callsite; the earlier BIOS-bank
@@ -214,6 +222,7 @@ remain at the top of `docs/`.
 - [Theron JP `$3809/$3810` TAI execution, run 25 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md) — joins all 4,570 TAI transfer rows to independent writes; run 18 separately proves the unique Track 02 source window was read and copied to BaseRAM, but run 25's execution is not joined to that source capture; transfer-buffer meaning remains unknown and game handoff was rejected
 - [Theron JP code-source attempt rejection, run 26 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md) — incorrect LBA 3964 filter retained no CD reads; observed destination writes do not add a source-to-RAM join
 - [Theron JP candidate `$2040/$2041` reader windows, runs 17 and 18 re-analysis (2026-12-03)](source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md) — two separate cold captures repeat the same source-matched reader contexts against authentic Track 02; loaded-copy, pose and map semantics remain unproved
+- [Theron JP candidate-reader static caller dataflow (2026-12-03)](source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md) — exact caller-level register flow and branch behavior at four recurring windows; MPR-bound callee/source mapping and pose/map/tile semantics remain open
 - [Theron JP PCE Fast TII source-window observer](../scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py) — capture-only bounded TII candidate observer; it does not instrument the copied TAI instructions at `$3809/$3810`
 - [Theron JP D365 cold comparison follow, run 14 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md) — historical authentic `$20C9=$02` to `$D365` comparison and `$D36B` successor join; full wrapper rejected the missing game handoff
 - [Theron JP cold RAM source-window verifier](../scripts/verify_theron_jp_cold_ram_source_window.py) — authentic raw/ISO identity, CD-read to BaseRAM event joins, and byte-window validation

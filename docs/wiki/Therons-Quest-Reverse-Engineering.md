@@ -49,6 +49,11 @@ markers. See the [candidate-reader
 report](../source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md)
 and [analyzer](../../scripts/analyze_theron_jp_candidate_pose_field_reads.py).
 
+Static disassembly now records exact caller-level flow at the recurring
+`$C5AE`, `$C5DC`, `$A007`, and `$A097` windows. The calls cross MPR windows,
+their runtime source copies are not selected, and these instructions do not
+assign pose/map/tile meanings. See the [static caller dataflow note](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md).
+
 Run 26's follow-up source-capture attempt was rejected: it filtered LBA 3964
 after confusing raw-payload and ISO-projection offsets. The unique TAI window
 is at raw user-data offset `0x71009`, ISO projection offset `0x1009`, raw BIN

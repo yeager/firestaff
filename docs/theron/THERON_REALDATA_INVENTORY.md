@@ -43,6 +43,14 @@ the same component and complete-image hash checks used for the US split pair.
 
 ## 2026-12-03 evidence update
 
+Static JP Track 02 caller analysis now records four recurring reader windows
+and their exact register/branch flow. Repeated source occurrences do not bind
+the loaded runtime copies, and the helper calls span MPR windows; therefore
+the candidate fields remain unnamed and no active-map, start-pose, or tile
+consumer is established. This analysis does not add a production source
+binding. See the [static caller dataflow note](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md)
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 The focused native delayed-door regression independently mutates sixteen live
 target identity fields and mutates a live actuator raw byte after queueing.
 Each invalid case leaves the target closed with the event pending; restoring

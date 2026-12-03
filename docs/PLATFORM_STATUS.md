@@ -1,5 +1,12 @@
 # Game and platform status
 
+**Theron JP candidate-reader caller dataflow (2026-12-03):** static analysis
+records caller-level register flow and branch behavior for four recurring
+authentic Track 02 windows. Repeated copies and MPR-separated helper targets
+leave runtime source mapping and field meanings unresolved; the native
+start-pose fallback remains gated. See the [static dataflow note](source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md)
+and [start-pose audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 **Theron delayed-door target integrity (2026-12-03):** queued remote events
 now require exact live-object matches for both the authenticated door target
 and source actuator, including their complete raw bytes. The authentic US

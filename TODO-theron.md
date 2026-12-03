@@ -1,5 +1,19 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — static caller dataflow does not close the start-pose gap
+
+Authentic JP Track 02 contains recurring static candidates for the `$C5AE`,
+`$C5DC`, `$A007`, and `$A097` reader windows. Their caller-level register
+flows and branch behavior are now recorded, but the copies recur, the target
+callees cross MPR windows, and no runtime fetch-to-source join chooses the
+loaded copy. These observations do not identify the candidate RAM fields or
+prove map, coordinate, heading, or tile semantics. Keep the first-floor
+fallback gated. The next capture needs MPR-bound callee fetches and source
+identity, followed by a same-route active-map/pose/tile-consumer join. See the
+[static caller dataflow note](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md),
+[candidate-reader report](docs/source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md),
+and [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## 2026-12-03 — delayed-door source integrity is covered; retail semantics remain open
 
 The native delayed-door dispatcher now requires an exact match between the

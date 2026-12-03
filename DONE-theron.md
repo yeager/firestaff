@@ -11414,6 +11414,21 @@ T900/original inventory semantics. No synthetic media was used.
 
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — document authentic JP candidate-reader caller dataflow
+
+- Added a source-lock note for four recurring JP Track 02 reader windows.
+  It records the exact caller-level register flow and branch behavior at
+  `$C5AE`, `$C5DC`, `$A007`, and `$A097`, with raw BIN and projected-image
+  identities.
+- Explicitly kept repeated static occurrences separate from a loaded runtime
+  copy. Documented that the helper targets cross MPR windows and cannot be
+  mapped from one linear projection offset, and that no field/pose/map/tile
+  semantics follow from the observed instruction bytes.
+- Updated the open Theron work order. Start-pose admission remains gated
+  pending a runtime MPR/source join and a same-route active-map/pose/tile
+  consumer chain. Documentation-only; no runtime behavior or parity claim
+  changed.
+
 ## 2026-12-02 — extend source-joined callback branch tracing
 
 - Extended the bounded branch-successor sidecar with authentic BIOS branches

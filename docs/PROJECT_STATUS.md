@@ -1,5 +1,16 @@
 # Firestaff project status
 
+**Theron JP candidate-reader static caller dataflow (2026-12-03):** four
+recurring authentic Track 02 windows now have caller-level register-flow
+notes. `$C5AE` branches on the `$5D5C` return's Z flag; `$C5DC` calls `$C160`
+and branches unconditionally; `$A007` passes `$40/$41/$3F` through helper
+calls and masks A with `$E0`; `$A097` stores `($40+$41+$3F)&1` at `$28`.
+Occurrences repeat, helper targets span different MPR windows, and runtime
+copy mapping is absent. These facts do not name the fields or prove pose/map/
+tile semantics. The first-floor start fallback remains gated. See the [static
+dataflow note](source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md)
+and [start-pose audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 **Theron delayed-door target provenance guard (2026-12-03):** native queued
 door events now mutate a target only when both the live target and live source
 actuator match their authenticated ledger records, including raw bytes. The
