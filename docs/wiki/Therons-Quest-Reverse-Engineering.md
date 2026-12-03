@@ -1,5 +1,15 @@
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
+**D365 observer status (2026-12-03):** an opt-in PCE Fast observer and exact
+`$20C9` same-event verifier built on TRV2 after three isolated patch loops.
+No authentic capture has exercised it yet. Run 11 found the D365 code bytes at
+physical PC `$0D7365`, outside the prior default code-write filter, and found
+seven identical copies in authentic JP Track 02. Configurable physical write
+filtering helps collect a provenance lead; it cannot bind a unique loaded
+copy. See the [tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
+[run 11 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
+and [current TODO](../../TODO-theron.md).
+
 **Latest source-analysis boundary (2026-12-03):** the authentic JP cold
 frame-3800 run 11 reproduced the earlier display and device-state payload
 hashes, while its expanded main-RAM trace still did not establish the loaded

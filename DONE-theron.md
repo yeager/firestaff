@@ -12011,3 +12011,14 @@ native rendering, or Theron parity. The private evidence bundle is at
   source table and the native XP-to-rank mapping remains unverified.
 - This removes a misleading cross-game assumption without changing roster
   values or claiming a rank formula.
+
+## 2026-12-03 — add bounded D365 reference trace tooling
+
+- Added an opt-in reference-only PCE Fast observer for the authentic `$D365`
+  `$C9` comparison and actual BEQ successor, plus a verifier that joins the
+  fetch to exact `$20C9` BaseRAM consumer evidence in a shared event sequence.
+  Configurable physical destination filtering now supports the code-RAM
+  writer trace; the default range is unchanged. Three isolated patch-application
+  loops passed and the instrumented Mednafen build completed on TRV2. The
+  observer still needs an authentic capture before any D365-follow result can
+  be claimed. See the [tool contract](docs/source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).

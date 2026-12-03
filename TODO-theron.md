@@ -1,5 +1,23 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — prepare a bounded `$D365` comparison follow
+
+Built an opt-in PCE Fast D365 observer on TRV2 and added a verifier that joins
+the operand fetch, exact `$20C9` BaseRAM read, and observed BEQ successor in
+one shared event sequence. Three patch-application loops passed on isolated
+Mednafen source copies; the full instrumented build completed. The observer
+has not yet been exercised in an authentic capture, so no D365-follow claim is
+verified. Run 11 found the executing bytes at physical PC `$0D7365`, outside
+the former default code-write destination range, and found seven matching
+copies in authentic JP Track 02. Configurable physical write filtering now
+allows that region to be observed but cannot establish a unique loaded source
+copy. Next, run an authentic cold capture with the D365 observer and exact
+`$20C9` consumer range, then bind the branch value to a source-to-RAM copy and
+map/pose consumer. Keep the emulator instrumentation outside Firestaff's
+native runtime. See the [tool contract](docs/source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
+[run 11 report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-03 — extend the exact-frame consumer window (run 11)
 
 Authentic JP cold run 11 aligns rendered/input frame 3800 at shared event

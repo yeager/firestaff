@@ -370,6 +370,9 @@ pce_fast_tia_trace_enabled=${THERON_CAPTURE_PCE_FAST_TIA_TRACE:-0}
 pce_fast_tia_trace_limit=${THERON_CAPTURE_PCE_FAST_TIA_TRACE_LIMIT:-65536}
 pce_fast_indirect_jump_trace_enabled=${THERON_CAPTURE_PCE_FAST_INDIRECT_JUMP_TRACE:-0}
 pce_fast_code_ram_write_trace_enabled=${THERON_CAPTURE_PCE_FAST_CODE_RAM_WRITE_TRACE:-0}
+pce_fast_code_ram_write_range=${THERON_CAPTURE_PCE_FAST_CODE_RAM_WRITE_RANGE:-0D0000-0D2000}
+pce_fast_code_ram_write_range_runtime=0d0000-0d2000
+pce_fast_code_ram_write_range_receipt=not-requested
 if [[ "$pce_fast_code_ram_write_trace_enabled" != 0 &&
       "$pce_fast_code_ram_write_trace_enabled" != 1 ]]; then
     printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_CODE_RAM_WRITE_TRACE must be 0 or 1' >&2
@@ -379,6 +382,22 @@ if [[ "$pce_fast_code_ram_write_trace_enabled" == 1 &&
       "$capture_mednafen_module" != pce_fast ]]; then
     printf '%s\n' 'FAIL: code-bank RAM-write tracing requires the pce_fast module' >&2
     exit 1
+fi
+if [[ "$pce_fast_code_ram_write_trace_enabled" == 1 ]]; then
+    if [[ ! "$pce_fast_code_ram_write_range" =~ ^([[:xdigit:]]{1,6})-([[:xdigit:]]{1,6})$ ]]; then
+        printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_CODE_RAM_WRITE_RANGE must be HEXSTART-HEXEND' >&2
+        exit 1
+    fi
+    pce_fast_code_ram_write_range_start=$((16#${BASH_REMATCH[1]}))
+    pce_fast_code_ram_write_range_end=$((16#${BASH_REMATCH[2]}))
+    if (( pce_fast_code_ram_write_range_start >= pce_fast_code_ram_write_range_end ||
+          pce_fast_code_ram_write_range_end > 0xFFFFFF )); then
+        printf '%s\n' 'FAIL: code-RAM write range must be nonempty and fit a 24-bit PCE physical address' >&2
+        exit 1
+    fi
+    printf -v pce_fast_code_ram_write_range_receipt '%06x-%06x' \
+        "$pce_fast_code_ram_write_range_start" "$pce_fast_code_ram_write_range_end"
+    pce_fast_code_ram_write_range_runtime=$pce_fast_code_ram_write_range_receipt
 fi
 if [[ "$pce_fast_tia_trace_enabled" != 0 &&
       "$pce_fast_tia_trace_enabled" != 1 ]]; then
@@ -413,6 +432,15 @@ pce_fast_vce_write_trace_limit=${THERON_CAPTURE_PCE_FAST_VCE_WRITE_TRACE_LIMIT:-
 pce_fast_44d2_follow_limit=${THERON_CAPTURE_PCE_FAST_44D2_FOLLOW_LIMIT:-128}
 pce_fast_d349_follow_limit=${THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT:-0}
 pce_fast_d334_follow_limit=${THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT:-0}
+pce_fast_d365_follow_enabled=${THERON_CAPTURE_PCE_FAST_D365_FOLLOW_TRACE:-0}
+if [[ "$pce_fast_d365_follow_enabled" != 0 && "$pce_fast_d365_follow_enabled" != 1 ]]; then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_D365_FOLLOW_TRACE must be 0 or 1' >&2
+    exit 1
+fi
+if [[ "$pce_fast_d365_follow_enabled" == 1 && "$capture_mednafen_module" != pce_fast ]]; then
+    printf '%s\n' 'FAIL: D365 follow tracing requires the pce_fast module' >&2
+    exit 1
+fi
 cd_data_read_trace_limit=${THERON_CAPTURE_PCE_FAST_CD_DATA_READ_TRACE_LIMIT:-65536}
 cd_data_read_start_at_track02=${THERON_CAPTURE_PCE_FAST_CD_DATA_READ_START_AT_TRACK02:-0}
 cd_exact_source_lba=${THERON_CAPTURE_PCE_FAST_EXACT_SOURCE_LBA:-}
@@ -1709,6 +1737,11 @@ require_instrumented_mednafen_binary() {
         printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the D334 consumer-follow hook; rebuild it with scripts/build_mednafen_theron_irq2_trace.sh' >&2
         return 1
     fi
+    if [[ "$pce_fast_d365_follow_enabled" == 1 ]] &&
+       ! grep -aFq 'FIRESTAFF_THERON_PCE_FAST_D365_FOLLOW_TRACE_V1' "$binary" 2>/dev/null; then
+        printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the D365 comparison-follow hook; rebuild it with scripts/build_mednafen_theron_irq2_trace.sh' >&2
+        return 1
+    fi
     if [[ "$pce_fast_skill_rank_trace" == 1 ]] &&
        ! grep -aFq 'FIRESTAFF_THERON_SKILL_RANK_TRACE' "$binary" 2>/dev/null; then
         printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the skill-rank trace hook; rebuild it with scripts/build_mednafen_theron_irq2_trace.sh' >&2
@@ -1755,7 +1788,8 @@ require_instrumented_mednafen_binary() {
         return 1
     fi
     if [[ "$pce_fast_code_ram_write_trace_enabled" == 1 ]] &&
-       ! grep -aFq 'FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE' "$binary" 2>/dev/null; then
+       { ! grep -aFq 'FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE' "$binary" 2>/dev/null ||
+         ! grep -aFq 'FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_RANGE' "$binary" 2>/dev/null; }; then
         printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the PCE Fast code-bank RAM-write hook; rebuild it with scripts/build_mednafen_theron_irq2_trace.sh' >&2
         return 1
     fi
@@ -1883,6 +1917,10 @@ main_ram_loader_trace="${trace}.main-ram-loader"
 indirect_target_trace="${trace}.3879-indirect-target"
 d349_follow_trace="${trace}.d349-follow"
 d334_follow_trace="${trace}.d334-follow"
+d365_follow_trace=
+if [[ "$pce_fast_d365_follow_enabled" == 1 ]]; then
+    d365_follow_trace="${trace}.d365-follow"
+fi
 c852_runtime_window_trace="${trace}.c852-runtime-window"
 skill_rank_trace="${trace}.skill-rank"
 skill_rank_trace_env=
@@ -2066,7 +2104,7 @@ if [[ -n "$pce_fast_frame_snapshot_prefix" ]]; then
     done
 fi
 rm -f "$trace" "$memory_trace" "$cd_trace" "$adpcm_playback_trace" "$cdda_command_trace" \
-    "$input_trace" "$mouse_trace" "$main_ram_loader_trace" "$indirect_target_trace" "$c852_runtime_window_trace" \
+    "$input_trace" "$mouse_trace" "$main_ram_loader_trace" "$indirect_target_trace" "$d365_follow_trace" "$c852_runtime_window_trace" \
     "$cd_ram_target_write_trace" "$cd_ram_writer_pc_trace" "$cd_data_port_read_trace" "$system_card_dispatch_trace" "$system_card_code_follow_trace" "$system_card_bootstrap_follow_trace" "$system_card_status_trace" "$system_card_callback_state_trace" "$system_card_decision_trace" "$system_card_io_ram_trace" ${system_card_return_follow_trace:+"$system_card_return_follow_trace"} ${system_card_branch_successor_trace:+"$system_card_branch_successor_trace"} \
     "$profile_sram_manifest" "$main_ram_consumer_trace" "$selected_record_trace" \
     "$main_ram_target_trace" "$ram_provenance_trace" "$record_watch_trace" \
@@ -2354,6 +2392,7 @@ launch=(
     FIRESTAFF_THERON_D349_FOLLOW_LIMIT="$pce_fast_d349_follow_limit" \
     FIRESTAFF_THERON_D334_FOLLOW_TRACE="$d334_follow_trace" \
     FIRESTAFF_THERON_D334_FOLLOW_LIMIT="$pce_fast_d334_follow_limit" \
+    FIRESTAFF_THERON_D365_FOLLOW_TRACE="$d365_follow_trace" \
     FIRESTAFF_THERON_C852_RUNTIME_WINDOW_TRACE="$c852_runtime_window_trace" \
     FIRESTAFF_THERON_SKILL_RANK_TRACE="$skill_rank_trace_env" \
     FIRESTAFF_THERON_CAPTURE_ID="$capture_id" \
@@ -2392,6 +2431,7 @@ launch=(
     FIRESTAFF_THERON_INDIRECT_JUMP_TRACE_LIMIT=64 \
     FIRESTAFF_THERON_INDIRECT_JUMP_FOLLOW_TRACE="$pce_fast_indirect_jump_follow_trace" \
     FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE="$pce_fast_code_ram_write_trace" \
+    FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_RANGE="$pce_fast_code_ram_write_range_runtime" \
     FIRESTAFF_THERON_SELECTED_RECORD_TRACE="$selected_record_trace" \
     FIRESTAFF_THERON_MAIN_RAM_CONSUMER_SAMPLE_LIMIT="$main_ram_consumer_sample_limit" \
     FIRESTAFF_THERON_MAIN_RAM_TARGET_TRACE="$main_ram_target_trace" \
@@ -2790,7 +2830,7 @@ if [[ "$pce_fast_code_ram_write_trace_enabled" == 1 ]]; then
         exit 1
     fi
     if [[ ! -s "$pce_fast_code_ram_write_trace" ]] ||
-       ! grep -Fqx 'source=mednafen-pce-fast-code-ram-write event_sequence_source=TheronTraceCDSharedEventSequence' \
+       ! grep -Fqx "source=mednafen-pce-fast-code-ram-write-v2 event_sequence_source=TheronTraceCDSharedEventSequence physical_range=$pce_fast_code_ram_write_range_receipt" \
            "$pce_fast_code_ram_write_trace"; then
         printf '%s\n' 'FAIL: Mednafen did not produce a valid PCE Fast code-bank RAM-write trace' >&2
         exit 1
@@ -3015,9 +3055,24 @@ if [[ ! -s "$trace" ]] || ! grep -Fqx 'source=mednafen-pce-instrumented' "$trace
     printf '%s\n' 'FAIL: Mednafen did not produce a provenance-marked live trace' >&2
     exit 1
 fi
-if ! trace_files_are_line_delimited "$trace" "$cd_trace" "$adpcm_playback_trace" "$cdda_command_trace" "$memory_trace" "$input_trace" "$mouse_trace" "$main_ram_loader_trace" "$indirect_target_trace" "$d349_follow_trace" "$d334_follow_trace" "$c852_runtime_window_trace" "$cd_ram_target_write_trace" "$cd_ram_writer_pc_trace" "$cd_data_port_read_trace" "$system_card_dispatch_trace" "$system_card_code_follow_trace" "$system_card_bootstrap_follow_trace" "$system_card_status_trace" "$system_card_callback_state_trace" "$system_card_decision_trace" "$system_card_io_ram_trace" "$profile_sram_manifest" "$main_ram_consumer_trace" ${system_card_branch_successor_trace:+"$system_card_branch_successor_trace"} ${pce_fast_code_ram_write_trace:+"$pce_fast_code_ram_write_trace"} ${pce_fast_main_ram_target_write_trace:+"$pce_fast_main_ram_target_write_trace"} ${pce_fast_tia_trace:+"$pce_fast_tia_trace"} ${pce_fast_indirect_jump_trace:+"$pce_fast_indirect_jump_trace"} ${pce_fast_indirect_jump_follow_trace:+"$pce_fast_indirect_jump_follow_trace"} "$pce_fast_a1b7_bmt_write_trace" "$pce_fast_a1a9_init_trace" ${pce_fast_c852_fetch_trace:+"$pce_fast_c852_fetch_trace"} ${pce_fast_skill_rank_trace_file:+"$pce_fast_skill_rank_trace_file"} "$pce_fast_pointer_ram_write_trace" "$pce_fast_movement_context_trace" "$main_ram_target_trace" "$ram_provenance_trace" "$record_watch_trace" "$spawn_consumer_trace" "$spawn_register_trace" "$rng_consumer_trace" "$rng_code_trace" "$rng_state_trace" "$rng_generator_context_trace" "$vdc_io_trace" "$command_ram_trace" "$command_consumer_trace" ${huc6280_23ad_trace:+"$huc6280_23ad_trace"}; then
+if ! trace_files_are_line_delimited "$trace" "$cd_trace" "$adpcm_playback_trace" "$cdda_command_trace" "$memory_trace" "$input_trace" "$mouse_trace" "$main_ram_loader_trace" "$indirect_target_trace" "$d349_follow_trace" "$d334_follow_trace" "$d365_follow_trace" "$c852_runtime_window_trace" "$cd_ram_target_write_trace" "$cd_ram_writer_pc_trace" "$cd_data_port_read_trace" "$system_card_dispatch_trace" "$system_card_code_follow_trace" "$system_card_bootstrap_follow_trace" "$system_card_status_trace" "$system_card_callback_state_trace" "$system_card_decision_trace" "$system_card_io_ram_trace" "$profile_sram_manifest" "$main_ram_consumer_trace" ${system_card_branch_successor_trace:+"$system_card_branch_successor_trace"} ${pce_fast_code_ram_write_trace:+"$pce_fast_code_ram_write_trace"} ${pce_fast_main_ram_target_write_trace:+"$pce_fast_main_ram_target_write_trace"} ${pce_fast_tia_trace:+"$pce_fast_tia_trace"} ${pce_fast_indirect_jump_trace:+"$pce_fast_indirect_jump_trace"} ${pce_fast_indirect_jump_follow_trace:+"$pce_fast_indirect_jump_follow_trace"} "$pce_fast_a1b7_bmt_write_trace" "$pce_fast_a1a9_init_trace" ${pce_fast_c852_fetch_trace:+"$pce_fast_c852_fetch_trace"} ${pce_fast_skill_rank_trace_file:+"$pce_fast_skill_rank_trace_file"} "$pce_fast_pointer_ram_write_trace" "$pce_fast_movement_context_trace" "$main_ram_target_trace" "$ram_provenance_trace" "$record_watch_trace" "$spawn_consumer_trace" "$spawn_register_trace" "$rng_consumer_trace" "$rng_code_trace" "$rng_state_trace" "$rng_generator_context_trace" "$vdc_io_trace" "$command_ram_trace" "$command_consumer_trace" ${huc6280_23ad_trace:+"$huc6280_23ad_trace"}; then
     printf '%s\n' 'FAIL: Mednafen emitted a literal backslash-n in a trace record' >&2
     exit 1
+fi
+if [[ "$pce_fast_d365_follow_enabled" == 1 ]]; then
+    if grep -Fq 'FIRESTAFF_THERON_PCE_FAST_D365_FOLLOW_TRACE_ERROR' "$stderr_file" ||
+       [[ ! -s "$d365_follow_trace" ]] ||
+       ! grep -Fqx 'source=mednafen-pce-fast-d365-follow-v1 event_sequence_source=TheronTraceCDSharedEventSequence' "$d365_follow_trace"; then
+        printf '%s\n' 'FAIL: requested D365 follow trace is missing, malformed, or reported an instrumentation error' >&2
+        exit 1
+    fi
+    if ! d365_follow_receipt=$(python3 "$script_dir/verify_theron_pce_fast_d365_follow_trace.py" \
+        "$d365_follow_trace" "$main_ram_consumer_trace" 2>&1); then
+        printf '%s\n' "$d365_follow_receipt" >&2
+        printf '%s\n' 'FAIL: D365 comparison did not join its $20C9 operand read to the observed branch successor' >&2
+        exit 1
+    fi
+    printf '%s\n' "$d365_follow_receipt"
 fi
 if [[ "$pce_fast_map_reader_context_verify" == 1 ]]; then
     if [[ ! -s "$pce_fast_movement_context_trace" ]]; then
@@ -3740,6 +3795,15 @@ if (( pce_fast_d334_follow_limit > 0 )); then
         fi
     fi
 fi
+d365_follow_status=not_requested
+d365_follow_sha256=unavailable
+if [[ "$pce_fast_d365_follow_enabled" == 1 ]]; then
+    d365_follow_status=complete
+    d365_follow_sha256=$(sha256_file "$d365_follow_trace") || {
+        printf '%s\n' 'FAIL: could not hash the verified D365 follow trace' >&2
+        exit 1
+    }
+fi
 transition_c852_runtime_window_status=not_observed
 if [[ "$transition_c852_runtime_window_complete" -gt 0 ]]; then
     transition_c852_runtime_window_status=complete
@@ -3816,6 +3880,10 @@ fi
     printf 'd334_follow_error=%s\n' "$d334_follow_error"
     printf 'd334_follow_trace=%s\n' "$d334_follow_trace"
     printf 'd334_follow_trace_sha256=%s\n' "$d334_follow_sha256"
+    printf 'd365_follow_trace_enabled=%s\n' "$pce_fast_d365_follow_enabled"
+    printf 'd365_follow_status=%s\n' "$d365_follow_status"
+    printf 'd365_follow_trace=%s\n' "${d365_follow_trace:-not-requested}"
+    printf 'd365_follow_trace_sha256=%s\n' "$d365_follow_sha256"
     printf 'pce_fast_main_ram_target_write_rows=%s\n' \
         "$transition_main_ram_target_write_rows"
     printf 'pce_fast_main_ram_target_write_sha256=%s\n' \
@@ -3878,6 +3946,7 @@ fi
     printf 'main_ram_consumer_sample_limit=%s\n' "$main_ram_consumer_sample_limit"
     printf 'pce_fast_code_ram_writes=%s\n' "$transition_pce_fast_code_ram_write_count"
     printf 'pce_fast_code_ram_write_trace_enabled=%s\n' "$pce_fast_code_ram_write_trace_enabled"
+    printf 'pce_fast_code_ram_write_range=%s\n' "$pce_fast_code_ram_write_range_receipt"
     printf 'pce_fast_main_ram_target_writes=%s\n' "$transition_pce_fast_main_ram_target_write_count"
     printf 'pce_fast_main_ram_target_write_truncated=%s\n' "$transition_pce_fast_main_ram_target_write_truncated_count"
     printf 'pce_fast_main_ram_target_write_range=%s\n' "$pce_fast_main_ram_target_write_range_receipt"
