@@ -1,7 +1,26 @@
 #include "firestaff_zip_extract.h"
+#include "csb_v1_amiga_english_programs.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* The nested-member test must stay on its virtual archive path. Fail-closed
+ * filesystem stubs keep this unit target independent of filesystem code. */
+int FSP_ParentDir(char *out, size_t out_size, const char *path) {
+    (void)out;
+    (void)out_size;
+    (void)path;
+    return 0;
+}
+
+int FSP_FindUniqueFileIgnoreCase(const char *directory, const char *name,
+                                 char *out, size_t out_size) {
+    (void)directory;
+    (void)name;
+    (void)out;
+    (void)out_size;
+    return 0;
+}
 
 typedef struct {
     uint64_t lastCompleted;
@@ -172,11 +191,59 @@ static int test_csb_fmtowns_zip_progress(void) {
     return 0;
 }
 
+static int test_csb_amiga_zip_sibling_case(void) {
+    const char *zip = getenv("FIRESTAFF_CSB_AMIGA_ZIP");
+    char resolved[512];
+    uint8_t *dungeon = NULL;
+    size_t dungeon_size = 0u;
+    int result;
+
+    if (!zip || !zip[0]) {
+        printf("SKIP: FIRESTAFF_CSB_AMIGA_ZIP not set\n");
+        return 0;
+    }
+    result = firestaff_zip_resolve_sibling_name(
+        zip, "Graphics.DAT", "DUNGEON.DAT", resolved, sizeof(resolved));
+    if (result != 1 || strcmp(resolved, "Dungeon.DAT") != 0 ||
+        firestaff_zip_extract_by_name(zip, resolved, &dungeon,
+                                      &dungeon_size) != 0 ||
+        dungeon_size != 2098u) {
+        fprintf(stderr,
+                "FAIL: CSB Amiga ZIP sibling spelling was not retained "
+                "(result=%d member=%s size=%zu)\n",
+                result, resolved, dungeon_size);
+        free(dungeon);
+        return 1;
+    }
+    free(dungeon);
+    printf("OK: authentic CSB Amiga ZIP resolved sibling as %s\n", resolved);
+    return 0;
+}
+
+static int test_nested_zip_companion_path(void) {
+    const char *graphics = "outer.zip::inner.zip::Data/Graphics.DAT";
+    const char *expected = "outer.zip::inner.zip::Data/DUNGEON.DAT";
+    char companion[512] = {0};
+
+    if (!csb_v1_amiga_selected_companion(graphics, "DUNGEON.DAT",
+                                         companion, sizeof(companion)) ||
+        strcmp(companion, expected) != 0) {
+        fprintf(stderr,
+                "FAIL: nested CSB Amiga ZIP companion path changed (%s)\n",
+                companion);
+        return 1;
+    }
+    puts("OK: nested CSB Amiga ZIP companion path retained");
+    return 0;
+}
+
 int main(void) {
     int fails = 0;
     fails += test_null_args();
     fails += test_nonexistent_file();
     fails += test_dm2_fmtowns_cue();
     fails += test_csb_fmtowns_zip_progress();
+    fails += test_csb_amiga_zip_sibling_case();
+    fails += test_nested_zip_companion_path();
     return fails ? 1 : 0;
 }

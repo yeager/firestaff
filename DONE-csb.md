@@ -1,3 +1,16 @@
+2026-12-03 authentic CSB Amiga ZIP member case: the installed original
+English A31 archive stores `Graphics.DAT` and `Dungeon.DAT`, while the
+case-sensitive virtual-path reader requires the exact central-directory
+spelling. Native companion selection previously constructed uppercase
+`DUNGEON.DAT`, causing an otherwise complete archive to be rejected before
+launch. The ZIP central-directory resolver now returns the exact sibling
+member path and preserves the selected archive owner; the ZIP unit test uses
+the installed original archive when present, and nested ZIP virtual paths
+retain their existing member chain. The focused Amiga CLI/M12/AUTO
+real-media script passed, reaching the authentic runtime from direct startup,
+the start menu, and AUTO discovery. This verifies that installed ZIP route,
+not loose AmigaDOS, ADF, or complete CSB Amiga parity.
+
 2026-12-02 Current-main authentic no-game menu verification: the CSB-only
 FM Towns route scanned a data root containing only the original CSB archive,
 reached the first runtime, returned from platform selection, and successfully
