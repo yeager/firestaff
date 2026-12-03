@@ -83,6 +83,8 @@ static int verify_live_sksave_resume_once(
         size_t center_tile_offset = 0u;
         uint8_t center_tile_before = 0u;
         uint8_t center_tile_probe = 0u;
+        uint8_t overlap_tile_before = 0u;
+        uint16_t overlap_root_before = 0u;
 
         memset(&grid, 0, sizeof(grid));
         if (!candidate || !candidate->sksave_map_owner_valid ||
@@ -162,6 +164,136 @@ static int verify_live_sksave_resume_once(
              saved_selectors_checked == 0u) ||
             (!candidate->sksave_magic_map_selectors_valid &&
              grid.missing_selector_count == 0u)) goto done;
+
+        /* DOS_EN saves retain the map-2/map-3 same-level overlap at world
+         * (40,31). The mounted map-2 tile is a void (type 7). Changing only
+         * its saved owner to a passage must make the Resume locator select
+         * map 2 at local (5,14), ahead of map 3 at local (5,3). */
+        if (candidate->sksave_map_owner.dungeon->map_count <= 3u ||
+            candidate->sksave_map_owner.dungeon->map_level_numbers[2] !=
+                candidate->sksave_map_owner.dungeon->map_level_numbers[3] ||
+            candidate->sksave_map_owner.dungeon->map_widths[2] <= 5u ||
+            candidate->sksave_map_owner.dungeon->map_heights[2] <= 14u ||
+            candidate->sksave_map_owner.dungeon->map_widths[3] <= 5u ||
+            candidate->sksave_map_owner.dungeon->map_heights[3] <= 3u)
+            goto done;
+        {
+            const size_t overlap_offset =
+                (size_t)candidate->sksave_map_owner.map_tile_offsets[2] +
+                5u * candidate->sksave_map_owner.dungeon->map_heights[2] + 14u;
+            int overlap_center_checked = 0;
+            overlap_tile_before =
+                candidate->sksave_map_owner.map_tiles[overlap_offset];
+            candidate->sksave_map_owner.map_tiles[overlap_offset] = 0x20u;
+            memset(&grid, 0, sizeof(grid));
+            grid_result = dm2_v1_runtime_collect_magic_map_grid(
+                5, 3, 3,
+                (int16_t)underlay.state.party_direction, 0, 0, &grid);
+            candidate->sksave_map_owner.map_tiles[overlap_offset] =
+                overlap_tile_before;
+            if (!grid_result || !grid.valid) goto done;
+            for (unsigned cell_index = 0u; cell_index < grid.cell_count;
+                 ++cell_index) {
+                const DM2_V1_RuntimeMagicMapCell *cell =
+                    &grid.cells[cell_index];
+                if (cell->forward == 0 && cell->side == 0) {
+                    if (cell->map != 2 || cell->x != 5 || cell->y != 14 ||
+                        cell->tile_value != 0x20u) {
+                        fprintf(stderr,
+                            "saved-overlap locator mismatch map=%d xy=%d,%d tile=%02x\n",
+                            cell->map, cell->x, cell->y, cell->tile_value);
+                        goto done;
+                    }
+                    overlap_center_checked = 1;
+                    break;
+                }
+            }
+            if (!overlap_center_checked) {
+                fprintf(stderr, "saved-overlap locator center missing cells=%u result=%d\n",
+                        grid.cell_count, grid_result);
+                goto done;
+            }
+            printf("  PASS: saved c_map tile selects map 2 in the DOS_EN same-level overlap\n");
+        }
+        /* The authentic DOS_EN DB1 handle 0x041c is active (bit 0 of word 4)
+         * while map 2's original root 0x042e is inactive. Rewire only the
+         * private saved ground-stack root at the overlapping type-5 tile.
+         * The saved locator must reject map 2 and continue to map 3; reading
+         * the mounted static root would accept map 2 immediately. */
+        {
+            const int map = 2;
+            const int x = 19;
+            const int y = 14;
+            const int height =
+                candidate->sksave_map_owner.dungeon->map_heights[map];
+            size_t column_base = 0u;
+            size_t root_index;
+            int root_center_checked = 0;
+            const uint8_t *active_db1;
+            const uint8_t *inactive_db1;
+            for (int i = 0; i < map; ++i)
+                column_base +=
+                    candidate->sksave_map_owner.dungeon->map_widths[i];
+            if (candidate->sksave_map_owner.dungeon->map_count <= 3u ||
+                candidate->sksave_map_owner.dungeon->map_level_numbers[2] !=
+                    candidate->sksave_map_owner.dungeon->map_level_numbers[3] ||
+                candidate->sksave_map_owner.dungeon->map_widths[2] <= x ||
+                candidate->sksave_map_owner.dungeon->map_heights[2] <= y ||
+                candidate->sksave_map_owner.dungeon->map_widths[3] <= 19u ||
+                candidate->sksave_map_owner.dungeon->map_heights[3] <= 3u ||
+                candidate->sksave_map_owner.map_tiles[
+                    (size_t)candidate->sksave_map_owner.map_tile_offsets[2] +
+                    (size_t)x * (size_t)height + (size_t)y] != 0xb0u ||
+                candidate->sksave_map_owner.map_tiles[
+                    (size_t)candidate->sksave_map_owner.map_tile_offsets[3] +
+                    19u * candidate->sksave_map_owner.dungeon->map_heights[3] +
+                    3u] != 0xb0u ||
+                column_base + (size_t)x >=
+                    candidate->sksave_map_owner.column_index_count)
+                goto done;
+            root_index = candidate->sksave_map_owner.column_indices[
+                column_base + (size_t)x];
+            for (int row = 0; row < y; ++row) {
+                const uint8_t prior = candidate->sksave_map_owner.map_tiles[
+                    (size_t)candidate->sksave_map_owner.map_tile_offsets[map] +
+                    (size_t)x * (size_t)height + (size_t)row];
+                if ((prior & 0x10u) != 0u) ++root_index;
+            }
+            if (root_index >= candidate->sksave_map_owner.ground_stack_count)
+                goto done;
+            overlap_root_before =
+                candidate->sksave_map_owner.ground_stack_links[root_index];
+            if (overlap_root_before != 0x042eu) goto done;
+            active_db1 = dm2_v1_record_pool_address(
+                &underlay.record_pools, (int16_t)0x041cu);
+            inactive_db1 = dm2_v1_record_pool_address(
+                &underlay.record_pools, (int16_t)overlap_root_before);
+            if (!active_db1 || !inactive_db1 ||
+                (active_db1[4] & 1u) == 0u ||
+                (inactive_db1[4] & 1u) != 0u) goto done;
+            candidate->sksave_map_owner.ground_stack_links[root_index] =
+                0x041cu;
+            memset(&grid, 0, sizeof(grid));
+            grid_result = dm2_v1_runtime_collect_magic_map_grid(
+                19, 3, 3,
+                (int16_t)underlay.state.party_direction, 0, 0, &grid);
+            candidate->sksave_map_owner.ground_stack_links[root_index] =
+                overlap_root_before;
+            if (!grid_result || !grid.valid) goto done;
+            for (unsigned cell_index = 0u; cell_index < grid.cell_count;
+                 ++cell_index) {
+                const DM2_V1_RuntimeMagicMapCell *cell =
+                    &grid.cells[cell_index];
+                if (cell->forward == 0 && cell->side == 0) {
+                    if (cell->map != 3 || cell->x != 19 || cell->y != 3 ||
+                        cell->tile_value != 0xb0u) goto done;
+                    root_center_checked = 1;
+                    break;
+                }
+            }
+            if (!root_center_checked) goto done;
+            printf("  PASS: saved teleporter root/detail rejects map 2 and selects map 3 in the DOS_EN overlap\n");
+        }
         printf("  PASS: committed SKSAVE magic-map grid reads candidate-owned tile bytes (%u cells, %u saved selectors; partial edges=%u)\n",
                saved_tiles_checked, saved_selectors_checked,
                grid.missing_cell_count);

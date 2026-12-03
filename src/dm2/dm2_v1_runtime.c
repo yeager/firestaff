@@ -90,6 +90,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+enum {
+    DM2_RUNTIME_SKSAVE_DUNGEON_HEADER_SIZE = 44,
+    DM2_RUNTIME_SKSAVE_MAP_DESC_SIZE = 16
+};
+
 /* The runtime record pools preserve source byte order. Use their endian
  * metadata for every actuator word read or write in this translation unit. */
 #define dm2_actu_w2(r) dm2_actu_w2_for_pool((r), pool_set)
@@ -753,31 +758,117 @@ static int dm2_runtime_build_locate_map_descriptors(
     int source_y,
     DM2_V1_SkprojectMapDescriptor maps[DM2_V1_MAX_LEVELS])
 {
+    const DM2_V1_GameLoadRuntimeSessionCandidate *saved_candidate = NULL;
+    const DM2_V1_SksaveMapOwner *saved_map_owner = NULL;
+
     if (!rt || !dungeon || !maps || source_map < 0 ||
         source_map >= dungeon->level_count ||
         dungeon->level_count > DM2_V1_MAX_LEVELS)
         return 0;
 
+    /* A committed SKSAVE candidate retains mutable c_map tiles and ground
+     * roots. Once Resume is published, locator decisions must use those same
+     * saved owners instead of the pristine mounted File_header graph. */
+    if (rt->boot && rt->boot->source_game_load_session_ready) {
+        if (rt->boot->game_load_runtime_session_candidate) {
+            saved_candidate = (const DM2_V1_GameLoadRuntimeSessionCandidate *)
+                rt->boot->game_load_runtime_session_candidate;
+        } else if (rt->game_load_candidate) {
+            saved_candidate = rt->game_load_candidate;
+        }
+        if (saved_candidate && saved_candidate->valid &&
+            saved_candidate->sksave_dungeon_receipt.valid &&
+            (!saved_candidate->sksave_map_owner_valid ||
+             !saved_candidate->sksave_map_owner.valid))
+            return 0;
+        if (saved_candidate && saved_candidate->valid &&
+            saved_candidate->candidate_hash != 0u &&
+            saved_candidate->source_transaction_hash != 0u &&
+            saved_candidate->sksave_map_owner_valid &&
+            saved_candidate->sksave_map_owner.valid) {
+            saved_map_owner = &saved_candidate->sksave_map_owner;
+            if (!saved_map_owner->dungeon ||
+                !saved_map_owner->dungeon->valid ||
+                saved_map_owner->dungeon->map_count != dungeon->level_count)
+                return 0;
+        }
+    }
+
     memset(maps, 0, sizeof(*maps) * DM2_V1_MAX_LEVELS);
     for (int map = 0; map < dungeon->level_count; ++map) {
-        int local_x = source_x + dungeon->map_offset_x[source_map] -
-                      dungeon->map_offset_x[map];
-        int local_y = source_y + dungeon->map_offset_y[source_map] -
-                      dungeon->map_offset_y[map];
-        int tile = dm2_v1_dungeon_c_map_get_tile_value(
-            dungeon, map, local_x, local_y);
+        int source_world_x = dungeon->map_offset_x[source_map];
+        int source_world_y = dungeon->map_offset_y[source_map];
+        int world_x = dungeon->map_offset_x[map];
+        int world_y = dungeon->map_offset_y[map];
+        int local_x;
+        int local_y;
+        int tile;
         uint8_t tile_type = 7u;
+
+        if (saved_map_owner) {
+            const size_t source_desc = DM2_RUNTIME_SKSAVE_DUNGEON_HEADER_SIZE +
+                (size_t)source_map * DM2_RUNTIME_SKSAVE_MAP_DESC_SIZE;
+            const size_t map_desc = DM2_RUNTIME_SKSAVE_DUNGEON_HEADER_SIZE +
+                (size_t)map * DM2_RUNTIME_SKSAVE_MAP_DESC_SIZE;
+            if (!saved_map_owner->raw_body ||
+                source_desc + DM2_RUNTIME_SKSAVE_MAP_DESC_SIZE >
+                    saved_map_owner->raw_body_size ||
+                map_desc + DM2_RUNTIME_SKSAVE_MAP_DESC_SIZE >
+                    saved_map_owner->raw_body_size)
+                return 0;
+            /* Map_definitions stores its shared-world origin as two source
+             * bytes; w8 begins at byte 8 and contains the level number. */
+            source_world_x = saved_map_owner->raw_body[source_desc + 6u];
+            source_world_y = saved_map_owner->raw_body[source_desc + 7u];
+            world_x = saved_map_owner->raw_body[map_desc + 6u];
+            world_y = saved_map_owner->raw_body[map_desc + 7u];
+        }
+        local_x = source_x + source_world_x - world_x;
+        local_y = source_y + source_world_y - world_y;
 
         maps[map].map_id = (uint8_t)map;
         maps[map].level = dungeon->map_level_number[map];
-        maps[map].world_x = (int16_t)dungeon->map_offset_x[map];
-        maps[map].world_y = (int16_t)dungeon->map_offset_y[map];
+        maps[map].world_x = (int16_t)world_x;
+        maps[map].world_y = (int16_t)world_y;
         /* SKProject's DM_LOCATE_OTHER_LEVEL bounds local coordinates at
          * RawColumn/RawRow + 1 (SKULLWIN/c_map.cpp:423-444). These raw
          * dimensions are the decoded counts minus one, matching the source
          * map header fields. */
         maps[map].width = (int16_t)(dungeon->level_widths[map] - 1);
         maps[map].height = (int16_t)(dungeon->level_heights[map] - 1);
+        if (saved_map_owner) {
+            const DM2_V1_OriginalRawDungeonReceipt *saved =
+                saved_map_owner->dungeon;
+            const int width = saved->map_widths[map];
+            const int height = saved->map_heights[map];
+            if (saved->map_level_numbers[map] !=
+                    dungeon->map_level_number[map] ||
+                width != dungeon->level_widths[map] ||
+                height != dungeon->level_heights[map])
+                return 0;
+            if ((size_t)saved_map_owner->map_tile_offsets[map] >
+                    saved_map_owner->map_tiles_size ||
+                (size_t)width * (size_t)height >
+                    saved_map_owner->map_tiles_size -
+                        (size_t)saved_map_owner->map_tile_offsets[map])
+                return 0;
+            maps[map].level = saved->map_level_numbers[map];
+            maps[map].width = (int16_t)(width - 1);
+            maps[map].height = (int16_t)(height - 1);
+            if (local_x < 0 || local_x >= width ||
+                local_y < 0 || local_y >= height) {
+                /* Saved map-owner APIs intentionally distinguish missing
+                 * edges from authentic in-bounds c_map tile values. */
+                tile = -1;
+            } else {
+                tile = saved_map_owner->map_tiles[
+                    (size_t)saved_map_owner->map_tile_offsets[map] +
+                    (size_t)local_x * (size_t)height + (size_t)local_y];
+            }
+        } else {
+            tile = dm2_v1_dungeon_c_map_get_tile_value(
+                dungeon, map, local_x, local_y);
+        }
         if (tile < 0) {
             maps[map].tile_type_at_local = tile_type;
             continue;
@@ -786,11 +877,24 @@ static int dm2_runtime_build_locate_map_descriptors(
         maps[map].tile_type_at_local = tile_type;
 
         if (tile_type == 5u) {
-            int link = dm2_v1_dungeon_get_first_thing(
-                dungeon, map, local_x, local_y);
+            int link = -1;
             int record_size = 0;
             const uint8_t *record = NULL;
 
+            if (saved_map_owner) {
+                uint16_t saved_link = 0xfffeu;
+                if (!dm2_v1_sksave_map_owner_tile_record_link(
+                        saved_map_owner, map, local_x, local_y,
+                        &saved_link)) {
+                    maps[map].teleporter_record_active = 1u;
+                    continue;
+                }
+                if (saved_link != 0xfffeu && saved_link != 0xffffu)
+                    link = (int)saved_link;
+            } else {
+                link = dm2_v1_dungeon_get_first_thing(
+                    dungeon, map, local_x, local_y);
+            }
             if (link < 0 || link == DM2_THING_END_MARKER ||
                 link == DM2_THING_NULL_MARKER) {
                 maps[map].teleporter_record_active = 1u;
@@ -804,7 +908,7 @@ static int dm2_runtime_build_locate_map_descriptors(
                     record_size = dm2_v1_record_pool_record_size(db);
                 }
             }
-            if (!record || record_size < 6) {
+            if ((!record || record_size < 6) && !saved_map_owner) {
                 record = dm2_v1_dungeon_get_thing_record(
                     dungeon, (uint16_t)link, NULL, NULL, &record_size);
             }
@@ -866,12 +970,12 @@ int dm2_v1_runtime_collect_magic_map_grid(
         party_map >= DM2_V1_MAX_LEVELS) return 0;
     dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
     /* A committed SKSAVE candidate retains an independent mutable c_map
- * owner. Use its saved tile bytes and selector as provenance. The source
- * builds v1e03d4 from saved TextMode-0 dungeon text in
- * SKULLWIN/c_savegame.cpp::DM2_savegame_2066_2498 (lines 129-220), then
- * DRAW_MAP_CHIP consumes it for class-1/raw-bit-0x08 cells in
- * SKULLWIN/c_gui_draw.cpp (lines 2532-2562). Summary helpers still require
- * the mounted DungeonData record view and remain unavailable for this route. */
+     * owner. Use its saved tile bytes and selector as provenance. The source
+     * builds v1e03d4 from saved TextMode-0 dungeon text in
+     * SKULLWIN/c_savegame.cpp::DM2_savegame_2066_2498 (lines 129-220), then
+     * DRAW_MAP_CHIP consumes it for class-1/raw-bit-0x08 cells in
+     * SKULLWIN/c_gui_draw.cpp (lines 2532-2562). Summary helpers still require
+     * the mounted DungeonData record view and remain unavailable for this route. */
     if (rt->boot->source_game_load_session_ready &&
         rt->boot->game_load_runtime_session_candidate) {
         saved_candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)

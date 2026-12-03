@@ -30,6 +30,25 @@ that tile. Keep this pixel-independent input proof separate from source
 visuals. Keep saved-map summaries, full map overlap/teleporter selection and
 M11 pixel output unclaimed until their record owners are bound.
 
+2026-12-03 saved-state locator inputs: the shared runtime map-descriptor
+builder now binds Resume candidates to the saved File_header map origins,
+saved level/geometry, mutable c_map tile byte, and saved ground-stack root.
+For saved teleporter tiles it resolves the active DB1 detail only through the
+committed runtime record pools; a missing saved root/record stays fail-closed
+and cannot fall back to the mounted static dungeon record graph. Fresh-game
+routes retain the existing mounted DungeonData path. The DOS_EN Resume
+regression exercises the authentic same-level map-2/map-3 overlap: changing
+only saved map 2's tile from void to passage makes center-cell location select
+saved map 2 at (5,14), where a static tile lookup would have selected map 3.
+It also rewires only the private map-2 saved root to an authentic active DB1
+teleporter while the mounted map-2 root is inactive; the locator rejects map 2
+and selects map 3 at (19,3). The root rewire is a controlled test mutation,
+while both tile maps, DB1 records, and contrasting active bits come from the
+original save and mounted record owner. This proves the saved root/detail seam
+but not every saved teleporter chain or source map-transition/pit landing
+behavior. Keep the broader transition contract partial until those owners have
+focused coverage.
+
 2026-12-03 authentic Japanese Mega CD media and loader verification: the
 original mixed-mode CUE/BIN set under `~/.firestaff/data/dm2/megacd/disc/` now
 feeds the dungeon, big-endian GDAT, CD.DAT, and cross-platform GDAT tests
