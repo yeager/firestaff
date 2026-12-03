@@ -1,3 +1,26 @@
+2026-12-03 authentic Japanese Mega CD media and loader verification: the
+original mixed-mode CUE/BIN set under `~/.firestaff/data/dm2/megacd/disc/` now
+feeds the dungeon, big-endian GDAT, CD.DAT, and cross-platform GDAT tests
+directly from Track 1's ISO filesystem. All four focused tests pass against
+the installed original: `DUNGEON.DAT` is 37,957 bytes and loads 44 maps with
+map 0 outdoor; `GRAPHICS.DAT` is a 1,534,293-byte big-endian v5 file, its
+typed graph and loader verification pass, and its 3,163 raw records / 7,964
+entries agree with the platform comparison; `CD.DAT` parses ten music
+triggers. `dm2_v1_asset_loader_verify()` now uses the same 1 MiB lower bound
+as initialization for big-endian v5 data instead of incorrectly applying the
+FM Towns 2 MiB lower bound.
+
+Static inspection of the original boot program confirms it loads
+`DRVRBIOS.ABS` and then calls `PRIM.ABS` at its user entry point. Greatstone's
+Mega CD JP resource catalog identifies `SWSH.DAT` as the FTL logo animation,
+`TITL.DAT` as the title animation, and `ENDA.DAT` as the ending animation;
+DMWeb documents separate data and audio-track archives. This does not prove
+the Japanese title/menu order, New Game input, or transition to gameplay.
+Mega CD remains unsupported as a Firestaff launch route: CUE/BIN media
+admission, startup animation ownership, title-menu input, CDDA track binding,
+and the first-map handoff still need source/runtime proof. The BIOS/PRIM and
+animation findings are recorded separately from those open behaviors.
+
 2026-12-03 authentic DM2 startup-route recheck: the real-media CLI diagnostic
 passed explicit Macintosh startup, PC and FM Towns AUTO selection, and mixed
 roots selecting PC, FM Towns, and Amiga editions. The no-game M12 route also
@@ -59,9 +82,10 @@ under a French label. The corrected tests use `~/.firestaff/data/dm2` originals,
 compare the parsed count with the source header, and report absent optional
 media as CTest skips. Authentic DOS, FM Towns and Macintosh dungeon checks,
 plus the three-edition GDAT comparison and Macintosh music-map checks, pass.
-Amiga loose-file and Mega CD dungeon tests remain unverified here; the
-French-labelled Macintosh SIT remains English-identical and is not French
-edition evidence. This change corrects test evidence only, not a loader bug.
+At that checkpoint, Amiga loose-file and Mega CD dungeon tests remained
+unverified. The French-labelled Macintosh SIT remains English-identical and
+is not French-edition evidence. That December 2 change corrected test evidence
+only and did not change the loader.
 
 2026-12-02 title Resume policy: the M11 D9 route now rejects DOS SKSAVE slots
 for Amiga and FM Towns instead of routing those platform selections through
