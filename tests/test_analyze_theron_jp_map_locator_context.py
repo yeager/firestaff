@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Validate the locator-read analyzer with byte-derived trace fixtures.
+
+The small sector fixture exercises the tool's schema and mapping only; it is
+not game data or runtime evidence. Set THERON_TRACK02_BIN to additionally
+exercise the source projection against authentic JP Rev. 1 media.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import os
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase, main
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ANALYZER_PATH = ROOT / "scripts/analyze_theron_jp_map_locator_context.py"
+SPEC = importlib.util.spec_from_file_location("theron_locator_analyzer", ANALYZER_PATH)
+assert SPEC and SPEC.loader
+analyzer = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = analyzer
+SPEC.loader.exec_module(analyzer)
+
+
+def trace_rows(table: bytes) -> list[str]:
+    mprs = [0] * 8
+    mprs[2] = 0x68
+    mprs[3] = 0x74
+    window = bytes((0xB1,)) + bytes((index * 7) & 0xFF for index in range(63))
+    rows: list[str] = []
+    for sequence, (pc, y) in enumerate(((0x50D2, 4), (0x50D6, 5))):
+        pointer = 0x6A99
+        pc_mpr = mprs[pc >> 13]
+        physical_pc = (pc_mpr << 13) | (pc & 0x1FFF)
+        fields = [
+            f"sequence={sequence}", f"event_sequence={10 + sequence * 2}",
+            "frame=123", f"pc={pc:04x}", f"pc_mpr={pc_mpr:02x}",
+            f"physical_pc={physical_pc:06x}", f"opcode={window[0]:02x}",
+            f"code_window={window.hex()}", "a=00 x=00", f"y={y:02x}",
+            "p_raw=00 znflags=00000000 s=00", f"page1_2a={pointer & 0xff:02x}",
+            f"page1_2b={pointer >> 8:02x}",
+        ]
+        fields.extend(f"mpr{index}={value:02x}" for index, value in enumerate(mprs))
+        rows.append("map_index_reader_instruction_context " + " ".join(fields))
+
+        logical = pointer + y
+        physical = (0x74 << 13) | (logical & 0x1FFF)
+        table_value = table[logical - analyzer.TABLE_START]
+        read_fields = [
+            f"sequence={sequence}", f"event_sequence={11 + sequence * 2}",
+            "frame=123", f"logical_address={logical:04x}",
+            f"physical_address={physical:06x}", f"value={table_value:02x}",
+            f"pc={pc:04x}", f"pc_mpr={pc_mpr:02x}",
+            f"physical_pc={physical_pc:06x}",
+        ]
+        read_fields.extend(f"mpr{index}={value:02x}" for index, value in enumerate(mprs))
+        rows.append("map_locator_list_read " + " ".join(read_fields))
+    return rows
+
+
+class LocatorAnalyzerTests(TestCase):
+    def setUp(self) -> None:
+        self.raw = bytearray(2352)
+        self.table = bytearray((index * 3 + 1) & 0xFF for index in range(114))
+        self.table[12] = 0x11
+        self.table[13] = 0x6B
+        self.raw[16 : 16 + len(self.table)] = self.table
+        self.temp = TemporaryDirectory(prefix="theron-locator-analyzer-")
+        self.root = Path(self.temp.name)
+        self.raw_path = self.root / "track02.bin"
+        self.raw_path.write_bytes(self.raw)
+        self.trace_path = self.root / "trace.log"
+        self.write_trace(trace_rows(bytes(self.table)))
+        self.patches = patch.multiple(
+            analyzer,
+            TRACK02_SIZE=len(self.raw),
+            TRACK02_MD5=hashlib.md5(self.raw).hexdigest(),
+            TRACK02_SHA256=hashlib.sha256(self.raw).hexdigest(),
+            TABLE_RAW_OFFSET=16,
+            TABLE_SIZE=len(self.table),
+            TABLE_SHA256=hashlib.sha256(self.table).hexdigest(),
+        )
+        self.patches.start()
+        self.addCleanup(self.patches.stop)
+        self.addCleanup(self.temp.cleanup)
+
+    def write_trace(self, rows: list[str]) -> None:
+        self.trace_path.write_text(
+            "\n".join((analyzer.TRACE_HEADER, *rows, "")), encoding="ascii"
+        )
+
+    def test_authenticates_and_joins_table_reads_to_reader_contexts(self) -> None:
+        report = analyzer.analyze(self.trace_path, self.raw_path)
+        self.assertIn("joined_locator_reads=2 reader_contexts=2", report[1])
+        self.assertIn("pc_50d2_reads=1 pc_50d6_reads=1", report[1])
+        self.assertIn("$6A9D,$6A9E", report[2])
+
+    def test_rejects_wrong_authentic_source_byte(self) -> None:
+        rows = trace_rows(bytes(self.table))
+        rows[1] = rows[1].replace("value=11", "value=10")
+        self.write_trace(rows)
+        with self.assertRaisesRegex(ValueError, "disagrees with authentic JP byte"):
+            analyzer.analyze(self.trace_path, self.raw_path)
+
+    def test_rejects_wrong_effective_address(self) -> None:
+        rows = trace_rows(bytes(self.table))
+        rows[1] = rows[1].replace("logical_address=6a9d", "logical_address=6a9c")
+        rows[1] = rows[1].replace("physical_address=0e8a9d", "physical_address=0e8a9c")
+        rows[1] = rows[1].replace("value=11", f"value={self.table[11]:02x}")
+        self.write_trace(rows)
+        with self.assertRaisesRegex(ValueError, "pointer\+Y"):
+            analyzer.analyze(self.trace_path, self.raw_path)
+
+    def test_rejects_wrong_mpr3_mapping(self) -> None:
+        rows = trace_rows(bytes(self.table))
+        rows[1] = rows[1].replace("mpr3=74", "mpr3=75")
+        self.write_trace(rows)
+        with self.assertRaisesRegex(ValueError, "MPR3"):
+            analyzer.analyze(self.trace_path, self.raw_path)
+
+    def test_rejects_read_without_preceding_same_frame_context(self) -> None:
+        rows = trace_rows(bytes(self.table))
+        rows[0], rows[1] = rows[1], rows[0]
+        self.write_trace(rows)
+        with self.assertRaisesRegex(ValueError, "event order"):
+            analyzer.analyze(self.trace_path, self.raw_path)
+
+    def test_rejects_truncated_locator_quota(self) -> None:
+        rows = trace_rows(bytes(self.table))
+        rows.append("map_locator_list_read_truncated=sample_limit count=4096 limit=4096")
+        self.write_trace(rows)
+        with self.assertRaisesRegex(ValueError, "truncated"):
+            analyzer.analyze(self.trace_path, self.raw_path)
+
+    def test_authentic_jp_source_table_projection_when_media_is_available(self) -> None:
+        source = os.environ.get("THERON_TRACK02_BIN")
+        if not source:
+            self.skipTest("set THERON_TRACK02_BIN to validate against authentic JP Rev. 1 media")
+        path = Path(source)
+        raw = path.read_bytes()
+        table = raw[0xB1061 : 0xB1061 + 114]
+        self.write_trace(trace_rows(table))
+        with patch.multiple(
+            analyzer,
+            TRACK02_SIZE=len(raw),
+            TRACK02_MD5=hashlib.md5(raw).hexdigest(),
+            TRACK02_SHA256=hashlib.sha256(raw).hexdigest(),
+            TABLE_RAW_OFFSET=0xB1061,
+            TABLE_SHA256="30fd48219520053e4588aecc357bd211a6c3a3f3cb217dfb40c41544426431db",
+        ):
+            report = analyzer.analyze(self.trace_path, path)
+        self.assertIn("joined_locator_reads=2 reader_contexts=2", report[1])
+
+
+if __name__ == "__main__":
+    main()

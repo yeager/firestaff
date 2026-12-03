@@ -98,9 +98,12 @@ address, but `$6A99` is a data-table address. Its zero PC hits in cold run 1 do
 not report table reads; the run had no locator-list memory-read observer, and
 the retained `$50D2/$50D6` contexts had a zero pointer under MPR2 `$80`. A
 separate autoloaded state-only trace records reads from `$6A9D/$6A9E` through
-MPR3 `$74`, without establishing a cold handoff or gameplay. A source-bound
-memory-read trace joined to the reader contexts and active map/pose consumers
-remains open. See the [corrected run 1 report](docs/source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
+MPR3 `$74`, without establishing a cold handoff or gameplay. A revised analyzer
+defines source-byte, effective-address, and MPR checks for future `$50D2/$50D6`
+read rows, but the capture instrumenter still needs to emit that schema. A
+source-bound trace joined to active-map/pose consumers remains open. See the [corrected run 1 report](docs/source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
+[read analyzer contract](docs/source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md),
+[analyzer](scripts/analyze_theron_jp_map_locator_context.py),
 [authentic table analysis](docs/source-lock/theron-disassembly/theron-jp-akutuba-map-index-reader-20261101.md),
 and [Theron TODO](TODO-theron.md).
 Authenticated-data re-analysis of two distinct cold captures (runs 17 and 18)

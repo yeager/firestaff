@@ -58,7 +58,9 @@ pose, tile semantics, or native parity.
 
 The next capture needs a bounded memory-read observer for the mapped source
 span, joined by event sequence and instruction PC to `$50D2/$50D6` contexts.
-Verify each logical/physical address and value against authentic JP Rev. 1
-Track 02 bytes. Then join any candidate read to the loaded source copy and
+The [read analyzer](theron-jp-map-locator-read-analyzer-20261203.md) validates
+logical/physical addresses, pointer-plus-Y, and values against authentic JP
+Rev. 1 Track 02 bytes, but the capture instrumenter still needs to emit its
+schema. Then join candidate reads to the loaded source copy and
 active-map/pose/tile consumers. The cold handoff remains independently
 unaccepted, so no gameplay or native-parity claim follows from this report.
