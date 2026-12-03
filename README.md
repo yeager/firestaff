@@ -47,6 +47,10 @@ there was no `$E11D`, CD IRQ, or complete dynamic CD-to-RAM receipt set. Treat
 this as an emulator display observation, not verified retail gameplay or
 native-parity evidence. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md)
 and [exact-frame guide](docs/theron/THERON_EXACT_FRAME_SNAPSHOT.md).
+Follow-up run 11 repeated the same frame payload and recorded the main-RAM
+consumer window through later events, including 13 reads of `$20C9`; it still
+does not identify the loaded source copy or field meaning. See the [run 11
+report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and
 triggered during its UP hold; a matched neutral run reached frame 4240 without

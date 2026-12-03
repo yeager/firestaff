@@ -1,5 +1,33 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — extend the exact-frame consumer window (run 11)
+
+Authentic JP cold run 11 aligns rendered/input frame 3800 at shared event
+4918365. Its exact-frame surface, VRAM, SAT, VCE, and VDC-state hashes match
+the earlier captures. The 300,000-byte CD data-port trace passed five source
+verification loops against the authentic JP Track 02; it covers LBAs 3738–5407
+and has the same observed-byte hash as the earlier runs. The input verifier
+passed all 24 events with following controller and scripted-mask reads (19
+System Card polls and five non-System-Card reads); this is polling evidence,
+not an input-caused state change.
+
+The expanded main-RAM consumer trace retained 1,387,859 reads and continues
+past the frame event. It records 13 reads of logical `$20C9` / physical
+`$1F00C9`; the last is at event 4918280, 85 events before the frame, and the
+trace records no later read of that address through its end at event 4925626.
+The observed `$D365` code-byte window `A5 C9 C9 FF F0 51 C9 00` matches seven
+copies in authentic Track 02, but that does not identify which copy was loaded
+or prove the field's gameplay meaning. The broad consumer stream separately
+hit its per-offset cap at `$0241`.
+
+The wrapper still rejected the run: no BIOS `$E11D`, no CD IRQ, only 256
+authenticated dynamic CD-to-RAM receipts, and `transition=missing` at timeout.
+The frame is not accepted gameplay or native-parity evidence. Continue by
+joining the `$D365` branch successor and `$C9` value to a unique cold
+source-to-RAM occurrence, then to an active-map/pose consumer and display
+state. See the [run 11 report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md)
+and [exact-frame guide](docs/theron/THERON_EXACT_FRAME_SNAPSHOT.md).
+
 ## 2026-12-03 — align an authentic PCE Fast display frame; handoff remains open
 
 Cold Japanese Rev. 1 PCE Fast run 1 wrote and wrapper-validated an exact

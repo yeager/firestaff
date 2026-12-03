@@ -22,6 +22,10 @@ The latest aligned Japanese Rev. 1 cold capture visibly contains a
 corridor-like scene and status/control graphics in the PCE display rectangle;
 its wrapper rejected the game handoff, so its gameplay meaning remains
 unverified. See the [run 1 source-lock report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md).
+Follow-up cold run 11 reproduced the same frame data and retained the main-RAM
+consumer stream through a later event boundary. It narrows the observed
+`$20C9` read window but does not bind the field to a unique Track 02 source
+copy or establish gameplay semantics; see the [run 11 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
 
 The authentic USA standard-PCE save-state map comparison is documented in the
 [US state-map source lock](../source-lock/theron-us-authentic-standard-pce-state-map-binding-20261101.md).

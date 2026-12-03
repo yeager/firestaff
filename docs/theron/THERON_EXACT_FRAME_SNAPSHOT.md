@@ -85,6 +85,12 @@ The image is therefore not accepted retail gameplay or native-parity evidence.
 See the [run 1 capture report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md)
 for the capture ID, media identities, input plan, receipt, hashes, and limits.
 
+A later cold run 11 reproduced the same frame payload hashes and extended the
+main-RAM consumer trace past the frame event. It recorded 13 `$20C9` reads;
+the last was 85 shared events before the snapshot. The wrapper still rejected
+the handoff, and neither those reads nor the display frame identify a loaded
+source copy or gameplay meaning. See the [run 11 consumer report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
+
 Keep negative or unjoined observations explicitly bounded to that capture.
 
 See the [Theron capture runbook](THERON_MAC_SDL_MEDNAFEN_LOCAL.md),
