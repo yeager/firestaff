@@ -4,7 +4,7 @@
 
 - Added a capture-only observer for PCE Fast `HU_Page1` direct reads from zero-page and indirect-pointer opcodes. It resolves MPR1 to physical BaseRAM addresses and joins the existing consumer event, PC, and code-byte receipt.
 - The extracted-hook regression covers MPR1 `$F8/$F9` address translation, ignores non-BaseRAM `$F7`, preserves input values, instruments all eight direct-read macro families, avoids changing store destinations, and verifies idempotence. The patched Mednafen 1.32.1 PCE Fast source rebuilt on TRV2 (SHA-256 `3215d8e0ab93b6bccf3464fc97a8e54d2903323c4c7e94327b57a83a974e3372`).
-- No authentic consumer capture has used the new observer; run 8's absence of later `$1F00C8` reads remains incomplete evidence. See the [direct-page observer note](docs/source-lock/theron-pce-fast-direct-page-consumer-read-20261203.md).
+- Authentic cold run 11 recorded direct `$D528 LDA ($C5),Y` pointer-byte reads at logical `$20C5/$20C6` and physical `$1F00C5/$1F00C6` (values `$1F/$78`), confirming the hook on real runtime data. Run 12 used exact `$1F00C8` read/write filters and joined `$D534` writes, but its consumer trace hit the 1,048,576-read cap at event 3,984,562 before the first retained D334 write at event 4,147,768. No post-store consumer read or absence is established; a greater-than-two-million read budget is needed. See the [run 12 report](docs/source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md) and [direct-page observer note](docs/source-lock/theron-pce-fast-direct-page-consumer-read-20261203.md).
 
 ## 2026-12-03 — verify native Japanese SDL input routes on real media
 

@@ -62,7 +62,10 @@ direct zero-page opcodes that bypass the `RdMem()` hook. A later source audit
 confirmed that `LD_ZP*`, `RMW_ZP*`, and pointer setup macros read `HU_Page1`
 directly. The new [direct-page observer note](../theron-pce-fast-direct-page-consumer-read-20261203.md)
 documents the trace coverage fix; run 8's absence of later `$C8` reads is not
-an exhaustive consumer result.
+an exhaustive consumer result. Authentic run 12 used that observer and exact
+`$1F00C8` filters, but the consumer stream hit its 1,048,576-read limit before
+the first retained `$D534` write. It therefore supplies no post-store consumer
+result; see the [run 12 report](theron-jp-d334-c8-consumer-capture-run12-20261203.md).
 
 ## Capture boundary
 
@@ -75,8 +78,9 @@ not identify which of seven byte-identical Track 02 source copies was loaded,
 what `$C8` means to gameplay, whether the scripted UP caused this route, or
 whether Firestaff has native parity.
 
-Next, trace bounded reads/consumers of physical `$1F00C8` and the surrounding
-descriptor bytes, and separately exercise the `$D52E` classifier-return path.
+Next, repeat the bounded consumer capture with an exact physical `$1F00C8`
+filter and a read limit above two million, then separately exercise the
+`$D52E` classifier-return path.
 Keep source-copy provenance tied to an exact Track 02 LBA-to-RAM join. See the
 [V5 observer contract](theron-jp-d334-follow-trace-tool-20261203.md),
 [run 5 predecessor](theron-jp-d334-cold-up-run5-20261203.md),

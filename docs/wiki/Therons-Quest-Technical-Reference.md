@@ -305,6 +305,7 @@
 > unproven. See the [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md),
 > [V5 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 > and [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
+> Authentic cold run 12 used the direct-page observer with exact `$1F00C8` filters, but the consumer sidecar hit its 1,048,576-read cap before the `$D534` stores. It establishes neither a post-store read nor its absence; see the [run 12 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md).
 > A separate cold JP PCE Fast run reached a first-person dungeon view after
 > twenty Button I taps, but its input trace capped at frame 2752 and it has no
 > accepted save state, rank window, game-owned loader join, or matched Firestaff
