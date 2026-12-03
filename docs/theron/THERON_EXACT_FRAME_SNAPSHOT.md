@@ -98,6 +98,15 @@ CD IRQ, game dispatch and loader TII were absent. The D365 result does not
 identify a loaded source copy or validate gameplay. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md)
 and [observer contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
 
+State-only probe 17 adds a separate exact-frame result: frame 350 displays the
+four Apprentice skill labels while the same replay's bounded frame-340
+instruction window records two visits through `$D588` and the subsequent
+`$D534` store of `$06` to `$C8`. This is a visual/instruction correlation from
+an authentic JP save state, not a cold boot or a rank-to-XP proof. The
+instruction window does not independently record data transactions, and the
+wrapper does not establish a game handoff. Do not assign game meaning to `$C8`
+or `$06`. See the [probe 17 report](../source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md#follow-up-same-run-frame-and-instruction-window-probe-17).
+
 Keep negative or unjoined observations explicitly bounded to that capture.
 
 See the [Theron capture runbook](THERON_MAC_SDL_MEDNAFEN_LOCAL.md),

@@ -34,6 +34,13 @@ rejected because BIOS `$E11D`, CD IRQ, game dispatch and loader TII were
 absent. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md)
 and [tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
 
+State-only probe 17 pairs an authentic JP skill-screen frame at frame 350 with
+a frame-340 instruction trace. The image shows four Apprentice labels; the
+trace records the `$D588` helper twice and `$D534` storing `$06` to `$C8`.
+Neither the captured instructions nor the display establish XP linkage,
+memory transaction provenance, a cold handoff, or native parity. See the
+[probe 17 source-lock report](../source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md#follow-up-same-run-frame-and-instruction-window-probe-17).
+
 The authentic USA standard-PCE save-state map comparison is documented in the
 [US state-map source lock](../source-lock/theron-us-authentic-standard-pce-state-map-binding-20261101.md).
 It verifies saved CD-RAM page mapping only; it does not replace a cold capture

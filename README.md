@@ -81,6 +81,12 @@ remain unknown. The wrapper still rejected handoff (no BIOS `$E11D`, no CD IRQ,
 native parity are not established. See the [run 25 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md),
 [observer](scripts/instrument_mednafen_theron_pce_fast_tai_source_window.py),
 and [verifier](scripts/verify_theron_pce_fast_tai_source_window.py).
+An authentic JP save-state probe also paired a frame-350 skill-screen snapshot
+with a frame-340 instruction window. It shows the four Apprentice labels and
+two `$D588` helper visits followed by a `$D534` store of `$06` to `$C8`, but
+does not identify the memory values, connect ranks to XP, establish a cold
+handoff, or prove native parity. See the [probe 17 report](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md#follow-up-same-run-frame-and-instruction-window-probe-17)
+and [Theron TODO](TODO-theron.md).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and
 triggered during its UP hold; a matched neutral run reached frame 4240 without

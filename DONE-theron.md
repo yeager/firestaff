@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — correlate the JP skill display with a bounded instruction window
+
+- Captured an authentic JP Akutuba F5 save-state replay with an exact rendered
+  frame-350 snapshot and a bounded frame-340 instruction window. The image
+  shows Apprentice Fighter, Ninja, Priest, and Wizard; the trace records two
+  `$D588` helper visits followed by `$D534` storing `$06` at `$C8`.
+- The rank sidecar contains no complete `$66A7`/`$6EBA` windows. The trace has
+  no independent data transaction stream or XP-field join, and does not bind
+  executing code to a same-run Track 02 source occurrence. `$C8` and `$06`
+  remain unidentified; the capture does not establish a cold handoff, rank
+  formula, gameplay parity, or native parity.
+- See the [probe 17 report](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md#follow-up-same-run-frame-and-instruction-window-probe-17)
+  and [exact-frame guide](docs/theron/THERON_EXACT_FRAME_SNAPSHOT.md).
+
 ## 2026-12-03 — trace the JP skill-rank autoload path
 
 - Built and ran an isolated Mednafen 1.32.1 PCE Fast reference build against
