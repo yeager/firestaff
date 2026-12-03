@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — source-check the cold `$D4EC` BCC route
+
+- An authentic JP cold UP run 4 verified the D334 V3 continuation through the
+  `$D4EC` entry, `$D4EF BEQ` fall-through, `$D4F1 CMP #$0D`, and taken
+  `$D4F3 BCC $D515`; the immediate `$D515 ASL A` fetch matched. The route
+  bypasses `$D4F5 LDX $DB`, so no `$DB` read is claimed. All 24 scheduled
+  inputs were read during their active holds.
+- The full wrapper remains blocked without BIOS `$E11D`, CD IRQ, complete
+  dynamic CD-to-RAM receipts, and a transition receipt. The result is a
+  reference branch observation, not gameplay or native-parity evidence. See
+  the [run 4 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
+  [V3 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
+  and [D4EC disassembly](docs/source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
+
 ## 2026-12-02 — verify bounded `$D349` successor tracing on TRV2
 
 - The observer now stops after the actual `$D337` BNE successor at `$D339` or

@@ -1690,7 +1690,7 @@ require_instrumented_mednafen_binary() {
         fi
     done
     if (( pce_fast_d334_follow_limit > 0 )) &&
-       ! grep -aFq 'FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V2' "$binary" 2>/dev/null; then
+       ! grep -aFq 'FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3' "$binary" 2>/dev/null; then
         printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the D334 consumer-follow hook; rebuild it with scripts/build_mednafen_theron_irq2_trace.sh' >&2
         return 1
     fi
@@ -3641,7 +3641,9 @@ if (( pce_fast_d334_follow_limit > 0 )); then
             d334_follow_stop_reason=$(sed -n 's/^d334_follow_end .*status=//p' "$d334_follow_trace" | tail -n 1)
             if [[ "$d334_follow_stop_reason" == target_successor ||
                   "$d334_follow_stop_reason" == threshold_taken ||
-                  "$d334_follow_stop_reason" == call_entry ]]; then
+                  "$d334_follow_stop_reason" == call_entry ||
+                  "$d334_follow_stop_reason" == d4ec_branch_d4fe ||
+                  "$d334_follow_stop_reason" == d4ec_branch_d515 ]]; then
                 d334_follow_status=complete
             else
                 d334_follow_status=$d334_follow_stop_reason

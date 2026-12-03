@@ -5,10 +5,12 @@ from pathlib import Path
 import sys
 
 
-MARKER = "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V2"
+MARKER = "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3"
 FETCH = "\t  b1 = RdAtPC();\n"
 DISPATCH = "\t  ADDCYC(CycTable[b1]);\n"
+BEQ_HANDLER = "case 0xF0: JR(!(HU_ZNFlags & 0xFF)); break;"
 BNE_HANDLER = "case 0xD0: JR((HU_ZNFlags & 0xFF)); break;"
+BCC_HANDLER = "case 0x90: JR(!(HU_P&C_FLAG)); break;"
 BCS_HANDLER = "case 0xB0: JR(HU_P&C_FLAG); break;"
 
 TRACE_BLOCK = r'''  {
@@ -20,6 +22,8 @@ TRACE_BLOCK = r'''  {
    static bool branch_seen = false;
    static unsigned continuation_state = 0;
    static unsigned threshold_successor = 0;
+   static unsigned d4ec_state = 0;
+   bool d4ec_call_entry_now = false;
    static bool complete = false;
    static unsigned instruction_count = 0;
    static unsigned instruction_limit = 0;
@@ -41,8 +45,8 @@ TRACE_BLOCK = r'''  {
      {
       const char *capture_id = getenv("FIRESTAFF_THERON_CAPTURE_ID");
       fprintf(trace,
-          "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V2\n"
-          "source=mednafen-pce-fast-d334-follow-v2 capture_id=%s limit=%u arm_pc=d349 arm_a=10 reader_pc=d334 reader_bytes=cd1229d00dee2029 continuation=d339-d341-d346-or-d3bc-call\n",
+          "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3\n"
+          "source=mednafen-pce-fast-d334-follow-v3 capture_id=%s limit=%u arm_pc=d349 arm_a=10 reader_pc=d334 reader_bytes=cd1229d00dee2029 continuation=d339-d341-d346-or-d3bc-call-d4ec-branch-d4fe-or-d515\n",
           capture_id && *capture_id ? capture_id : "missing", instruction_limit);
       if(fflush(trace) != 0)
        fputs("FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write\n", stderr);
@@ -328,16 +332,188 @@ TRACE_BLOCK = r'''  {
         continuation_state = 6;
        else
        {
+        const unsigned page_slot = TheronTraceInstructionPC >> 13;
+        const unsigned page_offset = TheronTraceInstructionPC & 0x1fff;
+        const unsigned page_bytes = 8192 - page_offset;
+        const unsigned code_length = page_bytes < 8 ? page_bytes : 8;
+        const uint8 *code = (const uint8 *)(HuCPU.FastPageR[page_slot] +
+                                            TheronTraceInstructionPC);
+        const bool source_match = TheronTraceInstructionPC == 0xD4EC &&
+            code_length == 8 && code[0] == 0xAD && code[1] == 0x0D &&
+            code[2] == 0x29 && code[3] == 0xF0 && code[4] == 0x0D &&
+            code[5] == 0xC9 && code[6] == 0x0D && code[7] == 0x90;
         fprintf(trace,
-            "d334_follow_call_entry event_sequence=%u logical_pc=%04x\n"
-            "d334_follow_end instructions=%u status=call_entry\n",
+            "d334_follow_call_entry event_sequence=%u logical_pc=%04x physical_pc=%06x source_match=%u\n",
             TheronTraceCDSharedEventSequence++, TheronTraceInstructionPC,
-            instruction_count);
-        complete = true;
+            TheronTraceInstructionPhysicalPC, source_match ? 1 : 0);
+        if(source_match)
+        {
+         d4ec_state = 1;
+         d4ec_call_entry_now = true;
+         branch_seen = false;
+        }
+        else
+        {
+         fprintf(trace,
+             "d334_follow_end instructions=%u status=d4ec_source_or_pc_mismatch\n",
+             instruction_count);
+         complete = true;
+        }
        }
        if(fflush(trace) != 0)
         fputs("FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write\n", stderr);
       }
+     }
+     if(d4ec_state && !d4ec_call_entry_now && !complete)
+     {
+      unsigned expected_pc = 0;
+      unsigned expected_next_pc = 0;
+      unsigned expected_opcode = 0;
+      unsigned expected_length = 0;
+      uint8 expected_bytes[2] = {0, 0};
+      const unsigned d4ec_page_slot = TheronTraceInstructionPC >> 13;
+      const unsigned d4ec_page_offset = TheronTraceInstructionPC & 0x1fff;
+      const unsigned d4ec_page_bytes = 8192 - d4ec_page_offset;
+      const unsigned d4ec_code_length = d4ec_page_bytes < 8 ? d4ec_page_bytes : 8;
+      const uint8 *d4ec_code = (const uint8 *)(HuCPU.FastPageR[d4ec_page_slot] +
+                                          TheronTraceInstructionPC);
+      char code_bytes[17];
+      for(unsigned i = 0; i < d4ec_code_length; i++)
+       snprintf(code_bytes + i * 2, 3, "%02x", d4ec_code[i]);
+      code_bytes[d4ec_code_length * 2] = '\0';
+      bool source_match = false;
+      const char *route = "pending";
+      switch(d4ec_state)
+      {
+       case 1: // BEQ $D4FE
+        expected_pc = 0xD4EF; expected_opcode = 0xF0;
+        expected_bytes[0] = 0xF0; expected_bytes[1] = 0x0D; expected_length = 2;
+        source_match = TheronTraceInstructionPC == expected_pc && b1 == expected_opcode &&
+            d4ec_code_length >= 2 && d4ec_code[0] == 0xF0 && d4ec_code[1] == 0x0D;
+        expected_next_pc = (HuCPU.ZNFlags & 0xFF) == 0 ? 0xD4FE : 0xD4F1;
+        break;
+       case 2: // immediate BEQ successor
+        expected_pc = expected_successor;
+        expected_opcode = expected_pc == 0xD4FE ? 0xA9 : 0xC9;
+        expected_bytes[0] = expected_opcode;
+        expected_bytes[1] = expected_pc == 0xD4FE ? 0x02 : 0x0D;
+        expected_length = 2;
+        source_match = TheronTraceInstructionPC == expected_pc && b1 == expected_opcode &&
+            d4ec_code_length >= 2 && d4ec_code[0] == expected_bytes[0] && d4ec_code[1] == expected_bytes[1];
+        if(expected_pc == 0xD4FE) route = "beq";
+        break;
+       case 3: // CMP #$0D
+        expected_pc = 0xD4F1; expected_opcode = 0xC9;
+        expected_bytes[0] = 0xC9; expected_bytes[1] = 0x0D; expected_length = 2;
+        source_match = TheronTraceInstructionPC == expected_pc && b1 == expected_opcode &&
+            d4ec_code_length >= 2 && d4ec_code[0] == 0xC9 && d4ec_code[1] == 0x0D;
+        break;
+       case 4: // BCC $D515
+        expected_pc = 0xD4F3; expected_opcode = 0x90;
+        expected_bytes[0] = 0x90; expected_bytes[1] = 0x20; expected_length = 2;
+        source_match = TheronTraceInstructionPC == expected_pc && b1 == expected_opcode &&
+            d4ec_code_length >= 2 && d4ec_code[0] == 0x90 && d4ec_code[1] == 0x20;
+        expected_next_pc = (P_local & 0x01) == 0 ? 0xD515 : 0xD4F5;
+        break;
+       case 5: // BCC successor
+        expected_pc = expected_successor;
+        expected_opcode = expected_pc == 0xD515 ? 0x0A : 0xA6;
+        expected_bytes[0] = expected_opcode;
+        expected_bytes[1] = expected_pc == 0xD515 ? 0x00 : 0xDB;
+        expected_length = expected_pc == 0xD515 ? 1 : 2;
+        source_match = TheronTraceInstructionPC == expected_pc && b1 == expected_opcode &&
+            d4ec_code_length >= expected_length && d4ec_code[0] == expected_bytes[0] &&
+            (expected_length < 2 || d4ec_code[1] == expected_bytes[1]);
+        if(expected_pc == 0xD515) route = "bcc";
+        break;
+       case 6: // LDX $DB
+        expected_pc = 0xD4F5; expected_opcode = 0xA6;
+        expected_bytes[0] = 0xA6; expected_bytes[1] = 0xDB; expected_length = 2;
+        source_match = TheronTraceInstructionPC == expected_pc && b1 == expected_opcode &&
+            d4ec_code_length >= 2 && d4ec_code[0] == 0xA6 && d4ec_code[1] == 0xDB;
+        break;
+       case 7: // BNE $D515; X was loaded from $DB by the prior instruction
+        expected_pc = 0xD4F7; expected_opcode = 0xD0;
+        expected_bytes[0] = 0xD0; expected_bytes[1] = 0x1C; expected_length = 2;
+        source_match = TheronTraceInstructionPC == expected_pc && b1 == expected_opcode &&
+            d4ec_code_length >= 2 && d4ec_code[0] == 0xD0 && d4ec_code[1] == 0x1C;
+        expected_next_pc = (HuCPU.ZNFlags & 0xFF) != 0 ? 0xD515 : 0xD4F9;
+        break;
+       case 8: // BNE successor
+        expected_pc = expected_successor;
+        expected_opcode = expected_pc == 0xD515 ? 0x0A : 0xA9;
+        expected_bytes[0] = expected_opcode;
+        expected_bytes[1] = expected_pc == 0xD515 ? 0x00 : 0x00;
+        expected_length = expected_pc == 0xD515 ? 1 : 2;
+        source_match = TheronTraceInstructionPC == expected_pc && b1 == expected_opcode &&
+            d4ec_code_length >= expected_length && d4ec_code[0] == expected_bytes[0] &&
+            (expected_length < 2 || d4ec_code[1] == expected_bytes[1]);
+        if(expected_pc == 0xD515) route = "bne";
+        break;
+       case 9: // LDA #$00
+        expected_pc = 0xD4F9; expected_opcode = 0xA9;
+        expected_bytes[0] = 0xA9; expected_bytes[1] = 0x00; expected_length = 2;
+        source_match = TheronTraceInstructionPC == expected_pc && b1 == expected_opcode &&
+            d4ec_code_length >= 2 && d4ec_code[0] == 0xA9 && d4ec_code[1] == 0x00;
+        break;
+       case 10: // STA $290D
+        expected_pc = 0xD4FB; expected_opcode = 0x8D;
+        expected_bytes[0] = 0x8D; expected_bytes[1] = 0x0D; expected_length = 2;
+        source_match = TheronTraceInstructionPC == expected_pc && b1 == expected_opcode &&
+            d4ec_code_length >= 3 && d4ec_code[0] == 0x8D && d4ec_code[1] == 0x0D && d4ec_code[2] == 0x29;
+        expected_next_pc = 0xD4FE;
+        break;
+       default: // final successor after clearing $290D
+        expected_pc = 0xD4FE; expected_opcode = 0xA9;
+        expected_bytes[0] = 0xA9; expected_bytes[1] = 0x02; expected_length = 2;
+        source_match = TheronTraceInstructionPC == expected_pc && b1 == expected_opcode &&
+            d4ec_code_length >= 2 && d4ec_code[0] == 0xA9 && d4ec_code[1] == 0x02;
+        route = "clear_290d";
+        break;
+      }
+      const uint32 event_sequence = TheronTraceCDSharedEventSequence++;
+      fprintf(trace,
+          "d334_follow_d4ec_step event_sequence=%u step=%u logical_pc=%04x physical_pc=%06x opcode=%02x code_bytes=%s a=%02x x=%02x y=%02x p=%02x zn_flags=%08x expected_successor=%04x match=%u\n",
+          event_sequence, d4ec_state, TheronTraceInstructionPC,
+          TheronTraceInstructionPhysicalPC, b1, code_bytes, HuCPU.A,
+          X_local, Y_local, P_local, (unsigned)HuCPU.ZNFlags,
+          expected_next_pc, source_match ? 1 : 0);
+      if(d4ec_state == 7)
+       fprintf(trace,
+           "d334_follow_d4ec_db_state event_sequence=%u branch_pc=%04x x_loaded_from_db=%02x zn_flags=%08x expected_successor=%04x\n",
+           TheronTraceCDSharedEventSequence++, TheronTraceInstructionPC,
+           X_local, (unsigned)HuCPU.ZNFlags, expected_next_pc);
+      if(!source_match)
+      {
+       fprintf(trace,
+           "d334_follow_end instructions=%u status=d4ec_source_or_pc_mismatch expected_pc=%04x actual_pc=%04x\n",
+           instruction_count, expected_pc, TheronTraceInstructionPC);
+       complete = true;
+      }
+      else if((d4ec_state == 2 && expected_successor == 0xD4FE) ||
+              (d4ec_state == 5 && expected_successor == 0xD515) ||
+              (d4ec_state == 8 && expected_successor == 0xD515) || d4ec_state == 11)
+      {
+       fprintf(trace,
+           "d334_follow_end instructions=%u status=d4ec_branch_%s route=%s x_at_successor=%02x\n",
+           instruction_count, (d4ec_state == 5 || d4ec_state == 8) ? "d515" : "d4fe",
+           route, X_local);
+       complete = true;
+      }
+      else
+      {
+       if(expected_next_pc) expected_successor = expected_next_pc;
+       if(d4ec_state == 2 && expected_successor == 0xD4F1)
+        d4ec_state = 4;
+       else if(d4ec_state == 5 && expected_successor == 0xD4F5)
+        d4ec_state = 7;
+       else if(d4ec_state == 8 && expected_successor == 0xD4F9)
+        d4ec_state = 10;
+       else
+        d4ec_state++;
+      }
+      if(fflush(trace) != 0)
+       fputs("FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write\n", stderr);
      }
     }
    }
@@ -358,8 +534,9 @@ def main() -> None:
 
     text = source.read_text(encoding="utf-8")
     ops_text = ops.read_text(encoding="utf-8")
-    if ops_text.count(BNE_HANDLER) != 1 or ops_text.count(BCS_HANDLER) != 1:
-        raise SystemExit("FAIL: expected unique lazy BNE and carry BCS source handlers")
+    if any(ops_text.count(anchor) != 1 for anchor in
+           (BEQ_HANDLER, BNE_HANDLER, BCC_HANDLER, BCS_HANDLER)):
+        raise SystemExit("FAIL: expected unique lazy BEQ/BNE and carry BCC/BCS source handlers")
     if MARKER in text:
         if text.count(MARKER) != 1:
             raise SystemExit("FAIL: D334 follow marker is ambiguous")
@@ -378,7 +555,7 @@ def main() -> None:
 
     text = text.replace(DISPATCH, TRACE_BLOCK + DISPATCH, 1)
     text = text.replace(
-        '"FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V2\\n"',
+        '"FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3\\n"',
         f'"{MARKER}\\n"',
         1,
     )

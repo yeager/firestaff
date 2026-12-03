@@ -10,30 +10,32 @@ poll at frame 1140. This verifies observed polling only, not a complete
 handoff, input effect, movement, or gameplay. The zero-preview state remains
 rejected by default. See the [poll receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
 
-**D334 V2 continuation result (2026-12-03):** an authentic JP cold UP replay
-verified the source-matched `$D349` arm, `$2912=$10` writer/read join, `$D337`
-lazy-ZN BNE route, `$D339` increment, and `$D33C/$D33F/$D341` sequence. `$D341`
-had carry clear; the observed path continued through `$D343 → $D3BC` and the
-`$D4EC` call-entry fetch. The input verifier accepted all 24 events (19 System
-Card and five non-System-Card poll reads). The filtered target-writer sidecar
-retained 3,097 rows without truncation. The 23,120-row main-RAM consumer trace
-was truncated at per-offset limit 16 for offset `0241`; the relevant `$D334`
-read is retained. The wrapper rejected the full package without BIOS `$E11D`,
-CD IRQ, authenticated dynamic CD-to-RAM receipts, and a complete handoff.
-Loaded source identity, `$2920` semantics, input causality, game effect, and
-native parity remain unproven. See the [run 3 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
-[observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
+**D334 V3 D4EC result (2026-12-03):** authentic JP cold UP run 4 verified
+the `$D4EC` entry and source-checked the `$D4EF BEQ` fall-through, `$D4F1 CMP
+#$0D`, and taken `$D4F3 BCC $D515` route. The `$D515` successor opcode matched
+`$0A`; `A=$02`, lazy `ZNFlags=$00000002` at BEQ, carry clear at BCC, and
+`X=$01` at the successor were recorded. This BCC path bypasses `$D4F5 LDX
+$DB`, so it does not observe a `$DB` read. All 24 scheduled inputs were read
+during their active holds (19 System Card and five non-System-Card polls).
+Scoped System Card, input, and trace checks passed, while the full handoff
+remained blocked without BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM
+receipts, or a transition receipt. The filtered target-writer trace retained
+3,115 rows; the broader main-RAM trace hit its per-offset cap for `0241`.
+See the [run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
+[V3 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 and [Theron TODO](../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
+The seven source copies, gameplay meaning, UP causality, and native parity
+remain unproven.
 
 **D4EC callee disassembly (2026-12-03):** the authentic JP raw BIN contains
 the same `$D4EC-$D615` span at all seven known Track 02 candidates. Static
 decode shows `$290D` and `$DB` selecting `$D4FE` or `$D515`; a later helper
-reaches `$D60F`, clears `$2912`, and calls `$D2F9`. No cold runtime continuation
-has yet observed those branches: run 3 stopped at the `$D4EC` entry fetch.
-The next bounded capture should verify the selected successor with lazy-ZN and
-carry semantics, include `$DB` register state, and retain filtered physical
-RAM activity at `$1F090D-$1F0920`. It must not infer the loaded source copy
-without an exact LBA-to-RAM join. See the [disassembly report](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
+reaches `$D60F`, clears `$2912`, and calls `$D2F9`. Run 4 observed the
+nonzero `$290D` route with A=`$02`, carry clear, and BCC to `$D515`. It did not
+take `$D4F5 LDX $DB`; the `$D4FE` route and the `$DB`-dependent BNE route remain
+open. Runtime source-copy identity still needs an exact LBA-to-RAM join. See
+the [disassembly report](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md)
+and [run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md).
 
 **Earlier D334 V1 consumer-follow result (run 2, 2026-12-03):** an authentic JP cold UP
 replay applied and read back all 24 scheduled inputs. The corrected D334

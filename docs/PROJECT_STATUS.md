@@ -1,19 +1,20 @@
 # Firestaff project status
 
-**Latest D334 consumer-follow result (2026-12-03):** authentic JP cold run 3
-verified the D334 V2 path from the `$D349` `$2912=$10` store through the
-`$D334/$D337` compare, `$D339` increment, and `$D341` carry branch. The branch
-fell through `$D343` to the `$D3BC` JSR and `$D4EC` call entry. All 24 scheduled
-inputs were read at following controller polls. The full wrapper still rejects
-the package without BIOS `$E11D`, CD IRQ, and a complete CD-to-game handoff.
-Loaded source identity, `$2920` semantics, input causality, gameplay effect,
-and native parity remain unproven. See the [run 3 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
+**Latest D334 consumer-follow result (2026-12-03):** authentic JP cold run 4
+verified the V3 path through `$D4EC` and the `$D4EF BEQ` fall-through,
+`$D4F1 CMP #$0D`, and taken `$D4F3 BCC $D515` route. The `$D515` successor
+matched `ASL A`; `A=$02`, lazy `ZNFlags=$00000002` at BEQ, carry clear at BCC,
+and `X=$01` at the successor were recorded. This BCC route bypasses `$D4F5 LDX
+$DB`, so no `$DB` read is claimed. All 24 scheduled events were read during
+their active holds. The full wrapper remains blocked without BIOS `$E11D`, CD
+IRQ, complete dynamic CD-to-RAM receipts, and a transition receipt. The cold
+source-copy identity, gameplay meaning, UP causality, and native parity remain
+open. See the [run 4 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
 [observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
-Static disassembly of the authentic JP `$D4EC-$D615` callee confirms its
-`$290D`/`$DB` branch structure and later `$D60F/$D2F9` helper path at seven
-identical Track 02 locations. Run 3 stopped at `$D4EC`; runtime callee branch
-and exact loader provenance remain open. See the [disassembly report](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
+[D4EC disassembly](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md),
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md). The previous
+[run 3 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md)
+documents the call-entry-only predecessor.
 
 **Latest JP first-person cold input receipt (2026-12-02):** three authentic
 JP Rev. 1 cold PCE Fast replay loops passed the 23-event input-consumption

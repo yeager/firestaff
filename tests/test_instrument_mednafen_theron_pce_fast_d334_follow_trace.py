@@ -53,7 +53,9 @@ def make_source(
         encoding="utf-8",
     )
     (root / "src/pce_fast/huc6280_ops.inc").write_text(
+        "case 0xF0: JR(!(HU_ZNFlags & 0xFF)); break;\n"
         "case 0xD0: JR((HU_ZNFlags & 0xFF)); break;\n"
+        "case 0x90: JR(!(HU_P&C_FLAG)); break;\n"
         "case 0xB0: JR(HU_P&C_FLAG); break;\n",
         encoding="utf-8",
     )
@@ -73,7 +75,10 @@ def check_branch_behavior(root: Path, source: Path) -> None:
     assert built.returncode == 0, built.stderr
 
     for name, lazy_zn_flags, next_pc, expected_status, expected_pc, threshold_p in (
-        ("fallthrough-call", 0x00, 0xD339, "call_entry", "d4ec", 0x10),
+        ("fallthrough-call", 0x00, 0xD339, "d4ec_branch_d4fe", "d4fe", 0x10),
+        ("d4ec-bcc-taken", 0x00, 0xD339, "d4ec_branch_d515", "d515", 0x10),
+        ("d4ec-bne-taken", 0x00, 0xD339, "d4ec_branch_d515", "d515", 0x10),
+        ("d4ec-clear-route", 0x00, 0xD339, "d4ec_branch_d4fe", "d4fe", 0x10),
         ("threshold-taken", 0x00, 0xD339, "threshold_taken", "d346", 0x95),
         ("bne-taken", 0x01, 0xD346, "target_successor", "d346", 0x10),
         ("unexpected", 0x00, 0xD346, "unexpected_successor", "d339", 0x10),
@@ -103,9 +108,17 @@ def check_branch_behavior(root: Path, source: Path) -> None:
             assert f"expected_pc={expected_pc} actual_pc=d346" in output, output
         else:
             assert f"logical_pc={expected_pc}" in output, output
-        if expected_status == "call_entry":
+        if expected_status.startswith("d4ec_branch"):
+            terminal = output.splitlines()[-1]
+            assert "x_at_successor=" in terminal and "x_loaded_from_db=" not in terminal, output
+            if name == "d4ec-bcc-taken":
+                assert "d334_follow_d4ec_db_state" not in output, output
+            elif name == "d4ec-bne-taken":
+                assert "d334_follow_d4ec_db_state" in output, output
             assert "logical_pc=d33c" in output and "logical_pc=d341" in output, output
             assert "expected_successor=d343" in output and "logical_pc=d3bc" in output, output
+            assert "logical_pc=d4ec" in output and "logical_pc=d4ef" in output, output
+            assert f"logical_pc={expected_pc}" in output, output
 
 
 def main() -> None:
@@ -115,7 +128,7 @@ def main() -> None:
         result = run_installer(root)
         assert result.returncode == 0, result.stderr
         installed = source.read_text(encoding="utf-8")
-        assert installed.count("FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V2") == 1
+        assert installed.count("FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3") == 1
         assert "TheronTraceInstructionPC == 0xD349 &&" in installed
         assert "HuCPU.A == 0x10 && b1 == 0x8D" in installed
         assert "code[0] == 0x8D" in installed
@@ -136,7 +149,15 @@ def main() -> None:
         assert "status=unexpected_successor" in installed
         assert "status=continuation_mismatch" in installed
         assert "status=threshold_taken" in installed
-        assert "status=call_entry" in installed
+        assert "status=d4ec_branch_%s" in installed
+        assert "d334_follow_d4ec_db_state" in installed
+        assert "expected_next_pc = (HuCPU.ZNFlags & 0xFF) == 0 ? 0xD4FE : 0xD4F1" in installed
+        assert "expected_next_pc = (P_local & 0x01) == 0 ? 0xD515 : 0xD4F5" in installed
+        ops_source = (root / "src/pce_fast/huc6280_ops.inc").read_text(encoding="utf-8")
+        assert "case 0xF0: JR(!(HU_ZNFlags & 0xFF)); break;" in ops_source
+        assert "case 0x90: JR(!(HU_P&C_FLAG)); break;" in ops_source
+        assert "code[3] == 0xF0 && code[4] == 0x0D" in installed
+        assert "code[5] == 0xC9 && code[6] == 0x0D && code[7] == 0x90" in installed
         assert "d334_follow_branch_fetch" in installed
         assert "FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=open" in installed
         assert "FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write" in installed
@@ -146,6 +167,7 @@ def main() -> None:
         assert source.read_bytes() == before_repeat
 
     prelude = r'''#include <cstdint>
+#include <cstring>
 #include <cstdio>
 #include <cstdlib>
 using uint8 = std::uint8_t;
@@ -209,7 +231,16 @@ int main(int argc, char **argv) {
  code_memory[0xD3BC] = 0x20;
  code_memory[0xD3BD] = 0xEC;
  code_memory[0xD3BE] = 0xD4;
- code_memory[0xD4EC] = 0xEA;
+ const uint8 d4ec_bytes[8] = {0xAD,0x0D,0x29,0xF0,0x0D,0xC9,0x0D,0x90};
+ for(unsigned i = 0; i < 8; ++i) code_memory[0xD4EC + i] = d4ec_bytes[i];
+ code_memory[0xD4F1] = 0xC9; code_memory[0xD4F2] = 0x0D;
+ code_memory[0xD4F3] = 0x90; code_memory[0xD4F4] = 0x20;
+ code_memory[0xD4F5] = 0xA6; code_memory[0xD4F6] = 0xDB;
+ code_memory[0xD4F7] = 0xD0; code_memory[0xD4F8] = 0x1C;
+ code_memory[0xD4F9] = 0xA9; code_memory[0xD4FA] = 0x00;
+ code_memory[0xD4FB] = 0x8D; code_memory[0xD4FC] = 0x0D; code_memory[0xD4FD] = 0x29;
+ code_memory[0xD4FE] = 0xA9; code_memory[0xD4FF] = 0x02;
+ code_memory[0xD515] = 0x0A;
  run_one(0xD349, 0x8D, 0x10, 0);
  run_one(0xD334, 0xCD, 0x10, 0);
  run_one(0xD337, 0xD0, 0x10, std::atoi(argv[1]));
@@ -223,7 +254,35 @@ int main(int argc, char **argv) {
   if((branch_p & 0x01) == 0) {
    run_one(0xD343, 0x4C, 0x10, 0);
    run_one(0xD3BC, 0x20, 0x10, 0);
-   run_one(0xD4EC, 0xEA, 0x10, 0);
+   run_one(0xD4EC, 0xAD, 0x10, 1);
+   const char *route = std::getenv("FIRESTAFF_THERON_CAPTURE_ID");
+   if(route && std::strcmp(route, "d4ec-bcc-taken") == 0) {
+    run_one(0xD4EF, 0xF0, 0x05, 1);
+    run_one(0xD4F1, 0xC9, 0x05, 1, 0x10);
+    run_one(0xD4F3, 0x90, 0x05, 0x10, 0x10);
+    run_one(0xD515, 0x0A, 0x05, 0x10);
+   } else if(route && std::strcmp(route, "d4ec-bne-taken") == 0) {
+    run_one(0xD4EF, 0xF0, 0x0D, 1);
+    run_one(0xD4F1, 0xC9, 0x0D, 1, 0x11);
+    run_one(0xD4F3, 0x90, 0x0D, 0x11, 0x11);
+    run_one(0xD4F5, 0xA6, 0x0D, 0x11);
+    X_local = 1;
+    run_one(0xD4F7, 0xD0, 0x0D, 1);
+    run_one(0xD515, 0x0A, 0x0D, 1);
+   } else if(route && std::strcmp(route, "d4ec-clear-route") == 0) {
+    run_one(0xD4EF, 0xF0, 0x0D, 1);
+    run_one(0xD4F1, 0xC9, 0x0D, 1, 0x11);
+    run_one(0xD4F3, 0x90, 0x0D, 0x11, 0x11);
+    run_one(0xD4F5, 0xA6, 0x0D, 0x11);
+    X_local = 0;
+    run_one(0xD4F7, 0xD0, 0x0D, 0);
+    run_one(0xD4F9, 0xA9, 0x0D, 0);
+    run_one(0xD4FB, 0x8D, 0x00, 0);
+    run_one(0xD4FE, 0xA9, 0x00, 0);
+   } else {
+    run_one(0xD4EF, 0xF0, 0x00, 0);
+    run_one(0xD4FE, 0xA9, 0x00, 0);
+   }
   } else {
    run_one(0xD346, 0x9C, 0x10, 0);
   }
@@ -244,7 +303,7 @@ int main(int argc, char **argv) {
         result = run_installer(root)
         assert result.returncode != 0
         assert "unique PCE Fast opcode-fetch and dispatch anchors" in result.stderr
-        assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V2" not in source.read_text()
+        assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3" not in source.read_text()
 
     with temporary_directory("theron-d334-missing-") as temp:
         root = Path(temp)
@@ -252,7 +311,9 @@ int main(int argc, char **argv) {
         source.parent.mkdir(parents=True)
         source.write_text("void empty() {}\n", encoding="utf-8")
         (source.parent / "huc6280_ops.inc").write_text(
+            "case 0xF0: JR(!(HU_ZNFlags & 0xFF)); break;\n"
             "case 0xD0: JR((HU_ZNFlags & 0xFF)); break;\n"
+            "case 0x90: JR(!(HU_P&C_FLAG)); break;\n"
             "case 0xB0: JR(HU_P&C_FLAG); break;\n",
             encoding="utf-8",
         )
@@ -274,7 +335,9 @@ int main(int argc, char **argv) {
     assert 'd334_follow_stop_reason" == call_entry' in capture
     assert 'd334_follow_status=observer_error' in capture
     assert "FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=open" in capture
-    assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V2" in capture
+    assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3" in capture
+    assert 'd334_follow_stop_reason" == d4ec_branch_d4fe' in capture
+    assert 'd334_follow_stop_reason" == d4ec_branch_d515' in capture
     assert '"$d349_follow_trace" "$d334_follow_trace"' in capture
     print("test_instrument_mednafen_theron_pce_fast_d334_follow_trace: PASS")
 

@@ -3,10 +3,10 @@
 ## Source and scope
 
 This static disassembly uses the authentic JP Rev. 1 raw `TQJP02.bin` whose
-MD5 is `b7afb338ad31be1025b53f9aff12d73a`. It follows the authentic cold UP
-run 3 call-entry observation at `$D4EC`. The runtime capture itself stopped
-at the first opcode fetch at `$D4EC`; this report describes source bytes and a
-bounded next trace, not execution beyond that fetch.
+MD5 is `b7afb338ad31be1025b53f9aff12d73a`. Run 3 observed the cold call entry
+at `$D4EC`; run 4 followed the first two branches to `$D515`. The static decode
+below remains distinct from those runtime observations and from any gameplay
+interpretation.
 
 The exact eight-byte entry window is `AD 0D 29 F0 0D C9 0D 90`. The
 `$D4EC-$D615` span is 0x12A bytes and has SHA-256
@@ -34,30 +34,30 @@ a source-ownership claim.
 | `$D5E3` | `BSR $D60F` | Later shared span invokes a helper. |
 | `$D60F` | `STZ $2912` | Clear `$2912`, then `$D612` calls `$D2F9`; `$D615` returns. |
 
-Static instruction decode is not runtime branch evidence. In particular,
-neither the `$290D` branch nor the `$DB` branch has yet been observed in a
-source-bound cold continuation. `$2912` and `$2920` remain opaque fields; the
-helper's clear is a source fact, not a proven gameplay meaning.
+Static instruction decode is not runtime branch evidence. `$2912` and `$2920`
+remain opaque fields; the helper's clear is a source fact, not a proven
+gameplay meaning.
 
-## Bounded runtime follow-up
+## Bounded runtime result
 
-The next observer should continue only after the already verified `$D4EC`
-entry and stop at the immediate selected successor `$D4FE` or `$D515`. It
-should check the fetched source bytes at each instruction and derive branch
-outcomes from the PCE Fast CPU implementation: lazy `HuCPU.ZNFlags` for BEQ
-and BNE, and carry for BCC. Record guest registers and PC for `$DB`, and use
-a filtered physical main-RAM read/write receipt for `$1F090D-$1F0920` so
-`$290D`, `$2911`, `$2912`, and `$2920` are retained without unrelated
-per-offset saturation.
+Authentic cold UP run 4 matched the `$D4EC` entry bytes at logical `$D4EC` /
+physical `$0D74EC`. `LDA $290D` left `A=$02`; lazy `HuCPU.ZNFlags=$00000002`
+made `$D4EF BEQ $D4FE` fall through to `$D4F1`. `CMP #$0D` left carry clear,
+so `$D4F3 BCC $D515` selected `$D515`. The immediate `$D515` fetch matched
+opcode `$0A` (`ASL A`) with `X=$01`. This path bypassed `$D4F5 LDX $DB`; X at
+the successor is not evidence that `$DB` was read. The run followed the earlier
+D334 continuation and stopped after 27,045 guest instruction fetches.
 
-Only after that bounded branch trace is verified should a separate continuation
-follow the selected path to `$D60F/$D2F9` and join the `$2912` clear or any
-`$2920` change. A source-copy claim additionally requires an exact same-run
-Track 02 LBA-to-RAM load join. The run 3 capture remains limited to the
-`$D4EC` call-entry fetch; its complete cold handoff wrapper remains rejected
-without BIOS `$E11D`, CD IRQ, and authenticated dynamic CD-to-RAM receipts.
+The complete cold handoff remained blocked: BIOS `$E11D`, CD IRQ, complete
+dynamic CD-to-RAM receipts, and a transition receipt were absent. Run 4 records
+the trace hashes and detailed limits. Its V3 binary used the earlier terminal
+field name `x_loaded_from_db` for the register value at `$D515`; the
+instrumenter now calls this `x_at_successor`. This string correction does not
+change the branch logic or the recorded route. The `$D4FE` route and the
+`$D4F5/$D4F7` `$DB`-dependent route remain unobserved in this authentic cold
+capture.
 
-See the [run 3 capture](theron-jp-d334-cold-up-run3-20261203.md), [D334
-observer contract](theron-jp-d334-follow-trace-tool-20261203.md),
-[capture readiness](../../theron/THERON_CAPTURE_READINESS.md), and
-[Theron TODO](../../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
+The next trace can continue down `$D515` with source checks and bounded
+register/RAM receipts. A source-copy claim still requires an exact same-run
+Track 02 LBA-to-RAM load join. No gameplay meaning follows from the observed
+branch. See [run 4](theron-jp-d334-cold-up-run4-20261203.md), [run 3](theron-jp-d334-cold-up-run3-20261203.md), [D334 observer contract](theron-jp-d334-follow-trace-tool-20261203.md), [capture readiness](../../theron/THERON_CAPTURE_READINESS.md), and [Theron TODO](../../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).

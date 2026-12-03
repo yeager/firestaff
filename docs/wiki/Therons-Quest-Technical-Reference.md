@@ -293,10 +293,17 @@
 > carry clear, `$D343 → $D3BC`, and the `$D4EC` call entry. Its package still
 > lacks the `$E11D` BIOS handoff and CD IRQ, so this is not gameplay evidence.
 > See the [run 3 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md).
-> The V2 observer implementation extends this path through `$D341` and checks
-> the threshold or `$D3BC` call-entry route. Those continuation steps are not
-> yet supported by an authentic runtime capture; the verified trace still
-> ends at `$D339`. See the [updated observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
+> Authentic cold run 4 extends the source-checked path through `$D4EC` and
+> verifies `$D4EF BEQ $D4FE` falling through, `$D4F1 CMP #$0D`, and the taken
+> `$D4F3 BCC $D515` with carry clear. The fetched `$D515` opcode matches
+> `ASL A`. This BCC route bypasses `$D4F5 LDX $DB`, so no `$DB` read is
+> established. All 24 scheduled inputs were read during their active holds;
+> the full wrapper still lacks BIOS `$E11D`, CD IRQ, complete dynamic
+> CD-to-RAM receipts, and a transition receipt. The loaded source copy,
+> input causality, gameplay effect, and native parity remain unproven. See the
+> [run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
+> [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md),
+> and [observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
 > A separate cold JP PCE Fast run reached a first-person dungeon view after
 > twenty Button I taps, but its input trace capped at frame 2752 and it has no
 > accepted save state, rank window, game-owned loader join, or matched Firestaff

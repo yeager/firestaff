@@ -1,11 +1,21 @@
 # Firestaff Wiki
 
+**Theron D4EC branch update (2026-12-03):** an authentic JP cold UP run 4
+verified the D334 V3 path through `$D4EC` to the taken `$D4F3 BCC $D515`
+route; the `$D515` opcode matches `ASL A`. The path bypasses `$D4F5 LDX $DB`,
+so no `$DB` read is claimed. All 24 scheduled inputs were read, but the full
+wrapper still lacks BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts,
+and a transition receipt. The loaded source copy, gameplay effect, input
+causality, and native parity remain unproven. See the [run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
+[capture readiness](../theron/THERON_CAPTURE_READINESS.md), and
+[platform status](../PLATFORM_STATUS.md).
+
 **Theron item-use boundary (2026-12-02):** normal in-dungeon `USE_ITEM`
 dispatch reaches the Theron facing-cell door attempt; original T900 item
 effects and retail door actuation remain unbound. See the [source-locked
 routing report](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
 
-> **Status reviewed 2026-12-02.** Firestaff has five active game targets.
+> **Status reviewed 2026-12-03.** Firestaff has five active game targets.
 > Each game's verified routes and open parity boundaries are listed in the
 > [current platform status](../PLATFORM_STATUS.md). Theron's Quest runs in
 > Firestaff's native C/SDL runtime: authentic JP fresh start and US Continue
@@ -23,7 +33,10 @@ routing report](../source-lock/theron-native-use-item-routing-boundary-20261202.
 > active map. The latest authentic JP cold reference replay stops in the
 > System Card route before `$E11D`; the game-owned input and rank-capture gates
 > remain open. US/JP static skill-rank candidates and their bounded trace tool are
-> documented, but no gameplay capture has reached a rank window.
+> documented, but no gameplay capture has reached a rank window. The latest
+> authentic JP cold reference trace verifies a bounded route to `$D515`, but
+> does not establish the BIOS `$E11D` handoff, CD IRQ, source-copy identity,
+> or gameplay parity.
 > See [Project status](https://github.com/yeager/firestaff/blob/main/docs/PROJECT_STATUS.md),
 > [preservation status](../PRESERVATION_STATUS_2026-08-11.md) and the
 > [documentation index](../DOCUMENTATION_INDEX.md) for the canonical matrix.

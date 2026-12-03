@@ -15,6 +15,17 @@ For Theron implementation and capture details, use the concise
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md); the dated
 startup runs below are history and should not be read as complete parity.
 
+**Latest Theron JP D334 result (2026-12-03):** authentic cold UP run 4 verified
+the V3 continuation through `$D4EC` and the taken `$D4F3 BCC $D515` route;
+the `$D515` opcode fetch matched `ASL A`. All 24 scheduled inputs were read
+during their active holds. The full wrapper remains blocked without BIOS
+`$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and a transition receipt.
+The BCC path bypasses `$D4F5 LDX $DB`, so no `$DB` read is claimed. Source-copy
+identity, gameplay effect, input causality, and native parity remain open. See
+the [run 4 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
+[observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Latest `$D349` trace result (2026-12-02):** an authentic cold UP capture
 applied and read back all 24 scripted inputs, then filled the status-aware
 8,192-row follow window at `$5145`. It ended `status=row_limit` without
@@ -24,15 +35,16 @@ instruction count. See the [run 4 report](source-lock/theron-disassembly/theron-
 [tool contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
-**D4EC source disassembly (2026-12-03):** authentic JP Track 02 bytes confirm
+**D4EC static disassembly and bounded runtime (2026-12-03):** authentic JP Track 02 bytes confirm
 the `$D4EC-$D615` routine at seven byte-identical source locations. It branches
 on `$290D` and `$DB`, and a later shared helper clears `$2912` before calling
-`$D2F9`. The cold runtime trace currently ends at `$D4EC`; this static decode
-does not identify the loaded copy or prove runtime branch/state effects. See
+`$D2F9`. Run 4 observed the `$290D=$02` route through BCC to `$D515`, but did
+not execute `$D4F5 LDX $DB`; this does not identify the loaded copy or prove
+gameplay semantics. See
 the [disassembly report](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md)
 and [Theron TODO](../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
 
-**D334 V2 continuation (2026-12-03):** an authentic cold JP UP capture
+**Historical D334 V2 continuation (2026-12-03):** an authentic cold JP UP capture
 verified the `$D339-$D341` path, the not-taken `$D341` branch, `$D343 → $D3BC`,
 and `$D4EC` call entry. The independent input verifier accepted all 24 events.
 The full wrapper remains rejected without BIOS `$E11D`, CD IRQ, and the complete
@@ -42,7 +54,7 @@ report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
 [tool contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
-**Latest D334 consumer-follow result (2026-12-03):** an authentic cold JP UP
+**Historical D334 V1 consumer-follow result (2026-12-03):** an authentic cold JP UP
 capture joined the `$D349` write of `$10` to physical `$1F0912`, the following
 `$D334` read of `$10`, the `$D337` BNE with lazy `HuCPU.ZNFlags=0`, and the
 immediate `$D339` fetch. The input verifier accepted all 24 events. The full

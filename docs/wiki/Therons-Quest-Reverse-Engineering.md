@@ -260,16 +260,25 @@ loaded-source identity, gameplay meaning, and native parity remain unproven.
 See the [run 3 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md)
 and [updated observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
 
+Authentic cold UP run 4 extends the source-checked trace through `$D4EC`:
+`$D4EF BEQ $D4FE` falls through with `A=$02`, then `$D4F3 BCC $D515` is
+taken with carry clear. The fetched `$D515` opcode matches `ASL A`; this BCC
+path bypasses `$D4F5 LDX $DB`, so no `$DB` read is claimed. All 24 scheduled
+inputs were read during their active holds. The full wrapper still lacks BIOS
+`$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and a transition receipt.
+It does not establish a loaded Track 02 copy, input causality, gameplay effect,
+or native parity. See the [run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md)
+and [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
+
 Static disassembly of the authentic JP `TQJP02.bin` now confirms the
 `$D4EC-$D615` callee span at all seven byte-identical Track 02 locations. The
 entry loads `$290D`, then branches through `$D4FE` or `$D515` based on `$290D`
 and `$DB`; a later helper reaches `$D60F`, clears `$2912`, and calls `$D2F9`.
-The authentic cold run stops at the `$D4EC` call-entry fetch, so these branch
-and helper paths remain static findings until captured at runtime. The seven
-copies remain indistinguishable without exact LBA-to-RAM loader provenance.
-The next capture boundary is the `$D4FE`/`$D515` selected successor, with
-lazy-ZN/carry branch handling, `$DB` register state, and filtered physical RAM
-activity. See the [D4EC disassembly report](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md)
+Run 4 has observed the BCC route to `$D515`, but the `$D4FE` route and the
+`$D4F5/$D4F7` `$DB`-dependent route remain static-only. The seven copies remain
+indistinguishable without exact LBA-to-RAM loader provenance. Follow-up trace
+work should continue at `$D515` with filtered physical RAM activity. See the
+[D4EC disassembly report](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md)
 and [current Theron TODO](../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
 
 The follow-up UP/neutral trace reproduces the latch order, but the F5 save
