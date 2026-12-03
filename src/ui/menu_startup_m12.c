@@ -5020,9 +5020,6 @@ static int SDLCALL m12_deferred_startup_scan_thread(void* userData) {
 static void m12_free_deferred_startup_scan_job(
     M12_DeferredStartupScanJob* job) {
     if (!job) return;
-    /* A cancelled scan may still have queued debug events. All callers join
-     * the worker before freeing the job, so drain them on the UI thread. */
-    M12_StartupMenu_DebugScanTraceDrain(job);
     if (job->mutex) SDL_DestroyMutex(job->mutex);
     M12_StartupMenu_DebugScanTraceDestroy(job); free(job);
 }

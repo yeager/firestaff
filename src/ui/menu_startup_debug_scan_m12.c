@@ -183,6 +183,9 @@ void M12_StartupMenu_DebugScanTraceDrain(const void* owner) {
 }
 
 void M12_StartupMenu_DebugScanTraceDestroy(const void* owner) {
+    /* A cancelled scan may still have queued events. Destruction happens
+     * after the worker joins, so flush them from the caller/UI thread. */
+    M12_StartupMenu_DebugScanTraceDrain(owner);
     SDL_Mutex* mutex = debug_scan_mutex();
     if (mutex) SDL_LockMutex(mutex);
     if (g_debugScanTrace.owner == owner) {
