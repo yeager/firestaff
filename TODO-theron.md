@@ -118,11 +118,15 @@ Cold run 25 confirmed both `$3809/$3810` TAI instructions on their exact
 physical PCs and joined all 4,570 alternating-source transfer rows to
 independent target writes at event delta +1. The TAI verifier passed three
 loops. The scoped D365 follow check passed, and all 24 scheduled inputs were
-read by the controller path; this establishes polling only. Same-run raw BIN
-identity and LBA-to-RAM provenance remain absent; buffer meaning and unique CD
-source occurrence remain unknown. The wrapper rejected handoff (no BIOS `$E11D`,
-zero CD IRQ callbacks, 256 authenticated receipts, `transition=missing`), so
-gameplay and native parity remain unproven. Next, bind the transfer source to
+read by the controller path; this establishes polling only. A later authenticated
+Track 02 scan found both seven-byte TAI sequences exactly once, adjacent at
+projection offsets `0x71009/0x71010` (absolute LBA 3964, user offsets 9/16).
+The 65,536-row CD-port sidecar ended at event 547044 and did not record those
+bytes, so this unique static occurrence is not bound to the executed BaseRAM
+window. Same-run raw BIN/LBA-to-RAM provenance and buffer meaning remain open.
+The wrapper rejected handoff (no BIOS `$E11D`, zero CD IRQ callbacks, 256
+authenticated receipts, `transition=missing`), so gameplay and native parity
+remain unproven. Next, bind the transfer source to
 an authenticated same-run CD occurrence, then trace semantic consumers and
 complete handoff/gameplay/render parity. See the [run 25 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md),
 [verifier](scripts/verify_theron_pce_fast_tai_source_window.py), and
