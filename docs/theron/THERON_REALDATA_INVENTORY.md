@@ -43,15 +43,17 @@ the same component and complete-image hash checks used for the US split pair.
 
 ## 2026-12-03 evidence update
 
-A capture-only `$6A99` map-locator observer and dedicated analyzer are now
-available. The observer uses its own quota and records event sequence,
-register/MPR context, and a 64-byte code window. The analyzer checks authentic
-JP Rev. 1 raw Track 02 identity and projects only MODE1/2352 user payloads
-before listing recurring static candidates. Authentic cold run 1 produced zero
-locator rows before an unaccepted game handoff; loaded-copy identity and
-locator/map/pose/tile semantics remain open. See the [run 1 report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md). See the [analyzer](../../scripts/analyze_theron_jp_map_locator_context.py),
-[instrumenter](../../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py),
-and [open Theron work](../../TODO-theron.md#2026-12-03--add-a-bounded-6a99-map-locator-capture-site).
+A previous `$6A99` observer targeted instruction PC `$6A99`, although that
+address is a table in the authentic JP Track 02 data. Its zero PC hits in cold
+run 1 are not evidence about table reads. That route retained no locator-list
+read receipts; its `$50D2/$50D6` contexts had MPR2 `$80` and Page1 pointer zero.
+A separate autoloaded state-only trace observed reads from `$6A9D/$6A9E`
+through MPR3 `$74`, but did not establish cold handoff or gameplay. The next
+reference-capture tool must watch mapped data reads and join each read to its
+instruction context and authentic source bytes. See the [corrected run 1
+report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
+[authentic table analysis](../source-lock/theron-disassembly/theron-jp-akutuba-map-index-reader-20261101.md),
+and [open Theron work](../../TODO-theron.md#2026-12-03--correct-the-6a99-locator-observation).
 
 Static JP Track 02 caller analysis now records four recurring reader windows
 and their exact register/branch flow. Repeated source occurrences do not bind

@@ -93,16 +93,16 @@ was rejected; its `$EA9C` destination writes were not joined to CD reads.
 The corrected code window is at LBA 3740 user offset 9, already joined to
 BaseRAM writes in run 18. Run 26 adds no source, handoff, or gameplay evidence;
 see its [rejection report](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md).
-The bounded JP `$6A99` map-locator observer and media-identity analyzer are
-in the Theron reference-capture workflow. Three patch-application loops and
-the snapshot-enabled PCE Fast build passed. Authentic cold run 1 recorded zero
-`$6A99` rows; the separate `$50FE` observer reached its 256-row cap. The
-wrapper rejected handoff without BIOS `$E11D` or a CD IRQ. This is bounded
-non-observation on an unaccepted route; loaded-source mapping and locator
-semantics remain open. See the [run 1 report](docs/source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
-[observer and analyzer](scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py),
-[analyzer contract](scripts/analyze_theron_jp_map_locator_context.py), and
-[Theron TODO](TODO-theron.md).
+The initial JP `$6A99` observer watched for instruction execution at that
+address, but `$6A99` is a data-table address. Its zero PC hits in cold run 1 do
+not report table reads; the run had no locator-list memory-read observer, and
+the retained `$50D2/$50D6` contexts had a zero pointer under MPR2 `$80`. A
+separate autoloaded state-only trace records reads from `$6A9D/$6A9E` through
+MPR3 `$74`, without establishing a cold handoff or gameplay. A source-bound
+memory-read trace joined to the reader contexts and active map/pose consumers
+remains open. See the [corrected run 1 report](docs/source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
+[authentic table analysis](docs/source-lock/theron-disassembly/theron-jp-akutuba-map-index-reader-20261101.md),
+and [Theron TODO](TODO-theron.md).
 Authenticated-data re-analysis of two distinct cold captures (runs 17 and 18)
 source-matched recurring reader code windows around candidate BaseRAM
 `$2040/$2041` accesses in both traces. This does not bind the loaded source
