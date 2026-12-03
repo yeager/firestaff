@@ -64,6 +64,9 @@ data-table address, and collected zero hits. The cold capture was also rejected
 before game handoff; the zero PC rows do not establish whether the table was
 read. See the [source-pose audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md)
 and [locator run 1 report](source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md).
+Static target-copy candidates at `$5D5C/$5D5F` and `$C160` have since been
+compared against the authentic projection, but runtime MPR/source ownership
+and pose semantics remain unproven; see the [target-copy audit](source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
 
 **Theron item-use status (2026-12-02):** in-dungeon `USE_ITEM` reaches the
 Theron facing-cell door attempt. The original T900 held-item consumer and
