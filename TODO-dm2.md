@@ -1,3 +1,15 @@
+2026-12-03 authentic SKSAVE map-cell coverage clarification: rebuilt
+`test_dm2_v1_save_load_real_data` locally and ran it against the original
+`Dungeon-Master-II-Skullkeep_DOS_EN.zip` under `~/.firestaff/data/dm2/`;
+all 446 checks passed. The first original save accepted by the live Resume
+route has zero selector-bearing cells in its unmodified party view. The test
+then injects one selector-bearing class-1 cell into the candidate-owned memory
+copy and verifies that the retained saved selector reaches the grid receipt.
+The test now reports authentic selector cells separately from verified
+selectors. This remains source-input evidence only; it does not prove a
+naturally visible saved selector cell, tile-summary parity, GDAT pixels, or a
+production M11 magic-map renderer.
+
 2026-12-03 saved magic-map selector receipt: the bounded SKSAVE owner now
 resolves the class-1 level selector through the saved map-0 tile chain to its
 first DB2 Text record, requires TextMode 0, and decodes `dunTextData` from the

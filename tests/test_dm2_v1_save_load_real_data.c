@@ -75,6 +75,7 @@ static int verify_live_sksave_resume_once(
                 live_resume_profile.game_load_runtime_session_candidate;
         unsigned saved_tiles_checked = 0u;
         unsigned saved_selectors_checked = 0u;
+        unsigned authentic_selector_cells = 0u;
         int saved_center_checked = 0;
         int grid_result = 0;
         const unsigned saved_map = underlay.state.party_map;
@@ -83,6 +84,7 @@ static int verify_live_sksave_resume_once(
         size_t center_tile_offset = 0u;
         uint8_t center_tile_before = 0u;
         uint8_t center_tile_probe = 0u;
+        uint8_t center_tile_expected = 0u;
         uint8_t overlap_tile_before = 0u;
         uint16_t overlap_root_before = 0u;
 
@@ -98,19 +100,41 @@ static int verify_live_sksave_resume_once(
             (size_t)saved_x * candidate->sksave_map_owner.dungeon->map_heights[saved_map] +
             saved_y;
         center_tile_before = candidate->sksave_map_owner.map_tiles[center_tile_offset];
-        /* Inject a selector-bearing class-1 tile only in the candidate's
-         * private map owner so the post-commit selector consumer is exercised
-         * even when this authentic save's party pose has none in view. */
-        center_tile_probe = 0x28u;
-        candidate->sksave_map_owner.map_tiles[center_tile_offset] =
-            center_tile_probe;
         grid_result = dm2_v1_runtime_collect_magic_map_grid(
                 (int16_t)underlay.state.party_x,
                 (int16_t)underlay.state.party_y,
                 (int16_t)underlay.state.party_map,
                 (int16_t)underlay.state.party_direction, 0, 0, &grid);
-        candidate->sksave_map_owner.map_tiles[center_tile_offset] =
-            center_tile_before;
+        if (grid.cell_count == 0u) goto done;
+        for (unsigned cell_index = 0u; cell_index < grid.cell_count;
+             ++cell_index) {
+            const DM2_V1_RuntimeMagicMapCell *cell =
+                &grid.cells[cell_index];
+            if (cell->map == (int)saved_map && cell->tile_type == 1u &&
+                (cell->tile_value & 0x08u) != 0u &&
+                cell->map_graphic_selector_valid) {
+                ++authentic_selector_cells;
+            }
+        }
+
+        center_tile_expected = center_tile_before;
+        if (authentic_selector_cells == 0u) {
+            /* Prefer visible selectors from the untouched authentic save.
+             * Inject a selector-bearing tile into the candidate-owned copy
+             * only when this saved party pose has no selector cell in view. */
+            center_tile_probe = 0x28u;
+            center_tile_expected = center_tile_probe;
+            candidate->sksave_map_owner.map_tiles[center_tile_offset] =
+                center_tile_probe;
+            memset(&grid, 0, sizeof(grid));
+            grid_result = dm2_v1_runtime_collect_magic_map_grid(
+                    (int16_t)underlay.state.party_x,
+                    (int16_t)underlay.state.party_y,
+                    (int16_t)underlay.state.party_map,
+                    (int16_t)underlay.state.party_direction, 0, 0, &grid);
+            candidate->sksave_map_owner.map_tiles[center_tile_offset] =
+                center_tile_before;
+        }
         if (!candidate || !candidate->sksave_map_owner_valid ||
             !candidate->sksave_map_owner.valid || grid.cell_count == 0u) {
             goto done;
@@ -131,7 +155,7 @@ static int verify_live_sksave_resume_once(
                 cell->x < 0 || cell->x >= width || cell->y < 0 ||
                 cell->y >= height) continue;
             if (cell->x == (int)saved_x && cell->y == (int)saved_y) {
-                if (cell->tile_value != center_tile_probe) goto done;
+                if (cell->tile_value != center_tile_expected) goto done;
                 saved_center_checked = 1;
             } else if (cell->tile_value != candidate->sksave_map_owner.map_tiles[
                     (size_t)candidate->sksave_map_owner.map_tile_offsets[
@@ -294,8 +318,11 @@ static int verify_live_sksave_resume_once(
             if (!root_center_checked) goto done;
             printf("  PASS: saved teleporter root/detail rejects map 2 and selects map 3 in the DOS_EN overlap\n");
         }
-        printf("  PASS: committed SKSAVE magic-map grid reads candidate-owned tile bytes (%u cells, %u saved selectors; partial edges=%u)\n",
-               saved_tiles_checked, saved_selectors_checked,
+        printf("  PASS: committed SKSAVE magic-map grid reads candidate-owned tile bytes (%u cells, authentic selector cells=%u, selector-check=%s, verified selectors=%u; partial edges=%u)\n",
+               saved_tiles_checked, authentic_selector_cells,
+               authentic_selector_cells > 0u ? "authentic-view" :
+                                                "candidate-memory-probe",
+               saved_selectors_checked,
                grid.missing_cell_count);
         (void)grid_result; /* edge cells may correctly make the receipt partial */
     }
