@@ -23,10 +23,15 @@ routing report](../source-lock/theron-native-use-item-routing-boundary-20261202.
 > active map. The latest authentic JP cold reference replay stops in the
 > System Card route before `$E11D`; the game-owned input and rank-capture gates
 > remain open. US/JP static skill-rank candidates and their bounded trace tool are
-> documented, but no gameplay capture has reached a rank window. The latest
-> authentic JP cold reference trace verifies a bounded route to `$D515`, but
-> does not establish the BIOS `$E11D` handoff, CD IRQ, source-copy identity,
-> or gameplay parity.
+> documented, but no gameplay capture has reached a rank window. Authentic JP
+> D334 run 8 verifies the bounded route through `$D536`; run 14's exact-range
+> `$1F00C8` sidecar records no post-store read through that route's final
+> `$D534` write. The separate frame-3800 run 11 repeats the reference display
+> and extends main-RAM consumer sampling, but does not bind `$C9` to a unique
+> loaded source copy or gameplay meaning. No BIOS `$E11D` handoff, CD IRQ, or
+> gameplay parity is established. See the [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md),
+> [run 14 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
+> and [frame run 11 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
 > See [Project status](https://github.com/yeager/firestaff/blob/main/docs/PROJECT_STATUS.md),
 > [preservation status](../PRESERVATION_STATUS_2026-08-11.md) and the
 > [documentation index](../DOCUMENTATION_INDEX.md) for the canonical matrix.
