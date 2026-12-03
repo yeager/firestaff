@@ -402,6 +402,84 @@ int main(int argc, char** argv) {
                     body_mismatches);
         }
     }
+    if (world && source_body_ready) {
+        FILE *asset = fopen(argv[2], "rb");
+        long asset_size = -1;
+        uint8_t *track02 = NULL;
+        Theron_V1_Party next_stage_party = world->party;
+        Theron_StartupFlow next_stage_flow;
+        int stage_ok = 0;
+        int attributes_match = 0;
+        int nonzero_saved_experience = 0;
+        for (i = 0; i < 20; ++i) {
+            if (source_body.theron_skill_temporary_experience[i] != 0u ||
+                source_body.theron_skill_experience[i] != 0u) {
+                ++nonzero_saved_experience;
+            }
+        }
+        if (asset && fseek(asset, 0, SEEK_END) == 0) {
+            asset_size = ftell(asset);
+            if (asset_size > 0 && fseek(asset, 0, SEEK_SET) == 0) {
+                track02 = (uint8_t *)malloc((size_t)asset_size);
+                if (track02 &&
+                    fread(track02, 1u, (size_t)asset_size, asset) ==
+                        (size_t)asset_size && fgetc(asset) == EOF) {
+                    theron_v1_startup_flow_init(&next_stage_flow);
+                    stage_ok =
+                        theron_v1_startup_choose_stage(
+                            &next_stage_flow, &world->progression,
+                            THERON_DUNGEON_2_DRATOR) == THERON_STARTUP_OK &&
+                        theron_v1_startup_select_mirror(
+                            &next_stage_flow, 6) == THERON_STARTUP_OK &&
+                        theron_v1_startup_select_mirror(
+                            &next_stage_flow, 2) == THERON_STARTUP_OK &&
+                        theron_v1_startup_enter_forcefield_with_track02_roster(
+                            &next_stage_flow, &next_stage_party, track02,
+                            (size_t)asset_size,
+                            THERON_TRACK02_MD5_US_BIN, NULL, 0) ==
+                            THERON_STARTUP_OK;
+                    if (stage_ok) {
+                        const Theron_V1_Champion *theron =
+                            &next_stage_party.champions[0];
+                        const int16_t attributes[7] = {
+                            theron->luck, theron->strength, theron->dexterity,
+                            theron->wisdom, theron->vitality,
+                            theron->anti_magic, theron->anti_fire
+                        };
+                        attributes_match = 1;
+                        for (i = 0; i < 7; ++i) {
+                            if (attributes[i] !=
+                                (int16_t)source_body.theron_max_attributes[i]) {
+                                attributes_match = 0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (asset) fclose(asset);
+        if (!stage_ok || nonzero_saved_experience == 0 ||
+            next_stage_party.champions[0].health !=
+                (int16_t)source_body.theron_max_health ||
+            next_stage_party.champions[0].max_health !=
+                (int16_t)source_body.theron_max_health ||
+            next_stage_party.champions[0].stamina !=
+                (int16_t)source_body.theron_max_stamina ||
+            next_stage_party.champions[0].mana !=
+                (int16_t)source_body.theron_max_mana ||
+            !attributes_match ||
+            memcmp(next_stage_party.champions[0].skill_temporary_experience,
+                   source_body.theron_skill_temporary_experience,
+                   sizeof(source_body.theron_skill_temporary_experience)) != 0 ||
+            memcmp(next_stage_party.champions[0].skill_experience,
+                   source_body.theron_skill_experience,
+                   sizeof(source_body.theron_skill_experience)) != 0) {
+            ++failures;
+            fprintf(stderr,
+                    "FAIL: authentic US Backup RAM progression survives the next Track 02 roster rebuild\n");
+        }
+        free(track02);
+    }
     if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) !=
             M11_GAME_INPUT_REDRAW ||
         view.theronState.startup_phase !=

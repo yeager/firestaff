@@ -25,6 +25,56 @@ if ! grep -Fq 'THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER must be none, run-pat
     printf '%s\n' 'FAIL: live capture did not explain the invalid System Card I/O/RAM PC filter' >&2
     exit 1
 fi
+if invalid_return_trace=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=invalid \
+    "$script" 2>&1); then
+    printf '%s\n' 'FAIL: live capture accepted an invalid System Card return-follow trace setting' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE must be 0 or 1' \
+    <<<"$invalid_return_trace"; then
+    printf '%s\n' 'FAIL: invalid System Card return-follow trace setting lacked a precise diagnostic' >&2
+    exit 1
+fi
+if return_trace_wrong_module=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=1 \
+    "$script" 2>&1); then
+    printf '%s\n' 'FAIL: System Card return-follow trace accepted the default PCE module' >&2
+    exit 1
+fi
+if ! grep -Fq 'System Card return-follow tracing requires THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast' \
+    <<<"$return_trace_wrong_module"; then
+    printf '%s\n' 'FAIL: System Card return-follow trace did not require PCE Fast' >&2
+    exit 1
+fi
+if invalid_branch_successor_trace=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE=invalid \
+    "$script" 2>&1); then
+    printf '%s\n' 'FAIL: live capture accepted an invalid System Card branch-successor setting' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE must be 0 or 1' \
+    <<<"$invalid_branch_successor_trace"; then
+    printf '%s\n' 'FAIL: invalid System Card branch-successor setting lacked a precise diagnostic' >&2
+    exit 1
+fi
+if branch_successor_wrong_module=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE=1 \
+    "$script" 2>&1); then
+    printf '%s\n' 'FAIL: System Card branch-successor trace accepted the default PCE module' >&2
+    exit 1
+fi
+if ! grep -Fq 'System Card branch-successor tracing requires THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast' \
+    <<<"$branch_successor_wrong_module"; then
+    printf '%s\n' 'FAIL: System Card branch-successor trace did not require PCE Fast' >&2
+    exit 1
+fi
+if branch_successor_missing_return=$(env THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE=1 "$script" 2>&1); then
+    printf '%s\n' 'FAIL: System Card branch-successor trace did not require return-follow tracing' >&2
+    exit 1
+fi
+if ! grep -Fq 'System Card branch-successor tracing requires THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=1' \
+    <<<"$branch_successor_missing_return"; then
+    printf '%s\n' 'FAIL: missing return-follow dependency lacked a precise diagnostic' >&2
+    exit 1
+fi
 if invalid_output_budget=$(env THERON_CAPTURE_MAX_OUTPUT_BYTES=1024 "$script" 2>&1); then
     printf '%s\n' 'FAIL: live capture accepted an output budget below 1 MiB' >&2
     exit 1
@@ -223,6 +273,8 @@ python3 "$repo/tests/test_verify_theron_syscard_callback_state_trace.py"
 python3 "$repo/tests/test_instrument_mednafen_theron_syscard_callback_state_trace.py"
 python3 "$repo/tests/test_verify_theron_syscard_decision_trace.py"
 python3 "$repo/tests/test_instrument_mednafen_theron_syscard_decision_trace.py"
+python3 "$repo/tests/test_verify_theron_syscard_branch_successor.py"
+python3 "$repo/tests/test_instrument_mednafen_theron_syscard_branch_successor.py"
 python3 "$repo/tests/test_verify_theron_syscard_io_ram_trace.py"
 python3 "$repo/tests/test_instrument_mednafen_theron_syscard_io_ram_trace.py"
 python3 "$repo/tests/test_verify_theron_runtime_page_write_join.py"
@@ -1548,7 +1600,7 @@ if ! grep -Fq 'THERON_CAPTURE_INPUT_TRACE_LIMIT' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_INPUT_TRACE_START_FRAME="$input_trace_start_frame"' "$script" ||
    ! grep -Fq 'input_trace_start_frame=$((earliest_replay_frame - 120))' "$script" ||
    ! grep -Fq 'input_trace_limit_default=65536' "$script" ||
-   ! grep -Fq 'input_trace_limit_default=1048576' "$script" ||
+   ! grep -Fq 'input_trace_limit_default=8388608' "$script" ||
    ! grep -Fq '|| -n "$host_key" || -n "$host_key_sequence"' "$script" ||
    ! grep -Fq 'input_trace_limit < 65536 || input_trace_limit > 8388608' "$script" ||
    ! grep -Fq 'read_limit > 8388608' "$scripted_input_consumption_verifier" ||
@@ -2038,7 +2090,8 @@ if ! grep -Fq 'code_fetch_scope=targeted-consumer-boundaries' "$system_card_disp
    ! grep -Fq 'bootstrap_branch_follow_truncated cap=4096' "$system_card_bootstrap_follow_patch" ||
    ! grep -Fq -- '--allow-missing-launch' "$script" ||
    ! grep -Fq 'BLOCKED: BIOS-to-$4000 launch branch was not observed' "$script" ||
-   ! grep -Fq 'system-card-bootstrap-follow-v4 event_sequence_source=TheronTraceCDSharedEventSequence' "$system_card_bootstrap_follow_patch" ||
+   ! grep -Fq 'source=mednafen-pce-fast-system-card-bootstrap-follow-v6 event_sequence_source=TheronTraceCDSharedEventSequence arm_pc=e11b bootstrap_limit=65536 branch_follow_limit=4096 target_pc=4000 target_limit=8192' "$system_card_bootstrap_follow_patch" ||
+   ! grep -Fq 'HEADER_V6' "$repo/scripts/verify_theron_jp_syscard_bootstrap_follow.py" ||
    ! grep -Fq 'source=mednafen-pce-fast-cd-ram-target-write event_sequence_source=TheronTraceCDSharedEventSequence' "$cd_shared_event_sequence_patch" ||
    ! grep -Fq 'source=mednafen-pce-fast-cd-data-port-read-with-reader-mpr-context event_sequence_source=TheronTraceCDSharedEventSequence' "$cd_shared_event_sequence_patch" ||
    ! grep -Fq 'static unsigned int bootstrap_started = 0' "$system_card_bootstrap_follow_patch" ||
@@ -2054,6 +2107,14 @@ if ! grep -Fq 'code_fetch_scope=targeted-consumer-boundaries' "$system_card_disp
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_TRACE' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_PC_FILTER' "$script" ||
+   ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_RETURN_TRACE="$system_card_return_follow_trace"' "$script" ||
+   ! grep -Fq 'verify_theron_syscard_return_follow.py' "$script" ||
+   ! grep -Fq 'instrument_mednafen_theron_syscard_return_follow.py' "$build_script" ||
+   ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_BRANCH_SUCCESSOR_TRACE="$system_card_branch_successor_trace"' "$script" ||
+   ! grep -Fq 'verify_theron_syscard_branch_successor.py' "$script" ||
+   ! grep -Fq 'instrument_mednafen_theron_syscard_branch_successor.py' "$build_script" ||
+   ! grep -Fq 'verify_theron_syscard_branch_successor.py' "$repo/tests/test_theron_v1_mednafen_live_capture_script.sh" ||
+   ! grep -Fq 'pce_fast_system_card_branch_successor_rows=%s' "$script" ||
    ! grep -Fq 'MEDNAFEN_BIN lacks the source-scoped System Card I/O/RAM filter' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_PC_FILTER="$system_card_io_ram_pc_filter"' "$script" ||
    ! grep -Fq 'THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER must be none, run-path, or boot-exchange' "$script" ||
@@ -2068,7 +2129,7 @@ if ! grep -Fq 'code_fetch_scope=targeted-consumer-boundaries' "$system_card_disp
    ! grep -Fq 'verify_theron_syscard_callback_state_trace.py' "$script" ||
    ! grep -Fq 'source=mednafen-pce-fast-system-card-status-read-v1' "$repo/scripts/instrument_mednafen_theron_syscard_status_trace.py" ||
    ! grep -Fq 'decision index=%u event_sequence=%u logical_pc=%04x' "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" ||
-   ! grep -Fq 'decision_truncated cap=2048' "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" ||
+   ! grep -Fq 'decision_truncated cap=8192' "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" ||
    ! grep -Fq 'pc == 0xE11D' "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" ||
    ! grep -Fq 'pc == 0xE209' "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" ||
    ! grep -Fq 'pce_fast_system_card_bootstrap_follow_status=%s' "$script" ||

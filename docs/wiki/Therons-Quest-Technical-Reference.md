@@ -1,5 +1,32 @@
 # Theron's Quest Technical Reference
 
+> **Status reviewed 2026-12-02:** native US Continue preserves the
+> original-BRAM-verified vitals, attributes and skill-experience fields across
+> the Track 02 stage roster rebuild; the authentic stage-2 regression passed
+> three TRV2 loops. Native class-level derivation and positive JP progress
+> restoration remain open. Static US/JP rank-evaluator candidates and an
+> opt-in bounded instruction/MPR trace are documented, but no authentic
+> gameplay capture has reached a rank window. The opt-in cold-capture wrapper
+> now exposes the bounded `$E206 → $EC05` return-follow trace; its retained
+> 45-row authentic sidecar still lacks `$E209`, `$E11D` and complete
+> controller-read consumption. See
+> [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the
+> [rank candidate analysis](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
+> and the [JP replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
+
+**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. All 2,081 fetched windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. No `$E209` or `$E11D` was observed, and the wrapper rejected the run at the launch gate before checking scripted-input consumption. This establishes only a longer source-matched bootstrap prefix. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+
+> **System Card decision-trace boundary (2026-12-01):** schema v3 completed
+> uncapped at 3,893 rows across 16 PCs. The separate v6 capture recorded
+> 3,955 decision rows and source-matched target windows through `$40E3`; the
+> return-follow trace joined `$EC05 → $2CCA → $2CD1 → $4000`. `$E209`,
+> `$E11D`, and the frame-2,880 guest input read remain absent. Lazy N/Z flags
+> mean the logged P field does not resolve BNE outcomes at `$E1C4/$E1EA`. The
+> opt-in successor sidecar is implemented but has no authentic capture yet.
+> See the [earlier report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md),
+> [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
+> and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
 > **Current renderer/audio boundary (2026-11-01):** the accepted latest PCE
 > Fast reference capture is a bounded JP state-only UP/control replay. A
 > rebuilt isolated instrumenter now includes the `$0E8B14` target-write
@@ -28,10 +55,11 @@
 > **System Card exchange (2026-12-01):** the capped cold JP status trace shows
 > `$90` recurring between `$C8`/`$D0` phases. Authentic BIOS disassembly shows
 > `$D0` reading a queued byte from `$224C,X` and writing it to `$1801`; the
-> command meaning remains unknown. The new source-verified `boot-exchange`
-> filter records X and validates the indexed read/write pair, but no authentic
-> capture has exercised it; the cold run has no `$E11D` handoff or LBA 3674
-> read. See the
+> command meaning remains unknown. The source-verified `boot-exchange` filter
+> passed on a cold authentic capture with 122 paired accesses after the trace
+> hook was corrected to snapshot instruction-local X. RUN reached BIOS poll
+> `$E4C5`, then execution entered `$E176`/`$CC17` status polling without
+> `$E11D`, CD IRQ, or a game-owned poll. See the
 > [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 > **Native title input (2026-11-01):** Firestaff gates Theron title
@@ -51,13 +79,19 @@
 > hitbox, Button-I, or world-click semantics. See the
 > [source-locked report](../source-lock/theron-disassembly/theron-jp-d515-alternate-branch-boundary-20261101.md).
 
-> **Status reviewed 2026-11-01.** Firestaff runs Theron's Quest in native
+> **Skill-rank capture update (2026-12-01):** a three-loop static alias audit disassembled candidate-relative JP `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies. JP projections vary by copy, as do the US projections; these offsets do not bind live MPR/source pages or establish helper semantics. No authentic gameplay capture has reached a rank window. Two US cold retries stopped in the System Card route before `$E11D` and game-owned polling; the scripted replay failed its Button I guest-read check. See the [rank candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+> **Status reviewed 2026-12-02.** Firestaff runs Theron's Quest in native
 > C/SDL using authentic PC Engine CD Track 02 data through bounded Japanese
 > and US routes. The Japanese fresh-start route reaches a loaded dungeon; the
 > US authentic BRAM Continue route reaches dungeon 2 and has bounded native
 > movement and inventory transactions. Source-only loaders cover all seven
 > dungeons in both regions, but do not establish their retail runtime
-> semantics. Native M11 rejects the authentic empty JP BRAM as Continue;
+> semantics. Native US stage entry preserves the original-BRAM-verified
+> vitals, attributes and skill-experience pairs through the Track 02 roster
+> rebuild; the authentic real-media stage-2 regression passed three TRV2
+> loops. Static US/JP XP-rank candidates are documented, but runtime helper
+> returns and rank consumption remain open. Native
+> M11 rejects the authentic empty JP BRAM as Continue;
 > positive JP progress restoration remains unverified because no authentic
 > progressed JP BRAM is available. A cold Japanese emulator route visibly
 > reaches the Akutuba dungeon after a four-second System Card RUN hold. A
@@ -124,9 +158,11 @@
 > `$44C1` and the shared event order through `$D334` read, `$D349` write, and
 > `$D334` reread of `$2912`, absent in three neutral controls. The order does
 > not prove causality; the byte's meaning and game effect remain unidentified.
-> A cold JP emulator capture also reached a
-> first-person dungeon view, but lacks a game-owned input/loader join and a
-> matched Firestaff frame. The native Firestaff snapshot is nonblack but has no
+> A separate cold JP PCE Fast run reached a first-person dungeon view after
+> twenty Button I taps, but its input trace capped at frame 2752 and it has no
+> accepted save state, rank window, game-owned loader join, or matched Firestaff
+> frame. See the [visual checkpoint report](../source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md).
+> The native Firestaff snapshot is nonblack but has no
 > paired retail frame. Capture tools are research instruments only and are
 > never a Firestaff runtime dependency. See the
 > [current platform status](../PLATFORM_STATUS.md#therons-quest),
@@ -257,6 +293,7 @@
 > does not change runtime support. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 ## Door movement boundary
+
 
 Movement does not implicitly open a closed or locked door. Firestaff accepts
 a USE command for a facing door, but authentic Track 02 door effects remain

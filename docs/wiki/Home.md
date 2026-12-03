@@ -1,6 +1,6 @@
 # Firestaff Wiki
 
-> **Status reviewed 2026-11-01.** Firestaff has five active game targets.
+> **Status reviewed 2026-12-02.** Firestaff has five active game targets.
 > Each game's verified routes and open parity boundaries are listed in the
 > [current platform status](../PLATFORM_STATUS.md). Theron's Quest runs in
 > Firestaff's native C/SDL runtime: authentic JP fresh start and US Continue
@@ -10,10 +10,25 @@
 > evidence, not Firestaff runtime support.
 > A source-bound comparison maps all four US Akutuba arrays into an authentic
 > standard-PCE save state's selected CD-RAM page, but does not identify the
-> active map.
+> active map. The latest authentic JP cold input replay still stops in the
+> System Card route before `$E11D`; its guest-read and rank-capture gates remain
+> open. US/JP static skill-rank candidates and their bounded trace tool are
+> documented, but no gameplay capture has reached a rank window.
 > See [Project status](https://github.com/yeager/firestaff/blob/main/docs/PROJECT_STATUS.md),
 > [preservation status](../PRESERVATION_STATUS_2026-08-11.md) and the
 > [documentation index](../DOCUMENTATION_INDEX.md) for the canonical matrix.
+
+**Theron reference update (2026-12-02):** the standard cold-capture wrapper now exposes the bounded `$E206 → $EC05` System Card return-follow trace as an opt-in route. Its retained authentic v2 sidecar was reverified in three TRV2 loops and joins 45 source-mapped rows through `$EC05 → $2CCA → $2CD1 → $4000` to a same-run bootstrap receipt. It still lacks `$E209`, BIOS `$E11D` and complete guest controller-read evidence. This updates capture tooling only; the handoff and gameplay remain unverified. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [Theron TODO](../../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace), and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+
+> The v3 decision trace completed uncapped at 3,893 rows; the v6 capture's
+> separate decision sidecar had 3,955 rows. The return-follow capture joined
+> `$EC05 → $2CCA → $2CD1 → $4000`, but `$E209`, `$E11D`, and the frame-2,880
+> guest input read remain absent. Lazy N/Z flags mean P does not establish
+> BNE outcomes at `$E1C4/$E1EA`; the opt-in successor sidecar is implemented,
+> but still needs an authentic capture. The cold handoff
+> and gameplay remain unverified. See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md),
+> [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md)
+> and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 Firestaff reimplements five classic Dungeon Master game engines with
 source-locked, native original-data routes. Each platform remains separately

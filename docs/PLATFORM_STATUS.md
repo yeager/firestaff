@@ -1,6 +1,6 @@
 # Game and platform status
 
-**Last status review: 2026-11-02.** This is the
+**Last status review: 2026-12-02.** This is the
 operational status matrix. It separates media recognition, verified runtime
 slices and end-to-end playability. A row marked as supported does not mean
 that every menu, save format or visual parity gate is complete.
@@ -8,10 +8,14 @@ that every menu, save format or visual parity gate is complete.
 For Theron implementation and capture details, use the concise
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md); the dated
 startup runs below are history and should not be read as complete parity.
-The current T900 item-progression evidence boundary and five authentic US/JP
-ground-placement capture candidates are documented in the
-[T900 evidence report](source-lock/theron_t900_proof_2026-08-08.md) and its
-[ground-item index](source-lock/theron-t900-ground-item-index-candidates-20261101.md).
+
+**Latest JP System Card decision result (2026-12-01):** schema v3 completed without truncation at 3,893 rows across 16 PCs. The separate v6 bootstrap-follow run reached its 8,192-row cap at BIOS `$FCC2` after `$4046`; 2,081 fetched windows in `$4000-$40E3` match authentic JP Track 02 and MPR2 mapping. The return-follow capture source-mapped `$EC05 → $2CCA → $2CD1 → $4000` and joined that target to a same-run bootstrap receipt. `$E209` and `$E11D` remain unobserved, and the return-follow capture failed the frame-2,880 guest-input gate. The P field cannot resolve lazy N/Z outcomes at `$E1C4/$E1EA`. This is source-matched reference execution, not a verified game handoff or gameplay. See the [decision/return-follow report](source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) and [v6 capture report](source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+
+**Theron capture-tooling update (2026-12-02):** the standard cold-capture wrapper now exposes the bounded `$E206 → $EC05` System Card return-follow trace as an opt-in route. Its retained authentic v2 sidecar was reverified against the JP Track 02 BIN, System Card image and same-run bootstrap-follow receipt in three TRV2 loops; 45 source-mapped rows join `$EC05 → $2CCA → $2CD1 → $4000`. This makes the reference capture reproducible but does not close the missing `$E209`/`$E11D` handoff or guest-input gates. See [capture readiness](theron/THERON_CAPTURE_READINESS.md) and the [Theron TODO](../TODO-theron.md#2026-12-02--expose-the-bounded-system-card-return-follow-trace).
+
+**Theron native JP input update (2026-12-02):** the real-media SDL suite now verifies the authentic JP wooden-shield pickup/select/drop path in three native event-loop runs; US SDL input and BRAM Continue controls also pass three loops. This is a bounded interaction route. See the [source-locked JP receipt](source-lock/theron-native-jp-sdl-item-transaction-20261202.md).
+
+**Theron branch-successor tooling (2026-12-02):** the opt-in PCE Fast cold-capture route now records actual successors for the `$E1C4`/`$E1EA` BNE branches and `$E11D` BCC branch, with a verifier that joins them to preceding source-checked decisions. Focused tool checks passed three loops, and the isolated TRV2 PCE Fast build completed with the hook present in the executable. No authentic run has exercised it, and `$E209`/`$E11D` handoff and full guest-input consumption remain open. See [capture readiness](theron/THERON_CAPTURE_READINESS.md) and the [trace contract](source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
 
 The preceding functional revision `e70c460d` had successful GitHub Actions main CI run
 [`40487479502`](https://github.com/yeager/firestaff/actions/runs/40487479502)
@@ -405,6 +409,10 @@ queue acceptance, not audible hardware or retail sound parity.
 
 ## Theron's Quest
 
+**Theron progression update (2026-12-01):** the authentic US BRAM Continue route preserves verified vitals, attributes and skill-experience pairs through the Track 02 stage roster rebuild; the real-media regression passed three TRV2 loops. Authentic US/JP Track 02 disassembly identifies static skill-rank candidates; a three-loop static alias audit found copy-dependent candidate-relative JP and US projections, without binding live MPR/source pages or helper semantics. The opt-in bounded PCE Fast instruction/MPR trace targets both entries and the isolated TRV2 rebuild compiles and links, but no authentic gameplay capture has reached a rank window. Two US cold captures delivered RUN and Button I to BIOS polls without reaching `$E11D` or game-owned polling; a scripted input replay failed the Button I guest-read check. Runtime helper, bank and rank-consumer joins remain open, so native class-level derivation is not established. See [capture readiness](theron/THERON_CAPTURE_READINESS.md), the [static candidate/alias report](source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), and the [trace-tool contract](source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md).
+
+**Theron JP visual checkpoint (2026-12-01):** a separate authentic-media PCE Fast run reached the first-person dungeon HUD after twenty Button I taps. Its input trace capped at frame 2752, the rank trace contains no candidate window, and no state was saved; this is reference-screen evidence only. See the [visual checkpoint report](source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md).
+
 **Native source-receipt update (2026-11-01):** the native `--debug` spawn
 receipt was verified in three JP and three US gameplay-startup loops using
 authentic raw Track 02 BINs, then in three more loops per region using the
@@ -425,9 +433,11 @@ renderer ownership. See the [capture report](source-lock/theron-disassembly/ther
 The capped System Card status trace has recurring `$90` phases between
 `$C8`/`$D0`; it is not one continuous `$90` stall. The source-locked `$D0`
 path reads `$224C,X` and writes the byte to `$1801`, but the command meaning
-is unknown. A separate source-verified `boot-exchange` filter now records X
-and verifies the indexed read/write pair while preserving `run-path`; an
-authentic capture is still needed. See the
+is unknown. The source-verified `boot-exchange` filter passed on a cold
+authentic capture with 122 paired indexed read/write accesses after the trace
+hook was corrected to snapshot instruction-local X. RUN reached BIOS poll
+`$E4C5`; execution then followed `$E176`/`$CC17` into status polling without
+`$E11D`, CD IRQ, or game-owned polling. See the
 [analysis](source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
 
 **JP map-data update (2026-11-01):** an offline scan of an authentic JP

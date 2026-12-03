@@ -302,6 +302,8 @@ git -C "$build_root/source" apply --recount --whitespace=nowarn \
     "$pce_fast_3879_trace_rendered"
 git -C "$build_root/source" apply --recount --whitespace=nowarn \
     "$repo/scripts/mednafen_1.32.1_theron_pce_fast_44d2_runtime_code_window.patch"
+python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_skill_rank_trace.py" \
+    "$build_root/source"
 git -C "$build_root/source" apply --unidiff-zero --recount --whitespace=nowarn \
     "$repo/scripts/mednafen_1.32.1_theron_pce_fast_cd_ram_runtime_window_trace.patch"
 target_write_patch="$repo/scripts/mednafen_1.32.1_theron_pce_fast_cd_ram_target_write_trace.patch"
@@ -417,6 +419,12 @@ python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_drator_route.py" \
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_system_card_dispatch_trace.py" \
     "$build_root/source"
+python3 "$repo/scripts/instrument_mednafen_theron_syscard_service_follow.py" \
+    "$build_root/source"
+python3 "$repo/scripts/instrument_mednafen_theron_syscard_compare_operands.py" \
+    "$build_root/source"
+python3 "$repo/scripts/instrument_mednafen_theron_syscard_return_follow.py" \
+    "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_bootstrap_follow.py" \
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" \
@@ -443,6 +451,8 @@ python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_indirect_jump_trace.p
 patch -d "$build_root/source" -p1 --batch --forward \
     < "$repo/scripts/mednafen_1.32.1_theron_pce_fast_indirect_jump_follow_trace.patch"
 python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_indirect_jump_follow_declaration.py" \
+    "$build_root/source"
+python3 "$repo/scripts/instrument_mednafen_theron_syscard_branch_successor.py" \
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_callback_state_trace.py" \
     "$build_root/source"

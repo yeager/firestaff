@@ -12,7 +12,7 @@
 +   bootstrap_follow_trace = fopen(path, "w");
 +   if(bootstrap_follow_trace)
 +   {
-+    fprintf(bootstrap_follow_trace, "source=mednafen-pce-fast-system-card-bootstrap-follow-v4 event_sequence_source=TheronTraceCDSharedEventSequence arm_pc=e11b bootstrap_limit=8192 branch_follow_limit=4096 target_pc=4000 target_limit=128\n");
++    fprintf(bootstrap_follow_trace, "source=mednafen-pce-fast-system-card-bootstrap-follow-v6 event_sequence_source=TheronTraceCDSharedEventSequence arm_pc=e11b bootstrap_limit=65536 branch_follow_limit=4096 target_pc=4000 target_limit=8192\n");
 +    fflush(bootstrap_follow_trace);
 +   }
 +  }
@@ -36,7 +36,7 @@
 +   }
 +   if(!target_armed && pc == 0x4000)
 +    target_armed = 1;
-+   if(bootstrap_armed && bootstrap_count < 8192)
++   if(bootstrap_armed && bootstrap_count < 65536)
 +   {
 +    const uint32 event_sequence = TheronTraceCDSharedEventSequence++;
 +    uint8 opcode_bytes[4] = {0, 0, 0, 0};
@@ -71,9 +71,9 @@
 +    else if(pc == 0xE109 && bootstrap_count > 1)
 +     bootstrap_armed = 0;
 +   }
-+   if(bootstrap_armed && bootstrap_count == 8192)
++   if(bootstrap_armed && bootstrap_count == 65536)
 +   {
-+    fprintf(bootstrap_follow_trace, "bootstrap_follow_truncated cap=8192\n");
++    fprintf(bootstrap_follow_trace, "bootstrap_follow_truncated cap=65536\n");
 +    fflush(bootstrap_follow_trace);
 +    bootstrap_armed = 0;
 +   }
@@ -117,7 +117,7 @@
 +    branch_follow_truncated = 1;
 +    branch_follow_armed = 0;
 +   }
-+   if(target_armed && target_count < 128)
++   if(target_armed && target_count < 8192)
 +   {
 +    const uint32 event_sequence = TheronTraceCDSharedEventSequence++;
 +    uint8 opcode_bytes[4] = {0, 0, 0, 0};
@@ -145,9 +145,9 @@
 +            HuCPU.MPR[6], HuCPU.MPR[7]);
 +    fflush(bootstrap_follow_trace);
 +    target_count++;
-+    if(target_count == 128)
++    if(target_count == 8192)
 +    {
-+     fprintf(bootstrap_follow_trace, "target_follow_truncated cap=128\n");
++     fprintf(bootstrap_follow_trace, "target_follow_truncated cap=8192\n");
 +     fflush(bootstrap_follow_trace);
 +     target_armed = 0;
 +    }

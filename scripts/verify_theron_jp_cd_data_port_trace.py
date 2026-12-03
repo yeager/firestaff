@@ -46,6 +46,19 @@ JP_TRACK02_ISO = Track02Layout(
     0,
 )
 TRACK02_LAYOUTS = (JP_TRACK02_BIN, JP_TRACK02_ISO)
+# This authentic CUE stores Track 02 as MODE1/2048 but its absolute LBA
+# origin is 148 sectors later than the standalone BIN/ISO layout.
+JP_TRACK02_ISO_CUE_OFFSET_148 = Track02Layout(
+    "MODE1/2048 CUE LBA+148",
+    JP_TRACK02_ISO.md5,
+    JP_TRACK02_ISO.size,
+    3_738,
+    7_109,
+    0,
+    2_048,
+    0,
+)
+TRACE_LAYOUTS = (*TRACK02_LAYOUTS, JP_TRACK02_ISO_CUE_OFFSET_148)
 # Preserve the raw-BIN constants imported by existing source-chain tools.
 EXPECTED_TRACK02_MD5 = JP_TRACK02_BIN.md5
 EXPECTED_TRACK02_BYTES = JP_TRACK02_BIN.size
@@ -74,7 +87,7 @@ def identify_track02(raw: bytes) -> Track02Layout:
 
 
 def identify_trace_layout(row: dict[str, int]) -> Track02Layout | None:
-    for layout in TRACK02_LAYOUTS:
+    for layout in TRACE_LAYOUTS:
         if (
             row["track02_start_lba"] == layout.start_lba
             and row["track02_end_lba"] == layout.end_lba
@@ -246,12 +259,30 @@ def verify(
             continue
         if not trace_layout.start_lba <= row["source_lba"] < trace_layout.end_lba:
             continue
-        media_offset = (
-            layout.index1_file_offset
-            + (row["source_lba"] - layout.start_lba) * layout.sector_bytes
-            + layout.file_user_data_offset
-            + row["source_user_offset"]
-        )
+        if trace_layout == JP_TRACK02_ISO_CUE_OFFSET_148:
+            if layout == JP_TRACK02_ISO:
+                media_offset = (
+                    trace_layout.index1_file_offset
+                    + (row["source_lba"] - trace_layout.start_lba)
+                    * trace_layout.sector_bytes
+                    + trace_layout.file_user_data_offset
+                    + row["source_user_offset"]
+                )
+            else:
+                media_offset = (
+                    JP_TRACK02_BIN.index1_file_offset
+                    + (row["source_lba"] - trace_layout.start_lba)
+                    * JP_TRACK02_BIN.sector_bytes
+                    + JP_TRACK02_BIN.file_user_data_offset
+                    + row["source_user_offset"]
+                )
+        else:
+            media_offset = (
+                layout.index1_file_offset
+                + (row["source_lba"] - layout.start_lba) * layout.sector_bytes
+                + layout.file_user_data_offset
+                + row["source_user_offset"]
+            )
         if media_offset >= len(raw) or raw[media_offset] != row["value"]:
             raise ValueError(f"data-port byte differs from authentic media at row {sequence}")
         observed.append(row["value"])

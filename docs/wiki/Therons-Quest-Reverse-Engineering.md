@@ -4,9 +4,43 @@
 > and [Theron TODO](../../TODO-theron.md). Older dated sections below record
 > evidence as it was available and must not be read as current support claims.
 
+
+**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows within `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. Neither `$E209` nor `$E11D` was observed. The wrapper rejected the run at its launch gate before checking scripted-input consumption. This proves a longer source-matched bootstrap prefix, not loader completion or gameplay. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+
+**Capture tooling update (2026-12-02):** the standard wrapper exposes the bounded `$E206 → $EC05` return-follow trace, and its v6 bootstrap-follow header check now delegates to the shared verifier instead of rejecting the current 65,536/8,192-row schema. The retained authentic return-follow sidecar verifies in three TRV2 loops, but still records no `$E209` or `$E11D` and does not satisfy complete controller-read consumption. A new opt-in branch-successor sidecar records actual PCs after `$E1C4`, `$E1EA` and `$E11D`, avoiding inference from lazy N/Z flags. No authentic run has exercised it, so this is capture-tooling progress, not handoff or gameplay evidence. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [TODO entry](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision) and [completed wrapper fix](../../DONE-theron.md#2026-12-02--align-the-cold-capture-wrapper-with-bootstrap-follow-v6).
+
+**Skill-rank and cold-input update (2026-12-01):** authentic US and JP Track 02 disassembly identifies static evaluator candidates that combine persistent and temporary XP and repeatedly halve the total against 500. A three-loop static alias audit disassembled the JP candidate-relative `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies; their projections vary by copy, as do the US projections. These raw offsets do not bind runtime MPR/source pages or prove helper semantics. The bounded instruction/MPR trace tool builds on TRV2, but no authentic gameplay capture has exercised it. Two authentic US cold retries delivered RUN and Button I to System Card polls without reaching `$E11D` or a game-owned poll; a scripted replay failed Button I guest-read verification. Runtime bank mapping, helper return semantics and the rank consumer remain unresolved. See the [static candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 **Latest JP cold-capture update (2026-12-01):** an authentic cold run enabled the exact-LBA 3674 filter but was rejected without the `$E11D` handoff, an LBA 3674 read, CD IRQ, or authenticated CD-to-RAM receipt. System Card trace checks passed, while the scripted input remained unjoined to game-owned polling. The changing publisher/landscape screenshots are not source-bound gameplay evidence. See the [cold active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 
-**System Card exchange correction (2026-12-01):** the capped status trace has recurring `$90` phases separated by `$C8`/`$D0`, not a continuous `$90` stall. The authentic BIOS listing shows `$D0` reading through `$224C,X` and writing that byte to `$1801`. A separate source-verified `boot-exchange` filter records X and validates this indexed read/write pair, but no authentic capture has exercised it; command meaning and game handoff remain unestablished. See the [source-locked exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+A separate cold JP PCE Fast visual run reached the first-person dungeon HUD after the initial Run/Button I holds and twenty Button I taps. Its input trace capped at frame 2752, the rank trace contains no candidate window, and no save state was produced. This is a visual route checkpoint only; it does not bind source ownership or rank semantics. See the [visual checkpoint report](../source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md).
+
+**System Card exchange correction (2026-12-01):** the capped status trace has recurring `$90` phases separated by `$C8`/`$D0`, not a continuous `$90` stall. The authentic BIOS listing shows `$D0` reading through `$224C,X` and writing that byte to `$1801`. A cold authentic capture passed the source-verified `boot-exchange` checks with 122 paired accesses after the trace hook was corrected to use instruction-local X. RUN reached BIOS poll `$E4C5`, then execution entered `$E176`/`$CC17` status polling without `$E11D`, CD IRQ, or game-owned polling. Command meaning and game handoff remain unestablished. See the [source-locked exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
+**System Card decision boundary (2026-12-01):** schema v3 completed without
+truncation at 3,893 rows across 16 PCs. A separate v6 bootstrap-follow run
+recorded 3,955 decision rows and 2,081 source-matched target windows through
+`$40E3`; the later v2 return-follow capture joined `$EC05 → $2CCA → $2CD1 →
+$4000` to a same-run bootstrap receipt. None observed `$E209` or `$E11D`, and
+the return-follow package failed the frame-2,880 guest-input gate. Lazy N/Z
+flags mean logged P does not prove BNE outcomes at `$E1C4/$E1EA`. An opt-in
+bounded sidecar now records their actual successors and joins source-checked
+decision rows; no authentic run has exercised it. The `$1801=$04` response and
+handoff remain unresolved.
+See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md),
+[v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md),
+[exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
+**Earlier JP input-replay result (2026-12-01):** the v4 authentic cold replay scheduled 22 events using a clean upstream Mednafen 1.32.1 PCE Fast build. Its bounded checks passed, but the launch verifier found no `$E11D`; the guest-input verifier found no controller-port read exposing the frame-2,880 mask before the next event. Later `$44C1/$44D2` reads expose mask `0001` but do not fill that missing read or establish a downstream consumer. The separate v6 capture also lacks `$E11D` and stopped before the input-consumption gate. See the [v4 replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md) and [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+
+**US cold-input follow-up (latest):** two authentic US retries delivered
+RUN and Button I to System Card BIOS polls, including four-second host holds,
+but neither reached `$E11D`, a game-owned poll, or a skill-rank candidate.
+The longer hold did not change the route. A scripted replay applied all four
+scheduled inputs but failed to prove that the Button I mask was read before
+the next event. Treat these as blocked cold-start traces, not gameplay
+captures; investigate the callback/service return before another rank trace.
 
 **Latest pointer-path update (2026-11-01):** an authentic JP state-only trace
 enters `$D515`, reads `$FF` at the indexed comparison, and branches around the
@@ -19,15 +53,15 @@ the [branch-boundary report](../source-lock/theron-disassembly/theron-jp-d515-al
 bounded original startup transport. It is media evidence, not proof of
 Firestaff's semantic runtime.
 
-**Current native and reference boundary (reviewed 2026-11-01):** authentic Japanese
-Track 02 reaches a loaded dungeon through Firestaff's native C/SDL fresh-start
-route. Authentic US Track 02 plus a matching Ak-Tu-Ba-complete BRAM reaches
-dungeon 2 through Continue, with bounded native movement and item
-transactions. These are host/runtime and real-data receipts, not paired
-retail-parity results. The Firestaff viewport is not yet bound to an
-authenticated dynamic pose/map/VDC/VCE chain. The cold Japanese System Card
-RUN trace binds `$1800=$C8`, `$1801=$04`, `$2259=$04`, and `$E166->$E176`, but
-does not observe a confirmed game-owned handoff. A separate US save-state
+**Current native and reference boundary (reviewed 2026-12-02):** authentic JP
+Track 02 reaches a loaded dungeon through Firestaff native fresh start. Authentic
+US Track 02 plus matching Ak-Tu-Ba-complete BRAM reaches dungeon 2 through native
+Continue, with bounded movement and item transactions. These verify bounded
+native routes, not paired retail parity or complete gameplay. Dynamic viewport
+source, later progression, combat, audio and full save parity remain open. Direct
+launch bypasses Firestaff's Run menu and System Card. The JP emulator reference
+return-follow maps `$EC05 → $2CCA → $2CD1 → $4000`, but does not verify `$E209`,
+BIOS `$E11D`, or the frame-2,880 guest input read. A separate US save-state
 mouse replay proves guest reads and candidate command consumption only; it
 has no runtime CD provenance and establishes no semantic action or movement.
 Three same-state PCE Fast UP runs and neutral controls also show a repeatable
@@ -197,38 +231,37 @@ derivative), 256x224 (NTSC) / 320x224 resolution, 512-color palette with
 
 ## 1. Module Registry
 
-Firestaff currently keeps Theron logic almost entirely in headers (bounded
-receipt structs + function prototypes); implementation lives in a single
-boot-profile source file plus `.c` files that pair with most headers under
-`src/theron/` and `src/tqr/`.
+Firestaff implements Theron across public interfaces, native runtime modules,
+real-media readers and isolated evidence tooling. At this review, the tree has
+175 Theron-named public headers and 184 Theron-named C source files. The
+implementation is distributed across `include/theron_*.h`, `src/theron/` and
+the boot-profile layer in `src/tqr/`; it is not concentrated in a single
+source file. Capture and emulator-instrumentation tools support research and
+verification only. Firestaff's production runtime remains native C/SDL and
+does not launch or depend on an emulator or System Card.
 
 ```
-src/tqr/tqr_v1_boot_profile.c   — the sole file directly under src/tqr/ (421 lines)
-include/theron_*.h              — 157 headers (bounded receipts, decoders, tables)
+include/theron_*.h              — 175 public headers at 2026-12-01
+src/theron/theron_*.c           — 184 native implementation files at 2026-12-01
+src/tqr/                        — boot-profile implementation
 ```
 
-### Header categories (157 total)
+Representative module families:
 
-| Category | Count (approx.) | Representative headers |
+| Category | Representative headers or responsibilities |
 |---|---|---|
-| **Boot / IPL / System Card handoff** | ~18 | `theron_v1_boot.h`, `theron_v1_stage2_runtime_handoff.h`, `theron_v1_stage3_irq2_dispatch.h`, `theron_v1_stage3_mode1_header.h`, `theron_v1_stage3_manifest_evidence.h`, `theron_v1_system_card_irq2_entry_gate.h`, `theron_v1_system_card_irq2_cd_state_gate.h`, `theron_v1_system_card_irq2_first_transfer.h`, `theron_v1_system_card_irq2_state_handoff.h`, `theron_v1_irq2_live_trace_gate.h`, `theron_v1_raw_loader_trace.h` |
-| **Track 02 core / variant identity** | ~6 | `theron_v1_track02.h`, `theron_v1_track02_boot_record_topology.h`, `theron_v1_track02_dynamic_cd_read_ownership.h`, `theron_v1_track02_raw_media_intake.h`, `theron_v1_track_media_availability.h`, `theron_v1_media_inventory.h` |
-| **Dungeon/level descriptors & loading** | ~12 | `theron_v1_track02_dungeon_descriptor.h`, `theron_v1_track02_dungeon_loader.h`, `theron_v1_track02_dungeon_map.h`, `theron_v1_track02_dungeon_text.h`, `theron_v1_track02_dungeon_lore.h`, `theron_v1_level_descriptor.h`, `theron_v1_track02_level_data_blocks.h`, `theron_v1_track02_level_labels.h`, `theron_v1_track02_level_object_descriptor_capture_intake.h`, `theron_v1_track02_level_object_trace_preparation.h`, `theron_v1_dungeon_handoff.h`, `theron_v1_dungeon_progression.h` |
-| **Thing/object tables** | ~10 | `theron_v1_track02_thing_data.h`, `theron_v1_track02_door.h`, `theron_v1_track02_ground_ref.h`, `theron_v1_track02_item_categories.h`, `theron_v1_track02_item_id_map.h`, `theron_v1_track02_item_names.h`, `theron_v1_track02_full_item_names.h`, `theron_v1_track02_item_properties.h`, `theron_v1_track02_dm1_item_names.h`, `theron_v1_track19_inventory.h`, `theron_v1_track19_item_names.h` |
-| **Creatures / combat / spells** | ~6 | `theron_v1_track02_creature_names.h`, `theron_v1_track02_creature_spawn.h`, `theron_v1_track02_combat_messages.h`, `theron_v1_combat.h`, `theron_v1_track02_spell_action_names.h`, `theron_v1_track02_spell_descriptors.h` |
-| **Champions / candidate data tables** | ~8 | `theron_v1_champions.h`, `theron_v1_track02_champion_roster.h`, `theron_v1_track02_champion_strings.h`, `theron_v1_track02_class_base_stats.h`, `theron_v1_track02_class_skill_params.h`, `theron_v1_track02_experience_table.h`, `theron_v1_mechanics.h` |
-| **Text / strings / fonts** | ~9 | `theron_v1_track02_text_alphabet.h`, `theron_v1_track02_text_decode.h`, `theron_v1_track02_text_strings.h`, `theron_v1_track02_hud_strings.h`, `theron_v1_track02_ui_strings.h`, `theron_v1_track02_save_strings.h`, `theron_v1_track02_font_glyphs.h`, `theron_v1_save_menu_font.h`, `theron_v1_chapter_marker.h` |
-| **Bitmap / palette / VRAM capture** | ~7 | `theron_v1_palette.h`, `theron_v1_palette_runtime_admission.h`, `theron_v1_track02_palette_route.h`, `theron_v1_bitmap_capture_runtime_admission.h`, `theron_v1_track02_descriptor_bitmap_palette_capture_intake.h`, `theron_v1_vram_trace_loader.h`, `theron_v1_track02_dungeon_handoff_capture_plan_admission.h` |
-| **Capture/trace pipeline** | ~35 | Source-media capture, trace validation and provenance headers. These are implementation evidence, not a user-facing execution requirement. |
-| **Startup / launch / media gating** | ~13 | `theron_v1_startup_flow.h`, `theron_v1_startup_media.h`, `theron_v1_startup_media_identity.h`, `theron_v1_startup_receipt.h`, `theron_v1_startup_runtime_entry.h`, `theron_v1_startup_save_resume.h`, `theron_v1_launch_decision.h`, `theron_v1_launch_media_gate.h`, `theron_v1_runtime_admission.h`, `theron_v1_profile_launch_status.h`, `theron_v1_profile_media_audio_status.h`, `theron_v1_profile_media_availability.h`, `theron_v1_profile_status_serialization.h`, `theron_v1_profile_status_transition.h` |
-| **Save (SRM) system** | ~9 | `theron_v1_save_load.h`, `theron_v1_srm_runtime.h`, `theron_v1_srm_classifier.h`, `theron_v1_srm_corpus_manifest.h`, `theron_v1_srm_launch_discovery.h`, `theron_v1_srm_opaque_admission.h`, `theron_v1_srm_opaque_runtime.h`, `theron_v1_srm_operator_attestation.h`, `theron_v1_srm_campaign_replay_receipt.h` |
-| **CD-DA / audio** | ~1 | `theron_v1_cd_audio_availability.h` |
-| **Shop / world / viewport** | ~5 | `theron_v1_shop.h`, `theron_v1_world.h`, `theron_v1_viewport.h`, `theron_v1_iso_end_receipt.h`, `theron_touch_click_zone_matrix_pc34_compat.h` |
-| **V2 presentation layer (modern rendering)** | ~13 | `theron_v22_inplace_draw_pc34.h`, `theron_v22_modern_assets_pc34.h`, `theron_v22_shape_cache_pc34.h`, `theron_v22_shapes.h`, `theron_v2_filter_config_pc34.h`, `theron_v2_hud_launch_mode_pc34.h`, `theron_v2_hud_overlay_pc34.h`, `theron_v2_hud_target_size_pc34.h`, `theron_v2_hud_widget_assets_pc34.h`, `theron_v2_phase_gate_pc34.h`, `theron_v2_presentation_mode_pc34.h`, `theron_v2_settings_pc34.h`, `theron_v2_smooth_movement.h`, `theron_v2_texture_upscale_pc34.h`, `theron_v2_touch_controller_affordance.h`, `theron_v2_touch_runtime.h` |
+| **Boot and platform input** | IPL/System Card handoff, native startup routes, keyboard/gamepad input and mouse-panel input |
+| **Authentic media and source readers** | Regional Track 02/19 identities, raw-sector and ISO projection readers, roster and text data |
+| **Dungeon runtime** | Level framing, dungeon maps, object tables, world state, movement and bounded transitions |
+| **Champions and saves** | Champion records, regional Backup RAM admission, between-dungeon Continue and skill-experience fields |
+| **Presentation and audio** | Native viewport/HUD contracts, screenshot admission, palette/VRAM evidence and CD-audio availability |
+| **Reverse engineering and capture** | HuC6280 disassembly, emulator instrumentation, trace parsing and source/runtime provenance gates; these are research tools, not runtime dependencies |
 
 The naming convention `theron_v1_*` marks source-locked/provenance-bound
-modules tied to real disc bytes; `theron_v22_*`/`theron_v2_*` mark the
-modern presentation layer (equivalent role to `dm1v2` for DM1).
+modules tied to real disc bytes and runtime contracts; `theron_v22_*` /
+`theron_v2_*` identify presentation and enhancement modules. Neither naming
+family by itself implies complete retail parity; use the current capture-
+readiness and platform-status summaries for verified scope.
 
 The Track 02 dungeon loader retains each authenticated little-endian text
 word in live world state alongside the transient load receipt. This is a
@@ -519,12 +552,23 @@ disc dumps rather than hand-authored data.
 #define THERON_MAX_PARTY                 4
 ```
 
-Persistence rule: **Theron (slot 0)** keeps stats, skills, and equipped
-items across dungeons. **Companions (slots 1–3)** are chosen fresh from
-Soul Room mirrors per dungeon — stats/skills persist where save data
-carries them, but inventories reset each dungeon
-(`THERON_PERSIST_FULL` vs `THERON_PERSIST_PARTIAL`, macro
-`THERON_PERSISTENCE_FOR_SLOT`).
+Persistence rule: **Theron (slot 0)** carries stats and skills across
+dungeons, while belongings and recruited heroes' abilities reset according
+to the retail manual. Firestaff's authenticated US stage-entry route now
+preserves the original-BRAM-verified vitals, attributes and skill-experience
+pairs through the Track 02 roster rebuild; the real-media stage-2 regression
+passed three TRV2 loops. Static US/JP rank-evaluator candidates combine
+persistent and temporary XP and halve the total against 500. An opt-in bounded
+PCE Fast instruction/MPR trace now targets both entries, but its current
+isolated TRV2 PCE Fast rebuild now compiles and links, while authentic
+gameplay capture remains pending; runtime helper returns, bank ownership and
+rank consumption remain open. See the
+[candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md)
+and [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md).
+**Companions (slots 1–3)** are chosen fresh from Soul Room
+mirrors per dungeon (`THERON_PERSIST_FULL` vs `THERON_PERSIST_PARTIAL`, macro
+`THERON_PERSISTENCE_FOR_SLOT`). See the
+[BRAM body source lock](../source-lock/theron-original-backup-ram-body-layout-2026-09-23.md#native-cross-stage-progression-regression--2026-12-01).
 
 `theron_v1_track02_champion_roster.h` documents the eight-record
 cross-reference (`THERON_TRACK02_CHAMPION_COUNT = 8`) with numeric

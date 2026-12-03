@@ -37,11 +37,11 @@ BOOT_EXCHANGE_PCS = {
 HEADER = HEADER_PREFIX + "pc_filter=none" + HEADER_SUFFIX
 FILTERED_HEADER = HEADER_PREFIX + "pc_filter=run-path" + HEADER_SUFFIX
 BOOT_EXCHANGE_HEADER = (
-    "source=mednafen-pce-fast-system-card-io-ram-v3 "
+    "source=mednafen-pce-fast-system-card-io-ram-v4 "
     "event_sequence_source=TheronTraceCDSharedEventSequence limit=8388608 "
     "pc_filter=boot-exchange "
     "logical_ranges=1800-1803,2241,2248,224c-2255,2259,2273-2280,22a4 "
-    "register_context=x"
+    "register_context=instruction-x"
 )
 FIELDS = (
     "access", "index", "event_sequence", "logical_address", "physical_address",

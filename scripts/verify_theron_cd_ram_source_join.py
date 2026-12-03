@@ -8,11 +8,7 @@ import sys
 from pathlib import Path
 
 from verify_theron_jp_cd_data_port_trace import (
-    TRACK02_END_LBA,
-    TRACK02_INDEX1_FILE_OFFSET,
-    TRACK02_START_LBA,
-    SECTOR_BYTES,
-    USER_DATA_OFFSET,
+    identify_trace_layout,
     verify as verify_data_port_trace,
 )
 
@@ -47,6 +43,7 @@ def join_rows(
     expected_mpr2: int | None,
     expected_writer_pc: int,
     movement_rows: list[dict[str, str]] | None = None,
+    max_event_sequence: int | None = None,
 ) -> list[tuple[dict[str, int], dict[str, str]]]:
     """Require each selected store to immediately follow an equal authentic read."""
     reads_by_event: dict[int, dict[str, int]] = {}
@@ -79,6 +76,8 @@ def join_rows(
         if event <= previous_event:
             raise ValueError(f"non-increasing write event sequence at row {line_number - 1}")
         previous_event = event
+        if max_event_sequence is not None and event > max_event_sequence:
+            continue
         if not physical_first <= physical <= physical_last:
             continue
 
@@ -113,19 +112,23 @@ def join_rows(
                 )
         source_lba = read.get("source_lba", -1)
         source_offset = read.get("source_user_offset", -1)
+        layout = identify_trace_layout(read)
+        if layout is None:
+            raise ValueError(f"preceding read has an unsupported Track 02 layout at row {line_number - 1}")
         expected_raw_offset = (
-            TRACK02_INDEX1_FILE_OFFSET
-            + (source_lba - TRACK02_START_LBA) * SECTOR_BYTES
-            + USER_DATA_OFFSET
+            layout.index1_file_offset
+            + (source_lba - layout.start_lba) * layout.sector_bytes
+            + layout.file_user_data_offset
             + source_offset
         )
         if (
             read.get("source_valid") != 1
-            or not TRACK02_START_LBA <= source_lba < TRACK02_END_LBA
-            or read.get("track02_start_lba") != TRACK02_START_LBA
-            or read.get("track02_end_lba") != TRACK02_END_LBA
-            or read.get("track02_index1_file_offset") != TRACK02_INDEX1_FILE_OFFSET
-            or read.get("track02_sector_bytes") != SECTOR_BYTES
+            or not layout.start_lba <= source_lba < layout.end_lba
+            or read.get("track02_start_lba") != layout.start_lba
+            or read.get("track02_end_lba") != layout.end_lba
+            or read.get("track02_index1_file_offset") != layout.index1_file_offset
+            or read.get("track02_sector_bytes") != layout.sector_bytes
+            or read.get("source_raw_offset") != layout.source_user_data_offset + source_offset
             or read.get("track02_raw_file_offset") != expected_raw_offset
             or read.get("address") != 0x1808
             or read.get("reader_pc") != 0xEA99
@@ -150,6 +153,7 @@ def verify(
     expected_mpr2: int | None = None,
     expected_writer_pc: int = 0xEA9C,
     movement_context_path: Path | None = None,
+    max_event_sequence: int | None = None,
 ) -> list[tuple[dict[str, int], dict[str, str]]]:
     if physical_first < 0 or physical_last < physical_first:
         raise ValueError("invalid physical target range")
@@ -212,6 +216,7 @@ def verify(
         expected_mpr2,
         expected_writer_pc,
         movement_rows,
+        max_event_sequence,
     )
 
 
@@ -225,6 +230,11 @@ def main() -> int:
     parser.add_argument("--mpr2", type=lambda value: int(value, 0))
     parser.add_argument("--writer-pc", type=lambda value: int(value, 0), default=0xEA9C)
     parser.add_argument("--movement-context-trace", type=Path)
+    parser.add_argument(
+        "--max-event-sequence",
+        type=int,
+        help="ignore RAM writes after this shared event-sequence value",
+    )
     args = parser.parse_args()
     try:
         joined = verify(
@@ -236,6 +246,7 @@ def main() -> int:
             args.mpr2,
             args.writer_pc,
             args.movement_context_trace,
+            args.max_event_sequence,
         )
     except (OSError, UnicodeError, ValueError, KeyError) as error:
         print(f"FAIL: {error}", file=sys.stderr)

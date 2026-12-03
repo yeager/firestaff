@@ -66,10 +66,28 @@ the same component and complete-image hash checks used for the US split pair.
   champion-record fields, but compiles out the unbound US names and titles.
   The explicit roster table remains available only to fixture/probe targets;
   JP startup names/titles are admitted only through the real JP cluster reader.
+- The authentic US Akutuba-complete BRAM restore preserves Theron's maximum
+  vitals, seven attributes and twenty temporary/persistent skill-experience
+  pairs across the Track 02 stage roster rebuild. A hash-verified real-media
+  stage-2 regression passed three TRV2 loops. US and JP static Track 02
+  disassembly also identifies skill-rank evaluator candidates that combine
+  persistent and temporary XP and repeatedly halve the total against 500;
+  runtime bank mapping, category helpers, and the consuming rank remain
+  unverified. A three-loop static alias audit found copy-dependent JP
+  candidate-relative windows at `$5B62`, `$5B8D` and `$CF7B`, plus varying US
+  projections; these raw offsets do not establish live helper semantics. See
+  the [BRAM restore source lock](../source-lock/theron-original-backup-ram-body-layout-2026-09-23.md#native-cross-stage-progression-regression--2026-12-01)
+  and [rank candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
 - The JP raw Track 02 champion cluster is independently receipt-bound at raw
   offset `0x0B3D98`: eight newline/NUL-framed records decode their numeric
   fields from the A–P nibble representation. A wrong regional MD5, offset
   mutation or malformed field rejects the receipt.
+- The authentic JP native SDL route now reaches the property-verified wooden
+  shield at level-0 coordinate `(4,0)` through the open corridor and checks
+  pickup, source-slot selection, and drop against the Japanese raw BIN. Its
+  three-loop receipt is bounded to that source object and input route; it does
+  not claim regional inventory semantics beyond the tested transaction. See
+  the [native JP SDL evidence](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md).
 - The eight creature-pointer records and five regular-spawn zone records are
   now source-bound from both raw BINs and the complete regional MODE1/2048 ISO
   projections. The ISO decoder uses the pregap-normalized shared offset

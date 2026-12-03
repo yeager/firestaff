@@ -32,6 +32,7 @@ button_ii_down_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-button-ii-d
 side_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-side-steps.XXXXXX")
 movement_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-panel-movement.XXXXXX")
 action_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-panel-actions.XXXXXX")
+item_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-item-transaction.XXXXXX")
 touch_forward_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-touch-forward.XXXXXX")
 touch_turn_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-touch-turn.XXXXXX")
 keyboard_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-keyboard-output.XXXXXX")
@@ -41,11 +42,12 @@ button_ii_down_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-button-ii-
 side_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-side-steps-output.XXXXXX")
 movement_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-panel-movement-output.XXXXXX")
 action_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-panel-actions-output.XXXXXX")
+item_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-item-transaction-output.XXXXXX")
 touch_forward_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-touch-forward-output.XXXXXX")
 touch_turn_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-touch-turn-output.XXXXXX")
 touch_config=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-touch-config.XXXXXX")
 printf 'touch_controls_index = 1\ninput_mode_index = 0\n' >"$touch_config"
-trap 'rm -f "$keyboard_probe" "$button_ii_probe" "$button_ii_up_probe" "$button_ii_down_probe" "$side_probe" "$movement_probe" "$action_probe" "$touch_forward_probe" "$touch_turn_probe" "$keyboard_output" "$button_ii_output" "$button_ii_up_output" "$button_ii_down_output" "$side_output" "$movement_output" "$action_output" "$touch_forward_output" "$touch_turn_output" "$touch_config"' EXIT
+trap 'rm -f "$keyboard_probe" "$button_ii_probe" "$button_ii_up_probe" "$button_ii_down_probe" "$side_probe" "$movement_probe" "$action_probe" "$item_probe" "$touch_forward_probe" "$touch_turn_probe" "$keyboard_output" "$button_ii_output" "$button_ii_up_output" "$button_ii_down_output" "$side_output" "$movement_output" "$action_output" "$item_output" "$touch_forward_output" "$touch_turn_output" "$touch_config"' EXIT
 
 startup_script='enter,enter,enter,action,tab'
 run_event_route() {
@@ -85,6 +87,11 @@ run_event_route "$movement_probe" "$movement_output" \
     'click:204:144,click:248:144,wait:32'
 run_event_route "$action_probe" "$action_output" \
     'click:204:182,click:292:201,wait:32'
+# Follow the authentic, open JP Ak-Tu-Ba level-0 path from (1,0) to (3,0),
+# then pick up the source-backed wooden shield at (4,0), select its inventory
+# slot and drop it on the party's validated floor square.
+run_event_route "$item_probe" "$item_output" \
+    'key:s,wait:16,key:d,wait:16,key:d,wait:16,key:w,wait:16,key:e,wait:16,key:g,wait:16,key:i,wait:16,key:p,wait:32'
 run_event_route "$touch_forward_probe" "$touch_forward_output" \
     'touch-swipe-up,wait:32'
 run_event_route "$touch_turn_probe" "$touch_turn_output" \
@@ -92,20 +99,21 @@ run_event_route "$touch_turn_probe" "$touch_turn_output" \
 
 python3 - "$keyboard_probe" "$button_ii_probe" "$button_ii_up_probe" \
     "$button_ii_down_probe" "$side_probe" \
-    "$movement_probe" "$action_probe" "$touch_forward_probe" \
+    "$movement_probe" "$action_probe" "$item_probe" "$touch_forward_probe" \
     "$touch_turn_probe" "$expected_md5" <<'PY'
 import json
 import sys
 
 keyboard_path, button_ii_path, button_ii_up_path, button_ii_down_path, \
-    side_path, movement_path, action_path, \
+    side_path, movement_path, action_path, item_path, \
     touch_forward_path, touch_turn_path, expected_md5 = sys.argv[1:]
 probes = {}
 for label, path in (("keyboard", keyboard_path), ("button-ii", button_ii_path),
                     ("button-ii-up", button_ii_up_path),
                     ("button-ii-down", button_ii_down_path),
                     ("side-steps", side_path), ("movement", movement_path),
-                    ("actions", action_path), ("touch-forward", touch_forward_path),
+                    ("actions", action_path), ("item-transaction", item_path),
+                    ("touch-forward", touch_forward_path),
                     ("touch-turn", touch_turn_path)):
     with open(path, encoding="utf-8") as stream:
         probes[label] = json.load(stream)
@@ -124,6 +132,7 @@ expected_poses = {
     "button-ii-down": (1, 2, 0),
     "side-steps": (1, 1, 0),
     "movement": (2, 3, 3),
+    "item-transaction": (3, 0, 1),
 }
 for label, expected in expected_poses.items():
     party = probes[label]["party"]
@@ -159,5 +168,8 @@ grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=204,132 r
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=248,132 result=1 action="MOVE" outcome="THERON ADVANCED"' "$movement_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=204,170 result=1 action="CHAMPION" outcome="ACTIVE CHAMPION CHANGED"' "$action_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=292,189 result=1 action="WAIT" outcome="THERON TICK"' "$action_output"
+grep -Eq 'game-action game=theron tick=[0-9]+ input=pickup result=1 action="ITEM" outcome="ITEM PICKED UP"' "$item_output"
+grep -Eq 'game-action game=theron tick=[0-9]+ input=inventory-toggle result=1 action="ITEM" outcome="ウッドシールド"' "$item_output"
+grep -Eq 'game-action game=theron tick=[0-9]+ input=drop result=1 action="ITEM" outcome="ITEM DROPPED"' "$item_output"
 
-printf '%s\n' 'PASS: authentic Theron JP SDL routes keyboard, Button II, mouse-panel movement, touch gestures, champion selection, and wait'
+printf '%s\n' 'PASS: authentic Theron JP SDL routes keyboard, Button II, mouse-panel movement, touch gestures, champion selection, wait, and source-backed pickup/select/drop'

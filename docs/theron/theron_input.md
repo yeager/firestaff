@@ -1,15 +1,16 @@
 # Theron's Quest — Keyboard and Mouse Controls
 
-**Status reviewed 2026-11-01.** These controls describe Firestaff's native
-desktop mapping. SDL regression coverage verifies command dispatch and
-bounded US pickup/reselect/drop; it does not establish full retail input
-semantics. On 2026-10-31, the macOS SDL3 Debug build passed three runs each of
-the authentic US and Japanese Rev. 1 input suites. This still does not verify
-world-space clicks or visual parity. On 2026-11-01, the native US SDL
-event-loop suite passed three consecutive runs against the
-hash-verified authentic US BIN, covering the command routes below
-and source-backed sandals pickup/reselect/drop. See the
-[run receipt](../source-lock/theron-native-sdl-input-real-media-20261101.md)
+**Status reviewed 2026-12-02.** These controls describe Firestaff's native
+desktop mapping. SDL regression coverage verifies command dispatch, US
+sandals pickup/reselect/drop, and a JP source-backed wooden-shield
+pickup/select/drop route; it does not establish full retail input semantics.
+The authentic US and Japanese Rev. 1 suites passed three runs each on
+2026-10-31. The native US event-loop suite passed three runs against the
+hash-verified US BIN on 2026-11-01. On 2026-12-02, the expanded JP suite
+passed three consecutive runs against authentic Japanese Rev. 1 Track 02. These
+checks do not verify world-space clicks or visual parity. See the [US run
+receipt](../source-lock/theron-native-sdl-input-real-media-20261101.md),
+[JP item transaction evidence](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md),
 and [capture-readiness summary](THERON_CAPTURE_READINESS.md).
 
 Theron's Quest (PC Engine) has six movement-panel commands: turn left/right,

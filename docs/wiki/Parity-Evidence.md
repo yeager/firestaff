@@ -1,9 +1,10 @@
 # Parity Evidence
 
-> **Status reviewed 2026-10-27 (main `d18445cc`).** Evidence is cross-game and bounded. A green
+> **Theron section reviewed 2026-12-02.** The evidence is cross-game and bounded. A green
 > parser or fixture test is not automatically a real-media runtime claim.
 
 ## What Are Pass Documents?
+
 
 The `parity-evidence/` directory contains source-lock evidence documents, each named `pass{NNN}_{description}.md`. Each document anchors a specific behavioral claim to:
 
@@ -88,6 +89,8 @@ The authentic Amiga archive route additionally verifies its source-clipped
 RAW4 CHARSHEET frame (121×72 to 119×70) through the native GDAT/palette path.
 This is bounded inventory evidence, not full Amiga campaign parity.
 
+**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows with logical PCs in `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap trace also reached its cap. No `$E209` or `$E11D` was observed, and the wrapper rejected the run at its launch gate before checking scripted-input consumption. This establishes only a longer source-matched bootstrap prefix. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+
 ### Theron's Quest
 
 Documents covering Track 02 IPL/stage-two handoff, the authentic JP Rev 1
@@ -109,9 +112,53 @@ authenticated CD-to-RAM receipt. Its capped System Card trace shows `$90`
 recurring between `$C8`/`$D0`; the BIOS `$D0` path copies a queued byte from
 `$224C,X` to `$1801`, but the command meaning remains unknown. A new
 source-verified `boot-exchange` filter records X and validates the indexed
-read/write pair, although an authentic capture using it is still needed. See
+read/write pair on a cold authentic capture with 122 paired accesses; the
+capture still stopped before `$E11D` and a game-owned poll. See
 the [cold capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md)
 and [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
+The earlier schema-v2 System Card decision capture hit its 8,192-row cap and
+observed `$E206` once, with no `$E209` or `$E11D`. A later schema-v3 trace
+completed uncapped at 3,893 rows across 16 PCs. The separate v6 capture had
+3,955 decision rows but still lacked `$E209`/`$E11D`; a return-follow package
+failed the frame-2,880 guest-input gate.
+The logged P field cannot resolve the lazy N/Z outcomes at `$E1C4/$E1EA`. An
+opt-in bounded sidecar now records actual successors and joins them to
+source-checked decisions; no authentic capture has exercised it yet. The cap
+report below is historical;
+the current gate is a narrower source-bound follow-up and complete guest-input
+receipt. Separately, a three-loop static
+alias audit found candidate-relative JP `$5B62`/`$5B8D`/`$CF7B` and US raw
+projections vary across dungeon copies, without binding live helpers. XP-to-rank
+remains open; see the [candidate and alias report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md)
+and the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+
+The System Card decision trace includes source-byte checks for the
+`$E166/$E168/$E16B` branch, `$E174` return, and service checks through `$E209`.
+The earlier schema-v2 capture hit the 8,192-row cap after `$E206`; the later
+v6 run passed a separate decision sidecar at 3,955 rows without truncation. It still
+observed no `$E209` or `$E11D`, and did not pass guest-input verification. See
+the [historical rejection report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md)
+and [decision trace analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md).
+
+A later 22-event JP cold replay used a clean upstream Mednafen 1.32.1 PCE Fast
+build. Its bounded decision, bootstrap, and C852 validators passed; the
+bootstrap/target traces reached their 65,536/128-row caps. The input verifier
+still found no controller-port read exposing the frame-2,880 mask before the
+next event, and the launch verifier found no `$E11D` branch. Later
+`$44C1/$44D2` reads expose mask `0001` in the polling window but do not fill
+the missing frame-2,880 read or establish a downstream consumer. This attempt
+adds no guest-input-consumption or gameplay evidence. See the
+[input replay report](../source-lock/theron-disassembly/theron-jp-boot-exchange-input-replay-20261201.md).
+
+The December 1 rank-capture work source-anchors US/JP static evaluator
+candidates and adds an opt-in bounded PCE Fast instruction/MPR trace for
+those entries. No authentic gameplay capture has reached a candidate window;
+native XP-to-rank derivation remains unimplemented. Two US cold retries stop
+before `$E11D`, and the scripted replay does not pass its Button I guest-read
+check. See the [candidate analysis](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
+[trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 ### Nexus
 

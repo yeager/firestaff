@@ -47,8 +47,11 @@ def main() -> None:
         assert result.returncode == 0, result.stderr
         changed = source.read_text()
         assert changed.count("FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE") == 1
-        assert changed.index("decision_truncated cap=2048") < changed.index(MARKER)
-        assert "pc == 0xE11D" in changed and "pc == 0xE209" in changed
+        assert changed.index("decision_truncated cap=8192") < changed.index(MARKER)
+        assert all(
+            f"pc == 0x{pc:04X}" in changed
+            for pc in (0xE11D, 0xE166, 0xE168, 0xE16B, 0xE174, 0xE176, 0xE209)
+        )
         compiler = shlex.split(os.environ.get("CXX", "c++"))
         if compiler and shutil.which(compiler[0]):
             injected = changed[:changed.index(MARKER)]
