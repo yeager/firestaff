@@ -58,26 +58,34 @@ The wrapper writes files beside the trace using the suffix
 | `.sat` | 256 little-endian 16-bit SAT words (512 bytes) |
 | `.vce` | 512 little-endian 16-bit VCE palette words (1,024 bytes) |
 | `.vdc-state` | Registers in the existing `FIRESTAFF_THERON_VDC_STATE_V1` format |
-| `.surface` | Visible rendered pixels, row-major, without pitch padding |
+| `.surface` | Full surface rows, row-major, without pitch padding |
 | `.receipt` | Frame, input-frame, event sequence, CPU timestamp and surface metadata |
 
 The receipt records pixel width, height, pitch in pixels, bytes per pixel,
 pixel-format tag, and display rectangle. The `.surface` bytes use the
 emulator's native pixel representation; consumers must use the recorded
-format metadata rather than assume RGB ordering. The observer creates files
+format metadata rather than assume RGB ordering. Treat only the recorded
+display rectangle as active PCE output; pixels outside it are not evidence of
+game display content. The observer creates files
 exclusively and writes the receipt last. The wrapper validates artifact
-sizes, frame alignment, and required receipt fields, then records SHA-256
-hashes in the capture transition receipt. A missing receipt or failed
-validation means the bundle is incomplete.
+sizes, frame alignment, and its required receipt fields, then records SHA-256
+hashes in the capture transition receipt. Consumers should also check the
+recorded pixel-format and display-rectangle metadata before interpreting the
+surface. A missing receipt or failed wrapper validation means the bundle is
+incomplete.
 
 ## Verification state
 
-The hook was compiled in an isolated PCE Fast Mednafen build on TRV2. A
-successful authentic capture and semantic interpretation are still required
-before using any snapshot as game-state evidence. Record the capture ID,
-authentic media identity, input plan, wrapper receipt, snapshot hashes, and
-all trace joins in a dated source-lock report. Keep negative or unjoined
-observations explicitly bounded to that capture.
+The hook was compiled in an isolated Mednafen build with both PCE and PCE Fast
+enabled on TRV2. Authentic run 1 produced a size-checked, frame-aligned bundle
+from Japanese Rev. 1 media. Its display rectangle contains a corridor-like
+scene and status/control graphics, but the wrapper rejected the game handoff
+because `$E11D`, CD IRQ, and complete dynamic CD-to-RAM receipts were absent.
+The image is therefore not accepted retail gameplay or native-parity evidence.
+See the [run 1 capture report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md)
+for the capture ID, media identities, input plan, receipt, hashes, and limits.
+
+Keep negative or unjoined observations explicitly bounded to that capture.
 
 See the [Theron capture runbook](THERON_MAC_SDL_MEDNAFEN_LOCAL.md),
 [capture readiness record](THERON_CAPTURE_READINESS.md), and

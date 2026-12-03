@@ -1,5 +1,21 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — align an authentic PCE Fast display frame; handoff remains open
+
+Cold Japanese Rev. 1 PCE Fast run 1 wrote and wrapper-validated an exact
+frame-3800 snapshot from authentic Track 02 media and System Card v3.0. Its
+receipt joins rendered frame 3800 to scripted-input frame 3800 at shared event
+3165143. The declared 341×232 PCE display rectangle shows a corridor-like
+scene and Theron status/control graphics. All 24 scheduled input events were
+followed by controller and scripted-mask reads, which confirms delivery and
+polling but not input causality. The wrapper rejected the game handoff: no
+BIOS `$E11D` carry branch or CD IRQ was observed, and only 256 authenticated
+dynamic CD-to-RAM receipts were available. Do not assign retail gameplay
+semantics or use the frame as native parity evidence. Continue joining the
+cold transfer/source to the active map and pose consumer. See the [run 1
+report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md)
+and [snapshot guide](docs/theron/THERON_EXACT_FRAME_SNAPSHOT.md).
+
 ## 2026-12-03 — join the `$D534` store to BaseRAM (run 8)
 
 Authentic JP cold UP run 8 used the V5 observer and an instrumented PCE Fast direct-write path. In one shared event sequence, `$D52C BNE $D534` was taken at 1424716, `$D534 STA $C8` fetched with A=`$FF` at 1424717, the direct BaseRAM writer recorded `$FF` at logical `$00C8` / physical `$1F00C8` from PC `$D534` at 1424718, and `$D536` fetched expected bytes `AE 0E 29` at 1424719. The V5 observer ended `d4ec_descriptor_d534_store_dispatched route=bcc_direct` after 27,059 guest fetches.

@@ -18,6 +18,10 @@ mouse controls.
 For frame-aligned PCE Fast VDC/VCE/SAT and rendered-surface snapshots, follow
 the [exact-frame snapshot guide](THERON_EXACT_FRAME_SNAPSHOT.md). It documents
 the instrumenter, wrapper option, bundle format, and evidence limits.
+The latest aligned Japanese Rev. 1 cold capture visibly contains a
+corridor-like scene and status/control graphics in the PCE display rectangle;
+its wrapper rejected the game handoff, so its gameplay meaning remains
+unverified. See the [run 1 source-lock report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md).
 
 The authentic USA standard-PCE save-state map comparison is documented in the
 [US state-map source lock](../source-lock/theron-us-authentic-standard-pce-state-map-binding-20261101.md).
