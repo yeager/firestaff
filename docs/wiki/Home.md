@@ -1,13 +1,11 @@
-**Theron source-analysis capture (2026-12-03):** cold run 18 joined
-`$20C9=$02` to the `$D365` comparison and not-taken `$D36B` successor, and
-joined eight authentic LBA 3740 bytes to sequential writes at `$1F1809–$1F1810`.
-The source window occurs once at raw BIN offset `0x81C79`; the focused source
-and D365 verifiers each passed three loops. The wrapper rejected the full
-handoff because BIOS `$E11D`, CD IRQ, game dispatch and loader TII were absent.
-The `$3809` transfer semantics and separate `$D365` code source remain open;
-this evidence does not establish gameplay or parity. See the [run 18
-report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)
-and [D365 tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
+**Theron source-analysis capture (2026-12-03):** cold run 20 repeats the
+authentic LBA 3740 to `$1F1809–$1F1810` copy join. Disassembly identifies the
+copied instructions as TAI; run 20's TII-only observer does not determine
+whether they executed. The general TII candidate stream hit its cap. The run
+package was rejected because its reduced consumer
+quota omitted the `$20C9` read required by the D365 verifier. This does not
+establish gameplay or parity. See the [run 20 report](../source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md)
+and [capture observer](../../scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py).
 
 **Theron experimental run 16 (2026-12-03):** the retry with the corrected
 physical `$1F00C9` writer filter was stopped by the 1 GiB capture-output

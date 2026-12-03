@@ -1,8 +1,17 @@
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
+**Latest capture-observer audit (2026-12-03):** cold JP run 20 repeats the
+authentic LBA 3740 to `$1F1809–$1F1810` copy join but does not establish
+execution at `$3809/$3810`: disassembly shows TAI (`$F3`), which this TII-only
+observer did not instrument. The general TII stream hit its cap; a separate `$3836` TII and
+its unique raw-BIN occurrence are not a runtime source join. The wrapper
+rejected the package because its consumer quota omitted the `$20C9` D365
+operand read. See the [run 20 report](../source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md)
+and [capture observer](../../scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py).
+
 **Latest source-to-RAM join (2026-12-03):** cold JP run 18 joins eight bytes
 read from authentic Track 02 LBA 3740 to sequential BaseRAM writes at
-`$1F1809–$1F1810`. The unique raw-source window disassembles as two `TII`
+`$1F1809–$1F1810`. The unique raw-source window disassembles as two `TAI`
 instructions. This binds the bytes copied into BaseRAM, not the meaning or
 execution of the transfers; the separate `$D365` runtime source and complete
 game handoff remain unresolved. See the [run 18 report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)

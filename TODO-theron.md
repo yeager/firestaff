@@ -1,16 +1,31 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — audit the copied JP TAI window observer (run 20)
+
+Cold run 20 repeats the authentic Track 02 LBA 3740 → BaseRAM
+`$1F1809–$1F1810` source-copy join at events `2528023–2528038` (read-to-write
+delta 1, write stride 2). A later disassembly audit corrected the copied
+instructions from TII to TAI (`$F3`). The run 20 observer instrumented only
+TII (`$73`), so its missing `$3809/$3810` rows provide no evidence about TAI
+execution. Its broad TII candidate stream hit its 4,096-row limit. The wrapper
+was also rejected because its reduced RAM-consumer quota omitted the `$20C9`
+read needed by the D365 join. Next, instrument TAI's alternating source and
+destination accesses, then trace the target consumer while preserving the
+D365 operand. See the [run 20 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md),
+[capture observer](scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py),
+and [run 18 source report](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md).
+
 ## 2026-12-03 — bind the JP `$3809` bytes to authentic Track 02 (run 18)
 
 Cold run 18 joins eight CD reads from LBA 3740 user offsets 9–16 to ordered
-BaseRAM writes at `$1F1809–$1F1810`. Their unique raw-BIN occurrence decodes
-as two HuC6280 `TII` instructions. This proves the source-to-byte-copy path
-only; buffer semantics and transfer execution are unknown. The same run
-separately verifies the `$D365` comparison, but does not bind that runtime
-copy to this BaseRAM window. The full wrapper still rejects handoff without
-BIOS `$E11D`, CD IRQ, game dispatch, or loader TII. Next, trace the copied
-window's consumer and its relationship to the runtime code, then obtain a
-complete cold handoff capture. See the [run 18 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md),
+BaseRAM writes at `$1F1809–$1F1810`. The copied bytes begin two HuC6280 `TAI`
+instructions. Run 20 repeated the source-to-byte-copy join but its TII-only
+observer did not instrument these TAI instructions, so target execution
+remains unverified. The broader TII candidate stream hit its cap; buffer
+semantics remain unknown. The same run's D365 join was rejected because the
+reduced consumer quota omitted the `$20C9` read. Continue with a TAI-aware
+observer and a bounded consumer trace that preserves the D365 operand. See the [run 18 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md),
+[run 20 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md),
 [source-window verifier](scripts/verify_theron_jp_cold_ram_source_window.py),
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 

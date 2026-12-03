@@ -1,11 +1,11 @@
 # Native platform and startup verification
 
-**Theron reference source analysis (2026-12-03):** cold run 18 joins an
-authentic JP LBA 3740 byte window to writes at BaseRAM `$1F1809–$1F1810` and
-verifies the separate `$D365` operand/branch route. This does not change the
-native platform status: the full capture still lacks BIOS `$E11D`, CD IRQ,
-game dispatch and loader TII, while buffer semantics, `$D365` source identity
-and gameplay remain unresolved. See the [run 18 report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md).
+**Theron reference source analysis (2026-12-03):** cold run 20 repeats the
+authentic JP LBA 3740 byte-window copy to BaseRAM `$1F1809–$1F1810`. Its exact
+TII observer does not cover the copied TAI instructions at `$3809/$3810`; the
+broader TII candidate stream hit its limit. The wrapper rejected its D365 join because
+the reduced consumer quota omitted the `$20C9` read. This does not change the
+native platform status or establish gameplay. See the [run 20 report](../source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md).
 
 **Theron item-use boundary (2026-12-02):** native Theron input routes
 `USE_ITEM` to the facing-cell door attempt. No T900 held-item effect or retail

@@ -2,9 +2,18 @@
 
 ## Current evidence boundary (2026-12-03)
 
+Cold JP run 20 repeats the source copy to `$1F1809–$1F1810` and uses a focused
+TII observer, but the copied instructions are TAI (`$F3`), so this observer
+does not determine whether they execute. The broad candidate stream hit its
+cap. The separate `$3836` TII has no runtime source-occurrence join. The
+wrapper rejected the D365 join because the reduced consumer quota did not
+retain the `$20C9` read. This remains reference instrumentation
+evidence, not a game handoff, gameplay, or parity result. See the [run 20
+report](../source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md).
+
 Cold JP run 18 additionally binds an eight-byte authentic Track 02 LBA 3740
 window to sequential BaseRAM writes at `$1F1809–$1F1810`. The window decodes as
-two `TII` instructions, but the observation does not prove that either
+two `TAI` instructions, but the observation does not prove that either
 transfer executes or identify the buffer contents. The same run's `$D365`
 comparison is separately observed; its loaded source copy is unresolved. The
 capture still lacks the BIOS launch branch, CD IRQ, game dispatch and loader

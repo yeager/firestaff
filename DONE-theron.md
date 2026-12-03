@@ -1,10 +1,24 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — audit the copied JP TAI window observer (run 20)
+
+- Added and built an opt-in PCE Fast `BMT_TII` reference observer. It records
+  bounded `TII` candidate starts. A post-capture disassembly audit found the
+  `$3809/$3810` bytes are `TAI`, so this observer does not cover the target.
+- Authentic run 20 repeated the LBA 3740 to `$1F1809–$1F1810` source-copy
+  join. It does not establish whether the two TAI instructions executed. The
+  general TII candidate stream hit its 4,096-row limit.
+- The wrapper rejected the package because its reduced RAM-consumer quota did
+  not retain the `$20C9` read required by the D365 verifier. No transfer
+  semantics, full handoff, gameplay, or parity are claimed. See the [run 20
+  report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md)
+  and [observer](scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py).
+
 ## 2026-12-03 — bind a cold JP code window to authentic Track 02 bytes
 
 - Authentic cold run 18 joined eight Track 02 LBA 3740 reads to ordered
   BaseRAM writes at `$1F1809–$1F1810`. The unique raw-BIN window decodes as
-  two HuC6280 `TII` instructions. The focused verifier checks authentic
+  two HuC6280 `TAI` instructions. The focused verifier checks authentic
   raw/ISO identity, the unique source window, byte values, event ordering, and
   logical/physical destination mapping.
 - This does not prove that either transfer executes, identify buffer

@@ -1,15 +1,13 @@
 # Firestaff documentation
 
-**Theron source-analysis update (2026-12-03):** authentic JP cold run 18
-joined `$20C9=$02` to the `$D365` comparison and not-taken `$D36B` successor,
-and source-bound an eight-byte `$3809` BaseRAM copy to LBA 3740 user offsets
-9–16 and unique raw BIN offset `0x81C79`. Both focused verifiers passed three
-repeated loops. The wrapper still rejected handoff because BIOS `$E11D`, CD
-IRQ, game dispatch, and loader TII were absent. The `$3809` transfer semantics
-and the separate `$D365` code source remain unresolved; this is reference
-disassembly evidence, not gameplay or native parity. See the [run 18 report](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md),
-[run 14 D365 report](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
-[observer contract](source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
+**Theron source-analysis update (2026-12-03):** authentic JP cold run 20
+repeated the source-bound `$3809` BaseRAM copy from LBA 3740, but its capture
+does not establish target execution: the copied instructions are TAI, while
+the run 20 observer instrumented only TII. Its package was also rejected because the
+reduced consumer quota omitted the `$20C9` read required by the D365 verifier.
+This is scoped disassembly evidence, not gameplay or native parity. See the [run 20 report](source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md),
+[run 18 source report](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md),
+[TII observer](../scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py),
 and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md).
 
 **Theron run 16 (2026-12-03):** an experimental cold replay was stopped by
@@ -171,7 +169,9 @@ remain at the top of `docs/`.
 - [Theron PCE Fast exact-frame snapshot guide](theron/THERON_EXACT_FRAME_SNAPSHOT.md) — capture-hook setup, bundle format and evidence limits
 - [Theron JP PCE Fast frame 3800 capture (2026-12-03)](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md) — aligned authentic-media display frame; wrapper rejected handoff and source-to-pixel ownership remains open
 - [Theron JP frame 3800 consumer trace, run 11 (2026-12-03)](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md) — extends the main-RAM consumer trace past the frame event; the cold handoff and `$C9` field meaning remain unverified
-- [Theron JP `$3809` BaseRAM source window, run 18 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md) — eight CD bytes from authentic LBA 3740 join to sequential BaseRAM writes and the unique raw BIN occurrence at `0x81C79`; bounded D365 join passes, while handoff remains missing
+- [Theron JP `$3809` BaseRAM source window, run 18 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md) — eight CD bytes from authentic LBA 3740 join to sequential BaseRAM writes and the unique raw BIN occurrence at `0x81C79`; corrected disassembly identifies two TAI instructions, while handoff remains missing
+- [Theron JP `$3809` TII observer audit, run 20 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md) — repeats the source-copy join; the TII-only observer does not determine whether the copied TAI instructions execute and the D365 quota join was rejected
+- [Theron JP PCE Fast TII source-window observer](../scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py) — capture-only bounded TII candidate observer; it does not instrument the copied TAI instructions at `$3809/$3810`
 - [Theron JP D365 cold comparison follow, run 14 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md) — historical authentic `$20C9=$02` to `$D365` comparison and `$D36B` successor join; full wrapper rejected the missing game handoff
 - [Theron JP cold RAM source-window verifier](../scripts/verify_theron_jp_cold_ram_source_window.py) — authentic raw/ISO identity, CD-read to BaseRAM event joins, and byte-window validation
 - [Theron JP D365 follow-tool contract (2026-12-03)](source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md) — opt-in reference observer, exact operand join, configurable code-RAM destination range and limits

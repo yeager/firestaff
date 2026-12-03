@@ -1,11 +1,22 @@
 # Theron's Quest Track 02 Internals
 
+## Latest TII consumer observation (2026-12-03)
+
+Cold JP run 20 repeats the authentic LBA 3740 → BaseRAM `$1F1809–$1F1810`
+copy join. The copied instructions are TAI, while the run's exact-PC observer
+covered TII only; this capture therefore does not determine whether they
+execute. A TII at `$3836` is observed, but its sole matching raw-BIN code
+window is only a static candidate; runtime source occurrence and buffer
+meaning remain unknown. The capture package was rejected because the reduced
+consumer quota did not retain the `$20C9` read needed by the D365 verifier. See
+the [run 20 report](../source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md).
+
 ## Latest authentic source-to-RAM observation (2026-12-03)
 
 Cold JP run 18 joined eight CD data reads from Track 02 LBA 3740 user offsets
 9–16 to ordered writes at BaseRAM `$1F1809–$1F1810`. Those bytes occur once in
 the authenticated raw BIN at offset `0x81C79` and disassemble at `$3809` as two
-`TII` instructions. This is a bounded source-copy result; it does not prove
+`TAI` instructions. This is a bounded source-copy result; it does not prove
 transfer execution, buffer semantics, or a full game handoff. See the
 [run 18 report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)
 and [verifier](../../scripts/verify_theron_jp_cold_ram_source_window.py).

@@ -5,12 +5,16 @@ operational status matrix. It separates media recognition, verified runtime
 slices and end-to-end playability. A row marked as supported does not mean
 that every menu, save format or visual parity gate is complete.
 
-**Theron JP source-copy trace (2026-12-03):** cold run 18 joins eight
-authentic LBA 3740 bytes to sequential writes at BaseRAM `$1F1809–$1F1810`;
-the unique source window decodes as two `TII` instructions. This does not
-prove transfer execution, buffer semantics, or a full handoff. BIOS `$E11D`,
-CD IRQ, game dispatch and loader TII are still absent. See the [run 18
-report](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md).
+**Theron JP source-copy trace (2026-12-03):** cold run 20 repeats the eight-byte
+authentic LBA 3740 → BaseRAM `$1F1809–$1F1810` read/write join. A disassembly
+audit corrected the target instructions to TAI (`$F3`); the run's TII-only
+observer does not determine whether they executed. The broader TII candidate
+trace reached its cap. A distinct `$3836` TII remains a static source candidate
+only. The run package was rejected because the reduced consumer quota omitted
+the `$20C9` read required by the D365 verifier. This does not establish a
+complete handoff, buffer semantics, gameplay or parity. See the [run 20
+report](source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md)
+and the [run 18 source report](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md).
 
 **Theron item-use status (2026-12-02):** in-dungeon `USE_ITEM` reaches the
 Theron facing-cell door attempt. The original T900 held-item consumer and

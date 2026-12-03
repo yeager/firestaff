@@ -60,14 +60,18 @@ physical mapping.
 MAME `unidasm -arch h6280` disassembly at base PC `$3809` gives:
 
 ```text
-$3809: TII $3985, $2000, $00DC
-$3810: TII $3985, $2702, $10FE
+$3809: TAI $3985, $2000, $00DC
+$3810: TAI $3985, $2702, $10FE
 ```
 
-This statically describes two block transfers encoded in the source window.
+Correction (2026-12-03): the two instructions are `TAI`, not `TII`; opcode
+`$F3` is the TAI opcode. The eight copied bytes contain the first instruction
+and the opcode of the second, whose remaining operands continue in the
+surrounding Track 02 bytes. This statically describes alternating-address
+block transfers encoded in the source window.
 The capture proves the first eight bytes were read from authentic Track 02
 and copied into BaseRAM at `$3809–$3810`. It does not establish the buffers'
-meaning or prove either transfer completed. A separate rejected cold run 16
+meaning or prove either transfer executed. A separate rejected cold run 16
 observed PC `$3809` with this same byte window while writing `$20C9`; that
 cross-capture observation is corroboration only. The run 18 `$D365` execution
 below is a different physical code window.

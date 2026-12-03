@@ -60,10 +60,17 @@ remains unknown. See the [run 14 report](docs/source-lock/theron-disassembly/the
 [tool contract](docs/source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
 and [Theron TODO](TODO-theron.md).
 Cold run 18 separately joins eight authentic LBA 3740 bytes to sequential
-BaseRAM writes at `$1F1809–$1F1810`; the unique source window decodes as two
-`TII` instructions. This does not prove transfer execution, buffer meaning,
+BaseRAM writes at `$1F1809–$1F1810`; corrected disassembly identifies two
+`TAI` instructions. This does not prove transfer execution, buffer meaning,
 game handoff, or gameplay. See the [run 18 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)
 and [source-window verifier](scripts/verify_theron_jp_cold_ram_source_window.py).
+Cold run 20 repeats that source-copy join with a TII-only observer, which does
+not determine whether the copied TAI instructions execute. Its broad candidate
+stream hit the 4,096-row cap. A distinct `$3836` TII remains a static source
+candidate. The run package was rejected because the reduced consumer quota
+omitted the `$20C9` read required by the D365 verifier. This does not establish
+gameplay or native parity. See the [run 20 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md)
+and [observer](scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and
 triggered during its UP hold; a matched neutral run reached frame 4240 without
