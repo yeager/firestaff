@@ -1,11 +1,10 @@
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
 **JP `$AE66` stack-candidate projection (2026-12-03):** the 99 r20 map-reader
-contexts carry `$0D08/$0D0A` stack-value candidates with `MPR0=$FF`; those
-logical addresses project into authentic System Card 3.0 ROM bank 31. The
-trace's decoded caller field remains `$FFFF`, and the projected bytes do not
-prove an executed BIOS fetch, instruction boundary or callsite. Do not treat
-the values as Track 02 callers. See the [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-syscard-projection-20261203.md).
+contexts carry `$0D08/$0D0A` stack-value candidates with `MPR0=$FF`, which
+Mednafen maps as I/O rather than System Card ROM. The caller field remains
+`$FFFF`; the earlier BIOS-bank projection was incorrect and is withdrawn. The
+trace does not establish whether the bank changes before return. See the [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-mapping-correction-20261203.md).
 
 **Latest exact-frame cold display (2026-12-03):** JP run 9 captured a Japanese
 story-card at frame 2880 after RUN was moved to frame 480. The exact-frame

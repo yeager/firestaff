@@ -4,13 +4,12 @@
 
 The 99 r20 `$AE66` contexts report `MPR0=$FF`, `MPR1=$F8` and
 `caller_return_pc=$FFFF`; their separate stack-value candidates are `$0D08`
-and `$0D0A`. Projecting those logical addresses through the authentic System
-Card 3.0 mapper places them in BIOS ROM bank 31, not in Track 02. The bytes are
-consistent with `$0D08` beginning `JSR $C47F`, making `$0D0A` an operand byte
-under that sequential decode, but no executed BIOS PC or code-boundary receipt
-proves either candidate is a caller. Capture the actual stack writes, pointer,
-mapped page and source-matched caller/interrupt PCs before attributing the
-`$AE66` reader. See the [projection report](docs/source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-syscard-projection-20261203.md)
+and `$0D0A`. With the recorded `MPR0=$FF`, those logical addresses resolve through the
+I/O bank in Mednafen, not System Card ROM or Track 02. The earlier BIOS-bank
+projection was incorrect and is withdrawn. The trace still does not establish
+whether MPR0 changes before a return, and neither candidate is a verified caller. Capture the actual stack writes, pointer,
+mapped page, and source-matched caller/interrupt PCs before attributing the
+`$AE66` reader. See the [projection report](docs/source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-mapping-correction-20261203.md)
 and the [r20 lookup report](docs/source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
 
 ## 2026-12-03 — keep the JP cold frame capture below the gameplay boundary (run 9)

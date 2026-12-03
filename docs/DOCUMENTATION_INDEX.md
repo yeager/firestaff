@@ -1,9 +1,10 @@
 # Firestaff documentation
 
-**Theron `$AE66` caller investigation (2026-12-03):** the r20 stack candidates
-project through `MPR0=$FF` to System Card 3.0 bank 31; the trace still has no
-decoded caller and does not prove either candidate is an executed callsite.
-See the [stack-candidate projection report](source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-syscard-projection-20261203.md).
+**Theron `$AE66` caller investigation (2026-12-03):** the r20 stack candidates are `$0D08/$0D0A` while `MPR0=$FF`, which Mednafen
+models as I/O, not System Card ROM. The trace has no decoded caller and does
+not prove either value is an executed callsite; the earlier BIOS-bank
+projection was incorrect and withdrawn.
+See the [stack-candidate projection report](source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-mapping-correction-20261203.md).
 
 **Latest Theron source-analysis update (2026-12-03):** cold JP run 25 joined
 both `$3809/$3810` TAI instructions to 4,570 independent destination writes;
