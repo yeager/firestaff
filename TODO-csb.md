@@ -1,5 +1,14 @@
 # Firestaff TODO — CSB
 
+2026-12-03 authentic M12 edition/default matrix: the Amiga multilingual
+English selector, Atari ST runtime, and FM Towns runtime all passed with
+original media. Two additional mixed-install tests put authentic Amiga or
+Atari media beside Towns and confirmed that FM Towns remains the default;
+both exercised Back/reselect and reached the original Towns runtime. The
+tests verify their source archive hashes before and after the sessions. This
+confirms the tested launch and default-selection routes only; it does not
+establish native display, physical input, or visual/gameplay parity.
+
 2026-12-03 authentic Amiga 3.5 M12 runtime recheck: the English CTRaw original
 passed `test_m12_main_menu_csb_amiga35_runtime_real_media.sh` from the no-game
 picker through the Amiga launch intent, authenticated SWSH intro, and first
