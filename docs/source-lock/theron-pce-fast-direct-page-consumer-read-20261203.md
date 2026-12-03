@@ -46,19 +46,24 @@ physical `$1F00C5/$1F00C6`, with values `$1F/$78` at events 3,236,146–3,236,14
 this confirms the direct-page hook fires in an authentic runtime. Cold run 12
 used the same instrumented build and exact physical `$1F00C8` consumer/writer
 filters, but hit its 1,048,576-read ceiling before the retained `$D534` writes.
-Run 13 raised the limit to 2,097,152. Its D334 trace recorded the `$D534`
-dispatch, and its write sidecar recorded `$1F00C8` writes of `$FF` at events
-4,508,848–4,508,849. The consumer stream ended at event 4,507,679, before
-those writes, with only the initial `$1F00C8` read retained. Post-store
-consumption remains unresolved; see the [run 13 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md)
+Run 13 raised the limit to 2,097,152 but ended before its `$D534` writes.
+Run 14 used the rebuilt observer for 600 seconds. Its exact `$1F00C8`
+consumer filter retained one initial read, stayed below its limit with no
+target-range truncation, and recorded no later read through the final
+`$D534` write at event 4,539,519. The broad consumer stream separately
+truncated at unrelated offset `$0241`; its last event preceded the final
+write. This is bounded negative evidence for the observed route and capture,
+not a claim about all states or editions. See the [run 14 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
+[run 13 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md),
 and [run 12 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md).
 
 ## Remaining evidence
 
-No post-store consumer read or absence, game handoff, `$C8` meaning, movement
-effect, or native parity is established. Repeat the authentic JP cold capture
-with a longer bounded runtime and exact `$1F00C8` filters using the rebuilt observer. Bind any consumer read to its preceding write and exact
-Track 02 load occurrence before assigning semantics. See the [run 13 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md),
+Run 14 does not establish a game handoff, `$C8` gameplay meaning, movement
+effect, or native parity. Continue with the `$D52E` classifier-return route
+and bind the loaded source to an exact Track 02 LBA-to-RAM occurrence before
+assigning semantics. See the [run 14 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
+[run 13 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md),
 [run 12 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md),
 [D334 run 8 report](theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md),
 [capture readiness](../theron/THERON_CAPTURE_READINESS.md), and

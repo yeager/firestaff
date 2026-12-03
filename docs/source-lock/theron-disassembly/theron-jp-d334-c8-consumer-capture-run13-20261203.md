@@ -42,12 +42,11 @@ The capture also lacks a final wrapper transition receipt and does not prove a
 game handoff, `$C8` gameplay meaning, input causality, or native parity.
 
 A subsequent opcode audit found that SET opcode `$F4` reads
-`HU_Page1[HU_X]` directly and can access `$1F00C8`; the current direct-page
-instrumenter did not cover this path. Its capture-only hook and fixture are now
-added, and the isolated Mednafen PCE Fast module rebuilt on TRV2. Repeat the
-authentic cold capture with a longer bounded runtime and exact `$1F00C8`
-filters, then verify the consumer stream extends past the write events. Keep
-reference instrumentation out of Firestaff runtime code.
+`HU_Page1[HU_X]` directly and can access `$1F00C8`; the run 13 build did not
+cover this path. A capture-only hook and fixture were added, and the isolated
+Mednafen PCE Fast module rebuilt on TRV2. The longer run 14 then used that
+hook: the exact `$1F00C8` sidecar did not truncate and retained no post-store
+read through the final write. See the [run 14 report](theron-jp-d334-c8-consumer-capture-run14-20261203.md). Keep reference instrumentation out of Firestaff runtime code.
 
 Trace SHA-256 values on TRV2:
 
