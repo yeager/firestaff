@@ -118,12 +118,14 @@ Cold run 25 confirmed both `$3809/$3810` TAI instructions on their exact
 physical PCs and joined all 4,570 alternating-source transfer rows to
 independent target writes at event delta +1. The TAI verifier passed three
 loops. The scoped D365 follow check passed, and all 24 scheduled inputs were
-read by the controller path; this establishes polling only. A later authenticated
-Track 02 scan found both seven-byte TAI sequences exactly once, adjacent at
-projection offsets `0x71009/0x71010` (absolute LBA 3964, user offsets 9/16).
-The 65,536-row CD-port sidecar ended at event 547044 and did not record those
-bytes, so this unique static occurrence is not bound to the executed BaseRAM
-window. Same-run raw BIN/LBA-to-RAM provenance and buffer meaning remain open.
+read by the controller path; this establishes polling only. An authentic
+raw/ISO projection audit found the eight-byte TAI code window exactly once at
+raw user-data offset `0x71009`, ISO projection offset `0x1009`, raw BIN byte
+offset `0x81C79`, corresponding to LBA 3740 user offset 9. Cold run 18 already
+joined those bytes from LBA 3740 offsets 9–16 to BaseRAM writes in one event
+sequence. Run 25 is a separate capture: its capped CD-port trace did not record
+the code bytes, so it does not bind its executed TAI to run 18's source copy.
+Transfer-buffer meaning remains open.
 The wrapper rejected handoff (no BIOS `$E11D`, zero CD IRQ callbacks, 256
 authenticated receipts, `transition=missing`), so gameplay and native parity
 remain unproven. Next, bind the transfer source to
