@@ -118,6 +118,18 @@ bitmap behavior remain open.
 
 # Firestaff TODO — DM1
 
+2026-12-03 native macOS audio smoke on Apple M4: ran authentic DM1 PC 3.4
+media through the M12 `--menu --game dm1 --platform pc` path with
+`SDL_VIDEODRIVER=dummy` and the default SDL audio backend. The session reached
+the first dungeon runtime. `--debug` authenticated the original SWSH sample
+(`8e5c0295`), reported `queued=1`, and recorded the selector switch and two
+door sound events; no SDL audio initialization or stream-open error appeared.
+Because the host has no audio input or loopback device, this confirms that the
+SDL playback stream opened and accepted the authentic sample, not that sound
+was acoustically audible. It was an M4 Mac mini, not the reported M5 MacBook
+Pro, and dummy video means it does not verify native display. A native output
+capture on the reported M5 remains open.
+
 2026-12-03 authentic first-encounter combat recheck: the original-media CTests
 `m11_dm1_pc34_first_monster_combat_real`,
 `m11_dm1_amiga20_first_monster_combat_real`,

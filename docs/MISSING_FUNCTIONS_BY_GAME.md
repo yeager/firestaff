@@ -37,6 +37,10 @@ The respective game TODO is the source for detail: [DM1](../TODO-dm1.md),
   depend on capture/BIOS evidence. This concerns original parity, not
   Firestaff's native launch route: the authentic FM Towns ZIP starts without a
   BIOS.
+- **Native audio output:** an authentic PC34 startup smoke on an Apple M4
+  opened the SDL playback stream and queued the original SWSH sample, but this
+  host has no audio loopback input. Acoustic output remains unverified on the
+  reported MacBook Pro M5.
 
 ### Missing or Incomplete Functionality
 
@@ -55,17 +59,16 @@ gates and fail-closed behaviour. The word “synthetic” in receipts, negative
 probes, or ReDMCSB's own `synthetic wall` terminology does not by itself mean
 that production code draws synthetic DM1 pixels.
 
-**Native startup matrix (verified 2026-08-29):** Firestaff reads the real media
-directly in memory and reaches `dm1-runtime` with `levelLoaded=1` from both
-the CLI and start menu for ten supplied release routes: English DOS 3.4 ZIP,
-French DOS after manual RAR2 extraction, Atari ST English outer/nested ZIP,
-Atari ST German and French preservation ZIPs, Amiga HD and 2.0 ZIP → ADF,
-and FM Towns JA/EN ZIP. The focused `dm1_v1_*_cli_boot` CTests check the
-canonical asset MD5 and never use an emulator or BIOS at runtime. The
-authentic French `DMSAVE.DAT`/`.BAK` pair additionally passes a source-backed
-F0435 → F0433 → F0435 round trip against its original `DUNGEON.DAT`; party,
-C03/C04 timeline and active groups remain intact. This is startup/save
-evidence, not a claim of complete original pixel or game-system parity.
+**Native startup matrix (rechecked 2026-12-03):** the authentic no-game M12
+routes reach a first runtime frame for DM1 PC 3.4, FM Towns, Atari ST 1.0/1.1/
+1.2 English, 1.2 German and 1.3 French, Amiga 2.0/3.6, and Apple IIGS 2.0/2.1.
+Current-source direct CLI checks cover additional DOS, Atari, Amiga and Towns
+media. The dedicated `dm1_v1_*_cli_boot` CTests check canonical asset hashes
+and do not use an emulator or BIOS at runtime. The authentic French
+`DMSAVE.DAT`/`.BAK` pair also passes a source-backed F0435 → F0433 → F0435
+round trip against its original `DUNGEON.DAT`; party, C03/C04 timeline and
+active groups remain intact. These are bounded startup/save results, not
+complete original pixel or game-system parity.
 
 ## DM2
 
@@ -105,14 +108,15 @@ evidence, not a claim of complete original pixel or game-system parity.
 only. They must not replace the real DM2 GDAT source or be presented as
 completed Skullkeep graphics.
 
-**Native startup matrix (verified 2026-08-29):** authentic DOS English and
-French, Amiga, FM Towns, and Macintosh ZIPs are read in memory. Both DOS
-editions retain their own authenticated GDAT/GAME_LOAD startup owner through
-SKULL and New Game; Amiga follows its TITLE stream to runtime; FM Towns follows
-AUTOEXEC/TWANIM to GDAT's New Game rectangle and the source-owned champion
-selection click; Mac starts the verified retail profile. DM2 DOS MVE can also
-be verified headlessly with source-ordered presentation frames in
-`dm2_v1_dos_native_cli_boot`. This is startup/runtime evidence, not complete
+**Native startup matrix (rechecked 2026-12-03):** authentic DOS English,
+French and German, Amiga English, FM Towns Japanese, and Macintosh English
+media pass the current named CLI/M12 startup routes. Direct CLI diagnostics
+also cover explicit Macintosh startup, PC and FM Towns AUTO selection, and
+mixed roots selecting PC, FM Towns and Amiga. The M12 tests reach the first
+runtime for DOS English/French/German, Macintosh English, FM Towns Japanese,
+and Amiga English, including tested Back/reselect flows. DOS MVE presentation
+is also checked headlessly with source-ordered frames in
+`dm2_v1_dos_native_cli_boot`. These are bounded startup results, not complete
 parity for saves, rendering, AI, or audio.
 
 ## CSB
@@ -144,13 +148,14 @@ The synthetic dungeon-loader/world fixture and experimental launch fixtures
 may continue to test lifecycle and negative branches. They are not substitutes
 for CSB's real dungeon, save, or viewport data.
 
-**Native startup matrix (verified 2026-08-27):** Firestaff reads real CSB media
-in memory and performs the original title → runtime → first movement sequence,
-as well as the start-menu launch handoff, for Atari ST (raw STX and nested
-ZIP), Amiga ADF archives, and FM Towns CD archives (English and Japanese
-program chains). `csb_v1_{atari_stx,atari_nested_zip,amiga,fmtowns_{en,ja}}_native_cli_*`
-proves these routes. Startup evidence does not replace the open original-capture and DSA/save-parity
-requirements above.
+**Native startup matrix (rechecked 2026-12-03):** authentic CSB Amiga
+multilingual editions, Atari ST and FM Towns media pass their named current
+CLI and M12 startup tests. The M12 evidence includes Amiga keyboard and pointer
+edition selection, an Amiga 3.5 first-runtime route, Atari ST runtime, and FM
+Towns default-selection and runtime routes. Existing direct tests also cover
+Atari STX/raw and nested ZIP, Amiga ADF/7z packages and English/Japanese FM
+Towns program chains. These startup checks do not replace the open original-
+capture, DSA/save-parity, or platform gameplay requirements above.
 
 ## Nexus
 
