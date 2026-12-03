@@ -109,7 +109,8 @@ def verify(projection: bytes, rows: list[tuple[str, dict[str, str]]]) -> tuple[i
     lookup_counts = {base: 0 for base in LOOKUP_BASES}
     for context in contexts:
         event = event_number(context)
-        if context.get("opcode") != "7d" or context.get("code_window_peek") != "7df66daa":
+        code_window = context.get("code_window", "")
+        if context.get("opcode") != "7d" or not code_window.startswith("7df66daa"):
             raise ValueError("$AE66 runtime opcode prefix differs from source")
         if integer(context, "pc_mpr") != 0x70 or integer(context, "mpr3") != 0x74:
             raise ValueError("$AE66 or map data MPR mapping differs from expected capture")

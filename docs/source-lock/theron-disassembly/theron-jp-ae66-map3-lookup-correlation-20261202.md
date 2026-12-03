@@ -29,10 +29,20 @@ to the input byte or the three output values.
 
 ## Runtime-to-source byte correlation
 
-The single retained r20 trace has SHA-256
-`3f61a17c9a3fa899c05bb4a7fdb95dfae60f980be995d7ef6a8b408da9f84310`.
-At `$AE66`, all 30 contexts report A=`$1E`, X=`$07` or `$09`, and carry clear
-(`p_raw` `$10` or `$50`). The subsequent reads are `$6DFD` or `$6DFF`; both
+The original retained r20 trace used for this report has SHA-256
+`3f61a17c9a3fa899c05bb4a7fdb95dfae60f980be995d7ef6a8b408da9f84310`. A
+separate r20 trace package captured for the stack-candidate investigation has
+SHA-256
+`60dc167808e033ee92b5ea7240a9342563fbce5b0743e50b1262cf40dc69af5b`. The
+source-join analyzer initially failed on the latter because its runtime-prefix
+check expected the obsolete `code_window_peek` field; v4 traces emit
+`code_window`. After correcting the field check, three invocations against the
+authenticated JP Rev. 1 BIN and this second trace each matched all 99 `$AE66`
+contexts and 297 table writes (99 at each table). The first trace’s 30-row
+results below remain a separate capture. These joins verify matching bytes only.
+
+In the original trace, all 30 contexts report A=`$1E`, X=`$07` or `$09`, and
+carry clear (`p_raw` `$10` or `$50`). The subsequent reads are `$6DFD` or `$6DFF`; both
 addresses fall inside the source-derived Map 3 span and each source byte is
 `$01`. Thus the observed addition yields `$1F`, which becomes the table index
 in X.
