@@ -10,6 +10,15 @@ syntax-only compilation pass; the local regression build expanded to many
 unrelated M10 dependencies and was stopped. A focused original-media viewport
 regression is still needed before treating this path as runtime-verified.
 
+The first `--debug` encounter with an Atari F0115 `THING_PARTY` list head now
+logs its map, view square, party pose, cell order, and explicit empty-chain
+skip. The authentic Atari ST 2.1 `--debug` run from `wait:2036,enter` presented
+the ANIMATE.SCR sequence with zero skipped source frames, entered map 0 at
+`(9,0)` facing south, and published a nonzero viewport hash. That start pose
+did not emit the new F0115 sentinel trace, so it does not yet verify the
+party-only chain branch; a route that reaches such a viewed square remains
+needed.
+
 2026-12-03 authentic M12 edition/default matrix: the Amiga multilingual
 English selector, Atari ST runtime, and FM Towns runtime all passed with
 original media. Two additional mixed-install tests put authentic Amiga or

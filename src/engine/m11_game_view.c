@@ -6341,6 +6341,17 @@ static int m11_csb_atari_st_draw_objects_for_square(
     /* ReDMCSB DUNGEON.C F0161 may return THING_PARTY for a party-only
      * square. DEFS.H:433-435 distinguishes that sentinel from a real Thing;
      * never pass it to F0156/GetThingRecord as though it were object data. */
+    if (first_thing == CSB_THING_PARTY && state->debugMovementTraceEnabled &&
+        !state->csbAtariStPartyOnlyChainLogged) {
+        fprintf(stderr,
+                "firestaff: viewport game=csb platform=atari "
+                "pass=f0115-object-chain map=%d square=%d pose=%d,%d "
+                "dir=%d cell-order=0x%04x first-thing=THING_PARTY "
+                "action=empty-chain-skip source=ReDMCSB-DUNGEON.C-F0161\n",
+                runtime->current_level, view_square, runtime->party_x,
+                runtime->party_y, runtime->party_dir, cell_order);
+        state->csbAtariStPartyOnlyChainLogged = 1;
+    }
     if (first_thing < 0 || first_thing == CSB_THING_PARTY ||
         first_thing == CSB_THING_ENDOFLIST) return 0;
 
