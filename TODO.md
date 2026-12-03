@@ -9,6 +9,16 @@ DM1/CSB/DM2 authentic startup probes. This verifies debug-event retention and
 the named CLI checks; it does not prove native UI behavior or complete
 platform/gameplay parity.
 
+2026-12-03 main recheck after PR #287: on commit `16b9894b`,
+`firestaff_cli_startup_diagnostics_real_media` passed against the installed
+authentic-media corpus in 167.60 seconds, and
+`m12_main_menu_game_selection_real_media` passed in 515.07 seconds. The
+five-card test exercised authentic menu selection and source handoffs for
+DM1, CSB, DM2, Nexus, and Theron, including the current Nexus fail-closed
+gate; this does not make Nexus playable. The complete CI matrix also passed
+on macOS, Windows, and Linux. These checks cover named startup paths only,
+not every edition, native input/display, or full gameplay parity.
+
 2026-12-03 cold/warm authentic-media scan sample on Apple M4: ran the local
 `--scan-data --debug` build against symlinked original DM1, CSB and DM2 data,
 using a fresh isolated HOME/cache. The cold scan took 17.29 seconds and the
