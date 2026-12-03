@@ -8104,9 +8104,16 @@ static int m12_fill_required_files(M12_AssetStatus* status,
                    (strcmp(m12_first_matched_required_version(status, gameIndex, spec)->versionId,
                            "amiga31-en") == 0 ||
                     strcmp(m12_first_matched_required_version(status, gameIndex, spec)->versionId,
+                           "amiga31-multi") == 0 ||
+                    strcmp(m12_first_matched_required_version(status, gameIndex, spec)->versionId,
                            "amiga35-en") == 0)) {
             const M12_AssetVersionStatus *owner =
                 m12_first_matched_required_version(status, gameIndex, spec);
+            /* A31M/A33M share the PC graphics digest. Their dungeon remains
+             * an edition-local source file; a generic CSB hash search can
+             * otherwise borrow CDATA data for an incomplete Amiga package.
+             * ReDMCSB COMPILE.H:246-272 selects the Amiga program family and
+             * LOADSAVE.C:F0435 opens DUNGEON.DAT from that selected package. */
             if (csb_v1_amiga_selected_companion(owner->matchedPath, "DUNGEON.DAT",
                     fileStatus->matchedPath, sizeof(fileStatus->matchedPath)) &&
                 asset_file_matches_md5(fileStatus->matchedPath,

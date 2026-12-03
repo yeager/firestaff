@@ -5,12 +5,16 @@ Amiga graphics/title/program identity from the required `DUNGEON.DAT` role.
 ReDMCSB assigns the A31M/A33M startup programs in `COMPILE.H:246-272`, while
 `LOADSAVE.C:F0435` opens the dungeon separately (`LOADSAVE.C:2358-2375`). An
 authentic-media probe previously reported both graphics and dungeon missing
-when only the dungeon was absent. The new real-media CTest stages unchanged
+when only the dungeon was absent. The real-media CTest stages unchanged
 original `Graphics.DAT`, `TITL.DAT`, `APPA.FTL`, `ANIM.FTL`, `APPB.FTL`, and
-`KAOS.FTL`, then confirms that CLI and M12 identify graphics, report only the
-missing dungeon, and block launch. The complete CSB FM Towns menu handoff also
-passes after the change. This improves incomplete-install diagnosis; it does
-not establish Amiga visual or full gameplay parity.
+`KAOS.FTL`, then confirms that CLI and M12 identify graphics, report the
+missing dungeon, and block launch. It also places an authentic FM Towns
+`DUNGEON.DAT` beside the incomplete Amiga files and confirms that the Amiga
+edition does not borrow it: `m12_fill_required_files` now binds A31M/A33M
+dungeon admission to the selected Amiga package and its expected hash. The
+complete CSB FM Towns menu handoff and Amiga 3.1/3.3 runtime routes pass. This
+improves incomplete-install diagnosis; it does not establish Amiga visual or
+full gameplay parity.
 
 2026-11-27 Atari ST native campaign recheck: rebuilt the focused F0115
 alcove-shift unit target locally and passed its bounds/coordinate/wrap cases.
