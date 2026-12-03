@@ -22,6 +22,22 @@ unchanged. This headless test proves only its scripted menu and handoff paths;
 it does not establish native input/display or complete platform/gameplay
 parity.
 
+2026-12-03 M12 launcher CPU sample: with original DM1/CSB/DM2 archives in an
+isolated data root, a fresh-home native Metal run on a 10-core Apple M4 with a
+1920x1080 120 Hz display reported a 2x drawable scale. A three-second `sample`
+captured 915 of 1,773 main-thread samples inside `m11_draw_launcher`; 487 were
+inside `M12_ModernMenu_Render`, including 391 in `draw_background`, 191 in
+`fill_vgradient` and 124 in `fill_rounded_rect`. At capture, `ps` reported
+161% of one CPU core and 568 MB RSS; the sample summary recorded a 650 MB
+physical footprint and 845 MB peak. GPU utilization was unavailable.
+A separate SDL-dummy run opened the menu immediately and made DM1, CSB and DM2
+ready at about 2.1, 3.0 and 5.6 seconds, completing the scan at 6.2 seconds;
+its renderer was software, so its CPU/FPS values are not comparable to the
+native Metal sample. These single-host measurements point to repeated
+pixel-level menu rendering as a CPU cost, but do not yet separate it from
+concurrent scanning across hardware or after the scan completes. Keep this as
+an open profiling/optimization task; do not infer GPU load from this run.
+
 2026-12-02 persisted-root edition fallback: the authentic-media
 `m12_persisted_root_original_handoff` CTest passed on current `main` (`56107edb`)
 in 52.66 seconds. After switching the saved collection root, the M12 picker
