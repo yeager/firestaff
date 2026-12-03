@@ -104,11 +104,13 @@ reference-emulator evidence, not gameplay or native parity. See the [run 11
 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md)
 and [exact-frame guide](../theron/THERON_EXACT_FRAME_SNAPSHOT.md).
 
-An opt-in `$D365` comparison-follow observer and exact `$20C9` same-event
-verifier now build on TRV2. Three isolated patch-application loops passed,
-but no authentic capture has exercised the observer yet. It remains a
-reference-only diagnostic, not gameplay or native-parity evidence. See the
-[tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
+Authentic cold run 14 used the `$D365` observer to join `$20C9=$02`,
+`CMP #$FF`, and the not-taken `$D36B` successor; the wrapper and three
+repeated verifier loops passed. The wrapper rejected the full handoff because
+BIOS `$E11D`, CD IRQ, game dispatch and loader TII were absent. This is
+reference instruction/operand evidence, not gameplay or native-parity
+evidence. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md)
+and [tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
 
 **Latest cold D334 consumer trace (2026-12-03):** authentic JP UP run 8 uses the V5 observer and direct-write hook to join the taken `$D52C BNE $D534`, `$D534 STA $C8` fetch with A=`$FF`, the direct BaseRAM receipt at logical `$00C8` / physical `$1F00C8`, and expected `$D536` successor (shared events 1424716–1424719). It ended `d4ec_descriptor_d534_store_dispatched route=bcc_direct`. All 24 inputs were read at following controller polls; this does not prove input causality. BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts (256 authenticated receipts were available), and an accepted transition remain absent. The trace does not identify a unique source copy or establish gameplay effect or native parity. A follow-up opcode audit found SET `$F4` directly reads `HU_Page1[HU_X]`; a capture-only hook and fixture now cover that path. Run 12 hit the 1,048,576-read ceiling before its retained `$D534` writes. Run 13 ended before its `$D534` writes. Run 14 used the SET `$F4` hook in a 600-second authentic capture. Its exact-range sidecar retained the initial `$1F00C8` read only, stayed untruncated, and recorded no later read through the final `$D534` write at event 4,539,519. Broad consumer tracing separately truncated at unrelated offset `$0241`. This is bounded negative evidence for this capture and route only. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md), [run 13 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md), and [run 12 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md). See the [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 

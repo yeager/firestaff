@@ -15,13 +15,15 @@ For Theron implementation and capture details, use the concise
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md); the dated
 startup runs below are history and should not be read as complete parity.
 
-**Theron D365 trace tooling (2026-12-03):** the opt-in PCE Fast comparison
-observer, exact `$20C9` same-event verifier, and configurable physical code-RAM
-write range built on TRV2 after three isolated patch-application loops. No
-authentic capture has yet exercised this observer. It is reference tooling;
-it does not establish a loaded source copy, gameplay semantics, or native
-parity. See the [tool contract](source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md)
-and [run 11 report](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
+**Theron D365 trace (2026-12-03):** authentic cold run 14 joined the `$D365`
+`CMP #$FF` to a same-event `$20C9=$02` BaseRAM read and observed the not-taken
+successor `$D36B`; the wrapper and three verifier loops passed the D365 join.
+It rejected the full handoff: BIOS `$E11D`, CD IRQ, game dispatch and loader
+TII were absent. This is a bounded instruction/operand trace only;
+source-copy identity, gameplay, and native parity remain unverified. See the
+[run 14 report](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
+[tool contract](source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
+and [run 11 boundary](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
 
 **Latest Theron JP D334 trace (2026-12-03):** authentic cold UP run 8 joins the taken `$D52C BNE $D534`, `$D534 STA $C8` with A=`$FF`, a direct BaseRAM receipt writing logical `$00C8` / physical `$1F00C8`, and the expected `$D536` fetch in shared events 1424716–1424719. The V5 observer ended `d4ec_descriptor_d534_store_dispatched route=bcc_direct`. All 24 scheduled events were read at following controller polls, which proves polling only. A source audit found direct zero-page reads through `HU_Page1` bypassed the general consumer hook; the reference-only observer was rebuilt on TRV2. A later opcode audit found SET `$F4` directly reads `HU_Page1[HU_X]`; its capture-only hook and fixture now cover that path. Authentic cold run 11 recorded `$D528` pointer-byte reads at physical `$1F00C5/$1F00C6`, confirming the direct-page hook on real runtime data. Run 12 hit the 1,048,576-read ceiling before its retained `$D534` writes. Run 13 ended before its `$D534` writes. Run 14 used the rebuilt SET `$F4` observer in a 600-second authentic capture: exact-range consumer coverage retained one initial read, recorded no later `$1F00C8` reads through the final `$D534` write at event 4,539,519, and did not truncate. The broader consumer stream truncated at unrelated offset `$0241`; this remains bounded evidence for that capture route, not a global semantic claim. BIOS `$E11D`, CD IRQ, complete CD-to-RAM receipts, and accepted transition are still absent. Gameplay meaning, input causality, loaded-source identity, and native parity remain open. See the [run 14 report](source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md), [run 13 report](source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md), [run 12 report](source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md), [run 8 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [direct-page observer note](source-lock/theron-pce-fast-direct-page-consumer-read-20261203.md), [observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 

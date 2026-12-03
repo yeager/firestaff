@@ -3,12 +3,15 @@
 ## Current evidence boundary (2026-12-03)
 
 Authentic JP PCE Fast run 11 repeats the frame-3800 surface and device-state
-hashes and extends the main-RAM consumer window. The cold wrapper still
-reports `transition=missing`; `$C9` has no verified gameplay meaning or unique
-loaded source identity. D334 run 14 independently records the final bounded
+hashes and extends the main-RAM consumer window. Cold run 14 joins
+`$20C9=$02` to the `$D365` comparison and not-taken `$D36B` successor; the
+wrapper and three verifier loops passed. The full wrapper rejected handoff
+because BIOS `$E11D`, CD IRQ, game dispatch and loader TII were absent. `$C9` still has no verified
+gameplay meaning or unique loaded source identity. D334 run 14 independently records the final bounded
 `$1F00C8` write with no later read in that sidecar. These are reference
 emulator observations, not proof of a retail handoff, native rendering, or
-gameplay parity. See the [run 11 frame consumer report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
+gameplay parity. See the [run 14 D365 report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
+[run 11 frame consumer report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
 [run 14 consumer report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 

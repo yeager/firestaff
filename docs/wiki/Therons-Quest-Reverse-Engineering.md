@@ -1,13 +1,13 @@
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
-**D365 observer status (2026-12-03):** an opt-in PCE Fast observer and exact
-`$20C9` same-event verifier built on TRV2 after three isolated patch loops.
-No authentic capture has exercised it yet. Run 11 found the D365 code bytes at
-physical PC `$0D7365`, outside the prior default code-write filter, and found
-seven identical copies in authentic JP Track 02. Configurable physical write
-filtering helps collect a provenance lead; it cannot bind a unique loaded
-copy. See the [tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
-[run 11 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
+**D365 observer result (2026-12-03):** authentic cold run 14 joined the
+`$20C9=$02` operand to the `$D365` comparison and not-taken `$D36B` successor;
+the wrapper and three verifier loops passed. The full wrapper rejected the
+handoff because BIOS `$E11D`, CD IRQ, game dispatch and loader TII were absent.
+Run 11 found seven byte-identical copies in authentic JP Track 02, and run 14's
+code-RAM writer trace recorded no writes in the observed destination range.
+The loaded copy is unresolved. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
+[tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
 and [current TODO](../../TODO-theron.md).
 
 **Latest source-analysis boundary (2026-12-03):** the authentic JP cold

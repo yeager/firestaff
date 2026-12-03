@@ -13,6 +13,12 @@ surface and PCE device-state payload hashes. Its expanded main-RAM consumer
 trace does not identify a unique loaded code copy or establish `$C9` gameplay
 semantics; the wrapper still reports a missing transition. See the [run 11
 consumer report](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
+Cold run 14 adds an authentic `$D365` comparison-follow join: `$20C9=$02`,
+the `CMP #$FF` flags, and not-taken `$D36B` successor passed in the wrapper
+and three repeated verifier loops. The full wrapper rejects handoff because
+BIOS `$E11D`, CD IRQ, game dispatch and loader TII are absent. See the
+[run 14 report](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md)
+and [observer contract](source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
 The D334
 consumer-follow observer and its authentic cold UP capture are documented in
 the [tool contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)
@@ -139,6 +145,8 @@ remain at the top of `docs/`.
 - [Theron PCE Fast exact-frame snapshot guide](theron/THERON_EXACT_FRAME_SNAPSHOT.md) — capture-hook setup, bundle format and evidence limits
 - [Theron JP PCE Fast frame 3800 capture (2026-12-03)](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md) — aligned authentic-media display frame; wrapper rejected handoff and source-to-pixel ownership remains open
 - [Theron JP frame 3800 consumer trace, run 11 (2026-12-03)](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md) — extends the main-RAM consumer trace past the frame event; the cold handoff and `$C9` field meaning remain unverified
+- [Theron JP D365 cold comparison follow, run 14 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md) — authentic `$20C9=$02` read joins to the `$D365` compare and `$D36B` successor; D365 and input checks pass, while the full wrapper rejects the missing game handoff
+- [Theron JP D365 follow-tool contract (2026-12-03)](source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md) — opt-in reference observer, exact operand join, configurable code-RAM destination range and limits
 - [Theron JP cold active-map capture (2026-12-01)](source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md) — authentic cold PCE Fast run exercised the exact-LBA filter but was rejected before `$E11D`; no source read or game-owned poll was observed
 - [Theron JP System Card decision and return-follow capture (2026-12-01)](source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) — records the uncapped schema-v3 decision trace (3,893 rows) and the separate v2 return-follow capture joining `$EC05 → $2CCA → $2CD1 → $4000`; `$E209`, `$E11D`, and frame-2,880 guest input remain unobserved
 - [Theron JP T900 consumer trace rejection (2026-12-02)](source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md) — authentic cold run observed `$2600-$27FF` reads/writes, but hit decision/bootstrap caps, missed `$E11D`, and failed the frame-2,880 input-consumption gate; no T900 semantics are claimed

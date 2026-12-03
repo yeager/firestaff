@@ -1,20 +1,27 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-03 — prepare a bounded `$D365` comparison follow
+## 2026-12-03 — capture the bounded `$D365` comparison follow
 
 Built an opt-in PCE Fast D365 observer on TRV2 and added a verifier that joins
 the operand fetch, exact `$20C9` BaseRAM read, and observed BEQ successor in
 one shared event sequence. Three patch-application loops passed on isolated
-Mednafen source copies; the full instrumented build completed. The observer
-has not yet been exercised in an authentic capture, so no D365-follow claim is
-verified. Run 11 found the executing bytes at physical PC `$0D7365`, outside
+Mednafen source copies; the full instrumented build completed. Authentic cold
+run 14 joined the `$D365` operand to logical `$20C9` / physical `$1F00C9`
+with value `$02`, verified the `CMP #$FF` flags, and observed fall-through to
+`$D36B`. The wrapper and three repeated verifier loops passed the D365 join;
+the 24-event input verifier also passed all controller/mask reads. Full
+handoff remained rejected: BIOS `$E11D`, CD IRQ, game dispatch, and loader TII
+were absent, with only 256 authenticated CD-to-RAM receipts. Run 13 exposed an
+outdated helper in the capture copy; run 14 used synchronized verifiers. Run
+11 found the executing bytes at physical PC `$0D7365`, outside
 the former default code-write destination range, and found seven matching
 copies in authentic JP Track 02. Configurable physical write filtering now
 allows that region to be observed but cannot establish a unique loaded source
-copy. Next, run an authentic cold capture with the D365 observer and exact
-`$20C9` consumer range, then bind the branch value to a source-to-RAM copy and
-map/pose consumer. Keep the emulator instrumentation outside Firestaff's
-native runtime. See the [tool contract](docs/source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
+copy. Next, bind a unique source-to-RAM occurrence and map/pose consumer before
+assigning gameplay meaning. Keep emulator instrumentation outside Firestaff's
+native runtime. See the [run 14 report](docs/source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
+[run 13 report](docs/source-lock/theron-disassembly/theron-jp-d365-follow-cold-run13-20261203.md),
+[tool contract](docs/source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
 [run 11 report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 

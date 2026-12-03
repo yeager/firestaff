@@ -1,10 +1,10 @@
-**Theron D365 trace tooling (2026-12-03):** an opt-in reference observer and
-same-event `$20C9` verifier now build on TRV2. Three isolated patch loops
-passed, but the observer has not yet been used in an authentic capture. It
-does not identify the loaded code copy or establish gameplay semantics. See
-the [tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
-[run 11 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
-and [Theron TODO](../../TODO-theron.md).
+**Theron D365 cold trace (2026-12-03):** run 14 joined `$20C9=$02` to the
+comparison and not-taken `$D36B` successor; the wrapper and three repeated
+verifier loops passed. The wrapper rejected the full handoff because BIOS
+`$E11D`, CD IRQ, game dispatch and loader TII were absent. Handoff, loaded
+source identity, gameplay and native parity remain open. See the [run 14
+report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md)
+and [tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
 
 **Theron D534 trace update (2026-12-03):** authentic JP cold UP run 8 joined the `$D534 STA $C8` fetch (A=`$FF`), direct BaseRAM receipt for `$1F00C8`, and expected `$D536` fetch in one event sequence. The V5 trace confirms the `$D52C BNE $D534` route. The capture lacks BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and an accepted transition; source audit found that the consumer trace missed direct zero-page reads; a later opcode audit identified the separate SET `$F4` read, now covered by the capture-only observer. Run 12 exposed the 1,048,576-read ceiling before its retained `$D534` writes. Run 13 ended before its writes. Run 14 used the rebuilt SET `$F4` observer for a 600-second authentic capture; its exact `$1F00C8` filter retained only the initial read, stayed untruncated, and recorded no later read through the final `$D534` write at event 4,539,519. The broad consumer stream separately truncated at unrelated offset `$0241`. This is bounded evidence for this route only. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md), [run 13 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md), and [run 12 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md). The run does not establish input causality, gameplay meaning, loaded-source identity, or native parity. See the [direct-page observer note](../source-lock/theron-pce-fast-direct-page-consumer-read-20261203.md), [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [capture readiness](../theron/THERON_CAPTURE_READINESS.md), and [platform status](../PLATFORM_STATUS.md).
 

@@ -31,7 +31,8 @@ scripts/capture_theron_mednafen_live_trace.sh
 
 Use the repository's normal capture arguments and verified JP Track 02 plus
 matching System Card media. Do not load a save state for a cold-start claim.
-The capture fails closed if the binary marker, line-delimited trace header,
+The marker is retained in the trace header so the wrapper can identify the
+instrumented binary. The capture fails closed if the binary marker, line-delimited trace header,
 same-sequence consumer join, source bytes, or branch successor check is absent.
 The wrapper records the trace path, status, and SHA-256 in its receipt.
 
@@ -46,12 +47,16 @@ code-RAM provenance lead; it does not bind a disc LBA to the executed copy.
 Run 11 observed `$D365` at physical PC `$0D7365`, outside the old default code
 write destination window, and found seven byte-identical copies of the code
 window in authentic JP Track 02. That observation motivated configurable
-destination filtering; it did not identify a unique loaded copy. The D365
-observer has been built on TRV2, but no capture using this observer has yet
-passed its verifier. Until such a receipt exists, there is no D365-follow
-result to cite. Even a passing capture would establish only the bounded read
-and branch path, not map/pose ownership, input causality, game handoff,
-gameplay, or native parity.
+destination filtering; it did not identify a unique loaded copy. Cold run 13
+then joined `$20C9=$02` to the `$D365` comparison and observed the not-taken
+`BEQ` successor `$D36B`; three verifier loops passed. Cold run 14 repeated the
+join with synchronized tools, and the capture wrapper verified the D365 trace
+and scripted-input receipt. Its full transition check still rejected handoff
+because BIOS `$E11D`, CD IRQ, game dispatch and loader TII were absent. The
+D365 result establishes only the bounded read and branch path. It does not
+establish map/pose ownership, input causality, handoff, gameplay, or native
+parity. See the [run 14 report](theron-jp-d365-follow-cold-run14-20261203.md)
+and [run 13 report](theron-jp-d365-follow-cold-run13-20261203.md).
 
 See the [run 11 report](theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
 [capture readiness](../../theron/THERON_CAPTURE_READINESS.md), and

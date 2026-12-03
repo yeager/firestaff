@@ -100,10 +100,11 @@ game handoff and recorded `transition=missing`. The frame must not be treated
 as verified retail gameplay, a validated active map/pose, or native Firestaff
 parity.
 
-Continue by tracing the `$D365` comparison and immediate branch successor in
-the same cold session, then bind `$C9` to a unique Track 02 LBA-to-RAM
-occurrence and an independently source-bound active-map/pose consumer before
-using it for rendering or movement. See the [run 8 D334 result](theron-jp-d334-cold-up-run8-20261203.md),
+Cold run 14 later followed the `$D365` comparison in a separate session and
+joined `$20C9=$02` to the not-taken `$D36B` successor; see the [run 14 report](theron-jp-d365-follow-cold-run14-20261203.md).
+The next step is to bind `$C9` to a unique Track 02 LBA-to-RAM occurrence and
+an independently source-bound active-map/pose consumer before using it for
+rendering or movement. See the [run 8 D334 result](theron-jp-d334-cold-up-run8-20261203.md),
 [exact-frame snapshot guide](../../theron/THERON_EXACT_FRAME_SNAPSHOT.md),
 [capture runbook](../../theron/THERON_MAC_SDL_MEDNAFEN_LOCAL.md), and
 [capture readiness record](../../theron/THERON_CAPTURE_READINESS.md).

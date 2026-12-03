@@ -51,11 +51,13 @@ Follow-up run 11 repeated the same frame payload and recorded the main-RAM
 consumer window through later events, including 13 reads of `$20C9`; it still
 does not identify the loaded source copy or field meaning. See the [run 11
 report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
-The next reference-only tool is now built: an opt-in `$D365` comparison and
-branch-successor observer joined to exact `$20C9` BaseRAM reads. Three isolated
-patch loops and the TRV2 build passed; an authentic capture is still required
-before it can provide evidence. It does not establish a unique loaded source
-copy or change native runtime behavior. See the [tool contract](docs/source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md)
+Authentic cold run 14 used the reference-only `$D365` observer to join
+`$20C9=$02` to the `CMP #$FF` flags and not-taken branch successor `$D36B`;
+the wrapper and three repeated verifier loops passed the D365 join. The full
+handoff was rejected without BIOS `$E11D`, CD IRQ, game dispatch or loader TII;
+this does not establish gameplay or native parity. The loaded source copy
+remains unknown. See the [run 14 report](docs/source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
+[tool contract](docs/source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
 and [Theron TODO](TODO-theron.md).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and

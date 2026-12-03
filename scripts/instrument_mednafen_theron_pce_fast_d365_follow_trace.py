@@ -26,7 +26,7 @@ TRACE_BLOCK = r'''  /* FIRESTAFF_THERON_PCE_FAST_D365_FOLLOW_TRACE_V1 */
      trace = fopen(path, "w");
      if(trace)
      {
-      fputs("source=mednafen-pce-fast-d365-follow-v1 event_sequence_source=TheronTraceCDSharedEventSequence\n", trace);
+      fputs("source=mednafen-pce-fast-d365-follow-v1 event_sequence_source=TheronTraceCDSharedEventSequence instrumentation=FIRESTAFF_THERON_PCE_FAST_D365_FOLLOW_TRACE_V1\n", trace);
       if(fflush(trace) != 0)
        fputs("FIRESTAFF_THERON_D365_FOLLOW_TRACE_ERROR error=header\n", stderr);
      }
@@ -118,7 +118,7 @@ TRACE_BLOCK = r'''  /* FIRESTAFF_THERON_PCE_FAST_D365_FOLLOW_TRACE_V1 */
           branch_match ? 1 : 0);
       fprintf(trace,
           "d365_follow_end instructions=%u status=%s\n",
-          instruction_count, branch_match ? "complete" : "branch_mismatch");
+          instruction_count + 1, branch_match ? "complete" : "branch_mismatch");
       complete = true;
      }
      instruction_count++;

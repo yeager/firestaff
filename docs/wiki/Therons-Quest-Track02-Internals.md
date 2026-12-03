@@ -3,12 +3,16 @@
 ## Latest authentic capture boundary (2026-12-03)
 
 The JP frame-3800 run 11 repeats the prior display and device-state payloads
-and extends main-RAM consumer sampling beyond that frame. Its wrapper still
-rejects the cold handoff, and the `$D365` bytes occur at seven raw Track 02
-candidates, so neither the loaded copy nor `$C9` meaning is resolved. D334
-run 14's bounded direct-page sidecar records the last `$1F00C8` write without
-a later read in the sampled window. Neither trace establishes gameplay
-semantics or native parity. See the [run 11 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
+and extends main-RAM consumer sampling beyond that frame. Cold run 14 then
+joins `$D365`'s `$20C9=$02` read, `CMP #$FF`, and not-taken `$D36B` successor;
+the wrapper and three verifier loops passed. The full wrapper rejected handoff
+because BIOS `$E11D`, CD IRQ, game dispatch and loader TII were absent. The `$D365` bytes occur at
+seven raw Track 02 candidates, so the loaded copy and `$C9` meaning remain
+unresolved. D334 run 14's bounded direct-page sidecar records the last
+`$1F00C8` write without a later read in the sampled window. These traces do
+not establish gameplay semantics or native parity. See the [run 14 D365
+report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
+[run 11 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
 [run 14 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 

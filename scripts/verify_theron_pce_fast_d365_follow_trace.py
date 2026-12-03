@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 
-HEADER = "source=mednafen-pce-fast-d365-follow-v1 event_sequence_source=TheronTraceCDSharedEventSequence"
+HEADER = "source=mednafen-pce-fast-d365-follow-v1 event_sequence_source=TheronTraceCDSharedEventSequence instrumentation=FIRESTAFF_THERON_PCE_FAST_D365_FOLLOW_TRACE_V1"
 FIELDS = re.compile(r"([a-z0-9_]+)=([^ ]+)")
 
 
@@ -61,6 +61,8 @@ def main() -> int:
         return fail("shared event sequence does not order LDA operand read and branch successor")
     if operand_event != start_event + 1:
         return fail("D365 operand read is not the immediate shared-event successor of its fetch")
+    if ((branch_flags & 0xFF) == 0) != (accumulator == 0xFF):
+        return fail("$D367 CMP #$FF zero flag disagrees with the captured $C9 accumulator")
     expected_by_flags = 0xD3BC if (branch_flags & 0xFF) == 0 else 0xD36B
     if expected_successor != expected_by_flags or actual_successor != expected_successor:
         return fail("observed successor disagrees with the PCE Fast lazy-Z branch condition")

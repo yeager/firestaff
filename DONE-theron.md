@@ -12012,13 +12012,18 @@ native rendering, or Theron parity. The private evidence bundle is at
 - This removes a misleading cross-game assumption without changing roster
   values or claiming a rank formula.
 
-## 2026-12-03 — add bounded D365 reference trace tooling
+## 2026-12-03 — verify bounded D365 reference trace
 
 - Added an opt-in reference-only PCE Fast observer for the authentic `$D365`
   `$C9` comparison and actual BEQ successor, plus a verifier that joins the
   fetch to exact `$20C9` BaseRAM consumer evidence in a shared event sequence.
   Configurable physical destination filtering now supports the code-RAM
   writer trace; the default range is unchanged. Three isolated patch-application
-  loops passed and the instrumented Mednafen build completed on TRV2. The
-  observer still needs an authentic capture before any D365-follow result can
-  be claimed. See the [tool contract](docs/source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
+  loops passed and the instrumented Mednafen build completed on TRV2. Cold
+  run 14 joined `$20C9=$02` to the comparison and not-taken `$D36B` successor;
+  the wrapper and three repeated verifier loops passed that join. The full
+  wrapper rejected the handoff because BIOS `$E11D`, CD IRQ, game dispatch and
+  loader TII were absent. This is not gameplay or parity evidence. See the
+  [run 14 report](docs/source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
+  [run 13 report](docs/source-lock/theron-disassembly/theron-jp-d365-follow-cold-run13-20261203.md),
+  and [tool contract](docs/source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).

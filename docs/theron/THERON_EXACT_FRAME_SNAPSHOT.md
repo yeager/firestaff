@@ -91,6 +91,13 @@ the last was 85 shared events before the snapshot. The wrapper still rejected
 the handoff, and neither those reads nor the display frame identify a loaded
 source copy or gameplay meaning. See the [run 11 consumer report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
 
+Cold run 14 used a separate `$D365` observer to join the same `$20C9` read to
+its comparison and immediate branch successor. The wrapper and three verifier
+loops passed the join; the full wrapper rejected handoff because BIOS `$E11D`,
+CD IRQ, game dispatch and loader TII were absent. The D365 result does not
+identify a loaded source copy or validate gameplay. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md)
+and [observer contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
+
 Keep negative or unjoined observations explicitly bounded to that capture.
 
 See the [Theron capture runbook](THERON_MAC_SDL_MEDNAFEN_LOCAL.md),

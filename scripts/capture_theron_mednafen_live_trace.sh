@@ -3062,7 +3062,7 @@ fi
 if [[ "$pce_fast_d365_follow_enabled" == 1 ]]; then
     if grep -Fq 'FIRESTAFF_THERON_PCE_FAST_D365_FOLLOW_TRACE_ERROR' "$stderr_file" ||
        [[ ! -s "$d365_follow_trace" ]] ||
-       ! grep -Fqx 'source=mednafen-pce-fast-d365-follow-v1 event_sequence_source=TheronTraceCDSharedEventSequence' "$d365_follow_trace"; then
+       ! grep -Fqx 'source=mednafen-pce-fast-d365-follow-v1 event_sequence_source=TheronTraceCDSharedEventSequence instrumentation=FIRESTAFF_THERON_PCE_FAST_D365_FOLLOW_TRACE_V1' "$d365_follow_trace"; then
         printf '%s\n' 'FAIL: requested D365 follow trace is missing, malformed, or reported an instrumentation error' >&2
         exit 1
     fi

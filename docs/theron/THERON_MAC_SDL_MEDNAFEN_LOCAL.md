@@ -27,6 +27,13 @@ consumer stream through a later event boundary. It narrows the observed
 `$20C9` read window but does not bind the field to a unique Track 02 source
 copy or establish gameplay semantics; see the [run 11 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
 
+Cold run 14's opt-in `$D365` follow trace joins `$20C9=$02` to the
+`CMP #$FF` flags and not-taken `$D36B` successor in one shared event stream;
+the wrapper and three repeated verifier loops passed that join. Handoff was
+rejected because BIOS `$E11D`, CD IRQ, game dispatch and loader TII were
+absent. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md)
+and [tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
+
 The authentic USA standard-PCE save-state map comparison is documented in the
 [US state-map source lock](../source-lock/theron-us-authentic-standard-pce-state-map-binding-20261101.md).
 It verifies saved CD-RAM page mapping only; it does not replace a cold capture
