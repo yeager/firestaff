@@ -82,6 +82,20 @@ the observed route cannot yet be labeled an XP-to-rank evaluator. In
 particular, the A=`$06` store at `$D534` is recorded without assigning
 meaning to `$C8` or interpreting that value as a rank.
 
+More narrowly, the register-after-instruction rows show this route twice in
+frame 340 (events 12,185–12,224 and 12,275–12,314). Each time `$D515` enters
+with A=`$0E`, doubles it to X=`$1C`, reads the indexed pointer bytes `$F1/$78`
+from `$77CE/$77CF`, and follows that pointer to observed values `$FF/$FE` at
+`$D523/$D528`. The `$D52A CMP #$FE` therefore leaves the `$D52C BNE` untaken
+in these two executions. The `$D588` helper is called with X=`$0C`; its
+visible register sequence loads A=`$45` from `$2E7A`, reaches X=`$0A`, loads
+A=`$87` at `$D598`, masks it to `$07`, observes Y=`$00` from `$2E1C`, and
+returns A=`$06` at `$D5A6`. `$D534` then stores A=`$06` to `$C8` on both
+passes. These are instruction/register trace observations; the window does
+not include an independent data-read/write observer for those addresses, so
+it does not authenticate the memory transaction stream or establish what
+these values mean.
+
 The frame-window observer ended at event sequence 273,550 / PC `$4624`;
 the recorded `$D515` route occurs earlier at events 12,191 and 12,281.
 Loaded code was not joined to an exact same-run Track 02 source occurrence.
@@ -109,8 +123,10 @@ Key SHA-256 values:
 | frame-350 surface | `2be8b7f8a2dc44b3984feebcc69b739ef9b0b9c93f0d48e4badffe4be1f533cf` |
 | cropped frame-350 display | `b0559dcc164ec4e4405cd27da6641831a98cc6d87832fcefd5f7edd1e8943b69` |
 
-Next evidence loop: capture the selector/classifier helper's relevant inputs
-and outputs together with text/tile fetches and the authentic save's
-experience bytes, then source-bind executing code before assigning game
-semantics. Keep the trace bounded and preserve the independent frame and
-input receipts.
+Next evidence loop: add bounded data-read/write instrumentation for
+`$2E7A`, `$2E1C`, `$D5A7..$D5C0`, and the `$77CE/$77CF` pointees; retain selector
+and action context, text/tile fetches, and authentic XP bytes alongside the
+frame snapshot. Source-bind the executing code before assigning game
+semantics. The resulting instrumentation must distinguish observed CPU values
+from independently recorded memory accesses and preserve the frame and input
+receipts.
