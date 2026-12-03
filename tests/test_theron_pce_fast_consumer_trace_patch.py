@@ -20,26 +20,30 @@ DIRECT_PAGE_INSTRUMENTER = (
 
 def hook_source() -> str:
     lines = PATCH.read_text(encoding="utf-8").splitlines()
-    start = next(
-        index
-        for index, line in enumerate(lines)
-        if line.startswith("+void TheronTraceMainRAMConsumerRead(")
-    )
-    body: list[str] = []
-    brace_depth = 0
-    saw_open_brace = False
-    for line in lines[start:]:
-        if not line.startswith("+"):
-            break
-        code = line[1:]
-        body.append(code)
-        saw_open_brace = saw_open_brace or "{" in code
-        brace_depth += code.count("{") - code.count("}")
-        if saw_open_brace and brace_depth == 0:
-            break
-    if not body or brace_depth != 0:
-        raise ValueError("could not extract the complete consumer hook")
-    return "\n".join(body)
+
+    def extract(marker: str) -> str:
+        start = next(
+            index for index, line in enumerate(lines) if line.startswith(marker)
+        )
+        body: list[str] = []
+        brace_depth = 0
+        saw_open_brace = False
+        for line in lines[start:]:
+            if not line.startswith("+"):
+                break
+            code = line[1:]
+            body.append(code)
+            saw_open_brace = saw_open_brace or "{" in code
+            brace_depth += code.count("{") - code.count("}")
+            if saw_open_brace and brace_depth == 0:
+                break
+        if not body or brace_depth != 0:
+            raise ValueError(f"could not extract function {marker}")
+        return "\n".join(body)
+
+    limit_helper = extract("+static unsigned TheronTraceMainRAMConsumerSampleLimit(")
+    consumer_hook = extract("+void TheronTraceMainRAMConsumerRead(")
+    return f"{limit_helper}\n{consumer_hook}"
 
 
 HARNESS = r"""
@@ -71,6 +75,11 @@ int main(int argc, char **argv)
 {
  if(argc != 2) return 2;
  for(unsigned i = 0; i < 8; i++) HuCPU.FastPageR[i] = reinterpret_cast<uintptr_t>(reader_code);
+ if(argv[1][0] == 'l')
+ {
+  fprintf(stderr, "sample_limit=%u\n", TheronTraceMainRAMConsumerSampleLimit());
+  return 0;
+ }
  if(argv[1][0] == 'p')
  {
   unsetenv("FIRESTAFF_THERON_PCE_FAST_MAIN_RAM_CONSUMER_RANGE");
@@ -160,9 +169,16 @@ def direct_page_fixture(directory: Path) -> str:
     return transformed[start:end]
 
 
-def run(executable: Path, mode: str, trace: Path, *, bad_path: bool = False) -> str:
+def run(
+    executable: Path,
+    mode: str,
+    trace: Path,
+    *,
+    bad_path: bool = False,
+    sample_limit: str = "4096",
+) -> str:
     env = os.environ.copy()
-    env["FIRESTAFF_THERON_MAIN_RAM_CONSUMER_SAMPLE_LIMIT"] = "4096"
+    env["FIRESTAFF_THERON_MAIN_RAM_CONSUMER_SAMPLE_LIMIT"] = sample_limit
     env["FIRESTAFF_THERON_MAIN_RAM_CONSUMER_TRACE"] = str(trace / "missing" / "trace") if bad_path else str(trace)
     env["FIRESTAFF_THERON_PCE_FAST_MAIN_RAM_CONSUMER_RANGE"] = "100000-100000"
     return subprocess.run(
@@ -197,6 +213,15 @@ def main() -> int:
             text=True,
         )
         require(build.returncode == 0, f"consumer hook fixture did not compile:\n{build.stderr}")
+
+        high_limit_output = run(
+            executable,
+            "l",
+            directory / "limit.trace",
+            sample_limit="2097152",
+        )
+        require("sample_limit=2097152" in high_limit_output,
+                "the reference hook rejected a supported high read limit")
 
         exact_trace = directory / "exact.trace"
         run(executable, "e", exact_trace)

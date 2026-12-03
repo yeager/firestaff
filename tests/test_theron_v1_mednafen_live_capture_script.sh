@@ -396,13 +396,23 @@ if [[ "$cd_limit_output" != *'THERON_CAPTURE_PCE_FAST_CD_DATA_READ_TRACE_LIMIT m
     exit 1
 fi
 main_ram_consumer_octal_limit_output=$(env -i "PATH=${PATH:-/usr/bin:/bin}" "HOME=${HOME:-.}" \
-    THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT=04000000 \
+    THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT=02097153 \
     "$script" 2>&1) && {
     printf '%s\n' 'FAIL: decimal main-RAM consumer limit above its maximum was accepted through octal parsing' >&2
     exit 1
 }
-if [[ "$main_ram_consumer_octal_limit_output" != *'THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT must be an integer from 4096 through 1048576'* ]]; then
+if [[ "$main_ram_consumer_octal_limit_output" != *'THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT must be an integer from 4096 through 2097152'* ]]; then
     printf '%s\n' 'FAIL: out-of-range leading-zero main-RAM consumer limit lacked a precise diagnostic' >&2
+    exit 1
+fi
+main_ram_consumer_large_valid_output=$(env -i "PATH=${PATH:-/usr/bin:/bin}" "HOME=${HOME:-.}" \
+    THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT=0002097152 \
+    "$script" 2>&1) || {
+    printf '%s\n' 'FAIL: valid high main-RAM consumer limit was rejected' >&2
+    exit 1
+}
+if [[ "$main_ram_consumer_large_valid_output" != *'SKIP:'* ]]; then
+    printf '%s\n' 'FAIL: valid high main-RAM consumer limit did not reach the missing-media gate' >&2
     exit 1
 fi
 main_ram_consumer_zero_padded_output=$(env -i "PATH=${PATH:-/usr/bin:/bin}" "HOME=${HOME:-.}" \

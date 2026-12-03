@@ -26,12 +26,31 @@ FIRESTAFF_PATCH_BLANK_CONTEXT
  {
 --- a/src/pce_fast/pce.cpp
 +++ b/src/pce_fast/pce.cpp
-@@ -111,8 +111,178 @@
+@@ -111,8 +111,183 @@
  void TheronTraceDirectMainRAMWrite(uint32 offset, uint8 old_value, uint8 value)
  {
   if(HuCPU.MPR[1] == 0xF8 && offset < 0x100)
    TheronTracePartyRAMWrite(offset, value);
  }
++static unsigned TheronTraceMainRAMConsumerSampleLimit(void)
++{
++ static unsigned sample_limit;
++ static bool sample_limit_initialized;
++ if(!sample_limit_initialized)
++ {
++  sample_limit_initialized = true;
++  sample_limit = 65536;
++  const char *limit_text = getenv("FIRESTAFF_THERON_MAIN_RAM_CONSUMER_SAMPLE_LIMIT");
++  if(limit_text && *limit_text)
++  {
++   char *end = NULL;
++   unsigned long parsed_limit = strtoul(limit_text, &end, 10);
++   if(end && !*end && parsed_limit >= 4096 && parsed_limit <= 2097152)
++    sample_limit = (unsigned)parsed_limit;
++  }
++ }
++ return sample_limit;
++}
 +void TheronTraceMainRAMConsumerRead(uint32 logical_address, uint32 physical_address,
 +                                    uint8 value)
 +{
@@ -40,8 +59,6 @@ FIRESTAFF_PATCH_BLANK_CONTEXT
 + static unsigned count = 0;
 + static unsigned main_ram_sample_count = 0;
 + static unsigned target_range_sample_count = 0;
-+ static unsigned sample_limit;
-+ static bool sample_limit_initialized;
 + static bool main_ram_sample_limit_reported;
 + static bool per_offset_sample_limit_reported;
 + static bool target_range_sample_limit_reported;
@@ -52,19 +69,7 @@ FIRESTAFF_PATCH_BLANK_CONTEXT
 + static uint32 target_range_first;
 + static uint32 target_range_last;
 + unsigned offset;
-+ if(!sample_limit_initialized)
-+ {
-+  sample_limit_initialized = true;
-+  sample_limit = 65536;
-+  const char *limit_text = getenv("FIRESTAFF_THERON_MAIN_RAM_CONSUMER_SAMPLE_LIMIT");
-+  if(limit_text && *limit_text)
-+  {
-+   char *end = NULL;
-+   unsigned long parsed_limit = strtoul(limit_text, &end, 10);
-+   if(end && !*end && parsed_limit >= 4096 && parsed_limit <= 1048576)
-+    sample_limit = parsed_limit;
-+  }
-+ }
++ const unsigned sample_limit = TheronTraceMainRAMConsumerSampleLimit();
 + if(!target_range_initialized)
 + {
 +  target_range_initialized = true;

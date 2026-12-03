@@ -1,10 +1,17 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — raise and exercise the bounded PCE Fast consumer trace budget
+
+- Run 12 showed that the 1,048,576-read ceiling ended the exact `$1F00C8` consumer stream before the `$D534` writes. The capture wrapper and both reference consumer hooks now accept limits through 2,097,152, retaining 65,536 as the default. Firestaff runtime behavior is unchanged.
+- The extracted C++ hook fixture verifies the configured maximum. Wrapper boundary checks accept zero-padded 2,097,152 and reject 2,097,153. The focused hook test and live-capture-script regression passed three consecutive loops. Fixtures use synthetic CPU values only to test capture tooling; no synthetic game data or gameplay claim was added.
+- Authentic cold run 13 recorded the D334 `$D534` dispatch and two later `$1F00C8` writes, but its consumer stream ended before those writes. It retained only the initial `$1F00C8` read. The run does not resolve post-store consumption; see the [run 13 report](docs/source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md).
+
+
 ## 2026-12-03 — cover direct-page reads in the PCE Fast consumer observer
 
 - Added a capture-only observer for PCE Fast `HU_Page1` direct reads from zero-page and indirect-pointer opcodes. It resolves MPR1 to physical BaseRAM addresses and joins the existing consumer event, PC, and code-byte receipt.
 - The extracted-hook regression covers MPR1 `$F8/$F9` address translation, ignores non-BaseRAM `$F7`, preserves input values, instruments all eight direct-read macro families, avoids changing store destinations, and verifies idempotence. The patched Mednafen 1.32.1 PCE Fast source rebuilt on TRV2 (SHA-256 `3215d8e0ab93b6bccf3464fc97a8e54d2903323c4c7e94327b57a83a974e3372`).
-- Authentic cold run 11 recorded direct `$D528 LDA ($C5),Y` pointer-byte reads at logical `$20C5/$20C6` and physical `$1F00C5/$1F00C6` (values `$1F/$78`), confirming the hook on real runtime data. Run 12 used exact `$1F00C8` read/write filters and joined `$D534` writes, but its consumer trace hit the 1,048,576-read cap at event 3,984,562 before the first retained D334 write at event 4,147,768. No post-store consumer read or absence is established; a greater-than-two-million read budget is needed. See the [run 12 report](docs/source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md) and [direct-page observer note](docs/source-lock/theron-pce-fast-direct-page-consumer-read-20261203.md).
+- Authentic cold run 11 recorded direct `$D528 LDA ($C5),Y` pointer-byte reads at logical `$20C5/$20C6` and physical `$1F00C5/$1F00C6` (values `$1F/$78`), confirming the hook on real runtime data. Run 12 used exact `$1F00C8` read/write filters but hit the 1,048,576-read ceiling before the retained `$D534` writes. Authentic run 13 used the 2,097,152 limit and recorded two `$D534` writes at events 4,508,848–4,508,849; its consumer stream ended at event 4,507,679 with no later `$1F00C8` read retained. The time bound ended the stream before the writes, so post-store consumption remains unresolved. See the [run 13 report](docs/source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md), [run 12 report](docs/source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md), and [direct-page observer note](docs/source-lock/theron-pce-fast-direct-page-consumer-read-20261203.md).
 
 ## 2026-12-03 — verify native Japanese SDL input routes on real media
 

@@ -576,19 +576,19 @@ if [[ "$menu_route" == drator-generator ]]; then
 fi
 
 if [[ ! "$main_ram_consumer_sample_limit" =~ ^[0-9]+$ ]]; then
-    printf '%s\n' 'FAIL: THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT must be an integer from 4096 through 1048576' >&2
+    printf '%s\n' 'FAIL: THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT must be an integer from 4096 through 2097152' >&2
     exit 1
 fi
 while [[ "$main_ram_consumer_sample_limit" == 0* && "$main_ram_consumer_sample_limit" != 0 ]]; do
     main_ram_consumer_sample_limit=${main_ram_consumer_sample_limit#0}
 done
 if (( ${#main_ram_consumer_sample_limit} > 7 )); then
-    printf '%s\n' 'FAIL: THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT must be an integer from 4096 through 1048576' >&2
+    printf '%s\n' 'FAIL: THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT must be an integer from 4096 through 2097152' >&2
     exit 1
 fi
 main_ram_consumer_sample_limit=$((10#$main_ram_consumer_sample_limit))
-if (( main_ram_consumer_sample_limit < 4096 || main_ram_consumer_sample_limit > 1048576 )); then
-    printf '%s\n' 'FAIL: THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT must be an integer from 4096 through 1048576' >&2
+if (( main_ram_consumer_sample_limit < 4096 || main_ram_consumer_sample_limit > 2097152 )); then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT must be an integer from 4096 through 2097152' >&2
     exit 1
 fi
 if [[ ! "$pce_fast_main_ram_target_write_sample_limit" =~ ^0*([0-9]{1,7})$ ]]; then

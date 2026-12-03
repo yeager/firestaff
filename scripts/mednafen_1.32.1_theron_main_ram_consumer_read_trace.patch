@@ -86,7 +86,7 @@ FIRESTAFF_PATCH_BLANK_CONTEXT
 + {
 +  const char *text = getenv("FIRESTAFF_THERON_MAIN_RAM_CONSUMER_SAMPLE_LIMIT");
 +  unsigned long parsed = text && *text ? strtoul(text, NULL, 10) : 4096;
-+  limit = parsed >= 4096 && parsed <= 1048576 ? (unsigned)parsed : 4096;
++  limit = parsed >= 4096 && parsed <= 2097152 ? (unsigned)parsed : 4096;
 + }
 + return limit;
 +}

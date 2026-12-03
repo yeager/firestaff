@@ -40,18 +40,22 @@ recorded the `$D528 LDA ($C5),Y` pointer-byte reads at logical `$20C5/$20C6`,
 physical `$1F00C5/$1F00C6`, with values `$1F/$78` at events 3,236,146–3,236,147;
 this confirms the direct-page hook fires in an authentic runtime. Cold run 12
 used the same instrumented build and exact physical `$1F00C8` consumer/writer
-filters. It reached the `$D534` store path, but the consumer stream hit its
-1,048,576-read cap at event 3,984,562, before the first retained `$D534` write
-at event 4,147,768. The target's post-store consumer therefore remains
-unresolved; see the [run 12 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md).
+filters, but hit its 1,048,576-read ceiling before the retained `$D534` writes.
+Run 13 raised the limit to 2,097,152. Its D334 trace recorded the `$D534`
+dispatch, and its write sidecar recorded `$1F00C8` writes of `$FF` at events
+4,508,848–4,508,849. The consumer stream ended at event 4,507,679, before
+those writes, with only the initial `$1F00C8` read retained. Post-store
+consumption remains unresolved; see the [run 13 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md)
+and [run 12 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md).
 
 ## Remaining evidence
 
 No post-store consumer read or absence, game handoff, `$C8` meaning, movement
-effect, or native parity is established. Repeat the bounded authentic JP cold
-capture with the exact `$1F00C8` range and a consumer limit above two million;
-bind any read to its preceding write and exact Track 02 load occurrence
-before assigning semantics. See the [run 12 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md),
+effect, or native parity is established. Repeat the authentic JP cold capture
+with a longer bounded runtime and exact `$1F00C8` filters. Verify direct-page
+read coverage and bind any consumer read to its preceding write and exact
+Track 02 load occurrence before assigning semantics. See the [run 13 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md),
+[run 12 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md),
 [D334 run 8 report](theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md),
 [capture readiness](../theron/THERON_CAPTURE_READINESS.md), and
 [Theron TODO](../../TODO-theron.md).

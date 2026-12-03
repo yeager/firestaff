@@ -36,11 +36,12 @@ no accepted game transition or complete handoff was produced.
 The D334 path and `$C8` writes are reference-emulator observations, not proof
 of `$C8` gameplay meaning, input causality, a unique loaded Track 02 source
 copy, a completed game handoff, or Firestaff parity. The wrapper did not
-produce an accepted transition. The next capture should keep the exact
-`$1F00C8` range and raise the consumer sample limit above two million, then
-check that the consumer sidecar remains untruncated through the relevant
-`$D534` write events. Source-copy identity and full cold handoff remain
-separate open checks.
+produce an accepted transition. The wrapper and reference hook now accept a
+consumer sample limit up to 2,097,152. Run 13 used that limit with the exact
+`$1F00C8` filters. It recorded later `$D534` writes, but its consumer stream
+ended before them; post-store consumption remains unresolved. See the
+[run 13 report](theron-jp-d334-c8-consumer-capture-run13-20261203.md).
+Source-copy identity and full cold handoff remain separate open checks.
 
 See the [run 8 D334 report](theron-jp-d334-cold-up-run8-20261203.md),
 [direct-page observer note](../theron-pce-fast-direct-page-consumer-read-20261203.md),
