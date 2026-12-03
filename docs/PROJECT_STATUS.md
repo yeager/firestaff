@@ -3,7 +3,7 @@
 **Theron delayed-door target provenance guard (2026-12-03):** native queued
 door events now mutate a target only when its live source identity and full raw
 record match an authenticated category-door ledger record. The focused real-
-media regression rejects eight altered target provenance fields, then
+media regression rejects sixteen altered target identity fields, then
 completes the restored four-tick transition; it passed three TRV2 loops with
 authentic US and JP Track 02 data. This verifies integrity gating, not retail
 actuator semantics or full gameplay parity. See the [source-lock note](source-lock/theron-delayed-door-target-provenance-20261203.md).

@@ -8,9 +8,10 @@ raw-record length, and every raw record byte. A mismatched or missing record
 leaves the event pending and does not change the door.
 
 The regression uses the authentic US Track 02 delayed-door scenario and
-independently corrupts eight live provenance fields: source reference, next
-reference, source index, final raw byte, origin-valid flag, category, source
-dungeon, and source X coordinate. Each due event is rejected while the door
+independently corrupts sixteen live identity fields: runtime dungeon, level,
+X and Y; source dungeon, level, X and Y; source reference, next reference,
+source index, position, raw-record length and final raw byte; origin-valid flag;
+and category. Each due event is rejected while the door
 remains closed; after restoring the authentic record, the original four-tick
 door transition proceeds. The focused real-media CTest passed three repeated
 loops on TRV2 with both authenticated US and JP Track 02 files supplied.

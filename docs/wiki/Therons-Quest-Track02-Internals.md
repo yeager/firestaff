@@ -5,7 +5,7 @@
 Queued remote door events now require the live target's source identity and
 entire raw record to match an authenticated category-door ledger record before
 the native runtime changes its state. The authentic US regression rejects
-eight independently altered target fields, retains each delayed event, then
+sixteen independently altered identity fields, retains each delayed event, then
 confirms the original four-tick transition after the authentic provenance is
 restored. Three TRV2 loops passed with both regional Track 02 inputs. This
 guards object identity; it does not establish retail actuator timing or

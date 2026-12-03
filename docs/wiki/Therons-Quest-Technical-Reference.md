@@ -4,7 +4,7 @@
 
 Queued remote door events now require the live door's complete provenance and
 raw bytes to match an authenticated category-door source-ledger record. The
-authentic US real-media regression rejects eight altered target fields and
+authentic US real-media regression rejects sixteen altered target fields and
 then confirms the restored four-tick transition; it passed three TRV2 loops
 with both US and JP Track 02 supplied. This is a data-integrity guard, not
 evidence that the retail actuator semantics or all door behavior are

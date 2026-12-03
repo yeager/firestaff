@@ -5,8 +5,9 @@
 - Delayed source-actuator door events now require the live target's complete
   source identity and raw record bytes to match an authenticated category-door
   ledger record at the target coordinates.
-- The authentic US delayed-door regression altered eight provenance fields
-  individually. Each altered target stayed closed and the event remained
+- The authentic US delayed-door regression altered sixteen identity fields
+  individually, covering runtime location and every source-record comparison.
+  Each altered target stayed closed and the event remained
   pending; after restoring the record, the existing four-tick transition
   completed. The focused real-media test passed three loops on TRV2 with
   authenticated US and JP Track 02 inputs.

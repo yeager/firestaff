@@ -42,8 +42,9 @@ inspector. See the [poll receipt](docs/source-lock/theron-disassembly/theron-jp-
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 The native delayed-door dispatcher also verifies its live target against the
 authenticated source record before applying a queued event. Its real-media
-regression passed three TRV2 loops; this integrity guard does not establish
-retail door semantics or full gameplay parity. See the [source-lock note](docs/source-lock/theron-delayed-door-target-provenance-20261203.md).
+regression rejects sixteen altered identity fields and passed three TRV2 loops;
+this integrity guard does not establish retail door semantics or full gameplay
+parity. See the [source-lock note](docs/source-lock/theron-delayed-door-target-provenance-20261203.md).
 An exact-frame PCE Fast snapshot from a separate authentic-media cold replay
 now aligns frame 3800 with its scripted-input frame and captures VDC, VCE,
 SAT and rendered-surface data. The display rectangle contains a corridor-like

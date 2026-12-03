@@ -45,8 +45,8 @@ the same component and complete-image hash checks used for the US split pair.
 
 The native delayed-door dispatcher now verifies that its live door target
 matches the complete authenticated category-door source record before applying
-a queued remote event. A real-media regression rejects eight independently
-altered provenance fields and passed three loops on TRV2 with both US and JP
+a queued remote event. A real-media regression rejects sixteen independently
+altered identity fields and passed three loops on TRV2 with both US and JP
 Track 02 inputs. This protects the runtime-to-ledger identity boundary; it does
 not verify retail actuator semantics or full gameplay parity. See the
 [delayed-door provenance note](../source-lock/theron-delayed-door-target-provenance-20261203.md).

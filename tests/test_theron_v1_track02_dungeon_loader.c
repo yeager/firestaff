@@ -4782,12 +4782,20 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         uint16_t valid_source_ref = 0u;
         uint16_t valid_source_next_ref = 0u;
         uint16_t valid_source_index = 0u;
+        uint8_t valid_source_position = 0u;
+        uint8_t valid_source_raw_size = 0u;
         uint8_t valid_source_raw_last = 0u;
         uint8_t valid_source_raw_last_index = 0u;
         uint8_t valid_source_origin = 0u;
         uint8_t valid_source_category = 0u;
+        uint8_t valid_source_level = 0u;
         uint8_t valid_source_dungeon = 0u;
         uint8_t valid_source_x = 0u;
+        uint8_t valid_source_y = 0u;
+        int valid_dungeon_id = 0;
+        int valid_level = 0;
+        int valid_x = 0;
+        int valid_y = 0;
         for (int dungeon = 1; dungeon <= 7 && !trigger_source; ++dungeon) {
             theron_v1_world_init(&world);
             world.current_dungeon = dungeon;
@@ -4920,13 +4928,21 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         valid_source_ref = door->source_ref;
         valid_source_next_ref = door->source_next_ref;
         valid_source_index = door->source_index;
+        valid_source_position = door->source_position;
+        valid_source_raw_size = door->source_raw_size;
         valid_source_raw_last_index = (uint8_t)(door_source->raw_size - 1u);
         valid_source_raw_last =
             door->source_raw[valid_source_raw_last_index];
         valid_source_origin = door->source_origin_valid;
         valid_source_category = door->source_category;
+        valid_source_level = door->source_level;
         valid_source_dungeon = door->source_dungeon;
         valid_source_x = door->source_x;
+        valid_source_y = door->source_y;
+        valid_dungeon_id = door->dungeon_id;
+        valid_level = door->level;
+        valid_x = door->x;
+        valid_y = door->y;
         assert(theron_v1_world_queue_track02_party_events(
                    &world, trigger_source->level, trigger_source->x,
                    trigger_source->y, 1, 0,
@@ -4944,7 +4960,7 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         while (world.world_tick + 1u < due_tick)
             theron_v1_world_tick(&world);
 
-        for (unsigned int mutation = 0u; mutation < 8u; ++mutation) {
+        for (unsigned int mutation = 0u; mutation < 16u; ++mutation) {
             switch (mutation) {
             case 0u: door->source_ref ^= 1u; break;
             case 1u: door->source_next_ref ^= 1u; break;
@@ -4955,7 +4971,15 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
             case 4u: door->source_origin_valid = 0u; break;
             case 5u: door->source_category = THERON_CAT_TELEPORTER; break;
             case 6u: door->source_dungeon ^= 1u; break;
-            default: door->source_x ^= 1u; break;
+            case 7u: door->source_x ^= 1u; break;
+            case 8u: door->source_level ^= 1u; break;
+            case 9u: door->source_y ^= 1u; break;
+            case 10u: door->source_position ^= 1u; break;
+            case 11u: door->source_raw_size ^= 1u; break;
+            case 12u: door->dungeon_id ^= 1; break;
+            case 13u: door->level ^= 1; break;
+            case 14u: door->x ^= 1; break;
+            default: door->y ^= 1; break;
             }
             theron_v1_world_tick(&world);
             assert(door->state == THERON_DOOR_STATE_CLOSED);
@@ -4976,12 +5000,20 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
             door->source_ref = valid_source_ref;
             door->source_next_ref = valid_source_next_ref;
             door->source_index = valid_source_index;
+            door->source_position = valid_source_position;
+            door->source_raw_size = valid_source_raw_size;
             door->source_raw[valid_source_raw_last_index] =
                 valid_source_raw_last;
             door->source_origin_valid = valid_source_origin;
             door->source_category = valid_source_category;
+            door->source_level = valid_source_level;
             door->source_dungeon = valid_source_dungeon;
             door->source_x = valid_source_x;
+            door->source_y = valid_source_y;
+            door->dungeon_id = valid_dungeon_id;
+            door->level = valid_level;
+            door->x = valid_x;
+            door->y = valid_y;
         }
         assert(door->state == THERON_DOOR_STATE_CLOSED);
         for (int frame = 1; frame <= 4; ++frame) {
@@ -4999,7 +5031,7 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
                        trigger_source->source_ref ||
                    world.source_actuator_events[i].source_index !=
                        trigger_source->source_index);
-        printf("  authentic delayed door TOGGLE rejects eight altered target "
+        printf("  authentic delayed door TOGGLE rejects sixteen altered target "
                "provenance fields, then animates for four ticks OK\n");
     }
 

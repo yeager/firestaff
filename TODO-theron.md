@@ -5,7 +5,7 @@
 The native delayed-door dispatcher now requires an exact match between the
 live target and its authenticated category-door source record, including the
 origin fields, record identity and complete raw bytes. The authentic US
-real-media regression rejects eight independently altered provenance fields,
+real-media regression rejects sixteen independently altered identity fields,
 keeps the delayed event pending, then confirms the restored target completes
 its existing four-tick transition. Three TRV2 loops passed with both
 authenticated regional Track 02 files supplied. This is data-integrity

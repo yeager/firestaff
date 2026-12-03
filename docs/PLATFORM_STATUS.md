@@ -2,7 +2,7 @@
 
 **Theron delayed-door target integrity (2026-12-03):** queued remote events
 now require an exact live-object match to the authenticated door source record,
-including its complete raw bytes. Eight altered provenance fields are rejected
+including its complete raw bytes. Sixteen altered identity fields are rejected
 by the authentic US regression; the restored target completes the existing
 four-tick transition. Three TRV2 real-media loops passed with both regional
 Track 02 inputs. Retail actuator semantics and full gameplay parity remain
