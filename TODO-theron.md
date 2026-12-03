@@ -2,43 +2,33 @@
 
 ## 2026-12-03 — capture the `$D334` consumer branch successor
 
-An authentic cold UP replay with the corrected D334 observer applied and read
-back all 24 scheduled inputs. It source-matched the `$D349` store, captured the
-exact `$D334` compare bytes and the immediate `$D337` BNE successor, and joined
-the `$2912` write/read sidecars by event sequence. The read was `$10`; PCE
-Fast's lazy `HuCPU.ZNFlags` was zero and the next fetch was `$D339`. The full
-wrapper still rejected the package because BIOS `$E11D`, CD IRQ, raw-sector
-spans, and the complete CD-to-game handoff were absent. This scoped result
-does not identify the loaded one of seven identical raw source copies, assign
-`$2912` gameplay semantics, prove UP causality, or establish native parity.
-The earlier status-aware capture applied and read back 24 inputs, then emitted
-8,192 instruction rows and ended `status=row_limit` at `$5145`; it did not
-include `$D334/$D337` or either branch successor. The Dec. 3 D334 capture
-retained 23,205 general main-RAM read rows and was truncated at the per-offset
-limit of 16 for offset `0241`; its separate global limit was 65,536. The
-relevant D334 row is retained. The capture continued to frame 5,435 before
-Mednafen was stopped with SIGTERM, before its configured 900-second limit. The current observer arms on a
-source-matched `$D349` fetch with A=`$10` and `STA $2912` bytes, waits for the
-exact JP `$D334` byte window `CD 12 29 D0 0D EE 20 29`, and checks the immediate
-post-BNE fetch from PCE Fast's lazy `HuCPU.ZNFlags`. The main-RAM writer trace
-and consumer sidecar join to this observation by event sequence. The seven
-identical raw source candidates remain ambiguous; bind runtime-bank code
-through write provenance before assigning source ownership. The V2 observer
-implementation now checks `$D33C`, `$D33F`, and `$D341`, then validates the
-`$D346` threshold route or follows `$D343 → $D3BC` through the `$D4EC`
-call-entry fetch. Its synthetic CPU fixture exercises both threshold outcomes
-and the call path; the focused harness passed three loops. An isolated TRV2
-rebuild is still needed, and no authentic runtime capture has verified the V2
-continuation. Next rebuild the instrumented PCE Fast module, repeat the bounded
-cold UP capture on authentic JP media, and join `$2920` reads/writes to the
-input and instruction-fetch sequence. Preserve the existing V1 run as the
-verified limit at `$D339`; do not infer `$2920` semantics or native parity.
-See the [corrected cold
-run](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
+An authentic JP cold UP run 3 now verifies the D334 V2 path from the
+source-matched `$D349` arm and same-run `$2912=$10` write/read join through the
+`$D337` BNE, `$D339` increment, and `$D341` carry branch. The carry was clear;
+execution followed `$D343 → $D3BC`, whose JSR reached `$D4EC`. The observer
+ended `status=call_entry` after 27,041 instruction fetches. Its focused
+synthetic harness passed three loops, and an independent read-only review
+found no actionable state-machine or wrapper issue.
+
+The 24-event cold plan was applied and read at following matching controller
+polls in every event (19 System Card, five non-System-Card reads). This remains
+poll-consumption evidence, not proof of input causality or a gameplay effect.
+The wrapper rejected the full package without BIOS `$E11D`, CD IRQ,
+authenticated dynamic CD-to-RAM receipts, and a complete handoff. The filtered
+physical writer sidecar covered `$1F0912-$1F0920` and retained 3,097 rows
+without truncation. The main-RAM consumer trace retained 23,120 rows and was
+truncated at the per-offset limit of 16 for offset `0241`; its separate global
+limit was 1,048,576, and the relevant `$D334` read is present.
+
+Runtime code at `$0D73xx` still matches seven byte-identical source candidates,
+so bind it to an exact Track 02 LBA-to-RAM load before assigning source
+ownership. `$2920` semantics, input causality, game state effect, native parity,
+and all gameplay features remain open. Next disassemble and source-check the
+`$D4EC` callee, trace its branch and resulting state consumer, then bind the
+runtime bank bytes to their authentic loader occurrence. Keep reference trace
+instrumentation out of the Firestaff runtime. See the [run 3 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
+[run 2 V1 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
 [D334 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-[run 4 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
-[D349 tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
-[consumer-read report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 The first 2026-12-03 cold replay for this observer ended

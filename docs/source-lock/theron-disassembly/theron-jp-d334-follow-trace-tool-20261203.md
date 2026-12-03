@@ -65,11 +65,14 @@ taken and fall-through routes, the `$D3BC` call entry, and an unexpected
 immediate successor. It also covers unique fetch/dispatch and BNE/BCS source
 anchors, idempotent installation, the D349 A=`$10`/`STA $2912` byte arm, exact
 reader-byte matching, the one-million-instruction bound, and build/wrapper
-wiring; it passed three loops. The harness is a tool-behavior fixture; authentic JP media remains required for gameplay trace
-evidence.
+wiring; it passed three loops. The harness is a tool-behavior fixture. An
+authentic JP run 3 capture verifies the V2 continuation through `$D4EC` call
+entry; it does not establish a gameplay effect or complete handoff. See the
+[run 3 report](theron-jp-d334-cold-up-run3-20261203.md) and [run 2 report](theron-jp-d334-cold-up-run2-20261203.md).
 It also rejects missing and duplicate source anchors. The wrapper test covers
 the configured limit boundary and leading-zero decimal parsing. These tests
-verify instrumentation contracts. The authentic cold observer and same-run
-`$2912` writer/read joins are recorded in the [run 2 report](theron-jp-d334-cold-up-run2-20261203.md).
+verify instrumentation contracts. The V1 authentic cold observer and same-run
+`$2912` writer/read joins are recorded in the [run 2 report](theron-jp-d334-cold-up-run2-20261203.md);
+the V2 continuation capture is in the [run 3 report](theron-jp-d334-cold-up-run3-20261203.md).
 The seven identical source candidates remain unresolved, as do gameplay
 semantics and the BIOS `$E11D` handoff.

@@ -52,12 +52,14 @@ The UP main-RAM sidecar also records a source-matched `$D334` read of
 the matched neutral sidecar has no such read. This does not establish a branch
 outcome or gameplay effect. See the [read-correlation report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md).
 
-The D334 reference instrumenter is being extended to follow the authentic
-`$D339-$D341` counter/threshold path and, when selected, the `$D3BC` call entry.
-That V2 extension passed three focused synthetic test loops; it has not yet
-been rebuilt or verified by an authentic capture. The Dec. 3 run above remains the verified
-V1 boundary at the immediate `$D339` successor. See the [updated tool
-contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)
+An authentic JP cold UP capture now verifies the D334 V2 continuation from
+`$D349` through `$D341` and the `$D343 → $D3BC → $D4EC` call-entry route. Its
+24 scheduled inputs were read at following polls, but the complete wrapper
+still rejects the capture without the BIOS `$E11D` handoff and CD IRQ. This
+reference trace does not identify a unique loaded source copy, prove input
+causality or gameplay effect, or establish native parity. See the [run 3
+report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
+[observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)
 and [current Theron TODO](TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
 
 Theron's latest JP cold-start System Card reference capture (2026-12-02) passed scoped decision, branch-successor, return-follow, bootstrap, status, callback-state, and I/O/RAM checks. The operand verifier's 74 `$E1E8` scan rows are invalid: opcode `B2 EC` is `LDA ($EC)`, without Y indexing. Only 1,237 `$E1C2` compare joins retain scoped evidence. The v2 observer and verifier now use the pointer address; CI passed for the corrected implementation at its code-tested revision; an authentic v2 capture now verifies 1,237 compare joins and 74 pointer reads in three loops. The full wrapper rejected that run after only 8 of 11 inputs, and game handoff remains open. A separate source check matched 2,081 target-follow fetch rows in `$4000-$40E3` to authentic JP Track 02. All 11 scheduled inputs ended at System Card polls; `$E209`/`$E11D` and a game-owned poll were absent, so the capture does not establish a game handoff or gameplay. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md), [operand run 2 report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md), and [readiness record](docs/theron/THERON_CAPTURE_READINESS.md). The [authentic v2 operand recapture](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md) passes its scoped verifier but is not a handoff capture.

@@ -1,14 +1,13 @@
 # Firestaff project status
 
-**Latest D334 consumer-follow result (2026-12-03):** an authentic cold JP UP
-capture joined the `$D349` write and `$D334` read of `$2912=$10`, the lazy
-`HuCPU.ZNFlags` BNE route, and the immediate `$D339` successor. The complete
-wrapper rejected the package without BIOS `$E11D`, CD IRQ, or a full CD-to-game
-handoff. The V2 observer now instruments `$D339-$D341` and the threshold or
-`$D3BC` call-entry route; its focused synthetic harness passed three loops,
-but it has not yet been rebuilt on TRV2 or checked by an authentic capture.
+**Latest D334 consumer-follow result (2026-12-03):** authentic JP cold run 3
+verified the D334 V2 path from the `$D349` `$2912=$10` store through the
+`$D334/$D337` compare, `$D339` increment, and `$D341` carry branch. The branch
+fell through `$D343` to the `$D3BC` JSR and `$D4EC` call entry. All 24 scheduled
+inputs were read at following controller polls. The full wrapper still rejects
+the package without BIOS `$E11D`, CD IRQ, and a complete CD-to-game handoff.
 Loaded source identity, `$2920` semantics, input causality, gameplay effect,
-and native parity remain unproven. See the [run 2 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
+and native parity remain unproven. See the [run 3 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
 [observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 

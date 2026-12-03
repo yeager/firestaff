@@ -24,12 +24,14 @@ instruction count. See the [run 4 report](source-lock/theron-disassembly/theron-
 [tool contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
-**D334 V2 continuation (in progress):** the instrumenter code now follows the
-`$D339` path through the `$D341` carry branch and checks either `$D346` or the
-`$D343 → $D3BC → $D4EC` call-entry sequence. Its synthetic CPU harness passed three focused loops; no rebuilt
-authentic-media capture has confirmed this continuation.
-The Dec. 3 runtime result above remains limited to the `$D339` fetch. See the
-[tool contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)
+**D334 V2 continuation (2026-12-03):** an authentic cold JP UP capture
+verified the `$D339-$D341` path, the not-taken `$D341` branch, `$D343 → $D3BC`,
+and `$D4EC` call entry. The independent input verifier accepted all 24 events.
+The full wrapper remains rejected without BIOS `$E11D`, CD IRQ, and the complete
+CD-to-game handoff. This does not establish source-copy identity, field
+semantics, input causality, gameplay effect, or native parity. See the [run 3
+report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
+[tool contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 **Latest D334 consumer-follow result (2026-12-03):** an authentic cold JP UP

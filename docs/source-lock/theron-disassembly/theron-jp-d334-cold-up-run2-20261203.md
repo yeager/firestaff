@@ -31,13 +31,13 @@ The same 0x40-byte block at each of the seven source offsets continues:
 | `$D34C` | `TII $290D,$290F,$0002` | Copies two bytes from `$290D` to `$290F` |
 | `$D353` | `LDA $28B8` | Starts a later mask/condition sequence |
 
-The runtime observer ended after the first fetch at `$D339`; it did not record
-`$D33C-$D343`, the `$D341` outcome, or the `$D3BC` call path. The static
-continuation therefore does not establish which path was taken after `$D339`
-in this run or what any of these fields mean. The next capture should continue
-through `$D341` and the selected successor, record `$2920` reads/writes and
-the call at `$D3BC`, and bind the executing `$0D73xx` page to its exact
-Track 02 LBA-to-RAM load occurrence.
+The V1 runtime observer ended after the first fetch at `$D339`; it did not
+record `$D33C-$D343`, the `$D341` outcome, or the `$D3BC` call path. Run 3
+subsequently verified the `$D341` not-taken route and `$D4EC` call entry. That
+follow-up still does not establish `$2920` semantics or identify the loaded
+Track 02 source occurrence. Next bind the executing `$0D73xx` page to an exact
+LBA-to-RAM load occurrence and follow the `$D4EC` callee to its later branch and
+state consumer.
 
 ## Authentic inputs and replay
 

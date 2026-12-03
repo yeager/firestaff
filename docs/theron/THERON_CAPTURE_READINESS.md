@@ -10,7 +10,22 @@ poll at frame 1140. This verifies observed polling only, not a complete
 handoff, input effect, movement, or gameplay. The zero-preview state remains
 rejected by default. See the [poll receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
 
-**Cold `$D334` consumer-follow result (2026-12-03):** an authentic JP cold UP
+**D334 V2 continuation result (2026-12-03):** an authentic JP cold UP replay
+verified the source-matched `$D349` arm, `$2912=$10` writer/read join, `$D337`
+lazy-ZN BNE route, `$D339` increment, and `$D33C/$D33F/$D341` sequence. `$D341`
+had carry clear; the observed path continued through `$D343 → $D3BC` and the
+`$D4EC` call-entry fetch. The input verifier accepted all 24 events (19 System
+Card and five non-System-Card poll reads). The filtered target-writer sidecar
+retained 3,097 rows without truncation. The 23,120-row main-RAM consumer trace
+was truncated at per-offset limit 16 for offset `0241`; the relevant `$D334`
+read is retained. The wrapper rejected the full package without BIOS `$E11D`,
+CD IRQ, authenticated dynamic CD-to-RAM receipts, and a complete handoff.
+Loaded source identity, `$2920` semantics, input causality, game effect, and
+native parity remain unproven. See the [run 3 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
+[observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
+and [Theron TODO](../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
+
+**Earlier D334 V1 consumer-follow result (run 2, 2026-12-03):** an authentic JP cold UP
 replay applied and read back all 24 scheduled inputs. The corrected D334
 observer armed on a source-matched `$D349` fetch with A=`$10`, matched the
 exact JP reader byte window, recorded `$D337` BNE with lazy
@@ -35,18 +50,6 @@ input causality, gameplay effect, and native parity remain unproven. See the
 [tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 [D334 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 and [Theron TODO](../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
-
-**D334 continuation status:** the V2 observer code now follows `$D339` through
-`$D33C`, `$D33F`, and `$D341`, validates the `$D346` threshold route or
-`$D343 → $D3BC → $D4EC` call-entry route, and checks source-handler anchors for
-lazy BNE and carry BCS behavior. Its focused synthetic harness passed three
-loops. This implementation has not yet been rebuilt and run against authentic media;
-the only accepted runtime observation remains the V1 immediate `$D339` fetch
-described above. Keep loaded source identity, `$2920` semantics, input
-causality, gameplay effect, and native parity open until a same-run authentic
-capture and independent sidecar joins verify the continuation. See the
-[updated contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)
-and [current task](../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
 
 **Cold JP first-person checkpoint and empty-preview diagnostic (2026-12-02):**
 a fresh PCE Fast run on authentic JP Rev. 1 media reached the first-person
@@ -219,7 +222,7 @@ still requires the `$E209`/`$E11D` handoff and a game-owned input receipt. See
 the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md)
 and [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-jp-system-card-game-handoff-after-run-7).
 
-**Current summary: 2026-12-02.** This is the maintained evidence overview for
+**Current summary: 2026-12-03.** This is the maintained evidence overview for
 Theron native runtime and reference captures. Historical source-lock reports
 retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the

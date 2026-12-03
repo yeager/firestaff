@@ -289,6 +289,10 @@
 > [D334 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 > [run 4 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
 > and [cold read-correlation report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md).
+> The later authentic run 3 follows the same branch through `$D341` with
+> carry clear, `$D343 → $D3BC`, and the `$D4EC` call entry. Its package still
+> lacks the `$E11D` BIOS handoff and CD IRQ, so this is not gameplay evidence.
+> See the [run 3 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md).
 > The V2 observer implementation extends this path through `$D341` and checks
 > the threshold or `$D3BC` call-entry route. Those continuation steps are not
 > yet supported by an authentic runtime capture; the verified trace still
