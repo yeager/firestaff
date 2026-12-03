@@ -28,6 +28,13 @@ capture still lacks the BIOS launch branch, CD IRQ, game dispatch and loader
 TII, so it does not establish handoff, gameplay, or native parity. See the
 [run 18 source report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md).
 
+Separate cold consumer traces from runs 17 and 18 also repeat the same
+candidate BaseRAM `$2040/$2041` reader contexts: 18 of 20 distinct contexts
+match recurring authentic Track 02 code windows in each capture. Neither
+trace binds the loaded source copy or establishes field semantics, and both
+have unresolved global truncation markers. See the [candidate-reader
+analysis](../source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md).
+
 The later run 25 separately joins TAI execution to 4,570 destination writes,
 but its CD-port trace did not record the LBA 3740 window, so that execution is
 not bound to run 18's copy. Run 26's attempted follow-up used LBA 3964 due to
