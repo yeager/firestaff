@@ -973,9 +973,10 @@ int dm2_v1_runtime_collect_magic_map_grid(
      * owner. Use its saved tile bytes and selector as provenance. The source
      * builds v1e03d4 from saved TextMode-0 dungeon text in
      * SKULLWIN/c_savegame.cpp::DM2_savegame_2066_2498 (lines 129-220), then
-     * DRAW_MAP_CHIP consumes it for class-1/raw-bit-0x08 cells in
-     * SKULLWIN/c_gui_draw.cpp (lines 2532-2562). Summary helpers still require
-     * the mounted DungeonData record view and remain unavailable for this route. */
+     * DRAW_MAP_CHIP consumes it for class-1/raw-bit-0x08 cells and the
+     * class-7 LOCATE_OTHER_LEVEL fallback in SKULLWIN/c_gui_draw.cpp
+     * (lines 2532-2562 and 3753-3766). Summary helpers still require the
+     * mounted DungeonData record view and remain unavailable for this route. */
     if (rt->boot->source_game_load_session_ready &&
         rt->boot->game_load_runtime_session_candidate) {
         saved_candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
@@ -1076,8 +1077,9 @@ int dm2_v1_runtime_collect_magic_map_grid(
             }
             cell->tile_value = (uint8_t)tile_value;
             cell->tile_type = (uint8_t)((tile_value >> 5) & 0x07);
-            if (cell->tile_type == 1u &&
-                (cell->tile_value & 0x08u) != 0u) {
+            if ((cell->tile_type == 1u &&
+                 (cell->tile_value & 0x08u) != 0u) ||
+                (cell->tile_type == 7u && !locate_receipt.found)) {
                 const unsigned level_number =
                     dungeon->map_level_number[selected_map];
                 if (saved_map_owner) {

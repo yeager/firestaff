@@ -201,6 +201,79 @@ static int verify_live_sksave_resume_once(
             candidate->sksave_map_owner.dungeon->map_widths[3] <= 5u ||
             candidate->sksave_map_owner.dungeon->map_heights[3] <= 3u)
             goto done;
+        /* SKProject DRAW_MAP_CHIP uses the per-level selector when
+         * LOCATE_OTHER_LEVEL misses and the source-map tile is class 7.
+         * Preserve the authentic DOS_EN class-7 tile at map 2 (5,14), and
+         * temporarily make its map-3 overlap class 7 as well so the source
+         * lookup takes that exact fallback. Restore the private save owner
+         * before checking the receipt. */
+        {
+            const int map2 = 2;
+            const int map3 = 3;
+            const int x2 = 5;
+            const int y2 = 14;
+            const int x3 = 5;
+            const int y3 = 3;
+            const int height2 =
+                candidate->sksave_map_owner.dungeon->map_heights[map2];
+            const int height3 =
+                candidate->sksave_map_owner.dungeon->map_heights[map3];
+            const unsigned level =
+                candidate->sksave_map_owner.dungeon->map_level_numbers[map2];
+            const size_t map2_offset =
+                (size_t)candidate->sksave_map_owner.map_tile_offsets[map2] +
+                (size_t)x2 * (size_t)height2 + (size_t)y2;
+            const size_t map3_offset =
+                (size_t)candidate->sksave_map_owner.map_tile_offsets[map3] +
+                (size_t)x3 * (size_t)height3 + (size_t)y3;
+            const uint8_t authentic_map2_tile =
+                candidate->sksave_map_owner.map_tiles[map2_offset];
+            const uint8_t map3_tile_before =
+                candidate->sksave_map_owner.map_tiles[map3_offset];
+            int fallback_center_checked = 0;
+
+            if (!candidate->sksave_magic_map_selectors_valid ||
+                level >= candidate->sksave_magic_map_selectors.selector_count ||
+                ((authentic_map2_tile >> 5) & 7u) != 7u)
+                goto done;
+            candidate->sksave_map_owner.map_tiles[map3_offset] = 0xe0u;
+            memset(&grid, 0, sizeof(grid));
+            grid_result = dm2_v1_runtime_collect_magic_map_grid(
+                (int16_t)x2, (int16_t)y2, (int16_t)map2,
+                (int16_t)underlay.state.party_direction, 0, 0, &grid);
+            candidate->sksave_map_owner.map_tiles[map3_offset] = map3_tile_before;
+            /* The full viewport may legitimately be partial because other
+             * cells lack source data. Keep that receipt state intact; this
+             * check only needs its source-ordered center cell. */
+            if (grid.cell_count == 0u) goto done;
+            for (unsigned cell_index = 0u; cell_index < grid.cell_count;
+                 ++cell_index) {
+                const DM2_V1_RuntimeMagicMapCell *cell =
+                    &grid.cells[cell_index];
+                if (cell->forward != 0 || cell->side != 0) continue;
+                if (cell->map != map2 || cell->x != x2 || cell->y != y2 ||
+                    cell->tile_value != authentic_map2_tile ||
+                    cell->tile_type != 7u ||
+                    !cell->map_graphic_selector_valid ||
+                    cell->map_graphic_selector !=
+                        candidate->sksave_magic_map_selectors.selectors[level]) {
+                    fprintf(stderr,
+                        "saved class-7 fallback mismatch map=%d xy=%d,%d tile=%02x selector=%u valid=%u expected=%u level=%u\n",
+                        cell->map, cell->x, cell->y, cell->tile_value,
+                        cell->map_graphic_selector,
+                        cell->map_graphic_selector_valid,
+                        candidate->sksave_magic_map_selectors.selectors[level],
+                        level);
+                    goto done;
+                }
+                fallback_center_checked = 1;
+                break;
+            }
+            if (!fallback_center_checked) goto done;
+            printf("  PASS: authentic DOS_EN map-2 (5,14) class-7 fallback uses saved selector for level %u (grid valid=%d, missing cells=%u, missing selectors=%u)\n",
+                   level, grid.valid, grid.missing_cell_count,
+                   grid.missing_selector_count);
+        }
         {
             const size_t overlap_offset =
                 (size_t)candidate->sksave_map_owner.map_tile_offsets[2] +
