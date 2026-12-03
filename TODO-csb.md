@@ -1,5 +1,12 @@
 # Firestaff TODO — CSB
 
+2026-12-03 authentic M12 pointer launch coverage: the isolated priority-game
+pointer route now also selects CSB Amiga from the platform cards and launches
+the hash-matched original A31/A33/A35 archive through the Original presentation
+card. The media source is symlinked into an isolated CSB root and its hash is
+checked before and after the menu session. This closes a pointer-input coverage
+gap only; it does not establish Amiga visual or gameplay parity.
+
 2026-12-03 Atari ST original-media campaign combat recheck:
 `csb_v1_atari_campaign_group_events_real` passed against the installed
 original Atari ST STX and campaign MINI data. Its controlled scenario uses

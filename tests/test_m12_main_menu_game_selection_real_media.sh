@@ -427,6 +427,17 @@ if [[ ${FIRESTAFF_PICKER_PRIORITY_POINTER_ONLY:-0} == 1 ]]; then
             're:amiga20-en' mouse Amiga "$dm1_amiga_pointer_root" \
             dm1-amiga-pointer resolved
     fi
+    csb_amiga_archive="$data_root/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip"
+    if [[ -f "$csb_amiga_archive" ]]; then
+        csb_amiga_pointer_root="$scratch/csb-amiga-pointer-data"
+        mkdir -p "$csb_amiga_pointer_root/csb"
+        ln -s "$csb_amiga_archive" \
+            "$csb_amiga_pointer_root/csb/$(basename "$csb_amiga_archive")"
+        run_game_picker_case csb "$csb_amiga_archive" \
+            'wait-scan-complete,wait20,click:1190:262,wait20,click:934:405,wait20,click:450:405' \
+            're:amiga(31-en|31-multi|35-en|35-multi)' mouse Amiga \
+            "$csb_amiga_pointer_root" csb-amiga-pointer resolved
+    fi
     run_game_picker_case csb "$csb_atari_archive" \
         'wait-scan-complete,wait20,click:1190:262,wait20,click:1458:405,wait20,click:450:405' \
         st20-21-en mouse 'Atari ST' "$archive_data_root" \
