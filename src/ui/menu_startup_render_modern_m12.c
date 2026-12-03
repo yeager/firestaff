@@ -224,6 +224,25 @@ static void stroke_rounded_rect(M12_ModernCanvas* c, int x, int y, int w, int h,
 
 /* Vertical gradient fill (rect spans y0..y1). */
 static void fill_vgradient(M12_ModernCanvas* c, int x, int y, int w, int h, M12_RGB top, M12_RGB bot) {
+    /* Most modern-menu gradients are wholly inside the canvas. Write those
+     * rows directly instead of paying put_pixel's clipping checks for every
+     * pixel; retain the clipped path for off-canvas layout edges. */
+    if (w > 0 && h > 0 && x >= 0 && y >= 0 &&
+        w <= c->w && h <= c->h && x <= c->w - w && y <= c->h - h) {
+        for (int yy = 0; yy < h; ++yy) {
+            M12_RGB row = mix_rgb(top, bot, yy, h - 1);
+            unsigned char* pixel = c->rgba +
+                (((size_t)(y + yy) * (size_t)c->w + (size_t)x) * 4U);
+            for (int xx = 0; xx < w; ++xx) {
+                pixel[0] = row.r;
+                pixel[1] = row.g;
+                pixel[2] = row.b;
+                pixel[3] = 0xFF;
+                pixel += 4;
+            }
+        }
+        return;
+    }
     for (int yy = 0; yy < h; ++yy) {
         M12_RGB row = mix_rgb(top, bot, yy, h - 1);
         for (int xx = 0; xx < w; ++xx) {
@@ -242,6 +261,8 @@ static void draw_background(M12_ModernCanvas* c, const M12_StartupMenuState* sta
     unsigned int tick = state ? state->frameTick : 0U;
     for (int y = 0; y < c->h; ++y) {
         M12_RGB row = mix_rgb(top, bot, y, c->h - 1);
+        unsigned char* pixel = c->rgba +
+            ((size_t)y * (size_t)c->w * 4U);
         for (int x = 0; x < c->w; ++x) {
             /* Diagonal highlight: soft brighten along the
              * top-left to bottom-right axis. */
@@ -262,7 +283,11 @@ static void draw_background(M12_ModernCanvas* c, const M12_StartupMenuState* sta
             r += n / 8;
             g += n / 10;
             b += n / 6;
-            put_pixel(c, x, y, rgb(clamp_u8(r), clamp_u8(g), clamp_u8(b)));
+            pixel[0] = clamp_u8(r);
+            pixel[1] = clamp_u8(g);
+            pixel[2] = clamp_u8(b);
+            pixel[3] = 0xFF;
+            pixel += 4;
         }
     }
 
@@ -317,9 +342,16 @@ static void draw_background(M12_ModernCanvas* c, const M12_StartupMenuState* sta
     }
 
     /* Dark veil keeps the living image behind the UI. */
+    const int veilInverseAlpha = 255 - 118;
     for (int y = 0; y < c->h; ++y) {
+        unsigned char* pixel = c->rgba +
+            ((size_t)y * (size_t)c->w * 4U);
         for (int x = 0; x < c->w; ++x) {
-            blend_pixel(c, x, y, rgb(0, 0, 0), 118);
+            pixel[0] = clamp_u8((pixel[0] * veilInverseAlpha) / 255);
+            pixel[1] = clamp_u8((pixel[1] * veilInverseAlpha) / 255);
+            pixel[2] = clamp_u8((pixel[2] * veilInverseAlpha) / 255);
+            pixel[3] = 0xFF;
+            pixel += 4;
         }
     }
 }

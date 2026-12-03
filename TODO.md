@@ -1,5 +1,22 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-03 M12 native-menu follow-up on Apple M4: rebuilt the launcher with
+direct writes for fully in-bounds gradient rectangles, the full-canvas
+background, and its black veil. The writes preserve `put_pixel` and
+`blend_pixel` RGBA results by construction. The native Metal process was
+sampled twice after launch: at 12 seconds it used 135.8% CPU and 571 MB RSS;
+at 56 seconds it used 49.8% CPU and 174 MB RSS (252 MB physical footprint,
+848 MB peak). In the latter three-second sample, 451 of 1,891 main-thread
+samples were in `M12_ModernMenu_Render` and 450 were in `draw_background`.
+The earlier sample from the unmodified renderer had 391 of 1,773 samples in
+`draw_background`, so these short samples do not demonstrate a measurable
+speedup. Continue profiling with repeated controlled runs before claiming or
+expanding this optimization. The scan also reported original `.7z`, `.rar`,
+and `.sit` files as skipped unless external archive tools are enabled; this
+run therefore does not prove edition discovery for those formats. The native
+application build and `m12_data_dir_cancel` test passed; this is one M4/display
+profile, not cross-hardware performance evidence.
+
 2026-12-03 authenticated M12 mouse-selection coverage expansion: the
 `m12_main_menu_priority_pointer_selection_real_media` script now exercises
 DM1 PC 3.4 and Amiga 2.0, CSB Atari ST 2.1, and DM2 Amiga and retail Macintosh
