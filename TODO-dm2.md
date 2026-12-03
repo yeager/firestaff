@@ -1,3 +1,14 @@
+2026-12-03 authentic missing-dungeon launch gate: added the
+`dm2_v1_missing_dungeon_real_media` CTest using the installed DOS English and
+Macintosh English originals. It stages the byte-identical PC `GRAPHICS.DAT`
+alone, then with the authentic Macintosh `DUNGEON.DAT` as an incompatible
+edition. In both cases the no-game menu marks DM2 unavailable, the inventory
+reports graphics matched and dungeon missing, and direct `--game dm2
+--platform pc` startup rejects before runtime. Both source archive hashes are
+checked after the run. This confirms the PC missing-companion gate and rejection
+of Macintosh byte order; it does not establish other DM2 edition launch or
+gameplay parity.
+
 2026-12-02 authentic missing-graphics launch gate: added the
 `dm2_v1_missing_graphics_real_media` CTest using the installed DOS English
 original. It extracts only the archive's byte-identical `DUNGEON.DAT` into an
