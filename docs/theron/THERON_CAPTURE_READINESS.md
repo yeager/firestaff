@@ -44,12 +44,14 @@ remain unproven.
 **D4EC callee disassembly (2026-12-03):** the authentic JP raw BIN contains
 the same `$D4EC-$D615` span at all seven known Track 02 candidates. Static
 decode shows `$290D` and `$DB` selecting `$D4FE` or `$D515`; a later helper
-reaches `$D60F`, clears `$2912`, and calls `$D2F9`. Run 4 observed the
-nonzero `$290D` route with A=`$02`, carry clear, and BCC to `$D515`. It did not
-take `$D4F5 LDX $DB`; the `$D4FE` route and the `$DB`-dependent BNE route remain
-open. Runtime source-copy identity still needs an exact LBA-to-RAM join. See
-the [disassembly report](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md)
-and [run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md).
+reaches `$D60F`, clears `$2912`, and calls `$D2F9`. Run 5 observed the
+nonzero `$290D` route with A=`$02`, carry clear, and BCC to `$D515`, then the
+direct `$D534` join. It did not take `$D4F5 LDX $DB` or enter the classifier
+helper; the `$D4FE` and classifier-return routes remain open. Runtime
+source-copy identity still needs an exact LBA-to-RAM join. See the
+[disassembly report](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md),
+[run 5 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
+and [historical run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md).
 
 **Earlier D334 V1 consumer-follow result (run 2, 2026-12-03):** an authentic JP cold UP
 replay applied and read back all 24 scheduled inputs. The corrected D334
