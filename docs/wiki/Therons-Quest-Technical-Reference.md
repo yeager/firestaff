@@ -1,5 +1,17 @@
 # Theron's Quest Technical Reference
 
+## Native delayed-door target integrity (2026-12-03)
+
+Queued remote door events now require the live door's complete provenance and
+raw bytes to match an authenticated category-door source-ledger record. The
+authentic US real-media regression rejects eight altered target fields and
+then confirms the restored four-tick transition; it passed three TRV2 loops
+with both US and JP Track 02 supplied. This is a data-integrity guard, not
+evidence that the retail actuator semantics or all door behavior are
+reproduced. See the [source-lock note](../source-lock/theron-delayed-door-target-provenance-20261203.md),
+[real-data inventory](../theron/THERON_REALDATA_INVENTORY.md), and
+[remaining Theron work](../../TODO-theron.md).
+
 ## Current evidence boundary (2026-12-03)
 
 Cold JP PCE Fast run 6 records a frame-5400 dungeon-like display and 15/15

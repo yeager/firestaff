@@ -1,5 +1,13 @@
 # Firestaff project status
 
+**Theron delayed-door target provenance guard (2026-12-03):** native queued
+door events now mutate a target only when its live source identity and full raw
+record match an authenticated category-door ledger record. The focused real-
+media regression rejects eight altered target provenance fields, then
+completes the restored four-tick transition; it passed three TRV2 loops with
+authentic US and JP Track 02 data. This verifies integrity gating, not retail
+actuator semantics or full gameplay parity. See the [source-lock note](source-lock/theron-delayed-door-target-provenance-20261203.md).
+
 **Theron JP candidate `$2040/$2041` reader windows (runs 17 and 18, 2026-12-03):**
 three analyzer loops over authentic JP Rev. 1 Track 02 and each of two distinct
 cold consumer traces found 32 reads in 20 distinct contexts; 18 reader code

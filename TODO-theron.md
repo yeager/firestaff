@@ -1,5 +1,17 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — keep delayed-door dispatch bound to its source record
+
+The native delayed-door dispatcher now requires an exact match between the
+live target and its authenticated category-door source record, including the
+origin fields, record identity and complete raw bytes. The authentic US
+real-media regression rejects eight independently altered provenance fields,
+keeps the delayed event pending, then confirms the restored target completes
+its existing four-tick transition. Three TRV2 loops passed with both
+authenticated regional Track 02 files supplied. This is data-integrity
+hardening; retail actuator semantics, full door parity and gameplay parity
+remain open. See the [source-lock note](docs/source-lock/theron-delayed-door-target-provenance-20261203.md).
+
 ## 2026-12-03 — source-match candidate BaseRAM `$2040/$2041` reader windows
 
 Runs 17 and 18 have distinct main-RAM consumer sidecars (different SHA-256 and

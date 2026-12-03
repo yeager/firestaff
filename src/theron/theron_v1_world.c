@@ -3626,6 +3626,31 @@ static int theron_v1_world_set_track02_runtime_object_word(
     return 1;
 }
 
+static int theron_v1_world_live_object_matches_source_record(
+    const Theron_V1_Object *object,
+    const Theron_V1_SourceObjectRecord *source)
+{
+    if (!object || !source || source->raw_size == 0u ||
+        source->raw_size > sizeof(source->raw) ||
+        source->raw_size > sizeof(object->source_raw))
+        return 0;
+    return object->source_origin_valid == 1u &&
+        object->dungeon_id == source->dungeon_id &&
+        object->level == source->level && object->x == source->x &&
+        object->y == source->y &&
+        object->source_dungeon == (uint8_t)source->dungeon_id &&
+        object->source_level == (uint8_t)source->level &&
+        object->source_x == (uint8_t)source->x &&
+        object->source_y == (uint8_t)source->y &&
+        object->source_ref == source->source_ref &&
+        object->source_next_ref == source->next_ref &&
+        object->source_index == source->source_index &&
+        object->source_category == source->category &&
+        object->source_position == source->position &&
+        object->source_raw_size == source->raw_size &&
+        memcmp(object->source_raw, source->raw, source->raw_size) == 0;
+}
+
 /* Consume only remote square events whose complete original state owner is
  * represented in the Theron runtime.  The Track 02 map byte remains immutable
  * provenance; a category-1 live object owns a teleporter's mutable OPEN bit.
@@ -3744,8 +3769,22 @@ static void theron_v1_world_dispatch_source_actuator_events(
                         candidate->y == event.target_y &&
                         candidate->type == THERON_OBJTYPE_DOOR &&
                         candidate->source_category == THERON_CAT_DOOR) {
-                        target = candidate;
-                        break;
+                        for (unsigned int k = 0;
+                             k < world->source_object_count; ++k) {
+                            const Theron_V1_SourceObjectRecord *source =
+                                &world->source_objects[k];
+                            if (source->category == THERON_CAT_DOOR &&
+                                source->dungeon_id == event.dungeon_id &&
+                                source->level == event.level &&
+                                source->x == event.target_x &&
+                                source->y == event.target_y &&
+                                theron_v1_world_live_object_matches_source_record(
+                                    candidate, source)) {
+                                target = candidate;
+                                break;
+                            }
+                        }
+                        if (target) break;
                     }
                 }
                 if (target && target->state <= 5u) {

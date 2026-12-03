@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — bind delayed-door mutation to the authenticated target record
+
+- Delayed source-actuator door events now require the live target's complete
+  source identity and raw record bytes to match an authenticated category-door
+  ledger record at the target coordinates.
+- The authentic US delayed-door regression altered eight provenance fields
+  individually. Each altered target stayed closed and the event remained
+  pending; after restoring the record, the existing four-tick transition
+  completed. The focused real-media test passed three loops on TRV2 with
+  authenticated US and JP Track 02 inputs.
+- This verifies source-integrity gating and the scoped regression only. It does
+  not prove retail door semantics or full gameplay parity. See the
+  [source-lock note](docs/source-lock/theron-delayed-door-target-provenance-20261203.md).
+
 ## 2026-12-03 — document the JP cold story-card frame boundary (run 9)
 
 - Recorded the exact frame-2880 observation from authentic JP Rev. 1 media and

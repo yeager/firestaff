@@ -1,5 +1,16 @@
 # Theron's Quest Track 02 Internals
 
+## Native delayed-door target provenance guard (2026-12-03)
+
+Queued remote door events now require the live target's source identity and
+entire raw record to match an authenticated category-door ledger record before
+the native runtime changes its state. The authentic US regression rejects
+eight independently altered target fields, retains each delayed event, then
+confirms the original four-tick transition after the authentic provenance is
+restored. Three TRV2 loops passed with both regional Track 02 inputs. This
+guards object identity; it does not establish retail actuator timing or
+complete door/gameplay parity. See the [source-lock note](../source-lock/theron-delayed-door-target-provenance-20261203.md).
+
 ## Exact-frame cold display boundary (2026-12-03)
 
 Authentic JP PCE Fast run 6 displays a dungeon-like scene at frame 5400 and

@@ -200,6 +200,7 @@ remain at the top of `docs/`.
 - [DMWeb and Greatstone references](DMWEB_REFERENCE.md) — external provenance index
 - [Theron input controls](theron/theron_input.md) — native keyboard mappings, visible in-dungeon mouse movement panel, and Button I/II behavior
 - [Theron real-data inventory](theron/THERON_REALDATA_INVENTORY.md) — Track 02/19 media identities, admitted source bindings, capture-provenance contract and placeholder boundaries
+- [Theron delayed-door target provenance guard (2026-12-03)](source-lock/theron-delayed-door-target-provenance-20261203.md) — authenticated target-ledger matching and repeated real-media regression evidence; retail actuator semantics remain open
 - [Theron JP skill-display memory trace, probe 18 (2026-12-03)](source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md) — joins selected `$D588/$D59F` fetches to a complete targeted BaseRAM read range; rank meaning and cold handoff remain open
 - [Theron native start-pose source audit (2026-12-03)](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md) — documents why the first-floor parser candidate is not an authenticated retail spawn
 - [Theron JP title/story exact-frame follow-up (2026-12-03)](source-lock/theron-disassembly/theron-jp-title-frame-followup-20261203.md) — authentic-media cold replay shows the file-selection screen at frame 600 and a story screen at frame 2500; input verification and game handoff remain incomplete

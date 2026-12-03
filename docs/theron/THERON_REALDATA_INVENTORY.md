@@ -43,6 +43,14 @@ the same component and complete-image hash checks used for the US split pair.
 
 ## Real bindings currently admitted
 
+The native delayed-door dispatcher now verifies that its live door target
+matches the complete authenticated category-door source record before applying
+a queued remote event. A real-media regression rejects eight independently
+altered provenance fields and passed three loops on TRV2 with both US and JP
+Track 02 inputs. This protects the runtime-to-ledger identity boundary; it does
+not verify retail actuator semantics or full gameplay parity. See the
+[delayed-door provenance note](../source-lock/theron-delayed-door-target-provenance-20261203.md).
+
 Recent reference traces do not add new production data bindings. JP cold run
 25 joins both `$3809/$3810` TAI instructions to 4,570 independent destination
 writes, but the same-run raw BIN/LBA source and transfer-buffer meaning remain
