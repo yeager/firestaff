@@ -7,6 +7,7 @@
  */
 
 #include "dm2_v1_cdda_cd_dat.h"
+#include "dm2_v1_megacd_media_test_utils.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -34,15 +35,12 @@ static uint8_t *read_file(const char *path, size_t *out_size) {
     return data;
 }
 
-static void test_cdda_file(const char *label, const char *path,
+static void test_cdda_data(const char *label, uint8_t *data, size_t data_size,
                            const uint8_t *reference, size_t ref_size) {
-    uint8_t *data;
-    size_t data_size;
     DM2_V1_CddaCdDat cd;
 
-    data = read_file(path, &data_size);
     if (!data) {
-        printf("  SKIP: %s — cannot read %s\n", label, path);
+        printf("  SKIP: %s — cannot read CD.DAT\n", label);
         return;
     }
 
@@ -66,6 +64,17 @@ static void test_cdda_file(const char *label, const char *path,
 
     free(data);
     printf("  PASS: %s\n\n", label);
+}
+
+static void test_cdda_file(const char *label, const char *path,
+                           const uint8_t *reference, size_t ref_size) {
+    size_t data_size;
+    uint8_t *data = read_file(path, &data_size);
+    if (!data) {
+        printf("  SKIP: %s — cannot read %s\n", label, path);
+        return;
+    }
+    test_cdda_data(label, data, data_size, reference, ref_size);
 }
 
 static void test_lookup(void) {
@@ -97,9 +106,11 @@ static void test_lookup(void) {
 
 int main(void) {
     const char *home;
-    char path_fmtowns[512], path_megacd[512];
+    char path_fmtowns[512];
     uint8_t *ref_data = NULL;
     size_t ref_size = 0;
+    uint8_t *megacd_data;
+    size_t megacd_size = 0;
 
     printf("DM2 CDDA CD.DAT music trigger tests:\n\n");
 
@@ -108,12 +119,11 @@ int main(void) {
 
     snprintf(path_fmtowns, sizeof(path_fmtowns),
              "%s/.firestaff/data/dm2-extras/fm-towns-ja/extracted/CD.DAT", home);
-    snprintf(path_megacd, sizeof(path_megacd),
-             "%s/.firestaff/data/dm2-extras/mega-cd-jp-extracted/CD.DAT", home);
-
     ref_data = read_file(path_fmtowns, &ref_size);
     test_cdda_file("FM Towns CD.DAT", path_fmtowns, NULL, 0);
-    test_cdda_file("Mega CD CD.DAT", path_megacd, ref_data, ref_size);
+    megacd_data = dm2_test_megacd_read_file(home, "CD.DAT", &megacd_size);
+    test_cdda_data("Mega CD CD.DAT", megacd_data, megacd_size,
+                   ref_data, ref_size);
 
     printf("Coordinate lookup tests:\n");
     test_lookup();

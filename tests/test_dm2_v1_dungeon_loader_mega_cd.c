@@ -4,45 +4,21 @@
  * Validates DM2 dungeon loader against Mega CD (Sega CD) DUNGEON.DAT.
  * Mega CD uses 68k big-endian format with magic 0x3093.
  *
- * Mega CD JP: ~/.firestaff/data/dm2-extras/mega-cd-jp-extracted/DUNGEON.DAT (37,957 bytes)
+ * Mega CD JP: extracted directly from ~/.firestaff/data/dm2/megacd/disc/Track 1
  */
 
 #include "dm2_v1_dungeon_loader.h"
-#include "firestaff_fmtowns_disc.h"
+#include "dm2_v1_megacd_media_test_utils.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t *read_file(const char *path, size_t *out_size) {
-    FILE *f = fopen(path, "rb");
-    uint8_t *data;
-    long sz;
-    if (!f) return NULL;
-    fseek(f, 0, SEEK_END);
-    sz = ftell(f);
-    if (sz <= 0) { fclose(f); return NULL; }
-    fseek(f, 0, SEEK_SET);
-    data = malloc((size_t)sz);
-    if (!data) { fclose(f); return NULL; }
-    if (fread(data, 1, (size_t)sz, f) != (size_t)sz) {
-        free(data);
-        fclose(f);
-        return NULL;
-    }
-    fclose(f);
-    *out_size = (size_t)sz;
-    return data;
-}
-
 int main(void) {
     const char *home;
-    char path[512];
-    uint8_t *data = NULL;
+    uint8_t *data;
     size_t data_size;
-    uint8_t *track_image = NULL;
-    size_t track_image_size = 0;
     DM2_V1_DungeonData dungeon;
     int result;
 
@@ -54,34 +30,7 @@ int main(void) {
         return 77;
     }
 
-    /* Prefer the user's original mixed-mode disc layout. This keeps the
-     * real-media test aligned with Firestaff's documented .firestaff/data
-     * tree and verifies extraction from the retail data track itself. */
-    snprintf(path, sizeof(path),
-             "%s/.firestaff/data/dm2/megacd/disc/"
-             "Dungeon Master II - Skullkeep (Japan) (Track 1).bin", home);
-    track_image = read_file(path, &track_image_size);
-    if (track_image) {
-        FmtownsDiscProbeResult disc;
-        const FmtownsIsoEntry *entry;
-        if (fmtowns_disc_probe(track_image, track_image_size,
-                               FMTOWNS_SECTOR_2352, &disc) == 0 &&
-            (entry = fmtowns_disc_find(&disc, "DUNGEON.DAT")) != NULL) {
-            (void)fmtowns_disc_extract_alloc(track_image, track_image_size,
-                                             FMTOWNS_SECTOR_2352, entry,
-                                             &data, &data_size);
-        }
-        free(track_image);
-        track_image = NULL;
-    }
-
-    /* Older manual test setups may already contain the extracted ISO files. */
-    if (!data) {
-        snprintf(path, sizeof(path),
-                 "%s/.firestaff/data/dm2-extras/mega-cd-jp-extracted/"
-                 "DUNGEON.DAT", home);
-        data = read_file(path, &data_size);
-    }
+    data = dm2_test_megacd_read_file(home, "DUNGEON.DAT", &data_size);
     if (!data) {
         printf("  SKIP: cannot read Mega CD DUNGEON.DAT from the original "
                "disc or extracted-media fallback\n");

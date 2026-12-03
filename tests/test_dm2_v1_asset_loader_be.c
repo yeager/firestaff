@@ -9,6 +9,7 @@
  */
 
 #include "dm2_v1_asset_loader.h"
+#include "dm2_v1_megacd_media_test_utils.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -36,15 +37,13 @@ static uint8_t *read_file(const char *path, size_t *out_size) {
     return data;
 }
 
-static int test_be_gdat(const char *path, const char *platform) {
-    uint8_t *data;
-    size_t data_size;
+static int test_be_gdat_data(uint8_t *data, size_t data_size,
+                             const char *platform) {
     DM2_V1_AssetLoader loader;
     int result;
 
-    data = read_file(path, &data_size);
     if (!data) {
-        printf("  SKIP: cannot read %s GRAPHICS.DAT at %s\n", platform, path);
+        printf("  SKIP: cannot read %s GRAPHICS.DAT\n", platform);
         return -1;
     }
 
@@ -92,16 +91,29 @@ static int test_be_gdat(const char *path, const char *platform) {
     }
 
     /* Verify */
-    if (dm2_v1_asset_loader_verify(&loader)) {
-        printf("  PASS: loader verify\n");
-    } else {
-        printf("  INFO: loader verify failed\n");
+    if (!dm2_v1_asset_loader_verify(&loader)) {
+        printf("  FAIL: %s GDAT loader verification rejected the file\n",
+               platform);
+        dm2_v1_asset_loader_free(&loader);
+        free(data);
+        return 0;
     }
+    printf("  PASS: loader verify\n");
 
     dm2_v1_asset_loader_free(&loader);
     free(data);
     printf("  PASS: %s BE GDAT loader complete\n", platform);
     return 1;
+}
+
+static int test_be_gdat(const char *path, const char *platform) {
+    size_t data_size;
+    uint8_t *data = read_file(path, &data_size);
+    if (!data) {
+        printf("  SKIP: cannot read %s GRAPHICS.DAT at %s\n", platform, path);
+        return -1;
+    }
+    return test_be_gdat_data(data, data_size, platform);
 }
 
 static int test_pc_still_works(const char *path) {
@@ -158,10 +170,10 @@ int main(void) {
     }
 
     {
-        char megacd_path[512];
-        snprintf(megacd_path, sizeof(megacd_path),
-                 "%s/.firestaff/data/dm2-extras/mega-cd-jp-extracted/GRAPHICS.DAT", home);
-        int result = test_be_gdat(megacd_path, "Mega CD");
+        size_t megacd_size = 0;
+        uint8_t *megacd_data = dm2_test_megacd_read_file(
+            home, "GRAPHICS.DAT", &megacd_size);
+        int result = test_be_gdat_data(megacd_data, megacd_size, "Mega CD");
         if (result > 0) available_data++;
         else if (result == 0) failed = 1;
     }

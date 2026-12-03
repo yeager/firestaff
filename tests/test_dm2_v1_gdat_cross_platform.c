@@ -9,6 +9,7 @@
  */
 
 #include "dm2_v1_asset_loader.h"
+#include "dm2_v1_megacd_media_test_utils.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -28,7 +29,7 @@ static const PlatformDef g_platforms[] = {
     {"Mac EN",     "dm2/mac-en/Dungeon Master II/DMFiles/Graphics.dat", 1},
     {"FM Towns",   "dm2/fmtowns_iso/DATA/GRAPHICS.DAT",             0},
     {"Amiga EN",   "dm2-extras/amiga-en-extracted/GRAPHICS.DAT",   1},
-    {"Mega CD",    "dm2-extras/mega-cd-jp-extracted/GRAPHICS.DAT", 1},
+    {"Mega CD",    "",                                              1},
 };
 #define PLATFORM_COUNT (sizeof(g_platforms) / sizeof(g_platforms[0]))
 
@@ -111,9 +112,14 @@ int main(void) {
         size_t data_size;
         DM2_V1_AssetLoader state;
 
-        snprintf(path, sizeof(path), "%s/.firestaff/data/%s",
-                 home, g_platforms[p].subpath);
-        data = read_file(path, &data_size);
+        if (strcmp(g_platforms[p].label, "Mega CD") == 0) {
+            data = dm2_test_megacd_read_file(home, "GRAPHICS.DAT",
+                                             &data_size);
+        } else {
+            snprintf(path, sizeof(path), "%s/.firestaff/data/%s",
+                     home, g_platforms[p].subpath);
+            data = read_file(path, &data_size);
+        }
         if (!data) {
             printf("  SKIP: %-10s — cannot read\n", g_platforms[p].label);
             continue;

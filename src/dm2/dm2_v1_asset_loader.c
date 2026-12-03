@@ -71,6 +71,7 @@ static const uint8_t DM2_PC_EN_GRAPHICS_MD5[16] DM2_MAYBE_UNUSED = {
 #define DM2_PC_GRAPHICS_MIN_SIZE (8U * 1024U * 1024U)
 #define DM2_PC_GRAPHICS_MAX_SIZE (10U * 1024U * 1024U)
 #define DM2_PC_GDAT_CONTAINER_WORD 0x8005u
+#define DM2_BE_GDAT_MIN_SIZE (1U * 1024U * 1024U)
 #define DM2_FMTOWNS_GRAPHICS_MIN_SIZE (2U * 1024U * 1024U)
 #define DM2_FMTOWNS_GRAPHICS_MAX_SIZE (4U * 1024U * 1024U)
 
@@ -1158,7 +1159,7 @@ int dm2_v1_asset_loader_init(DM2_V1_AssetLoader *loader,
                       size >= DM2_FMTOWNS_GRAPHICS_MIN_SIZE &&
                       size <= DM2_FMTOWNS_GRAPHICS_MAX_SIZE);
     int is_be = (be && (first_word == DM2_PC_GDAT_CONTAINER_WORD) &&
-                 size >= (1U * 1024U * 1024U));
+                 size >= DM2_BE_GDAT_MIN_SIZE);
     if (!is_pc && !is_fmtowns && !is_be) return -1;
 
     loader->data = data;
@@ -5123,7 +5124,7 @@ int dm2_v1_asset_loader_verify(const DM2_V1_AssetLoader *loader) {
         return 1;
     }
     if (loader->big_endian && w0 == DM2_PC_GDAT_CONTAINER_WORD &&
-        loader->data_size >= DM2_FMTOWNS_GRAPHICS_MIN_SIZE) {
+        loader->data_size >= DM2_BE_GDAT_MIN_SIZE) {
         return 1;
     }
     return 0;

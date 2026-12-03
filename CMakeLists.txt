@@ -19521,6 +19521,7 @@ endif()
     add_executable(test_dm2_v1_asset_loader_be
         tests/test_dm2_v1_asset_loader_be.c
         src/dm2/dm2_v1_asset_loader.c
+        src/shared/firestaff_fmtowns_disc.c
     )
     target_include_directories(test_dm2_v1_asset_loader_be PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -21484,6 +21485,7 @@ endif()
     add_executable(test_dm2_v1_cdda_cd_dat
         tests/test_dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_cdda_cd_dat.c
+        src/shared/firestaff_fmtowns_disc.c
     )
     target_include_directories(test_dm2_v1_cdda_cd_dat PRIVATE
         ${CMAKE_SOURCE_DIR}/include
@@ -21499,7 +21501,8 @@ endif()
     add_executable(test_dm2_v1_gdat_cross_platform
         tests/test_dm2_v1_gdat_cross_platform.c
     )
-    target_link_libraries(test_dm2_v1_gdat_cross_platform PRIVATE firestaff_dm2 firestaff_m10 m)
+    target_link_libraries(test_dm2_v1_gdat_cross_platform PRIVATE
+        firestaff_dm2 firestaff_m10 firestaff_fmtowns_disc m)
     target_include_directories(test_dm2_v1_gdat_cross_platform PRIVATE
         ${CMAKE_SOURCE_DIR}/include
     )
