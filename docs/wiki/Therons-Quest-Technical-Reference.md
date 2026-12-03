@@ -28,6 +28,15 @@ capture still lacks the BIOS launch branch, CD IRQ, game dispatch and loader
 TII, so it does not establish handoff, gameplay, or native parity. See the
 [run 18 source report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md).
 
+The later run 25 separately joins TAI execution to 4,570 destination writes,
+but its CD-port trace did not record the LBA 3740 window, so that execution is
+not bound to run 18's copy. Run 26's attempted follow-up used LBA 3964 due to
+a raw/ISO offset mistake; it retained no matching CD reads and is rejected as
+a source capture. The unique window maps to raw user-data offset `0x71009`,
+ISO projection offset `0x1009`, raw BIN offset `0x81C79`, and LBA 3740 user
+offset 9. See the [run 25 report](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md)
+and [run 26 rejection](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md).
+
 Authentic JP PCE Fast run 11 repeats the frame-3800 surface and device-state
 hashes and extends the main-RAM consumer window. Cold run 14 joins
 `$20C9=$02` to the `$D365` comparison and not-taken `$D36B` successor; the

@@ -31,6 +31,14 @@ transfer execution, buffer semantics, or a full game handoff. See the
 [run 18 report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)
 and [verifier](../../scripts/verify_theron_jp_cold_ram_source_window.py).
 
+The unique window's projections are raw user-data offset `0x71009`, ISO
+projection offset `0x1009`, and raw BIN byte offset `0x81C79`. Run 25's
+separate TAI execution trace does not include those CD reads. Run 26 targeted
+LBA 3964 due to an offset-conversion error and recorded no matching CD reads;
+it is rejected and adds no source-to-RAM evidence. See the [run 26
+rejection report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md)
+and [run 25 report](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md).
+
 ## Latest authentic capture boundary (2026-12-03)
 
 The JP frame-3800 run 11 repeats the prior display and device-state payloads

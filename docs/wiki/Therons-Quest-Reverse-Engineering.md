@@ -39,6 +39,17 @@ See the [run 25 report](../source-lock/theron-disassembly/theron-jp-ram-code-tai
 [observer](../../scripts/instrument_mednafen_theron_pce_fast_tai_source_window.py),
 and [verifier](../../scripts/verify_theron_pce_fast_tai_source_window.py).
 
+Run 26's follow-up source-capture attempt was rejected: it filtered LBA 3964
+after confusing raw-payload and ISO-projection offsets. The unique TAI window
+is at raw user-data offset `0x71009`, ISO projection offset `0x1009`, raw BIN
+offset `0x81C79`, or LBA 3740 user offset 9. Run 26 observed the BaseRAM
+destination writes without matching CD reads and adds no source join. Run 18
+already proves the LBA 3740 source-to-BaseRAM copy in its own event sequence;
+this still does not bind run 25's TAI execution to that source copy. See the
+[run 26 rejection](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md),
+[run 18](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md),
+and [run 25](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md).
+
 **Latest source-to-RAM join (2026-12-03):** cold JP run 18 joins eight bytes
 read from authentic Track 02 LBA 3740 to sequential BaseRAM writes at
 `$1F1809–$1F1810`. The unique raw-source window disassembles as two `TAI`
