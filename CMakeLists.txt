@@ -16586,6 +16586,19 @@ if(BUILD_TESTING)
         TIMEOUT 30
     )
 
+    add_test(
+        NAME dm2_v1_missing_dungeon_real_media
+        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_missing_dungeon_real_media.sh"
+            "$<TARGET_FILE:firestaff>"
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}"
+    )
+    set_tests_properties(dm2_v1_missing_dungeon_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch"
+        LABELS "dm2;main-menu;cli;real-media;missing-dungeon;edition-ownership;skip-safe"
+        TIMEOUT 90
+    )
+
     # M12 launch-res floor contract for CSB: V2.0/V2.1/V2.2 with
     # stored 320x200 must promote to 640x400 at launch time
     # (firestaff_m12_startup_menu_probe INV_M12_18 keeps the full
