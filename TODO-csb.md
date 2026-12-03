@@ -1,5 +1,20 @@
 # Firestaff TODO — CSB
 
+2026-12-04 Atari F0108 floor-ornament evidence review: ReDMCSB compiles
+`DUNVIEW.C:F0108` for MEDIA009 and contains ordinary D3-to-D1 floor dispatches.
+However, the hash-verified Atari retail `HardDisk/2009-02-22 PP/DUNGEON.DAT`
+(MD5 `6695d2acebce49f95db1d8f3a5c733de`) has two maps, both with zero
+`FloorOrnamentCount` and zero `RandomFloorOrnamentCount`. A scan of all map
+thing chains found every nonzero `SENSOR.Remote.OrnamentOrdinal` on a type-0
+wall square; no walkable floor, corridor, pit, or teleporter has a valid
+floor-ornament ordinal. Do not treat ordinary F0108 floor pixels as a current
+retail-campaign regression or add a renderer without a valid source record.
+The separate D3L2/D3R2 door-front calls that pass a front-wall ordinal to
+F0108 remain unresolved and need an exact source-data case before being
+classified as floor-ornament coverage. The authentic Atari ST startup, HUD,
+campaign input, menu, and combat CLI regression passed on the current M11
+build; this does not establish physical display parity.
+
 2026-12-03 CSB Atari F0115 party-only floor chain: `F0161` can return the
 `THING_PARTY` sentinel for a square whose chain contains no floor object.
 M11 now treats both `THING_PARTY` and `THING_ENDOFLIST` as valid chain ends,
