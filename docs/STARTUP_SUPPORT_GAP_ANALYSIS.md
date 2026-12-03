@@ -121,6 +121,16 @@ gated before scan completion and succeeds after the user retries. These are
 scripted SDL-headless menu checks; they do not prove physical pointer behavior,
 native display, or complete game parity.
 
+The same authentic picker test passed with
+`FIRESTAFF_PICKER_PRIORITY_DM1_CSB_DM2_ONLY=1`. It selected Towns editions for
+all three games, authenticated additional DM1 PC/Atari/Amiga/IIGS, CSB
+Amiga/Atari, and DM2 PC/Amiga/Mac editions, discovered sibling game folders
+from a selected game-leaf directory, and launched all three games from the
+default `~/.firestaff/data` root without `--game` or `--data-dir`. Original
+archive hashes remained unchanged. This establishes only the listed M12
+selection and launch routes; it does not establish native UI or complete game
+parity.
+
 ### 2026-11-02 DM1/CSB/DM2 focused picker recheck
 
 On current `main` at `12ecef6c`,
