@@ -1288,6 +1288,19 @@ int F0505_DUNGEON_LoadTailBufferAmigaBE_Compat(
                                               1, 2);
 }
 
+int F0505_DUNGEON_LoadAtariV10TailBuffer_Compat(
+        const unsigned char* bytes,
+        int byteCount,
+        struct DungeonDatState_Compat* state,
+        struct DungeonThings_Compat* things)
+{
+        /* ReDMCSB LOADSAVE.C F0435/F0434 reads Atari v1.0 FormatID 1 tails
+         * without F0422's later checksum trailer. Callers must authenticate
+         * the full save and exact tail boundary before using this body parser. */
+        return load_tail_buffer_compat_endian(bytes, byteCount, state, things,
+                                              1, 0);
+}
+
 int F0504_DUNGEON_LoadThingData_Compat(
         const char* path,
         struct DungeonDatState_Compat* state,

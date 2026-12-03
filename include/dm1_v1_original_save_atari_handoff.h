@@ -6,6 +6,8 @@
 
 #include "dm1_v1_original_save_classifier.h"
 
+struct GameWorld_Compat;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -71,6 +73,15 @@ typedef struct {
 
 int dm1_v1_original_save_atari_f0435_receipt_bytes(
     const uint8_t *bytes, size_t size,
+    Dm1V1AtariSaveF0435Receipt *out_receipt);
+
+/* Authenticate and materialize the complete original Atari ST v1.0 save
+ * dungeon tail as an owned big-endian runtime dungeon. out_world must point
+ * to a zero-initialized GameWorld_Compat. This restores only F0434 state;
+ * party champions and F0435 event queues are not imported. */
+int dm1_v1_original_save_atari_f0435_materialize_dungeon_bytes(
+    const uint8_t *bytes, size_t size,
+    struct GameWorld_Compat *out_world,
     Dm1V1AtariSaveF0435Receipt *out_receipt);
 
 const char *dm1_v1_original_save_atari_f0435_result_name(int result);

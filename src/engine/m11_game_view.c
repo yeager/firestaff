@@ -18907,13 +18907,15 @@ static int m11_dm1_original_save_bytes_blocked_for_target(
     if (originalSave.shape == DM1_ORIGINAL_SAVE_SHAPE_ORIGINAL_DM1_PC34) {
         return !m11_dm1_target_is_pc34_save_profile(state);
     }
-    /* The Amiga F0435 materializer is the only supported importer for this
-     * shared format family. If it rejected the bytes, do not hand them to
-     * the generic loader (including through a .BAK fallback). */
-    return originalSave.shape ==
-               DM1_ORIGINAL_SAVE_SHAPE_ORIGINAL_COMPAT_FAMILY &&
-           originalSave.format_id ==
-               DM1_ORIGINAL_SAVE_FORMAT_AMIGA36_PC34;
+    /* Atari FormatID 1 and the Amiga shared-family F0435 format both need
+     * platform-specific importers. If one rejects authenticated-looking
+     * bytes, do not hand them to the generic loader (including through a
+     * .BAK fallback) and accidentally turn resume into a fresh native load. */
+    return originalSave.format_id == DM1_ORIGINAL_SAVE_FORMAT_ATARI_ST ||
+           (originalSave.shape ==
+                DM1_ORIGINAL_SAVE_SHAPE_ORIGINAL_COMPAT_FAMILY &&
+            originalSave.format_id ==
+                DM1_ORIGINAL_SAVE_FORMAT_AMIGA36_PC34);
 }
 
 int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
