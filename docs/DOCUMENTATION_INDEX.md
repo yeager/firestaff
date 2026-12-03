@@ -11,6 +11,13 @@ report](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203
 [observer contract](source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
 and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md).
 
+**Theron run 16 (2026-12-03):** an experimental cold replay was stopped by
+the 1 GiB capture-output watchdog at 1,075,913,524 bytes. The corrected
+physical `$1F00C9` writer filter retained two writes, but the `$D365` follow
+trace remained header-only and the run did not complete verification. Treat
+this as partial tooling evidence only; it does not replace run 14 or establish
+source identity, handoff, gameplay, or parity. See the [run 16 report](source-lock/theron-disassembly/theron-jp-d365-writer-cold-run16-20261203.md); raw sidecars are retained outside Git on the external disk.
+
 The latest authentic JP first-person cold replay passed three scoped 23-event
 controller-poll verification loops. The zero-preview state remains rejected
 by default and the receipt does not prove a game handoff or gameplay effect.

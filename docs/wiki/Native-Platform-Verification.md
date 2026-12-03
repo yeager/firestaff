@@ -1,5 +1,12 @@
 # Native platform and startup verification
 
+**Theron experimental reference capture (2026-12-03):** run 16 used the
+corrected physical `$1F00C9` writer filter but exceeded the 1 GiB output
+watchdog at 1,075,913,524 bytes. It retained two writes while the `$D365`
+follow trace remained header-only; no verification completed. This partial
+run does not change the native status or the completed run 14 result.
+See the [run 16 report](../source-lock/theron-disassembly/theron-jp-d365-writer-cold-run16-20261203.md).
+
 **Theron item-use boundary (2026-12-02):** native Theron input routes
 `USE_ITEM` to the facing-cell door attempt. No T900 held-item effect or retail
 door actuation is established, and normal Theron input bypasses the shared M11
