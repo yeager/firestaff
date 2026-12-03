@@ -162,24 +162,33 @@ static void check_graphics_only_blocks_launch(const GraphicsOnlyFixture* fixture
 }
 
 static void check_swedish_missing_media_uses_full_title(void) {
-    M12_StartupMenuState state;
+    size_t i;
+    for (i = 0U; i < sizeof(fixtures) / sizeof(fixtures[0]); ++i) {
+        M12_StartupMenuState state;
 
-    seed_graphics_only_state(&state, &fixtures[2]);
-    /* sv is index 1 in the production language cycle. The catalog must
-     * localize the scan/popup surface while preserving the official title. */
-    state.settings.languageIndex = 1;
-    state.languageExplicit = 1;
-    M12_StartupMenu_HandleInput(&state, M12_MENU_INPUT_ACCEPT);
+        seed_graphics_only_state(&state, &fixtures[i]);
+        /* sv is index 1 in the production language cycle. The catalog must
+         * localize every supported game-data blocker while preserving the
+         * authentic filename that the player needs to supply. */
+        state.settings.languageIndex = 1;
+        state.languageExplicit = 1;
+        M12_StartupMenu_HandleInput(&state, M12_MENU_INPUT_ACCEPT);
 
-    CHECK(state.view == M12_MENU_VIEW_MESSAGE);
-    CHECK(state.messageLine1 &&
-          strstr(state.messageLine1,
-                 "Dungeon Master II: The Legend of Skullkeep") != NULL);
-    CHECK(state.messageLine1 && strstr(state.messageLine1,
-                                      "SPELDATA HITTADES INTE") != NULL);
-    CHECK(state.messageLine1 && strstr(state.messageLine1, "DM2") == NULL);
-    CHECK(state.messageLine3 && strstr(state.messageLine3, "DATAMAPP:") != NULL);
-    M12_StartupMenu_Destroy(&state);
+        CHECK(state.view == M12_MENU_VIEW_MESSAGE);
+        CHECK(state.messageLine1 &&
+              strstr(state.messageLine1, "SPELDATA HITTADES INTE") != NULL);
+        CHECK(state.messageLine2 &&
+              strstr(state.messageLine2,
+                     "SPELDATA HITTADES INTE: DUNGEON.DAT") != NULL);
+        CHECK(state.messageLine3 && strstr(state.messageLine3, "DATAMAPP:") != NULL);
+        if (strcmp(fixtures[i].gameId, "dm2") == 0) {
+            CHECK(state.messageLine1 &&
+                  strstr(state.messageLine1,
+                         "Dungeon Master II: The Legend of Skullkeep") != NULL);
+            CHECK(state.messageLine1 && strstr(state.messageLine1, "DM2") == NULL);
+        }
+        M12_StartupMenu_Destroy(&state);
+    }
 }
 
 static int isolate_home(void) {

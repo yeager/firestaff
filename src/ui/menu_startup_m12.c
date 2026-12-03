@@ -2251,7 +2251,7 @@ static void m12_format_missing_files_for_game(const M12_StartupMenuState* state,
         snprintf(out, outSize, "MISSING: NEXUS ISO/BIN/CUE OR EXTRACTED DM.BIN");
         return;
     }
-    snprintf(out, outSize, "MISSING: ");
+    snprintf(out, outSize, "%s: ", m12_text(state, M12_TEXT_GAME_DATA_NOT_FOUND));
     count = M12_AssetStatus_GetRequiredFileCount(&state->assetStatus, gameId);
     for (i = 0U; i < count; ++i) {
         const M12_AssetRequiredFileStatus* file =
@@ -2266,7 +2266,7 @@ static void m12_format_missing_files_for_game(const M12_StartupMenuState* state,
         added = 1;
     }
     if (!added) {
-        snprintf(out, outSize, "MISSING: VERIFIED GAME DATA");
+        snprintf(out, outSize, "%s: VERIFIED GAME DATA", m12_text(state, M12_TEXT_GAME_DATA_NOT_FOUND));
     }
 }
 
