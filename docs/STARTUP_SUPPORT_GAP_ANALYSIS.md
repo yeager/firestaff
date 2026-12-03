@@ -93,6 +93,20 @@ background, full palette/display ownership, and destination execution
 unproven. Runtime receipts cited below remain tied to their stated revisions
 unless noted otherwise.
 
+### 2026-12-03 current-source five-game picker recheck
+
+`m12_main_menu_game_selection_real_media` passed on the local M4 build from
+`105302a7` in 500.75 seconds, using the installed authentic media root at
+`/Volumes/Extern-disk/FirestaffUserData/data`. The test covered scripted
+keyboard and pointer game-card selection and the configured default/per-game
+root handoffs for DM1, CSB, DM2, Nexus, and Theron; its harness checks the
+original sources remain unchanged. The Nexus cases specifically assert the
+current fail-closed startup gate before playable runtime, so this passing test
+does not mean Nexus is playable. The test uses SDL dummy drivers and does not
+prove native UI/input or complete gameplay parity. The focused scan benchmark
+recorded in `TODO.md` also confirms that 7z/RAR/SIT candidates were skipped in
+that build when external archive tools were disabled.
+
 ### 2026-12-03 DM1/CSB/DM2 pointer-menu recheck
 
 Commit `7838f545` expands
