@@ -219,10 +219,15 @@ adds no guest-input-consumption or gameplay evidence. See the
 
 The December 1 rank-capture work source-anchors US/JP static evaluator
 candidates and adds an opt-in bounded PCE Fast instruction/MPR trace for
-those entries. No authentic gameplay capture has reached a candidate window;
-native XP-to-rank derivation remains unimplemented. Two US cold retries stop
+those entries. Three JP save-state autoload loops on December 3 observed active
+mapped Theron/Stage-2 selector execution and controller polls, but no complete
+candidate window and no same-run Track 02 source-occurrence binding. The next
+state-only probe should operate the in-game status/skill display and capture
+candidate execution, helper returns, and the rank consumer. Native XP-to-rank
+derivation remains unimplemented. Two US cold retries stop
 before `$E11D`, and the scripted replay does not pass its Button I guest-read
 check. See the [candidate analysis](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md),
+[JP state-autoload capture](../source-lock/theron-disassembly/theron-jp-skill-rank-autoload-state-capture-run1-20261203.md),
 [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 

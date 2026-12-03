@@ -1,11 +1,20 @@
 # Theron skill-rank runtime trace tool (2026-12-01)
 
-**Latest capture status:** two authentic US cold retries delivered
-RUN and Button I to BIOS polls, including four-second host holds, but produced
-no `$E11D` handoff, game-owned poll, or rank window. A separate scripted input
-replay applied four events but failed to prove that Button I was consumed
-before the next event. The tool has compiled and linked on TRV2; no authentic
-gameplay capture has exercised its rank hook.
+**Capture status (updated 2026-12-03):** three bounded JP PCE Fast replays of
+the authentic Akutuba F5 save state verified autoload and observed active
+mapped Theron/Stage-2 selector execution. The rank sidecar contained no
+complete candidate window in any loop, and the loaded runtime was not bound to
+a same-run Track 02 source occurrence. Runs 2 and 3 observed controller polls
+and scheduled input delivery, without a rank consumer join. This exercises the
+hook in a state-autoload route, not a cold start or a complete gameplay
+capture. The next state-only probe should operate the in-game status/skill
+display and capture candidate calls, helper returns, and the rank consumer.
+See the [capture report](theron-jp-skill-rank-autoload-state-capture-run1-20261203.md).
+
+Earlier US cold retries delivered RUN and Button I to BIOS polls, including
+four-second host holds, but produced no `$E11D` handoff or game-owned poll. A
+separate scripted input replay applied four events but failed to prove that
+Button I was consumed before the next event.
 
 ## Purpose
 

@@ -6,6 +6,8 @@
 
 **Theron JP D334 trace (2026-12-03):** authentic cold UP run 8 joins the taken `$D52C BNE $D534`, `$D534 STA $C8` with A=`$FF`, a direct BaseRAM receipt writing logical `$00C8` / physical `$1F00C8`, and the expected `$D536` fetch in shared events 1424716–1424719. The V5 observer ended `d4ec_descriptor_d534_store_dispatched route=bcc_direct`. All 24 scheduled events were read at following controller polls, which proves polling only. BIOS `$E11D`, CD IRQ, complete CD-to-RAM receipts, and accepted transition are still absent. Gameplay meaning, input causality, loaded-source identity, and native parity remain open. See the [run 8 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
+**Theron JP skill-rank autoload trace (2026-12-03):** three bounded replays of the authentic Akutuba F5 state verified autoload and observed active mapped Stage-2 selector execution plus controller polling. No rank trace reached a complete candidate window, and the loaded runtime is not bound to a same-run Track 02 source occurrence. The next diagnostic is to operate the in-game status/skill display while capturing candidate calls, helper returns, and the rank consumer. This does not establish a cold handoff or gameplay parity. See the [state-only capture report](source-lock/theron-disassembly/theron-jp-skill-rank-autoload-state-capture-run1-20261203.md).
+
 **Latest JP first-person cold input receipt (2026-12-02):** three authentic
 JP Rev. 1 cold PCE Fast replay loops passed the 23-event input-consumption
 verifier with 100-frame Button I holds and an 8,388,608-read producer limit.

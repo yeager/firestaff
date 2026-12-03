@@ -38,8 +38,10 @@ routing report](../source-lock/theron-native-use-item-routing-boundary-20261202.
 > standard-PCE save state's selected CD-RAM page, but does not identify the
 > active map. The latest authentic JP cold reference replay stops in the
 > System Card route before `$E11D`; the game-owned input and rank-capture gates
-> remain open. US/JP static skill-rank candidates and their bounded trace tool are
-> documented, but no gameplay capture has reached a rank window. Authentic JP
+> remain open. Three JP save-state autoload loops (2026-12-03) observed active
+> mapped Theron/Stage-2 selector execution and controller polling, but zero
+> complete skill-rank windows and no same-run Track 02 source-occurrence bind.
+> The next state-only probe is the in-game status/skill display. Authentic JP
 > D334 run 8 verifies the bounded route through `$D536`; run 14's exact-range
 > `$1F00C8` sidecar records no post-store read through that route's final
 > `$D534` write. The separate frame-3800 run 11 repeats the reference display

@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — trace the JP skill-rank autoload path
+
+- Built and ran an isolated Mednafen 1.32.1 PCE Fast reference build against
+  an authentic JP Akutuba F5 save state in three bounded loops. The autoload
+  receipt verified and the guest trace recorded active mapped Theron/Stage-2
+  selector execution.
+- The rank sidecar had zero complete windows in all three loops. Two loops
+  delivered scripted controller input and recorded controller polls, without
+  a joined rank call or display consumer. This does not identify a Track 02
+  source occurrence or stage-3 record, prove a cold handoff, or establish
+  gameplay parity.
+- Retained receipts and hashes outside Git. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-skill-rank-autoload-state-capture-run1-20261203.md).
+
 ## 2026-12-03 — join authentic JP TAI execution to destination writes (run 25)
 
 - Added a strict writer-PC filter for `$3809/$3810` and captured authentic JP

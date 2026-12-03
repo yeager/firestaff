@@ -1,5 +1,23 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — exercise rank tracing from the JP autoloaded dungeon state
+
+Three bounded PCE Fast loops replayed the inspector-accepted authentic JP
+Akutuba F5 state with the skill-rank hook enabled. The load receipt is
+verified, and guest execution reaches active mapped Theron/Stage-2 selector
+code (MPR1 `$F8`, MPR2 `$68`). The trace does not bind that runtime code to a
+same-run Track 02 source occurrence or identify the loaded stage-3 record.
+All three rank traces contain only headers and zero complete candidate
+windows. Runs 2 and 3 record scheduled input delivery at controller polls;
+this does not establish a status selection or rank consumer. The captures
+report no cold `$E11D` handoff, which is outside this state-only route's proof
+scope. Next, reuse the immutable state with a fresh isolated output/profile,
+operate the in-game status/skill display, and capture candidate execution,
+helper returns and the displayed-rank consumer. Require authentic nonzero XP
+and a confirmed return contract before implementing level derivation. See the
+[state-only capture report](docs/source-lock/theron-disassembly/theron-jp-skill-rank-autoload-state-capture-run1-20261203.md)
+and [static evaluator candidates](docs/source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md).
+
 ## 2026-12-03 — join authentic JP TAI execution to destination writes (run 25)
 
 Cold run 25 confirmed both `$3809/$3810` TAI instructions on their exact
