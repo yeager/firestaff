@@ -26,24 +26,40 @@ Track 02 copy or resolve the trace's global truncation marker at offset
 Matched code windows recur at multiple static Track 02 offsets, so none
 identifies which source copy was loaded.
 
-The reader windows show the candidate bytes being loaded into X/Y before
-calls at `$C5AE` and `$C5DC`, and combined with `$3F` in code at `$A007/$A097`.
-For example, the `$A097` prefix decodes as:
+The source-matched code at `$C5AE` loads the candidate bytes into X/Y and calls
+`$5D5C`; a nearby path at `$C5DC` loads them and calls `$C160`. The exact
+eight-byte windows are respectively at MODE1/2048 projection offsets
+`0x1DDAE` and `0x1DDDC` among multiple recurring copies. Disassembly around
+the first window is:
 
 ```asm
-LDA $40
-CLC
-ADC $41
-CLC
-ADC $3F
+$C5AE: LDX $40
+$C5B0: LDY $41
+$C5B2: JSR $5D5C
+$C5B5: BEQ $C5CB
+```
+
+The `$A007` reader window occurs at projection offset `0x21807` and continues
+through calls `$506A` and `$50F1`; `$A097` occurs at `0x21897` and adds the
+candidate bytes and `$3F` before masking and storing the low bit:
+
+```asm
+$A097: LDA $40
+$A099: CLC
+$A09A: ADC $41
+$A09C: CLC
+$A09D: ADC $3F
+$A09F: AND #$01
+$A0A1: STA $28
 ```
 
 This is disassembly of source-matching instruction bytes and observed reads;
-it does not establish that `$2040/$2041` are party coordinates, that `$3F` is
-a map selector or width, or that these routines read the active map for a
-pose-bound tile. Both sidecars contain the global truncation marker at offset
-`$0241`; this report does not treat the candidate-address reads as
-complete movement or gameplay coverage. No runtime behavior changed.
+it does not establish what the callees do, that `$2040/$2041` are party
+coordinates, that `$3F` is a map selector or width, or that these routines
+read the active map for a pose-bound tile. Both sidecars contain the global
+truncation marker at offset `$0241`; this report does not treat the
+candidate-address reads as complete movement or gameplay coverage. No runtime
+behavior changed.
 
 Run the analyzer with the authentic local BIN and either retained sidecar:
 
