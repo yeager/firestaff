@@ -1,5 +1,16 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-03 authentic priority-game picker regression: the local M4 build at
+`bd66f540` passed `m12_main_menu_priority_games_selection_real_media` in
+295.40 seconds using the original media under
+`/Volumes/Extern-disk/FirestaffUserData/data`. The DM1/CSB/DM2 selection flow
+reached the tested FM Towns and alternate-platform edition handoffs, including
+DM1 PC/Amiga/IIGS, CSB Amiga/Atari ST, and DM2 DOS/Amiga/Macintosh. It also
+exercised the tested per-game-folder collection-root routes. Inputs remained
+archive-backed and the test checks their hashes are unchanged. This SDL-dummy
+scripted test verifies only its listed menu/edition handoffs, not native
+physical input/display or complete platform/gameplay parity.
+
 2026-12-03 M12 native-menu A/B sample on Apple M4: built the prior renderer
 and the candidate with the same local CMake configuration, then ran each in a
 fresh home against the same authentic DM1/CSB/DM2 archive root on the native
