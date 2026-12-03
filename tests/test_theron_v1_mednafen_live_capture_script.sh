@@ -2285,6 +2285,11 @@ if ! grep -Fq 'code_fetch_scope=targeted-consumer-boundaries' "$system_card_disp
     printf '%s\n' 'FAIL: bounded System Card code fetches and the 6148 instruction follow must be traced and physically validated' >&2
     exit 1
 fi
+branch_successor_instrumenter_count=$(grep -cF 'python3 "$repo/scripts/instrument_mednafen_theron_syscard_branch_successor.py"' "$build_script" || true)
+if [[ "$branch_successor_instrumenter_count" != 1 ]]; then
+    printf 'FAIL: build must apply the System Card branch-successor instrumenter exactly once\n' >&2
+    exit 1
+fi
 if ! grep -Fq 'pce_fast_tia_trace_enabled=${THERON_CAPTURE_PCE_FAST_TIA_TRACE:-0}' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_TIA_TRACE="$pce_fast_tia_trace"' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_TIA_TRACE_LIMIT="$pce_fast_tia_trace_limit"' "$script" ||

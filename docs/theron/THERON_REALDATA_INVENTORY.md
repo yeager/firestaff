@@ -48,9 +48,13 @@ address is a table in the authentic JP Track 02 data. Its zero PC hits in cold
 run 1 are not evidence about table reads. That route retained no locator-list
 read receipts; its `$50D2/$50D6` contexts had MPR2 `$80` and Page1 pointer zero.
 A separate autoloaded state-only trace observed reads from `$6A9D/$6A9E`
-through MPR3 `$74`, but did not establish cold handoff or gameplay. The next
-reference-capture tool must watch mapped data reads and join each read to its
-instruction context and authentic source bytes. See the [corrected run 1
+through MPR3 `$74`, but did not establish cold handoff or gameplay. The revised
+analyzer validates byte, effective-address, and MPR checks for mapped data
+reads. The instrumenter now emits bounded `$50D2/$50D6` read rows for
+`$6A91-$6B02` through MPR3 `$74`; run 1 predates this observer, so no new cold
+read evidence is implied. See the [read
+analyzer contract](../source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md),
+[analyzer](../../scripts/analyze_theron_jp_map_locator_context.py), and [corrected run 1
 report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
 [authentic table analysis](../source-lock/theron-disassembly/theron-jp-akutuba-map-index-reader-20261101.md),
 and [open Theron work](../../TODO-theron.md#2026-12-03--correct-the-6a99-locator-observation).
