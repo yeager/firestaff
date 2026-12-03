@@ -1,5 +1,12 @@
 # Firestaff TODO — CSB
 
+2026-12-03 authentic Atari ST launcher route: the
+`m12_main_menu_csb-atari-st_runtime_real_media` CTest passed against the
+installed original Atari ST media (121.65 seconds). It selected CSB from the
+no-game M12 menu and reached the Atari runtime. This verifies that scripted
+headless menu-to-runtime route only; it does not resolve the reported Atari
+viewport/HUD and graphics gaps or establish physical-input parity.
+
 2026-12-03 authentic incomplete A31M/A33M admission: separated the matched
 Amiga graphics/title/program identity from the required `DUNGEON.DAT` role.
 ReDMCSB assigns the A31M/A33M startup programs in `COMPILE.H:246-272`, while
