@@ -15,6 +15,30 @@ that the UP event caused the earlier store, identify which of seven identical
 Track 02 copies supplied the runtime bytes, or establish native Firestaff
 parity.
 
+## Authentic static continuation
+
+The same 0x40-byte block at each of the seven source offsets continues:
+
+| Logical address | Instruction | Direct control/data flow |
+| ---: | --- | --- |
+| `$D339` | `INC $2920` | Fall-through after the observed equality route |
+| `$D33C` | `LDX $2920` | Loads the updated byte into X |
+| `$D33F` | `CPX #$0C` | Compares X with immediate `$0C` |
+| `$D341` | `BCS $D346` | Branches to `$D346` when carry is set |
+| `$D343` | `JMP $D3BC` | Otherwise jumps to `$D3BC` |
+| `$D346` | `STZ $2920` | Shared threshold/mismatch path |
+| `$D349` | `STA $2912` | Stores A to `$2912` |
+| `$D34C` | `TII $290D,$290F,$0002` | Copies two bytes from `$290D` to `$290F` |
+| `$D353` | `LDA $28B8` | Starts a later mask/condition sequence |
+
+The runtime observer ended after the first fetch at `$D339`; it did not record
+`$D33C-$D343`, the `$D341` outcome, or the `$D3BC` call path. The static
+continuation therefore does not establish which path was taken after `$D339`
+in this run or what any of these fields mean. The next capture should continue
+through `$D341` and the selected successor, record `$2920` reads/writes and
+the call at `$D3BC`, and bind the executing `$0D73xx` page to its exact
+Track 02 LBA-to-RAM load occurrence.
+
 ## Authentic inputs and replay
 
 - Module: Mednafen 1.32.1 `pce_fast`, freshly built on TRV2 with the corrected

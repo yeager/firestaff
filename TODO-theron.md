@@ -21,8 +21,11 @@ exact JP `$D334` byte window `CD 12 29 D0 0D EE 20 29`, and checks the immediate
 post-BNE fetch from PCE Fast's lazy `HuCPU.ZNFlags`. The main-RAM writer trace
 and consumer sidecar join to this observation by event sequence. The seven
 identical raw source candidates remain ambiguous; bind runtime-bank code
-through write provenance before assigning source ownership. See the [corrected
-cold run](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
+through write provenance before assigning source ownership. Extend the bounded
+observer through `$D33C-$D343` to record the `$D341` threshold branch and its
+successor, continue into the `$D3BC` call path, and join `$2920` reads/writes
+to the input and code-fetch sequence. See the [corrected cold
+run](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
 [D334 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 [run 4 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
 [D349 tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
