@@ -12,6 +12,14 @@ passed for direct CLI and menu routes. These are SDL-headless
 admission/runtime checks, not native display, physical input, or visual-parity
 evidence.
 
+2026-12-03 authentic DM2 PC edition routes: the no-game M12 tests for English
+DOS and German jewel-case originals both reached their native first runtime.
+The French DOS test passed both no-game M12 selection and bare `--game dm2
+--platform pc` startup, reached the French runtime, and moved in memory with
+the authentic HUD assets. Original archive hashes were checked around the
+sessions. This closes those tested startup routes only; it does not establish
+visual parity.
+
 2026-12-03 authentic alternate-platform startup recheck: the original Amiga
 ZIP passed both direct CLI and M12 menu launches through the native title and
 into a presented dungeon/HUD frame. The runtime receipt accepted only original
