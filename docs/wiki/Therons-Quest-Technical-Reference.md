@@ -279,15 +279,14 @@
 > order; it is not part of those three-UP/three-neutral event-sequence runs.
 > The order does not prove causality; the byte's meaning and game effect remain
 > unidentified. A later cold UP trace fills an 8,192-row D349 window at `$5145`
-> before the `$D334` reader and ends `status=row_limit`. Its main-RAM sidecar
-> records `$D334` reading `$2912=$00` just before the follow window and twelve
-> later reads of `$10`, the first eight event-sequence numbers after the
-> window ends. The matched neutral sidecar has neither a D349 trigger nor a
-> D334 `$2912` read. A separate D334 observer now checks the exact JP reader
-> byte window and requires the immediate post-BNE fetch to match the PCE Fast
-> lazy `HuCPU.ZNFlags` route; its cold capture and RAM read join remain
-> pending. The loaded copy, branch outcome, `$E11D` handoff, and gameplay effect
-> remain unresolved. See the [D334 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
+> before the `$D334` reader and ends `status=row_limit`. The corrected Dec. 3
+> cold UP capture then joined a `$D349` write of `$10` to physical `$1F0912`,
+> a `$D334` read of `$10`, lazy `HuCPU.ZNFlags=0` at `$D337`, and the immediate
+> `$D339` fetch. The full wrapper still lacks BIOS `$E11D`, CD IRQ, and a
+> complete CD-to-game handoff. The loaded Track 02 copy, `$2912` gameplay
+> semantics, input causality, and native parity remain unproven. See the
+> [D334 cold run report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
+> [D334 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 > [run 4 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
 > and [cold read-correlation report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md).
 > A separate cold JP PCE Fast run reached a first-person dungeon view after

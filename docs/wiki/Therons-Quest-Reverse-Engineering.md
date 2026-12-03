@@ -234,19 +234,19 @@ shared event order from `$44C1` poll (2342) through `$D334` read `$00` (3000),
 consumer/writer path appears in controls. This does not establish causality,
 identify the byte's semantics, or prove movement. See the
 [source-locked comparison](../source-lock/theron-disassembly/theron-jp-pcefast-input-state-compare-20261031.md).
-A dedicated opt-in PCE Fast follow at `$D349` with A=`$10` is available for
-cold tracing. The authentic UP runs applied all 24 scripted inputs; the
-status-aware 8,192-row run ended at `$5145` with `status=row_limit` before the
-`$D334` reader or its branch successor. Three source comparisons of the
-earlier 2,048-row run match its rows to seven identical JP Track 02 copies.
-A matched neutral run reached frame 4240 with 23 events consumed and no
-D349 trigger. The UP main-RAM trace contains a source-matched `$D334` read of
-`$2912=$00` before the `$D349` row and later reads of `$10`; this remains a
-read correlation, not an instruction-branch result. The separate D334
-observer now checks the exact JP reader bytes and requires the immediate
-post-BNE fetch to match the PCE Fast lazy `HuCPU.ZNFlags` route. Its cold capture and
-same-run `$2912` writer/read join are pending. The loaded copy, branch outcome,
-gameplay effect, and `$E11D` handoff remain unproven. See the [D334 observer
+The authentic Dec. 3 UP run applied and read back all 24 scripted inputs. The
+corrected D334 observer matched the exact JP reader bytes and immediate
+post-BNE fetch. Same-run sidecars join a `$D349` write of `$10` to
+`$1F0912`, the later `$D334` read of `$10`, lazy `HuCPU.ZNFlags=0`, and the
+`$D339` fall-through. This confirms the observed compare route, not a gameplay
+effect or UP causality. The older status-aware 8,192-row run ended at `$5145`
+with `status=row_limit` before `$D334`; three comparisons of an earlier
+2,048-row run matched rows to seven identical JP Track 02 copies. The new
+capture still does not identify which source copy was loaded. Its full wrapper
+was rejected without BIOS `$E11D`, CD IRQ, or a complete CD-to-game handoff;
+`$2912` semantics and native parity remain unproven. See the [D334 capture
+report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
+[D334 observer
 contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 [run 4 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
 [consumer-read report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),

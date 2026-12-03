@@ -10,23 +10,25 @@ poll at frame 1140. This verifies observed polling only, not a complete
 handoff, input effect, movement, or gameplay. The zero-preview state remains
 rejected by default. See the [poll receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
 
-**Cold `$D349` consumer-follow result (2026-12-02):** a fourth authentic JP
-cold UP capture applied and read back all 24 scheduled inputs. The status-aware
-observer emitted 8,192 rows, validated every PC mapping, and explicitly ended
-`status=row_limit` at `$5145`; `$D334`, `$D337`, and both possible successors
-were absent. The main-RAM consumer trace was truncated at 65,536 samples. The
-full wrapper timed out without `$E11D` and rejected the package. The eight-event
-sequence gap after a capped trace does not bound missing instruction count.
-The wrapper now exposes a separate D334 observer armed on a source-matched
-`$D349` fetch with A=`$10` and `STA $2912` bytes. It requires the exact
-authentic JP reader byte window, records the pre-execution `$D337` BNE, P, and
-lazy `HuCPU.ZNFlags`, and requires the next opcode fetch to match the BNE
-route's `$D339` or `$D346` successor. A
-different PC is reported as `unexpected_successor`; the main-RAM writer trace
-must confirm the store. The observer has its own one-million-instruction
-ceiling. A cold capture and `$2912` RAM-read event-sequence join
-are still pending; the observer does not identify which of seven identical raw
-source copies was loaded or establish field semantics. See the
+**Cold `$D334` consumer-follow result (2026-12-03):** an authentic JP cold UP
+replay applied and read back all 24 scheduled inputs. The corrected D334
+observer armed on a source-matched `$D349` fetch with A=`$10`, matched the
+exact JP reader byte window, recorded `$D337` BNE with lazy
+`HuCPU.ZNFlags=0`, and verified the immediate `$D339` successor. Same-run
+sidecars join a `$D349` write of `$10` to physical `$1F0912` and a subsequent
+`$D334` read of `$10` by event sequence. The input verifier confirmed all 24
+events with following controller reads and matching masks (19 System Card
+polls, five non-System-Card polls). The full wrapper rejected the package:
+BIOS `$E11D`, CD IRQ, raw-sector spans, and the complete CD-to-game handoff
+were absent. The general main-RAM consumer sidecar contains 23,205 read rows
+and reports truncation at per-offset limit 16 for offset `0241`; its separate
+global limit was 65,536. The relevant D334 read is present; the filtered
+writer sidecar retained 372 rows without truncation. The replay continued to
+frame 5,435, then Mednafen was stopped with SIGTERM before its configured
+900-second duration limit.
+Runtime source-copy identity, `$2912` field semantics,
+input causality, gameplay effect, and native parity remain unproven. See the
+[D334 run 2 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
 [run 4 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
 [run 3 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run3-20261202.md),
 [consumer-read report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),

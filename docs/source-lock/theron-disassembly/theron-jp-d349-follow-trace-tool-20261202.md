@@ -70,8 +70,10 @@ binary has MD5 `bd2c6840ddb9991c83d4a55d5ac4b331` and SHA-256
 contains the trace marker. An authentic cold UP capture with that binary
 emitted all 8,192 rows, validated their logical-to-physical mappings, and
 ended explicitly with `status=row_limit`. It did not contain `$D334`, `$D337`,
-`$D339`, or `$D346`; the successor stop has not yet been reached. See the [run
-4 report](theron-jp-d349-up-cold-run4-20261202.md).
+`$D339`, or `$D346`; the successor stop was not reached in that historical
+capture. The corrected independent D334 capture later verified `$D339`; see
+the [D334 run 2 report](theron-jp-d334-cold-up-run2-20261203.md) and [run 4
+report](theron-jp-d349-up-cold-run4-20261202.md).
 
 These checks verify instrumentation and build integration only. The
 controller-wait patch test explicitly selects the PCE Fast configuration
@@ -101,13 +103,12 @@ field, movement, or gameplay semantics. See the [D334 contract](theron-jp-d334-f
 
 ## Next evidence step
 
-The matched neutral capture reached frame 4240 with no D349 trigger, while
-the UP capture triggered during its scheduled UP hold. The 8,192-row status-aware
-run still did not reach the consumer branch. Use the independent D334 observer
-for a cold capture and join its instruction events to the main-RAM `$2912` read.
-Preserve an explicit instruction-limit outcome. Bind runtime-bank instruction bytes through
+The matched neutral capture reached frame 4240 with no D349 trigger. The
+separate D334 observer's authentic cold UP result now records a complete
+instruction and `$2912` writer/read join; see the [D334 run 2 report](theron-jp-d334-cold-up-run2-20261203.md).
+The next evidence step is to bind runtime-bank instruction bytes through
 code-write provenance and join the executing window to a unique CD-to-RAM load
-occurrence. Close the `$E11D` handoff/transition gate. Do not assign
+occurrence, then close the `$E11D` handoff/transition gate. Do not assign
 movement or coordinate semantics from the follow window alone. See the [UP run 2 report](theron-jp-d349-up-cold-run2-20261202.md),
 [UP run 3 report](theron-jp-d349-up-cold-run3-20261202.md),
 [UP run 4 report](theron-jp-d349-up-cold-run4-20261202.md),

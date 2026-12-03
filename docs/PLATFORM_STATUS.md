@@ -24,13 +24,15 @@ instruction count. See the [run 4 report](source-lock/theron-disassembly/theron-
 [tool contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
-**D334 consumer-follow tooling (2026-12-03):** a separate opt-in PCE Fast
-observer now arms on the source-matched `$D349` fetch, waits for the exact JP
-`$D334` reader bytes, records the pre-execution `$D337` BNE and lazy
-`HuCPU.ZNFlags`, and checks the immediate successor against the PCE Fast BNE
-route. This is instrumentation coverage;
-the cold capture, same-run `$2912` writer/read join, `$E11D` handoff, and
-gameplay semantics remain unverified. See the [D334 observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)
+**Latest D334 consumer-follow result (2026-12-03):** an authentic cold JP UP
+capture joined the `$D349` write of `$10` to physical `$1F0912`, the following
+`$D334` read of `$10`, the `$D337` BNE with lazy `HuCPU.ZNFlags=0`, and the
+immediate `$D339` fetch. The input verifier accepted all 24 events. The full
+wrapper rejected the package because BIOS `$E11D`, CD IRQ, and a complete
+CD-to-game handoff were absent. This does not identify the loaded one of seven
+identical source copies, assign gameplay meaning, prove UP causality, or
+establish native parity. See the [capture report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
+[observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 **Latest JP first-person cold input receipt (2026-12-02):** three authentic

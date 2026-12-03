@@ -59,6 +59,7 @@ tool-behavior fixture; authentic JP media remains required for gameplay trace
 evidence.
 It also rejects missing and duplicate source anchors. The wrapper test covers
 the configured limit boundary and leading-zero decimal parsing. These tests
-verify instrumentation contracts; an authentic cold capture must still
-establish that the observer reaches the consumer and that its event sequence
-joins to the same-run `$2912` RAM read.
+verify instrumentation contracts. The authentic cold observer and same-run
+`$2912` writer/read joins are recorded in the [run 2 report](theron-jp-d334-cold-up-run2-20261203.md).
+The seven identical source candidates remain unresolved, as do gameplay
+semantics and the BIOS `$E11D` handoff.

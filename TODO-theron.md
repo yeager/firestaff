@@ -2,44 +2,42 @@
 
 ## 2026-12-03 — capture the `$D334` consumer branch successor
 
-An authentic cold UP capture using the status-aware observer applied and read
-back all 24 scheduled inputs, then emitted 8,192 instruction rows. It explicitly
-ended `status=row_limit` at logical PC `$5145`; it did not include `$D334`,
-`$D337`, or either branch successor, `$D339/$D346`. The filtered main-RAM
-consumer trace was itself truncated at 65,536 samples. The wrapper timed out
-without `$E11D` and rejected the package. The prior eight-event sequence gap
-cannot estimate missing instruction count because instruction fetches stop
-contributing to that sequence after the follow cap. The binary built on TRV2
-and the capture proves the cap is distinguished from target completion, but
-the target is still unobserved. A separate observer now arms on a source-
-matched `$D349` fetch with A=`$10` and `STA $2912` bytes, then waits for the
-exact JP `$D334` byte window `CD 12 29 D0 0D EE 20 29`. It records the
-pre-execution `$D337` BNE, P, and lazy `HuCPU.ZNFlags`; PCE Fast's BNE handler
-uses the low byte of `HuCPU.ZNFlags`, so the very next opcode fetch must match
-the predicted `$D339` or `$D346` successor. A different next PC ends
-as `unexpected_successor`; the main-RAM writer trace must independently confirm
-the `$D349` store. Its one-million-instruction cap does not extend the
-unrelated D349 follow window. Run a cold authentic replay, join the instruction
-events to the main-RAM `$2912` read by event sequence, and retain
-the explicit limit outcome if no successor is reached. The seven identical raw
-source candidates remain ambiguous; do not infer which copy was loaded or
-assign `$2912` gameplay semantics. Bind runtime-bank code through write
-provenance. See the [run 4 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
+An authentic cold UP replay with the corrected D334 observer applied and read
+back all 24 scheduled inputs. It source-matched the `$D349` store, captured the
+exact `$D334` compare bytes and the immediate `$D337` BNE successor, and joined
+the `$2912` write/read sidecars by event sequence. The read was `$10`; PCE
+Fast's lazy `HuCPU.ZNFlags` was zero and the next fetch was `$D339`. The full
+wrapper still rejected the package because BIOS `$E11D`, CD IRQ, raw-sector
+spans, and the complete CD-to-game handoff were absent. This scoped result
+does not identify the loaded one of seven identical raw source copies, assign
+`$2912` gameplay semantics, prove UP causality, or establish native parity.
+The earlier status-aware capture applied and read back 24 inputs, then emitted
+8,192 instruction rows and ended `status=row_limit` at `$5145`; it did not
+include `$D334/$D337` or either branch successor. Its filtered main-RAM
+consumer trace was truncated at 65,536 samples. The post-cap sequence gap
+cannot estimate missing instruction count. The current observer arms on a
+source-matched `$D349` fetch with A=`$10` and `STA $2912` bytes, waits for the
+exact JP `$D334` byte window `CD 12 29 D0 0D EE 20 29`, and checks the immediate
+post-BNE fetch from PCE Fast's lazy `HuCPU.ZNFlags`. The main-RAM writer trace
+and consumer sidecar join to this observation by event sequence. The seven
+identical raw source candidates remain ambiguous; bind runtime-bank code
+through write provenance before assigning source ownership. See the [corrected
+cold run](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
 [D334 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-[run 3 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run3-20261202.md),
-[tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
+[run 4 report](docs/source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
+[D349 tool contract](docs/source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 [consumer-read report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
-The 2026-12-03 first cold replay for this observer ended
+The first 2026-12-03 cold replay for this observer ended
 `unexpected_successor`: the earlier P-bit predictor expected `$D346` from
 P=`$95`, but the immediate next fetch was `$D339`. This does not establish a
 game branch mismatch; PCE Fast's source uses lazy `HuCPU.ZNFlags` for BNE, so
 the observer prediction was invalid. The main-RAM target-writer filter also
 used a logical address where the observer expects a physical address, leaving
-that sidecar empty. Rebuild with the lazy-flag observer and rerun with physical
-`$1F0912` as the writer filter before drawing any capture conclusion. This run
-did not observe BIOS `$E11D` or establish gameplay parity.
+that sidecar empty. Corrected run 2 rebuilt the observer, used physical
+`$1F0912` for the writer filter, and produced the scoped joined result below;
+the first run itself did not observe BIOS `$E11D` or establish gameplay parity.
 
 ## 2026-12-02 — initial cold `$D349` UP-follow capture (historical)
 
