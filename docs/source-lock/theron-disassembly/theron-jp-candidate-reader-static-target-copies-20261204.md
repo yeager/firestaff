@@ -32,6 +32,23 @@ caller-to-target offsets align by the logical address difference `$C5DC-$C160`
 within the normalized projection, but the variant target bytes show that
 address arithmetic alone cannot identify shared behavior.
 
+## Bounded HuC6280 disassembly
+
+On TRV2, `unidasm -arch h6280 -basepc` was run on 32-byte excerpts at the
+candidate offsets above. The first `$C160` excerpt decodes as
+`BSR $C14E; JMP $5D4A; BSR $C14E; JSR $5DBB; RTS`; copy 6 changes those
+destinations to `$5D4D` and `$5DBE`. This is a plausible code sequence, but
+the excerpt was selected by static address arithmetic and is not an observed
+runtime code page.
+
+The candidate excerpt at `$5D5C` decodes as `ROL $BD,X`, then an undefined
+`$0B` opcode, followed by bytes that disassemble from `$5D5F` as `ROL $3785`.
+The seventh `$C5AE` caller targets that `$5D5F` boundary. Because this
+unmapped candidate's instruction stream is ambiguous, neither the `$5D5C`
+nor `$5D5F` excerpt is treated as an authenticated routine. The target may be
+data, a different mapped copy, or an incorrectly associated static window;
+the disassembly alone does not distinguish these cases.
+
 ## Evidence boundary and next step
 
 These are source-byte and static caller-target correlations only. They do not
