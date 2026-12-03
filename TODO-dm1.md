@@ -1,3 +1,11 @@
+2026-12-03 macOS Swedish scan-label recheck: an app-bundle-shaped test with
+`Contents/MacOS/Firestaff`, `Contents/Resources`, and the packaged
+`Contents/po/startup-menu.sv.po` loaded the saved `language_index = 1` without
+`FIRESTAFF_LOCALE_DIR`. Direct `--game dm1 --platform pc --debug` startup on
+the original DOS ZIP logged Swedish task labels and retained the authenticated
+`pc34-en` handoff. This was an SDL-headless boot-probe in the macOS host's
+bundle path layout, not a signed release-app window or hardware-display check.
+
 2026-12-03 authentic launcher recheck: `m12_main_menu_dm1_amiga_runtime_real_media`
 selected the installed original Amiga 3.6 package from the no-game menu and
 reached the first runtime. `test_dm1_v1_atari_st_10b_m12_no_game_menu_real_media.sh`
