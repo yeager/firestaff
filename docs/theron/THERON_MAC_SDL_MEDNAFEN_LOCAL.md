@@ -41,6 +41,14 @@ Neither the captured instructions nor the display establish XP linkage,
 memory transaction provenance, a cold handoff, or native parity. See the
 [probe 17 source-lock report](../source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md#follow-up-same-run-frame-and-instruction-window-probe-17).
 
+Probe 18 adds a complete targeted read stream for physical BaseRAM
+`$1F0E1C-$1F0E7A`, paired with the same frame-350 snapshot and a bounded
+frame-340 instruction window. It joins two `$D588` reads at `$2E7A` and two
+`$D59F` reads at `$2E1C` to their instruction fetches. The full RAM stream
+still caps at an unrelated offset, and the state-only result does not identify
+XP fields, code-copy ownership, or cold handoff. See the [probe 18 report](../source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md)
+and its [verifier](../../scripts/verify_theron_skill_display_memory_trace.py).
+
 The authentic USA standard-PCE save-state map comparison is documented in the
 [US state-map source lock](../source-lock/theron-us-authentic-standard-pce-state-map-binding-20261101.md).
 It verifies saved CD-RAM page mapping only; it does not replace a cold capture

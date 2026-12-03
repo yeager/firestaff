@@ -87,6 +87,12 @@ two `$D588` helper visits followed by a `$D534` store of `$06` to `$C8`, but
 does not identify the memory values, connect ranks to XP, establish a cold
 handoff, or prove native parity. See the [probe 17 report](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md#follow-up-same-run-frame-and-instruction-window-probe-17)
 and [Theron TODO](TODO-theron.md).
+Probe 18 adds direct `$2E7A` and `$2E1C` RAM reads joined to two `$D588/$D59F`
+helper passes in the same frame-340 instruction window. Its targeted range is
+complete, while the broad consumer stream caps at `$00B4`; XP linkage, field
+meaning, `$C8` write provenance, and cold handoff remain open. See the [probe
+18 report](docs/source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md)
+and [verifier](scripts/verify_theron_skill_display_memory_trace.py).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and
 triggered during its UP hold; a matched neutral run reached frame 4240 without

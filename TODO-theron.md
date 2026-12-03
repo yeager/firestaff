@@ -8,11 +8,17 @@ Wizard. Probe 17 paired the rendered frame-350 view with a frame-340
 instruction window and recorded the `$D4EC/$D515/$D52E/$D588/$D534` route.
 The rank sidecar still has no complete `$66A7`/`$6EBA` candidate windows, the
 two observed helper returns are not linked to XP fields, and executing code
-is not joined to an exact same-run Track 02 source occurrence. This state
-replay also has no cold System Card handoff. Next, instrument the helper's
-bounded memory accesses, visible text/tile fetches, and authentic XP fields,
-then bind the executing source before implementing rank derivation. See the
-[skill-display probe report](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md)
+two observed helper returns are not linked to XP fields, and executing code
+is not joined to an exact same-run Track 02 source occurrence. Probe 18 added
+a targeted physical BaseRAM consumer range and joined two `$D588` reads from
+`$2E7A=$45` and two `$D59F` reads from `$2E1C=$00` to the corresponding
+frame-340 instruction fetches. The target range stayed complete while the
+broader stream hit its independent per-offset cap at `$00B4`. This state
+replay also has no cold System Card handoff. Next, identify the meanings and
+provenance of these fields, capture authentic XP reads and writes plus the
+display consumer, and bind executing code to a same-run Track 02 occurrence
+before deriving native ranks. See the [probe 18 report](docs/source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md),
+[probe 17 report](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md),
 and [rank trace tool contract](docs/source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md).
 
 ### Frame-locked trace follow-up (probe 17)
@@ -25,9 +31,12 @@ controller events were all read. The rank sidecar still has zero complete
 unique same-run Track 02 source occurrence. In both retained helper passes,
 `$D588` returns A=`$06` and `$D534` stores it to `$C8`; do not infer that
 `$C8` is a rank because no independent memory observer or XP link was captured.
-Next instrument bounded reads/writes for `$2E7A`, `$2E1C`, `$D5A7..$D5C0`, and
-the `$77CE/$77CF` pointees while retaining text/tile and XP evidence, then
-source-bind code before deriving ranks. See the [probe 17 trace addendum](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md#follow-up-same-run-frame-and-instruction-window-probe-17).
+Probe 18 closes only the independent read capture for `$2E7A` and `$2E1C`.
+Writes, helper return semantics, `$D5A7..$D5C0`, `$77CE/$77CF` pointees, text/
+tile fetches, authentic XP fields, and the rank display consumer remain open.
+Use the [probe 18 report](docs/source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md)
+and [probe 17 trace addendum](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md#follow-up-same-run-frame-and-instruction-window-probe-17)
+to continue the trace; do not infer semantics from the observed bytes.
 
 ## 2026-12-03 — exercise rank tracing from the JP autoloaded dungeon state
 

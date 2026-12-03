@@ -107,6 +107,15 @@ instruction window does not independently record data transactions, and the
 wrapper does not establish a game handoff. Do not assign game meaning to `$C8`
 or `$06`. See the [probe 17 report](../source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md#follow-up-same-run-frame-and-instruction-window-probe-17).
 
+Probe 18 repeated the same frame and input route with a targeted physical
+BaseRAM consumer range. Its independent read sidecar joins two `$D588` fetches
+to `$2E7A=$45` reads and two `$D59F` fetches to `$2E1C=$00` reads. The targeted
+range remained complete; the wider consumer stream separately capped at
+`$00B4`. The rank sidecar remains header-only, the read values are not linked
+to XP, and no `$C8` write receipt or cold handoff is present. See the
+[probe 18 report](../source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md)
+and [bounded verifier](../../scripts/verify_theron_skill_display_memory_trace.py).
+
 Keep negative or unjoined observations explicitly bounded to that capture.
 
 See the [Theron capture runbook](THERON_MAC_SDL_MEDNAFEN_LOCAL.md),

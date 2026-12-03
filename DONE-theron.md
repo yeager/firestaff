@@ -1,5 +1,20 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — join skill-helper fetches to targeted JP RAM reads (probe 18)
+
+- Captured an authentic JP Akutuba F5 state replay with a physical BaseRAM
+  target range for `$1F0E1C-$1F0E7A`, an exact frame-350 snapshot, and a
+  frame-340 instruction window. Two `$D588` fetches join to independent reads
+  of `$2E7A=$45`; two `$D59F` fetches join to reads of `$2E1C=$00` at adjacent
+  shared event sequences. The focused verifier passed three loops.
+- The targeted range recorded 6,777 reads without truncation. The broader
+  stream reached its separate per-offset cap at `$00B4`. The rank sidecar
+  still has no complete candidate windows; no XP meaning, `$C8` write
+  transaction, source-copy ownership, cold handoff, or native parity is
+  established.
+- See the [probe 18 report](docs/source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md)
+  and [verifier](scripts/verify_theron_skill_display_memory_trace.py).
+
 ## 2026-12-03 — correlate the JP skill display with a bounded instruction window
 
 - Captured an authentic JP Akutuba F5 save-state replay with an exact rendered

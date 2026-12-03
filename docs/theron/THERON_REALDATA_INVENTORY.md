@@ -73,10 +73,11 @@ the same component and complete-image hash checks used for the US split pair.
   disassembly also identifies skill-rank evaluator candidates that combine
   persistent and temporary XP and repeatedly halve the total against 500;
   runtime bank mapping, category helpers, and the consuming rank remain
-  unverified. Authentic state-only probe 17 visibly reaches the four
-  Apprentice labels and correlates the frame with two `$D588` helper visits,
-  but has no independent data-read/write stream or XP-to-rank join. The
-  observed `$06` store to `$C8` remains semantically unidentified. A three-loop
+  unverified. Authentic state-only probes 17 and 18 visibly reach the four
+  Apprentice labels and join two `$D588` reads of `$2E7A=$45` and two `$D59F`
+  reads of `$2E1C=$00` to their instruction fetches. These values still have
+  no XP-to-rank join, and no independent `$C8` write receipt exists; the
+  observed `$06` operand remains semantically unidentified. A three-loop
   static alias audit found copy-dependent JP
   candidate-relative windows at `$5B62`, `$5B8D` and `$CF7B`, plus varying US
   projections; these raw offsets do not establish live helper semantics. See

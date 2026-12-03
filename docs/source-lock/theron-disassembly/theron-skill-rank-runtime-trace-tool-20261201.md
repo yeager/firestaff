@@ -7,13 +7,20 @@ complete candidate window in any loop, and the loaded runtime was not bound to
 a same-run Track 02 source occurrence. Runs 2 and 3 observed controller polls
 and scheduled input delivery, without a rank consumer join. A later bounded
 state-only probe opened the status screen and visibly displayed four
-Apprentice ranks, but the entry-PC hook remained header-only. This exercises
-the screen route, not the evaluator; the loaded runtime is still not joined to
-a same-run Track 02 source occurrence. The next state-only trace must cover
-the transient skill-display action and identify the actual rank producer,
-helper returns, and displayed-rank consumer. See the [skill-display probe
-report](theron-jp-skill-display-state-probe-20261203.md) and the [autoload
-capture report](theron-jp-skill-rank-autoload-state-capture-run1-20261203.md).
+Apprentice ranks. Probe 17 aligned the display with a bounded frame-340
+instruction window. Probe 18 added a separately bounded BaseRAM consumer
+range: two `$D588` fetches join to reads from `$2E7A=$45` and two `$D59F`
+fetches join to `$2E1C=$00`, each at adjacent shared event sequences. The
+targeted range was complete even though the broader consumer stream capped at
+`$00B4`. These observations do not connect either field to XP, prove the
+`$D534` `$C8` store reached memory, or establish which repeated Track 02 code
+copy was loaded. The skill-rank candidate sidecar remains header-only without
+complete `$66A7`/`$6EBA` windows. Next, bind authentic XP fields and their
+consumer to the visible ranks, capture the relevant memory writes and text/tile
+reads, and establish same-run source ownership before deriving native levels.
+See the [probe 18 report](theron-jp-skill-display-memory-trace-probe18-20261203.md),
+[probe 17 report](theron-jp-skill-display-state-probe-20261203.md), and the
+[autoload capture report](theron-jp-skill-rank-autoload-state-capture-run1-20261203.md).
 
 Earlier US cold retries delivered RUN and Button I to BIOS polls, including
 four-second host holds, but produced no `$E11D` handoff or game-owned poll. A
