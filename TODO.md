@@ -1,3 +1,14 @@
+2026-12-03 deferred scan debug-event loss: the authentic
+`firestaff_cli_startup_diagnostics_real_media` test initially failed because
+the background scanner overwrote fast Nexus/Theron progress updates before the
+UI-thread debug logger sampled them. Deferred startup scans now retain distinct
+progress events for `--debug` and drain them on the UI thread with localized
+game/task names. The same real-media CLI test passed afterward in 161.24
+seconds, including its Swedish no-game scan assertions and the subsequent
+DM1/CSB/DM2 authentic startup probes. This verifies debug-event retention and
+the named CLI checks; it does not prove native UI behavior or complete
+platform/gameplay parity.
+
 2026-12-03 cold/warm authentic-media scan sample on Apple M4: ran the local
 `--scan-data --debug` build against symlinked original DM1, CSB and DM2 data,
 using a fresh isolated HOME/cache. The cold scan took 17.29 seconds and the

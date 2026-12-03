@@ -107,6 +107,18 @@ prove native UI/input or complete gameplay parity. The focused scan benchmark
 recorded in `TODO.md` also confirms that 7z/RAR/SIT candidates were skipped in
 that build when external archive tools were disabled.
 
+### 2026-12-03 deferred CLI scan diagnostics
+
+The first current-build run of
+`firestaff_cli_startup_diagnostics_real_media` exposed a race in `--debug`
+output: the asynchronous startup scan shared only its latest progress state,
+so fast Nexus/Theron stages could be overwritten before the UI thread logged
+them. The deferred scan now queues distinct progress events and drains them on
+the UI thread, preserving localized game and task labels. The real-media CLI
+test then passed in 161.24 seconds, including the Swedish no-game scan checks
+and authentic DM1/CSB/DM2 CLI startup probes. It uses SDL dummy drivers and
+does not establish native UI or complete game parity.
+
 ### 2026-12-03 DM1/CSB/DM2 pointer-menu recheck
 
 Commit `7838f545` expands

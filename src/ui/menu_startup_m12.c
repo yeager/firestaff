@@ -110,6 +110,11 @@ typedef struct M12_DataDirScanJob {
     M12_AssetScanProgress progress;
 } M12_DataDirScanJob;
 
+typedef struct {
+    M12_AssetScanProgress progress;
+    uint64_t tickMs;
+} M12_DeferredScanDebugEvent;
+
 typedef struct M12_DeferredStartupScanJob {
     SDL_Thread* thread;
     SDL_Mutex* mutex;
@@ -120,7 +125,16 @@ typedef struct M12_DeferredStartupScanJob {
     int hasExplicitDataDir;
     int scanAllGames;
     int looseFilesOnly;
+    int debugStartup;
     unsigned int publishedGameMask;
+    M12_DeferredScanDebugEvent* debugEvents;
+    size_t debugEventCount;
+    size_t debugEventCapacity;
+    size_t debugEventRead;
+    size_t debugEventsDropped;
+    uint64_t debugLastLogMs;
+    int hasLastDebugEvent;
+    M12_AssetScanProgress lastDebugEvent;
     char gameId[16];
     M12_Config config;
     /* The worker receives a deliberately small, isolated scan state. It must
@@ -4976,6 +4990,60 @@ static int m12_deferred_startup_scan_progress(
         ? m12_deferred_completed_game_mask(progress) : 0U;
     if (job->mutex) SDL_LockMutex(job->mutex);
     job->progress = *progress;
+    if (job->debugStartup) {
+        int changed = !job->hasLastDebugEvent ||
+            progress->active != job->lastDebugEvent.active ||
+            progress->cancelRequested != job->lastDebugEvent.cancelRequested ||
+            progress->cancelled != job->lastDebugEvent.cancelled ||
+            progress->complete != job->lastDebugEvent.complete ||
+            progress->totalSteps != job->lastDebugEvent.totalSteps ||
+            progress->completedSteps != job->lastDebugEvent.completedSteps ||
+            progress->currentStepPercent !=
+                job->lastDebugEvent.currentStepPercent ||
+            strcmp(progress->currentGameId,
+                   job->lastDebugEvent.currentGameId) != 0 ||
+            strcmp(progress->currentTask,
+                   job->lastDebugEvent.currentTask) != 0 ||
+            strcmp(progress->currentPath,
+                   job->lastDebugEvent.currentPath) != 0;
+        if (changed) {
+            if (job->debugEventRead > 0U) {
+                size_t pending = job->debugEventCount - job->debugEventRead;
+                if (pending > 0U) {
+                    memmove(job->debugEvents,
+                            job->debugEvents + job->debugEventRead,
+                            pending * sizeof(*job->debugEvents));
+                }
+                job->debugEventCount = pending;
+                job->debugEventRead = 0U;
+            }
+            if (job->debugEventCount == job->debugEventCapacity) {
+                size_t nextCapacity = job->debugEventCapacity
+                    ? job->debugEventCapacity * 2U : 64U;
+                M12_DeferredScanDebugEvent* nextEvents =
+                    nextCapacity > job->debugEventCapacity &&
+                    nextCapacity <= SIZE_MAX / sizeof(*nextEvents)
+                        ? (M12_DeferredScanDebugEvent*)realloc(
+                              job->debugEvents,
+                              nextCapacity * sizeof(*nextEvents))
+                        : NULL;
+                if (nextEvents) {
+                    job->debugEvents = nextEvents;
+                    job->debugEventCapacity = nextCapacity;
+                }
+            }
+            if (job->debugEventCount < job->debugEventCapacity) {
+                M12_DeferredScanDebugEvent* event =
+                    &job->debugEvents[job->debugEventCount++];
+                event->progress = *progress;
+                event->tickMs = SDL_GetTicks();
+                job->lastDebugEvent = *progress;
+                job->hasLastDebugEvent = 1;
+            } else {
+                ++job->debugEventsDropped;
+            }
+        }
+    }
     if (completedMask > job->publishedGameMask &&
         !progress->cancelled && !progress->cancelRequested &&
         SDL_GetAtomicInt(&job->cancelRequested) == 0) {
@@ -5021,7 +5089,72 @@ static void m12_free_deferred_startup_scan_job(
     M12_DeferredStartupScanJob* job) {
     if (!job) return;
     if (job->mutex) SDL_DestroyMutex(job->mutex);
+    free(job->debugEvents);
     free(job);
+}
+
+static void m12_debug_drain_deferred_scan_events(
+    M12_DeferredStartupScanJob* job) {
+    if (!job || !job->debugStartup) return;
+    for (;;) {
+        M12_DeferredScanDebugEvent event;
+        size_t dropped = 0U;
+        int hasEvent = 0;
+        const char* gameLabel;
+        const char* taskLabel;
+        uint64_t elapsedMs;
+        uint64_t deltaMs;
+        if (job->mutex) SDL_LockMutex(job->mutex);
+        if (job->debugEventRead < job->debugEventCount) {
+            event = job->debugEvents[job->debugEventRead++];
+            hasEvent = 1;
+        } else if (job->debugEventsDropped > 0U) {
+            dropped = job->debugEventsDropped;
+            job->debugEventsDropped = 0U;
+        }
+        if (job->debugEventRead == job->debugEventCount) {
+            job->debugEventRead = 0U;
+            job->debugEventCount = 0U;
+        }
+        if (job->mutex) SDL_UnlockMutex(job->mutex);
+        if (!hasEvent) {
+            if (dropped > 0U) {
+                fprintf(stderr,
+                        "firestaff: scan debug events dropped=%zu (memory allocation failed)\n",
+                        dropped);
+            }
+            break;
+        }
+        elapsedMs = event.tickMs >= job->startedMs
+            ? event.tickMs - job->startedMs : 0U;
+        deltaMs = job->debugLastLogMs > 0U &&
+                  elapsedMs >= job->debugLastLogMs
+            ? elapsedMs - job->debugLastLogMs : 0U;
+        gameLabel = event.progress.currentGameId[0]
+            ? M12_StartupMenu_GameDisplayTitleForLocale(
+                  job->config.languageIndex,
+                  event.progress.currentGameId)
+            : "";
+        taskLabel = M12_StartupMenu_ScanTaskDisplayForLocale(
+            job->config.languageIndex, event.progress.currentTask);
+        fprintf(stderr,
+                "firestaff: scan elapsed-ms=%llu delta-ms=%llu progress=%zu%% game=%s game-label=\"%s\" task=%s task-label=\"%s\" path=%s\n",
+                (unsigned long long)elapsedMs,
+                (unsigned long long)deltaMs,
+                event.progress.totalSteps > 0U
+                    ? (event.progress.completedSteps * 100U +
+                       event.progress.currentStepPercent) /
+                          event.progress.totalSteps
+                    : 0U,
+                event.progress.currentGameId[0]
+                    ? event.progress.currentGameId : "all",
+                gameLabel ? gameLabel : "",
+                event.progress.currentTask,
+                taskLabel ? taskLabel : "",
+                event.progress.currentPath[0]
+                    ? event.progress.currentPath : "(none)");
+        job->debugLastLogMs = elapsedMs;
+    }
 }
 
 static void m12_cancel_deferred_startup_scan_and_join(
@@ -5071,6 +5204,7 @@ int M12_StartupMenu_BeginDeferredScan(M12_StartupMenuState* state) {
     job->hasExplicitDataDir = state->deferredHasExplicitDataDir;
     job->scanAllGames = state->deferredScanAllGames;
     job->looseFilesOnly = state->deferredLooseFilesOnly;
+    job->debugStartup = state->debugStartup;
     if (state->deferredGameId[0]) {
         snprintf(job->gameId, sizeof(job->gameId), "%s",
                  state->deferredGameId);
@@ -14689,6 +14823,7 @@ static int m12_update_deferred_startup_scan(M12_StartupMenuState* state) {
     M12_Config config;
     if (!state || !state->deferredScanJob) return 0;
     job = (M12_DeferredStartupScanJob*)state->deferredScanJob;
+    m12_debug_drain_deferred_scan_events(job);
     if (job->mutex) SDL_LockMutex(job->mutex);
     state->deferredScanProgress = job->progress;
     if (job->publishedGameMask > state->deferredScanCompletedGameMask) {
@@ -14722,6 +14857,9 @@ static int m12_update_deferred_startup_scan(M12_StartupMenuState* state) {
     if (!SDL_GetAtomicInt(&job->done)) return 1;
     if (job->thread) SDL_WaitThread(job->thread, &threadStatus);
     (void)threadStatus;
+    /* The worker may have finished between the first drain and the done
+     * check. Flush its last progress events before releasing the job. */
+    m12_debug_drain_deferred_scan_events(job);
     state->deferredScanJob = NULL;
     state->deferredScanActive = 0;
     state->deferredScanProgress = job->scanState.assetStatus.scanProgress;
