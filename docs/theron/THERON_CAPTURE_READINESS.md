@@ -1,14 +1,16 @@
 # Theron Capture Readiness
 
-A capture-only `$6A99` map-locator observer and dedicated analyzer are now
-available. The observer uses its own quota and records event sequence,
-register/MPR context, and a 64-byte code window. The analyzer checks authentic
-JP Rev. 1 raw Track 02 identity and projects only MODE1/2352 user payloads
-before listing recurring static candidates. Authentic cold run 1 produced zero
-locator rows before an unaccepted game handoff; loaded-copy identity and
-locator/map/pose/tile semantics remain open. See the [run 1 report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md). See the [analyzer](../../scripts/analyze_theron_jp_map_locator_context.py),
-[instrumenter](../../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py),
-and [open Theron work](../../TODO-theron.md#2026-12-03--add-a-bounded-6a99-map-locator-capture-site).
+The initial `$6A99` observer and analyzer targeted instruction PC `$6A99`, but
+the authentic JP Track 02 address is a data table. Cold run 1's zero PC hits do
+not indicate whether the table was read; it retained no locator-list data-read
+receipts, and the `$50D2/$50D6` contexts had a zero Page1 pointer under MPR2
+`$80`. A separate autoloaded state-only trace records reads from `$6A9D/$6A9E`
+through MPR3 `$74`, without proving a cold handoff or gameplay. Implement a
+bounded data-read observer joined to `$50D2/$50D6`, verify it against authentic
+JP bytes, and then join the loaded source to active-map, pose, and tile
+consumers. See the [corrected run 1 report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
+[authentic table analysis](../source-lock/theron-disassembly/theron-jp-akutuba-map-index-reader-20261101.md),
+and [open Theron work](../../TODO-theron.md#2026-12-03--correct-the-6a99-locator-observation).
 
 ## 2026-12-03 — join authentic JP TAI execution to destination writes (run 25)
 

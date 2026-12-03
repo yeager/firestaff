@@ -1,16 +1,14 @@
-**JP `$6A99` map-locator observer (2026-12-03):** the movement-context
-instrumenter now has a separate bounded capture site for the `$6A99` locator,
-with register/MPR context and a code window. A dedicated analyzer validates
-movement-context v4 receipts against the authentic JP Rev. 1 BIN and reports
-projection candidates without assigning runtime meaning. Three isolated patch-application loops and the correctly configured
-snapshot-enabled PCE Fast build passed. Authentic cold run 1 recorded zero
-`$6A99` rows; the separate `$50FE` observer reached its 256-row cap. The
-wrapper rejected handoff without BIOS `$E11D` or a CD IRQ, so this is bounded
-non-observation on an unaccepted route. No loaded-source join or locator
-semantics are claimed. See the [run 1 report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md).
-See the [analyzer](../../scripts/analyze_theron_jp_map_locator_context.py),
-[instrumenter](../../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py),
-and the [static caller dataflow note](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md).
+**Correction to JP `$6A99` capture (2026-12-03):** `$6A99` is a data-table
+address in authentic JP Track 02, not an instruction PC. The previous observer
+watched PC `$6A99`; its zero rows do not say whether the table was read. Cold
+run 1 had no locator-list data-read observer, and its `$50D2/$50D6` contexts
+had a zero Page1 pointer under MPR2 `$80`. A separate autoloaded state-only
+trace observed `$6A9D/$6A9E` reads through MPR3 `$74`, but did not establish
+cold handoff or gameplay. A bounded data-read trace joined to reader context
+and authentic source bytes remains the required next step. See the [corrected
+run 1 report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
+[table analysis](../source-lock/theron-disassembly/theron-jp-akutuba-map-index-reader-20261101.md),
+and [static caller dataflow note](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md).
 
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 

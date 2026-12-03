@@ -10,7 +10,10 @@ and the verified MODE1/2048 projection from the same raw source. The capture
 wrapper passed its source identity and projection check. Mednafen 1.32.1 was
 built from the isolated pristine source with PCE Fast enabled and
 `FIRESTAFF_THERON_PCE_FAST_MAIN_RAM_SNAPSHOT_SUPPORT=1`; the rendered source
-contains the new `$6A99` hook. Three isolated patch-application loops passed.
+contains an instruction-PC observer at logical `$6A99`. This was the wrong
+observation point: `$6A99` is a data-table address, not a routine PC. The build
+and three isolated patch-application loops therefore validate the observer
+installation, not locator-list read capture.
 The instrumented binary SHA-256 is
 `03aa74e7c5d36bede1c7293c4c647773ecf48e443ebbe1cf898c7aab51231824`.
 
@@ -27,16 +30,20 @@ contains:
 
 - 256 map-array instruction contexts, followed by the explicit sample-limit
   marker for `$50FE`;
-- 20 map-index reader contexts;
+- 20 map-index reader instruction contexts at `$50D2/$50D6`; the cold-route
+  rows had MPR2 `$80` and Page1 `$2A/$2B=0`, so they are not bound to the
+  authentic locator table;
 - one map-reader scratch-consumer context;
-- zero `$6A99` map-locator rows and no `$6A99` quota marker.
+- zero instruction-PC hits at `$6A99` and no quota marker for that PC observer.
 
-This is bounded negative evidence for this cold route: the active observer did
-not record execution at `$6A99` before capture shutdown. It does not show that
-the routine is absent from the game or unused on an accepted gameplay route.
-The `$50FE` map-array cap is independent of the `$6A99` quota and did not
-suppress locator rows. The trace therefore records no `$6A99` execution in the
-observed route before shutdown.
+The zero `$6A99` PC hits do not indicate whether the table was read. The run
+did not include a data-read observer for the `$6A91-$6B02` source span, and
+therefore collected no locator-list read receipts. The 20 cold `$50D2/$50D6`
+contexts are not associated with the authentic table because their Page1
+pointer is zero and MPR2 is `$80`. The `$50FE` map-array cap is independent;
+its quota did not record or suppress locator-list data reads. A separate
+autoloaded state-only trace records `$50D2/$50D6` reads from `$6A9D/$6A9E`
+through MPR3 `$74`, but that trace is not a cold handoff or gameplay capture.
 
 The trace is retained outside Git at
 `.codex-scratch/theron-map-locator-capture-run1-20261203/movement-context.trace`.
@@ -49,8 +56,9 @@ wrapper reported `exit=124`. Therefore the capture does not establish a
 retail game handoff, gameplay, active-map selection, locator behavior, party
 pose, tile semantics, or native parity.
 
-The next capture needs an accepted cold handoff and a route that reaches the
-active-map/pose consumers. Keep `$6A99` on its independent quota. A later capture can narrow the `$50FE`
-site to reduce unrelated output, but its cap does not gate locator observation. Analyze any locator
-rows against authentic JP Rev. 1 media, then require a same-route join to the
-loaded source copy and active-map/pose/tile consumers.
+The next capture needs a bounded memory-read observer for the mapped source
+span, joined by event sequence and instruction PC to `$50D2/$50D6` contexts.
+Verify each logical/physical address and value against authentic JP Rev. 1
+Track 02 bytes. Then join any candidate read to the loaded source copy and
+active-map/pose/tile consumers. The cold handoff remains independently
+unaccepted, so no gameplay or native-parity claim follows from this report.
