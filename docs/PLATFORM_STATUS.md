@@ -24,6 +24,14 @@ instruction count. See the [run 4 report](source-lock/theron-disassembly/theron-
 [tool contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
+**D4EC source disassembly (2026-12-03):** authentic JP Track 02 bytes confirm
+the `$D4EC-$D615` routine at seven byte-identical source locations. It branches
+on `$290D` and `$DB`, and a later shared helper clears `$2912` before calling
+`$D2F9`. The cold runtime trace currently ends at `$D4EC`; this static decode
+does not identify the loaded copy or prove runtime branch/state effects. See
+the [disassembly report](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md)
+and [Theron TODO](../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
+
 **D334 V2 continuation (2026-12-03):** an authentic cold JP UP capture
 verified the `$D339-$D341` path, the not-taken `$D341` branch, `$D343 → $D3BC`,
 and `$D4EC` call entry. The independent input verifier accepted all 24 events.

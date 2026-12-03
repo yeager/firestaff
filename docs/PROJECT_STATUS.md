@@ -10,6 +10,10 @@ Loaded source identity, `$2920` semantics, input causality, gameplay effect,
 and native parity remain unproven. See the [run 3 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
 [observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+Static disassembly of the authentic JP `$D4EC-$D615` callee confirms its
+`$290D`/`$DB` branch structure and later `$D60F/$D2F9` helper path at seven
+identical Track 02 locations. Run 3 stopped at `$D4EC`; runtime callee branch
+and exact loader provenance remain open. See the [disassembly report](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
 
 **Latest JP first-person cold input receipt (2026-12-02):** three authentic
 JP Rev. 1 cold PCE Fast replay loops passed the 23-event input-consumption

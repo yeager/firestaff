@@ -84,8 +84,10 @@ The capture is outside Git at
 
 Next, bind the executing `$0D73xx` code pages to an exact Track 02 LBA-to-RAM
 load and trace the `$D4EC` callee through its source-checked branch and resulting
-state consumer. Preserve `$2912` and `$2920` as opaque fields until those joins
-establish their use. See the [D334 tool contract](theron-jp-d334-follow-trace-tool-20261203.md),
+state consumer. The authentic static decode at seven byte-identical source
+locations and proposed bounded branch trace are in the [D4EC disassembly
+report](theron-jp-d4ec-cold-callee-disassembly-20261203.md). Preserve `$2912`
+and `$2920` as opaque fields until runtime joins establish their use. See the [D334 tool contract](theron-jp-d334-follow-trace-tool-20261203.md),
 [run 2 report](theron-jp-d334-cold-up-run2-20261203.md),
 [capture readiness](../../theron/THERON_CAPTURE_READINESS.md), and
-[Theron TODO](../../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
+[Theron TODO](../../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).

@@ -95,4 +95,4 @@ The capture directory is outside Git at
 
 See the [D334 tool contract](theron-jp-d334-follow-trace-tool-20261203.md),
 [capture readiness](../../theron/THERON_CAPTURE_READINESS.md), and
-[Theron TODO](../../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
+[Theron TODO](../../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).

@@ -23,7 +23,17 @@ CD IRQ, authenticated dynamic CD-to-RAM receipts, and a complete handoff.
 Loaded source identity, `$2920` semantics, input causality, game effect, and
 native parity remain unproven. See the [run 3 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
 [observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-and [Theron TODO](../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
+and [Theron TODO](../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
+
+**D4EC callee disassembly (2026-12-03):** the authentic JP raw BIN contains
+the same `$D4EC-$D615` span at all seven known Track 02 candidates. Static
+decode shows `$290D` and `$DB` selecting `$D4FE` or `$D515`; a later helper
+reaches `$D60F`, clears `$2912`, and calls `$D2F9`. No cold runtime continuation
+has yet observed those branches: run 3 stopped at the `$D4EC` entry fetch.
+The next bounded capture should verify the selected successor with lazy-ZN and
+carry semantics, include `$DB` register state, and retain filtered physical
+RAM activity at `$1F090D-$1F0920`. It must not infer the loaded source copy
+without an exact LBA-to-RAM join. See the [disassembly report](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
 
 **Earlier D334 V1 consumer-follow result (run 2, 2026-12-03):** an authentic JP cold UP
 replay applied and read back all 24 scheduled inputs. The corrected D334
@@ -49,7 +59,7 @@ input causality, gameplay effect, and native parity remain unproven. See the
 [consumer-read report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
 [tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 [D334 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-and [Theron TODO](../../TODO-theron.md#2026-12-03--capture-the-d334-consumer-branch-successor).
+and [Theron TODO](../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
 
 **Cold JP first-person checkpoint and empty-preview diagnostic (2026-12-02):**
 a fresh PCE Fast run on authentic JP Rev. 1 media reached the first-person

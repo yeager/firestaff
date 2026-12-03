@@ -260,6 +260,18 @@ loaded-source identity, gameplay meaning, and native parity remain unproven.
 See the [run 3 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md)
 and [updated observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
 
+Static disassembly of the authentic JP `TQJP02.bin` now confirms the
+`$D4EC-$D615` callee span at all seven byte-identical Track 02 locations. The
+entry loads `$290D`, then branches through `$D4FE` or `$D515` based on `$290D`
+and `$DB`; a later helper reaches `$D60F`, clears `$2912`, and calls `$D2F9`.
+The authentic cold run stops at the `$D4EC` call-entry fetch, so these branch
+and helper paths remain static findings until captured at runtime. The seven
+copies remain indistinguishable without exact LBA-to-RAM loader provenance.
+The next capture boundary is the `$D4FE`/`$D515` selected successor, with
+lazy-ZN/carry branch handling, `$DB` register state, and filtered physical RAM
+activity. See the [D4EC disassembly report](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md)
+and [current Theron TODO](../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
+
 The follow-up UP/neutral trace reproduces the latch order, but the F5 save
 faces a wall: UP, neutral, and DOWN reference screenshots retain the same
 front wall, with no `$C1FC` TII or `$2040/$2041` position write observed by the

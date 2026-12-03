@@ -39,7 +39,10 @@ event sequence and records logical/physical PCs and CPU registers for each
 continuation step. The main-RAM consumer sidecar remains the source for the
 `$2912` read value; the instruction observer does not add a side-effecting RAM
 read. The V2 continuation is implemented and its focused synthetic harness passed
-three loops; no authentic capture has yet verified these later steps.
+three loops. An authentic JP run 3 capture verifies the V2 continuation through
+`$D4EC` call entry, but it does not yet execute or verify the callee branches;
+the static `$D4EC-$D615` decode and bounded next trace are documented in the
+[D4EC disassembly report](theron-jp-d4ec-cold-callee-disassembly-20261203.md).
 
 The capture wrapper exposes
 `THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT`. Zero disables the observer;

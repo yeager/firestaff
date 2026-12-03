@@ -1,6 +1,6 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-03 — capture the `$D334` consumer branch successor
+## 2026-12-03 — follow the `$D4EC` cold callee branch
 
 An authentic JP cold UP run 3 now verifies the D334 V2 path from the
 source-matched `$D349` arm and same-run `$2912=$10` write/read join through the
@@ -20,13 +20,20 @@ without truncation. The main-RAM consumer trace retained 23,120 rows and was
 truncated at the per-offset limit of 16 for offset `0241`; its separate global
 limit was 1,048,576, and the relevant `$D334` read is present.
 
-Runtime code at `$0D73xx` still matches seven byte-identical source candidates,
-so bind it to an exact Track 02 LBA-to-RAM load before assigning source
+Runtime code at `$0D73xx` still matches seven byte-identical source candidates.
+Static disassembly of the authentic JP BIN now confirms the
+`$D4EC-$D615` callee bytes at all seven identical Track 02 candidates. The
+callee tests `$290D` and `$DB`, selecting `$D4FE` or `$D515`; a later helper
+path reaches `$D60F`, which clears `$2912` and calls `$D2F9`. Runtime execution
+beyond `$D4EC` is still unobserved. Next capture the source-checked BEQ/BCC/BNE
+route to `$D4FE` or `$D515`, with guest register evidence for `$DB` and a
+physical RAM receipt for `$1F090D-$1F0920`. Follow the selected route to
+`$D60F/$D2F9` only after that bounded branch is verified, and bind the runtime
+bank bytes to an exact Track 02 LBA-to-RAM load before assigning source
 ownership. `$2920` semantics, input causality, game state effect, native parity,
-and all gameplay features remain open. Next disassemble and source-check the
-`$D4EC` callee, trace its branch and resulting state consumer, then bind the
-runtime bank bytes to their authentic loader occurrence. Keep reference trace
-instrumentation out of the Firestaff runtime. See the [run 3 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
+and all gameplay features remain open. Keep reference trace instrumentation
+out of the Firestaff runtime. See the [D4EC disassembly](docs/source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md),
+[run 3 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
 [run 2 V1 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
 [D334 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
