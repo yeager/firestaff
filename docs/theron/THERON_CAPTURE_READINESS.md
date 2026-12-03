@@ -6,8 +6,9 @@
 application passed three full runs of the Japanese real-media event-loop test
 against authentic Rev. 1 `TQJP02.bin` (MD5
 `b7afb338ad31be1025b53f9aff12d73a`). The routes cover keyboard, Button II
-chords, mouse-panel movement and actions, touch forward/turn, and pickup/select/
-drop of a source-backed wooden shield. A separate keyboard-action regression
+chords, keypad 1/3 turns while Button II is held, mouse-panel movement and
+actions, touch forward/turn, and pickup/select/drop of a source-backed wooden
+shield. A separate keyboard-action regression
 also passed three loops for G/I/P/U and Return. Each route checks the loaded source
 identity and expected native party state/action receipt. This does not establish
 retail PCE input timing, rendering, or full gameplay parity. See the [JP input

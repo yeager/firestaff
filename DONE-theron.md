@@ -2,7 +2,7 @@
 
 ## 2026-12-03 — verify native Japanese SDL input routes on real media
 
-- The native Linux Debug build passed three consecutive runs of the JP SDL input-event regression against authentic Japanese Rev. 1 `TQJP02.bin` (MD5 `b7afb338ad31be1025b53f9aff12d73a`). The test checked keyboard and Button II routes, mouse movement/actions, touch movement/turn, and pickup/select/drop of the source-backed wooden shield, including expected party state and debug receipts. A separate JP keyboard-action test also passed three loops for G/I/P/U and Return.
+- The native Linux Debug build passed three consecutive runs of the JP SDL input-event regression against authentic Japanese Rev. 1 `TQJP02.bin` (MD5 `b7afb338ad31be1025b53f9aff12d73a`). The test checked keyboard and Button II routes, keypad 1/3 turns while Button II is held, mouse movement/actions, touch movement/turn, and pickup/select/drop of the source-backed wooden shield, including expected party state and debug receipts. A separate JP keyboard-action test also passed three loops for G/I/P/U and Return.
 - No emulator or emulator-generated state was used. This confirms bounded Firestaff native routing on JP media, not original PCE input timing, rendering, or complete gameplay parity. See the [JP input report](docs/source-lock/theron-native-jp-sdl-input-events-real-media-20261203.md).
 
 ## 2026-12-03 — join the cold `$D534` store to BaseRAM (run 8)

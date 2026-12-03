@@ -15,13 +15,16 @@ not launch a reference emulator or use an emulator-generated state.
 ## Routes verified
 
 `tests/test_theron_v1_jp_sdl_input_events.sh` completed three consecutive
-loops. The separate `tests/test_theron_v1_keyboard_action_events.sh` JP route
+loops. It now also covers keypad 1/3 turns while Button II is held; both routes
+start from the authenticated initial pose and end at `(1,1)` facing west/east.
+The separate `tests/test_theron_v1_keyboard_action_events.sh` JP route
 also completed three loops, checking the regular keyboard actions G/I/P/U and
 Return against the same source-identified native startup. Each SDL-suite loop checked the loaded Theron runtime, the authentic Track 02
 identity, expected party coordinates/direction, and per-route debug action
 receipts for:
 
-- Keyboard movement and Button II turn and movement chords; the separate JP
+- Keyboard movement, keypad 1/3 turns with Button II, and Button II movement
+  chords; the separate JP
   keyboard-action test also verifies G/I/P/U and Return.
 - Mouse-panel sidesteps, movement, champion selection and wait.
 - Touch swipe forward and turn.

@@ -29,6 +29,8 @@ keyboard_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-keyboard.XXXXXX")
 button_ii_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-button-ii.XXXXXX")
 button_ii_up_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-button-ii-up.XXXXXX")
 button_ii_down_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-button-ii-down.XXXXXX")
+keypad_left_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-keypad-left.XXXXXX")
+keypad_right_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-keypad-right.XXXXXX")
 side_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-side-steps.XXXXXX")
 movement_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-panel-movement.XXXXXX")
 action_probe=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-panel-actions.XXXXXX")
@@ -39,6 +41,8 @@ keyboard_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-keyboard-output.
 button_ii_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-button-ii-output.XXXXXX")
 button_ii_up_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-button-ii-up-output.XXXXXX")
 button_ii_down_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-button-ii-down-output.XXXXXX")
+keypad_left_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-keypad-left-output.XXXXXX")
+keypad_right_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-keypad-right-output.XXXXXX")
 side_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-side-steps-output.XXXXXX")
 movement_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-panel-movement-output.XXXXXX")
 action_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-panel-actions-output.XXXXXX")
@@ -47,7 +51,7 @@ touch_forward_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-touch-forwa
 touch_turn_output=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-touch-turn-output.XXXXXX")
 touch_config=$(mktemp "$scratch_root/firestaff-theron-jp-sdl-touch-config.XXXXXX")
 printf 'touch_controls_index = 1\ninput_mode_index = 0\n' >"$touch_config"
-trap 'rm -f "$keyboard_probe" "$button_ii_probe" "$button_ii_up_probe" "$button_ii_down_probe" "$side_probe" "$movement_probe" "$action_probe" "$item_probe" "$touch_forward_probe" "$touch_turn_probe" "$keyboard_output" "$button_ii_output" "$button_ii_up_output" "$button_ii_down_output" "$side_output" "$movement_output" "$action_output" "$item_output" "$touch_forward_output" "$touch_turn_output" "$touch_config"' EXIT
+trap 'rm -f "$keyboard_probe" "$button_ii_probe" "$button_ii_up_probe" "$button_ii_down_probe" "$keypad_left_probe" "$keypad_right_probe" "$side_probe" "$movement_probe" "$action_probe" "$item_probe" "$touch_forward_probe" "$touch_turn_probe" "$keyboard_output" "$button_ii_output" "$button_ii_up_output" "$button_ii_down_output" "$keypad_left_output" "$keypad_right_output" "$side_output" "$movement_output" "$action_output" "$item_output" "$touch_forward_output" "$touch_turn_output" "$touch_config"' EXIT
 
 startup_script='enter,enter,enter,action,tab'
 run_event_route() {
@@ -80,6 +84,12 @@ run_event_route "$button_ii_up_probe" "$button_ii_up_output" \
     'key:down,rightdown:40:40,key:up,rightup:40:40,wait:32'
 run_event_route "$button_ii_down_probe" "$button_ii_down_output" \
     'key:down,rightdown:40:40,key:down,rightup:40:40,wait:32'
+# Verify keypad 1/3 turns while Button II is held, matching the US native
+# input contract on authentic Japanese media.
+run_event_route "$keypad_left_probe" "$keypad_left_output" \
+    'key:down,wait:16,rightdown:40:40,key:kp1,wait:8'
+run_event_route "$keypad_right_probe" "$keypad_right_output" \
+    'key:down,wait:16,rightdown:40:40,key:kp3,wait:8'
 # Start from the source-backed open route, sidestep right, then return left.
 run_event_route "$side_probe" "$side_output" \
     'key:down,click:292:163,click:204:163,wait:32'
@@ -98,19 +108,21 @@ run_event_route "$touch_turn_probe" "$touch_turn_output" \
     'touch-swipe-left,wait:32'
 
 python3 - "$keyboard_probe" "$button_ii_probe" "$button_ii_up_probe" \
-    "$button_ii_down_probe" "$side_probe" \
+    "$button_ii_down_probe" "$keypad_left_probe" "$keypad_right_probe" "$side_probe" \
     "$movement_probe" "$action_probe" "$item_probe" "$touch_forward_probe" \
     "$touch_turn_probe" "$expected_md5" <<'PY'
 import json
 import sys
 
 keyboard_path, button_ii_path, button_ii_up_path, button_ii_down_path, \
-    side_path, movement_path, action_path, item_path, \
+    keypad_left_path, keypad_right_path, side_path, movement_path, action_path, item_path, \
     touch_forward_path, touch_turn_path, expected_md5 = sys.argv[1:]
 probes = {}
 for label, path in (("keyboard", keyboard_path), ("button-ii", button_ii_path),
                     ("button-ii-up", button_ii_up_path),
                     ("button-ii-down", button_ii_down_path),
+                    ("keypad-left", keypad_left_path),
+                    ("keypad-right", keypad_right_path),
                     ("side-steps", side_path), ("movement", movement_path),
                     ("actions", action_path), ("item-transaction", item_path),
                     ("touch-forward", touch_forward_path),
@@ -130,6 +142,8 @@ expected_poses = {
     "button-ii": (1, 0, 1),
     "button-ii-up": (1, 0, 0),
     "button-ii-down": (1, 2, 0),
+    "keypad-left": (1, 1, 3),
+    "keypad-right": (1, 1, 1),
     "side-steps": (1, 1, 0),
     "movement": (2, 3, 3),
     "item-transaction": (3, 0, 1),
@@ -172,4 +186,4 @@ grep -Eq 'game-action game=theron tick=[0-9]+ input=pickup result=1 action="ITEM
 grep -Eq 'game-action game=theron tick=[0-9]+ input=inventory-toggle result=1 action="ITEM" outcome="ウッドシールド"' "$item_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=drop result=1 action="ITEM" outcome="ITEM DROPPED"' "$item_output"
 
-printf '%s\n' 'PASS: authentic Theron JP SDL routes keyboard, Button II, mouse-panel movement, touch gestures, champion selection, wait, and source-backed pickup/select/drop'
+printf '%s\n' 'PASS: authentic Theron JP SDL routes keyboard and keypad turns, Button II, mouse-panel movement, touch gestures, champion selection, wait, and source-backed pickup/select/drop'
