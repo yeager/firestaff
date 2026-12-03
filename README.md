@@ -39,6 +39,14 @@ candidates. This does not establish a complete handoff, gameplay effect, or
 native parity. The zero-preview state remains rejected by the normal Firestaff
 inspector. See the [poll receipt](docs/source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+An exact-frame PCE Fast snapshot from a separate authentic-media cold replay
+now aligns frame 3800 with its scripted-input frame and captures VDC, VCE,
+SAT and rendered-surface data. The display rectangle contains a corridor-like
+scene and status/control graphics, but the wrapper rejected the game handoff:
+there was no `$E11D`, CD IRQ, or complete dynamic CD-to-RAM receipt set. Treat
+this as an emulator display observation, not verified retail gameplay or
+native-parity evidence. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md)
+and [exact-frame guide](docs/theron/THERON_EXACT_FRAME_SNAPSHOT.md).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and
 triggered during its UP hold; a matched neutral run reached frame 4240 without
