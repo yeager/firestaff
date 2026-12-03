@@ -1,5 +1,35 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — `$6A99` was not reached before the cold route was rejected (run 1)
+
+The correctly instrumented PCE Fast build included snapshot support and the
+`$6A99` hook. Its authentic JP Rev. 1 cold capture recorded zero locator rows
+and no locator quota marker. The separate `$50FE` map-array context reached its
+256-row cap; 20 map-index contexts and one scratch-consumer context were also
+retained. The wrapper rejected the route without BIOS `$E11D` or a CD IRQ and
+reported only 256 authenticated CD-to-RAM receipts (`exit=124`). This is
+bounded non-observation on an unaccepted cold route, not proof that the locator
+is unused. The `$50FE` cap is independent and did not gate the locator site.
+Next, reach an accepted game handoff and continue the source-bound trace. See the [run 1
+report](docs/source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md),
+[observer](scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py),
+and [analyzer](scripts/analyze_theron_jp_map_locator_context.py).
+
+## 2026-12-03 — add a bounded `$6A99` map-locator capture site
+
+The movement-context tracer now has an independent bounded site for execution
+at `$6A99`, retaining its register/MPR context and a 64-byte code window. The
+new analyzer checks the v4 receipt schema, event ordering, JP Rev. 1 raw-media
+identity, logical-to-physical mapping and window size, then reports recurring
+static source candidates. Python syntax and three Mednafen patch-only application loops passed. The
+correctly configured instrumented build compiled, but the first cold capture
+recorded no `$6A99` rows and was rejected before game handoff. No runtime source
+identity or map semantics are claimed. Next, obtain an accepted handoff and join any MPR-bound `$6A99` fetch to the
+active-map/pose/tile chain. The `$50FE` cap can be narrowed to reduce unrelated
+output, but its quota is independent of the locator site. See the [analyzer](scripts/analyze_theron_jp_map_locator_context.py),
+[observer](scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py),
+and [static caller dataflow note](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md).
+
 ## 2026-12-03 — static caller dataflow does not close the start-pose gap
 
 Authentic JP Track 02 contains recurring static candidates for the `$C5AE`,

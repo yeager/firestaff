@@ -1,5 +1,15 @@
 # Theron Capture Readiness
 
+A capture-only `$6A99` map-locator observer and dedicated analyzer are now
+available. The observer uses its own quota and records event sequence,
+register/MPR context, and a 64-byte code window. The analyzer checks authentic
+JP Rev. 1 raw Track 02 identity and projects only MODE1/2352 user payloads
+before listing recurring static candidates. Authentic cold run 1 produced zero
+locator rows before an unaccepted game handoff; loaded-copy identity and
+locator/map/pose/tile semantics remain open. See the [run 1 report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md). See the [analyzer](../../scripts/analyze_theron_jp_map_locator_context.py),
+[instrumenter](../../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py),
+and [open Theron work](../../TODO-theron.md#2026-12-03--add-a-bounded-6a99-map-locator-capture-site).
+
 ## 2026-12-03 — join authentic JP TAI execution to destination writes (run 25)
 
 Cold run 25 joined both exact-PC `$3809/$3810` TAI instructions to all 4,570

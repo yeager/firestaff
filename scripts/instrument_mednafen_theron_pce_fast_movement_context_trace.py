@@ -278,12 +278,15 @@ static void TheronPCEFastMapReaderInstructionContext(
  static unsigned map_array_count[4];
  static unsigned map_index_count[7];
  static unsigned map_scratch_consumer_count[3];
+ static unsigned map_locator_count;
+ static bool map_locator_truncated;
  static bool map_array_truncated[4];
  static bool map_index_truncated[7];
  static bool map_scratch_consumer_truncated[3];
  static unsigned map_array_sequence;
  static unsigned map_index_sequence;
  static unsigned map_scratch_consumer_sequence;
+ static unsigned map_locator_sequence;
  const bool map_array_pc = pc == 0x50FE || pc == 0x4FFC ||
                            pc == 0x4FD4 || pc == 0xAE66;
  const bool map_index_pc = pc == 0x50D2 || pc == 0x50D6 || pc == 0x4FA7 ||
@@ -291,7 +294,9 @@ static void TheronPCEFastMapReaderInstructionContext(
                            pc == 0x44E7;
  const bool map_scratch_consumer_pc = pc == 0x5999 || pc == 0x599D ||
                                       pc == 0xC208;
- if(!map_array_pc && !map_index_pc && !map_scratch_consumer_pc)
+ const bool map_locator_pc = pc == 0x6A99;
+ if(!map_array_pc && !map_index_pc && !map_scratch_consumer_pc &&
+    !map_locator_pc)
   return;
  if(TheronPCEFastScriptFrame < TheronPCEFastMovementContextStartFrame())
   return;
@@ -351,6 +356,11 @@ static void TheronPCEFastMapReaderInstructionContext(
   count = &map_index_count[slot];
   truncated = &map_index_truncated[slot];
  }
+ else if(map_locator_pc)
+ {
+  count = &map_locator_count;
+  truncated = &map_locator_truncated;
+ }
  else
  {
   const unsigned slot = pc == 0x5999 ? 0 : pc == 0x599D ? 1 : 2;
@@ -359,6 +369,7 @@ static void TheronPCEFastMapReaderInstructionContext(
  }
  const char *context_kind = map_array_pc ? "map_array_instruction_context" :
                             map_index_pc ? "map_index_reader_instruction_context" :
+                            map_locator_pc ? "map_locator_instruction_context" :
                             "map_reader_scratch_consumer_instruction_context";
  if(*count >= TheronPCEFastMovementContextLimit())
  {
@@ -401,7 +412,8 @@ static void TheronPCEFastMapReaderInstructionContext(
          "%s sequence=%u event_sequence=%u frame=%u pc=%04x pc_mpr=%02x physical_pc=%06x caller_return_pc=%04x stack_return_candidate_pc=%04x opcode=%02x code_window=",
          context_kind,
          map_array_pc ? map_array_sequence++ :
-         map_index_pc ? map_index_sequence++ : map_scratch_consumer_sequence++,
+         map_index_pc ? map_index_sequence++ :
+         map_locator_pc ? map_locator_sequence++ : map_scratch_consumer_sequence++,
          event_sequence, TheronPCEFastScriptFrame, pc, mpr,
          physical_pc, caller_return_pc, stack_return_candidate_pc, opcode);
  for(unsigned i = 0; i < sizeof(peek_bytes); i++)
