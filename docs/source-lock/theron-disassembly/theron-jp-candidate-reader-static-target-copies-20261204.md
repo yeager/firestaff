@@ -35,7 +35,9 @@ address arithmetic alone cannot identify shared behavior.
 ## Bounded HuC6280 disassembly
 
 On TRV2, `unidasm -arch h6280 -basepc` was run on 32-byte excerpts at the
-candidate offsets above. The first `$C160` excerpt decodes as
+candidate offsets above. Three repeated loops produced identical combined
+listing SHA-256 `e6253e1aba288b8d2ae0535e45b4022c01a693e61ece1beb829c82c1b9f8d5c2`.
+The first `$C160` excerpt decodes as
 `BSR $C14E; JMP $5D4A; BSR $C14E; JSR $5DBB; RTS`; copy 6 changes those
 destinations to `$5D4D` and `$5DBE`. This is a plausible code sequence, but
 the excerpt was selected by static address arithmetic and is not an observed
