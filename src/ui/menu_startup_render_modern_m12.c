@@ -224,6 +224,25 @@ static void stroke_rounded_rect(M12_ModernCanvas* c, int x, int y, int w, int h,
 
 /* Vertical gradient fill (rect spans y0..y1). */
 static void fill_vgradient(M12_ModernCanvas* c, int x, int y, int w, int h, M12_RGB top, M12_RGB bot) {
+    /* Most modern-menu gradients are wholly inside the canvas. Write those
+     * rows directly instead of paying put_pixel's clipping checks for every
+     * pixel; retain the clipped path for off-canvas layout edges. */
+    if (w > 0 && h > 0 && x >= 0 && y >= 0 &&
+        w <= c->w && h <= c->h && x <= c->w - w && y <= c->h - h) {
+        for (int yy = 0; yy < h; ++yy) {
+            M12_RGB row = mix_rgb(top, bot, yy, h - 1);
+            unsigned char* pixel = c->rgba +
+                (((size_t)(y + yy) * (size_t)c->w + (size_t)x) * 4U);
+            for (int xx = 0; xx < w; ++xx) {
+                pixel[0] = row.r;
+                pixel[1] = row.g;
+                pixel[2] = row.b;
+                pixel[3] = 0xFF;
+                pixel += 4;
+            }
+        }
+        return;
+    }
     for (int yy = 0; yy < h; ++yy) {
         M12_RGB row = mix_rgb(top, bot, yy, h - 1);
         for (int xx = 0; xx < w; ++xx) {

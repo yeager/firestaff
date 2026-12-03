@@ -1,5 +1,33 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-03 authentic priority-game picker regression: the local M4 build at
+`bd66f540` passed `m12_main_menu_priority_games_selection_real_media` in
+295.40 seconds using the original media under
+`/Volumes/Extern-disk/FirestaffUserData/data`. The DM1/CSB/DM2 selection flow
+reached the tested FM Towns and alternate-platform edition handoffs, including
+DM1 PC/Amiga/IIGS, CSB Amiga/Atari ST, and DM2 DOS/Amiga/Macintosh. It also
+exercised the tested per-game-folder collection-root routes. Inputs remained
+archive-backed and the test checks their hashes are unchanged. This SDL-dummy
+scripted test verifies only its listed menu/edition handoffs, not native
+physical input/display or complete platform/gameplay parity.
+
+2026-12-03 M12 native-menu A/B sample on Apple M4: built the prior renderer
+and the candidate with the same local CMake configuration, then ran each in a
+fresh home against the same authentic DM1/CSB/DM2 archive root on the native
+Metal 1920x1080/120 Hz display. Five-second `sample` captures at about 70
+seconds showed `M12_ModernMenu_Render` in 1,579/3,141 main-thread samples
+before and 1,325/3,110 after; `fill_vgradient` fell from 302 to 78 samples,
+while `draw_background` was nearly unchanged at 680 versus 657. Process CPU
+averages were 53.1% and 49.9%, respectively. This is one paired short sample,
+not a repeated benchmark or frame-rate proof. Keep only the in-bounds
+`fill_vgradient` fast path, which removes pixel clipping checks from menu-card
+gradients; the full-canvas background and veil remain on their prior helper
+paths because this sample did not show a meaningful benefit there. Repeat
+controlled measurements before claiming a stable overall speedup. The scan
+reported original `.7z`, `.rar`, and `.sit` archives skipped when external
+archive tools are disabled, so their edition routes remain unverified. Local
+build and `m12_data_dir_cancel` passed; this is not cross-hardware evidence.
+
 2026-12-03 authenticated M12 mouse-selection coverage expansion: the
 `m12_main_menu_priority_pointer_selection_real_media` script now exercises
 DM1 PC 3.4 and Amiga 2.0, CSB Atari ST 2.1, and DM2 Amiga and retail Macintosh
@@ -21,6 +49,22 @@ selection for DM1, CSB and DM2. The test verifies its source archives remain
 unchanged. This headless test proves only its scripted menu and handoff paths;
 it does not establish native input/display or complete platform/gameplay
 parity.
+
+2026-12-03 M12 launcher CPU sample: with original DM1/CSB/DM2 archives in an
+isolated data root, a fresh-home native Metal run on a 10-core Apple M4 with a
+1920x1080 120 Hz display reported a 2x drawable scale. A three-second `sample`
+captured 915 of 1,773 main-thread samples inside `m11_draw_launcher`; 487 were
+inside `M12_ModernMenu_Render`, including 391 in `draw_background`, 191 in
+`fill_vgradient` and 124 in `fill_rounded_rect`. At capture, `ps` reported
+161% of one CPU core and 568 MB RSS; the sample summary recorded a 650 MB
+physical footprint and 845 MB peak. GPU utilization was unavailable.
+A separate SDL-dummy run opened the menu immediately and made DM1, CSB and DM2
+ready at about 2.1, 3.0 and 5.6 seconds, completing the scan at 6.2 seconds;
+its renderer was software, so its CPU/FPS values are not comparable to the
+native Metal sample. These single-host measurements point to repeated
+pixel-level menu rendering as a CPU cost, but do not yet separate it from
+concurrent scanning across hardware or after the scan completes. Keep this as
+an open profiling/optimization task; do not infer GPU load from this run.
 
 2026-12-02 persisted-root edition fallback: the authentic-media
 `m12_persisted_root_original_handoff` CTest passed on current `main` (`56107edb`)
