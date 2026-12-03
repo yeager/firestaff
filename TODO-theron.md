@@ -1,5 +1,19 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — keep the JP cold frame capture below the gameplay boundary (run 9)
+
+Cold run 9 moved RUN to frame 480 and captured the authentic JP Rev. 1 story
+card at exact frame 2880. The frame receipt aligns with the scripted-input
+frame, but the wrapper rejected handoff: `$E11D`, CD IRQ, game `$E009`, and an
+accepted transition were absent. The `run-path` I/O/RAM filter retained only
+2 of 30 verifier addresses, and the decision trace reached its row cap. This
+is a display observation, not evidence that the scheduled input caused the
+screen or that retail gameplay began. Use a filter compatible with the full
+verifier contract, then capture the cold source-to-RAM handoff and join the
+active map, party pose, and tile consumer. See the [run 9 report](docs/source-lock/theron-disassembly/theron-jp-title-frame-cold-capture-run9-20261203.md),
+[exact-frame guide](docs/theron/THERON_EXACT_FRAME_SNAPSHOT.md), and
+[native start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## 2026-12-03 — join the JP cold display to retail map and pose provenance
 
 Exact-frame cold run 6 shows a first-person dungeon-like display at frame 5400

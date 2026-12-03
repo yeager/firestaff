@@ -128,6 +128,15 @@ retail gameplay scene, active map, party pose, input effect, or native parity.
 See the [run 6 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md)
 for the exact receipt and hashes.
 
+Cold run 9 captured frame 2880 from authentic JP Rev. 1 media after moving the
+RUN hold to frame 480. The active display rectangle shows a Japanese
+story-card screen. Its receipt aligns the rendered and scripted-input frames,
+but the wrapper rejected the package: no `$E11D`, CD IRQ, game `$E009`, or
+accepted transition was recorded. The `run-path` filter also retained only
+2 of the verifier's 30 required I/O/RAM addresses, and the decision trace
+reached its row cap. The frame is a display observation, not verified gameplay
+or evidence that input caused the screen. See the [run 9 report](../source-lock/theron-disassembly/theron-jp-title-frame-cold-capture-run9-20261203.md).
+
 Keep negative or unjoined observations explicitly bounded to that capture.
 
 See the [Theron capture runbook](THERON_MAC_SDL_MEDNAFEN_LOCAL.md),

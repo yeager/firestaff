@@ -21,7 +21,8 @@ work, especially for Chaos Strikes Back, Nexus and Theron's Quest.
 
 ## Current status
 
-The project status pages were last broadly reviewed on 2026-11-01; Theron documentation was refreshed on 2026-12-03. The
+The cross-game status pages were last broadly reviewed on 2026-11-01; the
+Theron status was refreshed on 2026-12-03. The
 latest full five-card authentic-media selection check verified keyboard and
 mouse selection plus default-root handoff for DM1, CSB, DM2, Nexus and Theron.
 Separate real-media runtime checks reached Firestaff gameplay for DM1, CSB,
@@ -113,6 +114,13 @@ there was no BIOS `$E11D`, CD IRQ, or game `$E009` dispatch, and only 256
 authenticated CD-to-RAM receipts were retained. Treat this as a reference
 display and polling result, not verified retail gameplay or native parity.
 See the [run 6 report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md).
+Cold run 9, with RUN moved to frame 480, captured a Japanese story-card at
+frame 2880. The snapshot receipt is frame-aligned, but the wrapper rejected the
+capture: no `$E11D`, CD IRQ, game `$E009`, or accepted transition was recorded;
+the filtered I/O/RAM trace covered only 2 of 30 required addresses and the
+decision trace hit its row cap. This display does not prove gameplay or input
+effect. See the [run 9 report](docs/source-lock/theron-disassembly/theron-jp-title-frame-cold-capture-run9-20261203.md)
+and [exact-frame guide](docs/theron/THERON_EXACT_FRAME_SNAPSHOT.md).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and
 triggered during its UP hold; a matched neutral run reached frame 4240 without

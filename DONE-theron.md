@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — document the JP cold story-card frame boundary (run 9)
+
+- Recorded the exact frame-2880 observation from authentic JP Rev. 1 media and
+  retained the frame bundle outside Git. The active display rectangle shows a
+  Japanese story-card screen; the receipt aligns the rendered and scripted
+  input frames.
+- The wrapper rejected the run without `$E11D`, CD IRQ, game `$E009`, or an
+  accepted transition. The `run-path` I/O/RAM filter retained 2 of 30 required
+  addresses, and the decision trace reached its row cap. This is a display
+  observation, not accepted gameplay or input-causality evidence.
+- Updated the exact-frame guide, README, Theron TODO, documentation index,
+  project/platform status, and reverse-engineering wiki. See the
+  [run 9 report](docs/source-lock/theron-disassembly/theron-jp-title-frame-cold-capture-run9-20261203.md).
+
 ## 2026-12-03 — record JP cold exact-frame display and input polls (run 6)
 
 - Captured an exact frame-5400 PCE Fast display snapshot during a cold replay

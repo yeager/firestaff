@@ -1,23 +1,33 @@
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
-**Latest exact-frame cold display (2026-12-03):** JP run 6 captured a
-dungeon-like first-person display at frame 5400 and the scoped verifier
-confirmed all 15 scripted inputs at following controller polls. One witness
-was at non-System-Card `$44D2`; the others were System Card polls. The wrapper
-still rejected handoff without BIOS `$E11D`, CD IRQ, game `$E009`, or complete
-dynamic CD-to-RAM provenance. This does not establish a retail gameplay scene,
-input effect, active-map/pose meaning, or native parity. See the [run 6
-report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md)
+**Latest exact-frame cold display (2026-12-03):** JP run 9 captured a Japanese
+story-card at frame 2880 after RUN was moved to frame 480. The exact-frame
+receipt aligns the rendered frame with the scripted-input frame, but the
+wrapper rejected handoff without BIOS `$E11D`, CD IRQ, game `$E009`, or an
+accepted transition. The `run-path` filter retained only 2 of 30 required
+I/O/RAM addresses, and the decision trace reached its row cap. This does not
+establish that input caused the screen or that gameplay began. Earlier run 6
+captured a dungeon-like display at frame 5400 and verified 15/15 controller
+polls, but likewise did not pass handoff checks. See the [run 9
+report](../source-lock/theron-disassembly/theron-jp-title-frame-cold-capture-run9-20261203.md),
+[run 6 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md),
 and [exact-frame guide](../theron/THERON_EXACT_FRAME_SNAPSHOT.md).
 
-**Latest capture-observer audit (2026-12-03):** cold JP run 20 repeats the
-authentic LBA 3740 to `$1F1809–$1F1810` copy join but does not establish
-execution at `$3809/$3810`: disassembly shows TAI (`$F3`), which this TII-only
-observer did not instrument. The general TII stream hit its cap; a separate `$3836` TII and
-its unique raw-BIN occurrence are not a runtime source join. The wrapper
-rejected the package because its consumer quota omitted the `$20C9` D365
-operand read. See the [run 20 report](../source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md)
-and [capture observer](../../scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py).
+**Latest native start-pose boundary (2026-12-03):** the authentic Track 02
+level data does not bind Theron's retail start coordinate or heading. The
+native loader's first-floor candidate remains `FIRST_FLOOR_FALLBACK`, and
+runtime entry requires source-bound pose provenance. The available cold
+capture has not joined an active map, party pose, and tile consumer. See the
+[source-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
+**Latest copied-code execution join (2026-12-03):** cold JP run 25 observed
+both `$3809/$3810` TAI instructions and joined all 4,570 transfer rows to
+independent destination writes at event delta +1; the focused verifier passed
+three loops. Same-run BIN/LBA provenance and transfer-buffer meaning remain
+unknown, and the wrapper rejected handoff without BIOS `$E11D` or a CD IRQ.
+See the [run 25 report](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md),
+[observer](../../scripts/instrument_mednafen_theron_pce_fast_tai_source_window.py),
+and [verifier](../../scripts/verify_theron_pce_fast_tai_source_window.py).
 
 **Latest source-to-RAM join (2026-12-03):** cold JP run 18 joins eight bytes
 read from authentic Track 02 LBA 3740 to sequential BaseRAM writes at
