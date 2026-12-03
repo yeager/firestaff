@@ -1,21 +1,21 @@
 # Firestaff TODO — active cross-game work
 
-2026-12-03 M12 native-menu follow-up on Apple M4: rebuilt the launcher with
-direct writes for fully in-bounds gradient rectangles, the full-canvas
-background, and its black veil. The writes preserve `put_pixel` and
-`blend_pixel` RGBA results by construction. The native Metal process was
-sampled twice after launch: at 12 seconds it used 135.8% CPU and 571 MB RSS;
-at 56 seconds it used 49.8% CPU and 174 MB RSS (252 MB physical footprint,
-848 MB peak). In the latter three-second sample, 451 of 1,891 main-thread
-samples were in `M12_ModernMenu_Render` and 450 were in `draw_background`.
-The earlier sample from the unmodified renderer had 391 of 1,773 samples in
-`draw_background`, so these short samples do not demonstrate a measurable
-speedup. Continue profiling with repeated controlled runs before claiming or
-expanding this optimization. The scan also reported original `.7z`, `.rar`,
-and `.sit` files as skipped unless external archive tools are enabled; this
-run therefore does not prove edition discovery for those formats. The native
-application build and `m12_data_dir_cancel` test passed; this is one M4/display
-profile, not cross-hardware performance evidence.
+2026-12-03 M12 native-menu A/B sample on Apple M4: built the prior renderer
+and the candidate with the same local CMake configuration, then ran each in a
+fresh home against the same authentic DM1/CSB/DM2 archive root on the native
+Metal 1920x1080/120 Hz display. Five-second `sample` captures at about 70
+seconds showed `M12_ModernMenu_Render` in 1,579/3,141 main-thread samples
+before and 1,325/3,110 after; `fill_vgradient` fell from 302 to 78 samples,
+while `draw_background` was nearly unchanged at 680 versus 657. Process CPU
+averages were 53.1% and 49.9%, respectively. This is one paired short sample,
+not a repeated benchmark or frame-rate proof. Keep only the in-bounds
+`fill_vgradient` fast path, which removes pixel clipping checks from menu-card
+gradients; the full-canvas background and veil remain on their prior helper
+paths because this sample did not show a meaningful benefit there. Repeat
+controlled measurements before claiming a stable overall speedup. The scan
+reported original `.7z`, `.rar`, and `.sit` archives skipped when external
+archive tools are disabled, so their edition routes remain unverified. Local
+build and `m12_data_dir_cancel` passed; this is not cross-hardware evidence.
 
 2026-12-03 authenticated M12 mouse-selection coverage expansion: the
 `m12_main_menu_priority_pointer_selection_real_media` script now exercises

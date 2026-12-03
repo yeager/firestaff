@@ -261,8 +261,6 @@ static void draw_background(M12_ModernCanvas* c, const M12_StartupMenuState* sta
     unsigned int tick = state ? state->frameTick : 0U;
     for (int y = 0; y < c->h; ++y) {
         M12_RGB row = mix_rgb(top, bot, y, c->h - 1);
-        unsigned char* pixel = c->rgba +
-            ((size_t)y * (size_t)c->w * 4U);
         for (int x = 0; x < c->w; ++x) {
             /* Diagonal highlight: soft brighten along the
              * top-left to bottom-right axis. */
@@ -283,11 +281,7 @@ static void draw_background(M12_ModernCanvas* c, const M12_StartupMenuState* sta
             r += n / 8;
             g += n / 10;
             b += n / 6;
-            pixel[0] = clamp_u8(r);
-            pixel[1] = clamp_u8(g);
-            pixel[2] = clamp_u8(b);
-            pixel[3] = 0xFF;
-            pixel += 4;
+            put_pixel(c, x, y, rgb(clamp_u8(r), clamp_u8(g), clamp_u8(b)));
         }
     }
 
@@ -342,16 +336,9 @@ static void draw_background(M12_ModernCanvas* c, const M12_StartupMenuState* sta
     }
 
     /* Dark veil keeps the living image behind the UI. */
-    const int veilInverseAlpha = 255 - 118;
     for (int y = 0; y < c->h; ++y) {
-        unsigned char* pixel = c->rgba +
-            ((size_t)y * (size_t)c->w * 4U);
         for (int x = 0; x < c->w; ++x) {
-            pixel[0] = clamp_u8((pixel[0] * veilInverseAlpha) / 255);
-            pixel[1] = clamp_u8((pixel[1] * veilInverseAlpha) / 255);
-            pixel[2] = clamp_u8((pixel[2] * veilInverseAlpha) / 255);
-            pixel[3] = 0xFF;
-            pixel += 4;
+            blend_pixel(c, x, y, rgb(0, 0, 0), 118);
         }
     }
 }
