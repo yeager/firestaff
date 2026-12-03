@@ -156,14 +156,37 @@ static void test_calc_damage_poison(void)
     req.item_weight = 20;
     req.stamina_adj = 60;
     req.creature_armor = 0;
-    req.creature_poison_resist = 5;
-    req.rand_poison = 3;
+    req.creature_poison_resist = (int16_t)(5u << 8);
+    req.dbspec_word13 = 5;
+    req.rand_poison = 0;
+    req.rand_poison_resist_dir = 3;
     req.rand_hit = 8;
     req.party_power_level = 3;
     int r = dm2_v1_calc_player_attack_damage_receipt(&req, &receipt);
     assert(r == 1);
     assert(receipt.hit == 1);
     assert(receipt.poison_applied == 1);
+    assert(receipt.damage_before_poison == receipt.raw_damage);
+    assert(receipt.poison_adjustment == 9);
+    assert(receipt.final_damage == receipt.raw_damage + 9);
+
+    /* A source gate miss does not add the DBSpec poison amount. */
+    req.power_base = 8;
+    req.rand_poison = 31;
+    r = dm2_v1_calc_player_attack_damage_receipt(&req, &receipt);
+    assert(r == 1);
+    assert(receipt.poison_applied == 0);
+    assert(receipt.poison_adjustment == 0);
+    assert(receipt.final_damage == receipt.raw_damage);
+
+    /* Resistance nibble 0xf is immune and consumes no resistance effect. */
+    req.rand_poison = 0;
+    req.creature_poison_resist = (int16_t)(0x0fu << 8);
+    r = dm2_v1_calc_player_attack_damage_receipt(&req, &receipt);
+    assert(r == 1);
+    assert(receipt.poison_applied == 0);
+    assert(receipt.poison_adjustment == 0);
+    assert(receipt.final_damage == receipt.raw_damage);
 
     printf("  PASS: calc_damage_poison\n");
 }

@@ -36,7 +36,9 @@
 
 #include "dm2_v1_combat_damage_pc34_compat.h"
 #include "dm2_v1_skproject_core.h"
+#include "dm2_v1_drops.h"
 
+#include <limits.h>
 #include <string.h>
 
 int dm2_v1_combat_attack_creature_source(
@@ -54,10 +56,28 @@ int dm2_v1_combat_attack_creature_source(
     DM2_V1_CaiiAttackReceipt *receipt)
 {
     DM2_V1_CalcAttackDamageReceipt damage;
+    DM2_V1_CalcAttackDamageRequest resolved;
 
-    if (!request || !receipt) return 0;
+    if (!request || !receipt || !rng) return 0;
+    resolved = *request;
     memset(&damage, 0, sizeof(damage));
-    (void)dm2_v1_calc_player_attack_damage_receipt(request, &damage);
+    (void)dm2_v1_calc_player_attack_damage_receipt(&resolved, &damage);
+    /* The source consumes these draws only after a positive hit, and the
+     * resistance draw only when the damage roll passes and the creature is
+     * not immune. Keep the RNG in this source bridge so failed/non-poisoned
+     * attacks do not advance it speculatively. */
+    if (damage.valid && !damage.fail_closed && damage.hit &&
+        resolved.dbspec_word13 != 0u && damage.damage_before_poison > 0) {
+        resolved.rand_poison =
+            (uint16_t)(dm2_v1_drops_rand24(rng) & 0x1fu);
+        if (damage.damage_before_poison > resolved.rand_poison &&
+            (((uint16_t)resolved.creature_poison_resist >> 8) & 0x0fu) !=
+                0x0fu) {
+            resolved.rand_poison_resist_dir = dm2_v1_drops_randdir(rng);
+        }
+        memset(&damage, 0, sizeof(damage));
+        (void)dm2_v1_calc_player_attack_damage_receipt(&resolved, &damage);
+    }
     if (out_damage) *out_damage = damage;
     if (!damage.valid || damage.fail_closed || !damage.hit)
     {
@@ -147,9 +167,27 @@ int dm2_v1_calc_player_attack_damage_receipt(
                 damage += (int32_t)request->hero_skill_level;
             }
 
-            if (request->creature_poison_resist < 15 &&
-                request->rand_poison < (uint16_t)(15 - request->creature_poison_resist)) {
-                receipt->poison_applied = 1;
+            receipt->damage_before_poison = (int16_t)(damage > INT16_MAX
+                ? INT16_MAX : damage);
+            /* SKULLWIN/c_hero.cpp:411-422. Word 13 is the weapon's poison
+             * amount. The source first rolls RAND() & 0x1f and, when damage
+             * exceeds that roll, adds the amount returned by
+             * APPLY_CREATURE_POISON_RESISTANCE. The resistance is the high
+             * byte's low nibble of AI-spec word 0x18. */
+            if (request->dbspec_word13 != 0u &&
+                damage > (int32_t)(request->rand_poison & 0x1fu)) {
+                uint16_t resistance =
+                    ((uint16_t)request->creature_poison_resist >> 8) & 0x0fu;
+                if (resistance != 0x0fu) {
+                    int32_t numerator =
+                        ((int32_t)request->dbspec_word13 +
+                         (int32_t)(request->rand_poison_resist_dir & 3u)) << 3;
+                    int32_t adjustment = numerator /
+                        ((int32_t)resistance + 2);
+                    receipt->poison_adjustment = (int16_t)adjustment;
+                    receipt->poison_applied = adjustment > 0;
+                    damage += adjustment;
+                }
             }
 
             receipt->final_damage = (int16_t)(damage > 32767 ? 32767 : damage);

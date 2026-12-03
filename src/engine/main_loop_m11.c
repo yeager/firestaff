@@ -3592,14 +3592,18 @@ static void m11_debug_native_game_state(const M11_GameViewState* state,
             fprintf(stderr,
                     "firestaff: game-combat game=dm2 tick=%d type=player-attack "
                     "admitted=%d creature-resolved=%d creature=%d "
-                    "hit=%d miss=%d raw-damage=%d final-damage=%d "
+                    "hit=%d miss=%d raw-damage=%d poison-adjustment=%d "
+                    "final-damage=%d skill-exp-calculated=%d "
                     "hp-applied=%d fail-closed=%d\n",
                     tick, wieldReceipt.command_admitted,
                     wieldReceipt.creature_resolved,
                     (int)wieldReceipt.creature_record,
                     wieldReceipt.calculation_hit, wieldReceipt.calculation_miss,
                     (int)wieldReceipt.raw_damage,
-                    (int)wieldReceipt.final_damage, wieldReceipt.hp_applied,
+                    (int)wieldReceipt.poison_adjustment,
+                    (int)wieldReceipt.final_damage,
+                    (int)wieldReceipt.skill_exp_awarded,
+                    wieldReceipt.hp_applied,
                     wieldReceipt.calculation_fail_closed);
             previousWieldReceipt = wieldReceipt;
             haveWieldReceipt = 1;

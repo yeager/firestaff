@@ -54,7 +54,7 @@ typedef struct {
     int16_t creature_record;
     int16_t creature_defense;
     int16_t creature_armor;
-    int16_t creature_poison_resist;
+    int16_t creature_poison_resist; /* raw AI-spec word 0x18 */
     int16_t target_x;
     int16_t target_y;
     int16_t damage_type;
@@ -64,13 +64,15 @@ typedef struct {
     uint16_t rand_hit;
     uint16_t rand_defense;
     uint16_t rand_armor;
-    uint16_t rand_poison;
+    uint16_t rand_poison; /* c_hero.cpp:413: DM2_RAND() & 0x1f */
+    uint16_t rand_poison_resist_dir; /* c_creature.cpp:50: DM2_RANDDIR() */
     uint8_t hero_ability;
     uint16_t hero_max_load;
     uint16_t item_weight;
     uint16_t dbspec_word5;
     uint16_t dbspec_word8;
     uint16_t dbspec_word9;
+    uint16_t dbspec_word13; /* weapon poison amount */
     uint8_t bodyflag;
     int16_t stamina_adj;
     /* High byte low nibble of AI-spec w22, used by the source XP formula
@@ -91,7 +93,9 @@ typedef struct {
     int hit;
     int miss;
     int16_t raw_damage;
+    int16_t damage_before_poison; /* includes skill bonus, before DBSpec 13 */
     int16_t final_damage;
+    int16_t poison_adjustment;
     int16_t poison_applied;
     int16_t skill_exp_awarded;
 } DM2_V1_CalcAttackDamageReceipt;
