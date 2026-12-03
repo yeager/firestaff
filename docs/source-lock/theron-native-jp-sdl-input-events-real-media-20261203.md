@@ -15,17 +15,21 @@ not launch a reference emulator or use an emulator-generated state.
 ## Routes verified
 
 `tests/test_theron_v1_jp_sdl_input_events.sh` completed three consecutive
-loops. Each loop checked the loaded Theron runtime, the authentic Track 02
+loops. The separate `tests/test_theron_v1_keyboard_action_events.sh` JP route
+also completed three loops, checking the regular keyboard actions G/I/P/U and
+Return against the same source-identified native startup. Each SDL-suite loop checked the loaded Theron runtime, the authentic Track 02
 identity, expected party coordinates/direction, and per-route debug action
 receipts for:
 
-- Keyboard movement and Button II turn and movement chords.
+- Keyboard movement and Button II turn and movement chords; the separate JP
+  keyboard-action test also verifies G/I/P/U and Return.
 - Mouse-panel sidesteps, movement, champion selection and wait.
 - Touch swipe forward and turn.
 - Pickup, inventory selection and drop of the source-backed wooden shield
   from the authenticated JP Ak-Tu-Ba level-0 path.
 
-All three loops printed the test's pass result. The test stops at these
+All three SDL-suite loops and all three JP keyboard-action loops printed their
+pass results. The test stops at these
 bounded native routes; it does not establish parity with original PCE input
 sampling, a source-driven dungeon viewport, combat, audio, save progression,
 or complete Theron gameplay parity.
