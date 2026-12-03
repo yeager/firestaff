@@ -254,6 +254,7 @@ run_game_picker_case() {
         local launch_line
         local logged_source
         local logged_archive
+        local logged_archive_real
         local canonical_archive
         canonical_archive=$(python3 - "$game_archive" <<'PY'
 import os
@@ -265,16 +266,21 @@ PY
         while IFS= read -r launch_line; do
             logged_source=${launch_line#* source=}
             logged_archive=${logged_source%%::*}
-            if [[ ( "$logged_archive" == "$game_archive" ||
-                    "$logged_archive" == "$canonical_archive" ) &&
-                  -f "$logged_archive" &&
-                  $(python3 - "$logged_archive" <<'PY'
+            if [[ -f "$logged_archive" ]]; then
+                logged_archive_real=$(python3 - "$logged_archive" <<'PY'
 import os
 import sys
 
 print(os.path.realpath(sys.argv[1]))
 PY
-                  ) == "$canonical_archive" ]]; then
+                )
+            else
+                logged_archive_real=''
+            fi
+            if [[ ( "$logged_archive" == "$game_archive" ||
+                    "$logged_archive" == "$canonical_archive" ||
+                    "$logged_archive_real" == "$canonical_archive" ) &&
+                  -f "$logged_archive" ]]; then
                 matching_source=1
                 break
             fi
@@ -410,6 +416,28 @@ if [[ ${FIRESTAFF_PICKER_PRIORITY_POINTER_ONLY:-0} == 1 ]]; then
     run_game_picker_case dm1 "$dm1_pc_archive" \
         'wait-scan-complete,wait20,click:700:262,wait20,click:934:405,wait20,click:450:405' \
         pc34-en mouse PC "$archive_data_root" dm1-pc-pointer resolved
+    dm1_amiga_archive="$archive_data_root/dm1/Dungeon-Master_Amiga_EN.zip"
+    if [[ -f "$dm1_amiga_archive" ]]; then
+        dm1_amiga_pointer_root="$scratch/dm1-amiga-pointer-data"
+        mkdir -p "$dm1_amiga_pointer_root/dm1"
+        ln -s "$dm1_amiga_archive" \
+            "$dm1_amiga_pointer_root/dm1/$(basename "$dm1_amiga_archive")"
+        run_game_picker_case dm1 "$dm1_amiga_archive" \
+            'wait-scan-complete,wait20,click:700:262,wait20,click:410:679,wait20,click:450:405' \
+            're:amiga20-en' mouse Amiga "$dm1_amiga_pointer_root" \
+            dm1-amiga-pointer resolved
+    fi
+    csb_amiga_archive="$data_root/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip"
+    if [[ -f "$csb_amiga_archive" ]]; then
+        csb_amiga_pointer_root="$scratch/csb-amiga-pointer-data"
+        mkdir -p "$csb_amiga_pointer_root/csb"
+        ln -s "$csb_amiga_archive" \
+            "$csb_amiga_pointer_root/csb/$(basename "$csb_amiga_archive")"
+        run_game_picker_case csb "$csb_amiga_archive" \
+            'wait-scan-complete,wait20,click:1190:262,wait20,click:934:405,wait20,click:450:405' \
+            're:amiga(31-en|31-multi|35-en|35-multi)' mouse Amiga \
+            "$csb_amiga_pointer_root" csb-amiga-pointer resolved
+    fi
     run_game_picker_case csb "$csb_atari_archive" \
         'wait-scan-complete,wait20,click:1190:262,wait20,click:1458:405,wait20,click:450:405' \
         st20-21-en mouse 'Atari ST' "$archive_data_root" \
@@ -417,6 +445,13 @@ if [[ ${FIRESTAFF_PICKER_PRIORITY_POINTER_ONLY:-0} == 1 ]]; then
     run_game_picker_case dm2 "$dm2_amiga_archive" \
         'wait-scan-complete,wait20,click:1680:262,wait20,click:1458:405,wait20,click:450:405' \
         amiga-en mouse Amiga "$archive_data_root" dm2-amiga-pointer resolved
+    dm2_mac_archive="$archive_data_root/dm2/Dungeon-Master-II-Skullkeep_Mac_EN.zip"
+    if [[ -f "$dm2_mac_archive" ]]; then
+        run_game_picker_case dm2 "$dm2_mac_archive" \
+            'wait-scan-complete,wait20,click:1680:262,wait20,click:410:679,wait20,click:450:405' \
+            're:mac-en-retail' mouse Macintosh "$archive_data_root" \
+            dm2-mac-pointer resolved
+    fi
     exit 0
 fi
 

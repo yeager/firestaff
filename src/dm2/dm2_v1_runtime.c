@@ -25884,14 +25884,20 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                                      &request.cmd.skill_exp) ||
         !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 8,
                                      &charge_type) ||
-        (variant == DM2_V1_COMMAND_SLOT_DOS_SPX_V5 &&
-         !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 14,
-                                      &repeat_count)) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
          request.cmd.action_id != 8)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
+    }
+    /* DM2_QUERY_CMDSTR_ENTRY returns zero when a command field has no
+     * matching text entry (c_querydb.cpp:344-361).  CMDSTR field 14 is only
+     * the optional repeat count used by the source epilogue; an absent field
+     * means no repeat, not an invalid command. */
+    repeat_count = 0;
+    if (variant == DM2_V1_COMMAND_SLOT_DOS_SPX_V5) {
+        (void)dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 14,
+                                         &repeat_count);
     }
     /* c_engage.cpp stores CMDSTR field 2 (the action id) in handcmd, not the
      * zero-based command slot. Keep the slot separately for bounded runtime

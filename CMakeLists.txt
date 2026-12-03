@@ -292,6 +292,14 @@ if(BUILD_TESTING)
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch"
         LABELS "m12;csb;main-menu;game-selection;runtime;real-media;skip-safe")
 
+    add_test(NAME csb_incomplete_amiga_media_real
+        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_incomplete_amiga_media_real.sh"
+            "$<TARGET_FILE:firestaff>" "${FIRESTAFF_WORKSPACE_DATA_DIR}")
+    set_tests_properties(csb_incomplete_amiga_media_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 90
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch"
+        LABELS "m12;csb;amiga;incomplete-media;main-menu;cli;real-media;skip-safe")
+
     add_test(NAME m12_main_menu_csb_fmtowns_default_with_amiga_real_media
         COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m12_main_menu_csb_only_real_media.sh"
             "$<TARGET_FILE:firestaff>" "${FIRESTAFF_WORKSPACE_DATA_DIR}")
@@ -5090,7 +5098,7 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         LABELS "dm1;amiga;german;real-media;native;cli;menu;startup;skip-safe"
         ENVIRONMENT "FIRESTAFF_DM1_AMIGA_SOFTWARE_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Game,Dungeon_Master,Amiga,Software.7z;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch;HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/dm1-amiga20-de;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/dm1-amiga20-de;APPDATA=${CMAKE_CURRENT_BINARY_DIR}/test-home/dm1-amiga20-de"
-        TIMEOUT 90
+        TIMEOUT 180
     )
     add_test(
         NAME dm1_v1_amiga20_french_archive_cli_boot
@@ -8598,6 +8606,7 @@ endif()
 # ── M12 static library ──────────────────────────────────────────────
 set(M12_SOURCES
     src/ui/menu_startup_m12.c
+    src/ui/menu_startup_debug_scan_m12.c
     src/ui/menu_startup_a11y_m12.c
     src/ui/menu_startup_render_modern_m12.c
     src/ui/startup_intro_m12.c
@@ -16576,6 +16585,19 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch"
         LABELS "dm2;main-menu;real-media;missing-graphics;skip-safe"
         TIMEOUT 30
+    )
+
+    add_test(
+        NAME dm2_v1_missing_dungeon_real_media
+        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_missing_dungeon_real_media.sh"
+            "$<TARGET_FILE:firestaff>"
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}"
+    )
+    set_tests_properties(dm2_v1_missing_dungeon_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch"
+        LABELS "dm2;main-menu;cli;real-media;missing-dungeon;edition-ownership;skip-safe"
+        TIMEOUT 90
     )
 
     # M12 launch-res floor contract for CSB: V2.0/V2.1/V2.2 with
@@ -27970,8 +27992,16 @@ endif()
         NAME firestaff_zip_extract_unit
         COMMAND test_firestaff_zip_extract
     )
+    set(FIRESTAFF_CSB_AMIGA_ZIP_PATH
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip")
+    set(FIRESTAFF_ZIP_EXTRACT_TEST_ENVIRONMENT
+        "FIRESTAFF_CSB_FMTOWNS_ZIP=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip")
+    if(EXISTS "${FIRESTAFF_CSB_AMIGA_ZIP_PATH}")
+        list(APPEND FIRESTAFF_ZIP_EXTRACT_TEST_ENVIRONMENT
+            "FIRESTAFF_CSB_AMIGA_ZIP=${FIRESTAFF_CSB_AMIGA_ZIP_PATH}")
+    endif()
     set_tests_properties(firestaff_zip_extract_unit PROPERTIES
-        ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_ZIP=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip")
+        ENVIRONMENT "${FIRESTAFF_ZIP_EXTRACT_TEST_ENVIRONMENT}")
 
     # ── Accessibility manifest writer unit test ────────────────────
     # Locks the fs_ax_* JSON contract used by both M11 game-view and

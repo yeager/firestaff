@@ -1,3 +1,43 @@
+2026-12-03 authentic M12 platform-launch matrix: original PC 3.4, FM Towns,
+Atari ST 1.0/1.1/1.2 English/1.2 German/1.3 French, Amiga 2.0/3.6, and Apple
+IIGS 2.0/2.1 packages passed their no-game-menu routes to an authentic first
+runtime frame. The routes use `m12_main_menu_alternate_platform_runtime_real_media`
+for PC, FM Towns, and Atari; `m12_main_menu_runtime_real_media` for Amiga 3.6;
+`m12_main_menu_dm1_amiga20_runtime_real_media` for Amiga 2.0; and
+`m12_main_menu_game_selection_real_media` for IIGS. Real-media CLI diagnostics
+also passed for PC/FM Towns selection and source-paced PC/SWSH startup. These
+checks use SDL dummy drivers and establish launch/runtime receipts only; they
+do not establish native display, physical input, or visual parity.
+
+2026-12-03 macOS Swedish scan-label recheck: an app-bundle-shaped test with
+`Contents/MacOS/Firestaff`, `Contents/Resources`, and the packaged
+`Contents/po/startup-menu.sv.po` loaded the saved `language_index = 1` without
+`FIRESTAFF_LOCALE_DIR`. Direct `--game dm1 --platform pc --debug` startup on
+the original DOS ZIP logged Swedish task labels and retained the authenticated
+`pc34-en` handoff. This was an SDL-headless boot-probe in the macOS host's
+bundle path layout, not a signed release-app window or hardware-display check.
+
+2026-12-03 A36 Amiga audio timing remains unverified: the admitted M11 profile
+uses PAL VBlank cadence, while `M11_Audio_PlayDm1Amiga36Sound` still converts
+the authenticated sample periods with a fixed NTSC Paula clock. ReDMCSB
+`SOUND.C:F0709` writes `ioa_Period = 72800 / samplePeriod`; confirm the
+appropriate Paula clock for the original A36 owner with an authentic playback
+trace before changing this path. Native NTSC/PAL selection and
+channel/device timing remain open. In particular, ReDMCSB `SOUND.C:F0709`
+waits for the selected stereo pair's finish before reuse, while Firestaff's
+SDL path appends a new sample to that stream when both pairs are busy. This can
+delay the newer sound behind the older queued clip and is not yet a `WaitIO`-
+equivalent reuse path.
+
+2026-12-03 authentic launcher recheck: `m12_main_menu_dm1_amiga_runtime_real_media`
+selected the installed original Amiga 3.6 package from the no-game menu and
+reached the first runtime. `test_dm1_v1_atari_st_10b_m12_no_game_menu_real_media.sh`
+also passed with the original DMWeb Atari ST 1.0b STX extracted byte-for-byte
+from its 7z archive into a temporary ZIP. The M12 route reached the authentic
+runtime; the direct CLI route accepted the C200 input and exited on Back. Both
+tests preserved their source archives. These are scripted SDL-headless launch
+checks, not physical hardware or visual-parity evidence.
+
 2026-11-26 ReDMCSB `SOUND.C:F0064/F0065` Amiga 3.6 effects now resolve the
 original MEDIA719 sample rows from authenticated A36 GRAPHICS.DAT items,
 resample source PCM with the Paula audio clock and ReDMCSB's `ioa_Period`
@@ -89,6 +129,31 @@ bitmap behavior remain open.
 2026-11-01 ReDMCSB `SOUND.C:F0061-F0065` audio path: the callable ledger now maps the bounded PSG amplitude table, DM1 sound-state/host initialization, source-sound request arbitration, and pending-event flushes instead of numeric-token collisions. Atari ST key-click/PSG register and Timer-A ownership, edition-specific queue behavior, playback timing, and platform audio-driver parity remain open.
 
 # Firestaff TODO — DM1
+
+2026-12-03 native macOS audio smoke on Apple M4: ran authentic DM1 PC 3.4
+media through the M12 `--menu --game dm1 --platform pc` path with
+`SDL_VIDEODRIVER=dummy` and the default SDL audio backend. The session reached
+the first dungeon runtime. `--debug` authenticated the original SWSH sample
+(`8e5c0295`), reported `queued=1`, and recorded the selector switch and two
+door sound events; no SDL audio initialization or stream-open error appeared.
+Because the host has no audio input or loopback device, this confirms that the
+SDL playback stream opened and accepted the authentic sample, not that sound
+was acoustically audible. It was an M4 Mac mini, not the reported M5 MacBook
+Pro, and dummy video means it does not verify native display. A native output
+capture on the reported M5 remains open.
+
+2026-12-03 authentic first-encounter combat recheck: the original-media CTests
+`m11_dm1_pc34_first_monster_combat_real`,
+`m11_dm1_amiga20_first_monster_combat_real`,
+`m11_dm1_atari_st_first_monster_combat_real`,
+`m11_dm1_fmtowns_first_monster_combat_real`, and
+`m11_dm1_amiga36_first_monster_combat_real` passed against the installed
+original game archives. The Apple IIGS `m11_dm1_iigs_startup_real_media` test
+also passed against its original software. The build's gameplay sources match
+main at `4cf2e847`; the difference from the prior build revision `706d9a53`
+is the CSB evidence note only. These bounded tests cover the first HoC combat
+encounter and IIGS creature-damage route; they do not prove every combat action,
+later campaign encounter, native input/audio, or visual parity.
 
 2026-12-01 PC34 SWSH retrace timing: ReDMCSB `SWSH.C:F0022` waits on
 `VIDEODRV.C:F8153_VIDRV_07_WaitVerticalBlank`, which polls the VGA status port
@@ -2899,7 +2964,7 @@ parity.
   using the original thing-record widths, those sections account for exactly
   37,226 bytes. This structurally authenticates the v1.0 F0434 stream; this
   early edition has no appended F0422 dungeon checksum. The Atari runtime
-  runtime adapter is not implemented. The new read-only Atari F0435/F0434
+  runtime adapter remains partial. The new read-only Atari F0435/F0434
   receipt authenticates all five primary-save parts, DM1 campaign identity,
   the saved party coordinate against its map dimensions, and the exact v1.0
   tail length. Passing the original save to
@@ -2909,6 +2974,11 @@ parity.
   campaign startup. Independent F0435 part checksum matches are 128-byte
   GLOBAL_DATA, 960-byte ACTIVE_GROUP, 3,328-byte PARTY, 4,630-byte EVENTS,
   and 926-byte TIMELINE (the Atari v1.0 EVENT record is 10 bytes). The
+  local DMWeb Saved Game Files reference corroborates the 128-byte global
+  block and field ordering; it describes shared DM/CSB variants and does not
+  prove Atari FormatID 1 details, which remain source-locked to ReDMCSB
+  `DEFS.H` and `LOADSAVE.C`. Greatstone SCK documentation confirms savegame
+  extraction support but supplies no raw field semantics for this variant.
   authentic automation-disk MSA SHA256 is
   `b11ca8a124b574738a243fbeabc30567071e63e640b6289bc55315cc27c4d859`; its
   matched v1.0 retail STX SHA256 is
@@ -2926,7 +2996,31 @@ parity.
   records and does not preserve the Amiga header metadata. Until the actual
   Atari tail, four champions and runtime queues all pass an Atari-specific
   transactional adapter, resume must fail closed rather than silently starting
-  a fresh party.
+  a fresh party. The F0434 body parser already exposes a big-endian tail entry
+  point shared by Amiga saves (`F0505_DUNGEON_LoadTailBufferAmigaBE_Compat`),
+  but its checksum-trailer requirement is incompatible with Atari v1.0's
+  unchecksummed tail. A dedicated Atari byte materializer and tail decoder now
+  validate the full F0435 receipt, parse the big-endian body without a trailer,
+  and retain the exact source tail. The C0 receipt also exposes the bounded
+  party pose, game clock, RNG seed, champion indices, event counters, and
+  movement timers from the authenticated global block. A focused in-memory
+  probe against the local nested save bytes matched those source fields. The
+  data remain under `.firestaff/data/atari`; no BIOS or game media is tracked
+  or uploaded. No emulator has been started. The adapter is not joined to an
+  M11 resume path.
+  ReDMCSB `DEFS.H` defines Atari
+  champion records as 800 bytes including 464-byte planar portraits, and
+  `PORTRAIT.C:F0516` converts those portraits before the saved world is
+  resumed. The Atari record-to-runtime conversion and event/active-group queue
+  ownership remain unimplemented.
+  2026-12-03 local media audit: although the former Automation Disk image is
+  still absent, the English preservation ZIP under `.firestaff/data/atari`
+  contains two nested raw ST disks with identical `DMGAME.DAT` files. Reading
+  the save members in memory (without extracting them) confirms the 47,710-byte
+  FormatID 1 header, all five F0435 part checksums, and the 37,226-byte F0434
+  tail layout. These saves have different hashes from the previously recorded
+  Automation Disk pair; they are authentic structural evidence for the Atari
+  adapter, but no runtime import or state round-trip has been verified.
 - Resolve the C006 generated-group cross-map teleporter path before promoting
   it as full parity. The source fixture contains raw C01
   (`00 0c 22 a0 00 01`) and now reaches the correct target map 1 / 2,1,

@@ -55,7 +55,7 @@ log="$scratch/firestaff.log"
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --debug --width 320 --height 200 \
         --script 'wait-scan-complete,wait20,key:down,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait-dm2-menu,click:dm2-new-game,wait-dm2-preselection,click:100:60' \
-        --duration 180000
+        --duration 45000
 ) >"$log" 2>&1 || {
     cat "$log" >&2
     exit 1
@@ -135,7 +135,7 @@ back_log="$scratch/back-firestaff.log"
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --debug --width 320 --height 200 \
         --script 'wait-scan-complete,wait20,key:down,wait20,key:down,wait20,key:enter,wait20,key:escape,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait-dm2-menu,click:dm2-new-game,wait-dm2-preselection,click:100:60' \
-        --duration 180000
+        --duration 45000
 ) >"$back_log" 2>&1 || {
     cat "$back_log" >&2
     exit 1

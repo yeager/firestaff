@@ -1,9 +1,11 @@
 # Five-game startup support gap analysis
 
-Evidence metadata refreshed on 2026-10-31 against the `main` source baseline
-`4f74568d94bcc570feca7efaa90dfe2aa3094559`. The latest published release is
-v3.0.421 (published 2026-10-30 from tag commit
-`6e4b9a5a86fb12624305be0e1d91d256d0b64141`); current `main` contains later
+The full five-game reference record below was last refreshed on 2026-10-31
+against `main` baseline `4f74568d94bcc570feca7efaa90dfe2aa3094559`. The
+DM1/CSB/DM2 evidence was rechecked on 2026-12-03 at `7838f545`; Nexus and
+Theron sections remain at their separately recorded revisions. The latest
+published release is v3.0.426 (published 2026-11-03 from tag commit
+`4d3da201b0f3d211c107d9225a1f2291a2cf9f3d`); current `main` contains later
 menu-test, documentation and CLI diagnostic changes that are not in that
 package. GitHub Actions run
 [`41058003318`](https://github.com/yeager/firestaff/actions/runs/41058003318)
@@ -17,6 +19,7 @@ startup-debug localization checks cover DM1 PC34,
 CSB FM Towns, and DM2 FM Towns; these test explicit and saved preferences,
 localized scan labels, edition selection, and the boot-probe boundary, not full
 gameplay parity.
+
 The latest `main` also adds read-only X68000 HDM, GRAPHICS.DAT IMG1, and X30J
 dungeon-metadata readers verified against authentic Japanese media; these
 parsers do not add an X68000 startup, rendering, audio, or input route. Its
@@ -89,6 +92,85 @@ filled spans are excluded. The source join remains partial, with menu
 background, full palette/display ownership, and destination execution
 unproven. Runtime receipts cited below remain tied to their stated revisions
 unless noted otherwise.
+
+### 2026-12-03 current-source five-game picker recheck
+
+`m12_main_menu_game_selection_real_media` passed on the local M4 build from
+`105302a7` in 500.75 seconds, using the installed authentic media root at
+`/Volumes/Extern-disk/FirestaffUserData/data`. The test covered scripted
+keyboard and pointer game-card selection and the configured default/per-game
+root handoffs for DM1, CSB, DM2, Nexus, and Theron; its harness checks the
+original sources remain unchanged. The Nexus cases specifically assert the
+current fail-closed startup gate before playable runtime, so this passing test
+does not mean Nexus is playable. The test uses SDL dummy drivers and does not
+prove native UI/input or complete gameplay parity. The focused scan benchmark
+recorded in `TODO.md` also confirms that 7z/RAR/SIT candidates were skipped in
+that build when external archive tools were disabled.
+
+### 2026-12-03 deferred CLI scan diagnostics
+
+The first current-build run of
+`firestaff_cli_startup_diagnostics_real_media` exposed a race in `--debug`
+output: the asynchronous startup scan shared only its latest progress state,
+so fast Nexus/Theron stages could be overwritten before the UI thread logged
+them. The deferred scan now queues distinct progress events and drains them on
+the UI thread, preserving localized game and task labels. The real-media CLI
+test then passed in 161.24 seconds, including the Swedish no-game scan checks
+and authentic DM1/CSB/DM2 CLI startup probes. It uses SDL dummy drivers and
+does not establish native UI or complete game parity.
+
+### 2026-12-03 post-merge real-media recheck
+
+After PR #287 merged as `16b9894b`, the current local `main` build passed
+`firestaff_cli_startup_diagnostics_real_media` in 167.60 seconds and
+`m12_main_menu_game_selection_real_media` in 515.07 seconds against the
+installed authentic media root at
+`/Volumes/Extern-disk/FirestaffUserData/data`. The five-card test exercised
+keyboard and pointer selection and the configured original-media handoff for
+DM1, CSB, DM2, Nexus, and Theron. Its Nexus cases assert the current
+fail-closed gate before playable runtime; they do not prove that Nexus is
+playable. GitHub Actions also passed the full macOS, Windows, and Linux matrix
+for `16b9894b`. These SDL dummy checks establish the named startup and
+diagnostic paths only, not native input/display, every edition, or complete
+gameplay parity.
+
+### 2026-12-03 DM1/CSB/DM2 pointer-menu recheck
+
+Commit `7838f545` expands
+`m12_main_menu_priority_pointer_selection_real_media` to exercise pointer
+selection of authentic DM1 PC 3.4 and Amiga 2.0, CSB Atari ST 2.1, and DM2
+Amiga and retail Macintosh editions. All five routes reached their expected
+M12-to-M11 handoff, and the test verified that the original archives remained
+unchanged. Its source-archive assertion now resolves isolated symlink roots
+before comparing them to the selected original archive. The local run used the
+v3.0.426 app from `9ab6a08`; the menu/startup code exercised on these routes
+is unchanged at `7838f545`, apart from unrelated DM2 debug formatting and the
+separate CSB ZIP companion-name fix. GitHub Actions run
+[`47062562497`](https://github.com/yeager/firestaff/actions/runs/47062562497)
+passed on Linux, Windows, and macOS for `7838f545`. Actions validates the
+current source build; the local original-media pointer run is the runtime
+evidence. Both use SDL dummy drivers and do not establish native input,
+display/audio output, or complete gameplay parity.
+
+On 2026-12-03, the current `598bebfe` application and `05aa6acd` picker test
+passed both `FIRESTAFF_PICKER_PRIORITY_POINTER_ONLY=1` and
+`FIRESTAFF_PICKER_PRIORITY_SCAN_EARLY_ONLY=1` against the installed authentic
+media. The pointer matrix reached launch intent for DM1 PC/Amiga, CSB
+Amiga/Atari ST, and DM2 Amiga/Macintosh, with unchanged source archive hashes.
+The scan-time matrix confirmed DM1 PC, CSB Atari ST, and DM2 Amiga input is
+gated before scan completion and succeeds after the user retries. These are
+scripted SDL-headless menu checks; they do not prove physical pointer behavior,
+native display, or complete game parity.
+
+The same authentic picker test passed with
+`FIRESTAFF_PICKER_PRIORITY_DM1_CSB_DM2_ONLY=1`. It selected Towns editions for
+all three games, authenticated additional DM1 PC/Atari/Amiga/IIGS, CSB
+Amiga/Atari, and DM2 PC/Amiga/Mac editions, discovered sibling game folders
+from a selected game-leaf directory, and launched all three games from the
+default `~/.firestaff/data` root without `--game` or `--data-dir`. Original
+archive hashes remained unchanged. This establishes only the listed M12
+selection and launch routes; it does not establish native UI or complete game
+parity.
 
 ### 2026-11-02 DM1/CSB/DM2 focused picker recheck
 
@@ -580,9 +662,9 @@ HUD, audio, physical-input, or full-gameplay gaps.
 
 | Game | Direct CLI evidence | Main-menu evidence | Current startup result |
 |---|---|---|---|
-| DM1 | Current-source authentic-media CLI routes pass for PC34 (including a nested archive), DOS English/French, Atari ST 1.0a/1.0b/1.1/1.2/German/French, Amiga HD/2.0/2.0 German/2.0 French/2.1–2.2 English/3.6, FM Towns, and the playable Amiga 2.0 SGT demo ADF, exercised through their original archives and byte-verified repacks where needed. Direct CLI tests for Atari ST 1.0a, 1.0b, 1.1 and 1.2 English, German v1.2 and French v1.3, Amiga 2.0 English/German/French, Amiga 2.1/2.2 English, and Amiga 2.2 German inject fresh source mouse C200 at F0441, reach dungeon runtime, and exit after Return to Menu without a launcher rescan. | The picker test covers keyboard and mouse handoff; current-source no-game M12 tests also reached the first Hall runtime with original Atari ST 1.0a/1.0b, German v1.2/French v1.3 and authentic Amiga 2.2 German A22G media. The demo-specific M12 route selected authentic `amiga-demo-en` media and reached its loaded runtime. The mixed-media AUTO route enters through the no-game menu and reaches its authentic first runtime frame. | First runtime is verified for the named media routes, but native physical input, campaign depth, and full edition parity remain open. SDL dummy injection does not establish physical mouse behavior. See [`TODO-dm1.md`](../TODO-dm1.md). |
-| CSB | Current-source authentic-media CLI routes pass for Atari STX, original Atari, nested Atari ZIP, Atari Utility Disk 7z/Hint Oracle, Amiga A31E/A33M/A35E/CTRaw, and FM Towns English/Japanese. The France-labeled Atari preservation ZIP resolves to the English ST20–21 graphics identity; current-source direct CLI startup is verified. | The picker test covers keyboard and mouse handoff, including the current-source France-preservation no-game route to runtime and first movement. | First runtime is verified on bounded routes. In Amiga CSB, F0107 now uses source MEDIA720 scales and authentic Amiga C696 anchors for M615 ornaments; matched-frame, palette/light, trapdoor and platform-wide viewport parity remain open ([evidence and remaining gap](../TODO-csb.md)). Native physical input remains open. |
-| DM2 | Current-source direct CLI routes pass for the original DOS English archive and the French DOS ZIP, Macintosh English extracted files, FM Towns Japanese, and Amiga English ZIP. The French-named Macintosh SIT also reaches runtime, but its extracted app, resource forks and DMFiles match the English SIT byte-for-byte; do not count it as French-edition evidence. | The picker test covers keyboard and mouse handoff for PC and FM Towns Japanese; the authentic FM Towns Japanese no-game route also discovers media under `.firestaff/data/dm2`, reaches the first runtime, and passes Back/reselection. Amiga has a no-game M12 runtime test; the Macintosh English regression covers extracted-file M12 launch. | First runtime is verified on bounded routes, including DOS English/French, Macintosh English, FM Towns Japanese, and Amiga English. Macintosh French identity and runtime remain unverified; physical input, native presentation and full edition parity remain open ([`TODO-dm2.md`](../TODO-dm2.md)). |
+| DM1 | Current-source authentic-media CLI routes pass for PC34 (including a nested archive), DOS English/French, Atari ST 1.0a/1.0b/1.1/1.2/German/French, Amiga HD/2.0/2.0 German/2.0 French/2.1–2.2 English/3.6, FM Towns, and the playable Amiga 2.0 SGT demo ADF, exercised through their original archives and byte-verified repacks where needed. Direct CLI tests for Atari ST 1.0a, 1.0b, 1.1 and 1.2 English, German v1.2 and French v1.3, Amiga 2.0 English/German/French, Amiga 2.1/2.2 English, and Amiga 2.2 German inject fresh source mouse C200 at F0441, reach dungeon runtime, and exit after Return to Menu without a launcher rescan. | Pointer menu handoff now has authentic PC34 and Amiga 2.0 routes. The broader picker covers keyboard routes and has first-runtime checks for Atari ST, Amiga and mixed-media AUTO; the demo-specific M12 route also reaches its loaded runtime. | First runtime is verified for the named media routes, but native physical input, campaign depth, and full edition parity remain open. SDL dummy injection does not establish physical mouse behavior. See [`TODO-dm1.md`](../TODO-dm1.md). |
+| CSB | Current-source authentic-media CLI routes pass for Atari STX, original Atari, nested Atari ZIP, Atari Utility Disk 7z/Hint Oracle, Amiga A31E/A33M/A35E/CTRaw, and FM Towns English/Japanese. The France-labeled Atari preservation ZIP resolves to the English ST20–21 graphics identity; current-source direct CLI startup is verified. | Pointer menu handoff has an authentic Atari ST 2.1 route. Keyboard picker routes cover Amiga and FM Towns; current-source Atari no-game routes reach runtime and first movement. | First runtime is verified on bounded routes. Amiga CSB F0107 uses source MEDIA720 scales and authentic Amiga C696 anchors for M615 ornaments; matched-frame, palette/light, trapdoor and platform-wide viewport parity remain open ([evidence and remaining gap](../TODO-csb.md)). Native physical input remains open. |
+| DM2 | Current-source direct CLI routes pass for the original DOS English archive and the French DOS ZIP, Macintosh English extracted files, FM Towns Japanese, and Amiga English ZIP. The French-named Macintosh SIT also reaches runtime, but its extracted app, resource forks and DMFiles match the English SIT byte-for-byte; do not count it as French-edition evidence. | Pointer menu handoff now has authentic Amiga and retail Macintosh routes. Keyboard picker coverage includes PC and FM Towns Japanese; the Amiga and Macintosh M12 tests reach runtime. | First runtime is verified on bounded routes, including DOS English/French, Macintosh English, FM Towns Japanese, and Amiga English. Macintosh French identity and runtime remain unverified; physical input, native presentation and full edition parity remain open ([`TODO-dm2.md`](../TODO-dm2.md)). |
 | Theron | Authentic Japanese Rev. 1 Track 02 reaches the native title → stage → Soul Room → Akutuba runtime route. The US Continue path restores an authentic save and reaches dungeon 2, level 0; all seven dungeon sources load from authentic regional media. | The picker test covers keyboard and mouse handoff; the runtime test checks a loaded authentic Track 02 state. The US no-game M12 route and Japanese Track 02 SDL test exercise authentic startup/input paths. Tab champion cycling and Z/X/Space exercise keyboard actions on authentic USA Track 02; the Japanese Track 02 SDL test covers swipe-up movement and swipe-left turning. The authentic US raw-bin regression checks backward followed by KP8 forward to the source-backed starting square. An authentic USA Ak-Tu-Ba save-state replay under standard PCE confirmed Button I queues `$50` at `$2905` and the guest consumes it; Button II did not. The save-state capture has no CD-to-RAM provenance and does not bind that dispatch to a world-state change, so it proves command-queue dispatch only. Earlier bounded US reference cold starts reached only the System Card. A later authentic cold Drator replay reached `start`, `left-event` and reentry and recorded ordered `$C852` → `$C85E` → `$5039` dispatch; this still does not establish the source owner for the live target or a wrapper-verified game-owned handoff. The capture package was rejected at `$45C3` source validation and trace caps. Three identity-checked searches found no contiguous 8 KiB page in raw US Track 02 or Track 19 matching the 102 unique MPR2 `$68` instruction windows; decoded or relocated code remains possible, and the page population path is unresolved. See the [runtime-page source scan](source-lock/theron-disassembly/theron-us-mpr2-68-runtime-page-source-scan-20261101.md). | Runtime state, native frames and bounded input routes are reached, but the native dungeon image is not yet driven by the authenticated world/graphics state. A recent nonblack Firestaff capture has not been paired with an original-emulator capture. Later progression, full save semantics, audio and end-to-end parity remain open. |
 | Nexus | Direct `--game nexus` reaches the title with `levelLoaded=0`. Authentic CUE-only JP retail media now reaches the same capture-gated title through direct CLI and pointer-menu handoff. From the M11 retail menu, authentic New Game input parses hash-verified `DM.BIN`, loads hash-verified `LEV01.DGN`, validates `(29,47,North)`, and emits a level-start receipt. The viewport/HUD handoff still fails closed and restores the title, so this is not a playable runtime. Firestaff renders source-bound English and Japanese New Game/Continue foreground sprites and selected Configuration sprites from authentic `TITLE.BIN`; Japanese Configuration mouse selection is verified. The shared title background and full-screen composition remain unbound. | Authentic Ymir cold boots reach the Japanese and English three-choice menu; a separate Japanese retail replay reaches the native 3D corridor after New Game. These are reference captures, not Firestaff gameplay. Firestaff's M11 New Game route is verified to the loader receipt, but not to a presented viewport. Continue/save loading and Configuration destination behavior remain open. | **Not playable yet.** CLI and menu now admit the authentic CUE-only layout, but no Firestaff Nexus viewport, HUD, or playable gameplay route is verified. See [`TODO-nexus.md`](../TODO-nexus.md) and [`NEXUS_STRICT_FIDELITY_INVENTORY.md`](nexus/NEXUS_STRICT_FIDELITY_INVENTORY.md#startup). |
 

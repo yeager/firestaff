@@ -360,7 +360,7 @@ msgid "OFF"
 msgstr "AUS"
 
 #: src/ui/menu_startup_m12.c:542 src/ui/menu_startup_m12.c:558
-#: src/ui/menu_startup_render_modern_m12.c:2564
+#: src/ui/menu_startup_render_modern_m12.c:2583
 msgid "ON"
 msgstr "AN"
 
@@ -413,7 +413,7 @@ msgid "AVAILABLE"
 msgstr "VERFÜGBAR"
 
 #: src/ui/menu_startup_m12.c:561 src/ui/menu_startup_m12.c:11853
-#: src/ui/menu_startup_m12.c:14035 src/ui/menu_startup_render_modern_m12.c:2165
+#: src/ui/menu_startup_m12.c:14035 src/ui/menu_startup_render_modern_m12.c:2184
 msgid "UNAVAILABLE"
 msgstr "NICHT VERFÜGBAR"
 
@@ -527,20 +527,20 @@ msgstr "REMASTERED"
 
 #: src/ui/menu_startup_m12.c:858 src/ui/menu_startup_m12.c:879
 #: src/ui/menu_startup_m12.c:11268 src/ui/menu_startup_m12.c:11711
-#: src/ui/menu_startup_render_modern_m12.c:1581
-#: src/ui/menu_startup_render_modern_m12.c:2828
+#: src/ui/menu_startup_render_modern_m12.c:1600
+#: src/ui/menu_startup_render_modern_m12.c:2847
 msgid "DUNGEON MASTER"
 msgstr "DUNGEON MASTER"
 
 #: src/ui/menu_startup_m12.c:859 src/ui/menu_startup_m12.c:889
 #: src/ui/menu_startup_m12.c:11270 src/ui/menu_startup_m12.c:11725
-#: src/ui/menu_startup_render_modern_m12.c:1582
-#: src/ui/menu_startup_render_modern_m12.c:2831
+#: src/ui/menu_startup_render_modern_m12.c:1601
+#: src/ui/menu_startup_render_modern_m12.c:2850
 msgid "CHAOS STRIKES BACK"
 msgstr "CHAOS STRIKES BACK"
 
 #: src/ui/menu_startup_m12.c:860 src/ui/menu_startup_m12.c:899
-#: src/ui/menu_startup_render_modern_m12.c:1583
+#: src/ui/menu_startup_render_modern_m12.c:1602
 msgid "DUNGEON MASTER II"
 msgstr "DUNGEON MASTER II"
 
@@ -561,8 +561,8 @@ msgid "CSB UTILITY DISK — HINT ORACLE"
 msgstr "CSB UTILITY DISK – TIPP ORACLE"
 
 #: src/ui/menu_startup_m12.c:866 src/ui/menu_startup_m12.c:12809
-#: src/ui/menu_startup_m12.c:12812 src/ui/menu_startup_render_modern_m12.c:1940
-#: src/ui/menu_startup_render_modern_m12.c:2213
+#: src/ui/menu_startup_m12.c:12812 src/ui/menu_startup_render_modern_m12.c:1959
+#: src/ui/menu_startup_render_modern_m12.c:2232
 msgid "MUSEUM OF LORE"
 msgstr "MUSEUM DER ÜBERLIEFERUNG"
 
@@ -1759,7 +1759,7 @@ msgstr "Escape zurück  |  Hoch/Runter navigieren  |  Enter öffnen"
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr "< > Reiter wechseln   Hoch/Runter navigieren   Enter ändern"
 
-#: src/ui/menu_startup_m12.c:12114 src/ui/menu_startup_render_modern_m12.c:2359
+#: src/ui/menu_startup_m12.c:12114 src/ui/menu_startup_render_modern_m12.c:2378
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr "KEINE UNTERSTÜTZTE NATIV-PLATTFORM"
 
@@ -1859,94 +1859,94 @@ msgstr "V2.2 ARTPACK AUSGEWÄHLT"
 msgid "V2.2 ARTPACK REJECTED"
 msgstr "V2.2 ARTPACK ABGELEHNT"
 
-#: src/ui/menu_startup_render_modern_m12.c:1428
+#: src/ui/menu_startup_render_modern_m12.c:1447
 msgid "COMING SOON"
 msgstr "DEMNÄCHST"
 
-#: src/ui/menu_startup_render_modern_m12.c:1538
-#: src/ui/menu_startup_render_modern_m12.c:2672
+#: src/ui/menu_startup_render_modern_m12.c:1557
+#: src/ui/menu_startup_render_modern_m12.c:2691
 msgid "FIRESTAFF"
 msgstr "FIRESTAFF-PROJEKT"
 
-#: src/ui/menu_startup_render_modern_m12.c:1553
+#: src/ui/menu_startup_render_modern_m12.c:1572
 msgid "DISPLAY  CONTROLS  AUDIO"
 msgstr "DISPLAY-STEUERUNG AUDIO"
 
-#: src/ui/menu_startup_render_modern_m12.c:1556
+#: src/ui/menu_startup_render_modern_m12.c:1575
 msgid "THANKS TO CHRISTOPHE FONTANEL"
 msgstr "DANKE AN CHRISTOPHE FONTANEL"
 
-#: src/ui/menu_startup_render_modern_m12.c:1558
+#: src/ui/menu_startup_render_modern_m12.c:1577
 msgid "AND THE PRESERVATION PROJECTS"
 msgstr "UND DIE BEWAHRUNGSPROJEKTE"
 
-#: src/ui/menu_startup_render_modern_m12.c:1560
+#: src/ui/menu_startup_render_modern_m12.c:1579
 msgid "DANIEL NYLANDER"
 msgstr "DANIEL NYLANDER"
 
-#: src/ui/menu_startup_render_modern_m12.c:1574
+#: src/ui/menu_startup_render_modern_m12.c:1593
 msgid "OPEN FIRESTAFF SETTINGS AND CREDITS"
 msgstr "ÖFFNEN SIE FIRESTAFF-EINSTELLUNGEN UND CREDITS"
 
-#: src/ui/menu_startup_render_modern_m12.c:1584
+#: src/ui/menu_startup_render_modern_m12.c:1603
 msgid "CREDITS AND ARCHIVE"
 msgstr "DANKSAGUNGEN UND ARCHIV"
 
-#: src/ui/menu_startup_render_modern_m12.c:1585
+#: src/ui/menu_startup_render_modern_m12.c:1604
 msgid "5 SECTIONS"
 msgstr "5 ABSCHNITTE"
 
-#: src/ui/menu_startup_render_modern_m12.c:1588
+#: src/ui/menu_startup_render_modern_m12.c:1607
 msgid "PRESS ENTER TO OPEN THE LORE MUSEUM"
 msgstr "DRÜCKEN SIE ENTER, UM DAS LORE-MUSEUM ZU ÖFFNEN"
 
-#: src/ui/menu_startup_render_modern_m12.c:1691
+#: src/ui/menu_startup_render_modern_m12.c:1710
 msgid "< BACK"
 msgstr "< ZURÜCK"
 
-#: src/ui/menu_startup_render_modern_m12.c:2062
+#: src/ui/menu_startup_render_modern_m12.c:2081
 msgid "CHANGES ARE PERSISTED IMMEDIATELY"
 msgstr "CHANGES ARE PERSISTED IMMEDIATELY"
 
-#: src/ui/menu_startup_render_modern_m12.c:2141
+#: src/ui/menu_startup_render_modern_m12.c:2160
 msgid "EXTRAS"
 msgstr "EXTRAS"
 
-#: src/ui/menu_startup_render_modern_m12.c:2143
+#: src/ui/menu_startup_render_modern_m12.c:2162
 msgid "EXPLORE FIRESTAFF"
 msgstr "EXPLORE FIRESTAFF"
 
-#: src/ui/menu_startup_render_modern_m12.c:2217
+#: src/ui/menu_startup_render_modern_m12.c:2236
 msgid "PRESERVATION NOTES, SERIES LORE, AND PROJECT CREDITS"
 msgstr "HINWEISE ZUR ERHALTUNG, ÜBERWACHUNGEN ZUR SERIE UND PROJEKT-NACHWEISE"
 
-#: src/ui/menu_startup_render_modern_m12.c:2230
+#: src/ui/menu_startup_render_modern_m12.c:2249
 msgid "ARCHIVE SECTIONS"
 msgstr "ARCHIVBEREICHE"
 
-#: src/ui/menu_startup_render_modern_m12.c:2253
+#: src/ui/menu_startup_render_modern_m12.c:2272
 #, c-format
 msgid "PAGE %d/%d"
 msgstr "SEITE %d/%d"
 
-#: src/ui/menu_startup_render_modern_m12.c:2343
+#: src/ui/menu_startup_render_modern_m12.c:2362
 msgid "CHOOSE PLATFORM"
 msgstr "PLATTFORM WÄHLEN"
 
-#: src/ui/menu_startup_render_modern_m12.c:2368
+#: src/ui/menu_startup_render_modern_m12.c:2387
 msgid "CHOOSE PRESENTATION"
 msgstr "DARSTELLUNG WÄHLEN"
 
-#: src/ui/menu_startup_render_modern_m12.c:2620
+#: src/ui/menu_startup_render_modern_m12.c:2639
 msgid "LAUNCH >"
 msgstr "STARTEN >"
 
-#: src/ui/menu_startup_render_modern_m12.c:2689
-#: src/ui/menu_startup_render_modern_m12.c:2814
+#: src/ui/menu_startup_render_modern_m12.c:2708
+#: src/ui/menu_startup_render_modern_m12.c:2833
 msgid "OK"
 msgstr "OK"
 
-#: src/ui/menu_startup_render_modern_m12.c:2754
+#: src/ui/menu_startup_render_modern_m12.c:2773
 msgid "CANCEL"
 msgstr "ABBRECHEN"
 

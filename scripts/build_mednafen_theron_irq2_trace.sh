@@ -463,6 +463,8 @@ python3 "$repo/scripts/instrument_mednafen_theron_syscard_branch_successor.py" \
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_exchange_operands.py" \
     "$build_root/source"
+python3 "$repo/scripts/instrument_mednafen_theron_syscard_branch_successor.py" \
+    "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_callback_state_trace.py" \
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_syscard_io_ram_trace.py" \

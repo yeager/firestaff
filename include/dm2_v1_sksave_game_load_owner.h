@@ -417,6 +417,13 @@ int dm2_v1_sksave_game_load_owner_bind_dungeon_layout(
     DM2_V1_SksaveGameLoadOwner *owner,
     const uint8_t *raw_dungeon, size_t raw_dungeon_size);
 
+/* Resolve the DM2 magic-map selector string from this saved world's map-0
+ * start-tile DB2 chain and its authenticated dunTextData span. This is a
+ * bounded receipt only; it does not bind or publish a runtime session. */
+int dm2_v1_sksave_game_load_owner_resolve_magic_map_selectors(
+    const DM2_V1_SksaveGameLoadOwner *owner,
+    DM2_V1_MagicMapSelectorReceipt *out_receipt);
+
 /* Bind the source DYN4 selector/materialization set used to initialize the
  * SOUND9 queue. The selector IDs and selections are borrowed only during the
  * call; all resulting queue/sample state is copied into the owner. */

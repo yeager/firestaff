@@ -53,6 +53,8 @@ trap 'exit 143' TERM
 
 python3 - "$data_dir" "$repacked_zip" <<'PY'
 from pathlib import Path
+import struct
+import subprocess
 import sys
 import zipfile
 
@@ -60,10 +62,36 @@ source = Path(sys.argv[1])
 required = ("Graphics.dat", "Dungeon.dat", "Title.MooV")
 if any(not (source / name).is_file() for name in required):
     raise SystemExit("SKIP: required authentic extracted Macintosh files are missing")
+
+def resource_fork(path):
+    sidecar = path.with_name("._" + path.name)
+    if sidecar.is_file():
+        return sidecar.read_bytes()
+    if sys.platform != "darwin":
+        return None
+    result = subprocess.run(
+        ["xattr", "-px", "com.apple.ResourceFork", str(path)],
+        check=False, capture_output=True, text=True,
+    )
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    try:
+        fork = bytes.fromhex(result.stdout)
+    except ValueError as error:
+        raise SystemExit(f"invalid resource-fork hex for {path.name}: {error}")
+    header_size = 26 + 12
+    header = struct.pack(">II16sHIII", 0x00051607, 0x00020000,
+                         bytes(16), 1, 2, header_size, len(fork))
+    return header + fork
+
 with zipfile.ZipFile(sys.argv[2], "w", compression=zipfile.ZIP_DEFLATED) as archive:
     for path in sorted(source.iterdir()):
         if path.is_file():
             archive.write(path, "HFS/DMFiles/" + path.name)
+            if not path.name.startswith("._"):
+                fork = resource_fork(path)
+                if fork:
+                    archive.writestr("HFS/DMFiles/._" + path.name, fork)
 PY
 
 for media_path in "$data_dir"/*; do

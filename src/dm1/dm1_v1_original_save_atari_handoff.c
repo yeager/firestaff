@@ -1,5 +1,8 @@
 #include "dm1_v1_original_save_atari_handoff.h"
+#include "memory_dungeon_dat_pc34_compat.h"
+#include "memory_tick_orchestrator_pc34_compat.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -19,6 +22,16 @@ static uint32_t read_be32(const uint8_t *bytes)
            ((uint32_t)bytes[1] << 16) |
            ((uint32_t)bytes[2] << 8) |
            (uint32_t)bytes[3];
+}
+
+static int16_t read_be_i16(const uint8_t *bytes)
+{
+    return (int16_t)read_be16(bytes);
+}
+
+static int32_t read_be_i32(const uint8_t *bytes)
+{
+    return (int32_t)read_be32(bytes);
 }
 
 static uint16_t header_first_half_checksum(const uint8_t *header)
@@ -188,19 +201,46 @@ int dm1_v1_original_save_atari_f0435_receipt_bytes(
         return DM1_V1_ATARI_SAVE_ERR_PART;
     }
     ++staged.parts_authenticated;
+    staged.game_time = read_be32(global);
+    staged.last_random_number = read_be32(global + 4u);
+    staged.leader_hand_thing = read_be16(global + 8u);
     staged.party_champion_count = read_be16(global + 10u);
+    staged.party_map_x = read_be_i16(global + 12u);
+    staged.party_map_y = read_be_i16(global + 14u);
+    staged.party_direction = read_be_i16(global + 16u);
+    staged.party_map_index = read_be_i16(global + 18u);
+    staged.leader_index = read_be_i16(global + 20u);
+    staged.magic_caster_champion_index = read_be_i16(global + 22u);
     staged.event_count = read_be16(global + 24u);
+    staged.first_unused_event_index = read_be16(global + 26u);
     staged.event_capacity = read_be16(global + 28u);
     staged.current_active_group_count = read_be16(global + 30u);
+    staged.last_creature_attack_time = read_be_i32(global + 32u);
+    staged.last_party_movement_time = read_be_i32(global + 36u);
+    staged.disabled_movement_ticks = read_be_i16(global + 40u);
+    staged.projectile_disabled_movement_ticks = read_be_i16(global + 42u);
+    staged.last_projectile_disabled_movement_direction = read_be16(global + 44u);
     staged.maximum_active_group_count = read_be16(global + 46u);
     if (staged.party_champion_count == 0u || staged.party_champion_count > 4u ||
-        read_be16(global + 12u) >= 32u || read_be16(global + 14u) >= 32u ||
-        read_be16(global + 16u) > 3u || read_be16(global + 18u) >= 32u ||
-        read_be16(global + 20u) >= staged.party_champion_count ||
+        staged.party_map_x < 0 || staged.party_map_x >= 32 ||
+        staged.party_map_y < 0 || staged.party_map_y >= 32 ||
+        staged.party_direction < 0 || staged.party_direction > 3 ||
+        staged.party_map_index < 0 || staged.party_map_index >= 32 ||
+        (staged.leader_index != -1 &&
+         (staged.leader_index < 0 ||
+          staged.leader_index >= (int16_t)staged.party_champion_count)) ||
+        (staged.magic_caster_champion_index != -1 &&
+         (staged.magic_caster_champion_index < 0 ||
+          staged.magic_caster_champion_index >=
+              (int16_t)staged.party_champion_count)) ||
         staged.event_count > staged.event_capacity ||
+        staged.first_unused_event_index > staged.event_capacity ||
         staged.event_capacity > DM1_V1_ATARI_MAX_EVENTS ||
         staged.current_active_group_count > staged.maximum_active_group_count ||
-        staged.maximum_active_group_count > DM1_V1_ATARI_MAX_ACTIVE_GROUPS) {
+        staged.maximum_active_group_count > DM1_V1_ATARI_MAX_ACTIVE_GROUPS ||
+        staged.disabled_movement_ticks < 0 ||
+        staged.projectile_disabled_movement_ticks < 0 ||
+        staged.last_projectile_disabled_movement_direction > 3u) {
         *out_receipt = staged;
         return DM1_V1_ATARI_SAVE_ERR_COUNTS;
     }
@@ -246,7 +286,7 @@ int dm1_v1_original_save_atari_f0435_receipt_bytes(
         return DM1_V1_ATARI_SAVE_ERR_DUNGEON;
     }
     if (cursor > UINT32_MAX || size - cursor > UINT32_MAX ||
-        read_be16(global + 18u) >= staged.dungeon_map_count) {
+        staged.party_map_index >= (int16_t)staged.dungeon_map_count) {
         staged.dungeon_layout_authenticated = 0;
         *out_receipt = staged;
         return DM1_V1_ATARI_SAVE_ERR_DUNGEON;
@@ -254,14 +294,14 @@ int dm1_v1_original_save_atari_f0435_receipt_bytes(
     {
         const uint8_t *map = bytes + cursor +
             DM1_V1_ATARI_DUNGEON_HEADER_BYTES +
-            (size_t)read_be16(global + 18u) * DM1_V1_ATARI_DUNGEON_MAP_BYTES;
+            (size_t)staged.party_map_index * DM1_V1_ATARI_DUNGEON_MAP_BYTES;
         const uint16_t bitfield_a = read_be16(map + 8u);
         const unsigned int width =
             ((unsigned int)(bitfield_a >> 6u) & 0x1fu) + 1u;
         const unsigned int height =
             ((unsigned int)(bitfield_a >> 11u) & 0x1fu) + 1u;
-        if (read_be16(global + 12u) >= width ||
-            read_be16(global + 14u) >= height) {
+        if ((unsigned int)staged.party_map_x >= width ||
+            (unsigned int)staged.party_map_y >= height) {
             staged.dungeon_layout_authenticated = 0;
             *out_receipt = staged;
             return DM1_V1_ATARI_SAVE_ERR_DUNGEON;
@@ -291,4 +331,88 @@ const char *dm1_v1_original_save_atari_f0435_result_name(int result)
     case DM1_V1_ATARI_SAVE_ERR_DUNGEON: return "dungeon";
     default: return "unknown";
     }
+}
+
+int dm1_v1_original_save_atari_f0435_materialize_dungeon_bytes(
+    const uint8_t *bytes, size_t size,
+    struct GameWorld_Compat *out_world,
+    Dm1V1AtariSaveF0435Receipt *out_receipt)
+{
+    Dm1V1AtariSaveF0435Receipt receipt;
+    struct GameWorld_Compat candidate_world;
+    struct DungeonDatState_Compat *dungeon = NULL;
+    struct DungeonThings_Compat *things = NULL;
+    uint8_t *tail = NULL;
+    int result = DM1_V1_ATARI_SAVE_ERR_DUNGEON;
+
+    if (!bytes || !out_world || out_world->dungeon || out_world->things ||
+        out_world->ownsDungeon) {
+        return DM1_V1_ATARI_SAVE_ERR_ARGUMENT;
+    }
+    memset(&candidate_world, 0, sizeof(candidate_world));
+    memset(&receipt, 0, sizeof(receipt));
+    result = dm1_v1_original_save_atari_f0435_receipt_bytes(
+        bytes, size, &receipt);
+    if (out_receipt) *out_receipt = receipt;
+    if (result != DM1_V1_ATARI_SAVE_OK) return result;
+    if (!receipt.dungeon_layout_authenticated ||
+        receipt.dungeon_byte_count == 0u ||
+        receipt.dungeon_byte_count > (uint32_t)INT_MAX ||
+        receipt.dungeon_offset > size ||
+        receipt.dungeon_byte_count > size - receipt.dungeon_offset) {
+        return DM1_V1_ATARI_SAVE_ERR_DUNGEON;
+    }
+
+    tail = (uint8_t *)malloc(receipt.dungeon_byte_count);
+    dungeon = (struct DungeonDatState_Compat *)calloc(1u, sizeof(*dungeon));
+    things = (struct DungeonThings_Compat *)calloc(1u, sizeof(*things));
+    if (!tail || !dungeon || !things) {
+        result = DM1_V1_ATARI_SAVE_ERR_PART;
+        goto cleanup;
+    }
+    memcpy(tail, bytes + receipt.dungeon_offset, receipt.dungeon_byte_count);
+    /* ReDMCSB LOADSAVE.C F0435/F0434 loads Atari FormatID 1's big-endian
+     * dungeon tail without the later F0422 checksum trailer. Its boundary
+     * was authenticated above before the shared body decoder is called. */
+    if (!F0505_DUNGEON_LoadAtariV10TailBuffer_Compat(
+            tail, (int)receipt.dungeon_byte_count, dungeon, things)) {
+        result = DM1_V1_ATARI_SAVE_ERR_DUNGEON;
+        goto cleanup;
+    }
+    dungeon->originalSaveTailBytes = tail;
+    dungeon->originalSaveTailByteCount = (int)receipt.dungeon_byte_count;
+    dungeon->originalSaveTailPristine = 1;
+    tail = NULL;
+    candidate_world.dungeon = dungeon;
+    candidate_world.things = things;
+    candidate_world.ownsDungeon = 1;
+    candidate_world.dungeonFingerprint =
+        ((uint32_t)receipt.dungeon_ornament_seed << 16) ^
+        receipt.dungeon_byte_count;
+    result = DM1_V1_ATARI_SAVE_OK;
+    dungeon = NULL;
+    things = NULL;
+    out_world->dungeon = candidate_world.dungeon;
+    out_world->things = candidate_world.things;
+    out_world->ownsDungeon = candidate_world.ownsDungeon;
+    out_world->dungeonFingerprint = candidate_world.dungeonFingerprint;
+    candidate_world.dungeon = NULL;
+    candidate_world.things = NULL;
+    candidate_world.ownsDungeon = 0;
+
+cleanup:
+    if (things) {
+        F0504_DUNGEON_FreeThingData_Compat(things);
+        free(things);
+    }
+    if (dungeon) {
+        F0502_DUNGEON_FreeTileData_Compat(dungeon);
+        F0500_DUNGEON_FreeDatHeader_Compat(dungeon);
+        free(dungeon);
+    }
+    free(tail);
+    if (out_receipt && result != DM1_V1_ATARI_SAVE_OK) {
+        *out_receipt = receipt;
+    }
+    return result;
 }

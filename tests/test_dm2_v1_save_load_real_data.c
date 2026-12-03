@@ -148,6 +148,121 @@ static uint32_t hash_bytes(uint32_t hash, const uint8_t *bytes, size_t size)
     return hash;
 }
 
+static void test_sksave_magic_map_selectors(void)
+{
+    DM2_V1_SksaveGameLoadOwner owner;
+    DM2_V1_MagicMapSelectorReceipt receipt;
+    DM2_V1_OriginalRawDungeonReceipt saved_dungeon;
+    DM2_V1_OriginalRawDungeonReceipt big_endian_dungeon;
+    uint8_t raw_body[68];
+    uint8_t big_endian_body[68];
+    uint8_t text_record[4];
+    uint8_t map_tiles[2] = {0u, 0x10u};
+    uint16_t column_indices[2] = {0u, 1u};
+    uint16_t roots[2] = {
+        (uint16_t)DM2_V1_RECORD_HANDLE_END,
+        (uint16_t)(2u << 10)
+    };
+    uint16_t root_link = (uint16_t)(2u << 10);
+    const uint16_t packed_text = (uint16_t)((29u << 10) | (24u << 5) | 31u);
+
+    memset(&owner, 0, sizeof(owner));
+    memset(&receipt, 0, sizeof(receipt));
+    memset(&saved_dungeon, 0, sizeof(saved_dungeon));
+    memset(&big_endian_dungeon, 0, sizeof(big_endian_dungeon));
+    memset(raw_body, 0, sizeof(raw_body));
+    memset(big_endian_body, 0, sizeof(big_endian_body));
+    memset(text_record, 0, sizeof(text_record));
+    raw_body[2] = 2u;  /* cbMapData */
+    raw_body[4] = 1u;  /* nMaps */
+    raw_body[6] = 1u;  /* cwTextData */
+    raw_body[8] = 1u;  /* saved File_header::w8: x=1, y=0 */
+    raw_body[44u + 8u] = 0x40u; /* map 0 is 2x1 */
+    raw_body[64] = (uint8_t)packed_text;
+    raw_body[65] = (uint8_t)(packed_text >> 8);
+    CHECK(dm2_v1_original_raw_sksave_dungeon_receipt(
+              raw_body, sizeof(raw_body), &saved_dungeon) &&
+              saved_dungeon.start_pose_valid && saved_dungeon.start_x == 1u &&
+              saved_dungeon.start_y == 0u &&
+              saved_dungeon.text_data_offset == 64u,
+          "SKSAVE dungeon receipt authenticates its own File_header pose and text offset");
+    text_record[0] = 0xfeu;
+    text_record[1] = 0xffu;
+    owner.valid = 1;
+    owner.source_dungeon_valid = 1;
+    owner.source_dungeon_tile_layout_valid = 1;
+    owner.source_dungeon.level_count = 1;
+    owner.source_dungeon.level_widths[0] = 2;
+    owner.source_dungeon.level_heights[0] = 1;
+    owner.source_dungeon.initial_party_pose_valid = 1;
+    owner.source_dungeon.initial_party_x = 0; /* differs from saved File_header */
+    owner.source_dungeon.map_level_number[0] = 3u; /* differs from saved w8 */
+    owner.state.dungeon = saved_dungeon;
+    owner.map_owner.raw_body = raw_body;
+    owner.map_owner.raw_body_size = sizeof(raw_body);
+    owner.map_owner.dungeon = &owner.state.dungeon;
+    owner.map_owner.column_indices = column_indices;
+    owner.map_owner.column_index_count = 2u;
+    owner.map_owner.ground_stack_links = roots;
+    owner.map_owner.ground_stack_count = 2u;
+    owner.map_owner.map_tiles = map_tiles;
+    owner.map_owner.map_tiles_size = 2u;
+    owner.map_owner.map_tile_offsets[0] = 0u;
+    owner.map_owner.valid = 1;
+    owner.record_pools.valid = 1;
+    owner.record_pools.record_graph_complete = 1;
+    owner.record_pools.pools[2].bytes = text_record;
+    owner.record_pools.pools[2].record_count = 1;
+    owner.record_pools.pools[2].record_size = 4;
+
+    CHECK(dm2_v1_sksave_game_load_owner_resolve_magic_map_selectors(
+              &owner, &receipt) && receipt.valid &&
+              receipt.source_text_link == root_link &&
+              receipt.source_text_index == 0u &&
+              receipt.selector_count == 1u && receipt.selectors[0] == 0u,
+          "SKSAVE selector resolver uses the saved map-0 pose and mode-zero DB2 text span");
+
+    text_record[2] = 2u;
+    memset(&receipt, 0xa5, sizeof(receipt));
+    CHECK(!dm2_v1_sksave_game_load_owner_resolve_magic_map_selectors(
+              &owner, &receipt) && !receipt.valid,
+          "SKSAVE selector resolver rejects a nonzero TextMode");
+    text_record[2] = 0u;
+
+    raw_body[64] ^= 1u;
+    memset(&receipt, 0xa5, sizeof(receipt));
+    CHECK(!dm2_v1_sksave_game_load_owner_resolve_magic_map_selectors(
+              &owner, &receipt) && !receipt.valid,
+          "SKSAVE selector resolver rejects a changed authenticated text span");
+
+    big_endian_body[3] = 2u;  /* cbMapData */
+    big_endian_body[4] = 1u;  /* nMaps */
+    big_endian_body[7] = 1u;  /* cwTextData */
+    big_endian_body[9] = 1u;  /* saved File_header::w8: x=1, y=0 */
+    big_endian_body[44u + 9u] = 0x40u; /* map 0 is 2x1 */
+    big_endian_body[64] = (uint8_t)(packed_text >> 8);
+    big_endian_body[65] = (uint8_t)packed_text;
+    CHECK(dm2_v1_original_raw_sksave_dungeon_receipt_ordered(
+              big_endian_body, sizeof(big_endian_body), 1,
+              &big_endian_dungeon) && big_endian_dungeon.start_pose_valid &&
+              big_endian_dungeon.start_x == 1u &&
+              big_endian_dungeon.text_data_offset == 64u,
+          "Mac SKSAVE receipt reads saved pose and text boundaries in big-endian order");
+    owner.state.dungeon = big_endian_dungeon;
+    owner.map_owner.raw_body = big_endian_body;
+    owner.map_owner.raw_body_size = sizeof(big_endian_body);
+    owner.record_pools.words_big_endian = 1;
+    owner.record_pools.source_words_big_endian = 1;
+    text_record[0] = 0xffu;
+    text_record[1] = 0xfeu;
+    memset(&receipt, 0, sizeof(receipt));
+    CHECK(dm2_v1_sksave_game_load_owner_resolve_magic_map_selectors(
+              &owner, &receipt) && receipt.valid &&
+              receipt.source_text_link == root_link &&
+              receipt.selectors[0] == 0u,
+          "SKSAVE selector resolver reads DB2 links and packed text in big-endian order");
+}
+
 static uint32_t sksave_game_load_owner_mutable_hash(
     const DM2_V1_SksaveGameLoadOwner *owner)
 {
@@ -2058,6 +2173,7 @@ int main(void)
     int type127_absent = 0;
 
     printf("DM2 real PC-DOS SKSave corpus tests:\n\n");
+    test_sksave_magic_map_selectors();
     if (!resolve_corpus_root(root, sizeof(root))) {
         printf("SKIP: no DM2 save corpus root configured\n");
         return 0;

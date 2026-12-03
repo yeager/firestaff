@@ -207,7 +207,8 @@ static void test_original_dm1_little_endian(void) {
     uint8_t bytes[800];
     DM1OriginalSaveClassifyResult r;
     memset(bytes, 0x5a, sizeof(bytes));
-    build_original_header(bytes, 1u, 0, 0x12345678u);
+    build_original_header(bytes, DM1_ORIGINAL_SAVE_FORMAT_ATARI_ST, 0,
+                          0x12345678u);
 
     check_int("LE original classify",
               dm1_v1_original_save_classify_bytes(bytes, sizeof(bytes), &r), 1);
@@ -215,7 +216,8 @@ static void test_original_dm1_little_endian(void) {
     check_int("LE original readiness", r.readiness, DM1_ORIGINAL_SAVE_READY_CLASSIFIED_HEADER_ONLY);
     check_int("LE header checksum ok", r.header_checksum_ok, 1);
     check_int("LE import blocked", r.import_blocked_until_roundtrip, 1);
-    check_u16("LE format id", r.format_id, 1u);
+    check_u16("LE format id", r.format_id,
+              DM1_ORIGINAL_SAVE_FORMAT_ATARI_ST);
     check_u16("LE useless byte", r.useless, 1u);
     check_u32("LE game id", r.game_id, 0x12345678u);
     check_u16("LE platform", r.platform, 9u);
@@ -228,7 +230,8 @@ static void test_original_dm1_big_endian(void) {
     uint8_t bytes[800];
     DM1OriginalSaveClassifyResult r;
     memset(bytes, 0xa5, sizeof(bytes));
-    build_original_header(bytes, 1u, 1, 0x89abcdefu);
+    build_original_header(bytes, DM1_ORIGINAL_SAVE_FORMAT_ATARI_ST, 1,
+                          0x89abcdefu);
 
     check_int("BE original classify",
               dm1_v1_original_save_classify_bytes(bytes, sizeof(bytes), &r), 1);

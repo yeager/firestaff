@@ -533,6 +533,15 @@ int F0505_DUNGEON_LoadTailBufferAmigaBE_Compat(
     struct DungeonDatState_Compat* state,
     struct DungeonThings_Compat* things);
 
+/* Atari ST v1.0 FormatID 1 F0434 body reader. Requires callers to
+ * authenticate the complete save and exact tail boundary first. This
+ * unchecksummed route is not for Amiga or generic save tails. */
+int F0505_DUNGEON_LoadAtariV10TailBuffer_Compat(
+    const unsigned char* bytes,
+    int byteCount,
+    struct DungeonDatState_Compat* state,
+    struct DungeonThings_Compat* things);
+
 /*
  * Free thing data.
  */

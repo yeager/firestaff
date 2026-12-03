@@ -1,3 +1,47 @@
+2026-12-03 authentic DM2 startup-route recheck: the real-media CLI diagnostic
+passed explicit Macintosh startup, PC and FM Towns AUTO selection, and mixed
+roots selecting PC, FM Towns, and Amiga editions. The no-game M12 route also
+selected the original Amiga package, reached its native New Game screen, and
+entered the first dungeon/HUD runtime; the test checks the authentic squad
+panel source plan and preserves the archive. The longer
+`m12_main_menu_dm2_fmtowns_default_with_mac_real_media` test passed with both
+original FM Towns and Macintosh media installed: AUTO chose FM Towns, the M12
+route reached New Game and the dungeon runtime, and Back/reselect repeated the
+same correct edition handoff. DM1/CSB/DM2 unsupported platform-pair checks
+passed for direct CLI and menu routes. These are SDL-headless
+admission/runtime checks, not native display, physical input, or visual-parity
+evidence.
+
+2026-12-03 authentic DM2 PC edition routes: the no-game M12 tests for English
+DOS and German jewel-case originals both reached their native first runtime.
+The French DOS test passed both no-game M12 selection and bare `--game dm2
+--platform pc` startup, reached the French runtime, and moved in memory with
+the authentic HUD assets. Original archive hashes were checked around the
+sessions. This closes those tested startup routes only; it does not establish
+visual parity.
+
+2026-12-03 authentic alternate-platform startup recheck: the original Amiga
+ZIP passed both direct CLI and M12 menu launches through the native title and
+into a presented dungeon/HUD frame. The runtime receipt accepted only original
+Amiga assets, and the script exercised keyboard movement, pointer movement,
+and Back. The Macintosh original ZIP also passed direct CLI and M12 menu paths
+through Title.MooV, mirror selection, and post-launch movement. On macOS, AUTO
+selected FM Towns when Macintosh and DOS media were also installed, while an
+explicit Macintosh selection remained stable. Source archive hashes were
+checked after the runs. These are scripted SDL-headless startup/input checks;
+they do not establish native display/audio timing or complete platform parity.
+
+2026-12-03 authentic missing-dungeon launch gate: added the
+`dm2_v1_missing_dungeon_real_media` CTest using the installed DOS English and
+Macintosh English originals. It stages the byte-identical PC `GRAPHICS.DAT`
+alone, then with the authentic Macintosh `DUNGEON.DAT` as an incompatible
+edition. In both cases the no-game menu marks DM2 unavailable, the inventory
+reports graphics matched and dungeon missing, and direct `--game dm2
+--platform pc` startup rejects before runtime. Both source archive hashes are
+checked after the run. This confirms the PC missing-companion gate and rejection
+of Macintosh byte order; it does not establish other DM2 edition launch or
+gameplay parity.
+
 2026-12-02 authentic missing-graphics launch gate: added the
 `dm2_v1_missing_graphics_real_media` CTest using the installed DOS English
 original. It extracts only the archive's byte-identical `DUNGEON.DAT` into an

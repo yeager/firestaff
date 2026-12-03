@@ -2174,7 +2174,9 @@ if [[ ! -f "$code_ram_write_patch" ]] ||
    ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE' "$code_ram_write_patch" ||
    ! grep -Fq 'TheronTraceInstructionPhysicalPC < 0x1F1C00' "$code_ram_write_patch" ||
    ! grep -Fq 'TheronTraceInstructionPhysicalPC >= 0x1F1E00' "$code_ram_write_patch" ||
-   ! grep -Fq 'physical_address < 0x0D0000 || physical_address >= 0x0D2000' "$code_ram_write_patch" ||
+   ! grep -Fq 'static uint32 target_range_start = 0x0D0000;' "$code_ram_write_patch" ||
+   ! grep -Fq 'static uint32 target_range_end = 0x0D2000;' "$code_ram_write_patch" ||
+   ! grep -Fq 'physical_address < target_range_start || physical_address >= target_range_end' "$code_ram_write_patch" ||
    ! grep -Fq 'static void TheronTraceA1B7BMTWrite(uint32 physical_destination,' "$code_ram_write_patch" ||
    ! grep -Fq 'mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x' "$code_ram_write_patch" ||
    ! grep -Fq 'mednafen_1.32.1_theron_pce_fast_code_ram_write_trace.patch' "$build_script"; then
@@ -2190,7 +2192,7 @@ fi
 if ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE_ERROR' "$code_ram_write_patch" ||
    ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE_ERROR' "$script" ||
    ! grep -Fq '[[ ! -s "$pce_fast_code_ram_write_trace" ]]' "$script" ||
-   ! grep -Fq 'source=mednafen-pce-fast-code-ram-write event_sequence_source=TheronTraceCDSharedEventSequence' "$script"; then
+   ! grep -Fq 'source=mednafen-pce-fast-code-ram-write-v2 event_sequence_source=TheronTraceCDSharedEventSequence' "$script"; then
     printf '%s\n' 'FAIL: PCE Fast code-bank RAM-write trace failures and missing receipts must be rejected' >&2
     exit 1
 fi

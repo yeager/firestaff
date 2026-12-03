@@ -1,5 +1,79 @@
 # Firestaff TODO — CSB
 
+2026-12-03 CSB Atari F0115 party-only floor chain: `F0161` can return the
+`THING_PARTY` sentinel for a square whose chain contains no floor object.
+M11 now treats both `THING_PARTY` and `THING_ENDOFLIST` as valid chain ends,
+including at the list head, instead of passing the sentinel to the Thing-record
+accessor and aborting the whole object pass. This follows ReDMCSB
+`DUNGEON.C:F0159/F0161` and `DEFS.H:433-435`. `git diff --check` and exact-flag
+syntax-only compilation pass; the local regression build expanded to many
+unrelated M10 dependencies and was stopped. A focused original-media viewport
+regression is still needed before treating this path as runtime-verified.
+
+2026-12-03 authentic M12 edition/default matrix: the Amiga multilingual
+English selector, Atari ST runtime, and FM Towns runtime all passed with
+original media. Two additional mixed-install tests put authentic Amiga or
+Atari media beside Towns and confirmed that FM Towns remains the default;
+both exercised Back/reselect and reached the original Towns runtime. The
+tests verify their source archive hashes before and after the sessions. This
+confirms the tested launch and default-selection routes only; it does not
+establish native display, physical input, or visual/gameplay parity.
+
+2026-12-03 authentic Amiga 3.5 M12 runtime recheck: the English CTRaw original
+passed `test_m12_main_menu_csb_amiga35_runtime_real_media.sh` from the no-game
+picker through the Amiga launch intent, authenticated SWSH intro, and first
+runtime frame. The separate authentic Amiga 3.5 menu test passed both keyboard
+and production pointer selection through launch intent. The runtime script
+checks the source archive hash before and after the session. These are SDL
+dummy-driver startup checks; native display, physical input, and visual or
+gameplay parity remain unverified.
+
+2026-12-03 authentic Amiga 3.5 menu selection recheck: the real-media
+`test_m12_csb_amiga_version_menu_real_media` passed with the installed Amiga
+archive. Keyboard and production pointer input both selected `amiga35-en` and
+produced a CSB/Amiga launch intent retaining that exact edition. The check ends
+at launch intent; it does not start the runtime or establish gameplay or visual
+parity.
+
+2026-12-03 authentic M12 pointer launch coverage: the isolated priority-game
+pointer route now also selects CSB Amiga from the platform cards and launches
+the hash-matched original A31/A33/A35 archive through the Original presentation
+card. The media source is symlinked into an isolated CSB root and its hash is
+checked before and after the menu session. This closes a pointer-input coverage
+gap only; it does not establish Amiga visual or gameplay parity.
+
+2026-12-03 Atari ST original-media campaign combat recheck:
+`csb_v1_atari_campaign_group_events_real` passed against the installed
+original Atari ST STX and campaign MINI data. Its controlled scenario uses
+original map, group, and champion records; production M11 pointer input
+selected PUNCH and reduced group `0x1003` HP from 411 to 401. This verifies
+that bounded Atari ST combat route only. The scenario does not prove normal
+campaign navigation to that encounter, physical input, other platforms,
+complete combat behavior, or viewport/HUD parity.
+
+2026-12-03 authentic Atari ST launcher route: the
+`m12_main_menu_csb-atari-st_runtime_real_media` CTest passed against the
+installed original Atari ST media (121.65 seconds). It selected CSB from the
+no-game M12 menu and reached the Atari runtime. This verifies that scripted
+headless menu-to-runtime route only; it does not resolve the reported Atari
+viewport/HUD and graphics gaps or establish physical-input parity.
+
+2026-12-03 authentic incomplete A31M/A33M admission: separated the matched
+Amiga graphics/title/program identity from the required `DUNGEON.DAT` role.
+ReDMCSB assigns the A31M/A33M startup programs in `COMPILE.H:246-272`, while
+`LOADSAVE.C:F0435` opens the dungeon separately (`LOADSAVE.C:2358-2375`). An
+authentic-media probe previously reported both graphics and dungeon missing
+when only the dungeon was absent. The real-media CTest stages unchanged
+original `Graphics.DAT`, `TITL.DAT`, `APPA.FTL`, `ANIM.FTL`, `APPB.FTL`, and
+`KAOS.FTL`, then confirms that CLI and M12 identify graphics, report the
+missing dungeon, and block launch. It also places an authentic FM Towns
+`DUNGEON.DAT` beside the incomplete Amiga files and confirms that the Amiga
+edition does not borrow it: `m12_fill_required_files` now binds A31M/A33M
+dungeon admission to the selected Amiga package and its expected hash. The
+complete CSB FM Towns menu handoff and Amiga 3.1/3.3 runtime routes pass. This
+improves incomplete-install diagnosis; it does not establish Amiga visual or
+full gameplay parity.
+
 2026-11-27 Atari ST native campaign recheck: rebuilt the focused F0115
 alcove-shift unit target locally and passed its bounds/coordinate/wrap cases.
 Then `csb_v1_atari_stx_native_cli_boot` passed against the installed original
@@ -1591,9 +1665,14 @@ development-only conversion evidence below.
   fixed-point D2 scaling and G0214 palette; a second genuine MINI map-9
   pose compares all 78 opaque scaled pixels with original graphic 372 and
   checks their disappearance after F0267. No mapped DB5 weapon uses Atari's
-  native flip flag. Far view cells, complete mixed thing chains, piles, DB6–DB10 objects, creatures,
-  projectiles and explosions still need their native draw passes and
-  real-media receipts; they remain invisible in the Atari viewport.
+  native flip flag. The DB5 route is bounded to the listed D1C and D0C cells
+  and first matching weapon per cell. Far view cells, complete mixed thing
+  chains, piles, and DB6–DB10 objects still need Atari-native draw coverage
+  and real-media receipts. Creature, projectile, explosion, and populated-
+  alcove paths have since gained source-owned Atari passes as described in
+  the dated F0115 entries above; their remaining encounter and pixel-parity
+  evidence is still open. Do not describe those implemented passes as wholly
+  absent.
   Amiga RGB4 register expansion is now compared and fixed from an authentic
   FS-UAE/Kickstart 1.3 title route; retain as open only a same-source-VBlank
   image pair plus the remaining HUD/viewport/door/audio comparisons. A
