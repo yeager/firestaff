@@ -1,5 +1,17 @@
 # Firestaff TODO — active cross-game work
 
+2026-12-03 authenticated M12 mouse-selection coverage expansion: the
+`m12_main_menu_priority_pointer_selection_real_media` script now exercises
+DM1 PC 3.4 and Amiga 2.0, CSB Atari ST 2.1, and DM2 Amiga and retail Macintosh
+selection through the no-game menu. All five routes reached their expected
+authentic media handoff, and the script verified source archives remained
+unchanged. The run used the local v3.0.426 app built from `9ab6a08`; the
+menu/startup source paths exercised here are unchanged at current main
+`d913ec34`, apart from unrelated DM2 debug formatting and the separate CSB
+ZIP companion-name fix. This is SDL dummy-driver coverage, not native input,
+display, audio or complete platform/gameplay parity. The source assertion now
+resolves isolated symlink roots to their original archive before comparison.
+
 2026-12-03 current-main priority-game picker recheck: the authentic-media
 `m12_main_menu_priority_games_selection_real_media` CTest passed in 290.30
 seconds using the build from `706d9a53`; only documentation changed between
