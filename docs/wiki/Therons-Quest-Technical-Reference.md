@@ -2,6 +2,15 @@
 
 ## Current evidence boundary (2026-12-03)
 
+Cold JP run 18 additionally binds an eight-byte authentic Track 02 LBA 3740
+window to sequential BaseRAM writes at `$1F1809–$1F1810`. The window decodes as
+two `TII` instructions, but the observation does not prove that either
+transfer executes or identify the buffer contents. The same run's `$D365`
+comparison is separately observed; its loaded source copy is unresolved. The
+capture still lacks the BIOS launch branch, CD IRQ, game dispatch and loader
+TII, so it does not establish handoff, gameplay, or native parity. See the
+[run 18 source report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md).
+
 Authentic JP PCE Fast run 11 repeats the frame-3800 surface and device-state
 hashes and extends the main-RAM consumer window. Cold run 14 joins
 `$20C9=$02` to the `$D365` comparison and not-taken `$D36B` successor; the

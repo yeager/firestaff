@@ -1,5 +1,19 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — bind the JP `$3809` bytes to authentic Track 02 (run 18)
+
+Cold run 18 joins eight CD reads from LBA 3740 user offsets 9–16 to ordered
+BaseRAM writes at `$1F1809–$1F1810`. Their unique raw-BIN occurrence decodes
+as two HuC6280 `TII` instructions. This proves the source-to-byte-copy path
+only; buffer semantics and transfer execution are unknown. The same run
+separately verifies the `$D365` comparison, but does not bind that runtime
+copy to this BaseRAM window. The full wrapper still rejects handoff without
+BIOS `$E11D`, CD IRQ, game dispatch, or loader TII. Next, trace the copied
+window's consumer and its relationship to the runtime code, then obtain a
+complete cold handoff capture. See the [run 18 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md),
+[source-window verifier](scripts/verify_theron_jp_cold_ram_source_window.py),
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-03 — capture the bounded `$D365` comparison follow
 
 Built an opt-in PCE Fast D365 observer on TRV2 and added a verifier that joins

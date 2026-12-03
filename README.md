@@ -59,6 +59,11 @@ this does not establish gameplay or native parity. The loaded source copy
 remains unknown. See the [run 14 report](docs/source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
 [tool contract](docs/source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
 and [Theron TODO](TODO-theron.md).
+Cold run 18 separately joins eight authentic LBA 3740 bytes to sequential
+BaseRAM writes at `$1F1809–$1F1810`; the unique source window decodes as two
+`TII` instructions. This does not prove transfer execution, buffer meaning,
+game handoff, or gameplay. See the [run 18 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)
+and [source-window verifier](scripts/verify_theron_jp_cold_ram_source_window.py).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and
 triggered during its UP hold; a matched neutral run reached frame 4240 without

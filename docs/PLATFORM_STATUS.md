@@ -5,6 +5,13 @@ operational status matrix. It separates media recognition, verified runtime
 slices and end-to-end playability. A row marked as supported does not mean
 that every menu, save format or visual parity gate is complete.
 
+**Theron JP source-copy trace (2026-12-03):** cold run 18 joins eight
+authentic LBA 3740 bytes to sequential writes at BaseRAM `$1F1809–$1F1810`;
+the unique source window decodes as two `TII` instructions. This does not
+prove transfer execution, buffer semantics, or a full handoff. BIOS `$E11D`,
+CD IRQ, game dispatch and loader TII are still absent. See the [run 18
+report](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md).
+
 **Theron item-use status (2026-12-02):** in-dungeon `USE_ITEM` reaches the
 Theron facing-cell door attempt. The original T900 held-item consumer and
 retail door actuator remain unbound; normal Theron dispatch bypasses the shared

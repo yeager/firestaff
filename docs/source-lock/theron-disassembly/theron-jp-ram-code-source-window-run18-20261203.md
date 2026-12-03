@@ -48,6 +48,15 @@ CD reads and RAM writes, the logical/physical RAM mapping, and every byte's
 source offset. The exact window `F3 85 39 00 20 DC 00 F3` occurs once in the
 authenticated raw image, at offset `0x81C79`.
 
+Verifier boundary: the script associates the read and write files by their
+shared directory and filename stem; it does not independently compare a
+capture ID or sidecar hashes across both files. The same-run attribution here
+comes from the retained run 18 receipt and listed trace hashes, so standalone
+use must supply sidecars already known to belong to one capture. Its logical
+reader/writer PC options also retain the run's fixed physical-PC checks
+(`$000A99` and `$000A9C`); changing those options does not generalize the
+physical mapping.
+
 MAME `unidasm -arch h6280` disassembly at base PC `$3809` gives:
 
 ```text

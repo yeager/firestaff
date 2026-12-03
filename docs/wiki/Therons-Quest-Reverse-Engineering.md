@@ -1,5 +1,13 @@
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
+**Latest source-to-RAM join (2026-12-03):** cold JP run 18 joins eight bytes
+read from authentic Track 02 LBA 3740 to sequential BaseRAM writes at
+`$1F1809–$1F1810`. The unique raw-source window disassembles as two `TII`
+instructions. This binds the bytes copied into BaseRAM, not the meaning or
+execution of the transfers; the separate `$D365` runtime source and complete
+game handoff remain unresolved. See the [run 18 report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)
+and [source-window verifier](../../scripts/verify_theron_jp_cold_ram_source_window.py).
+
 **D365 observer result (2026-12-03):** authentic cold run 14 joined the
 `$20C9=$02` operand to the `$D365` comparison and not-taken `$D36B` successor;
 the wrapper and three verifier loops passed. The full wrapper rejected the

@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — bind a cold JP code window to authentic Track 02 bytes
+
+- Authentic cold run 18 joined eight Track 02 LBA 3740 reads to ordered
+  BaseRAM writes at `$1F1809–$1F1810`. The unique raw-BIN window decodes as
+  two HuC6280 `TII` instructions. The focused verifier checks authentic
+  raw/ISO identity, the unique source window, byte values, event ordering, and
+  logical/physical destination mapping.
+- This does not prove that either transfer executes, identify buffer
+  semantics, bind the separate `$D365` runtime copy, or establish game
+  handoff/gameplay. The full wrapper lacked BIOS `$E11D`, CD IRQ, game dispatch
+  and loader TII. See the [run 18 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)
+  and [verifier](scripts/verify_theron_jp_cold_ram_source_window.py).
+
 ## 2026-12-03 — raise and exercise the bounded PCE Fast consumer trace budget
 
 - Run 12 showed that the 1,048,576-read ceiling ended the exact `$1F00C8` consumer stream before the `$D534` writes. The capture wrapper and both reference consumer hooks now accept limits through 2,097,152, retaining 65,536 as the default. Firestaff runtime behavior is unchanged.

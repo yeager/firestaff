@@ -1,5 +1,15 @@
 # Theron's Quest Track 02 Internals
 
+## Latest authentic source-to-RAM observation (2026-12-03)
+
+Cold JP run 18 joined eight CD data reads from Track 02 LBA 3740 user offsets
+9–16 to ordered writes at BaseRAM `$1F1809–$1F1810`. Those bytes occur once in
+the authenticated raw BIN at offset `0x81C79` and disassemble at `$3809` as two
+`TII` instructions. This is a bounded source-copy result; it does not prove
+transfer execution, buffer semantics, or a full game handoff. See the
+[run 18 report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)
+and [verifier](../../scripts/verify_theron_jp_cold_ram_source_window.py).
+
 ## Latest authentic capture boundary (2026-12-03)
 
 The JP frame-3800 run 11 repeats the prior display and device-state payloads
