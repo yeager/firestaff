@@ -1,17 +1,18 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-03 — continue the cold JP title-to-dungeon capture
+## 2026-12-03 — join the JP cold display to retail map and pose provenance
 
-An exact-frame replay of authentic JP Rev. 1 media shows the file-selection
-screen at frame 600 and a story screen at frame 2500 after the recorded input
-timeline. The run is not accepted as a game handoff: BIOS `$E11D`, CD IRQ,
-game `$E009`, and complete CD-to-RAM receipts are absent. The verifier also
-could not confirm the event scheduled at frame 2220 at a following controller
-poll, so do not count every short story input as consumed. Continue with
-poll-aligned inputs and capture through the first-person dungeon, joining the
-active map, party coordinates and heading, tile consumer, and authenticated
-source bytes in one cold session. Keep the native entry gate tied to a
-source-bound pose. See the [title/story frame report](docs/source-lock/theron-disassembly/theron-jp-title-frame-followup-20261203.md)
+Exact-frame cold run 6 shows a first-person dungeon-like display at frame 5400
+from authentic JP Rev. 1 media. Its 15 long-hold scripted events were all
+followed by matching controller and mask reads, including one non-System-Card
+poll witness at `$44D2`. The wrapper still rejected handoff: BIOS `$E11D`, CD
+IRQ, and game `$E009` dispatch were absent, and the complete dynamic
+CD-to-RAM chain was not retained. The screenshot and input trace therefore do
+not establish retail gameplay or input effect. Continue tracing one cold run
+through a verified handoff, then join the active map, party coordinates and
+heading, tile consumer, and authenticated source bytes. Keep native runtime
+entry gated on a source-bound pose. See the [run 6 report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md),
+[earlier title/story report](docs/source-lock/theron-disassembly/theron-jp-title-frame-followup-20261203.md),
 and [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
 ## 2026-12-03 — bind the native start pose to retail evidence

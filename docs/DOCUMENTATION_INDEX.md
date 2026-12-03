@@ -12,6 +12,11 @@ semantics. The [native start-pose audit](source-lock/theron-disassembly/theron-r
 records that the current first-floor coordinate is only a parser fallback.
 None of these captures establish gameplay or native parity.
 
+**Latest exact-frame cold display (2026-12-03):** JP run 6 captured a
+dungeon-like frame at 5400 and verified 15/15 scripted controller polls, but
+the wrapper rejected handoff without `$E11D`, CD IRQ, game `$E009`, or complete
+dynamic CD-to-RAM provenance. See the [run 6 report](source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md).
+
 **Theron run 16 (2026-12-03):** an experimental cold replay was stopped by
 the 1 GiB capture-output watchdog at 1,075,913,524 bytes. The corrected
 physical `$1F00C9` writer filter retained two writes, but the `$D365` follow
@@ -66,9 +71,9 @@ input-poll receipt, native JP SDL input regression, still-rejected full cold
 handoff capture, map-reader traces, and the next capture route are
 linked from the [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md) and
 [reverse-engineering wiki](wiki/Therons-Quest-Reverse-Engineering.md).
-The exact-frame PCE Fast guide and frame-3800 report document an authentic-media
-display observation; its scene is not accepted as gameplay because the cold
-handoff and complete CD-to-RAM provenance remain unverified.
+The exact-frame PCE Fast guide and frame-3800/frame-5400 reports document
+authentic-media display observations; neither scene is accepted as gameplay
+because the cold handoff and complete CD-to-RAM provenance remain unverified.
 The current native item-use dispatch and the unverified T900/door effects are
 summarized in the [source-locked routing boundary](source-lock/theron-native-use-item-routing-boundary-20261202.md).
 The opt-in cold `$D349` hook, byte-matched UP trace, matched neutral control,
@@ -171,6 +176,7 @@ remain at the top of `docs/`.
 - [Theron JP skill-display memory trace, probe 18 (2026-12-03)](source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md) — joins selected `$D588/$D59F` fetches to a complete targeted BaseRAM read range; rank meaning and cold handoff remain open
 - [Theron native start-pose source audit (2026-12-03)](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md) — documents why the first-floor parser candidate is not an authenticated retail spawn
 - [Theron JP title/story exact-frame follow-up (2026-12-03)](source-lock/theron-disassembly/theron-jp-title-frame-followup-20261203.md) — authentic-media cold replay shows the file-selection screen at frame 600 and a story screen at frame 2500; input verification and game handoff remain incomplete
+- [Theron JP PCE Fast frame 5400 cold capture, run 6 (2026-12-03)](source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md) — authentic-media dungeon-like display and 15/15 controller-poll receipts; full handoff and dynamic CD-to-RAM provenance remain missing
 - [Theron PCE Fast exact-frame snapshot guide](theron/THERON_EXACT_FRAME_SNAPSHOT.md) — capture-hook setup, bundle format and evidence limits
 - [Theron JP PCE Fast frame 3800 capture (2026-12-03)](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md) — aligned authentic-media display frame; wrapper rejected handoff and source-to-pixel ownership remains open
 - [Theron JP frame 3800 consumer trace, run 11 (2026-12-03)](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md) — extends the main-RAM consumer trace past the frame event; the cold handoff and `$C9` field meaning remain unverified

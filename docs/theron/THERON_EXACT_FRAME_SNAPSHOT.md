@@ -10,10 +10,12 @@ analysis align display state with CPU, CD, and input traces from the same
 session.
 
 These are reference-emulator observations. They do not prove that the game
-entered a dungeon, identify tile or object meanings, or establish native
-Firestaff parity. Keep the instrumented emulator, authentic media, firmware,
-captures, and generated snapshots outside the repository. Never substitute
-synthetic maps or guessed tile mappings for missing authentic evidence.
+completed its retail handoff, identify active-map or party-pose state, establish
+tile or object meanings, or prove native Firestaff parity. A dungeon-like
+scene in a frame is a visual observation, not a substitute for those joins.
+Keep the instrumented emulator, authentic media, firmware, captures, and
+generated snapshots outside the repository. Never substitute synthetic maps
+or guessed tile mappings for missing authentic evidence.
 
 ## Requesting a snapshot
 
@@ -115,6 +117,16 @@ range remained complete; the wider consumer stream separately capped at
 to XP, and no `$C8` write receipt or cold handoff is present. See the
 [probe 18 report](../source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md)
 and [bounded verifier](../../scripts/verify_theron_skill_display_memory_trace.py).
+
+Cold run 6 captured frame 5400 from authentic JP Rev. 1 media. The declared
+341×232 display rectangle shows a first-person dungeon-like scene and status
+graphics. All 15 long-hold input events were followed by matching controller
+and scripted-mask reads, but only one witness was outside System Card code.
+The wrapper rejected handoff without BIOS `$E11D`, CD IRQ, game `$E009`, and a
+complete dynamic CD-to-RAM receipt chain. The frame does not establish a
+retail gameplay scene, active map, party pose, input effect, or native parity.
+See the [run 6 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md)
+for the exact receipt and hashes.
 
 Keep negative or unjoined observations explicitly bounded to that capture.
 

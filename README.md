@@ -106,6 +106,13 @@ game `$E009`, or a complete CD-to-RAM handoff; one late scripted input also
 failed its controller-read check. These are display observations only and do
 not establish gameplay, active-map identity, party pose, or parity. See the
 [frame follow-up](docs/source-lock/theron-disassembly/theron-jp-title-frame-followup-20261203.md).
+Cold run 6 later captured a first-person dungeon-like display at exact frame
+5400 from authentic JP Rev. 1 media. All 15 long-hold inputs were followed by
+matching controller and mask reads, but the wrapper still rejected handoff:
+there was no BIOS `$E11D`, CD IRQ, or game `$E009` dispatch, and only 256
+authenticated CD-to-RAM receipts were retained. Treat this as a reference
+display and polling result, not verified retail gameplay or native parity.
+See the [run 6 report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and
 triggered during its UP hold; a matched neutral run reached frame 4240 without

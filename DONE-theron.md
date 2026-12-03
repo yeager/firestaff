@@ -1,5 +1,20 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — record JP cold exact-frame display and input polls (run 6)
+
+- Captured an exact frame-5400 PCE Fast display snapshot during a cold replay
+  of authentic JP Rev. 1 media. The declared display rectangle shows a
+  first-person dungeon-like scene with Theron status and control graphics.
+- The scoped verifier confirmed all 15 scripted long-hold events were applied
+  and followed by controller reads exposing their masks (14 System Card
+  witnesses and one non-System-Card `$44D2` witness). This proves polling only.
+- The full wrapper rejected handoff: BIOS `$E11D`, CD IRQ, and game `$E009`
+  dispatch were absent; only 256 authenticated CD-to-RAM receipts were
+  retained, and `transition=missing`. Do not claim verified retail gameplay,
+  active-map or party-pose semantics, input effect, or native parity.
+- The raw bundle remains outside Git. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md)
+  and [exact-frame guide](docs/theron/THERON_EXACT_FRAME_SNAPSHOT.md).
+
 ## 2026-12-03 — record exact-frame JP title and story observations
 
 - Captured exact rendered frames during an authentic JP Rev. 1 cold replay:

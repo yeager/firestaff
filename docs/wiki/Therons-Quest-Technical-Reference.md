@@ -2,6 +2,14 @@
 
 ## Current evidence boundary (2026-12-03)
 
+Cold JP PCE Fast run 6 records a frame-5400 dungeon-like display and 15/15
+scripted controller-poll receipts from authentic JP Rev. 1 media. The wrapper
+rejects the cold handoff: `$E11D`, CD IRQ, game `$E009`, and a complete dynamic
+CD-to-RAM receipt chain are absent. The display is not admitted as verified
+gameplay and does not resolve active-map selection, initial party pose, input
+effect, or native rendering. See the [run 6 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md)
+and [exact-frame guide](../theron/THERON_EXACT_FRAME_SNAPSHOT.md).
+
 Cold JP run 20 repeats the source copy to `$1F1809–$1F1810` and uses a focused
 TII observer, but the copied instructions are TAI (`$F3`), so this observer
 does not determine whether they execute. The broad candidate stream hit its

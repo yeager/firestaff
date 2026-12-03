@@ -1,5 +1,15 @@
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
+**Latest exact-frame cold display (2026-12-03):** JP run 6 captured a
+dungeon-like first-person display at frame 5400 and the scoped verifier
+confirmed all 15 scripted inputs at following controller polls. One witness
+was at non-System-Card `$44D2`; the others were System Card polls. The wrapper
+still rejected handoff without BIOS `$E11D`, CD IRQ, game `$E009`, or complete
+dynamic CD-to-RAM provenance. This does not establish a retail gameplay scene,
+input effect, active-map/pose meaning, or native parity. See the [run 6
+report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md)
+and [exact-frame guide](../theron/THERON_EXACT_FRAME_SNAPSHOT.md).
+
 **Latest capture-observer audit (2026-12-03):** cold JP run 20 repeats the
 authentic LBA 3740 to `$1F1809–$1F1810` copy join but does not establish
 execution at `$3809/$3810`: disassembly shows TAI (`$F3`), which this TII-only

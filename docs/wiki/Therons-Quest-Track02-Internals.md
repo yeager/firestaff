@@ -1,5 +1,15 @@
 # Theron's Quest Track 02 Internals
 
+## Exact-frame cold display boundary (2026-12-03)
+
+Authentic JP PCE Fast run 6 displays a dungeon-like scene at frame 5400 and
+records 15/15 scripted events followed by matching controller/mask reads.
+Because the wrapper did not observe BIOS `$E11D`, CD IRQ, game `$E009`, or a
+complete dynamic CD-to-RAM chain, this image does not establish that the
+display is backed by a verified retail map or party pose. Keep its rendering
+and start-location semantics unresolved. See the [run 6 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md)
+and [native start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## Latest TII consumer observation (2026-12-03)
 
 Cold JP run 20 repeats the authentic LBA 3740 → BaseRAM `$1F1809–$1F1810`
