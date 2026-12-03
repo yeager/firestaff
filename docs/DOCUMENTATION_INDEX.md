@@ -1,14 +1,16 @@
 # Firestaff documentation
 
-**Theron source-analysis update (2026-12-03):** authentic JP cold run 20
-repeated the source-bound `$3809` BaseRAM copy from LBA 3740, but its capture
-does not establish target execution: the copied instructions are TAI, while
-the run 20 observer instrumented only TII. Its package was also rejected because the
-reduced consumer quota omitted the `$20C9` read required by the D365 verifier.
-This is scoped disassembly evidence, not gameplay or native parity. See the [run 20 report](source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md),
-[run 18 source report](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md),
-[TII observer](../scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py),
-and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md).
+**Latest Theron source-analysis update (2026-12-03):** cold JP run 25 joined
+both `$3809/$3810` TAI instructions to 4,570 independent destination writes;
+same-run BIN/LBA provenance and transfer-buffer meaning remain unknown, and
+the wrapper rejected handoff without BIOS `$E11D` or a CD IRQ. See the [run 25
+report](source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md)
+and [TAI verifier](../scripts/verify_theron_pce_fast_tai_source_window.py).
+The newer [skill-display probe 18](source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md)
+joins bounded helper fetches to BaseRAM reads, but does not bind XP or rank
+semantics. The [native start-pose audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md)
+records that the current first-floor coordinate is only a parser fallback.
+None of these captures establish gameplay or native parity.
 
 **Theron run 16 (2026-12-03):** an experimental cold replay was stopped by
 the 1 GiB capture-output watchdog at 1,075,913,524 bytes. The corrected
@@ -166,11 +168,14 @@ remain at the top of `docs/`.
 - [DMWeb and Greatstone references](DMWEB_REFERENCE.md) — external provenance index
 - [Theron input controls](theron/theron_input.md) — native keyboard mappings, visible in-dungeon mouse movement panel, and Button I/II behavior
 - [Theron real-data inventory](theron/THERON_REALDATA_INVENTORY.md) — Track 02/19 media identities, admitted source bindings, capture-provenance contract and placeholder boundaries
+- [Theron JP skill-display memory trace, probe 18 (2026-12-03)](source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md) — joins selected `$D588/$D59F` fetches to a complete targeted BaseRAM read range; rank meaning and cold handoff remain open
+- [Theron native start-pose source audit (2026-12-03)](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md) — documents why the first-floor parser candidate is not an authenticated retail spawn
 - [Theron PCE Fast exact-frame snapshot guide](theron/THERON_EXACT_FRAME_SNAPSHOT.md) — capture-hook setup, bundle format and evidence limits
 - [Theron JP PCE Fast frame 3800 capture (2026-12-03)](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-cold-capture-run1-20261203.md) — aligned authentic-media display frame; wrapper rejected handoff and source-to-pixel ownership remains open
 - [Theron JP frame 3800 consumer trace, run 11 (2026-12-03)](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md) — extends the main-RAM consumer trace past the frame event; the cold handoff and `$C9` field meaning remain unverified
 - [Theron JP `$3809` BaseRAM source window, run 18 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md) — eight CD bytes from authentic LBA 3740 join to sequential BaseRAM writes and the unique raw BIN occurrence at `0x81C79`; corrected disassembly identifies two TAI instructions, while handoff remains missing
 - [Theron JP `$3809` TII observer audit, run 20 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md) — repeats the source-copy join; the TII-only observer does not determine whether the copied TAI instructions execute and the D365 quota join was rejected
+- [Theron JP `$3809/$3810` TAI execution, run 25 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md) — joins all 4,570 TAI transfer rows to independent writes; raw BIN/LBA provenance and transfer-buffer meaning remain unknown, and game handoff was rejected
 - [Theron JP PCE Fast TII source-window observer](../scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py) — capture-only bounded TII candidate observer; it does not instrument the copied TAI instructions at `$3809/$3810`
 - [Theron JP D365 cold comparison follow, run 14 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md) — historical authentic `$20C9=$02` to `$D365` comparison and `$D36B` successor join; full wrapper rejected the missing game handoff
 - [Theron JP cold RAM source-window verifier](../scripts/verify_theron_jp_cold_ram_source_window.py) — authentic raw/ISO identity, CD-read to BaseRAM event joins, and byte-window validation
@@ -237,7 +242,7 @@ remain at the top of `docs/`.
 - [Theron skill-rank evaluator candidates and alias audit](source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md) — authentic US/JP static candidates combine persistent and temporary XP; a three-loop static audit found candidate-relative projections vary across dungeon copies, without binding runtime helpers, banks or consumers; the US stage-entry persistence fix is documented in the [BRAM body source lock](source-lock/theron-original-backup-ram-body-layout-2026-09-23.md#native-cross-stage-progression-regression--2026-12-01)
 - [JP skill-rank autoload capture (2026-12-03)](source-lock/theron-disassembly/theron-jp-skill-rank-autoload-state-capture-run1-20261203.md) — three state-autoload loops reached active mapped Stage-2 selector code and controller polls; none reached a complete rank window; next diagnostic is the in-game status/skill display
 - [Theron skill-rank runtime trace tool](source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md) — documents the opt-in bounded US/JP PCE Fast instruction/MPR trace and verifier; an isolated current-build JP state-autoload capture now exercises the hook but records no complete rank window; gameplay and source-occurrence binding remain pending
-- [Theron latest cold-capture audit](theron/THERON_CAPTURE_READINESS.md) — two authentic US retries delivered RUN and Button I to BIOS polls but did not reach `$E11D`, game-owned polling, or a rank window; a scripted input replay failed the Button I guest-read check
+- [Theron US rank cold-capture retries (2026-12-03)](theron/THERON_CAPTURE_READINESS.md) — RUN and Button I reached BIOS polls but did not reach `$E11D`, game-owned polling, or a rank window; a scripted input replay failed the Button I guest-read check
 - The [JP visual-checkpoint report](source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md) records a cold authentic-media PCE Fast run that reached the first-person HUD, with its input-trace cap and missing state/rank joins.
 - The same [capture-readiness report](theron/THERON_CAPTURE_READINESS.md) records that the separate JP autosave remained in the opening story and the state inspector rejected its preview dimensions.
 - [Theron skill-rank trace instrumenter](../scripts/instrument_mednafen_theron_pce_fast_skill_rank_trace.py) and [trace verifier](../scripts/verify_theron_skill_rank_trace.py) — capture up to eight 4,096-instruction windows at the static candidate entries and validate trace structure; acceptance does not prove helper or rank semantics

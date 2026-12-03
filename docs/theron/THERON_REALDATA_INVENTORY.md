@@ -46,6 +46,12 @@ the same component and complete-image hash checks used for the US split pair.
 - The raw US and JP Track 02 files have hash-verified startup bitmap spans,
   level-bank offsets, object/ground-reference receipts and HuC6280 bank-$1f
   disassembly bytes.
+- The authenticated Track 02 level bytes do not currently bind Theron's
+  retail start coordinate or heading. Native loading retains a first-floor
+  parser candidate with `FIRST_FLOOR_FALLBACK` provenance; it is not promoted
+  as a retail spawn. Runtime-entry admission still requires a source-bound
+  pose. See the [start-pose source audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md)
+  and [open Theron work](../../TODO-theron.md#2026-12-03--bind-the-native-start-pose-to-retail-evidence).
 - The US and JP Track 19 ISOs, plus the supplied JP Rev. 1 raw Track 19 BIN,
   have hash-verified item-name, item-property, level-label and startup-envelope
   metadata receipts. The raw form retains its CUE-defined 224-sector pregap;

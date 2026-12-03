@@ -1,5 +1,17 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — document the native start-pose provenance boundary
+
+- Audited the production level loaders and runtime-entry gate against the
+  available authentic-data and cold-capture evidence. The first-floor
+  selection remains explicitly labeled as a fallback; no unsupported retail
+  coordinate or heading was introduced.
+- Updated the project overview, Theron real-data inventory, and open-work
+  list to state that runtime admission requires a source-bound pose. Added a
+  source-lock note with the evidence needed to close this gap.
+- No runtime code changed and no gameplay-parity claim follows. See the
+  [source-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## 2026-12-03 — join skill-helper fetches to targeted JP RAM reads (probe 18)
 
 - Captured an authentic JP Akutuba F5 state replay with a physical BaseRAM

@@ -1,5 +1,18 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — bind the native start pose to retail evidence
+
+The production Track 02 loader still chooses the first cell classified as
+floor and marks that candidate `FIRST_FLOOR_FALLBACK`; it does not claim that
+the coordinate or north-facing direction is Theron's retail spawn. The JP
+startup bitmap is authenticated, but its source lock does not bind the map to
+the party's initial pose. Available cold and save-state captures also lack a
+same-run join between the active map, party coordinates, and heading. Keep
+runtime-entry admission gated on `RUNTIME_CAPTURE` pose provenance. Next, trace
+a fresh retail start through map selection and the party pose consumer, or
+establish the same contract from disassembly. See the [source-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md)
+and [active-map cold capture](docs/source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
+
 ## 2026-12-03 — reach the JP skill display, then trace its producer
 
 Using the authentic JP Akutuba F5 state, a bounded PCE Fast replay opened the
@@ -7,7 +20,6 @@ status screen and briefly displayed Apprentice Fighter, Ninja, Priest, and
 Wizard. Probe 17 paired the rendered frame-350 view with a frame-340
 instruction window and recorded the `$D4EC/$D515/$D52E/$D588/$D534` route.
 The rank sidecar still has no complete `$66A7`/`$6EBA` candidate windows, the
-two observed helper returns are not linked to XP fields, and executing code
 two observed helper returns are not linked to XP fields, and executing code
 is not joined to an exact same-run Track 02 source occurrence. Probe 18 added
 a targeted physical BaseRAM consumer range and joined two `$D588` reads from

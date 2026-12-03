@@ -93,6 +93,12 @@ complete, while the broad consumer stream caps at `$00B4`; XP linkage, field
 meaning, `$C8` write provenance, and cold handoff remain open. See the [probe
 18 report](docs/source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md)
 and [verifier](scripts/verify_theron_skill_display_memory_trace.py).
+The Track 02 level data still does not establish Theron's retail start
+coordinate or heading. Native loading labels its first-floor selection as a
+fallback, and the JP cold capture did not join an active map to a party-pose
+consumer. Keep that route gated until a source-bound pose is captured; see the
+[start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md)
+and [open Theron work](TODO-theron.md).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and
 triggered during its UP hold; a matched neutral run reached frame 4240 without
