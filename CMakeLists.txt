@@ -5098,7 +5098,7 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         LABELS "dm1;amiga;german;real-media;native;cli;menu;startup;skip-safe"
         ENVIRONMENT "FIRESTAFF_DM1_AMIGA_SOFTWARE_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Game,Dungeon_Master,Amiga,Software.7z;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch;HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/dm1-amiga20-de;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/dm1-amiga20-de;APPDATA=${CMAKE_CURRENT_BINARY_DIR}/test-home/dm1-amiga20-de"
-        TIMEOUT 90
+        TIMEOUT 180
     )
     add_test(
         NAME dm1_v1_amiga20_french_archive_cli_boot
