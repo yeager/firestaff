@@ -28,12 +28,17 @@ The extracted-hook test verifies that `$20C8` maps to `$1F00C8` with MPR1
 `$F8`, maps to `$1F20C8` with MPR1 `$F9`, and passes values through unchanged.
 It also checks that non-BaseRAM MPR1 `$F7` emits no consumer receipt, that all
 eight direct-read macro families are instrumented, that store destinations are
-not rewritten, and that instrumentation is idempotent. The fixture uses
+not rewritten, and that instrumentation is idempotent. A follow-up audit found
+one additional direct CPU read in SET opcode `$F4` (`HU_Page1[HU_X]`); the
+instrumenter now wraps that read in `huc6280_ops.inc` and leaves the store
+destination untouched. The fixture checks that transformation and
+idempotence. The fixture uses
 synthetic CPU values solely to test the capture tool; it does not model game
 behavior or supply game data.
 
 The patched Mednafen 1.32.1 PCE Fast source rebuilt on TRV2. Its executable
-SHA-256 is `3215d8e0ab93b6bccf3464fc97a8e54d2903323c4c7e94327b57a83a974e3372`.
+SHA-256 is `3215d8e0ab93b6bccf3464fc97a8e54d2903323c4c7e94327b57a83a974e3372`. After adding the SET `$F4` observer, the isolated PCE Fast source rebuilt
+on TRV2 again (executable SHA-256 `d2d78f52946f434437ce2a8b21c158ccec1f9ac083edcfd50108030e521fc131`).
 The local real-data directory contains authentic Japanese Rev. 1
 `TQJP02.bin` (MD5 `b7afb338ad31be1025b53f9aff12d73a`). Authentic cold run 11
 recorded the `$D528 LDA ($C5),Y` pointer-byte reads at logical `$20C5/$20C6`,
@@ -52,8 +57,7 @@ and [run 12 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-
 
 No post-store consumer read or absence, game handoff, `$C8` meaning, movement
 effect, or native parity is established. Repeat the authentic JP cold capture
-with a longer bounded runtime and exact `$1F00C8` filters. Verify direct-page
-read coverage and bind any consumer read to its preceding write and exact
+with a longer bounded runtime and exact `$1F00C8` filters using the rebuilt observer. Bind any consumer read to its preceding write and exact
 Track 02 load occurrence before assigning semantics. See the [run 13 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md),
 [run 12 report](theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md),
 [D334 run 8 report](theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md),

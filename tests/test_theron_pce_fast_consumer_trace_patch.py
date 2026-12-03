@@ -124,6 +124,7 @@ def direct_page_fixture(directory: Path) -> str:
     pce_fast = source_root / "src/pce_fast"
     pce_fast.mkdir(parents=True)
     fixture = pce_fast / "huc6280.cpp"
+    ops_fixture = pce_fast / "huc6280_ops.inc"
     fixture.write_text(
         """static INLINE uint16 RdMem16(unsigned int A);
 #define GetIND(target) { target=HU_Page1[tmp]; target|=HU_Page1[tmp]<<8; }
@@ -137,11 +138,29 @@ def direct_page_fixture(directory: Path) -> str:
 """,
         encoding="utf-8",
     )
+    ops_fixture.write_text(
+        """case 0xF4:
+ HU_A = HU_Page1[HU_X]; //PAGE1_R[HU_X];
+ HU_Page1[HU_X] = HU_A;
+ break;
+""",
+        encoding="utf-8",
+    )
     subprocess.run(
         ["python3", str(DIRECT_PAGE_INSTRUMENTER), str(source_root)],
         check=True,
     )
     transformed = fixture.read_text(encoding="utf-8")
+    transformed_ops = ops_fixture.read_text(encoding="utf-8")
+    require(
+        "HU_A = TheronTraceDirectPageRead(HU_X, HU_Page1[HU_X]); //PAGE1_R[HU_X];"
+        in transformed_ops,
+        "SET opcode direct-page read was not instrumented",
+    )
+    require(
+        "HU_Page1[HU_X] = HU_A;" in transformed_ops,
+        "SET opcode store destination was rewritten",
+    )
     require("TheronTraceDirectPageRead(EA, HU_Page1[EA]) =" not in transformed,
             "direct-page instrumentation rewrote a zero-page store destination")
     for name in ("GetIND", "GetIX", "GetIY", "RMW_ZP", "RMW_ZPX",
@@ -163,6 +182,8 @@ def direct_page_fixture(directory: Path) -> str:
     )
     require(fixture.read_text(encoding="utf-8") == transformed,
             "direct-page instrumentation was not idempotent")
+    require(ops_fixture.read_text(encoding="utf-8") == transformed_ops,
+            "SET opcode instrumentation was not idempotent")
     marker = "static INLINE uint8 TheronTraceDirectPageRead("
     start = transformed.index(marker)
     end = transformed.index("static INLINE uint16 RdMem16", start)

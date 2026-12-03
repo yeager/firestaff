@@ -41,10 +41,13 @@ stream ends first. The missing read is not evidence that no such read occurs.
 The capture also lacks a final wrapper transition receipt and does not prove a
 game handoff, `$C8` gameplay meaning, input causality, or native parity.
 
-Repeat the authentic cold capture with a longer bounded runtime, retaining
-the exact `$1F00C8` filters. Confirm that the consumer stream extends past the
-write events and investigate whether all relevant direct-page read paths are
-covered. Keep reference instrumentation out of Firestaff runtime code.
+A subsequent opcode audit found that SET opcode `$F4` reads
+`HU_Page1[HU_X]` directly and can access `$1F00C8`; the current direct-page
+instrumenter did not cover this path. Its capture-only hook and fixture are now
+added, and the isolated Mednafen PCE Fast module rebuilt on TRV2. Repeat the
+authentic cold capture with a longer bounded runtime and exact `$1F00C8`
+filters, then verify the consumer stream extends past the write events. Keep
+reference instrumentation out of Firestaff runtime code.
 
 Trace SHA-256 values on TRV2:
 

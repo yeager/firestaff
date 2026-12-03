@@ -54,21 +54,38 @@ def transform(source: str) -> str:
     return source
 
 
+def transform_ops(source: str) -> str:
+    traced_read = "HU_A = TheronTraceDirectPageRead(HU_X, HU_Page1[HU_X]); //PAGE1_R[HU_X];"
+    if traced_read in source:
+        return source
+    anchor = "HU_A = HU_Page1[HU_X]; //PAGE1_R[HU_X];"
+    if source.count(anchor) != 1:
+        raise ValueError("expected one direct SET-opcode page-one read")
+    return source.replace(anchor, traced_read, 1)
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit(
             "usage: instrument_mednafen_theron_pce_fast_main_ram_consumer_direct_page.py SOURCE"
         )
     source_path = Path(sys.argv[1]) / "src/pce_fast/huc6280.cpp"
+    ops_path = Path(sys.argv[1]) / "src/pce_fast/huc6280_ops.inc"
     if not source_path.is_file():
         raise SystemExit("FAIL: isolated Mednafen PCE Fast source is unavailable")
+    if not ops_path.is_file():
+        raise SystemExit("FAIL: isolated Mednafen PCE Fast opcode source is unavailable")
     try:
         original = source_path.read_text(encoding="utf-8")
         transformed = transform(original)
+        original_ops = ops_path.read_text(encoding="utf-8")
+        transformed_ops = transform_ops(original_ops)
     except (OSError, ValueError) as exc:
         raise SystemExit(f"FAIL: could not instrument direct-page consumer reads: {exc}") from exc
     if transformed != original:
         source_path.write_text(transformed, encoding="utf-8")
+    if transformed_ops != original_ops:
+        ops_path.write_text(transformed_ops, encoding="utf-8")
 
 
 if __name__ == "__main__":
