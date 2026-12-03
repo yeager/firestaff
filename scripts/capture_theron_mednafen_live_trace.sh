@@ -404,6 +404,7 @@ pce_fast_indirect_jump_follow_trace_enabled=$pce_fast_indirect_jump_trace_enable
 movement_data_read_sample_limit=${THERON_CAPTURE_MOVEMENT_DATA_READ_SAMPLE_LIMIT:-128}
 vdc_io_trace_limit=${THERON_CAPTURE_VDC_IO_TRACE_LIMIT:-65536}
 capture_pce_fast_vram_commit_trace=${THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_TRACE:-0}
+pce_fast_frame_snapshot_frame=${THERON_CAPTURE_PCE_FAST_FRAME_SNAPSHOT_FRAME:-}
 pce_fast_map_reader_context_verify=${THERON_CAPTURE_PCE_FAST_MAP_READER_CONTEXT_VERIFY:-0}
 pce_fast_vram_commit_trace_limit=${THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_TRACE_LIMIT:-65536}
 pce_fast_vram_commit_start_at_track02=${THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_START_AT_TRACK02:-0}
@@ -684,6 +685,20 @@ if [[ "$capture_pce_fast_vram_commit_trace" != 0 &&
       "$capture_pce_fast_vram_commit_trace" != 1 ]]; then
     printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_VRAM_COMMIT_TRACE must be 0 or 1' >&2
     exit 1
+fi
+if [[ -n "$pce_fast_frame_snapshot_frame" ]]; then
+    if [[ ! "$pce_fast_frame_snapshot_frame" =~ ^[0-9]+$ ]] ||
+       (( ${#pce_fast_frame_snapshot_frame} > 8 )) ||
+       (( 10#$pce_fast_frame_snapshot_frame < 1 ||
+          10#$pce_fast_frame_snapshot_frame > 10000000 )); then
+        printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_FRAME_SNAPSHOT_FRAME must be an integer from 1 through 10000000' >&2
+        exit 1
+    fi
+    pce_fast_frame_snapshot_frame=$(normalize_decimal_limit "$pce_fast_frame_snapshot_frame")
+    if [[ "$capture_mednafen_module" != pce_fast || -z "$replay_input_script" ]]; then
+        printf '%s\n' 'FAIL: exact-frame VDC snapshots require PCE Fast and a scripted input timeline' >&2
+        exit 1
+    fi
 fi
 if [[ "$pce_fast_map_reader_context_verify" != 0 &&
       "$pce_fast_map_reader_context_verify" != 1 ]]; then
@@ -1956,6 +1971,10 @@ pce_fast_vram_snapshot="${trace}.pce-fast.vram"
 pce_fast_vce_snapshot="${trace}.pce-fast.vce"
 pce_fast_vdc_sat_snapshot="${trace}.pce-fast.sat"
 pce_fast_vdc_state_snapshot="${trace}.pce-fast.vdc-state"
+pce_fast_frame_snapshot_prefix=
+if [[ -n "$pce_fast_frame_snapshot_frame" ]]; then
+    pce_fast_frame_snapshot_prefix="${trace}.pce-fast.frame-${pce_fast_frame_snapshot_frame}"
+fi
 pce_fast_vram_commit_trace="${trace}.pce-fast.vram-commit"
 pce_fast_vce_write_trace="${trace}.pce-fast.vce-write"
 pce_fast_source_graphics_event_order="${trace}.pce-fast.source-graphics-events.jsonl"
@@ -2003,6 +2022,11 @@ if [[ -e "$capture_output_budget_marker" || -L "$capture_output_budget_marker" ]
 fi
 
 require_instrumented_mednafen_binary "$mednafen_bin" || exit 1
+if [[ -n "$pce_fast_frame_snapshot_frame" ]] &&
+   ! grep -aFq 'FIRESTAFF_THERON_PCE_FAST_FRAME_SNAPSHOT_FRAME' "$mednafen_bin" 2>/dev/null; then
+    printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the exact-frame PCE Fast VDC snapshot hook' >&2
+    exit 1
+fi
 if [[ -n "$replay_input_script" ]] &&
    ! grep -aFq 'FIRESTAFF_THERON_REPLAY_INPUT_SCRIPT' "$mednafen_bin" 2>/dev/null; then
     printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the required Firestaff Theron scripted-PCE-input producer' >&2
@@ -2026,6 +2050,21 @@ for pce_fast_snapshot in "$pce_fast_vram_snapshot" "$pce_fast_vce_snapshot" \
         exit 1
     fi
 done
+if [[ -n "$pce_fast_frame_snapshot_prefix" ]]; then
+    for pce_fast_frame_snapshot in \
+        "$pce_fast_frame_snapshot_prefix.vram" \
+        "$pce_fast_frame_snapshot_prefix.vce" \
+        "$pce_fast_frame_snapshot_prefix.sat" \
+        "$pce_fast_frame_snapshot_prefix.surface" \
+        "$pce_fast_frame_snapshot_prefix.vdc-state" \
+        "$pce_fast_frame_snapshot_prefix.receipt"; do
+        if [[ -e "$pce_fast_frame_snapshot" || -L "$pce_fast_frame_snapshot" ]]; then
+            printf 'FAIL: refusing to overwrite exact-frame snapshot: %s\n' \
+                "$pce_fast_frame_snapshot" >&2
+            exit 1
+        fi
+    done
+fi
 rm -f "$trace" "$memory_trace" "$cd_trace" "$adpcm_playback_trace" "$cdda_command_trace" \
     "$input_trace" "$mouse_trace" "$main_ram_loader_trace" "$indirect_target_trace" "$c852_runtime_window_trace" \
     "$cd_ram_target_write_trace" "$cd_ram_writer_pc_trace" "$cd_data_port_read_trace" "$system_card_dispatch_trace" "$system_card_code_follow_trace" "$system_card_bootstrap_follow_trace" "$system_card_status_trace" "$system_card_callback_state_trace" "$system_card_decision_trace" "$system_card_io_ram_trace" ${system_card_return_follow_trace:+"$system_card_return_follow_trace"} ${system_card_branch_successor_trace:+"$system_card_branch_successor_trace"} \
@@ -2386,6 +2425,8 @@ launch=(
     FIRESTAFF_THERON_PCE_FAST_VCE_SNAPSHOT="$pce_fast_vce_snapshot" \
     FIRESTAFF_THERON_PCE_FAST_SAT_SNAPSHOT="$pce_fast_vdc_sat_snapshot" \
     FIRESTAFF_THERON_PCE_FAST_VDC_STATE_SNAPSHOT="$pce_fast_vdc_state_snapshot" \
+    FIRESTAFF_THERON_PCE_FAST_FRAME_SNAPSHOT_FRAME="$pce_fast_frame_snapshot_frame" \
+    FIRESTAFF_THERON_PCE_FAST_FRAME_SNAPSHOT_PREFIX="$pce_fast_frame_snapshot_prefix" \
     FIRESTAFF_THERON_PCE_FAST_VRAM_COMMIT_TRACE="$pce_fast_vram_commit_trace_env" \
     FIRESTAFF_THERON_PCE_FAST_VRAM_COMMIT_TRACE_LIMIT="$pce_fast_vram_commit_trace_limit" \
     FIRESTAFF_THERON_PCE_FAST_VRAM_COMMIT_START_AT_TRACK02="$pce_fast_vram_commit_start_at_track02" \
@@ -3167,6 +3208,50 @@ else
         printf '%s\n' 'FAIL: could not hash the PCE Fast VDC state snapshot' >&2
         exit 1
     }
+    if [[ -n "$pce_fast_frame_snapshot_frame" ]]; then
+        require_snapshot_size "$pce_fast_frame_snapshot_prefix.vram" 65536 'exact-frame PCE Fast VDC VRAM' || exit 1
+        require_snapshot_size "$pce_fast_frame_snapshot_prefix.vce" 1024 'exact-frame PCE Fast VCE palette RAM' || exit 1
+        require_snapshot_size "$pce_fast_frame_snapshot_prefix.sat" 512 'exact-frame PCE Fast VDC SAT' || exit 1
+        if [[ ! -s "$pce_fast_frame_snapshot_prefix.vdc-state" ||
+              ! -s "$pce_fast_frame_snapshot_prefix.receipt" ]] ||
+           ! grep -Fqx 'FIRESTAFF_THERON_VDC_STATE_V1' "$pce_fast_frame_snapshot_prefix.vdc-state" ||
+           ! grep -Eq '^vdc=0 bxr=[0-9a-f]{4} byr=[0-9a-f]{4} mwr=[0-9a-f]{4} hsr=[0-9a-f]{4} hdr=[0-9a-f]{4} vsr=[0-9a-f]{4} vdr=[0-9a-f]{4} vcr=[0-9a-f]{4} cr=[0-9a-f]{4}$' "$pce_fast_frame_snapshot_prefix.vdc-state" ||
+           ! grep -Fqx 'FIRESTAFF_THERON_PCE_FAST_VDC_FRAME_RECEIPT_V1' "$pce_fast_frame_snapshot_prefix.receipt" ||
+           ! grep -Fqx 'capture_boundary=after_VDC_RunFrame' "$pce_fast_frame_snapshot_prefix.receipt" ||
+           ! grep -Fqx "rendered_frame=$pce_fast_frame_snapshot_frame" "$pce_fast_frame_snapshot_prefix.receipt" ||
+           ! grep -Fqx "input_script_frame=$pce_fast_frame_snapshot_frame" "$pce_fast_frame_snapshot_prefix.receipt" ||
+           ! grep -Eq '^event_sequence=[1-9][0-9]*$' "$pce_fast_frame_snapshot_prefix.receipt" ||
+           ! grep -Eq '^cpu_timestamp=[1-9][0-9]*$' "$pce_fast_frame_snapshot_prefix.receipt" ||
+           ! grep -Fqx 'vdc_chips=1' "$pce_fast_frame_snapshot_prefix.receipt"; then
+            printf '%s\n' 'BLOCKED: requested PCE Fast exact-frame snapshot is missing or not aligned to the input timeline' >&2
+            exit 1
+        fi
+        surface_width=$(sed -n 's/^surface_width=//p' "$pce_fast_frame_snapshot_prefix.receipt")
+        surface_height=$(sed -n 's/^surface_height=//p' "$pce_fast_frame_snapshot_prefix.receipt")
+        surface_pitch=$(sed -n 's/^surface_pitchinpix=//p' "$pce_fast_frame_snapshot_prefix.receipt")
+        surface_opp=$(sed -n 's/^surface_opp=//p' "$pce_fast_frame_snapshot_prefix.receipt")
+        if [[ ! "$surface_width" =~ ^[1-9][0-9]{0,4}$ ||
+              ! "$surface_height" =~ ^[1-9][0-9]{0,4}$ ||
+              ! "$surface_pitch" =~ ^[1-9][0-9]{0,4}$ ||
+              ! "$surface_opp" =~ ^(1|2|4)$ ]] ||
+           (( surface_width > 8192 || surface_height > 8192 ||
+              surface_pitch < surface_width )); then
+            printf '%s\n' 'BLOCKED: exact-frame surface geometry or pixel format is invalid' >&2
+            exit 1
+        fi
+        require_snapshot_size "$pce_fast_frame_snapshot_prefix.surface" \
+            "$((surface_width * surface_height * surface_opp))" \
+            'exact-frame PCE Fast rendered surface' || exit 1
+        pce_fast_frame_snapshot_receipt_sha256=$(sha256_file "$pce_fast_frame_snapshot_prefix.receipt") || {
+            printf '%s\n' 'FAIL: could not hash the exact-frame VDC receipt' >&2
+            exit 1
+        }
+        pce_fast_frame_vram_sha256=$(sha256_file "$pce_fast_frame_snapshot_prefix.vram") || exit 1
+        pce_fast_frame_vce_sha256=$(sha256_file "$pce_fast_frame_snapshot_prefix.vce") || exit 1
+        pce_fast_frame_sat_sha256=$(sha256_file "$pce_fast_frame_snapshot_prefix.sat") || exit 1
+        pce_fast_frame_state_sha256=$(sha256_file "$pce_fast_frame_snapshot_prefix.vdc-state") || exit 1
+        pce_fast_frame_surface_sha256=$(sha256_file "$pce_fast_frame_snapshot_prefix.surface") || exit 1
+    fi
     if [[ -e "$main_ram_snapshot" || -e "$bram_snapshot" ]]; then
         printf '%s\n' 'FAIL: PCE Fast capture must not mislabel PCE-only RAM snapshots' >&2
         exit 1
@@ -3870,6 +3955,19 @@ fi
         printf 'pce_fast_vce_sha256=%s\n' "$pce_fast_vce_sha256"
         printf 'pce_fast_vdc_sat_sha256=%s\n' "$pce_fast_sat_sha256"
         printf 'pce_fast_vdc_state_sha256=%s\n' "$pce_fast_vdc_state_sha256"
+        printf 'pce_fast_frame_snapshot_requested=%s\n' "$([[ -n "$pce_fast_frame_snapshot_frame" ]] && printf 1 || printf 0)"
+        if [[ -n "$pce_fast_frame_snapshot_frame" ]]; then
+            printf 'pce_fast_frame_snapshot_frame=%s\n' "$pce_fast_frame_snapshot_frame"
+            printf 'pce_fast_frame_snapshot_receipt_sha256=%s\n' "$pce_fast_frame_snapshot_receipt_sha256"
+            printf 'pce_fast_frame_snapshot_vram_sha256=%s\n' "$pce_fast_frame_vram_sha256"
+            printf 'pce_fast_frame_snapshot_vce_sha256=%s\n' "$pce_fast_frame_vce_sha256"
+            printf 'pce_fast_frame_snapshot_sat_sha256=%s\n' "$pce_fast_frame_sat_sha256"
+            printf 'pce_fast_frame_snapshot_state_sha256=%s\n' "$pce_fast_frame_state_sha256"
+            printf 'pce_fast_frame_snapshot_surface_sha256=%s\n' "$pce_fast_frame_surface_sha256"
+            printf 'pce_fast_frame_snapshot_surface_width=%s\n' "$surface_width"
+            printf 'pce_fast_frame_snapshot_surface_height=%s\n' "$surface_height"
+            printf 'pce_fast_frame_snapshot_surface_opp=%s\n' "$surface_opp"
+        fi
         printf 'pce_fast_vram_commit_trace_requested=%s\n' "$capture_pce_fast_vram_commit_trace"
         printf 'pce_fast_vram_commit_start_at_track02=%s\n' "$pce_fast_vram_commit_start_at_track02"
         printf 'pce_fast_vram_commit_start_at_input=%s\n' "$pce_fast_vram_commit_start_at_input"

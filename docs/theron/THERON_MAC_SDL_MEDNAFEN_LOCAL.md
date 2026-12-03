@@ -15,6 +15,10 @@ current native/runtime boundary and source-locked capture evidence. The
 [input guide](theron_input.md) documents Firestaff's native keyboard and
 mouse controls.
 
+For frame-aligned PCE Fast VDC/VCE/SAT and rendered-surface snapshots, follow
+the [exact-frame snapshot guide](THERON_EXACT_FRAME_SNAPSHOT.md). It documents
+the instrumenter, wrapper option, bundle format, and evidence limits.
+
 The authentic USA standard-PCE save-state map comparison is documented in the
 [US state-map source lock](../source-lock/theron-us-authentic-standard-pce-state-map-binding-20261101.md).
 It verifies saved CD-RAM page mapping only; it does not replace a cold capture
@@ -51,6 +55,10 @@ that the sector is absent from a successful load. See the
 - Keep input scripts, guest reads, RAM/VRAM/VDC/VCE observations and presented
   frames in one session when making an action or renderer claim. Label an
   unjoined observation as a boundary, not parity evidence.
+- When a visual observation must align with CPU or input traces, request an
+  exact-frame snapshot using the [snapshot guide](THERON_EXACT_FRAME_SNAPSHOT.md).
+  The snapshot remains emulator evidence and does not by itself establish
+  gameplay semantics or native parity.
 - Do not derive production tile mappings, hitboxes, movement semantics or
   screenshots from synthetic fixtures or a blocked-wall state.
 

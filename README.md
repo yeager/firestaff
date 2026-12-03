@@ -597,6 +597,10 @@ This confirms the native source-backed runtime route, not a recovered PC
 Engine CD-runtime semantic handoff. Uncaptured creature AI, combat, generator,
 sound-effect and text-control semantics remain unavailable rather than being
 replaced with host behavior.
+
+For source-locked emulator diagnostics and exact-frame display snapshots, see
+the [Theron reference-capture runbook](docs/theron/THERON_MAC_SDL_MEDNAFEN_LOCAL.md)
+and [exact-frame snapshot guide](docs/theron/THERON_EXACT_FRAME_SNAPSHOT.md).
 `--csb-utility-disk` opens the separately preserved FM Towns C06 Utility Disk
 after the normal verified CSB F31 boot; it implies `--game csb --platform
 fm-towns` and fails closed if that package is unavailable. The start menu also
