@@ -1522,6 +1522,239 @@ int dm2_v1_sksave_game_load_owner_bind_dungeon_layout(
     return 1;
 }
 
+static uint32_t dm2_v1_sksave_selector_span_hash(
+    const uint8_t *bytes, size_t size)
+{
+    uint32_t hash = 2166136261u;
+    if (!bytes || size == 0u) return 0u;
+    for (size_t i = 0u; i < size; ++i) {
+        hash ^= bytes[i];
+        hash *= 16777619u;
+    }
+    return hash ? hash : 1u;
+}
+
+static int dm2_v1_sksave_decode_selector_text(
+    const uint8_t *raw_body, size_t raw_body_size,
+    const DM2_V1_OriginalRawDungeonReceipt *dungeon,
+    uint16_t text_index, char out_text[200], uint16_t *out_length)
+{
+    unsigned output = 0u;
+    unsigned phrase = 0u;
+
+    if (out_text) out_text[0] = '\0';
+    if (out_length) *out_length = 0u;
+    if (!raw_body || !dungeon || !out_text || !out_length ||
+        !dungeon->valid || dungeon->text_word_count == 0u ||
+        text_index >= dungeon->text_word_count ||
+        dungeon->text_data_offset > raw_body_size ||
+        dungeon->text_word_count >
+            (raw_body_size - dungeon->text_data_offset) / 2u) {
+        return 0;
+    }
+
+    for (unsigned word_index = text_index;
+         word_index < dungeon->text_word_count; ++word_index) {
+        const size_t offset = dungeon->text_data_offset +
+                              (size_t)word_index * 2u;
+        const uint16_t word = dungeon->words_big_endian ?
+            (uint16_t)(((uint16_t)raw_body[offset] << 8) |
+                       raw_body[offset + 1u]) :
+            (uint16_t)(raw_body[offset] |
+                       ((uint16_t)raw_body[offset + 1u] << 8));
+        const unsigned codes[3] = {
+            (word >> 10) & 0x1fu,
+            (word >> 5) & 0x1fu,
+            word & 0x1fu
+        };
+
+        for (unsigned group = 0u; group < 3u; ++group) {
+            const unsigned code = codes[group];
+            char value;
+
+            if (phrase == 1u) {
+                value = code < 24u ? (char)('a' + code)
+                                   : (char)('0' + code - 24u);
+                phrase = 0u;
+            } else if (phrase == 2u) {
+                if (code > 1u) return 0;
+                value = (char)('x' + code);
+                phrase = 0u;
+            } else if (code < 26u) {
+                value = (char)('A' + code);
+            } else if (code == 26u) {
+                value = ' ';
+            } else if (code == 27u) {
+                value = '.';
+            } else if (code == 28u) {
+                value = '\n';
+            } else if (code == 29u || code == 30u) {
+                phrase = code == 29u ? 1u : 2u;
+                continue;
+            } else {
+                out_text[output] = '\0';
+                *out_length = (uint16_t)output;
+                return output != 0u;
+            }
+
+            if (output + 1u >= 200u) return 0;
+            out_text[output++] = value;
+        }
+    }
+    return 0;
+}
+
+int dm2_v1_sksave_game_load_owner_resolve_magic_map_selectors(
+    const DM2_V1_SksaveGameLoadOwner *owner,
+    DM2_V1_MagicMapSelectorReceipt *out_receipt)
+{
+    DM2_V1_MagicMapSelectorReceipt candidate;
+    const DM2_V1_OriginalRawDungeonReceipt *saved_dungeon;
+    const DM2_V1_RecordPool *text_pool;
+    const uint8_t *record = NULL;
+    char text[200];
+    uint16_t text_length = 0u;
+    uint16_t root = (uint16_t)DM2_V1_RECORD_HANDLE_END;
+    uint16_t text_link = (uint16_t)DM2_V1_RECORD_HANDLE_END;
+    uint16_t text_index = 0u;
+    uint16_t record_w2 = 0u;
+    uint16_t steps = 0u;
+    unsigned total_records = 0u;
+    int maximum_level = 0;
+
+    if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
+    memset(&candidate, 0, sizeof(candidate));
+    if (!owner || !out_receipt || !owner->valid ||
+        !owner->source_dungeon_valid ||
+        !owner->map_owner.valid || !owner->map_owner.raw_body ||
+        !owner->state.dungeon.valid || !owner->record_pools.valid ||
+        !owner->record_pools.record_graph_complete ||
+        !owner->source_dungeon_tile_layout_valid ||
+        owner->record_pools.words_big_endian !=
+            owner->state.dungeon.words_big_endian ||
+        owner->source_dungeon.level_count <= 0 ||
+        owner->source_dungeon.level_count > DM2_V1_MAX_LEVELS ||
+        owner->source_dungeon.level_count !=
+            (int)owner->state.dungeon.map_count ||
+        !owner->state.dungeon.start_pose_valid ||
+        owner->state.dungeon.start_x >=
+            owner->state.dungeon.map_widths[0] ||
+        owner->state.dungeon.start_y >=
+            owner->state.dungeon.map_heights[0] ||
+        owner->state.dungeon.map_widths[0] !=
+            (uint8_t)owner->source_dungeon.level_widths[0] ||
+        owner->state.dungeon.map_heights[0] !=
+            (uint8_t)owner->source_dungeon.level_heights[0] ||
+        owner->state.dungeon.text_word_count == 0u ||
+        owner->state.dungeon.text_data_offset > owner->map_owner.raw_body_size ||
+        owner->state.dungeon.text_word_count >
+            (owner->map_owner.raw_body_size -
+             owner->state.dungeon.text_data_offset) / 2u) {
+        return 0;
+    }
+
+    saved_dungeon = &owner->state.dungeon;
+    if (dm2_v1_sksave_selector_span_hash(
+            owner->map_owner.raw_body + saved_dungeon->text_data_offset,
+            (size_t)saved_dungeon->text_word_count * 2u) !=
+        saved_dungeon->text_hash) {
+        return 0;
+    }
+    for (int map = 0; map < owner->source_dungeon.level_count; ++map) {
+        if (owner->state.dungeon.map_level_numbers[map] > maximum_level)
+            maximum_level = owner->state.dungeon.map_level_numbers[map];
+    }
+    for (int type = 0; type < DM2_V1_RECORD_POOL_COUNT; ++type) {
+        const DM2_V1_RecordPool *pool = &owner->record_pools.pools[type];
+        const int count = pool->record_count;
+        const int extension_count = pool->extension_count;
+        if (count < 0 || count > UINT16_MAX || extension_count < 0 ||
+            extension_count > UINT16_MAX ||
+            total_records > UINT16_MAX - (unsigned)count ||
+            total_records + (unsigned)count >
+                UINT16_MAX - (unsigned)extension_count)
+            return 0;
+        total_records += (unsigned)count;
+        total_records += (unsigned)extension_count;
+    }
+    if (maximum_level >= DM2_V1_MAX_LEVELS || total_records == 0u ||
+        !dm2_v1_sksave_map_owner_tile_record_link(
+            &owner->map_owner, 0,
+            owner->state.dungeon.start_x,
+            owner->state.dungeon.start_y, &root)) {
+        return 0;
+    }
+
+    text_pool = &owner->record_pools.pools[2];
+    if (text_pool->record_size < 4 || text_pool->record_count <= 0 ||
+        !text_pool->bytes) return 0;
+    {
+        int16_t link = (int16_t)root;
+        while (link != DM2_V1_RECORD_HANDLE_END &&
+               link != DM2_V1_RECORD_HANDLE_NULL && steps < total_records) {
+            const int pool = dm2_v1_record_handle_pool(link);
+            int16_t next;
+            const uint8_t *current;
+
+            if (pool < 0 || pool >= DM2_V1_RECORD_POOL_COUNT ||
+                !dm2_v1_record_pool_next_link(
+                    &owner->record_pools, link, &next) ||
+                !(current = dm2_v1_record_pool_address(
+                    &owner->record_pools, link))) {
+                return 0;
+            }
+            if (pool == 2) {
+                const uint16_t word2 = owner->state.dungeon.words_big_endian ?
+                    (uint16_t)(((uint16_t)current[2] << 8) | current[3]) :
+                    (uint16_t)(current[2] | ((uint16_t)current[3] << 8));
+                text_link = (uint16_t)link;
+                record = current;
+                record_w2 = word2;
+                break;
+            }
+            link = next;
+            ++steps;
+        }
+    }
+    if (text_link == (uint16_t)DM2_V1_RECORD_HANDLE_END || !record ||
+        (record_w2 & 0x0006u) != 0u) {
+        return 0;
+    }
+    text_index = (uint16_t)((record_w2 >> 3) & 0x1fffu);
+    if (!dm2_v1_sksave_decode_selector_text(
+            owner->map_owner.raw_body, owner->map_owner.raw_body_size,
+            saved_dungeon, text_index, text, &text_length)) {
+        return 0;
+    }
+
+    candidate.maximum_level = (uint8_t)maximum_level;
+    candidate.selector_count = (uint8_t)(maximum_level + 1);
+    candidate.source_text_link = text_link;
+    candidate.source_text_index = text_index;
+    candidate.decoded_character_count = text_length;
+    {
+        unsigned cursor = 0u;
+        for (unsigned selector = 0u;
+             selector < (unsigned)candidate.selector_count; ++selector) {
+            unsigned char value;
+            while (cursor < text_length &&
+                   (text[cursor] == '\0' || text[cursor] == '\n' ||
+                    text[cursor] == ' ')) {
+                ++cursor;
+            }
+            if (cursor >= text_length) return 0;
+            value = (unsigned char)text[cursor++];
+            if (value < (unsigned char)'0' || value > (unsigned char)'7')
+                return 0;
+            candidate.selectors[selector] =
+                (uint8_t)(value - (unsigned char)'0');
+        }
+    }
+    candidate.valid = 1;
+    *out_receipt = candidate;
+    return 1;
+}
+
 int dm2_v1_sksave_game_load_owner_bind_sound(
     DM2_V1_SksaveGameLoadOwner *owner,
     const DM2_V1_AssetLoader *loader, uint16_t selector_count,

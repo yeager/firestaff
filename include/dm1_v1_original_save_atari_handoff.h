@@ -59,11 +59,28 @@ typedef struct {
     uint16_t dungeon_raw_map_byte_count;
     uint16_t dungeon_text_word_count;
     uint16_t dungeon_square_first_thing_count;
+    /* ReDMCSB LOADSAVE.C GLOBAL_DATA scalars, published only after C0's
+     * keyed checksum passes. Coordinates and indices retain source signedness. */
     uint16_t party_champion_count;
+    uint32_t game_time;
+    uint32_t last_random_number;
+    uint16_t leader_hand_thing;
+    int16_t party_map_x;
+    int16_t party_map_y;
+    int16_t party_direction;
+    int16_t party_map_index;
+    int16_t leader_index;
+    int16_t magic_caster_champion_index;
     uint16_t event_count;
+    uint16_t first_unused_event_index;
     uint16_t event_capacity;
     uint16_t current_active_group_count;
     uint16_t maximum_active_group_count;
+    int32_t last_creature_attack_time;
+    int32_t last_party_movement_time;
+    int16_t disabled_movement_ticks;
+    int16_t projectile_disabled_movement_ticks;
+    uint16_t last_projectile_disabled_movement_direction;
     uint8_t dungeon_map_count;
     uint8_t parts_authenticated;
     int header_authenticated;

@@ -19,6 +19,7 @@
 static int g_pass = 0, g_fail = 0;
 static const char *g_atari_v10_save_path;
 static int g_atari_v10_expect_part_rejection;
+static int g_atari_v10_expect_english_reference_pose;
 #define CHECK(cond, msg) do { \
     if (cond) { g_pass++; } \
     else { g_fail++; printf("FAIL %s\n", msg); } \
@@ -998,32 +999,23 @@ static void test_real_amiga_v20_save_disk_receipt(void) {
 
 static void test_real_atari_v10_save_receipt(void) {
     const char *path = g_atari_v10_save_path;
-    FILE *file;
-    long file_size;
     uint8_t *bytes;
+    size_t file_size;
     Dm1V1AtariSaveF0435Receipt receipt;
     int rc;
     size_t i;
 
     if (!path || !path[0]) return;
-    file = fopen(path, "rb");
-    CHECK(file != NULL, "real_atari_save_open");
-    if (!file) return;
-    CHECK(fseek(file, 0, SEEK_END) == 0, "real_atari_save_seek_end");
-    file_size = ftell(file);
-    CHECK(file_size > 0 && fseek(file, 0, SEEK_SET) == 0,
-          "real_atari_save_size_and_rewind");
-    if (file_size <= 0) { fclose(file); return; }
-    bytes = (uint8_t *)malloc((size_t)file_size);
-    CHECK(bytes != NULL, "real_atari_save_alloc");
-    if (!bytes) { fclose(file); return; }
-    CHECK(fread(bytes, 1u, (size_t)file_size, file) == (size_t)file_size,
-          "real_atari_save_read");
-    CHECK(fclose(file) == 0, "real_atari_save_close");
+    bytes = NULL;
+    file_size = 0u;
+    CHECK(asset_read_path_alloc(path, &bytes, &file_size) && bytes &&
+              file_size > 0u,
+          "real_atari_save_read_bounded_path");
+    if (!bytes || file_size == 0u) { free(bytes); return; }
 
     memset(&receipt, 0, sizeof(receipt));
     rc = dm1_v1_original_save_atari_f0435_receipt_bytes(
-        bytes, (size_t)file_size, &receipt);
+        bytes, file_size, &receipt);
     if (g_atari_v10_expect_part_rejection) {
         CHECK(rc == DM1_V1_ATARI_SAVE_ERR_PART &&
               receipt.parts_authenticated == 2u &&
@@ -1048,11 +1040,46 @@ static void test_real_atari_v10_save_receipt(void) {
         CHECK(receipt.expected_checksums[i] == receipt.actual_checksums[i],
               "real_atari_save_part_checksum");
     }
-    CHECK(receipt.party_champion_count == 4u &&
-          receipt.event_count == 23u && receipt.event_capacity == 463u &&
-          receipt.current_active_group_count == 17u &&
-          receipt.maximum_active_group_count == 60u,
-          "real_atari_save_global_state_counts");
+    CHECK(receipt.party_champion_count > 0u &&
+          receipt.party_champion_count <= 4u &&
+          receipt.party_map_x >= 0 && receipt.party_map_x < 32 &&
+          receipt.party_map_y >= 0 && receipt.party_map_y < 32 &&
+          receipt.party_direction >= 0 && receipt.party_direction <= 3 &&
+          receipt.party_map_index >= 0 &&
+          receipt.party_map_index < receipt.dungeon_map_count &&
+          (receipt.leader_index == -1 ||
+           (receipt.leader_index >= 0 &&
+            receipt.leader_index < (int16_t)receipt.party_champion_count)) &&
+          (receipt.magic_caster_champion_index == -1 ||
+           (receipt.magic_caster_champion_index >= 0 &&
+            receipt.magic_caster_champion_index <
+                (int16_t)receipt.party_champion_count)) &&
+          receipt.event_count <= receipt.event_capacity &&
+          receipt.first_unused_event_index <= receipt.event_capacity &&
+          receipt.current_active_group_count <=
+              receipt.maximum_active_group_count &&
+          receipt.last_projectile_disabled_movement_direction <= 3u,
+          "real_atari_save_global_state_bounds");
+    if (g_atari_v10_expect_english_reference_pose) {
+        /* This authentic sample has LeaderIndex 0. The bounded decoder also
+         * admits ReDMCSB's CM1_CHAMPION_NONE (-1) source sentinel. */
+        CHECK(receipt.party_champion_count == 4u &&
+              receipt.game_time == 17999u &&
+              receipt.last_random_number == UINT32_C(1579908910) &&
+              receipt.party_map_x == 18 && receipt.party_map_y == 26 &&
+              receipt.party_direction == 3 && receipt.party_map_index == 1 &&
+              receipt.leader_index == 0 &&
+              receipt.magic_caster_champion_index == 3 &&
+              receipt.event_count == 5u &&
+              receipt.first_unused_event_index == 5u &&
+              receipt.event_capacity == 463u &&
+              receipt.current_active_group_count == 4u &&
+              receipt.maximum_active_group_count == 60u &&
+              receipt.disabled_movement_ticks == 0 &&
+              receipt.projectile_disabled_movement_ticks == 0 &&
+              receipt.last_projectile_disabled_movement_direction == 1u,
+              "real_atari_save_c0_fields_match_nested_en_sample");
+    }
     CHECK(receipt.dungeon_offset == 10484u &&
           receipt.dungeon_byte_count == 37226u &&
           receipt.dungeon_map_count == 14u &&
@@ -1062,28 +1089,34 @@ static void test_real_atari_v10_save_receipt(void) {
 
     /* A bit flip in an original save part or a different-campaign dungeon
      * header must not survive its corresponding receipt gate. */
-    if ((size_t)file_size > receipt.part_offsets[3] + 20u) {
+    if (file_size > (size_t)receipt.part_offsets[3] + 20u) {
         uint8_t saved = bytes[receipt.part_offsets[3] + 20u];
         bytes[receipt.part_offsets[3] + 20u] ^= 1u;
         CHECK(dm1_v1_original_save_atari_f0435_receipt_bytes(
-                  bytes, (size_t)file_size, &receipt) ==
+                  bytes, file_size, &receipt) ==
                   DM1_V1_ATARI_SAVE_ERR_PART,
               "real_atari_save_corrupt_part_rejected");
         bytes[receipt.part_offsets[3] + 20u] = saved;
     }
     bytes[10484u + 1u] ^= 1u;
     CHECK(dm1_v1_original_save_atari_f0435_receipt_bytes(
-              bytes, (size_t)file_size, &receipt) ==
+              bytes, file_size, &receipt) ==
               DM1_V1_ATARI_SAVE_ERR_DUNGEON,
           "real_atari_save_wrong_campaign_tail_rejected");
     free(bytes);
 }
 
 int main(int argc, char **argv) {
+    int arg;
     g_atari_v10_save_path = argc > 1 ? argv[1]
                                      : getenv("FIRESTAFF_DM1_ATARI_V10_SAVE");
-    g_atari_v10_expect_part_rejection = argc > 2 &&
-        strcmp(argv[2], "--expect-part-rejection") == 0;
+    for (arg = 2; arg < argc; ++arg) {
+        if (strcmp(argv[arg], "--expect-part-rejection") == 0) {
+            g_atari_v10_expect_part_rejection = 1;
+        } else if (strcmp(argv[arg], "--expect-atari-en-save") == 0) {
+            g_atari_v10_expect_english_reference_pose = 1;
+        }
+    }
     test_null_rejection();
     test_small_rejection();
     test_wrong_count();

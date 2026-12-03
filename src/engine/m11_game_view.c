@@ -6338,7 +6338,11 @@ static int m11_csb_atari_st_draw_objects_for_square(
                                        map_x, map_y) < 0) return 0;
     first_thing = csb_v1_dungeon_get_first_thing(
         dungeon, runtime->current_level, map_x, map_y);
-    if (first_thing < 0) return 0;
+    /* ReDMCSB DUNGEON.C F0161 may return THING_PARTY for a party-only
+     * square. DEFS.H:433-435 distinguishes that sentinel from a real Thing;
+     * never pass it to F0156/GetThingRecord as though it were object data. */
+    if (first_thing < 0 || first_thing == CSB_THING_PARTY ||
+        first_thing == CSB_THING_ENDOFLIST) return 0;
 
     for (order_index = 0u; order_index < order.count; ++order_index) {
         const int view_cell = order.view_cell[order_index];
@@ -6352,6 +6356,14 @@ static int m11_csb_atari_st_draw_objects_for_square(
         if (only_view_cell >= 0 && view_cell != only_view_cell) continue;
 
         for (chain_step = 0; chain_step < 16384; ++chain_step) {
+            /* F0159 returns each GENERIC.Next link, which may be the
+             * THING_PARTY sentinel. It is a valid chain terminator, not a
+             * malformed Atari object record. */
+            if (thing == CSB_THING_PARTY ||
+                thing == CSB_THING_ENDOFLIST) {
+                saw_end = 1;
+                break;
+            }
             const uint16_t thing_id = (uint16_t)thing;
             const unsigned thing_cell = (unsigned)(thing_id >> 14);
             const uint8_t *record;

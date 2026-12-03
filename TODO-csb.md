@@ -1,5 +1,15 @@
 # Firestaff TODO — CSB
 
+2026-12-03 CSB Atari F0115 party-only floor chain: `F0161` can return the
+`THING_PARTY` sentinel for a square whose chain contains no floor object.
+M11 now treats both `THING_PARTY` and `THING_ENDOFLIST` as valid chain ends,
+including at the list head, instead of passing the sentinel to the Thing-record
+accessor and aborting the whole object pass. This follows ReDMCSB
+`DUNGEON.C:F0159/F0161` and `DEFS.H:433-435`. `git diff --check` and exact-flag
+syntax-only compilation pass; the local regression build expanded to many
+unrelated M10 dependencies and was stopped. A focused original-media viewport
+regression is still needed before treating this path as runtime-verified.
+
 2026-12-03 authentic M12 edition/default matrix: the Amiga multilingual
 English selector, Atari ST runtime, and FM Towns runtime all passed with
 original media. Two additional mixed-install tests put authentic Amiga or
@@ -1655,9 +1665,14 @@ development-only conversion evidence below.
   fixed-point D2 scaling and G0214 palette; a second genuine MINI map-9
   pose compares all 78 opaque scaled pixels with original graphic 372 and
   checks their disappearance after F0267. No mapped DB5 weapon uses Atari's
-  native flip flag. Far view cells, complete mixed thing chains, piles, DB6–DB10 objects, creatures,
-  projectiles and explosions still need their native draw passes and
-  real-media receipts; they remain invisible in the Atari viewport.
+  native flip flag. The DB5 route is bounded to the listed D1C and D0C cells
+  and first matching weapon per cell. Far view cells, complete mixed thing
+  chains, piles, and DB6–DB10 objects still need Atari-native draw coverage
+  and real-media receipts. Creature, projectile, explosion, and populated-
+  alcove paths have since gained source-owned Atari passes as described in
+  the dated F0115 entries above; their remaining encounter and pixel-parity
+  evidence is still open. Do not describe those implemented passes as wholly
+  absent.
   Amiga RGB4 register expansion is now compared and fixed from an authentic
   FS-UAE/Kickstart 1.3 title route; retain as open only a same-source-VBlank
   image pair plus the remaining HUD/viewport/door/audio comparisons. A

@@ -816,9 +816,26 @@ static int dm2_v1_parse_raw_sksave_dungeon_prefix(
         if (total_columns > 4096u) return 0;
         candidate.map_widths[i] = (uint8_t)width;
         candidate.map_heights[i] = (uint8_t)height;
+        candidate.map_level_numbers[i] = (uint8_t)(w8 & 0x3fu);
         candidate.map_data_relative_offsets[i] = (uint16_t)rel;
     }
     if (minimum_map_data_bytes == 0u) return 0;
+
+    /* SKProject c_savegame.cpp::DM2_READ_DUNGEON_STRUCTURE reads the
+     * 44-byte File_header at savegamep4 and assigns w8 from byte offset 8
+     * after changing to map 0. Keep this saved pose distinct from the
+     * mounted DUNGEON.DAT File_header pose. */
+    {
+        const uint16_t start_pose = dm2_v1_read_u16_at_order(
+            buf, 8u, words_big_endian);
+        const uint8_t x = (uint8_t)(start_pose & 0x1fu);
+        const uint8_t y = (uint8_t)((start_pose >> 5) & 0x1fu);
+        candidate.start_x = x;
+        candidate.start_y = y;
+        candidate.start_direction = (uint8_t)((start_pose >> 10) & 0x03u);
+        candidate.start_pose_valid =
+            x < candidate.map_widths[0] && y < candidate.map_heights[0];
+    }
 
     sft_count = dm2_v1_read_u16_at_order(buf, 10u, words_big_endian);
     text_words = dm2_v1_read_u16_at_order(buf, 6u, words_big_endian);

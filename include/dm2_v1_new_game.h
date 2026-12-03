@@ -155,6 +155,12 @@ typedef struct {
     uint16_t column_index_count;
     uint16_t ground_stack_count;
     uint16_t text_word_count;
+    /* File_header::w8 pose serialized at byte 8 of this SKSAVE dungeon
+     * structure. This is separate from the mounted DUNGEON.DAT pose. */
+    uint8_t start_pose_valid;
+    uint8_t start_x;
+    uint8_t start_y;
+    uint8_t start_direction;
     /* Byte offset of the saved dungeon's text words in the authenticated
      * raw SKSave body. This is distinct from DUNGEON.DAT's text_data_base. */
     size_t text_data_offset;
@@ -163,6 +169,7 @@ typedef struct {
      * authenticated map-data span. */
     uint8_t map_widths[DM2_RAW_SKSAVE_MAX_MAPS];
     uint8_t map_heights[DM2_RAW_SKSAVE_MAX_MAPS];
+    uint8_t map_level_numbers[DM2_RAW_SKSAVE_MAX_MAPS];
     uint16_t map_data_relative_offsets[DM2_RAW_SKSAVE_MAX_MAPS];
     uint32_t map_data_base;
     uint32_t map_data_raw_hashes[DM2_RAW_SKSAVE_MAX_MAPS];

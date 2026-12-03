@@ -24,6 +24,16 @@ static uint32_t read_be32(const uint8_t *bytes)
            (uint32_t)bytes[3];
 }
 
+static int16_t read_be_i16(const uint8_t *bytes)
+{
+    return (int16_t)read_be16(bytes);
+}
+
+static int32_t read_be_i32(const uint8_t *bytes)
+{
+    return (int32_t)read_be32(bytes);
+}
+
 static uint16_t header_first_half_checksum(const uint8_t *header)
 {
     uint16_t checksum = 0u;
@@ -191,19 +201,46 @@ int dm1_v1_original_save_atari_f0435_receipt_bytes(
         return DM1_V1_ATARI_SAVE_ERR_PART;
     }
     ++staged.parts_authenticated;
+    staged.game_time = read_be32(global);
+    staged.last_random_number = read_be32(global + 4u);
+    staged.leader_hand_thing = read_be16(global + 8u);
     staged.party_champion_count = read_be16(global + 10u);
+    staged.party_map_x = read_be_i16(global + 12u);
+    staged.party_map_y = read_be_i16(global + 14u);
+    staged.party_direction = read_be_i16(global + 16u);
+    staged.party_map_index = read_be_i16(global + 18u);
+    staged.leader_index = read_be_i16(global + 20u);
+    staged.magic_caster_champion_index = read_be_i16(global + 22u);
     staged.event_count = read_be16(global + 24u);
+    staged.first_unused_event_index = read_be16(global + 26u);
     staged.event_capacity = read_be16(global + 28u);
     staged.current_active_group_count = read_be16(global + 30u);
+    staged.last_creature_attack_time = read_be_i32(global + 32u);
+    staged.last_party_movement_time = read_be_i32(global + 36u);
+    staged.disabled_movement_ticks = read_be_i16(global + 40u);
+    staged.projectile_disabled_movement_ticks = read_be_i16(global + 42u);
+    staged.last_projectile_disabled_movement_direction = read_be16(global + 44u);
     staged.maximum_active_group_count = read_be16(global + 46u);
     if (staged.party_champion_count == 0u || staged.party_champion_count > 4u ||
-        read_be16(global + 12u) >= 32u || read_be16(global + 14u) >= 32u ||
-        read_be16(global + 16u) > 3u || read_be16(global + 18u) >= 32u ||
-        read_be16(global + 20u) >= staged.party_champion_count ||
+        staged.party_map_x < 0 || staged.party_map_x >= 32 ||
+        staged.party_map_y < 0 || staged.party_map_y >= 32 ||
+        staged.party_direction < 0 || staged.party_direction > 3 ||
+        staged.party_map_index < 0 || staged.party_map_index >= 32 ||
+        (staged.leader_index != -1 &&
+         (staged.leader_index < 0 ||
+          staged.leader_index >= (int16_t)staged.party_champion_count)) ||
+        (staged.magic_caster_champion_index != -1 &&
+         (staged.magic_caster_champion_index < 0 ||
+          staged.magic_caster_champion_index >=
+              (int16_t)staged.party_champion_count)) ||
         staged.event_count > staged.event_capacity ||
+        staged.first_unused_event_index > staged.event_capacity ||
         staged.event_capacity > DM1_V1_ATARI_MAX_EVENTS ||
         staged.current_active_group_count > staged.maximum_active_group_count ||
-        staged.maximum_active_group_count > DM1_V1_ATARI_MAX_ACTIVE_GROUPS) {
+        staged.maximum_active_group_count > DM1_V1_ATARI_MAX_ACTIVE_GROUPS ||
+        staged.disabled_movement_ticks < 0 ||
+        staged.projectile_disabled_movement_ticks < 0 ||
+        staged.last_projectile_disabled_movement_direction > 3u) {
         *out_receipt = staged;
         return DM1_V1_ATARI_SAVE_ERR_COUNTS;
     }
@@ -249,7 +286,7 @@ int dm1_v1_original_save_atari_f0435_receipt_bytes(
         return DM1_V1_ATARI_SAVE_ERR_DUNGEON;
     }
     if (cursor > UINT32_MAX || size - cursor > UINT32_MAX ||
-        read_be16(global + 18u) >= staged.dungeon_map_count) {
+        staged.party_map_index >= (int16_t)staged.dungeon_map_count) {
         staged.dungeon_layout_authenticated = 0;
         *out_receipt = staged;
         return DM1_V1_ATARI_SAVE_ERR_DUNGEON;
@@ -257,14 +294,14 @@ int dm1_v1_original_save_atari_f0435_receipt_bytes(
     {
         const uint8_t *map = bytes + cursor +
             DM1_V1_ATARI_DUNGEON_HEADER_BYTES +
-            (size_t)read_be16(global + 18u) * DM1_V1_ATARI_DUNGEON_MAP_BYTES;
+            (size_t)staged.party_map_index * DM1_V1_ATARI_DUNGEON_MAP_BYTES;
         const uint16_t bitfield_a = read_be16(map + 8u);
         const unsigned int width =
             ((unsigned int)(bitfield_a >> 6u) & 0x1fu) + 1u;
         const unsigned int height =
             ((unsigned int)(bitfield_a >> 11u) & 0x1fu) + 1u;
-        if (read_be16(global + 12u) >= width ||
-            read_be16(global + 14u) >= height) {
+        if ((unsigned int)staged.party_map_x >= width ||
+            (unsigned int)staged.party_map_y >= height) {
             staged.dungeon_layout_authenticated = 0;
             *out_receipt = staged;
             return DM1_V1_ATARI_SAVE_ERR_DUNGEON;

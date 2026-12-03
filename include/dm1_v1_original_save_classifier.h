@@ -46,8 +46,8 @@ typedef enum {
     DM1_ORIGINAL_SAVE_SHAPE_ORIGINAL_DM1_PC34 = 5
 } DM1OriginalSaveShape;
 
-/* LOADSAVE.C F0435 platform IDs and format IDs. These are part of the
- * authenticated original save header, not host OS IDs. */
+/* LOADSAVE.C F0435 platform and format IDs stored in original save headers.
+ * These are authenticated save fields, not host OS IDs. */
 enum {
     DM1_ORIGINAL_SAVE_FORMAT_ATARI_ST = 1,
     DM1_ORIGINAL_SAVE_FORMAT_AMIGA36_PC34 = 5,
