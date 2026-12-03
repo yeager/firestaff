@@ -119,6 +119,21 @@ test then passed in 161.24 seconds, including the Swedish no-game scan checks
 and authentic DM1/CSB/DM2 CLI startup probes. It uses SDL dummy drivers and
 does not establish native UI or complete game parity.
 
+### 2026-12-03 post-merge real-media recheck
+
+After PR #287 merged as `16b9894b`, the current local `main` build passed
+`firestaff_cli_startup_diagnostics_real_media` in 167.60 seconds and
+`m12_main_menu_game_selection_real_media` in 515.07 seconds against the
+installed authentic media root at
+`/Volumes/Extern-disk/FirestaffUserData/data`. The five-card test exercised
+keyboard and pointer selection and the configured original-media handoff for
+DM1, CSB, DM2, Nexus, and Theron. Its Nexus cases assert the current
+fail-closed gate before playable runtime; they do not prove that Nexus is
+playable. GitHub Actions also passed the full macOS, Windows, and Linux matrix
+for `16b9894b`. These SDL dummy checks establish the named startup and
+diagnostic paths only, not native input/display, every edition, or complete
+gameplay parity.
+
 ### 2026-12-03 DM1/CSB/DM2 pointer-menu recheck
 
 Commit `7838f545` expands
