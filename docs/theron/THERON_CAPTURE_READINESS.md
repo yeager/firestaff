@@ -1,18 +1,6 @@
 # Theron Capture Readiness
 
-**Latest D334 cold trace (2026-12-03):** authentic JP UP run 5 used the V4
-observer to extend the source-checked BCC route from `$D515` through the
-indexed/indirect reads and taken `$D52C BNE $D534`; `$D534 STA $C8` was fetched
-at physical `$0D7534`. The sidecar ended `d4ec_descriptor_d534` via
-`bcc_direct`. It did not enter the classifier helper, and it does not identify
-which of seven byte-identical source copies was loaded. All 24 scheduled
-events were followed by matching controller reads (19 System Card, five
-non-System-Card polls), which proves polling rather than input effect. The
-full wrapper remained blocked without BIOS `$E11D`, CD IRQ, complete dynamic
-CD-to-RAM receipts (256 authenticated receipts were available), and a
-transition receipt. See the [run 5 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
-[V4 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-and [run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md).
+**Latest D334 cold trace (2026-12-03):** authentic JP cold UP run 8 joins the taken `$D52C BNE $D534`, `$D534 STA $C8` fetch (A=`$FF`), direct BaseRAM write receipt at logical `$00C8` / physical `$1F00C8`, and expected `$D536` successor in shared events 1424716–1424719. The V5 observer ended `d4ec_descriptor_d534_store_dispatched route=bcc_direct` after 27,059 guest fetches. All 24 scheduled events were followed by matching controller reads (19 System Card, five non-System Card polls), which proves polling only. The wrapper remains blocked without BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts (256 authenticated receipts were available), or an accepted transition. The byte's gameplay meaning, loaded source identity, input causality, and native parity remain unproven. See the [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [V5 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
 
 **Latest JP first-person cold input poll receipt (2026-12-02):** three
 authentic JP Rev. 1 cold PCE Fast loops passed the 23-event input-consumption
@@ -44,13 +32,14 @@ remain unproven.
 **D4EC callee disassembly (2026-12-03):** the authentic JP raw BIN contains
 the same `$D4EC-$D615` span at all seven known Track 02 candidates. Static
 decode shows `$290D` and `$DB` selecting `$D4FE` or `$D515`; a later helper
-reaches `$D60F`, clears `$2912`, and calls `$D2F9`. Run 5 observed the
-nonzero `$290D` route with A=`$02`, carry clear, and BCC to `$D515`, then the
-direct `$D534` join. It did not take `$D4F5 LDX $DB` or enter the classifier
+reaches `$D60F`, clears `$2912`, and calls `$D2F9`. Runs 5 and 8 observed the
+nonzero `$290D` route with A=`$02`, carry clear, and BCC to `$D515`; run 8
+joins the direct `$D534` write to `$1F00C8` and the `$D536` successor. Neither run took `$D4F5 LDX $DB` or entered the classifier
 helper; the `$D4FE` and classifier-return routes remain open. Runtime
 source-copy identity still needs an exact LBA-to-RAM join. See the
 [disassembly report](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md),
-[run 5 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
+[run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md),
+[historical run 5 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
 and [historical run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md).
 
 **Earlier D334 V1 consumer-follow result (run 2, 2026-12-03):** an authentic JP cold UP

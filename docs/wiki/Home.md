@@ -1,14 +1,4 @@
-# Firestaff Wiki
-
-**Theron D534 trace update (2026-12-03):** an authentic JP cold UP run 5
-extended the V4 D334 trace through `$D515` to the taken `$D52C BNE $D534` and
-the `$D534 STA $C8` fetch. The path bypasses `$D4F5 LDX $DB`, so no `$DB` read
-is claimed. All 24 scheduled inputs were read, but the full wrapper still
-lacks BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and a
-transition receipt. The loaded source copy, gameplay effect, input causality,
-and native parity remain unproven. See the [run 5 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
-[capture readiness](../theron/THERON_CAPTURE_READINESS.md), and
-[platform status](../PLATFORM_STATUS.md).
+**Theron D534 trace update (2026-12-03):** authentic JP cold UP run 8 joined the `$D534 STA $C8` fetch (A=`$FF`), direct BaseRAM receipt for `$1F00C8`, and expected `$D536` fetch in one event sequence. The V5 trace confirms the `$D52C BNE $D534` route. The capture lacks BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and an accepted transition; it does not establish input causality, gameplay meaning, loaded-source identity, or native parity. See the [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [capture readiness](../theron/THERON_CAPTURE_READINESS.md), and [platform status](../PLATFORM_STATUS.md).
 
 **Theron item-use boundary (2026-12-02):** normal in-dungeon `USE_ITEM`
 dispatch reaches the Theron facing-cell door attempt; original T900 item

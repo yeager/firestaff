@@ -1,24 +1,12 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-03 — continue from `$D534` and the classifier return
+## 2026-12-03 — join the `$D534` store to BaseRAM (run 8)
 
-Authentic JP cold UP run 5 used the V4 D334 observer to verify run 4's route
-through `$D515`, then source-checked the indexed pointer reads, indirect reads,
-`CMP #$FE`, and taken `$D52C BNE $D534`. `$D534 STA $C8` was fetched at
-physical `$0D7534`; terminal status was `d4ec_descriptor_d534` via
-`bcc_direct`. The cold route did not enter the `$D52E` classifier helper. All
-24 replay events were followed by controller reads (19 System Card, five
-non-System-Card polls), but this is not input causality or a gameplay effect.
-See the [run 5 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md)
-and [V4 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
+Authentic JP cold UP run 8 used the V5 observer and an instrumented PCE Fast direct-write path. In one shared event sequence, `$D52C BNE $D534` was taken at 1424716, `$D534 STA $C8` fetched with A=`$FF` at 1424717, the direct BaseRAM writer recorded `$FF` at logical `$00C8` / physical `$1F00C8` from PC `$D534` at 1424718, and `$D536` fetched expected bytes `AE 0E 29` at 1424719. The V5 observer ended `d4ec_descriptor_d534_store_dispatched route=bcc_direct` after 27,059 guest fetches.
 
-The wrapper remained blocked: BIOS `$E11D` and CD IRQ were absent, only 256
-authenticated CD-RAM receipts were available, and no accepted transition
-receipt was produced. Continue with bounded `$D534` descriptor-write
-observations and a separate trace through the classifier helper and its return
-to `$D532`. Preserve the source-copy identity, loader provenance, UP
-causality, gameplay meaning, native parity, and broader Theron feature work as
-open questions.
+All 24 scheduled replay events were followed by matching controller reads (19 System Card, five non-System Card polls); this is polling evidence, not input causality. The target-write trace retained 2,700 rows below its 4,096-row cap. The wrapper remains blocked without BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts (only 256 authenticated receipts were available), and an accepted transition. The capture does not establish `$C8` gameplay meaning, a unique loaded source copy, or native parity.
+
+Next, trace bounded consumers of physical `$1F00C8` and surrounding descriptor bytes, and separately exercise the `$D52E` classifier-return route. Tie source-copy identity to an exact Track 02 LBA-to-RAM join. Keep reference instrumentation out of the Firestaff runtime. See the [run 8 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [V5 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), [D4EC disassembly](docs/source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md), and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 ### Historical run 4: follow the `$D4EC` cold callee branch
 
@@ -41,9 +29,9 @@ per-offset cap at `0241`, and the CD-RAM writer-PC trace reached its
 See the [run 4 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md)
 for the capture ID, authentic media and trace hashes.
 
-Continue with a bounded source-checked trace down `$D515`, including the
-indexed/table reads and relevant physical RAM effects. The `$D4FE` route and
-the alternate `$D4F5/$D4F7` `$DB` route remain unobserved. Exact source-copy
+The planned `$D515` continuation was completed by historical runs 5 and 8;
+run 8 joined the direct BaseRAM write and `$D536` successor. The `$D4FE` route
+and alternate `$D4F5/$D4F7` `$DB` route remain unobserved. Exact source-copy
 ownership still needs an LBA-to-RAM load join; `$290D`, `$2912`, and `$2920`
 gameplay meanings, input causality, native parity, and all broader gameplay
 features remain open. Keep reference instrumentation out of the Firestaff

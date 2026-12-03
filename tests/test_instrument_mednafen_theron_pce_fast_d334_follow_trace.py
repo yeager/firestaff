@@ -121,7 +121,9 @@ def check_branch_behavior(root: Path, source: Path) -> None:
                 assert "step=branch_bne_d534" in output and "step=bsr_d588" in output, output
                 assert "step=rts_to_d532" in output and "route=bne_classifier_return" in output, output
             if expected_status.endswith("d515"):
-                assert "status=d4ec_descriptor_d534" in output, output
+                assert "status=d4ec_descriptor_d534_store_dispatched" in output, output
+                assert "d334_follow_descriptor_store_dispatch" in output, output
+                assert "logical_pc=d536" in output and "code_bytes=ae0e29" in output, output
             assert "logical_pc=d33c" in output and "logical_pc=d341" in output, output
             assert "expected_successor=d343" in output and "logical_pc=d3bc" in output, output
             assert "logical_pc=d4ec" in output and "logical_pc=d4ef" in output, output
@@ -135,7 +137,7 @@ def main() -> None:
         result = run_installer(root)
         assert result.returncode == 0, result.stderr
         installed = source.read_text(encoding="utf-8")
-        assert installed.count("FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V4") == 1
+        assert installed.count("FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V5") == 1
         assert "TheronTraceInstructionPC == 0xD349 &&" in installed
         assert "HuCPU.A == 0x10 && b1 == 0x8D" in installed
         assert "code[0] == 0x8D" in installed
@@ -254,6 +256,7 @@ int main(int argc, char **argv) {
   0x06,0xA2,0x0C,0x44,0x56,0xA0,0x02,0x85,0xC8
  };
  for(unsigned i = 0; i < sizeof(d515_bytes); ++i) code_memory[0xD515 + i] = d515_bytes[i];
+ code_memory[0xD536] = 0xAE; code_memory[0xD537] = 0x0E; code_memory[0xD538] = 0x29;
  const uint8 helper_bytes[] = {
   0xAD,0x7A,0x2E,0xC9,0xFF,0xF0,0x17,0xDD,0xA8,0xD5,0x90,0x04,
   0xCA,0xCA,0x80,0xF7,0xBD,0xA7,0xD5,0x10,0x09,0x29,0x7F,0xAC,
@@ -293,6 +296,7 @@ int main(int argc, char **argv) {
     run_one(0xD52A, 0xC9, 0x10, 0x10);
     run_one(0xD52C, 0xD0, 0x10, 1);
     run_one(0xD534, 0x85, 0x10, 0x10);
+    run_one(0xD536, 0xAE, 0xFF, 0x10);
    } else if(route && std::strcmp(route, "d4ec-bne-taken") == 0) {
     run_one(0xD4EF, 0xF0, 0x0D, 1);
     run_one(0xD4F1, 0xC9, 0x0D, 1, 0x11);
@@ -328,6 +332,7 @@ int main(int argc, char **argv) {
     run_one(0xD5A6, 0x60, 0x00, 1);
     run_one(0xD532, 0xA0, 0x00, 1);
     run_one(0xD534, 0x85, 0x00, 1);
+    run_one(0xD536, 0xAE, 0xFF, 1);
    } else if(route && std::strcmp(route, "d4ec-clear-route") == 0) {
     run_one(0xD4EF, 0xF0, 0x0D, 1);
     run_one(0xD4F1, 0xC9, 0x0D, 1, 0x11);
@@ -383,6 +388,9 @@ int main(int argc, char **argv) {
 
     build = BUILD.read_text(encoding="utf-8")
     capture = CAPTURE.read_text(encoding="utf-8")
+    target_write_installer = (
+        ROOT / "scripts/instrument_mednafen_theron_pce_fast_main_ram_target_write_trace.py"
+    ).read_text(encoding="utf-8")
     assert build.index("instrument_mednafen_theron_pce_fast_d349_follow_trace.py") < build.index(
         "instrument_mednafen_theron_pce_fast_d334_follow_trace.py"
     )
@@ -395,7 +403,10 @@ int main(int argc, char **argv) {
     assert 'd334_follow_stop_reason" == call_entry' in capture
     assert 'd334_follow_status=observer_error' in capture
     assert "FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=open" in capture
-    assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V4" in capture
+    assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V5" in capture
+    assert "d4ec_descriptor_d534_store_dispatched" in capture
+    assert "direct BaseRAM target-write dispatch" in target_write_installer
+    assert "0x1F0000 + (offset & 0x1FFF)" in target_write_installer
     assert 'd334_follow_stop_reason" == d4ec_branch_d4fe' in capture
     assert 'd334_follow_stop_reason" == d4ec_branch_d515' in capture
     assert '"$d349_follow_trace" "$d334_follow_trace"' in capture

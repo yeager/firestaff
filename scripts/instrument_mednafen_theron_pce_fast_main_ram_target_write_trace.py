@@ -9,6 +9,8 @@ PROTOTYPE = """extern void TheronTracePCEFastMainRAMTargetWrite(uint32 logical_a
                                                  uint32 physical_address, uint8 value);
 """
 CALL = " TheronTracePCEFastMainRAMTargetWrite(A, physical, V);\n"
+DIRECT_PROTOTYPE = "extern void TheronTracePCEFastMainRAMTargetWrite(uint32 logical_address,\n                                                 uint32 physical_address, uint8 value);\n"
+DIRECT_CALL = " TheronTracePCEFastMainRAMTargetWrite(offset & 0x1FFF,\n                                               0x1F0000 + (offset & 0x1FFF),\n                                               value);\n"
 
 
 def extract_function(patch_text: str) -> str:
@@ -78,6 +80,18 @@ def main() -> None:
         "                                    uint8 old_value, uint8 written_value);\n",
         function,
         "target-RAM trace implementation",
+    )
+    source_text = insert_once(
+        source_text,
+        "void TheronTraceDirectMainRAMWrite(uint32 offset, uint8 old_value, uint8 value)\n",
+        DIRECT_PROTOTYPE,
+        "direct BaseRAM target-write declaration",
+    )
+    source_text = insert_once(
+        source_text,
+        " TheronTracePointerCandidateRAMWrite(offset, old_value, value);\n",
+        DIRECT_CALL,
+        "direct BaseRAM target-write dispatch",
     )
     header.write_text(header_text, encoding="utf-8")
     source.write_text(source_text, encoding="utf-8")

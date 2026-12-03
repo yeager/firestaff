@@ -52,18 +52,7 @@ The UP main-RAM sidecar also records a source-matched `$D334` read of
 the matched neutral sidecar has no such read. This does not establish a branch
 outcome or gameplay effect. See the [read-correlation report](docs/source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md).
 
-An authentic JP cold UP run 5 uses the V4 D334 observer to continue run 4's
-source-checked route from `$D4EC` through `$D515` to the taken `$D52C BNE
-$D534`; `$D534 STA $C8` is fetched at physical `$0D7534`. All 24 scheduled
-inputs were read during their active holds. The full wrapper remains blocked
-without BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and a
-transition receipt. The BCC route bypasses `$D4F5 LDX $DB`, and the classifier
-helper was not entered. This reference trace does not identify a unique loaded
-source copy or establish input causality, gameplay effect, or native parity.
-See the [run 5 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
-[observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-[D4EC disassembly](docs/source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md),
-and [current Theron TODO](TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
+An authentic JP cold UP run 8 joins the taken `$D52C BNE $D534`, `$D534 STA $C8` fetch with A=`$FF`, direct BaseRAM write to physical `$1F00C8`, and expected `$D536` successor in one event sequence. The V5 observer ends `d4ec_descriptor_d534_store_dispatched route=bcc_direct`; 24 scripted events were followed by controller reads, which is polling evidence only. The wrapper remains blocked without BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and an accepted transition. The trace does not establish loaded-source identity, input causality, `$C8` gameplay meaning, or native parity. See the [run 8 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [V5 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 Theron's latest JP cold-start System Card reference capture (2026-12-02) passed scoped decision, branch-successor, return-follow, bootstrap, status, callback-state, and I/O/RAM checks. The operand verifier's 74 `$E1E8` scan rows are invalid: opcode `B2 EC` is `LDA ($EC)`, without Y indexing. Only 1,237 `$E1C2` compare joins retain scoped evidence. The v2 observer and verifier now use the pointer address; CI passed for the corrected implementation at its code-tested revision; an authentic v2 capture now verifies 1,237 compare joins and 74 pointer reads in three loops. The full wrapper rejected that run after only 8 of 11 inputs, and game handoff remains open. A separate source check matched 2,081 target-follow fetch rows in `$4000-$40E3` to authentic JP Track 02. All 11 scheduled inputs ended at System Card polls; `$E209`/`$E11D` and a game-owned poll were absent, so the capture does not establish a game handoff or gameplay. See the [capture report](docs/source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md), [operand run 2 report](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md), and [readiness record](docs/theron/THERON_CAPTURE_READINESS.md). The [authentic v2 operand recapture](docs/source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md) passes its scoped verifier but is not a handoff capture.
 

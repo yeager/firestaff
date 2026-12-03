@@ -260,15 +260,7 @@ loaded-source identity, gameplay meaning, and native parity remain unproven.
 See the [run 3 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md)
 and [updated observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
 
-Authentic cold UP run 5 continues the source-checked trace from `$D4EC`
-through `$D515` to the taken `$D52C BNE $D534`; `$D534 STA $C8` is fetched at
-physical `$0D7534`. The direct route bypasses `$D4F5 LDX $DB` and does not
-enter the `$D52E` classifier helper. All 24 scheduled inputs were read during
-their active holds. The full wrapper still lacks BIOS `$E11D`, CD IRQ,
-complete dynamic CD-to-RAM receipts, and a transition receipt. It does not
-establish a loaded Track 02 copy, input causality, gameplay effect, or native
-parity. See the [run 5 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md)
-and [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
+Authentic cold UP run 8 continues the source-checked route through `$D515` and joins the taken `$D52C BNE $D534`, `$D534 STA $C8` fetch with A=`$FF`, the direct BaseRAM receipt at physical `$1F00C8`, and expected `$D536` successor in shared events 1424716–1424719. The V5 terminal is `d4ec_descriptor_d534_store_dispatched route=bcc_direct`. All 24 scheduled inputs were read by following controller polls, which does not establish input causality. BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts (256 authenticated receipts were available), and an accepted transition remain absent. No unique loaded source copy, gameplay meaning, or native parity follows. See the [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [V5 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
 
 Static disassembly of the authentic JP `TQJP02.bin` now confirms the
 `$D4EC-$D615` callee span at all seven byte-identical Track 02 locations. The

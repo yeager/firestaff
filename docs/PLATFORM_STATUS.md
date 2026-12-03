@@ -15,16 +15,7 @@ For Theron implementation and capture details, use the concise
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md); the dated
 startup runs below are history and should not be read as complete parity.
 
-**Latest Theron JP D334 result (2026-12-03):** authentic cold UP run 5 used
-the V4 observer to continue run 4's BCC route through `$D515`, the indexed
-and indirect reads, taken `$D52C BNE $D534`, and the `$D534 STA $C8` fetch.
-All 24 scheduled inputs were read during their active holds. The wrapper
-remains blocked without BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM
-receipts, and a transition receipt. The BCC route bypasses `$D4F5 LDX $DB`,
-so no `$DB` read is claimed. Source-copy identity, gameplay effect, input
-causality, and native parity remain open. See the [run 5 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
-[observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+**Latest Theron JP D334 trace (2026-12-03):** authentic cold UP run 8 joins the taken `$D52C BNE $D534`, `$D534 STA $C8` with A=`$FF`, a direct BaseRAM receipt writing logical `$00C8` / physical `$1F00C8`, and the expected `$D536` fetch in shared events 1424716–1424719. The V5 observer ended `d4ec_descriptor_d534_store_dispatched route=bcc_direct`. All 24 scheduled events were read at following controller polls, which proves polling only. BIOS `$E11D`, CD IRQ, complete CD-to-RAM receipts, and accepted transition are still absent. Gameplay meaning, input causality, loaded-source identity, and native parity remain open. See the [run 8 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 **Latest `$D349` trace result (2026-12-02):** an authentic cold UP capture
 applied and read back all 24 scripted inputs, then filled the status-aware

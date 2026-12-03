@@ -293,17 +293,18 @@
 > carry clear, `$D343 → $D3BC`, and the `$D4EC` call entry. Its package still
 > lacks the `$E11D` BIOS handoff and CD IRQ, so this is not gameplay evidence.
 > See the [run 3 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md).
-> Authentic cold run 5 continues the source-checked route from `$D4EC` through
-> `$D515` to the taken `$D52C BNE $D534`; `$D534 STA $C8` is fetched at physical
-> `$0D7534`. The cold route bypasses `$D4F5 LDX $DB`, so no `$DB` read is
-> established, and it does not enter the `$D52E` classifier helper. All 24
-> scheduled inputs were read during their active holds; the full wrapper still
-> lacks BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and a
-> transition receipt. The loaded source copy, input causality, gameplay effect,
-> and native parity remain unproven. See the
-> [run 5 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
-> [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md),
-> and [observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
+> Authentic cold run 8 continues the source-checked route through `$D515` and
+> joins the taken `$D52C BNE $D534`, `$D534 STA $C8` fetch with A=`$FF`, direct
+> BaseRAM write receipt at physical `$1F00C8`, and expected `$D536` successor
+> in shared events 1424716–1424719. The V5 terminal is
+> `d4ec_descriptor_d534_store_dispatched route=bcc_direct`. All 24 scheduled
+> inputs were read by following controller polls; this does not prove input
+> causality. BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts (256
+> authenticated receipts were available), and an accepted transition remain
+> absent. Loaded-source identity, gameplay meaning, and native parity remain
+> unproven. See the [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md),
+> [V5 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
+> and [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
 > A separate cold JP PCE Fast run reached a first-person dungeon view after
 > twenty Button I taps, but its input trace capped at frame 2752 and it has no
 > accepted save state, rank window, game-owned loader join, or matched Firestaff

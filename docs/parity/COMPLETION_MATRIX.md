@@ -73,18 +73,11 @@ composition and SLEV/SAL/SDDRVS playback remain blocked.
 
 This matrix reflects the parity evidence recorded in the current source and documentation, including:
 
-The December 3 authentic JP cold UP run 5 extends the V4 D334 trace through
-`$D515` to the taken `$D52C BNE $D534` and the `$D534 STA $C8` fetch. All 24
-scheduled inputs were read during their holds, but the package lacks BIOS
-`$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and a transition
-receipt. The route bypasses `$D4F5 LDX $DB`; no `$DB` read, loaded-copy
-identity, input causality, or gameplay effect is claimed. This reference trace
-does not change the 72% evidence score or native parity status. See the [run 5 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md)
-and [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
+The December 3 authentic JP cold UP run 8 extends the V5 D334 trace through the taken `$D52C BNE $D534`, the `$D534 STA $C8` fetch, a direct BaseRAM receipt writing `$FF` to physical `$1F00C8`, and the expected `$D536` successor. All 24 scheduled inputs were followed by controller reads, which proves polling only. The full handoff remains blocked: BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and a transition receipt are absent. The byte's gameplay meaning, loaded-source identity, input causality, and native parity remain unproven. This reference trace does not change the 72% evidence score or native parity status. See the [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md) and [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
 
 | Area | Evidence now counted |
 |---|---|
-| Theron V1 | December 3 authentic cold UP run 5 source-checks the D334 V4 route from `$D4EC` through `$D515` to `$D534`; the full handoff remains blocked and no gameplay effect is established. Earlier state-only mouse/Button I traces and hardened map-reader candidates remain bounded evidence; neither those traces nor run 5 changes the score or establishes pointer semantics, loaded-source ownership, or gameplay. |
+| Theron V1 | December 3 authentic cold UP run 8 joins the D334 V5 route to a direct BaseRAM write at `$1F00C8` and the `$D536` successor; the full handoff remains blocked and no gameplay effect is established. Earlier state-only mouse/Button I traces and hardened map-reader candidates remain bounded evidence; these traces do not change the score or establish pointer semantics, loaded-source ownership, or gameplay. |
 | DM1 V1 | Hall of Champions mirror/portrait runtime probes across many ordinals and routes; resurrect survival/load regression; chest runtime matrix; food/water warning tick; door-bash sound/no-open; projectile grate/pass-through; spell-rune repeat input; champion-panel disabled icon and mana repaint gates; movement/data-root CTest hardening. |
 | DM1 V2 | Runtime presentation smoke for V2.0/V2.1; source-route and side-by-side seed gates; HUD overlay/interaction gates; lighting/effects/field projectile VFX gates; selected-resolution and 4K input mapping; per-mode material-signature and renderer readback probes. |
 | CSB V1 | Authentic native Atari STX and nested-ZIP, including the supplied French preservation ZIP → protected STX route, Amiga ADF-archive, and English/Japanese FM Towns-CD startup paths now prove title → runtime and start-menu handoff. Atari, Amiga and FM Towns independently cover their complete initial input matrices. Additional evidence includes CSB save runtime boundary; command-chain/input/runtime tick slices; dungeon header/loader/world gates; utility/CMP import; DSA trigger; save import path; viewport source-lock slices and CustomBackgrounds coverage; hidden-code skip tables. |

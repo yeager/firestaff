@@ -6,14 +6,7 @@ verification loops. The zero-preview state remains rejected by default and
 the receipt does not prove a game handoff or gameplay effect. See the [cold
 input receipt](source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md),
 [source-bind report](source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md),
-and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md). Authentic
-D334 V4 run 5 continues the cold UP route from `$D4EC` through `$D515` to the
-taken `$D52C BNE $D534`; `$D534 STA $C8` is fetched at physical `$0D7534`. The
-route skips `$D4F5 LDX $DB` and does not enter the classifier helper. Its 24
-scheduled inputs were read, while BIOS `$E11D`, CD IRQ, complete CD-to-RAM
-receipts, and a transition receipt remain absent. See the [run 5 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
-[V4 observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-and [D4EC disassembly](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
+and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md). Authentic JP D334 run 8 records the V5 `$D534 STA $C8` BaseRAM write at physical `$1F00C8` and verifies the `$D536` successor in the same event sequence. The full handoff remains blocked, and no gameplay meaning or native parity is established. See the [run 8 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [V5 observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [D4EC disassembly](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
 The D334
 consumer-follow observer and its authentic cold UP capture are documented in
 the [tool contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)
@@ -140,7 +133,8 @@ remain at the top of `docs/`.
 - [Theron JP D334 consumer-follow trace tool (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md) — source-matched observer checks authentic JP reader bytes and the PCE Fast lazy `HuCPU.ZNFlags` branch route
 - [Theron JP D334 cold UP run 2 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md) — same-run `$2912` writer/read join and `$D339` successor verified; full handoff rejected without `$E11D`
 - [Theron JP D334 cold UP run 3 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md) — authentic V2 continuation verifies the `$D341` not-taken path through `$D4EC` call entry; complete handoff remains unverified
-- [Theron JP D334 cold UP run 5 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md) — authentic V4 trace follows the `$D4EC` BCC route through `$D515` to `$D534`; full handoff remains blocked and the classifier helper was not entered
+- [Theron JP D334 cold UP run 8 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md) — authentic V5 trace joins the `$D534` direct BaseRAM write at `$1F00C8` to the `$D536` successor; game handoff remains blocked
+- [Theron JP D334 cold UP run 5 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md) — historical authentic V4 trace follows the `$D4EC` BCC route through `$D515` to `$D534`; full handoff remains blocked and the classifier helper was not entered
 - [Theron JP D334 cold UP run 4 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md) — historical V3 trace verifies the `$D4EC` BCC route to `$D515`; `$DB` was not read on this route
 - [Theron JP D4EC cold callee disassembly (2026-12-03)](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md) — authentic source decode and bounded runtime result at seven identical Track 02 locations; loaded-copy identity remains unresolved
 - [Theron JP bounded return-follow run 4 (2026-12-02)](source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md) — verified the raw-BIN/MODE1-ISO sector projection and 45-row `$EC05 → $2CCA → $2CD1 → $4000` return join; decision/target caps remain, `$E11D` was absent, and the frame-2,760 input gate failed

@@ -1,6 +1,6 @@
 # Parity Evidence
 
-> **Theron section reviewed 2026-12-02.** The evidence is cross-game and bounded. A green
+> **Theron section reviewed 2026-12-03.** The evidence is cross-game and bounded. A green
 > parser or fixture test is not automatically a real-media runtime claim.
 
 ## What Are Pass Documents?
@@ -93,7 +93,7 @@ This is bounded inventory evidence, not full Amiga campaign parity.
 
 ### Theron's Quest
 
-**Latest cold D334 consumer trace (2026-12-03):** authentic JP UP run 5 used the V4 observer to extend run 4's source-matched `$D4EC` BCC route through `$D515`'s indexed and indirect reads, taken `$D52C BNE $D534`, and the `$D534 STA $C8` fetch. The bounded sidecar ended `d4ec_descriptor_d534` via `bcc_direct`; the `$D52E` classifier helper was not entered. The BCC route still bypasses `$D4F5 LDX $DB`, so no `$DB` read is claimed. All 24 scheduled inputs were read during their active holds (19 System Card, five non-System-Card polls), but the wrapper lacks BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts (256 authenticated receipts were available), and a transition receipt. The trace does not identify a unique loaded source copy or establish input causality, gameplay effect, or native parity. See the [run 5 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md), [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+**Latest cold D334 consumer trace (2026-12-03):** authentic JP UP run 8 uses the V5 observer and direct-write hook to join the taken `$D52C BNE $D534`, `$D534 STA $C8` fetch with A=`$FF`, the direct BaseRAM receipt at logical `$00C8` / physical `$1F00C8`, and expected `$D536` successor (shared events 1424716–1424719). It ended `d4ec_descriptor_d534_store_dispatched route=bcc_direct`. All 24 inputs were read at following controller polls; this does not prove input causality. BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts (256 authenticated receipts were available), and an accepted transition remain absent. The trace does not identify a unique source copy or establish gameplay effect or native parity. See the [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 **Cold first-person input poll receipt (2026-12-02):** three authentic JP Rev. 1 cold PCE Fast loops verified all 23 scripted events against following controller reads, including four non-System-Card witnesses at `$44C1/$44D2` game-region sites. This verifies polling only, not a complete handoff, gameplay effect, or native parity. The zero-preview state remains rejected by default. See the [poll receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
 

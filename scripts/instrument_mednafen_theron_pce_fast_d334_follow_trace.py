@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 
-MARKER = "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V4"
+MARKER = "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V5"
 FETCH = "\t  b1 = RdAtPC();\n"
 DISPATCH = "\t  ADDCYC(CycTable[b1]);\n"
 BEQ_HANDLER = "case 0xF0: JR(!(HU_ZNFlags & 0xFF)); break;"
@@ -49,8 +49,8 @@ TRACE_BLOCK = r'''  {
      {
       const char *capture_id = getenv("FIRESTAFF_THERON_CAPTURE_ID");
       fprintf(trace,
-          "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V4\n"
-          "source=mednafen-pce-fast-d334-follow-v4 capture_id=%s limit=%u arm_pc=d349 arm_a=10 reader_pc=d334 reader_bytes=cd1229d00dee2029 continuation=d339-d341-d346-or-d3bc-call-d4ec-branch-d4fe-or-d515-callee-d534\n",
+          "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V5\n"
+          "source=mednafen-pce-fast-d334-follow-v5 capture_id=%s limit=%u arm_pc=d349 arm_a=10 reader_pc=d334 reader_bytes=cd1229d00dee2029 continuation=d339-d341-d346-or-d3bc-call-d4ec-branch-d4fe-or-d515-callee-d534-store-dispatch\n",
           capture_id && *capture_id ? capture_id : "missing", instruction_limit);
       if(fflush(trace) != 0)
        fputs("FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write\n", stderr);
@@ -543,6 +543,33 @@ TRACE_BLOCK = r'''  {
      const char *step = "unexpected";
      bool source_match = false;
      bool branch_step = false;
+     if(d515_state == 103)
+     {
+      const unsigned successor_slot = 0xD536 >> 13;
+      const uint8 *successor_code = (const uint8 *)(
+          HuCPU.FastPageR[successor_slot] + 0xD536);
+      source_match = TheronTraceInstructionPC == 0xD536 && b1 == 0xAE &&
+                     d515_expected_pc == 0xD536 &&
+                     successor_code[1] == 0x0E && successor_code[2] == 0x29;
+      const unsigned event_sequence = TheronTraceCDSharedEventSequence++;
+      fprintf(trace,
+          "d334_follow_descriptor_store_dispatch event_sequence=%u logical_pc=%04x physical_pc=%06x opcode=%02x code_bytes=%02x%02x%02x a=%02x match=%u\n",
+          event_sequence, TheronTraceInstructionPC,
+          TheronTraceInstructionPhysicalPC, b1, successor_code[0],
+          successor_code[1], successor_code[2], HuCPU.A,
+          source_match ? 1 : 0);
+      fprintf(trace,
+          "d334_follow_end instructions=%u status=%s route=%s\n",
+          instruction_count,
+          source_match ? "d4ec_descriptor_d534_store_dispatched"
+                       : "d534_store_successor_mismatch",
+          d515_route == 1 ? "bcc_direct" : "bne_classifier_return");
+      complete = true;
+      if(fflush(trace) != 0)
+       fputs("FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write\n", stderr);
+     }
+     else
+     {
      for(unsigned i = 0; i < code_length; i++)
       snprintf(code_bytes + i * 2, 3, "%02x", code[i]);
      code_bytes[code_length * 2] = '\0';
@@ -633,13 +660,8 @@ TRACE_BLOCK = r'''  {
      }
      else if(TheronTraceInstructionPC == 0xD534)
      {
-      fprintf(trace,
-          "d334_follow_end instructions=%u status=d4ec_descriptor_d534 route=%s\n",
-          instruction_count,
-          d515_route == 1
-              ? (d515_state == 100 ? "bcc_direct" : "bcc_classifier_return")
-              : (d515_state == 100 ? "bne_direct" : "bne_classifier_return"));
-      complete = true;
+      d515_state = 103;
+      d515_expected_pc = 0xD536;
      }
      else
      {
@@ -648,6 +670,7 @@ TRACE_BLOCK = r'''  {
      }
      if(fflush(trace) != 0)
       fputs("FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write\n", stderr);
+     }
     }
    }
   }

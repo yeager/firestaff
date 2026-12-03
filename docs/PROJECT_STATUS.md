@@ -1,21 +1,6 @@
 # Firestaff project status
 
-**Latest D334 consumer-follow result (2026-12-03):** authentic JP cold run 5
-used the V4 observer to continue run 4's source-checked BCC route through
-`$D515`, the indexed and indirect reads, the taken `$D52C BNE $D534`, and the
-`$D534 STA $C8` fetch. The bounded sidecar ended
-`status=d4ec_descriptor_d534 route=bcc_direct` after 27,058 guest fetches.
-The helper-return route was not entered. The BCC route bypasses `$D4F5 LDX
-$DB`, and no `$DB` read is claimed. All 24 scheduled events were read during
-their active holds. The full wrapper remains blocked without BIOS `$E11D`, CD
-IRQ, complete dynamic CD-to-RAM receipts (256 authenticated receipts were
-available), and a transition receipt. The cold source-copy identity, gameplay
-meaning, UP causality, and native parity remain open. See the [run 5 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
-[observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-[D4EC disassembly](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md),
-and [capture readiness](theron/THERON_CAPTURE_READINESS.md). The previous
-[run 3 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md)
-documents the call-entry-only predecessor.
+**Latest Theron JP D334 trace (2026-12-03):** authentic cold UP run 8 joins the taken `$D52C BNE $D534`, `$D534 STA $C8` with A=`$FF`, a direct BaseRAM receipt writing logical `$00C8` / physical `$1F00C8`, and the expected `$D536` fetch in shared events 1424716–1424719. The V5 observer ended `d4ec_descriptor_d534_store_dispatched route=bcc_direct`. All 24 scheduled events were read at following controller polls, which proves polling only. BIOS `$E11D`, CD IRQ, complete CD-to-RAM receipts, and accepted transition are still absent. Gameplay meaning, input causality, loaded-source identity, and native parity remain open. See the [run 8 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 **Latest JP first-person cold input receipt (2026-12-02):** three authentic
 JP Rev. 1 cold PCE Fast replay loops passed the 23-event input-consumption
