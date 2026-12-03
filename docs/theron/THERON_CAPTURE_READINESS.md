@@ -1,5 +1,15 @@
 # Theron Capture Readiness
 
+## 2026-12-03 — join authentic JP TAI execution to destination writes (run 25)
+
+Cold run 25 joined both exact-PC `$3809/$3810` TAI instructions to all 4,570
+independent destination writes at event delta +1; the TAI verifier passed three
+loops. This supersedes the earlier missing-join status below. Same-run raw
+BIN/LBA provenance and transfer-buffer meaning remain unknown. The wrapper
+rejected handoff: BIOS `$E11D` was absent, CD IRQ callbacks were zero, only 256
+authenticated CD-to-RAM receipts were available, and `transition=missing`.
+Gameplay and native parity remain unproven. See the [run 25 report](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md).
+
 ## 2026-12-03 — execute the authentic JP TAI code window (run 21)
 
 Cold run 21 recorded both `$3809/$3810` TAI instructions and all 4,570

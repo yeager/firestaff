@@ -46,6 +46,28 @@ def insert_once(text: str, anchor: str, block: str, label: str) -> str:
     return text.replace(anchor, block + anchor, 1)
 
 
+def replace_function(text: str, signature: str, replacement: str) -> str:
+    if text.count(signature) != 1:
+        raise SystemExit("FAIL: expected one PCE Fast target-write function")
+    start = text.index(signature) + 1
+    opening = text.index("{", start)
+    depth = 0
+    end = None
+    for index in range(opening, len(text)):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                end = index + 1
+                break
+    if end is None:
+        raise SystemExit("FAIL: unterminated PCE Fast target-write function")
+    if text[start:end].strip() == replacement.strip():
+        return text
+    return text[:start] + replacement.rstrip() + text[end:]
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         raise SystemExit(
@@ -61,6 +83,12 @@ def main() -> None:
     function = extract_function(patch.read_text(encoding="utf-8"))
     header_text = header.read_text(encoding="utf-8")
     source_text = source.read_text(encoding="utf-8")
+    source_text = insert_once(
+        source_text,
+        "#include <stdlib.h>\n",
+        "#include <string.h>\n",
+        "PCE Fast target-write filter string comparison declaration",
+    )
     header_text = insert_once(
         header_text,
         "static INLINE void WrMem(unsigned int A, uint8 V)\n",
@@ -73,14 +101,18 @@ def main() -> None:
         CALL,
         "PCE Fast memory write dispatch",
     )
-    source_text = insert_once(
-        source_text,
-        "static void TheronTraceA1B7BMTWrite(uint32 physical_destination,\n"
-        "                                    size_t backing_offset,\n"
-        "                                    uint8 old_value, uint8 written_value);\n",
-        function,
-        "target-RAM trace implementation",
-    )
+    function_signature = "\nvoid TheronTracePCEFastMainRAMTargetWrite(uint32 logical_address,"
+    if function_signature in source_text:
+        source_text = replace_function(source_text, function_signature, function)
+    else:
+        source_text = insert_once(
+            source_text,
+            "static void TheronTraceA1B7BMTWrite(uint32 physical_destination,\n"
+            "                                    size_t backing_offset,\n"
+            "                                    uint8 old_value, uint8 written_value);\n",
+            function,
+            "target-RAM trace implementation",
+        )
     source_text = insert_once(
         source_text,
         "void TheronTraceDirectMainRAMWrite(uint32 offset, uint8 old_value, uint8 value)\n",

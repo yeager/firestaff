@@ -366,6 +366,7 @@ if [[ "$pce_fast_c852_fetch_enabled" == 1 && "$capture_mednafen_module" != pce_f
 fi
 pce_fast_main_ram_target_write_range=${THERON_CAPTURE_PCE_FAST_MAIN_RAM_TARGET_WRITE_RANGE:-}
 pce_fast_main_ram_target_write_sample_limit=${THERON_CAPTURE_PCE_FAST_MAIN_RAM_TARGET_WRITE_SAMPLE_LIMIT:-65536}
+pce_fast_main_ram_target_write_writer_pc_filter=${THERON_CAPTURE_PCE_FAST_MAIN_RAM_TARGET_WRITE_WRITER_PC_FILTER:-all}
 pce_fast_tia_trace_enabled=${THERON_CAPTURE_PCE_FAST_TIA_TRACE:-0}
 pce_fast_tia_trace_limit=${THERON_CAPTURE_PCE_FAST_TIA_TRACE_LIMIT:-65536}
 pce_fast_indirect_jump_trace_enabled=${THERON_CAPTURE_PCE_FAST_INDIRECT_JUMP_TRACE:-0}
@@ -698,6 +699,16 @@ if [[ -n "$pce_fast_main_ram_target_write_range" ]]; then
         "$target_write_first" "$target_write_last")
 else
     pce_fast_main_ram_target_write_range_receipt=none
+fi
+if [[ "$pce_fast_main_ram_target_write_writer_pc_filter" != all &&
+      "$pce_fast_main_ram_target_write_writer_pc_filter" != 3809,3810 ]]; then
+    printf '%s\n' 'FAIL: THERON_CAPTURE_PCE_FAST_MAIN_RAM_TARGET_WRITE_WRITER_PC_FILTER must be all or 3809,3810' >&2
+    exit 1
+fi
+if [[ "$pce_fast_main_ram_target_write_writer_pc_filter" != all &&
+      -z "$pce_fast_main_ram_target_write_range" ]]; then
+    printf '%s\n' 'FAIL: a writer-PC filter requires THERON_CAPTURE_PCE_FAST_MAIN_RAM_TARGET_WRITE_RANGE' >&2
+    exit 1
 fi
 if [[ ! "$movement_data_read_sample_limit" =~ ^[0-9]+$ ]] ||
    (( movement_data_read_sample_limit < 1 || movement_data_read_sample_limit > 256 )); then
@@ -1798,6 +1809,11 @@ require_instrumented_mednafen_binary() {
         printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the PCE Fast main-RAM target-write hook; rebuild it with scripts/build_mednafen_theron_irq2_trace.sh' >&2
         return 1
     fi
+    if [[ "$pce_fast_main_ram_target_write_writer_pc_filter" != all ]] &&
+       ! grep -aFq 'FIRESTAFF_THERON_MAIN_RAM_TARGET_WRITE_WRITER_PC_FILTER' "$binary" 2>/dev/null; then
+        printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the PCE Fast target-write PC filter; rebuild it with scripts/build_mednafen_theron_irq2_trace.sh' >&2
+        return 1
+    fi
     if [[ "$pce_fast_tia_trace_enabled" == 1 ]] &&
        ! grep -aFq 'tia_start event_sequence=' "$binary" 2>/dev/null; then
         printf '%s\n' 'FAIL: MEDNAFEN_BIN lacks the PCE Fast TIA byte-trace hook; enable FIRESTAFF_THERON_PCE_FAST_TIA_TRACE_SUPPORT when building it' >&2
@@ -2425,6 +2441,7 @@ launch=(
     FIRESTAFF_THERON_PCE_FAST_MAIN_RAM_TARGET_WRITE_RANGE="$pce_fast_main_ram_target_write_range_receipt" \
     FIRESTAFF_THERON_MAIN_RAM_TARGET_WRITE_SAMPLE_LIMIT="$pce_fast_main_ram_target_write_sample_limit" \
     FIRESTAFF_THERON_MAIN_RAM_TARGET_WRITE_TRACE="$pce_fast_main_ram_target_write_trace" \
+    FIRESTAFF_THERON_MAIN_RAM_TARGET_WRITE_WRITER_PC_FILTER="$pce_fast_main_ram_target_write_writer_pc_filter" \
     FIRESTAFF_THERON_TIA_TRACE="$pce_fast_tia_trace" \
     FIRESTAFF_THERON_TIA_TRACE_LIMIT="$pce_fast_tia_trace_limit" \
     FIRESTAFF_THERON_INDIRECT_JUMP_TRACE="$pce_fast_indirect_jump_trace" \
@@ -2844,12 +2861,15 @@ if [[ -n "$pce_fast_main_ram_target_write_trace" ]]; then
     if [[ ! -s "$pce_fast_main_ram_target_write_trace" ]] ||
        ! awk -v capture_id="$capture_id" \
            -v expected_range="$pce_fast_main_ram_target_write_range_receipt" \
-           -v expected_limit="$pce_fast_main_ram_target_write_sample_limit" '
+           -v expected_limit="$pce_fast_main_ram_target_write_sample_limit" \
+           -v expected_filter="$pce_fast_main_ram_target_write_writer_pc_filter" '
         NR == 1 {
-            if (NF != 5 || $1 != "source=mednafen-pce-fast-main-ram-target-write-v2" ||
+            expected_fields = expected_filter == "all" ? 5 : 6
+            if (NF != expected_fields || $1 != "source=mednafen-pce-fast-main-ram-target-write-v2" ||
                 $2 != "event_sequence_source=TheronTraceCDSharedEventSequence" ||
                 $3 != ("capture_id=" capture_id) || $4 != ("range=" expected_range) ||
                 $5 != ("sample_limit=" expected_limit)) exit 1
+            if (expected_filter != "all" && $6 != ("writer_pc_filter=" expected_filter)) exit 1
             found = 1
             exit
         }
@@ -3951,6 +3971,7 @@ fi
     printf 'pce_fast_main_ram_target_write_truncated=%s\n' "$transition_pce_fast_main_ram_target_write_truncated_count"
     printf 'pce_fast_main_ram_target_write_range=%s\n' "$pce_fast_main_ram_target_write_range_receipt"
     printf 'pce_fast_main_ram_target_write_sample_limit=%s\n' "$pce_fast_main_ram_target_write_sample_limit"
+    printf 'pce_fast_main_ram_target_write_writer_pc_filter=%s\n' "$pce_fast_main_ram_target_write_writer_pc_filter"
     printf 'pce_fast_tia_trace_enabled=%s\n' "$pce_fast_tia_trace_enabled"
     printf 'pce_fast_tia_trace_rows=%s\n' "$transition_tia_byte_count"
     printf 'pce_fast_tia_starts=%s\n' "$transition_tia_start_count"

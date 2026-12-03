@@ -70,6 +70,10 @@ def main() -> int:
         return fail("TAI trace lacks a valid capture ID")
     if write_header.get("capture_id") != capture_id:
         return fail("TAI and target-write sidecars have different capture IDs")
+    if write_header.get("writer_pc_filter") != "3809,3810":
+        return fail("target-write sidecar is not filtered to the two target TAI PCs")
+    if write_header.get("range") != "1f0000-1f17ff":
+        return fail("target-write sidecar does not cover the exact MPR1 destination span")
 
     starts: list[dict[str, str]] = []
     bytes_by_pc: dict[str, list[dict[str, str]]] = {pc: [] for pc in INSTRUCTIONS}
@@ -126,10 +130,24 @@ def main() -> int:
             write_rows.append(fields(line))
         elif line.startswith("main_ram_target_write_truncated"):
             return fail("target-write sidecar is truncated")
+    write_events_by_key: dict[tuple[int, int, str], list[int]] = {}
+    try:
+        for write in write_rows:
+            key = (
+                parse_int(write, "physical_address"),
+                parse_int(write, "value"),
+                write["writer_pc"],
+            )
+            write_events_by_key.setdefault(key, []).append(
+                parse_int(write, "event_sequence", base=10)
+            )
+    except (KeyError, ValueError):
+        return fail("malformed target-write row")
 
     matched_writes = 0
     observed_bytes = 0
     previous_event = -1
+    matched_write_events: set[int] = set()
     for pc, _start, rows in groups:
         expected = INSTRUCTIONS[pc]
         for index, row in enumerate(rows):
@@ -159,25 +177,29 @@ def main() -> int:
                     remaining != expected["length"] - index):
                 return fail(f"TAI transfer addressing/alternate sequence mismatch at ${pc} row {index}")
 
-            following = [
-                write for write in write_rows
-                if parse_int(write, "event_sequence", base=10) > event
-                and parse_int(write, "physical_address") == expected_destination_physical
-                and parse_int(write, "value") == value
-                and write.get("writer_pc") == pc
-            ]
+            candidates = write_events_by_key.get(
+                (expected_destination_physical, value, pc), []
+            )
+            following = [candidate for candidate in candidates if event < candidate < event + 4]
             if not following:
                 return fail(
                     f"no later same-PC destination write matches TAI byte at event {event}"
                 )
-            write_event = min(parse_int(write, "event_sequence", base=10) for write in following)
-            if write_event >= event + 4:
-                return fail(f"TAI destination write is not adjacent to its byte observation at event {event}")
+            if len(following) != 1:
+                return fail(f"multiple target writes match TAI byte at event {event}")
+            write_event = following[0]
+            if write_event in matched_write_events:
+                return fail(f"target-write event {write_event} matches multiple TAI byte observations")
+            matched_write_events.add(write_event)
             matched_writes += 1
             observed_bytes += 1
 
     if not all(expected_start_counts.values()):
         return fail("capture did not execute both target TAI instructions")
+    if len(write_rows) != matched_writes:
+        return fail(
+            f"filtered target-write rows={len(write_rows)} do not exactly match TAI byte rows={matched_writes}"
+        )
     print(
         "PASS: "
         f"capture_id={capture_id} "

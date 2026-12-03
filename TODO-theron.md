@@ -1,5 +1,21 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — join authentic JP TAI execution to destination writes (run 25)
+
+Cold run 25 confirmed both `$3809/$3810` TAI instructions on their exact
+physical PCs and joined all 4,570 alternating-source transfer rows to
+independent target writes at event delta +1. The TAI verifier passed three
+loops. The scoped D365 follow check passed, and all 24 scheduled inputs were
+read by the controller path; this establishes polling only. Same-run raw BIN
+identity and LBA-to-RAM provenance remain absent; buffer meaning and unique CD
+source occurrence remain unknown. The wrapper rejected handoff (no BIOS `$E11D`,
+zero CD IRQ callbacks, 256 authenticated receipts, `transition=missing`), so
+gameplay and native parity remain unproven. Next, bind the transfer source to
+an authenticated same-run CD occurrence, then trace semantic consumers and
+complete handoff/gameplay/render parity. See the [run 25 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md),
+[verifier](scripts/verify_theron_pce_fast_tai_source_window.py), and
+[capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-03 — execute the authentic JP TAI code window (run 21)
 
 Cold run 21 recorded execution of both `$3809/$3810` TAI instructions and all

@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — join authentic JP TAI execution to destination writes (run 25)
+
+- Added a strict writer-PC filter for `$3809/$3810` and captured authentic JP
+  Rev. 1 execution on the PCE Fast reference core. The exact-PC TAI observer
+  and independent target-write observer joined all 4,570 byte transfers
+  one-to-one at event delta +1; the TAI verifier passed three loops.
+- The scoped D365 check passed. All 24 scripted events had matching controller
+  and mask reads, which is polling evidence only. Same-run BIN/LBA provenance
+  and transfer-buffer meaning remain unknown.
+- Handoff was not accepted: BIOS `$E11D` and CD IRQ were absent, only 256
+  authenticated CD-to-RAM receipts were recorded, and `transition=missing`.
+  No gameplay or native-parity claim follows. See the [run 25 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md).
+
 ## 2026-12-03 — observe authentic JP TAI execution (run 21)
 
 - Added an exact-PC PCE Fast reference observer for the authentic JP `$3809`
