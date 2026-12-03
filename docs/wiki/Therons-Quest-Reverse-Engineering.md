@@ -4,7 +4,11 @@
 contexts carry `$0D08/$0D0A` stack-value candidates with `MPR0=$FF`, which
 Mednafen maps as I/O rather than System Card ROM. The caller field remains
 `$FFFF`; the earlier BIOS-bank projection was incorrect and is withdrawn. The
-trace does not establish whether the bank changes before return. See the [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-mapping-correction-20261203.md).
+trace does not establish whether the bank changes before return. The movement-context
+instrumenter now records raw stack bytes/addresses and a bounded preceding
+instruction window for future captures, but not stack-write provenance or a
+verified call. See the [mapping-correction report](../source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-mapping-correction-20261203.md)
+and [instrumenter](../../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py).
 
 **Latest exact-frame cold display (2026-12-03):** JP run 9 captured a Japanese
 story-card at frame 2880 after RUN was moved to frame 480. The exact-frame

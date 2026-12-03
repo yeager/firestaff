@@ -31,12 +31,13 @@ System Card image remain outside Git. The recorded MPR value identifies the I/O 
 but it does not establish the mapping at the time execution would resume or
 provide caller attribution.
 
-The instrumenter currently records only the combined stack-value candidate,
-not its low/high bytes or physical stack addresses. A useful next capture
-should retain those raw stack bytes and their writes, the stack pointer, an
-instruction-context window around `$AE66`, and any MPR writes that could change
-the return mapping. Then source-map and validate the active call/interrupt
-path. Continue joining `$AE66`'s Map 3 reads through
+The bounded PCE Fast movement-context instrumenter now records the candidate's
+raw low/high stack bytes, logical and physical stack addresses, and up to 128
+preceding instruction contexts once for each observed `$0D08/$0D0A` candidate.
+This improves the next capture but does not add caller attribution. Stack-write
+provenance and any MPR writes that could change the return mapping still need
+an independently validated join. Then source-map and validate the active
+call/interrupt path. Continue joining `$AE66`'s Map 3 reads through
 the active-map selector, party pose, tile consumer and atomic VDC/VCE/VRAM
 frame. This result does not establish active-map, pose, tile, rendering, or
-gameplay semantics.
+gameplay semantics. See the [instrumenter](../../../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py).

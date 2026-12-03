@@ -7,9 +7,12 @@ The 99 r20 `$AE66` contexts report `MPR0=$FF`, `MPR1=$F8` and
 and `$0D0A`. With the recorded `MPR0=$FF`, those logical addresses resolve through the
 I/O bank in Mednafen, not System Card ROM or Track 02. The earlier BIOS-bank
 projection was incorrect and is withdrawn. The trace still does not establish
-whether MPR0 changes before a return, and neither candidate is a verified caller. Capture the actual stack writes, pointer,
-mapped page, and source-matched caller/interrupt PCs before attributing the
-`$AE66` reader. See the [projection report](docs/source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-mapping-correction-20261203.md)
+whether MPR0 changes before a return, and neither candidate is a verified
+caller. The bounded context instrumenter now records raw stack bytes/addresses
+and a 128-instruction window once for each candidate, but stack-write
+provenance and mapping changes remain open. Capture the actual stack writes,
+pointer, mapped page and source-matched caller/interrupt PCs before attributing the
+`$AE66` reader. See the [mapping-correction report](docs/source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-mapping-correction-20261203.md)
 and the [r20 lookup report](docs/source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
 
 ## 2026-12-03 — keep the JP cold frame capture below the gameplay boundary (run 9)

@@ -182,6 +182,7 @@ static unsigned TheronPCEFastInstructionContextSequence;
 static unsigned TheronPCEFastInstructionContextNext;
 static unsigned TheronPCEFastInstructionContextCount;
 static bool TheronPCEFastInstructionContextDumped;
+static bool TheronPCEFastMapReaderWindowDumped[2];
 static void TheronPCEFastMovementInstructionContext(uint16 pc, uint8 opcode)
 {
  TheronPCEFastInstructionContextRecord *record =
@@ -235,6 +236,39 @@ static void TheronPCEFastMovementInstructionContext(uint16 pc, uint8 opcode)
  }
  fflush(TheronPCEFastMovementContextTrace);
 }
+static void TheronPCEFastDumpMapReaderInstructionWindow(
+    uint16 candidate_pc, unsigned target_event_sequence, unsigned frame,
+    uint8 stack_sp, uint8 stack_mpr, uint8 stack_low, uint8 stack_high,
+    unsigned stack_low_logical, unsigned stack_low_physical,
+    unsigned stack_high_logical, unsigned stack_high_physical)
+{
+ if(candidate_pc != 0x0D08 && candidate_pc != 0x0D0A)
+  return;
+ const unsigned slot = candidate_pc == 0x0D08 ? 0 : 1;
+ if(TheronPCEFastMapReaderWindowDumped[slot] ||
+    !TheronPCEFastMovementContextTrace)
+  return;
+ TheronPCEFastMapReaderWindowDumped[slot] = true;
+ fprintf(TheronPCEFastMovementContextTrace,
+         "map_reader_instruction_window target_event_sequence=%u frame=%u candidate_pc=%04x guest_sp=%02x stack_mpr=%02x stack_low_logical=%04x stack_low_physical=%06x stack_low=%02x stack_high_logical=%04x stack_high_physical=%06x stack_high=%02x ring_count=%u\n",
+         target_event_sequence, frame, candidate_pc, stack_sp, stack_mpr,
+         stack_low_logical, stack_low_physical, stack_low,
+         stack_high_logical, stack_high_physical, stack_high,
+         TheronPCEFastInstructionContextCount);
+ const unsigned first = (TheronPCEFastInstructionContextNext + 128 -
+                         TheronPCEFastInstructionContextCount) % 128;
+ for(unsigned i = 0; i < TheronPCEFastInstructionContextCount; i++)
+ {
+  const TheronPCEFastInstructionContextRecord *row =
+      &TheronPCEFastInstructionContextRing[(first + i) % 128];
+  fprintf(TheronPCEFastMovementContextTrace,
+          "map_reader_instruction_window_record sequence=%u frame=%u pc=%04x mpr=%02x physical_pc=%06x opcode=%02x bytes=%02x%02x%02x%02x\n",
+          row->sequence, row->frame, row->pc, row->mpr,
+          row->physical_pc, row->opcode, row->bytes[0], row->bytes[1],
+          row->bytes[2], row->bytes[3]);
+ }
+ fflush(TheronPCEFastMovementContextTrace);
+}
 static void TheronPCEFastMapReaderInstructionContext(
     uint16 pc, uint8 opcode, uint8 accumulator, uint8 index_x, uint8 index_y,
     uint8 status, const uint8 *page1)
@@ -264,6 +298,13 @@ static void TheronPCEFastMapReaderInstructionContext(
 
  uint16 caller_return_pc = 0xFFFF;
  uint16 stack_return_candidate_pc = 0xFFFF;
+ uint8 stack_return_low = 0;
+ uint8 stack_return_high = 0;
+ uint8 stack_mpr = 0;
+ unsigned stack_low_logical = 0;
+ unsigned stack_high_logical = 0;
+ unsigned stack_low_physical = 0;
+ unsigned stack_high_physical = 0;
  if(pc == 0x44E7)
  {
   if(HuCPU.MPR[1] != 0xF8)
@@ -278,11 +319,19 @@ static void TheronPCEFastMapReaderInstructionContext(
  }
  else if(pc == 0xAE66)
  {
-  /* Preserve the raw stack-mapped caller for later source mapping. */
+  /* Preserve the raw stack-mapped value and addresses; this is not caller proof. */
   const uint8 *stack_page = HuCPU.FastMap[HuCPU.MPR[1]];
-  const uint8 low = stack_page[0x100 + (uint8)(HuCPU.S + 1)];
-  const uint8 high = stack_page[0x100 + (uint8)(HuCPU.S + 2)];
-  stack_return_candidate_pc = (uint16)((((uint16)high << 8) | low) + 1);
+  const uint8 low_offset = (uint8)(HuCPU.S + 1);
+  const uint8 high_offset = (uint8)(HuCPU.S + 2);
+  stack_mpr = HuCPU.MPR[1];
+  stack_low_logical = 0x2100u + low_offset;
+  stack_high_logical = 0x2100u + high_offset;
+  stack_low_physical = (stack_mpr << 13) | (stack_low_logical & 0x1FFFu);
+  stack_high_physical = (stack_mpr << 13) | (stack_high_logical & 0x1FFFu);
+  stack_return_low = stack_page[0x100 + low_offset];
+  stack_return_high = stack_page[0x100 + high_offset];
+  stack_return_candidate_pc = (uint16)((((uint16)stack_return_high << 8) |
+                                         stack_return_low) + 1);
  }
 
  unsigned *count;
@@ -358,14 +407,28 @@ static void TheronPCEFastMapReaderInstructionContext(
  for(unsigned i = 0; i < sizeof(peek_bytes); i++)
   fprintf(TheronPCEFastMovementContextTrace, "%02x", peek_bytes[i]);
  fprintf(TheronPCEFastMovementContextTrace,
-         " a=%02x x=%02x y=%02x p_raw=%02x znflags=%08x s=%02x page1_00=%02x page1_14=%02x page1_15=%02x page1_2a=%02x page1_2b=%02x page1_2c=%02x page1_2d=%02x page1_2e=%02x page1_2f=%02x page1_30=%02x page1_31=%02x page1_32=%02x page1_33=%02x mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x mpr4=%02x mpr5=%02x mpr6=%02x mpr7=%02x\n",
+         " a=%02x x=%02x y=%02x p_raw=%02x znflags=%08x s=%02x page1_00=%02x page1_14=%02x page1_15=%02x page1_2a=%02x page1_2b=%02x page1_2c=%02x page1_2d=%02x page1_2e=%02x page1_2f=%02x page1_30=%02x page1_31=%02x page1_32=%02x page1_33=%02x mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x mpr4=%02x mpr5=%02x mpr6=%02x mpr7=%02x",
          accumulator, index_x, index_y, status, HuCPU.ZNFlags, HuCPU.S,
          page1[0x00], page1[0x14], page1[0x15], page1[0x2A], page1[0x2B],
          page1[0x2C], page1[0x2D], page1[0x2E], page1[0x2F],
          page1[0x30], page1[0x31], page1[0x32], page1[0x33],
          HuCPU.MPR[0], HuCPU.MPR[1], HuCPU.MPR[2], HuCPU.MPR[3],
          HuCPU.MPR[4], HuCPU.MPR[5], HuCPU.MPR[6], HuCPU.MPR[7]);
+ if(pc == 0xAE66)
+ {
+  fprintf(TheronPCEFastMovementContextTrace,
+          " stack_mpr=%02x stack_low_logical=%04x stack_low_physical=%06x stack_low=%02x stack_high_logical=%04x stack_high_physical=%06x stack_high=%02x",
+          stack_mpr, stack_low_logical, stack_low_physical, stack_return_low,
+          stack_high_logical, stack_high_physical, stack_return_high);
+ }
+ fputc('\n', TheronPCEFastMovementContextTrace);
  (*count)++;
+ if(pc == 0xAE66)
+  TheronPCEFastDumpMapReaderInstructionWindow(
+      stack_return_candidate_pc, event_sequence, TheronPCEFastScriptFrame,
+      HuCPU.S, stack_mpr, stack_return_low, stack_return_high,
+      stack_low_logical, stack_low_physical, stack_high_logical,
+      stack_high_physical);
  fflush(TheronPCEFastMovementContextTrace);
 }
 static void TheronPCEFastMovementContext(const char *kind, unsigned int logical_address,

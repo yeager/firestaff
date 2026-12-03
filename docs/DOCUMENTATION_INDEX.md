@@ -4,7 +4,10 @@
 models as I/O, not System Card ROM. The trace has no decoded caller and does
 not prove either value is an executed callsite; the earlier BIOS-bank
 projection was incorrect and withdrawn.
-See the [stack-candidate projection report](source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-mapping-correction-20261203.md).
+See the [stack-candidate mapping-correction report](source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-mapping-correction-20261203.md).
+The [movement-context instrumenter](../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py)
+now retains raw stack bytes/addresses and a bounded preceding instruction window
+for the two observed candidates; it does not assert that either is a caller.
 
 **Latest Theron source-analysis update (2026-12-03):** cold JP run 25 joined
 both `$3809/$3810` TAI instructions to 4,570 independent destination writes;
