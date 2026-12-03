@@ -56,7 +56,8 @@ def make_source(
         "case 0xF0: JR(!(HU_ZNFlags & 0xFF)); break;\n"
         "case 0xD0: JR((HU_ZNFlags & 0xFF)); break;\n"
         "case 0x90: JR(!(HU_P&C_FLAG)); break;\n"
-        "case 0xB0: JR(HU_P&C_FLAG); break;\n",
+        "case 0xB0: JR(HU_P&C_FLAG); break;\n"
+        "case 0x10: JR(!(HU_ZNFlags & 0x80000000)); break;\n",
         encoding="utf-8",
     )
     return source
@@ -88,7 +89,7 @@ def check_branch_behavior(root: Path, source: Path) -> None:
         env.update(
             {
                 "FIRESTAFF_THERON_D334_FOLLOW_TRACE": str(trace),
-                "FIRESTAFF_THERON_D334_FOLLOW_LIMIT": "32",
+                "FIRESTAFF_THERON_D334_FOLLOW_LIMIT": "128",
                 "FIRESTAFF_THERON_CAPTURE_ID": name,
                 "D334_HARNESS_THRESHOLD_P": str(threshold_p),
             }
@@ -109,12 +110,18 @@ def check_branch_behavior(root: Path, source: Path) -> None:
         else:
             assert f"logical_pc={expected_pc}" in output, output
         if expected_status.startswith("d4ec_branch"):
-            terminal = output.splitlines()[-1]
-            assert "x_at_successor=" in terminal and "x_loaded_from_db=" not in terminal, output
+            route_record = next(line for line in output.splitlines()
+                                if line.startswith("d334_follow_d4ec_route "))
+            assert "x_at_successor=" in route_record and "x_loaded_from_db=" not in route_record, output
             if name == "d4ec-bcc-taken":
                 assert "d334_follow_d4ec_db_state" not in output, output
+                assert "step=branch_bne_d534" in output and "route=bcc_direct" in output, output
             elif name == "d4ec-bne-taken":
                 assert "d334_follow_d4ec_db_state" in output, output
+                assert "step=branch_bne_d534" in output and "step=bsr_d588" in output, output
+                assert "step=rts_to_d532" in output and "route=bne_classifier_return" in output, output
+            if expected_status.endswith("d515"):
+                assert "status=d4ec_descriptor_d534" in output, output
             assert "logical_pc=d33c" in output and "logical_pc=d341" in output, output
             assert "expected_successor=d343" in output and "logical_pc=d3bc" in output, output
             assert "logical_pc=d4ec" in output and "logical_pc=d4ef" in output, output
@@ -128,7 +135,7 @@ def main() -> None:
         result = run_installer(root)
         assert result.returncode == 0, result.stderr
         installed = source.read_text(encoding="utf-8")
-        assert installed.count("FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3") == 1
+        assert installed.count("FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V4") == 1
         assert "TheronTraceInstructionPC == 0xD349 &&" in installed
         assert "HuCPU.A == 0x10 && b1 == 0x8D" in installed
         assert "code[0] == 0x8D" in installed
@@ -156,6 +163,7 @@ def main() -> None:
         ops_source = (root / "src/pce_fast/huc6280_ops.inc").read_text(encoding="utf-8")
         assert "case 0xF0: JR(!(HU_ZNFlags & 0xFF)); break;" in ops_source
         assert "case 0x90: JR(!(HU_P&C_FLAG)); break;" in ops_source
+        assert "case 0x10: JR(!(HU_ZNFlags & 0x80000000)); break;" in ops_source
         assert "code[3] == 0xF0 && code[4] == 0x0D" in installed
         assert "code[5] == 0xC9 && code[6] == 0x0D && code[7] == 0x90" in installed
         assert "d334_follow_branch_fetch" in installed
@@ -240,7 +248,18 @@ int main(int argc, char **argv) {
  code_memory[0xD4F9] = 0xA9; code_memory[0xD4FA] = 0x00;
  code_memory[0xD4FB] = 0x8D; code_memory[0xD4FC] = 0x0D; code_memory[0xD4FD] = 0x29;
  code_memory[0xD4FE] = 0xA9; code_memory[0xD4FF] = 0x02;
- code_memory[0xD515] = 0x0A;
+ const uint8 d515_bytes[] = {
+  0x0A,0xAA,0xBD,0xCE,0x77,0x85,0xC5,0xBD,0xCF,0x77,0x85,0xC6,
+  0xA0,0x01,0xB1,0xC5,0x85,0xC7,0xC8,0xB1,0xC5,0xC9,0xFE,0xD0,
+  0x06,0xA2,0x0C,0x44,0x56,0xA0,0x02,0x85,0xC8
+ };
+ for(unsigned i = 0; i < sizeof(d515_bytes); ++i) code_memory[0xD515 + i] = d515_bytes[i];
+ const uint8 helper_bytes[] = {
+  0xAD,0x7A,0x2E,0xC9,0xFF,0xF0,0x17,0xDD,0xA8,0xD5,0x90,0x04,
+  0xCA,0xCA,0x80,0xF7,0xBD,0xA7,0xD5,0x10,0x09,0x29,0x7F,0xAC,
+  0x1C,0x2E,0xD0,0x02,0xA9,0x06,0x60
+ };
+ for(unsigned i = 0; i < sizeof(helper_bytes); ++i) code_memory[0xD588 + i] = helper_bytes[i];
  run_one(0xD349, 0x8D, 0x10, 0);
  run_one(0xD334, 0xCD, 0x10, 0);
  run_one(0xD337, 0xD0, 0x10, std::atoi(argv[1]));
@@ -261,6 +280,19 @@ int main(int argc, char **argv) {
     run_one(0xD4F1, 0xC9, 0x05, 1, 0x10);
     run_one(0xD4F3, 0x90, 0x05, 0x10, 0x10);
     run_one(0xD515, 0x0A, 0x05, 0x10);
+    run_one(0xD516, 0xAA, 0x0A, 0x10);
+    run_one(0xD517, 0xBD, 0x0A, 0x10);
+    run_one(0xD51A, 0x85, 0x08, 0x10);
+    run_one(0xD51C, 0xBD, 0x08, 0x10);
+    run_one(0xD51F, 0x85, 0x10, 0x10);
+    run_one(0xD521, 0xA0, 0x10, 0x10);
+    run_one(0xD523, 0xB1, 0x10, 0x10);
+    run_one(0xD525, 0x85, 0x10, 0x10);
+    run_one(0xD527, 0xC8, 0x10, 0x10);
+    run_one(0xD528, 0xB1, 0x10, 0x10);
+    run_one(0xD52A, 0xC9, 0x10, 0x10);
+    run_one(0xD52C, 0xD0, 0x10, 1);
+    run_one(0xD534, 0x85, 0x10, 0x10);
    } else if(route && std::strcmp(route, "d4ec-bne-taken") == 0) {
     run_one(0xD4EF, 0xF0, 0x0D, 1);
     run_one(0xD4F1, 0xC9, 0x0D, 1, 0x11);
@@ -269,6 +301,33 @@ int main(int argc, char **argv) {
     X_local = 1;
     run_one(0xD4F7, 0xD0, 0x0D, 1);
     run_one(0xD515, 0x0A, 0x0D, 1);
+    run_one(0xD516, 0xAA, 0x0A, 1);
+    run_one(0xD517, 0xBD, 0x0A, 1);
+    run_one(0xD51A, 0x85, 0x08, 1);
+    run_one(0xD51C, 0xBD, 0x08, 1);
+    run_one(0xD51F, 0x85, 0x10, 1);
+    run_one(0xD521, 0xA0, 0x10, 1);
+    run_one(0xD523, 0xB1, 0x10, 1);
+    run_one(0xD525, 0x85, 0x10, 1);
+    run_one(0xD527, 0xC8, 0x10, 1);
+    run_one(0xD528, 0xB1, 0x10, 1);
+    run_one(0xD52A, 0xC9, 0x10, 1);
+    run_one(0xD52C, 0xD0, 0x10, 0);
+    run_one(0xD52E, 0xA2, 0x10, 0);
+    run_one(0xD530, 0x44, 0x10, 0);
+    run_one(0xD588, 0xAD, 0x40, 0);
+    run_one(0xD58B, 0xC9, 0x40, 0);
+    run_one(0xD58D, 0xF0, 0x40, 1);
+    run_one(0xD58F, 0xDD, 0x40, 1);
+    run_one(0xD592, 0x90, 0x40, 0, 0x10);
+    run_one(0xD598, 0xBD, 0x40, 0);
+    run_one(0xD59B, 0x10, 0x40, static_cast<int>(0x80000000u));
+    run_one(0xD59D, 0x29, 0x80, 0);
+    run_one(0xD59F, 0xAC, 0x00, 0);
+    run_one(0xD5A2, 0xD0, 0x00, 1);
+    run_one(0xD5A6, 0x60, 0x00, 1);
+    run_one(0xD532, 0xA0, 0x00, 1);
+    run_one(0xD534, 0x85, 0x00, 1);
    } else if(route && std::strcmp(route, "d4ec-clear-route") == 0) {
     run_one(0xD4EF, 0xF0, 0x0D, 1);
     run_one(0xD4F1, 0xC9, 0x0D, 1, 0x11);
@@ -303,7 +362,7 @@ int main(int argc, char **argv) {
         result = run_installer(root)
         assert result.returncode != 0
         assert "unique PCE Fast opcode-fetch and dispatch anchors" in result.stderr
-        assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3" not in source.read_text()
+        assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V4" not in source.read_text()
 
     with temporary_directory("theron-d334-missing-") as temp:
         root = Path(temp)
@@ -314,7 +373,8 @@ int main(int argc, char **argv) {
             "case 0xF0: JR(!(HU_ZNFlags & 0xFF)); break;\n"
             "case 0xD0: JR((HU_ZNFlags & 0xFF)); break;\n"
             "case 0x90: JR(!(HU_P&C_FLAG)); break;\n"
-            "case 0xB0: JR(HU_P&C_FLAG); break;\n",
+            "case 0xB0: JR(HU_P&C_FLAG); break;\n"
+            "case 0x10: JR(!(HU_ZNFlags & 0x80000000)); break;\n",
             encoding="utf-8",
         )
         result = run_installer(root)
@@ -335,7 +395,7 @@ int main(int argc, char **argv) {
     assert 'd334_follow_stop_reason" == call_entry' in capture
     assert 'd334_follow_status=observer_error' in capture
     assert "FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=open" in capture
-    assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3" in capture
+    assert "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V4" in capture
     assert 'd334_follow_stop_reason" == d4ec_branch_d4fe' in capture
     assert 'd334_follow_stop_reason" == d4ec_branch_d515' in capture
     assert '"$d349_follow_trace" "$d334_follow_trace"' in capture

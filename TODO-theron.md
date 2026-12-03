@@ -1,6 +1,26 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-03 — follow the `$D4EC` cold callee branch
+## 2026-12-03 — continue from `$D534` and the classifier return
+
+Authentic JP cold UP run 5 used the V4 D334 observer to verify run 4's route
+through `$D515`, then source-checked the indexed pointer reads, indirect reads,
+`CMP #$FE`, and taken `$D52C BNE $D534`. `$D534 STA $C8` was fetched at
+physical `$0D7534`; terminal status was `d4ec_descriptor_d534` via
+`bcc_direct`. The cold route did not enter the `$D52E` classifier helper. All
+24 replay events were followed by controller reads (19 System Card, five
+non-System-Card polls), but this is not input causality or a gameplay effect.
+See the [run 5 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md)
+and [V4 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
+
+The wrapper remained blocked: BIOS `$E11D` and CD IRQ were absent, only 256
+authenticated CD-RAM receipts were available, and no accepted transition
+receipt was produced. Continue with bounded `$D534` descriptor-write
+observations and a separate trace through the classifier helper and its return
+to `$D532`. Preserve the source-copy identity, loader provenance, UP
+causality, gameplay meaning, native parity, and broader Theron feature work as
+open questions.
+
+### Historical run 4: follow the `$D4EC` cold callee branch
 
 Authentic JP cold UP run 4 verified the V3 D334 continuation through `$D4EC`
 and the source-matched `$D4EF BEQ` fall-through, `$D4F1 CMP #$0D`, and taken

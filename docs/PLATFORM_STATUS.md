@@ -15,14 +15,14 @@ For Theron implementation and capture details, use the concise
 [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md); the dated
 startup runs below are history and should not be read as complete parity.
 
-**Latest Theron JP D334 result (2026-12-03):** authentic cold UP run 4 verified
-the V3 continuation through `$D4EC` and the taken `$D4F3 BCC $D515` route;
-the `$D515` opcode fetch matched `ASL A`. All 24 scheduled inputs were read
-during their active holds. The full wrapper remains blocked without BIOS
-`$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and a transition receipt.
-The BCC path bypasses `$D4F5 LDX $DB`, so no `$DB` read is claimed. Source-copy
-identity, gameplay effect, input causality, and native parity remain open. See
-the [run 4 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
+**Latest Theron JP D334 result (2026-12-03):** authentic cold UP run 5 used
+the V4 observer to continue run 4's BCC route through `$D515`, the indexed
+and indirect reads, taken `$D52C BNE $D534`, and the `$D534 STA $C8` fetch.
+All 24 scheduled inputs were read during their active holds. The wrapper
+remains blocked without BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM
+receipts, and a transition receipt. The BCC route bypasses `$D4F5 LDX $DB`,
+so no `$DB` read is claimed. Source-copy identity, gameplay effect, input
+causality, and native parity remain open. See the [run 5 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
 [observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
@@ -38,11 +38,11 @@ and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 **D4EC static disassembly and bounded runtime (2026-12-03):** authentic JP Track 02 bytes confirm
 the `$D4EC-$D615` routine at seven byte-identical source locations. It branches
 on `$290D` and `$DB`, and a later shared helper clears `$2912` before calling
-`$D2F9`. Run 4 observed the `$290D=$02` route through BCC to `$D515`, but did
-not execute `$D4F5 LDX $DB`; this does not identify the loaded copy or prove
-gameplay semantics. See
+`$D2F9`. Run 5 observed the `$290D=$02` route through BCC to `$D515` and the direct
+`$D534` join, but did not execute `$D4F5 LDX $DB`; this does not identify
+the loaded copy or prove gameplay semantics. See
 the [disassembly report](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md)
-and [Theron TODO](../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
+and [Theron TODO](../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
 
 **Historical D334 V2 continuation (2026-12-03):** an authentic cold JP UP capture
 verified the `$D339-$D341` path, the not-taken `$D341` branch, `$D343 → $D3BC`,

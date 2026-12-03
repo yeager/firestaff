@@ -7,12 +7,12 @@ the receipt does not prove a game handoff or gameplay effect. See the [cold
 input receipt](source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md),
 [source-bind report](source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md),
 and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md). Authentic
-D334 V3 run 4 now verifies the D4EC `$D4F3 BCC $D515` route after the `$D4EF`
-BEQ falls through; the selected `$D515` opcode matches `ASL A`. The path skips
-`$D4F5 LDX $DB`, so no `$DB` read is claimed. Its 24 scheduled inputs were
-read, while BIOS `$E11D`, CD IRQ, complete CD-to-RAM receipts, and a transition
-receipt remain absent. See the [run 4 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
-[V3 observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
+D334 V4 run 5 continues the cold UP route from `$D4EC` through `$D515` to the
+taken `$D52C BNE $D534`; `$D534 STA $C8` is fetched at physical `$0D7534`. The
+route skips `$D4F5 LDX $DB` and does not enter the classifier helper. Its 24
+scheduled inputs were read, while BIOS `$E11D`, CD IRQ, complete CD-to-RAM
+receipts, and a transition receipt remain absent. See the [run 5 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
+[V4 observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 and [D4EC disassembly](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
 The D334
 consumer-follow observer and its authentic cold UP capture are documented in
@@ -25,7 +25,7 @@ its not-taken route to `$D343`, the `$D3BC` JSR, and `$D4EC` call entry. The
 full wrapper still rejects the package without BIOS `$E11D` and a complete
 CD-to-game handoff. See the [run 3 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
 [updated contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-[capture readiness](theron/THERON_CAPTURE_READINESS.md), and [Theron TODO](../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
+[capture readiness](theron/THERON_CAPTURE_READINESS.md), and [Theron TODO](../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
 
 This is the documentation map for the Firestaff project. It covers
 all five supported games, the shared launcher and engine layers, data setup,
@@ -56,8 +56,8 @@ records the evidence and limits. The observer remains bounded by its independent
 one-million-instruction cap;
 see the [D334 observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 [D349 trace contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
-and [Theron TODO](../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
-The authentic JP `$D4EC-$D615` static decode, run 4 BCC result, and remaining
+and [Theron TODO](../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
+The authentic JP `$D4EC-$D615` static decode, run 5 direct `$D534` result, and remaining
 limits are documented in the [D4EC disassembly report](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md);
 neither this route nor the earlier call-entry trace establishes a loaded source
 copy or gameplay meaning.
@@ -140,7 +140,8 @@ remain at the top of `docs/`.
 - [Theron JP D334 consumer-follow trace tool (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md) — source-matched observer checks authentic JP reader bytes and the PCE Fast lazy `HuCPU.ZNFlags` branch route
 - [Theron JP D334 cold UP run 2 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md) — same-run `$2912` writer/read join and `$D339` successor verified; full handoff rejected without `$E11D`
 - [Theron JP D334 cold UP run 3 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md) — authentic V2 continuation verifies the `$D341` not-taken path through `$D4EC` call entry; complete handoff remains unverified
-- [Theron JP D334 cold UP run 4 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md) — authentic V3 trace verifies the `$D4EC` BCC route to `$D515`; full handoff remains blocked and `$DB` was not read on this route
+- [Theron JP D334 cold UP run 5 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md) — authentic V4 trace follows the `$D4EC` BCC route through `$D515` to `$D534`; full handoff remains blocked and the classifier helper was not entered
+- [Theron JP D334 cold UP run 4 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md) — historical V3 trace verifies the `$D4EC` BCC route to `$D515`; `$DB` was not read on this route
 - [Theron JP D4EC cold callee disassembly (2026-12-03)](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md) — authentic source decode and bounded runtime result at seven identical Track 02 locations; loaded-copy identity remains unresolved
 - [Theron JP bounded return-follow run 4 (2026-12-02)](source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md) — verified the raw-BIN/MODE1-ISO sector projection and 45-row `$EC05 → $2CCA → $2CD1 → $4000` return join; decision/target caps remain, `$E11D` was absent, and the frame-2,760 input gate failed
 - [Theron JP bounded return-follow run 7 (2026-12-02)](source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md) — 1,311 decision/successor rows and the 45-row return-follow join pass; all 11 inputs are read by System Card polls, with zero game-owned polls and no `$E209`/`$E11D` handoff

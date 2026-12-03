@@ -1,15 +1,16 @@
 # Firestaff project status
 
-**Latest D334 consumer-follow result (2026-12-03):** authentic JP cold run 4
-verified the V3 path through `$D4EC` and the `$D4EF BEQ` fall-through,
-`$D4F1 CMP #$0D`, and taken `$D4F3 BCC $D515` route. The `$D515` successor
-matched `ASL A`; `A=$02`, lazy `ZNFlags=$00000002` at BEQ, carry clear at BCC,
-and `X=$01` at the successor were recorded. This BCC route bypasses `$D4F5 LDX
-$DB`, so no `$DB` read is claimed. All 24 scheduled events were read during
+**Latest D334 consumer-follow result (2026-12-03):** authentic JP cold run 5
+used the V4 observer to continue run 4's source-checked BCC route through
+`$D515`, the indexed and indirect reads, the taken `$D52C BNE $D534`, and the
+`$D534 STA $C8` fetch. The bounded sidecar ended
+`status=d4ec_descriptor_d534 route=bcc_direct` after 27,058 guest fetches.
+The helper-return route was not entered. The BCC route bypasses `$D4F5 LDX
+$DB`, and no `$DB` read is claimed. All 24 scheduled events were read during
 their active holds. The full wrapper remains blocked without BIOS `$E11D`, CD
-IRQ, complete dynamic CD-to-RAM receipts, and a transition receipt. The cold
-source-copy identity, gameplay meaning, UP causality, and native parity remain
-open. See the [run 4 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
+IRQ, complete dynamic CD-to-RAM receipts (256 authenticated receipts were
+available), and a transition receipt. The cold source-copy identity, gameplay
+meaning, UP causality, and native parity remain open. See the [run 5 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
 [observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 [D4EC disassembly](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md),
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md). The previous

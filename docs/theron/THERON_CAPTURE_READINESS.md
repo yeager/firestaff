@@ -1,5 +1,19 @@
 # Theron Capture Readiness
 
+**Latest D334 cold trace (2026-12-03):** authentic JP UP run 5 used the V4
+observer to extend the source-checked BCC route from `$D515` through the
+indexed/indirect reads and taken `$D52C BNE $D534`; `$D534 STA $C8` was fetched
+at physical `$0D7534`. The sidecar ended `d4ec_descriptor_d534` via
+`bcc_direct`. It did not enter the classifier helper, and it does not identify
+which of seven byte-identical source copies was loaded. All 24 scheduled
+events were followed by matching controller reads (19 System Card, five
+non-System-Card polls), which proves polling rather than input effect. The
+full wrapper remained blocked without BIOS `$E11D`, CD IRQ, complete dynamic
+CD-to-RAM receipts (256 authenticated receipts were available), and a
+transition receipt. See the [run 5 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
+[V4 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
+and [run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md).
+
 **Latest JP first-person cold input poll receipt (2026-12-02):** three
 authentic JP Rev. 1 cold PCE Fast loops passed the 23-event input-consumption
 verifier using 100-frame Button I holds and an 8,388,608-read limit. Each loop
@@ -10,7 +24,7 @@ poll at frame 1140. This verifies observed polling only, not a complete
 handoff, input effect, movement, or gameplay. The zero-preview state remains
 rejected by default. See the [poll receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
 
-**D334 V3 D4EC result (2026-12-03):** authentic JP cold UP run 4 verified
+**Historical D334 V3 D4EC result (2026-12-03):** authentic JP cold UP run 4 verified
 the `$D4EC` entry and source-checked the `$D4EF BEQ` fall-through, `$D4F1 CMP
 #$0D`, and taken `$D4F3 BCC $D515` route. The `$D515` successor opcode matched
 `$0A`; `A=$02`, lazy `ZNFlags=$00000002` at BEQ, carry clear at BCC, and
@@ -23,7 +37,7 @@ receipts, or a transition receipt. The filtered target-writer trace retained
 3,115 rows; the broader main-RAM trace hit its per-offset cap for `0241`.
 See the [run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
 [V3 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-and [Theron TODO](../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
+and [Theron TODO](../../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
 The seven source copies, gameplay meaning, UP causality, and native parity
 remain unproven.
 
@@ -61,7 +75,7 @@ input causality, gameplay effect, and native parity remain unproven. See the
 [consumer-read report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
 [tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 [D334 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-and [Theron TODO](../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
+and [Theron TODO](../../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
 
 **Cold JP first-person checkpoint and empty-preview diagnostic (2026-12-02):**
 a fresh PCE Fast run on authentic JP Rev. 1 media reached the first-person

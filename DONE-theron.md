@@ -1,5 +1,21 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — source-check the cold `$D515` direct `$D534` route
+
+- An authentic JP cold UP run 5 used the V4 D334 observer to verify the
+  `$D515` indexed and indirect reads, `CMP #$FE`, the taken `$D52C BNE $D534`,
+  and the `$D534 STA $C8` fetch. The bounded sidecar ended with
+  `status=d4ec_descriptor_d534 route=bcc_direct` after 27,058 guest fetches.
+- All 24 scheduled events had following controller reads (19 System Card,
+  five non-System-Card polls). This confirms polling only; no input causality
+  or gameplay effect is established. The helper-return route, loaded source
+  copy, and `$C8` meaning remain unknown.
+- The full wrapper remained blocked without BIOS `$E11D`, CD IRQ, complete
+  dynamic CD-to-RAM receipts (256 authenticated receipts were available), and
+  a transition receipt. The capture is reference-trace evidence, not native
+  gameplay parity. See the [run 5 report](docs/source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md)
+  and [V4 observer contract](docs/source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
+
 ## 2026-12-03 — source-check the cold `$D4EC` BCC route
 
 - An authentic JP cold UP run 4 verified the D334 V3 continuation through the

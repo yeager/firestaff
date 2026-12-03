@@ -17,7 +17,7 @@ read, branch, and resulting game-owned state transition are joined.
 ## Contract
 
 `scripts/instrument_mednafen_theron_pce_fast_d334_follow_trace.py` installs a
-separate sidecar at the PCE Fast opcode dispatch. The current V3 implementation
+separate sidecar at the PCE Fast opcode dispatch. The current V4 implementation
 arms only after logical PC
 `$D349` is fetched with A=`$10`, opcode `$8D`, and bytes `8D 12 29`. It then
 waits for logical PC `$D334` with opcode `$CD` and the complete byte window
@@ -37,20 +37,36 @@ opcode bytes, and then ends `threshold_taken` at `$D346` or follows `$D343`
 `HuCPU.ZNFlags` for BEQ and the carry bit for BCC. It stops at the selected
 immediate successor `$D4FE` or `$D515`; the alternate `$D4F5 LDX $DB` /
 `$D4F7 BNE $D515` and clear-to-`$D4FE` route are also represented and source
-checked when taken. The terminal register field is `x_at_successor`; a BCC
-route to `$D515` bypasses `$D4F5`, so it must not be interpreted as a `$DB`
-read. Only the BNE path emits `d334_follow_d4ec_db_state` after `LDX $DB`.
+checked when taken. V4 continues a selected `$D515` route instead of stopping
+at the entry. It checks each JP instruction from `$D515 ASL A` through the
+indexed reads at `$D517/$D51C`, the indirect reads at `$D523/$D528`, and the
+`$D52C BNE $D534`. A taken BNE is checked at common join `$D534`. The
+fall-through route checks `$D52E LDX #$0C`, `$D530 BSR $D588`, and the
+`$D588-$D5A6` helper with source bytes and predicted successors. BEQ/BNE use
+lazy ZN flags, BCC uses carry, and BPL uses the lazy sign bit. The `$D5A6 RTS`
+must return to `$D532 LDY #$02` before reaching `$D534`; the terminal status is
+`d4ec_descriptor_d534`, with the route recorded as direct or classifier return.
+The seven JP source copies remain indistinguishable and the helper's gameplay
+meaning is not claimed. A bounded loop that exceeds the existing instruction
+limit remains explicitly `instruction_limit`.
+
+The terminal register field is `x_at_successor`; a BCC route to `$D515`
+bypasses `$D4F5`, so it must not be interpreted as a `$DB` read. Only the BNE
+path emits `d334_follow_d4ec_db_state` after `LDX $DB`.
 An unexpected PC, opcode, or instruction bytes end as
 `continuation_mismatch`; the independently verified initial BNE route ends as
 `target_successor` when it takes `$D346`. The observer uses the existing shared
 event sequence and records logical/physical PCs and CPU registers for each
 continuation step. The main-RAM consumer sidecar remains the source for the
 `$2912` read value; the instruction observer does not add a side-effecting RAM
-read. The V1, V2, and V3 focused synthetic harnesses exercise their respective
-consumer, threshold, and D4EC branch states. Authentic run 3 verified the V2
-continuation through `$D4EC`; authentic run 4 verified the V3 BCC route to
-`$D515`. The V3 cold path did not take `$D4F5 LDX $DB`, and the BNE `$DB`
-route remains unobserved. See [run 4](theron-jp-d334-cold-up-run4-20261203.md)
+read. The V1, V2, V3, and V4 focused harnesses exercise their consumer,
+threshold, D4EC branch, direct `$D534` join, and bounded classifier-return
+paths. Authentic run 3 verified the V2 continuation through `$D4EC`; authentic
+run 4 verified the V3 BCC route to `$D515`. The V3 cold path did not take
+`$D4F5 LDX $DB`, and the BNE `$DB` route remains unobserved. Authentic run 5 verified the direct BNE join at `$D534`; it did not enter the
+classifier helper, identify the loaded source copy, or establish a game handoff.
+See [run 5](theron-jp-d334-cold-up-run5-20261203.md) and
+[run 4](theron-jp-d334-cold-up-run4-20261203.md)
 and the [D4EC disassembly report](theron-jp-d4ec-cold-callee-disassembly-20261203.md).
 
 The capture wrapper exposes
@@ -58,6 +74,7 @@ The capture wrapper exposes
 values `1` through `1000000` bound guest instruction fetches after the D349
 trigger. The independent receipt distinguishes `target_successor`,
 `threshold_taken`, `call_entry`, `d4ec_branch_d4fe`, `d4ec_branch_d515`,
+`d4ec_descriptor_d534`,
 `continuation_mismatch`, `instruction_limit`,
 `branch_mismatch`, `unexpected_successor`, `observer_error`, and an unobserved
 trace, and records the sidecar SHA-256. An
@@ -75,13 +92,15 @@ CD-to-RAM load before making source-ownership claims.
 The focused instrumenter test compiles the installed trace block in a small
 synthetic CPU harness to exercise lazy-ZN routes, the `$D341` BCS taken and
 fall-through routes, the `$D3BC` call entry, D4EC BEQ/BCC/BNE and clear routes,
-and unexpected immediate successors. It also covers unique fetch/dispatch and source
+and unexpected immediate successors. V4 adds tests for the direct `$D52C` BNE
+join and a classifier return through BCC/BPL/BNE to `$D532/$D534`. It also
+covers unique fetch/dispatch and source
 anchors, idempotent installation, the D349 A=`$10`/`STA $2912` byte arm, exact
 reader-byte matching, the one-million-instruction bound, and build/wrapper
 wiring; it passed three loops. The harness is a tool-behavior fixture. Authentic
 JP run 4 verifies the V3 BCC route to `$D515`, but the complete handoff and
-gameplay effect remain unverified. The run 4 binary used the previous terminal
-label `x_loaded_from_db` for X at the selected successor; the instrumenter now
+gameplay effect remain unverified. Authentic run 5 verified the direct `$D534` join but did not enter the
+classifier helper. The run 4 binary used the previous terminal label `x_loaded_from_db` for X at the selected successor; the instrumenter now
 emits `x_at_successor`, with a regression assertion that the terminal label
 does not claim a `$DB` load. See the [run 4 report](theron-jp-d334-cold-up-run4-20261203.md),
 [run 3 report](theron-jp-d334-cold-up-run3-20261203.md), and [run 2 report](theron-jp-d334-cold-up-run2-20261203.md).

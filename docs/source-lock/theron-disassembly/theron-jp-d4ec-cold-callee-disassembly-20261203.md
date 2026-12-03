@@ -4,9 +4,9 @@
 
 This static disassembly uses the authentic JP Rev. 1 raw `TQJP02.bin` whose
 MD5 is `b7afb338ad31be1025b53f9aff12d73a`. Run 3 observed the cold call entry
-at `$D4EC`; run 4 followed the first two branches to `$D515`. The static decode
-below remains distinct from those runtime observations and from any gameplay
-interpretation.
+at `$D4EC`; run 5 follows the direct BCC route from `$D515` through `$D534`.
+The static decode below remains distinct from those runtime observations and
+from any gameplay interpretation.
 
 The exact eight-byte entry window is `AD 0D 29 F0 0D C9 0D 90`. The
 `$D4EC-$D615` span is 0x12A bytes and has SHA-256
@@ -49,15 +49,16 @@ the successor is not evidence that `$DB` was read. The run followed the earlier
 D334 continuation and stopped after 27,045 guest instruction fetches.
 
 The complete cold handoff remained blocked: BIOS `$E11D`, CD IRQ, complete
-dynamic CD-to-RAM receipts, and a transition receipt were absent. Run 4 records
-the trace hashes and detailed limits. Its V3 binary used the earlier terminal
+dynamic CD-to-RAM receipts, and a transition receipt were absent. Run 5 records
+the direct `$D534` fetch and detailed limits; the classifier-return, `$D4FE`,
+and `$D4F5/$D4F7` routes remain unobserved. Run 4's V3 binary used the earlier terminal
 field name `x_loaded_from_db` for the register value at `$D515`; the
 instrumenter now calls this `x_at_successor`. This string correction does not
 change the branch logic or the recorded route. The `$D4FE` route and the
 `$D4F5/$D4F7` `$DB`-dependent route remain unobserved in this authentic cold
 capture.
 
-The next trace can continue down `$D515` with source checks and bounded
-register/RAM receipts. A source-copy claim still requires an exact same-run
-Track 02 LBA-to-RAM load join. No gameplay meaning follows from the observed
-branch. See [run 4](theron-jp-d334-cold-up-run4-20261203.md), [run 3](theron-jp-d334-cold-up-run3-20261203.md), [D334 observer contract](theron-jp-d334-follow-trace-tool-20261203.md), [capture readiness](../../theron/THERON_CAPTURE_READINESS.md), and [Theron TODO](../../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
+The next trace should follow `$D534` with bounded descriptor-write receipts and
+separately exercise the classifier-return route. A source-copy claim still
+requires an exact same-run Track 02 LBA-to-RAM load join. No gameplay meaning
+follows from the observed branch. See [run 5](theron-jp-d334-cold-up-run5-20261203.md), [run 4](theron-jp-d334-cold-up-run4-20261203.md), [run 3](theron-jp-d334-cold-up-run3-20261203.md), [D334 observer contract](theron-jp-d334-follow-trace-tool-20261203.md), [capture readiness](../../theron/THERON_CAPTURE_READINESS.md), and [Theron TODO](../../../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).

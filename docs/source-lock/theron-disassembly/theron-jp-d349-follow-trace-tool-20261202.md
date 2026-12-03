@@ -114,5 +114,5 @@ movement or coordinate semantics from the follow window alone. See the [UP run 2
 [UP run 4 report](theron-jp-d349-up-cold-run4-20261202.md),
 [neutral control report](theron-jp-d349-neutral-cold-run1-20261202.md),
 [run 1 short-capture rejection](theron-jp-d349-up-cold-run1-rejected-20261202.md),
-[current Theron TODO](../../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch)
+[current Theron TODO](../../../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return)
 and [capture readiness](../../theron/THERON_CAPTURE_READINESS.md).

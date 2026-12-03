@@ -1,12 +1,12 @@
 # Firestaff Wiki
 
-**Theron D4EC branch update (2026-12-03):** an authentic JP cold UP run 4
-verified the D334 V3 path through `$D4EC` to the taken `$D4F3 BCC $D515`
-route; the `$D515` opcode matches `ASL A`. The path bypasses `$D4F5 LDX $DB`,
-so no `$DB` read is claimed. All 24 scheduled inputs were read, but the full
-wrapper still lacks BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts,
-and a transition receipt. The loaded source copy, gameplay effect, input
-causality, and native parity remain unproven. See the [run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
+**Theron D534 trace update (2026-12-03):** an authentic JP cold UP run 5
+extended the V4 D334 trace through `$D515` to the taken `$D52C BNE $D534` and
+the `$D534 STA $C8` fetch. The path bypasses `$D4F5 LDX $DB`, so no `$DB` read
+is claimed. All 24 scheduled inputs were read, but the full wrapper still
+lacks BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts, and a
+transition receipt. The loaded source copy, gameplay effect, input causality,
+and native parity remain unproven. See the [run 5 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run5-20261203.md),
 [capture readiness](../theron/THERON_CAPTURE_READINESS.md), and
 [platform status](../PLATFORM_STATUS.md).
 

@@ -5,13 +5,14 @@ from pathlib import Path
 import sys
 
 
-MARKER = "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3"
+MARKER = "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V4"
 FETCH = "\t  b1 = RdAtPC();\n"
 DISPATCH = "\t  ADDCYC(CycTable[b1]);\n"
 BEQ_HANDLER = "case 0xF0: JR(!(HU_ZNFlags & 0xFF)); break;"
 BNE_HANDLER = "case 0xD0: JR((HU_ZNFlags & 0xFF)); break;"
 BCC_HANDLER = "case 0x90: JR(!(HU_P&C_FLAG)); break;"
 BCS_HANDLER = "case 0xB0: JR(HU_P&C_FLAG); break;"
+BPL_HANDLER = "case 0x10: JR(!(HU_ZNFlags & 0x80000000)); break;"
 
 TRACE_BLOCK = r'''  {
    static FILE *trace = NULL;
@@ -23,6 +24,9 @@ TRACE_BLOCK = r'''  {
    static unsigned continuation_state = 0;
    static unsigned threshold_successor = 0;
    static unsigned d4ec_state = 0;
+   static unsigned d515_state = 0;
+   static unsigned d515_route = 0;
+   static unsigned d515_expected_pc = 0;
    bool d4ec_call_entry_now = false;
    static bool complete = false;
    static unsigned instruction_count = 0;
@@ -45,8 +49,8 @@ TRACE_BLOCK = r'''  {
      {
       const char *capture_id = getenv("FIRESTAFF_THERON_CAPTURE_ID");
       fprintf(trace,
-          "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3\n"
-          "source=mednafen-pce-fast-d334-follow-v3 capture_id=%s limit=%u arm_pc=d349 arm_a=10 reader_pc=d334 reader_bytes=cd1229d00dee2029 continuation=d339-d341-d346-or-d3bc-call-d4ec-branch-d4fe-or-d515\n",
+          "FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V4\n"
+          "source=mednafen-pce-fast-d334-follow-v4 capture_id=%s limit=%u arm_pc=d349 arm_a=10 reader_pc=d334 reader_bytes=cd1229d00dee2029 continuation=d339-d341-d346-or-d3bc-call-d4ec-branch-d4fe-or-d515-callee-d534\n",
           capture_id && *capture_id ? capture_id : "missing", instruction_limit);
       if(fflush(trace) != 0)
        fputs("FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write\n", stderr);
@@ -495,10 +499,18 @@ TRACE_BLOCK = r'''  {
               (d4ec_state == 8 && expected_successor == 0xD515) || d4ec_state == 11)
       {
        fprintf(trace,
-           "d334_follow_end instructions=%u status=d4ec_branch_%s route=%s x_at_successor=%02x\n",
+           "d334_follow_d4ec_route instructions=%u status=d4ec_branch_%s route=%s x_at_successor=%02x\n",
            instruction_count, (d4ec_state == 5 || d4ec_state == 8) ? "d515" : "d4fe",
            route, X_local);
-       complete = true;
+       if(d4ec_state == 5 || d4ec_state == 8)
+       {
+        d515_route = d4ec_state == 5 ? 1 : 2;
+        d515_state = 1;
+        d515_expected_pc = 0xD515;
+        d4ec_state = 0;
+       }
+       else
+        complete = true;
       }
       else
       {
@@ -515,6 +527,127 @@ TRACE_BLOCK = r'''  {
       if(fflush(trace) != 0)
        fputs("FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write\n", stderr);
      }
+    }
+    if(d515_state && !complete)
+    {
+     unsigned expected_pc = 0;
+     unsigned next_pc = 0;
+     unsigned expected_length = 0;
+     const unsigned page_slot = TheronTraceInstructionPC >> 13;
+     const unsigned page_offset = TheronTraceInstructionPC & 0x1fff;
+     const unsigned page_bytes = 8192 - page_offset;
+     const unsigned code_length = page_bytes < 8 ? page_bytes : 8;
+     const uint8 *code = (const uint8 *)(HuCPU.FastPageR[page_slot] +
+                                         TheronTraceInstructionPC);
+     char code_bytes[17];
+     const char *step = "unexpected";
+     bool source_match = false;
+     bool branch_step = false;
+     for(unsigned i = 0; i < code_length; i++)
+      snprintf(code_bytes + i * 2, 3, "%02x", code[i]);
+     code_bytes[code_length * 2] = '\0';
+     switch(TheronTraceInstructionPC)
+     {
+      case 0xD515: step="asl_a"; expected_pc=0xD515; next_pc=0xD516; expected_length=1; source_match=code[0]==0x0A; break;
+      case 0xD516: step="tax"; expected_pc=0xD516; next_pc=0xD517; expected_length=1; source_match=code[0]==0xAA; break;
+      case 0xD517: step="load_pointer_low"; expected_pc=0xD517; next_pc=0xD51A; expected_length=3; source_match=code[0]==0xBD&&code[1]==0xCE&&code[2]==0x77; break;
+      case 0xD51A: step="store_pointer_low"; expected_pc=0xD51A; next_pc=0xD51C; expected_length=2; source_match=code[0]==0x85&&code[1]==0xC5; break;
+      case 0xD51C: step="load_pointer_high"; expected_pc=0xD51C; next_pc=0xD51F; expected_length=3; source_match=code[0]==0xBD&&code[1]==0xCF&&code[2]==0x77; break;
+      case 0xD51F: step="store_pointer_high"; expected_pc=0xD51F; next_pc=0xD521; expected_length=2; source_match=code[0]==0x85&&code[1]==0xC6; break;
+      case 0xD521: step="ldy_one"; expected_pc=0xD521; next_pc=0xD523; expected_length=2; source_match=code[0]==0xA0&&code[1]==0x01; break;
+      case 0xD523: step="load_indirect_y_first"; expected_pc=0xD523; next_pc=0xD525; expected_length=2; source_match=code[0]==0xB1&&code[1]==0xC5; break;
+      case 0xD525: step="store_first_byte"; expected_pc=0xD525; next_pc=0xD527; expected_length=2; source_match=code[0]==0x85&&code[1]==0xC7; break;
+      case 0xD527: step="iny"; expected_pc=0xD527; next_pc=0xD528; expected_length=1; source_match=code[0]==0xC8; break;
+      case 0xD528: step="load_indirect_y_second"; expected_pc=0xD528; next_pc=0xD52A; expected_length=2; source_match=code[0]==0xB1&&code[1]==0xC5; break;
+      case 0xD52A: step="compare_fe"; expected_pc=0xD52A; next_pc=0xD52C; expected_length=2; source_match=code[0]==0xC9&&code[1]==0xFE; break;
+      case 0xD52C:
+       step="branch_bne_d534"; expected_pc=0xD52C; expected_length=2;
+       source_match=code[0]==0xD0&&code[1]==0x06;
+       next_pc=(HuCPU.ZNFlags & 0xFF) ? 0xD534 : 0xD52E;
+       branch_step=true; break;
+      case 0xD52E: step="ldx_twelve"; expected_pc=0xD52E; next_pc=0xD530; expected_length=2; source_match=code[0]==0xA2&&code[1]==0x0C; break;
+      case 0xD530: step="bsr_d588"; expected_pc=0xD530; next_pc=0xD588; expected_length=2; source_match=code[0]==0x44&&code[1]==0x56; break;
+      case 0xD588: step="load_cursor"; expected_pc=0xD588; next_pc=0xD58B; expected_length=3; source_match=code[0]==0xAD&&code[1]==0x7A&&code[2]==0x2E; break;
+      case 0xD58B: step="compare_ff"; expected_pc=0xD58B; next_pc=0xD58D; expected_length=2; source_match=code[0]==0xC9&&code[1]==0xFF; break;
+      case 0xD58D:
+       step="branch_beq_rts"; expected_pc=0xD58D; expected_length=2;
+       source_match=code[0]==0xF0&&code[1]==0x17;
+       next_pc=(HuCPU.ZNFlags & 0xFF)==0 ? 0xD5A6 : 0xD58F;
+       branch_step=true; break;
+      case 0xD58F: step="compare_cursor_table"; expected_pc=0xD58F; next_pc=0xD592; expected_length=3; source_match=code[0]==0xDD&&code[1]==0xA8&&code[2]==0xD5; break;
+      case 0xD592:
+       step="branch_bcc_table"; expected_pc=0xD592; expected_length=2;
+       source_match=code[0]==0x90&&code[1]==0x04;
+       next_pc=(P_local & 0x01)==0 ? 0xD598 : 0xD594;
+       branch_step=true; break;
+      case 0xD594: step="dex_one"; expected_pc=0xD594; next_pc=0xD595; expected_length=1; source_match=code[0]==0xCA; break;
+      case 0xD595: step="dex_two"; expected_pc=0xD595; next_pc=0xD596; expected_length=1; source_match=code[0]==0xCA; break;
+      case 0xD596: step="bra_compare"; expected_pc=0xD596; next_pc=0xD58F; expected_length=2; source_match=code[0]==0x80&&code[1]==0xF7; break;
+      case 0xD598: step="load_result_table"; expected_pc=0xD598; next_pc=0xD59B; expected_length=3; source_match=code[0]==0xBD&&code[1]==0xA7&&code[2]==0xD5; break;
+      case 0xD59B:
+       step="branch_bpl_rts"; expected_pc=0xD59B; expected_length=2;
+       source_match=code[0]==0x10&&code[1]==0x09;
+       next_pc=(HuCPU.ZNFlags & 0x80000000u)==0 ? 0xD5A6 : 0xD59D;
+       branch_step=true; break;
+      case 0xD59D: step="and_7f"; expected_pc=0xD59D; next_pc=0xD59F; expected_length=2; source_match=code[0]==0x29&&code[1]==0x7F; break;
+      case 0xD59F: step="load_mode"; expected_pc=0xD59F; next_pc=0xD5A2; expected_length=3; source_match=code[0]==0xAC&&code[1]==0x1C&&code[2]==0x2E; break;
+      case 0xD5A2:
+       step="branch_bne_rts"; expected_pc=0xD5A2; expected_length=2;
+       source_match=code[0]==0xD0&&code[1]==0x02;
+       next_pc=(HuCPU.ZNFlags & 0xFF) ? 0xD5A6 : 0xD5A4;
+       branch_step=true; break;
+      case 0xD5A4: step="lda_six"; expected_pc=0xD5A4; next_pc=0xD5A6; expected_length=2; source_match=code[0]==0xA9&&code[1]==0x06; break;
+      case 0xD5A6: step="rts_to_d532"; expected_pc=0xD5A6; next_pc=0xD532; expected_length=1; source_match=code[0]==0x60; break;
+      case 0xD532: step="ldy_two"; expected_pc=0xD532; next_pc=0xD534; expected_length=2; source_match=code[0]==0xA0&&code[1]==0x02; break;
+      case 0xD534: step="store_descriptor_result"; expected_pc=0xD534; expected_length=2; source_match=code[0]==0x85&&code[1]==0xC8; break;
+      default: source_match=false; break;
+     }
+     source_match = source_match && code_length >= expected_length &&
+                    TheronTraceInstructionPC == expected_pc &&
+                    TheronTraceInstructionPC == d515_expected_pc &&
+                    b1 == code[0];
+     const unsigned event_sequence = TheronTraceCDSharedEventSequence++;
+     fprintf(trace,
+         "d334_follow_d515_step event_sequence=%u route=%s step=%s logical_pc=%04x physical_pc=%06x opcode=%02x code_bytes=%s a=%02x x=%02x y=%02x p=%02x zn_flags=%08x expected_successor=%04x match=%u branch=%u\n",
+         event_sequence, d515_route == 1 ? "bcc" : "bne", step,
+         TheronTraceInstructionPC, TheronTraceInstructionPhysicalPC, b1,
+         code_bytes, HuCPU.A, X_local, Y_local, P_local,
+         (unsigned)HuCPU.ZNFlags, next_pc, source_match ? 1 : 0,
+         branch_step ? 1 : 0);
+     if(!source_match)
+     {
+      fprintf(trace,
+          "d334_follow_end instructions=%u status=d515_source_or_pc_mismatch expected_pc=%04x actual_pc=%04x\n",
+          instruction_count, expected_pc, TheronTraceInstructionPC);
+      complete = true;
+     }
+     else if(TheronTraceInstructionPC == 0xD52C && next_pc == 0xD534)
+     {
+      d515_state = 100;
+      d515_expected_pc = next_pc;
+     }
+     else if(TheronTraceInstructionPC == 0xD5A6)
+     {
+      d515_state = 101;
+      d515_expected_pc = next_pc;
+     }
+     else if(TheronTraceInstructionPC == 0xD534)
+     {
+      fprintf(trace,
+          "d334_follow_end instructions=%u status=d4ec_descriptor_d534 route=%s\n",
+          instruction_count,
+          d515_route == 1
+              ? (d515_state == 100 ? "bcc_direct" : "bcc_classifier_return")
+              : (d515_state == 100 ? "bne_direct" : "bne_classifier_return"));
+      complete = true;
+     }
+     else
+     {
+      d515_state++;
+      d515_expected_pc = next_pc;
+     }
+     if(fflush(trace) != 0)
+      fputs("FIRESTAFF_THERON_D334_FOLLOW_TRACE_ERROR error=write\n", stderr);
     }
    }
   }
@@ -535,8 +668,8 @@ def main() -> None:
     text = source.read_text(encoding="utf-8")
     ops_text = ops.read_text(encoding="utf-8")
     if any(ops_text.count(anchor) != 1 for anchor in
-           (BEQ_HANDLER, BNE_HANDLER, BCC_HANDLER, BCS_HANDLER)):
-        raise SystemExit("FAIL: expected unique lazy BEQ/BNE and carry BCC/BCS source handlers")
+           (BEQ_HANDLER, BNE_HANDLER, BCC_HANDLER, BCS_HANDLER, BPL_HANDLER)):
+        raise SystemExit("FAIL: expected unique lazy BEQ/BNE/BPL and carry BCC/BCS source handlers")
     if MARKER in text:
         if text.count(MARKER) != 1:
             raise SystemExit("FAIL: D334 follow marker is ambiguous")
@@ -555,7 +688,7 @@ def main() -> None:
 
     text = text.replace(DISPATCH, TRACE_BLOCK + DISPATCH, 1)
     text = text.replace(
-        '"FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V3\\n"',
+        '"FIRESTAFF_THERON_PCE_FAST_D334_FOLLOW_TRACE_V4\\n"',
         f'"{MARKER}\\n"',
         1,
     )

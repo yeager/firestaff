@@ -90,4 +90,4 @@ report](theron-jp-d4ec-cold-callee-disassembly-20261203.md). Preserve `$2912`
 and `$2920` as opaque fields until runtime joins establish their use. See the [D334 tool contract](theron-jp-d334-follow-trace-tool-20261203.md),
 [run 2 report](theron-jp-d334-cold-up-run2-20261203.md),
 [capture readiness](../../theron/THERON_CAPTURE_READINESS.md), and
-[Theron TODO](../../../TODO-theron.md#2026-12-03--follow-the-d4ec-cold-callee-branch).
+[Theron TODO](../../../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
