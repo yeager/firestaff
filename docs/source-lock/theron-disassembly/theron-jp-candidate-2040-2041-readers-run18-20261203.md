@@ -27,10 +27,9 @@ Matched code windows recur at multiple static Track 02 offsets, so none
 identifies which source copy was loaded.
 
 The source-matched code at `$C5AE` loads the candidate bytes into X/Y and calls
-`$5D5C`; a nearby path at `$C5DC` loads them and calls `$C160`. The exact
+`$5D5C`; a nearby path at `$C5DC` loads them and calls `$C160`. Their exact
 eight-byte windows are respectively at MODE1/2048 projection offsets
-`0x1DDAE` and `0x1DDDC` among multiple recurring copies. Disassembly around
-the first window is:
+`0x1DDAE` and `0x1DDDC` among multiple recurring copies:
 
 ```asm
 $C5AE: LDX $40
@@ -39,9 +38,30 @@ $C5B2: JSR $5D5C
 $C5B5: BEQ $C5CB
 ```
 
+```asm
+$C5DC: LDX $40
+$C5DE: LDY $41
+$C5E0: JSR $C160
+$C5E3: BRA $C5EC
+```
+
 The `$A007` reader window occurs at projection offset `0x21807` and continues
-through calls `$506A` and `$50F1`; `$A097` occurs at `0x21897` and adds the
-candidate bytes and `$3F` before masking and storing the low bit:
+through calls `$506A` and `$50F1`:
+
+```asm
+$A007: LDX $40
+$A009: LDY $41
+$A00B: LDA $3F
+$A00D: JSR $506A
+$A010: JSR $50F1
+$A013: AND #$E0
+$A015: TAX
+$A016: LDA #$03
+$A018: JMP $59A3
+```
+
+The `$A097` reader occurs at `0x21897` and adds the candidate bytes and `$3F`
+before masking and storing the low bit:
 
 ```asm
 $A097: LDA $40
@@ -60,6 +80,13 @@ read the active map for a pose-bound tile. Both sidecars contain the global
 truncation marker at offset `$0241`; this report does not treat the
 candidate-address reads as complete movement or gameplay coverage. No runtime
 behavior changed.
+
+The consumer records do not include the MPR state needed to bind runtime code
+pages for callees `$5D5C`, `$506A`, `$50F1`, and `$C160`. A useful next capture
+would retain MPRs and bounded instruction-fetch windows at those targets and
+join them to the same candidate-reader events. This would test the active
+callee source mapping; field and gameplay semantics would still require
+separate evidence.
 
 Run the analyzer with the authentic local BIN and either retained sidecar:
 
