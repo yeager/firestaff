@@ -1,5 +1,17 @@
 # Theron's Quest Technical Reference
 
+## Current evidence boundary (2026-12-03)
+
+Authentic JP PCE Fast run 11 repeats the frame-3800 surface and device-state
+hashes and extends the main-RAM consumer window. The cold wrapper still
+reports `transition=missing`; `$C9` has no verified gameplay meaning or unique
+loaded source identity. D334 run 14 independently records the final bounded
+`$1F00C8` write with no later read in that sidecar. These are reference
+emulator observations, not proof of a retail handoff, native rendering, or
+gameplay parity. See the [run 11 frame consumer report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
+[run 14 consumer report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 > **Native item-use boundary (2026-12-02):** in-dungeon `USE_ITEM` routes
 > through the Theron boot runtime to `THERON_CMD_USE` on the facing cell. The
 > current mechanic only attempts a door action; its retail actuator and the

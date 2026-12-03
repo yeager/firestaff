@@ -201,6 +201,17 @@ and visible response remain open. See [Theron capture readiness](docs/theron/THE
 
 ### Theron's Quest runtime status
 
+**Latest reference-capture boundary (2026-12-03):** authentic JP cold PCE
+Fast run 11 reproduced the frame-3800 surface/VRAM/VCE/SAT/VDC payload hashes
+and extended the main-RAM consumer trace beyond the snapshot. It still did not
+verify the retail handoff: the wrapper reports `transition=missing`, and the
+trace does not bind `$C9` to a unique loaded source copy or gameplay meaning.
+Separately, D334 run 14's bounded `$1F00C8` sidecar retained the final
+`$D534` write without truncation and recorded no later read. These emulator
+observations do not establish native parity. See the [run 11 report](docs/source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
+[run 14 report](docs/source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 The v3 System Card decision trace completed uncapped at 3,893 rows across 16 PCs. The v6 bootstrap-follow capture separately recorded 3,955 decision rows and 2,081 source-matched target windows through `$40E3`. Run 4 verified the authentic MODE1/2048 ISO against all raw Track 02 payload sectors and source-mapped 45 return-follow rows through `$EC05 → $2CCA → $2CD1 → $4000`, but its broad decision and target traces capped; input consumption failed at frame 2,760. Run 5 exercised the narrow branch-successor decision scope: 1,311 decisions and all 1,311 joined successor rows passed their verifiers, and the 45-row return-follow join passed. Run 7 repeated these joins. All 11 scripted inputs were consumed at System Card polls, but no game-owned poll, `$E209`/`$E11D` handoff, or CD IRQ was observed. Neither run establishes gameplay or T900 semantics. See [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md), the [run 7 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md), the [run 5 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md), the [run 4 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md), and the [decision/return-follow report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md).
 
 The earlier authentic cold JP active-map capture (2026-12-01) enabled the exact-LBA 3674 filter but was rejected before the `$E11D` game handoff. That run recorded no LBA 3674 reads, CD IRQ callbacks, or authenticated CD-to-RAM receipts. Its changing screen checkpoints are not joined to game-owned execution and do not establish gameplay or renderer ownership. See the [cold active-map capture report](docs/source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md) and [Theron capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).

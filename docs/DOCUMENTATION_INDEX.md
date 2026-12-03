@@ -7,6 +7,12 @@ the receipt does not prove a game handoff or gameplay effect. See the [cold
 input receipt](source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md),
 [source-bind report](source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md),
 and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md). Authentic JP D334 run 8 records the V5 `$D534 STA $C8` BaseRAM write at physical `$1F00C8` and verifies the `$D536` successor in the same event sequence. The full handoff remains blocked, and no gameplay meaning or native parity is established. See the [run 8 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [V5 observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [D4EC disassembly](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md). Run 14’s exact `$1F00C8` sidecar remained untruncated through the final `$D534` write and recorded no later read; the broad stream separately capped at an unrelated offset. The wrapper still rejected game handoff; see the [run 14 report](source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md). See the [run 13 report](source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md) and [direct-page observer note](source-lock/theron-pce-fast-direct-page-consumer-read-20261203.md).
+
+The authentic JP frame-3800 cold capture was repeated in run 11 with matching
+surface and PCE device-state payload hashes. Its expanded main-RAM consumer
+trace does not identify a unique loaded code copy or establish `$C9` gameplay
+semantics; the wrapper still reports a missing transition. See the [run 11
+consumer report](source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
 The D334
 consumer-follow observer and its authentic cold UP capture are documented in
 the [tool contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md)

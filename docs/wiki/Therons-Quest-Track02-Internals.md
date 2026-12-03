@@ -1,5 +1,17 @@
 # Theron's Quest Track 02 Internals
 
+## Latest authentic capture boundary (2026-12-03)
+
+The JP frame-3800 run 11 repeats the prior display and device-state payloads
+and extends main-RAM consumer sampling beyond that frame. Its wrapper still
+rejects the cold handoff, and the `$D365` bytes occur at seven raw Track 02
+candidates, so neither the loaded copy nor `$C9` meaning is resolved. D334
+run 14's bounded direct-page sidecar records the last `$1F00C8` write without
+a later read in the sampled window. Neither trace establishes gameplay
+semantics or native parity. See the [run 11 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
+[run 14 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 ## Native item-use routing
 
 In-dungeon `USE_ITEM` is intercepted by the Theron branch in M11 and mapped by

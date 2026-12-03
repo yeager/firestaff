@@ -1,5 +1,15 @@
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
+**Latest source-analysis boundary (2026-12-03):** the authentic JP cold
+frame-3800 run 11 reproduced the earlier display and device-state payload
+hashes, while its expanded main-RAM trace still did not establish the loaded
+code-copy identity or `$C9` semantics. The independent D334 run 14 captured a
+bounded `$1F00C8` write stream without a post-store read. Neither wrapper
+verified the retail handoff, and neither result establishes gameplay or
+native parity. See the [frame consumer report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
+[D334 run 14](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 **Native item-use boundary (2026-12-02):** in-dungeon `USE_ITEM` reaches the
 Theron `THERON_CMD_USE` route on the facing cell. That route currently only
 attempts a door action, whose retail state change is unbound. It does not
