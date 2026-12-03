@@ -1,5 +1,20 @@
 # Theron Capture Readiness
 
+## 2026-12-03 — execute the authentic JP TAI code window (run 21)
+
+Cold run 21 recorded both `$3809/$3810` TAI instructions and all 4,570
+alternating-source transfer rows from authentic JP Rev. 1 media. Three
+validation loops confirmed the code bytes, operands, source alternation,
+destination sequence, and MPR1 `$F8` mappings. Its target-write observer used
+the wrong physical range and retained only its header, so these rows are not
+joined to independent destination-write receipts. Run 22 corrected the range
+but hit its 65,536-row cap without a paired TAI sidecar. A paired capture remains
+needed. Run 21's scoped D365 consumer/successor join passed three verifier
+loops, but the wrapper did not accept handoff. Buffer meaning, gameplay, and
+native parity remain unproven. See the [run 21 report](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run21-20261203.md),
+[observer](../../scripts/instrument_mednafen_theron_pce_fast_tai_source_window.py),
+and [verifier](../../scripts/verify_theron_pce_fast_tai_source_window.py).
+
 ## 2026-12-03 — run 20 TAI and D365 evidence boundary
 
 Run 20 source-bound the `$3809–$3810` bytes as TAI instructions (`$F3`), not `TII` (`$73`). Its observer instrumented only `BMT_TII`, so the absence of TII rows does not establish whether either TAI executed. The wrapper also rejected the D365 join because the reduced general RAM-consumer quota omitted the required `$20C9` read; run 14 remains the latest accepted D365 verification. See the [run 20 report](../source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md).

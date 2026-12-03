@@ -71,6 +71,16 @@ candidate. The run package was rejected because the reduced consumer quota
 omitted the `$20C9` read required by the D365 verifier. This does not establish
 gameplay or native parity. See the [run 20 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md)
 and [observer](scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py).
+Cold run 21 then observed both `$3809/$3810` TAI instructions execute and
+validated all 4,570 alternating-source rows in three loops. Its separate
+destination-write observer used an incorrect physical range and retained only
+the header, so the transfer rows are not joined to destination-write receipts.
+Run 22 corrected the range but hit its 65,536-row ceiling without a paired TAI
+sidecar. Run 21's scoped D365 consumer/successor join passed, while the full
+wrapper still rejected handoff. This remains reference tracing, not gameplay
+or native-parity evidence. See the [run 21 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run21-20261203.md),
+[observer](scripts/instrument_mednafen_theron_pce_fast_tai_source_window.py),
+and [verifier](scripts/verify_theron_pce_fast_tai_source_window.py).
 An opt-in PCE Fast `$D349` instruction-follow hook was built on TRV2. A cold
 UP run matched all 2,048 rows to seven byte-identical JP Track 02 copies and
 triggered during its UP hold; a matched neutral run reached frame 4240 without

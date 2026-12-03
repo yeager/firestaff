@@ -1,5 +1,22 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — observe authentic JP TAI execution (run 21)
+
+- Added an exact-PC PCE Fast reference observer for the authentic JP `$3809`
+  and `$3810` TAI instructions, including alternating source addresses,
+  physical MPR mappings, destination addresses, and remaining byte count.
+- Three independent loops validated both instruction starts and all 4,570
+  observed transfer rows on authentic JP Rev. 1 media. The separate target-write
+  observer had the wrong physical range, so no independent destination-write
+  join is claimed. Run 22's corrected-range trace capped before it had a paired
+  TAI sidecar.
+- The run 21 D365 `$20C9` consumer and `$D36B` successor check passed three
+  loops. The full wrapper still rejected handoff; gameplay and native parity
+  remain unproven.
+- See the [run 21 evidence report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run21-20261203.md),
+  [instrumenter](scripts/instrument_mednafen_theron_pce_fast_tai_source_window.py),
+  and [verifier](scripts/verify_theron_pce_fast_tai_source_window.py).
+
 ## 2026-12-03 — audit the copied JP TAI window observer (run 20)
 
 - Added and built an opt-in PCE Fast `BMT_TII` reference observer. It records

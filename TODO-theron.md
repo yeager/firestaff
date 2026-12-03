@@ -1,5 +1,20 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-03 — execute the authentic JP TAI code window (run 21)
+
+Cold run 21 recorded execution of both `$3809/$3810` TAI instructions and all
+4,570 alternating-source transfer rows from authentic JP Rev. 1 media. Three
+validation loops confirmed the exact code bytes, operands, source alternation,
+destination sequence, and MPR1 `$F8` mappings. The target-write sidecar was
+configured for the wrong physical range and retained only its header, so these
+rows are not joined to independent destination-write receipts. Run 22 corrected
+the range but capped at 65,536 rows before a TAI trace was available. Next, run
+a paired capture with both observers and a sufficient write budget. The buffer
+meaning, exact CD source occurrence, handoff, gameplay, and native parity remain
+open. See the [run 21 report](docs/source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run21-20261203.md),
+[TAI observer](scripts/instrument_mednafen_theron_pce_fast_tai_source_window.py),
+and [TAI verifier](scripts/verify_theron_pce_fast_tai_source_window.py).
+
 ## 2026-12-03 — audit the copied JP TAI window observer (run 20)
 
 Cold run 20 repeats the authentic Track 02 LBA 3740 → BaseRAM
