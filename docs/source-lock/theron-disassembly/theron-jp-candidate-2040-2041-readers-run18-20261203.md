@@ -1,20 +1,28 @@
-# JP candidate BaseRAM `$2040/$2041` reader windows — run 18
+# JP candidate BaseRAM `$2040/$2041` reader windows — runs 17 and 18
 
 ## Scope and input identity
 
-This analysis re-reads the bounded run 18 main-RAM consumer trace against the
-authenticated Japanese Rev. 1 raw Track 02 BIN. The BIN MD5 is
+This analysis re-reads two bounded main-RAM consumer traces from cold runs 17
+and 18 against the authenticated Japanese Rev. 1 raw Track 02 BIN. The BIN MD5 is
 `b7afb338ad31be1025b53f9aff12d73a` and SHA-256 is
 `d076b2dd64476256803e84985f10c1b4460364dd064ba351c2b7bc89d70d09fb`. The
-trace sidecar SHA-256 is
-`849255f23a428b109ed1d663805ccd9774641e496ac1244c0c9422bff4384b08`; its
-capture association is documented in the [run 18 report](theron-jp-ram-code-source-window-run18-20261203.md).
+run 17 and run 18 consumer-sidecar SHA-256 values are respectively
+`a3c940cc1cb8e30d9b3c70926e2157143f5eb437c3b1a19a485c9fed6a54e831` and
+`849255f23a428b109ed1d663805ccd9774641e496ac1244c0c9422bff4384b08`. Their
+associated shared-event sidecars carry distinct capture IDs: run 17
+`7df544874b5e42f5a949f0bd02e86f5c` and run 18
+`ca792d7ed4fc4982a12c54df90514954`. Run 18's wider capture association is
+documented in the [run 18 report](theron-jp-ram-code-source-window-run18-20261203.md).
 
-The new analyzer passed three consecutive loops over the raw BIN and trace.
-Each loop found 32 reads of physical BaseRAM `$1F0040/$1F0041`, grouped into 20
-distinct address/value/reader/code-window contexts. Eighteen contexts' exact
-eight-byte reader windows occur in the authenticated MODE1/2048 projection;
-two reads at PC `$CB11` / physical PC `$002B11` have no byte-window match.
+The analyzer passed three consecutive loops over each raw BIN/trace pair.
+Both captures independently yielded the same summary: 32 reads of physical
+BaseRAM `$1F0040/$1F0041`, grouped into 20 distinct
+address/value/reader/code-window contexts. Eighteen contexts' exact eight-byte
+reader windows occur in the authenticated MODE1/2048 projection; two reads at
+PC `$CB11` / physical PC `$002B11` have no byte-window match. This repeats the
+observed reader patterns across two captures, but does not bind any loaded
+Track 02 copy or resolve the trace's global truncation marker at offset
+`$0241`.
 Matched code windows recur at multiple static Track 02 offsets, so none
 identifies which source copy was loaded.
 
@@ -33,17 +41,19 @@ ADC $3F
 This is disassembly of source-matching instruction bytes and observed reads;
 it does not establish that `$2040/$2041` are party coordinates, that `$3F` is
 a map selector or width, or that these routines read the active map for a
-pose-bound tile. The same sidecar contains an independent truncation marker
-for offset `$0241`; the report does not treat the candidate-address reads as
+pose-bound tile. Both sidecars contain the global truncation marker at offset
+`$0241`; this report does not treat the candidate-address reads as
 complete movement or gameplay coverage. No runtime behavior changed.
 
-Run the analyzer with the authentic local BIN and retained run 18 sidecar:
+Run the analyzer with the authentic local BIN and either retained sidecar:
 
 ```sh
 python3 scripts/analyze_theron_jp_candidate_pose_field_reads.py \
   .firestaff/data/theron/TQJP02.bin \
-  .codex-scratch/theron-run18-source-window-20261203/theron.trace.main-ram-consumer
+  .codex-scratch/theron-run17-source-window-20261203/theron.trace.main-ram-consumer
 ```
+
+Run 18 uses the corresponding `theron-run18-source-window-20261203` path.
 
 See the [start-pose audit](theron-runtime-start-pose-source-audit-20261203.md)
 and [map-reader context report](theron-jp-map-reader-caller-scratch-observer-20261202.md)

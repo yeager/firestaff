@@ -17,9 +17,11 @@ report](source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20
 and [TAI verifier](../scripts/verify_theron_pce_fast_tai_source_window.py).
 
 **Theron candidate-reader re-analysis (2026-12-03):** an authenticated-data
-analyzer source-matched 18 of 20 distinct run 18 `$2040/$2041` reader contexts
-to recurring Track 02 code windows. Party-pose and map semantics remain
-unproved. See the [candidate-reader report](source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md)
+analyzer source-matched 18 of 20 distinct `$2040/$2041` reader contexts in
+each of two separate cold captures (runs 17 and 18) to recurring Track 02 code
+windows. Party-pose and map semantics remain unproved; neither capture binds
+the loaded source copy, and both consumer traces are globally truncated. See
+the [candidate-reader report](source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md)
 and [analyzer](../scripts/analyze_theron_jp_candidate_pose_field_reads.py).
 The newer [skill-display probe 18](source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md)
 joins bounded helper fetches to BaseRAM reads, but does not bind XP or rank
@@ -210,7 +212,7 @@ remain at the top of `docs/`.
 - [Theron JP `$3809` TII observer audit, run 20 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md) — repeats the source-copy join; the TII-only observer does not determine whether the copied TAI instructions execute and the D365 quota join was rejected
 - [Theron JP `$3809/$3810` TAI execution, run 25 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md) — joins all 4,570 TAI transfer rows to independent writes; run 18 separately proves the unique Track 02 source window was read and copied to BaseRAM, but run 25's execution is not joined to that source capture; transfer-buffer meaning remains unknown and game handoff was rejected
 - [Theron JP code-source attempt rejection, run 26 (2026-12-03)](source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md) — incorrect LBA 3964 filter retained no CD reads; observed destination writes do not add a source-to-RAM join
-- [Theron JP candidate `$2040/$2041` reader windows, run 18 re-analysis (2026-12-03)](source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md) — exact reader code windows source-matched to recurring authentic Track 02 copies; no pose or map semantics assigned
+- [Theron JP candidate `$2040/$2041` reader windows, runs 17 and 18 re-analysis (2026-12-03)](source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md) — two separate cold captures repeat the same source-matched reader contexts against authentic Track 02; loaded-copy, pose and map semantics remain unproved
 - [Theron JP PCE Fast TII source-window observer](../scripts/instrument_mednafen_theron_pce_fast_tii_source_window.py) — capture-only bounded TII candidate observer; it does not instrument the copied TAI instructions at `$3809/$3810`
 - [Theron JP D365 cold comparison follow, run 14 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md) — historical authentic `$20C9=$02` to `$D365` comparison and `$D36B` successor join; full wrapper rejected the missing game handoff
 - [Theron JP cold RAM source-window verifier](../scripts/verify_theron_jp_cold_ram_source_window.py) — authentic raw/ISO identity, CD-read to BaseRAM event joins, and byte-window validation
