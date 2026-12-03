@@ -27,7 +27,19 @@ block = r'''  {
      system_card_decision_trace = fopen(path, "w");
      if(system_card_decision_trace)
      {
-      fputs("source=mednafen-pce-fast-system-card-decision-v2 event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 logical_pcs=e11b,e11d,e12c,e130,e14c,e166,e168,e16b,e16d,e172,e174,e176,e17c,e1c0,e1c2,e1c4,e1e8,e1ea,e206,ec05,ec69,e900,e9c5,e209,e20a\n", system_card_decision_trace);
+      const char *scope = getenv("FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE_SCOPE");
+      const bool branch_successor_scope = scope && strcmp(scope, "branch-successor") == 0;
+      const char *exchange_trace = getenv("FIRESTAFF_THERON_SYSTEM_CARD_EXCHANGE_OPERAND_TRACE");
+      const bool exchange_operand_scope = exchange_trace && *exchange_trace;
+        if(branch_successor_scope)
+      {
+       if(exchange_operand_scope)
+        fputs("source=mednafen-pce-fast-system-card-decision-v6 event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 logical_pcs=e11d,e166,e16b,e1c2,e1c4,e1e8,e1ea\n", system_card_decision_trace);
+       else
+        fputs("source=mednafen-pce-fast-system-card-decision-v5 event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 logical_pcs=e11d,e166,e16b,e1c4,e1ea\n", system_card_decision_trace);
+      }
+      else
+       fputs("source=mednafen-pce-fast-system-card-decision-v2 event_sequence_source=TheronTraceCDSharedEventSequence limit=8192 logical_pcs=e11b,e11d,e12c,e130,e14c,e166,e168,e16b,e16d,e172,e174,e176,e17c,e1c0,e1c2,e1c4,e1e8,e1ea,e206,ec05,ec69,e900,e9c5,e209,e20a\n", system_card_decision_trace);
       fflush(system_card_decision_trace);
      }
     }
@@ -35,14 +47,21 @@ block = r'''  {
    if(system_card_decision_trace && !system_card_decision_trace_truncated)
    {
     const unsigned int pc = TheronTraceInstructionPC;
-    const bool decision_pc =
-        pc == 0xE11B || pc == 0xE11D || pc == 0xE12C || pc == 0xE130 ||
-        pc == 0xE14C || pc == 0xE166 || pc == 0xE168 || pc == 0xE16B ||
-        pc == 0xE16D || pc == 0xE172 || pc == 0xE174 || pc == 0xE176 ||
-        pc == 0xE17C || pc == 0xE1C0 || pc == 0xE1C2 || pc == 0xE1C4 ||
-        pc == 0xE1E8 || pc == 0xE1EA || pc == 0xE206 || pc == 0xEC05 ||
-        pc == 0xEC69 || pc == 0xE900 || pc == 0xE9C5 || pc == 0xE209 ||
-        pc == 0xE20A;
+    const char *scope = getenv("FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE_SCOPE");
+    const bool branch_successor_scope = scope && strcmp(scope, "branch-successor") == 0;
+    const bool exchange_operand_scope = branch_successor_scope &&
+        getenv("FIRESTAFF_THERON_SYSTEM_CARD_EXCHANGE_OPERAND_TRACE") &&
+        *getenv("FIRESTAFF_THERON_SYSTEM_CARD_EXCHANGE_OPERAND_TRACE");
+    const bool decision_pc = branch_successor_scope
+        ? (pc == 0xE11D || pc == 0xE166 || pc == 0xE16B || pc == 0xE1C4 || pc == 0xE1EA ||
+           (exchange_operand_scope && (pc == 0xE1C2 || pc == 0xE1E8)))
+        : (pc == 0xE11B || pc == 0xE11D || pc == 0xE12C || pc == 0xE130 ||
+           pc == 0xE14C || pc == 0xE166 || pc == 0xE168 || pc == 0xE16B ||
+           pc == 0xE16D || pc == 0xE172 || pc == 0xE174 || pc == 0xE176 ||
+           pc == 0xE17C || pc == 0xE1C0 || pc == 0xE1C2 || pc == 0xE1C4 ||
+           pc == 0xE1E8 || pc == 0xE1EA || pc == 0xE206 || pc == 0xEC05 ||
+           pc == 0xEC69 || pc == 0xE900 || pc == 0xE9C5 || pc == 0xE209 ||
+           pc == 0xE20A);
     if(decision_pc && system_card_decision_trace_rows < 8192)
     {
      extern uint32 TheronTraceCDSharedEventSequence;

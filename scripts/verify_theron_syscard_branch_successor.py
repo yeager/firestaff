@@ -10,14 +10,16 @@ from pathlib import Path
 
 
 HEADER_PREFIX = (
-    "source=mednafen-pce-fast-system-card-branch-successor-v1 "
+    "source=mednafen-pce-fast-system-card-branch-successor-v2 "
     "event_sequence_source=TheronTraceCDSharedEventSequence "
 )
-HEADER_SUFFIX = " targets=e11d,e1c4,e1ea limit=8192"
+HEADER_SUFFIX = " targets=e11d,e166,e16b,e1c4,e1ea limit=8192"
 CAP = 8192
-TARGETS = {"e11d", "e1c4", "e1ea"}
+TARGETS = {"e11d", "e166", "e16b", "e1c4", "e1ea"}
 EXPECTED_NEXT = {
     "e11d": {"e12c", "e11f"},
+    "e166": {"e176", "e168"},
+    "e16b": {"e174", "e16d"},
     "e1c4": {"e209", "e1c6"},
     "e1ea": {"e209", "e1ec"},
 }

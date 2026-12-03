@@ -27604,8 +27604,14 @@ int M11_GameView_UseItem(M11_GameViewState* state) {
     char itemName[48];
     char champName[16];
 
-    if (state && state->v1FoodCommandPending) return 0;
-    if (!state || !state->active || state->partyDead) {
+    if (!state || state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
+        /* Theron USE is owned by its Track 02 input runtime. Keep direct
+         * callers away from M11's DM1 potion and legacy food/water effects
+         * until authentic Theron item-use consumers are established. */
+        return 0;
+    }
+    if (state->v1FoodCommandPending) return 0;
+    if (!state->active || state->partyDead) {
         return 0;
     }
     if (m11_dm1_hoc_menu_route_blocks_normal_input(state)) {

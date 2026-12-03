@@ -136,6 +136,35 @@ static bool TheronIsPointerC1DFTraceEnabled(void)
 '''
 
 
+def pointer_d220_only_trace_gate_source() -> str:
+    """Return the opt-in D220-only filter for bounded pointer captures."""
+    return r'''static bool TheronPointerD220OnlyTraceEnabledAttempted;
+static bool TheronPointerD220OnlyTraceEnabled;
+static bool TheronIsPointerD220OnlyTraceEnabled(void)
+{
+ if(!TheronPointerD220OnlyTraceEnabledAttempted)
+ {
+  const char *value = getenv("FIRESTAFF_THERON_POINTER_TRACE_D220_ONLY");
+  TheronPointerD220OnlyTraceEnabled = value && value[0] == '1' && value[1] == 0;
+  TheronPointerD220OnlyTraceEnabledAttempted = true;
+ }
+ return TheronPointerD220OnlyTraceEnabled;
+}
+'''
+
+
+def pointer_d220_sample_source() -> str:
+    """Return a bounded one-in-64 sampler for repeated D220-window instructions."""
+    return r'''static unsigned TheronPointerD220InstructionCount;
+static bool TheronPointerD220CurrentInstructionSample;
+static bool TheronPointerD220TraceSampleNext(unsigned int pc)
+{
+ if(pc < 0xD220 || pc > 0xD25F) return false;
+ return (TheronPointerD220InstructionCount++ & 0x3F) == 0;
+}
+'''
+
+
 def instrument(root: Path) -> None:
     replace_once(
         root,
@@ -308,15 +337,17 @@ def instrument(root: Path) -> None:
         "static unsigned TheronPointerTraceCount;\n"
         "static bool TheronPointerTraceTruncationReported;\n"
         + pointer_c1df_trace_gate_source()
+        + pointer_d220_only_trace_gate_source()
+        + pointer_d220_sample_source()
         + "static unsigned int TheronPointerC1DFReturnPC;\n"
         "static unsigned TheronPointerC1DFStepsRemaining;\n"
         "static bool TheronPointerC1DFActive;\n"
         "static void TheronReportPointerTraceTruncation(void)\n"
         "{\n"
-        " if(!TheronPointerTrace || TheronPointerTraceCount < 20000 ||\n"
+        " if(!TheronPointerTrace || TheronPointerTraceCount < 100000 ||\n"
         "    TheronPointerTraceTruncationReported) return;\n"
         " TheronPointerTraceTruncationReported = true;\n"
-        " fprintf(TheronPointerTrace, \"trace_truncated limit=20000\\n\");\n"
+        " fprintf(TheronPointerTrace, \"trace_truncated limit=100000\\n\");\n"
         " fflush(TheronPointerTrace);\n"
         "}\n"
         "static void TheronTracePointerAccess(const char *kind, unsigned int A,\n"
@@ -333,7 +364,11 @@ def instrument(root: Path) -> None:
         "  TheronPointerTrace = fopen(path, \"a\");\n"
         " }\n"
         " if(!TheronPointerTrace) return;\n"
-        " if(TheronPointerTraceCount >= 20000)\n"
+        " if(TheronIsPointerD220OnlyTraceEnabled() &&\n"
+        "    (TheronTraceInstructionPC < 0xD220 ||\n"
+        "     TheronTraceInstructionPC > 0xD25F ||\n"
+        "     !TheronPointerD220CurrentInstructionSample)) return;\n"
+        " if(TheronPointerTraceCount >= 100000)\n"
         " { TheronReportPointerTraceTruncation(); return; }\n"
         " fprintf(TheronPointerTrace,\n"
         "         \"%s sequence=%u logical=%04x physical=%06x mpr=%02x value=%02x pc=%04x\\n\",\n"
@@ -351,7 +386,7 @@ def instrument(root: Path) -> None:
         "                                        uint8 byte2)\n"
         "{\n"
         " if(!TheronPointerTrace) return;\n"
-        " if(TheronPointerTraceCount >= 20000)\n"
+        " if(TheronPointerTraceCount >= 100000)\n"
         " { TheronReportPointerTraceTruncation(); return; }\n"
         " fprintf(TheronPointerTrace,\n"
         "         \"pointer_regs sequence=%u pc=%04x physical_pc=%06x opcode=%02x byte1=%02x byte2=%02x a=%02x x=%02x y=%02x p=%02x s=%02x\\n\",\n"
@@ -382,9 +417,12 @@ def instrument(root: Path) -> None:
         "static bool TheronPointerCodePC(unsigned int pc)\n"
         "{\n"
         " if(!TheronIsPointerC1DFTraceEnabled()) return false;\n"
+        " if(TheronIsPointerD220OnlyTraceEnabled())\n"
+        "  return pc >= 0xD220 && pc <= 0xD25F;\n"
         " return TheronPointerC1DFActive ||\n"
         "        (pc >= 0xA71E && pc <= 0xA733) ||\n"
         "        (pc >= 0xD120 && pc <= 0xD1FF) ||\n"
+        "        (pc >= 0xD220 && pc <= 0xD25F) ||\n"
         "        (pc >= 0xD2B0 && pc <= 0xD2FF) ||\n"
         "        (pc >= 0xD515 && pc <= 0xD5A6);\n"
         "}\n"
@@ -424,6 +462,9 @@ def instrument(root: Path) -> None:
         "  if(Theron3879FastTargetStepsRemaining ||\n",
         "  TheronTraceInstructionPC = GetRealPC();\n"
         "  TheronTraceInstructionPhysicalPC = (HuCPU.MPR[TheronTraceInstructionPC >> 13] << 13) | (TheronTraceInstructionPC & 0x1FFF);\n"
+        "  TheronPointerD220CurrentInstructionSample =\n"
+        "      !TheronIsPointerD220OnlyTraceEnabled() ||\n"
+        "      TheronPointerD220TraceSampleNext(TheronTraceInstructionPC);\n"
         "  theron_pointer_c1df_active = TheronPointerC1DFStepsRemaining > 0;\n"
         "  theron_pointer_c1df_return = theron_pointer_c1df_active &&\n"
         "      TheronTraceInstructionPC == TheronPointerC1DFReturnPC;\n"
@@ -434,7 +475,8 @@ def instrument(root: Path) -> None:
         "   TheronPointerC1DFStepsRemaining = 0;\n"
         "  else if(theron_pointer_c1df_active)\n"
         "   TheronPointerC1DFStepsRemaining--;\n"
-        "  if(TheronPointerCodePC(TheronTraceInstructionPC))\n"
+        "  if(TheronPointerCodePC(TheronTraceInstructionPC) &&\n"
+        "     TheronPointerD220CurrentInstructionSample)\n"
         "  {\n"
         "   TheronTracePointerAccess(\"pointer_pc\", TheronTraceInstructionPC,\n"
         "                            TheronTraceInstructionPhysicalPC, 0,\n"

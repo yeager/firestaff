@@ -67,6 +67,17 @@ typedef struct {
     uint32_t text_data_offset;
 } Theron_QuestBlockOffsets;
 
+/* Raw bytes read by the JP Akutuba `$AE66` indexed lookup sequence.
+ * These fields preserve the instruction/data boundary and assign no tile,
+ * movement, collision, active-map, or rendering meaning. */
+typedef struct {
+    uint8_t  x_table_byte;
+    uint8_t  lookup_index;
+    uint8_t  table_6e1d_byte;
+    uint8_t  table_6e4f_byte;
+    uint8_t  table_6e81_byte;
+} Theron_JpMap3RawLookup;
+
 int theron_v1_track02_dungeon_map_quest_block_offsets(
     unsigned int dungeon_index,
     Theron_QuestBlockOffsets *out);
@@ -90,6 +101,21 @@ int theron_v1_track02_dungeon_map_load_for_variant(
     Theron_Track02Variant variant,
     unsigned int dungeon_index,
     Theron_DungeonData *out);
+
+/* Apply the source-matched `ADC $6DF6,X; TAX; LDA $6E1D,X/$6E4F,X/$6E81,X`
+ * byte lookup from JP Track 02 user-data projection bytes. This bounded
+ * decoder supports only the observed binary-mode (`decimal_mode == 0`) path
+ * and first 50 output indexes. The returned table bytes are opaque and are
+ * not gameplay semantics. */
+int theron_v1_track02_jp_map3_lookup_raw(
+    const uint8_t *user_data,
+    size_t user_data_size,
+    Theron_Track02Variant variant,
+    uint8_t accumulator,
+    uint8_t x_index,
+    uint8_t carry_in,
+    uint8_t decimal_mode,
+    Theron_JpMap3RawLookup *out);
 
 uint16_t theron_v1_track02_dungeon_text_data_size(unsigned int dungeon_index);
 

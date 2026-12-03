@@ -57,27 +57,31 @@ def main() -> None:
                 [
                     decision_verifier.HEADER,
                     decision_row(0, 10, "e11d", "900d"),
-                    decision_row(1, 20, "e1c4", "d043"),
-                    decision_row(2, 30, "e1ea", "d01d"),
+                    decision_row(1, 20, "e166", "d00e"),
+                    decision_row(2, 30, "e16b", "b007"),
+                    decision_row(3, 40, "e1c4", "d043"),
+                    decision_row(4, 50, "e1ea", "d01d"),
                     "",
                 ]
             ),
             encoding="ascii",
         )
         header = (
-            "source=mednafen-pce-fast-system-card-branch-successor-v1 "
+            "source=mednafen-pce-fast-system-card-branch-successor-v2 "
             f"event_sequence_source=TheronTraceCDSharedEventSequence capture_id={CAPTURE_ID} "
-            "targets=e11d,e1c4,e1ea limit=8192"
+            "targets=e11d,e166,e16b,e1c4,e1ea limit=8192"
         )
         valid_rows = [
             branch_row(0, 11, "e11d", "e12c"),
-            branch_row(1, 21, "e1c4", "e1c6"),
-            branch_row(2, 31, "e1ea", "e209"),
+            branch_row(1, 21, "e166", "e168"),
+            branch_row(2, 31, "e16b", "e174"),
+            branch_row(3, 41, "e1c4", "e1c6"),
+            branch_row(4, 51, "e1ea", "e209"),
         ]
         branches.write_text("\n".join([header, *valid_rows, ""]), encoding="ascii")
         assert verifier.verify(branches, decisions, CAPTURE_ID) == {
-            "rows": 3,
-            "joined_decisions": 3,
+            "rows": 5,
+            "joined_decisions": 5,
         }
 
         branches.write_text(

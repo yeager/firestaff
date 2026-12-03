@@ -33,8 +33,7 @@ spans occur at the listed user-data offsets minus `0x70000`; Track 19 is not
 an independent source for a selector or pointer table.
 
 The real-media regression
-[`test_theron_v1_jp_dungeon_story_candidate_source_lock.py`](
-../../tests/test_theron_v1_jp_dungeon_story_candidate_source_lock.py) checks
+[`test_theron_v1_jp_dungeon_story_candidate_source_lock.py`](../../tests/test_theron_v1_jp_dungeon_story_candidate_source_lock.py) checks
 the authenticated image identity and candidate hashes in the projected
 user-data stream, and now checks each candidate's framing bytes at its mapped
 raw BIN endpoints as well. Every candidate begins `81 50` and ends `81 97`;

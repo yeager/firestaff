@@ -26,8 +26,8 @@ def _section(name: str, variables: list[tuple[str, bytes]]) -> bytes:
     return header + b"".join(_variable(key, data) for key, data in variables)
 
 
-def _structural_state() -> bytes:
-    preview = bytes([0x10, 0x20, 0x30] * 2)
+def _structural_state(*, empty_preview: bool = False) -> bytes:
+    preview = b"" if empty_preview else bytes([0x10, 0x20, 0x30] * 2)
     sections = b"".join(
         (
             _section("MAIN", [("BaseRAM", bytes(0x2000))]),
@@ -40,8 +40,8 @@ def _structural_state() -> bytes:
     payload = bytearray(32)
     payload[:8] = b"MDFNSVST"
     struct.pack_into("<I", payload, 16, inspector.MEDNAFEN_STATE_VERSION)
-    struct.pack_into("<I", payload, 24, 2)
-    struct.pack_into("<I", payload, 28, 1)
+    struct.pack_into("<I", payload, 24, 0 if empty_preview else 2)
+    struct.pack_into("<I", payload, 28, 0 if empty_preview else 1)
     payload.extend(preview)
     payload.extend(sections)
     struct.pack_into("<I", payload, 20, len(payload))
@@ -91,6 +91,34 @@ def test_rejects_truncation_duplicate_sections_and_wrong_versions() -> None:
         raise AssertionError("unsupported state version was accepted")
 
 
+def test_empty_preview_requires_explicit_diagnostic_mode() -> None:
+    payload = _structural_state(empty_preview=True)
+    try:
+        inspector.parse_state_payload(payload)
+    except inspector.StateFormatError as exc:
+        assert "preview dimensions" in str(exc)
+    else:
+        raise AssertionError("zero-preview state passed the default admission gate")
+
+    state = inspector.parse_state_payload(
+        payload, allow_empty_preview_diagnostic=True
+    )
+    assert state.preview_width == 0
+    assert state.preview_height == 0
+    assert set(state.sections) == {"MAIN", "CPU", "VCE", "VDC0", "HuC"}
+
+    mismatched_dimensions = bytearray(payload)
+    struct.pack_into("<I", mismatched_dimensions, 24, 1)
+    try:
+        inspector.parse_state_payload(
+            bytes(mismatched_dimensions), allow_empty_preview_diagnostic=True
+        )
+    except inspector.StateFormatError as exc:
+        assert "preview dimensions" in str(exc)
+    else:
+        raise AssertionError("partially empty preview bypassed the diagnostic gate")
+
+
 def test_authentic_state_source_and_mpr_join(state_path: Path, track02_path: Path) -> None:
     compressed, state = inspector.read_state(state_path)
     raw_track02 = track02_path.read_bytes()
@@ -111,6 +139,7 @@ def test_authentic_state_source_and_mpr_join(state_path: Path, track02_path: Pat
 def main() -> int:
     test_parses_named_pce_fast_sections()
     test_rejects_truncation_duplicate_sections_and_wrong_versions()
+    test_empty_preview_requires_explicit_diagnostic_mode()
     if len(sys.argv) == 3:
         test_authentic_state_source_and_mpr_join(Path(sys.argv[1]), Path(sys.argv[2]))
         print("test_inspect_theron_mednafen_pce_fast_state: PASS (including authentic join)")

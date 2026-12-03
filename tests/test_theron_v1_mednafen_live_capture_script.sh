@@ -25,6 +25,22 @@ if ! grep -Fq 'THERON_CAPTURE_SYSTEM_CARD_IO_RAM_PC_FILTER must be none, run-pat
     printf '%s\n' 'FAIL: live capture did not explain the invalid System Card I/O/RAM PC filter' >&2
     exit 1
 fi
+if invalid_d220_filter=$(env THERON_CAPTURE_POINTER_TRACE_D220_ONLY=invalid "$script" 2>&1); then
+    printf '%s\n' 'FAIL: live capture accepted an invalid D220-only pointer filter setting' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_POINTER_TRACE_D220_ONLY must be 0 or 1' <<<"$invalid_d220_filter"; then
+    printf '%s\n' 'FAIL: invalid D220-only pointer filter lacked a precise diagnostic' >&2
+    exit 1
+fi
+if d220_filter_missing_c1df=$(env THERON_CAPTURE_POINTER_TRACE_D220_ONLY=1 "$script" 2>&1); then
+    printf '%s\n' 'FAIL: D220-only pointer filter was accepted without pointer tracing' >&2
+    exit 1
+fi
+if ! grep -Fq 'D220-only pointer tracing requires C1DF tracing and the PCE Fast module' <<<"$d220_filter_missing_c1df"; then
+    printf '%s\n' 'FAIL: D220-only pointer filter did not require its parent trace and core' >&2
+    exit 1
+fi
 if invalid_return_trace=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=invalid \
     "$script" 2>&1); then
     printf '%s\n' 'FAIL: live capture accepted an invalid System Card return-follow trace setting' >&2
@@ -43,6 +59,70 @@ fi
 if ! grep -Fq 'System Card return-follow tracing requires THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast' \
     <<<"$return_trace_wrong_module"; then
     printf '%s\n' 'FAIL: System Card return-follow trace did not require PCE Fast' >&2
+    exit 1
+fi
+if d349_limit_invalid=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d349-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT=8193 "$script" 2>&1); then
+    printf '%s\n' 'FAIL: live capture accepted a D349 follow limit above 8192 rows' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT must be an integer from 0 through 8192' \
+    <<<"$d349_limit_invalid"; then
+    printf '%s\n' 'FAIL: invalid D349 follow limit lacked the 8192-row bound diagnostic' >&2
+    exit 1
+fi
+if d349_limit_max_output=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d349-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT=8192 "$script" 2>&1); then
+    :
+fi
+if [[ "$d349_limit_max_output" != *'CUE has no safe TRACK 02 MODE1/2352 or MODE1/2048 member'* ]]; then
+    printf '%s\n' 'FAIL: maximum D349 follow limit did not pass validation to the next CUE check' >&2
+    exit 1
+fi
+if d349_limit_zero_padded_output=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d349-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D349_FOLLOW_LIMIT=00008192 "$script" 2>&1); then
+    :
+fi
+if [[ "$d349_limit_zero_padded_output" != *'CUE has no safe TRACK 02 MODE1/2352 or MODE1/2048 member'* ]]; then
+    printf '%s\n' 'FAIL: zero-padded D349 limit was not parsed consistently as decimal' >&2
+    exit 1
+fi
+if d334_limit_invalid=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d334-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT=1000001 "$script" 2>&1); then
+    printf '%s\n' 'FAIL: live capture accepted a D334 follow limit above 1000000 instructions' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT must be an integer from 0 through 1000000' \
+    <<<"$d334_limit_invalid"; then
+    printf '%s\n' 'FAIL: invalid D334 follow limit lacked the 1000000-instruction bound diagnostic' >&2
+    exit 1
+fi
+if d334_limit_max_output=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d334-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT=1000000 "$script" 2>&1); then
+    :
+fi
+if [[ "$d334_limit_max_output" != *'CUE has no safe TRACK 02 MODE1/2352 or MODE1/2048 member'* ]]; then
+    printf '%s\n' 'FAIL: maximum D334 follow limit did not pass validation to the next CUE check' >&2
+    exit 1
+fi
+if d334_limit_zero_padded_output=$(env MEDNAFEN_BIN=/usr/bin/true THERON_CAPTURE_MEDNAFEN_MODULE=pce_fast \
+    THERON_CUE="$script" \
+    THERON_SYSTEM_CARD="$build_script" THERON_LIVE_TRACE_OUTPUT="$repo/.codex-scratch/d334-limit-trace" \
+    THERON_CAPTURE_PCE_FAST_D334_FOLLOW_LIMIT=00001000000 "$script" 2>&1); then
+    :
+fi
+if [[ "$d334_limit_zero_padded_output" != *'CUE has no safe TRACK 02 MODE1/2352 or MODE1/2048 member'* ]]; then
+    printf '%s\n' 'FAIL: zero-padded D334 limit was not parsed consistently as decimal' >&2
     exit 1
 fi
 if invalid_branch_successor_trace=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE=invalid \
@@ -73,6 +153,33 @@ fi
 if ! grep -Fq 'System Card branch-successor tracing requires THERON_CAPTURE_PCE_FAST_SYSCARD_RETURN_FOLLOW_TRACE=1' \
     <<<"$branch_successor_missing_return"; then
     printf '%s\n' 'FAIL: missing return-follow dependency lacked a precise diagnostic' >&2
+    exit 1
+fi
+if invalid_decision_scope=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE=unknown \
+    "$script" 2>&1); then
+    printf '%s\n' 'FAIL: live capture accepted an unknown System Card decision scope' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE must be all or branch-successor' \
+    <<<"$invalid_decision_scope"; then
+    printf '%s\n' 'FAIL: invalid System Card decision scope lacked a precise diagnostic' >&2
+    exit 1
+fi
+if branch_scope_without_successor=$(env THERON_CAPTURE_PCE_FAST_SYSCARD_DECISION_SCOPE=branch-successor \
+    "$script" 2>&1); then
+    printf '%s\n' 'FAIL: branch-successor decision scope did not require its branch trace' >&2
+    exit 1
+fi
+if ! grep -Fq 'branch-successor decision scope requires THERON_CAPTURE_PCE_FAST_SYSCARD_BRANCH_SUCCESSOR_TRACE=1' \
+    <<<"$branch_scope_without_successor"; then
+    printf '%s\n' 'FAIL: decision-scope dependency lacked a precise diagnostic' >&2
+    exit 1
+fi
+if ! grep -Fq 'THERON_CAPTURE_PCE_FAST_TRACK02_SOURCE_BIN' "$script" ||
+   ! grep -Fq 'verify_theron_track02_raw_iso_projection.py' "$script" ||
+   ! grep -Fq '"$track02_source_path" "$system_card"' "$script" ||
+   ! grep -Fq 'track02_source_binding=%s' "$script"; then
+    printf '%s\n' 'FAIL: raw Track 02 source projection is not bound to return-follow verification and the capture receipt' >&2
     exit 1
 fi
 if invalid_output_budget=$(env THERON_CAPTURE_MAX_OUTPUT_BYTES=1024 "$script" 2>&1); then
@@ -289,13 +396,23 @@ if [[ "$cd_limit_output" != *'THERON_CAPTURE_PCE_FAST_CD_DATA_READ_TRACE_LIMIT m
     exit 1
 fi
 main_ram_consumer_octal_limit_output=$(env -i "PATH=${PATH:-/usr/bin:/bin}" "HOME=${HOME:-.}" \
-    THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT=04000000 \
+    THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT=02097153 \
     "$script" 2>&1) && {
     printf '%s\n' 'FAIL: decimal main-RAM consumer limit above its maximum was accepted through octal parsing' >&2
     exit 1
 }
-if [[ "$main_ram_consumer_octal_limit_output" != *'THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT must be an integer from 4096 through 1048576'* ]]; then
+if [[ "$main_ram_consumer_octal_limit_output" != *'THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT must be an integer from 4096 through 2097152'* ]]; then
     printf '%s\n' 'FAIL: out-of-range leading-zero main-RAM consumer limit lacked a precise diagnostic' >&2
+    exit 1
+fi
+main_ram_consumer_large_valid_output=$(env -i "PATH=${PATH:-/usr/bin:/bin}" "HOME=${HOME:-.}" \
+    THERON_CAPTURE_MAIN_RAM_CONSUMER_SAMPLE_LIMIT=0002097152 \
+    "$script" 2>&1) || {
+    printf '%s\n' 'FAIL: valid high main-RAM consumer limit was rejected' >&2
+    exit 1
+}
+if [[ "$main_ram_consumer_large_valid_output" != *'SKIP:'* ]]; then
+    printf '%s\n' 'FAIL: valid high main-RAM consumer limit did not reach the missing-media gate' >&2
     exit 1
 fi
 main_ram_consumer_zero_padded_output=$(env -i "PATH=${PATH:-/usr/bin:/bin}" "HOME=${HOME:-.}" \
@@ -1449,6 +1566,9 @@ if [[ ! -f "$movement_data_instrumenter" ]] ||
 fi
 if [[ ! -f "$pce_fast_movement_context_instrumenter" ]] ||
    ! grep -Fq 'RdOp' "$pce_fast_movement_context_instrumenter" ||
+   ! grep -Fq 'uint8 peek_bytes[64]' "$pce_fast_movement_context_instrumenter" ||
+   ! grep -Fq 'code_window=' "$pce_fast_movement_context_instrumenter" ||
+   ! grep -Fq 'map_reader_scratch_consumer_instruction_context' "$pce_fast_movement_context_instrumenter" ||
    ! grep -Fq 'movement_command_write' "$pce_fast_movement_context_instrumenter" ||
    ! grep -Fq 'input_latch_write' "$pce_fast_movement_context_instrumenter" ||
    ! grep -Fq 'runtime_state_write' "$pce_fast_movement_context_instrumenter" ||
@@ -1509,6 +1629,12 @@ if ! grep -Fq 'pce_fast_movement_context_trace="${trace}.pce-fast-movement-conte
    ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_MOVEMENT_CONTEXT_START_FRAME="${THERON_CAPTURE_PCE_FAST_MOVEMENT_CONTEXT_START_FRAME:-$input_trace_start_frame}"' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_MOVEMENT_CONTEXT_MAIN_RAM_RANGE="${THERON_CAPTURE_PCE_FAST_MOVEMENT_CONTEXT_MAIN_RAM_RANGE:-}"' "$script"; then
     printf '%s\n' 'FAIL: capture must own and bound the PCE Fast movement-context trace' >&2
+    exit 1
+fi
+if [[ ! -r "$repo/scripts/verify_theron_map_reader_consumer_context.py" ]] ||
+   ! grep -Fq 'THERON_CAPTURE_PCE_FAST_MAP_READER_CONTEXT_VERIFY' "$script" ||
+   ! grep -Fq 'verify_theron_map_reader_consumer_context.py' "$script"; then
+    printf '%s\n' 'FAIL: capture must expose and verify bounded map-reader consumer contexts' >&2
     exit 1
 fi
 if [[ ! -f "$ram_provenance_patch" ]] ||
@@ -1762,8 +1888,10 @@ if ! grep -Fq -- '-force_module "$capture_mednafen_module"' "$script" ||
 fi
 if ! grep -Fq -- 'FIRESTAFF_THERON_PCE_FAST_POINTER_TRACE_SUPPORT' "$build_script" ||
    ! grep -Fq -- '"$capture_pointer_c1df_trace" == 1' "$script" ||
+   ! grep -Fq -- 'THERON_CAPTURE_POINTER_TRACE_D220_ONLY must be 0 or 1' "$script" ||
+   ! grep -Fq -- 'FIRESTAFF_THERON_POINTER_TRACE_D220_ONLY="$capture_pointer_trace_d220_only"' "$script" ||
    ! grep -Fq -- 'capture_mednafen_module=pce_fast' "$script"; then
-    printf '%s\n' 'FAIL: C1DF pointer tracing must build and capture with the PCE Fast core' >&2
+    printf '%s\n' 'FAIL: bounded pointer tracing must be gated and captured with the PCE Fast core' >&2
     exit 1
 fi
 if ! grep -Fq -- 'A == 0x21D6 || (A >= 0x28FC && A <= 0x2905)' "$pointer_instrumenter" ||
@@ -2046,7 +2174,9 @@ if [[ ! -f "$code_ram_write_patch" ]] ||
    ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE' "$code_ram_write_patch" ||
    ! grep -Fq 'TheronTraceInstructionPhysicalPC < 0x1F1C00' "$code_ram_write_patch" ||
    ! grep -Fq 'TheronTraceInstructionPhysicalPC >= 0x1F1E00' "$code_ram_write_patch" ||
-   ! grep -Fq 'physical_address < 0x0D0000 || physical_address >= 0x0D2000' "$code_ram_write_patch" ||
+   ! grep -Fq 'static uint32 target_range_start = 0x0D0000;' "$code_ram_write_patch" ||
+   ! grep -Fq 'static uint32 target_range_end = 0x0D2000;' "$code_ram_write_patch" ||
+   ! grep -Fq 'physical_address < target_range_start || physical_address >= target_range_end' "$code_ram_write_patch" ||
    ! grep -Fq 'static void TheronTraceA1B7BMTWrite(uint32 physical_destination,' "$code_ram_write_patch" ||
    ! grep -Fq 'mpr0=%02x mpr1=%02x mpr2=%02x mpr3=%02x' "$code_ram_write_patch" ||
    ! grep -Fq 'mednafen_1.32.1_theron_pce_fast_code_ram_write_trace.patch' "$build_script"; then
@@ -2062,7 +2192,7 @@ fi
 if ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE_ERROR' "$code_ram_write_patch" ||
    ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE_ERROR' "$script" ||
    ! grep -Fq '[[ ! -s "$pce_fast_code_ram_write_trace" ]]' "$script" ||
-   ! grep -Fq 'source=mednafen-pce-fast-code-ram-write event_sequence_source=TheronTraceCDSharedEventSequence' "$script"; then
+   ! grep -Fq 'source=mednafen-pce-fast-code-ram-write-v2 event_sequence_source=TheronTraceCDSharedEventSequence' "$script"; then
     printf '%s\n' 'FAIL: PCE Fast code-bank RAM-write trace failures and missing receipts must be rejected' >&2
     exit 1
 fi
@@ -2105,6 +2235,9 @@ if ! grep -Fq 'code_fetch_scope=targeted-consumer-boundaries' "$system_card_disp
    ! grep -Fq 'instrument_mednafen_theron_syscard_io_ram_trace.py' "$build_script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_STATUS_TRACE' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE' "$script" ||
+   ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_DECISION_TRACE_SCOPE="$pce_fast_syscard_decision_scope"' "$script" ||
+   ! grep -Fq 'BRANCH_SUCCESSOR_HEADER' "$repo/scripts/verify_theron_syscard_decision_trace.py" ||
+   ! grep -Fq 'logical_pcs=e11d,e166,e16b,e1c4,e1ea' "$repo/scripts/instrument_mednafen_theron_syscard_decision_trace.py" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_TRACE' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_IO_RAM_PC_FILTER' "$script" ||
    ! grep -Fq 'FIRESTAFF_THERON_SYSTEM_CARD_RETURN_TRACE="$system_card_return_follow_trace"' "$script" ||
@@ -2275,14 +2408,18 @@ if [[ ! -f "$indirect_jump_patch" ]] ||
     printf '%s\n' 'FAIL: indexed indirect-jump evidence must preserve actual reads and match their next fetched target' >&2
     exit 1
 fi
-indirect_jump_follow_patch="$repo/scripts/mednafen_1.32.1_theron_pce_fast_indirect_jump_follow_trace.patch"
+indirect_jump_follow_helpers="$repo/scripts/theron_pce_fast_indirect_jump_follow_helpers.inc"
+indirect_jump_follow_installer="$repo/scripts/instrument_mednafen_theron_pce_fast_indirect_jump_follow_trace.py"
 indirect_jump_follow_verifier="$repo/scripts/verify_theron_jp_indirect_jump_follow_trace.py"
-if [[ ! -f "$indirect_jump_follow_patch" || ! -f "$indirect_jump_follow_verifier" ]] ||
-   ! grep -Fq 'mednafen_1.32.1_theron_pce_fast_indirect_jump_follow_trace.patch' "$build_script" ||
+if [[ ! -f "$indirect_jump_follow_helpers" || ! -f "$indirect_jump_follow_installer" || ! -f "$indirect_jump_follow_verifier" ]] ||
+   ! grep -Fq 'instrument_mednafen_theron_pce_fast_indirect_jump_follow_trace.py' "$build_script" ||
+   grep -Fq '< "$repo/scripts/mednafen_1.32.1_theron_pce_fast_indirect_jump_follow_trace.patch"' "$build_script" ||
    ! grep -Fq 'FIRESTAFF_THERON_INDIRECT_JUMP_FOLLOW_TRACE="$pce_fast_indirect_jump_follow_trace"' "$script" ||
    ! grep -Fq 'verify_theron_jp_indirect_jump_follow_trace.py' "$script" ||
-   ! grep -Fq 'per_window_limit=256 total_limit=16384' "$indirect_jump_follow_patch" ||
-   ! grep -Fq 'TheronIndirectJumpFollowTotalRows >= 16384' "$indirect_jump_follow_patch"; then
+   ! grep -Fq 'window_limit=64 per_window_limit=256 total_limit=16384' "$indirect_jump_follow_helpers" ||
+   ! grep -Fq 'TheronIndirectJumpFollowTotalRows >= 16384' "$indirect_jump_follow_helpers" ||
+   ! grep -Fq 'TheronTraceIndirectJumpFollowArm(target, event_sequence)' "$indirect_jump_follow_installer" ||
+   ! grep -Fq 'b1 = RdAtPC();' "$indirect_jump_follow_installer"; then
     printf '%s\n' 'FAIL: per-dispatch code follows must use bounded windows and validate the trace' >&2
     exit 1
 fi
@@ -2760,6 +2897,7 @@ if [[ "$output" != 'SKIP: MEDNAFEN_BIN, THERON_US_CUE/THERON_CUE, THERON_SYSTEM_
 fi
 
 python3 "$repo/tests/test_verify_theron_pce_fast_code_fetch_source.py"
+python3 "$repo/tests/test_verify_theron_map_reader_consumer_context.py"
 python3 "$repo/tests/test_theron_capture_output_budget.py"
 
 printf 'PASS: live capture script requires explicit authentic inputs\n'

@@ -1,5 +1,95 @@
 # Theron's Quest Track 02 Internals
 
+## Native delayed-door target provenance guard (2026-12-03)
+
+Queued remote door events now require the live target's source identity and
+entire raw record to match an authenticated category-door ledger record before
+the native runtime changes its state. The authentic US regression rejects
+sixteen independently altered identity fields, retains each delayed event, then
+confirms the original four-tick transition after the authentic provenance is
+restored. Three TRV2 loops passed with both regional Track 02 inputs. This
+guards object identity; it does not establish retail actuator timing or
+complete door/gameplay parity. See the [source-lock note](../source-lock/theron-delayed-door-target-provenance-20261203.md).
+
+## Exact-frame cold display boundary (2026-12-03)
+
+Authentic JP PCE Fast run 6 displays a dungeon-like scene at frame 5400 and
+records 15/15 scripted events followed by matching controller/mask reads.
+Because the wrapper did not observe BIOS `$E11D`, CD IRQ, game `$E009`, or a
+complete dynamic CD-to-RAM chain, this image does not establish that the
+display is backed by a verified retail map or party pose. Keep its rendering
+and start-location semantics unresolved. See the [run 6 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md)
+and [native start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
+## Latest TII consumer observation (2026-12-03)
+
+Cold JP run 20 repeats the authentic LBA 3740 → BaseRAM `$1F1809–$1F1810`
+copy join. The copied instructions are TAI, while the run's exact-PC observer
+covered TII only; this capture therefore does not determine whether they
+execute. A TII at `$3836` is observed, but its sole matching raw-BIN code
+window is only a static candidate; runtime source occurrence and buffer
+meaning remain unknown. The capture package was rejected because the reduced
+consumer quota did not retain the `$20C9` read needed by the D365 verifier. See
+the [run 20 report](../source-lock/theron-disassembly/theron-jp-ram-code-tii-window-run20-20261203.md).
+
+## Latest authentic source-to-RAM observation (2026-12-03)
+
+Cold JP run 18 joined eight CD data reads from Track 02 LBA 3740 user offsets
+9–16 to ordered writes at BaseRAM `$1F1809–$1F1810`. Those bytes occur once in
+the authenticated raw BIN at offset `0x81C79` and disassemble at `$3809` as two
+`TAI` instructions. This is a bounded source-copy result; it does not prove
+transfer execution, buffer semantics, or a full game handoff. See the
+[run 18 report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)
+and [verifier](../../scripts/verify_theron_jp_cold_ram_source_window.py).
+
+The unique window's projections are raw user-data offset `0x71009`, ISO
+projection offset `0x1009`, and raw BIN byte offset `0x81C79`. Run 25's
+separate TAI execution trace does not include those CD reads. Run 26 targeted
+LBA 3964 due to an offset-conversion error and recorded no matching CD reads;
+it is rejected and adds no source-to-RAM evidence. See the [run 26
+rejection report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md)
+and [run 25 report](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md).
+
+## Latest authentic capture boundary (2026-12-03)
+
+The JP frame-3800 run 11 repeats the prior display and device-state payloads
+and extends main-RAM consumer sampling beyond that frame. Cold run 14 then
+joins `$D365`'s `$20C9=$02` read, `CMP #$FF`, and not-taken `$D36B` successor;
+the wrapper and three verifier loops passed. The full wrapper rejected handoff
+because BIOS `$E11D`, CD IRQ, game dispatch and loader TII were absent. The `$D365` bytes occur at
+seven raw Track 02 candidates, so the loaded copy and `$C9` meaning remain
+unresolved. D334 run 14's bounded direct-page sidecar records the last
+`$1F00C8` write without a later read in the sampled window. These traces do
+not establish gameplay semantics or native parity. See the [run 14 D365
+report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
+[run 11 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
+[run 14 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
+## Native item-use routing
+
+In-dungeon `USE_ITEM` is intercepted by the Theron branch in M11 and mapped by
+the boot runtime to `THERON_CMD_USE` on the facing cell. The current mechanic
+attempts a door action only; the original T900 item consumer and retail door
+actuator are not bound. The common M11 DM1 potion and generic food/water
+branches are not reached by normal Theron input and are not evidence for
+Theron. See the [source-locked routing boundary](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
+
+> **Cold first-person input poll update (2026-12-02):** three authentic JP
+> Rev. 1 cold PCE Fast loops verified all 23 scripted events at following
+> matching controller reads, including four non-System-Card witnesses at the
+> observed `$44C1/$44D2` game-region sites. This verifies poll consumption,
+> not a complete game handoff or an input effect. See the [poll
+> receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md).
+
+> **Cold JP state source-span update (2026-12-02):** the authentic Akutuba
+> descriptor/map span is present in the new cold first-person Mednafen state
+> at HuC CD RAM physical `$0E891D`, page `$74`, and current MPR slot 3 maps that
+> page. The state has a zero-sized preview and is rejected by the normal
+> inspector; diagnostic parsing does not confer save admission. The capture
+> later input poll receipt does not provide the source-to-runtime writer join.
+> See the [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md).
+
 > **Current source-map note (2026-11-01):** The authenticated JP Akutuba
 > descriptor and four tile arrays are located in raw Track 02 sector 308
 > (relative LBA 84, disc LBA 3674). The identity-checked
@@ -31,6 +121,18 @@ An authentic US standard-PCE save-state comparison maps all four Akutuba map
 arrays to the `HuC.SysCardRAM` bytes selected by saved MPR3. The report records
 the source offsets, dimensions and hashes; active-map selection and a
 pose-bound tile consumer remain open. See the [US state-map source lock](../source-lock/theron-us-authentic-standard-pce-state-map-binding-20261101.md).
+
+## JP Map 3 raw lookup decoder
+
+The source-matched `$AE66` sequence now has a bounded native decoder,
+`theron_v1_track02_jp_map3_lookup_raw()`, which returns its three indexed table
+bytes from authentic JP Track 02. The real-media regression checks both
+observed X values (`$07` and `$09`), their computed index `$1F`, and raw bytes
+`$3C/$63/$18`; it also checks variant, decimal-mode, range, and truncation
+rejections. The decoded prefix is deliberately opaque and is not consumed by
+map selection, movement, collision, or rendering. Loaded-source ownership,
+active-map and pose binding, and tile semantics remain open. See the
+[source-correlation report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
 
 ## Authenticated startup handoff (2026-08-08)
 

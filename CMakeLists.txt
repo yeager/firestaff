@@ -22826,6 +22826,30 @@ endif()
         COMMAND test_theron_v1_m11_launcher_handoff_boundary
     )
 
+    # Direct calls into the shared M11 item-use function must never apply
+    # DM1 or legacy effects to Theron runtime state.
+    add_executable(test_theron_v1_m11_shared_item_use_isolation
+        tests/test_theron_v1_m11_shared_item_use_isolation.c
+    )
+    target_include_directories(test_theron_v1_m11_shared_item_use_isolation PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_theron_v1_m11_shared_item_use_isolation PRIVATE
+        firestaff_m11
+        firestaff_m12
+        firestaff_m10
+        firestaff_theron
+        SDL3::SDL3
+    )
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_m11_shared_item_use_isolation PRIVATE
+            -Wall -Wextra -O2)
+    endif()
+    add_test(
+        NAME theron_v1_m11_shared_item_use_isolation
+        COMMAND test_theron_v1_m11_shared_item_use_isolation
+    )
+
     add_executable(test_theron_v1_roster_text_forcefield
         tests/test_theron_v1_roster_text_forcefield.c
     )
@@ -49379,6 +49403,26 @@ if(BUILD_TESTING AND THERON_SOURCES)
         NAME theron_jp_syscard_bootstrap_follow_verifier
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_verify_theron_jp_syscard_bootstrap_follow.py
+    )
+    add_test(
+        NAME theron_jp_track02_raw_iso_projection_verifier
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_verify_theron_track02_raw_iso_projection.py
+    )
+    add_test(
+        NAME theron_syscard_return_follow_sequence
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_syscard_return_follow_sequence.py
+    )
+    add_test(
+        NAME theron_syscard_exchange_operand_instrumenter
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_instrument_mednafen_theron_syscard_exchange_operands.py
+    )
+    add_test(
+        NAME theron_syscard_exchange_operand_verifier
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_verify_theron_syscard_exchange_operands.py
     )
     add_test(
         NAME theron_jp_stage2_instruction_snapshot_source_verifier

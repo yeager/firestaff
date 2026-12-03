@@ -15,7 +15,8 @@ static unsigned TheronSystemCardBranchSuccessorTraceRows;
 static bool TheronSystemCardBranchSuccessorTraceTruncated;
 static void TheronTraceSystemCardBranchSuccessor(uint16 from_pc, uint16 next_pc)
 {
- if(from_pc != 0xE11D && from_pc != 0xE1C4 && from_pc != 0xE1EA)
+ if(from_pc != 0xE11D && from_pc != 0xE166 && from_pc != 0xE16B &&
+    from_pc != 0xE1C4 && from_pc != 0xE1EA)
   return;
  if(!TheronSystemCardBranchSuccessorTraceAttempted)
  {
@@ -28,7 +29,7 @@ static void TheronTraceSystemCardBranchSuccessor(uint16 from_pc, uint16 next_pc)
    if(TheronSystemCardBranchSuccessorTraceFile)
    {
     fprintf(TheronSystemCardBranchSuccessorTraceFile,
-            "source=mednafen-pce-fast-system-card-branch-successor-v1 event_sequence_source=TheronTraceCDSharedEventSequence capture_id=%s targets=e11d,e1c4,e1ea limit=8192\n",
+            "source=mednafen-pce-fast-system-card-branch-successor-v2 event_sequence_source=TheronTraceCDSharedEventSequence capture_id=%s targets=e11d,e166,e16b,e1c4,e1ea limit=8192\n",
             capture_id);
     fflush(TheronSystemCardBranchSuccessorTraceFile);
    }
@@ -80,6 +81,15 @@ def main() -> None:
     if source_text.count(ANCHOR) != 1:
         raise SystemExit("FAIL: expected one PCE Fast BMT helper anchor")
 
+    ops_text = patch_case(
+        ops_text,
+        "case 0xB0: JR(HU_P&C_FLAG); break;",
+        "case 0xB0: { const uint16 branch_pc = TheronTraceInstructionPC; "
+        "JR(HU_P&C_FLAG); TheronTraceSystemCardBranchSuccessor(branch_pc, "
+        "(uint16)GetRealPC()); } break;",
+        1,
+        "BCS",
+    )
     ops_text = patch_case(
         ops_text,
         "case 0x90: JR(!(HU_P&C_FLAG)); break;",

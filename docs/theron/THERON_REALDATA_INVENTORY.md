@@ -41,11 +41,78 @@ projection from the authentic raw BIN. The tail alone remains incomplete and
 is rejected as launch media. Native intake now materializes this JP pair with
 the same component and complete-image hash checks used for the US split pair.
 
+## 2026-12-03 evidence update
+
+A capture-only `$6A99` map-locator observer and dedicated analyzer are now
+available. The observer uses its own quota and records event sequence,
+register/MPR context, and a 64-byte code window. The analyzer checks authentic
+JP Rev. 1 raw Track 02 identity and projects only MODE1/2352 user payloads
+before listing recurring static candidates. Authentic cold run 1 produced zero
+locator rows before an unaccepted game handoff; loaded-copy identity and
+locator/map/pose/tile semantics remain open. See the [run 1 report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md). See the [analyzer](../../scripts/analyze_theron_jp_map_locator_context.py),
+[instrumenter](../../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py),
+and [open Theron work](../../TODO-theron.md#2026-12-03--add-a-bounded-6a99-map-locator-capture-site).
+
+Static JP Track 02 caller analysis now records four recurring reader windows
+and their exact register/branch flow. Repeated source occurrences do not bind
+the loaded runtime copies, and the helper calls span MPR windows; therefore
+the candidate fields remain unnamed and no active-map, start-pose, or tile
+consumer is established. This analysis does not add a production source
+binding. See the [static caller dataflow note](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md)
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
+The focused native delayed-door regression independently mutates sixteen live
+target identity fields and mutates a live actuator raw byte after queueing.
+Each invalid case leaves the target closed with the event pending; restoring
+authentic source data permits the existing four-tick transition. Three TRV2
+loops passed with authenticated US and JP Track 02 inputs. This guards the
+source-ledger boundary and does not establish retail actuator behavior. See
+the [target provenance source lock](../source-lock/theron-delayed-door-target-provenance-20261203.md).
+
+Recent JP reference work includes a cold-run TAI execution/write join and
+state-only skill-memory reads. The TAI run does not bind its executed copy to
+a same-run authenticated BIN/LBA source and leaves transfer-buffer meaning
+unknown; the wrapper rejected game handoff. Skill reads are not linked to XP
+or a rank consumer. The start pose and active-map consumer also remain
+unbound, so the native first-floor candidate remains fallback-only. These
+observations do not add production data bindings or parity. See the [TAI
+report](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md),
+[skill-memory report](../source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md),
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## Real bindings currently admitted
+
+The native delayed-door dispatcher now verifies both the live door target and
+the live source actuator against their complete authenticated ledger records
+before applying a queued remote event. The real-media regression rejects
+sixteen independently altered target fields and a live actuator-byte mutation;
+it passed three loops on TRV2 with both US and JP Track 02 inputs. This protects
+the runtime-to-ledger identity boundary; it does not verify retail actuator
+semantics or full gameplay parity. See the
+[delayed-door provenance note](../source-lock/theron-delayed-door-target-provenance-20261203.md).
+
+Recent reference traces do not add new production data bindings. JP cold run
+25 joins both `$3809/$3810` TAI instructions to 4,570 independent destination
+writes, but the same-run raw BIN/LBA source and transfer-buffer meaning remain
+unknown; the wrapper also rejected the game handoff. State-only skill-display
+probe 18 joins selected helper fetches to bounded BaseRAM reads, without
+identifying XP or rank semantics. Cold display runs 6 and 9 remain observations
+without an accepted handoff, and the JP native first-floor candidate remains a
+fallback until its retail coordinate and heading are source-bound. These
+traces are reverse-engineering evidence, not newly admitted runtime data or
+parity evidence. See the [run 25 report](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md),
+[probe 18 report](../source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md),
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
 - The raw US and JP Track 02 files have hash-verified startup bitmap spans,
   level-bank offsets, object/ground-reference receipts and HuC6280 bank-$1f
   disassembly bytes.
+- The authenticated Track 02 level bytes do not currently bind Theron's
+  retail start coordinate or heading. Native loading retains a first-floor
+  parser candidate with `FIRST_FLOOR_FALLBACK` provenance; it is not promoted
+  as a retail spawn. Runtime-entry admission still requires a source-bound
+  pose. See the [start-pose source audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md)
+  and [open Theron work](../../TODO-theron.md#2026-12-03--bind-the-native-start-pose-to-retail-evidence).
 - The US and JP Track 19 ISOs, plus the supplied JP Rev. 1 raw Track 19 BIN,
   have hash-verified item-name, item-property, level-label and startup-envelope
   metadata receipts. The raw form retains its CUE-defined 224-sector pregap;
@@ -73,7 +140,12 @@ the same component and complete-image hash checks used for the US split pair.
   disassembly also identifies skill-rank evaluator candidates that combine
   persistent and temporary XP and repeatedly halve the total against 500;
   runtime bank mapping, category helpers, and the consuming rank remain
-  unverified. A three-loop static alias audit found copy-dependent JP
+  unverified. Authentic state-only probes 17 and 18 visibly reach the four
+  Apprentice labels and join two `$D588` reads of `$2E7A=$45` and two `$D59F`
+  reads of `$2E1C=$00` to their instruction fetches. These values still have
+  no XP-to-rank join, and no independent `$C8` write receipt exists; the
+  observed `$06` operand remains semantically unidentified. A three-loop
+  static alias audit found copy-dependent JP
   candidate-relative windows at `$5B62`, `$5B8D` and `$CF7B`, plus varying US
   projections; these raw offsets do not establish live helper semantics. See
   the [BRAM restore source lock](../source-lock/theron-original-backup-ram-body-layout-2026-09-23.md#native-cross-stage-progression-regression--2026-12-01)
@@ -86,8 +158,26 @@ the same component and complete-image hash checks used for the US split pair.
   shield at level-0 coordinate `(4,0)` through the open corridor and checks
   pickup, source-slot selection, and drop against the Japanese raw BIN. Its
   three-loop receipt is bounded to that source object and input route; it does
-  not claim regional inventory semantics beyond the tested transaction. See
-  the [native JP SDL evidence](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md).
+  not claim regional inventory semantics beyond the tested transaction or
+  item-use behavior. Theron `USE_ITEM` currently routes to a facing-cell
+  `THERON_CMD_USE`; only the door attempt is implemented, and its retail
+  actuator remains source-gated. The standard Theron dispatcher bypasses the
+  shared M11 DM1 item-use routine, whose direct-call potion and generic
+  food/water branches are not Theron evidence. See the [native JP SDL
+  evidence](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md)
+  and [item-use routing boundary](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
+- The JP/US map-reader consumer-context source verifier now matches instruction
+  windows only within hash-authenticated MODE1/2352 user-data payloads. Its
+  source-only regression was repeated against authentic JP Track 02; it does
+  not identify which repeated source copy was loaded. See the
+  [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
+- The JP `$AE66` Map 3 lookup has a bounded native raw-data decoder backed by
+  authentic JP Track 02. Its real-media regression verifies two observed input
+  indexes and the three source bytes `$3C/$63/$18`; the API rejects wrong
+  variants, decimal mode, out-of-range indexes, and truncated projections.
+  The returned bytes remain opaque and are not used for active-map selection,
+  movement, collision, or rendering. See the
+  [lookup and decoder report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
 - The eight creature-pointer records and five regular-spawn zone records are
   now source-bound from both raw BINs and the complete regional MODE1/2048 ISO
   projections. The ISO decoder uses the pregap-normalized shared offset

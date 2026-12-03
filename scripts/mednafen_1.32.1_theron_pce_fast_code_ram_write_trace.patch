@@ -17,8 +17,32 @@
 + static FILE *trace = NULL;
 + static unsigned count = 0;
 + static int trace_failed = 0;
++ static int range_initialized = 0;
++ static uint32 target_range_start = 0x0D0000;
++ static uint32 target_range_end = 0x0D2000;
 + extern uint32 TheronTraceCDSharedEventSequence;
 + const char *path = getenv("FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE");
++ const char *range_text = getenv("FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_RANGE");
++ if(!range_initialized)
++ {
++  range_initialized = 1;
++  if(range_text && *range_text)
++  {
++   unsigned parsed_start = 0;
++   unsigned parsed_end = 0;
++   char trailing = 0;
++   if(sscanf(range_text, "%x-%x%c", &parsed_start, &parsed_end, &trailing) != 2 ||
++      parsed_start >= parsed_end || parsed_end > 0xFFFFFF)
++   {
++    trace_failed = 1;
++    fputs("FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE_ERROR error=range\n", stderr);
++    fflush(stderr);
++    return;
++   }
++   target_range_start = parsed_start;
++   target_range_end = parsed_end;
++  }
++ }
 + if(trace_failed || !path || !*path)
 +  return;
 + if(!trace)
@@ -31,7 +55,7 @@
 +   fflush(stderr);
 +   return;
 +  }
-+  if(fprintf(trace, "source=mednafen-pce-fast-code-ram-write event_sequence_source=TheronTraceCDSharedEventSequence\n") < 0 || fflush(trace) != 0)
++  if(fprintf(trace, "source=mednafen-pce-fast-code-ram-write-v2 event_sequence_source=TheronTraceCDSharedEventSequence physical_range=%06x-%06x\n", target_range_start, target_range_end) < 0 || fflush(trace) != 0)
 +  {
 +   trace_failed = 1;
 +   fputs("FIRESTAFF_THERON_PCE_FAST_CODE_RAM_WRITE_TRACE_ERROR error=header\n", stderr);
@@ -41,7 +65,7 @@
 + }
 + if(TheronTraceInstructionPhysicalPC < 0x1F1C00 ||
 +    TheronTraceInstructionPhysicalPC >= 0x1F1E00 ||
-+    physical_address < 0x0D0000 || physical_address >= 0x0D2000 ||
++    physical_address < target_range_start || physical_address >= target_range_end ||
 +    count >= 65536)
 +  return;
 + const int write_result = fprintf(trace,

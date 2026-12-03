@@ -1,17 +1,283 @@
+**JP `$6A99` map-locator observer (2026-12-03):** the movement-context
+instrumenter now has a separate bounded capture site for the `$6A99` locator,
+with register/MPR context and a code window. A dedicated analyzer validates
+movement-context v4 receipts against the authentic JP Rev. 1 BIN and reports
+projection candidates without assigning runtime meaning. Three isolated patch-application loops and the correctly configured
+snapshot-enabled PCE Fast build passed. Authentic cold run 1 recorded zero
+`$6A99` rows; the separate `$50FE` observer reached its 256-row cap. The
+wrapper rejected handoff without BIOS `$E11D` or a CD IRQ, so this is bounded
+non-observation on an unaccepted route. No loaded-source join or locator
+semantics are claimed. See the [run 1 report](../source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md).
+See the [analyzer](../../scripts/analyze_theron_jp_map_locator_context.py),
+[instrumenter](../../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py),
+and the [static caller dataflow note](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md).
+
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
+
+**JP `$AE66` stack-candidate projection (2026-12-03):** the 99 r20 map-reader
+contexts carry `$0D08/$0D0A` stack-value candidates with `MPR0=$FF`, which
+Mednafen maps as I/O rather than System Card ROM. The caller field remains
+`$FFFF`; the earlier BIOS-bank projection was incorrect and is withdrawn. The
+trace does not establish whether the bank changes before return. The movement-context
+instrumenter now records raw stack bytes/addresses and a bounded preceding
+instruction window for future captures, but not stack-write provenance or a
+verified call. See the [mapping-correction report](../source-lock/theron-disassembly/theron-jp-map-reader-stack-candidate-mapping-correction-20261203.md)
+and [instrumenter](../../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py).
+
+**Latest exact-frame cold display (2026-12-03):** JP run 9 captured a Japanese
+story-card at frame 2880 after RUN was moved to frame 480. The exact-frame
+receipt aligns the rendered frame with the scripted-input frame, but the
+wrapper rejected handoff without BIOS `$E11D`, CD IRQ, game `$E009`, or an
+accepted transition. The `run-path` filter retained only 2 of 30 required
+I/O/RAM addresses, and the decision trace reached its row cap. This does not
+establish that input caused the screen or that gameplay began. Earlier run 6
+captured a dungeon-like display at frame 5400 and verified 15/15 controller
+polls, but likewise did not pass handoff checks. See the [run 9
+report](../source-lock/theron-disassembly/theron-jp-title-frame-cold-capture-run9-20261203.md),
+[run 6 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md),
+and [exact-frame guide](../theron/THERON_EXACT_FRAME_SNAPSHOT.md).
+
+**Latest native start-pose boundary (2026-12-03):** the authentic Track 02
+level data does not bind Theron's retail start coordinate or heading. The
+native loader's first-floor candidate remains `FIRST_FLOOR_FALLBACK`, and
+runtime entry requires source-bound pose provenance. The available cold
+capture has not joined an active map, party pose, and tile consumer. See the
+[source-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
+**Latest copied-code execution join (2026-12-03):** cold JP run 25 observed
+both `$3809/$3810` TAI instructions and joined all 4,570 transfer rows to
+independent destination writes at event delta +1; the focused verifier passed
+three loops. Same-run BIN/LBA provenance and transfer-buffer meaning remain
+unknown, and the wrapper rejected handoff without BIOS `$E11D` or a CD IRQ.
+See the [run 25 report](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md),
+[observer](../../scripts/instrument_mednafen_theron_pce_fast_tai_source_window.py),
+and [verifier](../../scripts/verify_theron_pce_fast_tai_source_window.py).
+
+Each of two distinct cold consumer traces (runs 17 and 18) contains 32 reads
+of candidate BaseRAM `$2040/$2041`. Three loops of the analyzer on each trace
+source-matched 18 of 20 distinct reader contexts to recurring authentic Track
+02 code windows. Some matched windows load the values into X/Y or add them
+with `$3F`; the evidence does not bind the loaded source copy or assign pose,
+selector, or tile semantics. Both traces have unresolved global truncation
+markers. See the [candidate-reader
+report](../source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md)
+and [analyzer](../../scripts/analyze_theron_jp_candidate_pose_field_reads.py).
+
+Static disassembly now records exact caller-level flow at the recurring
+`$C5AE`, `$C5DC`, `$A007`, and `$A097` windows. The calls cross MPR windows,
+their runtime source copies are not selected, and these instructions do not
+assign pose/map/tile meanings. See the [static caller dataflow note](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md).
+
+Run 26's follow-up source-capture attempt was rejected: it filtered LBA 3964
+after confusing raw-payload and ISO-projection offsets. The unique TAI window
+is at raw user-data offset `0x71009`, ISO projection offset `0x1009`, raw BIN
+offset `0x81C79`, or LBA 3740 user offset 9. Run 26 observed the BaseRAM
+destination writes without matching CD reads and adds no source join. Run 18
+already proves the LBA 3740 source-to-BaseRAM copy in its own event sequence;
+this still does not bind run 25's TAI execution to that source copy. See the
+[run 26 rejection](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run26-rejected-20261203.md),
+[run 18](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md),
+and [run 25](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md).
+
+**Latest source-to-RAM join (2026-12-03):** cold JP run 18 joins eight bytes
+read from authentic Track 02 LBA 3740 to sequential BaseRAM writes at
+`$1F1809–$1F1810`. The unique raw-source window disassembles as two `TAI`
+instructions. This binds the bytes copied into BaseRAM, not the meaning or
+execution of the transfers; the separate `$D365` runtime source and complete
+game handoff remain unresolved. See the [run 18 report](../source-lock/theron-disassembly/theron-jp-ram-code-source-window-run18-20261203.md)
+and [source-window verifier](../../scripts/verify_theron_jp_cold_ram_source_window.py).
+
+**D365 observer result (2026-12-03):** authentic cold run 14 joined the
+`$20C9=$02` operand to the `$D365` comparison and not-taken `$D36B` successor;
+the wrapper and three verifier loops passed. The full wrapper rejected the
+handoff because BIOS `$E11D`, CD IRQ, game dispatch and loader TII were absent.
+Run 11 found seven byte-identical copies in authentic JP Track 02, and run 14's
+code-RAM writer trace recorded no writes in the observed destination range.
+The loaded copy is unresolved. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
+[tool contract](../source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md),
+and [current TODO](../../TODO-theron.md).
+
+**Latest source-analysis boundary (2026-12-03):** the authentic JP cold
+frame-3800 run 11 reproduced the earlier display and device-state payload
+hashes, while its expanded main-RAM trace still did not establish the loaded
+code-copy identity or `$C9` semantics. The independent D334 run 14 captured a
+bounded `$1F00C8` write stream without a post-store read. Neither wrapper
+verified the retail handoff, and neither result establishes gameplay or
+native parity. See the [frame consumer report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md),
+[D334 run 14](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
+**Native item-use boundary (2026-12-02):** in-dungeon `USE_ITEM` reaches the
+Theron `THERON_CMD_USE` route on the facing cell. That route currently only
+attempts a door action, whose retail state change is unbound. It does not
+establish a held-item effect or invoke the shared M11 DM1 potion/food/water
+logic. The JP shield evidence covers pickup/select/drop only. See the
+[routing boundary report](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
+
+**Latest cold first-person input receipt (2026-12-02):** three authentic JP
+Rev. 1 cold PCE Fast replay loops passed the 23-event scripted-input poll
+verifier with 100-frame Button I holds. Every event was followed by a matching
+controller read; 19 witnesses were in System Card code and four were at
+non-System-Card sites, including the observed `$44C1/$44D2` pair. This records
+poll consumption, not a complete handoff, gameplay effect, or native parity.
+The zero-preview state remains rejected by default. See the [receipt](../source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
+**Cold first-person source-bind diagnostic (2026-12-02):** a cold run on
+authentic JP Rev. 1 media reached the first-person Akutuba screen. The
+zero-preview state remains rejected by default; a new explicit diagnostic
+option parses it without changing Firestaff save admission. The Akutuba source
+span is present in HuC CD RAM page `$74` at `$0E891D`, but loaded-source
+provenance and active-map/pose/render consumers are unresolved. The initial
+input trace hit its cap before event frame 3300; a later cold replay passed a
+scoped poll-consumption check. See the [source-bind report](../source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 > Current summary and task order: [Theron capture readiness](../theron/THERON_CAPTURE_READINESS.md)
 > and [Theron TODO](../../TODO-theron.md). Older dated sections below record
 > evidence as it was available and must not be read as current support claims.
 
+**Map-reader payload-verifier update (2026-12-02):** the source verifier now
+accepts a 64-byte window only when it lies wholly inside an authenticated
+MODE1/2352 user-data payload. Three TRV2 loops using authentic JP media
+revalidated the reported 7/7/6 `$5999/$599D/$C208` candidates. These repeated
+source copies do not identify the loaded occurrence or prove gameplay. See
+the [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md).
 
-**Latest JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows within `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. Neither `$E209` nor `$E11D` was observed. The wrapper rejected the run at its launch gate before checking scripted-input consumption. This proves a longer source-matched bootstrap prefix, not loader completion or gameplay. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+**Earlier state-only pointer/input follow-up (2026-12-02):** mouse and Button I
+replays used an emulator-generated save. Their pointer sidecars hit the
+20,000-event cap, the retained `$D1BE/$D1DD` reads did not vary with scripted
+input, and no `$D515->$D530->$D588` path was observed. `$D1E0` branches to the
+next pointer window to instrument at `$D220`. No pointer-coordinate, click,
+gameplay, or native-parity semantics are established. See the [capture
+report](../source-lock/theron-disassembly/theron-jp-state-only-pointer-input-follow-up-20261202.md).
 
-**Capture tooling update (2026-12-02):** the standard wrapper exposes the bounded `$E206 → $EC05` return-follow trace, and its v6 bootstrap-follow header check now delegates to the shared verifier instead of rejecting the current 65,536/8,192-row schema. The retained authentic return-follow sidecar verifies in three TRV2 loops, but still records no `$E209` or `$E11D` and does not satisfy complete controller-read consumption. A new opt-in branch-successor sidecar records actual PCs after `$E1C4`, `$E1EA` and `$E11D`, avoiding inference from lazy N/Z flags. No authentic run has exercised it, so this is capture-tooling progress, not handoff or gameplay evidence. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [TODO entry](../../TODO-theron.md#2026-12-02--trace-the-complete-system-card-return-decision) and [completed wrapper fix](../../DONE-theron.md#2026-12-02--align-the-cold-capture-wrapper-with-bootstrap-follow-v6).
+**Pointer trace tooling update (2026-12-02):** optional Mednafen tracing now
+covers `$D220-$D25F` and allows at most 100,000 pointer rows. Its opt-in
+`THERON_CAPTURE_POINTER_TRACE_D220_ONLY=1` mode samples every 64th instruction
+entry in that window and requires PCE Fast plus C1DF tracing. The focused
+instrumenter and live-capture checks passed, and the isolated TRV2 PCE Fast
+build includes the hook. A retained state-only replay completed 41 scripted
+mouse-device updates and captured 2,472 D220-only pointer rows without
+truncation, but had no cold CD/RAM handoff and showed no change in the four
+watched pointer-RAM writes. See the [sampled capture report](../source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-capture-20261202.md)
+and [tooling report](../source-lock/theron-disassembly/theron-jp-pointer-trace-window-extension-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
-**Skill-rank and cold-input update (2026-12-01):** authentic US and JP Track 02 disassembly identifies static evaluator candidates that combine persistent and temporary XP and repeatedly halve the total against 500. A three-loop static alias audit disassembled the JP candidate-relative `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies; their projections vary by copy, as do the US projections. These raw offsets do not bind runtime MPR/source pages or prove helper semantics. The bounded instruction/MPR trace tool builds on TRV2, but no authentic gameplay capture has exercised it. Two authentic US cold retries delivered RUN and Button I to System Card polls without reaching `$E11D` or a game-owned poll; a scripted replay failed Button I guest-read verification. Runtime bank mapping, helper return semantics and the rank consumer remain unresolved. See the [static candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+The sampled replay supersedes the earlier same-day D220 attempts that ended
+during neutral input before any mouse delta or button sample. It still uses a
+generated save state and has no cold CD/RAM handoff; the changed input sequence
+did not change the four watched RAM writes. No pointer-coordinate, click, or
+gameplay behavior is established.
 
-**Latest JP cold-capture update (2026-12-01):** an authentic cold run enabled the exact-LBA 3674 filter but was rejected without the `$E11D` handoff, an LBA 3674 read, CD IRQ, or authenticated CD-to-RAM receipt. System Card trace checks passed, while the scripted input remained unjoined to game-owned polling. The changing publisher/landscape screenshots are not source-bound gameplay evidence. See the [cold active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
+**Initial `$D220` state-only pointer recapture (2026-12-02):** three bounded
+loops retained 1,342, 1,769, and 1,342 register rows at `$D220` without a
+sidecar truncation marker. They ended during neutral input, before the scripted
+mouse deltas or button sample, and recorded no watched pointer-RAM writes.
+Their generated state has no cold CD/RAM provenance and `transition=missing`;
+this is an instrumentation observation only. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-d220-pointer-capture-20261202.md).
+
+**Latest authentic JP operand recapture (v2, 2026-12-02):** the corrected pointer observer passed three source/branch verifier loops for 1,237 comparisons and 74 scan reads. The full package remains rejected after only 8 of 11 inputs and no game handoff. See the [capture report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-v2-capture-20261202.md).
+
+**Latest JP state-only consumer-context replay (r22, 2026-12-02):** three loops verified bounded instruction windows at `$5999`, `$599D`, and `$C208` against authenticated JP Track 02, and both scripted events were read at `$44C1`. The emulator-generated save remains rejected by Firestaff's inspector; the broader trace hit its cap. No cold-loader source join, active-map/pose semantics, VDC-I/O, paired frame, gameplay, or native parity is established. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).
+
+**JP `$AE66` lookup correlation (2026-12-02):** a source-matched instruction
+sequence and the r20 state-only trace join 30 Map 3 reads and 90 indexed
+scratch writes to authentic Track 02 bytes. This byte correspondence does not
+identify a loaded source occurrence, active map, party pose, or tile use. The
+scratch-flow analyzer's decimal event-sequence parsing was corrected; all 90
+write/read joins still pass. Firestaff now exposes the bounded `$AE66` lookup
+as three opaque bytes from authentic JP media; the real-media regression
+checks X=`$07/$09` → index `$1F` → `$3C/$63/$18`, plus the input bounds and
+rejection cases. These bytes are not used by gameplay or rendering. See the
+[source-join and decoder report](../source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
+**JP state-only consumer replay r21 (2026-12-02):** bounded A1A9, A1B7, and guest-input checks pass, but the autoload state, unknown media variant, absent CD/RAM provenance and absent map-reader/VDC-I/O traces make the package unsuitable for cold-loader or gameplay claims. See the [r21 report](../source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
+
+**US standard-PCE state-only source map (2026-12-02):** an isolated run summary reports contexts at `$5999`, `$599D`, and `$C208` from authentic US states. Each 64-byte window has seven repeated Track 02 occurrences, independently rechecked against the available media. The trace logs are unavailable locally, and both cold-route packages were rejected for missing provenance. This is not gameplay or native-parity evidence. See the [US source-map report](../source-lock/theron-disassembly/theron-us-map-reader-consumer-instruction-source-map-20261202.md).
+
+**Earlier exchange-operand trace (run 2, 2026-12-02):** only its 1,237 `$E1C2` compare joins retain scoped evidence. Exclude all 74 historical `$E1E8` rows because opcode `B2 EC` is `LDA ($EC)`, without Y indexing; the same defect invalidates the callback run 1 scan rows. The v2 observer/verifier now use the pointer address, CI passed for the corrected implementation at its code-tested revision; an authentic v2 capture now verifies 1,237 compare joins and 74 pointer reads in three loops. The full wrapper rejected that run after only 8 of 11 inputs, and game handoff remains open. The run 2 cold capture remains rejected: only 10 of 11 inputs reached BIOS polls, with no `$E209`/`$E11D` or game-owned poll. See the [run 2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md), [callback run 1 report](../source-lock/theron-disassembly/theron-jp-syscard-callback-branches-run1-20261202.md), [trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md#optional-exchange-operand-observer), and [TODO](../../TODO-theron.md#2026-12-02--capture-operands-for-the-jp-system-card-response-branches).
+
+**Callback branch capture (2026-12-02):** the source-joined branch sidecar passed with 1,314 rows and recorded `$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`. Scoped decision (2,625), branch-successor (1,314), return-follow (45), bootstrap, status, callback-state, and I/O/RAM checks passed individually after a stale verifier copy was corrected; the full wrapper was not rerun. Exclude all 74 historical `$E1E8` operand rows: opcode `B2 EC` is `LDA ($EC)`, without Y indexing. Only the 1,237 `$E1C2` compare joins retain scoped evidence. The v2 observer/verifier now use the pointer address; CI passed for the corrected implementation at its code-tested revision; an authentic v2 capture now verifies 1,237 compare joins and 74 pointer reads in three loops. The full wrapper rejected that run after only 8 of 11 inputs, and game handoff remains open. All 11 scripted inputs reached System Card polls and zero reached a non-System-Card poll. `$E209`/`$E11D` and a game-owned poll remain unobserved, so this is not a game handoff. See the [branch trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md), [run 2 operand report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
+**Latest JP consumer-trace result (2026-12-02):** run 7 replayed the authentic
+MODE1/2048 ISO after raw Track 02 projection verification. Its 1,311-row
+narrow decision stream and all 1,311 source-joined successors passed
+verification; its 45-row return-follow trace also joined
+`$EC05 → $2CCA → $2CD1 → $4000`. All 11 scripted inputs were read by System
+Card polls, but zero non-System-Card polls occurred. `$E209`/`$E11D`, CD IRQ,
+and game-owned handoff were absent, so the wrapper rejected the full capture.
+This verifies BIOS input consumption only; it does not prove game input,
+handoff, gameplay, or T900/item semantics. See the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md),
+[run 5 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md),
+[run 4 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run4-20261202.md),
+and the [earlier consumer-trace rejection](../source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md).
+
+
+**Earlier JP bootstrap-follow capture (2026-12-01):** the v6 target trace reached its 8,192-row cap in BIOS code at `$FCC2`, after passing `$4046`. Its 2,081 windows within `$4000-$40E3` match authentic JP Track 02 bytes and MPR2 mapping; the verifiers passed three loops. The 65,536-row bootstrap stream also reached its cap. Neither `$E209` nor `$E11D` was observed. The wrapper rejected the run at its launch gate before checking scripted-input consumption. This proves a longer source-matched bootstrap prefix, not loader completion or gameplay. See the [v6 capture report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md).
+
+**Handoff-oriented run 7 (2026-12-02):** this remains the latest accepted
+handoff-oriented trace, with all 11 inputs verified at System Card polls; it
+observed no game-owned poll, `$E209`/`$E11D`, or CD IRQ. The later run 2 passed
+operand/source joins but its full capture was rejected, emitting 10 of 11
+inputs without game handoff.
+
+See the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md),
+[run 2 report](../source-lock/theron-disassembly/theron-jp-syscard-exchange-operands-run2-20261202.md),
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
+**Capture tooling update (2026-12-02):** the wrapper exposes the bounded `$E206 → $EC05` trace and verifies an authentic raw-BIN/ISO projection pair before using raw bytes for source joins. Run 7 passed the earlier 1,311-row v1 `branch-successor` join and verified 11/11 System Card input reads. The later callback extension passed 1,314 source-joined branch rows, including `$E166 → $E168`, `$E16B → $E16D`, and `$E166 → $E176`; its scoped validators pass after correcting a stale copied decision verifier. The full wrapper has not been rerun. All 11 scripted inputs reached System Card polls and zero reached a non-System-Card poll; `$E209`/`$E11D` and a game-owned poll remain absent. See [capture readiness](../theron/THERON_CAPTURE_READINESS.md), the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md), [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-jp-system-card-game-handoff-after-run-7), and [branch-successor trace contract](../source-lock/theron-syscard-branch-successor-trace-tool-20261202.md).
+
+**Initial JP first-person state-only input traces, r4/r5 (2026-12-02):** bounded replays
+passed exact input-consumption checks and exercised map-reader contexts from
+an emulator-created save. Reader-context traces capped at 4,096 rows and
+neither observed a movement-command or movement-state write. The inspector
+rejects the save's zero preview dimensions. This does not establish movement,
+active-map selection, or rendering. See the [trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md).
+
+The three-loop expanded-context follow-up additionally joins `$50E7/$50E9`
+register outputs to 682 of 902 nearby map-array reads per run. It identifies
+a repeated candidate array-address output, while active-map, party-pose, and
+render semantics remain unproven. See the [expanded trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#expanded-reader-context-follow-up-three-loops).
+
+Three follow-up state replays with per-PC quotas each retained more than 1,000
+rows at all six reader/store PCs without truncation. All three repeated 238
+exact candidate A:X-to-array-read matches among 314 nearby pairs during frames
+175–301. They do not bind the active map or party pose and provide no movement
+or render semantics. See the [per-PC quota report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#per-pc-context-quota-follow-up-r11r13).
+
+The `$4FA7` callee is now disassembled from authentic state-mapped HuC ROMSpace
+with MPR2=`$68`. Its exact 11-byte entry appears at seven locations in the
+authentic JP Track 02 user-data projection. The mapping establishes the code
+bytes in this state, but repeated source candidates do not identify a unique
+load path or gameplay semantics. See the [callee report](../source-lock/theron-disassembly/theron-jp-state-mapped-4fa7-callee-20261202.md).
+
+Three caller-filtered loops bind the source-matched `$50EC → $44E7` call to
+MPR3=`$74` and a subsequent map-array read. The bank contains all four maps,
+so this does not select an active map or identify the party pose. See the
+[`$44E7` report](../source-lock/theron-disassembly/theron-jp-state-mapped-44e7-mpr3-helper-20261202.md).
+
+The latest r17–r19 trace separates the immediate Map 0 path from 64 Map 3
+reads per loop at `$AE66`. Its 64-byte entry prefix maps uniquely to the
+authentic JP Track 02 projection; its complete 160-byte state window does
+not. The repeated `$6DFD/$6DFF` reads lie within the Map 3 source array. This
+does not identify the active map, party pose, or rendered tile. See the
+[`$AE66` Map 3 report](../source-lock/theron-disassembly/theron-jp-state-mapped-ae66-map3-read-20261202.md)
+and [combined trace report](../source-lock/theron-disassembly/theron-jp-first-person-state-only-input-traces-20261202.md#caller-filtered-mpr3-helper-follow-up-r17r19).
+
+**Map-reader scratch observer (r20, 2026-12-02):** the source-anchored PCE
+Fast observer passed a full TRV2 build. A fresh state-only replay passed both
+scripted input events and joined 90 `$AEC0-$AEC2` reads to their latest
+preceding writes; 623 reads map to candidate Map 0 and 30 to Map 3. Three
+analyzer invocations produced identical output. The full package was rejected
+because no indexed `$40E1` dispatch occurred. Stack
+return candidates `$0D08/$0D0A` remain unverified, and active map, pose, and
+consumer semantics are still open. See the [r20 caller/scratch report](../source-lock/theron-disassembly/theron-jp-map-reader-caller-scratch-observer-20261202.md#fresh-state-only-capture-r20-full-package-rejected).
+
+**Skill-rank and cold-input update (2026-12-01):** authentic US and JP Track 02 disassembly identifies static evaluator candidates that combine persistent and temporary XP and repeatedly halve the total against 500. A three-loop static alias audit disassembled the JP candidate-relative `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies; their projections vary by copy, as do the US projections. These raw offsets do not bind runtime MPR/source pages or prove helper semantics. The bounded instruction/MPR trace tool builds on TRV2. Three 2026-12-03 JP save-state autoload loops observed active mapped Theron/Stage-2 selector execution and controller polls, but none reached a complete rank window; the loaded runtime is not bound to a same-run Track 02 source occurrence. The next state-only diagnostic is to operate the in-game status/skill display and capture evaluator calls, helper returns and the rank consumer. The separate US cold retries delivered RUN and Button I to System Card polls without reaching `$E11D` or a game-owned poll; a scripted replay failed Button I guest-read verification. Runtime bank mapping, helper return semantics and the rank consumer remain unresolved. See the [JP state-autoload capture](../source-lock/theron-disassembly/theron-jp-skill-rank-autoload-state-capture-run1-20261203.md). See the [static candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace-tool contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
+**Earlier JP cold-capture update (2026-12-01):** an authentic cold run enabled the exact-LBA 3674 filter but was rejected without the `$E11D` handoff, an LBA 3674 read, CD IRQ, or authenticated CD-to-RAM receipt. System Card trace checks passed, while the scripted input remained unjoined to game-owned polling. The changing publisher/landscape screenshots are not source-bound gameplay evidence. See the [cold active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md).
 
 A separate cold JP PCE Fast visual run reached the first-person dungeon HUD after the initial Run/Button I holds and twenty Button I taps. Its input trace capped at frame 2752, the rank trace contains no candidate window, and no save state was produced. This is a visual route checkpoint only; it does not bind source ownership or rank semantics. See the [visual checkpoint report](../source-lock/theron-disassembly/theron-jp-first-person-visual-checkpoint-20261201.md).
 
@@ -23,10 +289,12 @@ recorded 3,955 decision rows and 2,081 source-matched target windows through
 `$40E3`; the later v2 return-follow capture joined `$EC05 → $2CCA → $2CD1 →
 $4000` to a same-run bootstrap receipt. None observed `$E209` or `$E11D`, and
 the return-follow package failed the frame-2,880 guest-input gate. Lazy N/Z
-flags mean logged P does not prove BNE outcomes at `$E1C4/$E1EA`. An opt-in
-bounded sidecar now records their actual successors and joins source-checked
-decision rows; no authentic run has exercised it. The `$1801=$04` response and
-handoff remain unresolved.
+flags mean logged P does not prove BNE outcomes at `$E1C4/$E1EA`. At the time
+of this December 1 capture, the opt-in bounded sidecar had not yet been run;
+run 4 later exercised the all-PC sidecar but its capped decision stream did
+not pass the source join. Run 5 exercised the narrow decision scope and passed
+the decision/successor join, but did not reach the BIOS handoff. The `$1801=$04` response and handoff
+remain unresolved.
 See the [decision/return-follow report](../source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md),
 [v6 report](../source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md),
 [exchange analysis](../source-lock/theron-disassembly/theron-jp-syscard-command-exchange-analysis-20261201.md)
@@ -59,9 +327,12 @@ US Track 02 plus matching Ak-Tu-Ba-complete BRAM reaches dungeon 2 through nativ
 Continue, with bounded movement and item transactions. These verify bounded
 native routes, not paired retail parity or complete gameplay. Dynamic viewport
 source, later progression, combat, audio and full save parity remain open. Direct
-launch bypasses Firestaff's Run menu and System Card. The JP emulator reference
-return-follow maps `$EC05 → $2CCA → $2CD1 → $4000`, but does not verify `$E209`,
-BIOS `$E11D`, or the frame-2,880 guest input read. A separate US save-state
+launch bypasses Firestaff's Run menu and System Card. The latest JP emulator
+reference return-follow maps `$EC05 → $2CCA → $2CD1 → $4000`; its narrow
+decision/successor join passes, and all 11 scripted inputs were read by System
+Card polls. No game-owned poll, `$E209`/`$E11D` handoff, or CD IRQ occurred, so
+the result proves BIOS input consumption only. See the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md).
+A separate US save-state
 mouse replay proves guest reads and candidate command consumption only; it
 has no runtime CD provenance and establishes no semantic action or movement.
 Three same-state PCE Fast UP runs and neutral controls also show a repeatable
@@ -70,6 +341,45 @@ shared event order from `$44C1` poll (2342) through `$D334` read `$00` (3000),
 consumer/writer path appears in controls. This does not establish causality,
 identify the byte's semantics, or prove movement. See the
 [source-locked comparison](../source-lock/theron-disassembly/theron-jp-pcefast-input-state-compare-20261031.md).
+The authentic Dec. 3 UP run applied and read back all 24 scripted inputs. The
+corrected D334 observer matched the exact JP reader bytes and immediate
+post-BNE fetch. Same-run sidecars join a `$D349` write of `$10` to
+`$1F0912`, the later `$D334` read of `$10`, lazy `HuCPU.ZNFlags=0`, and the
+`$D339` fall-through. This confirms the observed compare route, not a gameplay
+effect or UP causality. The older status-aware 8,192-row run ended at `$5145`
+with `status=row_limit` before `$D334`; three comparisons of an earlier
+2,048-row run matched rows to seven identical JP Track 02 copies. The new
+capture still does not identify which source copy was loaded. Its full wrapper
+was rejected without BIOS `$E11D`, CD IRQ, or a complete CD-to-game handoff;
+`$2912` semantics and native parity remain unproven. See the [D334 capture
+report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md),
+[D334 observer
+contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
+[run 4 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run4-20261202.md),
+[consumer-read report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
+[D349 tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
+[UP run 2 report](../source-lock/theron-disassembly/theron-jp-d349-up-cold-run2-20261202.md)
+and [neutral control](../source-lock/theron-disassembly/theron-jp-d349-neutral-cold-run1-20261202.md).
+The authentic V2 cold UP capture now follows `$D339` through `$D341`, verifies
+the not-taken carry route, the `$D343` jump, and `$D3BC`'s call to `$D4EC`.
+The full wrapper remains rejected without BIOS `$E11D` and a complete handoff;
+loaded-source identity, gameplay meaning, and native parity remain unproven.
+See the [run 3 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md)
+and [updated observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
+
+Authentic cold UP run 8 continues the source-checked route through `$D515` and joins the taken `$D52C BNE $D534`, `$D534 STA $C8` fetch with A=`$FF`, the direct BaseRAM receipt at physical `$1F00C8`, and expected `$D536` successor in shared events 1424716–1424719. The V5 terminal is `d4ec_descriptor_d534_store_dispatched route=bcc_direct`. All 24 scheduled inputs were read by following controller polls, which does not establish input causality. BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts (256 authenticated receipts were available), and an accepted transition remain absent. No unique loaded source copy, gameplay meaning, or native parity follows. A source audit found that the consumer sidecar missed direct zero-page reads. A later audit found SET `$F4` directly reads `HU_Page1[HU_X]`; the capture-only observer and fixture now cover it. Run 12 hit the 1,048,576-read ceiling before its retained `$D534` writes. Authentic run 13 ended its broad consumer stream before the writes. Run 14 used the SET `$F4` hook in a 600-second authentic capture; the exact-range sidecar retained only the initial `$1F00C8` read, did not truncate, and recorded no later read through the final `$D534` write at event 4,539,519. The broad consumer stream separately truncated at offset `$0241`. This is bounded evidence for this route and capture only. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md), [run 13 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md), and [run 12 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md). See the [direct-page observer note](../source-lock/theron-pce-fast-direct-page-consumer-read-20261203.md), [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [V5 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
+
+Static disassembly of the authentic JP `TQJP02.bin` now confirms the
+`$D4EC-$D615` callee span at all seven byte-identical Track 02 locations. The
+entry loads `$290D`, then branches through `$D4FE` or `$D515` based on `$290D`
+and `$DB`; a later helper reaches `$D60F`, clears `$2912`, and calls `$D2F9`.
+Run 4 has observed the BCC route to `$D515`, but the `$D4FE` route and the
+`$D4F5/$D4F7` `$DB`-dependent route remain static-only. The seven copies remain
+indistinguishable without exact LBA-to-RAM loader provenance. Follow-up trace
+work should continue at `$D515` with filtered physical RAM activity. See the
+[D4EC disassembly report](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md)
+and [current Theron TODO](../../TODO-theron.md#2026-12-03--join-the-d534-store-to-baseram-run-8).
+
 The follow-up UP/neutral trace reproduces the latch order, but the F5 save
 faces a wall: UP, neutral, and DOWN reference screenshots retain the same
 front wall, with no `$C1FC` TII or `$2040/$2041` position write observed by the
