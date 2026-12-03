@@ -5,6 +5,14 @@ operational status matrix. It separates media recognition, verified runtime
 slices and end-to-end playability. A row marked as supported does not mean
 that every menu, save format or visual parity gate is complete.
 
+**Theron JP skill display (2026-12-03):** an authentic save-state replay
+reached the skill display and captured its four Apprentice labels at rendered
+frame 350 alongside a bounded frame-340 instruction trace. The trace records
+the `$D4EC/$D515/$D52E/$D588/$D534` route and confirms five scripted inputs
+were read. No complete rank-evaluator window or same-run code-source join was
+obtained. This does not establish experience-to-rank semantics, cold handoff
+or native parity. See the [probe 17 report](source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md#follow-up-same-run-frame-and-instruction-window-probe-17).
+
 **Theron JP source-copy trace (2026-12-03):** cold run 20 repeats the eight-byte
 authentic LBA 3740 → BaseRAM `$1F1809–$1F1810` read/write join. A disassembly
 audit corrected the target instructions to TAI (`$F3`); the run's TII-only

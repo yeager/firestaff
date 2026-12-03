@@ -14,6 +14,18 @@ rank-producing path and displayed result before implementing XP-derived
 levels. See the [skill-display probe report](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md)
 and [rank trace tool contract](docs/source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md).
 
+### Frame-locked trace follow-up (probe 17)
+
+The next bounded loop paired an atomic rendered-frame-350 snapshot of the
+four Apprentice labels with a frame-340 instruction window. The trace records
+the `$D4EC -> $D515 -> $D52E -> $D588 -> $D534` route and the five scheduled
+controller events were all read. The rank sidecar still has zero complete
+`$66A7`/`$6EBA` candidate windows, and the executing code is not bound to a
+unique same-run Track 02 source occurrence. Do not assign rank meaning to
+`$D534`'s `$C8` store. Next capture helper inputs/outputs, visible text/tile
+fetches, and authentic XP fields together, then source-bind code before
+deriving ranks. See the [probe 17 trace addendum](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md#follow-up-same-run-frame-and-instruction-window-probe-17).
+
 ## 2026-12-03 — exercise rank tracing from the JP autoloaded dungeon state
 
 Three bounded PCE Fast loops replayed the inspector-accepted authentic JP

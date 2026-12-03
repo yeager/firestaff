@@ -58,3 +58,59 @@ Input trace SHA-256:
 See the [rank trace tool contract](theron-skill-rank-runtime-trace-tool-20261201.md),
 [static evaluator candidates](theron-skill-level-evaluator-static-candidates-20261201.md),
 and [Theron capture readiness](../../theron/THERON_CAPTURE_READINESS.md).
+
+## Follow-up: same-run frame and instruction window (probe 17)
+
+Probe 17 repeats the authentic state replay with a bounded 262,144-row
+instruction window triggered at scripted frame 340 and an atomic PCE Fast
+frame snapshot at rendered frame 350. Capture ID:
+`f7347104f7754804b8649b4749118cba`. The frame receipt reports
+`capture_boundary=after_VDC_RunFrame`, `rendered_frame=350`, and
+`input_script_frame=350`. The retained cropped display image shows the same
+four Apprentice skill labels. This ties the visible screen to the input and
+CPU trace in one replay; it is still an emulator reference capture from a
+save-state route.
+
+The scripted-input verifier reports 5/5 events applied, 5/5 followed by
+controller reads, and 5/5 reads with the scripted mask. Its five reads were
+observed at non-System-Card poll sites, including PC `$44D2`; it does not
+claim System Card polling or a cold handoff. The bounded instruction window
+records execution at `$D4EC`, `$D515`, `$D52E`, `$D588`, and `$D534` during
+frame 340. `$D588` was reached twice in the retained rows. The rank sidecar
+still has only its header and zero complete windows at `$66A7`/`$6EBA`, so
+the observed route cannot yet be labeled an XP-to-rank evaluator. In
+particular, the A=`$06` store at `$D534` is recorded without assigning
+meaning to `$C8` or interpreting that value as a rank.
+
+The frame-window observer ended at event sequence 273,550 / PC `$4624`;
+the recorded `$D515` route occurs earlier at events 12,191 and 12,281.
+Loaded code was not joined to an exact same-run Track 02 source occurrence.
+The run therefore does not prove which of the repeated JP code copies was
+active, rank calculation, experience-field linkage, cold boot, or native
+Firestaff parity. Existing static JP listings and the seven identical
+Track 02 copies remain source candidates only.
+
+Evidence retained outside the repository on the external disk:
+
+```text
+/Volumes/Extern-disk/.codex-scratch/theron-skill-rank-frame-window-20261203/probe17/
+```
+
+Key SHA-256 values:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `probe17.frame-window` | `a2f4fddb02528f8e03a4cfd4bf6be71c113177072482422214c70c2be162651e` |
+| `probe17.trace.input` | `59baf46f34654bc609fadca3cd60ef0e0eb78ffd7d7f12d7fc4e438b92d93cca` |
+| `probe17.trace.scripted-input-consumption` | `e7c7fbd26ad6e1a37e5ec727d8d469ea512335d827c41b731f13c1507f38d4a0` |
+| `probe17.trace.skill-rank` | `6b9c15759880af5d4b67e4a1e39fc97a325d7e8298a4474e6ea9d253e7ec9967` |
+| `probe17.trace.transition` | `5ed995de97f871acf74e017237899733b7f16f4b46e4f15c15b47471c941c045` |
+| frame-350 receipt | `45cabb394799a64154b8314b9f3b3e5cf60940cee200d9bdd0eb5a36506113bd` |
+| frame-350 surface | `2be8b7f8a2dc44b3984feebcc69b739ef9b0b9c93f0d48e4badffe4be1f533cf` |
+| cropped frame-350 display | `b0559dcc164ec4e4405cd27da6641831a98cc6d87832fcefd5f7edd1e8943b69` |
+
+Next evidence loop: capture the selector/classifier helper's relevant inputs
+and outputs together with text/tile fetches and the authentic save's
+experience bytes, then source-bind executing code before assigning game
+semantics. Keep the trace bounded and preserve the independent frame and
+input receipts.
