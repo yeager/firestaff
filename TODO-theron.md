@@ -4,14 +4,15 @@
 
 Using the authentic JP Akutuba F5 state, a bounded PCE Fast replay opened the
 status screen and briefly displayed Apprentice Fighter, Ninja, Priest, and
-Wizard. Five scripted controller events were applied and read by the
-controller observer. The existing rank hook still recorded only its header:
-the visible result is not joined to the `$66A7` candidate, helper returns,
-experience fields, or an exact same-run Track 02 source occurrence. The state
-replay also has no cold System Card handoff. Instrument a bounded instruction
-window around the transient skill-display action, then bind the executed
-rank-producing path and displayed result before implementing XP-derived
-levels. See the [skill-display probe report](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md)
+Wizard. Probe 17 paired the rendered frame-350 view with a frame-340
+instruction window and recorded the `$D4EC/$D515/$D52E/$D588/$D534` route.
+The rank sidecar still has no complete `$66A7`/`$6EBA` candidate windows, the
+two observed helper returns are not linked to XP fields, and executing code
+is not joined to an exact same-run Track 02 source occurrence. This state
+replay also has no cold System Card handoff. Next, instrument the helper's
+bounded memory accesses, visible text/tile fetches, and authentic XP fields,
+then bind the executing source before implementing rank derivation. See the
+[skill-display probe report](docs/source-lock/theron-disassembly/theron-jp-skill-display-state-probe-20261203.md)
 and [rank trace tool contract](docs/source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md).
 
 ### Frame-locked trace follow-up (probe 17)
