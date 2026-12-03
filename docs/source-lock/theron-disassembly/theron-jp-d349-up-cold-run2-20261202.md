@@ -72,4 +72,4 @@ native Firestaff parity. Raw capture files are retained outside Git under
 `/home/trv2/.cache/firestaff-theron-d349-hook-20261202/captures/d349-up-02/`.
 See the [trace-tool contract](theron-jp-d349-follow-trace-tool-20261202.md),
 [run 1 short-capture rejection](theron-jp-d349-up-cold-run1-rejected-20261202.md),
-and [current Theron TODO](../../../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
+and [current Theron TODO](../../../TODO-theron.md#2026-12-03--join-the-d534-store-to-baseram-run-8).

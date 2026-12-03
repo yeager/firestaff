@@ -18,7 +18,7 @@ its not-taken route to `$D343`, the `$D3BC` JSR, and `$D4EC` call entry. The
 full wrapper still rejects the package without BIOS `$E11D` and a complete
 CD-to-game handoff. See the [run 3 report](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md),
 [updated contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-[capture readiness](theron/THERON_CAPTURE_READINESS.md), and [Theron TODO](../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
+[capture readiness](theron/THERON_CAPTURE_READINESS.md), and [Theron TODO](../TODO-theron.md#2026-12-03--join-the-d534-store-to-baseram-run-8).
 
 This is the documentation map for the Firestaff project. It covers
 all five supported games, the shared launcher and engine layers, data setup,
@@ -49,7 +49,7 @@ records the evidence and limits. The observer remains bounded by its independent
 one-million-instruction cap;
 see the [D334 observer contract](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
 [D349 trace contract](source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
-and [Theron TODO](../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
+and [Theron TODO](../TODO-theron.md#2026-12-03--join-the-d534-store-to-baseram-run-8).
 The authentic JP `$D4EC-$D615` static decode, run 5 direct `$D534` result, and remaining
 limits are documented in the [D4EC disassembly report](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md);
 neither this route nor the earlier call-entry trace establishes a loaded source

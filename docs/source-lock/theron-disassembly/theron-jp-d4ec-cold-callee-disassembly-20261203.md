@@ -62,4 +62,4 @@ The next trace should follow bounded consumers of `$1F00C8` and surrounding
 descriptor bytes, and separately exercise the classifier-return route. A
 source-copy claim still requires an exact same-run Track 02 LBA-to-RAM load
 join. No gameplay meaning follows from the observed byte effect. See
-[run 8](theron-jp-d334-cold-up-run8-20261203.md), [run 5](theron-jp-d334-cold-up-run5-20261203.md), [run 4](theron-jp-d334-cold-up-run4-20261203.md), [run 3](theron-jp-d334-cold-up-run3-20261203.md), [D334 observer contract](theron-jp-d334-follow-trace-tool-20261203.md), [capture readiness](../../theron/THERON_CAPTURE_READINESS.md), and [Theron TODO](../../../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
+[run 8](theron-jp-d334-cold-up-run8-20261203.md), [run 5](theron-jp-d334-cold-up-run5-20261203.md), [run 4](theron-jp-d334-cold-up-run4-20261203.md), [run 3](theron-jp-d334-cold-up-run3-20261203.md), [D334 observer contract](theron-jp-d334-follow-trace-tool-20261203.md), [capture readiness](../../theron/THERON_CAPTURE_READINESS.md), and [Theron TODO](../../../TODO-theron.md#2026-12-03--join-the-d534-store-to-baseram-run-8).

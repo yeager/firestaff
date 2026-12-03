@@ -271,7 +271,7 @@ Run 4 has observed the BCC route to `$D515`, but the `$D4FE` route and the
 indistinguishable without exact LBA-to-RAM loader provenance. Follow-up trace
 work should continue at `$D515` with filtered physical RAM activity. See the
 [D4EC disassembly report](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md)
-and [current Theron TODO](../../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
+and [current Theron TODO](../../TODO-theron.md#2026-12-03--join-the-d534-store-to-baseram-run-8).
 
 The follow-up UP/neutral trace reproduces the latch order, but the F5 save
 faces a wall: UP, neutral, and DOWN reference screenshots retain the same

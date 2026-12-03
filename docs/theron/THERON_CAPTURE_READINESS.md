@@ -25,7 +25,7 @@ receipts, or a transition receipt. The filtered target-writer trace retained
 3,115 rows; the broader main-RAM trace hit its per-offset cap for `0241`.
 See the [run 4 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run4-20261203.md),
 [V3 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-and [Theron TODO](../../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
+and [Theron TODO](../../TODO-theron.md#2026-12-03--join-the-d534-store-to-baseram-run-8).
 The seven source copies, gameplay meaning, UP causality, and native parity
 remain unproven.
 
@@ -66,7 +66,7 @@ input causality, gameplay effect, and native parity remain unproven. See the
 [consumer-read report](../source-lock/theron-disassembly/theron-jp-d349-input-consumer-read-20261202.md),
 [tool contract](../source-lock/theron-disassembly/theron-jp-d349-follow-trace-tool-20261202.md),
 [D334 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md),
-and [Theron TODO](../../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
+and [Theron TODO](../../TODO-theron.md#2026-12-03--join-the-d534-store-to-baseram-run-8).
 
 **Cold JP first-person checkpoint and empty-preview diagnostic (2026-12-02):**
 a fresh PCE Fast run on authentic JP Rev. 1 media reached the first-person

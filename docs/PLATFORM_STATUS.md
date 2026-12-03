@@ -33,7 +33,7 @@ on `$290D` and `$DB`, and a later shared helper clears `$2912` before calling
 `$D534` join, but did not execute `$D4F5 LDX $DB`; this does not identify
 the loaded copy or prove gameplay semantics. See
 the [disassembly report](source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md)
-and [Theron TODO](../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
+and [Theron TODO](../TODO-theron.md#2026-12-03--join-the-d534-store-to-baseram-run-8).
 
 **Historical D334 V2 continuation (2026-12-03):** an authentic cold JP UP capture
 verified the `$D339-$D341` path, the not-taken `$D341` branch, `$D343 → $D3BC`,

@@ -56,4 +56,4 @@ Capture artifacts are retained outside Git under
 See the [trace-tool contract](theron-jp-d349-follow-trace-tool-20261202.md),
 [4,096-row UP capture](theron-jp-d349-up-cold-run3-20261202.md),
 [consumer-read correlation](theron-jp-d349-input-consumer-read-20261202.md),
-and [current Theron TODO](../../../TODO-theron.md#2026-12-03--continue-from-d534-and-the-classifier-return).
+and [current Theron TODO](../../../TODO-theron.md#2026-12-03--join-the-d534-store-to-baseram-run-8).
