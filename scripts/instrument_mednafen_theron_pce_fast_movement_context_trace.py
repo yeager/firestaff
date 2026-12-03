@@ -15,6 +15,8 @@ import sys
 def replace_once(path: Path, old: str, new: str) -> None:
     """Replace one exact source anchor, rejecting missing or ambiguous copies."""
     text = path.read_text(encoding="utf-8")
+    if text.count(new) == 1:
+        return
     if text.count(old) != 1:
         raise SystemExit(f"FAIL: expected one PCE Fast movement-context anchor in {path}")
     path.write_text(text.replace(old, new), encoding="utf-8")
@@ -36,7 +38,11 @@ def replace_macro_once(path: Path, name: str, old: str, new: str) -> None:
     """Update one post-patch macro definition without changing its neighbors."""
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     matches = [index for index, line in enumerate(lines) if line.startswith(f"#define {name}")]
-    if len(matches) != 1 or old not in lines[matches[0]]:
+    if len(matches) != 1:
+        raise SystemExit(f"FAIL: expected one PCE Fast {name} macro anchor in {path}")
+    if new in lines[matches[0]]:
+        return
+    if old not in lines[matches[0]]:
         raise SystemExit(f"FAIL: expected one PCE Fast {name} macro anchor in {path}")
     lines[matches[0]] = lines[matches[0]].replace(old, new, 1)
     path.write_text("".join(lines), encoding="utf-8")
@@ -56,6 +62,8 @@ static FILE *TheronPCEFastMovementContextTrace;
 static unsigned TheronPCEFastMovementDataReadCount;
 static unsigned TheronPCEFastMapArrayReadCount;
 static bool TheronPCEFastMapArrayReadTruncated;
+static unsigned TheronPCEFastMapLocatorListReadCount;
+static bool TheronPCEFastMapLocatorListReadTruncated;
 static unsigned TheronPCEFastMapReaderScratchCount;
 static bool TheronPCEFastMapReaderScratchTruncated;
 static unsigned TheronPCEFastMovementCommandWriteCount;
@@ -278,15 +286,12 @@ static void TheronPCEFastMapReaderInstructionContext(
  static unsigned map_array_count[4];
  static unsigned map_index_count[7];
  static unsigned map_scratch_consumer_count[3];
- static unsigned map_locator_count;
- static bool map_locator_truncated;
  static bool map_array_truncated[4];
  static bool map_index_truncated[7];
  static bool map_scratch_consumer_truncated[3];
  static unsigned map_array_sequence;
  static unsigned map_index_sequence;
  static unsigned map_scratch_consumer_sequence;
- static unsigned map_locator_sequence;
  const bool map_array_pc = pc == 0x50FE || pc == 0x4FFC ||
                            pc == 0x4FD4 || pc == 0xAE66;
  const bool map_index_pc = pc == 0x50D2 || pc == 0x50D6 || pc == 0x4FA7 ||
@@ -294,9 +299,7 @@ static void TheronPCEFastMapReaderInstructionContext(
                            pc == 0x44E7;
  const bool map_scratch_consumer_pc = pc == 0x5999 || pc == 0x599D ||
                                       pc == 0xC208;
- const bool map_locator_pc = pc == 0x6A99;
- if(!map_array_pc && !map_index_pc && !map_scratch_consumer_pc &&
-    !map_locator_pc)
+ if(!map_array_pc && !map_index_pc && !map_scratch_consumer_pc)
   return;
  if(TheronPCEFastScriptFrame < TheronPCEFastMovementContextStartFrame())
   return;
@@ -356,11 +359,6 @@ static void TheronPCEFastMapReaderInstructionContext(
   count = &map_index_count[slot];
   truncated = &map_index_truncated[slot];
  }
- else if(map_locator_pc)
- {
-  count = &map_locator_count;
-  truncated = &map_locator_truncated;
- }
  else
  {
   const unsigned slot = pc == 0x5999 ? 0 : pc == 0x599D ? 1 : 2;
@@ -369,7 +367,6 @@ static void TheronPCEFastMapReaderInstructionContext(
  }
  const char *context_kind = map_array_pc ? "map_array_instruction_context" :
                             map_index_pc ? "map_index_reader_instruction_context" :
-                            map_locator_pc ? "map_locator_instruction_context" :
                             "map_reader_scratch_consumer_instruction_context";
  if(*count >= TheronPCEFastMovementContextLimit())
  {
@@ -412,8 +409,7 @@ static void TheronPCEFastMapReaderInstructionContext(
          "%s sequence=%u event_sequence=%u frame=%u pc=%04x pc_mpr=%02x physical_pc=%06x caller_return_pc=%04x stack_return_candidate_pc=%04x opcode=%02x code_window=",
          context_kind,
          map_array_pc ? map_array_sequence++ :
-         map_index_pc ? map_index_sequence++ :
-         map_locator_pc ? map_locator_sequence++ : map_scratch_consumer_sequence++,
+         map_index_pc ? map_index_sequence++ : map_scratch_consumer_sequence++,
          event_sequence, TheronPCEFastScriptFrame, pc, mpr,
          physical_pc, caller_return_pc, stack_return_candidate_pc, opcode);
  for(unsigned i = 0; i < sizeof(peek_bytes); i++)
@@ -451,6 +447,8 @@ static void TheronPCEFastMovementContext(const char *kind, unsigned int logical_
  unsigned *count = &TheronPCEFastMovementDataReadCount;
  if(!strcmp(kind, "map_array_read"))
   count = &TheronPCEFastMapArrayReadCount;
+ else if(!strcmp(kind, "map_locator_list_read"))
+  count = &TheronPCEFastMapLocatorListReadCount;
  else if(!strcmp(kind, "movement_command_write"))
   count = &TheronPCEFastMovementCommandWriteCount;
  else if(!strcmp(kind, "input_latch_write"))
@@ -461,14 +459,20 @@ static void TheronPCEFastMovementContext(const char *kind, unsigned int logical_
   count = &TheronPCEFastMainRAMWriteCount;
  if(*count >= TheronPCEFastMovementContextLimit())
  {
-  if(!strcmp(kind, "map_array_read") && !TheronPCEFastMapArrayReadTruncated &&
-     TheronPCEFastMovementContextTrace)
+  if((!strcmp(kind, "map_array_read") && !TheronPCEFastMapArrayReadTruncated) ||
+     (!strcmp(kind, "map_locator_list_read") && !TheronPCEFastMapLocatorListReadTruncated))
   {
-   TheronPCEFastMapArrayReadTruncated = true;
-   fprintf(TheronPCEFastMovementContextTrace,
-           "map_array_read_truncated=sample_limit count=%u limit=%u\n",
-           *count, TheronPCEFastMovementContextLimit());
-   fflush(TheronPCEFastMovementContextTrace);
+   if(!strcmp(kind, "map_array_read"))
+    TheronPCEFastMapArrayReadTruncated = true;
+   else
+    TheronPCEFastMapLocatorListReadTruncated = true;
+   if(TheronPCEFastMovementContextTrace)
+   {
+    fprintf(TheronPCEFastMovementContextTrace,
+            "%s_truncated=sample_limit count=%u limit=%u\n",
+            kind, *count, TheronPCEFastMovementContextLimit());
+    fflush(TheronPCEFastMovementContextTrace);
+   }
   }
   return;
  }
@@ -650,7 +654,7 @@ static void TheronPCEFastMovementStateWrite(const char *write_path,
     insert_once(
         huc,
         " TheronTraceMainRAMConsumerRead(A, physical_address, value);\n",
-        " if(A >= 0xAEC0 && A <= 0xAEC2)\n  TheronPCEFastMapReaderScratchAccess(\"read\", A, physical_address, value);\n if(physical_address >= 0x0e8a00 && physical_address <= 0x0e8aff)\n  TheronPCEFastMovementContext(\"movement_data_read\", A, physical_address, value);\n if(physical_address >= 0x0e8b03 && physical_address < 0x0e8e09)\n  TheronPCEFastMovementContext(\"map_array_read\", A, physical_address, value);\n",
+        " if(A >= 0xAEC0 && A <= 0xAEC2)\n  TheronPCEFastMapReaderScratchAccess(\"read\", A, physical_address, value);\n if((TheronTraceInstructionPC == 0x50D2 || TheronTraceInstructionPC == 0x50D6) &&\n    A >= 0x6A91 && A <= 0x6B02 && HuCPU.MPR[3] == 0x74 &&\n    physical_address == ((0x74u << 13) | (A & 0x1FFFu)))\n  TheronPCEFastMovementContext(\"map_locator_list_read\", A, physical_address, value);\n if(physical_address >= 0x0e8a00 && physical_address <= 0x0e8aff)\n  TheronPCEFastMovementContext(\"movement_data_read\", A, physical_address, value);\n if(physical_address >= 0x0e8b03 && physical_address < 0x0e8e09)\n  TheronPCEFastMovementContext(\"map_array_read\", A, physical_address, value);\n",
         "TheronPCEFastMapReaderScratchAccess(\"read\"",
     )
     insert_once(
