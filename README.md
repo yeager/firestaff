@@ -22,7 +22,8 @@ work, especially for Chaos Strikes Back, Nexus and Theron's Quest.
 ## Current status
 
 The cross-game status pages were last broadly reviewed on 2026-12-03; the
-Theron status was refreshed on 2026-12-03. The
+Theron status was refreshed on 2026-12-04 with repeated native JP/US
+real-media loader and input regression results. The
 latest full five-card authentic-media selection check verified keyboard and
 mouse selection plus default-root handoff for DM1, CSB, DM2, Nexus and Theron.
 Separate real-media runtime checks reached Firestaff gameplay for DM1, CSB,

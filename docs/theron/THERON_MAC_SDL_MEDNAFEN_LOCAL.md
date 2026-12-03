@@ -8,9 +8,11 @@ sidecars outside the repository.
 
 ## Current status
 
-The 2026-12-03 evidence update includes a three-loop native real-media
-regression for delayed-door target identity, plus JP PCE Fast cold traces and
-state-only skill-memory observations. The latter remain reference evidence:
+The 2026-12-04 evidence update includes three-loop native real-media
+regressions for regional Track 02 loading and selected JP/US input routes, in
+addition to the delayed-door target identity regression. It also includes JP
+PCE Fast cold traces and state-only skill-memory observations. The latter
+remain reference evidence:
 the cold wrapper has not accepted a game handoff, the observed TAI transfer
 buffer has no established semantic meaning, and the skill reads are not joined
 to XP or a rank consumer. The native start pose is also still a fallback and

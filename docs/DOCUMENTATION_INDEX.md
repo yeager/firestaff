@@ -106,6 +106,14 @@ input-poll receipt, native JP SDL input regression, still-rejected full cold
 handoff capture, map-reader traces, and the next capture route are
 linked from the [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md) and
 [reverse-engineering wiki](wiki/Therons-Quest-Reverse-Engineering.md).
+The current native regional regression note records three repeated runs of
+the focused Track 02 dungeon-loader suite against authentic JP/US BIN media,
+the verified JP ISO projection, and authentic regional suffix/Track 19 inputs,
+plus three-loop JP/US native SDL input routes. It documents bounded loader and
+input coverage only; it does not establish a source-bound JP retail start pose,
+physical mouse parity, or full gameplay/render/audio parity. See the [regional
+regression record](source-lock/theron-native-regional-runtime-regressions-20261203.md)
+and [start-pose source audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 The exact-frame PCE Fast guide and frame-3800/frame-5400 reports document
 authentic-media display observations; neither scene is accepted as gameplay
 because the cold handoff and complete CD-to-RAM provenance remain unverified.

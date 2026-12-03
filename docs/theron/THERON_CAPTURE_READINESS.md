@@ -1,5 +1,16 @@
 # Theron Capture Readiness
 
+**Native regional real-media regression (2026-12-03):** three repeated runs
+passed for the focused Track 02 dungeon loader using authentic JP/US raw BIN
+media, the byte-verified JP full ISO projection, authentic JP end suffix and
+Track 19. Three-loop native JP SDL input and keyboard-action suites also
+passed. The evidence covers bounded data loading, source-backed item
+transactions, and selected keyboard, keypad, mouse-panel and touch routes. It
+does not establish physical mouse behavior, retail PCE input timing, visual or
+audio parity, campaign/save parity, or a source-bound JP retail start pose. See
+the [regression record](../source-lock/theron-native-regional-runtime-regressions-20261203.md)
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 The initial `$6A99` observer and analyzer targeted instruction PC `$6A99`, but
 the authentic JP Track 02 address is a data table. Cold run 1's zero PC hits do
 not indicate whether the table was read; it retained no locator-list data-read
