@@ -24,8 +24,8 @@ This is the documentation map for the Firestaff project. It covers
 all five supported games, the shared launcher and engine layers, data setup,
 CI, source-lock evidence and release packaging. For Theron, the latest
 state-only pointer-input trace, JP exchange-operand result, first-person cold
-input-poll receipt, still-rejected full cold handoff capture, map-reader traces,
-and the next capture route are
+input-poll receipt, native JP SDL input regression, still-rejected full cold
+handoff capture, map-reader traces, and the next capture route are
 linked from the [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md) and
 [reverse-engineering wiki](wiki/Therons-Quest-Reverse-Engineering.md).
 The current native item-use dispatch and the unverified T900/door effects are
@@ -130,6 +130,7 @@ remain at the top of `docs/`.
 - [Theron JP cold active-map capture (2026-12-01)](source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md) — authentic cold PCE Fast run exercised the exact-LBA filter but was rejected before `$E11D`; no source read or game-owned poll was observed
 - [Theron JP System Card decision and return-follow capture (2026-12-01)](source-lock/theron-disassembly/theron-jp-syscard-decision-v3-cold-capture-20261201.md) — records the uncapped schema-v3 decision trace (3,893 rows) and the separate v2 return-follow capture joining `$EC05 → $2CCA → $2CD1 → $4000`; `$E209`, `$E11D`, and frame-2,880 guest input remain unobserved
 - [Theron JP T900 consumer trace rejection (2026-12-02)](source-lock/theron-disassembly/theron-jp-t900-consumer-trace-rejected-20261202.md) — authentic cold run observed `$2600-$27FF` reads/writes, but hit decision/bootstrap caps, missed `$E11D`, and failed the frame-2,880 input-consumption gate; no T900 semantics are claimed
+- [Native Theron JP SDL input events on authentic media (2026-12-03)](source-lock/theron-native-jp-sdl-input-events-real-media-20261203.md) — three native event-loop runs pass against authentic JP Rev. 1 media; input/gameplay parity boundaries remain explicit
 - [Theron JP D334 consumer-follow trace tool (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md) — source-matched observer checks authentic JP reader bytes and the PCE Fast lazy `HuCPU.ZNFlags` branch route
 - [Theron JP D334 cold UP run 2 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run2-20261203.md) — same-run `$2912` writer/read join and `$D339` successor verified; full handoff rejected without `$E11D`
 - [Theron JP D334 cold UP run 3 (2026-12-03)](source-lock/theron-disassembly/theron-jp-d334-cold-up-run3-20261203.md) — authentic V2 continuation verifies the `$D341` not-taken path through `$D4EC` call entry; complete handoff remains unverified

@@ -1,5 +1,10 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-03 — verify native Japanese SDL input routes on real media
+
+- The native Linux Debug build passed three consecutive runs of the JP SDL input-event regression against authentic Japanese Rev. 1 `TQJP02.bin` (MD5 `b7afb338ad31be1025b53f9aff12d73a`). The test checked keyboard and Button II routes, mouse movement/actions, touch movement/turn, and pickup/select/drop of the source-backed wooden shield, including expected party state and debug receipts.
+- No emulator or emulator-generated state was used. This confirms bounded Firestaff native routing on JP media, not original PCE input timing, rendering, or complete gameplay parity. See the [JP input report](docs/source-lock/theron-native-jp-sdl-input-events-real-media-20261203.md).
+
 ## 2026-12-03 — join the cold `$D534` store to BaseRAM (run 8)
 
 - Authentic JP cold UP run 8 joined the taken `$D52C BNE $D534`, `$D534 STA $C8` fetch with A=`$FF`, direct PCE Fast BaseRAM writer receipt for logical `$00C8` / physical `$1F00C8` from PC `$D534`, and the matching `$D536` successor fetch. Shared event sequences were 1424716–1424719. The V5 observer ended `d4ec_descriptor_d534_store_dispatched route=bcc_direct` after 27,059 guest fetches.

@@ -2,6 +2,17 @@
 
 **Latest D334 cold trace (2026-12-03):** authentic JP cold UP run 8 joins the taken `$D52C BNE $D534`, `$D534 STA $C8` fetch (A=`$FF`), direct BaseRAM write receipt at logical `$00C8` / physical `$1F00C8`, and expected `$D536` successor in shared events 1424716–1424719. The V5 observer ended `d4ec_descriptor_d534_store_dispatched route=bcc_direct` after 27,059 guest fetches. All 24 scheduled events were followed by matching controller reads (19 System Card, five non-System Card polls), which proves polling only. The wrapper remains blocked without BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts (256 authenticated receipts were available), or an accepted transition. The byte's gameplay meaning, loaded source identity, input causality, and native parity remain unproven. See the [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [V5 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
 
+**Native JP SDL input regression (2026-12-03):** the native Linux Debug
+application passed three full runs of the Japanese real-media event-loop test
+against authentic Rev. 1 `TQJP02.bin` (MD5
+`b7afb338ad31be1025b53f9aff12d73a`). The routes cover keyboard, Button II
+chords, mouse-panel movement and actions, touch forward/turn, and pickup/select/
+drop of a source-backed wooden shield. Each route checks the loaded source
+identity and expected native party state/action receipt. This does not establish
+retail PCE input timing, rendering, or full gameplay parity. See the [JP input
+report](../source-lock/theron-native-jp-sdl-input-events-real-media-20261203.md)
+and [US SDL input report](../source-lock/theron-native-sdl-input-real-media-20261101.md).
+
 **Latest JP first-person cold input poll receipt (2026-12-02):** three
 authentic JP Rev. 1 cold PCE Fast loops passed the 23-event input-consumption
 verifier using 100-frame Button I holds and an 8,388,608-read limit. Each loop
