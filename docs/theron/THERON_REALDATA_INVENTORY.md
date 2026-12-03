@@ -43,6 +43,19 @@ the same component and complete-image hash checks used for the US split pair.
 
 ## Real bindings currently admitted
 
+Recent reference traces do not add new production data bindings. JP cold run
+25 joins both `$3809/$3810` TAI instructions to 4,570 independent destination
+writes, but the same-run raw BIN/LBA source and transfer-buffer meaning remain
+unknown; the wrapper also rejected the game handoff. State-only skill-display
+probe 18 joins selected helper fetches to bounded BaseRAM reads, without
+identifying XP or rank semantics. Cold display runs 6 and 9 remain observations
+without an accepted handoff, and the JP native first-floor candidate remains a
+fallback until its retail coordinate and heading are source-bound. These
+traces are reverse-engineering evidence, not newly admitted runtime data or
+parity evidence. See the [run 25 report](../source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md),
+[probe 18 report](../source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md),
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 - The raw US and JP Track 02 files have hash-verified startup bitmap spans,
   level-bank offsets, object/ground-reference receipts and HuC6280 bank-$1f
   disassembly bytes.
