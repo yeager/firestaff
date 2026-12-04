@@ -5,9 +5,14 @@ advances its G0217 ordinal from the admitted native G0218 Y coordinate before
 considering the framebuffer blit's pixel result. ReDMCSB `DUNVIEW.C:F0115`
 increments the source pile index before `F0132`; transparent or clipped objects
 therefore still shift later objects. A focused ordinal regression covers a
-missing coordinate and a visible coordinate independently of pixel writes.
-Original Atari media runtime coverage is still needed for a same-cell
-transparent-before-visible pile, so full viewport parity remains open.
+missing coordinate and a visible coordinate independently of pixel writes. The
+real-media regression now exercises the actual F0115 blitter with a controlled
+in-memory pair of authentic Atari objects: the first is clipped to zero written
+pixels, its positive G0218 Y advances the next object, and the second object's
+full 320x200 raster matches an independent G0217/G0223 oracle. This proves the
+bounded clipping/ordinal/render path, not a naturally occurring campaign chain;
+original-runtime chain capture and full viewport parity remain open. See
+`DONE-csb.md` for the tested STX identity and hash.
 
 2026-12-04 Atari F0115 party-only list head: the overlay-cell collector now
 retains a one-byte Atari square with `THING_LIST_PRESENT` when F0161 returns

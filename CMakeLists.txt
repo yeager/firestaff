@@ -56879,7 +56879,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_atari_f0115_creature_pl
     target_link_libraries(test_csb_v1_atari_f0115_creature_plan PRIVATE firestaff_m11)
     if(NOT MSVC)
         target_compile_options(test_csb_v1_atari_f0115_creature_plan PRIVATE
-            -std=c99 -Wall -Wextra -pedantic -O2)
+            -std=c11 -Wall -Wextra -pedantic -O2)
     endif()
     add_test(NAME csb_v1_atari_f0115_creature_plan_real
         COMMAND test_csb_v1_atari_f0115_creature_plan)

@@ -1,5 +1,7 @@
 #include "csb_v1_atari_f0115_creature_plan.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
+#include "csb_v1_boot.h"
+#include "m11_game_view.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "asset_loader_m11.h"
 #include "memory_creature_ai_pc34_compat.h"
@@ -7,6 +9,75 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Test-only entry point: exercise the production native F0115 object blitter
+ * with the original Atari G0209 aspect selected explicitly. */
+extern int M11_GameView_TestProbeCsbAtariF0115ObjectAspect(
+    M11_GameViewState *state, unsigned char *framebuffer, int width, int height,
+    int objectAspectIndex, int relativeCell, int pileIndex,
+    int forward, int side);
+
+static int render_expected_d3c_object(
+    unsigned char *framebuffer, const M11_AssetSlot *asset,
+    const unsigned char *aspect, const unsigned char *coordinate,
+    unsigned int shift_index)
+{
+    static const unsigned char g0217[16][2] = {
+        {2,5},{0,6},{5,7},{3,0},{7,1},{1,2},{6,3},{3,3},
+        {5,5},{2,6},{7,7},{1,0},{3,1},{6,2},{1,3},{5,3}
+    };
+    static const signed char g0223_d3[8] = {0,1,1,1,0,-1,-1,-1};
+    static const unsigned char d3_palette[16] = {
+        0,12,1,3,4,3,0,6,3,9,10,11,0,2,14,13
+    };
+    const unsigned int shift_x = g0217[shift_index][0];
+    const unsigned int shift_y = g0217[shift_index][1];
+    const int byte_width = ((int)aspect[2] * 16 + 8) >> 5;
+    const int height = ((int)aspect[3] * 16 + 8) >> 5;
+    const int flip = (aspect[4] & 1u) != 0u;
+    const int padding = flip ? (7 - ((byte_width - 1) & 7)) * 2 : 0;
+    int center = (int)coordinate[0] + g0223_d3[shift_x];
+    int bottom = (int)coordinate[1] + g0223_d3[shift_y];
+    int top = bottom - height + 1;
+    int left = center - byte_width + 1;
+    int right = center + byte_width;
+    int source_x;
+    unsigned int xstep, ystep;
+    int drew = 0;
+
+    if (!asset || !asset->pixels || asset->width != (unsigned short)(aspect[2] * 2u) ||
+        asset->height != aspect[3] || byte_width <= 0 || height <= 0) return 0;
+    if (bottom > 135) bottom = 135;
+    if (left < 0) left = 0;
+    if (right > 223) right = 223;
+    if (left > right || top > bottom) return 0;
+    source_x = left ? padding : byte_width - center - 1;
+    xstep = ((unsigned)asset->width * 1024u / (unsigned)(byte_width * 2)) * 64u;
+    ystep = ((unsigned)asset->height * 1024u / (unsigned)height) * 64u;
+    for (int y = top; y <= bottom; ++y) {
+        const int screen_y = 33 + y;
+        const unsigned int sy = (ystep / 2u + 32767u +
+            (unsigned)(y - top) * ystep) >> 16;
+        if (screen_y < 0 || screen_y >= 200 || sy >= asset->height) continue;
+        for (int x = left; x <= right; ++x) {
+            int native_x = source_x + x - left;
+            const int screen_x = 48 + x;
+            unsigned int sx;
+            unsigned char color;
+            if (flip) native_x = ((byte_width + 7) & ~7) * 2 - 1 - native_x;
+            if (native_x < 0 || native_x >= byte_width * 2 ||
+                screen_x < 0 || screen_x >= 320) continue;
+            sx = (xstep / 2u + 32767u + (unsigned)native_x * xstep) >> 16;
+            if (sx >= asset->width) continue;
+            color = d3_palette[asset->pixels[sy * asset->width + sx] & 15u];
+            if (color != 10u) {
+                framebuffer[screen_y * 320 + screen_x] = color;
+                drew = 1;
+            }
+        }
+    }
+    return drew;
+}
 
 static int check_cell_order(uint16_t word, int expected_count,
                             int expected_door_pass,
@@ -218,6 +289,169 @@ static int check_cell_order_unit(void)
     }
     puts("ReDMCSB MEDIA020 F0115 cell orders verified");
     return 0;
+}
+
+/* Use the original Atari C558 and decoded C559 artwork with two in-memory
+ * copies of one eligible object in the same source cell. Clip the first
+ * object's draw at the retained viewport edge, then ensure its source G0218
+ * Y still advances the second object's G0217/G0223 placement. */
+static int check_original_media_transparent_pile(
+    const char *graphics_path, const unsigned char *c558)
+{
+    static const char suffix[] = "::GRAPHICS.DAT";
+    CSB_V1_BootProfile *boot = NULL;
+    M11_GameViewState *view = NULL;
+    unsigned char *clipped = NULL;
+    unsigned char *slot_zero = NULL;
+    unsigned char *slot_one = NULL;
+    unsigned char *expected = NULL;
+    char stx_path[1024];
+    const char *member;
+    size_t stx_length;
+    int ok = 0;
+    int aspect_index;
+    int candidate_count = 0, clipped_count = 0, shifted_count = 0;
+    int visible_count = 0, matched_count = 0;
+
+    if (!graphics_path || !c558 || !(member = strstr(graphics_path, suffix))) {
+        fprintf(stderr, "missing original Atari STX path for F0115 pile probe\n");
+        return 0;
+    }
+    stx_length = (size_t)(member - graphics_path);
+    if (stx_length == 0u || stx_length >= sizeof(stx_path)) return 0;
+    while (stx_length > 0u && graphics_path[stx_length - 1u] != '/')
+        --stx_length;
+    if (stx_length == 0u) return 0;
+    --stx_length;
+    memcpy(stx_path, graphics_path, stx_length);
+    stx_path[stx_length] = '\0';
+
+    boot = (CSB_V1_BootProfile *)calloc(1u, sizeof(*boot));
+    view = (M11_GameViewState *)calloc(1u, sizeof(*view));
+    clipped = (unsigned char *)malloc(320u * 200u);
+    slot_zero = (unsigned char *)malloc(320u * 200u);
+    slot_one = (unsigned char *)malloc(320u * 200u);
+    expected = (unsigned char *)malloc(320u * 200u);
+    if (!boot || !view || !clipped || !slot_zero || !slot_one || !expected) goto done;
+
+    csb_v1_boot_profile_init(boot);
+    if (csb_v1_boot_scan_assets(boot, stx_path) != 0 ||
+        csb_v1_boot_enter_game(boot) != 0 || !boot->graphics_verified ||
+        !boot->graphics_path[0]) {
+        fprintf(stderr, "original Atari STX did not admit GRAPHICS.DAT\n");
+        goto done;
+    }
+    M11_GameView_Init(view);
+    if (!M11_AssetLoader_InitCsbAtariStFromFile(
+            &view->assetLoader, boot->graphics_path)) goto done;
+    view->active = 1;
+    view->assetsAvailable = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = boot;
+    /* A nonzero session owner is required by the production source-graphic
+     * binder; the profile and all bytes it authenticates are original media. */
+    view->csbStartupExpectedPackageIdentity = 1u;
+
+    for (aspect_index = 0; aspect_index < 85; ++aspect_index) {
+        const unsigned char *aspect = c558 + 1642u +
+            (size_t)aspect_index * 6u;
+        const unsigned char *coordinates;
+        const int coordinate_set = aspect[5];
+        const int source_y = coordinate_set >= 0 && coordinate_set < 3
+            ? c558[
+                  1156u + (((size_t)coordinate_set * 10u) * 5u + 2u) * 2u + 1u]
+            : 0;
+        const M11_AssetSlot *native_asset;
+        int shifted_ordinal;
+        unsigned int shift_index;
+        int clipped_result;
+        int zero_result;
+        int one_result;
+        int oracle_drawn;
+
+        if (source_y == 0 || aspect[0] >= 86u ||
+            aspect[2] == 0u || aspect[3] == 0u) continue;
+        coordinates = c558 +
+            1156u + (((size_t)coordinate_set * 10u) * 5u + 2u) * 2u;
+        if (coordinates[0] == 0u) continue;
+        native_asset = M11_AssetLoader_Load(
+            &view->assetLoader, 360u + aspect[0]);
+        if (!native_asset || !native_asset->pixels ||
+            native_asset->width != (unsigned short)(aspect[2] * 2u) ||
+            native_asset->height != aspect[3]) continue;
+        ++candidate_count;
+
+        memset(clipped, 0x5a, 320u * 200u);
+        if (!csb_v1_atari_f0115_object_shift_index(
+                3, 2, 0u, &shift_index) || shift_index != 8u) continue;
+        clipped_result = M11_GameView_TestProbeCsbAtariF0115ObjectAspect(
+            view, clipped, 48, 200, aspect_index, 2, (int)shift_index, 3, 0);
+        if (clipped_result != 0) continue;
+        ++clipped_count;
+
+        shifted_ordinal = (int)csb_v1_atari_f0115_object_pile_ordinal_advance(
+            0u, source_y, clipped_result);
+        if (shifted_ordinal != 1 ||
+            !csb_v1_atari_f0115_object_shift_index(
+                3, 2, (unsigned int)shifted_ordinal, &shift_index) ||
+            shift_index != 9u) continue;
+        ++shifted_count;
+
+        memset(slot_zero, 0x5a, 320u * 200u);
+        memset(slot_one, 0x5a, 320u * 200u);
+        zero_result = M11_GameView_TestProbeCsbAtariF0115ObjectAspect(
+            view, slot_zero, 320, 200, aspect_index, 2,
+            (int)(shift_index - 1u), 3, 0);
+        one_result = M11_GameView_TestProbeCsbAtariF0115ObjectAspect(
+            view, slot_one, 320, 200, aspect_index, 2, (int)shift_index, 3, 0);
+        memset(expected, 0x5a, 320u * 200u);
+        if (zero_result > 0 && one_result > 0) ++visible_count;
+        oracle_drawn = render_expected_d3c_object(
+            expected, native_asset, aspect, coordinates,
+            shift_index);
+        if (zero_result > 0 && one_result > 0 && oracle_drawn &&
+            memcmp(expected, slot_one, 320u * 200u) != 0) {
+            for (size_t pixel = 0u; pixel < 320u * 200u; ++pixel) {
+                if (expected[pixel] != slot_one[pixel]) {
+                    fprintf(stderr,
+                            "oracle mismatch aspect=%d pixel=%lu expected=%u actual=%u\n",
+                            aspect_index, (unsigned long)pixel,
+                            (unsigned)expected[pixel], (unsigned)slot_one[pixel]);
+                    break;
+                }
+            }
+        }
+        if (zero_result <= 0 || one_result <= 0 ||
+            memcmp(slot_zero, slot_one, 320u * 200u) == 0 ||
+            !oracle_drawn ||
+            memcmp(expected, slot_one, 320u * 200u) != 0) continue;
+        ++matched_count;
+
+        printf("PASS: original Atari F0115 in-memory two-object pile aspect=%d sourceY=%d firstDraw=%d nextShift=%u; clipped first draw leaves no pixels and moves the authentic second sprite\n",
+               aspect_index, source_y, clipped_result, shift_index);
+        ok = 1;
+        break;
+    }
+    if (!ok) {
+        fprintf(stderr,
+                "no original Atari C558/C559 object produced a clipped-first, visible-second same-cell pile fixture (candidates=%d clipped=%d shifted=%d visible=%d matched=%d metadata=%d)\n",
+                candidate_count, clipped_count, shifted_count, visible_count,
+                matched_count, view ? view->dm1NativeObjectMetadataValid : 0);
+    }
+
+done:
+    if (view) {
+        view->csbBootProfile = NULL;
+        M11_GameView_Shutdown(view);
+    }
+    if (boot) csb_v1_boot_cleanup(boot);
+    free(boot);
+    free(view);
+    free(clipped);
+    free(slot_zero);
+    free(slot_one);
+    free(expected);
+    return ok;
 }
 
 /* This test consumes original Atari ST GRAPHICS.DAT (or a supported virtual
@@ -487,6 +721,12 @@ int main(int argc, char **argv)
         printf("verified %u authentic Atari creature plans (side=%u back=%u attack=%u specialD2=%u)\n",
                plans_checked, side_plans, back_plans, attack_plans,
                special_d2_plans);
+    }
+
+    if (!check_original_media_transparent_pile(path, c558)) {
+        free(c558);
+        csb_atari_st_graphics_loader_close(&loader);
+        return 13;
     }
 
     free(c558);

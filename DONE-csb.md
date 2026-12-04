@@ -1,3 +1,20 @@
+2026-12-04 Atari F0115 clipped-object pile regression: the real-media
+`csb_v1_atari_f0115_creature_plan_real` test now boots the installed original
+Atari ST v2.1 disk and reads its C558 object-coordinate/aspect records plus
+native C559 object pixels. The selected aspect-0 D3C cell has G0218 `(125,72)`.
+A controlled in-memory pair uses that authentic object twice in one source
+cell: the first actual production F0115 draw is clipped by a narrow framebuffer
+and returns zero pixels; its positive source Y advances the pile ordinal, so
+the second draw uses G0217 shift index 9 rather than index 8. Its complete
+320x200 production raster matches an independent expected raster from the
+original pixels, ReDMCSB G0217/G0223 shifts, D3 scale, palette, flip and
+transparency. The focused real-media test and F0115 cell-order unit test pass.
+The original STX SHA-256 remained
+`aea724d663554e84393a77c45c010753c5bfb1a3a5a83d1264b5ef2af9aa5c6f`.
+This verifies the bounded clipped-draw/ordinal/pixel path; it does not prove a
+naturally occurring two-object campaign chain, native display capture or full
+Atari viewport parity.
+
 2026-12-03 authentic CSB Amiga ZIP member case: the installed original
 English A31 archive stores `Graphics.DAT` and `Dungeon.DAT`, while the
 case-sensitive virtual-path reader requires the exact central-directory

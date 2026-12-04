@@ -83417,6 +83417,20 @@ int M11_GameView_ProbeDrawDm1Media009Object(
         thingType, subtype, relativeCell, pileIndex, forward, side, alcove, -1, -1);
 }
 
+/* Test-only bridge to the static native F0115 blitter. Keep this out of the
+ * public header; real-media tests need to select an authenticated C559 aspect
+ * directly while leaving the production render path unchanged. */
+int M11_GameView_TestProbeCsbAtariF0115ObjectAspect(
+    M11_GameViewState* state, unsigned char* framebuffer, int width, int height,
+    int objectAspectIndex, int relativeCell, int pileIndex,
+    int forward, int side)
+{
+    if (objectAspectIndex < 0 || objectAspectIndex >= 85) return -1;
+    return m11_draw_dm1_media009_object(state, framebuffer, width, height,
+        0, 0, relativeCell, pileIndex, forward, side, 0, -1,
+        objectAspectIndex);
+}
+
 int M11_GameView_ProbeDrawDm1FloorItemHostReceipt(
     M11_GameViewState* state,
     unsigned char* framebuffer,
