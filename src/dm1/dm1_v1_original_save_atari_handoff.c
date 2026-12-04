@@ -1055,6 +1055,7 @@ static int atari_group_is_active(const struct GameWorld_Compat *world,
 }
 
 static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
+                                   int source_event_index,
                                    struct GameWorld_Compat *world,
                                    struct TimelineEvent_Compat *event)
 {
@@ -1283,6 +1284,49 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux2 = source->type;
         return 1;
     }
+    if (source->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
+        source->type == DM1_EVENT_MOVE_PROJECTILE) {
+        struct DM1_Event_V1 canonical = *source;
+        /* DEFS.H EVENT B.Slot and C.Projectile are BE words. MEDIA016's
+         * MapX:5/MapY:5/Direction:2/StepEnergy:4 bit positions are retained. */
+        {
+            const uint16_t slot = (uint16_t)(((uint16_t)source->b_mapX << 8u) | source->b_mapY);
+            const uint16_t motion = (uint16_t)(((uint16_t)source->c_cell << 8u) | source->c_effect);
+            const int index = THING_GET_INDEX(slot);
+            const int x = motion & 31u, y = (motion >> 5u) & 31u;
+            uint16_t thing, associated;
+            int matches = 0, safety = 0;
+            if (!world->dungeon || !world->things || !world->things->projectiles ||
+                THING_GET_TYPE(slot) != THING_TYPE_PROJECTILE || index >= world->things->projectileCount ||
+                map_index >= world->dungeon->header.mapCount || x >= world->dungeon->maps[map_index].width ||
+                y >= world->dungeon->maps[map_index].height) return 0;
+            associated = world->things->projectiles[index].slot;
+            if (associated >= 0xff80u) {
+                const int subtype = associated & 0x7fu;
+                switch (subtype) {
+                    case 0: case 1: case 2: case 3: case 4: case 6: case 7:
+                    case 40: case 50: case 100: case 101: break;
+                    default: return 0;
+                }
+            } else {
+                const int type = THING_GET_TYPE(associated);
+                if (type < THING_TYPE_WEAPON || type > THING_TYPE_JUNK ||
+                    THING_GET_INDEX(associated) >= world->things->thingCounts[type]) return 0;
+            }
+            thing = F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon, world->things, map_index, x, y);
+            while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+                if (thing == slot) matches++;
+                thing = F0512_DUNGEON_GetThingNext_Compat(world->things, thing);
+            }
+            if (matches != 1 || safety >= 64) return 0;
+        }
+        canonical.b_mapX = source->b_mapY;
+        canonical.b_mapY = source->b_mapX;
+        canonical.c_cell = source->c_effect;
+        canonical.c_effect = source->c_cell;
+        return dm1_v1_original_save_materialize_canonical_projectile_event(
+            &canonical, source_event_index, world, event) == DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
     if (source->type == DM1_EVENT_EXPLOSION) {
         struct DM1_Event_V1 canonical = *source;
         /* PROJEXPL.C F0213 creates C25 with Priority zero; F0220 retains
@@ -1500,7 +1544,7 @@ int dm1_v1_original_save_atari_f0435_materialize_session_bytes(
         struct TimelineEvent_Compat event;
         if (event_index >= candidate_queue.maxEvents ||
             !atari_event_to_timeline(
-                &candidate_queue.events[event_index], &candidate_world,
+                &candidate_queue.events[event_index], event_index, &candidate_world,
                 &event) ||
             !F0721_TIMELINE_Schedule_Compat(&candidate_world.timeline,
                                             &event)) {

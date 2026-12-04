@@ -5815,7 +5815,7 @@ int dm1_v1_original_save_pc34_handoff_vi_altar_rebirth_event_plan(
     return 1;
 }
 
-static int materialize_original_pc34_projectile_event(
+int dm1_v1_original_save_materialize_canonical_projectile_event(
     const struct DM1_Event_V1 *src,
     int source_index,
     struct GameWorld_Compat *world,
@@ -6629,7 +6629,7 @@ static int materialize_original_pc34_timeline(
         }
         if (src->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
             src->type == DM1_EVENT_MOVE_PROJECTILE) {
-            if (materialize_original_pc34_projectile_event(
+            if (dm1_v1_original_save_materialize_canonical_projectile_event(
                     src, (int)source_index, world, &ev) !=
                 DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
                 return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;

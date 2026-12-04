@@ -4916,3 +4916,14 @@ not used as its final verification.
   priority, endian-swapped slot and invalid location reject transactionally.
   Direct Atari regression: 351/351 checks. These synthetic owner inputs do not
   establish original saved C25 or whole-dungeon explosion parity.
+
+- 2026-12-04: Added Atari C48/C49 projectile resume via the shared canonical
+  adapter. The Atari boundary normalizes BE B.Slot/C.Projectile, carries the
+  original C3 event-pool index for reciprocal C14.EventIndex validation, and
+  requires exact linked C14 cell/slot ownership and supported associated items
+  or native magical slots. Authenticated M11 fixtures verify grace/motion fields,
+  wall-impact retirement and a source-owned fireball, plus a kinetic scroll
+  constructed in an unowned free source slot and dropped exactly once.
+  Reciprocal event-index, wrong Thing and packed-location mismatches reject
+  transactionally. Direct Atari regression: 390/390 checks. Original saved
+  projectile captures, open-flight and every impact outcome remain unverified.

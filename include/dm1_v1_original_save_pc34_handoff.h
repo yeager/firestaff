@@ -24,6 +24,12 @@ int dm1_v1_original_save_materialize_canonical_remove_fluxcage_event(
     const struct DM1_Event_V1 *source, struct GameWorld_Compat *world,
     struct TimelineEvent_Compat *out_event);
 
+/* C48/C49 uses canonical little-endian B.Slot and C.Projectile words.
+ * source_event_index is the original C3 slot referenced by C14.EventIndex. */
+int dm1_v1_original_save_materialize_canonical_projectile_event(
+    const struct DM1_Event_V1 *source, int source_event_index,
+    struct GameWorld_Compat *world, struct TimelineEvent_Compat *out_event);
+
 typedef enum {
     DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK = 0,
     DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_ARGUMENT = -1,
