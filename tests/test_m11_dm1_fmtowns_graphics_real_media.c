@@ -463,6 +463,7 @@ static int audit_f20_f0115_d3c_object_pixels(M11_AssetLoader *loader,
     static const unsigned graphics[3] = {388u, 424u, 440u};
     static const unsigned derived[3] = {160u, 234u, 268u};
     static const unsigned flipped_derived[3] = {0u, 236u, 270u};
+    static const int expected_x[3][2] = {{121, 89}, {122, 90}, {122, 90}};
     const unsigned int shift_indices[2] = {0u, 8u};
     uint8_t framebuffer[SCREEN_W * SCREEN_H];
 
@@ -494,6 +495,8 @@ static int audit_f20_f0115_d3c_object_pixels(M11_AssetLoader *loader,
             plan.flip_derived_bitmap_index !=
                 (shouldFlip ? flipped_derived[object] : 0u) ||
             plan.zone_index != (unsigned int)(2500 + relativeCell) ||
+            plan.destination_x != expected_x[object][relativeCell - 2] ||
+            plan.destination_y + VIEWPORT_Y != 99 ||
             plan.scale_ratio != 16 || plan.transparent_color != 10 ||
             !plan.palette_map_applied || plan.flip_horizontal != shouldFlip ||
             plan.destination_width != scaledW ||

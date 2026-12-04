@@ -30,8 +30,9 @@ resolve to temporary derived IDs 160/234/268; only the two boxes carry
 `FLIP_ON_RIGHT`, so their right-cell outputs use mirrored cache IDs 236/270
 and are horizontally mirrored.
 `test_m11_dm1_fmtowns_graphics_real_media` compares all final 320x200 pixels
-against F0129/G0213/C10 source-derived expectations for both original F20E and
-F20J libraries. This remains a controlled D3C owner-input probe and does not
+against F0129/G0213/C10 source-derived expectations and independently asserts
+the C696 screen anchors for both original F20E and F20J libraries. This remains
+a controlled D3C owner-input probe and does not
 establish general live HoC floor-object parity, D2/D1 scale coverage, other
 object aspects, or display-capture parity.
 
