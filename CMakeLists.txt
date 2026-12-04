@@ -35407,6 +35407,12 @@ endif()
         COMMAND test_m10_c006_generator_reenable_dispatch_pc34_compat
     )
     add_test(
+        NAME m10_c006_f0267_generated_teleporter_chains_pc34_compat
+        COMMAND ${CMAKE_COMMAND} -E env
+            FIRESTAFF_FOCUS_F0267_GENERATED_TELEPORTERS=1
+            $<TARGET_FILE:test_m10_c006_generator_reenable_dispatch_pc34_compat>
+    )
+    add_test(
         NAME m10_c006_group_pit_death_f0186_reclamation_pc34_compat
         COMMAND ${CMAKE_COMMAND} -E env FIRESTAFF_FOCUS_F0186_DEATH=1
             $<TARGET_FILE:test_m10_c006_generator_reenable_dispatch_pc34_compat>

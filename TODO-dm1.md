@@ -3051,16 +3051,19 @@ parity.
   Automation Disk pair; they are authentic structural evidence for the Atari
   adapter, but no runtime import or state round-trip has been verified.
 - Obtain an original-runtime capture for C006 generated-group teleporter
-  rotation before promoting this path as full parity. Local regression now
-  verifies the raw C01 cross-map route to map 1 / 2,1, preserves the source
-  chain and inactive cross-map state, and checks both relative and absolute
-  F0262 rotation for a fresh C04 on the party map. The latter is initialized
-  before F0183 creates ACTIVE_GROUP; the runtime reads the fresh C04 direction
-  and cells, applies F0262, and writes the rotated source record before link.
-  The focused C006 aggregate regression passes. This establishes local
-  source-bound behavior, not an original runtime capture. Continue comparing
-  GROUP.C F0185:542-543, MOVESENS.C F0267:439-440,524 and F0262:76-83 against
-  original execution; keep this item open until that capture exists.
+  rotation before promoting this path as full parity. Local tests verify the
+  raw C01 cross-map/multi-hop routes, source-chain preservation, and relative
+  and absolute F0262 rotation of fresh C04 Cells/Direction before F0183
+  creates ACTIVE_GROUP. The focused teleporter CTest passes, but this is not
+  an original runtime capture. F0267 route rejection/removal now follows
+  MOVESENS.C:656-663: F0187 handles only recorded moving-cell drops, then
+  F0188 handles GROUP.Slot; it does not drop fixed possessions for every
+  remaining C04 cell. The focused pit-death check passes with the matching
+  single-creature RNG path. The focused teleporter and pit-death CTests, the
+  F0214 ordinary-projectile focus, and the complete C006 executable pass on
+  current main. Compare GROUP.C F0185:481-547, MOVESENS.C F0267:453-492,520-524
+  and F0262:33-102 against original runtime; synthetic parity is not an
+  original-media capture.
 - When savegame work resumes, inspect the legacy lifecycle probe's A5/A6
   size expectations (208/872) and J4 all-fields-max serialization failure
   against magicMapRefresh and the serialization contract. It runs against

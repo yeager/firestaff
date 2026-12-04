@@ -4654,6 +4654,21 @@ not used as its final verification.
   F0208 could promote the continuation back to C33-C36. The M10 bridge now
   adds the source delay only for C33-C36 to C38-C41 handoffs; C38-C41 keeps
   the separately resolved F0179 timestamp. The focused four-slot regression
-  verifies deterministic F0208 `C.Ticks` values 2, 3, 2, and 2. A separate
-  Lord Chaos/C37 assertion still fails locally in the combined executable and
-  remains under investigation; this entry records only the focused fix.
+  verifies deterministic F0208 `C.Ticks` values 2, 3, 2, and 2. The combined
+  M10 C006 suite later exposed a stale Lord Chaos/C37 test expectation. It
+  required the legacy `CREATURE_TICK` queue kind, while the active F0209 route
+  stores F0180's source C37 as `CREATURE_REACTION` with event type 37 in aux2.
+  The test now verifies C37, adjacent location, due tick, group identity and
+  the explicit C.Ticks marker. The generated-group F0267 resolver also now
+  preserves raw C04 direction/cell state before the group is linked and
+  admitted to ACTIVE_GROUP, matching GROUP.C:F0185's call order before F0183.
+  Cross-map and multi-hop synthetic teleporter tests pass with authenticated
+  two-record C01 fixtures; focused teleporter and pit-death CTests, the F0214
+  projectile focus, and the full C006 executable pass on current main. An
+  authentic PC34 runtime trace is still needed before claiming real-dungeon
+  parity.
+  The single-creature moving pit-death test now expects only the pit Random(6)
+  draw: ReDMCSB GROUP.C:F0190 only calls F0186 in its multi-creature branch,
+  and MOVESENS.C:F0267 only calls F0187 for recorded moving cells. The focused
+  pit-death test passes. The complete C006 executable passes with the current
+  main baseline.

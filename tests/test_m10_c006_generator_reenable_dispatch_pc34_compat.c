@@ -1499,7 +1499,6 @@ static int test_event60_group_pit_fall_death_drops_carried_slot(void) {
     unsigned short oldFloorJunk = (unsigned short)((THING_TYPE_JUNK << 10) | 0u);
     unsigned short dropped;
     int reclaimExhaustedPool = getenv("FIRESTAFF_FOCUS_F0186_DEATH") != NULL;
-    int i;
     int ok = 1;
 
     if (!build_world(&world)) {
@@ -1570,23 +1569,21 @@ static int test_event60_group_pit_fall_death_drops_carried_slot(void) {
     ok &= expect(F0884_ORCH_AdvanceOneTick_Compat(&world, &input, &result) == ORCH_OK,
                  "advance event60 group pit-fall death");
     if (reclaimExhaustedPool) {
-        /* The pit draws Random(6). I34E F0165 skips both this near-party
-         * square and its enabled-sensor chain, so all F0186 allocations fail;
-         * only the two optional-row decisions consume further RNG. */
+        /* This single-creature moving path draws only for the pit. GROUP.C
+         * F0190 calls F0186 only in its multi-creature branch, while
+         * MOVESENS.C F0267 calls F0187 only for recorded moving cells. */
         (void)F0732_COMBAT_RngRandom_Compat(&expectedRng, 6);
-        for (i = 0; i < 2; ++i)
-            (void)F0732_COMBAT_RngRandom_Compat(&expectedRng, 2);
     }
     ok &= expect(world.things->squareFirstThings[0] == (unsigned short)((THING_TYPE_SENSOR << 10) | 0),
                  "event60 pit death leaves source pit sensor chain untouched");
     dropped = world.things->squareFirstThings[1];
     ok &= expect(reclaimExhaustedPool
                     ? dropped == THING_ENDOFLIST
-                    : THING_GET_TYPE(dropped) == THING_TYPE_JUNK,
+                    : THING_GET_TYPE(dropped) == THING_TYPE_WEAPON,
                  "event60 destination reflects available F0165 source candidates");
     ok &= expect(test_count_chain_type(world.things, dropped, THING_TYPE_JUNK) ==
-                    (reclaimExhaustedPool ? 0 : 9),
-                 "event60 pit death publishes only source-allowed fixed drops");
+                    0,
+                 "event60 single-creature pit death adds no moving fixed drops");
     if (!reclaimExhaustedPool) {
         ok &= expect(test_count_chain_type(world.things, dropped, THING_TYPE_WEAPON) == 1,
                      "event60 pit death also drops carried group slot on lower map square");
@@ -2372,6 +2369,13 @@ int main(void) {
     }
     if (getenv("FIRESTAFF_FOCUS_F0186_DEATH") != NULL)
         return test_event60_group_pit_fall_death_drops_carried_slot();
+    if (getenv("FIRESTAFF_FOCUS_F0267_GENERATED_TELEPORTERS") != NULL) {
+        if (test_c006_generated_group_teleports_cross_map_before_link() != 0)
+            return 1;
+        if (test_c006_fresh_party_map_teleporter_rotates_raw_c04() != 0)
+            return 1;
+        return test_c006_generated_group_multi_hop_teleporter_buzzes_each_audible_hop();
+    }
     if (getenv("FIRESTAFF_FOCUS_F0214") != NULL) {
         return test_c006_f0267_ordinary_moving_group_source_projectile_is_removed();
     }

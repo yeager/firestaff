@@ -8581,12 +8581,6 @@ static void orch_schedule_group_reaction_compat(
     const struct DungeonGroup_Compat* group,
     const struct CombatAction_Compat* action,
     int reactionKind);
-static int orch_drop_group_fixed_possessions_compat(
-    struct GameWorld_Compat* world,
-    const struct DungeonGroup_Compat* group,
-    int mapIndex,
-    int mapX,
-    int mapY);
 static unsigned short orch_allocate_fixed_possession_thing_compat(
     struct GameWorld_Compat* world,
     const struct DM1FixedPossessionDrop_Compat* drop);
@@ -11546,31 +11540,6 @@ static int orch_drop_moving_fixed_possessions_compat(
     return droppedAny || plan.dropCellCount == 0;
 }
 
-static int orch_drop_group_fixed_possessions_compat(
-    struct GameWorld_Compat* world,
-    const struct DungeonGroup_Compat* group,
-    int mapIndex,
-    int mapX,
-    int mapY)
-{
-    int i;
-    DM1_MeleeF0190FixedDropCellsPlanPc34 plan;
-
-    if (!world || !group) return 0;
-    memset(&plan, 0, sizeof(plan));
-    if (!dm1_v1_melee_group_fixed_drop_cells_plan_f0190_pc34(
-            group, &plan) ||
-        !plan.valid) {
-        return 0;
-    }
-    for (i = 0; i < plan.dropCellCount; ++i) {
-        (void)orch_drop_creature_fixed_possessions_compat(
-            world, group->creatureType, plan.dropCells[i],
-            mapIndex, mapX, mapY, NULL);
-    }
-    return 1;
-}
-
 static int orch_drop_group_slot_possessions_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
@@ -11593,8 +11562,9 @@ static int orch_drop_group_f0267_rejection_possessions_compat(
     (void)orch_drop_moving_fixed_possessions_compat(
         world, group->creatureType, movingFixedDropCells,
         movingFixedDropCellCount, mapIndex, mapX, mapY);
-    (void)orch_drop_group_fixed_possessions_compat(
-        world, group, mapIndex, mapX, mapY);
+    /* ReDMCSB MOVESENS.C:F0267:656-663 calls F0187 for recorded moving
+     * creature cells, then F0188 for GROUP.Slot. It does not drop fixed
+     * possessions for every remaining C04 cell during route rejection. */
     return orch_drop_group_slot_possessions_compat(
         world, group, mapIndex, mapX, mapY, NULL, NULL);
 }
@@ -11631,8 +11601,8 @@ static int orch_apply_group_move_removal_plan_f0267_compat(
             plan.dropMapX, plan.dropMapY);
     }
     if (plan.dropGroupPossessions) {
-        (void)orch_drop_group_fixed_possessions_compat(
-            world, group, destinationMapIndex, plan.dropMapX, plan.dropMapY);
+        /* MOVESENS.C:F0267:656-663 routes fixed drops only through the
+         * recorded F0187 moving-cell receipt above; F0188 owns GROUP.Slot. */
         return orch_drop_group_slot_possessions_compat(
             world, group, destinationMapIndex, plan.dropMapX, plan.dropMapY,
             NULL, result);
