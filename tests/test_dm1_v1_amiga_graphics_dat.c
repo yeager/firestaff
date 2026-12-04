@@ -1557,6 +1557,19 @@ static void test_real_atari_v10_save_receipt(void) {
                   atari_view.dm1SpellCasting.magicCasterIndex ==
                       receipt.magic_caster_champion_index,
               "real_atari_save_m11_load_path_adopts_playable_session");
+        CHECK(M11_GameView_AdvanceIdleTick(&atari_view) !=
+                  M11_GAME_INPUT_IGNORED &&
+                  atari_view.world.gameTick > receipt.game_time,
+              "real_atari_save_resumed_timeline_advances");
+        {
+            const int old_direction = atari_view.world.party.direction;
+            CHECK(M11_GameView_HandleInput(
+                      &atari_view, M12_MENU_INPUT_TURN_LEFT) ==
+                      M11_GAME_INPUT_REDRAW &&
+                  atari_view.world.party.direction ==
+                      ((old_direction + 3) & 3),
+                  "real_atari_save_accepts_first_turn_after_resume");
+        }
         M11_GameView_Shutdown(&atari_view);
     }
 

@@ -4736,4 +4736,6 @@ not used as its final verification.
   save regression and the champion panel/native export regressions pass after
   a clean build. An end-to-end regression now loads the authentic local save
   through M11_GameView_LoadDm1SavePath and checks the restored world, timeline,
-  movement state, spell caster, and Atari runtime origin.
+  movement state, spell caster, and Atari runtime origin. It advances the game
+  clock and accepts a turn command after resume, checking the party direction;
+  the Atari regression passes 92/92 with the local save disk.
