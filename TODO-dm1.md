@@ -32,56 +32,30 @@ Atari C75 uses the authenticated C2 poison-event count and big-endian C3
 Attack field; a synthetic M11 resume applies terminal poison damage and rejects
 a mismatched C2 count transactionally.
 
-2026-12-04 FM Towns F20 D0C F0115 item coverage: runtime drawing now admits
-all 180 authenticated `DUNGEON.C` G0237 object-info rows through F20
-`DUNVIEW.C` G0209 and `M612`. The authentic F20E/F20J pixel regression checks
-both D0C cells, C10 transparency, bitmap extents and G0209 right-cell flips
-for every row. Center D2C/D3C runtime drawing remains limited to the separately
-verified Apple and magic boxes. Apple maps 156 -> aspect 27 -> G0209 native-relative 28
--> GRAPHICS.DAT 388 (19x13); Corn maps 157 -> aspect 28 -> native-relative 29
--> GRAPHICS.DAT 389 (27x10); Green Box maps 170 -> aspect 63 -> native-relative
-64 -> GRAPHICS.DAT 424 and exercises G0209 `FLIP_ON_RIGHT` on the right cell.
-Apple and Corn have `GraphicInfo=0` and are correctly not flipped. This uses
-the F20 G0209 table, whose native sequence differs from the PC34 helper
-beginning at aspect 65. F20
-`COORD.C:G3024_s_LayoutData09` C2500 records 2536/2537 own D0C cells 0/1 at
-anchors (66,131)/(158,131); `F0635` aligns each bitmap center/bottom within the
-224x136 parent at (0,0). The production blitter applies F20 D0 `G0217`/`G0223`
-pile offsets and C10 transparency, then adds M11's viewport origin to reach
-the 320x200 framebuffer. The real-media test invokes the same M11 D0C painter
-for all 180 G0237 rows and the center D2C/D3C Apple and magic-box slice against
-both original F20E/F20J
-libraries, checks final pixels against source-derived native or F0129-derived
-pixels including C10 transparency, and verifies that pixels outside each
-C696 rectangle stay untouched. Center-lane back-left/back-right cells use the
-source-selected view squares and C2500 zones: D2C uses square 3, zones 2514/2515,
-scale 20/32, G0214, and G0209's D2 shift set; D3C uses square 0, zones
-2502/2503, scale 16/32, G0213, and the D3 shift set. The derived IDs are
-161/235/269 for D2C and 160/234/268 for D3C; only magic boxes flip on the right
-cell. F20's `OBJECT_ASPECT` has no `ByteWidth`/`Height`: F0675 reads M100/M101
-from each native bitmap header and applies M078 directly to pixel dimensions.
-The current expectations are Apple 12x8 (D2C), 9x6 (D3C), and both boxes 9x8
-(D2C), 7x6 (D3C). This is controlled owner-input coverage, not full live
-HoC-map or visual parity. Other objects, view cells, depth scales, and palette
-routes remain open; never substitute PC34 projections.
+2026-12-04 FM Towns F20 F0115 floor-item coverage: runtime drawing admits all
+180 authenticated `DUNGEON.C` G0237 object-info rows through F20 `DUNVIEW.C`
+G0209/M612 on D0C and center-lane D2C/D3C. The authentic F20E/F20J pixel
+regression checks all rows in both D0C cells and performs 720 center renders
+per edition across both depths and both center cells. It compares final source
+pixels, C10 transparency, native bitmap dimensions, palette maps, scale,
+flip flags, derived cache IDs and C2500 placement.
 
-2026-12-04 F20 D2C/D3C center-cell derived objects: the same bounded route now
-draws Apple, Green Magic Box, and Blue Magic Box from their native F20 bitmaps
-388/424/440. ReDMCSB G0209 supplies first-derived offsets 56/130/164, which
-resolve to temporary derived IDs 160/234/268 at D3C and 161/235/269 at D2C;
-only the two boxes carry `FLIP_ON_RIGHT`, so right-cell outputs use mirrored
-cache IDs 236/270 at D3C and 237/271 at D2C and are horizontally mirrored.
-F20 `OBJECT_ASPECT` does not contain `ByteWidth`/`Height`; F0675 reads native
-bitmap dimensions from the M100/M101 header and applies M078 directly. The
-pixel audit checks Apple 12x8 at D2C and 9x6 at D3C; both boxes are 9x8 and
-7x6 respectively. F0129 samples those derived extents from the decoded native
-pixels.
-`test_m11_dm1_fmtowns_graphics_real_media` compares all final 320x200 pixels
-against F0129/G0213/G0214/C10 source-derived expectations and independently
-asserts the C696 screen anchors for both original F20E and F20J libraries. This
-remains controlled D2C/D3C owner-input coverage and does not establish general
-live HoC floor-object parity, D1 or other depth-scale coverage, other object
-aspects, or display-capture parity.
+ReDMCSB `DUNVIEW.C` F0115 reads G0237's ObjectAspectIndex directly into G0209
+(4927-4932); F0675 derives cache slots from the selected G0209 row. This fixes
+the Apple row 27 derived offset from 56 to the source value 58 (D3C/D2C IDs
+162/163). Green and Blue Magic Boxes retain offsets 130/164 (IDs 234/235 and
+268/269). Only aspects with `FLIP_ON_RIGHT` use the mirrored cache ID +2 in
+the right center cell. F20 D2C uses view square 3, zones 2514/2515, scale
+20/32 and G0214; D3C uses square 0, zones 2502/2503, scale 16/32 and G0213.
+`COORD.C:G3024_s_LayoutData09` supplies the zone anchors. F0675 reads native
+bitmap dimensions from M100/M101 and applies M078; F0129 supplies the source
+pixel sampling and palette conversion.
+
+The focused real-media test passed against both original F20E and F20J
+libraries. This proves these F0115 floor-item source paths; it does not prove
+every live HoC pose, D1 or other depth routes, alcove contents, or display
+parity across hardware. Those remain open and must not be inferred from this
+bounded pixel corpus.
 
 2026-12-04 A36 sound raw-index and channel-reuse follow-up: ReDMCSB
 `DATA.C:G0060`/MEDIA719 assigns Amiga 3.6 effects to GRAPHICS.DAT indices

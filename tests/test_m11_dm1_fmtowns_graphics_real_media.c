@@ -483,143 +483,177 @@ static int audit_f20_f0115_center_object_pixels(M11_AssetLoader *loader,
     static const uint8_t g0214_f20[16] = {
         0,1,2,3,4,3,6,7,5,9,10,11,12,13,14,15
     };
-    static const unsigned object_info[3] = {156u, 170u, 169u};
-    static const unsigned graphics[3] = {388u, 424u, 440u};
-    static const unsigned derived[2][3] = {
-        {161u, 235u, 269u}, {160u, 234u, 268u}
+    /* ReDMCSB DUNVIEW.C MEDIA508 G0209 FirstDerivedBitmapRelativeIndex,
+     * entries 0..84. This test-side copy independently checks cache IDs. */
+    static const unsigned char f20FirstDerivedRelative[85] = {
+        0,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,
+        36,38,40,42,44,46,48,50,52,54,56,58,60,62,64,66,
+        68,70,72,74,76,78,80,82,84,86,88,90,92,94,96,98,
+        100,102,104,106,108,110,112,114,116,118,120,122,124,126,128,130,
+        134,136,138,140,142,144,146,148,150,152,154,156,158,160,162,164,
+        168,170,172,174,176
     };
-    static const unsigned flipped_derived[2][3] = {
-        {0u, 237u, 271u}, {0u, 236u, 270u}
-    };
-    static const int expected_width[2][3] = {
-        {12, 9, 9}, {9, 7, 7}
-    };
-    static const int expected_height[2][3] = {
-        {8, 8, 8}, {6, 6, 6}
-    };
-    static const int expected_x[2][3][2] = {
-        {{131, 80}, {132, 81}, {132, 81}},
-        {{121, 89}, {122, 90}, {122, 90}}
-    };
-    static const int expected_y[2][3] = {
-        {110, 110, 110}, {99, 99, 99}
+    static const signed char d2_shift_set[8] = {0,1,1,2,0,-2,-1,-1};
+    static const signed char d3_shift_set[8] = {0,1,1,1,0,-1,-1,-1};
+    static const unsigned char pile_shift_indices[16][2] = {
+        {2,5},{0,6},{5,7},{3,0},{7,1},{1,2},{6,3},{3,3},
+        {5,5},{2,6},{7,7},{1,0},{3,1},{6,2},{1,3},{5,3}
     };
     const unsigned int shift_indices[2] = {0u, 8u};
     uint8_t framebuffer[SCREEN_W * SCREEN_H];
+    unsigned int object_draws = 0u;
 
     /* F0675 reads native bitmap header dimensions and applies M078 directly.
      * F0129 uses half-step initialized 6-bit source increments. F20 D2C
      * applies G0214 at scale 20; D3C applies G0213 at scale 16. */
     for (int relativeForward = 2; relativeForward <= 3; ++relativeForward) {
-      const size_t depth = relativeForward == 2 ? 0u : 1u;
-      const unsigned int scale = relativeForward == 2 ? 20u : 16u;
-      const uint8_t *palette = scale == 20u ? g0214_f20 : g0213_f20;
-      for (size_t object = 0u; object < 3u; ++object) {
-        const M11_AssetSlot *source =
-            M11_AssetLoader_Load(loader, graphics[object]);
-        if (!source || !source->loaded || !source->pixels ||
-            source->width == 0u || source->height == 0u) return 0;
-        for (int relativeCell = 2; relativeCell <= 3; ++relativeCell) {
-            const unsigned int shiftIndex = shift_indices[relativeCell - 2];
-            const int scaledW = expected_width[depth][object];
-            const int scaledH = expected_height[depth][object];
-            const uint64_t stepX = ((uint64_t)source->width << 6) /
-                                   (unsigned)scaledW;
-            const uint64_t stepY = ((uint64_t)source->height << 6) /
-                                   (unsigned)scaledH;
-            const int shouldFlip = object != 0u && relativeCell == 3;
-            const unsigned int zone = 2500u +
-                (relativeForward == 2 ? 12u : 0u) +
-                (unsigned int)relativeCell;
-            DM1_V1_FmtownsF0115D0cItemPlan plan;
-            int changed = 0, transparent = 0, opaque = 0;
-            memset(framebuffer, BACKGROUND, sizeof(framebuffer));
-            if (!M11_GameView_ProbeDrawDm1FmtownsF0115CenterItem(loader,
-                    framebuffer, SCREEN_W, SCREEN_H, object_info[object],
-                    relativeForward, relativeCell, shiftIndex, &plan)) {
-                fprintf(stderr, "D%dC draw failed info=%u cell=%d\n",
-                        relativeForward, object_info[object], relativeCell);
-                return 0;
-            }
-            if (!plan.valid || plan.object_info_index != object_info[object] ||
-                plan.graphic_index != graphics[object] ||
-                plan.derived_bitmap_index != derived[depth][object] ||
-                plan.flip_derived_bitmap_index !=
-                    (shouldFlip ? flipped_derived[depth][object] : 0u) ||
-                plan.relative_forward != relativeForward ||
-                plan.relative_cell != relativeCell ||
-                plan.view_square_index != (relativeForward == 2 ? 3 : 0) ||
-                plan.zone_index != zone || plan.scale_ratio != (int)scale ||
-                plan.destination_x != expected_x[depth][object][relativeCell - 2] ||
-                plan.destination_y + VIEWPORT_Y != expected_y[depth][object] ||
-                plan.scaled_width != scaledW || plan.scaled_height != scaledH ||
-                plan.transparent_color != 10 || !plan.palette_map_applied ||
-                plan.flip_horizontal != shouldFlip ||
-                plan.destination_width != scaledW ||
-                plan.destination_height != scaledH) {
-                fprintf(stderr,
-                    "D%dC plan mismatch info=%u cell=%d aspect=%u graphic=%u "
-                    "derived=%u flipcache=%u flip=%d xy=%d,%d size=%dx%d "
-                    "scaled=%dx%d expected=%d,%d %dx%d\n", relativeForward,
-                    object_info[object], relativeCell, plan.aspect_index,
-                    plan.graphic_index, plan.derived_bitmap_index,
-                    plan.flip_derived_bitmap_index, plan.flip_horizontal,
-                    plan.destination_x, plan.destination_y,
-                    plan.destination_width, plan.destination_height,
-                    plan.scaled_width, plan.scaled_height,
-                    expected_x[depth][object][relativeCell - 2],
-                    expected_y[depth][object] - VIEWPORT_Y, scaledW, scaledH);
-                return 0;
-            }
-
-            for (int y = 0; y < SCREEN_H; ++y) {
-                for (int x = 0; x < SCREEN_W; ++x) {
-                    const int in = x >= plan.destination_x &&
-                        x < plan.destination_x + plan.destination_width &&
-                        y >= plan.destination_y + VIEWPORT_Y &&
-                        y < plan.destination_y + VIEWPORT_Y +
-                            plan.destination_height;
-                    uint8_t expected = BACKGROUND;
-                    if (in) {
-                        const int dx = x - plan.destination_x + plan.source_x;
-                        const int dy = y - plan.destination_y - VIEWPORT_Y +
-                                       plan.source_y;
-                        const int scaledX = shouldFlip ? scaledW - 1 - dx : dx;
-                        const unsigned int sx = (unsigned int)(stepX / 2u +
-                            (uint64_t)scaledX * stepX) >> 6;
-                        const unsigned int sy = (unsigned int)(stepY / 2u +
-                            (uint64_t)dy * stepY) >> 6;
-                        const uint8_t input = source->pixels[
-                            (size_t)sy * source->width + sx];
-                        const uint8_t mapped = palette[input & 15u];
-                        if (mapped == 10u) ++transparent;
-                        else { expected = mapped; ++opaque; }
-                    }
-                    if (framebuffer[(size_t)y * SCREEN_W + (size_t)x] !=
-                        expected) {
-                        fprintf(stderr,
-                            "D%dC pixel mismatch info=%u cell=%d at=%d,%d "
-                            "got=%u expected=%u\n", relativeForward,
-                            object_info[object], relativeCell, x, y,
-                            framebuffer[(size_t)y * SCREEN_W + (size_t)x],
-                            expected);
-                        return 0;
-                    }
-                    if (expected != BACKGROUND) ++changed;
+        const unsigned int scale = relativeForward == 2 ? 20u : 16u;
+        const uint8_t *palette = scale == 20u ? g0214_f20 : g0213_f20;
+        const signed char *shift_set = relativeForward == 2
+            ? d2_shift_set : d3_shift_set;
+        for (unsigned int object_info = 0u; object_info < 180u;
+             ++object_info) {
+            unsigned int aspect, graphic, graphic_info;
+            const M11_AssetSlot *source;
+            if (!dm1_v1_fmtowns_f0115_d0c_item_mapping(object_info, &aspect,
+                    &graphic, &graphic_info) || aspect >= 85u) return 0;
+            source = M11_AssetLoader_Load(loader, graphic);
+            if (!source || !source->loaded || !source->pixels ||
+                source->width == 0u || source->height == 0u ||
+                source->width > 224u || source->height > 136u) return 0;
+            for (int relativeCell = 2; relativeCell <= 3; ++relativeCell) {
+                const unsigned int shiftIndex =
+                    shift_indices[relativeCell - 2];
+                const int shiftX = shift_set[
+                    pile_shift_indices[shiftIndex][0]];
+                const int shiftY = shift_set[
+                    pile_shift_indices[shiftIndex][1]];
+                const int anchorX = relativeForward == 2
+                    ? (relativeCell == 2 ? 136 : 88)
+                    : (relativeCell == 2 ? 125 : 95);
+                const int anchorY = relativeForward == 2 ? 86 : 72;
+                const int scaledW = ((int)source->width * (int)scale +
+                                     (int)(scale >> 1)) >> 5;
+                const int scaledH = ((int)source->height * (int)scale +
+                                     (int)(scale >> 1)) >> 5;
+                const int expectedLeft = anchorX + shiftX -
+                                         ((scaledW + 1) >> 1);
+                const int expectedTop = anchorY + shiftY - (scaledH - 1);
+                const uint64_t stepX = ((uint64_t)source->width << 6) /
+                                       (unsigned)scaledW;
+                const uint64_t stepY = ((uint64_t)source->height << 6) /
+                                       (unsigned)scaledH;
+                const int shouldFlip = relativeCell == 3 &&
+                                       (graphic_info & 1u) != 0u;
+                const unsigned int expectedDerived = 104u +
+                    f20FirstDerivedRelative[aspect] +
+                    (scale == 20u ? 1u : 0u);
+                const unsigned int zone = 2500u +
+                    (relativeForward == 2 ? 12u : 0u) +
+                    (unsigned int)relativeCell;
+                DM1_V1_FmtownsF0115D0cItemPlan plan;
+                DM1_V1_FmtownsF0115D0cItemPlan screenPlan;
+                int blitChanged;
+                unsigned int transparent = 0u, opaque = 0u;
+                memset(framebuffer, BACKGROUND, sizeof(framebuffer));
+                if (!dm1_v1_fmtowns_f0115_center_item_plan(object_info,
+                        relativeForward, relativeCell, shiftIndex,
+                        (int)source->width, (int)source->height, &plan)) {
+                    fprintf(stderr,
+                        "D%dC plan failed info=%u aspect=%u cell=%d\n",
+                        relativeForward, object_info, aspect, relativeCell);
+                    return 0;
                 }
+                if (!plan.valid || plan.object_info_index != object_info ||
+                    plan.aspect_index != aspect ||
+                    plan.graphic_index != graphic ||
+                    plan.derived_bitmap_index != expectedDerived ||
+                    plan.flip_derived_bitmap_index !=
+                        (shouldFlip ? expectedDerived + 2u : 0u) ||
+                    plan.relative_forward != relativeForward ||
+                    plan.relative_cell != relativeCell ||
+                    plan.view_square_index !=
+                        (relativeForward == 2 ? 3 : 0) ||
+                    plan.zone_index != zone ||
+                    plan.scale_ratio != (int)scale ||
+                    plan.destination_x != expectedLeft ||
+                    plan.destination_y != expectedTop ||
+                    plan.scaled_width != scaledW ||
+                    plan.scaled_height != scaledH ||
+                    plan.transparent_color != 10 ||
+                    !plan.palette_map_applied ||
+                    plan.flip_horizontal != shouldFlip ||
+                    plan.destination_width != scaledW ||
+                    plan.destination_height != scaledH) {
+                    fprintf(stderr,
+                        "D%dC plan mismatch info=%u cell=%d aspect=%u "
+                        "graphic=%u derived=%u flipcache=%u flip=%d "
+                        "xy=%d,%d size=%dx%d expected-derived=%u "
+                        "xy=%d,%d size=%dx%d\n", relativeForward,
+                        object_info, relativeCell, plan.aspect_index,
+                        plan.graphic_index, plan.derived_bitmap_index,
+                        plan.flip_derived_bitmap_index, plan.flip_horizontal,
+                        plan.destination_x, plan.destination_y,
+                        plan.destination_width, plan.destination_height,
+                        expectedDerived, expectedLeft,
+                        expectedTop, scaledW, scaledH);
+                    return 0;
+                }
+                screenPlan = plan;
+                screenPlan.destination_y += VIEWPORT_Y;
+                blitChanged = dm1_v1_fmtowns_f0115_center_item_blit(
+                    &screenPlan, source->pixels, (int)source->width,
+                    (int)source->height, framebuffer, SCREEN_W, SCREEN_H);
+
+                for (int y = 0; y < SCREEN_H; ++y) {
+                    for (int x = 0; x < SCREEN_W; ++x) {
+                        const int in = x >= plan.destination_x &&
+                            x < plan.destination_x + plan.destination_width &&
+                            y >= plan.destination_y + VIEWPORT_Y &&
+                            y < plan.destination_y + VIEWPORT_Y +
+                                plan.destination_height;
+                        uint8_t expected = BACKGROUND;
+                        if (in) {
+                            const int dx = x - plan.destination_x +
+                                           plan.source_x;
+                            const int dy = y - plan.destination_y -
+                                           VIEWPORT_Y + plan.source_y;
+                            const int scaledX = shouldFlip
+                                ? scaledW - 1 - dx : dx;
+                            const unsigned int sx = (unsigned int)(stepX / 2u +
+                                (uint64_t)scaledX * stepX) >> 6;
+                            const unsigned int sy = (unsigned int)(stepY / 2u +
+                                (uint64_t)dy * stepY) >> 6;
+                            const uint8_t input = source->pixels[
+                                (size_t)sy * source->width + sx];
+                            const uint8_t mapped = palette[input & 15u];
+                            if (mapped == 10u) ++transparent;
+                            else { expected = mapped; ++opaque; }
+                        }
+                        if (framebuffer[(size_t)y * SCREEN_W + (size_t)x] !=
+                            expected) {
+                            fprintf(stderr,
+                                "D%dC pixel mismatch info=%u cell=%d at=%d,%d "
+                                "got=%u expected=%u\n", relativeForward,
+                                object_info, relativeCell, x, y,
+                                framebuffer[(size_t)y * SCREEN_W + (size_t)x],
+                                expected);
+                            return 0;
+                        }
+                    }
+                }
+                if (blitChanged != (opaque != 0u) ||
+                    transparent + opaque !=
+                        (unsigned int)(plan.destination_width *
+                                       plan.destination_height)) return 0;
+                ++object_draws;
             }
-            if (!changed || !transparent || !opaque) return 0;
-            fprintf(stderr,
-                "F20 F0115 %s D%dC info=%u cell=%d zone=%u derived=%u "
-                "flip=%d screen=(%d,%d) size=%dx%d C10=%d opaque=%d\n",
-                edition, relativeForward, object_info[object], relativeCell,
-                plan.zone_index, plan.derived_bitmap_index,
-                plan.flip_horizontal, plan.destination_x,
-                plan.destination_y + VIEWPORT_Y, plan.destination_width,
-                plan.destination_height, transparent, opaque);
         }
-      }
     }
+    fprintf(stderr,
+        "F20 F0115 %s D2C/D3C matched original source pixels for all 180 "
+        "G0237 object rows in both center cells (%u draws)\n",
+        edition, object_draws);
     return 1;
 }
 
@@ -693,7 +727,7 @@ int main(void) {
     REQUIRE(audit_f20_f0115_all_d0c_object_pixels(&loader, "F20E"),
         "all 180 F20E G0237 objects match G0209-selected D0C source pixels");
     REQUIRE(audit_f20_f0115_center_object_pixels(&loader, "F20E"),
-        "F20E D2C/D3C Apple and boxes match derived G0213/G0214/C2500 pixels");
+        "all 180 F20E G0237 objects match D2C/D3C F0129/C2500 source pixels");
     REQUIRE(M11_AssetLoader_QuerySize(&loader, 1u, &width, &height) &&
             width == 320u && height == 200u,
         "EDM.EXP title raster preserves source dimensions");
@@ -801,7 +835,7 @@ int main(void) {
     REQUIRE(audit_f20_f0115_all_d0c_object_pixels(&japaneseLoader, "F20J"),
         "all 180 F20J G0237 objects match G0209-selected D0C source pixels");
     REQUIRE(audit_f20_f0115_center_object_pixels(&japaneseLoader, "F20J"),
-        "F20J D2C/D3C Apple and boxes match derived G0213/G0214/C2500 pixels");
+        "all 180 F20J G0237 objects match D2C/D3C F0129/C2500 source pixels");
     for (int global = 0; global < 60; ++global) {
         for (int view = 0; view < 13; ++view) {
             DM1_V1_FmtownsWallOrnament ornament;

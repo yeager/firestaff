@@ -54,9 +54,8 @@ int dm1_v1_fmtowns_f0115_d0c_item_blit(
     int framebuffer_width,
     int framebuffer_height);
 
-/* Bounded F20 D3C center-cell objects. Apple, Green Box and Blue Box use
- * G0209 first-derived offsets 56/130/164 and native bitmaps 388/424/440.
- * G0209's FLIP_ON_RIGHT flag applies only to the boxes. */
+/* F20 D2C/D3C center-cell objects use the native bitmap and G0209 aspect
+ * mapping for all 180 G0237 object-info rows. */
 int dm1_v1_fmtowns_f0115_d3c_item_plan(
     unsigned int object_info_index,
     int relative_cell,

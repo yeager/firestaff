@@ -58619,9 +58619,7 @@ static int m11_draw_dm1_fmtowns_center_items(
             !dm1_v1_thing_type_is_floor_item_pc34(cell->floorItemTypes[itemIndex]) ||
             dm1_v1_dungeon_get_object_subtype_pc34(state->world.things, thing) < 0 ||
             (objectInfoIndex = dm1_v1_dungeon_get_object_info_index_pc34(
-                state->world.things, thing)) < 0 ||
-            (objectInfoIndex != 156 && objectInfoIndex != 170 &&
-             objectInfoIndex != 169)) continue;
+                state->world.things, thing)) < 0) continue;
         cursor = m11_get_flagged_square_first_thing(&state->world,
             state->world.party.mapIndex, cell->mapX, cell->mapY);
         while (cursor != thing && cursor != THING_NONE &&
@@ -58733,6 +58731,27 @@ static void m11_draw_dm1_d0c_floor_item_pass(const M11_GameViewState* state,
                         cell.floorItemTypes[itemIndex], sourceSubtype,
                         cell.mapX, cell.mapY, cell.floorItemCells[itemIndex],
                         itemIndex, 0, receipt);
+                    /* ReDMCSB DUNVIEW.C F0115 marks D0C center-lane objects
+                     * grabbable and updates G2210 from the actual F0791 box.
+                     * Publish the same frame-local hit target for C080/F0377. */
+                    if (receipt->valid && receipt->floorItemLane &&
+                        receipt->destinationW > 0 &&
+                        receipt->destinationH > 0 &&
+                        s_m11_dm1_rendered_pile_target_count <
+                            M11_DM1_RENDERED_PILE_TARGET_MAX) {
+                        M11_Dm1RenderedPileTarget* target =
+                            &s_m11_dm1_rendered_pile_targets[
+                                s_m11_dm1_rendered_pile_target_count++];
+                        target->valid = 1;
+                        target->thing = thing;
+                        target->mapIndex = state->world.party.mapIndex;
+                        target->mapX = cell.mapX;
+                        target->mapY = cell.mapY;
+                        target->x = receipt->destinationX;
+                        target->y = receipt->destinationY;
+                        target->w = receipt->destinationW;
+                        target->h = receipt->destinationH;
+                    }
                 }
             }
             continue;

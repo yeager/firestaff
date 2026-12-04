@@ -5,9 +5,8 @@
   instead of accepting only a few selected objects. The real-media regression
   compares every final 320x200 pixel for both D0C cells, including C10
   transparency and native bitmap dimensions, for all rows against original
-  F20E and F20J libraries. The focused test passed. This does not yet extend
-  general object coverage to center D2C/D3C or prove every live map pose; those
-  paths remain open in TODO-dm1.md.
+  F20E and F20J libraries. Center D2C/D3C coverage was subsequently extended
+  to the same full table; live HoC pose coverage remains open in TODO-dm1.md.
 
 - 2026-12-04: Fixed C006 fresh-group F0262 rotation when the generated C04
   reaches the party map before F0183 creates an ACTIVE_GROUP row. Rotation now
@@ -4906,7 +4905,6 @@ not used as its final verification.
   its former neighbor. Wrong priority, swapped-endian slot and invalid location
   reject transactionally. Direct Atari regression: 335/335 checks. The original
   local save contains no C24; original-runtime fluxcage capture remains open.
-
 - 2026-12-04: Added Atari C25 explosion resume through the shared canonical
   adapter, normalizing BE C.Slot and requiring F0213's zero Priority. F0220
   continuation copies the event while incrementing time. An authenticated
@@ -4916,7 +4914,6 @@ not used as its final verification.
   priority, endian-swapped slot and invalid location reject transactionally.
   Direct Atari regression: 351/351 checks. These synthetic owner inputs do not
   establish original saved C25 or whole-dungeon explosion parity.
-
 - 2026-12-04: Added Atari C48/C49 projectile resume via the shared canonical
   adapter. The Atari boundary normalizes BE B.Slot/C.Projectile, carries the
   original C3 event-pool index for reciprocal C14.EventIndex validation, and
@@ -4927,3 +4924,16 @@ not used as its final verification.
   Reciprocal event-index, wrong Thing and packed-location mismatches reject
   transactionally. Direct Atari regression: 390/390 checks. Original saved
   projectile captures, open-flight and every impact outcome remain unverified.
+- 2026-12-04: Generalized F20 D2C/D3C center-cell F0115 floor-item rendering
+  from three objects to all 180 G0237 object-info rows. The painter now uses
+  the complete MEDIA508 G0209 derived-index table, and the authentic-media test
+  compares all source pixels across both center cells, both depths, and F20E
+  and F20J (720 draws per edition). The same comparison caught and fixed the
+  Apple aspect-27 cache offset: ReDMCSB G0209 row 27 specifies 58, producing
+  D3C/D2C IDs 162/163. Focused test passed; broader live HoC poses and other
+  depth routes remain in TODO-dm1.md.
+- 2026-12-04: Fixed FM Towns D0C floor-item pickup targets. F0115 marks these
+  center-lane objects grabbable and updates G2210 from the actual F0791 box;
+  Firestaff now publishes that rendered rectangle as a frame-local C080 target.
+  The original-media FM Towns item transaction test failed before this change
+  and now passes through pickup, inventory placement and floor drop.

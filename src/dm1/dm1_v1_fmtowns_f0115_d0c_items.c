@@ -50,6 +50,17 @@ static const unsigned char k_f20_graphic_info[85] = {
     0,0,0,0,0
 };
 
+/* ReDMCSB DUNVIEW.C MEDIA508 G0209 FirstDerivedBitmapRelativeIndex,
+ * entries 0..84. G0237 ObjectAspectIndex indexes this table directly. */
+static const unsigned char k_f20_first_derived_relative[85] = {
+    0,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,
+    36,38,40,42,44,46,48,50,52,54,56,58,60,62,64,66,
+    68,70,72,74,76,78,80,82,84,86,88,90,92,94,96,98,
+    100,102,104,106,108,110,112,114,116,118,120,122,124,126,128,130,
+    134,136,138,140,142,144,146,148,150,152,154,156,158,160,162,164,
+    168,170,172,174,176
+};
+
 enum {
     F20_FIRST_OBJECT_BITMAP = 360,
     F20_FIRST_DERIVED_OBJECT_BITMAP = 104,
@@ -210,9 +221,6 @@ int dm1_v1_fmtowns_f0115_center_item_plan(
     DM1_V1_FmtownsF0115D0cItemPlan *out_plan)
 {
     DM1_V1_FmtownsF0115D0cItemPlan plan;
-    static const unsigned char first_derived_relative[85] = {
-        [27] = 56, [63] = 130, [79] = 164
-    };
     const unsigned int scale = relative_forward == 2 ? 20u : 16u;
     const int view_square_index = relative_forward == 2 ? 3 : 0;
     const int anchor_x = relative_forward == 3
@@ -229,9 +237,7 @@ int dm1_v1_fmtowns_f0115_center_item_plan(
         (relative_cell != 2 && relative_cell != 3) ||
         object_shift_index >= 16u || source_width <= 0 || source_height <= 0 ||
         !dm1_v1_fmtowns_f0115_d0c_item_mapping(object_info_index,
-            &aspect_index, &graphic_index, &graphic_info) ||
-        (aspect_index != 27u && aspect_index != 63u && aspect_index != 79u) ||
-        first_derived_relative[aspect_index] == 0u) {
+            &aspect_index, &graphic_index, &graphic_info)) {
         return 0;
     }
     shift_x = shift_set[
@@ -253,7 +259,8 @@ int dm1_v1_fmtowns_f0115_center_item_plan(
     plan.aspect_index = aspect_index;
     plan.graphic_index = graphic_index;
     plan.derived_bitmap_index = F20_FIRST_DERIVED_OBJECT_BITMAP +
-        first_derived_relative[aspect_index] + (scale == 20u ? 1u : 0u);
+        k_f20_first_derived_relative[aspect_index] +
+        (scale == 20u ? 1u : 0u);
     plan.zone_index = F20_C2500_ZONE_D3C +
         (unsigned int)(view_square_index * 4 + relative_cell);
     plan.transparent_color = F20_C10_TRANSPARENT;
@@ -311,12 +318,7 @@ int dm1_v1_fmtowns_f0115_center_item_blit(
     const unsigned int expected_scale =
         plan && plan->relative_forward == 2 ? 20u : 16u;
     if (!plan || !plan->valid || !source_pixels || !framebuffer ||
-        (plan->object_info_index != 156u && plan->object_info_index != 170u &&
-         plan->object_info_index != 169u) ||
-        (plan->aspect_index != 27u && plan->aspect_index != 63u &&
-         plan->aspect_index != 79u) ||
-        plan->graphic_index != (plan->aspect_index == 27u ? 388u :
-                                plan->aspect_index == 63u ? 424u : 440u) ||
+        plan->aspect_index >= 85u ||
         (plan->relative_forward != 2 && plan->relative_forward != 3) ||
         (plan->relative_cell != 2 && plan->relative_cell != 3) ||
         plan->view_square_index != (plan->relative_forward == 2 ? 3 : 0) ||
@@ -324,8 +326,7 @@ int dm1_v1_fmtowns_f0115_center_item_blit(
             (unsigned int)(plan->view_square_index * 4 + plan->relative_cell) ||
         plan->scale_ratio != (int)expected_scale ||
         plan->derived_bitmap_index != F20_FIRST_DERIVED_OBJECT_BITMAP +
-            (plan->aspect_index == 27u ? 56u :
-             plan->aspect_index == 63u ? 130u : 164u) +
+            k_f20_first_derived_relative[plan->aspect_index] +
             (expected_scale == 20u ? 1u : 0u) ||
         !dm1_v1_fmtowns_f0115_d0c_item_mapping(plan->object_info_index,
             &expected_aspect, &expected_graphic, &graphic_info) ||
