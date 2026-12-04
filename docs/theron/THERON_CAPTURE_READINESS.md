@@ -1,5 +1,19 @@
 # Theron Capture Readiness
 
+## System Card cold replay (run 15, 2026-12-04)
+
+Run 15 completes the bounded scripted-input receipt: all 15 events were
+followed by System Card `$E4C5` polls, with 1,173,278 input reads below the
+1,300,000-row cap. TIA verification passed with 96 complete moves, 6,144 byte
+rows, 384 direct-page rows, and no truncation. Status, callback-state, I/O/RAM,
+branch-successor, and return-follow verifiers passed. The cold `$E11D` launch
+branch, CD IRQ, and game `$E009` dispatch were absent; `transition=missing`.
+The main-RAM consumer trace was truncated at its sample cap, and 256
+authenticated CD-to-RAM receipts do not prove the game loader destination.
+This establishes System Card input polling only. The `$FCBF` wait-byte writer
+and meaning remain unknown. See the [run 15 report](../source-lock/theron-disassembly/theron-jp-syscard-wait-flag-capture-run15-20261204.md)
+and [run 11 report](../source-lock/theron-disassembly/theron-jp-syscard-wait-flag-capture-run11-20261204.md).
+
 ## System Card `$FCBF` wait-flag trace (2026-12-04)
 
 Run 10's System Card target reads absolute address `$0000` at `$FCBF` (`AD 00

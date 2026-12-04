@@ -1,5 +1,15 @@
 # Firestaff project status
 
+**Theron System Card cold replay (run 15, 2026-12-04):** authentic JP input
+verification passed for all 15 scripted events at System Card `$E4C5`; 1,173,278
+input reads stayed below the 1,300,000 limit. TIA (96 complete moves), status,
+callback-state, I/O/RAM, branch-successor, and return-follow checks passed.
+The BIOS `$E11D` launch branch, CD IRQ, and game `$E009` dispatch were absent;
+`transition=missing`. Main-RAM consumer tracing truncated at its row cap. This
+confirms input polling, not game handoff or gameplay; the wait-flag writer and
+meaning remain unknown. See the [run 15 report](source-lock/theron-disassembly/theron-jp-syscard-wait-flag-capture-run15-20261204.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Theron System Card wait-flag trace (2026-12-04):** authentic JP run 11
 verified 58,874 `$FCBF` absolute `$0000` reads through MPR0, including 10 reads
 with bit `$20` set, and recorded 4,532 unbound candidate writes through

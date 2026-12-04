@@ -52,6 +52,38 @@ need the same original-media checks. Early Atari's Rabbit's Foot chest bonus is 
 PC34/IIGS's slot-limited rule. Full BUG0_37 chest redraw/repacking behavior,
 complete natural campaigns, and other DM1 platforms' recruitment remain open.
 
+2026-12-04 PC34 live HoC wall-ornament assertion corrected and verified.
+With the authentic loose PC34 `DATA` tree under
+`~/.firestaff/data/dm1/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA`,
+F0128 viewwall 10 is D1L-right and samples map square `(3,14)`. The original
+square byte is `0x10`; ReDMCSB DUNGEON.C F0172 computes the visible sensor side
+as `normalize(cell - direction) + 3` (MEDIA720), so cell 1 selects M551 right
+and local sensor ordinal 7. The current map's G0261-equivalent table maps that
+ordinal to global ornament 38. ReDMCSB DUNVIEW.C F0122 then calls F0107 for
+`M551_RIGHT_WALL_ORNAMENT_ORDINAL` at viewwall 10. The test had incorrectly
+expected global 32 / graphic 323 / 16x19; it now verifies the source selection,
+G0194 coordinate set 1, graphic 335, and exact 20x40 placement. It compares all
+216 opaque pixels from an isolated production F0107 draw with an independent
+original-media C696/F0791 oracle. The full focused executable also passes its
+120 original F0107 source-raster combinations and existing HoC receipts.
+Verification used the current M11/M12 libraries and original PC34 data; a full
+clean rebuild, source-ordered final viewport comparison at this pose, and
+wider visual/platform parity remain open. No production renderer change was
+warranted by this stale test expectation.
+
+PC34 HoC inscription visual evidence is also incomplete. The
+`m11_dm1_all_visible_inscription_stale_state_pc34` test visits 56 live visible
+text poses and verifies source M648 bytes, line layout, and expected opaque
+glyph pixels, but it does not compare transparent/background pixels or prove
+that previous glyph pixels disappear from the framebuffer. Its no-text case
+checks receipt clearing and source hash only. ReDMCSB DUNVIEW.C F0107 draws an
+opaque wall patch before the C10-transparent M648 glyphs, so this test alone
+cannot detect ghost ink or a mismatched patch. The side/depth test also accepts
+the first matching pose rather than proving every inscription view. No
+renderer defect is established; capture a matched original PC34 HoC frame and
+compare the complete source-ordered viewport, including background, glyph
+transparency, and the no-text transition.
+
 2026-12-04 PC34 mixed loose-tree dungeon selection: M11 previously rejected
 the launch when the selected PC34 `GRAPHICS.DAT` had a same-directory
 `DUNGEON.DAT` from another edition, even if the install tree contained one
@@ -4619,6 +4651,26 @@ weapon (Thing `0x5463`, icon 4, graphic 42) matched all 256 mapped pixels.
 destination hashes, and mapped-pixel mismatch count. This proves that tested
 icon path; it does not identify the user's screenshot item or establish that
 the dungeon floor-object stripe artifacts are resolved.
+
+2026-12-04 floor-object stripe follow-up: the authentic PC34 HoC apple test
+confirmed graphic 526's 79 transparent C10 pixels, 166 painted pixels, and no
+framebuffer writes outside its sprite bounds; its source decode also matches
+the MEDIA707 image record. `test_m11_dm1_real_object_names` passed all 605
+original Things, including the apple. The Amiga 2.0 English F0115 oracle passed
+900 full-raster floor, alcove, and projectile cases against native M558 data.
+An A20E original-media runtime capture also draws the unmodified Thing `0x6892`
+through live F0115 at map 0 `(1,11,E)`, square `(2,11)`, as graphic 388 in the
+20×8 rectangle `(72,120)`, without synthesizing records. The separate Amiga
+and Atari ST 1.2 original-media routes now use this controlled pose while
+retaining the original map and Thing lists; both pass the same live F0115 item
+receipt. The former 35-step “natural” route was invalid: its 28th move tried
+to cross original tile `(5,9)`, whose `0x0099` door has no button, and supplied
+no door-opening action. The `/Users/bosse/a` captures show wall texture and
+inscription faults rather than a located floor-item frame. These results do
+not reproduce the reported stripe artifact or prove it fixed on a natural
+campaign route; keep the issue open until the affected item, pose, and render
+pass are identified. ReDMCSB `DUNVIEW.C:F0115`, `F0675`, and
+`BLTSHRNK.C:F0129` remain the behavior references.
 
 2026-12-04 DM1 combat debug HP semantics: creature-attack receipts are emitted
 before F0889 applies staged champion damage. Their `hpAfter == -1` value is an

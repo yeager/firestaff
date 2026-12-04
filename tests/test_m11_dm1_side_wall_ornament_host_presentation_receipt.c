@@ -420,9 +420,8 @@ done:
     return ok;
 }
 
-static int check_original_native_item_walk(const M11_GameLaunchSpec* spec, const char* edition)
+static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const char* edition)
 {
-    static const char path[]="SSSSEEENNNNNEESEESESSSSSWWWWWSSSSSS";
     M11_GameViewState* state=calloc(1,sizeof(*state));
     unsigned char framebuffer[64000];
     M11_Dm1FloorItemHostPresentationReceipt receipt={0};
@@ -431,36 +430,33 @@ static int check_original_native_item_walk(const M11_GameLaunchSpec* spec, const
     M11_GameView_Init(state);
     if(!M11_GameView_Start(state,spec)||state->world.party.mapIndex!=0||
        state->world.party.mapX!=1||state->world.party.mapY!=3||state->world.party.direction!=2)goto done;
-    for(unsigned step=0;step<sizeof(path)-1;++step) {
-        int direction=path[step]=='N'?0:path[step]=='E'?1:path[step]=='S'?2:3;
-        int x=state->world.party.mapX,y=state->world.party.mapY;
-        for(int turn=0;turn<4&&state->world.party.direction!=direction;++turn)
-            M11_GameView_HandleInput(state,M12_MENU_INPUT_RIGHT);
-        for(int attempt=0;attempt<100&&state->world.party.mapX==x&&state->world.party.mapY==y;++attempt) {
-            M11_GameView_HandleInput(state,M12_MENU_INPUT_UP);
-            for(int wait=0;wait<5;++wait)M11_GameView_HandleInput(state,M12_MENU_INPUT_NONE);
-        }
-        if(state->world.party.mapIndex!=0||
-           (state->world.party.mapX==x&&state->world.party.mapY==y))goto done;
-    }
-    for(int turn=0;turn<4&&state->world.party.direction!=3;++turn)
-        M11_GameView_HandleInput(state,M12_MENU_INPUT_RIGHT);
-    if(state->world.party.mapX!=4||state->world.party.mapY!=15||state->world.party.direction!=3)goto done;
+    /* A20E/ST12 map 0 blocks the former 35-step route at the original
+     * buttonless door `(5,9)`. Keep this as a source-owned item render probe:
+     * change only the party pose, retaining the original map and Thing list. */
+    if(F0511_DUNGEON_GetSquareFirstThing_Compat(
+           state->world.dungeon,state->world.things,0,2,11)!=0x6892)goto done;
+    state->world.partyMapIndex=0;
+    state->world.newPartyMapIndex=0;
+    state->world.party.mapIndex=0;
+    state->world.party.mapX=1;
+    state->world.party.mapY=11;
+    state->world.party.direction=1;
     M11_GameView_Draw(state,framebuffer,320,200);
     M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
-    if(!receipt.valid||!receipt.floorItemLane||receipt.graphicsId!=367||
-       receipt.assetWidth!=48||receipt.assetHeight!=13||receipt.transparentColor!=10||
+    if(!receipt.valid||!receipt.floorItemLane||receipt.graphicsId!=388||
+       receipt.assetWidth!=32||receipt.assetHeight!=13||receipt.transparentColor!=10||
        receipt.usesF0791Blit||!receipt.destinationPixelsChanged||
-       receipt.destinationW>48||receipt.destinationH>13)goto done;
-    printf("PASS: original %s actual 35-step Hall walk to (4,15,W), F0115 object367 48x13, no creature505\n",edition);
+       receipt.destinationX!=72||receipt.destinationY!=120||
+       receipt.destinationW!=20||receipt.destinationH!=8)goto done;
+    printf("PASS: original %s controlled map0 pose (1,11,E) renders unmodified Thing0x6892 at (2,11) through live F0115 graphic388, rect72,120 20x8; party pose only, no records synthesized\n",edition);
     ok=1;
 done:
-    if(!ok)fprintf(stderr,"FAIL: original %s actual native object walk at %d,%d,%d\n",edition,
+    if(!ok)fprintf(stderr,"FAIL: original %s controlled native item pose at %d,%d,%d\n",edition,
         state->world.party.mapX,state->world.party.mapY,state->world.party.direction);
-    if(!ok)fprintf(stderr,"native object receipt valid%d floor%d graphic%d asset%dx%d destination%d,%d %dx%d changed%d F0791%d\n",
+    if(!ok)fprintf(stderr,"native object receipt valid%d floor%d graphic%d asset%dx%d destination%d,%d %dx%d changed%d F0791%d source%d row%d\n",
         receipt.valid,receipt.floorItemLane,receipt.graphicsId,receipt.assetWidth,receipt.assetHeight,
         receipt.destinationX,receipt.destinationY,receipt.destinationW,receipt.destinationH,
-        receipt.destinationPixelsChanged,receipt.usesF0791Blit);
+        receipt.destinationPixelsChanged,receipt.usesF0791Blit,receipt.sourceZone,receipt.sourceZoneRow);
     M11_GameView_Shutdown(state);free(state);return ok;
 }
 
@@ -718,7 +714,7 @@ static int check_original_amiga_background(void)
         !check_original_native_objects(&state,"A20E") ||
         !check_original_native_floor_ornaments(&state,"A20E") ||
         !check_original_native_wall_ornaments(&state,"A20E") ||
-        !check_original_native_item_walk(&spec,"A20E") ||
+        !check_original_native_item_pose(&spec,"A20E") ||
         !check_original_native_cast(&spec,"A20E")) goto done;
     floor = M11_AssetLoader_Load(&state.assetLoader, 75u);
     ceiling = M11_AssetLoader_Load(&state.assetLoader, 76u);
@@ -1205,7 +1201,7 @@ static int check_original_legacy_arrows(const char *env_name,
     if (!nonblack) goto done;
     if (!check_original_legacy_walls(state,edition)) goto done;
     if (atari && (!check_original_door_orientation(&spec,edition) ||
-        !check_original_native_item_walk(&spec,edition) ||
+        !check_original_native_item_pose(&spec,edition) ||
         !check_original_native_cast(&spec,edition) ||
         !check_original_native_objects(state,edition) ||
         !check_original_native_floor_ornaments(state,edition) ||
@@ -1580,6 +1576,9 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
     size_t originalSize = 0;
     M11_Dm1WallOrnamentHostPresentationReceipt receipt;
     int result = 0, graphic, left, top, width, height, opaque = 0;
+    int mapX = -1, mapY = -1, elementType = -1, ordinal = -1;
+    int portrait = -1, inscription = -1, floor = -1;
+    unsigned char rawSquare = 0;
     if (!state) return 0;
     M11_GameView_Init(state);
     if (!asset_read_path_alloc(spec->verifiedAssetPath, &original, &originalSize) ||
@@ -1604,33 +1603,53 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
             state->world.party.mapX, state->world.party.mapY, state->world.party.direction, state->world.gameTick);
         goto done;
     }
-    memset(expected, 0x55, sizeof(expected));
-    if (!pc_ornament_oracle(state, original, originalSize, 32, 0, 10,
-            expected, &graphic, &left, &top, &width, &height) ||
-        graphic != 323 || width != 16 || height != 19) goto done;
     M11_GameView_Draw(state, actual, 320, 200);
+    if (!M11_GameView_ProbeViewportCellClass(state, 1, -1,
+            &mapX, &mapY, &rawSquare, &elementType, NULL, NULL, NULL) ||
+        !M11_GameView_ProbeViewportRenderMetadata(state, 1, -1,
+            &mapX, &mapY, &elementType, &ordinal, &portrait,
+            &inscription, &floor) ||
+        mapX != 3 || mapY != 14 || rawSquare != 0x10 || ordinal != 7 ||
+        !state->ornamentCacheLoaded[0] || state->wallOrnamentIndices[0][6] != 38)
+        goto done;
+    memset(expected, 0x55, sizeof(expected));
+    if (!pc_ornament_oracle(state, original, originalSize, 38, 1, 10,
+            expected, &graphic, &left, &top, &width, &height) ||
+        graphic != 335 || left != 36 || top != 74 ||
+        width != 20 || height != 40) goto done;
     M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&receipt);
-    if (!receipt.valid || receipt.globalOrnamentIndex != 32 || receipt.viewWallIndex != 10 ||
-        receipt.graphicIndex != 323 || receipt.destinationX != left || receipt.destinationY != top ||
-        receipt.width != 16 || receipt.height != 19 || receipt.sourceScaleX32 != 32 ||
+    if (!receipt.valid || receipt.globalOrnamentIndex != 38 || receipt.viewWallIndex != 10 ||
+        receipt.graphicIndex != 335 || receipt.destinationX != left || receipt.destinationY != top ||
+        receipt.width != 20 || receipt.height != 40 || receipt.sourceScaleX32 != 32 ||
         receipt.sourceScaleY32 != 32 || receipt.paletteMapValid) {
         fprintf(stderr, "PC34 original live wall receipt global%d view%d graphic%d rect%d,%d %dx%d\n",
             receipt.globalOrnamentIndex, receipt.viewWallIndex, receipt.graphicIndex,
             receipt.destinationX, receipt.destinationY, receipt.width, receipt.height);
         goto done;
     }
+    /* F0128 draws D1R/D1C after D1L, so compare this isolated F0107 raster
+     * with the original-media oracle instead of mistaking later source-order
+     * overdraw in the completed frame for a wall-ornament raster defect. */
+    memset(actual, 0x55, sizeof(actual));
+    if (!M11_GameView_ProbeDrawDm1WallOrnamentAt(
+            state, actual, 320, 200, 38, 10)) goto done;
+    M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&receipt);
+    if (!receipt.valid || receipt.globalOrnamentIndex != 38 ||
+        receipt.viewWallIndex != 10 || receipt.graphicIndex != 335 ||
+        receipt.destinationX != left || receipt.destinationY != top ||
+        receipt.width != width || receipt.height != height) goto done;
     for (int y = 0; y < 200; ++y) for (int x = 0; x < 320; ++x) {
         const size_t i = (size_t)y * 320 + x;
         if (expected[i] == 0x55) continue;
-        if (actual[i] != (unsigned char)(expected[i] | 16)) {
-            fprintf(stderr, "PC34 original live wall ornament pixel%d,%d got%u expected%u\n",
-                x, y, actual[i], expected[i] | 16);
+        if (actual[i] != expected[i]) {
+            fprintf(stderr, "PC34 original isolated F0107 pixel%d,%d got%u expected%u\n",
+                x, y, actual[i], expected[i]);
             goto done;
         }
         ++opaque;
     }
-    /* The PC F8161 transport tags the dungeon bank16..31; verify its
-     * actual source VGA palette as well as the complete indexed byte. */
+    /* Verify the source VGA palette separately: the isolated F0107 probe
+     * compares pre-transport palette indices, while the live frame is banked. */
     if (!opaque || !M11_Render_CopyIndexedPaletteRgb8(rgb)) goto done;
     {
         const unsigned int level = M11_GameView_GetDungeonPaletteIndex(state);
@@ -1640,7 +1659,7 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
             if (rgb[color + 16][channel] != (unsigned char)((dac << 2) | (dac >> 4))) goto done;
         }
     }
-    printf("PASS: original PC34 C127 recruitment/WATER throw atHoC(4,15,N) tick301: native wall323 16x19 unscaled, %d opaque original pixels and bank16\n", opaque);
+    printf("PASS: original PC34 HoC(4,15,N) D1L-right samples (3,14), sensor ordinal7 -> global38/graphic335, isolated F0107 raster %dx%d with %d opaque original pixels and bank16\n", width, height, opaque);
     result = 1;
 done:
     free(original);
