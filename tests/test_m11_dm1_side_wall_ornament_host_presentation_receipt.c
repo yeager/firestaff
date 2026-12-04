@@ -420,9 +420,8 @@ done:
     return ok;
 }
 
-static int check_original_native_item_walk(const M11_GameLaunchSpec* spec, const char* edition)
+static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const char* edition)
 {
-    static const char path[]="SSSSEEENNNNNEESEESESSSSSWWWWWSSSSSS";
     M11_GameViewState* state=calloc(1,sizeof(*state));
     unsigned char framebuffer[64000];
     M11_Dm1FloorItemHostPresentationReceipt receipt={0};
@@ -431,36 +430,33 @@ static int check_original_native_item_walk(const M11_GameLaunchSpec* spec, const
     M11_GameView_Init(state);
     if(!M11_GameView_Start(state,spec)||state->world.party.mapIndex!=0||
        state->world.party.mapX!=1||state->world.party.mapY!=3||state->world.party.direction!=2)goto done;
-    for(unsigned step=0;step<sizeof(path)-1;++step) {
-        int direction=path[step]=='N'?0:path[step]=='E'?1:path[step]=='S'?2:3;
-        int x=state->world.party.mapX,y=state->world.party.mapY;
-        for(int turn=0;turn<4&&state->world.party.direction!=direction;++turn)
-            M11_GameView_HandleInput(state,M12_MENU_INPUT_RIGHT);
-        for(int attempt=0;attempt<100&&state->world.party.mapX==x&&state->world.party.mapY==y;++attempt) {
-            M11_GameView_HandleInput(state,M12_MENU_INPUT_UP);
-            for(int wait=0;wait<5;++wait)M11_GameView_HandleInput(state,M12_MENU_INPUT_NONE);
-        }
-        if(state->world.party.mapIndex!=0||
-           (state->world.party.mapX==x&&state->world.party.mapY==y))goto done;
-    }
-    for(int turn=0;turn<4&&state->world.party.direction!=3;++turn)
-        M11_GameView_HandleInput(state,M12_MENU_INPUT_RIGHT);
-    if(state->world.party.mapX!=4||state->world.party.mapY!=15||state->world.party.direction!=3)goto done;
+    /* A20E/ST12 map 0 blocks the former 35-step route at the original
+     * buttonless door `(5,9)`. Keep this as a source-owned item render probe:
+     * change only the party pose, retaining the original map and Thing list. */
+    if(F0511_DUNGEON_GetSquareFirstThing_Compat(
+           state->world.dungeon,state->world.things,0,2,11)!=0x6892)goto done;
+    state->world.partyMapIndex=0;
+    state->world.newPartyMapIndex=0;
+    state->world.party.mapIndex=0;
+    state->world.party.mapX=1;
+    state->world.party.mapY=11;
+    state->world.party.direction=1;
     M11_GameView_Draw(state,framebuffer,320,200);
     M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
-    if(!receipt.valid||!receipt.floorItemLane||receipt.graphicsId!=367||
-       receipt.assetWidth!=48||receipt.assetHeight!=13||receipt.transparentColor!=10||
+    if(!receipt.valid||!receipt.floorItemLane||receipt.graphicsId!=388||
+       receipt.assetWidth!=32||receipt.assetHeight!=13||receipt.transparentColor!=10||
        receipt.usesF0791Blit||!receipt.destinationPixelsChanged||
-       receipt.destinationW>48||receipt.destinationH>13)goto done;
-    printf("PASS: original %s actual 35-step Hall walk to (4,15,W), F0115 object367 48x13, no creature505\n",edition);
+       receipt.destinationX!=72||receipt.destinationY!=120||
+       receipt.destinationW!=20||receipt.destinationH!=8)goto done;
+    printf("PASS: original %s controlled map0 pose (1,11,E) renders unmodified Thing0x6892 at (2,11) through live F0115 graphic388, rect72,120 20x8; party pose only, no records synthesized\n",edition);
     ok=1;
 done:
-    if(!ok)fprintf(stderr,"FAIL: original %s actual native object walk at %d,%d,%d\n",edition,
+    if(!ok)fprintf(stderr,"FAIL: original %s controlled native item pose at %d,%d,%d\n",edition,
         state->world.party.mapX,state->world.party.mapY,state->world.party.direction);
-    if(!ok)fprintf(stderr,"native object receipt valid%d floor%d graphic%d asset%dx%d destination%d,%d %dx%d changed%d F0791%d\n",
+    if(!ok)fprintf(stderr,"native object receipt valid%d floor%d graphic%d asset%dx%d destination%d,%d %dx%d changed%d F0791%d source%d row%d\n",
         receipt.valid,receipt.floorItemLane,receipt.graphicsId,receipt.assetWidth,receipt.assetHeight,
         receipt.destinationX,receipt.destinationY,receipt.destinationW,receipt.destinationH,
-        receipt.destinationPixelsChanged,receipt.usesF0791Blit);
+        receipt.destinationPixelsChanged,receipt.usesF0791Blit,receipt.sourceZone,receipt.sourceZoneRow);
     M11_GameView_Shutdown(state);free(state);return ok;
 }
 
@@ -718,7 +714,7 @@ static int check_original_amiga_background(void)
         !check_original_native_objects(&state,"A20E") ||
         !check_original_native_floor_ornaments(&state,"A20E") ||
         !check_original_native_wall_ornaments(&state,"A20E") ||
-        !check_original_native_item_walk(&spec,"A20E") ||
+        !check_original_native_item_pose(&spec,"A20E") ||
         !check_original_native_cast(&spec,"A20E")) goto done;
     floor = M11_AssetLoader_Load(&state.assetLoader, 75u);
     ceiling = M11_AssetLoader_Load(&state.assetLoader, 76u);
@@ -1205,7 +1201,7 @@ static int check_original_legacy_arrows(const char *env_name,
     if (!nonblack) goto done;
     if (!check_original_legacy_walls(state,edition)) goto done;
     if (atari && (!check_original_door_orientation(&spec,edition) ||
-        !check_original_native_item_walk(&spec,edition) ||
+        !check_original_native_item_pose(&spec,edition) ||
         !check_original_native_cast(&spec,edition) ||
         !check_original_native_objects(state,edition) ||
         !check_original_native_floor_ornaments(state,edition) ||

@@ -4624,13 +4624,19 @@ framebuffer writes outside its sprite bounds; its source decode also matches
 the MEDIA707 image record. `test_m11_dm1_real_object_names` passed all 605
 original Things, including the apple. The Amiga 2.0 English F0115 oracle passed
 900 full-raster floor, alcove, and projectile cases against native M558 data.
-However, the separate Amiga live-item walk stops at `(6,9,3)` before producing
-an item receipt, and the available `/Users/bosse/a` captures show wall texture
-and inscription faults rather than a located floor-item frame. These results
-do not reproduce the reported stripe artifact or prove it fixed in a live
-campaign; keep the issue open until the affected item, pose, and render pass
-are identified. ReDMCSB `DUNVIEW.C:F0115`, `F0675`, and `BLTSHRNK.C:F0129`
-remain the behavior references.
+An A20E original-media runtime capture also draws the unmodified Thing `0x6892`
+through live F0115 at map 0 `(1,11,E)`, square `(2,11)`, as graphic 388 in the
+20×8 rectangle `(72,120)`, without synthesizing records. The separate Amiga
+and Atari ST 1.2 original-media routes now use this controlled pose while
+retaining the original map and Thing lists; both pass the same live F0115 item
+receipt. The former 35-step “natural” route was invalid: its 28th move tried
+to cross original tile `(5,9)`, whose `0x0099` door has no button, and supplied
+no door-opening action. The `/Users/bosse/a` captures show wall texture and
+inscription faults rather than a located floor-item frame. These results do
+not reproduce the reported stripe artifact or prove it fixed on a natural
+campaign route; keep the issue open until the affected item, pose, and render
+pass are identified. ReDMCSB `DUNVIEW.C:F0115`, `F0675`, and
+`BLTSHRNK.C:F0129` remain the behavior references.
 
 2026-12-04 DM1 combat debug HP semantics: creature-attack receipts are emitted
 before F0889 applies staged champion damage. Their `hpAfter == -1` value is an
