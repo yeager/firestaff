@@ -435,6 +435,83 @@ int main(void)
                         M11_GameView_GetObjectIconIndexForThing(&state, skin),
                   "retained waterskin cursor follows its current source charge");
         }
+        /* Original map1 fountain: C004 sensor10 at (18,25), south wall
+         * face, local ornament3/global35 (G0193). Controlled approach only;
+         * reaching this room naturally requires further campaign locks. */
+        REQUIRE(click(&state, 54, 14) && !state.inventoryPanelActive,
+                "close inventory before original fountain interaction");
+        state.world.party.mapIndex = state.world.partyMapIndex = state.world.newPartyMapIndex = 1;
+        state.world.party.mapX = 18;
+        state.world.party.mapY = 26;
+        state.world.party.direction = 0;
+        M11_GameView_Draw(&state, frame, 320, 200);
+        int fx, fy, fw, fh, weightBefore, weightAfter;
+        unsigned char *skinRaw = state.world.things->rawThingData[THING_TYPE_JUNK] +
+                                THING_GET_INDEX(skin) * 4;
+        unsigned short loadBefore = state.world.party.champions[0].load;
+        REQUIRE(dm1_v1_dungeon_get_object_weight_f0140_pc34(state.world.things, skin, &weightBefore) &&
+                    M11_GameView_GetD1CWallOrnamentZone(&state, &fx, &fy, &fw, &fh),
+                "original fountain provides its source wall hitbox and item weight");
+        REQUIRE(click(&state, fx + fw / 2, 33 + fy + fh / 2),
+                "ordinary wall pointer fills the original empty waterskin");
+        CHECK(state.world.things->junks[THING_GET_INDEX(skin)].chargeCount == 3 &&
+                  (skinRaw[3] >> 6) == 3,
+              "fountain commits full waterskin charges to decoded and canonical records");
+        CHECK(dm1_v1_dungeon_get_object_weight_f0140_pc34(state.world.things, skin, &weightAfter) &&
+                  weightAfter == weightBefore + 6 &&
+                  state.world.party.champions[0].load == loadBefore + 6,
+              "fountain updates the real F0140 waterskin weight and leader load");
+        CHECK(DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(&state) ==
+                  M11_GameView_GetObjectIconIndexForThing(&state, skin),
+              "fountain refreshes the full waterskin cursor");
+        REQUIRE(click(&state, 54, 14) && state.inventoryPanelActive && click(&state, 64, 54),
+                "waterskin filled at the original fountain is actually drinkable");
+        CHECK(state.world.things->junks[THING_GET_INDEX(skin)].chargeCount == 2 &&
+                  (skinRaw[3] >> 6) == 2,
+              "drinking the fountain fill consumes exactly one canonical charge");
+        stowed = 0;
+        for (int box = 21; box < 38 && !stowed; ++box) {
+            int slot = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(box);
+            int x, y, w, h;
+            if (slot < 0 || state.world.party.champions[0].inventory[slot] != THING_NONE)
+                continue;
+            if (M11_GameView_GetV1InventorySourceSlotBoxZone(box, &x, &y, &w, &h) &&
+                click(&state, x + w / 2, 33 + y + h / 2) &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE)
+                stowed = 1;
+        }
+        int flaskSlot = candidate_slot(&state.world.party.champions[0], potion);
+        int flaskBox = M11_GameView_GetV1InventorySourceSlotBoxForChampionSlot(flaskSlot);
+        int ix, iy, iw, ih;
+        REQUIRE(stowed && flaskSlot >= 0 &&
+                    M11_GameView_GetV1InventorySourceSlotBoxZone(flaskBox, &ix, &iy, &iw, &ih) &&
+                    click(&state, ix + iw / 2, 33 + iy + ih / 2) &&
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == potion &&
+                    click(&state, 54, 14) && !state.inventoryPanelActive,
+                "inventory input preserves the waterskin and retrieves the same original empty flask");
+        unsigned char *potionRaw = state.world.things->rawThingData[THING_TYPE_POTION] +
+                                  THING_GET_INDEX(potion) * 4;
+        unsigned char preservedPower = potionRaw[2], preservedFlags = potionRaw[3] & 0x80u;
+        loadBefore = state.world.party.champions[0].load;
+        M11_GameView_Draw(&state, frame, 320, 200);
+        REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state, &fx, &fy, &fw, &fh) &&
+                    click(&state, fx + fw / 2, 33 + fy + fh / 2),
+                "ordinary fountain wall input fills the original empty flask");
+        CHECK(state.world.things->potions[THING_GET_INDEX(potion)].type == 15 &&
+                  (potionRaw[3] & 0x7fu) == 15 && potionRaw[2] == preservedPower &&
+                  (potionRaw[3] & 0x80u) == preservedFlags &&
+                  DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == potion,
+              "fountain commits water-flask type while preserving power, flags and identity");
+        CHECK(state.world.party.champions[0].load == loadBefore + 2 &&
+                  DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(&state) == 163,
+              "filled water flask updates leader load and source cursor icon");
+        REQUIRE(click(&state, 54, 14) && state.inventoryPanelActive && click(&state, 64, 54),
+                "the fountain-filled original water flask is actually drinkable");
+        CHECK(state.world.things->potions[THING_GET_INDEX(potion)].type == 20 &&
+                  (potionRaw[3] & 0x7fu) == 20 &&
+                  DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == potion &&
+                  DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(&state) == 195,
+              "drinking fountain water retains the same canonical empty flask and cursor");
     }
     result = failures ? 1 : 0;
     if (!failures) puts("PASS PC34 source mirrors, zero-mana C160/C161, MEDIA722 clamp, skills and equipment");

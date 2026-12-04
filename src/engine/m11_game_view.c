@@ -48128,6 +48128,19 @@ static int m11_dm1_front_wall_is_vi_altar(
            dm1_v1_wall_ornament_is_alcove_global_pc34(globalIndex);
 }
 
+/* CHAMDRAW.C F0296:1215-1223 updates the held icon and name without
+ * changing G4055 ownership or closing an inventory panel. */
+static void m11_dm1_refresh_held_object_presentation(
+    M11_GameViewState* state, unsigned short thing) {
+    if (!state || thing == THING_NONE || thing == THING_ENDOFLIST ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != thing) return;
+    state->leaderHandIconIndex = m11_object_icon_index_for_thing(
+        state, state->world.things, thing);
+    state->leaderHandObjectName[0] = '\0';
+    m11_get_source_item_name(state, state->world.things, thing,
+        state->leaderHandObjectName, sizeof(state->leaderHandObjectName));
+}
+
 /* Apply the source-locked CLIKVIEW.C fountain path to the actual loaded
  * Thing record.  This deliberately does not infer a fountain from a graphic
  * id or a generic ornament fallback. */
@@ -48192,18 +48205,30 @@ static int m11_dm1_apply_fountain_click(
         icon <= DM1_V1_ICON_JUNK_WATERSKIN) {
         int index = THING_GET_INDEX(handThing);
         unsigned char previousCharges;
+        unsigned char previousRaw;
+        unsigned char* raw;
         if (!state->world.things->junks || index < 0 ||
-            index >= state->world.things->junkCount) {
+            index >= state->world.things->junkCount ||
+            index >= state->world.things->thingCounts[THING_TYPE_JUNK] ||
+            !state->world.things->rawThingData[THING_TYPE_JUNK]) {
             return 0;
         }
+        raw = state->world.things->rawThingData[THING_TYPE_JUNK] + index * 4;
+        previousRaw = raw[3];
         previousCharges = state->world.things->junks[index].chargeCount;
+        /* CLIKVIEW.C F0377:483-493 writes the original object record.
+         * F0140 and the live mouth transaction read these canonical bytes. */
+        raw[3] = (unsigned char)((raw[3] & 0x3fu) |
+                                (DM1_V1_FOUNTAIN_FULL_CHARGES << 6));
         state->world.things->junks[index].chargeCount =
             DM1_V1_FOUNTAIN_FULL_CHARGES;
         if (!m11_dm1_apply_fountain_weight_delta(state, handThing,
                                                   weightBefore)) {
             state->world.things->junks[index].chargeCount = previousCharges;
+            raw[3] = previousRaw;
             return 0;
         }
+        m11_dm1_refresh_held_object_presentation(state, handThing);
         m11_set_status(state, M11_DM1_PRESENTED("FOUNTAIN"),
                        M11_DM1_PRESENTED("CONTAINER FILLED"));
         m11_refresh_hash(state);
@@ -48213,17 +48238,26 @@ static int m11_dm1_apply_fountain_click(
         DM1_V1_ICON_POTION_EMPTY_FLASK) {
         int index = THING_GET_INDEX(handThing);
         unsigned char previousType;
+        unsigned char previousRaw;
+        unsigned char* raw;
         if (!state->world.things->potions || index < 0 ||
-            index >= state->world.things->potionCount) {
+            index >= state->world.things->potionCount ||
+            index >= state->world.things->thingCounts[THING_TYPE_POTION] ||
+            !state->world.things->rawThingData[THING_TYPE_POTION]) {
             return 0;
         }
+        raw = state->world.things->rawThingData[THING_TYPE_POTION] + index * 4;
+        previousRaw = raw[3];
         previousType = state->world.things->potions[index].type;
+        raw[3] = (unsigned char)((raw[3] & 0x80u) | 15u);
         state->world.things->potions[index].type = 15;
         if (!m11_dm1_apply_fountain_weight_delta(state, handThing,
                                                   weightBefore)) {
             state->world.things->potions[index].type = previousType;
+            raw[3] = previousRaw;
             return 0;
         }
+        m11_dm1_refresh_held_object_presentation(state, handThing);
         m11_set_status(state, M11_DM1_PRESENTED("FOUNTAIN"),
                        M11_DM1_PRESENTED("FLASK FILLED WITH WATER"));
         m11_refresh_hash(state);
@@ -49790,6 +49824,9 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         if (facingWall &&
             m11_point_in_source_box(localX, localY, g_wallOrnamentBox) &&
             m11_dm1_apply_fountain_click(state, &frontCell)) {
+            /* CLIKVIEW.C F0377:419-431 retains F0372 after drinking. */
+            if (!facingAlcove)
+                (void)m11_c080_process_front_wall_sensor_click(state, &frontCell);
             return M11_GAME_INPUT_REDRAW;
         }
         /* DM1 production has real F0115 rectangles above. Retain the
@@ -49836,6 +49873,10 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         if (facingWall &&
             m11_point_in_source_box(localX, localY, g_wallOrnamentBox) &&
             m11_dm1_apply_fountain_click(state, &frontCell)) {
+            /* F0377:480-496 fills first, then touches the same wall's
+             * sensors with the updated object still in G4055. */
+            if (!facingAlcove)
+                (void)m11_c080_process_front_wall_sensor_click(state, &frontCell);
             return M11_GAME_INPUT_REDRAW;
         } else if (facingWall && !facingAlcove) {
             /* F0377: Wall ahead, not alcove → drop at party-square cells
@@ -68271,11 +68312,7 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
              * name after a potion becomes empty or waterskin charge changes.
              * Refresh presentation without reassigning the hand object or
              * closing its existing inventory/food panel. */
-            state->leaderHandIconIndex = m11_object_icon_index_for_thing(
-                state, state->world.things, thing);
-            state->leaderHandObjectName[0] = '\0';
-            m11_get_source_item_name(state, state->world.things, thing,
-                state->leaderHandObjectName, sizeof(state->leaderHandObjectName));
+            m11_dm1_refresh_held_object_presentation(state, thing);
         }
         /* PANEL.C F0349:1944. Retained drinks are immediate; the verified
          * I34E food command emits C08 only when its final wait completes.

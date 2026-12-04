@@ -1,3 +1,12 @@
+2026-12-04 fountain follow-up: canonical waterskin/flask fill and subsequent
+consumption now pass against the actual PC34 map1 fountain. The old code only
+changed decoded fields, leaving wrong weight and undrinkable raw records.
+The verified probe uses a controlled approach; a natural route must still
+solve the intervening level-one locks. CLIKVIEW.C F0377's bare-hand drinking
+branch is MEDIA720-specific, while the existing generic M11 branch lacks
+that edition gate; verify and correct that separately. The sensor call after
+filling is source-compared, not proof of every co-located sensor outcome.
+
 2026-12-04 new Amiga data: the two newly supplied A36 variants pass the
 source lifecycle and natural first-combat checks. SGT/WOW playable-demo
 variants match the registered demo fingerprint and now pass controlled

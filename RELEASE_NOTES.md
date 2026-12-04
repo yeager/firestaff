@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 fountains`: make filled waterskins and water flasks drinkable, update their actual weight and cursor, and retain the original wall-sensor pass after filling.
+
 - `DM1 Amiga playable demo`: restore original starting skills, statistics, equipment and source reincarnation for its actual demo champions, including HALK's zero mana.
 
 - `DM1 Amiga and FM Towns recruitment`: restore source starting skills, equipment, food/water and edition-specific statistics; preserve zero mana and original vitals during reincarnation, without applying early Atari's Rabbit's Foot chest bonus.

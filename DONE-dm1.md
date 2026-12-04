@@ -1,3 +1,17 @@
+- 2026-12-04: Fixed DM1 fountain filling to commit canonical C10/C07
+  bytes together with decoded charge/type fields. F0140 now sees the filled
+  weight and the live mouth transaction can actually drink the contents.
+  Charge-independent bits, potion power/flags and hand identity are retained;
+  failed load updates restore both records. A shared F0296 presentation helper
+  refreshes held icons/names without changing ownership or panels. F0377's
+  subsequent F0372 wall-sensor pass is retained. The controlled original-PC34
+  fountain at map 1 wall (18,25), approach (18,26,N), reproduces the old
+  waterskin raw/load/drink failure and passes after the fix. Waterskin and
+  empty-flask fill/drink paths verify canonical bytes, weights and cursors.
+  The natural PC34 healing campaign remains green. These are controlled
+  fountain approaches, not a complete natural route to the fountain room;
+  bare-hand drinking's early-edition gate remains separately open.
+
 - 2026-12-04: Bound the authenticated Amiga playable-demo graphics identity
   to the source MEDIA029 recruitment policy. Newly supplied SGT/WOW disk
   variants both pass the original-data demo lifecycle test. Their real demo

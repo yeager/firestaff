@@ -34,6 +34,19 @@ state transition with a synthetic equivalent when the corresponding original
 data can be decoded. DMweb is used to cross-check byte layout, palette/frame
 ownership, and wait units; it is not a substitute for ReDMCSB control flow.
 
+## Original player documentation
+
+- [Hall of Light manual collection](https://amiga.abime.net/games/view/dungeon-master#manuals)
+- [English manual scan](https://amiga.abime.net/manual/0401-0500/441_manual0.pdf?v=545)
+
+The scan's printed Inventory pages 12-15 (PDF pages 36-39) describe selecting
+another champion's inventory, transferring objects, consuming drinks through
+the recipient's mouth, and displayed carrying load. Game Hints page 17
+(PDF page 41) discusses obtaining water and preparing potions. These are
+player-interaction references; executable-specific rules and version admission
+remain tied to original source branches and verified game-data identities.
+The downloaded scan stays outside the source repository.
+
 ## Identifier convention
 
 Each entry has a unique name: `BUG0_NN` for bugs,
