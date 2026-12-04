@@ -120,6 +120,14 @@ int main(void)
         puts("SKIP: FIRESTAFF_DM1_PC34_ARCHIVE is not selected");
         return 77;
     }
+    {
+        FILE* media = fopen(archive, "rb");
+        if (!media) {
+            puts("SKIP: original PC34 archive is unavailable");
+            return 77;
+        }
+        fclose(media);
+    }
     M11_GameView_Init(&state);
     if (!M11_GameView_StartDm1(&state, archive) || !state.world.dungeon ||
         !state.world.things || state.world.dungeon->header.mapCount <= 11 ||
