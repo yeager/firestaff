@@ -1,5 +1,13 @@
 # Theron Capture Readiness
 
+## JP scripted Button I release-gap capture (run 8, 2026-12-04)
+
+The 900,000-read trace limit filled near frame 2360, before a controller read
+for the frame-2400 event. The 240-second replay emitted only 14 of 15 planned
+events and ended without a transition receipt. The `$E11D` BIOS carry branch,
+CD IRQ, game `$E009`, and loader TII transfer were absent. See the [run 8
+report](../source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run8-20261204.md).
+
 ## JP scripted Button I release-gap capture (run 7, 2026-12-04)
 
 Raising the controller-read limit to 600,000 still did not cover the late

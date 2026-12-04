@@ -1,5 +1,14 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — extend the JP release-gap cold capture beyond 900,000 reads (run 8)
+
+The authentic filtered replay filled its 900,000-read trace near frame 2360,
+before the frame-2400 event could be verified. The 240-second run recorded
+only 14 of 15 planned events and no transition, `$E11D`, CD IRQ, game `$E009`,
+or loader TII transfer. Increase both the bounded read capacity and runtime;
+keep the real-media and per-event input gates. See the [run 8 report](docs/source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run8-20261204.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-04 — reject the JP release-gap cold capture at the 600,000-read ceiling (run 7)
 
 The filtered authentic JP PCE Fast replay scheduled all 15 scripted inputs,
