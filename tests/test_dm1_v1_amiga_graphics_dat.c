@@ -1320,7 +1320,9 @@ static void test_atari_c11_resume_sidecar(
     uint16_t event_key;
     uint16_t heap_key;
     uint16_t heap_indices[DM1_EVENT_MAX_COUNT];
-    int champion = -1;
+    const int counter_timer = event_type == DM1_EVENT_INVISIBILITY ||
+        event_type == DM1_EVENT_THIEVES_EYE || event_type == DM1_EVENT_FOOTPRINTS;
+    int champion = counter_timer ? 0 : -1;
     int event_index = -1;
     unsigned int index;
     int loaded = 0;
@@ -1420,7 +1422,12 @@ static void test_atari_c11_resume_sidecar(
         source_event[2] = (uint8_t)(time >> 8u);
         source_event[3] = (uint8_t)time;
         source_event[4] = event_type;
-        source_event[5] = (uint8_t)champion;
+        if (counter_timer) {
+            const size_t counter_offset = event_type == DM1_EVENT_INVISIBILITY
+                ? 86u : (event_type == DM1_EVENT_THIEVES_EYE ? 2u : 3u);
+            plain_party[4u * DM1_V1_ATARI_SAVE_CHAMPION_BYTES + counter_offset] = 1u;
+        }
+        source_event[5] = counter_timer ? 0u : (uint8_t)champion;
         source_event[6] = 0u;
         source_event[7] = event_type == DM1_EVENT_POISON_CHAMPION ? 2u : 0u;
         source_event[8] = 0u;
@@ -1470,6 +1477,13 @@ static void test_atari_c11_resume_sidecar(
                       view.actionDisabledIndex[champion] ==
                         (source_action_index < 44u ? source_action_index : 0xFFu),
                   "atari_c11_resume_restores_action_lock_sidecar");
+        } else if (counter_timer) {
+            CHECK(loaded && (event_type == DM1_EVENT_INVISIBILITY
+                      ? view.world.magic.event71CountInvisibility
+                      : (event_type == DM1_EVENT_THIEVES_EYE
+                          ? view.world.magic.event73CountThievesEye
+                          : view.world.magic.event79CountFootprints)) == 1,
+                  "atari_counter_timer_restores_saved_counter");
         } else {
             CHECK(loaded && view.world.timeline.count == source_queue->eventCount &&
                       view.world.lifecycle.champions[champion].poisonEventCount == 1u,
@@ -1487,6 +1501,18 @@ static void test_atari_c11_resume_sidecar(
                           view.actionDisabledTicks[champion] == 0u &&
                           view.actionDisabledIndex[champion] == 0xFFu,
                       "atari_c11_resume_dispatches_and_clears_action_lock");
+            } else if (counter_timer) {
+                CHECK((event_type == DM1_EVENT_INVISIBILITY
+                          ? view.world.magic.event71CountInvisibility
+                          : (event_type == DM1_EVENT_THIEVES_EYE
+                              ? view.world.magic.event73CountThievesEye
+                              : view.world.magic.event79CountFootprints)) == 0 &&
+                      (event_type == DM1_EVENT_INVISIBILITY
+                          ? view.world.lifecycle.status.invisibilityCount
+                          : (event_type == DM1_EVENT_THIEVES_EYE
+                              ? view.world.lifecycle.status.thievesEyeCount
+                              : view.world.lifecycle.status.footprintsCount)) == 0,
+                      "atari_counter_timer_expires_both_runtime_mirrors");
             } else {
                 CHECK(view.world.party.champions[champion].hp.current ==
                           starting_health - 1 &&
@@ -1730,6 +1756,12 @@ static void test_real_atari_v10_save_receipt(void) {
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
                                           &queue, &source_party,
                                           DM1_EVENT_POISON_CHAMPION);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_INVISIBILITY);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_THIEVES_EYE);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_FOOTPRINTS);
         }
         {
             uint8_t *corrupt = (uint8_t *)malloc(file_size);

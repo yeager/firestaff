@@ -1093,6 +1093,18 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux4 = source->priority;
         return 1;
     }
+    if (source->type == DM1_EVENT_INVISIBILITY ||
+        source->type == DM1_EVENT_THIEVES_EYE ||
+        source->type == DM1_EVENT_FOOTPRINTS) {
+        /* ReDMCSB TIMELINE.C C71/C73/C79 consumes only the party counter.
+         * MENU.C creates these records with zero Priority; B/C are unused. */
+        if (source->priority != 0u) return 0;
+        event->kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        event->mapIndex = map_index;
+        event->aux0 = source->type;
+        event->aux2 = source->type;
+        return 1;
+    }
     if (source->type == DM1_EVENT_POISON_CHAMPION) {
         const int champion_index = source->priority;
         const int attack = ((int)source->b_mapX << 8) | (int)source->b_mapY;

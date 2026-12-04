@@ -4784,3 +4784,10 @@ not used as its final verification.
   poison ticks. It verifies the first hit retains the active chain, advances
   through the 36-tick continuation, then verifies a second hit and terminal
   count cleanup. The direct Atari regression passes 132/132 checks.
+
+- 2026-12-04: Added Atari C71/C73/C79 saved counter timers for invisibility,
+  Thieves' Eye and Footprints. Their zero Priority and unused B/C semantics
+  follow ReDMCSB TIMELINE.C and MENU.C. Authenticated C2/C3/C4 mutations load
+  through M11 and verify each saved counter starts at one and expires to zero
+  in both magic and lifecycle mirrors. Direct Atari regression: 152/152 checks.
+  These synthetic timers do not establish original-runtime capture parity.
