@@ -30,7 +30,8 @@ if [[ ! -f "$cue" ]]; then
     exit 77
 fi
 
-output=$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
+output=$(FIRESTAFF_DEBUG_HUD=1 \
+    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --game theron \
     --data-dir "$cue" \
     --boot-probe \
@@ -54,10 +55,44 @@ if ! grep -Fq 'FIRESTAFF BOOT PROBE READY: gameId=theron' <<<"$output" ||
    ! grep -Fq 'phase=theron-runtime' <<<"$output" ||
    ! grep -Fq 'levelLoaded=1' <<<"$output" ||
    ! grep -Fq 'party=2,3,0 champions=1' <<<"$output" ||
-   ! grep -Fq 'startupActive=0' <<<"$output"; then
+   ! grep -Fq 'startupActive=0' <<<"$output" ||
+   ! grep -Fq 'theronTrack01CddaReady=1' <<<"$output" ||
+   ! grep -Fq 'theron Track 01 CDDA stream started=1' <<<"$output" ||
+   ! grep -Eq 'queued-chunks=[1-9][0-9]*' <<<"$output" ||
+   ! grep -Fq 'source-bytes=8263060' <<<"$output" ||
+   ! grep -Fq 'theronTrack19NameBankReady=1' <<<"$output" ||
+   ! grep -Fq 'theronTrack19ItemMappingProven=1' <<<"$output"; then
     printf '%s\n' "$output" >&2
-    printf '%s\n' 'FAIL: authentic Theron JP CUE did not reach the native Track 02 Akutuba runtime route' >&2
+    printf '%s\n' 'FAIL: authentic Theron JP CUE did not retain Track 01 CDDA and Track 19 bindings through native runtime startup' >&2
     exit 1
 fi
 
-printf '%s\n' 'PASS: authentic Theron JP CUE reaches Akutuba runtime and accepts six native movement inputs'
+directory_output=$(FIRESTAFF_DEBUG_HUD=1 \
+    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
+    --theron-native jp \
+    --data-dir "$(dirname "$cue")" \
+    --boot-probe \
+    --boot-probe-frames 0 \
+    --debug \
+    --script 'enter,enter,action,up,right,down,left,up,up' \
+    --boot-probe-expect-phase theron-runtime \
+    --boot-probe-expect-runtime \
+    --boot-probe-expect-level-loaded 1 \
+    --boot-probe-expect-party 2,3,0 \
+    --boot-probe-expect-startup-active 0 \
+    --duration 0 2>&1) || {
+    printf '%s\n' "$directory_output" >&2
+    exit 1
+}
+if ! grep -Fq 'theronTrack01CddaReady=1' <<<"$directory_output" ||
+   ! grep -Fq 'theron Track 01 CDDA stream started=1' <<<"$directory_output" ||
+   ! grep -Eq 'queued-chunks=[1-9][0-9]*' <<<"$directory_output" ||
+   ! grep -Fq 'source-bytes=8263060' <<<"$directory_output" ||
+   ! grep -Fq 'theronTrack19NameBankReady=1' <<<"$directory_output" ||
+   ! grep -Fq 'theronTrack19ItemMappingProven=1' <<<"$directory_output"; then
+    printf '%s\n' "$directory_output" >&2
+    printf '%s\n' 'FAIL: native JP directory selection did not preserve CUE sibling media' >&2
+    exit 1
+fi
+
+printf '%s\n' 'PASS: authentic Theron JP CUE and directory routes stream Track 01 audio, bind Track 19, and accept native runtime input'

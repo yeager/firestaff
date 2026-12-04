@@ -134,6 +134,7 @@ typedef struct {
     unsigned int index_lba;
     size_t audio_start_byte;
     size_t audio_file_bytes;
+    size_t audio_data_bytes;
     size_t audio_sector_count;
     int audio_is_vorbis;
     int original_cdda;
@@ -148,6 +149,7 @@ typedef struct {
     size_t memory_audio_size;
     size_t memory_audio_offset;
     size_t audio_start_byte;
+    size_t audio_data_bytes;
     size_t audio_sector_count;
     size_t sectors_read;
     size_t sectors_queued;

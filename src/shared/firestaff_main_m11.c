@@ -288,8 +288,17 @@ static int resolve_theron_native_track02(
      * higher-ranked CUE before this edition's loose BIN is found. */
     if (FSP_DirExists(root)) {
         FirestaffTheronMediaStatus media;
-        if (FirestaffTheronMedia_FindCuePackageByTrack02Md5(
-                root, expected_md5, &media) == 0 && media.cue_path[0] &&
+        int cue_found = FirestaffTheronMedia_FindCuePackageByTrack02Md5(
+            root, expected_md5, &media) == 0;
+        /* A MODE1/2048 CUE owns the projected ISO identity, while raw BIN
+         * CUEs own the sector-image identity above. Accept either registered
+         * representation for this selected region so CUE sibling media stays
+         * attached to the launch instead of falling through to a loose file. */
+        if (!cue_found && strcmp(expected_archive_md5, expected_md5) != 0) {
+            cue_found = FirestaffTheronMedia_FindCuePackageByTrack02Md5(
+                root, expected_archive_md5, &media) == 0;
+        }
+        if (cue_found && media.cue_path[0] &&
             snprintf(outPath, FSP_PATH_MAX, "%s", media.cue_path) <
                 FSP_PATH_MAX) {
             return 1;
