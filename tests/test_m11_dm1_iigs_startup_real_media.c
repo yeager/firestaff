@@ -1404,6 +1404,7 @@ static int check_original_potion(const char *root, int version) {
     struct ChampionState_Compat *champion;
     unsigned short statistic_before; unsigned statistic_attribute=0u, statistic_delta=0u;
     unsigned source_potion_type, source_potion_power;
+    int recipient_index;
     int map_index=-1, map_x=-1, map_y=-1;
     int result=0;
     REQUIRE(view && frame,"bounded original native potion session"); M11_GameView_Init(view);
@@ -1438,6 +1439,9 @@ static int check_original_potion(const char *root, int version) {
     source_potion_power=potion->power;
     REQUIRE(potion->type==7u && potion->power==128u,
         "authentic KU potency selects the original strength-potion branch");
+    recipient_index=view->world.party.activeChampionIndex==0 ? 1 : 0;
+    REQUIRE(recipient_index>=0 && recipient_index<view->world.party.championCount,
+        "authentic party has a recipient distinct from its current leader");
     statistic_attribute=CHAMPION_ATTR_STRENGTH;
     statistic_delta=(potion->power/35u)+5u;
     REQUIRE(view->world.things->rawThingData[THING_TYPE_POTION][THING_GET_INDEX(thing)*4u+2u]==potion->power &&
@@ -1453,17 +1457,25 @@ static int check_original_potion(const char *root, int version) {
         view->leaderHandObjectPresent && view->leaderHandThing==thing &&
         original_thing_owners(view,thing)==1,
         "normal IIGS pickup moves the authentic potion from its original square to the leader hand");
-    (void)M11_GameView_HandleInput(view,M12_MENU_INPUT_CHAMPION_1_INVENTORY);
-    REQUIRE(view->inventoryPanelActive && view->dm1InventoryChampionOrdinal==1,
-        "native champion panel selects the potion recipient");
-    champion=&view->world.party.champions[0];
+    (void)M11_GameView_HandleInput(view,recipient_index==0 ?
+        M12_MENU_INPUT_CHAMPION_1_INVENTORY : M12_MENU_INPUT_CHAMPION_2_INVENTORY);
+    REQUIRE(view->inventoryPanelActive &&
+        view->dm1InventoryChampionOrdinal==recipient_index+1 &&
+        view->world.party.activeChampionIndex!=recipient_index,
+        "native champion panel selects a potion recipient other than the leader");
+    champion=&view->world.party.champions[recipient_index];
+    { unsigned short leader_strength=view->world.party.champions[
+              view->world.party.activeChampionIndex].attributes[statistic_attribute];
     statistic_before=champion->attributes[statistic_attribute];
     REQUIRE(M11_GameView_HandlePointerButton(view,64,54,DM1_V1_MOUSE_MASK_LEFT_PC34)==M11_GAME_INPUT_REDRAW &&
         champion->attributes[statistic_attribute]==statistic_before+statistic_delta &&
+        view->world.party.champions[view->world.party.activeChampionIndex].attributes[
+            statistic_attribute]==leader_strength &&
         potion->type==20u &&
         view->leaderHandObjectPresent && view->leaderHandThing==thing &&
         original_thing_owners(view,thing)==1,
-        "M11 mouth pointer applies the original stat potion effect and retains it as its source empty flask");
+        "M11 mouth pointer applies the original stat potion to the selected nonleader and retains its source empty flask");
+    }
     REQUIRE(M11_GameView_GetObjectIconIndexForThing(view,thing)==195,
         "consumed original potion presents the source empty-flask icon");
     printf("PASS: authentic IIGS %d potion type=%u power=%u at map=%d (%d,%d) applies +%u to stat %u and remains as empty flask\n",

@@ -436,17 +436,23 @@ static void test_food_panel_waits_for_completion(void) {
             unsigned short food = M11_GameView_GetV1LeaderHandThing(&state);
             DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(&state);
             state.v1FoodWaterPanelActive = 1;
-            state.world.party.activeChampionIndex = 1;
+            state.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+            snprintf(state.sourceId, sizeof(state.sourceId), "dm1");
+            state.world.party.activeChampionIndex = 0;
+            state.dm1InventoryChampionOrdinal = 2;
             state.world.party.champions[1].inventory[CHAMPION_SLOT_HAND_RIGHT] = food;
             state.inventorySelectedSlot = CHAMPION_SLOT_HAND_RIGHT;
-            ASSERT_TRUE(M11_GameView_UseItem(&state), "second champion use admitted");
+            ASSERT_TRUE(M11_GameView_UseItem(&state),
+                        "selected nonleader champion use admitted while leader remains unchanged");
         } else {
             (void)M11_GameView_HandlePointer(&state, 64, 54, 1);
         }
         ASSERT_EQ(state.world.party.champions[1].food, 820,
                   "consumer simulation food changes immediately");
         ASSERT_EQ(state.world.party.champions[0].food, 1000,
-                  "nonconsumer food remains unchanged");
+                  "active leader stays unchanged when the selected inventory owner consumes food");
+        ASSERT_EQ(state.world.party.activeChampionIndex, 0,
+                  "consumption does not change the active party leader");
         ASSERT_TRUE(state.v1FoodCommandPending, "consumer command pending");
         ASSERT_EQ(state.v1FoodWaterPanelActive, 1, "food command preserves displayed panel");
         for (edge = 1; edge <= 36; ++edge) {

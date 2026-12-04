@@ -3161,7 +3161,15 @@ parity.
   Original antivenin cancellation and other-owner preservation are covered.
   Capped/uncapped waterskin depletion, empty rejection, hand retention and
   leader held weight pass on five editions. Check potion recipient stats,
-  consumed Thing removal, event ownership and release behavior.
+  consumed Thing removal, event ownership and release behavior. On 2026-12-04
+  M11 `UseItem` was corrected to read the selected inventory champion's hand
+  while that DM1 panel is open, matching ReDMCSB `PANEL.C:F0349`'s G0423
+  recipient independently from G0411. The source-lock regression passes with
+  a nonleader owner and unchanged active leader; the authentic IIGS test now
+  covers a nonleader potion recipient on the original mouth route, but its
+  local runner skipped because only a nested ZIP disk-image archive is
+  installed, not the required IIGS software `.7z` corpus. Cross-owner potion
+  behavior therefore still needs an executed original-media runtime result.
 
 - Complete the broader regression of the now-enabled inventory/leader
   separation: full original-media corpus, application startup, Modern input,

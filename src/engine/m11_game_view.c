@@ -27649,6 +27649,7 @@ int M11_GameView_UseItem(M11_GameViewState* state) {
     struct ChampionState_Compat* champ;
     unsigned short item = THING_NONE;
     int useSlot = -1;
+    int userIndex;
     int thingType;
     int thingIndex;
     char itemName[48];
@@ -27670,12 +27671,20 @@ int M11_GameView_UseItem(M11_GameViewState* state) {
          * isolated from normal inventory/object command effects. */
         return 0;
     }
-    if (state->world.party.activeChampionIndex < 0 ||
-        state->world.party.activeChampionIndex >= CHAMPION_MAX_PARTY) {
+    /* ReDMCSB PANEL.C:F0349 applies the held potion/food effect to G0423
+     * (the selected inventory owner) while charging weight changes to the
+     * separate G0411 leader. The alternate UseItem path must consume the
+     * selected champion's hand when that inventory is open. */
+    userIndex = m11_is_dm1_source_kind(state->sourceKind) &&
+                state->inventoryPanelActive
+        ? m11_inventory_champion_index(state)
+        : state->world.party.activeChampionIndex;
+    if (userIndex < 0 || userIndex >= CHAMPION_MAX_PARTY ||
+        userIndex >= state->world.party.championCount) {
         m11_set_status(state, "USE", "NO ACTIVE CHAMPION");
         return 0;
     }
-    champ = &state->world.party.champions[state->world.party.activeChampionIndex];
+    champ = &state->world.party.champions[userIndex];
     if (!champ->present || champ->hp.current == 0) {
         m11_set_status(state, "USE", "CHAMPION CANNOT ACT");
         return 0;
@@ -27730,7 +27739,7 @@ int M11_GameView_UseItem(M11_GameViewState* state) {
              * skill experience. Preserve the legacy policy only outside DM1. */
             if (!m11_is_dm1_source_kind(state->sourceKind)) {
                 m11_award_magic_xp(state,
-                               state->world.party.activeChampionIndex,
+                               userIndex,
                                LIFECYCLE_SKILL_HEAL,
                                potPower > 0 ? potPower / 10 + 1 : 1);
             } else {
