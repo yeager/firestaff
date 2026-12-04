@@ -307,6 +307,28 @@ int csb_v1_csbwin_viewport_wall_source(uint16_t wall_set,
                                         uint16_t *out_graphic_index,
                                         int *out_mirrored);
 
+/* ReDMCSB DUNVIEW.C:8357-8388 / MEMORY.C:991-993. Resolve the Atari
+ * G0076/G0661 large-heap wall variant without changing viewport geometry.
+ * D3/D2/D1 and crossed D0 sources are mirrored only for odd poses in the
+ * large-heap mode; the outer F3L2/F3R2 family retains its own source path. */
+int csb_v1_csbwin_viewport_wall_large_heap_variant_pc34(
+    uint16_t wall_set, CSB_V1_CSBWinViewportWall wall, int flip_large_heap,
+    uint16_t *out_graphic_index, int *out_flip_source, int *out_mirrored);
+
+/* F0099_DUNGEONVIEW_CopyBitmapAndFlipHorizontal operates on the complete
+ * indexed source surface before the existing projection crop is applied. */
+int csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
+    CSB_V1_CSBWinViewportWall wall, const uint8_t *source,
+    size_t source_size, int width, int height, uint8_t *destination,
+    size_t destination_size);
+
+/* Atari F0128 pose parity. ReDMCSB flips floor/ceiling on odd poses even
+ * without G0661; the 37-row black band and wall geometry stay untouched. */
+int csb_v1_csbwin_viewport_atari_f0128_flip_floor_ceiling_pc34(
+    uint8_t *viewport, size_t viewport_size, int width, int height,
+    int ceiling_height, int black_height, int floor_height,
+    int party_x, int party_y, int party_direction);
+
 /* CSBWin Viewport.cpp:2304-2317 selects one of the fourteen byte-coordinate
  * `wallRectangles[]` entries for TAG0088b2.  This mapping is deliberately
  * separate from the source-bitmap mapping: F3L2/F3R2 use 13/12 while their

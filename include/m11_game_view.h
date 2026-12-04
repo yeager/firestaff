@@ -1861,6 +1861,7 @@ typedef struct {
     int csbAtariStAnimationFrameBound;
     int csbAtariStRuntimeHandoffComplete;
     int csbAtariStViewportRejectionLogged;
+    int csbAtariStLargeHeapMemory;
     int csbAtariStPartyOnlyChainLogged;
     uint32_t csbAtariStAnimationFrameVbl;
     uint16_t csbAtariStAnimationSoundCount;

@@ -7827,14 +7827,25 @@ static int m11_csb_present_atari_st_runtime_viewport(
     memcpy(viewport, ceiling->pixels, (size_t)VIEWPORT_WIDTH * CEILING_HEIGHT);
     memcpy(viewport + (size_t)(CEILING_HEIGHT + BLACK_HEIGHT) * VIEWPORT_WIDTH,
            floor->pixels, (size_t)VIEWPORT_WIDTH * FLOOR_HEIGHT);
+    if (!csb_v1_csbwin_viewport_atari_f0128_flip_floor_ceiling_pc34(
+            viewport, sizeof(viewport), VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
+            CEILING_HEIGHT, BLACK_HEIGHT, FLOOR_HEIGHT,
+            profile->runtime.party_x, profile->runtime.party_y,
+            profile->runtime.party_dir))
+        return 0;
     for (draw_index = 0u; draw_index < material_plan.wall_command_count;
          ++draw_index) {
         const CSB_V1_CSBWinViewportMaterialCommand *draw = NULL;
         const M11_AssetSlot *wall;
         uint8_t *packed = NULL;
+        uint8_t *flipped_pixels = NULL;
         size_t packed_size = 0u;
+        size_t flipped_size = 0u;
         size_t command_index;
         CSB_V1_CSBWinPlanarBitmap packed_wall;
+        uint16_t wall_graphic_index;
+        int flip_wall_source = 0;
+        int wall_mirrored = 0;
         int square_type;
         int raw_square;
         uint8_t source_function = 0u;
@@ -7855,6 +7866,14 @@ static int m11_csb_present_atari_st_runtime_viewport(
             draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F0) {
             return 0;
         }
+        if (!csb_v1_csbwin_viewport_wall_large_heap_variant_pc34(
+                (uint16_t)wall_set, draw->wall,
+                state->csbAtariStLargeHeapMemory &&
+                    ((profile->runtime.party_x + profile->runtime.party_y +
+                      profile->runtime.party_dir) & 1),
+                &wall_graphic_index, &flip_wall_source, &wall_mirrored) ||
+            !m11_csb_install_runtime_source_graphic(state, wall_graphic_index))
+            return 0;
         switch (draw->wall) {
             case CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1: source_function = 116u; break;
             case CSB_V1_CSBWIN_VIEWPORT_WALL_F3R1: source_function = 117u; break;
@@ -8051,17 +8070,31 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     source_function, 0u) < 0) return 0;
             continue;
         }
-        if (!m11_csb_install_runtime_source_graphic(state, draw->graphic_index)) {
-            return 0;
-        }
-        wall = M11_AssetLoader_Load(&state->assetLoader, draw->graphic_index);
+        wall = M11_AssetLoader_Load(&state->assetLoader, wall_graphic_index);
         if (!wall || !wall->loaded || !wall->pixels ||
             wall->width == 0u || wall->height == 0u ||
-            !csb_v1_csbwin_planar_bitmap_pack_indexed(
-                wall->pixels, wall->width, wall->height, &packed, &packed_size)) {
+            (size_t)wall->width > SIZE_MAX / (size_t)wall->height) {
+            return 0;
+        }
+        if (flip_wall_source) {
+            flipped_size = (size_t)wall->width * (size_t)wall->height;
+            flipped_pixels = (uint8_t *)malloc(flipped_size);
+            if (!flipped_pixels ||
+                !csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
+                    draw->wall, wall->pixels, flipped_size, wall->width,
+                    wall->height, flipped_pixels, flipped_size)) {
+                free(flipped_pixels);
+                return 0;
+            }
+        }
+        if (!csb_v1_csbwin_planar_bitmap_pack_indexed(
+                flip_wall_source ? flipped_pixels : wall->pixels,
+                wall->width, wall->height, &packed, &packed_size)) {
+            free(flipped_pixels);
             free(packed);
             return 0;
         }
+        free(flipped_pixels);
         memset(&packed_wall, 0, sizeof(packed_wall));
         packed_wall.bytes = packed;
         packed_wall.width = wall->width;
@@ -8069,7 +8102,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
         packed_wall.byte_stride = (uint16_t)(((unsigned)wall->width + 15u) / 16u * 8u);
         if (packed_size != (size_t)packed_wall.byte_stride * packed_wall.height ||
             !csb_v1_csbwin_planar_bitmap_blit_wall_projection(
-                &packed_wall, &draw->projection, draw->mirrored, viewport,
+                &packed_wall, &draw->projection, wall_mirrored, viewport,
                 VIEWPORT_WIDTH, VIEWPORT_HEIGHT, VIEWPORT_WIDTH)) {
             free(packed);
             return 0;
@@ -28211,6 +28244,10 @@ void M11_GameView_Init(M11_GameViewState* state) {
     /* Nexus Configuration starts from the retail hardware defaults, even
      * before a title frame opens its menu. */
     nexus_v1_retail_title_menu_init(&state->nexusState.retail_title_menu);
+    /* ReDMCSB MEMORY.C sets Atari G0661 when more than 370000 bytes remain.
+     * The host session has no Atari heap allocator, so available system RAM
+     * selects the large-heap wall-cache variant. */
+    state->csbAtariStLargeHeapMemory = SDL_GetSystemRAM() >= 1;
     dm1_spell_init(&state->dm1SpellCasting);
     dm1_v1_text_init(&state->dm1V1TextMessage);
     firestaff_ra_overlay_init(&state->retroAchievementsOverlay);
