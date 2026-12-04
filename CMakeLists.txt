@@ -13558,6 +13558,15 @@ if(BUILD_TESTING)
             LABELS "dm1;dos;pc34;real-media;hoc;scroll;skip-safe")
     endif()
 
+    add_executable(test_m11_dm1_amiga_demo_mirror_lifecycle_real
+        tests/test_m11_dm1_amiga_demo_mirror_lifecycle_real.c)
+    target_link_libraries(test_m11_dm1_amiga_demo_mirror_lifecycle_real PRIVATE firestaff_m11 firestaff_m12)
+    add_test(NAME m11_dm1_amiga_demo_mirror_lifecycle_real COMMAND test_m11_dm1_amiga_demo_mirror_lifecycle_real)
+    set_tests_properties(m11_dm1_amiga_demo_mirror_lifecycle_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_AMIGA_DEMO_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon Master v2.0 (demo-playable) (1988)(FTL)[h SGT].zip"
+        LABELS "dm1;amiga;demo;real-media;recruitment;skip-safe")
+
     add_executable(test_m11_dm1_amiga_towns_mirror_lifecycle_real
         tests/test_m11_dm1_amiga_towns_mirror_lifecycle_real.c)
     target_link_libraries(test_m11_dm1_amiga_towns_mirror_lifecycle_real PRIVATE firestaff_m11 firestaff_m12)

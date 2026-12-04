@@ -1,3 +1,13 @@
+- 2026-12-04: Bound the authenticated Amiga playable-demo graphics identity
+  to the source MEDIA029 recruitment policy. Newly supplied SGT/WOW disk
+  variants both pass the original-data demo lifecycle test. Their real demo
+  dungeon contains five C127 candidates; the checks use HALK, SYRA and IAIDO,
+  verifying all seven raw statistics, Luck minimum 10, skills, two food/water
+  RNG draws, free cells and original equipment ownership through cancel and
+  accept. HALK retains zero mana and source C161 preserves vitals, clears all
+  twenty skills and applies the exact twelve RNG increments. These are
+  controlled original approaches, not a complete natural demo playthrough.
+
 - 2026-12-04: Extended authenticated DM1 mirror recruitment to retail
   Amiga 2.x/3.6 and FM Towns identities using explicit MD5-to-policy data.
   Statistic floor, Luck minimum and Rabbit's Foot chest behavior are separate

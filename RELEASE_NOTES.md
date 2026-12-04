@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 Amiga playable demo`: restore original starting skills, statistics, equipment and source reincarnation for its actual demo champions, including HALK's zero mana.
+
 - `DM1 Amiga and FM Towns recruitment`: restore source starting skills, equipment, food/water and edition-specific statistics; preserve zero mana and original vitals during reincarnation, without applying early Atari's Rabbit's Foot chest bonus.
 
 - `DM1 drinks`: refresh the held object's cursor icon after drinking, so an emptied potion flask or waterskin shows its current source icon immediately.

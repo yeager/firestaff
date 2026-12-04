@@ -38312,13 +38312,15 @@ static int m11_dm1_mirror_edition_policy(const M11_GameViewState* state)
         {"dd373954b3fb127db7387946131ea322", M11_DM1_MIRROR_RAW_STATS}, /* A20F */
         {"0679e39da9dcc2e855cb33c6c64ddcb5", M11_DM1_MIRROR_RAW_STATS}, /* A20G/A22G */
         {"b35931b55db649a1bd2d415b61b29801", M11_DM1_MIRROR_RAW_STATS}, /* A21E/A22E */
+        /* A20ED: authenticated SGT/WOW original graphics and DemoDun.dat
+         * retain F0280 MEDIA029; F0299 MEDIA278 excludes chest bonuses. */
+        {"491ca939f9abb33ceeb26619b841fe91", M11_DM1_MIRROR_RAW_STATS}, /* A20ED */
         {"7f9458e4a3972d06e649a6fa85a7f34b", M11_DM1_MIRROR_LATE_STATS}, /* A36M */
         {"c10c512f63461ebe79b5ac365115b61b", M11_DM1_MIRROR_RAW_STATS}, /* F20E */
         {"edf47d7da5de8184604d6d80477ef01f", M11_DM1_MIRROR_RAW_STATS}  /* F20J */
     };
-    /* A20ED demo awaits its own authentic candidate corpus. GS retains
-     * its existing native candidate and equipment owner. Neither is inferred
-     * from the architecture or a sibling edition's graphics format. */
+    /* GS retains its existing native candidate and equipment owner.
+     * No policy is inferred from architecture or sibling graphics format. */
     if (!state || !m11_is_dm1_source_kind(state->sourceKind)) return M11_DM1_MIRROR_UNBOUND;
     for (size_t i = 0; i < sizeof(editions) / sizeof(editions[0]); ++i)
         if (strcmp(state->bootAssetMd5, editions[i].md5) == 0) return editions[i].profile;

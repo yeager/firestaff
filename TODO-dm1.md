@@ -1,3 +1,12 @@
+2026-12-04 new Amiga data: the two newly supplied A36 variants pass the
+source lifecycle and natural first-combat checks. SGT/WOW playable-demo
+variants match the registered demo fingerprint and now pass controlled
+HALK/SYRA/IAIDO recruitment and C161 checks through the explicit demo policy.
+A full natural demo run remains open. French/German 2.0 graphics, dungeon and
+swoosh identities match their known tuples, but current M12 archive admission
+fails before launch for these flat ZIP/ADF packages; that discovery path is
+being corrected without weakening data-hash admission.
+
 2026-12-04 Amiga/Towns recruitment follow-up: the source-policy table now
 binds registered retail Amiga 2.x/3.6 and F20 editions separately from Atari's
 chest-bonus behavior. Authentic Amiga 2.0 EN, newly provided hash-matched
