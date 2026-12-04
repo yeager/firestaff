@@ -5005,6 +5005,8 @@ not used as its final verification.
   serialization tests prove byte identity and no fabricated policy on decode.
   PC34 champion2 bones now become raw/decoded NextNONE after C13; Atari1 bones
   remain raw/decoded orphan ENDOFLIST. Focused PC34 and M11 C13 tests pass.
+  Authentic PC34 and Atari first-combat startup tests also assert that normal
+  M11/M12 launch binds the correct source policy before gameplay begins.
   The direct local Atari regression passes 466/466 checks after this policy
   batch; synthetic PC34 handoff and M11 C13 tests also pass. No BIOS or original
   media is copied or uploaded by this work.

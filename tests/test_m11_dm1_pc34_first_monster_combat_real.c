@@ -5,6 +5,7 @@
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include "dm1_v1_resurrection_pc34_compat.h"
 #include "dm1_v1_floor_ornament_pc34_compat.h"
 #include "dm1_v1_champion_panel_hud_pc34_compat.h"
 #include "dm1_v1_layout_zones_pc34_compat.h"
@@ -489,6 +490,7 @@ int main(void)
         !state.world.things || state.world.dungeon->header.mapCount < 1 ||
         state.world.things->scrollCount != 35 ||
         state.world.pc34F0306FirstOperandFirst != 0 ||
+        state.world.dm1RebirthBonesPolicy != DM1_REBIRTH_BONES_RECLAIM ||
         !state.vblankTiming.pc34PitInputWait) {
         fputs("FAIL: canonical PC34 dungeon did not load\n", stderr);
         M11_GameView_Shutdown(&state);

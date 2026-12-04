@@ -4,6 +4,7 @@
 #include "menu_input_m12.h"
 #include "asset_find_by_hash.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include "dm1_v1_resurrection_pc34_compat.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -159,6 +160,10 @@ int main(void)
                 game.world.things && game.world.party.mapIndex == 0 &&
                 game.world.party.mapX == 1 && game.world.party.mapY == 3,
             "normal M12 selection launches the authentic platform world");
+    REQUIRE(game.world.dm1RebirthBonesPolicy ==
+                (isAmiga36 ? DM1_REBIRTH_BONES_RECLAIM
+                           : DM1_REBIRTH_BONES_PRESERVE_ORPHAN),
+            "normal M12 selection binds the source edition's rebirth bones policy");
 
     if (isAtari) {
         for (i = 0; i < sizeof(route_to_atari_mirror) /
