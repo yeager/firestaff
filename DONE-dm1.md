@@ -1,3 +1,16 @@
+- 2026-12-04: Continued the unbroken original PC34 campaign through the
+  paired C003 SET/CLEAR pads, Emerald lock and actual Solid/Iron acquisition.
+  The replay observes one source-delay SET before idle processing, verifies
+  no pad retrigger on turn/leave, bypasses the CLEAR pad through real corridors,
+  consumes the original Emerald with exact raw/decoded NextNONE and OnceOnly,
+  and crosses its animated door. Solid is picked up and stored through normal
+  inventory UI; Iron is taken from its real shared pile while preserving the
+  trousers. The original-data CTest passes without skips, ending at (14,10,E)
+  with Iron in G4055, Solid in inventory, living champions and all earlier
+  equipment/flask/mummy invariants intact. A mistaken proposed wall crossing
+  at (13,10) was replaced by the actual corridor via y11; no live pose, item,
+  stat or RNG edits were introduced. Further locks/combat and map2 remain open.
+
 - 2026-12-04: Extended the unbroken original PC34 campaign through
   Topaz pickup/consumption, its door, both real levers, the actually closed
   pit crossing, the next Gold Key/door and Emerald acquisition at (7,5,E).

@@ -5,8 +5,10 @@ exposed and now verifies both Local.Multiple high12 decoding and local wall
 rotation coordinates. Nine local checks, three original native lifecycle
 regressions and fourteen source-only fixture checks on trv2 pass. The host batch covers shared/CSB contracts with synthetic/source evidence,
 not original-media CSB parity.
-The next natural segment is Emerald's lock and the actual Solid/Iron keys;
-remaining map1 puzzles and the eventual map2 descent are not yet replayed.
+The natural replay now also passes the paired SET/CLEAR-pad puzzle,
+consumes Emerald at its actual lock, crosses the opened door and acquires
+the original Solid and Iron keys. The next segment requires their real locks
+and Screamer combat; remaining map1 puzzles and the map2 descent are open.
 No live pose, statistics, item ownership or RNG state is injected.
 
 2026-12-04 C004 Green Gem floor gate reproduced: the actual map8

@@ -180,6 +180,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_healing_route_real.h"
 #include "dm1_pc34_topaz_route_real.h"
 #include "dm1_pc34_gold_emerald_route_real.h"
+#include "dm1_pc34_emerald_solid_iron_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -361,6 +362,9 @@ int main(void)
     puts("PASS natural PC34 campaign through original Topaz gate");
     REQUIRE(dm1_pc34_gold_emerald_route_real(&state, frame),
             "natural Gold levers, pit crossing and Emerald acquisition");
+    REQUIRE(dm1_pc34_emerald_solid_iron_route_real(&state, frame),
+            "natural paired-pad bypass, Emerald lock and original Solid/Iron acquisition");
+    puts("PASS natural PC34 campaign through original Emerald gate and Solid/Iron keys");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

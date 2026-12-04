@@ -38,7 +38,7 @@
 
 ## Developer changes
 
-- `DM1 natural campaign`: continue the original PC34 replay through Topaz, both levers, the closed pit, Gold and Emerald, using ordinary movement and pointer input with exact source-state checks.
+- `DM1 natural campaign`: continue the original PC34 replay through Topaz, both levers, the closed pit, Gold, paired pressure pads, the Emerald lock and original Solid/Iron keys, using ordinary movement and pointer input with exact source-state checks.
 
 - `DM1 source-edition lifecycle checks`: cover authentic Amiga 2.0 and FM Towns EN/JP recruitment, canonical chest persistence and reincarnation; extend the PC34 healing route through equipment restoration and continued dungeon movement. Newly provided Amiga 3.6 media passes lifecycle and first-combat checks; Amiga 2.1 verification remains open.
 
