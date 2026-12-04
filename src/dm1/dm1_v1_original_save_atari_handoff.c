@@ -1105,6 +1105,28 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux2 = source->type;
         return 1;
     }
+    if (source->type == DM1_EVENT_CHAMPION_SHIELD ||
+        source->type == DM1_EVENT_PARTY_SHIELD ||
+        source->type == DM1_EVENT_SPELLSHIELD ||
+        source->type == DM1_EVENT_FIRESHIELD) {
+        const int defense = (int)(int16_t)(((uint16_t)source->b_mapX << 8u) |
+                                          source->b_mapY);
+        const int owner = source->priority;
+        /* ReDMCSB TIMELINE.C C72/C74/C77/C78 subtract signed B.Defense.
+         * C72 owns a champion Priority; party shields use Priority zero. */
+        if (source->type == DM1_EVENT_CHAMPION_SHIELD) {
+            if (owner >= CHAMPION_MAX_PARTY ||
+                owner >= world->party.championCount ||
+                !world->party.champions[owner].present) return 0;
+        } else if (owner != 0 || defense <= 0) return 0;
+        event->kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        event->mapIndex = map_index;
+        event->aux0 = source->type;
+        event->aux1 = defense;
+        event->aux2 = source->type;
+        event->aux4 = owner;
+        return 1;
+    }
     if (source->type == DM1_EVENT_POISON_CHAMPION) {
         const int champion_index = source->priority;
         const int attack = ((int)source->b_mapX << 8) | (int)source->b_mapY;

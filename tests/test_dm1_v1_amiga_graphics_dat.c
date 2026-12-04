@@ -1322,7 +1322,10 @@ static void test_atari_c11_resume_sidecar(
     uint16_t heap_indices[DM1_EVENT_MAX_COUNT];
     const int counter_timer = event_type == DM1_EVENT_INVISIBILITY ||
         event_type == DM1_EVENT_THIEVES_EYE || event_type == DM1_EVENT_FOOTPRINTS;
-    int champion = counter_timer ? 0 : -1;
+    const int shield_timer = event_type == DM1_EVENT_CHAMPION_SHIELD ||
+        event_type == DM1_EVENT_PARTY_SHIELD || event_type == DM1_EVENT_SPELLSHIELD ||
+        event_type == DM1_EVENT_FIRESHIELD;
+    int champion = (counter_timer || shield_timer) ? 0 : -1;
     int event_index = -1;
     unsigned int index;
     int loaded = 0;
@@ -1427,9 +1430,16 @@ static void test_atari_c11_resume_sidecar(
                 ? 86u : (event_type == DM1_EVENT_THIEVES_EYE ? 2u : 3u);
             plain_party[4u * DM1_V1_ATARI_SAVE_CHAMPION_BYTES + counter_offset] = 1u;
         }
+        if (shield_timer) {
+            /* Distinct BE values expose byte swapping and unrelated writes. */
+            test_write_be16(plain_party + 274u, 600u);
+            test_write_be16(plain_party + 4u * DM1_V1_ATARI_SAVE_CHAMPION_BYTES + 4u, 700u);
+            test_write_be16(plain_party + 4u * DM1_V1_ATARI_SAVE_CHAMPION_BYTES + 6u, 800u);
+            test_write_be16(plain_party + 4u * DM1_V1_ATARI_SAVE_CHAMPION_BYTES + 8u, 900u);
+        }
         source_event[5] = counter_timer ? 0u : (uint8_t)champion;
-        source_event[6] = 0u;
-        source_event[7] = event_type == DM1_EVENT_POISON_CHAMPION ? 2u : 0u;
+        source_event[6] = shield_timer ? (event_type == DM1_EVENT_CHAMPION_SHIELD ? 0xfeu : 1u) : 0u;
+        source_event[7] = shield_timer ? (event_type == DM1_EVENT_CHAMPION_SHIELD ? 0xfeu : 2u) : (event_type == DM1_EVENT_POISON_CHAMPION ? 2u : 0u);
         source_event[8] = 0u;
         source_event[9] = 0u;
     }
@@ -1477,6 +1487,12 @@ static void test_atari_c11_resume_sidecar(
                       view.actionDisabledIndex[champion] ==
                         (source_action_index < 44u ? source_action_index : 0xFFu),
                   "atari_c11_resume_restores_action_lock_sidecar");
+        } else if (shield_timer) {
+            CHECK(loaded && view.world.lifecycle.champions[0].shieldDefense == 600 &&
+                      view.world.magic.partyShieldDefense == 700 &&
+                      view.world.magic.fireShieldDefense == 800 &&
+                      view.world.magic.spellShieldDefense == 900,
+                  "atari_shield_timer_restores_distinct_accumulators");
         } else if (counter_timer) {
             CHECK(loaded && (event_type == DM1_EVENT_INVISIBILITY
                       ? view.world.magic.event71CountInvisibility
@@ -1501,6 +1517,19 @@ static void test_atari_c11_resume_sidecar(
                           view.actionDisabledTicks[champion] == 0u &&
                           view.actionDisabledIndex[champion] == 0xFFu,
                       "atari_c11_resume_dispatches_and_clears_action_lock");
+            } else if (shield_timer) {
+                CHECK(view.world.lifecycle.champions[0].shieldDefense ==
+                          (event_type == DM1_EVENT_CHAMPION_SHIELD ? 858 : 600) &&
+                      view.world.magic.partyShieldDefense ==
+                          (event_type == DM1_EVENT_PARTY_SHIELD ? 442 : 700) &&
+                      view.world.lifecycle.status.partyShieldDefense == view.world.magic.partyShieldDefense &&
+                      view.world.magic.fireShieldDefense ==
+                          (event_type == DM1_EVENT_FIRESHIELD ? 542 : 800) &&
+                      view.world.lifecycle.status.partyFireShieldDefense == view.world.magic.fireShieldDefense &&
+                      view.world.magic.spellShieldDefense ==
+                          (event_type == DM1_EVENT_SPELLSHIELD ? 642 : 900) &&
+                      view.world.lifecycle.status.partySpellShieldDefense == view.world.magic.spellShieldDefense,
+                      "atari_shield_timer_subtracts_be_defense_from_only_owner");
             } else if (counter_timer) {
                 CHECK((event_type == DM1_EVENT_INVISIBILITY
                           ? view.world.magic.event71CountInvisibility
@@ -1762,6 +1791,14 @@ static void test_real_atari_v10_save_receipt(void) {
                 &queue, &source_party, DM1_EVENT_THIEVES_EYE);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
                 &queue, &source_party, DM1_EVENT_FOOTPRINTS);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_CHAMPION_SHIELD);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_PARTY_SHIELD);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_SPELLSHIELD);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_FIRESHIELD);
         }
         {
             uint8_t *corrupt = (uint8_t *)malloc(file_size);

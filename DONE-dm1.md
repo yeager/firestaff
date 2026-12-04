@@ -4802,3 +4802,11 @@ not used as its final verification.
   through M11 and verify each saved counter starts at one and expires to zero
   in both magic and lifecycle mirrors. Direct Atari regression: 152/152 checks.
   These synthetic timers do not establish original-runtime capture parity.
+
+- 2026-12-04: Added Atari C72/C74/C77/C78 shield-expiry import. C72 retains
+  signed big-endian Defense and champion ownership; party shields require
+  positive Defense and zero Priority. Authenticated M11 resume fixtures use
+  distinct shield accumulators and verify that expiry changes only the owning
+  accumulator (and its lifecycle mirror). C72 exercises negative Defense;
+  party timers exercise 0x0102 to detect byte swapping. Direct Atari regression
+  passes 176/176 checks. Authentic runtime capture parity remains open.
