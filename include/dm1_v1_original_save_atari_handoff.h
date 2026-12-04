@@ -145,6 +145,12 @@ int dm1_v1_original_save_atari_f0435_party_receipt_bytes(
     Dm1V1AtariSavePartyReceipt *out_party,
     Dm1V1AtariSaveF0435Receipt *out_receipt);
 
+/* Convert one 32x29 Atari ST four-plane champion portrait into Firestaff's
+ * high-nibble-first 4-bpp runtime bitmap. Input and output may be identical. */
+int dm1_v1_original_save_atari_portrait_to_runtime_bytes(
+    const uint8_t source[DM1_V1_ATARI_SAVE_PORTRAIT_BYTES],
+    uint8_t out_runtime_bitmap[DM1_V1_ATARI_SAVE_PORTRAIT_BYTES]);
+
 /* Authenticate and materialize the complete original Atari ST v1.0 save
  * dungeon tail as an owned big-endian runtime dungeon. out_world must point
  * to a zero-initialized GameWorld_Compat. This restores only F0434 state;

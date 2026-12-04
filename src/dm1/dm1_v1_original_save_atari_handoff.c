@@ -562,6 +562,45 @@ int dm1_v1_original_save_atari_f0435_party_receipt_bytes(
     return DM1_V1_ATARI_SAVE_OK;
 }
 
+int dm1_v1_original_save_atari_portrait_to_runtime_bytes(
+    const uint8_t source[DM1_V1_ATARI_SAVE_PORTRAIT_BYTES],
+    uint8_t out_runtime_bitmap[DM1_V1_ATARI_SAVE_PORTRAIT_BYTES])
+{
+    uint8_t decoded[DM1_V1_ATARI_SAVE_PORTRAIT_BYTES];
+    unsigned int y;
+    if (!source || !out_runtime_bitmap) return 0;
+    memset(decoded, 0, sizeof(decoded));
+    /* ReDMCSB PORTRAIT.C:F0516 reads two adjacent 16-pixel words from each
+     * plane per scanline. Decode those four big-endian plane words directly
+     * to the nibble-packed 32x29 bitmap consumed by the M11 champion panel. */
+    for (y = 0u; y < 29u; ++y) {
+        unsigned int word_group;
+        for (word_group = 0u; word_group < 2u; ++word_group) {
+            uint16_t planes[4];
+            unsigned int plane;
+            unsigned int xbit;
+            const size_t group_offset = (size_t)y * 16u +
+                                        (size_t)word_group * 8u;
+            for (plane = 0u; plane < 4u; ++plane) {
+                planes[plane] = read_be16(source + group_offset + plane * 2u);
+            }
+            for (xbit = 0u; xbit < 16u; ++xbit) {
+                uint8_t pixel = 0u;
+                const uint16_t mask = (uint16_t)(0x8000u >> xbit);
+                const unsigned int x = word_group * 16u + xbit;
+                size_t pixel_offset = (size_t)y * 16u + x / 2u;
+                for (plane = 0u; plane < 4u; ++plane) {
+                    if (planes[plane] & mask) pixel |= (uint8_t)(1u << plane);
+                }
+                decoded[pixel_offset] |= (uint8_t)(pixel <<
+                    ((x & 1u) == 0u ? 4u : 0u));
+            }
+        }
+    }
+    memcpy(out_runtime_bitmap, decoded, sizeof(decoded));
+    return 1;
+}
+
 int dm1_v1_original_save_atari_f0435_materialize_active_groups_bytes(
     const uint8_t *bytes, size_t size,
     struct GameWorld_Compat *in_out_world,

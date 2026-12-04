@@ -30,9 +30,16 @@
   and decodes all four 800-byte champion records, 20 six-byte SKILL entries,
   30 inventory THING values, party info, and the 464-byte planar portraits.
   The local nested save passed the focused receipt and corruption checks
-  (41 assertions total). This is source parsing only: skill-category mapping,
-  portrait conversion, runtime-party publication, and C3/C4 queue import
-  remain open in TODO-dm1.md.
+  (41 assertions total). This is source parsing only: runtime-party
+  publication, full skill persistence, champion shield-defense mapping, and
+  C3/C4 queue import remain open in TODO-dm1.md. The following entry adds the
+  separately tested portrait conversion.
+
+- 2026-12-04: Added the Atari ST F0516 portrait conversion into the packed
+  32x29 4-bpp bitmap used by the M11 champion panel. A synthetic all-colors
+  pattern verifies all 928 pixels and in-place conversion; the authentic save
+  focus remains green (45 assertions). Champion party publication and Atari
+  C3/C4 event queues are still open in TODO-dm1.md.
 
 - 2026-12-04: Extended `test_csb_v1_f0267_loaded_chain_pc34_compat` to carry
   fresh F0186 worm drops through an object teleporter, an open pit and

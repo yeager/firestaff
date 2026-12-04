@@ -3105,11 +3105,15 @@ parity.
   published until those parts join the same transaction.
   The Atari C2 reader now authenticates and decodes its source-shaped 800-byte
   records, 20 SKILL rows, 30 inventory slots, party info and planar portraits.
-  Do not cast this receipt directly to the four-category runtime skill model
-  or pass Atari planar portrait bytes to the Amiga bitmap consumer. The source
-  receipt passes the local nested save and a checksum-corruption rejection;
-  portrait conversion, skill mapping, runtime champion materialization and
-  transactional publication with C3/C4 are still required for playable resume.
+  ReDMCSB CHAMPION.C:F0303/F0304 maps skills 0..3 to the four base tracks and
+  skills 4..19 to derived tracks whose experience also contributes to the
+  base skill. Runtime currently persists only the four base tracks, so preserve
+  all 20 before claiming save/resume parity. Atari vital words are signed
+  int16_t and must remain signed. F0516 planar portraits now have a tested
+  conversion to Firestaff's packed 4-bpp panel format. Runtime champion
+  materialization, the 16 derived-skill persistence path, per-champion shield
+  defense, and transactional publication with C3/C4 are still required for
+  playable resume.
   2026-12-03 local media audit: although the former Automation Disk image is
   still absent, the English preservation ZIP under `.firestaff/data/atari`
   contains two nested raw ST disks with identical `DMGAME.DAT` files. Reading

@@ -109,6 +109,57 @@ static void test_receipt_null(void) {
     CHECK(dm1_v1_amiga_graphics_receipt(NULL, 0, NULL) == -1, "receipt_null");
 }
 
+static void test_atari_planar_portrait_to_runtime(void) {
+    uint8_t source[DM1_V1_ATARI_SAVE_PORTRAIT_BYTES];
+    uint8_t decoded[DM1_V1_ATARI_SAVE_PORTRAIT_BYTES];
+    uint8_t inplace[DM1_V1_ATARI_SAVE_PORTRAIT_BYTES];
+    unsigned int y;
+    int passed = 1;
+    memset(source, 0, sizeof(source));
+    memset(decoded, 0, sizeof(decoded));
+    for (y = 0u; y < 29u; ++y) {
+        unsigned int group;
+        for (group = 0u; group < 2u; ++group) {
+            unsigned int plane;
+            for (plane = 0u; plane < 4u; ++plane) {
+                uint16_t word = 0u;
+                unsigned int bit;
+                for (bit = 0u; bit < 16u; ++bit) {
+                    const unsigned int x = group * 16u + bit;
+                    const unsigned int color = (x + y) & 15u;
+                    if (color & (1u << plane)) {
+                        word |= (uint16_t)(0x8000u >> bit);
+                    }
+                }
+                {
+                    const size_t offset = (size_t)y * 16u + group * 8u +
+                                          plane * 2u;
+                    source[offset] = (uint8_t)(word >> 8u);
+                    source[offset + 1u] = (uint8_t)word;
+                }
+            }
+        }
+    }
+    CHECK(dm1_v1_original_save_atari_portrait_to_runtime_bytes(
+              source, decoded), "atari_planar_portrait_conversion_accepts_buffers");
+    for (y = 0u; y < 29u; ++y) {
+        unsigned int x;
+        for (x = 0u; x < 32u; ++x) {
+            const uint8_t byte = decoded[(size_t)y * 16u + x / 2u];
+            const unsigned int actual = (x & 1u) ? (byte & 15u) : (byte >> 4u);
+            if (actual != ((x + y) & 15u)) passed = 0;
+        }
+    }
+    CHECK(passed, "atari_planar_portrait_conversion_preserves_all_4bpp_pixels");
+    memcpy(inplace, source, sizeof(inplace));
+    CHECK(dm1_v1_original_save_atari_portrait_to_runtime_bytes(inplace, inplace) &&
+              memcmp(inplace, decoded, sizeof(inplace)) == 0,
+          "atari_planar_portrait_conversion_supports_in_place_output");
+    CHECK(!dm1_v1_original_save_atari_portrait_to_runtime_bytes(NULL, decoded) &&
+              !dm1_v1_original_save_atari_portrait_to_runtime_bytes(source, NULL),
+          "atari_planar_portrait_conversion_rejects_null_buffers");
+}
+
 static void test_compressed_rejection(void) {
     uint16_t count = 575;
     size_t header = 2 + (size_t)count * 4;
@@ -1343,6 +1394,7 @@ int main(int argc, char **argv) {
     test_pc34_format_rejection();
     test_zeroed_header_rejection();
     test_receipt_null();
+    test_atari_planar_portrait_to_runtime();
     test_compressed_rejection();
     test_a36_raw_extended_sound_index();
     test_a36_audio_busy_pair_reuse();
