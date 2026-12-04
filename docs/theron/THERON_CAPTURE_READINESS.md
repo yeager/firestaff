@@ -1,5 +1,16 @@
 # Theron Capture Readiness
 
+## JP scripted Button I release-gap capture (2026-12-04)
+
+A bounded authentic JP PCE Fast replay used separate one-second Button I holds
+with one-second releases after the startup menus. The wrapper authenticated
+raw Track 02 binding but observed only 13 of 15 planned events; the trace ended
+before the final two scheduled presses. No BIOS `$E11D` carry branch, game
+`$E009` dispatch, loader TII transfer, CD IRQ callback, or accepted transition
+was observed (`transition=missing`). This replay therefore does not prove a
+game handoff or gameplay. The report records the exact input plan and trace
+hashes: [release-gap capture report](../source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-20261204.md).
+
 ## JP CUE-path initial probe (2026-12-04; superseded)
 
 The authentic JP CUE and its declared track files were present under
