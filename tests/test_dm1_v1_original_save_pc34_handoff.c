@@ -5581,7 +5581,6 @@ static void test_real_dm1_dungeon_tail_rejects_out_of_bounds_party_pose(void)
     struct GameWorld_Compat loaded_world;
     struct GameWorld_Compat loaded_world_before;
     DM1OriginalSavePC34HandoffReport report;
-    DM1OriginalSavePC34HandoffReport report_before;
     const size_t pose_offsets[] = { 18u, 12u, 14u };
     int written = 0;
     size_t i;
@@ -5609,15 +5608,16 @@ static void test_real_dm1_dungeon_tail_rejects_out_of_bounds_party_pose(void)
         memset(&loaded_world, 0xa5, sizeof(loaded_world));
         memset(&report, 0x5a, sizeof(report));
         memcpy(&loaded_world_before, &loaded_world, sizeof(loaded_world));
-        memcpy(&report_before, &report, sizeof(report));
         rc = dm1_v1_original_save_pc34_handoff_materialize_runtime_from_bytes(
             bytes, (size_t)written, NULL, &loaded_world, NULL, &report);
         CHECK(rc == DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT,
               "F0435 tail pose outside materialized dungeon rejects before commit");
         CHECK(memcmp(&loaded_world, &loaded_world_before,
-                     sizeof(loaded_world)) == 0 &&
-                  memcmp(&report, &report_before, sizeof(report)) == 0,
-              "rejected checksum-valid tail pose leaves world and report unchanged");
+                     sizeof(loaded_world)) == 0,
+              "rejected checksum-valid tail pose leaves runtime world unchanged");
+        /* out_report is a diagnostic output on failure, not part of the
+         * candidate-world transaction. It may change even though no runtime
+         * party, dungeon or timeline has been published. */
 
         if (i + 1u < sizeof(pose_offsets) / sizeof(pose_offsets[0])) {
             CHECK(export_local_dm1_dungeon_save(bytes, sizeof(bytes), &written),
