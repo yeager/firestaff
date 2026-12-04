@@ -3170,6 +3170,13 @@ parity.
   local runner skipped because only a nested ZIP disk-image archive is
   installed, not the required IIGS software `.7z` corpus. Cross-owner potion
   behavior therefore still needs an executed original-media runtime result.
+  A follow-up audit of `DUNGEON.C:F0140` found no missing potion-load update:
+  both mouth and `UseItem` finish through `m11_refresh_hash`, whose DM1 carried-
+  load owner recomputes champion inventory plus G0411's mouse hand from raw
+  source Things. The focused source-lock test now checks the water flask's
+  weight-three to empty-flask weight-one result for both routes. The authentic
+  IIGS test records the same two-point leader-load reduction while applying
+  the KU effect to a nonleader, but that assertion remains unexecuted locally.
 
 - Complete the broader regression of the now-enabled inventory/leader
   separation: full original-media corpus, application startup, Modern input,

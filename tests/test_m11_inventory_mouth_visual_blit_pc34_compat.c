@@ -273,6 +273,8 @@ static void test_water_and_potion_do_not_start_mouth_visual(void) {
               "mouth click drinks water flask potion");
     ASSERT_EQ(state.world.party.champions[0].water, 2048,
               "water flask potion caps water");
+    ASSERT_EQ(state.world.party.champions[0].load, 1,
+              "carried-load refresh counts the retained empty flask at source weight one");
     ASSERT_EQ(potion.type, 20,
               "water flask potion becomes empty flask");
     ASSERT_TRUE(M11_GameView_GetV1LeaderHandThing(&state) != THING_NONE,
@@ -282,6 +284,46 @@ static void test_water_and_potion_do_not_start_mouth_visual(void) {
     ASSERT_EQ(state.v1MouthVisualIconIndex, 0,
               "potion does not blit C545 mouth visual");
     ASSERT_EQ(state.v1FoodCommandPending, 0, "potion never defers completion");
+}
+
+static void test_use_item_potion_weight_tracks_selected_owner(void) {
+    M11_GameViewState state;
+    struct DungeonThings_Compat things;
+    struct DungeonPotion_Compat potion;
+    const unsigned short potionThing =
+        (unsigned short)((THING_TYPE_POTION << 10) | 0u);
+    unsigned char* raw;
+
+    seed_water_flask_mouth_state(&state, &things, &potion);
+    state.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+    snprintf(state.sourceId, sizeof(state.sourceId), "dm1");
+    state.inventoryPanelActive = 1;
+    state.dm1InventoryChampionOrdinal = 2;
+    state.world.party.championCount = 2;
+    state.world.party.champions[1] = state.world.party.champions[0];
+    state.world.party.activeChampionIndex = 0;
+    state.world.party.champions[0].load = 20;
+    state.world.party.champions[1].load = 3;
+    state.world.party.champions[1].inventory[CHAMPION_SLOT_HAND_RIGHT] =
+        potionThing;
+    DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(&state);
+    raw = things.rawThingData[THING_TYPE_POTION];
+
+    ASSERT_TRUE(M11_GameView_UseItem(&state),
+                "selected nonleader uses the source water flask from its hand slot");
+    ASSERT_EQ(potion.type, 20,
+              "alternate UseItem converts the source potion record to an empty flask");
+    ASSERT_EQ(state.world.party.champions[1].water, 2048,
+              "selected nonleader receives the potion effect");
+    ASSERT_EQ(state.world.party.champions[0].water, 1000,
+              "active leader does not receive the selected owner's potion effect");
+    ASSERT_EQ(state.world.party.champions[0].load, 0,
+              "carried-load refresh leaves the leader empty after selected-owner use");
+    ASSERT_EQ(state.world.party.champions[1].load, 1,
+              "alternate UseItem changes selected owner's flask load from three to one");
+    ASSERT_EQ(raw[2], 80, "weight update preserves original potion power");
+    ASSERT_EQ(raw[3] & 0x7f, 20,
+              "weight update retains the committed original empty-flask type");
 }
 
 static void test_i34e_food_source_wait_order(void) {
@@ -488,6 +530,7 @@ int main(void) {
 
     test_food_click_blits_source_mouth_frames();
     test_water_and_potion_do_not_start_mouth_visual();
+    test_use_item_potion_weight_tracks_selected_owner();
     test_i34e_food_source_wait_order();
     test_food_panel_waits_for_completion();
 

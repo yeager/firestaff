@@ -1466,11 +1466,16 @@ static int check_original_potion(const char *root, int version) {
     champion=&view->world.party.champions[recipient_index];
     { unsigned short leader_strength=view->world.party.champions[
               view->world.party.activeChampionIndex].attributes[statistic_attribute];
+      unsigned short leader_load=view->world.party.champions[
+              view->world.party.activeChampionIndex].load;
+      unsigned short recipient_load=champion->load;
     statistic_before=champion->attributes[statistic_attribute];
     REQUIRE(M11_GameView_HandlePointerButton(view,64,54,DM1_V1_MOUSE_MASK_LEFT_PC34)==M11_GAME_INPUT_REDRAW &&
         champion->attributes[statistic_attribute]==statistic_before+statistic_delta &&
         view->world.party.champions[view->world.party.activeChampionIndex].attributes[
             statistic_attribute]==leader_strength &&
+        view->world.party.champions[view->world.party.activeChampionIndex].load==
+            (unsigned short)(leader_load-2u) && champion->load==recipient_load &&
         potion->type==20u &&
         view->leaderHandObjectPresent && view->leaderHandThing==thing &&
         original_thing_owners(view,thing)==1,
