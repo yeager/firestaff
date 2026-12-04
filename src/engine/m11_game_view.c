@@ -1066,6 +1066,7 @@ static int m11_draw_creature_sprite_source_anchored(
     int creatureDir);
 static int m11_dm1_media009_metadata(M11_GameViewState* state);
 static int m11_dm1_media009_square(int forward, int side);
+static int m11_dm1_graphics_is_amiga(const char *md5);
 static int m11_draw_dm1_media009_object(
     const M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
     int thingType, int subtype, int relativeCell, int pileIndex,
@@ -48074,6 +48075,14 @@ static int m11_dm1_front_wall_is_fountain(
     int i;
 
     if (!state || !frontCell || !frontCell->valid ||
+        /* ReDMCSB DUNVIEW.C:840-843 declares G0193 only for the
+         * MEDIA362 family and the separate A36M MEDIA744 build. Atari ST,
+         * IIGS, and unrelated legacy graphics layouts do not own this table.
+         * Amiga legacy IMG2 is admitted only for a registered source hash. */
+        state->assetLoader.atariStDm1 || state->assetLoader.iigsDm1 ||
+        (state->assetLoader.legacyDm1 && !state->assetLoader.dm1Fmtowns &&
+         !state->assetLoader.dm1Amiga36 &&
+         !m11_dm1_graphics_is_amiga(state->bootAssetMd5)) ||
         frontCell->elementType != DUNGEON_ELEMENT_WALL ||
         frontCell->wallOrnamentOrdinal <= 0) {
         return 0;
