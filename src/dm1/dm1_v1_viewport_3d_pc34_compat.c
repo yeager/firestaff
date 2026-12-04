@@ -4414,6 +4414,7 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
                 if (!state->wall_ornament_geometry_callback(
                         state->wall_ornament_geometry_user_data,
                         coord_set, view_wall_index, gfx_w, gfx_h,
+                        max_height,
                         &source_x, &source_y, &scale_x32, &scale_y32,
                         &native_x, &native_y) ||
                     source_x < 0 || source_y < 0 || source_x >= gfx_w ||
@@ -4429,6 +4430,8 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
                     scaled_height_64 <= 0 || scaled_height_64 > 32768) return;
                 scaled_width = (int)scaled_width_64;
                 scaled_height = (int)scaled_height_64;
+                if (max_height > 0 && max_height < scaled_height)
+                    scaled_height = max_height;
                 plan.dstX = native_x;
                 plan.dstY = native_y;
                 plan.srcX = source_x;

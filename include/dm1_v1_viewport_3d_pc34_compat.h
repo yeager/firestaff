@@ -240,7 +240,7 @@ typedef int (*DM1_ViewportWallAspectCallback)(
  * original coordinate set/view row and bitmap dimensions. */
 typedef int (*DM1_ViewportWallOrnamentGeometryCallback)(
     void *user_data, int coordinate_set, int view_wall_index,
-    int source_width, int source_height,
+    int source_width, int source_height, int max_height,
     int *out_source_x, int *out_source_y,
     int *out_scale_x32, int *out_scale_y32,
     int *out_x, int *out_y);

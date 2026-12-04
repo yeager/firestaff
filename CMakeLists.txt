@@ -64726,7 +64726,7 @@ add_executable(test_csb_v1_amiga_runtime_graphics_archive
 target_include_directories(test_csb_v1_amiga_runtime_graphics_archive PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_csb_v1_amiga_runtime_graphics_archive PRIVATE
-    firestaff_zip_extract)
+    firestaff_zip_extract firestaff_m10)
 add_test(NAME csb_v1_amiga_runtime_graphics_real
     COMMAND test_csb_v1_amiga_runtime_graphics_archive)
 set_tests_properties(csb_v1_amiga_runtime_graphics_real PROPERTIES

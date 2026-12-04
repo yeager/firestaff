@@ -1074,7 +1074,15 @@ gaps and bounds what can be concluded:
   graphics check now explicitly decodes M648 as well. A source-matched frame
   capture is still needed to assess readability, placement, and contrast in a
   live Amiga pose. Side-wall unreadable plaques still use the shared PC34
-  F0107 planner/raster path described above.
+  F0107 planner/raster path, but the native path now preserves the source's
+  unreadable-plaque clip height when resolving the C696 F0635 anchor. The
+  runtime passes F0107's G0204-derived height through the native geometry
+  callback, clips the scaled M615 record to that height, and anchors against
+  the clipped dimensions. This matches ReDMCSB DUNVIEW.C F0107:3859-3901 and
+  COORD.C F0635. A real-media test decodes original CSB Amiga M615 item 259
+  and C696 item 696 and verifies the one-line D3L plaque resolves at the
+  authentic clipped height. A matched live pose is still required to prove
+  full plaque readability and pixel parity.
 - The shared F0107 raster loop applies the render plan's horizontal flip,
   palette map, source scale and transparency through
   `dm1_v1_viewport_3d_blit_wall_ornament_pc34`; those operations are not the

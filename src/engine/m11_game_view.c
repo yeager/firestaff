@@ -1377,7 +1377,7 @@ static int m11_csb_media720_inscription_lines(
 
 static int m11_csb_amiga_wall_ornament_geometry(
     void *user_data, int coordinate_set, int view_wall_index,
-    int source_width, int source_height,
+    int source_width, int source_height, int max_height,
     int *out_source_x, int *out_source_y,
     int *out_scale_x32, int *out_scale_y32,
     int *out_x, int *out_y)
@@ -1388,7 +1388,7 @@ static int m11_csb_amiga_wall_ornament_geometry(
     const uint8_t *layout;
     size_t layout_size;
     int scale_x32, scale_y32;
-    int bitmap_width, bitmap_height;
+    int bitmap_width, bitmap_height, layout_height;
     if (!state || !out_source_x || !out_source_y || !out_scale_x32 ||
         !out_scale_y32 || !out_x || !out_y || source_width <= 0 ||
         source_width > 32768 || source_height <= 0 || source_height > 32768 ||
@@ -1410,6 +1410,11 @@ static int m11_csb_amiga_wall_ornament_geometry(
     bitmap_width = (source_width * scale_x32 + (scale_x32 >> 1)) >> 5;
     bitmap_height = (source_height * scale_y32 + (scale_y32 >> 1)) >> 5;
     if (bitmap_width <= 0 || bitmap_height <= 0) return 0;
+    /* ReDMCSB DUNVIEW.C F0107:3859-3901 uses MEDIA720 G2155/G0204 as the
+     * F0791 clip height for 1-3 line unreadable plaques. Native F0635 must
+     * anchor using that clipped height rather than the full source image. */
+    layout_height = max_height > 0 && max_height < bitmap_height
+        ? max_height : bitmap_height;
     loader = &state->assetLoader;
     if (!loader->csbAmiga ||
         !loader->csbAmigaData || loader->csbAmigaDataSize <= 0 ||
@@ -1425,7 +1430,7 @@ static int m11_csb_amiga_wall_ornament_geometry(
      * table; F0107 then indexes C696 as C1004 + set*15 + view-wall. */
     if (!csb_v1_inscription_media720_f0635_wall_ornament_anchor(
         layout, layout_size, 1, coordinate_set, view_wall_index,
-        bitmap_width, bitmap_height, out_x, out_y)) return 0;
+        bitmap_width, layout_height, out_x, out_y)) return 0;
     *out_source_x = 0;
     *out_source_y = 0;
     *out_scale_x32 = scale_x32;
