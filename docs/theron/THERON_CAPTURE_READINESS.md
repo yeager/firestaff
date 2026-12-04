@@ -1,5 +1,16 @@
 # Theron Capture Readiness
 
+## JP scripted Button I release-gap capture (run 4, 2026-12-04)
+
+With authentic JP Rev. 1 media, the 240-second PCE Fast replay recorded all 15
+planned input-event records, including the final frame-2520 Button I event.
+The output watchdog then stopped capture at 500,060,823 bytes; the wrapper
+could not finish input-consumption verification or produce a transition
+receipt. Its System Card decision trace hit its row cap and the captured prefix
+contains no `$E11D` row, which does not establish that the branch was absent
+later. This run improves scheduled-input coverage, but still does not establish
+controller consumption, BIOS handoff, or gameplay. See the [run 4 report](../source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run4-20261204.md).
+
 ## JP scripted Button I release-gap capture (2026-12-04)
 
 A bounded authentic JP PCE Fast replay used separate one-second Button I holds
@@ -10,6 +21,17 @@ before the final two scheduled presses. No BIOS `$E11D` carry branch, game
 was observed (`transition=missing`). This replay therefore does not prove a
 game handoff or gameplay. The report records the exact input plan and trace
 hashes: [release-gap capture report](../source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-20261204.md).
+
+## Native JP startup and mouse-boundary regressions
+
+The registered M11 boundary test now checks the three-second mouse hold on both
+sides of its exact threshold and maps presented mouse-panel coordinates back
+to source space before dispatch. With authentic `TQJP.cue`, the test also checks
+the exact `TQJP01.wav` PCM data length and hash-verified `TQJP19.iso` identity.
+The focused test passed three loops with 134 checks, zero failures, and zero
+skips. This verifies the host input and real-media handoff contract; it does
+not establish retail world-space pointer hit targets or dungeon-rendering
+parity.
 
 ## JP CUE-path initial probe (2026-12-04; superseded)
 

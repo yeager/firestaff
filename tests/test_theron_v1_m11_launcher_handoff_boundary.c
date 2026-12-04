@@ -186,6 +186,9 @@ static void run_theron_pointer_and_button_input_contract(void) {
             Theron_V1_World world;
             int map_x;
             int map_y;
+            int source_x;
+            int source_y;
+            int mapped;
             M11_GameInputResult result;
 
             theron_v1_world_init(&world);
@@ -220,9 +223,15 @@ static void run_theron_pointer_and_button_input_contract(void) {
             view.theronState.level_loaded = 1;
             view.presentationWidth = 320 * input_scale;
             view.presentationHeight = 200 * input_scale;
-            result = M11_GameView_HandlePointerButton(
+            mapped = M11_GameView_MapTheronPresentedControlPointToSource(
                 &view, mouse_controls[control_index].x * input_scale,
                 mouse_controls[control_index].y * input_scale,
+                &source_x, &source_y);
+            expect_true(mapped,
+                        "Theron visible mouse control maps to source space");
+            if (!mapped) continue;
+            result = M11_GameView_HandlePointerButton(
+                &view, source_x, source_y,
                 DM1_V1_MOUSE_MASK_LEFT_PC34);
             expect_true(result == mouse_controls[control_index].expected_result &&
                             view.theronState.party_x ==
@@ -737,6 +746,7 @@ static void run_explicit_real_cue_campaign_if_available(void) {
     const Theron_V1Track02CampaignMediaDiscoveryReceipt *media;
     Theron_V1Track02RawMediaIntakeReceipt intake;
     int opened;
+    int is_jp;
 
     if (!cue_path || !cue_path[0]) {
         expect_skip("FIRESTAFF_THERON_CUE is unset");
@@ -752,6 +762,8 @@ static void run_explicit_real_cue_campaign_if_available(void) {
         !intake.cue_consumed || !intake.track02_md5[0]) {
         return;
     }
+    is_jp = strcmp(intake.track02_md5, THERON_TRACK02_MD5_JP_BIN) == 0 ||
+            strcmp(intake.track02_md5, THERON_TRACK02_MD5_JP_ISO) == 0;
     expect_true(M12_AssetStatus_ScanTheronCampaignMedia(
                     &status, cue_path, intake.track02_md5, NULL) == 1,
                 "explicit authentic Theron CUE enters campaign media admission");
@@ -794,17 +806,22 @@ static void run_explicit_real_cue_campaign_if_available(void) {
                         THERON_TRACK01_CDDA_AVAILABLE &&
                     view.theronTrack01CddaHandoff.playback_handoff_ready &&
                     view.theronTrack01CddaHandoff.original_cdda &&
-                    view.theronTrack01CddaHandoff.audio_is_vorbis &&
-                    strstr(view.theronTrack01CddaHandoff.audio_path, ".ogg") != NULL,
-                "authentic CUE title music binds its exact source-stem OGG");
-    if (strcmp(intake.track02_md5, THERON_TRACK02_MD5_JP_BIN) == 0) {
+                    view.theronTrack01CddaHandoff.audio_is_vorbis == !is_jp &&
+                    strstr(view.theronTrack01CddaHandoff.audio_path,
+                           is_jp ? "TQJP01.wav" : ".ogg") != NULL &&
+                    (!is_jp || view.theronTrack01CddaHandoff.audio_data_bytes ==
+                                   UINT64_C(8263060)),
+                is_jp
+                    ? "authentic JP CUE binds the exact PCM WAVE data chunk"
+                    : "authentic US CUE binds its exact source-stem OGG");
+    if (is_jp) {
         const Theron_V1_World *world =
             (const Theron_V1_World *)view.theronWorld;
         expect_true(world && world->track19_item_names.valid &&
                         world->track19_item_names.variant == 1 &&
                         strcmp(world->track19_item_names.source_md5,
-                               "27d54f58154662885bb67d5967e5111e") == 0,
-                    "authentic JP CUE binds the hash-verified raw Track 19 name bank");
+                               "f9f069a5e489b91207f3156059b756f1") == 0,
+                    "authentic JP CUE binds the hash-verified Track 19 ISO name bank");
     } else if (strcmp(intake.track02_md5,
                       "f23601102138f87c33025877767ebf76") == 0 ||
                strcmp(intake.track02_md5,
@@ -900,7 +917,14 @@ static void run_title_start_hold_duration_regression(void) {
                              5000U, 120, 80);
     expect_true(M11_TheronStartHoldEnd(&hold,
                                       M11_THERON_START_HOLD_MOUSE,
-                                      0, 1, 7999U) == M12_MENU_INPUT_ACCEPT,
+                                      0, 1, 7999U) == M12_MENU_INPUT_NONE,
+                "Theron title rejects a mouse hold shorter than three seconds");
+    M11_TheronStartHoldBegin(&hold, M11_THERON_START_HOLD_MOUSE,
+                             0, 1, M12_MENU_INPUT_ACCEPT,
+                             5000U, 120, 80);
+    expect_true(M11_TheronStartHoldEnd(&hold,
+                                      M11_THERON_START_HOLD_MOUSE,
+                                      0, 1, 8000U) == M12_MENU_INPUT_ACCEPT,
                 "Theron title accepts a mouse hold at the three-second threshold");
     M11_TheronStartHoldBegin(&hold, M11_THERON_START_HOLD_GAMEPAD,
                              42U, 0, M12_MENU_INPUT_ACCEPT,

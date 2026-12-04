@@ -1,5 +1,18 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — align M11 Theron input-boundary coverage with real media
+
+The registered M11 boundary test now checks the three-second mouse hold at
+2,999 ms and exactly 3,000 ms. Its scaled mouse-panel cases now pass presented
+coordinates through the same source-space mapper used by the host path before
+dispatch. The authentic JP CUE branch verifies `TQJP01.wav` as the original
+8,263,060-byte PCM data chunk and checks the `TQJP19.iso` hash, rather than
+assuming a Vorbis transcode or raw Track 19 image. The focused boundary test
+passed three loops against `.firestaff/data/theron/TQJP.cue`, with 134 checks,
+zero failures, and zero skips. This repairs host/test contract coverage only;
+world-space pointer behavior, start-pose provenance, and retail dungeon
+rendering remain open. See [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md#native-jp-startup-and-mouse-boundary-regressions).
+
 ## 2026-12-04 — reconcile `$EA9C` effective-address trace
 
 - The focused authentic JP run 1 trace resolves the prior pointer/Y/address
