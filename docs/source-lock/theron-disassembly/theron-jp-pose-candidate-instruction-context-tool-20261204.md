@@ -17,12 +17,16 @@ debugging candidate. Stack contents do not prove a call relationship.
 
 The offline [V5 source-window verifier](../../../scripts/verify_theron_jp_pose_candidate_context_source.py)
 checks the shared-sequence header, rejects truncated candidate rows, validates
-logical PC/MPR/physical-PC consistency and the 64-byte window, and matches each
-complete window against the hash-authenticated JP MODE1/2048 projection from
-the raw BIN. It prints every matching projection offset, candidate LBA and raw
-BIN offset. Repeated matches remain ambiguous: this check does not join CD
-reads to RAM writes, prove that a matching copy was loaded, or assign meaning
-to the observed fields.
+unique fields, decimal sequence/frame values, logical PC/MPR/physical-PC
+consistency, and the 64-byte window. It also checks the logged stack MPR against
+MPR1, the `$2100 + S+1/S+2` logical stack addresses and their physical mapping,
+and the derived return-PC candidate. Each complete code window is then matched
+against the hash-authenticated JP MODE1/2048 projection from the raw BIN. It
+prints every matching projection offset, candidate LBA and raw BIN offset.
+Focused parser regression cases cover valid rows, duplicate/missing fields,
+and malformed stack bytes. Repeated source matches remain ambiguous: this
+check does not join CD reads to RAM writes, prove that a matching copy was
+loaded, or assign meaning to the observed fields.
 
 These sites were selected from static reader/caller analysis and an audit of
 repeated JP Track 02 code copies. This observer adds no runtime capture result

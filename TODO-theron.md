@@ -55,6 +55,22 @@ first-floor fallback gated. See the [observer contract](docs/source-lock/theron-
 the [authentic-media target verifier](scripts/verify_theron_jp_static_reader_target_copies.py),
 and [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
+The V5 source-window verifier now rejects duplicate fields and validates the
+logged MPR1-backed stack addresses and derived return candidate before
+matching runtime code windows to authentic JP Track 02. Focused parser checks
+cover malformed rows. This hardens evidence intake only; a matching retail
+source occurrence, map/pose ownership, rendering and native gameplay parity
+remain unproven.
+
+A follow-up disassembly relates the unique `$50D2` source window to six
+conditional same-page `$4FA7` callee candidates. The V5 movement-context
+observer already gives `$4FA7` an independent map-index context quota, but no
+capture with those rows has been source-verified. Use its physical PC, MPRs,
+and complete code window to select a matching source candidate before joining
+the reader to active-map, pose, and VDC/VCE/VRAM evidence. See the
+[`$4FA7` candidate audit](docs/source-lock/theron-disassembly/theron-jp-4fa7-same-page-source-candidate-20261204.md)
+and [authentic-media verifier](scripts/verify_theron_jp_4fa7_same_page_candidate.py).
+
 ## 2026-12-03 — re-run native regional gameplay routes on authentic media
 
 Three loops of the full Track 02 loader regression passed for authentic JP
