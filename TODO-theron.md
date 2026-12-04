@@ -1,5 +1,15 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — resolve the state-only D334/C8 directional trace
+
+Three UP and three DOWN-control replays from the same emulator-generated
+state verify scripted polls at `$44C1`. The UP runs follow the D334 V5 path
+through `$D534` and write `$C8`; the controls do not. This association does
+not establish input causality, `$C8` semantics, a cold-loaded source copy, or
+a rendered movement result. Continue with a source-bound cold capture that
+joins input, the `$D334` route, `$C8` consumers, and an atomic retail frame
+before assigning gameplay meaning. See the [directional trace report](docs/source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
 ## 2026-12-04 — keep the r22 state re-read diagnostic-only
 
 Re-reading the private r22 state against authenticated JP Rev. 1 media

@@ -1,5 +1,12 @@
 # Firestaff project status
 
+**Theron JP directional state-only trace (2026-12-04):** three UP and three
+DOWN controls from an emulator-generated state verify scripted polls at
+`$44C1`. The UP traces reach the `$D334`/`$D534` path and record `$C8` writes;
+the DOWN traces record neither. This is a repeatable state-only observation,
+not evidence of input causality, `$C8` meaning, a cold handoff, or native
+parity. See the [trace report](source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
 **Theron JP r22 state diagnostic re-read (2026-12-04):** the authentic
 emulator-generated state was re-parsed against the hash-authenticated JP Rev.
 1 BIN. Its Akutuba source span is present in HuC CD RAM bank `$74`, and

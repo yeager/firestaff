@@ -24,6 +24,12 @@ the wrapper rejected handoff without BIOS `$E11D` or a CD IRQ. See the [run 25
 report](source-lock/theron-disassembly/theron-jp-ram-code-tai-execution-run25-20261203.md)
 and [TAI verifier](../scripts/verify_theron_pce_fast_tai_source_window.py).
 
+**Theron JP directional state-only trace (2026-12-04):** three UP and three
+DOWN-control replays from the same generated state verify controller polls;
+the UP runs reach the `$D334`/`$D534` route and write `$C8`, while the controls
+do not. This does not establish input causality, `$C8` semantics, cold handoff,
+or native parity. See the [trace report](source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
 **Theron candidate-reader re-analysis (2026-12-03):** an authenticated-data
 analyzer source-matched 18 of 20 distinct `$2040/$2041` reader contexts in
 each of two separate cold captures (runs 17 and 18) to recurring Track 02 code
@@ -232,6 +238,7 @@ remain at the top of `docs/`.
 - [Theron JP candidate `$2040/$2041` reader windows, runs 17 and 18 re-analysis (2026-12-03)](source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md) — two separate cold captures repeat the same source-matched reader contexts against authentic Track 02; loaded-copy, pose and map semantics remain unproved
 - [Theron JP candidate-reader static caller dataflow (2026-12-03)](source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md) — exact caller-level register flow and branch behavior at four recurring windows; MPR-bound callee/source mapping and pose/map/tile semantics remain open
 - [Theron JP candidate-reader static target-copy audit (2026-12-04)](source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md) — authentic projection confirms repeated caller/target byte candidates and copy variants; runtime MPR/source ownership and gameplay semantics remain open
+- [Theron JP D334/C8 directional state-only trace (2026-12-04)](source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md) — three UP and three DOWN controls verify polls and an associated `$D334`/`$D534` versus `$C8`-write difference; causality, field meaning, cold handoff, and native parity remain unproved
 - [Theron native regional runtime regression (2026-12-03)](source-lock/theron-native-regional-runtime-regressions-20261203.md) — three-loop authentic JP/US dungeon-loader and native SDL input verification with explicit parity limits
 - [Theron JP map-locator cold capture, run 1 (2026-12-03)](source-lock/theron-disassembly/theron-jp-map-locator-cold-capture-run1-20261203.md) — the observer watched instruction PC `$6A99`, a data-table address; zero PC hits are not a locator-read result, and the cold route was rejected before handoff
 - [Theron JP map-locator read observer](../scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py) — emits bounded `$50D2/$50D6` data-read rows for `$6A91-$6B02` through MPR3 `$74`; this does not retroactively add rows to cold run 1

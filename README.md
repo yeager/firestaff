@@ -126,6 +126,11 @@ media: its descriptor/map span appears in HuC CD RAM bank `$74`, while
 BaseRAM `$40/$41` contains `$02/$03`. These bytes remain semantically
 unidentified, and the zero-preview state is not accepted by Firestaff. See
 the [diagnostic follow-up](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
+Three UP and three DOWN-control replays from that generated state record a
+repeatable `$D334` → `$D534` route and `$C8` stores in the UP runs, with no
+matching route or `$C8` stores in the DOWN controls. The input polls are
+verified, but causality, `$C8` meaning, cold handoff, and native parity remain
+unproved; see the [directional state-only trace](docs/source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
 An authentic JP save-state probe also paired a frame-350 skill-screen snapshot
 with a frame-340 instruction window. It shows the four Apprentice labels and
 two `$D588` helper visits followed by a `$D534` store of `$06` to `$C8`, but

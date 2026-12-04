@@ -1,5 +1,10 @@
 # Game and platform status
 
+**Theron JP state-only direction probe (2026-12-04):** repeated UP and DOWN
+controls verify guest polls, with the `$D334`/`$D534` route and `$C8` stores
+present only in the UP captures. These results do not prove causality, field
+semantics, cold handoff, or native parity. See the [trace report](source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
 **Theron JP candidate-reader caller dataflow (2026-12-03):** static analysis
 records caller-level register flow and branch behavior for four recurring
 authentic Track 02 windows. Repeated copies and MPR-separated helper targets
@@ -16,7 +21,7 @@ TRV2 real-media loops passed with both regional Track 02 inputs. Retail
 actuator semantics and full gameplay parity remain open. See the
 [source-lock note](source-lock/theron-delayed-door-target-provenance-20261203.md).
 
-**Last status review: 2026-12-03.** This is the
+**Last status review: 2026-12-04.** This is the
 operational status matrix. It separates media recognition, verified runtime
 slices and end-to-end playability. A row marked as supported does not mean
 that every menu, save format or visual parity gate is complete.

@@ -116,6 +116,8 @@ and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 > **Latest JP map-reader consumer-context capture (r22, 2026-12-02; diagnostic re-read 2026-12-04):** three 45-second state-only loops verified bounded `$5999`, `$599D`, and `$C208` instruction windows against authenticated JP Track 02; both scripted events were read at `$44C1`. A later inspector re-read located the source span in HuC CD RAM bank `$74` and observed BaseRAM `$40/$41 = $02/$03`, without confirming party-coordinate meaning. The zero-preview save remains rejected, and the broader trace hit its cap. No cold-loader provenance, active-map/pose binding, VDC-I/O join, paired frame, gameplay, or native parity is established. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).
 
+> **JP D334/C8 directional state-only trace (2026-12-04):** three UP and three DOWN controls from the same generated state verify guest polls at `$44C1`. The UP traces reach the observed `$D334`/`$D534` route and write `$C8`; the controls do not. This repeatable association does not establish input causality or `$C8` semantics. The save remains rejected, and no cold handoff, rendered movement, or native parity is shown. See the [trace report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
 > The follow-up source verifier projects each hash-authenticated MODE1/2352
 > sector to its 2048-byte payload and rejects candidate windows crossing a
 > payload boundary. The 7/7/6 static source candidates were rechecked against

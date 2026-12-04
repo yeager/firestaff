@@ -1,5 +1,13 @@
 # Theron Capture Readiness
 
+**JP directional state-only trace (2026-12-04):** three UP and three DOWN
+controls from the same emulator-generated state verified the scripted polls
+at `$44C1`. The UP traces follow the D334 V5 route through `$D534` and record
+`$C8` stores; the DOWN controls do not. The state remains rejected by the
+normal inspector, the wider consumer stream truncates at `$00D4`, and the
+trace does not establish input causality, `$C8` meaning, cold source handoff,
+or native parity. See the [trace report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
 **JP r22 diagnostic state re-read (2026-12-04):** the private
 emulator-generated state maps the authenticated Akutuba descriptor/map span
 to HuC CD RAM bank `$74`; BaseRAM offsets `$40/$41` contain `$02/$03`.
