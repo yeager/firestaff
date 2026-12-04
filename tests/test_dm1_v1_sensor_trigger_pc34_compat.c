@@ -2607,6 +2607,68 @@ static void test_object_floor_change_runtime(void) {
                   "F0276 C001 HOLD absent party retains exact addition/revert effect");
         }
     }
+
+    /* MOVESENS.C F0276:1640-1648/1758-1785 uses only the changed wall
+     * cell and its object add/remove gates, never F0275 click/key locks. */
+    {
+        struct SensorTriggerResultList_Compat results;
+        unsigned short wallObject = make_thing(THING_TYPE_WEAPON, 0, 2);
+        square = DUNGEON_SQUARE_MASK_THING_LIST; /* WALL */
+        sft[0] = make_thing(THING_TYPE_SENSOR, 0, 2);
+        sensors[0].sensorType = DM1_SENSOR_WALL_ORNAMENT_CLICK_WITH_ANY_OBJECT;
+        sensors[0].sensorData = 4;
+        for (int inverted = 0; inverted < 2; ++inverted) {
+            sensors[0].revertEffect = inverted;
+            for (int addition = 0; addition < 2; ++addition) {
+                CHECK(F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+                          &dungeon,&things,0,0,0,wallObject,addition,0,&results) &&
+                          results.count == 1 && results.results[0].resolvedEffect ==
+                              ((addition ^ inverted) ? DM1_EFFECT_SET : DM1_EFFECT_CLEAR),
+                      "F0276 wall C002 matches F0032 and resolves source HOLD/revert on add/remove");
+            }
+        }
+        sensors[0].revertEffect = 0;
+        CHECK(F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+                  &dungeon,&things,0,0,0,make_thing(THING_TYPE_WEAPON,0,3),1,0,&results) && !results.count,
+              "F0276 wall sensors on another cell do not trigger");
+        sensors[0].next = make_thing(THING_TYPE_WEAPON,1,2);
+        CHECK(F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+                  &dungeon,&things,0,0,0,wallObject,0,0,&results) && !results.count,
+              "F0276 wall C002 retains weight of same-type object in its cell");
+        sensors[0].next = make_thing(THING_TYPE_WEAPON,1,1);
+        CHECK(F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+                  &dungeon,&things,0,0,0,wallObject,0,0,&results) && results.count == 1,
+              "F0276 wall census ignores an object in another cell");
+        sensors[0].next = THING_ENDOFLIST;
+        sensors[0].sensorType = DM1_SENSOR_WALL_ORNAMENT_CLICK_WITH_SPECIFIC_OBJECT;
+        CHECK(F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+                  &dungeon,&things,0,0,0,wallObject,1,0,&results) && !results.count,
+              "F0276 wall C003 excludes its named F0032 type");
+        sensors[0].sensorData = 32;
+        CHECK(F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+                  &dungeon,&things,0,0,0,wallObject,1,0,&results) && results.count == 1,
+              "F0276 wall C003 accepts a different F0032 type");
+        sensors[0].next = make_thing(THING_TYPE_WEAPON,2,2);
+        CHECK(F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+                  &dungeon,&things,0,0,0,wallObject,1,0,&results) && !results.count,
+              "F0276 wall C003 is suppressed by an existing different-type object");
+        sensors[0].next = THING_ENDOFLIST;
+        sensors[0].sensorType = DM1_SENSOR_WALL_ORNAMENT_CLICK_WITH_SPECIFIC_OBJECT_REMOVED;
+        CHECK(F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+                  &dungeon,&things,0,0,0,wallObject,1,0,&results) && !results.count,
+              "F0276 object placement does not activate a F0275 C004 key lock");
+        sensors[0].sensorType = DM1_SENSOR_WALL_ORNAMENT_CLICK_WITH_ANY_OBJECT;
+        sensors[0].sensorData = 4;sensors[0].localEffect = 1;
+        sensors[0].localMultiple = DM1_EFFECT_TOGGLE;
+        CHECK(F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+                  &dungeon,&things,0,0,0,wallObject,1,0,&results) && results.count == 1 &&
+                  results.rotationPending && results.rotationCell == -1 &&
+                  results.results[0].targetCell == -1,
+              "F0276 wall object local effect passes source CM1_CELL_ANY to F0272/F0271");
+        CHECK(!memcmp(originalRaw,weaponRaw,sizeof(originalRaw)) &&
+                  !memcmp(originalWeapons,weapons,sizeof(originalWeapons)),
+              "shared wall object evaluator preserves actual raw/typed item records");
+    }
 }
 
 /* Isolate local-square indexing from object-type matching: C001 does not

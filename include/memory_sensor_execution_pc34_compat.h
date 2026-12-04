@@ -24,6 +24,7 @@
 #include "memory_movement_pc34_compat.h"
 
 struct GameWorld_Compat;
+struct SensorTriggerResultList_Compat;
 
 /* ---- Trigger events ---- */
 #define SENSOR_EVENT_WALK_ON         0
@@ -215,6 +216,16 @@ void SensorEffectList_SetLeaderReceipt_Compat(
  * order. This bounded adapter handles floor C001/C002/C004/C007 admission
  * and emits F0272 effect receipts; wall-cell sensor branches remain in the
  * wall/object interaction path. */
+/* MOVESENS.C F0276:1613-1785: one pure object add/remove census and
+ * evaluation, including the distinct wall-cell C001/C002/C003 branch.
+ * Returns trigger receipts without dispatching or changing original data. */
+int F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+    const struct DungeonDatState_Compat* dungeon,
+    const struct DungeonThings_Compat* things,
+    int mapIndex, int mapX, int mapY,
+    unsigned short thing, int isAddition, int partyOnSquare,
+    struct SensorTriggerResultList_Compat* outList);
+
 int F0276_SENSOR_ProcessObjectFloorChange_Compat(
     const struct DungeonDatState_Compat* dungeon,
     const struct DungeonThings_Compat* things,

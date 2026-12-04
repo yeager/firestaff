@@ -1,3 +1,14 @@
+2026-12-04 natural PC34 continuation now passes Iron49, Key Of B50,
+the live corridor hazards, source51 and both AND55 inputs to map1(18,20,S).
+The natural continuation through creatures-only TP18, object-only TP16,
+Gold2817 and sensor57 now reaches map1 (23,21,E). Actual food weight,
+pit closure/crossing, original key ownership and reusable lock all pass.
+Controlled C14 transport/landing is a separate original-data proof.
+The Copper Coin/fountain route now also reaches (16,26,W), with actual
+water-flask fill/drink, coin consumption and gate passage. Continue through
+the western rooms to actual map2 descent
+and the full dungeon/ending; remaining editions still need their own proof.
+
 2026-12-04 IIGS natural-combat replay intermittently rejects its static
 planned forward step from map1 (6,1,S). The fully relinked current runtime
 failed once, then three ordinary ReadTimeHex-seeded runs passed without
@@ -55,9 +66,10 @@ retains their genuine source-ranged food drops, opens Gold44 and solves the
 three-pad TOGGLE sequence, then defeats the next four/two Screamer groups and opens Gold43, ending at
 (22,3,N). The next real segment now passes two food-weight HOLD plates,
 the moving corridor Mummy, party TP3/TP4, Gold283a/sensor4 and the closed
-pit24,5, reaching (24,6,S). Continue the Iron/Key Of B, AND-gate and
-object-teleporter puzzles before map2;
-the map2 descent and full dungeon/ending remain open.
+pit24,5, reaching (24,6,S). Iron/Key Of B, AND55 and the object-teleporter
+puzzle now also pass to (23,21,E), as detailed above. The Copper
+Coin/fountain route also reaches (16,26,W); western rooms, map2 descent
+and the full dungeon/ending remain open.
 No live pose, statistics, item ownership or RNG state is injected.
 
 2026-12-04 C004 Green Gem floor gate reproduced: the actual map8

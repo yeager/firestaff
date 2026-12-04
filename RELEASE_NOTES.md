@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- `DM1 object puzzles`: resolve dropped objects and landed projectiles through original teleporters and floor sensors, preserving ownership and pressure-plate behavior.
+- `DM1 AND gates`: preserve raw input bits and original zero-delay effects so both switches open their door correctly.
+
 - `DM1 actions`: use the original RNG draw for stamina cost before resolving an action, preserving the original order of effects.
 - `DM1 magical projectiles`: preserve dungeon ownership while crossing empty squares so subsequent casts can reuse retired projectile slots.
 

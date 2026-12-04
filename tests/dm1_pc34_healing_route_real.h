@@ -202,53 +202,18 @@ static int dm1heal_find_wuuf_pose(M11_GameViewState *s, int *outX, int *outY,
     return 0;
 }
 
-static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
+/* Reuse the already-recruited WUUF flask through original inventory,
+ * Lo Vi, selected-recipient mouth and gear-return UI. No recruitment or
+ * world-position change is needed for subsequent local doses. */
+static int dm1heal_vi_resource_loop(M11_GameViewState *s, unsigned char *fb,
+                                    int resumeInitialRoute)
 {
-    int wx, wy, wd, ordinal, wuufFlask = -1, emptyBox = -1, potionIndex, heal;
+    int wuufFlask = -1, emptyBox = -1, potionIndex, heal;
     unsigned short flaskThing, potionThing, outgoing;
-    unsigned short chaniBefore, iaidoBefore;
     struct ChampionState_Compat *wuuf, *iaido, *recipient;
     int recipientIndex = -1;
-    if (!s || s->world.party.championCount != 2 || s->world.party.mapIndex != 1 ||
-        !dm1heal_find_wuuf_pose(s,&wx,&wy,&wd,&ordinal))
+    if (!s || s->world.party.championCount != 3 || s->partyDead)
         return 0;
-    chaniBefore = s->world.party.champions[0].hp.current;
-    iaidoBefore = s->world.party.champions[1].hp.current;
-    if (!chaniBefore || !iaidoBefore ||
-        (chaniBefore >= s->world.party.champions[0].hp.maximum &&
-         iaidoBefore >= s->world.party.champions[1].hp.maximum)) {
-        fprintf(stderr,"healing route needs a naturally hurt living recipient and both original champions alive (HP %u/%u)\n",
-                chaniBefore,iaidoBefore); return 0;
-    }
-    /* Return by the already-open original Gold Key door and stairs. */
-    if (!dm1heal_walk(s, 0, wx, wy, wd) ||
-        M11_GameView_GetFrontMirrorOrdinal(s) != ordinal) {
-        fprintf(stderr, "healing route did not reach WUUF approach; pose=%d:(%d,%d,d%d) target=(%d,%d,d%d) front=%d\n",
-                s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,
-                s->world.party.direction,wx,wy,wd,M11_GameView_GetFrontMirrorOrdinal(s));
-        return 0;
-    }
-    M11_Dm1HoCMirrorHostPresentationReceipt receipt;
-    memset(&receipt, 0, sizeof(receipt));
-    M11_GameView_Draw(s, fb, 320, 200);
-    M11_GameView_GetDm1HoCMirrorHostPresentationReceipt(&receipt);
-    if (!receipt.valid || receipt.renderIndex != ordinal) {
-        fprintf(stderr,"WUUF host receipt mismatch valid=%d render=%d\n",
-                receipt.valid,receipt.renderIndex); return 0;
-    }
-    if (!dm1heal_click(s, fb, receipt.portraitDestinationX + receipt.portraitWidth / 2,
-                       receipt.portraitDestinationY + receipt.portraitHeight / 2) ||
-        !s->candidateMirrorPanelActive || s->candidateMirrorOrdinal != ordinal) {
-        fprintf(stderr,"WUUF C127 portrait click failed: active=%d ordinal=%d pose=%d:(%d,%d,d%d)\n",
-                s->candidateMirrorPanelActive,s->candidateMirrorOrdinal,
-                s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,
-                s->world.party.direction); return 0;
-    }
-    if (!dm1heal_click(s, fb, 130, 115) || s->world.party.championCount != 3) {
-        fprintf(stderr,"WUUF C040 click failed: count=%d panel=%d candidate=%d\n",
-                s->world.party.championCount,s->candidateMirrorPanelActive,
-                s->candidateMirrorOrdinal); return 0;
-    }
     wuuf = &s->world.party.champions[2]; iaido = &s->world.party.champions[1];
     for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot) {
         unsigned short t = wuuf->inventory[slot];
@@ -403,7 +368,7 @@ static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
         recipientIndex,recipientBefore,recipient->hp.current,expectedHp,flaskThing);
     /* Finish the resource loop through ordinary F0302/F0366 input: return
      * the same empty flask to WUUF, restore IAIDO's displaced weapon, and
-     * descend again into the already-open campaign route. */
+     * optionally descend into the first campaign route after recruitment. */
     if (!dm1heal_open_inventory(s, fb, 2) || !dm1heal_click_slot(s, fb, wuufFlask) ||
         wuuf->inventory[wuufFlask] != flaskThing ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
@@ -415,10 +380,15 @@ static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
         iaido->inventory[CHAMPION_SLOT_ACTION_HAND] != outgoing ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
         !dm1heal_close_inventory(s, fb, 1) ||
-        !dm1heal_walk(s, 1, 1, 3, 2)) {
+        (resumeInitialRoute && !dm1heal_walk(s, 1, 1, 3, 2))) {
         fprintf(stderr, "healing loop could not restore original equipment and resume dungeon play\n");
         return 0;
     }
+    /* The original HoC return walk naturally pays the cooldown. A later
+     * local dose instead waits actual source ticks without moving/staging. */
+    if (!resumeInitialRoute)
+        for (int tick = 0; tick < 256 && s->actionDisabledTicks[1] > 0 && !s->partyDead; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(s);
     if (key_owner_count(s, flaskThing) != 1 || key_owner_count(s, outgoing) != 1 ||
         recipient->hp.current < expectedHp || s->world.party.champions[0].hp.current == 0 ||
         iaido->hp.current == 0 || wuuf->hp.current == 0 ||
@@ -429,6 +399,53 @@ static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
         return 0;
     }
     return 1;
+}
+
+static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
+{
+    int wx, wy, wd, ordinal;
+    unsigned short chaniBefore, iaidoBefore;
+    if (!s || s->world.party.championCount != 2 || s->world.party.mapIndex != 1 ||
+        !dm1heal_find_wuuf_pose(s,&wx,&wy,&wd,&ordinal))
+        return 0;
+    chaniBefore = s->world.party.champions[0].hp.current;
+    iaidoBefore = s->world.party.champions[1].hp.current;
+    if (!chaniBefore || !iaidoBefore ||
+        (chaniBefore >= s->world.party.champions[0].hp.maximum &&
+         iaidoBefore >= s->world.party.champions[1].hp.maximum)) {
+        fprintf(stderr,"healing route needs a naturally hurt living recipient and both original champions alive (HP %u/%u)\n",
+                chaniBefore,iaidoBefore); return 0;
+    }
+    /* Return by the already-open original Gold Key door and stairs. */
+    if (!dm1heal_walk(s, 0, wx, wy, wd) ||
+        M11_GameView_GetFrontMirrorOrdinal(s) != ordinal) {
+        fprintf(stderr, "healing route did not reach WUUF approach; pose=%d:(%d,%d,d%d) target=(%d,%d,d%d) front=%d\n",
+                s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,
+                s->world.party.direction,wx,wy,wd,M11_GameView_GetFrontMirrorOrdinal(s));
+        return 0;
+    }
+    M11_Dm1HoCMirrorHostPresentationReceipt receipt;
+    memset(&receipt, 0, sizeof(receipt));
+    M11_GameView_Draw(s, fb, 320, 200);
+    M11_GameView_GetDm1HoCMirrorHostPresentationReceipt(&receipt);
+    if (!receipt.valid || receipt.renderIndex != ordinal) {
+        fprintf(stderr,"WUUF host receipt mismatch valid=%d render=%d\n",
+                receipt.valid,receipt.renderIndex); return 0;
+    }
+    if (!dm1heal_click(s, fb, receipt.portraitDestinationX + receipt.portraitWidth / 2,
+                       receipt.portraitDestinationY + receipt.portraitHeight / 2) ||
+        !s->candidateMirrorPanelActive || s->candidateMirrorOrdinal != ordinal) {
+        fprintf(stderr,"WUUF C127 portrait click failed: active=%d ordinal=%d pose=%d:(%d,%d,d%d)\n",
+                s->candidateMirrorPanelActive,s->candidateMirrorOrdinal,
+                s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,
+                s->world.party.direction); return 0;
+    }
+    if (!dm1heal_click(s, fb, 130, 115) || s->world.party.championCount != 3) {
+        fprintf(stderr,"WUUF C040 click failed: count=%d panel=%d candidate=%d\n",
+                s->world.party.championCount,s->candidateMirrorPanelActive,
+                s->candidateMirrorOrdinal); return 0;
+    }
+    return dm1heal_vi_resource_loop(s, fb, 1);
 }
 
 #endif

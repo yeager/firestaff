@@ -700,6 +700,27 @@ int F0267_MOVE_DropGroupSlotThingOnLoadedChain_Compat(
     const struct F0267ThingMoveRequestPc34Compat* request,
     struct F0267ThingMoveResultPc34Compat* outResult);
 
+/* CLIKVIEW.C F0374:166-172 -> MOVESENS.C F0267: a real detached
+ * C05..C10 object enters from sourceMapX == -1, resolves its environmental
+ * chain and runs one final destination sensor pass before insertion.
+ * The frontend owns clearing/restoring its detached slot around this call.
+ * Remote events/local rotations are already dispatched; sensorReceipts
+ * report only presentation/local-XP work, not permission to dispatch twice. */
+int F0267_MOVE_DropDetachedSlotThingOnLoadedChain_Compat(
+    struct GameWorld_Compat* world,
+    const struct F0267ThingMoveRequestPc34Compat* request,
+    struct F0267ThingMoveResultPc34Compat* outResult);
+
+/* PROJEXPL.C F0215:258 passes CM2_MAPX_PROJECTILE_ASSOCIATED_OBJECT
+ * (-2), distinct from a hand/group CM1 drop. MOVESENS.C F0267:529 skips
+ * a second relative object-cell rotation for this already-rotated Slot.
+ * Remote events/local rotations are dispatched by the common move; the
+ * caller consumes only sound/local-XP receipts once after successful move. */
+int F0267_MOVE_DropProjectileSlotThingOnLoadedChain_Compat(
+    struct GameWorld_Compat* world,
+    const struct F0267ThingMoveRequestPc34Compat* request,
+    struct F0267ThingMoveResultPc34Compat* outResult);
+
 /* GROUP.C F0186: reserve, consume cell RNG and publish each fixed drop
  * through F0267. Returns materialized count, or -1 for invalid world input.
  * outSoundId is source sound 0/4 even on pool exhaustion for fixed-drop

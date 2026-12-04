@@ -24276,6 +24276,63 @@ static void m11_debug_trace_floor_drop(const M11_GameViewState* state,
         beforeHead, afterHead, linked ? "linked" : "rejected");
 }
 
+/* CLIKVIEW.C F0374:166-172 removes G4055 before F0267 resolves the
+ * destination, including object-only teleporters and pits. The caller owns
+ * the detached hand/slot and restores it if native preflight rejects. */
+static int m11_drop_detached_thing_to_square(M11_GameViewState* state,
+                                             unsigned short thing,
+                                             int mapX, int mapY) {
+    if (!state) return 0;
+    if (m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0) {
+        struct F0267ThingMoveRequestPc34Compat request;
+        struct F0267ThingMoveResultPc34Compat result;
+        int i;
+        memset(&request, 0, sizeof(request));
+        memset(&result, 0, sizeof(result));
+        request.thing = thing;
+        request.sourceMapIndex = state->world.party.mapIndex;
+        request.sourceMapX = -1;
+        request.destinationMapIndex = state->world.party.mapIndex;
+        request.destinationMapX = mapX;
+        request.destinationMapY = mapY;
+        if (!F0267_MOVE_DropDetachedSlotThingOnLoadedChain_Compat(
+                &state->world, &request, &result) || !result.moved ||
+            !result.destinationLinked) return 0;
+        /* M10 already dispatched remote effects and deferred rotations.
+         * A detached drop has only the final destination sensor pass;
+         * consume its presentation/local-XP receipts without replaying it. */
+        for (i = 0; i < result.sensorReceiptCount &&
+                    i < F0267_SENSOR_RECEIPT_CAPACITY; ++i) {
+            const struct F0267SensorReceiptPc34Compat* receipt =
+                &result.sensorReceipts[i];
+            if (receipt->kind == F0267_SENSOR_RECEIPT_SOUND &&
+                result.finalMapIndex == state->world.party.mapIndex) {
+                if (state->dm1IigsActive)
+                    m11_iigs_request_sensor_sound(state, &state->world.party,
+                        result.finalMapX, result.finalMapY);
+                else
+                    m11_audio_emit_source_sound(state, receipt->value,
+                        M11_AUDIO_MARKER_DOOR);
+            } else if (receipt->kind == F0267_SENSOR_RECEIPT_LOCAL_STEAL_XP) {
+                struct SensorEffectList_Compat local;
+                memset(&local, 0, sizeof(local));
+                local.count = 1;
+                local.effects[0].kind = SENSOR_EFFECT_LOCAL_STEAL_XP;
+                local.effects[0].textIndex = receipt->value;
+                local.effects[0].destCell = -1;
+                m11_apply_sensor_effects(state, &local);
+            }
+        }
+        return 1;
+    }
+    if (!m11_prepend_thing_to_square(&state->world,
+            state->world.party.mapIndex, mapX, mapY, thing)) return 0;
+    m11_process_dm1_floor_thing_change(state, state->world.party.mapIndex,
+        mapX, mapY, thing, 1);
+    return 1;
+}
+
 int M11_GameView_DropItem(M11_GameViewState* state) {
     struct ChampionState_Compat* champ;
     unsigned short item = THING_NONE;
@@ -24317,11 +24374,9 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
             &state->world, state->world.party.mapIndex,
             state->world.party.mapX, state->world.party.mapY);
         DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
-        if (!m11_prepend_thing_to_square(&state->world,
-                                         state->world.party.mapIndex,
+        if (!m11_drop_detached_thing_to_square(state, item,
                                          state->world.party.mapX,
-                                         state->world.party.mapY,
-                                         item)) {
+                                         state->world.party.mapY)) {
             m11_debug_trace_floor_drop(state, "mouse-hand", item,
                                        beforeHead, 0);
             (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, item);
@@ -24331,9 +24386,6 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
         }
         m11_debug_trace_floor_drop(state, "mouse-hand", item,
                                    beforeHead, 1);
-        m11_process_dm1_floor_thing_change(state,
-            state->world.party.mapIndex, state->world.party.mapX,
-            state->world.party.mapY, item, 1);
         m11_get_source_item_name(state, state->world.things, item,
                                  itemName, sizeof(itemName));
         m11_set_status(state, "DROP", "ITEM DROPPED");
@@ -24379,11 +24431,9 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
             &state->world, state->world.party.mapIndex,
             state->world.party.mapX, state->world.party.mapY);
 
-        if (!m11_prepend_thing_to_square(&state->world,
-                                         state->world.party.mapIndex,
+        if (!m11_drop_detached_thing_to_square(state, item,
                                          state->world.party.mapX,
-                                         state->world.party.mapY,
-                                         item)) {
+                                         state->world.party.mapY)) {
             m11_debug_trace_floor_drop(state, "inventory", item,
                                        beforeHead, 0);
             /* Restore if chain operation fails */
@@ -24395,9 +24445,6 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
                                    beforeHead, 1);
     }
 
-    m11_process_dm1_floor_thing_change(state,
-        state->world.party.mapIndex, state->world.party.mapX,
-        state->world.party.mapY, item, 1);
 
     m11_get_source_item_name(state, state->world.things, item, itemName, sizeof(itemName));
     m11_format_champion_name(champ->name, champName, sizeof(champName));
@@ -49274,16 +49321,12 @@ static int m11_c080_drop_leader_hand(M11_GameViewState* state,
 
     DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
 
-    if (!m11_prepend_thing_to_square(&state->world,
-                                     state->world.party.mapIndex,
-                                     targetMapX, targetMapY, placedItem)) {
+    if (!m11_drop_detached_thing_to_square(state,
+                                     placedItem, targetMapX, targetMapY)) {
         /* Rollback */
         DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, item);
         return 0;
     }
-    m11_process_dm1_floor_thing_change(state,
-        state->world.party.mapIndex, targetMapX, targetMapY,
-        placedItem, 1);
 
     {
         char itemName[48];

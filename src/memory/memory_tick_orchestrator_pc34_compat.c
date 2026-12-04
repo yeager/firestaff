@@ -5300,12 +5300,11 @@ static int orch_f0248_schedule_remote_effect_compat(
           trigger->targetEventType > DM1_EVENT_DOOR))) {
         return 0;
     }
-    /* F0268 queues the resolved square event.  Keep M10's existing
-     * zero-delay convention: it becomes observable on the next tick. */
+    /* MOVESENS.C F0272:1194/F0268:1000-1035 uses GameTime + Value.
+     * A zero-delay C005 result remains due in this dispatch pass. */
     memset(&event, 0, sizeof(event));
     event.kind = TIMELINE_EVENT_SQUARE_STATE;
-    event.fireAtTick = world->gameTick +
-        (uint32_t)(trigger->delayTicks > 0 ? trigger->delayTicks : 1);
+    event.fireAtTick = world->gameTick + (uint32_t)trigger->delayTicks;
     event.mapIndex = source->mapIndex;
     event.mapX = trigger->targetMapX;
     event.mapY = trigger->targetMapY;
@@ -6058,6 +6057,16 @@ static int orch_dispatch_wall_event_f0248_compat(
             if (evaluated) {
                 if (trigger.sensorDataChanged) {
                     sensor->sensorData = (unsigned short)trigger.sensorDataAfter;
+                    /* TIMELINE.C F0248:1288 M041_SET_DATA changes only
+                     * the nine data bits in the original Type_Data word. */
+                    if (sensor->sensorType == DM1_SENSOR_WALL_AND_OR_GATE &&
+                        world->things->rawThingData[THING_TYPE_SENSOR] &&
+                        thingIndex < world->things->thingCounts[THING_TYPE_SENSOR]) {
+                        unsigned char* raw = world->things->rawThingData[THING_TYPE_SENSOR] +
+                            thingIndex * s_orch_thing_data_byte_count[THING_TYPE_SENSOR] + 2;
+                        w_u16(raw, (uint16_t)((r_u16(raw) & 0x007fu) |
+                            ((sensor->sensorData & 0x01ffu) << 7)));
+                    }
                     applied = 1;
                 }
                 if (trigger.triggered && trigger.sensorDisabled) {
@@ -8524,8 +8533,8 @@ static int orch_build_projectile_digest_compat(
         }
     }
 
-    /* ReDMCSB MOVESENS.C F0267:450-482 admits a C14 through an open
-     * object-scope C04 teleporter after F0219 has crossed the source edge;
+    /* ReDMCSB MOVESENS.C F0267:454-486 admits a C14 through any open
+     * teleporter except creatures-only scope1 after F0219 crosses the edge;
      * lines 526-531 apply F0263 to that landing cell.  Keep the landing
      * square's blockers for this C48 pass, then publish only the real target
      * and packed rotation for the next continuation. */
@@ -8542,7 +8551,7 @@ static int orch_build_projectile_digest_compat(
              ((projectile->direction + 1) & 3) == projectile->cell) &&
             orch_find_teleporter_on_square_compat(
                 world, projectile->mapIndex, destX, destY, &teleporter) &&
-            (teleporter.scope & 0x02) &&
+            teleporter.scope != 1 &&
             teleporter.targetMapIndex < world->dungeon->header.mapCount) {
             targetMap = &world->dungeon->maps[teleporter.targetMapIndex];
             if (teleporter.targetMapX < targetMap->width &&
@@ -8611,7 +8620,8 @@ struct OrchFixedDropContext {
 enum {
     ORCH_F0267_SOURCE_SQUARE = 0,
     ORCH_F0267_SOURCE_FRESH_DROP = 1,
-    ORCH_F0267_SOURCE_GROUP_SLOT = 2
+    ORCH_F0267_SOURCE_DETACHED_SLOT = 2,
+    ORCH_F0267_SOURCE_PROJECTILE_SLOT = 3
 };
 
 static int orch_f0267_move_owned_thing_compat(
@@ -8690,11 +8700,43 @@ static int orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
     const DM1_MeleeF0190MutationDispatchPlanPc34* plan,
     struct TickResult_Compat* result);
 
+/* MOVESENS.C F0276:1782-1785 -> F0270/F0269: consume presentation
+ * and local XP once after the common move has already dispatched remote
+ * events and the final local rotation. Detached moves have one final pass. */
+static void orch_f0267_consume_slot_sensor_receipts_compat(
+    struct GameWorld_Compat* world,
+    const struct F0267ThingMoveResultPc34Compat* moveResult,
+    struct TickResult_Compat* result)
+{
+    int i, champion, championCount, amount;
+    if (!world || !moveResult) return;
+    championCount = world->party.championCount;
+    amount = championCount > 0 && championCount <= CHAMPION_MAX_PARTY
+        ? 300 / championCount : 0;
+    for (i = 0; i < moveResult->sensorReceiptCount &&
+                i < F0267_SENSOR_RECEIPT_CAPACITY; ++i) {
+        const struct F0267SensorReceiptPc34Compat* receipt = &moveResult->sensorReceipts[i];
+        if (receipt->kind == F0267_SENSOR_RECEIPT_SOUND) {
+            emit(result, EMIT_SOUND_REQUEST, receipt->value,
+                 moveResult->finalMapX, moveResult->finalMapY, moveResult->finalMapIndex);
+        } else if (receipt->kind == F0267_SENSOR_RECEIPT_LOCAL_STEAL_XP &&
+                   receipt->value == DM1_EFFECT_ADD_300XP_STEAL_SKILL && amount > 0) {
+            for (champion = 0; champion < championCount; ++champion) {
+                const struct ChampionState_Compat* member = &world->party.champions[champion];
+                if (!member->present || member->hp.current <= 0) continue;
+                orch_award_skill_experience_compat(world, champion, LIFECYCLE_SKILL_STEAL,
+                    amount, orch_cmd_attack_map_difficulty_compat(world), result);
+            }
+        }
+    }
+}
+
 static int orch_materialize_projectile_associated_thing_compat(
     struct GameWorld_Compat* world,
     const struct ProjectileInstance_Compat* projectile,
     const struct ProjectileTickResult_Compat* tickResult,
-    int associatedThingMovedToGroup)
+    int associatedThingMovedToGroup,
+    struct TickResult_Compat* result)
 {
     int sftIndex;
     DM1_ProjectileMaterializationReceiptPc34 receipt;
@@ -8765,10 +8807,21 @@ static int orch_materialize_projectile_associated_thing_compat(
                 receipt.projectileNextAfterDelete)) return 0;
         if (receipt.shouldConsumePotion && !orch_set_next_thing_compat(
                 world->things, receipt.materialization.associatedThing, THING_NONE)) return 0;
-        if (receipt.shouldMaterialize)
-            return F0514_DUNGEON_LinkThingToList_Compat(world->dungeon,
-                world->things, receipt.materialization.droppedThing,
-                THING_ENDOFLIST, receipt.mapIndex, receipt.mapX, receipt.mapY);
+        if (receipt.shouldMaterialize) {
+            struct F0267ThingMoveRequestPc34Compat request;
+            struct F0267ThingMoveResultPc34Compat moved;
+            memset(&request, 0, sizeof(request));
+            request.thing = receipt.materialization.droppedThing;
+            request.sourceMapIndex = receipt.cleanupMapIndex;
+            request.sourceMapX = -2; /* PROJEXPL.C F0215:258, not hand-drop CM1 */
+            request.destinationMapIndex = receipt.mapIndex;
+            request.destinationMapX = receipt.mapX;
+            request.destinationMapY = receipt.mapY;
+            if (!F0267_MOVE_DropProjectileSlotThingOnLoadedChain_Compat(
+                    world, &request, &moved) || !moved.moved) return 0;
+            orch_f0267_consume_slot_sensor_receipts_compat(world, &moved, result);
+            return 1;
+        }
         return 1;
     }
 
@@ -9412,7 +9465,7 @@ static int orch_handle_projectile_move_event_compat(
                     }
                 }
                 (void)orch_materialize_projectile_associated_thing_compat(
-                    world, other, &peerImpact, 0);
+                    world, other, &peerImpact, 0, result);
                 /* The runtime projection's slotIndex is the raw C14 owner;
                  * F0214 must consume that owner's EventIndex, never every
                  * C49 that happens to carry otherIndex in aux0. */
@@ -9423,7 +9476,7 @@ static int orch_handle_projectile_move_event_compat(
             }
         }
         (void)orch_materialize_projectile_associated_thing_compat(
-            world, projectile, &tickResult, associatedThingMovedToGroup);
+            world, projectile, &tickResult, associatedThingMovedToGroup, result);
         F0813_PROJECTILE_Despawn_Compat(&world->projectiles, projectileIndex);
         return 1;
     }
@@ -10947,8 +11000,8 @@ static void orch_f0267_dispatch_sensor_results_compat(
 
         /* ReDMCSB MOVESENS.C F0268 queues the remote square event after
          * F0276 has evaluated the sensor. Remote floor sensors do not carry
-         * a target map, so F0272 keeps the triggering map context. The
-         * source's zero-delay form still waits one timeline tick. */
+         * a target map, so F0272 keeps the triggering map context.
+         * MOVESENS.C F0272:1194 uses GameTime + Value, including zero. */
         if (resolved.targetEventType == DM1_EVENT_FAKEWALL ||
             resolved.targetEventType == DM1_EVENT_TELEPORTER ||
             resolved.targetEventType == DM1_EVENT_PIT ||
@@ -10961,8 +11014,7 @@ static void orch_f0267_dispatch_sensor_results_compat(
                     &priority)) continue;
             memset(&event, 0, sizeof(event));
             event.kind = TIMELINE_EVENT_SQUARE_STATE;
-            event.fireAtTick = world->gameTick +
-                (uint32_t)(resolved.delayTicks > 0 ? resolved.delayTicks : 1);
+            event.fireAtTick = world->gameTick + (uint32_t)resolved.delayTicks;
             event.mapIndex = sourceMapIndex;
             event.mapX = resolved.targetMapX;
             event.mapY = resolved.targetMapY;
@@ -11020,6 +11072,14 @@ static int orch_f0267_sensor_pass_dispatch_compat(
     context.floorC005PartyTypeFix = world->dungeon->dm1SensorFloorC005PartyTypeFix;
     context.floorC009Supported = world->dungeon->dm1SensorFloorC009Supported;
     context.floorC009VersionLimit = world->dungeon->dm1SensorFloorC009VersionLimit;
+    if (type >= THING_TYPE_WEAPON && type <= THING_TYPE_JUNK) {
+        /* Share F0276's one raw-F0032 census with the frontend adapter;
+         * wall-cell addition/removal is distinct from F0275 clicks. */
+        if (!F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+                world->dungeon, world->things, mapIndex, mapX, mapY,
+                movingThing, isAddition, context.partyOnSquare, &results)) return 0;
+        goto dispatch_object_results;
+    }
     sensorCount = F0717_SENSOR_EnumerateOnSquare_Compat(
         world->dungeon, world->things, mapIndex, mapX, mapY, sensors);
     if (sensorCount <= 0) return 0;
@@ -11029,6 +11089,7 @@ static int orch_f0267_sensor_pass_dispatch_compat(
             world->things->sensorCount, &context, &results)) {
         return 0;
     }
+dispatch_object_results:
     orch_f0267_dispatch_sensor_results_compat(
         world, &results, mapIndex, mapX, mapY, moveResult);
     if (results.rotationPending &&
@@ -11079,6 +11140,7 @@ static int orch_f0267_stairs_exit_direction_compat(
 static int orch_f0267_resolve_non_group_chain_compat(
     const struct GameWorld_Compat* world,
     unsigned short* inOutThing,
+    int sourceMapX,
     int* inOutMapIndex,
     int* inOutMapX,
     int* inOutMapY,
@@ -11108,7 +11170,11 @@ static int orch_f0267_resolve_non_group_chain_compat(
             int selfTarget;
             if (!orch_find_teleporter_on_square_compat(
                     world, *inOutMapIndex, *inOutMapX, *inOutMapY,
-                    &teleporter) || !(teleporter.scope & 0x02) ||
+                    &teleporter) ||
+                /* MOVESENS.C F0267:454-486 gives all non-group Things the
+                 * combined required scope: only CREATURES-only (1) is
+                 * excluded, including the valid objects-only scope0. */
+                teleporter.scope == 1 ||
                 teleporter.targetMapIndex >= world->dungeon->header.mapCount) break;
             selfTarget = teleporter.targetMapIndex == *inOutMapIndex &&
                 teleporter.targetMapX == *inOutMapX &&
@@ -11116,9 +11182,9 @@ static int orch_f0267_resolve_non_group_chain_compat(
             *inOutMapIndex = teleporter.targetMapIndex;
             *inOutMapX = teleporter.targetMapX;
             *inOutMapY = teleporter.targetMapY;
-            /* ReDMCSB MOVESENS.C F0267 lines 450-482 admits ordinary
-             * Things and C14 projectiles only through object/party-scope
-             * teleporters. Lines 526-531 then apply F0263: a relative
+            /* ReDMCSB MOVESENS.C F0267:454-486 admits these non-group
+             * Things through scope0/2/3, never creatures-only scope1.
+             * Lines 526-531 then apply F0263: a relative
              * rotation changes the placed C14 cell and direction; absolute
              * rotation changes only the direction.  The final F0249 handoff
              * publishes that direction to the authenticated M10 projection
@@ -11144,7 +11210,9 @@ static int orch_f0267_resolve_non_group_chain_compat(
                 if (result->projectileTeleporterDirectionValid) {
                     result->projectileTeleporterDirection = rotatedDirection;
                 }
-            } else if (!teleporter.absoluteRotation) {
+            } else if (!teleporter.absoluteRotation && sourceMapX != -2) {
+                /* MOVESENS.C F0267:529: F0215's associated object already
+                 * inherited the projectile cell; CM2 prevents rotating twice. */
                 *inOutThing = orch_thing_with_cell_compat(
                     *inOutThing, THING_GET_CELL(*inOutThing) + teleporter.rotation);
             }
@@ -11233,12 +11301,15 @@ static int orch_f0267_move_owned_thing_compat(
             request->sourceMapY, request->thing)) ||
         (sourceKind != ORCH_F0267_SOURCE_SQUARE &&
          sourceKind != ORCH_F0267_SOURCE_FRESH_DROP &&
-         sourceKind != ORCH_F0267_SOURCE_GROUP_SLOT) ||
-        (sourceKind == ORCH_F0267_SOURCE_GROUP_SLOT &&
+         sourceKind != ORCH_F0267_SOURCE_DETACHED_SLOT &&
+         sourceKind != ORCH_F0267_SOURCE_PROJECTILE_SLOT) ||
+        ((sourceKind == ORCH_F0267_SOURCE_DETACHED_SLOT ||
+          sourceKind == ORCH_F0267_SOURCE_PROJECTILE_SLOT) &&
          (type < THING_TYPE_WEAPON || type > THING_TYPE_JUNK ||
           thingIndex < 0 || thingIndex >= world->things->thingCounts[type] ||
           !world->things->rawThingData[type] ||
-          r_u16(world->things->rawThingData[type] + thingIndex * 4) !=
+          r_u16(world->things->rawThingData[type] +
+                thingIndex * s_orch_thing_data_byte_count[type]) !=
               orch_next_thing_compat(world->things, request->thing)))) {
         if (outResult) *outResult = result;
         return 0;
@@ -11258,7 +11329,8 @@ static int orch_f0267_move_owned_thing_compat(
     result.valid = 1;
     result.levitates = F0264_DM1_MOVE_IsLevitating_Compat(type, 0);
     if (!orch_f0267_resolve_non_group_chain_compat(
-            world, &resolvedRequest.thing, &resolvedRequest.destinationMapIndex,
+            world, &resolvedRequest.thing, request->sourceMapX,
+            &resolvedRequest.destinationMapIndex,
             &resolvedRequest.destinationMapX, &resolvedRequest.destinationMapY, &result)) {
         if (outResult) *outResult = result;
         return 0;
@@ -11416,7 +11488,33 @@ int F0267_MOVE_DropGroupSlotThingOnLoadedChain_Compat(
     struct F0267ThingMoveResultPc34Compat* outResult)
 {
     return orch_f0267_move_owned_thing_compat(
-        world, request, outResult, ORCH_F0267_SOURCE_GROUP_SLOT);
+        world, request, outResult, ORCH_F0267_SOURCE_DETACHED_SLOT);
+}
+
+int F0267_MOVE_DropDetachedSlotThingOnLoadedChain_Compat(
+    struct GameWorld_Compat* world,
+    const struct F0267ThingMoveRequestPc34Compat* request,
+    struct F0267ThingMoveResultPc34Compat* outResult)
+{
+    if (!request || request->sourceMapX != -1) {
+        if (outResult) memset(outResult, 0, sizeof(*outResult));
+        return 0;
+    }
+    return orch_f0267_move_owned_thing_compat(
+        world, request, outResult, ORCH_F0267_SOURCE_DETACHED_SLOT);
+}
+
+int F0267_MOVE_DropProjectileSlotThingOnLoadedChain_Compat(
+    struct GameWorld_Compat* world,
+    const struct F0267ThingMoveRequestPc34Compat* request,
+    struct F0267ThingMoveResultPc34Compat* outResult)
+{
+    if (!request || request->sourceMapX != -2) {
+        if (outResult) memset(outResult, 0, sizeof(*outResult));
+        return 0;
+    }
+    return orch_f0267_move_owned_thing_compat(
+        world, request, outResult, ORCH_F0267_SOURCE_PROJECTILE_SLOT);
 }
 
 /* ReDMCSB TIMELINE.C F0249:1352-1465 snapshots the source square before
@@ -11760,10 +11858,6 @@ static int orch_drop_group_slot_possessions_compat(
     int sftIndex;
     unsigned short thing;
     int i;
-    int receiptIndex;
-    int champion;
-    int championCount;
-    int amount;
     DM1_MeleeF0188GroupSlotDropInputPc34 in;
     DM1_MeleeF0188GroupSlotDropPlanPc34 plan;
 
@@ -11826,41 +11920,14 @@ static int orch_drop_group_slot_possessions_compat(
          * including teleporter/pit/stairs chains. */
         if (!orch_f0267_move_owned_thing_compat(
                 world, &request, &moveResult,
-                ORCH_F0267_SOURCE_GROUP_SLOT) || !moveResult.moved) {
+                ORCH_F0267_SOURCE_DETACHED_SLOT) || !moveResult.moved) {
             /* F0188's source path assumes F0267 can place every valid Slot
              * entry. If the bounded native route rejects one, retain that
              * entry and its unprocessed tail instead of clearing them below. */
             group->slot = plan.steps[i].sourceThing;
             return 0;
         }
-        /* Replay F0276 receipts in sensor order: audible F0064 request,
-         * then F0270 local C10 XP where present. */
-        championCount = world->party.championCount;
-        amount = championCount > 0 && championCount <= CHAMPION_MAX_PARTY
-            ? 300 / championCount : 0;
-        for (receiptIndex = 0;
-             receiptIndex < moveResult.sensorReceiptCount &&
-             receiptIndex < F0267_SENSOR_RECEIPT_CAPACITY;
-             ++receiptIndex) {
-            const struct F0267SensorReceiptPc34Compat* receipt =
-                &moveResult.sensorReceipts[receiptIndex];
-            if (receipt->kind == F0267_SENSOR_RECEIPT_SOUND) {
-                emit(result, EMIT_SOUND_REQUEST, receipt->value,
-                     mapX, mapY, mapIndex);
-            } else if (receipt->kind ==
-                       F0267_SENSOR_RECEIPT_LOCAL_STEAL_XP &&
-                       receipt->value == DM1_EFFECT_ADD_300XP_STEAL_SKILL &&
-                       amount > 0) {
-                for (champion = 0; champion < championCount; ++champion) {
-                    const struct ChampionState_Compat* member =
-                        &world->party.champions[champion];
-                    if (!member->present || member->hp.current <= 0) continue;
-                    orch_award_skill_experience_compat(
-                        world, champion, LIFECYCLE_SKILL_STEAL, amount,
-                        orch_cmd_attack_map_difficulty_compat(world), result);
-                }
-            }
-        }
+        orch_f0267_consume_slot_sensor_receipts_compat(world, &moveResult, result);
     }
     if (outSoundId) *outSoundId = plan.soundId;
     return 1;

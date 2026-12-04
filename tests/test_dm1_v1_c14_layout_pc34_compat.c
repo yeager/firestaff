@@ -207,8 +207,52 @@ static int test_source_flight_compact_destination(void)
     puts("PASS: native F0219 flight inserts the empty destination compact SFT without corrupting a later owner");
     return 0;
 }
+static int test_source_flight_teleporter_scope(void)
+{
+    static struct SourceFixture f;
+    for (int scope=0;scope<4;++scope) {
+        struct DungeonTeleporter_Compat tp={0};
+        unsigned char rawTp[6]={0};
+        unsigned char squares[3]={0x20,0xa8,0x20};
+        unsigned short sft[3]={THING_NONE,THING_NONE,THING_NONE},columns[3]={0,0,0};
+        struct ProjectileCreateInput_Compat in=source_input();
+        struct TickResult_Compat result;
+        int slot=-1;
+        init_source_fixture(&f);
+        f.map.width=3;f.tiles.squareData=squares;f.tiles.squareCount=3;
+        f.dungeon.columnsCumulativeSquareFirstThingCount=columns;f.dungeon.dungeonColumnCount=3;
+        f.things.squareFirstThings=sft;f.things.squareFirstThingCount=3;
+        f.things.teleporters=&tp;f.things.teleporterCount=f.things.thingCounts[THING_TYPE_TELEPORTER]=1;
+        f.dungeon.header.thingCounts[THING_TYPE_TELEPORTER]=1;
+        f.things.rawThingData[THING_TYPE_TELEPORTER]=rawTp;
+        tp.next=THING_ENDOFLIST;tp.targetMapX=2;tp.absoluteRotation=1;tp.scope=scope;
+        rawTp[0]=0xfe;rawTp[1]=0xff;
+        unsigned short packed=(unsigned short)(2u|0x1000u|((unsigned)scope<<13));
+        rawTp[2]=packed&0xff;rawTp[3]=packed>>8;
+        OK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,
+            THING_TYPE_TELEPORTER<<10,THING_ENDOFLIST,0,1,0));
+        in.category=PROJECTILE_CATEGORY_MAGICAL;in.subtype=PROJECTILE_SUBTYPE_HARM_NON_MATERIAL;
+        in.associatedThing=0xff83;
+        OK(F0212_ORCH_CreateSourceProjectile_Compat(&f.world,&in,&slot));
+        f.world.gameTick=11;memset(&result,0,sizeof(result));
+        OK(F0887_ORCH_DispatchTimelineEvents_Compat(&f.world,&result));
+        OK(slot==0&&f.world.projectiles.entries[0].reserved3);
+        int target=scope==1?1:2;
+        OK(f.world.projectiles.entries[0].mapX==target);
+        OK(f.world.projectiles.entries[0].direction==(scope==1?1:0));
+        unsigned short head=F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,0,target,0);
+        if(scope==1)head=tp.next;
+        OK((head&0x3fff)==(THING_TYPE_PROJECTILE<<10));
+        OK(f.projectiles[0].next==THING_ENDOFLIST&&read_word(f.rawC14)==THING_ENDOFLIST);
+        OK(f.projectiles[0].eventIndex<f.world.timeline.count);
+        OK(f.world.timeline.events[f.projectiles[0].eventIndex].mapX==target);
+        OK(read_word(f.rawC14+6)==f.projectiles[0].eventIndex);
+    }
+    puts("PASS: native C14 crossing accepts source teleporter scopes0/2/3, excludes1 and retains F0263/event ownership");
+    return 0;
+}
 int main(void)
 {
-    if(test_raw_transaction()||test_source_publication()||test_source_flight_compact_destination())return 1;
+    if(test_raw_transaction()||test_source_publication()||test_source_flight_compact_destination()||test_source_flight_teleporter_scope())return 1;
     return 0;
 }

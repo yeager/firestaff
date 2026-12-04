@@ -55,22 +55,27 @@ int main(void)
     dungeon.maps = &map;
     dungeon.tiles = &tiles;
     weapon.next = THING_ENDOFLIST;
-    weapon.type = 7;
+    weapon.type = 8; /* DUNGEON.C G0237:112, dagger F0032 type32. */
     rawWeapon[0] = (unsigned char)(THING_ENDOFLIST & 0xffu);
     rawWeapon[1] = (unsigned char)(THING_ENDOFLIST >> 8);
-    rawWeapon[2] = 7;
+    rawWeapon[2] = 8;
     sensors[0].next = sensor1;
     sensors[1].next = THING_ENDOFLIST;
     sensors[0].sensorType = DM1_SENSOR_FLOOR_OBJECT;
     sensors[1].sensorType = DM1_SENSOR_FLOOR_OBJECT;
-    sensors[0].sensorData = 7;
-    sensors[1].sensorData = 7;
+    sensors[0].sensorData = 32;
+    sensors[1].sensorData = 32;
     sensors[0].localEffect = 1;
     sensors[1].localEffect = 1;
     sensors[0].localMultiple = DM1_EFFECT_CLEAR;
     sensors[1].localMultiple = DM1_EFFECT_TOGGLE;
     rawSensors[0] = (unsigned char)(sensor1 & 0xffu);
     rawSensors[1] = (unsigned char)(sensor1 >> 8);
+    rawSensors[2] = rawSensors[10] = DM1_SENSOR_FLOOR_OBJECT;
+    rawSensors[3] = rawSensors[11] = 0x10; /* F0032 type32 << 7 */
+    rawSensors[5] = rawSensors[13] = 0x08; /* LocalEffect */
+    rawSensors[6] = (unsigned char)(DM1_EFFECT_CLEAR << 4);
+    rawSensors[14] = (unsigned char)(DM1_EFFECT_TOGGLE << 4);
     rawSensors[8] = (unsigned char)(THING_ENDOFLIST & 0xffu);
     rawSensors[9] = (unsigned char)(THING_ENDOFLIST >> 8);
     things.loaded = 1;
@@ -130,8 +135,10 @@ int main(void)
     rawWeapon[1] = (unsigned char)(THING_ENDOFLIST >> 8);
     sensors[0].sensorType = DM1_SENSOR_FLOOR_OBJECT;
     sensors[2].sensorType = DM1_SENSOR_FLOOR_OBJECT;
-    sensors[0].sensorData = 7;
-    sensors[2].sensorData = 7;
+    sensors[0].sensorData = 32;
+    sensors[2].sensorData = 32;
+    rawSensors[18] = DM1_SENSOR_FLOOR_OBJECT;
+    rawSensors[19] = 0x10;
     firstThings[1] = sensor0;
     things.sensorCount = 3;
     things.thingCounts[THING_TYPE_SENSOR] = 3;
@@ -148,15 +155,15 @@ int main(void)
           rawSensors[17] == (unsigned char)(sensor0 >> 8),
           "F0271 moves cell-0 head after the last match in the sensor run");
     sensors[0].sensorType = DM1_SENSOR_FLOOR_OBJECT;
-    sensors[0].sensorData = 7;
+    sensors[0].sensorData = 32;
     sensors[0].onceOnly = 1;
-    rawSensors[2] = 0x84u; /* type 4 + data bit 0 */
-    rawSensors[3] = 0x03u; /* remaining data bits */
+    rawSensors[2] = 0x04u; /* C004 + low bit of canonical F0032 type32 */
+    rawSensors[3] = 0x10u; /* 32 << 7 */
     rawSensors[4] = 0x04u; /* OnceOnly */
     CHECK(F0272_SENSOR_DisableOnceOnly_Compat(&world, 0) == 1 &&
               sensors[0].sensorType == DM1_SENSOR_DISABLED &&
-              sensors[0].sensorData == 7 && rawSensors[2] == 0x80u &&
-              rawSensors[3] == 0x03u && rawSensors[4] == 0x04u,
+              sensors[0].sensorData == 32 && rawSensors[2] == 0x00u &&
+              rawSensors[3] == 0x10u && rawSensors[4] == 0x04u,
           "F0272 disables only M039_TYPE and preserves sensor data and flags");
     puts("ok: F0267 consumes the source-owned F0270/F0271 floor rotation receipt");
     return 0;

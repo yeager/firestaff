@@ -185,6 +185,10 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_gold_three_pad_route_real.h"
 #include "dm1_pc34_four_screamer_gold_route_real.h"
 #include "dm1_pc34_hold_teleporter_route_real.h"
+#include "dm1_pc34_iron_keyb_route_real.h"
+#include "dm1_pc34_and_gate_route_real.h"
+#include "dm1_pc34_object_gold_route_real.h"
+#include "dm1_pc34_copper_fountain_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -381,6 +385,18 @@ int main(void)
     REQUIRE(dm1_pc34_hold_teleporter_route_real(&state, frame),
             "natural HOLD weights, original party portals, Gold and inverted pit crossing");
     puts("PASS natural PC34 campaign through original HOLD/portal/Gold/pit puzzle");
+    REQUIRE(dm1_pc34_iron_keyb_route_real(&state, frame),
+            "natural local Vi healing, reusable Iron/Key Of B locks and real Screamer4 fight");
+    puts("PASS natural PC34 campaign through original Iron and Key Of B gates");
+    REQUIRE(dm1_pc34_and_gate_route_real(&state, frame),
+            "natural Mummy/Screamer hazards, source51 gate and both actual AND55 inputs");
+    puts("PASS natural PC34 campaign through original AND55 gate");
+    REQUIRE(dm1_pc34_object_gold_route_real(&state, frame),
+            "natural creatures-only party passage, real object portal food weight and Gold57 door");
+    puts("PASS natural PC34 campaign through original object portal and Gold57 gate");
+    REQUIRE(dm1_pc34_copper_fountain_route_real(&state, frame),
+            "natural Copper pickup, original fountain fill/drink and reusable gate passage");
+    puts("PASS natural PC34 campaign through original Copper/fountain gate");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

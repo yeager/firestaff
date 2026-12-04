@@ -458,14 +458,14 @@ static int sensor_floor_object_class(int thingType)
         thingType <= THING_TYPE_JUNK;
 }
 
-int F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
+int F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
     const struct DungeonDatState_Compat* dungeon,
     const struct DungeonThings_Compat* things,
     int mapIndex, int mapX, int mapY,
     unsigned short changedThing,
     int isAddition,
     int partyOnSquare,
-    struct SensorEffectList_Compat* outList)
+    struct SensorTriggerResultList_Compat* outList)
 {
     struct SensorOnSquare_Compat sensors[SENSOR_ENUM_CAPACITY];
     int changedType;
@@ -475,6 +475,7 @@ int F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
     int existingObject = 0;
     int existingGroup = 0;
     int sameTypeObject = 0;
+    int differentTypeObject = 0;
     const struct DungeonMapDesc_Compat* map;
     const struct DungeonMapTiles_Compat* tiles;
     int squareIndex;
@@ -518,12 +519,16 @@ int F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
             int type;
             int index;
             unsigned short next = sensor_step_thing(things, ref, &type, &index);
-            if (type == THING_TYPE_GROUP) {
+            if (triggerCell >= 0 && THING_GET_CELL(ref) != (unsigned int)triggerCell) {
+                ref = next; ++safety; continue;
+            }
+            if (type == THING_TYPE_GROUP && triggerCell < 0) {
                 if (!(THING_GET_TYPE(changedThing) == type &&
                       THING_GET_INDEX(changedThing) == index)) {
                     existingGroup = 1;
                 }
-            } else if (sensor_floor_object_class(type)) {
+            } else if (sensor_floor_object_class(type) ||
+                       (triggerCell >= 0 && type > THING_TYPE_GROUP)) {
                 int objectType = sensor_floor_object_type(things, ref);
                 if (!(THING_GET_TYPE(changedThing) == type &&
                       THING_GET_INDEX(changedThing) == index)) {
@@ -531,6 +536,8 @@ int F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
                     if (changedObjectType >= 0 &&
                         objectType == changedObjectType) {
                         sameTypeObject = 1;
+                    } else {
+                        differentTypeObject = 1;
                     }
                 }
             }
@@ -540,18 +547,40 @@ int F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
         if (ref != THING_NONE && ref != THING_ENDOFLIST) return 1;
     }
 
-    sensorCount = F0717_SENSOR_EnumerateOnSquare_Compat(
-        dungeon, things, mapIndex, mapX, mapY, sensors);
+    /* F0276:1791 stops its sensor run at the first GROUP/object. The
+     * preceding census still sees the complete list for existing weight. */
+    sensorCount = 0;
+    if (sftIdx >= 0 && sftIdx < things->squareFirstThingCount) {
+        unsigned short ref = things->squareFirstThings[sftIdx];
+        int steps = 0;
+        while (ref != THING_NONE && ref != THING_ENDOFLIST && steps++ < 64) {
+            int type, index;
+            unsigned short next = sensor_step_thing(things, ref, &type, &index);
+            if (type >= THING_TYPE_GROUP) break;
+            if (type == THING_TYPE_SENSOR && things->sensors && index >= 0 && index < things->sensorCount &&
+                sensorCount < SENSOR_ENUM_CAPACITY) {
+                struct SensorOnSquare_Compat* onSquare = &sensors[sensorCount++];
+                memset(onSquare, 0, sizeof(*onSquare));
+                onSquare->sensorIndex = index;
+                onSquare->sensorType = things->sensors[index].sensorType;
+                onSquare->cell = (int)THING_GET_CELL(ref);
+            }
+            ref = next;
+        }
+    }
     for (i = 0; i < sensorCount; ++i) {
         const struct SensorOnSquare_Compat* onSquare = &sensors[i];
         const struct DungeonSensor_Compat* source;
         struct FloorSensorContext_Compat context;
         struct SensorTriggerResult_Compat result;
         int triggerType;
-        if (onSquare->sensorType != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT &&
-            onSquare->sensorType != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE &&
-            onSquare->sensorType != DM1_SENSOR_FLOOR_OBJECT &&
-            onSquare->sensorType != DM1_SENSOR_FLOOR_CREATURE) continue;
+        if (triggerCell >= 0) {
+            if (onSquare->cell != triggerCell || onSquare->sensorType < 1 ||
+                onSquare->sensorType > 3) continue;
+        } else if (onSquare->sensorType != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT &&
+                   onSquare->sensorType != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE &&
+                   onSquare->sensorType != DM1_SENSOR_FLOOR_OBJECT &&
+                   onSquare->sensorType != DM1_SENSOR_FLOOR_CREATURE) continue;
         if (!things->sensors || onSquare->sensorIndex < 0 ||
             onSquare->sensorIndex >= things->sensorCount) continue;
         source = &things->sensors[onSquare->sensorIndex];
@@ -572,36 +601,93 @@ int F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
         context.squareHasObject = existingObject;
         context.squareHasGroup = existingGroup;
         context.squareHasSameTypeObj = sameTypeObject;
+        context.squareHasDiffTypeObj = differentTypeObject;
+        context.squareType = (tiles->squareData[squareIndex] & DUNGEON_SQUARE_MASK_TYPE) >> 5;
         context.isAddition = isAddition;
         /* MOVESENS.C F0276:1666-1669 preserves the existing party weight
          * when an object is added/removed beneath it, including HOLD. */
         context.partyOnSquare = partyOnSquare ? 1 : 0;
-        if (!F0722_SENSOR_EvaluateFloor_Compat(source, &context, &result) ||
-            !result.triggered) continue;
-        if (outList->count < SENSOR_EFFECT_LIST_MAX_COUNT) {
-            struct SensorEffect_Compat* effect =
-                &outList->effects[outList->count++];
-            effect->kind = source->localEffect
+        if (triggerCell >= 0) {
+            int trigger = isAddition ^ (source->revertEffect ? 1 : 0);
+            int effect = source->effect;
+            /* MOVESENS.C F0276:1758-1778 is object addition/removal on
+             * a wall cell, not F0275's click/key-lock evaluator. */
+            if ((source->sensorType == DM1_SENSOR_WALL_ORNAMENT_CLICK && existingObject) ||
+                (source->sensorType == DM1_SENSOR_WALL_ORNAMENT_CLICK_WITH_ANY_OBJECT &&
+                 (sameTypeObject || source->sensorData != changedObjectType)) ||
+                (source->sensorType == DM1_SENSOR_WALL_ORNAMENT_CLICK_WITH_SPECIFIC_OBJECT &&
+                 (differentTypeObject || source->sensorData == changedObjectType))) continue;
+            if (effect == DM1_EFFECT_HOLD) effect = trigger ? DM1_EFFECT_SET : DM1_EFFECT_CLEAR;
+            else if (!trigger) continue;
+            memset(&result, 0, sizeof(result));
+            result.triggered = 1;
+            result.resolvedEffect = effect;
+            result.audible = source->audible;
+            result.delayTicks = source->value;
+            result.sensorDisabled = source->onceOnly ? 1 : 0;
+            result.isLocal = source->localEffect;
+            result.localEffectValue = source->localMultiple;
+            result.targetMapX = source->localEffect ? mapX : source->targetMapX;
+            result.targetMapY = source->localEffect ? mapY : source->targetMapY;
+            /* F0276:1785 passes CM1_CELL_ANY to F0272 even on a wall. */
+            result.targetCell = source->localEffect ? -1 : source->targetCell;
+            result.effectKind = source->localEffect
                 ? (source->localMultiple == DM1_EFFECT_ADD_300XP_STEAL_SKILL
-                       ? SENSOR_EFFECT_LOCAL_STEAL_XP
-                       : SENSOR_EFFECT_LOCAL_DEFERRED)
-                : SENSOR_EFFECT_TOGGLE_REMOTE;
-            effect->sensorType = onSquare->sensorType;
-            effect->destMapIndex = mapIndex;
-            effect->destMapX = source->localEffect ? mapX : onSquare->targetMapX;
-            effect->destMapY = source->localEffect ? mapY : onSquare->targetMapY;
-            effect->destCell = source->localEffect
-                ? triggerCell : onSquare->targetCell;
-            effect->textIndex = source->localEffect
-                ? source->localMultiple : result.resolvedEffect;
-            effect->delayTicks = source->value;
-            effect->sourceSensorIndex = onSquare->sensorIndex;
-            effect->sourceOnceOnly = source->onceOnly ? 1 : 0;
-            effect->sourceAudible = source->audible;
-            effect->sourceMapIndex = mapIndex;
-            effect->sourceMapX = mapX;
-            effect->sourceMapY = mapY;
+                    ? SENSOR_EFFECT_ADD_XP : SENSOR_EFFECT_ROTATION)
+                : (effect == DM1_EFFECT_SET ? SENSOR_EFFECT_SET_TARGET
+                    : effect == DM1_EFFECT_CLEAR ? SENSOR_EFFECT_CLEAR_TARGET : SENSOR_EFFECT_TOGGLE_TARGET);
+        } else if (!F0722_SENSOR_EvaluateFloor_Compat(source, &context, &result) ||
+                   !result.triggered) continue;
+        result.sensorIndex = onSquare->sensorIndex;
+        if (outList->count < SENSOR_TRIGGER_RESULT_MAX)
+            outList->results[outList->count++] = result;
+        if (result.isLocal && result.localEffectValue != DM1_EFFECT_ADD_300XP_STEAL_SKILL) {
+            outList->rotationPending = 1;
+            outList->rotationEffect = result.localEffectValue;
+            outList->rotationMapX = mapX;
+            outList->rotationMapY = mapY;
+            outList->rotationCell = -1;
+            outList->rotationDeferredUntilAfterResultCount = outList->count;
         }
+    }
+    return 1;
+}
+
+int F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
+    const struct DungeonDatState_Compat* dungeon,
+    const struct DungeonThings_Compat* things,
+    int mapIndex, int mapX, int mapY,
+    unsigned short changedThing, int isAddition, int partyOnSquare,
+    struct SensorEffectList_Compat* outList)
+{
+    struct SensorTriggerResultList_Compat results;
+    int i;
+    if (!outList) return 0;
+    memset(outList, 0, sizeof(*outList));
+    if (!F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(dungeon, things,
+            mapIndex, mapX, mapY, changedThing, isAddition, partyOnSquare,
+            &results)) return 0;
+    for (i = 0; i < results.count && outList->count < SENSOR_EFFECT_LIST_MAX_COUNT; ++i) {
+        const struct SensorTriggerResult_Compat* result = &results.results[i];
+        const struct DungeonSensor_Compat* source = &things->sensors[result->sensorIndex];
+        struct SensorEffect_Compat* effect = &outList->effects[outList->count++];
+        effect->kind = result->isLocal
+            ? (result->localEffectValue == DM1_EFFECT_ADD_300XP_STEAL_SKILL
+                ? SENSOR_EFFECT_LOCAL_STEAL_XP : SENSOR_EFFECT_LOCAL_DEFERRED)
+            : SENSOR_EFFECT_TOGGLE_REMOTE;
+        effect->sensorType = source->sensorType;
+        effect->destMapIndex = mapIndex;
+        effect->destMapX = result->targetMapX;
+        effect->destMapY = result->targetMapY;
+        effect->destCell = result->targetCell;
+        effect->textIndex = result->isLocal ? result->localEffectValue : result->resolvedEffect;
+        effect->delayTicks = source->value;
+        effect->sourceSensorIndex = result->sensorIndex;
+        effect->sourceOnceOnly = source->onceOnly ? 1 : 0;
+        effect->sourceAudible = source->audible;
+        effect->sourceMapIndex = mapIndex;
+        effect->sourceMapX = mapX;
+        effect->sourceMapY = mapY;
     }
     return 1;
 }

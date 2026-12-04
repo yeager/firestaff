@@ -1,6 +1,7 @@
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
+#include "memory_dungeon_dat_pc34_compat.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -166,8 +167,11 @@ static int test_f0186_fresh_drop_multilevel_sensor(void)
           "teleporter and sensor raw Next fields match decoded owners");
     CHECK(sensor.sensorType == DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT,
           "landing sensor remains enabled after its non-once-only trigger");
-    CHECK(world.pendingSensorEffects.count == 2,
-          "both worm rounds emit a deferred landing-sensor effect");
+    /* MOVESENS.C F0276:1624-1648/1666-1669: the first landed object
+     * already weighs C001 when the second worm round is added. Both
+     * records must be linked, but only the first changes occupancy. */
+    CHECK(world.pendingSensorEffects.count == 1,
+          "only the first worm round changes the C001 landing weight");
     for (i = 0; i < (int)world.timeline.count; ++i) {
         const struct TimelineEvent_Compat* event = &world.timeline.events[i];
         if (event->kind != TIMELINE_EVENT_SQUARE_STATE) continue;
@@ -177,8 +181,8 @@ static int test_f0186_fresh_drop_multilevel_sensor(void)
                   event->aux0 == DM1_EVENT_PIT && event->aux1 == DM1_EFFECT_SET,
               "landing sensor queues the delayed target pit event");
     }
-    CHECK(pendingPitEvents == 2,
-          "landing sensor queues one delayed remote pit event per worm round");
+    CHECK(pendingPitEvents == 1,
+          "C001 queues one delayed remote pit event for the first weight");
     CHECK(world.masterRng.seed == expectedRng.seed,
           "fresh multi-level F0186 route preserves source RNG order");
     CHECK(F0732_COMBAT_RngRandom_Compat(&world.masterRng, 16) ==
@@ -284,6 +288,143 @@ static int test_f0186_fresh_drop_pits(void)
     return 0;
 }
 
+static int test_detached_container_stride_and_sensor_delay(void)
+{
+    static struct GameWorld_Compat world;
+    for (int delay=0;delay<2;++delay) {
+        struct DungeonDatState_Compat dungeon={0};
+        struct DungeonThings_Compat things={0};
+        struct DungeonMapDesc_Compat map={0};
+        struct DungeonMapTiles_Compat tiles={0};
+        struct DungeonContainer_Compat containers[2]={{0}};
+        struct DungeonWeapon_Compat child={0};
+        struct DungeonSensor_Compat sensor={0};
+        unsigned char rawContainers[16]={0},savedContainers[16],rawChild[4]={0},rawSensor[8]={0};
+        unsigned char squares[2]={DUNGEON_ELEMENT_CORRIDOR<<5,DUNGEON_ELEMENT_FAKEWALL<<5};
+        unsigned short heads[2]={THING_NONE,THING_NONE},columns[2]={0,0};
+        unsigned short chest=(THING_TYPE_CONTAINER<<10)|1u|(2u<<14);
+        struct F0267ThingMoveRequestPc34Compat request={0};
+        struct F0267ThingMoveResultPc34Compat moved;
+        struct TickResult_Compat tick;
+        memset(&world,0,sizeof(world));
+        world.dungeon=&dungeon;world.things=&things;world.gameTick=40;
+        world.party.mapX=world.party.mapY=9; /* no party weight on target */
+        dungeon.loaded=dungeon.tilesLoaded=1;dungeon.header.mapCount=1;
+        dungeon.maps=&map;dungeon.tiles=&tiles;map.width=2;map.height=1;
+        dungeon.columnsCumulativeSquareFirstThingCount=columns;dungeon.dungeonColumnCount=2;
+        tiles.squareData=squares;tiles.squareCount=2;
+        things.loaded=1;things.squareFirstThings=heads;things.squareFirstThingCount=2;
+        things.containers=containers;things.containerCount=things.thingCounts[THING_TYPE_CONTAINER]=2;
+        things.rawThingData[THING_TYPE_CONTAINER]=rawContainers;dungeon.header.thingCounts[THING_TYPE_CONTAINER]=2;
+        things.weapons=&child;things.weaponCount=things.thingCounts[THING_TYPE_WEAPON]=1;
+        things.rawThingData[THING_TYPE_WEAPON]=rawChild;dungeon.header.thingCounts[THING_TYPE_WEAPON]=1;
+        things.sensors=&sensor;things.sensorCount=things.thingCounts[THING_TYPE_SENSOR]=1;
+        things.rawThingData[THING_TYPE_SENSOR]=rawSensor;dungeon.header.thingCounts[THING_TYPE_SENSOR]=1;
+        containers[0].next=containers[1].next=THING_ENDOFLIST;
+        containers[0].slot=THING_ENDOFLIST;containers[1].slot=THING_TYPE_WEAPON<<10;
+        write_word(rawContainers,THING_ENDOFLIST);write_word(rawContainers+2,THING_ENDOFLIST);
+        /* raw+4 is container0's subtype/reserved word, NOT container1.Next. */
+        write_word(rawContainers+4,0);write_word(rawContainers+6,0x5234);
+        write_word(rawContainers+8,THING_ENDOFLIST);write_word(rawContainers+10,containers[1].slot);
+        write_word(rawContainers+14,0x7621);
+        child.next=THING_ENDOFLIST;child.type=8;
+        write_word(rawChild,THING_ENDOFLIST);rawChild[2]=8;
+        memcpy(savedContainers,rawContainers,sizeof(rawContainers));
+        sensor.next=THING_ENDOFLIST;sensor.sensorType=DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT;
+        sensor.effect=DM1_EFFECT_SET;sensor.value=delay;sensor.targetMapX=1;
+        write_word(rawSensor,THING_ENDOFLIST);write_word(rawSensor+2,sensor.sensorType);
+        write_word(rawSensor+4,(unsigned short)(delay<<7));write_word(rawSensor+6,1u<<6);
+        CHECK(F0514_DUNGEON_LinkThingToList_Compat(&dungeon,&things,
+            THING_TYPE_SENSOR<<10,THING_ENDOFLIST,0,0,0),"source floor sensor chain");
+        request.thing=chest;request.sourceMapX=-1;
+        CHECK(F0267_MOVE_DropDetachedSlotThingOnLoadedChain_Compat(&world,&request,&moved),
+            "detached container index1 uses its real eight-byte record stride");
+        CHECK(moved.moved&&moved.destinationLinked&&!moved.sourceUnlinked&&moved.destinationSensorPasses==1,
+            "detached container publishes exactly one destination sensor pass");
+        CHECK(!memcmp(rawContainers,savedContainers,sizeof(rawContainers))&&
+            containers[1].slot==(THING_TYPE_WEAPON<<10)&&child.next==THING_ENDOFLIST&&
+            read_word(rawChild)==THING_ENDOFLIST,"container contents and both original records remain intact");
+        CHECK(sensor.next==chest&&read_word(rawSensor)==chest,
+            "the original container has one physical sensor-chain owner");
+        CHECK(world.timeline.count==1&&world.timeline.events[0].fireAtTick==(unsigned)(40+delay),
+            "F0272 queues exact GameTime plus Value including zero");
+        memset(&tick,0,sizeof(tick));(void)F0887_ORCH_DispatchTimelineEvents_Compat(&world,&tick);
+        CHECK(((squares[1]&4)!=0)==(delay==0),"zero-delay output is consumed now while positive delay waits");
+        if(delay){world.gameTick=41;memset(&tick,0,sizeof(tick));
+            (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world,&tick);}
+        CHECK((squares[1]&4)&&!world.timeline.count,"one ordinary timeline pass applies the due remote effect");
+    }
+    return 0;
+}
+
+/* PROJEXPL.C F0215:258 distinguishes CM2 from hand/group CM1.
+ * MOVESENS.C F0267:529 suppresses only its extra relative cell rotation;
+ * both modes must run one object sensor pass on the final floor square. */
+static int test_projectile_slot_cm2_floor_pass(void)
+{
+    static struct GameWorld_Compat world;
+    for (int projectileSlot=0;projectileSlot<2;++projectileSlot) {
+        struct DungeonDatState_Compat dungeon={0};
+        struct DungeonThings_Compat things={0};
+        struct DungeonMapDesc_Compat map={0};
+        struct DungeonMapTiles_Compat tiles={0};
+        struct DungeonWeapon_Compat weapon={0};
+        struct DungeonTeleporter_Compat tp={0};
+        struct DungeonSensor_Compat sensor={0};
+        unsigned char rawWeapon[4]={0xfe,0xff,8,0},rawTp[6]={0},rawSensor[8]={0};
+        unsigned char squares[3]={0xa8,0x20,0xc4};
+        unsigned short heads[3]={THING_NONE,THING_NONE,THING_NONE},columns[3]={0,0,0};
+        struct F0267ThingMoveRequestPc34Compat request={0};
+        struct F0267ThingMoveResultPc34Compat moved;
+        struct TickResult_Compat tick;
+        memset(&world,0,sizeof(world));world.dungeon=&dungeon;world.things=&things;world.gameTick=7;
+        world.party.mapX=world.party.mapY=9;
+        dungeon.loaded=dungeon.tilesLoaded=1;dungeon.header.mapCount=1;
+        dungeon.maps=&map;dungeon.tiles=&tiles;map.width=3;map.height=1;
+        dungeon.columnsCumulativeSquareFirstThingCount=columns;dungeon.dungeonColumnCount=3;
+        tiles.squareData=squares;tiles.squareCount=3;
+        things.loaded=1;things.squareFirstThings=heads;things.squareFirstThingCount=3;
+        things.weapons=&weapon;things.weaponCount=things.thingCounts[THING_TYPE_WEAPON]=1;
+        things.rawThingData[THING_TYPE_WEAPON]=rawWeapon;dungeon.header.thingCounts[THING_TYPE_WEAPON]=1;
+        weapon.next=THING_ENDOFLIST;weapon.type=8;
+        things.teleporters=&tp;things.teleporterCount=things.thingCounts[THING_TYPE_TELEPORTER]=1;
+        things.rawThingData[THING_TYPE_TELEPORTER]=rawTp;dungeon.header.thingCounts[THING_TYPE_TELEPORTER]=1;
+        tp.next=THING_ENDOFLIST;tp.targetMapX=1;tp.scope=2;tp.rotation=1;
+        write_word(rawTp,THING_ENDOFLIST);write_word(rawTp+2,0x4401);
+        things.sensors=&sensor;things.sensorCount=things.thingCounts[THING_TYPE_SENSOR]=1;
+        things.rawThingData[THING_TYPE_SENSOR]=rawSensor;dungeon.header.thingCounts[THING_TYPE_SENSOR]=1;
+        sensor.next=THING_ENDOFLIST;sensor.sensorType=DM1_SENSOR_FLOOR_OBJECT;sensor.sensorData=32;
+        sensor.effect=DM1_EFFECT_CLEAR;sensor.value=1;sensor.audible=1;sensor.targetMapX=2;
+        write_word(rawSensor,THING_ENDOFLIST);write_word(rawSensor+2,(32u<<7)|DM1_SENSOR_FLOOR_OBJECT);
+        write_word(rawSensor+4,(1u<<3)|(1u<<6)|(1u<<7));write_word(rawSensor+6,2u<<6);
+        CHECK(F0514_DUNGEON_LinkThingToList_Compat(&dungeon,&things,
+            THING_TYPE_TELEPORTER<<10,THING_ENDOFLIST,0,0,0),"relative source teleporter chain");
+        CHECK(F0514_DUNGEON_LinkThingToList_Compat(&dungeon,&things,
+            THING_TYPE_SENSOR<<10,THING_ENDOFLIST,0,1,0),"final source object sensor chain");
+        request.thing=THING_TYPE_WEAPON<<10;request.sourceMapX=projectileSlot?-2:-1;
+        CHECK(projectileSlot
+            ? F0267_MOVE_DropProjectileSlotThingOnLoadedChain_Compat(&world,&request,&moved)
+            : F0267_MOVE_DropDetachedSlotThingOnLoadedChain_Compat(&world,&request,&moved),
+            "both explicit source off-square slot modes are admitted");
+        CHECK(moved.moved&&moved.teleporterChainCount==1&&moved.finalMapX==1&&
+            THING_GET_CELL(moved.finalThing)==(unsigned)(projectileSlot?0:1),
+            "CM2 preserves projectile-associated cell while CM1 applies relative object rotation");
+        CHECK(!moved.sourceSensorPasses&&moved.destinationSensorPasses==1&&
+            moved.sensorReceiptCount==1&&moved.sensorReceipts[0].kind==F0267_SENSOR_RECEIPT_SOUND,
+            "one final floor pass supplies its source audible receipt without source-square replay");
+        CHECK(world.pendingSensorEffects.count==1&&world.timeline.count==1&&
+            world.timeline.events[0].fireAtTick==8&&world.timeline.events[0].aux1==DM1_EFFECT_CLEAR,
+            "final F0276 queues exactly one source delayed CLEAR");
+        CHECK(sensor.next==moved.finalThing&&read_word(rawSensor)==moved.finalThing&&
+            weapon.next==THING_ENDOFLIST&&read_word(rawWeapon)==THING_ENDOFLIST,
+            "final physical item owner preserves raw and decoded Next");
+        world.gameTick=8;memset(&tick,0,sizeof(tick));
+        (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world,&tick);
+        CHECK(!(squares[2]&4)&&!world.timeline.count,"normal timeline consumes the floor CLEAR once");
+    }
+    return 0;
+}
+
 int main(void)
 {
     struct GameWorld_Compat world;
@@ -306,6 +447,8 @@ int main(void)
     unsigned short teleporter = (unsigned short)(THING_TYPE_TELEPORTER << 10);
     int i;
 
+    if (test_projectile_slot_cm2_floor_pass()) return 1;
+    if (test_detached_container_stride_and_sensor_delay()) return 1;
     if (test_f0186_fresh_drop_pits()) return 1;
     if (test_f0186_fresh_drop_multilevel_sensor()) return 1;
 

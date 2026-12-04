@@ -6,6 +6,7 @@
 #include "dm1_v1_event_timer_pc34_compat.h"
 
 #include <assert.h>
+#include <stdio.h>
 #include <string.h>
 
 static void schedule(struct GameWorld_Compat* world, int type, int effect,
@@ -135,8 +136,67 @@ static void sync_teleporter_raw(unsigned char raw[6],
     write_u16(raw + 4, (unsigned short)(tp->targetMapIndex << 8));
 }
 
+#define GATE_CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL C005: %s\n", #c); return 1; } } while (0)
+static int test_c005_raw_and_zero_delay(void)
+{
+    static struct GameWorld_Compat world;
+    struct DungeonDatState_Compat dungeon = {0};
+    struct DungeonMapDesc_Compat map = {0};
+    struct DungeonMapTiles_Compat tiles = {0};
+    struct DungeonThings_Compat things = {0};
+    struct DungeonSensor_Compat sensor = {0};
+    struct TickResult_Compat result;
+    struct TimelineEvent_Compat event = {0};
+    unsigned char squares[2] = {DUNGEON_SQUARE_MASK_THING_LIST,
+        DUNGEON_ELEMENT_FAKEWALL << 5};
+    unsigned short sft[2] = {THING_TYPE_SENSOR << 10, THING_ENDOFLIST};
+    unsigned char raw[8], before[8];
+    memset(&world, 0, sizeof(world));
+    world.dungeon=&dungeon;world.things=&things;world.gameTick=40;
+    dungeon.maps=&map;dungeon.tiles=&tiles;dungeon.header.mapCount=1;
+    dungeon.loaded=dungeon.tilesLoaded=1;map.width=2;map.height=1;
+    tiles.squareData=squares;tiles.squareCount=2;
+    things.loaded=1;things.sensors=&sensor;things.sensorCount=things.thingCounts[THING_TYPE_SENSOR]=1;
+    things.rawThingData[THING_TYPE_SENSOR]=raw;things.squareFirstThings=sft;things.squareFirstThingCount=2;
+    sensor.next=THING_ENDOFLIST;sensor.sensorType=DM1_SENSOR_WALL_AND_OR_GATE;
+    sensor.sensorData=0x130; /* reference3/current0, preserve ninth data bit */
+    sensor.effect=DM1_EFFECT_HOLD;sensor.targetMapX=1;sensor.targetMapY=0;
+    sync_sensor_raw(raw,&sensor);raw[4]|=3;
+    write_u16(raw+6, (unsigned short)((sensor.targetMapX << 6) | 0x0b));
+    memcpy(before,raw,sizeof(raw));
+    event.kind=TIMELINE_EVENT_SQUARE_STATE;event.fireAtTick=40;
+    event.aux0=DM1_EVENT_WALL;event.aux1=DM1_EFFECT_SET;
+    event.cell=0;
+    GATE_CHECK(F0721_TIMELINE_Schedule_Compat(&world.timeline,&event));
+    memset(&result,0,sizeof(result));
+    GATE_CHECK(F0887_ORCH_DispatchTimelineEvents_Compat(&world,&result));
+    GATE_CHECK(sensor.sensorData==0x131&&((raw[2]|((unsigned)raw[3]<<8))>>7)==0x131);
+    GATE_CHECK((raw[2]&0x7f)==DM1_SENSOR_WALL_AND_OR_GATE);
+    GATE_CHECK(!memcmp(raw,before,2)&&!memcmp(raw+4,before+4,4));
+    GATE_CHECK(world.timeline.count==0&&!(squares[1]&4)); /* HOLD CLEAR consumed now */
+    event.cell=1;
+    GATE_CHECK(F0721_TIMELINE_Schedule_Compat(&world.timeline,&event));
+    memset(&result,0,sizeof(result));
+    GATE_CHECK(F0887_ORCH_DispatchTimelineEvents_Compat(&world,&result));
+    GATE_CHECK(sensor.sensorData==0x133&&((raw[2]|((unsigned)raw[3]<<8))>>7)==0x133);
+    GATE_CHECK((squares[1]&4)&&world.timeline.count==0); /* HOLD SET consumed now */
+    sensor.sensorData=0x131;sensor.value=1;squares[1]&=(unsigned char)~4u;
+    sync_sensor_raw(raw,&sensor);
+    write_u16(raw+6, (unsigned short)(sensor.targetMapX << 6));
+    GATE_CHECK(F0721_TIMELINE_Schedule_Compat(&world.timeline,&event));
+    memset(&result,0,sizeof(result));
+    GATE_CHECK(F0887_ORCH_DispatchTimelineEvents_Compat(&world,&result));
+    GATE_CHECK(sensor.sensorData==0x133&&!(squares[1]&4)&&world.timeline.count==1);
+    GATE_CHECK(world.timeline.events[0].fireAtTick==41&&world.timeline.events[0].aux1==DM1_EFFECT_SET);
+    world.gameTick=41;memset(&result,0,sizeof(result));
+    GATE_CHECK(F0887_ORCH_DispatchTimelineEvents_Compat(&world,&result));
+    GATE_CHECK((squares[1]&4)&&world.timeline.count==0);
+    return 0;
+}
+
 int main(void)
 {
+    if (test_c005_raw_and_zero_delay()) return 1;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat map;
     struct DungeonMapTiles_Compat tiles;
@@ -390,8 +450,9 @@ int main(void)
     assert(sensors[0].sensorData == 2);
     assert(text.next == (unsigned short)((1u << 14) |
                                           (THING_TYPE_SENSOR << 10) | 0));
-    assert(has_square_state_event(&world, DM1_EVENT_FAKEWALL,
-                                  DM1_EFFECT_SET, 1, 1));
+    assert(!has_square_state_event(&world, DM1_EVENT_FAKEWALL,
+                                   DM1_EFFECT_SET, 1, 1));
+    assert((squares[3] & 0x04) != 0); /* zero-delay gate output consumed in this pass */
 
     sensors[0].sensorData = 1;
     schedule(&world, DM1_EVENT_WALL, DM1_EFFECT_CLEAR, 0, 0, 1);

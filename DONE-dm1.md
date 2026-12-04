@@ -1,3 +1,49 @@
+- 2026-12-04: The same unbroken original PC34 replay continues through
+  three actual Mummies, creatures-only TP17, original Copper280a and the
+  reusable fountain gate10. WUUF's actual flask fills to water15, drinks
+  through the selected recipient with source water cap2048, and returns as
+  the same empty type20 with matching raw payload, load and cursor. Filling
+  does not generate a Copper event; consuming the real canonical125 coin
+  opens door17,26. Actual passage reaches map1 (16,26,W), tick4978,
+  HP47/48/40. Existing pressure-plate weights and original equipment retain
+  unique ownership. Western rooms, map2 descent and full ending remain open.
+
+- 2026-12-04: Continued the natural original PC34 campaign through local
+  Vi healing, reusable Iron49 and Key Of B50 locks, actual Screamer4,
+  Mummy5 and two Screamers160, source51 and both AND55 switches. Source
+  C005 now writes its nine data bits back to raw Type_Data, preserving the
+  remaining fields, and F0272 outputs use exact GameTime+Value, including
+  zero-delay consumption in the same dispatch pass. The original gate
+  reaches raw/typed30->31->33 and opens its real door after both inputs.
+  The continued natural route then passes creatures-only TP18, uses a real
+  food object through scope0 TP16/CLEAR56 to close and cross pit13,15,
+  collects Gold2817 and opens reusable sensor57, reaching map1 (23,21,E),
+  tick4439, HP46/48/40. All original equipment and earlier HOLD weights
+  retain their actual unique owners.
+  A CLEAR on an already closed door correctly produces no animation;
+  the positive SET produces the first opening step in the same pass.
+
+- 2026-12-04: Native hand/keyboard drops now use the shared F0267 detached
+  object path before final linking, resolving teleporters/pits/stairs and
+  the actual final F0276 sensor pass. Ordinary objects and C14 admit source
+  scope0/2/3 and reject creatures-only scope1; party scope remains separate.
+  Object census is shared with the existing adapter, including party and
+  existing weight, canonical F0032 types, wall-cell C001/C002/C003 semantics
+  and source sensor-prefix ordering. Container records use their eight-byte
+  stride. Source-only fixtures retain their explicitly diagnostic coverage.
+  Original controlled IAIDO/Katana tests verify pointer and keyboard TP16,
+  a TP7 negative, actual C14 transport without a levitating sensor trigger,
+  and real wall-impact retirement followed by F0215/CM2 floor admission,
+  one CLEAR56 event and actual pit closure. CM2 avoids applying relative
+  object-cell rotation twice. Remote effects and rotations dispatch once;
+  source sound/local-XP receipts use their final destination.
+  Twenty local checks pass without skips, followed by the extended natural
+  Copper/fountain replay. Six source checks pass in both Release and
+  ASAN/UBSAN, including the 1553-assertion runtime fixture. SDL dummy and
+  stack-use-after-return detection remain enabled; leak checking is outside
+  this diagnostic scope. The local-rotation fixture now uses source F0032
+  Dagger32 rather than subtype7, retaining its exact rotation/chain checks.
+
 - 2026-12-04: Bind native DM1 F0407 stamina to one actual F0028 RNG bit
   before action-specific dispatch, rather than tick/champion/action parity.
   The explicit pure source Begin API propagates that bit through all F0325
