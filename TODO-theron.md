@@ -45,18 +45,22 @@ record](docs/theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-
 
 ## 2026-12-04 — acquire a progressed authentic JP BRAM
 
-The isolated JP emulator save still matches the known empty 2 KiB BRAM
-(MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`). The isolated TRV2 profile is
-configured for a gamepad with keyboard bindings, but the latest read-only
-screenshot of its live emulator session shows `Game Over`; the `.mcs`
-directory is empty and no save output has changed from the empty baseline.
-The original manual states that saves are written automatically only when a
-stage is cleared; stopping within a stage cannot create a save. Mirror
-resurrection is a gameplay mechanic and is not the save trigger. Restart a
-fresh isolated run, complete Aku-Tu-Ba, verify a changed BRAM and its campaign
-state against the existing source-locked layout, then use that authentic file
-for positive JP Continue coverage. Preserve the original media and empty-BRAM
-baseline. See the [manual's save instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=3),
+No progressed JP BRAM has been produced. The earlier isolated TRV2
+save-acquisition session remains at `Game Over`; its `.mcs` directory is
+empty, and its `.sav` matches the known empty 2 KiB BRAM (MD5
+`dbdedb0ec809227b289c2bc5b18b9c9d`). A separate isolated authentic-media run
+reached the first-person Akutuba view after multi-second menu holds, but its
+BRAM also remains empty and its autosaved `.mca` is rejected by Firestaff's
+normal inspector because it has no embedded preview. The state-only source
+inspection does not establish a progressed save. The original manual says
+saves are written automatically only when a stage is cleared; stopping
+mid-stage cannot create one. Mirror resurrection is a gameplay mechanic and
+is not the save trigger. Complete Aku-Tu-Ba in an isolated run, verify the
+changed BRAM and campaign state against the existing source-locked layout,
+then use that authentic file for positive JP Continue coverage. Preserve the
+original media and empty-BRAM baseline. See the [manual's save
+instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=3),
+[independent first-person state report](docs/source-lock/theron-disassembly/theron-jp-independent-firstperson-state-only-20261204.md),
 [capture readiness note](docs/theron/THERON_CAPTURE_READINESS.md#jp-progressed-bram-acquisition-2026-12-04),
 and [native empty-BRAM regression](DONE-theron.md#2026-10-31--verify-the-authentic-empty-jp-bram-at-native-m11-startup).
 

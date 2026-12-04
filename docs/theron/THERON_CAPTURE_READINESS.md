@@ -155,20 +155,41 @@ or a guest consumer. The zero-preview state remains outside Firestaff's
 accepted save-state path, and the r22 run remains state-only reference
 evidence. See the [diagnostic follow-up](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
 
-**JP progressed-BRAM acquisition (2026-12-04):** no usable progressed JP
-BRAM has been produced. The isolated emulator save remains the known empty
-2 KiB slot (MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`). The TRV2 profile has
-gamepad keyboard bindings, but the latest read-only screenshot of the live
-isolated emulator session shows `Game Over`. Its `.mcs` directory is empty and
-the `.sav` still matches the empty-BRAM hash, so this run has produced no
-progressed save. The original manual says saves are written automatically
-only when a stage is cleared; stopping mid-stage cannot produce one. Mirror
-resurrection is not a save operation. Restart a fresh isolated run, complete
-Aku-Tu-Ba, verify the changed BRAM and campaign state against the source-locked
-save layout, then use that authentic file for positive JP Continue coverage.
-Preserve the source media and empty-BRAM baseline. See the [manual's save instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=3),
-[reference input guide](theron_input.md#reference-pce-pad-bindings)
+## JP independent first-person state-only capture (2026-12-04)
+
+A separate isolated Mednafen 1.32.1 profile booted authentic JP Rev. 1 media.
+Holding RUN for four seconds left the System Card prompt; four-second Button I
+holds selected New Game and FILE1, and twelve one-second holds with releases
+advanced the introduction to the first-person Akutuba view. This profile is
+separate from the older save-acquisition session, whose screenshot remains at
+`Game Over`.
+
+Clean emulator shutdown produced a 229,294-byte autosave with SHA-256
+`fd72f3410d9a8a922156c0e323d72912b80077f811027fdbd9001df90a30b6c6`. The
+normal inspector rejects it because the embedded preview is empty. The
+explicit diagnostic inspection uniquely locates an authentic Track 02 source
+span in HuC CD RAM page `$74` at physical `$0E891D`, and records VCE/VDC hashes
+and registers. It finds no contiguous BaseRAM map0-map3 copy. This does not
+identify a loaded active map, pose, consumer, input effect, cold source
+handoff, or renderer semantics; it is not an accepted save or parity evidence.
+The profile's BRAM remains the empty 2 KiB baseline (MD5
+`dbdedb0ec809227b289c2bc5b18b9c9d`), with no progressed save. See the
+[source-lock report](../source-lock/theron-disassembly/theron-jp-independent-firstperson-state-only-20261204.md)
 and [open save work](../../TODO-theron.md#2026-12-04--acquire-a-progressed-authentic-jp-bram).
+
+**JP progressed-BRAM acquisition (2026-12-04):** no usable progressed JP
+BRAM has been produced. The earlier isolated save-acquisition session remains
+at `Game Over`; its `.mcs` directory is empty and its `.sav` matches the empty
+BRAM hash. The independent first-person run above also produced no progressed
+save. The original manual says saves are written automatically only when a
+stage is cleared; stopping mid-stage cannot produce one. Mirror resurrection
+is not a save operation. Complete Aku-Tu-Ba in an isolated run, verify the
+changed BRAM and campaign state against the source-locked save layout, then
+use that authentic file for positive JP Continue coverage. Preserve the source
+media and empty-BRAM baseline. See the [manual's save
+instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=3),
+[reference input guide](theron_input.md#reference-pce-pad-bindings), and
+[native empty-BRAM regression](../../DONE-theron.md#2026-10-31--verify-the-authentic-empty-jp-bram-at-native-m11-startup).
 
 **Native regional real-media regression (2026-12-03):** three repeated runs
 passed for the focused Track 02 dungeon loader using authentic JP/US raw BIN

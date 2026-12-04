@@ -41,6 +41,15 @@ candidates. This does not establish a complete handoff, gameplay effect, or
 native parity. The zero-preview state remains rejected by the normal Firestaff
 inspector. See the [poll receipt](docs/source-lock/theron-disassembly/theron-jp-first-person-cold-input-poll-receipt-20261202.md)
 and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+On 2026-12-04 an independent authentic JP cold replay also reached the
+first-person Akutuba view after multi-second RUN and Button I holds. Its
+autosaved `.mca` is zero-preview and remains rejected by Firestaff's normal
+inspector; a diagnostic re-read found an authentic Track 02 source span in HuC
+CD RAM page `$74`, without identifying the active map, pose, or guest consumer.
+The BRAM remains empty. This is disassembly evidence only, not a save, cold
+handoff, or parity result. See the [state-only report](docs/source-lock/theron-disassembly/theron-jp-independent-firstperson-state-only-20261204.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 The native delayed-door dispatcher verifies both the live target and live
 source actuator against their authenticated records before applying a queued
 event. Its real-media regression rejects sixteen target-identity mutations and
@@ -356,7 +365,7 @@ The latest callback-branch run (2026-12-02) passed scoped decision, branch-succe
 
 The earlier schema-v2 System Card decision capture hit its 8,192-row cap. The v6 capture passed its decision sidecar at 3,955 rows but did not observe `$E209` or `$E11D`. Run 7 repeated the 1,311-row decision/successor join and consumed all 11 scripted inputs at System Card polls, with no game-owned poll or `$E209`/`$E11D` handoff. Logged P values alone cannot establish lazy N/Z outcomes at `$E1C4/$E1EA`. See the [branch-successor trace contract](docs/source-lock/theron-syscard-branch-successor-trace-tool-20261202.md), [run 7 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md), [run 5 report](docs/source-lock/theron-disassembly/theron-jp-bounded-return-follow-run5-20261202.md), [v6 capture report](docs/source-lock/theron-disassembly/theron-jp-bootstrap-follow-v6-capture-20261201.md) and [earlier rejection report](docs/source-lock/theron-disassembly/theron-jp-syscard-decision-v2-cold-capture-20261201.md).
 
-A cold authentic JP Rev. 1 PCE Fast run reached the first-person Akutuba HUD and produced a same-run screenshot plus a zero-preview `.mca` state. The independent input-consumption verifier rejected the capture after its trace hit the read cap before event frame 3300. The optional inspector diagnostic can inspect the state for source analysis, but Firestaff's default save inspector still rejects it. No loader, active-map, gameplay-input, rendering, accepted-save, or parity claim follows. See the [source-bind report](docs/source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md) and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+A 2026-12-02 cold authentic JP Rev. 1 PCE Fast run reached the first-person Akutuba HUD and produced a same-run screenshot plus a zero-preview `.mca` state. The independent input-consumption verifier rejected that capture after its trace hit the read cap before event frame 3300. Firestaff's default save inspector rejects the state. A separate 2026-12-04 replay and its limited state-only analysis are recorded in the [independent capture report](docs/source-lock/theron-disassembly/theron-jp-independent-firstperson-state-only-20261204.md). Neither run proves loader, active-map, gameplay-input, rendering, accepted-save, or parity behavior. See the [original source-bind report](docs/source-lock/theron-disassembly/theron-jp-first-person-empty-preview-state-source-bind-20261202.md) and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
 
 Firestaff runs Theron's Quest through its native C/SDL runtime and admits
 hash-verified US or Japanese Track 02 data with `--theron-native us` or

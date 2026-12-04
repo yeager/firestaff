@@ -12,6 +12,9 @@ populated data already present in the saved state. Assess any later observed
 transfer separately. See the concise
 [reference-capture runbook](THERON_MAC_SDL_MEDNAFEN_LOCAL.md) for current
 evidence constraints; older machine-specific paths are no longer maintained.
+The independent 2026-12-04 JP first-person state's diagnostic source-span
+inspection is recorded in the [source-lock report](../source-lock/theron-disassembly/theron-jp-independent-firstperson-state-only-20261204.md);
+the private state and screenshots remain outside the repository.
 
 This page records the local media identities used by Firestaff’s Theron
 bring-up. It separates the PC Engine CD data track from the related Track 19

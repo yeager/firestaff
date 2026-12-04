@@ -1,5 +1,19 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-04 — record independent authentic JP first-person state inspection
+
+- Replayed authentic JP Rev. 1 media in a separate isolated Mednafen profile,
+  using multi-second RUN and Button I holds through the title and story to the
+  first-person Akutuba view.
+- Clean shutdown produced a state whose normal Firestaff inspection rejects
+  its empty preview. The explicit diagnostic inspection matched an authentic
+  Track 02 span to HuC CD RAM page `$74` and recorded the bounded VCE/VDC state
+  inventory.
+- Updated current Theron readiness, TODO, README, project status, and media
+  inventory documentation. Kept state and screenshots private and untracked.
+- This adds no accepted save, progressed BRAM, loaded-map or pose binding, cold
+  handoff, or gameplay-parity evidence.
+
 ## 2026-12-04 — validate JP V5 pose-candidate trace stack fields
 
 - Hardened the authentic-media V5 source-window verifier to reject duplicate

@@ -1,5 +1,15 @@
 # Firestaff project status
 
+**Theron independent JP first-person replay (2026-12-04):** an isolated
+authentic-media Mednafen run reached the first-person Akutuba view after
+multi-second RUN/Button I holds. Its autosaved state has an empty preview and
+is rejected by Firestaff's normal inspector. A diagnostic-only re-read finds
+an authentic Track 02 span in HuC CD RAM page `$74`; it does not bind that span
+to a loaded map, party pose, consumer or renderer. BRAM remains empty, and the
+capture does not establish a cold handoff or parity. See the
+[state-only report](source-lock/theron-disassembly/theron-jp-independent-firstperson-state-only-20261204.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Theron native JP direct-start and real-data debug probe (2026-12-04):** the native macOS Debug build selects hash-verified `TQJP02.bin` and launches directly without the Firestaff Run menu. The initial no-input receipt is `theron-title`, `level-loaded=0`. With the documented three-action boot script (`enter,enter,action`), native startup advances through stage select and Soul Room to `theron-runtime`, loads four authentic dungeon source headers (455 nonzero tiles), and reports `level-loaded=1`. Adding authentic JP `TQJP19.iso` changes the runtime receipt to `theronTrack19NameBankReady=1`, `theronTrack19NameVariant=1`, and `theronTrack19ItemMappingProven=1`; the authentic `TQJP02End.iso` completes the verified JP MODE1/2048 projection pair. This is native source-backed startup/data coverage, not complete retail parity: the party pose remains a fallback candidate, and the original graphics bank, dungeon square/tile mapping, dynamic viewport, and paired retail frame remain unresolved. The local user-data files are hash-verified against the [real-data inventory](theron/THERON_REALDATA_INVENTORY.md). See the [capture readiness record](theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04).
 
 **Theron JP CUE-path follow-up (2026-12-04):** the initial direct-CUE probe's zero CDDA/Track 19 readiness is superseded. After preserving CUE sibling context and handling the authentic WAVE's partial final sector, the focused Debug real-media test passed three loops on both direct CUE and JP directory paths. It verified Track 01 CDDA readiness/streaming of all 8,263,060 PCM bytes, the Track 19 name bank and dungeon-4 item mapping. Source-bound start pose, production dungeon rendering, and full parity remain open. See [capture readiness](theron/THERON_CAPTURE_READINESS.md#jp-cue-and-native-directory-follow-up-2026-12-04) and [media inventory](theron/THERON_REALDATA_INVENTORY.md).
