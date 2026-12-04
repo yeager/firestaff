@@ -1,3 +1,19 @@
+2026-12-04 Amiga/Towns recruitment follow-up: the source-policy table now
+binds registered retail Amiga 2.x/3.6 and F20 editions separately from Atari's
+chest-bonus behavior. Authentic Amiga 2.0 EN, newly provided hash-matched
+Amiga 3.6 and F20 EN/JP controlled lifecycle checks pass, including source skills, zero mana, reincarnation and canonical
+chest persistence without a foot bonus. Amiga 2.0/F20 first-combat and torch
+routes pass. A36's natural first-combat test also passes against the new
+packages; its old canonical-filename CTest skip is superseded by this direct
+media run. Amiga 2.1 still needs matching lifecycle evidence. Demo graphics
+and five source candidates are now identified; its separate bootstrap check
+is pending. IIGS keeps its separate owner. The F20J check covers English champion
+records, not general Japanese decoding or full platform parity.
+The ordinary-input PC34 healing route also restores the original weapon,
+returns the same empty flask and resumes dungeon movement through the open
+key door, retaining the killed mummy and expiring the caster cooldown.
+Deeper campaign progression remains open.
+
 2026-12-04 retained-drink presentation: original PC34 KU consumption now
 refreshes the cursor to empty-flask icon 195 while preserving the original
 Thing. The focused original-media check reproduces the stale cursor before

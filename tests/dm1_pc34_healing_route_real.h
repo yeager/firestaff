@@ -361,6 +361,32 @@ static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
                 expectedHp, iaido->hp.current, iaidoBefore,
                 DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)); return 0;
     }
+    /* Finish the resource loop through ordinary F0302/F0366 input: return
+     * the same empty flask to WUUF, restore IAIDO's displaced weapon, and
+     * descend again into the already-open campaign route. */
+    if (!dm1heal_open_inventory(s, fb, 2) || !dm1heal_click_slot(s, fb, wuufFlask) ||
+        wuuf->inventory[wuufFlask] != flaskThing ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
+        !dm1heal_open_inventory(s, fb, 1)) return 0;
+    int weaponSlot = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(emptyBox);
+    if (weaponSlot < 0 || iaido->inventory[weaponSlot] != outgoing ||
+        !dm1heal_click_slot(s, fb, weaponSlot) ||
+        !dm1heal_click_slot(s, fb, CHAMPION_SLOT_ACTION_HAND) ||
+        iaido->inventory[CHAMPION_SLOT_ACTION_HAND] != outgoing ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
+        !dm1heal_close_inventory(s, fb, 1) ||
+        !dm1heal_walk(s, 1, 1, 3, 2)) {
+        fprintf(stderr, "healing loop could not restore original equipment and resume dungeon play\n");
+        return 0;
+    }
+    if (key_owner_count(s, flaskThing) != 1 || key_owner_count(s, outgoing) != 1 ||
+        chani->hp.current < expectedHp || iaido->hp.current == 0 || wuuf->hp.current == 0 ||
+        s->world.things->groups[169].health[0] != 0 ||
+        key_owner_count(s, (THING_TYPE_GROUP << 10) | 169) != 0 ||
+        s->actionDisabledTicks[1] != 0) {
+        fprintf(stderr, "healing loop lost ownership, health, dead-monster state or cast cooldown\n");
+        return 0;
+    }
     return 1;
 }
 

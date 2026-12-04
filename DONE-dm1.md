@@ -1,3 +1,27 @@
+- 2026-12-04: Extended authenticated DM1 mirror recruitment to retail
+  Amiga 2.x/3.6 and FM Towns identities using explicit MD5-to-policy data.
+  Statistic floor, Luck minimum and Rabbit's Foot chest behavior are separate
+  fields: early Amiga/F20 keep raw statistics and Luck minimum 10 without
+  Atari's chest bonus; A36 uses the late floor/minimum 30. Real Amiga 2.0 EN,
+  newly provided hash-matched Amiga 3.6 and F20 EN/JP media pass controlled
+  BORIS/HALK recruitment, original skills,
+  food/water RNG, equipment ownership, zero mana and exact C161 statistics.
+  Canonical chest close/reopen verifies that the foot gives no chest bonus.
+  Existing Amiga 2.0 and F20 first-combat and HoC torch routes pass. Atari
+  ST1.2 and PC34 Boris regressions pass with the shared policy resolver.
+  The newly provided A36 packages also pass the existing natural first-
+  combat route, with actual creature damage and repeated attacks. A21 still
+  needs matching media. Demo candidate data is now available for a separate
+  bootstrap check; the native IIGS route is unchanged. F20J's English
+  champion records do not establish Japanese text or complete game parity.
+
+- 2026-12-04: Completed the tested PC34 healing resource loop by returning
+  WUUF's same emptied flask through inventory input, restoring IAIDO's
+  original weapon and walking back down the original stairs through the open
+  Gold Key door. The natural-input test preserves single item ownership,
+  healed party health, the first mummy's death and cast-cooldown expiry.
+  This is one continued-play loop, not a complete campaign run.
+
 - 2026-12-04: Extended the authentic PC34 ordinary-input campaign beyond
   the first mummy and Gold Key door. The party returns through the original
   stairs, discovers WUUF from his actual approach-square champion text and

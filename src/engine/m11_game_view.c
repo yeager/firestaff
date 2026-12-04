@@ -38280,37 +38280,48 @@ static int m11_dm1_source_stage_mirror_candidate(
     struct ChampionLifecycleState_Compat* outLifecycle,
     struct RngState_Compat* outStagedRng);
 
-static int m11_dm1_is_verified_pc34_runtime(const M11_GameViewState* state)
-{
-    return state && m11_is_dm1_source_kind(state->sourceKind) &&
-        (strcmp(state->bootAssetMd5,
-                "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
-         strcmp(state->bootAssetMd5,
-                "f934d97e43e1ba6e5159839acbcd0611") == 0);
-}
-
 /* REVIVE.C F0280:234-245: MEDIA029 preserves raw statistics and
- * uses Luck minimum 10; MEDIA722 I34 clamps stats and Luck minimum to 30.
+ * uses Luck minimum 10; MEDIA722 I34/A36 clamps stats and Luck minimum to 30.
  * These are authenticated editions, never a platform/compiler inference. */
 enum M11_Dm1MirrorEditionPolicy {
     M11_DM1_MIRROR_UNBOUND,
-    M11_DM1_MIRROR_PC34,
-    M11_DM1_MIRROR_ATARI_S1
+    M11_DM1_MIRROR_LATE_STATS,
+    M11_DM1_MIRROR_ATARI_S1,
+    M11_DM1_MIRROR_RAW_STATS
+};
+struct M11_Dm1MirrorPolicyValues {
+    unsigned char statFloor;
+    unsigned char luckMinimum;
+    unsigned char rabbitFootInChest;
+};
+static const struct M11_Dm1MirrorPolicyValues s_dm1_mirror_policy_values[] = {
+    {0, 0, 0}, {30, 30, 0}, {0, 10, 1}, {0, 10, 0}
 };
 static int m11_dm1_mirror_edition_policy(const M11_GameViewState* state)
 {
-    static const char* const atari[] = {
-        "b3cfd84e44cdf07ce2eeba47e87f772b", /* S10EA */
-        "7eee396993745e8af212f44d75ff6c1a", /* S10EB */
-        "5095a13692702235d2e74f6b2b1367a9", /* S11E */
-        "9ce2eaf7a9e78620e3f17594437caffa", /* S12E */
-        "2bdc5f431f84c0ece738f54dbd787c3b", /* S12G */
-        "0d7af44dd14f383464288abdcec76afc"  /* S13F */
+    static const struct { const char* md5; int profile; } editions[] = {
+        {"fa6b1aa29e191418713bf2cda93d962e", M11_DM1_MIRROR_LATE_STATS}, /* I34E */
+        {"f934d97e43e1ba6e5159839acbcd0611", M11_DM1_MIRROR_LATE_STATS}, /* I34M */
+        {"b3cfd84e44cdf07ce2eeba47e87f772b", M11_DM1_MIRROR_ATARI_S1}, /* S10EA */
+        {"7eee396993745e8af212f44d75ff6c1a", M11_DM1_MIRROR_ATARI_S1}, /* S10EB */
+        {"5095a13692702235d2e74f6b2b1367a9", M11_DM1_MIRROR_ATARI_S1}, /* S11E */
+        {"9ce2eaf7a9e78620e3f17594437caffa", M11_DM1_MIRROR_ATARI_S1}, /* S12E */
+        {"2bdc5f431f84c0ece738f54dbd787c3b", M11_DM1_MIRROR_ATARI_S1}, /* S12G */
+        {"0d7af44dd14f383464288abdcec76afc", M11_DM1_MIRROR_ATARI_S1}, /* S13F */
+        {"6a2f135b53c2220f0251fa103e2a6e7e", M11_DM1_MIRROR_RAW_STATS}, /* A20E */
+        {"dd373954b3fb127db7387946131ea322", M11_DM1_MIRROR_RAW_STATS}, /* A20F */
+        {"0679e39da9dcc2e855cb33c6c64ddcb5", M11_DM1_MIRROR_RAW_STATS}, /* A20G/A22G */
+        {"b35931b55db649a1bd2d415b61b29801", M11_DM1_MIRROR_RAW_STATS}, /* A21E/A22E */
+        {"7f9458e4a3972d06e649a6fa85a7f34b", M11_DM1_MIRROR_LATE_STATS}, /* A36M */
+        {"c10c512f63461ebe79b5ac365115b61b", M11_DM1_MIRROR_RAW_STATS}, /* F20E */
+        {"edf47d7da5de8184604d6d80477ef01f", M11_DM1_MIRROR_RAW_STATS}  /* F20J */
     };
-    if (m11_dm1_is_verified_pc34_runtime(state)) return M11_DM1_MIRROR_PC34;
+    /* A20ED demo awaits its own authentic candidate corpus. GS retains
+     * its existing native candidate and equipment owner. Neither is inferred
+     * from the architecture or a sibling edition's graphics format. */
     if (!state || !m11_is_dm1_source_kind(state->sourceKind)) return M11_DM1_MIRROR_UNBOUND;
-    for (size_t i = 0; i < sizeof(atari) / sizeof(atari[0]); ++i)
-        if (strcmp(state->bootAssetMd5, atari[i]) == 0) return M11_DM1_MIRROR_ATARI_S1;
+    for (size_t i = 0; i < sizeof(editions) / sizeof(editions[0]); ++i)
+        if (strcmp(state->bootAssetMd5, editions[i].md5) == 0) return editions[i].profile;
     return M11_DM1_MIRROR_UNBOUND;
 }
 
@@ -38386,7 +38397,7 @@ static int m11_recruit_dm1_front_mirror_text_string(
         /* CHAMPION.C F0301:614/618 applies carried weight and F0299 item
          * modifiers after F0280 stages the mirror's original wall-chain
          * possessions. The canonical raw-item format is validated by the
-         * authenticated PC34/Atari bootstrap before this helper can run. */
+         * authenticated DM1 source bootstrap before this helper can run. */
         for (int host = 0; host < CHAMPION_SLOT_COUNT; ++host) {
             unsigned short thing = state->world.party.champions[slot].inventory[host];
             int sourceSlot;
@@ -39026,7 +39037,7 @@ static int m11_front_mirror_record_already_in_party(const M11_GameViewState* sta
                                                    champion.name);
 }
 
-/* Materialize authenticated PC34/Atari S1 F0280 mirror fields. The text field names
+/* Materialize authenticated DM1 F0280 mirror fields. The text field names
  * in ChampionState_Compat reflect an older layout: mirrorSkillsText contains
  * seven public stats, while mirrorInventoryText contains the sixteen hidden
  * skills. ReDMCSB REVIVE.C F0280:234-270 and F0280:295-351 define the decode,
@@ -39080,8 +39091,9 @@ static int m11_dm1_source_stage_mirror_candidate(
         candidate->skillLevels[i] = dm1_skill_get_level(&skillState, i, 1);
     }
 
-    /* REVIVE.C F0280:234-245 MEDIA722 clamps PC34 stats to 30;
-     * MEDIA029 Atari S1 retains raw stats and gives Luck minimum 10. */
+    /* REVIVE.C F0280:234-245 MEDIA722 clamps I34/A36 stats to 30;
+     * MEDIA029 retains raw stats and gives Luck minimum 10. F0299's
+     * independent MEDIA006 chest rule is not inferred from that choice. */
     for (int stat = 0; stat < LIFECYCLE_STAT_COUNT; ++stat) {
         int offset = stat * 2;
         unsigned char high = candidate->mirrorSkillsText[offset];
@@ -39089,13 +39101,13 @@ static int m11_dm1_source_stage_mirror_candidate(
         unsigned value;
         if (high < 'A' || high > 'P' || low < 'A' || low > 'P') return 0;
         value = (unsigned)(high - 'A') * 16u + (unsigned)(low - 'A');
-        if (m11_dm1_mirror_edition_policy(state) == M11_DM1_MIRROR_PC34 && value < 30u)
-            value = 30u;
+        const struct M11_Dm1MirrorPolicyValues* policy = &s_dm1_mirror_policy_values[
+            m11_dm1_mirror_edition_policy(state)];
+        if (value < policy->statFloor) value = policy->statFloor;
         lifecycle.statistics[stat][LIFECYCLE_STAT_CURRENT] = (uint8_t)value;
         lifecycle.statistics[stat][LIFECYCLE_STAT_MAXIMUM] = (uint8_t)value;
         lifecycle.statistics[stat][LIFECYCLE_STAT_MINIMUM] =
-            stat == LIFECYCLE_STAT_LUCK &&
-            m11_dm1_mirror_edition_policy(state) == M11_DM1_MIRROR_ATARI_S1 ? 10 : 30;
+            stat == LIFECYCLE_STAT_LUCK ? policy->luckMinimum : 30;
         if (stat > LIFECYCLE_STAT_LUCK) {
             candidate->attributes[stat - 1] = (unsigned short)value;
             candidate->attributeMaximums[stat - 1] = (unsigned short)value;
@@ -39234,7 +39246,7 @@ static void m11_apply_reincarnation_to_candidate(M11_GameViewState* state,
     if (m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_UNBOUND) {
         struct ChampionLifecycleState_Compat* lifecycle =
             &state->world.lifecycle.champions[championIndex];
-        /* ReDMCSB REVIVE.C F0282:806-835: Atari S1/PC34 clear all skills,
+        /* ReDMCSB REVIVE.C F0282:806-835: supported DM1 editions clear all skills,
          * preserve HP/stamina/mana, then apply twelve M002_RANDOM(7)
          * increments to current and maximum values across all seven stats.
          * F0027 is the shared source RNG; F0732 advances the same world seed. */
@@ -39302,7 +39314,7 @@ static void m11_repair_mirror_candidate_survival_fields(M11_GameViewState* state
     struct ChampionState_Compat sourceRecord;
     struct ChampionState_Compat* champ;
 
-    /* Authenticated PC34/Atari S1 candidates are materialized from the actual
+    /* Authenticated source-policy candidates are materialized from the actual
      * approach-square text by m11_dm1_source_stage_mirror_candidate.  The catalog is only
      * a presentation index and can point at a different source record. In
      * particular, zero mana is valid source data; never replace it with a
@@ -39718,9 +39730,9 @@ static int m11_iigs_equipment_valid(const M11_GameViewState* state, unsigned sho
     return 1;
 }
 
-/* Explicit PC34/Atari policies reuse canonical F0299/F0300/F0301.
- * Only explicit PC34/Atari S1 policies use this owner;
- * other source runtimes retain their current inventory/death owners. */
+/* Explicit source-edition policies reuse canonical F0299/F0300/F0301.
+ * Only explicitly authenticated mirror-policy profiles use this owner;
+ * unbound/native GS and other games retain their existing owners. */
 static int m11_dm1_source_equipment_preflight(const M11_GameViewState* state,
     int champion, int sourceSlot, unsigned short incoming, unsigned short outgoing)
 {
@@ -39748,7 +39760,7 @@ static void m11_dm1_source_equipment_delta(M11_GameViewState* state,
 static void m11_atari_chest_equipment_delta(M11_GameViewState* state,
     int champion, unsigned short thing, int factor)
 {
-    if (m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_ATARI_S1 ||
+    if (!s_dm1_mirror_policy_values[m11_dm1_mirror_edition_policy(state)].rabbitFootInChest ||
         thing == THING_NONE || thing == THING_ENDOFLIST ||
         !m11_iigs_equipment_valid(state, thing) ||
         dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,

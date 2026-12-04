@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 Amiga and FM Towns recruitment`: restore source starting skills, equipment, food/water and edition-specific statistics; preserve zero mana and original vitals during reincarnation, without applying early Atari's Rabbit's Foot chest bonus.
+
 - `DM1 drinks`: refresh the held object's cursor icon after drinking, so an emptied potion flask or waterskin shows its current source icon immediately.
 
 - `DM1 Atari recruitment`: restore original starting skills, equipment, food/water and edition-specific statistics; preserve zero mana and original vitals during reincarnation, including early Atari's Rabbit's Foot chest modifier.
@@ -19,6 +21,8 @@
 - `DM1 group-entry sounds`: carry creature movement and attack sound requests through map and group arrivals, preserving audible teleporter, creature and group-generation request order.
 
 ## Developer changes
+
+- `DM1 source-edition lifecycle checks`: cover authentic Amiga 2.0 and FM Towns EN/JP recruitment, canonical chest persistence and reincarnation; extend the PC34 healing route through equipment restoration and continued dungeon movement. Newly provided Amiga 3.6 media passes lifecycle and first-combat checks; Amiga 2.1 verification remains open.
 
 - `DM1 PC34 healing campaign`: extend ordinary play from the first mummy and key door through WUUF recruitment, original-flask transfer, Lo Vi brewing and exact healing of naturally injured CHANI; verify mana debit, source potion bytes, single ownership and the retained empty-flask cursor.
 
