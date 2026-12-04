@@ -1,7 +1,7 @@
 2026-12-04 FM Towns F20 D0C F0115 item slice: a source-bound mapping now checks
 all 180 `DUNGEON.C` G0237 object-info rows against F20 `DUNVIEW.C` G0209 and
 `M612`; runtime drawing is deliberately limited to per-pixel-tested Apple,
-Corn, and Green Box. Apple maps 156 -> aspect 27 -> G0209 native-relative 28
+Corn, Green Box, and Blue Box. Apple maps 156 -> aspect 27 -> G0209 native-relative 28
 -> GRAPHICS.DAT 388 (19x13); Corn maps 157 -> aspect 28 -> native-relative 29
 -> GRAPHICS.DAT 389 (27x10); Green Box maps 170 -> aspect 63 -> native-relative
 64 -> GRAPHICS.DAT 424 and exercises G0209 `FLIP_ON_RIGHT` on the right cell.
@@ -13,31 +13,33 @@ anchors (66,131)/(158,131); `F0635` aligns each bitmap center/bottom within the
 224x136 parent at (0,0). The production blitter applies F20 D0 `G0217`/`G0223`
 pile offsets and C10 transparency, then adds M11's viewport origin to reach
 the 320x200 framebuffer. The real-media test invokes the same M11 painter for
-all three D0C items and the D3C Apple slice against both original F20E/F20J
+all three D0C items and the center D2C/D3C Apple and magic-box slice against both original F20E/F20J
 libraries, checks final pixels against source-derived native or F0129-derived
 pixels including C10 transparency, and verifies that pixels outside each
-C696 rectangle stay untouched. D3C Apple is limited to center-lane back-left/
-back-right cells; G0209 aspect 27 selects derived bitmap C104+56=160, M078
-scale 16/32, G0213 (with F20's `/10` palette conversion), and DUNVIEW G0223
-shift set 2 plus G0217 object-pile offsets. This is controlled owner-input
-coverage, not full live HoC-map or visual parity. Other objects, view cells,
-depth scales, and palette routes remain open; never substitute PC34 projections.
+C696 rectangle stay untouched. Center-lane back-left/back-right cells use the
+source-selected view squares and C2500 zones: D2C uses square 3, zones 2514/2515,
+scale 20/32, G0214, and G0209's D2 shift set; D3C uses square 0, zones
+2502/2503, scale 16/32, G0213, and the D3 shift set. The derived IDs are
+161/235/269 for D2C and 160/234/268 for D3C; only magic boxes flip on the right
+cell. This is controlled owner-input coverage, not full live HoC-map or visual
+parity. Other objects, view cells, depth scales, and palette routes remain
+open; never substitute PC34 projections.
 
-2026-12-04 F20 D3C center-cell derived objects: the same bounded route now
+2026-12-04 F20 D2C/D3C center-cell derived objects: the same bounded route now
 draws Apple, Green Magic Box, and Blue Magic Box from their native F20 bitmaps
 388/424/440. ReDMCSB G0209 supplies first-derived offsets 56/130/164, which
-resolve to temporary derived IDs 160/234/268; only the two boxes carry
-`FLIP_ON_RIGHT`, so their right-cell outputs use mirrored cache IDs 236/270
-and are horizontally mirrored.
+resolve to temporary derived IDs 160/234/268 at D3C and 161/235/269 at D2C;
+only the two boxes carry `FLIP_ON_RIGHT`, so right-cell outputs use mirrored
+cache IDs 236/270 at D3C and 237/271 at D2C and are horizontally mirrored.
 The target size follows G0209's `ByteWidth`/`Height` through `M078` (doubling
 the scaled byte width); decoded native dimensions are only the F0129 source
 sampling extent.
 `test_m11_dm1_fmtowns_graphics_real_media` compares all final 320x200 pixels
-against F0129/G0213/C10 source-derived expectations and independently asserts
-the C696 screen anchors for both original F20E and F20J libraries. This remains
-a controlled D3C owner-input probe and does not
-establish general live HoC floor-object parity, D2/D1 scale coverage, other
-object aspects, or display-capture parity.
+against F0129/G0213/G0214/C10 source-derived expectations and independently
+asserts the C696 screen anchors for both original F20E and F20J libraries. This
+remains controlled D2C/D3C owner-input coverage and does not establish general
+live HoC floor-object parity, D1 or other depth-scale coverage, other object
+aspects, or display-capture parity.
 
 2026-12-04 A36 sound raw-index and channel-reuse follow-up: ReDMCSB
 `DATA.C:G0060`/MEDIA719 assigns Amiga 3.6 effects to GRAPHICS.DAT indices

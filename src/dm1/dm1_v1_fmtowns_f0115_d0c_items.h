@@ -7,6 +7,9 @@
 typedef struct DM1_V1_FmtownsF0115D0cItemPlan {
     int valid;
     unsigned int object_info_index;
+    int relative_forward;
+    int relative_cell;
+    int view_square_index;
     unsigned int aspect_index;
     unsigned int graphic_index;
     unsigned int zone_index;
@@ -62,6 +65,15 @@ int dm1_v1_fmtowns_f0115_d3c_item_plan(
     int source_height,
     DM1_V1_FmtownsF0115D0cItemPlan *out_plan);
 
+int dm1_v1_fmtowns_f0115_center_item_plan(
+    unsigned int object_info_index,
+    int relative_forward,
+    int relative_cell,
+    unsigned int object_shift_index,
+    int source_width,
+    int source_height,
+    DM1_V1_FmtownsF0115D0cItemPlan *out_plan);
+
 int dm1_v1_fmtowns_f0115_d3c_apple_item_plan(
     unsigned int object_info_index,
     int relative_cell,
@@ -71,6 +83,15 @@ int dm1_v1_fmtowns_f0115_d3c_apple_item_plan(
     DM1_V1_FmtownsF0115D0cItemPlan *out_plan);
 
 int dm1_v1_fmtowns_f0115_d3c_item_blit(
+    const DM1_V1_FmtownsF0115D0cItemPlan *plan,
+    const uint8_t *source_pixels,
+    int source_width,
+    int source_height,
+    uint8_t *framebuffer,
+    int framebuffer_width,
+    int framebuffer_height);
+
+int dm1_v1_fmtowns_f0115_center_item_blit(
     const DM1_V1_FmtownsF0115D0cItemPlan *plan,
     const uint8_t *source_pixels,
     int source_width,
