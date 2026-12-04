@@ -4773,3 +4773,10 @@ not used as its final verification.
   fixture rewrites and reauthenticates all three parts, checks lock restoration,
   advances through the event, and checks lock cleanup. The authentic local
   Atari regression passes 122/122 checks; the live save itself contains no C11.
+- 2026-12-04: Added Atari C75 poison-event import using the source big-endian
+  `B.Attack`, `Priority` champion owner, and C2 `PoisonEventCount`. The session
+  materializer now validates active C75 ownership/counts against C2 before
+  publishing. A checksummed C2/C3/C4 fixture resumes through M11, applies the
+  terminal one-point poison tick, drains the count, and verifies a mismatched
+  count rejects transactionally. The direct authentic Atari regression passes
+  131/131 checks; the installed authentic save contains no C75 event.

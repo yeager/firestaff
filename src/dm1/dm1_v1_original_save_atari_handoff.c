@@ -1093,6 +1093,24 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux4 = source->priority;
         return 1;
     }
+    if (source->type == DM1_EVENT_POISON_CHAMPION) {
+        const int champion_index = source->priority;
+        const int attack = ((int)source->b_mapX << 8) | (int)source->b_mapY;
+        /* ReDMCSB CHAMPION.C F0322 stores the champion in Priority and
+         * unsigned B.Attack in the big-endian C3 bytes 6-7. C is unused. */
+        if (champion_index >= world->party.championCount ||
+            champion_index >= CHAMPION_MAX_PARTY ||
+            !world->party.champions[champion_index].present || attack <= 0) {
+            return 0;
+        }
+        event->kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        event->mapIndex = map_index;
+        event->aux0 = DM1_EVENT_POISON_CHAMPION;
+        event->aux1 = attack;
+        event->aux2 = DM1_EVENT_POISON_CHAMPION;
+        event->aux4 = champion_index;
+        return 1;
+    }
     if (source->type >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
         source->type <= DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT) {
         int group_index;
@@ -1153,7 +1171,9 @@ static int atari_validate_champion_event_references(
     const Dm1V1AtariSavePartyReceipt *party,
     const struct DM1_EventQueue_V1 *queue)
 {
+    uint8_t poison_event_counts[CHAMPION_MAX_PARTY] = {0u};
     unsigned int champion;
+    int heap_index;
     if (!party || !queue) return 0;
     for (champion = 0u; champion < CHAMPION_MAX_PARTY; ++champion) {
         const Dm1V1AtariSaveChampionReceipt *source =
@@ -1188,6 +1208,25 @@ static int atari_validate_champion_event_references(
                 if (!found) return 0;
             }
         }
+    }
+    for (heap_index = 0; heap_index < queue->eventCount; ++heap_index) {
+        const uint16_t event_index = queue->timeline[heap_index];
+        const struct DM1_Event_V1 *event;
+        int owner;
+        int attack;
+        if (event_index >= queue->maxEvents) return 0;
+        event = &queue->events[event_index];
+        if (event->type != DM1_EVENT_POISON_CHAMPION) continue;
+        owner = event->priority;
+        attack = ((int)event->b_mapX << 8) | (int)event->b_mapY;
+        if (owner >= CHAMPION_MAX_PARTY || attack <= 0 ||
+            !party->champions[owner].name[0] ||
+            poison_event_counts[owner] == UINT8_MAX) return 0;
+        ++poison_event_counts[owner];
+    }
+    for (champion = 0u; champion < CHAMPION_MAX_PARTY; ++champion) {
+        if (poison_event_counts[champion] !=
+            party->champions[champion].poison_event_count) return 0;
     }
     return 1;
 }

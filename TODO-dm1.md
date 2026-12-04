@@ -4,10 +4,10 @@ now recognizes Atari FormatID 1, and its transactional adapter joins the
 authenticated F0435 C0-C4 party, groups, event queue, and F0434 dungeon before
 publishing the session. It restores movement cooldowns, saved spell symbols,
 leader hand, magic caster, timeline and signed champion stats. Active C11/C12,
-C29-C41 and C53 records are mapped with group owner and per-creature ordinal
+C29-C41, C53 and C75 records are mapped with owner and per-creature ordinal
 validation; unsupported event records fail closed.
 The authentic local `save_disk_working.st::DMGAME.DAT` now passes a real
-`M11_GameView_LoadDm1SavePath` regression: 122 checks pass, including the world
+`M11_GameView_LoadDm1SavePath` regression: 131 checks pass, including the world
 pose, tick, timeline, movement state, spell caster and Atari runtime origin.
 The regression reads the existing `.firestaff/data/atari` disk image in memory;
 no BIOS or game data were copied. It advances the resumed timeline and accepts
@@ -26,8 +26,11 @@ per-creature event records.
 M11 resume now rebuilds the action-lock owner/ordinal sidecars from an
 authenticated pending C11 and the saved champion ActionIndex. A checksummed
 C2/C3/C4 fixture verifies that the action stays locked until C11 dispatch and
-then clears. Other Atari event families outside C11/C12, C29-C41 and C53
+then clears. Other Atari event families outside C11/C12, C29-C41, C53 and C75
 remain fail-closed; C11 duplicate-owner handling deliberately fails closed.
+Atari C75 uses the authenticated C2 poison-event count and big-endian C3
+Attack field; a synthetic M11 resume applies terminal poison damage and rejects
+a mismatched C2 count transactionally.
 
 2026-12-04 FM Towns F20 D0C F0115 item slice: a source-bound mapping now checks
 all 180 `DUNGEON.C` G0237 object-info rows against F20 `DUNVIEW.C` G0209 and
