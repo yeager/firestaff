@@ -66,6 +66,29 @@ report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261
 [run 14 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
+## JP state-only direction and static target-copy boundaries (2026-12-04)
+
+Three UP and three DOWN-control replays from the same emulator-generated
+state verified scripted polls at `$44C1`. Only the UP runs followed the
+observed D334 V5 route through `$D534` and recorded `$C8` stores. This is a
+repeatable state-only association, not proof of input causality, `$C8`
+semantics, rendered movement, cold handoff, or native parity. The state remains
+rejected by Firestaff and the wider consumer stream truncated. See the
+[directional trace report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
+Static JP Track 02 copies also differ at candidate reader targets: six
+`$C5AE` callers target `$5D5C`, the seventh targets `$5D5F`, and the seventh
+`$C160` candidate body differs from the preceding six. This does not select a
+loaded runtime copy or establish field or pose semantics. See the [static
+target-copy audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md)
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
+The V5 movement-context observer adds bounded runtime contexts for ten
+candidate reader/callee PCs, recording physical PC/MPR, registers, code
+windows and raw stack bytes. It has compiled on TRV2, but no cold authentic
+capture has used it. Runtime source-copy selection and candidate-field
+semantics remain open; see the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
+
 ## Native item-use routing
 
 In-dungeon `USE_ITEM` is intercepted by the Theron branch in M11 and mapped by
@@ -136,11 +159,13 @@ active-map and pose binding, and tile semantics remain open. See the
 
 ## Authenticated startup handoff (2026-08-08)
 
-**Native status (2026-11-01):** Firestaff's bounded JP fresh-start and US
-Continue routes consume authentic Track 02 data in the native C/SDL runtime.
-Continue reaches dungeon 2 with its authentic Ak-Tu-Ba-complete BRAM; the JP
-fresh start reaches a source-verified loaded dungeon. These routes do not
-prove the original game-owned cold handoff or complete gameplay parity. The
+**Native status (reviewed 2026-12-04):** Firestaff's bounded JP startup/data-
+loading and selected input routes consume authentic Track 02 data in the
+native C/SDL runtime. US Continue reaches dungeon 2 with its authentic
+Ak-Tu-Ba-complete BRAM. An earlier JP fresh-start test reached a source-verified
+loaded dungeon, but its start pose is `FIRST_FLOOR_FALLBACK` and does not meet
+the current source-bound playable-entry gate. These routes do not prove the
+original game-owned cold handoff or complete gameplay parity. The
 current evidence boundary and next joins are summarized in
 [`THERON_CAPTURE_READINESS.md`](../theron/THERON_CAPTURE_READINESS.md) and
 [`TODO-theron.md`](../../TODO-theron.md).

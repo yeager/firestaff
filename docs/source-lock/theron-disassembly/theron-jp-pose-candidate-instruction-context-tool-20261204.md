@@ -1,0 +1,47 @@
+# Theron JP Pose-Candidate Instruction Context Observer (2026-12-04)
+
+## Purpose and evidence boundary
+
+The movement-context observer now has a version 5 trace format with bounded
+instruction contexts for ten static reader/callee candidate PCs:
+`$C5AE`, `$C5DC`, `$A007`, `$A097`, `$5D5C`, `$5D5F`, `$C160`, `$506A`,
+`$50F1`, and `$59A3`. Each PC has an independent sample counter and truncation
+marker, so a hot caller cannot consume the budget for a candidate callee.
+
+Each `pose_candidate_instruction_context` row records the logical PC, active
+MPR and physical PC; a 64-byte instruction window; A/X/Y, raw status and lazy
+ZN flags; stack pointer; all eight MPR values; selected Page1 bytes; the MPR1
+stack mapping and physical addresses of the two return-candidate bytes; their
+raw values; and the derived candidate return PC. The derived value is only a
+debugging candidate. Stack contents do not prove a call relationship.
+
+These sites were selected from static reader/caller analysis and an audit of
+repeated JP Track 02 code copies. This observer adds no runtime capture result
+and does not identify which copy was loaded. It assigns no meaning to any
+BaseRAM field and proves no map, coordinate, heading, tile, input, gameplay,
+rendering, cold-handoff, or native-parity behavior. Do not use these rows to
+open the native first-floor fallback gate.
+
+## Build and capture contract
+
+The observer is inserted by
+`scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py` when
+building the isolated PCE Fast reference emulator with
+`scripts/build_mednafen_theron_irq2_trace.sh`. Set
+`FIRESTAFF_THERON_PCE_FAST_MOVEMENT_CONTEXT_TRACE` to a dedicated output path
+when running the emulator. The file begins with
+`source=mednafen-pce-fast-theron-movement-context-v5` and shares the CD trace
+event sequence. Existing consumers accept both v4 and v5 headers.
+
+On 2026-12-04 the instrumented PCE Fast source compiled on TRV2; an incremental
+`make -j1` completed successfully, and the compiled object timestamp followed
+the instrumented source timestamp. This was a build check only: no fresh
+emulator capture was made with this observer. Focused Python parser and
+instrumenter tests pass in repeated loops; see the repository test suite for
+the corresponding fixtures.
+
+The next evidence step is a bounded cold authentic JP capture that joins each
+observed physical PC/MPR window to an exact Track 02 source occurrence and
+then follows the selected reader into independently verified active-map,
+pose, and tile consumers. Until that join exists, retain all candidate labels
+as static/runtime addresses without semantic names.

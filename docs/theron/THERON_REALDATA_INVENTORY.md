@@ -75,6 +75,22 @@ consumer is established. This analysis does not add a production source
 binding. See the [static caller dataflow note](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md)
 and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
+The diagnostic movement-context V5 observer can record runtime physical-PC/MPR
+contexts for the static candidates, but no authentic capture has used it yet.
+It adds no production data binding and does not change the inventory evidence
+or resolve the loaded source copy. See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
+
+The December 4 target-copy audit distinguishes recurring candidates: six
+`$C5AE` callers target `$5D5C`, one targets `$5D5F`, and the seventh `$C160`
+candidate body differs. These are static projection relationships only; no
+loaded source occurrence, active-map/pose consumer, or field meaning is
+established. A separate three-UP/three-DOWN state-only replay found an
+UP-associated `$D334`/`$D534` route and `$C8` stores after verified `$44C1`
+polls, but not input causality or movement semantics. Neither result creates
+a real-data runtime binding. See the [target-copy audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md),
+[directional trace](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md),
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 The focused native delayed-door regression independently mutates sixteen live
 target identity fields and mutates a live actuator raw byte after queueing.
 Each invalid case leaves the target closed with the event pending; restoring

@@ -116,6 +116,12 @@ and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 > **Latest JP map-reader consumer-context capture (r22, 2026-12-02; diagnostic re-read 2026-12-04):** three 45-second state-only loops verified bounded `$5999`, `$599D`, and `$C208` instruction windows against authenticated JP Track 02; both scripted events were read at `$44C1`. A later inspector re-read located the source span in HuC CD RAM bank `$74` and observed BaseRAM `$40/$41 = $02/$03`, without confirming party-coordinate meaning. The zero-preview save remains rejected, and the broader trace hit its cap. No cold-loader provenance, active-map/pose binding, VDC-I/O join, paired frame, gameplay, or native parity is established. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md).
 
+> **JP D334/C8 directional state-only trace (2026-12-04):** three UP and three DOWN controls from the same generated state verify guest polls at `$44C1`. The UP traces reach the observed `$D334`/`$D534` route and write `$C8`; the controls do not. This repeatable association does not establish input causality or `$C8` semantics. The save remains rejected, and no cold handoff, rendered movement, or native parity is shown. See the [trace report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
+> **JP candidate-reader target-copy audit (2026-12-04):** authentic Track 02 contains six static `$C5AE` caller candidates targeting `$5D5C` and a seventh targeting `$5D5F`; `$C5DC` candidates target `$C160`, with a variant seventh target body. These projection-level matches do not identify a runtime MPR/source copy or assign meaning to `$40/$41/$3F`. Keep the native first-floor fallback gated. See the [audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
+
+> **JP pose-candidate context observer (2026-12-04):** movement-context V5 adds bounded physical-PC/MPR, register, code-window and raw stack-byte rows at ten candidate reader/callee sites. The observer source compiled on TRV2, but no capture has used the new rows; runtime source ownership and candidate-field semantics remain unproved. See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
+
 > The follow-up source verifier projects each hash-authenticated MODE1/2352
 > sector to its 2048-byte payload and rejects candidate windows crossing a
 > payload boundary. The 7/7/6 static source candidates were rechecked against
@@ -267,10 +273,13 @@ and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 > remain unknown. See the [capture report](../source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-capture-20261202.md).
 
 > **Skill-rank capture update (2026-12-01):** a three-loop static alias audit disassembled candidate-relative JP `$5B62`, `$5B8D` and `$CF7B` windows across all seven dungeon copies. JP projections vary by copy, as do the US projections; these offsets do not bind live MPR/source pages or establish helper semantics. Three JP save-state autoload loops (2026-12-03) observed active mapped Theron/Stage-2 selector execution and controller polls, but no complete rank window; same-run Track 02 source-occurrence binding remains absent. The next state-only diagnostic should operate the in-game status/skill display. Separate US cold retries stopped in the System Card route before `$E11D` and game-owned polling; the scripted replay failed its Button I guest-read check. See the [JP autoload capture](../source-lock/theron-disassembly/theron-jp-skill-rank-autoload-state-capture-run1-20261203.md), [rank candidate report](../source-lock/theron-disassembly/theron-skill-level-evaluator-static-candidates-20261201.md), [trace contract](../source-lock/theron-disassembly/theron-skill-rank-runtime-trace-tool-20261201.md), and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
-> **Status reviewed 2026-12-02.** Firestaff runs Theron's Quest in native
+> **Status reviewed 2026-12-04.** Firestaff runs Theron's Quest in native
 > C/SDL using authentic PC Engine CD Track 02 data through bounded Japanese
-> and US routes. The Japanese fresh-start route reaches a loaded dungeon; the
-> US authentic BRAM Continue route reaches dungeon 2 and has bounded native
+> and US routes. An earlier Japanese fresh-start diagnostic reached a loaded
+> dungeon, but its `FIRST_FLOOR_FALLBACK` pose does not satisfy the current
+> source-bound playable-entry gate: the retail start coordinate and heading
+> remain unbound. See the [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+> The US authentic BRAM Continue route reaches dungeon 2 and has bounded native
 > movement and inventory transactions. Source-only loaders cover all seven
 > dungeons in both regions, but do not establish their retail runtime
 > semantics. Native US stage entry preserves the original-BRAM-verified

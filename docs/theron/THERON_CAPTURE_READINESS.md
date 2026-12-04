@@ -1,5 +1,31 @@
 # Theron Capture Readiness
 
+**JP directional state-only trace (2026-12-04):** three UP and three DOWN
+controls from the same emulator-generated state verified the scripted polls
+at `$44C1`. The UP traces follow the D334 V5 route through `$D534` and record
+`$C8` stores; the DOWN controls do not. The state remains rejected by the
+normal inspector, the wider consumer stream truncates at `$00D4`, and the
+trace does not establish input causality, `$C8` meaning, cold source handoff,
+or native parity. See the [trace report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
+**JP static reader-target audit (2026-12-04):** authentic Track 02 projection
+contains six `$C5AE` caller candidates for `$5D5C` and a seventh for `$5D5F`;
+the `$C5DC` calls target `$C160`, with a different seventh candidate body.
+No runtime MPR/source copy is selected, and the `$40/$41/$3F` fields remain
+unnamed. This static audit does not change the first-floor fallback gate. See
+the [target-copy report](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md)
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
+**JP pose-candidate context observer (2026-12-04):** trace format V5 adds
+bounded instruction/register/MPR and raw stack-byte contexts at ten candidate
+reader/callee PCs. The instrumented PCE Fast source compiled on TRV2 and
+focused parser/instrumenter tests passed in repeated loops. No capture has
+used these new rows yet; runtime source-copy identity and field semantics are
+still unknown. Next, make a cold authentic JP capture and source-bind the
+physical PC/MPR windows before following active-map, pose and tile consumers.
+See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 **JP r22 diagnostic state re-read (2026-12-04):** the private
 emulator-generated state maps the authenticated Akutuba descriptor/map span
 to HuC CD RAM bank `$74`; BaseRAM offsets `$40/$41` contain `$02/$03`.
@@ -7,6 +33,18 @@ These observations do not establish party-pose meaning, active-map selection,
 or a guest consumer. The zero-preview state remains outside Firestaff's
 accepted save-state path, and the r22 run remains state-only reference
 evidence. See the [diagnostic follow-up](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
+
+**JP progressed-BRAM acquisition (2026-12-04):** no usable progressed JP
+BRAM was produced. The isolated emulator save remains the known empty 2 KiB
+slot (MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`); attempts to select Soul Room
+companions did not yield an accepted in-game save. A local Mednafen profile
+audit found that PCE Fast port 1 selects `gamepad` while its gamepad button and
+D-pad bindings are blank. This is host-profile-specific and does not prove
+which device or bindings were active in the remote capture. Before retrying,
+record the PCE Fast device and bindings on the capture host, then verify party
+selection, dungeon entry, a real save transaction, and the resulting BRAM hash.
+See the [reference input guide](theron_input.md#reference-pce-pad-bindings)
+and [open save work](../../TODO-theron.md#2026-12-04--acquire-a-progressed-authentic-jp-bram).
 
 **Native regional real-media regression (2026-12-03):** three repeated runs
 passed for the focused Track 02 dungeon loader using authentic JP/US raw BIN
@@ -320,7 +358,7 @@ still requires the `$E209`/`$E11D` handoff and a game-owned input receipt. See
 the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md)
 and [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-jp-system-card-game-handoff-after-run-7).
 
-**Current summary: 2026-12-03.** This is the maintained evidence overview for
+**Current summary: 2026-12-04.** This is the maintained evidence overview for
 Theron native runtime and reference captures. Historical source-lock reports
 retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the
@@ -1018,17 +1056,21 @@ and its Theron real-media CTest integrations. JP fresh-start passed against
 hash-verified original Track 02, and US Continue/save passed against
 hash-verified US Track 02 plus the authentic Ak-Tu-Ba-complete BRAM. The tests
 isolate user-data paths and check that their original media inputs remain
-unchanged. This confirms bounded native startup/save routes on macOS; it does
-not establish retail presentation parity, complete campaign behavior, or the
-missing cold game-owned handoff. Detailed hashes and scope are in
+unchanged. This confirms bounded native startup/save routes on macOS; the JP
+loaded-dungeon diagnostic used `FIRST_FLOOR_FALLBACK` and does not satisfy the
+current source-bound playable-entry gate. The tests also do not establish
+retail presentation parity, complete campaign behavior, or the missing cold
+game-owned handoff. Detailed hashes and scope are in
 [`DONE-theron.md`](../../DONE-theron.md).
 
-## 2026-10-31 — current capture and renderer checkpoint
+## 2026-10-31 — historical capture and renderer checkpoint
 
 The supported Firestaff route remains native C/SDL. Authentic US Continue
-evidence reaches dungeon 2, and the Japanese fresh-start route reaches a loaded
-dungeon; these establish bounded host/game-data paths, not a source-bound
-retail renderer. The production viewport still needs a same-run join from
+evidence reaches dungeon 2. An earlier Japanese fresh-start diagnostic reached
+a loaded dungeon with `FIRST_FLOOR_FALLBACK`; it does not pass the current
+source-bound playable-entry gate for Theron’s retail start coordinate and
+heading. These observations establish bounded host/game-data paths, not a
+source-bound retail renderer. The production viewport still needs a same-run join from
 authenticated Track 02 map identity and party pose through game-owned VDC/VCE
 registers, VRAM/BAT and rendered output. A matched no-input reference frame is
 also required to separate display animation from state-driven scene changes.

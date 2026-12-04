@@ -19,6 +19,12 @@ to XP or a rank consumer. The native start pose is also still a fallback and
 is not admitted as retail provenance. Use the linked reports below only for
 their stated scope.
 
+A separate 2026-12-04 generated-state direction probe also verified three UP
+and three DOWN controller polls. Only the UP traces reached the observed
+`$D334`/`$D534` route and wrote `$C8`; this does not establish input causality,
+memory meaning, cold-loader provenance, or native parity. See the
+[directional trace report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
 Use the [capture-readiness record](THERON_CAPTURE_READINESS.md) for the
 current native/runtime boundary and source-locked capture evidence. The
 [real-data inventory](THERON_REALDATA_INVENTORY.md) lists the verified Track

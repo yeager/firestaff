@@ -25,6 +25,10 @@ HEADER = (
     "source=mednafen-pce-fast-theron-movement-context-v4 "
     "event_sequence_source=TheronTraceCDSharedEventSequence"
 )
+HEADER_V5 = (
+    "source=mednafen-pce-fast-theron-movement-context-v5 "
+    "event_sequence_source=TheronTraceCDSharedEventSequence"
+)
 PCS = ((0x5999, 0x68), (0x599D, 0x68), (0xC208, 0x69))
 
 spec = importlib.util.spec_from_file_location("map_context_verifier", VERIFIER)
@@ -58,7 +62,7 @@ def row(pc: int, mpr: int, sequence: int, event_sequence: int, window: bytes) ->
     return "map_reader_scratch_consumer_instruction_context " + " ".join(fields)
 
 
-def run(trace_lines: list[str], source: bytes) -> tuple[int, str]:
+def run(trace_lines: list[str], source: bytes, header: str = HEADER) -> tuple[int, str]:
     source_md5 = hashlib.md5(source).hexdigest()
     source_sha256 = hashlib.sha256(source).hexdigest()
     identities = {
@@ -72,7 +76,7 @@ def run(trace_lines: list[str], source: bytes) -> tuple[int, str]:
         root = Path(name)
         trace_path = root / "context.trace"
         source_path = root / "track02.bin"
-        trace_path.write_text("\n".join([HEADER, *trace_lines, ""]), encoding="ascii")
+        trace_path.write_text("\n".join([header, *trace_lines, ""]), encoding="ascii")
         source_path.write_bytes(source)
         output = io.StringIO()
         with (
@@ -166,6 +170,9 @@ def main() -> None:
         "track02_payload_candidates=projected=0x40/raw=0x58/sector=1/payload=0x0"
     ) in output
     assert "pc=$C208 rows=1 track02_payload_candidates=none" in output
+
+    result, output = run(valid, bytes(source), header=HEADER_V5)
+    assert result == 0, output
 
     projected = verifier.project_mode1_user_data(bytes(source), 80, 8, 64)
     assert verifier.matching_offsets(projected, header_match, 64, 80, 8) == []

@@ -127,12 +127,12 @@ class CDToRAMSourceJoinTests(unittest.TestCase):
                 + "writer_physical_pc=000a9c mpr2=68\n",
                 encoding="ascii",
             )
-            for version in ("v3", "v4"):
+            for version in ("v3", "v4", "v5"):
                 instruction_context = (
                     "map_array_instruction_context event_sequence=40 pc=50fe "
                     "opcode=b1 code_window_peek=b11460a9 a=00 x=07 y=0b "
                     "p_raw=00 znflags=00000000 page1_14=03 page1_15=6b\n"
-                    if version == "v4"
+                    if version in ("v4", "v5")
                     else ""
                 )
                 movement_path.write_text(

@@ -16,10 +16,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-TRACE_HEADER = (
+TRACE_HEADERS = {
     "source=mednafen-pce-fast-theron-movement-context-v4 "
-    "event_sequence_source=TheronTraceCDSharedEventSequence"
-)
+    "event_sequence_source=TheronTraceCDSharedEventSequence",
+    "source=mednafen-pce-fast-theron-movement-context-v5 "
+    "event_sequence_source=TheronTraceCDSharedEventSequence",
+}
 TRACK02_SIZE = 8_102_640
 TRACK02_MD5 = "b7afb338ad31be1025b53f9aff12d73a"
 TRACK02_SHA256 = "d076b2dd64476256803e84985f10c1b4460364dd064ba351c2b7bc89d70d09fb"
@@ -165,7 +167,7 @@ def analyze(trace_path: Path, source_path: Path) -> list[str]:
         raise ValueError("Track 02 size does not match authentic JP Rev. 1")
     if hashlib.md5(raw).hexdigest() != TRACK02_MD5 or hashlib.sha256(raw).hexdigest() != TRACK02_SHA256:
         raise ValueError("Track 02 identity does not match authentic JP Rev. 1")
-    if not lines or lines[0] != TRACE_HEADER:
+    if not lines or lines[0] not in TRACE_HEADERS:
         raise ValueError("unexpected movement-context trace header")
     payload = project_track02(raw)
     table_payload_offset = raw_to_projected_offset(TABLE_RAW_OFFSET)

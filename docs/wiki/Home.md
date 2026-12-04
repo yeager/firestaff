@@ -1,3 +1,16 @@
+**Theron JP directional state-only trace (2026-12-04):** three UP and three
+DOWN-control replays verified scripted polls at `$44C1`; only UP runs followed
+the observed `$D334`/`$D534` route and recorded `$C8` stores. This repeatable
+association does not prove input causality, `$C8` meaning, visible movement,
+cold handoff, or native parity. See the [trace report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
+**Theron JP pose-candidate trace tooling (2026-12-04):** movement-context V5
+adds bounded physical-PC/MPR, register, instruction-window and raw stack-byte
+contexts at ten candidate reader/callee sites. The instrumented source compiled
+on TRV2, but no capture has used the new rows; loaded-copy identity and field
+semantics remain open. See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 **Theron source-analysis capture (2026-12-03):** cold run 20 repeats the
 authentic LBA 3740 to `$1F1809–$1F1810` copy join. Disassembly identifies the
 copied instructions as TAI; run 20's TII-only observer does not determine
@@ -21,11 +34,13 @@ dispatch reaches the Theron facing-cell door attempt; original T900 item
 effects and retail door actuation remain unbound. See the [source-locked
 routing report](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
 
-> **Status reviewed 2026-12-03.** Firestaff has five active game targets.
+> **Status reviewed 2026-12-04.** Firestaff has five active game targets.
 > Each game's verified routes and open parity boundaries are listed in the
 > [current platform status](../PLATFORM_STATUS.md). Theron's Quest runs in
-> Firestaff's native C/SDL runtime: authentic JP fresh start and US Continue
-> routes reach loaded dungeons, while full gameplay and visual parity remain
+> Firestaff's native C/SDL runtime: JP startup/data-loading and selected input
+> routes are bounded, and authentic US Continue reaches a loaded dungeon.
+> JP fresh-start admission remains gated on a source-bound retail start pose;
+> full gameplay and visual parity also remain
 > open. The latest authentic JP operand recapture uses the corrected v2
 > pointer observer: three verifier loops passed for 1,237 `$E1C2` comparisons
 > and 74 `$E1E8` pointer reads. Its full wrapper rejected the package after

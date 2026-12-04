@@ -15,10 +15,12 @@ import sys
 from pathlib import Path
 
 
-TRACE_HEADER = (
+TRACE_HEADERS = {
     "source=mednafen-pce-fast-theron-movement-context-v4 "
-    "event_sequence_source=TheronTraceCDSharedEventSequence"
-)
+    "event_sequence_source=TheronTraceCDSharedEventSequence",
+    "source=mednafen-pce-fast-theron-movement-context-v5 "
+    "event_sequence_source=TheronTraceCDSharedEventSequence",
+}
 TRACK02_IDENTITIES = {
     8_102_640: (
         "b7afb338ad31be1025b53f9aff12d73a",
@@ -97,7 +99,7 @@ def verify(
         source = source_path.read_bytes()
     except (OSError, UnicodeError) as error:
         raise ValueError(f"cannot read input: {error}") from error
-    if not lines or lines[0] != TRACE_HEADER:
+    if not lines or lines[0] not in TRACE_HEADERS:
         raise ValueError("unexpected movement-context trace header")
     expected_identity = TRACK02_IDENTITIES.get(len(source))
     if expected_identity is None:

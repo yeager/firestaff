@@ -15,6 +15,12 @@ object at `(4,0)`: category 5, item type 40, source ref 54287, source index 15,
 and raw record bytes `1fd8a83c`. The authenticated JP name lookup reports
 `ウッドシールド` (wooden shield).
 
+This test verifies the loaded world's source-backed item and SDL transaction.
+The later start-pose audit classifies the JP first-floor start candidate as
+`FIRST_FLOOR_FALLBACK`; therefore this probe does not establish a currently
+admitted, source-bound JP fresh-start route. See the [start-pose audit](theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md)
+and [current capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 ## SDL route
 
 The regression starts at `(1,0)`, follows the open Track 02 corridor via

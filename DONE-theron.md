@@ -1,5 +1,41 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-04 — document the pose-candidate trace observer
+
+- Added the movement-context V5 observer contract for ten candidate
+  reader/callee PCs, including emitted fields, build/capture configuration,
+  and evidence limits.
+- Updated the Theron TODO, capture-readiness, platform status, real-data
+  inventory, README, documentation index, wiki home, and reverse-engineering
+  references.
+- Recorded that the instrumented PCE Fast source compiled on TRV2; no capture
+  has yet used the new rows, so runtime source-copy identity and field meaning
+  remain open.
+
+## 2026-12-04 — synchronize Theron input and save-acquisition documentation
+
+- Updated the maintained capture-readiness date and recorded that no
+  progressed JP BRAM has been acquired; the isolated save remains the known
+  empty 2 KiB slot.
+- Documented that the audited local PCE Fast gamepad profile has blank
+  bindings, while leaving the remote capture's device configuration
+  explicitly unknown.
+- Updated the native input-guide review date and added the next steps for
+  authentic JP party selection, saving, and positive Continue coverage.
+
+## 2026-12-04 — document the JP directional state-only trace
+
+- Added the three-UP/three-DOWN emulator-generated-state trace to the
+  source-lock report and linked it from the Theron status, capture-readiness,
+  README, documentation index, and reverse-engineering references.
+- Recorded controller polling and the observed `$D334`/`$D534` plus `$C8`
+  write difference while preserving the evidence limits: no input causality,
+  field semantics, cold handoff, rendered movement, or native parity was
+  established.
+- Clarified the JP platform status: loading dungeon data and passing bounded
+  input regressions do not establish admission into playable runtime; that
+  remains gated on a source-bound start coordinate and heading.
+
 ## 2026-12-04 — document the diagnostic r22 state re-read
 
 - Re-parsed the private emulator-generated r22 state against the
@@ -2035,8 +2071,10 @@ was performed. This work establishes no gameplay behavior or parity.
 
 Aligned the README, documentation index, project status, real-data inventory,
 reverse-engineering overview, technical reference and Track 02 internals page
-with the current verified native JP fresh-start and US Continue routes. The
-summaries distinguish authentic-data host receipts from retail parity, link
+with the bounded JP startup/data-loading and selected input routes, plus the
+US Continue route to a loaded dungeon. JP fresh-start admission remains gated
+on a source-bound retail start pose. The summaries distinguish authentic-data
+host receipts from retail parity, link
 to the canonical capture-readiness and TODO records, and retain the open
 game-owned handoff, dynamic viewport, progression and save gaps. Corrected a
 stale Track 02 reference link. Local Markdown links and whitespace checks

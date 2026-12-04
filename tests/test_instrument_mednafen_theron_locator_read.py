@@ -53,6 +53,7 @@ def instrumented_source() -> str:
 def main() -> int:
     source = instrumented_source()
     required = (
+        "source=mednafen-pce-fast-theron-movement-context-v5",
         "static unsigned TheronPCEFastMapLocatorListReadCount;",
         "%s_truncated=sample_limit count=%u limit=%u",
         "%s sequence=%u event_sequence=%u frame=%u logical_address=%04x physical_address=%06x value=%02x pc=%04x pc_mpr=%02x physical_pc=%06x",
@@ -61,6 +62,16 @@ def main() -> int:
         "A >= 0x6A91 && A <= 0x6B02 && HuCPU.MPR[3] == 0x74",
         "physical_address == ((0x74u << 13) | (A & 0x1FFFu))",
         "TheronPCEFastMovementContext(\"map_locator_list_read\", A, physical_address, value);",
+        "const bool pose_candidate_pc = pc == 0xC5AE || pc == 0xC5DC",
+        "pc == 0xA007 || pc == 0xA097",
+        "pc == 0x5D5C || pc == 0x5D5F",
+        "pc == 0xC160 || pc == 0x506A",
+        "pc == 0x50F1 || pc == 0x59A3",
+        "static unsigned pose_candidate_count[10];",
+        "pose_candidate_instruction_context",
+        "stack_return_candidate_pc=%04x",
+        "stack_low_physical=%06x",
+        "TheronPCEFastMovementInstructionContext(GetRealPC(), b1)",
     )
     missing = [needle for needle in required if needle not in source]
     if missing:

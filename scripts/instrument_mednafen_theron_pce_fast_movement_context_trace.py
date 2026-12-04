@@ -159,7 +159,7 @@ static void TheronPCEFastMapReaderScratchAccess(
   {
    TheronPCEFastMovementContextTrace = fopen(path, "w");
    if(TheronPCEFastMovementContextTrace)
-    fputs("source=mednafen-pce-fast-theron-movement-context-v4 event_sequence_source=TheronTraceCDSharedEventSequence\n", TheronPCEFastMovementContextTrace);
+    fputs("source=mednafen-pce-fast-theron-movement-context-v5 event_sequence_source=TheronTraceCDSharedEventSequence\n", TheronPCEFastMovementContextTrace);
   }
  }
  if(!TheronPCEFastMovementContextTrace)
@@ -222,7 +222,7 @@ static void TheronPCEFastMovementInstructionContext(uint16 pc, uint8 opcode)
   {
    TheronPCEFastMovementContextTrace = fopen(path, "w");
    if(TheronPCEFastMovementContextTrace)
-    fputs("source=mednafen-pce-fast-theron-movement-context-v4 event_sequence_source=TheronTraceCDSharedEventSequence\n", TheronPCEFastMovementContextTrace);
+    fputs("source=mednafen-pce-fast-theron-movement-context-v5 event_sequence_source=TheronTraceCDSharedEventSequence\n", TheronPCEFastMovementContextTrace);
   }
  }
  if(!TheronPCEFastMovementContextTrace)
@@ -286,12 +286,15 @@ static void TheronPCEFastMapReaderInstructionContext(
  static unsigned map_array_count[4];
  static unsigned map_index_count[7];
  static unsigned map_scratch_consumer_count[3];
+ static unsigned pose_candidate_count[10];
  static bool map_array_truncated[4];
  static bool map_index_truncated[7];
  static bool map_scratch_consumer_truncated[3];
+ static bool pose_candidate_truncated[10];
  static unsigned map_array_sequence;
  static unsigned map_index_sequence;
  static unsigned map_scratch_consumer_sequence;
+ static unsigned pose_candidate_sequence;
  const bool map_array_pc = pc == 0x50FE || pc == 0x4FFC ||
                            pc == 0x4FD4 || pc == 0xAE66;
  const bool map_index_pc = pc == 0x50D2 || pc == 0x50D6 || pc == 0x4FA7 ||
@@ -299,7 +302,13 @@ static void TheronPCEFastMapReaderInstructionContext(
                            pc == 0x44E7;
  const bool map_scratch_consumer_pc = pc == 0x5999 || pc == 0x599D ||
                                       pc == 0xC208;
- if(!map_array_pc && !map_index_pc && !map_scratch_consumer_pc)
+ const bool pose_candidate_pc = pc == 0xC5AE || pc == 0xC5DC ||
+                                pc == 0xA007 || pc == 0xA097 ||
+                                pc == 0x5D5C || pc == 0x5D5F ||
+                                pc == 0xC160 || pc == 0x506A ||
+                                pc == 0x50F1 || pc == 0x59A3;
+ if(!map_array_pc && !map_index_pc && !map_scratch_consumer_pc &&
+    !pose_candidate_pc)
   return;
  if(TheronPCEFastScriptFrame < TheronPCEFastMovementContextStartFrame())
   return;
@@ -359,15 +368,27 @@ static void TheronPCEFastMapReaderInstructionContext(
   count = &map_index_count[slot];
   truncated = &map_index_truncated[slot];
  }
- else
+ else if(map_scratch_consumer_pc)
  {
   const unsigned slot = pc == 0x5999 ? 0 : pc == 0x599D ? 1 : 2;
   count = &map_scratch_consumer_count[slot];
   truncated = &map_scratch_consumer_truncated[slot];
  }
+ else
+ {
+  const unsigned slot = pc == 0xC5AE ? 0 : pc == 0xC5DC ? 1 :
+                        pc == 0xA007 ? 2 : pc == 0xA097 ? 3 :
+                        pc == 0x5D5C ? 4 : pc == 0x5D5F ? 5 :
+                        pc == 0xC160 ? 6 : pc == 0x506A ? 7 :
+                        pc == 0x50F1 ? 8 : 9;
+  count = &pose_candidate_count[slot];
+  truncated = &pose_candidate_truncated[slot];
+ }
  const char *context_kind = map_array_pc ? "map_array_instruction_context" :
                             map_index_pc ? "map_index_reader_instruction_context" :
-                            "map_reader_scratch_consumer_instruction_context";
+                            map_scratch_consumer_pc ?
+                            "map_reader_scratch_consumer_instruction_context" :
+                            "pose_candidate_instruction_context";
  if(*count >= TheronPCEFastMovementContextLimit())
  {
   if(!*truncated && TheronPCEFastMovementContextTrace)
@@ -388,7 +409,7 @@ static void TheronPCEFastMapReaderInstructionContext(
   {
    TheronPCEFastMovementContextTrace = fopen(path, "w");
    if(TheronPCEFastMovementContextTrace)
-    fputs("source=mednafen-pce-fast-theron-movement-context-v4 event_sequence_source=TheronTraceCDSharedEventSequence\n",
+    fputs("source=mednafen-pce-fast-theron-movement-context-v5 event_sequence_source=TheronTraceCDSharedEventSequence\n",
           TheronPCEFastMovementContextTrace);
   }
  }
@@ -397,6 +418,21 @@ static void TheronPCEFastMapReaderInstructionContext(
 
  const uint8 mpr = HuCPU.MPR[pc >> 13];
  const uint32 physical_pc = (mpr << 13) | (pc & 0x1FFF);
+ if(pose_candidate_pc)
+ {
+  stack_mpr = HuCPU.MPR[1];
+  const uint8 *stack_page = HuCPU.FastMap[stack_mpr];
+  const uint8 low_offset = (uint8)(HuCPU.S + 1);
+  const uint8 high_offset = (uint8)(HuCPU.S + 2);
+  stack_low_logical = 0x2100u + low_offset;
+  stack_high_logical = 0x2100u + high_offset;
+  stack_low_physical = (stack_mpr << 13) | (stack_low_logical & 0x1FFFu);
+  stack_high_physical = (stack_mpr << 13) | (stack_high_logical & 0x1FFFu);
+  stack_return_low = stack_page[0x100 + low_offset];
+  stack_return_high = stack_page[0x100 + high_offset];
+  stack_return_candidate_pc = (uint16)((((uint16)stack_return_high << 8) |
+                                         stack_return_low) + 1);
+ }
  uint8 peek_bytes[64] = { opcode };
  for(unsigned i = 1; i < sizeof(peek_bytes); i++)
  {
@@ -409,7 +445,8 @@ static void TheronPCEFastMapReaderInstructionContext(
          "%s sequence=%u event_sequence=%u frame=%u pc=%04x pc_mpr=%02x physical_pc=%06x caller_return_pc=%04x stack_return_candidate_pc=%04x opcode=%02x code_window=",
          context_kind,
          map_array_pc ? map_array_sequence++ :
-         map_index_pc ? map_index_sequence++ : map_scratch_consumer_sequence++,
+         map_index_pc ? map_index_sequence++ : map_scratch_consumer_pc ?
+         map_scratch_consumer_sequence++ : pose_candidate_sequence++,
          event_sequence, TheronPCEFastScriptFrame, pc, mpr,
          physical_pc, caller_return_pc, stack_return_candidate_pc, opcode);
  for(unsigned i = 0; i < sizeof(peek_bytes); i++)
@@ -428,6 +465,14 @@ static void TheronPCEFastMapReaderInstructionContext(
           " stack_mpr=%02x stack_low_logical=%04x stack_low_physical=%06x stack_low=%02x stack_high_logical=%04x stack_high_physical=%06x stack_high=%02x",
           stack_mpr, stack_low_logical, stack_low_physical, stack_return_low,
           stack_high_logical, stack_high_physical, stack_return_high);
+ }
+ if(pose_candidate_pc)
+ {
+  fprintf(TheronPCEFastMovementContextTrace,
+          " stack_mpr=%02x stack_sp=%02x stack_low_logical=%04x stack_low_physical=%06x stack_low=%02x stack_high_logical=%04x stack_high_physical=%06x stack_high=%02x stack_return_candidate_pc=%04x",
+          stack_mpr, HuCPU.S, stack_low_logical, stack_low_physical,
+          stack_return_low, stack_high_logical, stack_high_physical,
+          stack_return_high, stack_return_candidate_pc);
  }
  fputc('\n', TheronPCEFastMovementContextTrace);
  (*count)++;
@@ -485,7 +530,7 @@ static void TheronPCEFastMovementContext(const char *kind, unsigned int logical_
   {
    TheronPCEFastMovementContextTrace = fopen(path, "w");
    if(TheronPCEFastMovementContextTrace)
-    fputs("source=mednafen-pce-fast-theron-movement-context-v4 event_sequence_source=TheronTraceCDSharedEventSequence\n", TheronPCEFastMovementContextTrace);
+    fputs("source=mednafen-pce-fast-theron-movement-context-v5 event_sequence_source=TheronTraceCDSharedEventSequence\n", TheronPCEFastMovementContextTrace);
   }
  }
  if(TheronPCEFastMovementContextTrace)
@@ -540,7 +585,7 @@ static void TheronPCEFastMovementTIICandidateStateTransfer(unsigned int logical_
   {
    TheronPCEFastMovementContextTrace = fopen(path, "w");
    if(TheronPCEFastMovementContextTrace)
-    fputs("source=mednafen-pce-fast-theron-movement-context-v4 event_sequence_source=TheronTraceCDSharedEventSequence\n", TheronPCEFastMovementContextTrace);
+    fputs("source=mednafen-pce-fast-theron-movement-context-v5 event_sequence_source=TheronTraceCDSharedEventSequence\n", TheronPCEFastMovementContextTrace);
   }
  }
  if(TheronPCEFastMovementContextTrace)
@@ -614,7 +659,7 @@ static void TheronPCEFastMovementStateWrite(const char *write_path,
   {
    TheronPCEFastMovementContextTrace = fopen(path, "w");
    if(TheronPCEFastMovementContextTrace)
-    fputs("source=mednafen-pce-fast-theron-movement-context-v4 event_sequence_source=TheronTraceCDSharedEventSequence\n", TheronPCEFastMovementContextTrace);
+    fputs("source=mednafen-pce-fast-theron-movement-context-v5 event_sequence_source=TheronTraceCDSharedEventSequence\n", TheronPCEFastMovementContextTrace);
   }
  }
  if(TheronPCEFastMovementContextTrace)
