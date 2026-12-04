@@ -58307,8 +58307,9 @@ static int m11_draw_dm1_fmtowns_d3c_center_items(
             !m11_dm1_f0115_order_includes_cell(f0115CellOrder, viewCell) ||
             thing == THING_NONE || thing == THING_ENDOFLIST ||
             !state->world.things ||
-            THING_GET_TYPE(thing) != cell->floorItemTypes[itemIndex] ||
-            THING_GET_CELL(thing) != absoluteCell ||
+            THING_GET_TYPE(thing) !=
+                (unsigned int)cell->floorItemTypes[itemIndex] ||
+            THING_GET_CELL(thing) != (unsigned int)absoluteCell ||
             !dm1_v1_thing_type_is_floor_item_pc34(cell->floorItemTypes[itemIndex]) ||
             dm1_v1_dungeon_get_object_subtype_pc34(state->world.things, thing) < 0 ||
             (objectInfoIndex = dm1_v1_dungeon_get_object_info_index_pc34(
@@ -58318,7 +58319,7 @@ static int m11_draw_dm1_fmtowns_d3c_center_items(
         while (cursor != thing && cursor != THING_NONE &&
                cursor != THING_ENDOFLIST) {
             const int cursorType = THING_GET_TYPE(cursor);
-            if (THING_GET_CELL(cursor) == absoluteCell &&
+            if (THING_GET_CELL(cursor) == (unsigned int)absoluteCell &&
                 cursorType >= THING_TYPE_WEAPON && cursorType <= THING_TYPE_JUNK) {
                 ++preceding;
             }
