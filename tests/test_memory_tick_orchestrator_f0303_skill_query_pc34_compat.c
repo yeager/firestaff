@@ -64,6 +64,29 @@ static void init_world(struct GameWorld_Compat* world,
     things->junkCount = 2;
 }
 
+/* PANEL.C F0337:373-386 reads native C05 identities even for held
+ * non-torches before F0231 obtains the creature's light-dependent difficulty.
+ * Bind only fixtures that intentionally execute live combat; malformed-hand
+ * and early-rejection fixtures must retain their independent preconditions. */
+static void bind_native_action_weapon_for_test(struct DungeonThings_Compat* things,
+                                               unsigned char rawWeapons[8]) {
+    int i;
+    assert(things && things->weapons && things->weaponCount == 2);
+    things->weapons[0].next = THING_ENDOFLIST;
+    for (i = 0; i < 2; ++i) {
+        const struct DungeonWeapon_Compat* weapon = &things->weapons[i];
+        unsigned short bits = (unsigned short)((weapon->type & 0x7f) |
+            ((weapon->doNotDiscard & 1) << 7) | ((weapon->cursed & 1) << 8) |
+            ((weapon->poisoned & 1) << 9) | ((weapon->chargeCount & 15) << 10) |
+            ((weapon->broken & 1) << 14) | ((weapon->lit & 1) << 15));
+        write_u16_le_for_test(rawWeapons + i * 4, weapon->next);
+        write_u16_le_for_test(rawWeapons + i * 4 + 2, bits);
+    }
+    things->loaded = 1;
+    things->thingCounts[THING_TYPE_WEAPON] = 2;
+    things->rawThingData[THING_TYPE_WEAPON] = rawWeapons;
+}
+
 static void make_spell_caster(struct GameWorld_Compat* world, int skillIndex) {
     int baseSkillIndex;
     if (!world) return;
@@ -4663,6 +4686,11 @@ static void test_orch_projectile_group_hit_killed_some_applies_f0190_side_effect
         rawJunkData[(i * 4) + 1] = (unsigned char)(THING_NONE >> 8);
         rawJunkData[(i * 4) + 2] = 0x7cu;
     }
+    /* DUNGEON.C F0166/F0516 allocates from native Next words. Index0
+     * is the reserved pre-existing item; both its decoded and raw records
+     * must be live so the two fixed Sword drops use free indices1 and2. */
+    weapons[0].next = THING_ENDOFLIST;
+    write_u16_le_for_test(rawWeaponData, weapons[0].next);
     things.weapons = weapons;
     things.weaponCount = 8;
     things.armours = armours;
@@ -5622,6 +5650,7 @@ static int run_live_cmd_attack_damage_attempt(unsigned int seed,
     struct DungeonWeapon_Compat weapons[2];
     struct DungeonJunk_Compat junks[2];
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawWeapons[8] = {0};
     struct TickInput_Compat input;
     struct TickResult_Compat result;
 
@@ -5629,6 +5658,7 @@ static int run_live_cmd_attack_damage_attempt(unsigned int seed,
     assert(F0730_COMBAT_RngInit_Compat(&world.masterRng, seed) == 1);
 
     weapons[0].type = 8; /* ReDMCSB DUNGEON.C weapon type 8: DAGGER. */
+    bind_native_action_weapon_for_test(&things, rawWeapons);
     world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
         make_thing(THING_TYPE_WEAPON, 0);
     world.party.champions[0].hp.current = 100;
@@ -5662,8 +5692,28 @@ static int run_live_cmd_attack_damage_attempt(unsigned int seed,
             (unsigned int)actionIndex;
     }
 
+    {
+        struct DungeonViewLight_Compat light;
+        assert(F0890b_ORCH_ComputeDungeonViewLight_Compat(&world, &light) == 1);
+        assert(light.litTorchCount == 0 && light.paletteIndex == 5);
+    }
     *outBefore = groups[0].health[0];
     assert(F0888_ORCH_ApplyPlayerInput_Compat(&world, &input, &result) == 1);
+    if (result.emissionCount != 1) {
+        int diagnosticIndex;
+        fprintf(stderr, "damage fixture seed%u action%d emissions%d weapon%d next%04x loaded%d groups%d hp%u stamina%u rng%08x\n",
+                seed, actionIndex, result.emissionCount, weapons[0].type,
+                weapons[0].next, things.loaded, things.groupCount,
+                world.party.champions[0].hp.current, world.party.champions[0].stamina.current,
+                world.masterRng.seed);
+        for (diagnosticIndex = 0; diagnosticIndex < result.emissionCount && diagnosticIndex < 6; ++diagnosticIndex)
+            fprintf(stderr, " emission%d kind%d data%d/%d/%d/%d\n", diagnosticIndex,
+                    result.emissions[diagnosticIndex].kind,
+                    result.emissions[diagnosticIndex].payload[0],
+                    result.emissions[diagnosticIndex].payload[1],
+                    result.emissions[diagnosticIndex].payload[2],
+                    result.emissions[diagnosticIndex].payload[3]);
+    }
     assert(result.emissionCount == 1);
     assert(result.emissions[0].kind == EMIT_DAMAGE_DEALT);
     assert(result.emissions[0].payload[0] == 0);
@@ -5706,6 +5756,7 @@ static int run_live_cmd_attack_f0231_side_effect_attempt(
     struct DungeonWeapon_Compat weapons[2];
     struct DungeonJunk_Compat junks[2];
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawWeapons[8] = {0};
     struct TickInput_Compat input;
     struct TickResult_Compat result;
     struct ChampionState_Compat* champion;
@@ -5716,6 +5767,7 @@ static int run_live_cmd_attack_f0231_side_effect_attempt(
     world.lifecycle.lastCreatureAttackTime = 20;
 
     weapons[0].type = 8; /* ReDMCSB DUNGEON.C weapon type 8: DAGGER. */
+    bind_native_action_weapon_for_test(&things, rawWeapons);
     champion = &world.party.champions[0];
     champion->inventory[CHAMPION_SLOT_ACTION_HAND] =
         make_thing(THING_TYPE_WEAPON, 0);
@@ -5814,6 +5866,7 @@ static void test_orch_cmd_attack_f0231_stamina_underflow_emits_down(void) {
     struct DungeonWeapon_Compat weapons[2];
     struct DungeonJunk_Compat junks[2];
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawWeapons[8] = {0};
     struct TickInput_Compat input;
     struct TickResult_Compat result;
     struct ChampionState_Compat* champion;
@@ -5827,6 +5880,7 @@ static void test_orch_cmd_attack_f0231_stamina_underflow_emits_down(void) {
     world.lifecycle.lastCreatureAttackTime = 20;
 
     weapons[0].type = 8;
+    bind_native_action_weapon_for_test(&things, rawWeapons);
     champion = &world.party.champions[0];
     champion->inventory[CHAMPION_SLOT_ACTION_HAND] =
         make_thing(THING_TYPE_WEAPON, 0);
@@ -5876,6 +5930,7 @@ static int run_live_cmd_attack_f0312_strength_attempt(
     struct DungeonWeapon_Compat weapons[2];
     struct DungeonJunk_Compat junks[2];
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawWeapons[8] = {0};
     struct TickInput_Compat input;
     struct TickResult_Compat result;
     struct ChampionState_Compat* champion;
@@ -5884,6 +5939,7 @@ static int run_live_cmd_attack_f0312_strength_attempt(
     assert(F0730_COMBAT_RngInit_Compat(&world.masterRng, seed) == 1);
 
     weapons[0].type = 45; /* Complete Firestaff: weight 36, strength 100. */
+    bind_native_action_weapon_for_test(&things, rawWeapons);
     champion = &world.party.champions[0];
     champion->inventory[CHAMPION_SLOT_ACTION_HAND] =
         make_thing(THING_TYPE_WEAPON, 0);
@@ -6401,6 +6457,9 @@ static int run_live_cmd_attack_killed_some_smoke_attempt(unsigned int seed) {
         rawJunkData[e * 4 + 2] = 0x7c;
     }
     weapons[0].type = 8;
+    /* The champion's action-hand weapon is live, not a free F0166 slot. */
+    weapons[0].next = THING_ENDOFLIST;
+    write_u16_le_for_test(rawWeaponData, weapons[0].next);
     rawWeaponData[2] = 8;
     things.weapons = weapons;
     things.weaponCount = 8;
@@ -6750,6 +6809,7 @@ static int run_live_cmd_attack_map_difficulty_attempt(unsigned int seed,
     struct DungeonWeapon_Compat weapons[2];
     struct DungeonJunk_Compat junks[2];
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawWeapons[8] = {0};
     struct TickInput_Compat input;
     struct TickResult_Compat result;
 
@@ -6766,6 +6826,7 @@ static int run_live_cmd_attack_map_difficulty_attempt(unsigned int seed,
     world.partyMapIndex = 0;
 
     weapons[0].type = 8; /* DAGGER. */
+    bind_native_action_weapon_for_test(&things, rawWeapons);
     world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
         make_thing(THING_TYPE_WEAPON, 0);
     world.party.champions[0].hp.current = 100;
@@ -7591,6 +7652,7 @@ static int run_live_cmd_attack_skill_route_attempt(unsigned int seed,
     struct DungeonWeapon_Compat weapons[2];
     struct DungeonJunk_Compat junks[2];
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawWeapons[8] = {0};
     struct TickInput_Compat input;
     struct TickResult_Compat result;
 
@@ -7598,6 +7660,7 @@ static int run_live_cmd_attack_skill_route_attempt(unsigned int seed,
     assert(F0730_COMBAT_RngInit_Compat(&world.masterRng, seed) == 1);
 
     weapons[0].type = 8; /* DAGGER. */
+    bind_native_action_weapon_for_test(&things, rawWeapons);
     world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
         make_thing(THING_TYPE_WEAPON, 0);
     world.party.champions[0].hp.current = 100;
@@ -7696,6 +7759,7 @@ static int run_live_cmd_attack_luck_attempt(unsigned int seed,
     struct DungeonWeapon_Compat weapons[2];
     struct DungeonJunk_Compat junks[2];
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawWeapons[8] = {0};
     struct TickInput_Compat input;
     struct TickResult_Compat result;
 
@@ -7703,6 +7767,7 @@ static int run_live_cmd_attack_luck_attempt(unsigned int seed,
     assert(F0730_COMBAT_RngInit_Compat(&world.masterRng, seed) == 1);
 
     weapons[0].type = 8;
+    bind_native_action_weapon_for_test(&things, rawWeapons);
     world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
         make_thing(THING_TYPE_WEAPON, 0);
     world.party.champions[0].hp.current = 100;
@@ -7800,8 +7865,10 @@ static void test_orch_periodic_effects_decrement_torches_f0338(void) {
 
     memset(&light, 0, sizeof(light));
     assert(F0890b_ORCH_ComputeDungeonViewLight_Compat(&world, &light) == 1);
-    assert(light.totalLightAmount == 33);
-    assert(light.paletteIndex == 3);
+    /* PANEL.C F0337:376-382 reads base torch charge independently of
+     * Lit. Sorted powers7/4 contribute51+(33>>1), including ready hand. */
+    assert(light.totalLightAmount == 67);
+    assert(light.paletteIndex == 2);
 
     memset(&result, 0, sizeof(result));
     world.gameTick = 512;
@@ -7809,24 +7876,31 @@ static void test_orch_periodic_effects_decrement_torches_f0338(void) {
     assert(weapons[0].chargeCount == 3);
     assert(weapons[0].doNotDiscard == 1);
     assert(((read_u16_le_for_test(rawWeaponData + 2) >> 10) & 0x0Fu) == 3);
-    assert(weapons[1].chargeCount == 7);
-    assert(((read_u16_le_for_test(rawWeaponData + 6) >> 10) & 0x0Fu) == 7);
+    assert(weapons[1].chargeCount == 6);
+    assert(weapons[1].lit == 0 && weapons[1].doNotDiscard == 1);
+    assert(((read_u16_le_for_test(rawWeaponData + 6) >> 10) & 0x0Fu) == 6);
     memset(&light, 0, sizeof(light));
     assert(F0890b_ORCH_ComputeDungeonViewLight_Compat(&world, &light) == 1);
-    assert(light.totalLightAmount == 24);
-    assert(light.paletteIndex == 4);
+    /* Source F0338:459-466 also accepts the unlit C004 icon. Both
+     * hands drain: powers6/3 contribute46+(24>>1) after this tick. */
+    assert(light.totalLightAmount == 58);
+    assert(light.paletteIndex == 2);
 
     world.gameTick = 513;
     F0890_ORCH_ApplyPeriodicEffects_Compat(&world, &result);
     assert(weapons[0].chargeCount == 3);
+    assert(weapons[1].chargeCount == 6);
 
     world.gameTick = 1024;
     F0890_ORCH_ApplyPeriodicEffects_Compat(&world, &result);
     assert(weapons[0].chargeCount == 2);
+    assert(weapons[1].chargeCount == 5);
+    assert(((read_u16_le_for_test(rawWeaponData + 6) >> 10) & 15u) == 5);
 
     world.gameTick = 1536;
     F0890_ORCH_ApplyPeriodicEffects_Compat(&world, &result);
     assert(weapons[0].chargeCount == 1);
+    assert(weapons[1].chargeCount == 4);
 
     world.gameTick = 2048;
     F0890_ORCH_ApplyPeriodicEffects_Compat(&world, &result);
@@ -7834,6 +7908,24 @@ static void test_orch_periodic_effects_decrement_torches_f0338(void) {
     assert(weapons[0].doNotDiscard == 0);
     assert(((read_u16_le_for_test(rawWeaponData + 2) >> 10) & 0x0Fu) == 0);
     assert(((read_u16_le_for_test(rawWeaponData + 2) >> 7) & 0x01u) == 0);
+    assert(weapons[1].chargeCount == 3 && weapons[1].doNotDiscard == 1);
+    memset(&light, 0, sizeof(light));
+    assert(F0890b_ORCH_ComputeDungeonViewLight_Compat(&world, &light) == 1);
+    assert(light.totalLightAmount == 24 && light.paletteIndex == 4);
+    /* The empty action-hand torch remains retired while the unlit ready
+     * torch completes its own three remaining 512-tick decrements. */
+    world.gameTick = 2560;
+    F0890_ORCH_ApplyPeriodicEffects_Compat(&world, &result);
+    assert(weapons[0].chargeCount == 0 && weapons[1].chargeCount == 2);
+    world.gameTick = 3072;
+    F0890_ORCH_ApplyPeriodicEffects_Compat(&world, &result);
+    assert(weapons[0].chargeCount == 0 && weapons[1].chargeCount == 1);
+    world.gameTick = 3584;
+    F0890_ORCH_ApplyPeriodicEffects_Compat(&world, &result);
+    assert(weapons[0].chargeCount == 0 && weapons[1].chargeCount == 0);
+    assert(weapons[1].doNotDiscard == 0 && weapons[1].lit == 0);
+    assert(((read_u16_le_for_test(rawWeaponData + 6) >> 10) & 15u) == 0);
+    assert(((read_u16_le_for_test(rawWeaponData + 6) >> 7) & 1u) == 0);
     memset(&light, 0, sizeof(light));
     assert(F0890b_ORCH_ComputeDungeonViewLight_Compat(&world, &light) == 1);
     assert(light.totalLightAmount == 0);
@@ -7965,7 +8057,16 @@ static void test_orch_closing_door_creature_hazard_queues_f0209_danger(void) {
     assert(world.timeline.count == 2);
     for (i = 0; i < world.timeline.count; ++i) {
         if (world.timeline.events[i].kind == TIMELINE_EVENT_CREATURE_REACTION) {
+            struct DM1CreatureInfo_Compat info;
+            const struct TimelineEvent_Compat* reaction = &world.timeline.events[i];
             sawDangerReaction = 1;
+            assert(reaction->aux2 == DM1_EVENT_REACTION_DANGER_ON_SQUARE);
+            /* GROUP.C:1972-1978 BUG0_68 is undefined in the original;
+             * Firestaff's chosen zero must not become absolute fireAtTick. */
+            assert(reaction->aux3 == 0 && (reaction->aux4 & 0x100));
+            assert(F0890d_ORCH_GetCreatureInfoForWorld_Compat(&world, 0, &info));
+            assert(reaction->aux4 & TIMELINE_AUX4_SOURCE_PRIORITY_VALID);
+            assert((reaction->aux4 & 0xff) == 255 - info.movementTicks);
         }
     }
     assert(sawDangerReaction);
@@ -7982,6 +8083,9 @@ static void test_orch_closing_door_creature_hazard_killed_all_runs_f0190_afterma
     struct DungeonMapTiles_Compat tiles[1];
     unsigned char squareData[4];
     unsigned short squareFirstThings[4];
+    unsigned short columnsCumulativeSquareFirstThingCount[2] = {0, 1};
+    unsigned char rawGroupData[16] = {0};
+    unsigned char rawJunkData[8] = {0};
     struct TimelineEvent_Compat event;
     struct TickResult_Compat result;
     int i;
@@ -7997,7 +8101,8 @@ static void test_orch_closing_door_creature_hazard_killed_all_runs_f0190_afterma
     memset(tiles, 0, sizeof(tiles));
     memset(squareData, 0, sizeof(squareData));
     for (i = 0; i < 4; ++i) squareFirstThings[i] = THING_NONE;
-    squareData[0] = square_for_test(DUNGEON_ELEMENT_DOOR, 1);
+    squareData[0] = square_for_test(DUNGEON_ELEMENT_DOOR,
+                                  1 | DUNGEON_SQUARE_MASK_THING_LIST);
     squareFirstThings[0] = make_thing(THING_TYPE_GROUP, 0);
     groups[0].next = THING_ENDOFLIST;
     groups[0].slot = make_thing(THING_TYPE_JUNK, 0);
@@ -8006,6 +8111,22 @@ static void test_orch_closing_door_creature_hazard_killed_all_runs_f0190_afterma
     groups[0].cells = 0xFFu;
     groups[0].health[0] = 1;
     junks[0].next = THING_ENDOFLIST;
+    /* DUNGEON.C G0237 row168 is C124 Pendant Feral: native Junk.Type41,
+     * rather than the icon ordinal used by init_world's query-only setup. */
+    junks[0].type = 41;
+    junks[1].next = THING_NONE;
+    write_u16_le_for_test(rawGroupData, groups[0].next);
+    write_u16_le_for_test(rawGroupData + 2, groups[0].slot);
+    rawGroupData[4] = groups[0].creatureType;
+    rawGroupData[5] = groups[0].cells;
+    write_u16_le_for_test(rawGroupData + 6, groups[0].health[0]);
+    write_u16_le_for_test(rawJunkData, junks[0].next);
+    write_u16_le_for_test(rawJunkData + 2, junks[0].type);
+    write_u16_le_for_test(rawJunkData + 4, junks[1].next);
+    things.thingCounts[THING_TYPE_GROUP] = 1;
+    things.thingCounts[THING_TYPE_JUNK] = 2;
+    things.rawThingData[THING_TYPE_GROUP] = rawGroupData;
+    things.rawThingData[THING_TYPE_JUNK] = rawJunkData;
     things.loaded = 1;
     things.groups = groups;
     things.groupCount = 1;
@@ -8013,6 +8134,9 @@ static void test_orch_closing_door_creature_hazard_killed_all_runs_f0190_afterma
     things.squareFirstThingCount = 4;
     dungeon.header.mapCount = 1;
     dungeon.header.squareFirstThingCount = 4;
+    /* F0163/F0267 use the real compact SFT; the sole list is in X0. */
+    dungeon.dungeonColumnCount = 2;
+    dungeon.columnsCumulativeSquareFirstThingCount = columnsCumulativeSquareFirstThingCount;
     dungeon.maps = maps;
     dungeon.tiles = tiles;
     dungeon.tilesLoaded = 1;
@@ -8042,7 +8166,15 @@ static void test_orch_closing_door_creature_hazard_killed_all_runs_f0190_afterma
     assert((squareData[0] & 0x07) == 0);
     assert(groups[0].health[0] == 0);
     assert(groups[0].next == THING_NONE);
-    assert(groups[0].slot == THING_ENDOFLIST);
+    /* GROUP.C F0188:724-736 walks a local Slot cursor; F0189:759-766
+     * retires Next/Health and leaves the original Slot word intact. */
+    assert(groups[0].slot == make_thing(THING_TYPE_JUNK, 0));
+    assert(read_u16_le_for_test(rawGroupData + 2) == groups[0].slot);
+    assert(read_u16_le_for_test(rawGroupData) == THING_NONE);
+    assert(read_u16_le_for_test(rawGroupData + 6) == 0);
+    assert(junks[0].next == THING_ENDOFLIST);
+    assert(read_u16_le_for_test(rawJunkData) == THING_ENDOFLIST);
+    assert(junks[0].type == 41 && read_u16_le_for_test(rawJunkData + 2) == 41);
     assert((squareFirstThings[0] & 0x3FFFu) == make_thing(THING_TYPE_JUNK, 0));
     assert(world.creatureAICount == 0);
     assert(world.explosions.count == 1);

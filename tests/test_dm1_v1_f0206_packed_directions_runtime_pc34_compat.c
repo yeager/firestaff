@@ -6,6 +6,7 @@
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_c14_layout_pc34_compat.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
+#include "dm1_v1_group_active_state_pc34_compat.h"
 
 static int expect(int condition, const char* label)
 {
@@ -267,6 +268,7 @@ static int test_m10_c29_reaction_moves_group_through_f0267(int useAdmission)
     unsigned short squareFirstThings[2];
     unsigned short columnsCumulativeSquareFirstThingCount[3];
     int i;
+    int multi = useAdmission == 3;
 
     memset(&world, 0, sizeof(world));
     memset(&things, 0, sizeof(things));
@@ -312,9 +314,10 @@ static int test_m10_c29_reaction_moves_group_through_f0267(int useAdmission)
     things.thingCounts[THING_TYPE_GROUP] = 1;
     groups[0].next = THING_ENDOFLIST;
     groups[0].creatureType = CREATURE_TYPE_WIZARD_EYE;
-    groups[0].count = 0;
-    groups[0].health[0] = 100;
-    groups[0].cells = 0xff;
+    groups[0].count = multi ? 3 : 0;
+    for (i = 0; i <= groups[0].count; ++i) groups[0].health[i] = 100;
+    groups[0].cells = multi ? 0xe4 : 0xff;
+    groups[0].direction = multi ? 2 : 0;
     groups[0].behavior = DM1_BEHAVIOR_ATTACK;
     authenticate_group_c04(&things, &groups[0], rawGroup);
     world.dungeon = &dungeon;
@@ -326,7 +329,7 @@ static int test_m10_c29_reaction_moves_group_through_f0267(int useAdmission)
     world.partyMapIndex = 0;
     world.party.mapX = 2;
     world.party.mapY = 2;
-    if (useAdmission) {
+    if (useAdmission && !multi) {
         /* Exercise the runtime publisher, not hand-written sidecar receipts.
          * F0195/F0183 must admit a group usable by the subsequent F0209. */
         if (!expect(F0195_DM1_GROUP_AddAllActiveGroups_Compat(&world) == 1,
@@ -351,10 +354,13 @@ static int test_m10_c29_reaction_moves_group_through_f0267(int useAdmission)
         world.creatureAI[0].groupMapX = 1;
         world.creatureAI[0].groupMapY = 1;
         world.creatureAI[0].groupCells = groups[0].cells;
+        /* F0227/F0228 admission authenticates the low direction against
+         * both raw C04 and the packed ACTIVE_GROUP receipt. */
+        world.creatureAI[0].groupDirection = multi ? 0xaa : groups[0].direction;
         world.creatureAI[0].lastSeenPartyTick = 0;
         /* Hand-published context retained as an independent baseline. */
         world.pc34ActiveGroupSourceCount = 1;
-        world.pc34ActiveGroupDirections[0] = groups[0].direction;
+        world.pc34ActiveGroupDirections[0] = multi ? 0xaa : groups[0].direction;
         world.pc34ActiveGroupHistory[0].valid = 1;
         world.pc34ActiveGroupHistory[0].groupThingIndex = 0;
         world.pc34ActiveGroupHistory[0].priorMapX = 2;
@@ -372,9 +378,101 @@ static int test_m10_c29_reaction_moves_group_through_f0267(int useAdmission)
     reaction.aux0 = 0;
     reaction.aux1 = groups[0].creatureType;
     reaction.aux2 = DM1_EVENT_REACTION_DANGER_ON_SQUARE;
+    reaction.aux3 = 7;
+    reaction.aux4 = 0x100;
+    {
+        struct TimelineEvent_Compat old = reaction;
+        old.fireAtTick = 10000u;
+        old.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        if (!F0721_TIMELINE_Schedule_Compat(&world.timeline, &old)) return 1;
+        old.mapIndex = 1;
+        if (!F0721_TIMELINE_Schedule_Compat(&world.timeline, &old)) return 1;
+        old.mapIndex = 0;
+        old.kind = TIMELINE_EVENT_PLAY_SOUND;
+        if (!F0721_TIMELINE_Schedule_Compat(&world.timeline, &old)) return 1;
+    }
     if (!F0721_TIMELINE_Schedule_Compat(&world.timeline, &reaction)) return 1;
-    memset(&result, 0, sizeof(result));
-    if (!F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result)) return 1;
+    {
+        struct RngState_Compat expectedRng = world.masterRng;
+        struct DM1CreatureInfo_Compat info;
+        struct DM1ActiveGroup_Compat expectedActive;
+        DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+        struct DM1GroupAddEventPlan_Compat plan;
+        int primary, secondary, direction, delay, i, continuations = 0, controls = 0;
+        memset(&expectedActive, 0, sizeof(expectedActive));
+        expectedActive.groupThingIndex = 0;
+        expectedActive.cells = groups[0].cells;
+        expectedActive.directions = world.pc34ActiveGroupDirections[0];
+        if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(&world, groups[0].creatureType, &info) ||
+            !F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                1, 1, 2, 2, &expectedRng, &primary, &secondary)) return 1;
+        /* The native corridor has only its north exit. The prior square
+         * is east, so testing east still consumes the original avoid draw. */
+        direction = (int)F0732_COMBAT_RngRandom_Compat(&expectedRng, 4);
+        while (direction != 0) {
+            if (direction == 1) (void)F0732_COMBAT_RngRandom_Compat(&expectedRng, 4);
+            direction = (direction + 1) & 3;
+        }
+        if (multi) {
+            uint32_t beforeTurn = expectedRng.seed;
+            if (!expect((info.attributes & DM1_ATTR_SIZE_MASK) == DM1_SIZE_QUARTER_SQUARE,
+                        "C29 multi-group uses genuine quarter-square creature metadata")) return 1;
+            /* Independent GROUP.C F0206:1638-1644 / F0205:1606-1612
+             * clone: descending slot gates, then opposite-turn RANDOM65536.
+             * These draws must occur BEFORE movement-delay RANDOM4. */
+            for (i = groups[0].count; i >= 0; --i) {
+                int turn = 0;
+                if (i && F0732_COMBAT_RngRandom_Compat(&expectedRng, 2) == 0) continue;
+                if ((((expectedActive.directions >> (i * 2)) & 3) - turn + 4) % 4 == 2)
+                    turn = ((int)F0732_COMBAT_RngRandom_Compat(&expectedRng, 65536) & 2) + 1;
+                expectedActive.directions =
+                    (expectedActive.directions & ~(3 << (i * 2))) | (turn << (i * 2));
+            }
+            if (!expect(expectedRng.seed != beforeTurn,
+                        "C29 multi-group source turn actually consumes RNG before delay")) return 1;
+        }
+        /* The centered single-creature controls need no F0206 RNG. */
+        delay = (int)F0732_COMBAT_RngRandom_Compat(&expectedRng, 4) + info.movementTicks - 1;
+        if (delay < 1) delay = 1;
+        if (!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+                &expectedActive, &groups[0], &info, -1, 0, 101u,
+                &expectedRng, &aspect) || !aspect.valid ||
+            !F0208_DM1_GROUP_BuildAddEventPlan_Compat(
+                DM1_EVENT_UPDATE_BEHAVIOR_GROUP, 101u + delay + 7u,
+                aspect.next_update_time, &plan)) return 1;
+        memset(&result, 0, sizeof(result));
+        if (!F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result)) return 1;
+        for (i = 0; i < world.timeline.count; ++i) {
+            const struct TimelineEvent_Compat* next = &world.timeline.events[i];
+            if (next->fireAtTick == 10000u &&
+                (next->mapIndex == 1 || next->kind == TIMELINE_EVENT_PLAY_SOUND)) {
+                ++controls;
+                continue;
+            }
+            if (multi && !(next->kind == TIMELINE_EVENT_CREATURE_REACTION &&
+                           next->aux2 == plan.eventType && next->fireAtTick == plan.mapTime &&
+                           next->aux3 == (int)plan.ticks)) {
+                fprintf(stderr, "C29 multi actual kind%d type%d when%u ticks%d dirs%02x rng%08x expected type%d when%u ticks%u dirs%02x rng%08x\n",
+                        next->kind, next->aux2, next->fireAtTick, next->aux3,
+                        world.pc34ActiveGroupDirections[0], world.masterRng.seed,
+                        plan.eventType, plan.mapTime, plan.ticks,
+                        expectedActive.directions, expectedRng.seed);
+            }
+            if (!expect(next->kind == TIMELINE_EVENT_CREATURE_REACTION &&
+                        next->mapIndex == 0 && next->mapX == 1 && next->mapY == 0 &&
+                        next->aux0 == 0 && next->aux1 == groups[0].creatureType &&
+                        next->aux2 == plan.eventType && next->fireAtTick == plan.mapTime &&
+                        next->aux3 == (int)plan.ticks && (next->aux4 & 0x100),
+                        "C29 publishes source F0208 continuation with exact native seven-tick delay")) return 1;
+            ++continuations;
+        }
+        if (!expect(world.pc34ActiveGroupDirections[0] == expectedActive.directions,
+                    "C29 packed turn matches independent source slot gates and opposite-turn draws") ||
+            !expect(continuations == 1 && controls == 2 && world.timeline.count == 3,
+                    "C29 F0182 removes old-square family and preserves other-map and non-group events") ||
+            !expect(world.masterRng.seed == expectedRng.seed,
+                    "C29 source-clone RNG follows direction, physical move/turn, delay and F0179")) return 1;
+    }
 
     if (!(expect(world.creatureAI[0].groupMapX == 1 &&
                   world.creatureAI[0].groupMapY == 0,
@@ -388,6 +486,8 @@ static int test_m10_c29_reaction_moves_group_through_f0267(int useAdmission)
            expect(squareFirstThings[0] == (unsigned short)(THING_TYPE_GROUP << 10) &&
                   squareFirstThings[1] == THING_ENDOFLIST,
                   "C29 relinks source and destination square chains"))) return 1;
+
+    if (multi) return 0;
 
     /* A subsequent C37 event must update history from the new source,
      * not keep the original fixture coordinates. The only exit is south. */
@@ -1803,6 +1903,7 @@ int main(void)
     if (test_m10_c29_reaction_moves_group_through_f0267(0) != 0) return 1;
     if (test_m10_c29_reaction_moves_group_through_f0267(1) != 0) return 1;
     if (test_m10_c29_reaction_moves_group_through_f0267(2) != 0) return 1;
+    if (test_m10_c29_reaction_moves_group_through_f0267(3) != 0) return 1;
     if (test_m10_off_party_map_c29_is_consumed_without_group_mutation() != 0) return 1;
     if (test_m10_c38_turns_before_attack() != 0) return 1;
     if (test_m10_c39_to_c41_turn_their_own_packed_slots() != 0) return 1;

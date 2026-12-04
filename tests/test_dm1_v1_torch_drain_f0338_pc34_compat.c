@@ -43,12 +43,13 @@ int main(void)
     hands[1] = torch1;
 
     ok &= check(dm1_v1_torch_drain_f0338_pc34(&things, hands, 1, &receipt) &&
-                    receipt.valid && receipt.changedCount == 1 &&
-                    receipt.drainedThings[0] == torch0 &&
+                    receipt.valid && receipt.changedCount == 2 &&
+                    receipt.drainedThings[0] == torch0 && receipt.drainedThings[1] == torch1 &&
                     weapons[0].chargeCount == 4 &&
                     ((raw[2] | ((unsigned short)raw[3] << 8)) >> 10 & 0x0fu) == 4 &&
-                    weapons[1].chargeCount == 6,
-                "F0338 drains only a raw-authenticated lit torch");
+                    weapons[1].chargeCount == 5 &&
+                    ((raw[6] | ((unsigned short)raw[7] << 8)) >> 10 & 0x0fu) == 5,
+                "F0338 drains raw-authenticated lit and unlit hand torches");
     raw[3] ^= 0x80u;
     ok &= check(dm1_v1_torch_drain_f0338_pc34(&things, hands, 1, &receipt) &&
                     !receipt.valid && weapons[0].chargeCount == 4,

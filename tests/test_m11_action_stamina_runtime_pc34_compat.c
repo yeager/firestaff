@@ -8861,6 +8861,26 @@ static void test_fluxcage_third_cage_schedules_lord_chaos_danger(void) {
     ASSERT_EQ(state.world.timeline.events[dangerIndex].aux2,
               DM1_EVENT_REACTION_DANGER_ON_SQUARE,
               "C29 danger reaction stores danger-on-square event type");
+    /* GROUP.C:1972-1978 BUG0_68 leaves original reaction C.Ticks
+     * undefined. The native producer explicitly preserves Firestaff's
+     * defined zero rather than deriving ticks from the absolute deadline. */
+    ASSERT_EQ(state.world.timeline.events[dangerIndex].aux3, 0,
+              "F0224 C29 preserves defined zero native reaction ticks");
+    ASSERT_EQ((state.world.timeline.events[dangerIndex].aux4 & 0x100) != 0, 1,
+              "F0224 C29 marks native ticks independently of fireAtTick");
+    {
+        struct DM1CreatureInfo_Compat sourceInfo;
+        ASSERT_EQ(F0890d_ORCH_GetCreatureInfoForWorld_Compat(
+                      &state.world, DM1_CREATURE_LORD_CHAOS_ID, &sourceInfo), 1,
+                  "F0224 C29 priority has source creature metadata");
+        ASSERT_EQ(state.world.timeline.events[dangerIndex].aux4 &
+                      TIMELINE_AUX4_SOURCE_PRIORITY_VALID,
+                  TIMELINE_AUX4_SOURCE_PRIORITY_VALID,
+                  "F0224 C29 carries source event priority");
+        ASSERT_EQ(state.world.timeline.events[dangerIndex].aux4 & 0xff,
+                  255 - sourceInfo.movementTicks,
+                  "F0224 C29 priority is original 255 minus MovementTicks");
+    }
 }
 
 static void test_fuse_incomplete_fluxcage_moves_lord_chaos_escape(void) {

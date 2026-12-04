@@ -2,11 +2,20 @@
 physical move bridge and F0209 both scheduled a continuation, filling all
 256 timeline slots (202 events for group22) before the actual Door23
 button. The source-shaped single-owner correction now passes the natural
-Matrix branch and first Gold lock to map2 (22,30,E). Separately, C29 danger moves
-still use a copied reaction retry instead of the original F0182 cleanup
-and F0208 common-tail continuation (GROUP.C:2217-2235,2449-2467).
-Complete and verify that reaction family rather than generalizing the
-C37 correction or increasing queue capacity.
+Matrix branch and first Gold lock to map2 (22,30,E). Ordinary C29 danger
+moves now use physical movement, F0206, F0182 cleanup and one F0179/F0208
+continuation in original RNG order, with blocked/throttled controls.
+CM2/C30 and Lord Chaos's fluxcage/double-square danger path still need
+separate source and authentic-runtime completion; do not generalize the
+ordinary C29 proof to those paths or increase queue capacity.
+
+2026-12-04 the next natural Creature Cavern replay has activated the real
+floor544/generator545, verified generated Trolins and exact C65 +960, opened
+the second button door and obtained Gold281c. Its safe return and second
+exit-lock passage are still under verification. Real inventory meals now
+have exact native Food and subsequent F0331 continuity evidence. Long
+combat/rest must use genuine food/water and preserve item lifetimes; no
+completed Cavern branch or second Gold lock is claimed yet.
 
 2026-12-04 the first natural PC34 descent and central map2 chest route
 now pass to (14,17,N). The same actual party retrieves Chest6401, opens

@@ -1,6 +1,6 @@
 # ReDMCSB source-gap and patch report
 
-**Review date:** 2026-11-27
+**Review date:** 2026-12-04
 **Reference:** ReDMCSB source archive and Apple IIgs disk images found in the
 locally installed ZIP under `.firestaff` (program revision not authenticated)
 **Scope:** source defects and omissions relevant to Firestaff DM1/CSB work.
@@ -25,6 +25,22 @@ The primary disk image's unadmitted `DUNGEON.MASTER` has MD5
 `46abaf65e3265cf305969b147abf322624762a823255ebf341c3f8d284d18107`.
 
 ## Findings
+
+### Held unlit torch charge drain is present in ReDMCSB
+
+`PANEL.C F0338:459-473` scans champion hands and accepts dynamic icons
+C004 TORCH_UNLIT through C007 TORCH_LIT before decrementing a nonzero
+charge. `OBJECT.C F0033:176-179` leaves a torch marked unlit at C004,
+so the source does not impose an additional `Lit` requirement. F0337
+likewise derives held-torch light from charge independently of that flag.
+
+Firestaff's extra `Lit` gate has been removed. The owning charge-drain
+regression and periodic-light fixture retain both held states and verify
+exact raw charge updates, light/palette changes and eventual retirement;
+the control was not moved out of the hands to avoid the source case.
+This is a Firestaff implementation correction. No ReDMCSB patch is needed
+for this behavior, and these source checks are not a matched target-binary
+trace of an unlit torch with remaining charge.
 
 ### Apple IIGS rest keyboard bindings are present in ReDMCSB
 
@@ -319,6 +335,39 @@ the corrected check returns `-6` before a read through a NULL segment-header
 pointer. The source comment and control flow establish the faulty check; no affected-target runtime test
 was available during this review.
 
+### ReDMCSB deterministic-initialization patch H — reaction C.Ticks
+
+The locally reviewed `GROUP.C` has SHA-256
+`838cdf1bdb0d09a9771be8e8e9ef41a6a806688c9715b5f284dbb8986973e662`.
+`F0209_GROUP_ProcessEvents29to41:1972-1978` creates C29/C30/C31 reactions
+but leaves `L0465_s_NextEvent.C.Ticks` uninitialized before F0238 inserts
+the event. The source itself marks this `BUG0_68`. Subsequent F0209/F0208
+processing uses that field to separate behavior and aspect deadlines, so
+an indeterminate value can alter later timing even when reaction creation
+uses the intended delay.
+
+Proposed portability patch, immediately after setting the new reaction type:
+
+```diff
+         if (P0429_i_EventType < 0) {
+                 L0465_s_NextEvent.A.A.Type = P0429_i_EventType + C32_EVENT_UPDATE_ASPECT_GROUP;
++                L0465_s_NextEvent.C.Ticks = 0;
+```
+
+Zero is an explicit deterministic policy, not a recovered value from an
+original executable's stack. Firestaff already zero-initialized its host
+reaction record; its C29 producers now mark that zero as native C.Ticks
+instead of allowing a legacy adapter to substitute absolute `fireAtTick`.
+The ordinary C29 continuation has separate exact source regressions for
+physical movement, F0206 RNG ordering, F0182 cleanup and F0179/F0208.
+Those Firestaff checks do not prove this patch in any ReDMCSB target binary.
+
+**Apply after:** build affected target editions and trace generated C29,
+C30 and C31 through creation and their next aspect/behavior handoff. Compare
+deadline differences and RNG/state against the unmodified target; record
+the observed indeterminate value separately rather than presenting zero
+as historical byte parity. The external reference archive remains unchanged.
+
 ## Other ReDMCSB annotations to investigate
 
 | Source | Candidate | Next evidence needed |
@@ -334,7 +383,7 @@ performed the extraction. These tools and extracted game files are outside
 Git; no user media was added to the repository.
 
 The ReDMCSB hunks are proposed source patches, not changes to the external
-archive. Patches E, F, and G remain source-supported candidates until their
+archive. Patches E, F, G, and H remain source-supported candidates until their
 target builds and relevant runtime behavior are checked. The IIGS patch is
 applied in Firestaff.
 No upstream message, release, or tag was created. Source/disassembly evidence

@@ -423,6 +423,9 @@ struct DM1BehaviorResult_Compat {
     int newDirectionForGroup;/* direction to face after action */
     int nextEventType;       /* event type to schedule next */
     int nextEventDelayTicks; /* ticks until next event */
+    /* GROUP.C:2173-2185,2217-2235,2449-2467: M10 must resolve the
+     * C29 physical move and F0206 before drawing its continuation delay. */
+    int deferDangerMoveContinuation;
     int setDirectionOnly;    /* 1 if just turning, no move */
     int stopAttacking;       /* 1 if group should stop attacking */
     int startWandering;      /* 1 if group should transition to wander */

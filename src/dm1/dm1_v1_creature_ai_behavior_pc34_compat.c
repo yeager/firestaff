@@ -1813,6 +1813,52 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
             /* FALLTHROUGH */
 
         case DM1_CM3_REACTION_DANGER_ON_SQUARE:
+            /* Lord Chaos retains the existing F0204 fallback below until
+             * its special fluxcage/double-square branch is source-verified. */
+            if (eventType == DM1_EVENT_REACTION_DANGER_ON_SQUARE && !ctx->isArchenemy) {
+                int startDir = F0732_COMBAT_RngRandom_Compat(rng, 4);
+                int referenceDir = startDir;
+                int bw, bd, bp, bg;
+                /* GROUP.C F0209:2156-2185 tests each candidate, then
+                 * throttles a legal move against the low-byte history. */
+                do {
+                    int x = ctx->currentGroupMapX + g_dx[startDir];
+                    int y = ctx->currentGroupMapY + g_dy[startDir];
+                    if ((x != activeGroup->priorMapX ||
+                         y != activeGroup->priorMapY ||
+                         F0732_COMBAT_RngRandom_Compat(rng, 4) == 0) &&
+                        F0811_DM1_GROUP_IsMovementPossible_Compat(
+                            ctx, startDir, 0, &bw, &bd, &bp, &bg)) {
+                        int movementTicks = ctx->movementTicks == 255
+                            ? 100 : ctx->movementTicks;
+                        if ((movementTicks >> 1) - ctx->ticksSinceLastMove <= 0) {
+                            result->actionKind = DM1_ACTION_MOVE;
+                            result->moveDirection = startDir;
+                            result->moveDestMapX = x;
+                            result->moveDestMapY = y;
+                            result->newDirectionForGroup = startDir;
+                            if (behavior == DM1_BEHAVIOR_ATTACK)
+                                result->newBehavior = DM1_BEHAVIOR_APPROACH;
+                            /* GROUP.C:2233 always stops the old event family
+                             * after a completed danger move, even in WANDER.
+                             * F0267/F0206 must precede cleanup and delay RNG. */
+                            result->stopAttacking = 1;
+                            result->deferDangerMoveContinuation = 1;
+                            result->nextEventType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+                            result->nextEventDelayTicks = -1;
+                            return 1;
+                        }
+                        break;
+                    }
+                    startDir = next_dir(startDir);
+                } while (startDir != referenceDir);
+                /* GROUP.C:2217 evaluates RANDOM(4) before the final CM3
+                 * guard, even when no move completed. Line2226 returns
+                 * without F0182, facing changes or a replacement event. */
+                (void)F0732_COMBAT_RngRandom_Compat(rng, 4);
+                return 1;
+            }
+            /* CM2 retains its separate existing reaction path below. */
             /* Source: F0209 danger reaction:
              * Move in random direction to avoid danger.
              * If was attacking, will switch to approach after move. */

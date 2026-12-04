@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- `DM1 creature reactions`: preserve the original movement, direction and timing order when ordinary creatures react to danger.
+- `DM1 torches`: consume charge from held torches using the original rules, including those marked unlit.
+
 - `DM1 creature timing`: schedule one continuation per ordinary group update, avoiding duplicate AI events that can exhaust the timeline and prevent doors from opening. Preserve the independent animation deadline when an aspect event hands off to behavior.
 
 - `DM1 stairs`: rotate every champion's formation cell and facing with the original exit direction; the original campaign now passes its first descent to the next dungeon level.

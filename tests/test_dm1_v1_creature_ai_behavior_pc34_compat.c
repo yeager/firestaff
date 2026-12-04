@@ -1266,6 +1266,66 @@ static void test_danger_reaction_moves_attack_group_to_approach(void) {
               "reaction_danger_move: stop-attacking flag set");
 }
 
+/* GROUP.C:2168-2185,2217-2226: a throttled or blocked danger
+ * reaction consumes its look gate, then leaves the old event family alone. */
+static void test_danger_reaction_deferred_continuation(void) {
+    int blocked;
+    for (blocked = 0; blocked <= 1; ++blocked) {
+        struct DM1GroupBehaviorContext_Compat ctx = make_default_ctx();
+        struct DM1ActiveGroup_Compat ag = make_default_ag();
+        struct RngState_Compat rng = make_rng(2);
+        struct RngState_Compat expected = rng;
+        struct DM1BehaviorResult_Compat result;
+        int direction;
+        ctx.groupBehavior = DM1_BEHAVIOR_WANDER;
+        ctx.eventType = DM1_EVENT_REACTION_DANGER_ON_SQUARE;
+        ctx.ticksSinceLastMove = 0;
+        ag.priorMapX = ag.priorMapY = 0;
+        if (blocked)
+            for (direction = 0; direction < 4; ++direction)
+                ctx.groupMovementFacts[direction].isWall = 1;
+        (void)F0732_COMBAT_RngRandom_Compat(&expected, 4); /* initial direction */
+        (void)F0732_COMBAT_RngRandom_Compat(&expected, 4); /* no-move look gate */
+        EXPECT_EQ(F0810_DM1_GROUP_DispatchBehavior_Compat(&ctx, &ag, &rng, &result),
+                  1, "danger_no_move: source decision accepted");
+        EXPECT_EQ(result.actionKind, DM1_ACTION_NONE,
+                  "danger_no_move: blocked/recent group remains in place");
+        EXPECT_EQ(result.stopAttacking | result.deferDangerMoveContinuation |
+                  result.nextEventType, 0,
+                  "danger_no_move: no cleanup or copied reaction retry");
+        EXPECT_EQ(rng.seed, expected.seed,
+                  "danger_no_move: exact source direction and look-gate draws only");
+    }
+    {
+        struct DM1GroupBehaviorContext_Compat ctx = make_default_ctx();
+        struct DM1ActiveGroup_Compat ag = make_default_ag();
+        struct RngState_Compat rng = make_rng(2), expected = rng;
+        struct DM1BehaviorResult_Compat result;
+        ctx.groupBehavior = DM1_BEHAVIOR_WANDER;
+        ctx.eventType = DM1_EVENT_REACTION_DANGER_ON_SQUARE;
+        ag.priorMapX = ag.priorMapY = 0;
+        (void)F0732_COMBAT_RngRandom_Compat(&expected, 4);
+        EXPECT_EQ(F0810_DM1_GROUP_DispatchBehavior_Compat(&ctx, &ag, &rng, &result),
+                  1, "danger_wander: source decision accepted");
+        EXPECT_EQ(result.stopAttacking, 1,
+                  "danger_wander: completed move cleans old events even outside ATTACK");
+        EXPECT_EQ(result.deferDangerMoveContinuation, 1,
+                  "danger_wander: M10 owns post-move delay and F0179");
+        EXPECT_EQ(result.nextEventType, DM1_EVENT_UPDATE_BEHAVIOR_GROUP,
+                  "danger_wander: continuation family is C37 rather than copied C29");
+        EXPECT_EQ(result.nextEventDelayTicks, -1,
+                  "danger_wander: delay cannot be resolved before physical move and turn");
+        EXPECT_EQ(rng.seed, expected.seed,
+                  "danger_wander: successful decision does not draw the deferred tail early");
+        ctx.isArchenemy = 1;
+        rng = make_rng(2);
+        EXPECT_EQ(F0810_DM1_GROUP_DispatchBehavior_Compat(&ctx, &ag, &rng, &result),
+                  1, "danger_archenemy: existing special decision remains admitted");
+        EXPECT_EQ(result.deferDangerMoveContinuation, 0,
+                  "danger_archenemy: ordinary continuation does not replace Chaos special path");
+    }
+}
+
 /* =========================================================
  *  Test 16: Flee direction is opposite of party direction
  * ========================================================= */
@@ -2123,6 +2183,7 @@ int main(void) {
     test_negative_reaction_event_creation();
     test_projectile_hit_reaction_sets_search_direction();
     test_danger_reaction_moves_attack_group_to_approach();
+    test_danger_reaction_deferred_continuation();
     test_flee_direction();
     test_giggler_steal_resolver();
     test_giggler_steal_luck_stops_before_backpack_random();

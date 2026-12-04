@@ -9999,6 +9999,23 @@ static void orch_schedule_group_reaction_compat(
     reaction.aux0 = schedulePlan.groupIndex;
     reaction.aux1 = schedulePlan.creatureType;
     reaction.aux2 = schedulePlan.eventType;
+    if (reaction.aux2 == DM1_EVENT_REACTION_DANGER_ON_SQUARE) {
+        struct DM1CreatureInfo_Compat sourceInfo;
+        /* GROUP.C F0209:1972-1978 documents BUG0_68: generated reaction
+         * C.Ticks is uninitialized in the original. Preserve Firestaff's
+         * existing defined zero, explicitly native rather than the absolute
+         * fireAtTick fallback used by legacy synthetic event records. */
+        reaction.aux3 = 0;
+        reaction.aux4 = 0x100;
+        if (F0890d_ORCH_GetCreatureInfoForWorld_Compat(
+                world, group->creatureType, &sourceInfo) &&
+            sourceInfo.movementTicks >= 0 && sourceInfo.movementTicks <= 255) {
+            /* GROUP.C:1919 keeps the source EVENT priority even though
+             * F0209:1959 normalizes immobile movement for delay arithmetic. */
+            reaction.aux4 |= TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
+                             (255 - sourceInfo.movementTicks);
+        }
+    }
     (void)F0721_TIMELINE_Schedule_Compat(&world->timeline, &reaction);
 }
 
@@ -13351,7 +13368,8 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     struct TickResult_Compat* result,
-    int selectedMoveDirection)
+    int selectedMoveDirection,
+    int sourceOwnsContinuation)
 {
     int groupIndex;
     int activeIndex;
@@ -13509,12 +13527,11 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
 
     /* GROUP.C F0209:2173-2185 only commits F0267's destination here;
      * its common tail at 2463 schedules the single F0208 continuation.
-     * Requeueing the consumed C37 as well duplicates each move/retry
+     * Requeueing the consumed C29/C37 as well duplicates each move/retry
      * and eventually starves unrelated door and sensor events. The legacy
      * creature-tick and other reaction routes retain their existing retry
      * owner below until their separate continuation plans are complete. */
-    if (!applyPlan.shouldRequeue ||
-        ev->aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP) return 1;
+    if (!applyPlan.shouldRequeue || sourceOwnsContinuation) return 1;
     nextEvent = *ev;
     nextEvent.fireAtTick = applyPlan.nextFireAtTick;
     nextEvent.mapIndex = applyPlan.nextEventMapIndex;
@@ -13535,7 +13552,7 @@ static int orch_handle_creature_tick_group_move_compat(
         ev->aux2 <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
         return orch_handle_creature_reaction_event_compat(world, ev, result);
     }
-    return orch_apply_creature_tick_group_move_f0267_compat(world, ev, result, -1);
+    return orch_apply_creature_tick_group_move_f0267_compat(world, ev, result, -1, 0);
 }
 
 static int orch_ai_state_to_dm1_behavior_compat(int stateKind)
@@ -13665,7 +13682,9 @@ static int orch_apply_f0209_reaction_move_f0267_compat(
      * C29-C41 direction decision.  Do not manufacture a group move when
      * the physical source owner refuses the loaded C04/SFT state. */
     if (!orch_apply_creature_tick_group_move_f0267_compat(
-            world, ev, NULL, behavior->moveDirection)) {
+            world, ev, NULL, behavior->moveDirection,
+            ev->aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP ||
+                behavior->deferDangerMoveContinuation)) {
         return 0;
     }
     if (outReactionMoveHandled) *outReactionMoveHandled = 1;
@@ -14376,6 +14395,50 @@ static int orch_handle_creature_reaction_event_compat(
             &ctx, &activeGroup, &world->masterRng, &behavior)) {
         return 0;
     }
+    if (behavior.deferDangerMoveContinuation) {
+        DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+        int groupRemoved = 0;
+        int movementTicks = ctx.movementTicks == 255 ? 100 : ctx.movementTicks;
+        int delay;
+        /* GROUP.C F0209:2173-2185 completes F0267 and history before
+         * F0206:2217-2222. A projectile death must end this source event
+         * before any turn, cleanup or continuation RNG is consumed. */
+        if (ev->aux2 != DM1_EVENT_REACTION_DANGER_ON_SQUARE ||
+            !orch_apply_f0209_reaction_move_f0267_compat(
+                world, ev, groupIndex, &behavior, &reactionMoveHandled,
+                &groupRemoved)) return 0;
+        activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
+        if (groupRemoved || activeIndex < 0 ||
+            world->things->groups[groupIndex].next == THING_NONE) return 1;
+        group = &world->things->groups[groupIndex];
+        ai = &world->creatureAI[activeIndex];
+        if (ai->groupMapIndex != ev->mapIndex ||
+            ai->groupMapX != behavior.moveDestMapX ||
+            ai->groupMapY != behavior.moveDestMapY) return 0;
+        /* F0266/F0190 may have compacted survivors before the move. */
+        activeGroup.cells = group->cells;
+        activeGroup.directions = world->pc34ActiveGroupDirections[activeIndex];
+        orch_read_group_aspects_compat(&activeGroup, ai);
+        if (!orch_apply_f0206_active_group_directions_compat(
+                world, ai, group, &activeGroup, activeIndex,
+                behavior.moveDirection, ctx.creatureSize) ||
+            !F0182_DM1_GROUP_StopAttacking_Compat(
+                world, &activeGroup, ev->mapIndex, ev->mapX, ev->mapY)) return 0;
+        /* GROUP.C:2233,2449-2467: F0182 owns old-square C29-C41 cleanup;
+         * then draw the movement deadline, resolve whole-group F0179 and
+         * add incoming native C.Ticks to behavior, never to aspect. */
+        delay = (int)F0732_COMBAT_RngRandom_Compat(&world->masterRng, 4) +
+                movementTicks - 1;
+        if (delay < 1) delay = 1;
+        behavior.nextEventDelayTicks = delay + ctx.eventTicks;
+        if (!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+                &activeGroup, group, &ctx.creatureInfo, -1, 0,
+                world->gameTick, &world->masterRng, &aspect) || !aspect.valid)
+            return 0;
+        orch_record_f0179_sounds_compat(&f0179Sounds, &aspect);
+        f0179UpdateTime = aspect.next_update_time;
+        goto apply_behavior;
+    }
     if (ev->aux2 >= DM1_EVENT_REACTION_PARTY_IS_ADJACENT &&
         ev->aux2 <= DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
         behavior.newBehavior == DM1_BEHAVIOR_ATTACK &&
@@ -14553,6 +14616,7 @@ static int orch_handle_creature_reaction_event_compat(
         f0179UpdateTime = aspectReceipt.next_update_time;
     }
 
+apply_behavior:
     if (!F0810b_DM1_GROUP_PlanReactionApply_Compat(
             &behavior, &activeGroup, groupIndex, group->creatureType,
             world->creatureAI[activeIndex].groupMapIndex,
@@ -14593,7 +14657,7 @@ static int orch_handle_creature_reaction_event_compat(
         group->direction = (unsigned char)(ai->groupDirection & 0x03);
         {
             int moved = orch_apply_creature_tick_group_move_f0267_compat(
-                world, ev, result, behavior.moveDirection);
+                world, ev, result, behavior.moveDirection, 0);
             if (moved) {
                 orch_emit_f0179_sounds_compat(world, ev, result,
                                                &f0179Sounds);
@@ -16492,7 +16556,7 @@ void F0890_ORCH_ApplyPeriodicEffects_Compat(
     world->magic.freezeLifeTicks = world->freezeLifeTicks;
     /* ReDMCSB: GAMELOOP.C lines 124-126 increments G0313_ul_GameTime,
      * then calls PANEL.C F0338 lines 434-473 when !(GameTime & 511).
-     * F0338 scans party action/ready hands for lit torch weapons and
+     * F0338 scans party action/ready hands for charged torch weapons and
      * decrements ChargeCount, clearing DoNotDiscard when the torch burns out.
      */
     if (((uint32_t)world->gameTick & ORCH_TORCH_DECAY_TICK_MASK_PC34) == 0u) {

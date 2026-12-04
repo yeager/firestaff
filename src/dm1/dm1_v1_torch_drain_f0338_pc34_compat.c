@@ -73,8 +73,12 @@ int dm1_v1_torch_drain_f0338_pc34(
         if (!f0338_admit_weapon(things, thing, &receipt.rawFingerprint)) return 1;
         index = (int)THING_GET_INDEX(thing);
         weapon = &things->weapons[index];
+        /* ReDMCSB PANEL.C F0338:459-466 accepts F0033 icons C004
+         * TORCH_UNLIT through C007 TORCH_LIT. OBJECT.C F0033:176-179
+         * leaves a torch with Lit==0 at C004, which still belongs to that
+         * source range; Lit is not an additional charge-drain condition. */
         if (weapon->type != DM1_V1_F0338_TORCH_WEAPON_TYPE_PC34 ||
-            !weapon->lit || weapon->chargeCount == 0) continue;
+            weapon->chargeCount == 0) continue;
         for (prior = 0; prior < receipt.changedCount; ++prior) {
             if (receipt.drainedThings[prior] == thing) return 1;
         }

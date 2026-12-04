@@ -1,3 +1,24 @@
+- 2026-12-04: Ordinary C29 danger movement now follows GROUP.C F0209's
+  physical F0267 move, F0206 turn, F0182 old-square cleanup, movement-delay
+  RNG and whole-group F0179/F0208 continuation, in that order. Blocked and
+  half-movement-throttled reactions retain their existing behavior event.
+  Exact native seven-tick handoffs, unrelated event controls and a four-
+  creature direction/RNG clone pass; C29 producers also explicitly mark
+  Firestaff's existing zero C.Ticks policy and source priority. ReDMCSB
+  BUG0_68 leaves that field uninitialized, so zero is not claimed as an
+  original stack value. CM2 and Lord Chaos remain separate open paths.
+  F0338 additionally drains held charged torches without an extra Lit gate,
+  matching PANEL.C:459-473; both held states retain exact light/palette,
+  raw charge and retirement checks. Five source fixtures pass Release and
+  ASan/UBSan, including the complete F0303 orchestrator and broader M11
+  action fixture. Their older fixture prerequisites now authenticate held
+  C05 records, reserved allocation slots, compact SFT and retained retired
+  C04 Slot values without removing damage, drop or cleanup assertions.
+  The original-media Matrix prefix remains at tick7479, HP59/58/40.
+  The source-gap report now distinguishes this Firestaff work from proposed
+  ReDMCSB patch H for deterministic reaction C.Ticks initialization; that
+  upstream-target proposal has not been applied or binary-verified.
+
 - 2026-12-04: The same original PC34 campaign now completes the natural
   Matrix branch and first exit Gold lock at map2 (22,30,E), tick7479,
   HP59/58/40. The actual button opens Door23; one real south-wall click

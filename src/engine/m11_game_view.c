@@ -65564,6 +65564,23 @@ static void m11_schedule_creature_reaction_f0209(
     reaction.aux0 = schedulePlan.groupIndex;
     reaction.aux1 = schedulePlan.creatureType;
     reaction.aux2 = schedulePlan.eventType;
+    if (reaction.aux2 == DM1_EVENT_REACTION_DANGER_ON_SQUARE) {
+        struct DM1CreatureInfo_Compat sourceInfo;
+        /* GROUP.C F0209:1972-1978 documents BUG0_68: generated reaction
+         * C.Ticks is uninitialized in the original. Preserve Firestaff's
+         * existing defined zero, explicitly native rather than the absolute
+         * fireAtTick fallback used by legacy synthetic event records. */
+        reaction.aux3 = 0;
+        reaction.aux4 = 0x100;
+        if (F0890d_ORCH_GetCreatureInfoForWorld_Compat(
+                &state->world, group->creatureType, &sourceInfo) &&
+            sourceInfo.movementTicks >= 0 && sourceInfo.movementTicks <= 255) {
+            /* GROUP.C:1919 keeps the source EVENT priority even though
+             * F0209:1959 normalizes immobile movement for delay arithmetic. */
+            reaction.aux4 |= TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
+                             (255 - sourceInfo.movementTicks);
+        }
+    }
     (void)F0721_TIMELINE_Schedule_Compat(&state->world.timeline, &reaction);
 }
 
