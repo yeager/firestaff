@@ -164,6 +164,20 @@ class LocatorAnalyzerTests(TestCase):
         with self.assertRaisesRegex(ValueError, "missing required reader contexts.*50E4"):
             analyzer.analyze(self.trace_path, self.raw_path)
 
+    def test_callee_context_cannot_satisfy_two_callers(self) -> None:
+        rows = trace_rows(bytes(self.table))
+        duplicate_caller = rows[2].replace("sequence=1", "sequence=2", 1)
+        duplicate_caller = duplicate_caller.replace("event_sequence=12", "event_sequence=13", 1)
+        rows.insert(3, duplicate_caller)
+        rows[4] = rows[4].replace("sequence=2", "sequence=3", 1)
+        rows[4] = rows[4].replace("event_sequence=13", "event_sequence=14", 1)
+        rows[5] = rows[5].replace("sequence=3", "sequence=4", 1)
+        rows[5] = rows[5].replace("event_sequence=16", "event_sequence=17", 1)
+        rows[6] = rows[6].replace("event_sequence=17", "event_sequence=18", 1)
+        self.write_trace(rows)
+        with self.assertRaisesRegex(ValueError, "no unpaired later.*4FA7"):
+            analyzer.analyze(self.trace_path, self.raw_path)
+
     def test_ignores_other_reader_context_pcs_in_v5_trace(self) -> None:
         v5 = next(header for header in analyzer.TRACE_HEADERS if "-v5 " in header)
         rows = trace_rows(bytes(self.table))

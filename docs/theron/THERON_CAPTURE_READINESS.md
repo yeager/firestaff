@@ -112,14 +112,17 @@ and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-po
 bounded instruction/register/MPR and raw stack-byte contexts at ten candidate
 reader/callee PCs. The instrumented PCE Fast source compiled on TRV2; a
 separate clean build produced a binary containing the V5 observer marker.
-This verifies build integration only. Focused parser/instrumenter tests passed
-in repeated loops. No capture has
-used these new rows yet; runtime source-copy identity and field semantics are
-still unknown. An offline verifier now checks captured 64-byte PC/MPR windows
-against the authenticated raw JP BIN projection and reports all repeated
-source candidates. Next, make a cold authentic JP capture and source-bind the
-physical PC/MPR windows before following active-map, pose and tile consumers;
-the verifier alone does not identify a loaded copy.
+An isolated state-only replay subsequently captured the locator reader and
+caller/callee contexts. It verified 434 `$50E4 JSR $4FA7` to `$4FA7` pairs,
+including same-page MPR state and a stack-derived `$50E7` return candidate.
+The caller and callee code windows each have six repeated authentic JP Track 02
+matches; runtime source-copy identity and field semantics remain unknown.
+The offline verifier checks captured 64-byte PC/MPR windows against the
+authenticated raw JP BIN projection and reports all repeated source
+candidates. Next, make a cold authentic JP capture and join CD source reads to
+RAM writes before following active-map, pose and tile consumers; the verifier
+alone does not identify a loaded copy. See the [caller/callee trace report](../source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md)
+for the run hash and exact evidence boundary.
 See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
 and [source-window verifier](../../scripts/verify_theron_jp_pose_candidate_context_source.py)
 and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).

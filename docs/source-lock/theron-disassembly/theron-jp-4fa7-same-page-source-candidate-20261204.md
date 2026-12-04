@@ -66,13 +66,15 @@ not identify the semantics of those values or the routine's game-level role.
 
 ## Runtime and source-ownership boundary
 
-The movement-context V5 observer already allocates `$4FA7` an independent
-`map_index_reader_instruction_context` quota. No fresh capture using that
-observer is recorded here. The static offset relation is conditional, the
-candidate bytes repeat six times, and no same-run CD-read-to-RAM-write join
-selects one copy. This does not establish that the runtime call at `$50E4`
-executed this candidate, identify an active map or party pose, or prove a tile
-consumer, visible response, gameplay, or native parity. A future capture must
-source-match the `$4FA7` instruction-context row using its physical PC, MPRs,
-and complete code window, then join the selected reader to independently
-verified map/pose data and atomic VDC/VCE/VRAM state.
+The movement-context V5 observer allocates `$4FA7` an independent
+`map_index_reader_instruction_context` quota. A later bounded state-only
+capture recorded 434 ordered `$50E4` to `$4FA7` pairs. Each `$50E4` window
+encodes `JSR $4FA7`; each callee's MPR1-mapped stack bytes derive `$50E7`, and
+the caller and callee use the same MPR page. Both complete instruction windows
+match six authentic Track 02 payload occurrences, so this source match still
+does not select the loaded copy. The trace does not join CD reads to RAM writes
+and does not identify an active map or party pose, prove a tile consumer or
+visible response, or establish gameplay or native parity. Next, capture cold
+source provenance and join the selected reader to independently verified
+map/pose data and atomic VDC/VCE/VRAM state. Exact trace provenance and hashes
+are recorded in the [locator analyzer report](theron-jp-map-locator-read-analyzer-20261203.md).

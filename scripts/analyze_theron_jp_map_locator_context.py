@@ -279,13 +279,15 @@ def analyze(trace_path: Path, source_path: Path) -> list[str]:
     caller_contexts = [context for context in contexts if context.pc == CALLER_PC]
     callee_contexts = [context for context in contexts if context.pc == CALLEE_PC]
     caller_callee_pairs = 0
+    consumed_callee_events: set[int] = set()
     for caller in caller_contexts:
         later_callees = [
             callee for callee in callee_contexts
             if callee.frame == caller.frame and callee.event_sequence > caller.event_sequence
+            and callee.event_sequence not in consumed_callee_events
         ]
         if not later_callees:
-            raise ValueError("$50E4 caller has no later same-frame $4FA7 entry")
+            raise ValueError("$50E4 caller has no unpaired later same-frame $4FA7 entry")
         callee = min(later_callees, key=lambda row: row.event_sequence)
         if caller.mprs[CALLER_PC >> 13] != callee.mprs[CALLEE_PC >> 13]:
             raise ValueError("$50E4 caller and $4FA7 callee use different MPR pages")
@@ -294,6 +296,7 @@ def analyze(trace_path: Path, source_path: Path) -> list[str]:
             raise ValueError(
                 f"$4FA7 stack return candidate is {rendered!r}, expected ${EXPECTED_CALLEE_RETURN_PC:04X}"
             )
+        consumed_callee_events.add(callee.event_sequence)
         caller_callee_pairs += 1
     for previous, current in zip(relevant_events, relevant_events[1:]):
         if current <= previous:

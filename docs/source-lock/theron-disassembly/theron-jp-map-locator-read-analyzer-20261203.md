@@ -70,6 +70,10 @@ CD-handoff evidence, and it does not prove that input caused movement, identify
 active-map or pose semantics, join tile/video consumers, or establish native
 gameplay parity. The raw trace and state remain private on TRV2.
 
+Caller/callee matching is one-to-one: each `$50E4` observation consumes a
+distinct later `$4FA7` context, and the analyzer rejects a trace where one
+callee row would have to satisfy multiple callers.
+
 ## Tooling checks
 
 The schema tests use a tiny byte fixture created in a temporary directory; it

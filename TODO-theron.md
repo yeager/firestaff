@@ -73,8 +73,9 @@ The movement-context trace V5 now records bounded instruction/register/MPR and
 stack-byte contexts at ten static reader/callee candidate PCs. The instrumented
 PCE Fast source compiled on TRV2; a separate clean build produced a binary
 containing the V5 observer marker. The focused parser/instrumenter tests passed
-in repeated loops. No new emulator capture was made, so no loaded copy
-or runtime field meaning is established. Next, capture authentic JP cold
+in repeated loops. That initial build/verifier entry predates the state-only
+V5 replay documented below, so it does not identify a loaded copy or runtime
+field meaning. Next, capture authentic JP cold
 execution, join physical PC/MPR windows to exact Track 02 source bytes, then
 follow the selected reader to independently verified active-map, pose and tile
 consumers. The offline source-window verifier checks complete V5 code windows
@@ -110,11 +111,11 @@ source join, then follow the selected map reader to pose and tile/video
 consumers. See the [caller/callee capture report](docs/source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md).
 
 A follow-up disassembly relates the unique `$50D2` source window to six
-conditional same-page `$4FA7` callee candidates. The V5 movement-context
-observer already gives `$4FA7` an independent map-index context quota, but no
-capture with those rows has been source-verified. Use its physical PC, MPRs,
-and complete code window to select a matching source candidate before joining
-the reader to active-map, pose, and VDC/VCE/VRAM evidence. See the
+conditional same-page `$4FA7` callee candidates. The state-only capture below
+source-matches the caller/callee windows and verifies the `$50E7` stack return,
+while six repeated media copies remain. A cold CD-read-to-RAM-write join is
+still needed to select the loaded candidate before joining the reader to
+active-map, pose, and VDC/VCE/VRAM evidence. See the
 [`$4FA7` candidate audit](docs/source-lock/theron-disassembly/theron-jp-4fa7-same-page-source-candidate-20261204.md)
 and [authentic-media verifier](scripts/verify_theron_jp_4fa7_same_page_candidate.py).
 
