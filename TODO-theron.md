@@ -1,5 +1,16 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — reject the JP release-gap cold capture at the 600,000-read ceiling (run 7)
+
+The filtered authentic JP PCE Fast replay scheduled all 15 scripted inputs,
+but its 600,000-read trace filled near frame 1964 before verifying the
+frame-2400 event. The wrapper rejected controller consumption and recorded no
+transition, `$E11D`, CD IRQ, game `$E009`, or loader TII transfer. Increase or
+selectively bound input tracing so every active hold interval is observed,
+without weakening the per-event verifier. This establishes no launch,
+gameplay, map, pose, rendering, or parity. See the [run 7 report](docs/source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run7-20261204.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-04 — reject the JP release-gap cold capture at the input trace ceiling (run 6)
 
 The authentic JP PCE Fast replay scheduled all 15 scripted inputs but filled

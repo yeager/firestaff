@@ -1,5 +1,14 @@
 # Theron Capture Readiness
 
+## JP scripted Button I release-gap capture (run 7, 2026-12-04)
+
+Raising the controller-read limit to 600,000 still did not cover the late
+authentic JP input plan. All 15 events were scheduled, but the trace filled
+near frame 1964 before a controller read for the frame-2400 event. The wrapper
+rejected the input gate (`input_reads=600000`, `read_limit=600000`), with
+`transition=missing`; no `$E11D`, CD IRQ, game `$E009`, or loader TII transfer
+was observed. See the [run 7 report](../source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run7-20261204.md).
+
 ## JP scripted Button I release-gap capture (run 6, 2026-12-04)
 
 Increasing the authentic JP PCE Fast input trace ceiling to 131,072 records
