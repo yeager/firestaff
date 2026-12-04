@@ -20,8 +20,10 @@ and its long RUN hold belong to reference captures only.
 The boot-probe receipt remained in the startup phase and reported
 `levelLoaded=0`. This run does not prove a loaded dungeon, playable gameplay,
 dynamic rendering, original-emulator parity, or complete Theron support. The
-existing authenticated JP fresh-start and US Continue routes are separate
-evidence for reaching loaded native dungeons.
+earlier bounded JP fresh-start test and US Continue route are separate native
+evidence. The JP test reached a loaded state but uses the first-floor fallback;
+it does not meet the current source-bound runtime-entry gate. US Continue is
+the admitted loaded-dungeon route.
 
 The Debug executable and per-run console output were kept outside the
 repository. No game media, firmware, save, emulator capture, or generated

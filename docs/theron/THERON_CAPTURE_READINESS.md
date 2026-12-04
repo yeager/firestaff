@@ -16,6 +16,18 @@ or a guest consumer. The zero-preview state remains outside Firestaff's
 accepted save-state path, and the r22 run remains state-only reference
 evidence. See the [diagnostic follow-up](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
 
+**JP progressed-BRAM acquisition (2026-12-04):** no usable progressed JP
+BRAM was produced. The isolated emulator save remains the known empty 2 KiB
+slot (MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`); attempts to select Soul Room
+companions did not yield an accepted in-game save. A local Mednafen profile
+audit found that PCE Fast port 1 selects `gamepad` while its gamepad button and
+D-pad bindings are blank. This is host-profile-specific and does not prove
+which device or bindings were active in the remote capture. Before retrying,
+record the PCE Fast device and bindings on the capture host, then verify party
+selection, dungeon entry, a real save transaction, and the resulting BRAM hash.
+See the [reference input guide](theron_input.md#reference-pce-pad-bindings)
+and [open save work](../../TODO-theron.md#2026-12-04--acquire-a-progressed-authentic-jp-bram).
+
 **Native regional real-media regression (2026-12-03):** three repeated runs
 passed for the focused Track 02 dungeon loader using authentic JP/US raw BIN
 media, the byte-verified JP full ISO projection, authentic JP end suffix and
@@ -328,7 +340,7 @@ still requires the `$E209`/`$E11D` handoff and a game-owned input receipt. See
 the [run 7 report](../source-lock/theron-disassembly/theron-jp-bounded-return-follow-run7-20261202.md)
 and [Theron TODO](../../TODO-theron.md#2026-12-02--trace-the-jp-system-card-game-handoff-after-run-7).
 
-**Current summary: 2026-12-03.** This is the maintained evidence overview for
+**Current summary: 2026-12-04.** This is the maintained evidence overview for
 Theron native runtime and reference captures. Historical source-lock reports
 retain their original capture dates and are not additional current status
 summaries. Start with [project status](../PROJECT_STATUS.md), the

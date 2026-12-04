@@ -1,6 +1,6 @@
 # Theron's Quest — Keyboard and Mouse Controls
 
-**Status reviewed 2026-12-02.** These controls describe Firestaff's native
+**Status reviewed 2026-12-04.** These controls describe Firestaff's native
 desktop mapping. SDL regression coverage verifies command dispatch, US
 sandals pickup/reselect/drop, and a JP source-backed wooden-shield
 pickup/select/drop route; it does not establish full retail input semantics.
@@ -22,8 +22,10 @@ Theron gameplay runs in Firestaff's native C/SDL runtime. External emulators
 are research instruments only and do not run or replace the game in Firestaff.
 Native direct launch enters the Theron title/startup path without showing
 Firestaff's Run menu or booting a System Card. A US Debug launch probe stopped
-before dungeon loading (`levelLoaded=0`); loaded-dungeon evidence comes from
-the separate JP fresh-start and US Continue routes. See the
+before dungeon loading (`levelLoaded=0`). A prior JP New Game run reached a
+loaded-dungeon state, but its start pose remains a fallback and does not meet
+the current runtime-entry gate; the admitted loaded-dungeon evidence is the
+authentic US Continue route. See the
 [direct-launch note](../source-lock/theron-native-debug-direct-launch-20261031.md).
 The original System Card's cold RUN callback has been traced separately. A
 cold Japanese emulator route visibly reaches the Akutuba dungeon after a
@@ -38,9 +40,15 @@ and [capture readiness](THERON_CAPTURE_READINESS.md).
 
 ## Reference PCE pad bindings
 
-This table describes the Mednafen reference profile used for captures. It is
-not Firestaff's native keyboard layout; native in-dungeon controls are listed
-below.
+This table is an example binding set for a configured Mednafen reference
+profile. It is not Firestaff's native keyboard layout; native in-dungeon
+controls are listed below. Mednafen keeps standard PCE and PCE Fast input
+profiles separate. In the local macOS profile audited on 2026-12-04, PCE Fast
+port 1 selected `gamepad`, but its gamepad D-pad and button bindings were
+blank. Do not assume the keys in this table work on a capture host: inspect
+the PCE Fast port-1 device and configure its bindings before gameplay input
+traces. Mouse bindings in that profile were configured separately; visible
+pointer movement alone does not establish Button I or menu activation.
 
 | Theron action | Keyboard (primary) | Keyboard (alt) |
 |---------------|-------------------|----------------|

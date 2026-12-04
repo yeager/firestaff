@@ -136,11 +136,13 @@ active-map and pose binding, and tile semantics remain open. See the
 
 ## Authenticated startup handoff (2026-08-08)
 
-**Native status (2026-11-01):** Firestaff's bounded JP fresh-start and US
-Continue routes consume authentic Track 02 data in the native C/SDL runtime.
-Continue reaches dungeon 2 with its authentic Ak-Tu-Ba-complete BRAM; the JP
-fresh start reaches a source-verified loaded dungeon. These routes do not
-prove the original game-owned cold handoff or complete gameplay parity. The
+**Native status (reviewed 2026-12-04):** Firestaff's bounded JP startup/data-
+loading and selected input routes consume authentic Track 02 data in the
+native C/SDL runtime. US Continue reaches dungeon 2 with its authentic
+Ak-Tu-Ba-complete BRAM. An earlier JP fresh-start test reached a source-verified
+loaded dungeon, but its start pose is `FIRST_FLOOR_FALLBACK` and does not meet
+the current source-bound playable-entry gate. These routes do not prove the
+original game-owned cold handoff or complete gameplay parity. The
 current evidence boundary and next joins are summarized in
 [`THERON_CAPTURE_READINESS.md`](../theron/THERON_CAPTURE_READINESS.md) and
 [`TODO-theron.md`](../../TODO-theron.md).

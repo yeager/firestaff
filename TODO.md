@@ -359,10 +359,11 @@ named launch paths only, not native display/input or complete gameplay parity.
 
 2026-10-31 Theron native real-media routes: the macOS Debug build passed the
 authentic US `theron_v1_m11_real_bram_continue` and JP
-`theron_v1_m11_jp_fresh_start` CTest cases. JP fresh start reaches source-
-verified Ak-Tu-Ba level 0; US matching authentic Track 02 and Ak-Tu-Ba-complete
-BRAM reach dungeon 2 through Continue and exercise bounded movement and item
-transactions. Source-only loaders cover all seven dungeons in both regions.
+`theron_v1_m11_jp_fresh_start` CTest cases. The earlier JP test loaded source-verified Ak-Tu-Ba level 0, but its start
+pose is now classified as `FIRST_FLOOR_FALLBACK` and does not qualify as a
+source-bound playable fresh start. US matching authentic Track 02 and
+Ak-Tu-Ba-complete BRAM reach dungeon 2 through Continue and exercise bounded
+movement and item transactions. Source-only loaders cover all seven dungeons in both regions.
 These are bounded native routes, not complete parity. Original-frame pairing,
 dynamic source-bound viewport, cold game-owned handoff/input, later campaign
 and save semantics, combat, quest-item consumers, and audio remain open. Do

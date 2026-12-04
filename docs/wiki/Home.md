@@ -21,11 +21,13 @@ dispatch reaches the Theron facing-cell door attempt; original T900 item
 effects and retail door actuation remain unbound. See the [source-locked
 routing report](../source-lock/theron-native-use-item-routing-boundary-20261202.md).
 
-> **Status reviewed 2026-12-03.** Firestaff has five active game targets.
+> **Status reviewed 2026-12-04.** Firestaff has five active game targets.
 > Each game's verified routes and open parity boundaries are listed in the
 > [current platform status](../PLATFORM_STATUS.md). Theron's Quest runs in
-> Firestaff's native C/SDL runtime: authentic JP fresh start and US Continue
-> routes reach loaded dungeons, while full gameplay and visual parity remain
+> Firestaff's native C/SDL runtime: JP startup/data-loading and selected input
+> routes are bounded, and authentic US Continue reaches a loaded dungeon.
+> JP fresh-start admission remains gated on a source-bound retail start pose;
+> full gameplay and visual parity also remain
 > open. The latest authentic JP operand recapture uses the corrected v2
 > pointer observer: three verifier loops passed for 1,237 `$E1C2` comparisons
 > and 74 `$E1E8` pointer reads. Its full wrapper rejected the package after

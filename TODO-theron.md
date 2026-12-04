@@ -1,5 +1,20 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — acquire a progressed authentic JP BRAM
+
+The isolated JP emulator save still matches the known empty 2 KiB BRAM
+(MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`). A recent attempt did not complete
+Soul Room companion selection or produce an accepted progressed save. The
+local macOS Mednafen profile audit found blank PCE Fast gamepad bindings, but
+the remote capture profile was not inspected, so this is not yet a confirmed
+cause. On the capture host, record the PCE Fast port-1 device and map Button I
+and the D-pad before using the retail manual's mirror/resurrection sequence.
+Then enter the dungeon, complete a real save transaction, verify the BRAM
+layout and hash, and add positive JP Continue coverage using that authentic
+save. Preserve the source media and empty-BRAM baseline. See the [capture
+readiness note](docs/theron/THERON_CAPTURE_READINESS.md#jp-progressed-bram-acquisition-2026-12-04)
+and [native empty-BRAM regression](DONE-theron.md#2026-10-31--verify-the-authentic-empty-jp-bram-at-native-m11-startup).
+
 ## 2026-12-04 — resolve the state-only D334/C8 directional trace
 
 Three UP and three DOWN-control replays from the same emulator-generated
@@ -1399,8 +1414,9 @@ and historical [blocked-wall report](docs/source-lock/theron-disassembly/theron-
 A native macOS Debug launch with authentic US Track 02 enters Theron's
 title/startup path without showing Firestaff's Run menu or booting a System
 Card. Its direct-launch boot probe reports `levelLoaded=0`, so direct entry to
-a loaded dungeon is not established by this check. The independently verified
-JP fresh-start and US Continue routes remain the loaded-dungeon evidence. Do
+a loaded dungeon is not established by this check. A prior JP New Game test reached a loaded-dungeon state, but its start pose
+remains `FIRST_FLOOR_FALLBACK`; it does not meet the current source-bound
+runtime-entry gate. US Continue is the admitted loaded-dungeon route. Do
 not add a synthetic starting party or pose to shorten this path. See the
 [source-locked launch note](docs/source-lock/theron-native-debug-direct-launch-20261031.md).
 

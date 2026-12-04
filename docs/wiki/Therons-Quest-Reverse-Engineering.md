@@ -70,6 +70,12 @@ Static disassembly now records exact caller-level flow at the recurring
 their runtime source copies are not selected, and these instructions do not
 assign pose/map/tile meanings. See the [static caller dataflow note](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md).
 
+The December 4 static target-copy audit found the first six `$C5AE` callers
+target `$5D5C`, while the seventh targets `$5D5F`; a separate seventh target
+candidate at `$C160` has different bytes. These repeated candidates do not
+identify a loaded runtime copy or establish the field's purpose. See the
+[static target-copy audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
+
 Run 26's follow-up source-capture attempt was rejected: it filtered LBA 3964
 after confusing raw-payload and ISO-projection offsets. The unique TAI window
 is at raw user-data offset `0x71009`, ISO projection offset `0x1009`, raw BIN
@@ -370,6 +376,13 @@ See the [run 3 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-
 and [updated observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md).
 
 Authentic cold UP run 8 continues the source-checked route through `$D515` and joins the taken `$D52C BNE $D534`, `$D534 STA $C8` fetch with A=`$FF`, the direct BaseRAM receipt at physical `$1F00C8`, and expected `$D536` successor in shared events 1424716–1424719. The V5 terminal is `d4ec_descriptor_d534_store_dispatched route=bcc_direct`. All 24 scheduled inputs were read by following controller polls, which does not establish input causality. BIOS `$E11D`, CD IRQ, complete dynamic CD-to-RAM receipts (256 authenticated receipts were available), and an accepted transition remain absent. No unique loaded source copy, gameplay meaning, or native parity follows. A source audit found that the consumer sidecar missed direct zero-page reads. A later audit found SET `$F4` directly reads `HU_Page1[HU_X]`; the capture-only observer and fixture now cover it. Run 12 hit the 1,048,576-read ceiling before its retained `$D534` writes. Authentic run 13 ended its broad consumer stream before the writes. Run 14 used the SET `$F4` hook in a 600-second authentic capture; the exact-range sidecar retained only the initial `$1F00C8` read, did not truncate, and recorded no later read through the final `$D534` write at event 4,539,519. The broad consumer stream separately truncated at offset `$0241`. This is bounded evidence for this route and capture only. See the [run 14 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md), [run 13 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run13-20261203.md), and [run 12 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run12-20261203.md). See the [direct-page observer note](../source-lock/theron-pce-fast-direct-page-consumer-read-20261203.md), [run 8 report](../source-lock/theron-disassembly/theron-jp-d334-cold-up-run8-20261203.md), [V5 observer contract](../source-lock/theron-disassembly/theron-jp-d334-follow-trace-tool-20261203.md), and [D4EC disassembly](../source-lock/theron-disassembly/theron-jp-d4ec-cold-callee-disassembly-20261203.md).
+
+Three UP and three DOWN-control replays from one generated state produced a
+repeatable difference: all scheduled polls were seen at `$44C1`, but only the
+UP runs took the D334 V5 route through `$D534` and wrote `$C8`. The state is
+not accepted by Firestaff, and the broader consumer stream truncated. This
+does not establish input causality, field semantics, visible movement, a cold
+source handoff, or native parity. See the [December 4 state-only report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
 
 Static disassembly of the authentic JP `TQJP02.bin` now confirms the
 `$D4EC-$D615` callee span at all seven byte-identical Track 02 locations. The
