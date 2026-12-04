@@ -1,5 +1,13 @@
 # Firestaff project status
 
+**Theron System Card wait-flag trace (2026-12-04):** run 10's `$FCBF` loop
+uses absolute `LDA $0000` and tests bit `$20`. Optional reference tracing
+covers the logical `$0000` MPR0 read and candidate bit-setting writes through
+`$0000` and `$2000`. A first capture corrected the direct-page assumption;
+the corrected authentic JP capture remains pending. See the [run 10
+follow-up](source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run10-20261204.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Theron authentic JP CD-DA format admission (2026-12-04):** the CUE
 availability path now shares Track 01's bounded RIFF parser and checks every
 resolved WAVE for 44.1 kHz stereo 16-bit PCM. The focused Debug test rejected a

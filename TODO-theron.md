@@ -1,5 +1,18 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — trace the System Card's `$FCBF` zero-page wait flag
+
+Run 10's System Card target loops over bytes `AD 00 00 29 20 F0 F9`, decoded
+as `LDA $0000; AND #$20; BEQ $FCBF`. Since `$AD` is absolute `LDA`, the flag
+read is logical `$0000` through MPR0. Optional Mednafen tracing now captures
+that read and candidate bit-setting writes through logical `$0000` and
+`$2000`, with physical mappings, and has a dedicated verifier. An initial
+capture exposed the zero-page versus absolute-address distinction; the
+corrected trace has not yet been rerun. The flag's writer and meaning remain
+unproven. Next rebuild the reference core, capture authentic JP startup, and
+match the runtime System Card image before using its disassembly to guide the
+native handoff. See the [run 10 report](docs/source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run10-20261204.md).
+
 ## 2026-12-04 — validate all CUE-declared WAVE audio tracks
 
 CD-audio availability now uses the same bounded RIFF and 44.1 kHz stereo PCM

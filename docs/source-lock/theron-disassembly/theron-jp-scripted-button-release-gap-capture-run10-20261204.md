@@ -40,6 +40,27 @@ successor trace joins all 1,314 decisions. The wrapper rejected the run at its
 300-second timeout. It does not establish launch, gameplay, map, pose,
 rendering, audio, or native parity.
 
+## Follow-up disassembly target
+
+The recorded indirect target `$4000` enters a System Card wait at logical
+`$FCBF`: bytes `AD 00 00 29 20 F0 F9` decode as `LDA $0000; AND #$20; BEQ
+$FCBF`. `AD` is absolute `LDA`, so the relevant access is logical `$0000`
+through MPR0, not the HuC6280 direct-page window at `$2000`. The trace
+repeatedly reaches the branch with the masked value clear. The current capture
+does not identify a write to the same physical flag byte or establish what the
+flag represents.
+
+The optional reference instrumentation now records absolute reads at `$0000`
+from `$FCBF`, plus candidate writes through logical `$0000` and the direct-page
+alias `$2000` when the written value sets bit `$20`. Each record includes its
+MPR and physical mapping; the verifier checks these fields. Build the
+instrumented PCE Fast core with
+`FIRESTAFF_THERON_PCE_FAST_TIA_TRACE_SUPPORT=1`, enable
+`THERON_CAPTURE_PCE_FAST_TIA_TRACE=1`, and run the authenticated JP cold
+capture again. Use
+`scripts/verify_theron_tia_transfer_trace.py` to validate the wait-flag rows;
+match the exact runtime System Card image before assigning source semantics.
+
 ## Trace archive and hashes
 
 The compressed trace package is retained outside the repository on TRV2 at

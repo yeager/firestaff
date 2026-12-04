@@ -16,6 +16,7 @@ HEX_FIELDS = {
     "destination_mpr", "destination_physical", "value",
     "mpr0", "mpr1", "mpr2", "mpr3", "mpr4", "mpr5", "mpr6", "mpr7",
     "remaining_length",
+    "pc",
 }
 
 
@@ -59,6 +60,11 @@ def main() -> int:
     try:
         lines = args.trace.read_text(encoding="utf-8").splitlines()
         expected_header = (
+            "source=mednafen-pce-fast-theron-tia-byte-trace-v3 "
+            "event_sequence_source=TheronTraceCDSharedEventSequence "
+            "target_pc_range=4600-46ff,syscard-0000-read-fcbf-write-bit20"
+        )
+        previous_header = (
             "source=mednafen-pce-fast-theron-tia-byte-trace-v2 "
             "event_sequence_source=TheronTraceCDSharedEventSequence "
             "target_pc_range=4600-46ff"
@@ -71,17 +77,21 @@ def main() -> int:
             "event_sequence_source=TheronTraceCDSharedEventSequence target_pc=468c",
         }
         if not lines or (
-            lines[0] != expected_header and lines[0] not in legacy_headers
+            lines[0] not in {expected_header, previous_header}
+            and lines[0] not in legacy_headers
         ):
             raise ValueError("unexpected or missing TIA trace header")
-        has_zero_page = lines[0] == expected_header
+        has_zero_page = lines[0] in {expected_header, previous_header}
+        has_syscard_wait = lines[0] == expected_header
 
         starts: dict[int, dict[str, str]] = {}
         transfers: dict[int, list[dict[str, str]]] = defaultdict(list)
         zero_page: list[dict[str, str]] = []
+        syscard_wait: list[dict[str, str]] = []
         previous_sequence = -1
         expected_transfer_row = 0
         expected_zero_page_row = 0
+        expected_syscard_row = 0
         expected_move = 1
         active_move: int | None = None
 
@@ -92,12 +102,41 @@ def main() -> int:
                 raise ValueError(f"line {line_number}: trace reports bounded-output truncation")
 
             kind, record = fields(line)
-            if kind not in {"tia_start", "tia_byte", "tia_zero_page_access"}:
+            if kind not in {
+                "tia_start", "tia_byte", "tia_zero_page_access", "syscard_flag_access"
+            }:
                 raise ValueError(f"line {line_number}: unknown record {kind!r}")
             sequence = bounded(record, "event_sequence", 0xFFFFFFFF)
             if sequence <= previous_sequence:
                 raise ValueError(f"line {line_number}: event sequence is not increasing")
             previous_sequence = sequence
+
+            if kind == "syscard_flag_access":
+                if not has_syscard_wait:
+                    raise ValueError(f"line {line_number}: System Card wait record uses legacy header")
+                logical = bounded(record, "logical", 0xFFFF)
+                if logical not in {0x0000, 0x2000}:
+                    raise ValueError(f"line {line_number}: System Card wait record has an unexpected logical address")
+                access_kind = record.get("access")
+                pc = bounded(record, "pc", 0xFFFF)
+                value = bounded(record, "value", 0xFF)
+                if access_kind == "read" and (logical != 0x0000 or pc != 0xFCBF):
+                    raise ValueError(f"line {line_number}: System Card absolute read is outside $0000 at $FCBF")
+                if access_kind == "write" and not (value & 0x20):
+                    raise ValueError(f"line {line_number}: System Card write does not set bit $20")
+                if access_kind not in {"read", "write"}:
+                    raise ValueError(f"line {line_number}: invalid System Card wait access")
+                slot = bounded(record, "mpr_slot", 7)
+                mpr = bounded(record, "mpr", 0xFF)
+                physical = bounded(record, "physical", 0x1FFFFF)
+                expected_slot = logical >> 13
+                if slot != expected_slot or physical != (mpr << 13):
+                    raise ValueError(f"line {line_number}: System Card wait flag MPR mapping mismatch")
+                if bounded(record, "row", 0xFFFFFFFF) != expected_syscard_row:
+                    raise ValueError(f"line {line_number}: non-contiguous System Card flag row index")
+                expected_syscard_row += 1
+                syscard_wait.append(record)
+                continue
 
             pc = bounded(record, "instruction_pc", 0xFFFF)
             if kind == "tia_zero_page_access":
@@ -170,9 +209,12 @@ def main() -> int:
             bounded(record, "destination_physical", 0x1FFFFF)
             transfers[move].append(record)
 
-        if not starts:
-            raise ValueError("trace contains no TIA instruction at $468C")
-        if has_zero_page and not zero_page:
+        if not starts and not any(
+            row.get("access") == "read" and row.get("logical") == "0000"
+            and row.get("pc") == "fcbf" for row in syscard_wait
+        ):
+            raise ValueError("trace contains neither a TIA instruction at $468C nor the System Card absolute $0000 wait read")
+        if has_zero_page and not zero_page and not syscard_wait:
             raise ValueError("trace contains no $02/$03 accesses in the target PC range")
 
         for move, start in starts.items():

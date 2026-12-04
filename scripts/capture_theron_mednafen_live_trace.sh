@@ -2880,7 +2880,7 @@ if [[ -n "$pce_fast_main_ram_target_write_trace" ]]; then
     fi
 fi
 if [[ "$pce_fast_tia_trace_enabled" == 1 ]]; then
-    tia_trace_header='source=mednafen-pce-fast-theron-tia-byte-trace-v2 event_sequence_source=TheronTraceCDSharedEventSequence target_pc_range=4600-46ff'
+    tia_trace_header='source=mednafen-pce-fast-theron-tia-byte-trace-v3 event_sequence_source=TheronTraceCDSharedEventSequence target_pc_range=4600-46ff,syscard-0000-read-fcbf-write-bit20'
     if [[ ! -s "$pce_fast_tia_trace" ]] ||
        ! grep -Fqx "$tia_trace_header" "$pce_fast_tia_trace"; then
         printf '%s\n' 'FAIL: Mednafen did not produce a valid PCE Fast TIA byte trace' >&2
@@ -3689,11 +3689,13 @@ transition_command_consumer_read_count=$(trace_count '^command_consumer_read ' "
 transition_tia_start_count=0
 transition_tia_byte_count=0
 transition_tia_zero_page_access_count=0
+transition_syscard_flag_access_count=0
 transition_tia_truncated_count=0
 if [[ -n "$pce_fast_tia_trace" ]]; then
     transition_tia_start_count=$(trace_count '^tia_start ' "$pce_fast_tia_trace")
     transition_tia_byte_count=$(trace_count '^tia_byte ' "$pce_fast_tia_trace")
     transition_tia_zero_page_access_count=$(trace_count '^tia_zero_page_access ' "$pce_fast_tia_trace")
+    transition_syscard_flag_access_count=$(trace_count '^syscard_flag_access ' "$pce_fast_tia_trace")
     transition_tia_truncated_count=$(trace_count '^tia(_zero_page)?_truncated ' "$pce_fast_tia_trace")
 fi
 transition_command_consumer_source_read_count=$(if [[ -s "$command_consumer_trace" ]]; then awk '
@@ -3976,6 +3978,7 @@ fi
     printf 'pce_fast_tia_trace_rows=%s\n' "$transition_tia_byte_count"
     printf 'pce_fast_tia_starts=%s\n' "$transition_tia_start_count"
     printf 'pce_fast_tia_zero_page_accesses=%s\n' "$transition_tia_zero_page_access_count"
+    printf 'pce_fast_syscard_wait_flag_accesses=%s\n' "$transition_syscard_flag_access_count"
     printf 'pce_fast_tia_trace_truncated=%s\n' "$transition_tia_truncated_count"
     printf 'pce_fast_tia_trace_limit=%s\n' "$pce_fast_tia_trace_limit"
     printf 'pce_fast_indirect_jump_trace_status=%s\n' "$pce_fast_indirect_jump_trace_status"

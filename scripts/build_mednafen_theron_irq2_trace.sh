@@ -457,6 +457,8 @@ patch -d "$build_root/source" -p1 --batch --forward \
 if [[ "$pce_fast_tia_trace" == 1 ]]; then
     patch -d "$build_root/source" -p1 --batch --forward \
         < "$repo/scripts/mednafen_1.32.1_theron_pce_fast_tia_zero_page_trace.patch"
+    python3 "$repo/scripts/instrument_mednafen_theron_syscard_wait_flag_trace.py" \
+        "$build_root/source"
 fi
 python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_main_ram_consumer_direct_page.py" \
     "$build_root/source"

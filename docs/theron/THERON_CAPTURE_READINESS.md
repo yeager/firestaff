@@ -1,5 +1,17 @@
 # Theron Capture Readiness
 
+## System Card `$FCBF` wait-flag trace (2026-12-04)
+
+Run 10's System Card target reads absolute address `$0000` at `$FCBF` (`AD 00
+00`, `LDA $0000`) and waits for bit `$20`. The optional PCE Fast trace records
+that logical `$0000` read through MPR0 and candidate bit-setting writes via
+logical `$0000` or `$2000`, with physical address mapping. A first capture
+showed that the disassembly uses absolute addressing, correcting the initial
+direct-page assumption. The corrected trace has not yet been rerun against
+authentic JP startup, and neither the flag writer nor its meaning is known.
+See the [run 10 follow-up](../source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run10-20261204.md)
+and [active Theron TODO](../../TODO-theron.md).
+
 ## Authentic JP CD-DA WAVE admission (2026-12-04)
 
 The CUE availability gate now validates every resolved `.wav` CD-DA member
