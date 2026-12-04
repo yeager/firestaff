@@ -8229,6 +8229,7 @@ set(M11_SOURCES
     src/dm1/dm1_v1_fmtowns_layout_crop.c
     src/dm1/dm1_v1_fmtowns_wall_ornament.c
     src/dm1/dm1_v1_fmtowns_hud_layout.c
+    src/dm1/dm1_v1_fmtowns_f0115_d0c_apple.c
     src/dm1/dm1_v1_viewport_wall_ornament_ordinal_provider_pc34_compat.c
     src/csb/csb_v1_viewport_wall_ornament_ordinal_resolver_pc34_compat.c
     src/dm1/dm1_v1_viewport_runtime_materialization_pc34_compat.c

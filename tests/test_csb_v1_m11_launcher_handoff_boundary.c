@@ -2791,6 +2791,14 @@ static void run_real_v2_launcher_handoffs_if_available(void) {
  * the PC34 C001/C004 sequence.  Keep this optional real-data lane separate
  * from the PC test above: it proves that the source script crosses its final
  * VBlank into the normal M11 runtime in every supported presentation mode. */
+static int atari_mini_square_chain_empty(const CSB_V1_DungeonData *dungeon,
+                                         int level, int x, int y)
+{
+    const int first = csb_v1_dungeon_get_first_thing(dungeon, level, x, y);
+    return first < 0 || first == (int)CSB_THING_ENDOFLIST ||
+           first == (int)CSB_THING_PARTY;
+}
+
 static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                                                  const char *data_dir)
 {
@@ -2868,27 +2876,6 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                     with_weapon[(138 + row) * 320 + 167 + col] ==
                         graphic->pixels[row * 64 + col]) ++matched;
     }
-    /* The original DB5 at map 6 (21,18) is rendered in D1C at
-     * x=167..230,y=138..141. ReDMCSB's Atari F0115 box must own its
-     * click zone: C080 at its center should transfer this exact record. */
-    if (matched > 0) {
-        const int click_result = M11_GameView_HandlePointerButton(
-            view, 48 + 198, 33 + 139, DM1_V1_MOUSE_MASK_LEFT_PC34);
-        d1_pickup_ok = click_result == M11_GAME_INPUT_REDRAW &&
-            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view) ==
-                (unsigned short)thing &&
-            csb_v1_dungeon_get_first_thing(candidate, 6, 21, 18) < 0;
-        if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view) ==
-            (unsigned short)thing) {
-            /* Restore the authentic floor state so the existing D0C and
-             * source-pixel checks continue to inspect the same record. */
-            (void)csb_dungeon_move_thing_default((uint16_t)thing, 21, 18,
-                                                  -1, -1);
-            profile->runtime.party_state.LeaderHandThing = THING_NONE;
-            profile->runtime.csbwin_object_in_hand = THING_NONE;
-            DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
-        }
-    }
     /* The same genuine map-6 floor square is D0C when the party stands
      * on it facing north. G0218/F0115 places its cell-0 object at x85..148,
      * y158..161 in the 320x200 screen. */
@@ -2904,11 +2891,24 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                     with_weapon[(158 + row) * 320 + 85 + col] ==
                         graphic->pixels[row * 64 + col]) ++d0_matched;
     }
-    /* ReDMCSB F0267/F0163 unlinks the genuine first-and-only DB5 record
-     * from this decoded source square; no synthetic replacement is used. */
-    if (csb_dungeon_move_thing_default((uint16_t)thing, 21, 18, -1, -1) != 0 ||
-        csb_v1_dungeon_get_first_thing(candidate, 6, 21, 18) >= 0)
-        matched = 0;
+    /* ReDMCSB's Atari F0115 box owns this DB5 click zone. Pick it up after
+     * both original-state views are captured, then compare both views against
+     * the same real post-pickup dungeon state without synthetic restoration. */
+    profile->runtime.party_x = 21;
+    profile->runtime.party_y = 17;
+    profile->runtime.party_dir = 2;
+    if (matched > 0) {
+        memset(without_weapon, 0, sizeof(without_weapon));
+        M11_GameView_Draw(view, without_weapon, 320, 200);
+        const int click_result = M11_GameView_HandlePointerButton(
+            view, 198, 140, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        d1_pickup_ok = click_result == M11_GAME_INPUT_REDRAW &&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view) ==
+                (unsigned short)thing &&
+            atari_mini_square_chain_empty(candidate, 6, 21, 18);
+    }
+    profile->runtime.party_y = 18;
+    profile->runtime.party_dir = 0;
     memset(without_weapon, 0, sizeof(without_weapon));
     M11_GameView_Draw(view, without_weapon, 320, 200);
     for (int row = 0; row < 4; ++row)
@@ -2967,7 +2967,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
         }
         if (csb_dungeon_move_thing_default((uint16_t)front_thing,
                                            23, 10, -1, -1) == 0 &&
-            csb_v1_dungeon_get_first_thing(candidate, 9, 23, 10) < 0) {
+            atari_mini_square_chain_empty(candidate, 9, 23, 10)) {
             memset(without_weapon, 0, sizeof(without_weapon));
             M11_GameView_Draw(view, without_weapon, 320, 200);
             for (int row = 0; row < 2; ++row)
@@ -3112,6 +3112,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
         M12_StartupMenuState menu;
         M11_GameViewState view;
         M12_LaunchIntent intent;
+        M12_StartupLaunchGate launch_gate;
         unsigned char framebuffer[320 * 200];
         const M12_AssetVersionStatus *selected_version;
         char selected_cache_marker[80];
@@ -3153,17 +3154,34 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
         }
         menu.settings.graphicsIndex = requested;
         menu.gameOptions[1].presentationModeIndex = requested;
+        /* Bind the effective Atari ST package manifest before querying the
+         * global resolver, just as production menu rendering does before a
+         * launch click. */
+        memset(&launch_gate, 0, sizeof(launch_gate));
+        (void)M12_StartupMenu_GetLaunchGate(&menu, menu.activatedIndex,
+                                             &launch_gate);
         csb_v2_presentation_mode_set_m12(requested);
         intent = M12_StartupMenu_GetLaunchIntent(&menu);
         if (requested == M12_PRESENTATION_V22_MODERN &&
-            csb_v2_presentation_mode_get() != CSB_V2_PM_V22_MODERN) {
-            expect_true(intent.valid == 0,
-                        "M12 blocks Atari ST V2.2 when its material gate is closed");
-            M12_StartupMenu_Destroy(&menu);
-            continue;
+            launch_gate.presentationFallback) {
+            expect_true(intent.valid == 1 &&
+                            intent.presentationMode ==
+                                M12_PRESENTATION_V21_UPSCALED &&
+                            csb_v2_presentation_mode_get() ==
+                                CSB_V2_PM_V21_UPSCALED,
+                        "Atari ST V2.2 falls back to the admitted V2.1 mode");
+        } else if (requested == M12_PRESENTATION_V22_MODERN) {
+            expect_true(launch_gate.presentationReady &&
+                            launch_gate.resolvedPresentationMode ==
+                                M12_PRESENTATION_V22_MODERN &&
+                            csb_v2_presentation_mode_get() ==
+                                CSB_V2_PM_V22_MODERN,
+                        "Atari ST V2.2 launches only with its finished material gate");
         }
-        expect_true(intent.valid == 1 && intent.presentationMode == requested,
-                    "M12 retains the requested Atari ST CSB presentation mode");
+        expect_true(intent.valid == 1 &&
+                        intent.presentationMode ==
+                            launch_gate.resolvedPresentationMode,
+                    "M12 binds the launch gate's resolved Atari ST presentation mode");
         selected_cache_marker[0] = '\0';
         selected_version = intent.options.versionIndex >= 0
             ? M12_AssetStatus_GetVersion(&menu.assetStatus, "csb",
@@ -3290,8 +3308,8 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
         expect_true(strcmp(view.lastOutcome,
                            "CSBWIN SOURCE FRAME - EXTENDED CELLS REQUIRED") != 0,
                     "Atari ST source frame does not publish diagnostic chrome");
-        expect_true(view.presentationMode == requested,
-                    "Atari ST runtime retains the requested presentation mode");
+        expect_true(view.presentationMode == intent.presentationMode,
+                    "Atari ST runtime retains M12's resolved presentation mode");
         if (requested == M12_PRESENTATION_V1_ORIGINAL) {
             expect_atari_first_mirror_from_fresh_start(&view);
         } else {

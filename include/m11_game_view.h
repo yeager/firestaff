@@ -5,6 +5,7 @@
 #include "dm1_v1_hoc_presented_frame_consumer_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_fmtowns_entrance_viewport.h"
+#include "src/dm1/dm1_v1_fmtowns_f0115_d0c_apple.h"
 #include "dm1_v1_inscription_host_material_pc34_compat.h"
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
@@ -3544,6 +3545,16 @@ int M11_GameView_ProbeDrawDm1FloorItemHostReceipt(
     int framebufferHeight,
     int thingType,
     int subtype);
+
+int M11_GameView_ProbeDrawDm1FmtownsF0115D0cApple(
+    M11_AssetLoader *loader,
+    unsigned char *framebuffer,
+    int framebufferWidth,
+    int framebufferHeight,
+    unsigned int objectInfoIndex,
+    int relativeCell,
+    unsigned int objectShiftIndex,
+    DM1_V1_FmtownsF0115D0cApplePlan *outPlan);
 int M11_GameView_ProbeDrawDm1AlcoveItemForFloorItemReceipt(
     M11_GameViewState* state,
     unsigned char* framebuffer,

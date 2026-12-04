@@ -324,6 +324,7 @@
 #include "firestaff/dm1/v1/G0207_pc34_compat.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "dm1_v1_fmtowns_wall_ornament.h"
+#include "src/dm1/dm1_v1_fmtowns_f0115_d0c_apple.h"
 #include "firestaff/dm1/v1/G0192_pc34_compat.h"
 #include "dm1_v1_viewport_d3l2_d3r2_f0111_door_front_pair_pc34_compat.h"
 #include "dm1_v1_skill_experience_pc34_compat.h"
@@ -56757,6 +56758,10 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
         }
         subtype = sourceSubtype;
     }
+    /* F20 has a separate G0209/M612/C696 object route. The bounded D0C
+     * Apple owner is drawn by m11_draw_dm1_d0c_floor_item_pass; all other
+     * F20 F0115 consumers stay closed until their source route is ported. */
+    if (m11_is_dm1_fmtowns(state)) return 0;
     if (state && m11_is_dm1_source_kind(state->sourceKind) &&
         s_m11_dm1_f0115_floor_item_capture_request.owner == state &&
         s_m11_dm1_f0115_floor_item_capture_request.runtimeTick ==
@@ -58113,9 +58118,10 @@ static void m11_draw_dm1_d0c_projectile_pass(const M11_GameViewState* state,
         !m11_viewport_cell_has_renderable_projectile(&cell)) {
         return;
     }
-    sourceZoneRow = dm1_viewport_3d_f0115_c2500_c2900_row(0, 0);
-    if (sourceZoneRow < 0) {
-        return;
+    sourceZoneRow = -1;
+    if (!m11_is_dm1_fmtowns(state)) {
+        sourceZoneRow = dm1_viewport_3d_f0115_c2500_c2900_row(0, 0);
+        if (sourceZoneRow < 0) return;
     }
     /* ReDMCSB DUNVIEW.C F0127:8301 calls F0115 for M609_D0C with
      * CELL_ORDER_BACKLEFT_BACKRIGHT.  F0115:5668-5900 then selects
@@ -58136,6 +58142,67 @@ static void m11_draw_dm1_d0c_projectile_pass(const M11_GameViewState* state,
             M11_VIEWPORT_X, M11_VIEWPORT_Y, M11_VIEWPORT_W, M11_VIEWPORT_H,
             &projectile, 0, sourceZoneRow);
     }
+}
+
+static int m11_draw_dm1_fmtowns_d0c_apple_from_loader(
+    M11_AssetLoader* loader,
+    unsigned char* framebuffer,
+    int framebufferWidth,
+    int framebufferHeight,
+    unsigned int objectInfoIndex,
+    int relativeCell,
+    unsigned int objectShiftIndex,
+    DM1_V1_FmtownsF0115D0cApplePlan* outPlan)
+{
+    DM1_V1_FmtownsF0115D0cApplePlan plan;
+    DM1_V1_FmtownsF0115D0cApplePlan screenPlan;
+    const M11_AssetSlot* slot;
+    M11_Dm1FloorItemHostPresentationReceipt* receipt =
+        &s_m11_dm1_floor_item_host_presentation_receipt;
+    if (!loader || !framebuffer ||
+        framebufferWidth < M11_VIEWPORT_X + 224 ||
+        framebufferHeight < M11_VIEWPORT_Y + 136 ||
+        !dm1_v1_fmtowns_f0115_d0c_apple_plan(objectInfoIndex,
+            relativeCell, objectShiftIndex, 29, 15, &plan)) return 0;
+    slot = M11_AssetLoader_Load(loader, plan.graphic_index);
+    if (!slot || !slot->loaded || !slot->pixels || slot->width != 29 ||
+        slot->height != 15) return 0;
+    memset(receipt, 0, sizeof(*receipt));
+    receipt->valid = receipt->floorItemLane = 1;
+    receipt->graphicsId = (int)plan.graphic_index;
+    receipt->transparentColor = plan.transparent_color;
+    receipt->usesF0791Blit = 1;
+    receipt->sourceZone = (int)plan.zone_index;
+    receipt->sourceZoneRow = 9; /* Native F20 M609_VIEW_SQUARE_D0C. */
+    receipt->sourceScaleIndex = 0;
+    receipt->sourceMirrored = 0;
+    screenPlan = plan;
+    screenPlan.destination_x += M11_VIEWPORT_X;
+    screenPlan.destination_y += M11_VIEWPORT_Y;
+    receipt->destinationX = screenPlan.destination_x;
+    receipt->destinationY = screenPlan.destination_y;
+    receipt->destinationW = plan.destination_width;
+    receipt->destinationH = plan.destination_height;
+    receipt->assetWidth = slot->width;
+    receipt->assetHeight = slot->height;
+    receipt->destinationBeforeFNV1a = m11_framebuffer_rect_fnv1a(
+        framebuffer, framebufferWidth, framebufferHeight,
+        screenPlan.destination_x, screenPlan.destination_y,
+        plan.destination_width, plan.destination_height);
+    if (!dm1_v1_fmtowns_f0115_d0c_apple_blit(&screenPlan, slot->pixels,
+            slot->width, slot->height, framebuffer, framebufferWidth,
+            framebufferHeight)) {
+        memset(receipt, 0, sizeof(*receipt));
+        return 0;
+    }
+    receipt->destinationAfterFNV1a = m11_framebuffer_rect_fnv1a(
+        framebuffer, framebufferWidth, framebufferHeight,
+        screenPlan.destination_x, screenPlan.destination_y,
+        plan.destination_width, plan.destination_height);
+    receipt->destinationPixelsChanged =
+        receipt->destinationBeforeFNV1a != receipt->destinationAfterFNV1a;
+    if (outPlan) *outPlan = plan;
+    return receipt->destinationPixelsChanged;
 }
 
 static void m11_draw_dm1_d0c_floor_item_pass(const M11_GameViewState* state,
@@ -58165,6 +58232,54 @@ static void m11_draw_dm1_d0c_floor_item_pass(const M11_GameViewState* state,
         if (cell.floorItemTypes[itemIndex] < 0 ||
             (cell.floorItemCells[itemIndex] != 0 &&
              cell.floorItemCells[itemIndex] != 1)) {
+            continue;
+        }
+        if (m11_is_dm1_fmtowns(state)) {
+            unsigned int objectInfoIndex = 0u;
+            int sourceSubtype = cell.floorItemSubtypes[itemIndex];
+            const unsigned short thing = cell.floorItemThings[itemIndex];
+            unsigned int objectShiftIndex;
+            unsigned short cursor;
+            int precedingObjects = 0;
+            const int absoluteCell = (cell.floorItemCells[itemIndex] +
+                state->world.party.direction) & 3;
+            if (thing != THING_NONE && thing != THING_ENDOFLIST &&
+                cell.floorItemTypes[itemIndex] == THING_TYPE_JUNK &&
+                state->world.things &&
+                (sourceSubtype = dm1_v1_dungeon_get_object_subtype_pc34(
+                    state->world.things, thing)) == 29 &&
+                absoluteCell == (int)THING_GET_CELL(thing)) {
+                objectInfoIndex = 127u + (unsigned int)sourceSubtype;
+                cursor = m11_get_flagged_square_first_thing(&state->world,
+                    state->world.party.mapIndex, cell.mapX, cell.mapY);
+                while (cursor != thing && cursor != THING_NONE &&
+                       cursor != THING_ENDOFLIST) {
+                    const int cursorType = THING_GET_TYPE(cursor);
+                    if (THING_GET_CELL(cursor) == absoluteCell &&
+                        cursorType >= THING_TYPE_WEAPON &&
+                        cursorType <= THING_TYPE_JUNK) {
+                        ++precedingObjects;
+                    }
+                    cursor = m11_raw_next_thing(state->world.things, cursor);
+                }
+                objectShiftIndex = (unsigned int)((absoluteCell & 1) << 3) +
+                                   (unsigned int)precedingObjects;
+                if (cursor == thing && objectInfoIndex == 156u &&
+                    m11_draw_dm1_fmtowns_d0c_apple_from_loader(
+                        (M11_AssetLoader*)&state->assetLoader,
+                        framebuffer, framebufferWidth, framebufferHeight,
+                        objectInfoIndex, cell.floorItemCells[itemIndex],
+                        objectShiftIndex,
+                        NULL)) {
+                    M11_Dm1FloorItemHostPresentationReceipt* receipt =
+                        &s_m11_dm1_floor_item_host_presentation_receipt;
+                    m11_debug_dm1_f0115_item_presentation(
+                        state, "floor", thing,
+                        cell.floorItemTypes[itemIndex], sourceSubtype,
+                        cell.mapX, cell.mapY, cell.floorItemCells[itemIndex],
+                        itemIndex, 0, receipt);
+                }
+            }
             continue;
         }
         (void)m11_draw_dm1_f0115_floor_item_sprite(
@@ -82752,6 +82867,21 @@ int M11_GameView_ProbeDrawDm1FloorItemHostReceipt(
         state, framebuffer, framebufferWidth, framebufferHeight,
         M11_VIEWPORT_X + 32, M11_VIEWPORT_Y + 32, 32, 20,
         thingType, subtype, 0, 0, 1, 0, 0, 10, 1, 1);
+}
+
+int M11_GameView_ProbeDrawDm1FmtownsF0115D0cApple(
+    M11_AssetLoader *loader,
+    unsigned char *framebuffer,
+    int framebufferWidth,
+    int framebufferHeight,
+    unsigned int objectInfoIndex,
+    int relativeCell,
+    unsigned int objectShiftIndex,
+    DM1_V1_FmtownsF0115D0cApplePlan *outPlan)
+{
+    return m11_draw_dm1_fmtowns_d0c_apple_from_loader(
+        loader, framebuffer, framebufferWidth, framebufferHeight,
+        objectInfoIndex, relativeCell, objectShiftIndex, outPlan);
 }
 
 int M11_GameView_ProbeDrawDm1AlcoveItemForFloorItemReceipt(
