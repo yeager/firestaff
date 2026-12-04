@@ -10966,7 +10966,8 @@ static int dm2_v1_boot_query_blit_text_rect(
  * clipping window; the image's own dimensions supply the unscaled blit size. */
 static int dm2_v1_boot_query_blit_image_rect(
     const uint8_t *raw, size_t raw_size, uint16_t rect_id,
-    int image_width, int image_height, DM2_V1_InterfaceRect *out,
+    int query2, int image_width, int image_height, DM2_V1_InterfaceRect *out,
+    DM2_V1_InterfaceRect *out_clip_window,
     int16_t *out_source_x, int16_t *out_source_y)
 {
     DM2_V1_InterfaceRect current, next, clip;
@@ -10974,12 +10975,17 @@ static int dm2_v1_boot_query_blit_image_rect(
     int clip_x = -10000, clip_y = -10000;
     int clip_w = 20000, clip_h = 20000;
     int query_w2 = 0;
+    int first = 1;
 
+    /* QUERY_BLIT_RECT ultimately reports source crops through signed 16-bit
+     * offsets. Keep dimensions in that representable domain before doing
+     * anchor arithmetic so callers cannot overflow width+1 or crop casts. */
     if (!out || !raw || rect_id == 0u || image_width <= 0 ||
-        image_height <= 0 ||
+        image_height <= 0 || image_width > INT16_MAX ||
+        image_height > INT16_MAX ||
         !dm2_v1_boot_query_compressed_rect(raw, raw_size, rect_id, &current))
         return 0;
-    mode = current.x;
+    mode = query2 == -1 ? current.x : query2;
     if (mode < 0 || mode > 18 || mode == 9) return 0;
     if (mode > 8) {
         x0 = 0;
@@ -10991,7 +10997,8 @@ static int dm2_v1_boot_query_blit_image_rect(
     }
 
     for (int guard = 0; current.y != 0 && guard < 64; ++guard) {
-        if (current.x < 10 || current.x > 18) {
+        int node_mode = first && query2 != -1 ? query2 : current.x;
+        if (node_mode < 10 || node_mode > 18) {
             if (!dm2_v1_boot_query_compressed_rect(raw, raw_size,
                                                     (uint16_t)current.y, &next))
                 break;
@@ -11000,10 +11007,10 @@ static int dm2_v1_boot_query_blit_image_rect(
             dy = next.h;
             if (next.x != 1) {
                 if (next.x == 9) {
-                    if (current.x <= 8 &&
-                        !dm2_v1_boot_blit_anchor(current.x, current.w,
+                    if (node_mode <= 8 &&
+                        !dm2_v1_boot_blit_anchor(node_mode, current.w,
                             current.h, next.w, next.h, &clip)) return 0;
-                    if (current.x <= 8) {
+                    if (node_mode <= 8) {
                         dx = clip.x;
                         dy = clip.y;
                     }
@@ -11063,7 +11070,7 @@ static int dm2_v1_boot_query_blit_image_rect(
             if (clip_y < dy) clip_y = dy;
             if (dy + next.h <= clip_y + clip_h - 1)
                 clip_h = dy + next.h - clip_y;
-            switch (current.x - 10) {
+            switch (node_mode - 10) {
             case 0: dy += (next.h + 1) / 2; /* fall through */
             case 5: dx += (next.w + 1) / 2; break;
             case 1: break;
@@ -11080,6 +11087,7 @@ static int dm2_v1_boot_query_blit_image_rect(
             y0 += dy + current.h;
         }
         current = next;
+        first = 0;
     }
     if (query_w2 < 0 ||
         !dm2_v1_boot_blit_anchor(mode, x0, y0, image_width, image_height, out))
@@ -11100,6 +11108,12 @@ static int dm2_v1_boot_query_blit_image_rect(
         out->h = image_height - dy < clip_h ? image_height - dy : clip_h;
     } else {
         out->h = image_height < dy + clip_h ? image_height : dy + clip_h;
+    }
+    if (out_clip_window) {
+        out_clip_window->x = (int16_t)clip_x;
+        out_clip_window->y = (int16_t)clip_y;
+        out_clip_window->w = (int16_t)clip_w;
+        out_clip_window->h = (int16_t)clip_h;
     }
     if (out_source_x) *out_source_x = (int16_t)(out->x - anchor_x);
     if (out_source_y) *out_source_y = (int16_t)(out->y - anchor_y);
@@ -11170,18 +11184,74 @@ int dm2_v1_boot_query_blit_rect_details(
     size_t raw_size = 0u;
 
     if (out_rect) memset(out_rect, 0, sizeof(*out_rect));
+    if (out_source_x) *out_source_x = 0;
+    if (out_source_y) *out_source_y = 0;
     if (!profile || !profile->graphics_dat || !out_rect || rect_id == 0u ||
         source_width <= 0 || source_height <= 0) return 0;
     gfx = (const DM2_V1_BootGraphicsDat *)profile->graphics_dat;
     raw = dm2_v1_asset_load_typed_sized(
         &gfx->loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
         DM2_GDAT_ENTRY_TYPE_RAW4, 0, &raw_size);
+    return raw && raw_size >= 4u &&
+        dm2_v1_boot_query_blit_image_rect(raw, raw_size, rect_id, -1,
+                                          source_width, source_height,
+                                          out_rect, NULL,
+                                          out_source_x, out_source_y);
+}
+
+int dm2_v1_boot_query_temp_picst_rect(
+    const DM2_V1_BootProfile *profile, uint16_t signed_rect_id,
+    int scaled_width, int scaled_height, int anchor_offset_x,
+    int anchor_offset_y, DM2_V1_InterfaceRect *out_rect,
+    int16_t *out_source_x, int16_t *out_source_y)
+{
+    const DM2_V1_BootGraphicsDat *gfx;
+    const uint8_t *raw;
+    size_t raw_size = 0u;
+    DM2_V1_InterfaceRect clipped, clip_window;
+    int16_t source_x = 0;
+    int16_t source_y = 0;
+    int rect_id = signed_rect_id & 0x7fffu;
+    int anchor_x, anchor_y, left, top, right, bottom;
+
+    if (out_rect) memset(out_rect, 0, sizeof(*out_rect));
     if (out_source_x) *out_source_x = 0;
     if (out_source_y) *out_source_y = 0;
-    return raw && raw_size >= 4u &&
-        dm2_v1_boot_query_blit_image_rect(raw, raw_size, rect_id,
-                                          source_width, source_height,
-                                          out_rect, out_source_x, out_source_y);
+    if (!profile || !profile->graphics_dat || !out_rect || rect_id <= 0 ||
+        scaled_width <= 0 || scaled_height <= 0 ||
+        scaled_width > INT16_MAX || scaled_height > INT16_MAX ||
+        anchor_offset_x < INT16_MIN || anchor_offset_x > INT16_MAX ||
+        anchor_offset_y < INT16_MIN || anchor_offset_y > INT16_MAX ||
+        signed_rect_id == 0xffffu ||
+        !(signed_rect_id & 0x8000u)) return 0;
+    gfx = (const DM2_V1_BootGraphicsDat *)profile->graphics_dat;
+    raw = dm2_v1_asset_load_typed_sized(
+        &gfx->loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
+        DM2_GDAT_ENTRY_TYPE_RAW4, 0, &raw_size);
+    /* DRAW_FLYING_ITEM passes query2=0 and rect|0x8000. QUERY_PICST_IT has
+     * already stretched the source image, so clipping receives final pixels.
+     * The high bit shifts the destination anchor and clears the query's
+     * source offset before DRAW_PICST applies its own source crop. */
+    if (!raw || !dm2_v1_boot_query_blit_image_rect(
+            raw, raw_size, (uint16_t)rect_id, 0, scaled_width, scaled_height,
+            &clipped, &clip_window, &source_x, &source_y) ||
+        clip_window.w <= 0 || clip_window.h <= 0) return 0;
+    anchor_x = clipped.x - source_x + anchor_offset_x;
+    anchor_y = clipped.y - source_y + anchor_offset_y;
+    left = anchor_x > clip_window.x ? anchor_x : clip_window.x;
+    top = anchor_y > clip_window.y ? anchor_y : clip_window.y;
+    right = anchor_x + scaled_width < clip_window.x + clip_window.w
+        ? anchor_x + scaled_width : clip_window.x + clip_window.w;
+    bottom = anchor_y + scaled_height < clip_window.y + clip_window.h
+        ? anchor_y + scaled_height : clip_window.y + clip_window.h;
+    if (left >= right || top >= bottom) return 0;
+    out_rect->x = (int16_t)left;
+    out_rect->y = (int16_t)top;
+    out_rect->w = (int16_t)(right - left);
+    out_rect->h = (int16_t)(bottom - top);
+    if (out_source_x) *out_source_x = (int16_t)(left - anchor_x);
+    if (out_source_y) *out_source_y = (int16_t)(top - anchor_y);
+    return 1;
 }
 
 int dm2_v1_boot_g1_static_object_material_receipt(

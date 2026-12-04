@@ -2510,6 +2510,13 @@ int dm2_v1_boot_query_blit_rect_details(
     const DM2_V1_BootProfile *profile, uint16_t rect_id,
     int source_width, int source_height, DM2_V1_InterfaceRect *out_rect,
     int16_t *out_source_x, int16_t *out_source_y);
+/* TEMP_PICST's bounded QUERY_BLIT_RECT subset: applies query2=0, scaled
+ * source dimensions, and rect|0x8000 anchor offsets from SKProject. */
+int dm2_v1_boot_query_temp_picst_rect(
+    const DM2_V1_BootProfile *profile, uint16_t signed_rect_id,
+    int scaled_width, int scaled_height, int anchor_offset_x,
+    int anchor_offset_y, DM2_V1_InterfaceRect *out_rect,
+    int16_t *out_source_x, int16_t *out_source_y);
 
 int dm2_v1_boot_g1_static_object_material_receipt(
     const DM2_V1_BootProfile *profile,

@@ -737,6 +737,9 @@ int main(void)
         const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
         DM2_V1_BootExpandedRectReceipt selected_rect;
         DM2_V1_InterfaceRect selected_blit;
+        DM2_V1_InterfaceRect temp_picst_blit;
+        int16_t temp_picst_source_x = -1;
+        int16_t temp_picst_source_y = -1;
         DM2_ImageFormat selected_format = DM2_IMG_FMT_UNKNOWN;
         int selected_width = 0;
         int selected_height = 0;
@@ -757,6 +760,59 @@ int main(void)
                   selected_blit.x == 265 && selected_blit.y == 108 &&
                   selected_blit.w == 17 && selected_blit.h == 17,
               "FM Towns active-hero icon placement comes from authentic RECT 0x5e");
+        memset(&temp_picst_blit, 0, sizeof(temp_picst_blit));
+        check(dm2_v1_boot_query_temp_picst_rect(
+                  profile, 0x805eu, 17, 17, 0, -5, &temp_picst_blit,
+                  &temp_picst_source_x, &temp_picst_source_y) &&
+                  temp_picst_blit.x == 265 && temp_picst_blit.y == 103 &&
+                  temp_picst_blit.w == 17 && temp_picst_blit.h == 17 &&
+                  temp_picst_source_x == 0 && temp_picst_source_y == 0,
+              "FM Towns TEMP_PICST applies the source center-anchor and signed offset");
+        check(dm2_v1_boot_query_temp_picst_rect(
+                  profile, 0x8004u, 200, 200, 0, 0, &temp_picst_blit,
+                  &temp_picst_source_x, &temp_picst_source_y) &&
+                  temp_picst_blit.x == -100 && temp_picst_blit.y == -68 &&
+                  temp_picst_blit.w == 200 && temp_picst_blit.h == 136 &&
+                  temp_picst_source_x == 0 && temp_picst_source_y == 32,
+              "FM Towns TEMP_PICST applies the authentic nested RECT clip and source crop");
+        memset(&temp_picst_blit, 0x7f, sizeof(temp_picst_blit));
+        temp_picst_source_x = 1;
+        temp_picst_source_y = 1;
+        check(!dm2_v1_boot_query_temp_picst_rect(
+                  profile, 0x805eu, INT16_MAX + 1, 17, 0, 0,
+                  &temp_picst_blit, &temp_picst_source_x,
+                  &temp_picst_source_y) &&
+                  temp_picst_blit.x == 0 && temp_picst_blit.y == 0 &&
+                  temp_picst_blit.w == 0 && temp_picst_blit.h == 0 &&
+                  temp_picst_source_x == 0 && temp_picst_source_y == 0,
+              "TEMP_PICST rejects dimensions outside signed source-offset range");
+        check(!dm2_v1_boot_query_temp_picst_rect(
+                  profile, 0x805eu, 17, 17, 0, INT16_MAX + 1,
+                  &temp_picst_blit, &temp_picst_source_x,
+                  &temp_picst_source_y),
+              "TEMP_PICST rejects offsets outside signed source range");
+        memset(&selected_blit, 0x7f, sizeof(selected_blit));
+        temp_picst_source_x = 1;
+        temp_picst_source_y = 1;
+        check(!dm2_v1_boot_query_blit_rect_for_dimensions(
+                  profile, 0x5eu, INT16_MAX + 1, 17, &selected_blit) &&
+                  selected_blit.x == 0 && selected_blit.y == 0 &&
+                  selected_blit.w == 0 && selected_blit.h == 0 &&
+                  temp_picst_source_x == 1 && temp_picst_source_y == 1,
+              "generic QUERY_BLIT_RECT rejects oversized dimensions without stale output");
+        check(!dm2_v1_boot_query_blit_rect_details(
+                  profile, 0x5eu, INT16_MAX + 1, 17, &selected_blit,
+                  &temp_picst_source_x, &temp_picst_source_y) &&
+                  temp_picst_source_x == 0 && temp_picst_source_y == 0,
+              "generic QUERY_BLIT_RECT details clears crop outputs on rejection");
+        check(!dm2_v1_boot_query_temp_picst_rect(
+                  profile, 0x005eu, 17, 17, 0, 0, &temp_picst_blit,
+                  &temp_picst_source_x, &temp_picst_source_y),
+              "TEMP_PICST offset query rejects an unsigned RAW4 rectangle");
+        check(!dm2_v1_boot_query_temp_picst_rect(
+                  profile, 0xffffu, 17, 17, 0, 0, &temp_picst_blit,
+                  &temp_picst_source_x, &temp_picst_source_y),
+              "TEMP_PICST preserves the source 0xffff null-rectangle sentinel");
     }
     check(dm2_v1_boot_startup_menu_pointer_layout(
               (DM2_V1_BootProfile *)view.dm2BootProfile, &layout) &&

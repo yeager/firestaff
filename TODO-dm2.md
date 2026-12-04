@@ -738,6 +738,19 @@ the viewport renderer and the complete actuator animation cases remain open.
 
 # Firestaff TODO — DM2
 
+2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
+`dm2_v1_boot_query_temp_picst_rect` path for SKProject's
+`DRAW_FLYING_ITEM` rectangle query. It preserves generic `QUERY_BLIT_RECT`,
+applies `query2=0`, uses already-stretched dimensions, interprets
+`rect|0x8000` as the anchor-offset path, and returns the clipped source crop.
+The authentic FM Towns gameplay test passes source-derived vectors for a
+signed vertical offset and nested viewport clipping, including the rejected
+unsigned-rectangle case. HME Fireball framebuffer rendering remains open: the
+M11 path still needs an inline source-slot merge and the complete dynamic
+light/palette consumer. This primitive does not establish a rendered Fireball
+or visual parity. References: SKProject `DM2_DRAW_FLYING_ITEM`,
+`QUERY_BLIT_RECT`, `QUERY_PICST_IT`, and `DRAW_PICST`.
+
 2026-10-31 SKProject `STEP_DOOR` GAME_LOAD collision follow-up: the runtime
 session candidate now resolves the active map's G1 door graphic and handles
 party-first closing-door damage/noise plus threshold-admitted non-immune DB4
