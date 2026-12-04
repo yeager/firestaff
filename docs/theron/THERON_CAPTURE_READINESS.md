@@ -140,6 +140,17 @@ disassembly report](../source-lock/theron-disassembly/theron-jp-5d5f-cold-source
 [static candidate audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md),
 and [V5 observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
 
+**JP combined PCE Fast exact-frame capture (run 3, 2026-12-04):** the
+instrumented binary built with the standard Firestaff builder captured a
+complete frame-3800 VRAM/VCE/SAT/surface bundle from authentic JP Rev. 1 media.
+All 23 scripted events had matching controller reads. This run still stopped
+before the BIOS `$E11D` launch branch or a CD IRQ; the wrapper counted only 256
+authenticated CD-to-RAM receipts, and several V5 context windows reached their
+sample limits; its merged source-graphics event order also hit limits and is
+explicitly temporal-only. It supplies no accepted game handoff, active-map or
+pose ownership, or renderer semantics. See the [combined capture report](../source-lock/theron-disassembly/theron-jp-combined-pce-fast-frame3800-cold-capture-run3-20261204.md)
+and [exact-frame snapshot guide](THERON_EXACT_FRAME_SNAPSHOT.md).
+
 **JP `$4FA7` same-page source candidates (2026-12-04):** the authenticated
 `$50D2` reader window projects to six repeated same-page `$4FA7` candidates.
 The relationship is conditional on a shared contiguous source window; it does

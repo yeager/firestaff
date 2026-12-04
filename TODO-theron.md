@@ -1,5 +1,20 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — capture a combined JP frame and controller trace
+
+An isolated PCE Fast run using authentic JP Rev. 1 Track 02 and the standard
+builder's exact-frame hook produced a complete frame-3800 snapshot alongside
+V5 movement-context, CD-source, and VRAM-commit traces. All 23 scripted input
+events had corresponding controller reads. The wrapper rejected the run:
+BIOS `$E11D` and CD IRQ callbacks were absent, the capture had only 256
+authenticated CD-to-RAM receipts, the broader CD-read and VRAM-commit traces
+hit their limits, the merged source-graphics stream is temporal-only and
+truncated, and the V5 candidate-context stream hit per-PC sample caps. This
+frame is not evidence of gameplay or native parity. Continue with a bounded
+cold trace that reaches the BIOS handoff and records an untruncated
+source-copy-to-map/pose/tile-consumer join. See the [combined capture report](docs/source-lock/theron-disassembly/theron-jp-combined-pce-fast-frame3800-cold-capture-run3-20261204.md)
+and [exact-frame capture guide](docs/theron/THERON_EXACT_FRAME_SNAPSHOT.md).
+
 ## 2026-12-04 — bind JP `$5D5F` candidate bytes to cold media reads
 
 An isolated authentic JP cold capture now joins all 64 bytes of the `$5D5F`

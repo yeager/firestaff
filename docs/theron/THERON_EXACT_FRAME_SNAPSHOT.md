@@ -37,17 +37,20 @@ the snapshot bundle, and checks that the rendered frame equals the input-script
 frame.
 
 The selected Mednafen PCE Fast source must first contain the trace shared-event
-sequence and scripted-input frame hooks, then be instrumented with:
+sequence and scripted-input frame hooks. The standard
+`scripts/build_mednafen_theron_irq2_trace.sh` builder applies the one-shot frame
+snapshot instrumenter automatically when building PCE Fast with snapshot or
+trace support enabled. The instrumenter is count-checked and idempotent. For a
+standalone build outside that standard builder, apply it manually:
 
 ```bash
 python3 scripts/instrument_mednafen_theron_pce_fast_frame_snapshot.py \
   /path/to/mednafen/source
 ```
 
-The instrumenter is count-checked and idempotent. Build the diagnostic binary
-outside the Firestaff checkout and point the capture wrapper at it using its
-normal `MEDNAFEN_BIN` setting. This hook is capture tooling only; it does not
-change the Firestaff runtime.
+Build the diagnostic binary outside the Firestaff checkout and point the
+capture wrapper at it using its normal `MEDNAFEN_BIN` setting. This hook is
+capture tooling only; it does not change the Firestaff runtime.
 
 ## Bundle format
 
@@ -92,6 +95,15 @@ main-RAM consumer trace past the frame event. It recorded 13 `$20C9` reads;
 the last was 85 shared events before the snapshot. The wrapper still rejected
 the handoff, and neither those reads nor the display frame identify a loaded
 source copy or gameplay meaning. See the [run 11 consumer report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame3800-consumer-run11-20261203.md).
+
+Combined cold run 3 used the standard-builder snapshot hook together with the
+V5 movement-context and VRAM-commit observers. It captured a complete,
+frame-aligned bundle at frame 3800 and verified all 23 scripted events with
+matching controller reads. The wrapper still rejected the run: BIOS `$E11D`
+and CD IRQ callbacks were absent, only 256 authenticated CD-to-RAM receipts
+were present, and the V5 candidate-context stream reached per-PC sample caps.
+The frame, VRAM commits, and input reads therefore do not establish gameplay,
+map or pose ownership, or native parity. See the [combined run report](../source-lock/theron-disassembly/theron-jp-combined-pce-fast-frame3800-cold-capture-run3-20261204.md).
 
 Cold run 14 used a separate `$D365` observer to join the same `$20C9` read to
 its comparison and immediate branch successor. The wrapper and three verifier
