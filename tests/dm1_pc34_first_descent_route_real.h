@@ -1,0 +1,292 @@
+/* Natural first descent. CLIKMENU.C F0364/F0366, DUNGEON.C F0154/F0155
+ * own map-offset stairs and exit facing. Original AI/HP/loot remain live. */
+#ifndef DM1_PC34_FIRST_DESCENT_ROUTE_REAL_H
+#define DM1_PC34_FIRST_DESCENT_ROUTE_REAL_H
+#include "memory_magic_pc34_compat.h"
+#include "memory_combat_pc34_compat.h"
+#define STAIR_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"First-descent route: %s at %d:(%d,%d,d%d) tick%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);return 0;}}while(0)
+static int dm1stairs_walk_one(M11_GameViewState *s,int gx,int gy,int gd,int execute);
+static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb)
+{
+    int caster=0;
+    if(s->world.party.champions[caster].mana.current<13||s->actionDisabledTicks[caster])return 1;
+    if(!s->spellPanelOpen)STAIR_REQUIRE(dm1heal_click(s,fb,319,74),"open actual rune panel for a real Fireball");
+    if(s->dm1SpellCasting.magicCasterIndex!=caster)
+        STAIR_REQUIRE(dm1heal_click(s,fb,235,43)&&s->dm1SpellCasting.magicCasterIndex==caster,"select original CHANI via actual caster tab");
+    unsigned mana=s->world.party.champions[caster].mana.current;
+    uint32_t castBefore=0;int level=M11_GameView_GetSkillLevel(s,caster,16),beforeActive=0;
+    for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)beforeActive+=s->world.projectiles.entries[i].reserved3!=0;
+    STAIR_REQUIRE(s->spellBuffer.runeCount==0&&dm1heal_click(s,fb,236,52)&&
+        s->world.party.champions[caster].mana.current==mana-1&&dm1heal_click(s,fb,278,52)&&
+        s->world.party.champions[caster].mana.current==mana-6&&dm1heal_click(s,fb,278,52)&&
+        s->world.party.champions[caster].mana.current==mana-13,
+        "ordinary Lo Ful Ir rune UI pays exact1/5/7 mana before source Fire16 validation");
+    /* The real cast click redraws first. Clone only AFTER that exact draw:
+     * MENU.C F0412:1826 consumes RANDOM8 XP before1834-1841 practice RNG. */
+    M11_GameView_Draw(s,fb,320,200);
+    struct RngState_Compat validationRng=s->world.masterRng;
+    struct SpellDefinition_Compat spell;struct SpellCastRequest_Compat request;
+    int spellIndex=-1,failure=-1;unsigned int packed=0;
+    STAIR_REQUIRE(F0750_MAGIC_EncodeRuneSequence_Compat(&s->spellBuffer,&packed)&&packed==0x60696f00u&&
+        F0752_MAGIC_LookupSpellInTable_Compat(packed,&spellIndex,&spell)&&spell.skillIndex==16&&
+        spell.baseRequiredSkillLevel==3&&spell.kind==2,
+        "actual encoded LoFulIr selects the original Fire16 projectile spell with source requirement4");
+    memset(&request,0,sizeof(request));
+    const struct ChampionState_Compat *champ=&s->world.party.champions[caster];
+    request.championIndex=caster;request.currentMana=champ->mana.current;request.maximumMana=champ->mana.maximum;
+    request.skillLevelForSpell=M11_GameView_GetSkillLevel(s,caster,spell.skillIndex);
+    request.statisticWisdom=champ->attributes[CHAMPION_ATTR_WISDOM];request.luckCurrent=s->world.magic.luckCurrent;
+    request.partyDirection=s->world.party.direction;request.partyMapIndex=s->world.party.mapIndex;
+    request.partyMapX=s->world.party.mapX;request.partyMapY=s->world.party.mapY;
+    request.gameTimeTicksLow=(int)(s->world.gameTick&0x7fffffffu);request.spellTableIndex=spellIndex;request.rawSymbolsPacked=(int)packed;
+    for(int hand=0;hand<2;hand++) {
+        unsigned short t=champ->inventory[hand?CHAMPION_SLOT_HAND_LEFT:CHAMPION_SLOT_ACTION_HAND];
+        if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_POTION&&s->world.things->potions[THING_GET_INDEX(t)].type==20)request.hasEmptyFlaskInHand=1;
+    }
+    int xpDraw=F0732_COMBAT_RngRandom_Compat(&validationRng,8);
+    int accepted=F0754_MAGIC_ValidatePaidCastRequest_Compat(&request,&spell,1,&validationRng,&failure);
+    fprintf(stderr,"source F0412 cloned validation Fire%d wisdom%d XPdraw%d accepted%d failure%d actualTick%u\n",request.skillLevelForSpell,request.statisticWisdom,xpDraw,accepted,failure,s->world.gameTick);
+    STAIR_REQUIRE(accepted,"this authentic after-Draw F0412 clone accepts the real cast; practice failure is not inferred from level");
+    castBefore=s->world.gameTick;
+    STAIR_REQUIRE(M11_GameView_HandlePointerButton(s,250,68,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED,
+        "dispatch CAST immediately after the validated Draw without another RNG-consuming redraw");
+    (void)M11_GameView_HandlePointerButtonRelease(s,250,68,M11_DM1_MOUSE_MASK_LEFT);
+    int active=0,magic=0;
+    for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)if(s->world.projectiles.entries[i].reserved3) {
+        active++;
+        STAIR_REQUIRE(i<s->world.things->projectileCount,"active projectile has a bounded genuine native pool slot");
+        const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8;
+        fprintf(stderr,"actual rune C14 slot%d subtype%d runtimeThing%04x rawNext%04x rawSlot%04x event%u typedSlot%04x\n",i,s->world.projectiles.entries[i].projectileSubtype,(unsigned short)s->world.projectiles.entries[i].reserved1,dm1topaz_word(raw),dm1topaz_word(raw+2),dm1topaz_word(raw+6),s->world.things->projectiles[i].slot);
+        if(dm1topaz_word(raw+2)==0xff80) {
+            STAIR_REQUIRE(dm1topaz_word(raw)!=THING_NONE&&
+                dm1topaz_word(raw+2)==0xff80&&dm1topaz_word(raw+6)==s->world.things->projectiles[i].eventIndex&&
+                s->world.projectiles.entries[i].projectileSubtype==128&&key_owner_count(s,(unsigned short)(0x3800|i))==1&&
+                dm1topaz_word(raw+6)<s->world.timeline.count&&
+                s->world.timeline.events[dm1topaz_word(raw+6)].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
+                s->world.timeline.events[dm1topaz_word(raw+6)].aux0==i&&
+                s->world.timeline.events[dm1topaz_word(raw+6)].fireAtTick==castBefore+1,
+                "real successful rune Fireball retains native raw/typed FF80 C14 event ownership");
+            magic++;
+        }
+    }
+    fprintf(stderr,"actual LoFulIr caster%d Fire%d mana%u->%u active%d->%d FF80%d tick%u\n",caster,level,mana,s->world.party.champions[caster].mana.current,beforeActive,active,magic,s->world.gameTick);
+    STAIR_REQUIRE(s->world.party.champions[caster].mana.current==mana-13&&
+        magic==1&&active==beforeActive+1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
+        "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one native FF80 projectile");
+    idle(s,5);
+    return 1;
+}
+
+static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,int count)
+{
+    struct DungeonGroup_Compat *g=&s->world.things->groups[index];
+    STAIR_REQUIRE(g->creatureType==10&&g->count+1==count&&g->health[0]>0&&key_owner_count(s,(unsigned short)(0x1000|index))==1,
+        "the actual indexed Mummy group retains its source active count and one physical owner");
+    int deaths=0;
+    for(int turn=0;turn<256&&g->health[0];turn++) {
+        if(dm1stairs_walk_one(s,6,27,0,0))return 1; /* Stop chasing as soon as the real corridor opens. */
+        STAIR_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
+        for(int i=0;i<256&&s->actionDisabledTicks[1];i++)(void)M11_GameView_AdvanceIdleTick(s);
+        int x=-1,y=-1;unsigned cells=0;int map=locate_group(s,index,&x,&y,&cells);
+        struct ChampionState_Compat *actor=&s->world.party.champions[1];
+        static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+        STAIR_REQUIRE(map==1&&dm1iron_actor_can_reach(s)&&actor->hp.current>0&&
+            dm1_v1_dungeon_get_object_subtype_pc34(s->world.things,actor->inventory[CHAMPION_SLOT_ACTION_HAND])==13,
+            "actual Mummy position and source-unblocked IAIDO retain the real Katana");
+        int d=actor->direction&3;
+        if(s->world.party.mapX+dx[d]!=x||s->world.party.mapY+dy[d]!=y) {
+            STAIR_REQUIRE(dm1iron_approach_one_input(s,x,y),"follow the actual corridor Mummy through normal collision-aware input");
+            continue;
+        }
+        if(s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]) {
+            int beforeCount=g->count+1;
+            STAIR_REQUIRE(dm1stairs_fireball(s,fb),"attempt genuine source Fireball against the actual corridor group");
+            deaths+=beforeCount-(g->health[0]?g->count+1:0);
+            continue;
+        }
+        int zx,zy,w,h;unsigned char actions[3];unsigned before=g->health[0];int beforeCount=g->count+1;
+        STAIR_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&zx,&zy,&w,&h)&&
+            dm1heal_click(s,fb,zx+w/2,zy+h/2)&&M11_GameView_GetActingChampionOrdinal(s)==2&&
+            M11_GameView_GetActingActionIndices(s,actions)&&actions[0]==DM1_ACTION_SLASH&&
+            M11_GameView_GetV1ActionMenuRowZone(0,&zx,&zy,&w,&h)&&dm1heal_click(s,fb,zx+w/2,zy+h/2)&&
+            s->actionDisabledTicks[1]>0,"normal action icon and row0 dispatch original Katana SLASH");
+        fprintf(stderr,"actual corridor Mummy%d %d,%d cells%02x count%u HP%u->%u partyHP%u/%u/%u tick%u\n",index,x,y,cells,g->count,before,g->health[0],s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
+        int afterCount=g->health[0]?g->count+1:0;
+        STAIR_REQUIRE(afterCount==beforeCount||afterCount==beforeCount-1,"one real Katana action kills at most one original Mummy");
+        deaths+=beforeCount-afterCount;
+        idle(s,5);
+    }
+    STAIR_REQUIRE(deaths==count&&!g->health[0]&&g->next==THING_NONE&&key_owner_count(s,(unsigned short)(0x1000|index))==0&&
+        dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+index*16)==THING_NONE&&dm1iron_party_alive(s),
+        "the actual Mummy dies through ordinary actions and loses raw/typed physical ownership");
+    return 1;
+}
+
+static int dm1stairs_recover(M11_GameViewState *s,unsigned char *fb)
+{
+    STAIR_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
+        "ordinary REST begins at the actually reached safe corridor");
+    int ready=0;
+    for(int tick=0;tick<4096&&!ready;tick++) {
+        STAIR_REQUIRE(dm1iron_party_alive(s)&&s->resting,"legitimate rest remains uninterrupted by a real creature attack");
+        ready=1;
+        for(int hero=0;hero<3;hero++)if(s->world.party.champions[hero].stamina.current<s->world.party.champions[hero].stamina.maximum*3/4||s->world.party.champions[hero].hp.current<s->world.party.champions[hero].hp.maximum)ready=0;
+        if(!ready)(void)M11_GameView_AdvanceIdleTick(s);
+    }
+    STAIR_REQUIRE(ready&&M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,
+        "actual source rest restores observed stamina and ordinary wake returns control");
+    for(int dose=0;dose<4;dose++) {
+        int hurt=0;for(int hero=0;hero<2;hero++)hurt|=s->world.party.champions[hero].hp.current<s->world.party.champions[hero].hp.maximum*3/4;
+        if(!hurt)break;
+        STAIR_REQUIRE(s->world.party.champions[1].mana.current>=4&&dm1heal_vi_resource_loop(s,fb,0)&&dm1iron_party_alive(s),
+            "real local Lo Vi doses heal actual missing HP using the same original returned flask and Katana");
+    }
+    return 1;
+}
+
+static int dm1stairs_walk_one(M11_GameViewState *s, int gx, int gy, int gd,int execute)
+{
+    enum { SIDE = 32, N = SIDE * SIDE * 4 };
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    static const int moves[6] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
+                                MOVE_LEFT, MOVE_TURN_RIGHT, MOVE_TURN_LEFT};
+    static const M12_MenuInput inputs[6] = {M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_RIGHT,
+        M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_TURN_RIGHT,
+        M12_MENU_INPUT_TURN_LEFT};
+    int queue[N], previous[N], via[N], head = 0, tail = 0, goal = -1;
+    const int width = s->world.dungeon->maps[1].width, height = s->world.dungeon->maps[1].height;
+    const int aimOffset = (s->world.party.champions[1].direction + 4 -
+                           s->world.party.direction) & 3;
+    STAIR_REQUIRE(s->world.party.mapIndex == 1 && width > 0 && height > 0 &&
+                     width <= SIDE && height <= SIDE && s->world.party.mapX >= 0 &&
+                     s->world.party.mapY >= 0 && s->world.party.mapX < width &&
+                     s->world.party.mapY < height,
+                 "combat path search remains in the actually reached map1");
+#define IRON_NODE(x, y, d) (((((y) * SIDE) + (x)) << 2) | ((d) & 3))
+    int start = IRON_NODE(s->world.party.mapX, s->world.party.mapY, s->world.party.direction);
+    for (int i = 0; i < N; ++i) previous[i] = -2;
+    previous[start] = -1;
+    queue[tail++] = start;
+    struct PartyState_Compat projectedParty = s->world.party;
+    while (head < tail) {
+        int node = queue[head++], d = node & 3;
+        int x = (node >> 2) % SIDE, y = (node >> 7) % SIDE;
+        int aim = (d + aimOffset) & 3;
+        if (x == gx && y == gy && d == gd) { goal = node; break; }
+        projectedParty.mapX = x;
+        projectedParty.mapY = y;
+        projectedParty.direction = d;
+        for (int k = 0; k < 6; ++k) {
+            struct MovementResult_Compat r;
+            if (!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &projectedParty, moves[k], &r) ||
+                r.newMapIndex != 1 || r.newMapX < 0 || r.newMapY < 0 ||
+                r.newMapX >= width || r.newMapY >= height) continue;
+            if (k < 4) {
+                unsigned char square = dm1gold_square(s, r.newMapX, r.newMapY);
+                int element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+                if (element == DUNGEON_ELEMENT_STAIRS ||
+                    (element == DUNGEON_ELEMENT_PIT && (square & 8) && !(square & 1)) ||
+                    (element == DUNGEON_ELEMENT_TELEPORTER && (square & 8) &&
+                     !dm1iron_party_safe_teleporter(s,r.newMapX,r.newMapY)) ||
+                    dm1iron_group_on_square(s, r.newMapX, r.newMapY)) continue;
+            }
+            int next = IRON_NODE(r.newMapX, r.newMapY, r.newDirection);
+            if (previous[next] == -2) {
+                previous[next] = node;
+                via[next] = k;
+                queue[tail++] = next;
+            }
+        }
+    }
+    if (goal == start) return 1;
+    if (goal < 0) {
+        if(execute)fprintf(stderr, "First-descent route: no current unoccupied path to %d,%d\n", gx, gy);
+        return 0;
+    }
+    if(!execute)return 1;
+    while (previous[goal] != start) goal = previous[goal];
+    int k = via[goal];
+    struct MovementResult_Compat expected;
+    STAIR_REQUIRE(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &s->world.party, moves[k], &expected),
+                 "the chosen combat approach edge is still source-passable");
+    int beforeX = s->world.party.mapX, beforeY = s->world.party.mapY;
+    (void)M11_GameView_HandleInput(s, inputs[k]);
+    int reached = s->world.party.mapIndex == expected.newMapIndex &&
+                  s->world.party.mapX == expected.newMapX && s->world.party.mapY == expected.newMapY &&
+                  s->world.party.direction == expected.newDirection;
+    int realNewBlocker = !reached && k < 4 && s->world.party.mapIndex == 1 &&
+        s->world.party.mapX == beforeX && s->world.party.mapY == beforeY &&
+        s->lastDm1V1MovementPipelineResult.core.movementBlocked &&
+        dm1iron_group_on_square(s, expected.newMapX, expected.newMapY) == 1;
+    for (int i = 0; i < 5; ++i) (void)M11_GameView_AdvanceIdleTick(s);
+    STAIR_REQUIRE(reached || realNewBlocker,
+                 "ordinary combat movement either reaches its pose or observes a real new creature blocker");
+    /* A real blocked edge is not accepted as passage: the outer bounded
+     * loop must read the new group owner and plan or attack again. */
+#undef IRON_NODE
+    return 1;
+}
+
+static int dm1stairs_walk(M11_GameViewState *s,int x,int y,int d)
+{
+    for(int step=0;step<256&&!pose(s,1,x,y,d);step++)
+        STAIR_REQUIRE(dm1iron_party_alive(s)&&dm1stairs_walk_one(s,x,y,d,1),
+            "replan every ordinary source movement against current physical C04 occupancy");
+    return pose(s,1,x,y,d);
+}
+
+static int dm1_pc34_first_descent_route_real(M11_GameViewState *s,unsigned char *fb)
+{
+    unsigned short katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND],flask=THING_NONE;int fs=-1;
+    for(int i=0;i<CHAMPION_SLOT_COUNT;i++){unsigned short t=s->world.party.champions[2].inventory[i];if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_POTION&&s->world.things->potions[THING_GET_INDEX(t)].type==20){flask=t;fs=i;break;}}
+    STAIR_REQUIRE(pose(s,1,16,26,3)&&dm1iron_party_alive(s)&&fs>=0&&key_owner_count(s,flask)==1&&
+        s->world.things->groups[7].creatureType==6&&s->world.things->groups[7].count==3,
+        "resume actual Copper endpoint with same original flask/Katana and four active Screamers7");
+    STAIR_REQUIRE(dm1stairs_recover(s,fb)&&dm1iron_fight_screamer_count(s,fb,7,katana,4)&&dm1heal_walk(s,1,7,23,0),
+        "follow four actual Screamers through real combat and food drops before original button-door approach");
+    STAIR_REQUIRE(dm1stairs_recover(s,fb),"recover through real rest in the cleared Screamer corridor before opening the Mummy door");
+    unsigned char *doorRaw=s->world.things->rawThingData[THING_TYPE_DOOR]+165*4;unsigned char before[4];memcpy(before,doorRaw,4);
+    STAIR_REQUIRE(chain_has(s,1,7,22,165)&&s->world.things->doors[165].button&&dm1topaz_word(doorRaw+2)==0x60&&
+        (dm1gold_square(s,7,22)&7)==4&&dm1heal_click(s,fb,167,81)&&memcmp(before,doorRaw,4)==0,
+        "actual original button zone opens real door165 while its raw button record stays unchanged");
+    idle(s,16);
+    STAIR_REQUIRE((dm1gold_square(s,7,22)&7)==0&&dm1heal_walk(s,1,7,21,0),
+        "actual button-door animation opens and the party really crosses to its northern corridor");
+    if(getenv("FIRESTAFF_DESCENT_MAGIC_SCOUT")) {
+        for(int hero=0;hero<3;hero++)fprintf(stderr,"actual pre-Mummy magic hero%d mana%u/%u fireSkill%d wizardSkill%d wisdom%u disabled%u HP%u stamina%u cell%u dir%u tick%u\n",hero,s->world.party.champions[hero].mana.current,s->world.party.champions[hero].mana.maximum,M11_GameView_GetSkillLevel(s,hero,16),M11_GameView_GetSkillLevel(s,hero,3),s->world.party.champions[hero].attributes[3],s->actionDisabledTicks[hero],s->world.party.champions[hero].hp.current,s->world.party.champions[hero].stamina.current,s->world.party.champions[hero].cell,s->world.party.champions[hero].direction,s->world.gameTick);
+        return 0;
+    }
+    for(int gi=8;gi<=9;gi++) {int gx=-1,gy=-1;unsigned cells=0;locate_group(s,gi,&gx,&gy,&cells);fprintf(stderr,"live pre-stairs Mummy%d at%d,%d count%u HP%u/%u/%u/%u cells%02x partyHP%u/%u/%u stamina%u/%u/%u actorcell%u dir%u\n",gi,gx,gy,s->world.things->groups[gi].count,s->world.things->groups[gi].health[0],s->world.things->groups[gi].health[1],s->world.things->groups[gi].health[2],s->world.things->groups[gi].health[3],cells,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.party.champions[0].stamina.current,s->world.party.champions[1].stamina.current,s->world.party.champions[2].stamina.current,s->world.party.champions[1].cell,s->world.party.champions[1].direction);}
+    STAIR_REQUIRE(dm1stairs_mummies(s,fb,8,4)&&dm1stairs_mummies(s,fb,9,2),"fight real corridor blockers only until an actual source-passable route exists");
+    STAIR_REQUIRE(dm1stairs_walk(s,6,27,0),
+        "walk the actual source-passable corridor to the down-stairs while live Mummy8/9 occupancy remains authoritative");
+    struct PartyState_Compat projected=s->world.party;projected.mapX=6;projected.mapY=26;
+    struct StairsTransitionResult_Compat stairs;
+    STAIR_REQUIRE(dm1gold_square(s,6,26)==0x68&&
+        F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&projected,&stairs)&&stairs.transitioned&&!stairs.stairUp&&
+        stairs.fromMapIndex==1&&stairs.toMapIndex==2&&stairs.newMapX==1&&stairs.newMapY==30&&stairs.newDirection==1&&
+        s->world.dungeon->maps[1].offsetMapX==0&&s->world.dungeon->maps[1].offsetMapY==14&&
+        s->world.dungeon->maps[2].offsetMapX==5&&s->world.dungeon->maps[2].offsetMapY==10,
+        "source F0705 projects real down-stairs through map offsets to map2(1,30,E)");
+    unsigned char cells[3],directions[3];int delta=(stairs.newDirection+4-s->world.party.direction)&3;
+    for(int hero=0;hero<3;hero++){cells[hero]=s->world.party.champions[hero].cell;directions[hero]=s->world.party.champions[hero].direction;}
+    STAIR_REQUIRE(input(s,M12_MENU_INPUT_UP)&&pose(s,2,1,30,1)&&s->world.partyMapIndex==2&&
+        s->world.newPartyMapIndex==-1&&dm1iron_party_alive(s)&&
+        key_owner_count(s,katana)==1&&s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==katana&&
+        key_owner_count(s,flask)==1&&s->world.party.champions[2].inventory[fs]==flask&&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+        s->world.things->groups[154].health[0]>0,
+        "ordinary down-stairs input performs the actual map2 handoff with living party/original gear and optional Screamer154 untouched");
+    for(int hero=0;hero<3;hero++)
+        fprintf(stderr,"actual descent hero%d delta%d cell%u->%u direction%u->%u\n",hero,delta,cells[hero],s->world.party.champions[hero].cell,directions[hero],s->world.party.champions[hero].direction);
+    for(int hero=0;hero<3;hero++)
+        STAIR_REQUIRE(s->world.party.champions[hero].cell==((cells[hero]+delta)&3)&&
+            s->world.party.champions[hero].direction==((directions[hero]+delta)&3),
+            "CLIKMENU.C F0364:135-139 F0284 rotates every actual champion cell and individual direction on real descent");
+    fprintf(stderr,"first authentic descent map2=1,30,E tick%u HP=%u/%u/%u currentMap%d pending%d\n",s->world.gameTick,
+        s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
+        s->world.partyMapIndex,s->world.newPartyMapIndex);
+    return 1;
+}
+#undef STAIR_REQUIRE
+#endif

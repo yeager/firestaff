@@ -1,3 +1,10 @@
+2026-12-04 the first natural PC34 descent now passes to map2(1,30,E),
+including real rest/healing/rune Fireball, live western blockers, original
+button door and full champion formation rotation. Continue authentic map2
+playability from this actual party/resources. The source/data scout proposes
+the central original chest and CHOOSE YOUR DOOR room next, but neither a
+map2 branch nor the full dungeon/ending has yet been replayed.
+
 2026-12-04 natural PC34 continuation now passes Iron49, Key Of B50,
 the live corridor hazards, source51 and both AND55 inputs to map1(18,20,S).
 The natural continuation through creatures-only TP18, object-only TP16,
@@ -6,8 +13,8 @@ pit closure/crossing, original key ownership and reusable lock all pass.
 Controlled C14 transport/landing is a separate original-data proof.
 The Copper Coin/fountain route now also reaches (16,26,W), with actual
 water-flask fill/drink, coin consumption and gate passage. Continue through
-the western rooms to actual map2 descent
-and the full dungeon/ending; remaining editions still need their own proof.
+the remaining map2 branches and full dungeon/ending; remaining editions
+still need their own proof.
 
 2026-12-04 IIGS natural-combat replay intermittently rejects its static
 planned forward step from map1 (6,1,S). The fully relinked current runtime

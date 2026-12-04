@@ -322,7 +322,10 @@ static void dm1_v1_apply_stairs_transition_plan(
     party->mapIndex = plan->toMapIndex;
     party->mapX = plan->newMapX;
     party->mapY = plan->newMapY;
-    party->direction = plan->newDirection;
+    /* CLIKMENU.C F0364:135-139 calls F0284 after resolving the target
+     * stairs: rotate every champion's Cell/Direction, not only the party.
+     * This branch returns before the ordinary turn/step application. */
+    (void)F0284_CHAMPION_SetPartyDirection_Compat(party, plan->newDirection);
     outResult->movement.resultCode = plan->movementResultCode;
     outResult->movement.newMapX = party->mapX;
     outResult->movement.newMapY = party->mapY;

@@ -1,3 +1,25 @@
+- 2026-12-04: The natural original PC34 campaign now reaches the first
+  genuine map2 arrival at (1,30,E). Four Screamers, the original button door
+  and live western Mummy blockers are handled through ordinary input,
+  observed rest, real Vi healing and CHANI's actual Lo Ful Ir rune cast.
+  The accepted Fireball pays 1/5/7 mana and owns original raw FF80/C14;
+  no statistics, AI, items, formation or RNG are installed by the replay.
+  The actual first descent reproduced a source F0364 failure: party facing
+  changed N->E while every champion cell/facing stayed unchanged. Both
+  core and direct M11 stairs commits now use F0284, preserving relative
+  champion formation with exactly one rotation. The replay then passes
+  all three actual deltas, real map-offset handoff, living party and original
+  gear at tick6263, HP28/43/40. Optional Screamer154 remains alive; western
+  Mummies need not all die once a genuinely unoccupied route is available.
+  Source units cover forward entry, backward-on-stairs and turn-on-stairs.
+  Twelve local checks and three source checks in both Release and
+  ASAN/UBSAN pass without skips; the final source-cloned rune/campaign
+  replay also passes. SDL dummy and stack-use-after-return detection stay
+  enabled; leak checking is outside this diagnostic scope. The accepted
+  Fireball is validated from the actual after-Draw RNG snapshot, including
+  XP sampling before practice validation, without a low-skill heuristic.
+  This proves one natural descent, not all map2 puzzles or the ending.
+
 - 2026-12-04: The same unbroken original PC34 replay continues through
   three actual Mummies, creatures-only TP17, original Copper280a and the
   reusable fountain gate10. WUUF's actual flask fills to water15, drinks

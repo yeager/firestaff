@@ -891,6 +891,40 @@ static void test_stairs_step_consequence(void)
     EXPECT_INT("stairs_turn_y", party.mapY, 2);
     EXPECT_INT("stairs_turn_keeps_existing_cooldown", pipeline.disabledMovementTicks, 7);
     EXPECT("stairs_turn_viewport_dirty", result.viewportDirty == 1);
+
+    /* CLIKMENU.C F0364:135-139 owns the same F0284 rotation for a
+     * forward stair entry, backward departure and turn on the stair.
+     * Source stairs exit E; the input's ordinary turn must not run too. */
+    for (int mode = 0; mode < 3; ++mode) {
+        static const unsigned char cells[3] = {0, 1, 3};
+        static const unsigned char directions[3] = {0, 2, 3};
+        setup_two_level_stairs_dungeon(&dungeon, maps, tiles, level0, level1);
+        set_sq(level0, 5, 2, 1, sq(DUNGEON_ELEMENT_STAIRS, 0));
+        set_sq(level1, 5, 2, 1, sq(DUNGEON_ELEMENT_STAIRS, 0));
+        setup_party(&party, 2, mode == 0 ? 2 : 1, DIR_NORTH, 3);
+        for (int hero = 0; hero < 3; ++hero) {
+            party.champions[hero].cell = cells[hero];
+            party.champions[hero].direction = directions[hero];
+            party.champions[hero].stamina.current = 100;
+            party.champions[hero].stamina.maximum = 100;
+        }
+        DM1_V1_MovementPipeline_InitPc34Compat(&pipeline);
+        DM1_V1_MovementPipeline_EnqueueInputPc34Compat(&pipeline,
+            key_event(mode == 0 ? 0xAB35 : mode == 1 ? 0xAB32 : 0xAB36));
+        DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
+            &pipeline, &dungeon, &things, &party, NULL, &result);
+        EXPECT_INT("stairs_formation_transition", result.core.stairTransitionApplied, 1);
+        EXPECT_INT("stairs_formation_no_regular_step", result.core.stepApplied, 0);
+        EXPECT_INT("stairs_formation_target_map", party.mapIndex, 1);
+        EXPECT_INT("stairs_formation_target_x", party.mapX, 2);
+        EXPECT_INT("stairs_formation_target_y", party.mapY, 1);
+        EXPECT_INT("stairs_formation_exit_east", party.direction, DIR_EAST);
+        for (int hero = 0; hero < 3; ++hero) {
+            EXPECT_INT("stairs_formation_cell_once", party.champions[hero].cell, (cells[hero] + 1) & 3);
+            EXPECT_INT("stairs_formation_direction_once", party.champions[hero].direction, (directions[hero] + 1) & 3);
+            EXPECT_INT("stairs_formation_health_unchanged", party.champions[hero].hp.current, 100);
+        }
+    }
 }
 
 
