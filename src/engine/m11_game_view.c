@@ -52699,6 +52699,106 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
     }
 }
 
+static void m11_debug_dm1_f0115_item_presentation(
+    const M11_GameViewState* state,
+    const char* lane,
+    unsigned short thing,
+    int thingType,
+    int subtype,
+    int mapX,
+    int mapY,
+    int relativeCell,
+    int pileIndex,
+    int depthIndex,
+    const M11_Dm1FloorItemHostPresentationReceipt* presentation)
+{
+    typedef struct {
+        unsigned short thing;
+        int mapIndex;
+        int mapX;
+        int mapY;
+        int alcove;
+    } SeenItem;
+    static const M11_GameViewState* seenOwner;
+    static unsigned int seenTick;
+    static SeenItem seenItems[64];
+    static size_t seenCount;
+    static size_t seenCursor;
+    const M11_AssetSlot* slot = NULL;
+    const char* sourcePath = "unknown";
+    const char* paletteName = "none";
+    unsigned int sourceHash = 0u;
+    unsigned int transparentPixels = 0u;
+    const int alcove = lane && strcmp(lane, "alcove") == 0;
+
+    if (!state || !state->debugMovementTraceEnabled || !state->active ||
+        !presentation || !presentation->valid ||
+        !presentation->destinationPixelsChanged) {
+        return;
+    }
+    if (seenOwner != state || seenTick != state->world.gameTick) {
+        seenOwner = state;
+        seenTick = state->world.gameTick;
+        seenCount = 0u;
+        seenCursor = 0u;
+    }
+    for (size_t i = 0; i < seenCount; ++i) {
+        const SeenItem* item = &seenItems[i];
+        if (item->thing == thing &&
+            item->mapIndex == state->world.party.mapIndex &&
+            item->mapX == mapX && item->mapY == mapY &&
+            item->alcove == alcove) return;
+    }
+    seenItems[seenCursor] = (SeenItem){thing, state->world.party.mapIndex,
+                                       mapX, mapY, alcove};
+    seenCursor = (seenCursor + 1u) %
+        (sizeof(seenItems) / sizeof(seenItems[0]));
+    if (seenCount < sizeof(seenItems) / sizeof(seenItems[0]))
+        ++seenCount;
+
+    if (m11_is_dm1_media009(state)) {
+        sourcePath = "MEDIA009-F0132";
+    } else if (presentation->sourceZone >= 2548 &&
+               presentation->sourceZone <= 2568) {
+        sourcePath = "C2548";
+    } else if (presentation->sourceZoneRow >= 0) {
+        sourcePath = "C2500";
+    }
+    if (presentation->sourceScaleIndex == 1) paletteName = "D2";
+    else if (presentation->sourceScaleIndex == 2) paletteName = "D3";
+    slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
+                               (unsigned int)presentation->graphicsId);
+    if (slot && slot->loaded && slot->pixels && slot->width && slot->height) {
+        const size_t pixelCount = (size_t)slot->width * (size_t)slot->height;
+        sourceHash = m11_dm1_runtime_capture_fnv1a(slot->pixels, pixelCount);
+        for (size_t pixel = 0; pixel < pixelCount; ++pixel)
+            transparentPixels += slot->pixels[pixel] ==
+                (unsigned char)presentation->transparentColor;
+    }
+    fprintf(stderr,
+        "firestaff: dm1-render-item tick=%u lane=%s source=%s "
+        "map=%d thing=0x%04x type=%d subtype=%d item=%d,%d "
+        "party=%d,%d dir=%d cell=%d pile=%d depth=%d "
+        "graphic=%d source-zone=%d source-row=%d asset=%dx%d "
+        "asset-fnv1a=%08x transparent=%d transparent-pixels=%u "
+        "palette=%s scale-index=%d mirror=%d rect=%d,%d,%dx%d "
+        "before=%08x after=%08x changed=%d\n",
+        state->world.gameTick, lane ? lane : "unknown", sourcePath,
+        state->world.party.mapIndex, (unsigned)thing, thingType, subtype,
+        mapX, mapY, state->world.party.mapX, state->world.party.mapY,
+        state->world.party.direction, relativeCell, pileIndex, depthIndex,
+        presentation->graphicsId, presentation->sourceZone,
+        presentation->sourceZoneRow, presentation->assetWidth,
+        presentation->assetHeight, sourceHash,
+        presentation->transparentColor, transparentPixels, paletteName,
+        presentation->sourceScaleIndex, presentation->sourceMirrored,
+        presentation->destinationX, presentation->destinationY,
+        presentation->destinationW, presentation->destinationH,
+        presentation->destinationBeforeFNV1a,
+        presentation->destinationAfterFNV1a,
+        presentation->destinationPixelsChanged);
+}
+
 static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
                                            unsigned char* framebuffer,
                                            int fbW,
@@ -52772,7 +52872,7 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
         if (!material.coordinate_binding_ready) {
             continue;
         }
-        (void)m11_draw_item_sprite_material(
+        if (m11_draw_item_sprite_material(
             state, framebuffer, fbW, fbH,
             M11_VIEWPORT_X + material.clip_x,
             M11_VIEWPORT_Y + material.clip_y,
@@ -52780,7 +52880,14 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
             cell->floorItemTypes[ii], sourceSubtype,
             alcoveCellRelativeToParty, ii, cell->relForward - 1,
             material.source_zone, material.source_zone,
-            material.transparent_color, 1, M11_F0115_PRESENTATION_ALCOVE);
+            material.transparent_color, 1, M11_F0115_PRESENTATION_ALCOVE)) {
+            m11_debug_dm1_f0115_item_presentation(
+                state, "alcove", cell->floorItemThings[ii],
+                cell->floorItemTypes[ii], sourceSubtype,
+                cell->mapX, cell->mapY, cell->floorItemCells[ii], ii,
+                cell->relForward - 1,
+                &s_m11_dm1_alcove_item_host_presentation_receipt);
+        }
     }
 }
 
@@ -56667,22 +56774,30 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
     /* DUNVIEW.C F0115 updates G0292 and G2210 after each successful object
      * blit. Keep the exact final F0791 destination and its source THING so
      * C080 cannot pick an unseen neighbour from the compact chain. */
-    if (drawn && thing != THING_NONE && thing != THING_ENDOFLIST &&
-        s_m11_dm1_rendered_pile_target_count < M11_DM1_RENDERED_PILE_TARGET_MAX) {
+    if (drawn && thing != THING_NONE && thing != THING_ENDOFLIST) {
         const M11_Dm1FloorItemHostPresentationReceipt* presentation =
             &s_m11_dm1_floor_item_host_presentation_receipt;
-        M11_Dm1RenderedPileTarget* target =
-            &s_m11_dm1_rendered_pile_targets[s_m11_dm1_rendered_pile_target_count++];
-        target->valid = presentation->valid && presentation->floorItemLane &&
-                        presentation->destinationW > 0 && presentation->destinationH > 0;
-        target->thing = thing;
-        target->mapIndex = state ? state->world.party.mapIndex : -1;
-        target->mapX = mapX;
-        target->mapY = mapY;
-        target->x = presentation->destinationX;
-        target->y = presentation->destinationY;
-        target->w = presentation->destinationW;
-        target->h = presentation->destinationH;
+        m11_debug_dm1_f0115_item_presentation(
+            state, "floor", thing, thingType, subtype, mapX, mapY,
+            relativeCell, pileIndex, depthIndex, presentation);
+        if (s_m11_dm1_rendered_pile_target_count <
+            M11_DM1_RENDERED_PILE_TARGET_MAX) {
+            M11_Dm1RenderedPileTarget* target =
+                &s_m11_dm1_rendered_pile_targets[
+                    s_m11_dm1_rendered_pile_target_count++];
+            target->valid = presentation->valid &&
+                presentation->floorItemLane &&
+                presentation->destinationW > 0 &&
+                presentation->destinationH > 0;
+            target->thing = thing;
+            target->mapIndex = state ? state->world.party.mapIndex : -1;
+            target->mapX = mapX;
+            target->mapY = mapY;
+            target->x = presentation->destinationX;
+            target->y = presentation->destinationY;
+            target->w = presentation->destinationW;
+            target->h = presentation->destinationH;
+        }
     }
     return drawn;
 }

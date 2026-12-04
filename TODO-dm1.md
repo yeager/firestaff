@@ -4367,3 +4367,14 @@ helper. `test_m12_main_menu_alternate_platform_runtime_real_media.sh`
 and the C200/Back direct exit. The ordinary M12 runtime capture and C200 input
 check both used original 1.0a media; physical mouse and full-edition parity
 remain open.
+
+2026-12-04 DM1 F0115 render diagnostics: CLI `--debug` now emits one
+deduplicated `dm1-render-item` line per visible object and game tick for the
+floor C2500 and alcove C2548 lanes. Each line records map and party pose, Thing
+and subtype, source row, graphics id and source-pixel hash, transparent-pixel
+count, D2/D3 palette and scale, mirroring, destination rectangle, and before/
+after destination hashes. The authentic PC34 real-media test passed and logged
+the HoC apple as Thing `0x6892` at map 0 `(2,11)`, graphic 526, C2500 row 11,
+with 79 transparent source pixels and 166 painted pixels. This confirms that
+test pose's material path; the user's screenshot pose is still unidentified,
+and the separate cyan hand-icon backgrounds need their own HUD trace.

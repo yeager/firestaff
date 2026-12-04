@@ -234,6 +234,7 @@ int main(void)
         return 1;
     }
     state.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    state.debugMovementTraceEnabled = 1;
     if (!find_real_floor_item_pose(&state, 0, 0, framebuffer)) {
         M11_GameView_Shutdown(&state);
         puts("skip: real PC34 corpus has no drawable D0C F0115 floor item");
