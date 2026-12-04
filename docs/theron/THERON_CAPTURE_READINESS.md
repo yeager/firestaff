@@ -1,5 +1,15 @@
 # Theron Capture Readiness
 
+## JP shifted Button I release-gap capture (run 10, 2026-12-04)
+
+The authentic 300-second replay moved the previously unpolled frame-1560 hold
+to frame 1620 and shifted later holds by 60 frames. All 15 events were applied
+and matched by selected-port reads: 1,187,938 reads under the 1,300,000 cap.
+Each match was still a System Card `$E4C5` poll; there were no game-owned polls.
+The cold path still lacks `$E11D`, game `$E009`, CD IRQ, loader TII, and an
+accepted transition. This confirms BIOS-bound input delivery only. See the
+[run 10 report](../source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run10-20261204.md).
+
 ## JP scripted Button I release-gap capture (run 9, 2026-12-04)
 
 The authentic 300-second replay scheduled all 15 inputs and recorded 1,185,898

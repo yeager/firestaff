@@ -67,6 +67,14 @@ operational status matrix. It separates media recognition, verified runtime
 slices and end-to-end playability. A row marked as supported does not mean
 that every menu, save format or visual parity gate is complete.
 
+**Theron JP shifted-button capture boundary (2026-12-04):** an authentic cold
+replay retimed Button I past the frame-1548–1619 controller-poll gap. All 15
+scripted holds now match reads below the trace cap, but every read remains a
+System Card `$E4C5` poll; `$E11D`, game-owned input, CD IRQ, and accepted
+handoff remain absent. This is input-delivery evidence, not gameplay or native
+parity. See the [run 10 report](source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run10-20261204.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Theron capture and runtime boundary (2026-12-03):** native US delayed-door
 dispatch now rejects a target unless its complete live identity and raw bytes
 match the authenticated source record; the real-media mutation regression

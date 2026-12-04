@@ -1,5 +1,17 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — move the JP cold input past the poll-free interval (run 10)
+
+Run 10 retimed the frame-1560 Button I press to frame 1620, the first observed
+controller poll after the run-9 gap, and shifted later presses by 60 frames.
+All 15 holds now have matching selected-port reads below the 1,300,000-read
+cap. Those reads remain in the System Card BIOS; there are still no
+non-BIOS/game-owned polls, `$E11D`, CD IRQ, game `$E009`, loader TII transfer,
+or accepted transition. The retiming repairs event delivery evidence only.
+Next trace the BIOS decision/return path toward a game-owned poll and complete
+source-to-RAM handoff. See the [run 10 report](docs/source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run10-20261204.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-04 — preserve the first missing poll in the JP cold input verifier (run 9)
 
 Corrected the input verifier so later event frames cannot overwrite the first

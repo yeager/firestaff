@@ -1,5 +1,14 @@
 # Firestaff project status
 
+**Theron JP shifted-button cold input capture (2026-12-04):** the authentic
+run-10 replay moved Button I from the poll-free frame-1560 window to frame
+1620. All 15 scripted holds now have matching controller reads (1,187,938
+rows below the 1,300,000 cap), but every matching read is still a System Card
+poll. The wrapper still records no `$E11D`, game `$E009`, CD IRQ, loader TII,
+or accepted handoff. This improves reference-input evidence without proving
+gameplay or parity; see the [run 10 report](source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run10-20261204.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Theron independent JP first-person replay (2026-12-04):** an isolated
 authentic-media Mednafen run reached the first-person Akutuba view after
 multi-second RUN/Button I holds. Its autosaved state has an empty preview and
