@@ -2674,6 +2674,10 @@ parity.
 - Validate the remaining attack-entry C32-C36 source decision tree. The raw
   active-group dispatcher already routes C32-C36 through F0179/F0208 and the
   clean group-timeline and creature-AI regression targets pass (2,609 checks);
+  2026-12-04 review found and fixed the C33-C36 handoff's missing incoming
+  C.Ticks addition to the F0179 deadline; the focused four-slot regression
+  passes. The combined M10 C006 executable still reports its separate Lord
+  Chaos/C37 assertion locally and needs follow-up against that test's baseline.
   do not duplicate that logic in a second runtime path. Audit C32's lack of
   an individual slot without reproducing an out-of-bounds Aspect[-1] read.
   F0179 now carries its PC3.4 Couatl movement and Animated Armour ongoing-

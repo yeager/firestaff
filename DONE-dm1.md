@@ -4635,3 +4635,13 @@ not used as its final verification.
   generator/deferred-arrival path is awaiting its CI run.
   Authentic sound-priority arbitration and edition metadata beyond I34 remain
   unverified.
+- 2026-12-04: Corrected the ReDMCSB `GROUP.C` F0209 C33-C36 continuation
+  handoff. T0209136 adds incoming `C.Ticks` to both the copied event time and
+  the F0179 aspect deadline before F0208. The runtime already carried that
+  delay in its event time but omitted it from the requested deadline, so
+  F0208 could promote the continuation back to C33-C36. The M10 bridge now
+  adds the source delay only for C33-C36 to C38-C41 handoffs; C38-C41 keeps
+  the separately resolved F0179 timestamp. The focused four-slot regression
+  verifies deterministic F0208 `C.Ticks` values 2, 3, 2, and 2. A separate
+  Lord Chaos/C37 assertion still fails locally in the combined executable and
+  remains under investigation; this entry records only the focused fix.

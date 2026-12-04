@@ -630,6 +630,7 @@ static int test_f0209_c33_c36_require_source_timeline_ticks(void) {
     struct TickResult_Compat result;
     struct TimelineEvent_Compat event;
     uint32_t rngBefore;
+    static const int expectedTicks[4] = { 2, 3, 2, 2 };
     int eventType;
     int ok = 1;
 
@@ -722,7 +723,12 @@ static int test_f0209_c33_c36_require_source_timeline_ticks(void) {
         }
         ok &= expect(nextIndex < world.timeline.count &&
                          (world.timeline.events[nextIndex].aux4 & 0x100) != 0 &&
-                         world.timeline.events[nextIndex].aux3 == 0,
+                         world.timeline.events[nextIndex].aux2 ==
+                             DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 + creatureIndex &&
+                         world.timeline.events[nextIndex].fireAtTick >=
+                             event.fireAtTick + 4u &&
+                         world.timeline.events[nextIndex].aux3 ==
+                             expectedTicks[creatureIndex],
                      "F0209 C33-C36 preserves the F0208 timeline handoff into C38-C41");
         world.timeline.count = 0;
     }
