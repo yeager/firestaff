@@ -4739,4 +4739,11 @@ not used as its final verification.
   movement state, spell caster, and Atari runtime origin. It advances the game
   clock, accepts a turn command after resume, and advances 32 further ticks
   until the five saved events drain; it checks party direction and timeline
-  state. The Atari regression passes 93/93 with the local save disk.
+  state. The Atari regression passes 99/99 with the local save disk.
+
+- 2026-12-04: Atari C29 danger-on-square events now resolve their unique live
+  C04 group owner from B.Location and require the matching ACTIVE_GROUP state
+  before becoming creature-reaction timeline events. A checksum-valid
+  in-memory C32-to-C29 mutation of the authentic local save verifies M11
+  adoption and dispatch through 32 ticks. Authentic-media coverage still has
+  no C29 record; C30/C31 and per-creature reaction forms remain open.

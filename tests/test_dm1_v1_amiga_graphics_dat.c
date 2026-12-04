@@ -1498,6 +1498,116 @@ static void test_real_atari_v10_save_receipt(void) {
             free(plain_events);
             free(orphan_save);
         }
+        {
+            uint8_t *reaction_save = (uint8_t *)malloc(file_size);
+            uint8_t *plain_events = (uint8_t *)malloc(
+                receipt.part_byte_counts[3u]);
+            struct GameWorld_Compat reaction_world;
+            struct DM1_EventQueue_V1 reaction_queue;
+            unsigned int source_event = (unsigned int)queue.maxEvents;
+            unsigned int index;
+            int mapped_c29 = 0;
+            CHECK(reaction_save != NULL && plain_events != NULL,
+                  "real_atari_save_allocates_c29_reaction_fixture");
+            if (reaction_save && plain_events) {
+                uint8_t header[DM1_V1_ATARI_SAVE_F0435_HEADER_BYTES];
+                uint16_t header_key;
+                uint16_t event_key;
+                memcpy(reaction_save, bytes, file_size);
+                memcpy(header, bytes, sizeof(header));
+                header_key = test_read_be16(header + 20u);
+                (void)test_atari_f0419_decode(header + 256u, 256u,
+                                               header_key);
+                event_key = test_read_be16(header + 310u + 3u * 2u);
+                memcpy(plain_events, bytes + receipt.part_offsets[3u],
+                       receipt.part_byte_counts[3u]);
+                (void)test_atari_f0419_decode(
+                    plain_events, receipt.part_byte_counts[3u], event_key);
+                for (index = 0u; index < (unsigned int)queue.eventCount;
+                     ++index) {
+                    const unsigned int candidate = queue.timeline[index];
+                    if (queue.events[candidate].type ==
+                            DM1_EVENT_UPDATE_ASPECT_GROUP ||
+                        queue.events[candidate].type ==
+                            DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
+                        source_event = candidate;
+                        break;
+                    }
+                }
+                CHECK(source_event < (unsigned int)queue.maxEvents,
+                      "real_atari_save_finds_group_event_for_c29_fixture");
+                if (source_event < (unsigned int)queue.maxEvents) {
+                    plain_events[(size_t)source_event *
+                                     DM1_V1_ATARI_SAVE_EVENT_BYTES + 4u] =
+                        DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE;
+                }
+                CHECK(source_event < (unsigned int)queue.maxEvents &&
+                          test_atari_rewrite_part(
+                              reaction_save, file_size, &receipt, 3u,
+                              plain_events),
+                      "real_atari_save_rewrites_group_event_as_c29");
+                memset(&reaction_world, 0, sizeof(reaction_world));
+                memset(&reaction_queue, 0, sizeof(reaction_queue));
+                if (source_event < (unsigned int)queue.maxEvents &&
+                    dm1_v1_original_save_atari_f0435_materialize_session_bytes(
+                        reaction_save, file_size, &reaction_world,
+                        &reaction_queue, NULL) == DM1_V1_ATARI_SAVE_OK) {
+                    for (index = 0u;
+                         index < (unsigned int)reaction_world.timeline.count;
+                         ++index) {
+                        const struct TimelineEvent_Compat *live =
+                            &reaction_world.timeline.events[index];
+                        if (live->kind == TIMELINE_EVENT_CREATURE_REACTION &&
+                            live->aux2 ==
+                                DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+                            live->aux0 >= 0 && live->aux1 >= 0 &&
+                            (live->aux4 &
+                             TIMELINE_AUX4_SOURCE_PRIORITY_VALID)) {
+                            mapped_c29 = 1;
+                            break;
+                        }
+                    }
+                }
+                CHECK(mapped_c29,
+                      "checksum_valid_atari_c29_maps_authenticated_group_reaction");
+                if (mapped_c29) {
+                    M11_GameViewState reaction_view;
+                    unsigned int tick;
+                    M11_GameView_Init(&reaction_view);
+                    reaction_view.active = 1;
+                    strcpy(reaction_view.sourceId, "dm1");
+                    reaction_view.assetLoader.atariStDm1 = 1;
+                    CHECK(M11_GameView_LoadDm1OriginalAtariSaveBytes(
+                              &reaction_view, reaction_save, file_size,
+                              "synthetic-authenticated-atari-c29") == 1,
+                          "checksum_valid_atari_c29_adopts_in_m11");
+                    if (reaction_view.world.ownsDungeon) {
+                        for (tick = 0u; tick < 32u; ++tick) {
+                            (void)M11_GameView_AdvanceIdleTick(&reaction_view);
+                        }
+                        CHECK(reaction_view.world.gameTick >=
+                                  receipt.game_time + 32u &&
+                                  reaction_view.world.creatureAICount == 4 &&
+                                  !reaction_view.world.partyDead,
+                              "atari_c29_reaction_dispatches_after_resume");
+                    } else {
+                        CHECK(0, "atari_c29_reaction_dispatches_after_resume");
+                    }
+                    M11_GameView_Shutdown(&reaction_view);
+                } else {
+                    CHECK(0, "checksum_valid_atari_c29_adopts_in_m11");
+                    CHECK(0, "atari_c29_reaction_dispatches_after_resume");
+                }
+                F0883_WORLD_Free_Compat(&reaction_world);
+            } else {
+                CHECK(0, "real_atari_save_finds_group_event_for_c29_fixture");
+                CHECK(0, "real_atari_save_rewrites_group_event_as_c29");
+                CHECK(0,
+                      "checksum_valid_atari_c29_maps_authenticated_group_reaction");
+            }
+            free(plain_events);
+            free(reaction_save);
+        }
     }
 
     {

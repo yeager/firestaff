@@ -1093,6 +1093,26 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux4 = source->priority;
         return 1;
     }
+    if (source->type >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+        source->type <= DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT) {
+        int group_index;
+        /* ReDMCSB GROUP.C F0209 C29-C31 locates its source group from
+         * B.Location. C is not part of these event union arms, so use the
+         * authenticated C04 and ACTIVE_GROUP owners as the M10 identities. */
+        if (!atari_group_on_square(world, map_index, source->b_mapX,
+                                   source->b_mapY, &group_index) ||
+            !atari_group_is_active(world, group_index)) return 0;
+        event->kind = TIMELINE_EVENT_CREATURE_REACTION;
+        event->mapIndex = map_index;
+        event->mapX = source->b_mapX;
+        event->mapY = source->b_mapY;
+        event->aux0 = group_index;
+        event->aux1 = world->things->groups[group_index].creatureType;
+        event->aux2 = source->type;
+        event->aux4 = (int)source->priority |
+                      TIMELINE_AUX4_SOURCE_PRIORITY_VALID;
+        return 1;
+    }
     if (source->type == DM1_EVENT_UPDATE_ASPECT_GROUP ||
         source->type == DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
         int group_index;
