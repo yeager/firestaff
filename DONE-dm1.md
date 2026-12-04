@@ -17,6 +17,15 @@
   (9 assertions); original-runtime cross-map evidence remains open in
   TODO-dm1.md.
 
+- 2026-12-04: Added the Atari ST v1.0 C1 ACTIVE_GROUP materializer. It reads
+  the independently authenticated 16-byte source rows, validates C0 live and
+  maximum counts (including sparse removed slots), applies them against the
+  decoded F0434 GROUP table, and mirrors compact group indices into source
+  Thing records. A local save-disk image under `.firestaff/data/atari` passed
+  the focused receipt test with four live groups; a checksum-corrupt C1 part
+  was rejected without publishing partial groups. C2 champions, C3/C4 queues,
+  and atomic M11 resume publication remain open in TODO-dm1.md.
+
 - 2026-12-04: Extended `test_csb_v1_f0267_loaded_chain_pc34_compat` to carry
   fresh F0186 worm drops through an object teleporter, an open pit and
   descending stairs to a landing floor sensor. The fixture retains two

@@ -4,6 +4,7 @@
 #include "dm1_v1_amiga_title_f0437.h"
 #include "dm1_v1_original_save_amiga_handoff.h"
 #include "dm1_v1_original_save_atari_handoff.h"
+#include "dm1_v1_group_state_bundle_pc34_compat.h"
 #include "dm1_v1_original_save_classifier.h"
 #include "asset_find_by_hash.h"
 #include "firestaff_amiga_adf.h"
@@ -1122,7 +1123,9 @@ static void test_real_atari_v10_save_receipt(void) {
     if (!path || !path[0]) return;
     bytes = NULL;
     file_size = 0u;
-    CHECK(asset_read_path_alloc(path, &bytes, &file_size) && bytes &&
+    CHECK((strstr(path, "::")
+               ? asset_read_virtual_path_alloc(path, &bytes, &file_size)
+               : asset_read_path_alloc(path, &bytes, &file_size)) && bytes &&
               file_size > 0u,
           "real_atari_save_read_bounded_path");
     if (!bytes || file_size == 0u) { free(bytes); return; }
@@ -1200,6 +1203,62 @@ static void test_real_atari_v10_save_receipt(void) {
           receipt.dungeon_ornament_seed == 99u &&
           receipt.dungeon_column_count == 412u,
           "real_atari_save_f0434_exact_tail_layout");
+
+    {
+        struct GameWorld_Compat world;
+        unsigned int group;
+        memset(&world, 0, sizeof(world));
+        CHECK(dm1_v1_original_save_atari_f0435_materialize_dungeon_bytes(
+                  bytes, file_size, &world, NULL) == DM1_V1_ATARI_SAVE_OK,
+              "real_atari_save_materializes_f0434_before_c1");
+        if (world.dungeon && world.things) {
+            world.partyMapIndex = receipt.party_map_index;
+            world.party.mapIndex = receipt.party_map_index;
+            CHECK(dm1_v1_original_save_atari_f0435_materialize_active_groups_bytes(
+                      bytes, file_size, &world, NULL) == DM1_V1_ATARI_SAVE_OK,
+                  "real_atari_save_materializes_authenticated_c1_groups");
+            CHECK(world.creatureAICount == receipt.current_active_group_count &&
+                      world.creatureAICount == 4,
+                  "real_atari_save_c1_compacts_four_live_groups");
+            for (group = 0u; group < (unsigned int)world.creatureAICount; ++group) {
+                const int group_index = world.creatureAI[group].reserved0;
+                CHECK(group_index >= 0 && group_index < world.things->groupCount &&
+                          world.things->groups[group_index].next != THING_NONE &&
+                          world.things->groups[group_index].cells == group,
+                      "real_atari_save_c1_uses_loaded_group_owner_and_compact_index");
+            }
+        } else {
+            CHECK(0, "real_atari_save_dungeon_world_available_for_c1");
+        }
+        F0883_WORLD_Free_Compat(&world);
+    }
+    {
+        struct GameWorld_Compat world;
+        uint8_t *corrupt = (uint8_t *)malloc(file_size);
+        memset(&world, 0, sizeof(world));
+        CHECK(corrupt != NULL, "real_atari_save_allocates_c1_corruption_copy");
+        if (corrupt) {
+            memcpy(corrupt, bytes, file_size);
+            corrupt[receipt.part_offsets[1u] + 4u] ^= 1u;
+            CHECK(dm1_v1_original_save_atari_f0435_materialize_dungeon_bytes(
+                      bytes, file_size, &world, NULL) == DM1_V1_ATARI_SAVE_OK,
+                  "real_atari_save_loads_dungeon_before_corrupt_c1_probe");
+            if (world.dungeon && world.things) {
+                world.partyMapIndex = receipt.party_map_index;
+                world.party.mapIndex = receipt.party_map_index;
+                CHECK(dm1_v1_original_save_atari_f0435_materialize_active_groups_bytes(
+                          corrupt, file_size, &world, NULL) ==
+                          DM1_V1_ATARI_SAVE_ERR_PART,
+                      "corrupt_authenticated_c1_is_rejected");
+                CHECK(world.creatureAICount == 0,
+                      "rejected_c1_does_not_publish_partial_active_groups");
+            } else {
+                CHECK(0, "real_atari_save_dungeon_world_available_for_c1_rejection");
+            }
+            free(corrupt);
+        }
+        F0883_WORLD_Free_Compat(&world);
+    }
 
     /* A bit flip in an original save part or a different-campaign dungeon
      * header must not survive its corresponding receipt gate. */

@@ -1,6 +1,7 @@
 #include "dm1_v1_original_save_atari_handoff.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
+#include "dm1_v1_group_state_bundle_pc34_compat.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -415,4 +416,137 @@ cleanup:
         *out_receipt = receipt;
     }
     return result;
+}
+
+static int atari_f0435_plain_part(
+    const uint8_t *bytes, size_t size,
+    const Dm1V1AtariSaveF0435Receipt *receipt,
+    unsigned int part_index, uint8_t **out_part, size_t *out_size)
+{
+    uint8_t header[DM1_V1_ATARI_SAVE_F0435_HEADER_BYTES];
+    uint8_t *part;
+    uint16_t header_key;
+    uint16_t part_key;
+    size_t part_size;
+
+    if (out_part) *out_part = NULL;
+    if (out_size) *out_size = 0u;
+    if (!bytes || !receipt || !out_part || !out_size ||
+        part_index >= DM1_V1_ATARI_SAVE_PART_COUNT ||
+        !receipt->body_authenticated || size < sizeof(header) ||
+        receipt->part_offsets[part_index] > size ||
+        receipt->part_byte_counts[part_index] >
+            size - receipt->part_offsets[part_index]) {
+        return DM1_V1_ATARI_SAVE_ERR_ARGUMENT;
+    }
+    part_size = receipt->part_byte_counts[part_index];
+    if ((part_size & 1u) != 0u) return DM1_V1_ATARI_SAVE_ERR_PART;
+    memcpy(header, bytes, sizeof(header));
+    header_key = read_be16(header + 20u);
+    (void)decode_part(header + 256u, 256u, header_key);
+    part_key = read_be16(header + 310u + part_index * 2u);
+    part = (uint8_t *)malloc(part_size ? part_size : 1u);
+    if (!part) return DM1_V1_ATARI_SAVE_ERR_PART;
+    if (part_size) {
+        memcpy(part, bytes + receipt->part_offsets[part_index], part_size);
+        if (decode_part(part, part_size, part_key) !=
+            receipt->expected_checksums[part_index]) {
+            free(part);
+            return DM1_V1_ATARI_SAVE_ERR_PART;
+        }
+    }
+    *out_part = part;
+    *out_size = part_size;
+    return DM1_V1_ATARI_SAVE_OK;
+}
+
+int dm1_v1_original_save_atari_f0435_materialize_active_groups_bytes(
+    const uint8_t *bytes, size_t size,
+    struct GameWorld_Compat *in_out_world,
+    Dm1V1AtariSaveF0435Receipt *out_receipt)
+{
+    Dm1V1AtariSaveF0435Receipt receipt;
+    DM1_V1_SourceActiveGroupPc34Compat rows[DM1_PC34_ACTIVE_GROUP_CAPACITY];
+    DM1_V1_GroupStateBundleReceiptPc34Compat bundle_receipt;
+    uint8_t *source = NULL;
+    size_t source_size = 0u;
+    unsigned int index;
+    unsigned int live_count = 0u;
+    int result;
+
+    if (!bytes || !in_out_world || !in_out_world->dungeon ||
+        !in_out_world->things || !in_out_world->things->loaded) {
+        return DM1_V1_ATARI_SAVE_ERR_ARGUMENT;
+    }
+    memset(&receipt, 0, sizeof(receipt));
+    result = dm1_v1_original_save_atari_f0435_receipt_bytes(
+        bytes, size, &receipt);
+    if (out_receipt) *out_receipt = receipt;
+    if (result != DM1_V1_ATARI_SAVE_OK) return result;
+    if (receipt.maximum_active_group_count > DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+        receipt.current_active_group_count > receipt.maximum_active_group_count) {
+        return DM1_V1_ATARI_SAVE_ERR_COUNTS;
+    }
+    if (receipt.maximum_active_group_count == 0u) {
+        return dm1_v1_group_state_initialize_f0196_pc34(
+            in_out_world, &bundle_receipt)
+            ? DM1_V1_ATARI_SAVE_OK : DM1_V1_ATARI_SAVE_ERR_PART;
+    }
+    result = atari_f0435_plain_part(bytes, size, &receipt, 1u,
+                                    &source, &source_size);
+    if (result != DM1_V1_ATARI_SAVE_OK) return result;
+    if (source_size != (size_t)receipt.maximum_active_group_count *
+                       DM1_V1_ATARI_SAVE_ACTIVE_GROUP_BYTES) {
+        free(source);
+        return DM1_V1_ATARI_SAVE_ERR_PART;
+    }
+    memset(rows, 0, sizeof(rows));
+    /* F0184 leaves removed source slots at -1. Scan all C1 rows and compact
+     * only live groups, rejecting checksum-valid inconsistent C0/C1 counts. */
+    for (index = 0u; index < receipt.maximum_active_group_count; ++index) {
+        const uint8_t *row = source +
+            (size_t)index * DM1_V1_ATARI_SAVE_ACTIVE_GROUP_BYTES;
+        const int group_thing = read_be_i16(row);
+        if (group_thing == -1) continue;
+        if (group_thing < 0 || live_count >= receipt.current_active_group_count) {
+            free(source);
+            return DM1_V1_ATARI_SAVE_ERR_COUNTS;
+        }
+        rows[live_count].groupThing = group_thing;
+        rows[live_count].directions = row[2u];
+        rows[live_count].cells = row[3u];
+        rows[live_count].lastMoveTime = row[4u];
+        rows[live_count].delayFleeingFromTarget = row[5u];
+        rows[live_count].targetMapX = row[6u];
+        rows[live_count].targetMapY = row[7u];
+        rows[live_count].priorMapX = row[8u];
+        rows[live_count].priorMapY = row[9u];
+        rows[live_count].homeMapX = row[10u];
+        rows[live_count].homeMapY = row[11u];
+        memcpy(rows[live_count].aspect, row + 12u,
+               sizeof(rows[live_count].aspect));
+        ++live_count;
+    }
+    free(source);
+    if (live_count != receipt.current_active_group_count ||
+        !dm1_v1_group_state_apply_save_handoff_pc34(
+            in_out_world, rows, (int)receipt.current_active_group_count,
+            (int)receipt.maximum_active_group_count, &bundle_receipt)) {
+        return DM1_V1_ATARI_SAVE_ERR_COUNTS;
+    }
+    for (index = 0u; index < live_count; ++index) {
+        const unsigned int thing = (unsigned int)(uint16_t)rows[index].groupThing;
+        const unsigned int type = (thing >> 10u) & 0x0fu;
+        const unsigned int group_index = type == THING_TYPE_GROUP
+            ? thing & 0x03ffu : thing;
+        if (group_index >= (unsigned int)in_out_world->things->groupCount) {
+            return DM1_V1_ATARI_SAVE_ERR_COUNTS;
+        }
+        in_out_world->things->groups[group_index].cells = (uint8_t)index;
+        if (in_out_world->things->rawThingData[THING_TYPE_GROUP]) {
+            in_out_world->things->rawThingData[THING_TYPE_GROUP]
+                [(size_t)group_index * 16u + 5u] = (uint8_t)index;
+        }
+    }
+    return DM1_V1_ATARI_SAVE_OK;
 }

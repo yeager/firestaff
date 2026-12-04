@@ -3092,13 +3092,17 @@ parity.
   movement timers from the authenticated global block. A focused in-memory
   probe against the local nested save bytes matched those source fields. The
   data remain under `.firestaff/data/atari`; no BIOS or game media is tracked
-  or uploaded. No emulator has been started. The adapter is not joined to an
-  M11 resume path.
+  or uploaded. No emulator was started for the adapter implementation. The
+  adapter is not joined to an M11 resume path.
   ReDMCSB `DEFS.H` defines Atari
   champion records as 800 bytes including 464-byte planar portraits, and
   `PORTRAIT.C:F0516` converts those portraits before the saved world is
-  resumed. The Atari record-to-runtime conversion and event/active-group queue
-  ownership remain unimplemented.
+  resumed. C1 ACTIVE_GROUP rows now have an Atari-specific materializer: it
+  authenticates the part, validates sparse live rows against C0 counts, then
+  maps them onto the materialized F0434 GROUP owners. A focused local save-disk
+  run materialized four live groups. C2 champion conversion and C3/C4
+  event/timeline queue ownership remain unimplemented; no M11 resume path is
+  published until those parts join the same transaction.
   2026-12-03 local media audit: although the former Automation Disk image is
   still absent, the English preservation ZIP under `.firestaff/data/atari`
   contains two nested raw ST disks with identical `DMGAME.DAT` files. Reading

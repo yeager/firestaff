@@ -101,6 +101,14 @@ int dm1_v1_original_save_atari_f0435_materialize_dungeon_bytes(
     struct GameWorld_Compat *out_world,
     Dm1V1AtariSaveF0435Receipt *out_receipt);
 
+/* Apply authenticated C1 ACTIVE_GROUP rows to a world whose Atari F0434
+ * dungeon tail is already materialized. This does not publish an M11 save
+ * session; C2 party champions and C3/C4 event queues must also be restored. */
+int dm1_v1_original_save_atari_f0435_materialize_active_groups_bytes(
+    const uint8_t *bytes, size_t size,
+    struct GameWorld_Compat *in_out_world,
+    Dm1V1AtariSaveF0435Receipt *out_receipt);
+
 const char *dm1_v1_original_save_atari_f0435_result_name(int result);
 
 #ifdef __cplusplus
