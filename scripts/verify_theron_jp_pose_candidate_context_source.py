@@ -96,12 +96,13 @@ def verify(trace_path: Path, raw_bin_path: Path) -> list[str]:
             raise ValueError(f"line {line_number}: invalid hexadecimal context data") from error
 
         if (
-            pc > 0xFFFF
-            or pc_mpr > 0xFF
-            or physical_pc > 0xFFFFFF
-            or any(mpr > 0xFF for mpr in mprs)
+            not 0 <= pc <= 0xFFFF
+            or not 0 <= pc_mpr <= 0xFF
+            or not 0 <= physical_pc <= 0xFFFFFF
+            or not 0 <= opcode <= 0xFF
+            or any(not 0 <= mpr <= 0xFF for mpr in mprs)
         ):
-            raise ValueError(f"line {line_number}: context address is out of range")
+            raise ValueError(f"line {line_number}: context value is out of range")
         if pc not in TARGET_PCS:
             raise ValueError(f"line {line_number}: PC ${pc:04X} is not a V5 candidate site")
         if len(code_window) != 64:
