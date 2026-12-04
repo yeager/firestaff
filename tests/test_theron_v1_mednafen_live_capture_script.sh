@@ -2300,7 +2300,7 @@ if ! grep -Fq 'pce_fast_tia_trace_enabled=${THERON_CAPTURE_PCE_FAST_TIA_TRACE:-0
    ! grep -Fq 'access=%s space=zp instruction_pc=%04x' "$repo/scripts/mednafen_1.32.1_theron_pce_fast_tia_zero_page_trace.patch" ||
    ! grep -Fq 'TheronSyscardWaitFlagTrace("read", A & 0xFFFF, value)' "$repo/scripts/instrument_mednafen_theron_syscard_wait_flag_trace.py" ||
    ! grep -Fq 'logical == 0x0000' "$repo/scripts/instrument_mednafen_theron_syscard_wait_flag_trace.py" ||
-   ! grep -Fq 'pc == 0xFCBF' "$repo/scripts/instrument_mednafen_theron_syscard_wait_flag_trace.py" ||
+   ! grep -Fq 'absolute_flag && !strcmp(access, "read")' "$repo/scripts/instrument_mednafen_theron_syscard_wait_flag_trace.py" ||
    ! grep -Fq 'instrument_mednafen_theron_syscard_wait_flag_trace.py' "$build_script" ||
    ! grep -Fq 'if slot != 1' "$repo/scripts/verify_theron_tia_transfer_trace.py" ||
    ! grep -Fq "grep -Eq '^tia(_zero_page)?_truncated '" "$script" ||

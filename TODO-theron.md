@@ -4,14 +4,17 @@
 
 Run 10's System Card target loops over bytes `AD 00 00 29 20 F0 F9`, decoded
 as `LDA $0000; AND #$20; BEQ $FCBF`. Since `$AD` is absolute `LDA`, the flag
-read is logical `$0000` through MPR0. Optional Mednafen tracing now captures
-that read and candidate bit-setting writes through logical `$0000` and
-`$2000`, with physical mappings, and has a dedicated verifier. An initial
-capture exposed the zero-page versus absolute-address distinction; the
-corrected trace has not yet been rerun. The flag's writer and meaning remain
-unproven. Next rebuild the reference core, capture authentic JP startup, and
-match the runtime System Card image before using its disassembly to guide the
-native handoff. See the [run 10 report](docs/source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run10-20261204.md).
+read is logical `$0000` through MPR0. Authentic JP run 11 verified 58,874
+`$FCBF` reads through MPR0, including 10 reads where bit `$20` was set. It
+recorded 4,532 candidate bit-setting writes through logical `$2000`, but none
+through `$0000`; code-copy activity prevents attributing those writes to the
+flag. The TIA sidecar passed its verifier with 96 complete moves. The overall
+capture was rejected when its 512 MiB output budget expired, so full input and
+handoff gates remain incomplete. The flag's writer and meaning remain
+unproven. Reduce unrelated trace volume and repeat a complete cold capture
+before using this observation to guide native startup. See the [run 11
+report](docs/source-lock/theron-disassembly/theron-jp-syscard-wait-flag-capture-run11-20261204.md)
+and [run 10 report](docs/source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run10-20261204.md).
 
 ## 2026-12-04 — validate all CUE-declared WAVE audio tracks
 

@@ -41,8 +41,10 @@ helper = r'''static void TheronSyscardWaitFlagTrace(const char *access,
  const uint16 pc = TheronTraceInstructionPC;
  const bool absolute_flag = logical == 0x0000;
  const bool direct_page_alias = logical == 0x2000;
+ // Capture every absolute $0000 read so the trace exposes the PC observed
+ // at this memory hook; the verifier separately requires the $FCBF wait read.
  if((!absolute_flag && !direct_page_alias) ||
-    !((absolute_flag && !strcmp(access, "read") && pc == 0xFCBF) ||
+    !((absolute_flag && !strcmp(access, "read")) ||
       (!strcmp(access, "write") && (value & 0x20))))
   return;
  FILE *trace = TheronTIAByteTraceOpen();

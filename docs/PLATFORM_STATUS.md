@@ -1,11 +1,11 @@
 # Game and platform status
 
-**Theron System Card wait-flag tracing (2026-12-04):** the `$FCBF` loop uses
-absolute `LDA $0000` and tests bit `$20`. Optional Mednafen instrumentation
-and verification now cover the logical `$0000`/MPR0 read and candidate
-bit-setting writes through `$0000` and `$2000`. A corrected authentic JP
-capture remains pending; flag source and meaning are unknown. See the [run 10
-follow-up](source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run10-20261204.md)
+**Theron System Card wait-flag tracing (2026-12-04):** authentic JP run 11
+verified 58,874 `$FCBF` absolute `$0000` reads through MPR0, including 10 reads
+with bit `$20` set, and recorded 4,532 unbound candidate writes through
+`$2000`. The TIA sidecar passed with 96 complete moves. The full capture was
+rejected at its 512 MiB output limit before input and handoff gates completed;
+flag source and meaning remain unknown. See the [run 11 report](source-lock/theron-disassembly/theron-jp-syscard-wait-flag-capture-run11-20261204.md)
 and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 **Theron authentic JP CD-audio admission (2026-12-04):** CUE readiness now

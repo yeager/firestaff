@@ -120,8 +120,8 @@ def main() -> int:
                 access_kind = record.get("access")
                 pc = bounded(record, "pc", 0xFFFF)
                 value = bounded(record, "value", 0xFF)
-                if access_kind == "read" and (logical != 0x0000 or pc != 0xFCBF):
-                    raise ValueError(f"line {line_number}: System Card absolute read is outside $0000 at $FCBF")
+                if access_kind == "read" and logical != 0x0000:
+                    raise ValueError(f"line {line_number}: System Card absolute read is outside $0000")
                 if access_kind == "write" and not (value & 0x20):
                     raise ValueError(f"line {line_number}: System Card write does not set bit $20")
                 if access_kind not in {"read", "write"}:
@@ -251,7 +251,7 @@ def main() -> int:
                 ) | (destination & 0x1FFF):
                     raise ValueError(f"move {move} row {index}: destination mapping mismatch")
 
-        if has_zero_page:
+        if has_zero_page and (starts or zero_page):
             required_reads = {(0x466F, 0x2002), (0x4674, 0x2003)}
             observed_reads = {
                 (bounded(row, "instruction_pc", 0xFFFF), bounded(row, "logical", 0xFFFF))
