@@ -1,5 +1,6 @@
 #include "dm1_v1_amiga_graphics_dat.h"
 #include "audio_sdl_m11.h"
+#include "dm1_v1_sound_pc34_compat.h"
 #include "dm1_v1_amiga_swsh.h"
 #include "dm1_v1_amiga_title_f0437.h"
 #include "dm1_v1_original_save_amiga_handoff.h"
@@ -1333,8 +1334,9 @@ static void test_atari_c11_resume_sidecar(
     const int door_timer = event_type == DM1_EVENT_DOOR_ANIMATION ||
         event_type == DM1_EVENT_DOOR_DESTRUCTION;
     int door_map = -1, door_x = -1, door_y = -1;
+    const int sound_timer = event_type == DM1_EVENT_PLAY_SOUND;
     const int light_timer = event_type == DM1_EVENT_LIGHT;
-    int champion = (counter_timer || shield_timer || light_timer || door_timer || square_timer) ? 0 : -1;
+    int champion = (counter_timer || shield_timer || light_timer || door_timer || square_timer || sound_timer) ? 0 : -1;
     int event_index = -1;
     unsigned int index;
     int loaded = 0;
@@ -1483,6 +1485,14 @@ static void test_atari_c11_resume_sidecar(
         }
         source_event[8] = 0u;
         source_event[9] = square_timer ? DM1_EFFECT_SET : 0u;
+        if (sound_timer) {
+            int priority;
+            (void)DM1_AtariSoundReceipt(light_power, &priority);
+            source_event[5] = (uint8_t)priority;
+            source_event[6] = 17u;
+            source_event[7] = 19u;
+            test_write_be16(source_event + 8u, (uint16_t)light_power);
+        }
     }
     for (index = 0u; index < (unsigned int)source_queue->eventCount; ++index) {
         heap_indices[index] = source_queue->timeline[index];
@@ -1528,6 +1538,20 @@ static void test_atari_c11_resume_sidecar(
                       view.actionDisabledIndex[champion] ==
                         (source_action_index < 44u ? source_action_index : 0xFFu),
                   "atari_c11_resume_restores_action_lock_sidecar");
+        } else if (sound_timer) {
+            int priority;
+            const int semantic = DM1_AtariSoundReceipt(light_power, &priority);
+            int found = 0, scan;
+            for (scan = 0; scan < view.world.timeline.count; ++scan) {
+                const struct TimelineEvent_Compat *live = &view.world.timeline.events[scan];
+                if (live->kind == TIMELINE_EVENT_PLAY_SOUND && live->aux0 == semantic &&
+                    live->aux1 == light_power && live->aux3 == DM1_ATARI_C20_RECEIPT &&
+                    live->aux4 == priority && live->mapX == 17 && live->mapY == 19) found++;
+            }
+            CHECK(loaded && found == 1, "atari_c20_restores_native_sound_receipt");
+            CHECK((light_power == 4 && semantic == 4 && priority == 10) ||
+                  (light_power == 3 && semantic == 23 && priority == 60),
+                  "atari_c20_source_native_semantic_and_priority_constants");
         } else if (door_timer || square_timer) {
             CHECK(loaded && view.world.timeline.count == source_queue->eventCount,
                   "atari_door_timer_adopts_authenticated_door_owner");
@@ -1554,16 +1578,29 @@ static void test_atari_c11_resume_sidecar(
         }
         if (loaded) {
             unsigned int tick;
+            int sound_emitted = 0;
             const int starting_health =
                 view.world.party.champions[champion].hp.current;
             for (tick = 0u; tick < 3u; ++tick) {
                 (void)M11_GameView_AdvanceIdleTick(&view);
+                if (sound_timer) {
+                    int scan;
+                    for (scan = 0; scan < view.lastTickResult.emissionCount; ++scan) {
+                        const struct TickEmission_Compat *e = &view.lastTickResult.emissions[scan];
+                        if (e->kind == EMIT_SOUND_REQUEST &&
+                            e->payload[0] == DM1_AtariSoundReceipt(light_power, NULL) &&
+                            e->payload[1] == 17 && e->payload[2] == 19 &&
+                            e->payload[3] == receipt->party_map_index) sound_emitted++;
+                    }
+                }
             }
             if (event_type == DM1_EVENT_ENABLE_CHAMPION_ACTION) {
                 CHECK(view.actionEnableSlotOrdinal[champion] == 0xFFu &&
                           view.actionDisabledTicks[champion] == 0u &&
                           view.actionDisabledIndex[champion] == 0xFFu,
                       "atari_c11_resume_dispatches_and_clears_action_lock");
+            } else if (sound_timer) {
+                CHECK(sound_emitted == 1, "atari_c20_emits_exact_semantic_and_location_once");
             } else if (square_timer) {
                 const int square_index = door_x * view.world.dungeon->maps[door_map].height + door_y;
                 const unsigned char square = view.world.dungeon->tiles[door_map].squareData[square_index];
@@ -1663,6 +1700,51 @@ static void test_atari_c11_resume_sidecar(
                   ((const uint8_t *)&rejected_world)[0] == 0xa5u &&
                   ((const uint8_t *)&rejected_queue)[0] == 0xa5u,
               "atari_c11_wrong_owner_rejects_transactionally");
+    }
+    if (sound_timer) {
+        int variant;
+        for (variant = 0; variant < 2; ++variant) {
+            M11_GameViewState forged;
+            int scan, emitted = 0;
+            M11_GameView_Init(&forged);
+            forged.active = 1;
+            strcpy(forged.sourceId, "dm1");
+            forged.assetLoader.atariStDm1 = 1;
+            CHECK(M11_GameView_LoadDm1OriginalAtariSaveBytes(
+                      &forged, save, file_size, "forged-atari-c20") == 1,
+                  "atari_c20_forged_receipt_fixture_loads");
+            for (scan = 0; scan < forged.world.timeline.count; ++scan) {
+                struct TimelineEvent_Compat *live = &forged.world.timeline.events[scan];
+                if (live->kind == TIMELINE_EVENT_PLAY_SOUND) {
+                    if (variant == 0) live->aux0 = 34;
+                    else live->aux4 = 255;
+                }
+            }
+            for (scan = 0; scan < 3; ++scan) {
+                int emission;
+                (void)M11_GameView_AdvanceIdleTick(&forged);
+                for (emission = 0; emission < forged.lastTickResult.emissionCount; ++emission)
+                    if (forged.lastTickResult.emissions[emission].kind == EMIT_SOUND_REQUEST)
+                        emitted++;
+            }
+            CHECK(emitted == 0, "atari_c20_forged_semantic_or_priority_does_not_emit");
+            M11_GameView_Shutdown(&forged);
+        }
+        {
+            struct GameWorld_Compat rejected_world;
+            struct DM1_EventQueue_V1 rejected_queue;
+            int rejected;
+            test_write_be16(plain_events + (size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES + 8u, 22u);
+            CHECK(test_atari_rewrite_part(save, file_size, receipt, 3u, plain_events),
+                  "atari_c20_invalid_native_index_reauthenticates_c3");
+            memset(&rejected_world, 0xa5, sizeof(rejected_world));
+            memset(&rejected_queue, 0xa5, sizeof(rejected_queue));
+            rejected = dm1_v1_original_save_atari_f0435_materialize_session_bytes(
+                save, file_size, &rejected_world, &rejected_queue, NULL);
+            CHECK(rejected == DM1_V1_ATARI_SAVE_ERR_COUNTS &&
+                      ((const uint8_t *)&rejected_world)[0] == 0xa5u,
+                  "atari_c20_invalid_native_index_rejects_transactionally");
+        }
     }
     if (square_timer) {
         struct GameWorld_Compat rejected_world;
@@ -1965,6 +2047,10 @@ static void test_real_atari_v10_save_receipt(void) {
                 &queue, &source_party, DM1_EVENT_TELEPORTER, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
                 &queue, &source_party, DM1_EVENT_FAKEWALL, 0);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_PLAY_SOUND, 4);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_PLAY_SOUND, 3);
         }
         {
             uint8_t *corrupt = (uint8_t *)malloc(file_size);

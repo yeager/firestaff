@@ -4835,3 +4835,14 @@ not used as its final verification.
   invalid fakewall location transactionally. C05/C06/C08-C10 retain dispatcher
   ownership of location semantics. Direct Atari regression: 243/243 checks.
   Natural saved-event captures and broader square sensor parity remain open.
+
+- 2026-12-04: Added Atari C20 delayed sounds with native 22-row sound-index
+  and priority validation from DATA.C MEDIA413. A typed runtime receipt retains
+  native index/priority while mapping the semantic sound to M11's shared owner;
+  M10 independently checks that mapping before emission. Native wooden thud
+  priority 10 does not bypass the ordinary PC34 C20 priority-70 gate. PC34 export
+  explicitly rejects these Atari receipts. Authenticated M11 fixtures verify
+  native 4 -> semantic 4/priority 10 and native 3 -> semantic 23/priority 60,
+  exact delayed sound location, rejection of native index 22, and no emission
+  for forged runtime semantic/priority. Direct Atari regression: 269/269 checks.
+  This is runtime emission evidence, not physical audio playback capture.

@@ -1597,7 +1597,8 @@ static int pack_events_and_timeline(const struct SaveGame_Compat* state,
              * Priority, B.Location and signed C.SoundIndex.  The generic
              * Cell/Effect runtime fields are not this event's C union, so
              * only an authenticated C20 receipt may cross this boundary. */
-            if (src->kind != TIMELINE_EVENT_PLAY_SOUND ||
+            if (src->aux3 != 0 || src->aux1 != 0 ||
+                src->kind != TIMELINE_EVENT_PLAY_SOUND ||
                 src->aux2 != DM1_EVENT_PLAY_SOUND ||
                 src->mapIndex < 0 || src->mapIndex > 0xff ||
                 src->mapX < 0 || src->mapX > 0xff ||

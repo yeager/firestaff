@@ -59,6 +59,21 @@ extern "C" {
 #define DM1_SND_FIRST_ATTACK                     19
 #define DM1_SND_FIRST_MOVEMENT                   28
 
+/* ReDMCSB DATA.C MEDIA413, DEFS.H MEDIA019 versus MEDIA485. Native C02
+ * is the gameplay rattle; entrance playback selects its period separately. */
+#define DM1_ATARI_C20_RECEIPT 0x415420
+static inline int DM1_AtariSoundReceipt(int nativeIndex, int *priority) {
+    static const unsigned char semantic[22] = {
+        0,1,2,23,4,5,7,25,8,9,10,11,12,16,19,20,13,14,15,21,6,22
+    };
+    static const unsigned char priorities[22] = {
+        11,15,72,60,10,99,110,55,2,80,82,84,86,95,57,52,40,70,75,50,98,96
+    };
+    if (nativeIndex < 0 || nativeIndex >= 22) return -1;
+    if (priority) *priority = priorities[nativeIndex];
+    return semantic[nativeIndex];
+}
+
 /* ReDMCSB play modes */
 #define DM1_MODE_DO_NOT_PLAY              (-1)
 #define DM1_MODE_PLAY_IMMEDIATELY           0

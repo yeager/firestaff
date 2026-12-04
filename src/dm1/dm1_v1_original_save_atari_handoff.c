@@ -6,6 +6,8 @@
 #include "dm1_v1_event_timer_pc34_compat.h"
 #include "memory_champion_lifecycle_pc34_compat.h"
 
+#include "dm1_v1_sound_pc34_compat.h"
+
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1186,6 +1188,23 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux1 = source->c_effect;
         event->aux2 = source->type;
         event->aux4 = source->priority;
+        return 1;
+    }
+    if (source->type == DM1_EVENT_PLAY_SOUND) {
+        const int native_index = (int)(int16_t)(((uint16_t)source->c_cell << 8u) |
+                                               source->c_effect);
+        int priority = -1;
+        const int semantic = DM1_AtariSoundReceipt(native_index, &priority);
+        if (semantic < 0 || source->priority != priority) return 0;
+        event->kind = TIMELINE_EVENT_PLAY_SOUND;
+        event->mapIndex = map_index;
+        event->mapX = source->b_mapX;
+        event->mapY = source->b_mapY;
+        event->aux0 = semantic;
+        event->aux1 = native_index;
+        event->aux2 = DM1_EVENT_PLAY_SOUND;
+        event->aux3 = DM1_ATARI_C20_RECEIPT;
+        event->aux4 = priority;
         return 1;
     }
     if (source->type == DM1_EVENT_LIGHT) {

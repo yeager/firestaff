@@ -439,6 +439,22 @@ static void test_pc34_status_aux_tags_export_as_native_events(void) {
     F0720_TIMELINE_Init_Compat(&timeline, 700u);
 
     memset(&ev, 0, sizeof(ev));
+    ev.kind = TIMELINE_EVENT_PLAY_SOUND;
+    ev.fireAtTick = 710u;
+    ev.aux0 = 4;
+    ev.aux1 = 4;
+    ev.aux2 = DM1_EVENT_PLAY_SOUND;
+    ev.aux3 = 0x415420; /* Atari C20 source receipt, native priority 10. */
+    ev.aux4 = 10;
+    CHECK(F0721_TIMELINE_Schedule_Compat(&timeline, &ev),
+          "pc34 export: schedule Atari sound receipt");
+    rc = F0795_SAVEGAME_ExportPC34_Compat(
+        &state, 0x53544154u, exportBuf, (int)sizeof(exportBuf), &written);
+    CHECK(rc != SAVEGAME_PC34_OK,
+          "pc34 export: reject Atari sound identity");
+    F0720_TIMELINE_Init_Compat(&timeline, 700u);
+
+    memset(&ev, 0, sizeof(ev));
     ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
     ev.fireAtTick = 710u;
     ev.aux0 = TIMELINE_AUX_INVISIBILITY;

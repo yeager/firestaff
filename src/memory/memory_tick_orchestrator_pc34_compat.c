@@ -15873,6 +15873,14 @@ int F0887_ORCH_DispatchTimelineEvents_Compat(
              * In particular, F0407's C04 uses SOUND_DATA.Priority (70),
              * never a champion owner: a C11 owner encoded there is stale
              * imported data, not a second source C04. */
+            if (ev.aux2 == DM1_EVENT_PLAY_SOUND &&
+                ev.aux3 == DM1_ATARI_C20_RECEIPT) {
+                int priority = -1;
+                const int semantic = DM1_AtariSoundReceipt(ev.aux1, &priority);
+                if (semantic >= 0 && ev.aux0 == semantic && ev.aux4 == priority && ev.cell == 0)
+                    emit(result, EMIT_SOUND_REQUEST, semantic, ev.mapX, ev.mapY, ev.mapIndex);
+                break;
+            }
             if (ev.aux2 != DM1_EVENT_PLAY_SOUND ||
                 (ev.aux0 >= 0 && ev.aux1 == 0 && ev.aux3 == 0 &&
                  ev.cell == 0 && ev.aux4 >= 0 && ev.aux4 <= 0xff &&
