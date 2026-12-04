@@ -183,6 +183,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_emerald_solid_iron_route_real.h"
 #include "dm1_pc34_iron_solid_screamer_route_real.h"
 #include "dm1_pc34_gold_three_pad_route_real.h"
+#include "dm1_pc34_four_screamer_gold_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -373,6 +374,9 @@ int main(void)
     REQUIRE(dm1_pc34_gold_three_pad_route_real(&state, frame),
             "natural next Gold lock and three-pad/two-door source toggle puzzle");
     puts("PASS natural PC34 campaign through next Gold gate and original three-pad puzzle");
+    REQUIRE(dm1_pc34_four_screamer_gold_route_real(&state, frame),
+            "natural creatures-only portal, six actual Screamers and reusable Gold lock");
+    puts("PASS natural PC34 campaign through six Screamers and reusable Gold gate");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

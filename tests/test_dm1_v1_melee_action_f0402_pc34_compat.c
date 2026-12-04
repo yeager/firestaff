@@ -1,7 +1,9 @@
 #include "dm1_v1_melee_action_f0402_pc34_compat.h"
+#include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static void test_tick_plan_null(void)
@@ -178,6 +180,48 @@ static void test_target_creature_null(void)
     rc = dm1_v1_melee_target_creature_plan_f0177_pc34(NULL, &out);
     (void)rc;
     assert(rc == 0);
+}
+
+/* Kept active in Release: the authentic four-Screamer route reaches this
+ * two-survivor geometry after its first two ordinary melee kills. */
+static void test_target_creature_f0229_int_cells(void)
+{
+    DM1_MeleeF0177TargetCreatureInputPc34 in;
+    DM1_MeleeF0177TargetCreaturePlanPc34 out;
+    struct RngState_Compat rng;
+    static const int expected[4] = {1, 2, 0, 3};
+    memset(&in, 0, sizeof(in));
+    memset(&rng, 0, sizeof(rng));
+    in.groupCount = 1; /* GROUP.Count is the last live index. */
+    in.groupCells = 0x2b; /* slot0 cell3, slot1 cell2 */
+    in.creatureHealth[0] = 49;
+    in.creatureHealth[1] = 46;
+    if (!F0229_DM1_GROUP_SetOrderedCellsToAttack_Compat(
+            in.orderedCells, 13, 4, 14, 4, 0, &rng) ||
+        memcmp(in.orderedCells, expected, sizeof(expected)) != 0) {
+        fputs("FAIL source F0229 west-facing approach order\n", stderr);
+        exit(1);
+    }
+    in.hasOrderedCells = 1;
+    if (!dm1_v1_melee_target_creature_plan_f0177_pc34(&in, &out) ||
+        !out.valid || out.selectedCreatureIndex != 1) {
+        fputs("FAIL F0177 reaches surviving cell2 through int order\n", stderr);
+        exit(1);
+    }
+    in.creatureHealth[1] = 0;
+    if (!dm1_v1_melee_target_creature_plan_f0177_pc34(&in, &out) ||
+        !out.valid || out.selectedCreatureIndex != 0) {
+        fputs("FAIL F0177 reaches surviving cell3 through int order\n", stderr);
+        exit(1);
+    }
+    /* Preserve the compiled byte-table path for callers without F0229. */
+    in.hasOrderedCells = 0;
+    in.targetDirection = 1;
+    if (!dm1_v1_melee_target_creature_plan_f0177_pc34(&in, &out) ||
+        !out.valid || out.selectedCreatureIndex != 0) {
+        fputs("FAIL F0177 default byte order still reaches cell3\n", stderr);
+        exit(1);
+    }
 }
 
 static void test_preflight_null(void)
@@ -388,6 +432,7 @@ int main(void)
     test_weapon_availability_null();
     test_command_decode_null();
     test_target_creature_null();
+    test_target_creature_f0229_int_cells();
     test_preflight_null();
     test_strength_null();
     test_strength_valid();

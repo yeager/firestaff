@@ -109,6 +109,21 @@ static int dm1iron_group_on_square(const M11_GameViewState *s, int x, int y)
  * unoccupied square. Block all physically occupied group squares. This
  * map1-only search rejects stairs and unprojected pit/teleporter transitions.
  * It never changes either the party or creature to fit an original pose. */
+/* MOVESENS.C F0267:444/484-486: creatures-only portals do not
+ * transport a corporeal party. Unknown or party-bearing owners stay blocked. */
+static int dm1iron_party_safe_teleporter(const M11_GameViewState *s,int x,int y)
+{
+    unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,x,y);
+    for(int guard=0;t!=THING_NONE&&t!=THING_ENDOFLIST&&guard<64;guard++) {
+        if(THING_GET_TYPE(t)==THING_TYPE_TELEPORTER) {
+            int i=THING_GET_INDEX(t);
+            return i<s->world.things->teleporterCount&&!(s->world.things->teleporters[i].scope&2);
+        }
+        t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t);
+    }
+    return 0;
+}
+
 static int dm1iron_approach_one_input(M11_GameViewState *s, int gx, int gy)
 {
     enum { SIDE = 32, N = SIDE * SIDE * 4 };
@@ -151,7 +166,8 @@ static int dm1iron_approach_one_input(M11_GameViewState *s, int gx, int gy)
                 int element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
                 if (element == DUNGEON_ELEMENT_STAIRS ||
                     (element == DUNGEON_ELEMENT_PIT && (square & 8) && !(square & 1)) ||
-                    (element == DUNGEON_ELEMENT_TELEPORTER && (square & 8)) ||
+                    (element == DUNGEON_ELEMENT_TELEPORTER && (square & 8) &&
+                     !dm1iron_party_safe_teleporter(s,r.newMapX,r.newMapY)) ||
                     dm1iron_group_on_square(s, r.newMapX, r.newMapY)) continue;
             }
             int next = IRON_NODE(r.newMapX, r.newMapY, r.newDirection);
@@ -241,16 +257,17 @@ static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,in
     return 1;
 }
 
-static int dm1iron_fight_screamer(M11_GameViewState *s, unsigned char *fb,
-                                  int groupIndex, unsigned short katana)
+static int dm1iron_fight_screamer_count(M11_GameViewState *s, unsigned char *fb,
+                                  int groupIndex, unsigned short katana, int expectedCreatures)
 {
     static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
     struct DungeonGroup_Compat *group = &s->world.things->groups[groupIndex];
     const unsigned short identity = (unsigned short)((THING_TYPE_GROUP << 10) | groupIndex);
-    int attacks = 0, restWakeChecked = 0;
-    IRON_REQUIRE(group->creatureType == 6 && group->count == 0 && group->health[0] > 0 &&
+    int attacks = 0, restWakeChecked = 0, deaths = 0;
+    IRON_REQUIRE(group->creatureType == 6 && expectedCreatures >= 1 && expectedCreatures <= 4 &&
+                     group->count + 1 == expectedCreatures && group->health[0] > 0 &&
                      key_owner_count(s, identity) == 1,
-                 "the actual original single Screamer is alive with one physical owner");
+                 "the actual original Screamer group has its expected active count and one physical owner");
     for (int turn = 0; turn < 256 && group->health[0] > 0; ++turn) {
         IRON_REQUIRE(dm1iron_party_alive(s), "all three genuine champions remain alive during ordinary combat");
         for (int tick = 0; tick < 256 && s->actionDisabledTicks[1] > 0; ++tick) {
@@ -311,6 +328,7 @@ static int dm1iron_fight_screamer(M11_GameViewState *s, unsigned char *fb,
                          s->world.party.mapY + dy[aim] == gy && attacks++ < 120,
                      "the real acting champion still aims at this live Screamer before selecting SLASH");
         unsigned short beforeHp = group->health[0];
+        int beforeCount=group->count+1;
         struct Dm1IronDropBefore dropBefore;
         IRON_REQUIRE(dm1iron_capture_drop_before(s,gx,gy,&dropBefore),"capture actual raw/typed free pool and floor before possible death");
         IRON_REQUIRE(M11_GameView_GetV1ActionMenuRowZone(0, &x, &y, &width, &height) &&
@@ -323,19 +341,36 @@ static int dm1iron_fight_screamer(M11_GameViewState *s, unsigned char *fb,
                     groupIndex, attacks, s->world.gameTick, map, gx, gy, cells,
                     beforeHp, group->health[0], actor->hp.current, actor->stamina.current,
                     actor->cell, actor->direction, s->world.party.direction);
-        if(group->health[0]==0)
+        if (getenv("FIRESTAFF_DM1_CAMPAIGN_COMBAT_TRACE") && groupIndex==0) {
+            const unsigned char *r=s->world.things->rawThingData[THING_TYPE_GROUP]+groupIndex*16;
+            fprintf(stderr,"multi count=%u rawCount=%u health=%u/%u/%u/%u rawHealth=%u/%u/%u/%u cells=%02x/raw%02x action=%s\n",
+                group->count,(r[14]>>5)&3,group->health[0],group->health[1],group->health[2],group->health[3],
+                dm1topaz_word(r+6),dm1topaz_word(r+8),dm1topaz_word(r+10),dm1topaz_word(r+12),group->cells,r[5],s->lastAction);
+        }
+        int afterCount=group->health[0]?group->count+1:0;
+        IRON_REQUIRE(afterCount==beforeCount||afterCount==beforeCount-1,
+            "one ordinary Katana action kills at most one actual creature");
+        if(afterCount<beforeCount) {
+            ++deaths;
             IRON_REQUIRE(dm1iron_verify_screamer_food(s,groupIndex,gx,gy,&dropBefore),
-                "actual Screamer death leaves its source-ranged real food on that same floor");
+                "each actual Screamer death leaves source-ranged real food on its death floor");
+        }
         /* MISS is a legitimate result. Only real input and the resulting
          * source cooldown/timeline advance the encounter. */
         for (int i = 0; i < 5; ++i) (void)M11_GameView_AdvanceIdleTick(s);
     }
     const unsigned char *raw = s->world.things->rawThingData[THING_TYPE_GROUP] + groupIndex * 16;
-    IRON_REQUIRE(group->health[0] == 0 && dm1topaz_word(raw + 6) == 0 &&
+    IRON_REQUIRE(deaths == expectedCreatures && group->health[0] == 0 && dm1topaz_word(raw + 6) == 0 &&
                      group->next == THING_NONE && dm1topaz_word(raw) == THING_NONE &&
                      key_owner_count(s, identity) == 0 && dm1iron_party_alive(s),
                  "this distinct Screamer dies through ordinary actions and loses raw/decoded floor ownership");
     return 1;
+}
+
+static int dm1iron_fight_screamer(M11_GameViewState *s,unsigned char *fb,
+                                  int groupIndex,unsigned short katana)
+{
+    return dm1iron_fight_screamer_count(s,fb,groupIndex,katana,1);
 }
 
 static int dm1_pc34_iron_solid_screamer_route_real(M11_GameViewState *s, unsigned char *fb)

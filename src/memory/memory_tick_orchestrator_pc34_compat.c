@@ -5359,11 +5359,11 @@ static int orch_f0248_explosion_launcher_attack_type_compat(int subtype)
     }
 }
 
-/* F0247 reaches F0212 from the wall-launcher families.  In a loaded PC34
- * world the C14 Thing and its C48/C49 owner are one transaction: publishing
- * a host projectile first would leave a synthetic, ownerless runtime entry
- * when the original pool or timeline cannot accept it. */
-static int orch_f0248_publish_launcher_projectile_f0212_compat(
+/* PROJEXPL.C F0212:55-92 owns champion/creature C48 and launcher C49
+ * publication. Preserve the caller's firstMoveGraceFlag: do not infer a
+ * launcher from the frontend. C14/SFT/runtime/event form one transaction;
+ * ownerless host entries must not escape when native publication fails. */
+int F0212_ORCH_CreateSourceProjectile_Compat(
     struct GameWorld_Compat* world,
     const struct ProjectileCreateInput_Compat* input,
     int* outSlot)
@@ -5376,7 +5376,9 @@ static int orch_f0248_publish_launcher_projectile_f0212_compat(
 
     if (outSlot) *outSlot = -1;
     if (!world || !input || !world->dungeon || !world->things ||
-        !world->things->loaded ||
+        !world->things->loaded || input->associatedThing < 0 ||
+        input->associatedThing > 0xffff || input->associatedThing == THING_NONE ||
+        input->associatedThing == THING_ENDOFLIST ||
         !dm1_v1_c14_pool_reserve_pc34(world->things, &c14)) {
         return 0;
     }
@@ -5470,7 +5472,7 @@ static int orch_f0248_consume_explosion_launcher_compat(
             orch_f0248_explosion_launcher_attack_type_compat(subtype);
         input.associatedThing = (int)launch->associatedThing;
         input.firstMoveGraceFlag = 0;
-        if (orch_f0248_publish_launcher_projectile_f0212_compat(
+        if (F0212_ORCH_CreateSourceProjectile_Compat(
                 world, &input, &slot)) {
             applied = 1;
         }
@@ -5596,7 +5598,7 @@ static int orch_f0248_consume_square_object_launcher_compat(
         input.currentTick = (int)world->gameTick;
         input.attackTypeCode = COMBAT_ATTACK_BLUNT;
         input.associatedThing = (int)launch->associatedThing;
-        if (orch_f0248_publish_launcher_projectile_f0212_compat(
+        if (F0212_ORCH_CreateSourceProjectile_Compat(
                 world, &input, &slot)) {
             applied = 1;
         }
@@ -5757,7 +5759,7 @@ static int orch_f0248_consume_new_object_launcher_compat(
         input.currentTick = (int)world->gameTick;
         input.attackTypeCode = COMBAT_ATTACK_BLUNT;
         input.associatedThing = (int)launch->associatedThing;
-        if (orch_f0248_publish_launcher_projectile_f0212_compat(
+        if (F0212_ORCH_CreateSourceProjectile_Compat(
                 world, &input, &slot)) {
             applied = 1;
         }
@@ -7571,6 +7573,12 @@ static int orch_schedule_projectile_move_f0219_compat(
         if (i != projectileIndex && candidate->eventIndex != 0xFFFFu &&
             candidate->eventIndex >= (unsigned short)insertIndex) {
             ++candidate->eventIndex;
+            /* PROJEXPL.C F0212:92/F0219:762 stores EventIndex in C14.
+             * Host queue insertion rebases an existing owner too: retain
+             * its admitted raw/decoded equality, not just the new owner. */
+            if (!orch_write_raw_projectile_f0219_compat(world->things, i)) {
+                return 0;
+            }
         }
     }
     world->things->projectiles[projectileIndex].eventIndex =

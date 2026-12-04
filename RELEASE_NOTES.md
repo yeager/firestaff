@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `DM1 IIGS`: restore native action icons, menu labels and pointer input using original graphics and palette tables.
+- `DM1 projectiles`: retain native projectile ownership and first-move timing for newly thrown objects.
+- `DM1 melee`: target remaining creatures correctly after deaths change a group's cell layout; the verified original campaign now reaches the next Gold door.
+
 - `DM1 combat`: restore source damage-facing and quiet-time direction recovery, preserve their state across existing imports/exports, and leave the visible resting mode when a real creature attack wakes the party.
 
 - `DM1 recovery`: restore mana recovery and food/water updates on ordinary idle and resting ticks, preserving original edition timing and avoiding duplicate IIGS tick processing.

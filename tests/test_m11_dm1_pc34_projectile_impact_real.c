@@ -1,0 +1,222 @@
+/* Original PC34 controlled-approach projectile proof, not a natural route.
+ * Actual HoC recruitment/pile pickup/throw UI; no stat, RNG, AI, item or
+ * ownership injection. PROJEXPL.C F0212/F0219/F0217 owns C14/C48/C49. */
+#include "m11_game_view.h"
+#include "memory_dungeon_dat_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
+#include "dm1_v1_mouse_routes_pc34_compat.h"
+#include "dm1_v1_group_targeting_f0175_f0178_pc34_compat.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+static unsigned char frame[320 * 200];
+#define REQUIRE(c,m) do { if (!(c)) { fprintf(stderr,"FAIL %s\n",m); goto done; } } while (0)
+static unsigned short word(const unsigned char *p) { return p[0] | ((unsigned short)p[1] << 8); }
+static int click(M11_GameViewState *s,int x,int y)
+{
+    M11_GameView_Draw(s,frame,320,200);
+    int r=M11_GameView_HandlePointerButton(s,x,y,M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_HandlePointerButtonRelease(s,x,y,M11_DM1_MOUSE_MASK_LEFT);
+    return r!=M11_GAME_INPUT_IGNORED;
+}
+static int chain(M11_GameViewState *s,int x,int y,unsigned short wanted)
+{
+    unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,x,y);
+    for(int n=0;n<512&&t!=THING_NONE&&t!=THING_ENDOFLIST;n++) {
+        if((t&0x3fff)==(wanted&0x3fff))return 1;
+        t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t);
+    }
+    return 0;
+}
+static int locate(M11_GameViewState *s,unsigned short thing,int *x,int *y)
+{
+    for(int X=0;X<s->world.dungeon->maps[1].width;X++)
+        for(int Y=0;Y<s->world.dungeon->maps[1].height;Y++)
+            if(chain(s,X,Y,thing)){*x=X;*y=Y;return 1;}
+    return 0;
+}
+static int floor_owners(M11_GameViewState *s,unsigned short thing)
+{
+    int n=0;
+    for(int x=0;x<s->world.dungeon->maps[1].width;x++)
+        for(int y=0;y<s->world.dungeon->maps[1].height;y++)n+=chain(s,x,y,thing);
+    return n;
+}
+static int inventory_owners(M11_GameViewState *s,unsigned short thing)
+{
+    int n=0;unsigned short h=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+    if(h!=THING_NONE&&(h&0x3fff)==(thing&0x3fff))n++;
+    for(int c=0;c<s->world.party.championCount;c++)for(int k=0;k<CHAMPION_SLOT_COUNT;k++){
+        h=s->world.party.champions[c].inventory[k];
+        if(h!=THING_NONE&&(h&0x3fff)==(thing&0x3fff))n++;
+    }
+    return n;
+}
+static int store_hand(M11_GameViewState *s)
+{
+    unsigned short h=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+    int opened=click(s,54,14);
+    fprintf(stderr,"store hand=%04x opened=%d inventory=%d owner=%d\n",h,opened,s->inventoryPanelActive,s->dm1InventoryChampionOrdinal);
+    if(!opened||!s->inventoryPanelActive)return 0;
+    for(int k=CHAMPION_SLOT_BACKPACK_1;k<=CHAMPION_SLOT_BACKPACK_17;k++) {
+        int x,y,w,height;
+        if(k==CHAMPION_SLOT_HAND_LEFT||k==CHAMPION_SLOT_HAND_RIGHT||
+           s->world.party.champions[0].inventory[k]!=THING_NONE)continue;
+        int box=M11_GameView_GetV1InventorySourceSlotBoxForChampionSlot(k);
+        if(box>=0&&M11_GameView_GetV1InventorySourceSlotBoxZone(box,&x,&y,&w,&height)&&
+           click(s,x+w/2,33+y+height/2)&&s->world.party.champions[0].inventory[k]==h&&
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE)
+            return click(s,54,14)&&!s->inventoryPanelActive;
+    }
+    return 0;
+}
+static int pick_arrow(M11_GameViewState *s)
+{
+    for(int attempt=0;attempt<8;attempt++) {
+        M11_Dm1FloorItemHostPresentationReceipt r;
+        M11_GameView_Draw(s,frame,320,200);
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+        if(!r.valid||!r.floorItemLane||!click(s,r.destinationX+r.destinationW/2,
+                                             r.destinationY+r.destinationH/2))return 0;
+        unsigned short h=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+        fprintf(stderr,"original pile pickup Thing=%04x canonical=%d\n",h,
+                dm1_v1_dungeon_get_object_type_pc34(s->world.things,h));
+        fprintf(stderr,"pickup owners inventory=%d floor=%d targetChain=%d\n",inventory_owners(s,h),floor_owners(s,h),chain(s,8,5,h));
+        if(h==THING_NONE||chain(s,8,5,h)||inventory_owners(s,h)!=1)return 0;
+        if((h&0x3fff)==0x1415)return 1;
+        if(!store_hand(s))return 0;
+    }
+    return 0;
+}
+static int approach(M11_GameViewState *s,int gx,int gy)
+{
+    static const int dx[4]={1,0,-1,0},dy[4]={0,1,0,-1};
+    const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[1];
+    for(int d=0;d<4;d++) {
+        int x=gx-dx[d],y=gy-dy[d];
+        if(x<0||y<0||x>=map->width||y>=map->height)continue;
+        unsigned char square=s->world.dungeon->tiles[1].squareData[x*map->height+y];
+        if((square>>5)!=DUNGEON_ELEMENT_CORRIDOR)continue;
+        unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,x,y);
+        int blocked=0;
+        for(int n=0;n<512&&t!=THING_NONE&&t!=THING_ENDOFLIST;n++) {
+            blocked|=THING_GET_TYPE(t)==THING_TYPE_GROUP;
+            t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t);
+        }
+        if(blocked)continue;
+        /* Only the party approach pose is controlled. Source group, event,
+         * item, champion and RNG state remain the actual running world. */
+        s->world.party.mapX=x;s->world.party.mapY=y;s->world.party.direction=(d+1)&3;
+        return 1;
+    }
+    return 0;
+}
+static int move_events(M11_GameViewState *s,int index)
+{
+    int n=0;
+    for(int i=0;i<s->world.timeline.count;i++) {
+        const struct TimelineEvent_Compat *e=&s->world.timeline.events[i];
+        n+=e->kind==TIMELINE_EVENT_PROJECTILE_MOVE&&e->aux0==index;
+    }
+    return n;
+}
+int main(void)
+{
+    const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");struct stat st;
+    if(!archive||stat(archive,&st)){puts("SKIP authentic PC34 archive missing");return 77;}
+    static M11_GameViewState s;int result=1,index=-1,gx,gy;
+    M11_GameView_Init(&s);
+    REQUIRE(M11_GameView_StartDm1(&s,archive)&&!strcmp(s.bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e"),
+            "hash-pinned original PC34 installation");
+    REQUIRE(!strcmp(s.sourceId,"dm1")&&s.sourceKind==M11_GAME_SOURCE_BUILTIN_CATALOG&&
+            s.world.dungeon->loaded&&s.world.dungeon->tilesLoaded&&s.world.things->loaded,
+            "registered DM1 source kind and genuinely admitted original dungeon banks");
+    REQUIRE(s.world.things->projectileCount>0&&s.world.things->projectiles&&
+            s.world.things->rawThingData[THING_TYPE_PROJECTILE]&&
+            s.world.things->rawThingData[THING_TYPE_GROUP],
+            "authentic loaded raw/decoded C14 and C04 pools are available");
+    REQUIRE(chain(&s,8,5,0x9415)&&chain(&s,8,5,0x9416)&&
+            dm1_v1_dungeon_get_object_type_pc34(s.world.things,0x9415)==51&&
+            dm1_v1_dungeon_get_object_type_pc34(s.world.things,0x9416)==32&&
+            F0512_DUNGEON_GetThingNext_Compat(s.world.things,0x9415)==0x9416,
+            "original Arrow/Dagger pile identities and source F0032 types");
+    REQUIRE(chain(&s,11,5,0x1002)&&s.world.things->groups[2].creatureType==6&&
+            s.world.things->groups[2].count==0&&s.world.things->groups[2].health[0]==56,
+            "original single Screamer2 begins at its real source square");
+    s.world.party.mapX=10;s.world.party.mapY=4;s.world.party.direction=0;
+    REQUIRE(M11_GameView_GetFrontMirrorOrdinal(&s)==14&&click(&s,112,83)&&
+            s.candidateMirrorOrdinal==14&&click(&s,130,115)&&s.world.party.championCount==1&&
+            !memcmp(s.world.party.champions[0].name,"IAIDO",5),"actual IAIDO C127/C040 recruitment");
+    /* Controlled map approach uses the real F0003 handoff on an ordinary
+     * idle, rather than installing fake active-group/AI state. */
+    s.world.party.mapIndex=1;s.world.party.mapX=7;s.world.party.mapY=5;s.world.party.direction=1;
+    s.world.newPartyMapIndex=1;
+    REQUIRE(M11_GameView_AdvanceIdleTick(&s)!=M11_GAME_INPUT_IGNORED&&s.world.partyMapIndex==1,
+            "ordinary source map handoff activates genuine map1 groups");
+    int activeScreamer=0;
+    for(int i=0;i<s.world.creatureAICount;i++) {
+        const struct CreatureAIState_Compat *a=&s.world.creatureAI[i];
+        activeScreamer+=a->reserved0==2&&a->groupMapIndex==1&&a->groupMapX==11&&
+                         a->groupMapY==5&&a->creatureType==6&&a->groupCells==0xff;
+    }
+    fprintf(stderr,"admission source=%s kind=%d currentMap=%d pendingMap=%d activeGroups=%d Screamer2owners=%d rawC14=%d/%d\n",
+            s.sourceId,s.sourceKind,s.world.partyMapIndex,s.world.newPartyMapIndex,
+            s.world.creatureAICount,activeScreamer,s.world.things->projectileCount,
+            s.world.things->thingCounts[THING_TYPE_PROJECTILE]);
+    REQUIRE(s.world.newPartyMapIndex==-1&&activeScreamer==1&&
+            s.world.things->projectileCount==s.world.things->thingCounts[THING_TYPE_PROJECTILE],
+            "real F0003 admitted map1 and precisely one actual Screamer2 active-group owner");
+    REQUIRE(pick_arrow(&s)&&inventory_owners(&s,0x1415)==1&&floor_owners(&s,0x1415)==0,
+            "actual rendered original Arrow pickup and ordinary inventory handling");
+    REQUIRE(locate(&s,0x1002,&gx,&gy)&&approach(&s,gx,gy),"controlled free corridor approach to actual Screamer");
+    struct DungeonGroup_Compat *g=&s.world.things->groups[2];
+    unsigned short hp=g->health[0],actionHand=s.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND];
+    REQUIRE(hp>0&&g->count==0&&g->cells==0xff,"genuine live centered Screamer positive-hit precondition");
+    fprintf(stderr,"controlled throw pose1:%d,%d,%d Screamer2=%d,%d cells=%02x HP=%u tick=%u\n",
+            s.world.party.mapX,s.world.party.mapY,s.world.party.direction,gx,gy,g->cells,hp,(unsigned)s.world.gameTick);
+    unsigned int rawC14Before=2166136261u;
+    for(int k=0;k<s.world.things->projectileCount*8;k++)
+        rawC14Before=(rawC14Before^s.world.things->rawThingData[THING_TYPE_PROJECTILE][k])*16777619u;
+    unsigned int throwTick=s.world.gameTick;
+    REQUIRE(click(&s,80,60)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&s)==THING_NONE&&
+            s.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]==actionHand,
+            "ordinary F0375/F0329 throw consumes cursor and restores original action hand");
+    for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)if(s.world.projectiles.entries[i].reserved3&&
+        (s.world.projectiles.entries[i].reserved1&0x3fff)==0x1415){index=i;break;}
+    unsigned int rawC14After=2166136261u;
+    for(int k=0;k<s.world.things->projectileCount*8;k++)
+        rawC14After=(rawC14After^s.world.things->rawThingData[THING_TYPE_PROJECTILE][k])*16777619u;
+    fprintf(stderr,"after throw tick=%u->%u runtimeIndex=%d targetHP=%u->%u rawHP=%u rawC14Count=%d rawC14Hash=%08x->%08x M10mask=%llu floorArrow=%d\n",
+            throwTick,(unsigned)s.world.gameTick,index,hp,g->health[0],
+            word(s.world.things->rawThingData[THING_TYPE_GROUP]+2*16+6),s.world.things->projectileCount,
+            rawC14Before,rawC14After,(unsigned long long)s.world.pc34M10ProjectileDispatchMask,floor_owners(&s,0x1415));
+    /* F0212 schedules the first C48 at +1. F0219:687-697/721-739
+     * skips its initial occupant check and relinks; destination occupants
+     * are checked on the following C49, not on this single throw tick. */
+    REQUIRE(index>=0,"source first-move grace leaves the genuine Arrow alive before its next C49 occupant check");
+    struct ProjectileInstance_Compat *p=&s.world.projectiles.entries[index];
+    fprintf(stderr,"projectile index=%d pose=%d:%d,%d cell=%d attack=%d KE=%d grace=%d C49=%d rawCount=%d rawNext=%04x decodedNext=%04x\n",
+            index,p->mapIndex,p->mapX,p->mapY,p->cell,p->attack,p->kineticEnergy,p->firstMoveGraceFlag,
+            move_events(&s,index),s.world.things->projectileCount,
+            index<s.world.things->projectileCount&&s.world.things->rawThingData[THING_TYPE_PROJECTILE]?word(s.world.things->rawThingData[THING_TYPE_PROJECTILE]+index*8):0,
+            index<s.world.things->projectileCount&&s.world.things->projectiles?s.world.things->projectiles[index].next:0);
+    REQUIRE(index<s.world.things->projectileCount&&s.world.things->projectiles&&s.world.things->rawThingData[THING_TYPE_PROJECTILE]&&
+            s.world.things->projectiles[index].next!=THING_NONE&&
+            word(s.world.things->rawThingData[THING_TYPE_PROJECTILE]+index*8)==s.world.things->projectiles[index].next&&
+            (s.world.things->projectiles[index].slot&0x3fff)==0x1415&&move_events(&s,index)==1,
+            "fresh authentic throw owns an actual raw/decoded C14 and exactly one C48/C49");
+    for(int tick=0;tick<8&&g->health[0]==hp;tick++) {
+        REQUIRE(M11_GameView_AdvanceIdleTick(&s)!=M11_GAME_INPUT_IGNORED,"ordinary source projectile idle dispatch");
+        fprintf(stderr,"projectile idle tick=%u targetHP=%u active=%d C49=%d\n",(unsigned)s.world.gameTick,
+                g->health[0],s.world.projectiles.entries[index].reserved3,move_events(&s,index));
+    }
+    REQUIRE(g->health[0]<hp&&word(s.world.things->rawThingData[THING_TYPE_GROUP]+2*16+6)==g->health[0],
+            "actual original projectile damage agrees in raw and decoded Screamer health");
+    REQUIRE(g->health[0]==0&&!locate(&s,0x1002,&gx,&gy)&&move_events(&s,index)==0&&
+            s.world.things->projectiles[index].next==THING_NONE&&floor_owners(&s,0x1415)==1&&
+            inventory_owners(&s,0x1415)==0,"source lethal impact retires C14/C49 and returns the original Arrow to one floor owner");
+    puts("PASS original PC34 UI Arrow -> raw C14/C49 -> actual Screamer damage and ownership");result=0;
+done:
+    M11_Audio_Shutdown(&s.audioState);return result;
+}

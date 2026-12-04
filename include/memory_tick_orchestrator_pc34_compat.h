@@ -725,6 +725,16 @@ int F0887_ORCH_DispatchTimelineEvents_Compat(
     struct GameWorld_Compat* world,
     struct TickResult_Compat* result);
 
+/* PROJEXPL.C F0212:55-92: strict native C14/SFT/runtime/C48-C49
+ * publication, with the caller's source firstMoveGraceFlag preserved.
+ * associatedThing must be a genuine 16-bit object or magical Thing, not NONE.
+ * Failure restores the native reservation, runtime list and timeline; no
+ * RNG is consumed. Legacy worlds without raw C14 use their separate owner. */
+int F0212_ORCH_CreateSourceProjectile_Compat(
+    struct GameWorld_Compat* world,
+    const struct ProjectileCreateInput_Compat* input,
+    int* outSlot);
+
 /* ReDMCSB PROJEXPL.C F0213/F0220: publish a runtime explosion only after
  * reserving and linking its authenticated PC34 C15 owner and C25 event.
  * Worlds with raw Thing data fail closed when that transaction cannot be

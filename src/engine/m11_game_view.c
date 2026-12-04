@@ -44465,6 +44465,31 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state,
                 handled = M11_GameView_ConfirmMirrorCandidate(state,0);
             else if (x >= 104 && x <= 217 && y >= 146 && y <= 156)
                 handled = M11_GameView_CancelMirrorCandidate(state);
+        } else if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+                   x >= 233 && x <= 319 && y >= 77 && y <= 121) {
+            /* COMMAND.C MEDIA351 G0447 C111 is primary input, including
+             * inventory mode. CLIKMENU.C F0371 selects G0452 or G0453.
+             * These are source constants, not extracted GS metadata. */
+            if (state->actingChampionOrdinal) {
+                if (x >= 285 && x <= 318 && y <= 83) {
+                    M11_GameView_ClearActingChampion(state);
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                if (x >= 234 && x <= 318) {
+                    int row;
+                    for (row = 0; row < 3; ++row) {
+                        if (y >= 86 + row * 12 && y <= 96 + row * 12)
+                            return M11_GameView_TriggerActionRow(state, row)
+                                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+                    }
+                }
+            } else if (y >= 86 && y <= 120) {
+                int champion = (x - 233) / 22;
+                if (champion < 4 && x <= 252 + champion * 22 &&
+                    M11_GameView_SetActingChampion(state, champion))
+                    return M11_GAME_INPUT_REDRAW;
+            }
+            return M11_GAME_INPUT_IGNORED;
         } else if (state->inventoryPanelActive) {
             /* ReDMCSB COMMAND.C:135-136 G0449 routes C071 to the eye;
              * :160 C081 delegates to G0456:217-227 while a chest is open. */
@@ -49876,8 +49901,8 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
          * object in the champion action hand for F0312 strength, then
          * restores the original action hand before F0212 creates the
          * projectile.  Firestaff clears the leader hand only after F0328
-         * accepts the throw, preserving inventory on pre-F0328 failure;
-         * PJE-05 full-list overflow is an accepted throw with no new slot. */
+         * accepts the throw. Native publication failure retains the actual
+         * hand object; diagnostic PJE-05 list overflow keeps its old contract. */
         champ->inventory[CHAMPION_SLOT_ACTION_HAND] = throwThing;
         spawned = m11_dm1_f0328_spawn_thrown_thing(state, championIndex,
                                                    champ, throwThing,
@@ -62718,6 +62743,11 @@ static int m11_dm1_f0328_spawn_thrown_thing(M11_GameViewState* state,
         thrownThing,
         throwPlan.projectilePotionPower);
     if (!spawned) {
+        /* A rejected native C14/link/timeline publication retains the real
+         * carried Thing in its hand. Never discard it as a runtime-only
+         * list overflow or manufacture an unauthenticated projectile. */
+        if (m11_is_dm1_source_kind(state->sourceKind) &&
+            strcmp(state->sourceId, "dm1") == 0) return 0;
         /* ReDMCSB CHAMPION.C F0328 lines 2189-2193 does not check
          * F0212_PROJECTILE_Create before returning TRUE.  Firestaff's
          * PJE-05 projectile-list cap drops overflow instead of emulating
@@ -62821,6 +62851,35 @@ static int m11_spawn_action_projectile_ex(M11_GameViewState* state,
     req.launcherStrength = launcherStrength;
     req.carriedThing = carriedThing;
     req.potionPower = potionPower;
+    if (m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0) {
+        /* F0326/F0328 -> F0212 publishes the actual carried Thing in
+         * raw C14 and the physical square chain before C48 can run.
+         * A runtime-only F0810 slot is not a native projectile owner. */
+        if (carriedThing != THING_NONE && carriedThing != THING_ENDOFLIST) {
+            DM1_ProjectileCreateSourceReceiptPc34 source;
+            if (!dm1_v1_build_projectile_create_input_source_bound_pc34(
+                    &req, state->world.things, &input, &source)) return 0;
+        } else {
+            int sourceThing;
+            /* MENU.C F0407:1282-1305/1484-1490 -> F0327 passes these
+             * explosion Things directly, never THING_NONE as Slot. */
+            switch (subtype) {
+                case PROJECTILE_SUBTYPE_FIREBALL: sourceThing = DM1_PROJECTILE_THING_FIREBALL; break;
+                case PROJECTILE_SUBTYPE_SLIME: sourceThing = DM1_PROJECTILE_THING_SLIME; break;
+                case PROJECTILE_SUBTYPE_LIGHTNING_BOLT: sourceThing = DM1_PROJECTILE_THING_LIGHTNING_BOLT; break;
+                case PROJECTILE_SUBTYPE_HARM_NON_MATERIAL: sourceThing = DM1_PROJECTILE_THING_HARM_NON_MATERIAL; break;
+                case PROJECTILE_SUBTYPE_OPEN_DOOR: sourceThing = DM1_PROJECTILE_THING_OPEN_DOOR; break;
+                case PROJECTILE_SUBTYPE_POISON_BOLT: sourceThing = DM1_PROJECTILE_THING_POISON_BOLT; break;
+                case PROJECTILE_SUBTYPE_POISON_CLOUD: sourceThing = DM1_PROJECTILE_THING_POISON_CLOUD; break;
+                default: return 0;
+            }
+            if (!dm1_v1_build_projectile_create_input_pc34(&req, &input)) return 0;
+            input.associatedThing = sourceThing;
+        }
+        return F0212_ORCH_CreateSourceProjectile_Compat(&state->world,
+                                                       &input, &slot);
+    }
     if (!dm1_v1_build_projectile_create_input_pc34(&req, &input)) return 0;
     memset(&firstMove, 0, sizeof(firstMove));
     if (!F0810_PROJECTILE_Create_Compat(&input, &state->world.projectiles,
@@ -81230,19 +81289,13 @@ static int m11_iigs_relative_wall(const M11_GameViewState* state, int depth, int
     return (square >> 5) == 0 || ((square >> 5) == 6 && !(square & 4));
 }
 
-static void m11_iigs_draw_thing_icon(M11_GameViewState* state, unsigned char* native,
-    unsigned short thing, int x, int y)
+static void m11_iigs_draw_icon_index(M11_GameViewState* state, unsigned char* native,
+    int icon, int x, int y, int actionPalette)
 {
-    int icon, bank = 0, relative, row, col;
+    int bank = 0, relative, row, col;
     unsigned char iconPixels[16 * 16];
     const M11_AssetSlot* strip;
     const DM1_V1_IigsMetadata* meta = &state->dm1IigsInstallation.metadata;
-    if (thing == THING_NONE || thing == THING_ENDOFLIST) return;
-    icon = dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,thing,state->world.party.direction);
-    /* ReDMCSB CHEST.C F0333 changes the action-hand icon while the container
-     * is open; an eye-opened chest keeps its ordinary closed-hand icon. */
-    if (thing == state->v1OpenChestThing && !state->v1OpenChestOpenedByEye &&
-        icon == 144) icon = 145;
     if (icon < 0 || icon >= 224) return;
     while (bank < 6 && meta->icon_first[bank+1] <= icon) ++bank;
     relative = icon-meta->icon_first[bank];
@@ -81260,7 +81313,93 @@ static void m11_iigs_draw_thing_icon(M11_GameViewState* state, unsigned char* na
         for (col = 0; col < 16; ++col) {
             int dx = x + col;
             if (dx < 0 || dx >= 320) continue;
-            native[dy * 320 + dx] = iconPixels[row * 16 + col];
+            unsigned char pixel = iconPixels[row * 16 + col];
+            /* MENU.C MEDIA351 G0498 and BLTSHRNK.C's direct nibble
+             * lookup map index12 to cyan4 and every other index to black. */
+            native[dy * 320 + dx] = actionPalette ? (pixel == 12 ? 4 : 0) : pixel;
+        }
+    }
+}
+
+static void m11_iigs_draw_thing_icon(M11_GameViewState* state, unsigned char* native,
+    unsigned short thing, int x, int y)
+{
+    int icon;
+    if (thing == THING_NONE || thing == THING_ENDOFLIST) return;
+    icon = dm1_v1_dungeon_get_object_icon_index_pc34(
+        state->world.things, thing, state->world.party.direction);
+    /* CHEST.C F0333 changes a hand-opened chest, not an eye-opened one. */
+    if (thing == state->v1OpenChestThing && !state->v1OpenChestOpenedByEye &&
+        icon == 144) icon = 145;
+    m11_iigs_draw_icon_index(state, native, icon, x, y, 0);
+}
+
+/* ACTIDRAW.C F0386/F0387 MEDIA351 uses native packed-pixel assets and
+ * TEXT.C M653 (C557), not the PC87-pixel panel or PC font. Geometry and
+ * colors below are ReDMCSB source constants, not extracted program tables. */
+static void m11_iigs_draw_action_area(M11_GameViewState* state,
+                                    unsigned char* native)
+{
+    unsigned char actions[3];
+    int slot, row;
+    m11_fill_rect(native, 320, 200, 224, 77, 96, 45, 0);
+    if (state->actingChampionOrdinal) {
+        const M11_AssetSlot* panel = M11_AssetLoader_Load(&state->assetLoader, 10);
+        int count;
+        int acting = (int)state->actingChampionOrdinal - 1;
+        char name[CHAMPION_NAME_TEXT_CAPACITY];
+        char header[8];
+        size_t nameLength;
+        if (!M11_GameView_GetActingActionIndices(state, actions)) return;
+        count = m11_count_source_action_menu_rows(actions);
+        if (count < 1 || count > 3 || acting < 0 ||
+            acting >= state->world.party.championCount ||
+            !panel || !panel->loaded || !panel->pixels ||
+            panel->width != 96 || panel->height != 45 ||
+            !state->originalFontAvailable) return;
+        /* MENU.C G0499/G0500/G0501: full stride96, crop21/33/45. */
+        m11_iigs_blit(state, native, 10, 224, 77, 96, 9 + count * 12, 0, 0, 0, 0);
+        m11_format_champion_name(state->world.party.champions[acting].name,
+                                name, sizeof(name));
+        nameLength = strlen(name);
+        if (nameLength > 7) nameLength = 7;
+        memset(header, ' ', 7); header[7] = '\0';
+        memcpy(header, name, nameLength);
+        (void)M11_Font_DrawIigsString(&state->originalFont, native, 320, 200,
+                                    235, 83, header, 0, 4);
+        for (row = 0; row < 3; ++row) {
+            char text[13];
+            const char* label = row < count ? M11_GameView_GetActionName(actions[row]) : "";
+            size_t length = label ? strlen(label) : 0;
+            if (length > 12) length = 12;
+            memset(text, ' ', 12); text[12] = '\0';
+            if (length) memcpy(text, label, length);
+            (void)M11_Font_DrawIigsString(&state->originalFont, native, 320, 200,
+                                        241, 93 + row * 12, text, 4, 0);
+        }
+        return;
+    }
+    for (slot = 0; slot < state->world.party.championCount && slot < 4; ++slot) {
+        const struct ChampionState_Compat* champion = &state->world.party.champions[slot];
+        unsigned short thing;
+        int x = 233 + slot * 22, icon = -1;
+        if (!champion->present || champion->hp.current == 0) continue;
+        m11_fill_rect(native, 320, 200, x, 86, 20, 35, 4);
+        thing = m11_get_action_hand_thing(champion);
+        if (thing == THING_NONE || thing == THING_ENDOFLIST) icon = 201;
+        else if (m11_resolve_action_set_for_champion(state, slot))
+            icon = dm1_v1_dungeon_get_object_icon_index_pc34(
+                state->world.things, thing, state->world.party.direction);
+        if (icon >= 0) m11_iigs_draw_icon_index(state, native, icon, x + 2, 95, 1);
+        if (M11_GameView_ShouldHatchV1ActionIconCell(state, slot)) {
+            /* BLITFILL.C F2153: for this 35-line box the first line
+             * clears high/even pixel nibbles, alternating on each line. */
+            for (row = 0; row < 35; ++row) {
+                int col;
+                for (col = 0; col < 20; ++col)
+                    if (((x + col + 86 + row) & 1) == 0)
+                        native[(86 + row) * 320 + x + col] = 0;
+            }
         }
     }
 }
@@ -81336,6 +81475,7 @@ static void m11_iigs_draw_first_world(M11_GameViewState* state,
         m11_iigs_blit(state,native,i == 0 ? 9U : i == 1 ? 10U : 13U,
             box[0],box[2],box[1]-box[0]+1,box[3]-box[2]+1,0,0,0,0);
     }
+    m11_iigs_draw_action_area(state, native);
     {
         int portrait = m11_front_cell_mirror_ordinal(state);
         if (portrait >= 0 && portrait < 24 && !state->candidateMirrorPanelActive)

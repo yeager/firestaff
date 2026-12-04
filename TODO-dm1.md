@@ -1,20 +1,13 @@
-2026-12-04 projectile verification still needs original-media throws into
-real C14 occupancy/timing, beyond the corrected source-only fixtures. Use
-actual arrows/daggers and ordinary input/idle, not the force-advance probe.
-Positive SONG.DAT/C2 admission is separately verified; the synthetic FUSE
-case proves only unbound-source rejection and the F0446 plan, not an actual
-original ending or its audio. The fixture callback lifetime error is fixed
-and verified with the actual current ABI under ASAN/UBSAN; memory-leak
-detection was outside that diagnostic scope.
+2026-12-04 projectile follow-up: ordinary original PC34 Arrow throw now
+verifies raw C14 ownership and first-move grace. Extend authentic evidence
+across magical actions, rune spells, off-map cadence and remaining editions.
+Source review suggests separate rune-publication event-rebasing and off-map
+cadence gaps; neither has an authentic failure replay yet.
+Positive SONG.DAT/C2 admission is separately verified; synthetic FUSE does
+not establish an original ending or its audio.
 
-2026-12-04 IIGS action-menu pointer gap: the native pointer branch handles
-inventory and viewport input but does not dispatch action icons/menu rows.
-The PC-compat action-zone getter is not native IIGS admission. Ordinary
-ACTION requires a real front creature and does not provide Hall-of-Champions
-PUNCH input. Bind the native action-menu geometry and source dispatch, then
-verify labels and actual row execution with original data. The IIGS resting
-regression proves food/water pass counts only; positive temporary-XP decay
-is covered separately by the PC34 original-media test.
+2026-12-04 native IIGS action menus now pass original G20/G21 ELIJA/IAIDO
+pixel and pointer checks. Remaining edition and full-frame parity are open.
 
 2026-12-04 combat-facing verification: extend authentic targeted captures
 of GROUP/F0390/passive-F0331 orientation across remaining editions. The two
@@ -25,8 +18,7 @@ not a same-state emulator-frame or all-edition facing-parity claim.
 
 2026-12-04 live F0331 recovery is now verified for PC34 idle/rest and
 G20/G21 resting pass counts, with source-policy fixtures for early Atari.
-Remaining editions need authentic recovery/facing-route evidence. Native
-IIGS action-menu pointer dispatch remains open above; complete F0331 and
+Remaining editions need authentic recovery/facing-route evidence. Complete F0331 and
 all-edition gameplay parity are not established.
 
 2026-12-04 natural Topaz/Gold/Emerald route now passes from the original
@@ -40,8 +32,8 @@ The natural replay now also passes the paired SET/CLEAR-pad puzzle,
 consumes Emerald at its actual lock, crosses the opened door and acquires
 the original Solid and Iron keys. The replay now consumes Iron/Solid, defeats the two actual Screamers,
 retains their genuine source-ranged food drops, opens Gold44 and solves the
-three-pad TOGGLE sequence, ending at (20,1,E). Continue the real corridors,
-creature-only teleporter semantics and remaining encounters before map2;
+three-pad TOGGLE sequence, then defeats the next four/two Screamer groups and opens Gold43, ending at
+(22,3,N). Continue the HOLD/object-weight and party-teleporter maze before map2;
 the map2 descent and full dungeon/ending remain open.
 No live pose, statistics, item ownership or RNG state is injected.
 

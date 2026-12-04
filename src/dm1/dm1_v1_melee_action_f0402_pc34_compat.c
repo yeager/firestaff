@@ -459,7 +459,7 @@ int dm1_v1_melee_target_creature_plan_f0177_pc34(
     DM1_MeleeF0177TargetCreaturePlanPc34* out) {
     unsigned int cellSource;
     unsigned int tableIndex;
-    const unsigned char* row;
+    const unsigned char* row = NULL;
     int i;
     int c;
     int groupCount;
@@ -492,9 +492,7 @@ int dm1_v1_melee_target_creature_plan_f0177_pc34(
     }
 
     cellSource = (unsigned int)(in->championCell & 3);
-    if (in->hasOrderedCells) {
-        row = (const unsigned char*)in->orderedCells;
-    } else {
+    if (!in->hasOrderedCells) {
         if (((in->targetDirection & 1) == 0) &&
             ((in->targetDirection & 3) < 4)) {
             cellSource = (cellSource + 1) & 3;
@@ -505,7 +503,9 @@ int dm1_v1_melee_target_creature_plan_f0177_pc34(
         row = s_dm1_f0177_ordered_cells_pc34[tableIndex];
     }
     for (c = 0; c < 4; ++c) {
-        int want = (int)row[c];
+        /* F0229 publishes four int cells, not four bytes of the first
+         * cell. The compiled default order table remains byte-sized. */
+        int want = in->hasOrderedCells ? in->orderedCells[c] : (int)row[c];
         for (i = groupCount; i >= 0; --i) {
             if (dm1_v1_f0176_creature_occupies_cell_pc34(in, i, want)) {
                 out->selectedCreatureIndex = i;

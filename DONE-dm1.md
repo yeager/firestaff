@@ -1,3 +1,19 @@
+- 2026-12-04: Restored native IIGS action icon/row dispatch and rendering
+  from C111/C010, native icon201/font557 and the full G0498 palette lookup.
+  Original G20/G21 ELIJA and IAIDO sessions verify exact pixels, available
+  rows, PASS, inventory-primary admission, PUNCH and KICK cooldown behavior.
+- 2026-12-04: Publish fresh native player projectiles atomically through
+  F0212 with raw C14/SFT/runtime/C48 ownership, rollback and raw event-index
+  rebasing. An original PC34 Arrow thrown through ordinary UI retains the
+  live Screamer on its first tick and reaches its real impact two ticks
+  later. Source fixtures cover pool/queue failures and earlier-event insertion.
+- 2026-12-04: Fix F0177 reading supplied int cell order as bytes. The original
+  campaign now defeats the four-creature and two-creature Screamer groups,
+  collects source-ranged food through ordinary pickups/stows, consumes Gold43
+  and reaches map1 (22,3,N), tick2924, with all three champions alive. The
+  actual creature-only teleporter does not transport the party. This is a
+  continued original-media route, not a complete dungeon or ending replay.
+
 - 2026-12-04: Corrected the large action/runtime source fixtures against
   ReDMCSB without changing production to satisfy invalid inputs. Single
   centered creatures use FF, not cell3's 0F; fixed-drop worlds supply actual
