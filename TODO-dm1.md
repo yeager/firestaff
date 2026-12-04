@@ -2758,12 +2758,15 @@ parity.
   loaded-chain move API.
 
 - Finish F0186 allocation/RNG ordering across runtime drop materializers.
-  M10/M11/CSB use the streamed helper; CSB drops now share the F0190 caller RNG.
-  Audit upstream RNG owners and nested sensor RNG effects beyond the verified
-  fixed/carried-cell sequence and direct rollback observation.
-  Extend M10 death-path RNG and reclamation evidence. See
-  `docs/parity/DM1_FIXED_DROP_ALLOCATION_ORDER.md` for the confirmed mismatch
-  and the required exhausted-pool regression matrix.
+  M10/M11/CSB use the streamed helper; M10 now routes object reservations
+  through DUNGEON.C F0166, preserves the three junk records for champion bones,
+  and uses the PC34 F0165 policy to reclaim matching floor objects when the
+  ordinary pool is exhausted. Focused M10 world cases cover protected-pool
+  exhaustion, repeated single-slot reclamation, raw/decoded ownership and
+  exact F0186 RNG through a following draw. CSB drops share the F0190 caller
+  RNG. Still audit upstream RNG owners and nested sensor effects, and extend
+  from the direct F0186 materializer to full death-route/original-emulator
+  evidence. See `docs/parity/DM1_FIXED_DROP_ALLOCATION_ORDER.md`.
 
 - Extend explosion F0191 verification to possession drops and original
   death-smoke captures across supported platforms.

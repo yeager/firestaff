@@ -6,8 +6,12 @@ four capacities and centered/off-center cells (256 cases), including exact RNG
 state. The creature behavior executable passes 2,489 checks, and thirteen F0191
 explosion integration cases pass. The M11 runtime gate passes 138 checks,
 including zero/one free junk slot with centered/off-center worm drops and exact
-RNG state. M10 zero/one-slot integration verifies bounded allocation and raw/
-decoded floor-chain ownership, not the complete death-path RNG sequence.
+RNG state. M10 now routes F0186 reservations through DUNGEON.C F0166, keeps the
+last three junk records for champion bones, and invokes PC34-policy F0165 when
+the ordinary pool is exhausted. Bounded world tests cover a protected exhausted
+pool and repeated single-slot reclamation, exact optional/cell RNG order, raw
+and decoded Next ownership, and subsequent random draws. Full integrated
+F0191/F0186 death-route RNG and original-emulator capture remain open.
 M10 and M11 share an allocation-owned F0267 destination operation. Bounded
 cases cover teleporter insertion, full-list rejection, malformed columns,
 missing raw backing and floor-plate event publication through pit dispatch.
@@ -40,9 +44,10 @@ each optional decision, reservation, cell draw, and publication in source
 order. Failed reservations skip the cell draw, and the publish callback runs
 F0267 before the next table entry. M10 passes the live `world->masterRng`
 through that sequence, so destination effects can influence later decisions.
-Existing pool tests establish the bounded allocation/cell sequence; they do
-not establish the complete death-path RNG stream, all nested F0267 sensor
-effects, or original-emulator parity.
+The M10 integration exercises the production F0166/F0165/F0267 path with a
+plain-square reclaim fixture. It does not establish the complete death-path
+RNG stream, all nested F0267 sensor effects during reclamation, or
+original-emulator parity.
 
 M10 and M11's F0188 group-slot drops now also follow the source's per-item order:
 snapshot `Next`, draw the cell, then call F0267 from the off-square source

@@ -155,6 +155,21 @@ int main(void)
                 "enabled sensor rejects its entire square before selection");
 
     init_fixture(&fixture);
+    fixture.records[0] = (Record){ 0x0c01u, 0x1402u,
+        DM1_CSB_F0165_THING_TYPE_SENSOR, 1, 0, 1 };
+    fixture.records[1] = (Record){ 0x1402u,
+        DM1_CSB_F0165_THING_ENDOFLIST,
+        DM1_CSB_F0165_THING_TYPE_WEAPON, 0, 0, 1 };
+    fixture.heads[1][0][0] = fixture.records[0].thing;
+    memset(&state, 0, sizeof(state));
+    result = F0165_DUNGEON_GetDiscardedThingWithPolicy_Compat(
+        &state, &ops, &fixture, DM1_CSB_F0165_THING_TYPE_WEAPON,
+        3, 1, 0, 0, 0, 0);
+    ok &= check(result == 0x1402u && fixture.last_thing == 0x1402u &&
+                fixture.discarded_count == 1,
+                "PC34 policy admits a nearby weapon after an enabled sensor");
+
+    init_fixture(&fixture);
     fixture.records[0] = (Record){ 0x1005u, DM1_CSB_F0165_THING_ENDOFLIST,
         DM1_CSB_F0165_THING_TYPE_WEAPON, 0, 0, 1 };
     fixture.records[1] = (Record){ 0x1006u, DM1_CSB_F0165_THING_ENDOFLIST,
