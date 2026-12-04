@@ -1,5 +1,15 @@
 # Theron Capture Readiness
 
+## JP scripted Button I release-gap capture (run 9, 2026-12-04)
+
+The authentic 300-second replay scheduled all 15 inputs and recorded 1,185,898
+controller reads below its 1,200,000 cap. The first unconsumed event is Button
+I at frame 1560; later reads do expose the mask at frames 2400 and 2520. The
+verifier previously overwrote that first failure with a later event's status;
+it now preserves the first missing-poll diagnostic. `transition=missing`,
+with no `$E11D`, CD IRQ, game `$E009`, or loader TII transfer. See the [run 9
+report](../source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run9-20261204.md).
+
 ## JP scripted Button I release-gap capture (run 8, 2026-12-04)
 
 The 900,000-read trace limit filled near frame 2360, before a controller read

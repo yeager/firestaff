@@ -1,5 +1,17 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — preserve the first missing poll in the JP cold input verifier (run 9)
+
+Corrected the input verifier so later event frames cannot overwrite the first
+missing-poll diagnostic. Replaying the authentic run 9 trace now identifies
+Button I at frame 1560 as unconsumed; later matching reads exist at frames 2400
+and 2520. All 15 events were scheduled and the 1,200,000-read ceiling was not
+reached, but no transition, BIOS `$E11D`, CD IRQ, game `$E009`, or loader TII
+transfer was observed. Investigate why the frame-1560 hold is not polled, then
+continue toward the game-owned handoff without weakening event verification.
+See the [run 9 report](docs/source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run9-20261204.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-04 — extend the JP release-gap cold capture beyond 900,000 reads (run 8)
 
 The authentic filtered replay filled its 900,000-read trace near frame 2360,

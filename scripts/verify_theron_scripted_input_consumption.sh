@@ -341,14 +341,18 @@ awk -v expected_events="$expected_events" -v read_limit="$read_limit" \
             next
         }
         if (pending_frame != "" && event_frame != pending_frame) {
-            if (!pending_apply)
-                failure = "scripted event frame " pending_frame " has no nonzero apply receipt before the next event frame"
-            else if (!pending_read)
-                failure = "scripted event frame " pending_frame " had no controller-port read exposing its scripted mask before the next event frame"
-            else {
-                frames_with_apply++
-                frames_with_controller_read++
-                frames_with_mask_match++
+            # Preserve the first failure. Later event frames must not replace
+            # the original missing-read diagnostic after verification stops.
+            if (failure == "") {
+                if (!pending_apply)
+                    failure = "scripted event frame " pending_frame " has no nonzero apply receipt before the next event frame"
+                else if (!pending_read)
+                    failure = "scripted event frame " pending_frame " had no controller-port read exposing its scripted mask before the next event frame"
+                else {
+                    frames_with_apply++
+                    frames_with_controller_read++
+                    frames_with_mask_match++
+                }
             }
             pending_frame = ""
         }
