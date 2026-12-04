@@ -15,6 +15,9 @@ firestaff_dm1_pc34_corpus_*/
 /reference/skproject/
 
 # User-supplied firmware and optical-disc/game media never belong in Git.
+# Firestaff user-data directories may also contain WAV/CDDA tracks and other
+# formats not covered by the extension rules below.
+/.firestaff/data/
 *.pce
 *.rom
 *.bin
