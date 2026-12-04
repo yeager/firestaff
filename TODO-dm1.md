@@ -4511,5 +4511,8 @@ Three invisible center-depth graphics are also exercised through their source
 flag. D0L/D0R F0104 pit steps are now consumed in their own D0 scheduler
 transactions before F0115. The test uses C007's actual x=0 viewport origin;
 the former x=48 expectation was PC-layout geometry and falsely hid D0R.
-The PC34 real-media baseline still passes. Natural invisible-pit locations
+The PC34 real-media baseline still passes. PC34's authentic map-11 C003 plate
+and hidden-pit fall now pass ordinary-input coverage from a controlled start
+pose, including the F0154 map12 (5,16) landing and exactly 20 HP damage.
+The natural campaign route to that pose, FM Towns natural invisible-pit routes,
 and animation/camera-transition captures remain unverified.

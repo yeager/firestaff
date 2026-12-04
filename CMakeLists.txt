@@ -13736,6 +13736,25 @@ if(BUILD_TESTING)
             LABELS "dm1;dos;pc34;real-media;runtime-render;floor-pit")
     endif()
 
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_pc34_hidden_pit_route_real.c")
+        add_executable(test_m11_dm1_pc34_hidden_pit_route_real
+            tests/test_m11_dm1_pc34_hidden_pit_route_real.c)
+        target_link_libraries(test_m11_dm1_pc34_hidden_pit_route_real PRIVATE
+            firestaff_m12 firestaff_m11)
+        if(NOT MSVC)
+            target_compile_options(test_m11_dm1_pc34_hidden_pit_route_real
+                PRIVATE -Wall -Wextra -O2)
+        endif()
+        add_test(NAME m11_dm1_pc34_hidden_pit_route_real
+            COMMAND test_m11_dm1_pc34_hidden_pit_route_real
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+        set_tests_properties(m11_dm1_pc34_hidden_pit_route_real PROPERTIES
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 120
+            LABELS "dm1;dos;pc34;real-media;in-memory;movement;pit;skip-safe")
+    endif()
+
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_fmtowns_floor_pit_runtime_capture.c")
         add_executable(test_m11_dm1_fmtowns_floor_pit_runtime_capture
             tests/test_m11_dm1_fmtowns_floor_pit_runtime_capture.c)

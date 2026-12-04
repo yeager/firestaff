@@ -4981,3 +4981,13 @@ not used as its final verification.
   must remain unchanged. All three authenticated out-of-bounds pose mutations
   now exercise that runtime transaction check. The complete configured test
   passes; provenance-attested original PC34 saved-game corpus is still absent.
+
+- 2026-12-04: Added an authentic PC34 hidden-pit movement regression. After
+  recruiting a Hall champion, a controlled map-11 approach pose reaches the
+  original C003 plate at (12,25) through ordinary M11 input. Its four sensors
+  toggle the source pits at (10,26..29) from 0x44 to 0x4c. Ordinary movement
+  then falls to map12 (5,16), independently checked through F0154's original
+  map-offset join, and loses exactly 20 HP. The original media CTest passes;
+  absent media is skipped, never counted as a pass. No dungeon fixture patches
+  are used. This does not establish a natural campaign route to level 11 or
+  original-runtime pixel parity.
