@@ -1,3 +1,14 @@
+2026-12-04 PC34 HoC apple composition comparison: strengthened
+`m11_dm1_f0115_floor_item_runtime_capture_pc34` to draw the authentic HoC
+apple at map 0 `(2,11)` twice at the same tick and party pose. The second draw
+differs only by clearing that square's first-Thing chain head. The real graphic
+526 retained all 79 C10-transparent source pixels and painted 166 source
+pixels; the complete 320x200 indexed framebuffer had zero differences outside
+the 19x13 apple rectangle. This rules out off-sprite composition changes for
+this isolated pose, not the user's unidentified screenshot pose, native
+presentation, or other floor-item/depth routes. The focused real-media test
+passes using the installed PC34 ZIP in place; no game data was copied.
+
 2026-12-04 Atari ST 1.0 saved-session update: the old status below saying
 Atari save import is unimplemented is superseded. The M11 save-path dispatcher
 now recognizes Atari FormatID 1, and its transactional adapter joins the

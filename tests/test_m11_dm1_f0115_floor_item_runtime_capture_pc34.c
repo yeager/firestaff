@@ -125,6 +125,9 @@ static int verify_real_apple_transparency(M11_GameViewState* state,
                 int row;
                 int transparentPixels = 0;
                 int paintedPixels = 0;
+                int outsideBoundsDifferences = 0;
+                int firstOutsideX = -1;
+                int firstOutsideY = -1;
 
                 /* Isolate one original HoC apple so this check compares the
                  * renderer's real C10 holes with the same frame underneath. */
@@ -136,6 +139,10 @@ static int verify_real_apple_transparency(M11_GameViewState* state,
                     continue;
                 }
                 for (int direction = 0; direction < 4; ++direction) {
+                    unsigned int comparisonTick;
+                    int comparisonMapIndex;
+                    int comparisonPartyX;
+                    int comparisonPartyY;
                     state->world.partyMapIndex = mapIndex;
                     state->world.newPartyMapIndex = mapIndex;
                     state->world.party.mapIndex = mapIndex;
@@ -143,8 +150,22 @@ static int verify_real_apple_transparency(M11_GameViewState* state,
                     state->world.party.mapY = y;
                     state->world.party.direction = direction;
                     ++state->world.gameTick;
+                    comparisonTick = state->world.gameTick;
+                    comparisonMapIndex = state->world.partyMapIndex;
+                    comparisonPartyX = state->world.party.mapX;
+                    comparisonPartyY = state->world.party.mapY;
                     memset(framebuffer, 0, 320 * 200);
                     M11_GameView_Draw(state, framebuffer, 320, 200);
+                    if (state->world.gameTick != comparisonTick ||
+                        state->world.partyMapIndex != comparisonMapIndex ||
+                        state->world.party.mapIndex != comparisonMapIndex ||
+                        state->world.party.mapX != comparisonPartyX ||
+                        state->world.party.mapY != comparisonPartyY ||
+                        state->world.party.direction != direction) {
+                        fputs("PC34 apple comparison pose changed during first draw\n",
+                              stderr);
+                        return 0;
+                    }
                     memset(&receipt, 0, sizeof(receipt));
                     M11_GameView_GetDm1F0115FloorItemRuntimeCaptureReceipt(&receipt);
                     if (!receipt.valid || !receipt.presentation.floorItemLane ||
@@ -164,10 +185,47 @@ static int verify_real_apple_transparency(M11_GameViewState* state,
                     memcpy(withApple, framebuffer, sizeof(withApple));
                     savedFirst = things->squareFirstThings[sftIndex];
                     things->squareFirstThings[sftIndex] = THING_ENDOFLIST;
-                    ++state->world.gameTick;
                     memset(withoutApple, 0, sizeof(withoutApple));
                     M11_GameView_Draw(state, withoutApple, 320, 200);
                     things->squareFirstThings[sftIndex] = savedFirst;
+                    if (state->world.gameTick != comparisonTick ||
+                        state->world.partyMapIndex != comparisonMapIndex ||
+                        state->world.party.mapIndex != comparisonMapIndex ||
+                        state->world.party.mapX != comparisonPartyX ||
+                        state->world.party.mapY != comparisonPartyY ||
+                        state->world.party.direction != direction) {
+                        fputs("PC34 apple comparison pose changed during second draw\n",
+                              stderr);
+                        return 0;
+                    }
+
+                    /* The two draws must describe the same simulation frame:
+                     * only the selected square's chain head changes. */
+                    {
+                        int py;
+                        for (py = 0; py < 200; ++py) {
+                            int px;
+                            for (px = 0; px < 320; ++px) {
+                                const int insideApple =
+                                    px >= receipt.presentation.destinationX &&
+                                    px < receipt.presentation.destinationX +
+                                        receipt.presentation.destinationW &&
+                                    py >= receipt.presentation.destinationY &&
+                                    py < receipt.presentation.destinationY +
+                                        receipt.presentation.destinationH;
+                                const size_t offset = (size_t)py * 320u +
+                                    (size_t)px;
+                                if (!insideApple && withApple[offset] !=
+                                        withoutApple[offset]) {
+                                    if (outsideBoundsDifferences == 0) {
+                                        firstOutsideX = px;
+                                        firstOutsideY = py;
+                                    }
+                                    ++outsideBoundsDifferences;
+                                }
+                            }
+                        }
+                    }
 
                     for (row = 0; row < (int)apple->height; ++row) {
                         int col;
@@ -202,9 +260,18 @@ static int verify_real_apple_transparency(M11_GameViewState* state,
                         }
                     }
                     if (!transparentPixels || !paintedPixels) return 0;
+                    if (outsideBoundsDifferences != 0) {
+                        fprintf(stderr,
+                                "PC34 apple changed %d framebuffer pixels outside sprite bounds; first at (%d,%d)\n",
+                                outsideBoundsDifferences, firstOutsideX,
+                                firstOutsideY);
+                        return 0;
+                    }
                     printf("real PC34 apple transparency: map=%d square=(%d,%d) "
-                           "graphic=526 C10 holes=%d painted=%d\n",
-                           mapIndex, x, y, transparentPixels, paintedPixels);
+                           "graphic=526 C10 holes=%d painted=%d "
+                           "outside-bounds-differences=%d\n",
+                           mapIndex, x, y, transparentPixels, paintedPixels,
+                           outsideBoundsDifferences);
                     return 1;
                 }
             }
