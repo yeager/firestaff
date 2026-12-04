@@ -1,3 +1,9 @@
+**Theron JP directional state-only trace (2026-12-04):** three UP and three
+DOWN-control replays verified scripted polls at `$44C1`; only UP runs followed
+the observed `$D334`/`$D534` route and recorded `$C8` stores. This repeatable
+association does not prove input causality, `$C8` meaning, visible movement,
+cold handoff, or native parity. See the [trace report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
 **Theron source-analysis capture (2026-12-03):** cold run 20 repeats the
 authentic LBA 3740 to `$1F1809–$1F1810` copy join. Disassembly identifies the
 copied instructions as TAI; run 20's TII-only observer does not determine

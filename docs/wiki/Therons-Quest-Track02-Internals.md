@@ -66,6 +66,23 @@ report](../source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261
 [run 14 report](../source-lock/theron-disassembly/theron-jp-d334-c8-consumer-capture-run14-20261203.md),
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
+## JP state-only direction and static target-copy boundaries (2026-12-04)
+
+Three UP and three DOWN-control replays from the same emulator-generated
+state verified scripted polls at `$44C1`. Only the UP runs followed the
+observed D334 V5 route through `$D534` and recorded `$C8` stores. This is a
+repeatable state-only association, not proof of input causality, `$C8`
+semantics, rendered movement, cold handoff, or native parity. The state remains
+rejected by Firestaff and the wider consumer stream truncated. See the
+[directional trace report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
+
+Static JP Track 02 copies also differ at candidate reader targets: six
+`$C5AE` callers target `$5D5C`, the seventh targets `$5D5F`, and the seventh
+`$C160` candidate body differs from the preceding six. This does not select a
+loaded runtime copy or establish field or pose semantics. See the [static
+target-copy audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md)
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## Native item-use routing
 
 In-dungeon `USE_ITEM` is intercepted by the Theron branch in M11 and mapped by

@@ -362,7 +362,10 @@ Firestaff-presented capture is nonblack, but has not been paired with an
 original-emulator capture. The original graphics-bank binding, palette and
 dungeon tile mapping are not yet connected to a validated renderer. These
 runs confirm native startup, input
-and tick-loop progress, not a visually playable game or complete parity.
+and tick-loop progress, not a visually playable game or complete parity. The
+earlier JP fresh-start runs used `FIRST_FLOOR_FALLBACK` and do not satisfy the
+current source-bound playable-entry gate for Theron's retail start coordinate
+and heading; see the [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 In-dungeon `USE_ITEM` routes to the Theron facing-cell door attempt; the
 original T900 item consumer and retail door actuator remain unbound. Normal
 Theron input bypasses the shared M11 DM1 item-use routine, and authentic JP

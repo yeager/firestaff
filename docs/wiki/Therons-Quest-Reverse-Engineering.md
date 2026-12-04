@@ -329,9 +329,11 @@ the [branch-boundary report](../source-lock/theron-disassembly/theron-jp-d515-al
 bounded original startup transport. It is media evidence, not proof of
 Firestaff's semantic runtime.
 
-**Current native and reference boundary (reviewed 2026-12-02):** authentic JP
-Track 02 reaches a loaded dungeon through Firestaff native fresh start. Authentic
-US Track 02 plus matching Ak-Tu-Ba-complete BRAM reaches dungeon 2 through native
+**Current native and reference boundary (reviewed 2026-12-04):** an earlier
+native JP fresh-start diagnostic reached a loaded dungeon with a
+`FIRST_FLOOR_FALLBACK` pose. It does not satisfy the current source-bound
+playable-entry gate because the retail start coordinate and heading remain
+unbound. Authentic US Track 02 plus matching Ak-Tu-Ba-complete BRAM reaches dungeon 2 through native
 Continue, with bounded movement and item transactions. These verify bounded
 native routes, not paired retail parity or complete gameplay. Dynamic viewport
 source, later progression, combat, audio and full save parity remain open. Direct

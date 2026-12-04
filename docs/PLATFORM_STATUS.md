@@ -5,6 +5,12 @@ controls verify guest polls, with the `$D334`/`$D534` route and `$C8` stores
 present only in the UP captures. These results do not prove causality, field
 semantics, cold handoff, or native parity. See the [trace report](source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
 
+**Theron JP static target-copy audit (2026-12-04):** six `$C5AE` caller
+candidates target `$5D5C`, while a seventh targets `$5D5F`; `$C5DC` callers
+target `$C160`, whose seventh candidate body differs. These recurring static
+bytes do not bind a runtime MPR/source copy or define candidate fields. See
+the [target-copy report](source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
+
 **Theron JP candidate-reader caller dataflow (2026-12-03):** static analysis
 records caller-level register flow and branch behavior for four recurring
 authentic Track 02 windows. Repeated copies and MPR-separated helper targets
