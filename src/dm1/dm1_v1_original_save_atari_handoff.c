@@ -1157,6 +1157,37 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux4 = source->priority;
         return 1;
     }
+    if (source->type >= DM1_EVENT_CORRIDOR && source->type <= DM1_EVENT_DOOR) {
+        if (source->c_effect > DM1_EFFECT_TOGGLE ||
+            (source->type == DM1_EVENT_WALL && source->c_cell > 3u)) return 0;
+        if (source->type == DM1_EVENT_FAKEWALL) {
+            const struct DungeonMapTiles_Compat *tiles;
+            size_t square_index;
+            if (!world->dungeon || !world->dungeon->maps ||
+                !world->dungeon->tiles || !world->dungeon->tilesLoaded ||
+                map_index >= world->dungeon->header.mapCount ||
+                source->b_mapX >= world->dungeon->maps[map_index].width ||
+                source->b_mapY >= world->dungeon->maps[map_index].height) return 0;
+            tiles = &world->dungeon->tiles[map_index];
+            square_index = (size_t)source->b_mapX *
+                world->dungeon->maps[map_index].height + source->b_mapY;
+            if (!tiles->squareData ||
+                (tiles->squareCount > 0 && square_index >= (size_t)tiles->squareCount) ||
+                (tiles->squareData[square_index] >> 5) != DUNGEON_ELEMENT_FAKEWALL) return 0;
+        }
+        /* ReDMCSB TIMELINE.C dispatch owns C05/C06/C08-C10 square checks.
+         * Preserve their Cell/Effect union; C07 ignores Cell entirely. */
+        event->kind = TIMELINE_EVENT_SQUARE_STATE;
+        event->mapIndex = map_index;
+        event->mapX = source->b_mapX;
+        event->mapY = source->b_mapY;
+        event->cell = source->type == DM1_EVENT_FAKEWALL ? 0 : source->c_cell;
+        event->aux0 = source->type;
+        event->aux1 = source->c_effect;
+        event->aux2 = source->type;
+        event->aux4 = source->priority;
+        return 1;
+    }
     if (source->type == DM1_EVENT_LIGHT) {
         const int power = (int)(int16_t)(((uint16_t)source->b_mapX << 8u) |
                                         source->b_mapY);

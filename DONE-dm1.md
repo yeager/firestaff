@@ -4826,3 +4826,12 @@ not used as its final verification.
   reaches state five, and reject invalid locations transactionally. Direct
   Atari regression: 212/212 checks. This covers synthetic saved-event payloads
   on authentic dungeon tiles, not an original runtime door-event capture.
+
+- 2026-12-04: Added Atari C05-C10 square-event import. The mapper preserves
+  Cell/Effect and Priority for the existing M10 dispatcher, validates effects
+  and C06 wall cells, and binds C07 to an actual loaded fakewall as PC34 does.
+  Authenticated M11 fixtures find authentic pit, teleporter and fakewall tiles,
+  verify SET changes their native flag, and reject invalid effects plus an
+  invalid fakewall location transactionally. C05/C06/C08-C10 retain dispatcher
+  ownership of location semantics. Direct Atari regression: 243/243 checks.
+  Natural saved-event captures and broader square sensor parity remain open.

@@ -3,7 +3,7 @@ Atari save import is unimplemented is superseded. The M11 save-path dispatcher
 now recognizes Atari FormatID 1, and its transactional adapter joins the
 authenticated F0435 C0-C4 party, groups, event queue, and F0434 dungeon before
 publishing the session. It restores movement cooldowns, saved spell symbols,
-leader hand, magic caster, timeline and signed champion stats. Active C01/C02, C11/C12,
+leader hand, magic caster, timeline and signed champion stats. Active C01/C02, C05-C10, C11/C12,
 C29-C41, C53, C70-C75 and C77-C79 records are mapped with owner and per-creature ordinal
 validation; unsupported event records fail closed.
 The authentic local `save_disk_working.st::DMGAME.DAT` now passes a real
@@ -26,7 +26,7 @@ per-creature event records.
 M11 resume now rebuilds the action-lock owner/ordinal sidecars from an
 authenticated pending C11 and the saved champion ActionIndex. A checksummed
 C2/C3/C4 fixture verifies that the action stays locked until C11 dispatch and
-then clears. Other Atari event families outside C01/C02, C11/C12, C29-C41, C53, C70-C75 and C77-C79
+then clears. Other Atari event families outside C01/C02, C05-C10, C11/C12, C29-C41, C53, C70-C75 and C77-C79
 remain fail-closed; C11 duplicate-owner handling deliberately fails closed.
 Atari C75 uses the authenticated C2 poison-event count and big-endian C3
 Attack field; a synthetic M11 resume applies terminal poison damage and rejects
