@@ -165,8 +165,11 @@ int main(void)
         return 1;
     }
     M11_GameView_Shutdown(&state);
-    if (expected == 0 || exact == 0) {
-        fputs("open pit's original material did not reach the final runtime framebuffer\n", stderr);
+    if (expected == 0 || exact != expected) {
+        fprintf(stderr,
+                "open pit's original material differs in the final runtime framebuffer: "
+                "expected=%d exact=%d occluded=%d\n",
+                expected, exact, occluded);
         return 1;
     }
     puts("ok: original PC34 open-pit material reaches the M11 runtime framebuffer");
