@@ -2,7 +2,7 @@
 
 ## Scope and inputs
 
-Three isolated Mednafen 1.32.1 PCE Fast replays used the same emulator-
+Six isolated Mednafen 1.32.1 PCE Fast replays used the same emulator-
 generated first-person state and authenticated Japanese Rev. 1 media. Each
 replay ran for eight seconds with one scripted input at frame 61 held for 120
 frames: three `up` runs and three `down` controls. This state is an analysis
@@ -20,6 +20,11 @@ The observed Mednafen binary SHA-256 is
 All source and state artifacts remained on TRV2; this report records hashes
 and bounded observations, not the private artifacts.
 
+Per-run trace artifacts are not available in the review checkout. The table
+therefore records the reported observations without per-run trace digests;
+those digests must be recomputed from the original captures before they can
+be published as verified hashes.
+
 ## Repeated observations
 
 The scripted-input receipts verify that each event was applied and read at
@@ -27,14 +32,14 @@ guest poll PC `$44C1`; the first UP and DOWN input masks are respectively
 `$10` and `$40`. The poll receipt proves input consumption, not that the
 guest's later state changes were caused by that input.
 
-| Input | Trace SHA-256 | D334 V5 result | Writes to physical `$1F00C8` | Final BaseRAM `$C8` |
-| --- | --- | --- | ---: | ---: |
-| UP 1 | `6987c7ddaf4ef62340a92f533fc21c8865f538851862e26e68388ffcb56728f5` | `$D334` arm, reader, branch and `$D534` dispatch observed | 104: one from `$D507`, 103 from `$D534` | `$FF` |
-| UP 2 | `2b29cfc3f2f56a15916c069d118cdeffa8bacaaddd3daab24e12bbac63dad91d` | `$D334` arm, reader, branch and `$D534` dispatch observed | 184: one from `$D507`, 183 from `$D534` | `$FF` |
-| UP 3 | `2b29cfc3f2f56a15916c069d118cdeffa8bacaaddd3daab24e12bbac63dad91d` | `$D334` arm, reader, branch and `$D534` dispatch observed | 186: one from `$D507`, 185 from `$D534` | `$FF` |
-| DOWN 1 | `8e0096e946c46ae41026afc2a98aed6f41e85d696fba2267ab094bbee3658422` | No D334 follow event | 0 | `$00` |
-| DOWN 2 | `8e0096e946c46ae41026afc2a98aed6f41e85d696fba2267ab094bbee3658422` | No D334 follow event | 0 | `$00` |
-| DOWN 3 | `2b29cfc3f2f56a15916c069d118cdeffa8bacaaddd3daab24e12bbac63dad91d` | No D334 follow event | 0 | `$00` |
+| Input | D334 V5 result | Writes to physical `$1F00C8` | Final BaseRAM `$C8` |
+| --- | --- | ---: | ---: |
+| UP 1 | `$D334` arm, reader, branch and `$D534` dispatch observed | 104: one from `$D507`, 103 from `$D534` | `$FF` |
+| UP 2 | `$D334` arm, reader, branch and `$D534` dispatch observed | 184: one from `$D507`, 183 from `$D534` | `$FF` |
+| UP 3 | `$D334` arm, reader, branch and `$D534` dispatch observed | 186: one from `$D507`, 185 from `$D534` | `$FF` |
+| DOWN 1 | No D334 follow event | 0 | `$00` |
+| DOWN 2 | No D334 follow event | 0 | `$00` |
+| DOWN 3 | No D334 follow event | 0 | `$00` |
 
 For all UP runs, the V5 observer matched the `$D334` reader bytes and followed
 the observed route through `$D4EC`, `$D515`, `$D52C BNE $D534`, and the `$D534`
