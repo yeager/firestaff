@@ -1,5 +1,18 @@
 # Firestaff TODO — CSB
 
+2026-12-04 Atari ST opening viewport stripe trace: the authentic STX M11 frame
+at map 0 `(9,0)`, facing south, reports central D3C as map `(9,3)`, raw square
+`0x20` (open corridor). ReDMCSB F0128 sends this corridor through F0108 and
+F0115; F0172 grants no random ornament and raw bit `0x10` indicates no sensor
+or Thing list. Firestaff correctly skips D3C wall material, but the captured
+frame has a striped patch aligned to the D3C projection. Hatari did not reach
+the original STX gameplay screen, so no same-pose source frame was available
+to identify which Firestaff pass writes those pixels. Treat this as a
+confirmed unexpected-looking occupancy with unresolved pixel ownership, not a
+proven renderer bug. Next evidence needed: source-ordered D3C write receipts or
+a same-pose original-emulator capture before changing composition. References:
+ReDMCSB `DUNVIEW.C:F0128/F0108/F0115/F0172`.
+
 2026-12-04 Atari F0115 ordinary-object pile shift: the live compositor now
 advances its G0217 ordinal from the admitted native G0218 Y coordinate before
 considering the framebuffer blit's pixel result. ReDMCSB `DUNVIEW.C:F0115`

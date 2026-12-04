@@ -54,7 +54,9 @@ the CUE receipt ready. The Track 01 playback handoff and this all-track
 availability check share the same parser. Three focused Debug loops against
 the authentic JP CUE validated all 17 WAVE tracks; the unit regression also
 rejected a readable 48 kHz WAVE. This covers format admission, not retail
-track-trigger mapping or audio timing.
+track-trigger mapping or audio timing. The 2026-12-04 state-only run 17 replay
+verified seven game-poll input events but observed no CDDA commands; it did
+not establish that the game never issues them. See the [run 17 report](../source-lock/theron-disassembly/theron-jp-state-only-cdda-command-probe-run17-20261204.md).
 
 The initial CUE-path probe selected `pce-jp-cue-iso` but resolved the data
 track to a hash-named file in the user cache, and reported Track 01 CDDA and

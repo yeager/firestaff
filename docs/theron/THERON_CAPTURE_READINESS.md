@@ -1,5 +1,18 @@
 # Theron Capture Readiness
 
+## JP state-only CDDA command probe (run 17, 2026-12-04)
+
+Run 17 autoloaded the previously documented authentic-media first-person JP
+state, which remains rejected by Firestaff's normal inspector. All seven
+scripted controls were consumed at non-System-Card polls. The patched Mednafen
+CDDA-command observer recorded zero commands; the state-only run did not
+attempt a cold handoff. This does not identify track selection or prove that
+Theron never issues CDDA commands. The main-RAM consumer trace was truncated.
+Capture an authentic gameplay transition that issues a command and bind it to
+a CUE track before implementing additional audio dispatch. See the [run 17
+report](../source-lock/theron-disassembly/theron-jp-state-only-cdda-command-probe-run17-20261204.md)
+and [real-media inventory](THERON_REALDATA_INVENTORY.md).
+
 ## System Card cold replay (run 15, 2026-12-04)
 
 Run 15 completes the bounded scripted-input receipt: all 15 events were

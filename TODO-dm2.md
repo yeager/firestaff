@@ -1,3 +1,19 @@
+2026-12-04 SKProject command-slot source variants: the current
+`dm2_v1_draw_cmd_slot` helper follows SPX v5's `b_00/b_01/b_02` command-name
+query order and magical-map icon formula. SPX v4 uses the same normal command
+field order but renders through a separate right-panel flow; DOS
+`SKW_DRAW_CMD_SLOT` calls `QUERY_CMDSTR_NAME(b0, b2, b1)`. The drawing callback
+has no authenticated edition selector, and repository search finds no
+production callback binding or live command-slot panel caller (the one
+non-test call is inside the generic helper). Therefore the matching arithmetic
+does not establish the command UI feature in any supported runtime lane. Bind
+the source command-slot state and draw lifecycle to the live DM2 panel, select
+the DOS/v4/v5 field and graphics conventions from authenticated edition data,
+and verify the resulting icon/name output for PC, Amiga, FM Towns and Macintosh.
+Source: `SKWINDOS/dm2bya.cpp:2589-2604`,
+`SKWINSPX/src/v4/skguidrw.cpp:766-780`,
+`SKWINSPX/src/v5/skguidr5.cpp:694-711`.
+
 2026-12-04 saved magic-map empty-chain summary seam: the committed saved-grid
 collector now admits the existing source-bounded summaries for classes 0, 1,
 2, 5, 6, and 7 only when the candidate-owned `c_map` root is
@@ -737,6 +753,19 @@ actuator branch and returns its wall-GFX index/field. Full query integration int
 the viewport renderer and the complete actuator animation cases remain open.
 
 # Firestaff TODO — DM2
+
+2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
+`dm2_v1_boot_query_temp_picst_rect` path for SKProject's
+`DRAW_FLYING_ITEM` rectangle query. It preserves generic `QUERY_BLIT_RECT`,
+applies `query2=0`, uses already-stretched dimensions, interprets
+`rect|0x8000` as the anchor-offset path, and returns the clipped source crop.
+The authentic FM Towns gameplay test passes source-derived vectors for a
+signed vertical offset and nested viewport clipping, including the rejected
+unsigned-rectangle case. HME Fireball framebuffer rendering remains open: the
+M11 path still needs an inline source-slot merge and the complete dynamic
+light/palette consumer. This primitive does not establish a rendered Fireball
+or visual parity. References: SKProject `DM2_DRAW_FLYING_ITEM`,
+`QUERY_BLIT_RECT`, `QUERY_PICST_IT`, and `DRAW_PICST`.
 
 2026-10-31 SKProject `STEP_DOOR` GAME_LOAD collision follow-up: the runtime
 session candidate now resolves the active map's G1 door graphic and handles
