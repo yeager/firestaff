@@ -1,3 +1,13 @@
+2026-12-04 F20 floor-pit parity gate remains open: the real-media test's
+`matched > 0` check is only a layer-reachability receipt, not a raster match.
+An attempted full-bitmap assertion against the final composed frame failed:
+the result varies with facing even when the party is artificially placed on
+the open pit, so that pose is not a valid native parity oracle and later
+viewport transactions can overwrite source pixels. The unmodified F20E/F20J
+tests still pass across their source plans. Add a source-order-aware pixel
+oracle or capture immediately after the F0104 primitive before claiming
+floor-pit parity; do not infer that the mismatches prove a renderer defect.
+
 2026-12-04 PC34 floor-pit pixel gate: the authentic-media runtime test now
 requires every non-transparent pixel in the selected original open-pit source
 rectangle to match the final indexed framebuffer (`exact == expected`), rather
