@@ -1,3 +1,15 @@
+- 2026-12-04: Continued the same original PC34 party from the actual first
+  descent through the live map2 corridor to central Chest1/Thing6401 and
+  back to (14,17,N), tick6521, HP30/45/40. Actual rendered pickup and
+  action-hand chest UI expose its exact six source contents: Apple28d2,
+  Cheese28d1, Scroll1c05/text41, Scroll1c04/text39 and Gold Coins2819/2818
+  (canonical127, not keys). F0334 closing preserves raw/typed content links,
+  container fields and unique ownership. All six original branch button
+  doors remain closed and unchanged; original Katana and WUUF flask stay
+  uniquely owned. Movement replans against live occupancy without changing
+  party pose, AI, statistics, items or RNG. This establishes the central
+  arrival/chest interaction, not a completed map2 branch or Gold Key puzzle.
+
 - 2026-12-04: The natural original PC34 campaign now reaches the first
   genuine map2 arrival at (1,30,E). Four Screamers, the original button door
   and live western Mummy blockers are handled through ordinary input,

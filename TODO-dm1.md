@@ -1,9 +1,9 @@
-2026-12-04 the first natural PC34 descent now passes to map2(1,30,E),
-including real rest/healing/rune Fireball, live western blockers, original
-button door and full champion formation rotation. Continue authentic map2
-playability from this actual party/resources. The source/data scout proposes
-the central original chest and CHOOSE YOUR DOOR room next, but neither a
-map2 branch nor the full dungeon/ending has yet been replayed.
+2026-12-04 the first natural PC34 descent and central map2 chest route
+now pass to (14,17,N). The same actual party retrieves Chest6401, opens
+its exact source contents and retains the original gear, raw chains and
+six closed branch doors. Continue authentic CHOOSE YOUR DOOR branches
+and obtain actual Gold Keys184 for the eastern three locks; the chest's
+two Gold Coins127 are not keys. No map2 branch or ending replay is claimed.
 
 2026-12-04 natural PC34 continuation now passes Iron49, Key Of B50,
 the live corridor hazards, source51 and both AND55 inputs to map1(18,20,S).
