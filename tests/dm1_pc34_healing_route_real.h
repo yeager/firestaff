@@ -207,14 +207,17 @@ static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
     int wx, wy, wd, ordinal, wuufFlask = -1, emptyBox = -1, potionIndex, heal;
     unsigned short flaskThing, potionThing, outgoing;
     unsigned short chaniBefore, iaidoBefore;
-    struct ChampionState_Compat *wuuf, *iaido, *chani;
+    struct ChampionState_Compat *wuuf, *iaido, *recipient;
+    int recipientIndex = -1;
     if (!s || s->world.party.championCount != 2 || s->world.party.mapIndex != 1 ||
         !dm1heal_find_wuuf_pose(s,&wx,&wy,&wd,&ordinal))
         return 0;
     chaniBefore = s->world.party.champions[0].hp.current;
     iaidoBefore = s->world.party.champions[1].hp.current;
-    if (!chaniBefore || chaniBefore >= s->world.party.champions[0].hp.maximum || !iaidoBefore) {
-        fprintf(stderr,"healing route needs naturally hurt CHANI and a living IAIDO (HP %u/%u)\n",
+    if (!chaniBefore || !iaidoBefore ||
+        (chaniBefore >= s->world.party.champions[0].hp.maximum &&
+         iaidoBefore >= s->world.party.champions[1].hp.maximum)) {
+        fprintf(stderr,"healing route needs a naturally hurt living recipient and both original champions alive (HP %u/%u)\n",
                 chaniBefore,iaidoBefore); return 0;
     }
     /* Return by the already-open original Gold Key door and stairs. */
@@ -247,7 +250,6 @@ static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
                 s->candidateMirrorOrdinal); return 0;
     }
     wuuf = &s->world.party.champions[2]; iaido = &s->world.party.champions[1];
-    chani = &s->world.party.champions[0];
     for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot) {
         unsigned short t = wuuf->inventory[slot];
         if (t != THING_NONE && t != THING_ENDOFLIST && THING_GET_TYPE(t) == THING_TYPE_POTION &&
@@ -344,37 +346,61 @@ static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
     int power = s->world.things->potions[potionIndex].power;
     const unsigned char *raw = s->world.things->rawThingData[THING_TYPE_POTION] + potionIndex * 4;
     if (raw[2] != power || (raw[3] & 0x7fu) != 14) return 0;
+    /* PANEL.C F0349:1828 and 1902 use InventoryChampionOrdinal for the
+     * recipient, independently of the leader/caster. Source-correct action
+     * RNG may leave CHANI healthy and IAIDO hurt; keep actual healing. */
+    for (int hero = 0; hero < 2; ++hero) {
+        const struct ChampionState_Compat *candidate = &s->world.party.champions[hero];
+        if (candidate->hp.current > 0 && candidate->hp.current < candidate->hp.maximum) {
+            recipientIndex = hero;
+            break;
+        }
+    }
+    if (recipientIndex < 0) {
+        fprintf(stderr, "neither original champion has natural missing HP before Vi drink\n");
+        return 0;
+    }
+    recipient = &s->world.party.champions[recipientIndex];
     if (!dm1heal_open_inventory(s, fb, 1) ||
         !dm1heal_click_slot(s, fb, CHAMPION_SLOT_ACTION_HAND) ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != potionThing ||
-        !dm1heal_open_inventory(s, fb, 0) || s->dm1InventoryChampionOrdinal != 1 ||
+        !dm1heal_open_inventory(s, fb, recipientIndex) ||
+        s->dm1InventoryChampionOrdinal != recipientIndex + 1 ||
         s->world.party.activeChampionIndex != 1 || s->dm1SpellCasting.magicCasterIndex != 1) {
-        fprintf(stderr,"could not transfer Vi potion to mouse hand and select CHANI inventory\n"); return 0;
+        fprintf(stderr,"could not transfer Vi potion to mouse hand and select the actually injured recipient inventory\n"); return 0;
     }
     unsigned int counter = ((511u - (unsigned)power) /
         (32u + (((unsigned)power + 1u) / 8u))) >> 1;
     if (!counter) counter = 1;
-    chaniBefore = chani->hp.current;
-    if (!chaniBefore || chaniBefore >= chani->hp.maximum) {
-        fprintf(stderr,"CHANI no longer has natural wounds before drinking (%u/%u)\n",
-                chaniBefore,chani->hp.maximum); return 0;
+    unsigned short hpBeforeDrink[3];
+    for (int hero = 0; hero < 3; ++hero)
+        hpBeforeDrink[hero] = s->world.party.champions[hero].hp.current;
+    unsigned short recipientBefore = recipient->hp.current;
+    if (!recipientBefore || recipientBefore >= recipient->hp.maximum) {
+        fprintf(stderr,"recipient%d no longer has natural missing HP before drinking (%u/%u)\n",
+                recipientIndex,recipientBefore,recipient->hp.maximum); return 0;
     }
-    heal = chani->hp.maximum / (int)counter;
-    int expectedHp = chani->hp.current + heal;
-    if (expectedHp > chani->hp.maximum) expectedHp = chani->hp.maximum;
-    if (!dm1heal_click(s, fb, 64, 54) || chani->hp.current <= chaniBefore ||
-        chani->hp.current != expectedHp ||
-        iaido->hp.current != iaidoBefore ||
+    heal = recipient->hp.maximum / (int)counter;
+    int expectedHp = recipientBefore + heal;
+    if (expectedHp > recipient->hp.maximum) expectedHp = recipient->hp.maximum;
+    int drank = dm1heal_click(s, fb, 64, 54), otherHpUnchanged = 1;
+    for (int hero = 0; hero < 3; ++hero)
+        if (hero != recipientIndex && s->world.party.champions[hero].hp.current != hpBeforeDrink[hero])
+            otherHpUnchanged = 0;
+    if (!drank || recipient->hp.current <= recipientBefore ||
+        recipient->hp.current != expectedHp || !otherHpUnchanged ||
+        s->dm1InventoryChampionOrdinal != recipientIndex + 1 ||
         s->world.party.activeChampionIndex != 1 || s->dm1SpellCasting.magicCasterIndex != 1 ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != flaskThing ||
         key_owner_count(s, flaskThing) != 1 ||
-        s->world.things->potions[potionIndex].type != 20 || (raw[3] & 0x7fu) != 20 ||
+        s->world.things->potions[potionIndex].type != 20 || (raw[3] & 0x7fu) != 20 || raw[2] != power ||
         DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s) != 195) {
-        fprintf(stderr, "potion drink mismatch: CHANI=%u before=%u expected=%d IAIDO=%u before=%u cursor=%d\n",
-                chani->hp.current, chaniBefore,
-                expectedHp, iaido->hp.current, iaidoBefore,
+        fprintf(stderr, "potion drink mismatch: recipient%d=%u before=%u expected=%d otherHpUnchanged=%d cursor=%d\n",
+                recipientIndex,recipient->hp.current,recipientBefore,expectedHp,otherHpUnchanged,
                 DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)); return 0;
     }
+    fprintf(stderr,"natural Vi recipient%d HP%u->%u sourceExpected%d leader/caster1 flask%04x rawType20 cursor195\n",
+        recipientIndex,recipientBefore,recipient->hp.current,expectedHp,flaskThing);
     /* Finish the resource loop through ordinary F0302/F0366 input: return
      * the same empty flask to WUUF, restore IAIDO's displaced weapon, and
      * descend again into the already-open campaign route. */
@@ -394,7 +420,8 @@ static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
         return 0;
     }
     if (key_owner_count(s, flaskThing) != 1 || key_owner_count(s, outgoing) != 1 ||
-        chani->hp.current < expectedHp || iaido->hp.current == 0 || wuuf->hp.current == 0 ||
+        recipient->hp.current < expectedHp || s->world.party.champions[0].hp.current == 0 ||
+        iaido->hp.current == 0 || wuuf->hp.current == 0 ||
         s->world.things->groups[169].health[0] != 0 ||
         key_owner_count(s, (THING_TYPE_GROUP << 10) | 169) != 0 ||
         s->actionDisabledTicks[1] != 0) {

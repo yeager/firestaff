@@ -36,6 +36,77 @@ static void test_melee_contact_gate(void) {
     CHECK_EQ(tail.isMeleeContact, 0, "fireball is not contact melee");
 }
 
+/* MENU.C F0407:1272 uses the supplied F0028 bit before dispatch.
+ * This deliberately chooses a boundary where bit1 changes F0325 underflow
+ * health damage, so overriding only Begin.staminaCost cannot satisfy it. */
+static void test_source_stamina_begin_plan(void) {
+    DM1_ActionF0407BeginInputPc34 in;
+    DM1_ActionF0407BeginPlanPc34 zero, one, otherTick, invalid, diagnostic;
+    memset(&in, 0, sizeof(in));
+    in.actionIndex = DM1_ACTION_DISPELL;
+    in.championIndex = 0;
+    in.gameTick = 33u;
+    in.currentStamina = 1;
+    in.maximumStamina = 100;
+    in.currentHealth = 40;
+    CHECK_EQ(dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+                 &in, 0, &zero), 1, "source DISPELL bit0 builds");
+    CHECK_EQ(zero.valid, 1, "source bit0 valid");
+    CHECK_EQ(zero.staminaCost, 2, "source DISPELL G0494 base2 plus bit0");
+    CHECK_EQ(zero.staminaApplied, 1, "source bit0 applies F0325");
+    CHECK_EQ(zero.currentStaminaAfter, 0, "source bit0 clamps stamina");
+    CHECK_EQ(zero.pendingHealthDamage, 0, "source bit0 underflow1 rounds down");
+    CHECK_EQ(zero.currentHealthAfter, 40, "source bit0 retains health");
+    CHECK_EQ(zero.shouldDamageFlash, 0, "source bit0 no damage flash");
+    CHECK_EQ(zero.appliedAttributeMask, 0x0300,
+             "source bit0 marks load/statistics");
+
+    CHECK_EQ(dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+                 &in, 1, &one), 1, "source DISPELL bit1 builds");
+    CHECK_EQ(one.staminaCost, 3, "source DISPELL G0494 base2 plus bit1");
+    CHECK_EQ(one.currentStaminaAfter, 0, "source bit1 clamps stamina");
+    CHECK_EQ(one.pendingHealthDamage, 1, "source bit1 underflow2 causes damage");
+    CHECK_EQ(one.currentHealthAfter, 39, "source bit1 health follows actual cost");
+    CHECK_EQ(one.shouldDamageFlash, 1, "source bit1 damage flash follows actual cost");
+    CHECK_EQ(one.staminaApplied, 1, "source bit1 applies F0325");
+    CHECK_EQ(one.appliedAttributeMask, zero.appliedAttributeMask,
+             "source bit1 retains source dirty mask");
+    CHECK_EQ(one.skillIndex, zero.skillIndex, "source bit does not alter skill route");
+    CHECK_EQ(one.actionExperienceGain, zero.actionExperienceGain,
+             "source bit does not alter G0497 XP");
+    CHECK_EQ(one.disabledTicks, zero.disabledTicks, "source bit does not alter G0491");
+    CHECK_EQ(one.defenseDelta, zero.defenseDelta, "source bit does not alter G0495");
+    CHECK_EQ(one.resultingActionIndex, DM1_ACTION_DISPELL,
+             "source Begin retains actual action index");
+
+    CHECK_EQ(dm1_v1_action_begin_plan_f0407_pc34(&in, &diagnostic), 1,
+             "legacy diagnostic Begin remains available");
+    CHECK_EQ(diagnostic.staminaCost, 2,
+             "legacy diagnostic tick model is not used by source bit1");
+    in.gameTick = 1000u;
+    in.championIndex = 3;
+    CHECK_EQ(dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+                 &in, 1, &otherTick), 1, "source bit independent of tick/champion jitter");
+    CHECK_EQ(memcmp(&one, &otherTick, sizeof(one)), 0,
+             "all source Begin fields follow the explicit bit across tick/champion changes");
+
+    memset(&invalid, 0x5a, sizeof(invalid));
+    CHECK_EQ(dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+                 &in, -1, &invalid), 0, "source API rejects diagnostic sentinel");
+    CHECK_EQ(invalid.valid, 0, "rejected source sentinel clears valid");
+    CHECK_EQ(dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+                 &in, 2, &invalid), 0, "source API rejects non-bit input");
+    CHECK_EQ(invalid.valid, 0, "rejected non-bit clears valid");
+    in.currentStamina = -1;
+    CHECK_EQ(dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+                 &in, 0, &invalid), 0, "source API retains complete F0325 input validation");
+    CHECK_EQ(invalid.valid, 0, "invalid F0325 plan is not published");
+    CHECK_EQ(dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+                 NULL, 0, &invalid), 0, "source API rejects null input");
+    CHECK_EQ(dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+                 &in, 0, NULL), 0, "source API rejects null output");
+}
+
 static void test_stamina_and_special_flags(void) {
     DM1_ActionF0407TailPc34 tail;
     DM1_ActionF0407PreludeInputPc34 preludeIn;
@@ -1285,6 +1356,11 @@ static void test_melee_damage_emission_plan(void) {
     CHECK_EQ(runtimeOut.disabledTicks, 5,
              "failure outcome keeps base ticks before tail adjustment");
 
+    /* PROJEXPL.C F0231:1533-1536 awards (damage * experience >> 4) + 3
+     * in the actual strike path, irrespective of death. Its return tail at
+     * 1547-1550 only redraws/reactions; a presentation-only kill notification
+     * must not award another health-based bonus. The positive damage-XP
+     * receipt remains covered by test_melee_f0231_side_effect_plan below. */
     memset(&killIn, 0, sizeof(killIn));
     killIn.creatureType = 6;
     killIn.creatureBaseHealth = 30;
@@ -1295,16 +1371,18 @@ static void test_melee_damage_emission_plan(void) {
              "kill notify plan builds");
     CHECK_EQ(killOut.valid, 1, "kill notify valid");
     CHECK_EQ(killOut.shouldLogDefeated, 1, "kill notify logs defeated");
-    CHECK_EQ(killOut.shouldAwardKillXp, 1, "kill notify awards legacy xp");
+    CHECK_EQ(killOut.shouldAwardKillXp, 0, "kill notify cannot duplicate source strike XP");
     CHECK_EQ(killOut.championIndex, 2, "kill notify champion");
     CHECK_EQ(killOut.creatureType, 6, "kill notify creature");
-    CHECK_EQ(killOut.xpBonus, 15, "kill notify base health xp");
+    CHECK_EQ(killOut.xpBonus, 0, "kill notify has no base-health bonus");
 
     killIn.creatureBaseHealth = 3;
     CHECK_EQ(dm1_v1_melee_kill_notify_plan_f0231_pc34(
                  &killIn, &killOut), 1,
-             "kill notify minimum xp builds");
-    CHECK_EQ(killOut.xpBonus, 5, "kill notify minimum xp");
+             "kill notify low-health creature builds");
+    CHECK_EQ(killOut.xpBonus, 0, "kill notify has no invented minimum bonus");
+    CHECK_EQ(killOut.shouldAwardKillXp, 0,
+             "low-health kill notification also cannot duplicate strike XP");
 
     killIn.activeChampionPresent = 0;
     CHECK_EQ(dm1_v1_melee_kill_notify_plan_f0231_pc34(
@@ -3256,6 +3334,7 @@ static void test_invalid_action(void) {
 }
 
 int main(void) {
+    test_source_stamina_begin_plan();
     test_melee_contact_gate();
     test_stamina_and_special_flags();
     test_xp_award_and_direct_dispatch_plans();

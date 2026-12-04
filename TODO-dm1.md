@@ -7,14 +7,13 @@ New failure diagnostics retain the actual group positions, attack clock,
 blocked/cooldown receipt and health context. Preserve the real damage and
 recurring-attack assertions; capture the blocker before changing the oracle.
 
-2026-12-04 action stamina RNG admission remains incorrect: a genuine second
-TIGGY/Yew Staff DISPELL at tick33->34, seed b5ffae83, consumes 2 stamina
-instead of source G0494 + F0028 bit1 = 3. HP is unchanged, no F0331 pass
-occurs, and real mana/charges decrease normally. The live begin-plan uses
-tick/champion/action parity instead of advancing master RNG before action
-resolution (MENU.C F0407:1272; BASE.C F0028:1710-1720). Bind the actual
-source draw and verify its order/cost plus natural-campaign regressions.
-The current DISPELL test proves C14 publication, not this RNG prelude.
+2026-12-04 native DM1 stamina now consumes the source F0028 prelude bit
+before dispatch. Clean after-Draw original evidence supersedes the older
+pre-Draw tick33 receipt; exact source cost and zero input-RNG on rejected
+candidate/invalid/cooldown cases now pass. Extend authentic action/RNG
+coverage to remaining families/editions and independent CSB runtime owners.
+Original repeated DISPELL also verifies native compact-SFT flight/retirement
+and raw C14 reuse after correcting insertion into initially empty squares.
 
 2026-12-04 projectile follow-up: ordinary original PC34 Arrow throw now
 verifies raw C14 ownership and first-move grace. Extend authentic evidence

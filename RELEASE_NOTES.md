@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- `DM1 actions`: use the original RNG draw for stamina cost before resolving an action, preserving the original order of effects.
+- `DM1 magical projectiles`: preserve dungeon ownership while crossing empty squares so subsequent casts can reuse retired projectile slots.
+
 - `DM1 teleporters`: rotate each champion's formation cell and facing with the party, including direct environment transitions.
 - `DM1 pressure plates`: preserve the party's existing weight when an object is added or removed beneath it, avoiding extra HOLD events.
 

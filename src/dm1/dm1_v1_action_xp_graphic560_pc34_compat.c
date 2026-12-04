@@ -145,9 +145,9 @@ int dm1_v1_action_stamina_cost_f0407_pc34(int actionIndex,
     int base;
     if (actionIndex < 0 || actionIndex >= DM1_GRAPHIC560_ACTION_COUNT) return 0;
     if (championIndex < 0) return 0;
-    /* ReDMCSB: MENU.C F0407 line 1272 uses G0494[action] + RANDOM(2).
-     * M11 supplies deterministic jitter through the same parity model it
-     * already used before this helper was introduced. */
+    /* Diagnostic compatibility model only. MENU.C F0407:1272 actually
+     * consumes F0028 before dispatch; native gameplay supplies that bit
+     * through dm1_v1_action_begin_plan_source_stamina_f0407_pc34. */
     base = dm1_v1_graphic560_action_stamina_get_pc34(actionIndex);
     if (base < 0) return 0;
     return base + (int)((gameTick + (unsigned int)championIndex +
@@ -163,14 +163,19 @@ int dm1_v1_action_disabled_ticks_f0407_pc34(int actionIndex) {
     return ticks < 0 ? 0 : ticks;
 }
 
-int dm1_v1_action_prelude_plan_f0407_pc34(
+/* sourceRandomBit == -1 selects the legacy diagnostic cost model. Public
+ * source entry points admit only 0/1, never the diagnostic sentinel. */
+static int action_prelude_plan_with_stamina_bit_f0407_pc34(
     const DM1_ActionF0407PreludeInputPc34* in,
+    int sourceRandomBit,
     DM1_ActionF0407PreludePlanPc34* out) {
     DM1_ActionXpRoute route;
     if (!in || !out) return 0;
     memset(out, 0, sizeof(*out));
     if (in->actionIndex < 0 ||
-        in->actionIndex >= DM1_GRAPHIC560_ACTION_COUNT) {
+        in->actionIndex >= DM1_GRAPHIC560_ACTION_COUNT ||
+        sourceRandomBit < -1 || sourceRandomBit > 1 ||
+        (sourceRandomBit >= 0 && in->championIndex < 0)) {
         return 0;
     }
     if (!dm1_v1_action_xp_route(in->actionIndex, &route) || !route.valid) {
@@ -185,11 +190,28 @@ int dm1_v1_action_prelude_plan_f0407_pc34(
     out->actionExperienceGain = route.experienceGain;
     out->disabledTicks =
         dm1_v1_action_disabled_ticks_f0407_pc34(in->actionIndex);
-    out->staminaCost = dm1_v1_action_stamina_cost_f0407_pc34(
-        in->actionIndex, in->championIndex, in->gameTick);
+    if (sourceRandomBit >= 0) {
+        /* MENU.C F0407:1272 and BASE.C F0028:1710-1718: use the
+         * already-drawn source bit before action-specific RNG/effects. */
+        int base = dm1_v1_graphic560_action_stamina_get_pc34(in->actionIndex);
+        if (base < 0) {
+            memset(out, 0, sizeof(*out));
+            return 0;
+        }
+        out->staminaCost = base + sourceRandomBit;
+    } else {
+        out->staminaCost = dm1_v1_action_stamina_cost_f0407_pc34(
+            in->actionIndex, in->championIndex, in->gameTick);
+    }
     out->isMeleeContact =
         dm1_v1_action_is_melee_contact_f0407_pc34(in->actionIndex);
     return 1;
+}
+
+int dm1_v1_action_prelude_plan_f0407_pc34(
+    const DM1_ActionF0407PreludeInputPc34* in,
+    DM1_ActionF0407PreludePlanPc34* out) {
+    return action_prelude_plan_with_stamina_bit_f0407_pc34(in, -1, out);
 }
 
 int dm1_v1_action_adjust_f0407_tail_pc34(
@@ -351,8 +373,9 @@ int dm1_v1_action_stamina_apply_plan_f0325_pc34(
     return 1;
 }
 
-int dm1_v1_action_begin_plan_f0407_pc34(
+static int action_begin_plan_with_stamina_bit_f0407_pc34(
     const DM1_ActionF0407BeginInputPc34* in,
+    int sourceRandomBit,
     DM1_ActionF0407BeginPlanPc34* out) {
     DM1_ActionF0407PreludeInputPc34 preludeIn;
     DM1_ActionF0407PreludePlanPc34 preludeOut;
@@ -371,8 +394,8 @@ int dm1_v1_action_begin_plan_f0407_pc34(
     preludeIn.actionIndex = in->actionIndex;
     preludeIn.championIndex = in->championIndex;
     preludeIn.gameTick = in->gameTick;
-    if (!dm1_v1_action_prelude_plan_f0407_pc34(&preludeIn, &preludeOut) ||
-        !preludeOut.valid) {
+    if (!action_prelude_plan_with_stamina_bit_f0407_pc34(
+            &preludeIn, sourceRandomBit, &preludeOut) || !preludeOut.valid) {
         return 0;
     }
 
@@ -414,6 +437,23 @@ int dm1_v1_action_begin_plan_f0407_pc34(
     out->shouldDamageFlash = staminaOut.shouldDamageFlash;
     out->appliedAttributeMask = staminaOut.appliedAttributeMask;
     return 1;
+}
+
+int dm1_v1_action_begin_plan_f0407_pc34(
+    const DM1_ActionF0407BeginInputPc34* in,
+    DM1_ActionF0407BeginPlanPc34* out) {
+    return action_begin_plan_with_stamina_bit_f0407_pc34(in, -1, out);
+}
+
+int dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+    const DM1_ActionF0407BeginInputPc34* in,
+    int sourceRandomBit,
+    DM1_ActionF0407BeginPlanPc34* out) {
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (sourceRandomBit < 0 || sourceRandomBit > 1) return 0;
+    return action_begin_plan_with_stamina_bit_f0407_pc34(
+        in, sourceRandomBit, out);
 }
 
 int dm1_v1_action_xp_award_plan_f0407_pc34(

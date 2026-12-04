@@ -545,6 +545,9 @@ typedef struct {
 int dm1_v1_action_xp_route(int actionIndex, DM1_ActionXpRoute* out);
 int dm1_v1_action_f0407_tail_pc34(int actionIndex,
                                   DM1_ActionF0407TailPc34* out);
+/* Diagnostic compatibility entry points: stamina jitter is derived from
+ * tick/champion/action, not a source F0028 draw. Native gameplay uses the
+ * explicit source-stamina Begin entry point below. */
 int dm1_v1_action_prelude_plan_f0407_pc34(
     const DM1_ActionF0407PreludeInputPc34* in,
     DM1_ActionF0407PreludePlanPc34* out);
@@ -561,8 +564,17 @@ int dm1_v1_action_completion_plan_f0407_pc34(
 int dm1_v1_action_stamina_apply_plan_f0325_pc34(
     const DM1_ActionF0325StaminaInputPc34* in,
     DM1_ActionF0325StaminaPlanPc34* out);
+/* Legacy diagnostic Begin uses the same deterministic stamina model. */
 int dm1_v1_action_begin_plan_f0407_pc34(
     const DM1_ActionF0407BeginInputPc34* in,
+    DM1_ActionF0407BeginPlanPc34* out);
+/* MENU.C F0407:1272 / BASE.C F0028:1710-1718. The caller supplies one
+ * source RNG bit, strictly 0/1. This pure planner does not draw or mutate
+ * RNG. The cost feeds the complete Prelude/F0325 Begin result, including
+ * underflow/health/flash fields; rejection clears out->valid. */
+int dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+    const DM1_ActionF0407BeginInputPc34* in,
+    int sourceRandomBit,
     DM1_ActionF0407BeginPlanPc34* out);
 int dm1_v1_action_xp_award_plan_f0407_pc34(
     const DM1_ActionXpAwardInputPc34* in,

@@ -359,7 +359,7 @@ int main(void)
                 pose(&state, 1, 1, 3, 2),
             "pass original goldkey door");
     REQUIRE(dm1_pc34_healing_route_real(&state, frame),
-            "source WUUF flask -> IAIDO Vi potion -> CHANI healing and empty-flask cursor");
+            "source WUUF flask -> IAIDO Vi potion -> naturally injured inventory recipient and empty-flask cursor");
     puts("PASS natural PC34 campaign through original Vi potion healing");
     REQUIRE(dm1_pc34_topaz_route_real(&state, frame),
             "natural Topaz pickup, original lock and first-door passage");

@@ -1,5 +1,6 @@
 #include "dm1_v1_c14_layout_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
+#include "memory_dungeon_dat_pc34_compat.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -162,8 +163,52 @@ static int test_source_publication(void)
     puts("PASS: source F0212 C14/C48-C49 publication, EventIndex rebase and complete rollback");
     return 0;
 }
+
+static int test_source_flight_compact_destination(void)
+{
+    static struct SourceFixture f;
+    unsigned char squares[3] = {0x20,0x20,0x20};
+    unsigned short sft[3] = {THING_NONE,THING_NONE,THING_NONE};
+    unsigned short columns[3] = {0,0,0};
+    struct ProjectileCreateInput_Compat in=source_input();
+    struct TickResult_Compat result;
+    int slot=-1;
+    init_source_fixture(&f);
+    f.map.width=3;f.tiles.squareData=squares;f.tiles.squareCount=3;
+    f.dungeon.columnsCumulativeSquareFirstThingCount=columns;
+    f.dungeon.dungeonColumnCount=3;
+    f.things.squareFirstThings=sft;f.things.squareFirstThingCount=3;
+    /* A real later compact entry must stay at x2 when the source x0
+     * entry disappears and the empty destination x1 obtains its own row. */
+    OK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,
+        (unsigned short)(THING_TYPE_WEAPON<<10),THING_ENDOFLIST,0,2,0));
+    in.category=PROJECTILE_CATEGORY_MAGICAL;
+    in.subtype=PROJECTILE_SUBTYPE_HARM_NON_MATERIAL;
+    in.associatedThing=0xff83;
+    OK(F0212_ORCH_CreateSourceProjectile_Compat(&f.world,&in,&slot));
+    OK(slot==0);
+    f.world.gameTick=11;
+    memset(&result,0,sizeof(result));
+    OK(F0887_ORCH_DispatchTimelineEvents_Compat(&f.world,&result));
+    OK(f.world.projectiles.entries[0].reserved3);
+    OK(f.world.projectiles.entries[0].mapX==1);
+    OK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,0,0,0)==THING_ENDOFLIST);
+    OK((F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,0,1,0)&0x3fff)==(THING_TYPE_PROJECTILE<<10));
+    OK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,0,2,0)==(THING_TYPE_WEAPON<<10));
+    OK(f.weapons[0].next==THING_ENDOFLIST&&read_word(f.rawWeapons)==THING_ENDOFLIST);
+    OK(f.projectiles[0].next==THING_ENDOFLIST&&read_word(f.rawC14)==THING_ENDOFLIST);
+    f.world.gameTick=12;
+    memset(&result,0,sizeof(result));
+    OK(F0887_ORCH_DispatchTimelineEvents_Compat(&f.world,&result));
+    OK(f.world.projectiles.entries[0].reserved3);
+    OK((F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,0,1,0)&0x3fff)==(THING_TYPE_PROJECTILE<<10));
+    OK(f.projectiles[0].next==THING_ENDOFLIST&&read_word(f.rawC14)==THING_ENDOFLIST);
+    OK(f.weapons[0].next==THING_ENDOFLIST&&read_word(f.rawWeapons)==THING_ENDOFLIST);
+    puts("PASS: native F0219 flight inserts the empty destination compact SFT without corrupting a later owner");
+    return 0;
+}
 int main(void)
 {
-    if(test_raw_transaction()||test_source_publication())return 1;
+    if(test_raw_transaction()||test_source_publication()||test_source_flight_compact_destination())return 1;
     return 0;
 }

@@ -10623,6 +10623,17 @@ static int orch_link_thing_to_square_tail_compat(
 
     if (!world || !world->dungeon || !world->things) return 0;
     if (thing == THING_NONE || thing == THING_ENDOFLIST) return 0;
+    /* DUNGEON.C F0163:1798-1837 inserts an SFT entry and updates its
+     * column offsets when the destination square was empty.
+     * PROJEXPL.C F0219:735-762's preceding F0164 can compact
+     * the table: treating the next global entry as this square's head
+     * links a native projectile into an unrelated square (or itself). */
+    if (world->dungeon->columnsCumulativeSquareFirstThingCount &&
+        world->dungeon->dungeonColumnCount > 0) {
+        return F0514_DUNGEON_LinkThingToList_Compat(
+            world->dungeon, world->things, thing, THING_ENDOFLIST,
+            mapIndex, mapX, mapY);
+    }
     sftIndex = orch_square_first_thing_list_index_compat(
         world->dungeon, mapIndex, mapX, mapY);
     if (sftIndex < 0 || sftIndex >= world->things->squareFirstThingCount) return 0;

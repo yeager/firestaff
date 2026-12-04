@@ -41,6 +41,57 @@ static int dm1hold_mummy(M11_GameViewState *s,unsigned char *fb)
     return 1;
 }
 
+/* Food may die on a different floor when legitimate action RNG changes.
+ * Recover actual uniquely owned food through movement/PICKUP/inventory UI;
+ * no fixed drop Thing index, death cell, or fabricated backpack is assumed. */
+static int dm1hold_collect_food(M11_GameViewState *s,unsigned char *fb)
+{
+    for(int attempt=0;attempt<4;attempt++) {
+        int stored=0;
+        for(int slot=CHAMPION_SLOT_BACKPACK_1;slot<=CHAMPION_SLOT_BACKPACK_17;slot++) {
+            unsigned short t=s->world.party.champions[1].inventory[slot];
+            stored+=t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_JUNK&&s->world.things->junks[THING_GET_INDEX(t)].type==33;
+        }
+        if(stored>=2)return 1;
+        int best=9999,bx=-1,by=-1;
+        for(int x=0;x<s->world.dungeon->maps[1].width;x++)for(int y=0;y<s->world.dungeon->maps[1].height;y++) {
+            if((dm1gold_square(s,x,y)>>5)!=DUNGEON_ELEMENT_CORRIDOR||dm1iron_group_on_square(s,x,y))continue;
+            unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,x,y);
+            int food=0,other=0,guard=0;
+            for(;t!=THING_NONE&&t!=THING_ENDOFLIST&&guard<64;guard++) {
+                int type=THING_GET_TYPE(t);
+                if(type>=THING_TYPE_WEAPON) {
+                    if(type==THING_TYPE_JUNK&&s->world.things->junks[THING_GET_INDEX(t)].type==33&&key_owner_count(s,t)==1)food++;
+                    else other++;
+                }
+                t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t);
+            }
+            int distance=abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY);
+            if(food&&!other&&guard<64&&distance<best){best=distance;bx=x;by=y;}
+        }
+        HOLD_REQUIRE(bx>=0&&dm1heal_walk(s,1,bx,by,0)&&dm1iron_party_alive(s)&&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
+            "walk normally to a real unoccupied food-only death-floor pile");
+        unsigned short members[16];int count=0;
+        unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,bx,by);
+        for(int guard=0;t!=THING_NONE&&t!=THING_ENDOFLIST;guard++) {
+            HOLD_REQUIRE(guard<64&&count<16,"actual food pile census is bounded before keyboard pickup");
+            if(THING_GET_TYPE(t)==THING_TYPE_JUNK&&s->world.things->junks[THING_GET_INDEX(t)].type==33)members[count++]=t;
+            t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t);
+        }
+        HOLD_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED,
+            "ordinary keyboard pickup takes an actual object from the party floor");
+        unsigned short picked=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);int found=0;
+        for(int n=0;n<count;n++)found|=(members[n]&0x3fff)==(picked&0x3fff);
+        HOLD_REQUIRE(picked!=THING_NONE&&found&&THING_GET_TYPE(picked)==THING_TYPE_JUNK&&
+            s->world.things->junks[THING_GET_INDEX(picked)].type==33&&!chain_has(s,1,bx,by,picked)&&
+            key_owner_count(s,picked)==1&&dm1gold_store_hand(s,fb)&&key_owner_count(s,picked)==1,
+            "genuine food moves from its censused death floor through hand to one real inventory owner");
+        fprintf(stderr,"actual HOLD food recovery floor%d,%d Thing%04x storedBefore%d tick%u\n",bx,by,picked,stored,s->world.gameTick);
+    }
+    HOLD_REQUIRE(0,"two actual food weights are legitimately stored before the HOLD puzzles");
+}
+
 static int dm1hold_food_weight(M11_GameViewState *s,unsigned char *fb,int sensor,int px,int py,
                                int tx,int ty,int reverted,unsigned short *outWeight)
 {
@@ -123,7 +174,7 @@ static int dm1_pc34_hold_teleporter_route_real(M11_GameViewState *s,unsigned cha
     HOLD_REQUIRE(pose(s,1,22,3,0)&&dm1iron_party_alive(s)&&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
         "resume the genuinely reached six-Screamer Gold-gate endpoint");
-    HOLD_REQUIRE(dm1heal_walk(s,1,25,1,0),
+    HOLD_REQUIRE(dm1hold_collect_food(s,fb)&&dm1heal_walk(s,1,25,1,0),
         "walk onto the actual unweighted HOLD pad through ordinary input");
     idle(s,16);
     HOLD_REQUIRE((dm1gold_square(s,27,0)&7)==0&&

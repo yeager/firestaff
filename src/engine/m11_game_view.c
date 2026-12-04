@@ -62472,7 +62472,23 @@ static int m11_apply_action_begin_plan_f0407(
     in.currentStamina = (int)champ->stamina.current;
     in.maximumStamina = (int)champ->stamina.maximum;
     in.currentHealth = (int)champ->hp.current;
-    if (!dm1_v1_action_begin_plan_f0407_pc34(&in, &plan) || !plan.valid) {
+    if (m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0) {
+        struct RngState_Compat sourceRng = state->world.masterRng;
+        /* MENU.C F0407:1272 consumes F0028 before action-specific RNG,
+         * including INVOKE:1480-1482. BASE.C F0028:1710-1718 uses the
+         * same LCG/shift/bit as F0732(...,2). F0391/candidate/cooldown
+         * admission has already run; commit only a valid complete plan. */
+        int staminaBit = F0732_COMBAT_RngRandom_Compat(&sourceRng, 2);
+        if (!dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+                &in, staminaBit, &plan) || !plan.valid) {
+            return 0;
+        }
+        state->world.masterRng = sourceRng;
+    } else if (!dm1_v1_action_begin_plan_f0407_pc34(&in, &plan) ||
+               !plan.valid) {
+        /* Existing diagnostic/other-runtime cost model; do not claim a
+         * source RNG binding for those independent owners here. */
         return 0;
     }
 

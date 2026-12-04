@@ -1,3 +1,34 @@
+- 2026-12-04: Bind native DM1 F0407 stamina to one actual F0028 RNG bit
+  before action-specific dispatch, rather than tick/champion/action parity.
+  The explicit pure source Begin API propagates that bit through all F0325
+  cost/underflow/HP/flash fields; diagnostic entry points retain their stated
+  compatibility model without changing input structs. M11 commits the copied
+  master RNG only after a valid full plan and still applies stamina after
+  action resolution, preserving pre-action melee strength.
+  A clean frozen-bfb original TIGGY/Yew Staff DISPELL proves cost3 versus2
+  at tick1->2 after the preparatory Draw. Rendering can itself consume RNG;
+  the earlier pre-Draw tick33 cost receipt is superseded. Current original
+  tests verify three real casts, exact source costs/mana/charges, raw C14
+  owners, and candidate/invalid-row/cooldown rejection without input RNG.
+
+- 2026-12-04: Original DISPELL flight exposed a second native compact-SFT
+  bug: its first square-crossing linked C14 into an unrelated square, then
+  formed a self-loop; retirement left raw C14 allocated and the next cast
+  rolled back despite paying mana/charges. Native tail linking now uses
+  F0163/F0514, matching existing F0164/F0515 unlinking and preserving column
+  offsets, insertion and square flags. Actual repeated DISPELL and Arrow
+  regressions pass; the source fixture preserves a separate real weapon
+  owner while the projectile crosses an initially empty compact square.
+  The natural PC34 campaign with corrected RNG still reaches (24,6,S),
+  tick3207, HP23/47/40, through genuine IAIDO Vi healing and ordinary pickup
+  of two actual death-floor food weights. No stats, AI, items or RNG are
+  installed to retain the earlier route result.
+  Thirteen local checks and four source checks in both Release and
+  ASAN/UBSAN pass without skips (SDL dummy and stack-use-after-return
+  detection enabled; leak checking excluded). Three pre-existing kill-XP
+  fixture failures were reproduced against frozen bfb and corrected to the
+  source presentation-only notification; positive strike-XP assertions stay.
+
 - 2026-12-04: Continued the original PC34 campaign through two real food
   weights, the dynamic corridor Mummy, party TP3/TP4, original Gold283a,
   sensor4 and the inverted HOLD pit, reaching map1 (24,6,S), tick3193,
