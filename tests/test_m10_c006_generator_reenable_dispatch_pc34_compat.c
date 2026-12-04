@@ -1111,7 +1111,6 @@ static int test_c006_fresh_party_map_teleporter_rotates_raw_c04(void) {
         unsigned int directionsByIndex[4] = { 0x00u, 0x55u, 0xaau, 0xffu };
         unsigned int expectedDirections = 0;
         unsigned int expectedCells = 0;
-        unsigned char* raw;
         int rotationAmount = absoluteRotation ? 2 : 1;
         int ok = 1;
 
@@ -1123,6 +1122,11 @@ static int test_c006_fresh_party_map_teleporter_rotates_raw_c04(void) {
                      schedule_generator_trigger(&control) &&
                      F0884_ORCH_AdvanceOneTick_Compat(&control, &input, &result) == ORCH_OK,
                      "generate party-map control C04 through zero-rotation teleporter");
+        ok &= expect((control.things->rawThingData[THING_TYPE_GROUP][15] & 0x03u) ==
+                         control.things->groups[0].direction &&
+                     control.things->rawThingData[THING_TYPE_GROUP][5] ==
+                         control.things->groups[0].cells,
+                     "zero-rotation control keeps decoded and raw C04 direction/cells aligned");
 
         if (!build_world(&world)) {
             F0883_WORLD_Free_Compat(&control);
@@ -1133,8 +1137,6 @@ static int test_c006_fresh_party_map_teleporter_rotates_raw_c04(void) {
             F0883_WORLD_Free_Compat(&world);
             return 1;
         }
-        raw = world.things->rawThingData[THING_TYPE_TELEPORTER];
-
         memset(&input, 0, sizeof(input));
         memset(&result, 0, sizeof(result));
         ok &= expect(prime_generator_sensor(&world) &&
