@@ -39,12 +39,18 @@ report](../source-lock/theron-disassembly/theron-jp-title-frame-cold-capture-run
 [run 6 report](../source-lock/theron-disassembly/theron-jp-pce-fast-frame5400-cold-capture-run6-20261203.md),
 and [exact-frame guide](../theron/THERON_EXACT_FRAME_SNAPSHOT.md).
 
-**Latest native start-pose boundary (2026-12-03):** the authentic Track 02
+**Latest native start-pose boundary (2026-12-04):** the authentic Track 02
 level data does not bind Theron's retail start coordinate or heading. The
 native loader's first-floor candidate remains `FIRST_FLOOR_FALLBACK`, and
-runtime entry requires source-bound pose provenance. The available cold
-capture has not joined an active map, party pose, and tile consumer. See the
-[source-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+runtime entry requires source-bound pose provenance. The December 4 static
+caller/target audit found repeated JP source copies, including a seventh-copy
+target variant, but did not identify a loaded copy or assign pose semantics.
+The V5 context observer has compiled but has not been used in a capture. No
+cold capture joins an active map, party pose, and tile consumer. Keep the
+fallback gate closed. See the [static target-copy
+audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md),
+[observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md),
+and [source-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
 **Latest copied-code execution join (2026-12-03):** cold JP run 25 observed
 both `$3809/$3810` TAI instructions and joined all 4,570 transfer rows to
@@ -337,11 +343,11 @@ the [branch-boundary report](../source-lock/theron-disassembly/theron-jp-d515-al
 bounded original startup transport. It is media evidence, not proof of
 Firestaff's semantic runtime.
 
-**Current native and reference boundary (reviewed 2026-12-04):** an earlier
-native JP fresh-start diagnostic reached a loaded dungeon with a
-`FIRST_FLOOR_FALLBACK` pose. It does not satisfy the current source-bound
-playable-entry gate because the retail start coordinate and heading remain
-unbound. Authentic US Track 02 plus matching Ak-Tu-Ba-complete BRAM reaches dungeon 2 through native
+**Historical native and reference boundary (2026-12-02; gate reviewed
+2026-12-04):** a prior native JP fresh-start run reached a loaded-dungeon
+state, but its `FIRST_FLOOR_FALLBACK` pose does not satisfy the current
+source-bound runtime-entry gate. The retail start coordinate and heading
+remain unbound. Authentic US Track 02 plus matching Ak-Tu-Ba-complete BRAM reaches dungeon 2 through native
 Continue, with bounded movement and item transactions. These verify bounded
 native routes, not paired retail parity or complete gameplay. Dynamic viewport
 source, later progression, combat, audio and full save parity remain open. Direct

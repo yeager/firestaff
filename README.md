@@ -373,6 +373,12 @@ and tick-loop progress, not a visually playable game or complete parity. The
 earlier JP fresh-start runs used `FIRST_FLOOR_FALLBACK` and do not satisfy the
 current source-bound playable-entry gate for Theron's retail start coordinate
 and heading; see the [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+The December 4 static JP reader-copy audit found repeated caller/target byte
+windows and a seventh-copy variant, but did not bind any copy to runtime or
+resolve pose fields. The V5 context observer compiled without a follow-up
+capture; neither result changes this entry gate. See the [static target-copy
+audit](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md)
+and [observer contract](docs/source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
 In-dungeon `USE_ITEM` routes to the Theron facing-cell door attempt; the
 original T900 item consumer and retail door actuator remain unbound. Normal
 Theron input bypasses the shared M11 DM1 item-use routine, and authentic JP

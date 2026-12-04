@@ -12,7 +12,7 @@ reproduced. See the [source-lock note](../source-lock/theron-delayed-door-target
 [real-data inventory](../theron/THERON_REALDATA_INVENTORY.md), and
 [remaining Theron work](../../TODO-theron.md).
 
-## Current evidence boundary (2026-12-03)
+## Current evidence boundary (2026-12-04)
 
 Cold JP PCE Fast run 6 records a frame-5400 dungeon-like display and 15/15
 scripted controller-poll receipts from authentic JP Rev. 1 media. The wrapper
@@ -119,6 +119,8 @@ and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 > **JP D334/C8 directional state-only trace (2026-12-04):** three UP and three DOWN controls from the same generated state verify guest polls at `$44C1`. The UP traces reach the observed `$D334`/`$D534` route and write `$C8`; the controls do not. This repeatable association does not establish input causality or `$C8` semantics. The save remains rejected, and no cold handoff, rendered movement, or native parity is shown. See the [trace report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
 
 > **JP candidate-reader target-copy audit (2026-12-04):** authentic Track 02 contains six static `$C5AE` caller candidates targeting `$5D5C` and a seventh targeting `$5D5F`; `$C5DC` candidates target `$C160`, with a variant seventh target body. These projection-level matches do not identify a runtime MPR/source copy or assign meaning to `$40/$41/$3F`. Keep the native first-floor fallback gated. See the [audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
+
+> Candidate projection sector 59 maps to source LBA candidates 3649, 3777, 3905, 4033, 4161, 4289, and 4417. The verifier also prints each raw BIN byte offset using JP Track 02 geometry. These remain static source locations, not runtime-copy evidence.
 
 > The audit's authentic raw-BIN projection and 21 static target windows are reproducibly checked by [`verify_theron_jp_static_reader_target_copies.py`](../../scripts/verify_theron_jp_static_reader_target_copies.py).
 

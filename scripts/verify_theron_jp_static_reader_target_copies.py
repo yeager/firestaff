@@ -15,6 +15,8 @@ RAW_SHA256 = "d076b2dd64476256803e84985f10c1b4460364dd064ba351c2b7bc89d70d09fb"
 RAW_SECTOR_SIZE = 2_352
 RAW_TRACK_PREFIX_SECTORS = 224
 RAW_USER_DATA_OFFSET = 16
+TRACK02_START_LBA = 3_590
+TRACK02_INDEX1_OFFSET = RAW_TRACK_PREFIX_SECTORS * RAW_SECTOR_SIZE
 ISO_SECTOR_SIZE = 2_048
 ISO_SECTOR_COUNT = 3_221
 ISO_MD5 = "62a39bbf43415c9739c41c2481080a49"
@@ -68,6 +70,19 @@ def verify_window(data: bytes, offset: int, expected: bytes, label: str) -> None
             f"{label} mismatch at projection offset 0x{offset:x}: "
             f"expected {expected.hex()}, found {actual.hex()}"
         )
+
+
+def source_location(projection_offset: int) -> tuple[int, int]:
+    """Return candidate disc LBA and raw-file byte offset for a payload byte."""
+    sector, payload_offset = divmod(projection_offset, ISO_SECTOR_SIZE)
+    lba = TRACK02_START_LBA + sector
+    raw_offset = (
+        TRACK02_INDEX1_OFFSET
+        + sector * RAW_SECTOR_SIZE
+        + RAW_USER_DATA_OFFSET
+        + payload_offset
+    )
+    return lba, raw_offset
 
 
 def find_occurrences(data: bytes, needle: bytes) -> list[int]:
@@ -149,7 +164,9 @@ def main() -> int:
     print("$C5AE copies 0-5 call $5D5C; copy 6 calls $5D5F")
     print("$C5DC copies 0-6 call $C160; $C160 copy 6 has alternate targets")
     for row in verified:
-        print(row)
+        projection_offset = int(row.rsplit("0x", 1)[1], 16)
+        lba, raw_offset = source_location(projection_offset)
+        print(f"{row}; candidate LBA {lba}, raw file offset 0x{raw_offset:x}")
     return 0
 
 

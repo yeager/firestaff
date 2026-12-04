@@ -16,6 +16,17 @@ with [`verify_theron_jp_static_reader_target_copies.py`](../../../scripts/verify
 against the authenticated raw BIN. This verifies source offsets and bytes;
 runtime reachability and loaded-copy identity remain separate requirements.
 
+For source navigation, projection sector `s` maps to candidate disc LBA
+`3590+s`. Its first payload byte is at raw BIN offset
+`526848 + 2352*s + 16`; add the byte offset within that 2048-byte payload for
+the raw offset of a particular candidate. These values follow the authenticated
+JP track geometry recorded by
+[`verify_theron_jp_cd_ram_writer_pc_trace.py`](../../../scripts/verify_theron_jp_cd_ram_writer_pc_trace.py).
+The candidate windows are in projection sector 59, so their starting LBA
+candidates are `3649, 3777, 3905, 4033, 4161, 4289, 4417`; the verifier prints
+the corresponding raw BIN start offsets. These are source-location candidates,
+not evidence that any occurrence was loaded or executed.
+
 ## Caller and target candidates
 
 The seven normalized `$C5AE` caller candidates occur at
