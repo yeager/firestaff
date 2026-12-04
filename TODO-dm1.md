@@ -13,13 +13,15 @@ anchors (66,131)/(158,131); `F0635` aligns each bitmap center/bottom within the
 224x136 parent at (0,0). The production blitter applies F20 D0 `G0217`/`G0223`
 pile offsets and C10 transparency, then adds M11's viewport origin to reach
 the 320x200 framebuffer. The real-media test invokes the same M11 painter for
-all three items and both original F20E/F20J libraries, checks final pixels
-against native bitmap data including the right-cell mirror, and verifies that
-pixels outside each C696 rectangle stay untouched. This is controlled
-owner-input coverage, not full live HoC-map or
-visual parity. F20 D3 zone 2502 remains open: ReDMCSB selects a derived bitmap
-at scale 16 with G0213 palette changes there. Other objects, view cells, depth
-scales, and palette routes remain open; never substitute PC34 projections.
+all three D0C items and the D3C Apple slice against both original F20E/F20J
+libraries, checks final pixels against source-derived native or F0129-derived
+pixels including C10 transparency, and verifies that pixels outside each
+C696 rectangle stay untouched. D3C Apple is limited to center-lane back-left/
+back-right cells; G0209 aspect 27 selects derived bitmap C104+56=160, M078
+scale 16/32, G0213 (with F20's `/10` palette conversion), and DUNVIEW G0223
+shift set 2 plus G0217 object-pile offsets. This is controlled owner-input
+coverage, not full live HoC-map or visual parity. Other objects, view cells,
+depth scales, and palette routes remain open; never substitute PC34 projections.
 
 2026-12-04 A36 sound raw-index and channel-reuse follow-up: ReDMCSB
 `DATA.C:G0060`/MEDIA719 assigns Amiga 3.6 effects to GRAPHICS.DAT indices

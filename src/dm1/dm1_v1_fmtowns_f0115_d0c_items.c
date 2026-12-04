@@ -11,6 +11,8 @@ static const unsigned char k_f20_object_pile_shift_indices[16][2] = {
     {5,5},{2,6},{7,7},{1,0},{3,1},{6,2},{1,3},{5,3}
 };
 static const signed char k_f20_d0_shift_set[8] = {0,1,2,3,0,-3,-2,-1};
+/* ReDMCSB DUNVIEW.C G0223 shift set 2: D2 back / D3 front. */
+static const signed char k_f20_d3_shift_set[8] = {0,1,1,1,0,-1,-1,-1};
 /* ReDMCSB DUNGEON.C G0237 ObjectInfo[].ObjectAspectIndex, entries 0..179.
  * Keep this separate from G0209: the aspect number is not a bitmap offset. */
 static const unsigned char k_f20_object_aspect[180] = {
@@ -50,10 +52,18 @@ static const unsigned char k_f20_graphic_info[85] = {
 
 enum {
     F20_FIRST_OBJECT_BITMAP = 360,
+    F20_FIRST_DERIVED_OBJECT_BITMAP = 104,
     F20_C2500_ZONE_D0C = 2500 + 9 * 4,
+    F20_C2500_ZONE_D3C = 2500,
     F20_VIEWPORT_WIDTH = 224,
     F20_VIEWPORT_HEIGHT = 136,
     F20_C10_TRANSPARENT = 10
+};
+
+/* MEDIA489_F20E_F20J divides G0213's ten-based values by ten before
+ * F0721 writes them back as four-bit pixel indices (BLTSHRNK.C:1111-1121). */
+static const unsigned char k_f20_g0213_d3_palette[16] = {
+    0,12,1,3,4,3,0,6,3,9,10,11,0,2,14,13
 };
 
 int dm1_v1_fmtowns_f0115_d0c_item_mapping(
@@ -179,6 +189,126 @@ int dm1_v1_fmtowns_f0115_d0c_item_blit(
                         (size_t)framebuffer_width +
                         (size_t)(plan->destination_x + x)] = color;
             changed = 1;
+        }
+    }
+    return changed;
+}
+
+int dm1_v1_fmtowns_f0115_d3c_apple_item_plan(
+    unsigned int object_info_index,
+    int relative_cell,
+    unsigned int object_shift_index,
+    int source_width,
+    int source_height,
+    DM1_V1_FmtownsF0115D0cItemPlan *out_plan)
+{
+    DM1_V1_FmtownsF0115D0cItemPlan plan;
+    const unsigned int d3_scale = 16u;
+    const int anchor_x = relative_cell == 2 ? 125 : 95;
+    int shift_x, shift_y;
+    int scaled_width, scaled_height, left, top, right, bottom;
+    unsigned int aspect_index, graphic_index, graphic_info;
+
+    if (!out_plan || object_info_index != 156u ||
+        (relative_cell != 2 && relative_cell != 3) ||
+        object_shift_index >= 16u || source_width <= 0 || source_height <= 0 ||
+        !dm1_v1_fmtowns_f0115_d0c_item_mapping(object_info_index,
+            &aspect_index, &graphic_index, &graphic_info) ||
+        aspect_index != 27u || graphic_index != 388u || graphic_info != 0u) {
+        return 0;
+    }
+    shift_x = k_f20_d3_shift_set[
+        k_f20_object_pile_shift_indices[object_shift_index][0]];
+    shift_y = k_f20_d3_shift_set[
+        k_f20_object_pile_shift_indices[object_shift_index][1]];
+
+    /* ReDMCSB DUNVIEW.C:3361-3363 obtains M100_PIXEL_WIDTH/HEIGHT from
+     * the native M612 bitmap, then M078 computes ((dimension*16)+8)>>5. */
+    scaled_width = (source_width * (int)d3_scale + 8) >> 5;
+    scaled_height = (source_height * (int)d3_scale + 8) >> 5;
+    if (scaled_width <= 0 || scaled_height <= 0) return 0;
+
+    memset(&plan, 0, sizeof(plan));
+    plan.object_info_index = object_info_index;
+    plan.aspect_index = aspect_index;
+    plan.graphic_index = graphic_index;
+    plan.derived_bitmap_index = F20_FIRST_DERIVED_OBJECT_BITMAP + 56u;
+    plan.zone_index = F20_C2500_ZONE_D3C + (unsigned int)relative_cell;
+    plan.transparent_color = F20_C10_TRANSPARENT;
+    plan.scale_percent = 50;
+    plan.scale_ratio = (int)d3_scale;
+    plan.palette_map_applied = 1;
+
+    /* COORD.C G3024 type-7 records 2502/2503: center/bottom anchors
+     * (125,72) and (95,72), clipped through parent record 4 (224x136). */
+    left = anchor_x + shift_x - ((scaled_width + 1) >> 1);
+    top = 72 + shift_y - (scaled_height - 1);
+    right = left + scaled_width - 1;
+    bottom = top + scaled_height - 1;
+    if (left < 0) { plan.source_x = -left; left = 0; }
+    if (top < 0) { plan.source_y = -top; top = 0; }
+    if (right >= F20_VIEWPORT_WIDTH) right = F20_VIEWPORT_WIDTH - 1;
+    if (bottom >= F20_VIEWPORT_HEIGHT) bottom = F20_VIEWPORT_HEIGHT - 1;
+    if (left > right || top > bottom) return 0;
+    plan.destination_x = left;
+    plan.destination_y = top;
+    plan.destination_width = right - left + 1;
+    plan.destination_height = bottom - top + 1;
+    plan.valid = 1;
+    *out_plan = plan;
+    return 1;
+}
+
+int dm1_v1_fmtowns_f0115_d3c_apple_item_blit(
+    const DM1_V1_FmtownsF0115D0cItemPlan *plan,
+    const uint8_t *source_pixels,
+    int source_width,
+    int source_height,
+    uint8_t *framebuffer,
+    int framebuffer_width,
+    int framebuffer_height)
+{
+    int changed = 0;
+    if (!plan || !plan->valid || !source_pixels || !framebuffer ||
+        plan->object_info_index != 156u || plan->aspect_index != 27u ||
+        plan->graphic_index != 388u || plan->derived_bitmap_index != 160u ||
+        (plan->zone_index != 2502u && plan->zone_index != 2503u) ||
+        plan->scale_ratio != 16 || plan->transparent_color != 10 ||
+        !plan->palette_map_applied || source_width <= 0 || source_height <= 0 ||
+        framebuffer_width <= 0 || framebuffer_height <= 0 ||
+        plan->source_x < 0 || plan->source_y < 0 ||
+        plan->destination_x < 0 || plan->destination_y < 0 ||
+        plan->destination_width <= 0 || plan->destination_height <= 0 ||
+        plan->destination_x + plan->destination_width > framebuffer_width ||
+        plan->destination_y + plan->destination_height > framebuffer_height) {
+        return 0;
+    }
+    /* Destination dimensions may be clipped by C696; recover the full F0129
+     * output extent from the source scale (M078) before applying the crop. */
+    {
+        const int full_width = (source_width * 16 + 8) >> 5;
+        const int full_height = (source_height * 16 + 8) >> 5;
+        const uint64_t step_x = ((uint64_t)(unsigned int)source_width << 6) /
+                                (unsigned int)full_width;
+        const uint64_t step_y = ((uint64_t)(unsigned int)source_height << 6) /
+                                (unsigned int)full_height;
+        for (int y = 0; y < plan->destination_height; ++y) {
+            const uint64_t source_y = (step_y / 2u +
+                (uint64_t)(plan->source_y + y) * step_y) >> 6;
+            if (source_y >= (unsigned int)source_height) return 0;
+            for (int x = 0; x < plan->destination_width; ++x) {
+                const uint64_t source_x = (step_x / 2u +
+                    (uint64_t)(plan->source_x + x) * step_x) >> 6;
+                const uint8_t source_color = source_pixels[
+                    (size_t)source_y * (size_t)source_width +
+                    (size_t)source_x];
+                const uint8_t color = k_f20_g0213_d3_palette[source_color & 15u];
+                if (color == F20_C10_TRANSPARENT) continue;
+                framebuffer[(size_t)(plan->destination_y + y) *
+                    (size_t)framebuffer_width +
+                    (size_t)(plan->destination_x + x)] = color;
+                changed = 1;
+            }
         }
     }
     return changed;

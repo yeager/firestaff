@@ -452,6 +452,80 @@ static int audit_f20_f0115_d0c_item_pixels(M11_AssetLoader *loader,
     return 1;
 }
 
+static int audit_f20_f0115_d3c_apple_pixels(M11_AssetLoader *loader,
+                                           const char *edition)
+{
+    enum { SCREEN_W = 320, SCREEN_H = 200, BACKGROUND = 7, VIEWPORT_Y = 33 };
+    static const uint8_t g0213_f20[16] = {
+        0,12,1,3,4,3,0,6,3,9,10,11,0,2,14,13
+    };
+    const unsigned int shift_indices[2] = {0u, 8u};
+    uint8_t framebuffer[SCREEN_W * SCREEN_H];
+    const M11_AssetSlot *source = M11_AssetLoader_Load(loader, 388u);
+    if (!source || !source->loaded || !source->pixels ||
+        source->width != 19u || source->height != 13u) return 0;
+
+    /* F0129 F0721 uses 6-bit fixed-point source steps, initialized at half a
+     * step. M078 gives the D3 dimension as ((n*16)+8)>>5. F20's G0213
+     * bytes are divided by ten before becoming 4-bit pixels (BLTSHRNK.C
+     * MEDIA489 and MEDIA488); C10 transparency is tested after that map. */
+    for (int relativeCell = 2; relativeCell <= 3; ++relativeCell) {
+        const unsigned int shiftIndex = shift_indices[relativeCell - 2];
+        const int scaledW = ((int)source->width * 16 + 8) >> 5;
+        const int scaledH = ((int)source->height * 16 + 8) >> 5;
+        const uint64_t stepX = ((uint64_t)source->width << 6) / (unsigned)scaledW;
+        const uint64_t stepY = ((uint64_t)source->height << 6) / (unsigned)scaledH;
+        DM1_V1_FmtownsF0115D0cItemPlan plan;
+        int changed = 0, transparent = 0, opaque = 0;
+        memset(framebuffer, BACKGROUND, sizeof(framebuffer));
+        if (!M11_GameView_ProbeDrawDm1FmtownsF0115D3cAppleItem(loader,
+                framebuffer, SCREEN_W, SCREEN_H, relativeCell, shiftIndex,
+                &plan) || !plan.valid || plan.object_info_index != 156u ||
+            plan.aspect_index != 27u || plan.graphic_index != 388u ||
+            plan.derived_bitmap_index != 160u ||
+            plan.zone_index != (unsigned int)(2500 + relativeCell) ||
+            plan.scale_ratio != 16 || plan.transparent_color != 10 ||
+            !plan.palette_map_applied || plan.flip_horizontal ||
+            plan.destination_width != scaledW ||
+            plan.destination_height != scaledH) return 0;
+
+        for (int y = 0; y < SCREEN_H; ++y) {
+            for (int x = 0; x < SCREEN_W; ++x) {
+                const int in = x >= plan.destination_x &&
+                    x < plan.destination_x + plan.destination_width &&
+                    y >= plan.destination_y + VIEWPORT_Y &&
+                    y < plan.destination_y + VIEWPORT_Y + plan.destination_height;
+                uint8_t expected = BACKGROUND;
+                if (in) {
+                    const int dx = x - plan.destination_x + plan.source_x;
+                    const int dy = y - plan.destination_y - VIEWPORT_Y + plan.source_y;
+                    const unsigned int sx = (unsigned int)(stepX / 2u +
+                        (uint64_t)dx * stepX) >> 6;
+                    const unsigned int sy = (unsigned int)(stepY / 2u +
+                        (uint64_t)dy * stepY) >> 6;
+                    const uint8_t input = source->pixels[
+                        (size_t)sy * source->width + sx];
+                    const uint8_t mapped = g0213_f20[input & 15u];
+                    if (mapped == 10u) ++transparent;
+                    else { expected = mapped; ++opaque; }
+                }
+                if (framebuffer[(size_t)y * SCREEN_W + (size_t)x] != expected)
+                    return 0;
+                if (expected != BACKGROUND) ++changed;
+            }
+        }
+        if (!changed || !transparent || !opaque) return 0;
+        fprintf(stderr,
+            "F20 F0115 %s D3C Apple cell=%d zone=%u derived=%u "
+            "screen=(%d,%d) size=%dx%d C10=%d opaque=%d\n",
+            edition, relativeCell, plan.zone_index, plan.derived_bitmap_index,
+            plan.destination_x, plan.destination_y + VIEWPORT_Y,
+            plan.destination_width, plan.destination_height,
+            transparent, opaque);
+    }
+    return 1;
+}
+
 int main(void) {
     const char *archive = getenv("FIRESTAFF_DM1_FMTOWNS_ARCHIVE");
     uint8_t *cue = NULL, *bin = NULL;
@@ -525,6 +599,8 @@ int main(void) {
         "F20E D0C Corn matches original bitmap pixels through live M11 F0115 painter");
     REQUIRE(audit_f20_f0115_d0c_item_pixels(&loader, "F20E", 170u, 63u, 424u),
         "F20E D0C Green Box applies G0209 right-cell horizontal flip");
+    REQUIRE(audit_f20_f0115_d3c_apple_pixels(&loader, "F20E"),
+        "F20E D3C Apple matches F0129/G0213/C2500 source-derived pixels");
     REQUIRE(M11_AssetLoader_QuerySize(&loader, 1u, &width, &height) &&
             width == 320u && height == 200u,
         "EDM.EXP title raster preserves source dimensions");
@@ -635,6 +711,8 @@ int main(void) {
         "F20J D0C Corn matches original bitmap pixels through live M11 F0115 painter");
     REQUIRE(audit_f20_f0115_d0c_item_pixels(&japaneseLoader, "F20J", 170u, 63u, 424u),
         "F20J D0C Green Box applies G0209 right-cell horizontal flip");
+    REQUIRE(audit_f20_f0115_d3c_apple_pixels(&japaneseLoader, "F20J"),
+        "F20J D3C Apple matches F0129/G0213/C2500 source-derived pixels");
     for (int global = 0; global < 60; ++global) {
         for (int view = 0; view < 13; ++view) {
             DM1_V1_FmtownsWallOrnament ornament;

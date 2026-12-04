@@ -49810,6 +49810,14 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
                                    const M11_ViewportCell* cell,
                                    int depthIndex,
                                    int f0115CellOrder);
+static int m11_draw_dm1_fmtowns_d3c_center_items(
+    const M11_GameViewState* state,
+    unsigned char* framebuffer,
+    int framebufferWidth,
+    int framebufferHeight,
+    const M11_ViewportCell* cell,
+    int f0115CellOrder);
+static int m11_is_dm1_fmtowns(const M11_GameViewState* state);
 
 /* NOTE: g_drawState forward-declared near file top. */
 
@@ -50156,20 +50164,28 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
         cell->elementType != DUNGEON_ELEMENT_WALL) {
         int ii;
         int itemsToShow = cell->floorItemCount;
-        for (ii = 0; ii < itemsToShow; ++ii) {
-            if (cell->floorItemTypes[ii] < 0 ||
-                (sourceOrderedPass &&
-                 !m11_dm1_f0115_order_includes_cell(
-                     f0115CellOrder, cell->floorItemCells[ii]))) continue;
-            if (g_drawState) {
-                /* ReDMCSB DUNVIEW.C F0115 has no synthetic object route:
-                 * missing PC34 aspect/material deliberately draws nothing. */
-                (void)m11_draw_dm1_f0115_floor_item_sprite(
-                    g_drawState, framebuffer, framebufferWidth, framebufferHeight,
-                    faceX + 2, faceY + 2, faceW - 4, faceH - 4,
-                    cell->floorItemTypes[ii], cell->floorItemSubtypes[ii],
-                    cell->floorItemCells[ii], ii, depthIndex, sourceZoneRow,
-                    cell->floorItemThings[ii], cell->mapX, cell->mapY);
+        if (g_drawState && m11_is_dm1_fmtowns(g_drawState)) {
+            /* F20 F0115 has a distinct G0209/M612/C2500 route. Keep its
+             * supported D3C Apple on the source-owned object pass. */
+            (void)m11_draw_dm1_fmtowns_d3c_center_items(
+                g_drawState, framebuffer, framebufferWidth,
+                framebufferHeight, cell, f0115CellOrder);
+        } else {
+            for (ii = 0; ii < itemsToShow; ++ii) {
+                if (cell->floorItemTypes[ii] < 0 ||
+                    (sourceOrderedPass &&
+                     !m11_dm1_f0115_order_includes_cell(
+                         f0115CellOrder, cell->floorItemCells[ii]))) continue;
+                if (g_drawState) {
+                    /* ReDMCSB DUNVIEW.C F0115 has no synthetic object route:
+                     * missing PC34 aspect/material deliberately draws nothing. */
+                    (void)m11_draw_dm1_f0115_floor_item_sprite(
+                        g_drawState, framebuffer, framebufferWidth, framebufferHeight,
+                        faceX + 2, faceY + 2, faceW - 4, faceH - 4,
+                        cell->floorItemTypes[ii], cell->floorItemSubtypes[ii],
+                        cell->floorItemCells[ii], ii, depthIndex, sourceZoneRow,
+                        cell->floorItemThings[ii], cell->mapX, cell->mapY);
+                }
             }
         }
     }
@@ -58206,6 +58222,124 @@ static int m11_draw_dm1_fmtowns_d0c_item_from_loader(
         receipt->destinationBeforeFNV1a != receipt->destinationAfterFNV1a;
     if (outPlan) *outPlan = plan;
     return receipt->destinationPixelsChanged;
+}
+
+static int m11_draw_dm1_fmtowns_d3c_apple_item_from_loader(
+    M11_AssetLoader* loader,
+    unsigned char* framebuffer,
+    int framebufferWidth,
+    int framebufferHeight,
+    int relativeCell,
+    unsigned int objectShiftIndex,
+    DM1_V1_FmtownsF0115D0cItemPlan* outPlan)
+{
+    DM1_V1_FmtownsF0115D0cItemPlan plan, screenPlan;
+    const M11_AssetSlot* slot;
+    M11_Dm1FloorItemHostPresentationReceipt* receipt =
+        &s_m11_dm1_floor_item_host_presentation_receipt;
+    if (!loader || !framebuffer || framebufferWidth < M11_VIEWPORT_X + 224 ||
+        framebufferHeight < M11_VIEWPORT_Y + 136) return 0;
+    slot = M11_AssetLoader_Load(loader, 388u);
+    if (!slot || !slot->loaded || !slot->pixels || !slot->width ||
+        !slot->height || slot->width > 224u || slot->height > 136u ||
+        !dm1_v1_fmtowns_f0115_d3c_apple_item_plan(156u, relativeCell,
+            objectShiftIndex, (int)slot->width, (int)slot->height, &plan)) {
+        return 0;
+    }
+    memset(receipt, 0, sizeof(*receipt));
+    receipt->valid = receipt->floorItemLane = 1;
+    receipt->graphicsId = (int)plan.graphic_index;
+    receipt->transparentColor = plan.transparent_color;
+    receipt->usesF0791Blit = 1;
+    receipt->sourceZone = (int)plan.zone_index;
+    receipt->sourceZoneRow = 0; /* F20 M600 D3C. */
+    receipt->sourceScaleIndex = 2; /* F20 C16/G0213 D3 derived bitmap. */
+    receipt->sourceMirrored = 0;
+    screenPlan = plan;
+    screenPlan.destination_x += M11_VIEWPORT_X;
+    screenPlan.destination_y += M11_VIEWPORT_Y;
+    receipt->destinationX = screenPlan.destination_x;
+    receipt->destinationY = screenPlan.destination_y;
+    receipt->destinationW = plan.destination_width;
+    receipt->destinationH = plan.destination_height;
+    receipt->assetWidth = slot->width;
+    receipt->assetHeight = slot->height;
+    receipt->destinationBeforeFNV1a = m11_framebuffer_rect_fnv1a(
+        framebuffer, framebufferWidth, framebufferHeight,
+        screenPlan.destination_x, screenPlan.destination_y,
+        plan.destination_width, plan.destination_height);
+    if (!dm1_v1_fmtowns_f0115_d3c_apple_item_blit(&screenPlan,
+            slot->pixels, slot->width, slot->height, framebuffer,
+            framebufferWidth, framebufferHeight)) {
+        memset(receipt, 0, sizeof(*receipt));
+        return 0;
+    }
+    receipt->destinationAfterFNV1a = m11_framebuffer_rect_fnv1a(
+        framebuffer, framebufferWidth, framebufferHeight,
+        screenPlan.destination_x, screenPlan.destination_y,
+        plan.destination_width, plan.destination_height);
+    receipt->destinationPixelsChanged =
+        receipt->destinationBeforeFNV1a != receipt->destinationAfterFNV1a;
+    if (outPlan) *outPlan = plan;
+    return receipt->destinationPixelsChanged;
+}
+
+static int m11_draw_dm1_fmtowns_d3c_center_items(
+    const M11_GameViewState* state,
+    unsigned char* framebuffer,
+    int framebufferWidth,
+    int framebufferHeight,
+    const M11_ViewportCell* cell,
+    int f0115CellOrder)
+{
+    int itemIndex, drawn = 0;
+    if (!state || !framebuffer || !cell || cell->relForward != 3 ||
+        cell->relSide != 0 || !m11_viewport_cell_is_open(cell) ||
+        !m11_dm1_floor_item_material_allowed(cell, 0)) return 0;
+    for (itemIndex = 0; itemIndex < cell->floorItemCount; ++itemIndex) {
+        const unsigned short thing = cell->floorItemThings[itemIndex];
+        const int viewCell = cell->floorItemCells[itemIndex];
+        const int absoluteCell = (viewCell + state->world.party.direction) & 3;
+        unsigned short cursor;
+        int preceding = 0, objectInfoIndex;
+        unsigned int shiftIndex;
+        if (cell->floorItemTypes[itemIndex] < 0 || viewCell < 2 || viewCell > 3 ||
+            !m11_dm1_f0115_order_includes_cell(f0115CellOrder, viewCell) ||
+            thing == THING_NONE || thing == THING_ENDOFLIST ||
+            !state->world.things ||
+            THING_GET_TYPE(thing) != cell->floorItemTypes[itemIndex] ||
+            THING_GET_CELL(thing) != absoluteCell ||
+            !dm1_v1_thing_type_is_floor_item_pc34(cell->floorItemTypes[itemIndex]) ||
+            dm1_v1_dungeon_get_object_subtype_pc34(state->world.things, thing) < 0 ||
+            (objectInfoIndex = dm1_v1_dungeon_get_object_info_index_pc34(
+                state->world.things, thing)) != 156) continue;
+        cursor = m11_get_flagged_square_first_thing(&state->world,
+            state->world.party.mapIndex, cell->mapX, cell->mapY);
+        while (cursor != thing && cursor != THING_NONE &&
+               cursor != THING_ENDOFLIST) {
+            const int cursorType = THING_GET_TYPE(cursor);
+            if (THING_GET_CELL(cursor) == absoluteCell &&
+                cursorType >= THING_TYPE_WEAPON && cursorType <= THING_TYPE_JUNK) {
+                ++preceding;
+            }
+            cursor = m11_raw_next_thing(state->world.things, cursor);
+        }
+        if (cursor != thing) continue;
+        shiftIndex = (unsigned int)((absoluteCell & 1) << 3) +
+                     (unsigned int)preceding;
+        if (m11_draw_dm1_fmtowns_d3c_apple_item_from_loader(
+                (M11_AssetLoader*)&state->assetLoader, framebuffer,
+                framebufferWidth, framebufferHeight, viewCell, shiftIndex, NULL)) {
+            M11_Dm1FloorItemHostPresentationReceipt* receipt =
+                &s_m11_dm1_floor_item_host_presentation_receipt;
+            m11_debug_dm1_f0115_item_presentation(state, "floor", thing,
+                cell->floorItemTypes[itemIndex],
+                dm1_v1_dungeon_get_object_subtype_pc34(state->world.things, thing),
+                cell->mapX, cell->mapY, viewCell, itemIndex, 0, receipt);
+            ++drawn;
+        }
+    }
+    return drawn;
 }
 
 static void m11_draw_dm1_d0c_floor_item_pass(const M11_GameViewState* state,
@@ -82893,6 +83027,20 @@ int M11_GameView_ProbeDrawDm1FmtownsF0115D0cItem(
     return m11_draw_dm1_fmtowns_d0c_item_from_loader(
         loader, framebuffer, framebufferWidth, framebufferHeight,
         objectInfoIndex, relativeCell, objectShiftIndex, outPlan);
+}
+
+int M11_GameView_ProbeDrawDm1FmtownsF0115D3cAppleItem(
+    M11_AssetLoader *loader,
+    unsigned char *framebuffer,
+    int framebufferWidth,
+    int framebufferHeight,
+    int relativeCell,
+    unsigned int objectShiftIndex,
+    DM1_V1_FmtownsF0115D0cItemPlan *outPlan)
+{
+    return m11_draw_dm1_fmtowns_d3c_apple_item_from_loader(
+        loader, framebuffer, framebufferWidth, framebufferHeight,
+        relativeCell, objectShiftIndex, outPlan);
 }
 
 int M11_GameView_ProbeDrawDm1AlcoveItemForFloorItemReceipt(

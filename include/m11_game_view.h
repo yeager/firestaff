@@ -3555,6 +3555,14 @@ int M11_GameView_ProbeDrawDm1FmtownsF0115D0cItem(
     int relativeCell,
     unsigned int objectShiftIndex,
     DM1_V1_FmtownsF0115D0cItemPlan *outPlan);
+int M11_GameView_ProbeDrawDm1FmtownsF0115D3cAppleItem(
+    M11_AssetLoader *loader,
+    unsigned char *framebuffer,
+    int framebufferWidth,
+    int framebufferHeight,
+    int relativeCell,
+    unsigned int objectShiftIndex,
+    DM1_V1_FmtownsF0115D0cItemPlan *outPlan);
 int M11_GameView_ProbeDrawDm1AlcoveItemForFloorItemReceipt(
     M11_GameViewState* state,
     unsigned char* framebuffer,
