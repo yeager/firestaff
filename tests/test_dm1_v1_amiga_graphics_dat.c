@@ -1205,6 +1205,53 @@ static void test_real_atari_v10_save_receipt(void) {
           "real_atari_save_f0434_exact_tail_layout");
 
     {
+        Dm1V1AtariSavePartyReceipt party;
+        Dm1V1AtariSavePartyReceipt untouched;
+        uint8_t *corrupt = (uint8_t *)malloc(file_size);
+        unsigned int portrait_byte;
+        int portrait_has_data = 0;
+        int c2_rejected = 0;
+        memset(&party, 0, sizeof(party));
+        CHECK(dm1_v1_original_save_atari_f0435_party_receipt_bytes(
+                  bytes, file_size, &party, NULL) == DM1_V1_ATARI_SAVE_OK,
+              "real_atari_save_decodes_authenticated_c2_receipt");
+        for (portrait_byte = 0u;
+             portrait_byte < DM1_V1_ATARI_SAVE_PORTRAIT_BYTES;
+             ++portrait_byte) {
+            if (party.champions[0].planar_portrait[portrait_byte] != 0u) {
+                portrait_has_data = 1;
+                break;
+            }
+        }
+        CHECK(party.champions[0].direction <= 3u &&
+                  party.champions[0].cell <= 3u &&
+                  party.champions[0].name[0] != 0u &&
+                  party.champions[0].health_current <=
+                      party.champions[0].health_maximum &&
+                  portrait_has_data,
+              "real_atari_save_c2_keeps_source_champion_fields");
+        CHECK(corrupt != NULL, "real_atari_save_allocates_c2_corruption_copy");
+        if (corrupt) {
+            memcpy(corrupt, bytes, file_size);
+            for (portrait_byte = 0u; portrait_byte < 64u; ++portrait_byte) {
+                corrupt[receipt.part_offsets[2u] + portrait_byte] ^= 1u;
+                memset(&untouched, 0xa5, sizeof(untouched));
+                if (dm1_v1_original_save_atari_f0435_party_receipt_bytes(
+                        corrupt, file_size, &untouched, NULL) ==
+                    DM1_V1_ATARI_SAVE_ERR_PART) {
+                    c2_rejected = 1;
+                    break;
+                }
+            }
+            CHECK(c2_rejected, "corrupt_authenticated_c2_is_rejected");
+            CHECK(!c2_rejected ||
+                      ((const uint8_t *)&untouched)[0] == 0xa5u,
+                  "rejected_c2_does_not_publish_partial_receipt");
+            free(corrupt);
+        }
+    }
+
+    {
         struct GameWorld_Compat world;
         unsigned int group;
         memset(&world, 0, sizeof(world));

@@ -18,6 +18,7 @@ enum {
     DM1_V1_ATARI_SAVE_GLOBAL_BYTES = 128,
     DM1_V1_ATARI_SAVE_ACTIVE_GROUP_BYTES = 16,
     DM1_V1_ATARI_SAVE_CHAMPION_BYTES = 800,
+    DM1_V1_ATARI_SAVE_PORTRAIT_BYTES = 464,
     DM1_V1_ATARI_SAVE_PARTY_INFO_BYTES = 128,
     DM1_V1_ATARI_SAVE_PARTY_BYTES =
         4 * DM1_V1_ATARI_SAVE_CHAMPION_BYTES +
@@ -88,8 +89,60 @@ typedef struct {
     int dungeon_layout_authenticated;
 } Dm1V1AtariSaveF0435Receipt;
 
+typedef struct {
+    int16_t temporary_experience;
+    int32_t experience;
+} Dm1V1AtariSaveSkillReceipt;
+
+/* Atari v1.0 C2 champion bytes, retained in source terms. In particular,
+ * skill slots and planar portraits are not silently coerced to Amiga C2. */
+typedef struct {
+    uint8_t name[8];
+    uint8_t title[20];
+    uint8_t direction;
+    uint8_t cell;
+    uint8_t action_index;
+    uint8_t symbol_step;
+    uint8_t symbols[5];
+    uint8_t poison_event_count;
+    int16_t enable_action_event_index;
+    int16_t hide_damage_event_index;
+    uint16_t attributes;
+    uint16_t wounds;
+    int16_t health_current, health_maximum;
+    int16_t stamina_current, stamina_maximum;
+    int16_t mana_current, mana_maximum;
+    int16_t action_defense;
+    int16_t food, water;
+    uint8_t attribute_maximums[6];
+    uint8_t attribute_values[6];
+    Dm1V1AtariSaveSkillReceipt skills[20];
+    uint16_t inventory[30];
+    uint16_t load;
+    int16_t shield_defense;
+    uint8_t planar_portrait[DM1_V1_ATARI_SAVE_PORTRAIT_BYTES];
+} Dm1V1AtariSaveChampionReceipt;
+
+typedef struct {
+    Dm1V1AtariSaveChampionReceipt champions[4];
+    int16_t magical_light_amount;
+    uint8_t thieves_eye_count, footprints_count;
+    int16_t shield_defense, fire_shield_defense, spell_shield_defense;
+    uint8_t scent_count, freeze_life_ticks, first_scent_index;
+    uint8_t last_scent_index, invisibility_count;
+    uint8_t raw_party_info[DM1_V1_ATARI_SAVE_PARTY_INFO_BYTES];
+} Dm1V1AtariSavePartyReceipt;
+
 int dm1_v1_original_save_atari_f0435_receipt_bytes(
     const uint8_t *bytes, size_t size,
+    Dm1V1AtariSaveF0435Receipt *out_receipt);
+
+/* Decode the authenticated C2 source fields without publishing a runtime
+ * party. Atari champion records contain 20 source skills and planar portraits;
+ * the caller must use an Atari-specific runtime conversion before resume. */
+int dm1_v1_original_save_atari_f0435_party_receipt_bytes(
+    const uint8_t *bytes, size_t size,
+    Dm1V1AtariSavePartyReceipt *out_party,
     Dm1V1AtariSaveF0435Receipt *out_receipt);
 
 /* Authenticate and materialize the complete original Atari ST v1.0 save

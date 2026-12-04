@@ -26,6 +26,14 @@
   was rejected without publishing partial groups. C2 champions, C3/C4 queues,
   and atomic M11 resume publication remain open in TODO-dm1.md.
 
+- 2026-12-04: Added an Atari ST v1.0 C2 champion source receipt. It authenticates
+  and decodes all four 800-byte champion records, 20 six-byte SKILL entries,
+  30 inventory THING values, party info, and the 464-byte planar portraits.
+  The local nested save passed the focused receipt and corruption checks
+  (41 assertions total). This is source parsing only: skill-category mapping,
+  portrait conversion, runtime-party publication, and C3/C4 queue import
+  remain open in TODO-dm1.md.
+
 - 2026-12-04: Extended `test_csb_v1_f0267_loaded_chain_pc34_compat` to carry
   fresh F0186 worm drops through an object teleporter, an open pit and
   descending stairs to a landing floor sensor. The fixture retains two

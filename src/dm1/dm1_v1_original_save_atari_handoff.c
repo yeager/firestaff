@@ -460,6 +460,108 @@ static int atari_f0435_plain_part(
     return DM1_V1_ATARI_SAVE_OK;
 }
 
+int dm1_v1_original_save_atari_f0435_party_receipt_bytes(
+    const uint8_t *bytes, size_t size,
+    Dm1V1AtariSavePartyReceipt *out_party,
+    Dm1V1AtariSaveF0435Receipt *out_receipt)
+{
+    Dm1V1AtariSaveF0435Receipt receipt;
+    Dm1V1AtariSavePartyReceipt staged;
+    uint8_t *source = NULL;
+    size_t source_size = 0u;
+    unsigned int champion;
+    int result;
+
+    if (!bytes || !out_party) return DM1_V1_ATARI_SAVE_ERR_ARGUMENT;
+    memset(&receipt, 0, sizeof(receipt));
+    memset(&staged, 0, sizeof(staged));
+    result = dm1_v1_original_save_atari_f0435_receipt_bytes(
+        bytes, size, &receipt);
+    if (out_receipt) *out_receipt = receipt;
+    if (result != DM1_V1_ATARI_SAVE_OK) return result;
+    result = atari_f0435_plain_part(bytes, size, &receipt, 2u,
+                                    &source, &source_size);
+    if (result != DM1_V1_ATARI_SAVE_OK) return result;
+    if (source_size != DM1_V1_ATARI_SAVE_PARTY_BYTES) {
+        free(source);
+        return DM1_V1_ATARI_SAVE_ERR_PART;
+    }
+
+    /* ReDMCSB DEFS.H CHAMPION_INCLUDING_PORTRAIT and LOADSAVE.C:F0435.
+     * The Atari compiler's 16-bit layout inserts byte 91; the 20 SKILL
+     * records and planar portrait remain source-shaped in this receipt. */
+    for (champion = 0u; champion < 4u; ++champion) {
+        const uint8_t *src = source +
+            (size_t)champion * DM1_V1_ATARI_SAVE_CHAMPION_BYTES;
+        Dm1V1AtariSaveChampionReceipt *dst = &staged.champions[champion];
+        unsigned int index;
+        memcpy(dst->name, src, sizeof(dst->name));
+        memcpy(dst->title, src + 8u, sizeof(dst->title));
+        dst->direction = src[28u];
+        dst->cell = src[29u];
+        dst->action_index = src[32u];
+        dst->symbol_step = src[33u];
+        memcpy(dst->symbols, src + 34u, sizeof(dst->symbols));
+        dst->poison_event_count = src[42u];
+        dst->enable_action_event_index = read_be_i16(src + 44u);
+        dst->hide_damage_event_index = read_be_i16(src + 46u);
+        dst->attributes = read_be16(src + 48u);
+        dst->wounds = read_be16(src + 50u);
+        dst->health_current = read_be_i16(src + 52u);
+        dst->health_maximum = read_be_i16(src + 54u);
+        dst->stamina_current = read_be_i16(src + 56u);
+        dst->stamina_maximum = read_be_i16(src + 58u);
+        dst->mana_current = read_be_i16(src + 60u);
+        dst->mana_maximum = read_be_i16(src + 62u);
+        dst->action_defense = read_be_i16(src + 64u);
+        dst->food = read_be_i16(src + 66u);
+        dst->water = read_be_i16(src + 68u);
+        for (index = 0u; index < 6u; ++index) {
+            const uint8_t *stat = src + 70u + (index + 1u) * 3u;
+            dst->attribute_maximums[index] = stat[0u];
+            dst->attribute_values[index] = stat[1u];
+        }
+        for (index = 0u; index < 20u; ++index) {
+            const uint8_t *skill = src + 92u + (size_t)index * 6u;
+            dst->skills[index].temporary_experience = read_be_i16(skill);
+            dst->skills[index].experience = read_be_i32(skill + 2u);
+        }
+        for (index = 0u; index < 30u; ++index) {
+            dst->inventory[index] = read_be16(src + 212u + index * 2u);
+        }
+        dst->load = read_be16(src + 272u);
+        dst->shield_defense = read_be_i16(src + 274u);
+        memcpy(dst->planar_portrait, src + 336u,
+               sizeof(dst->planar_portrait));
+        if (dst->direction > 3u || dst->cell > 3u ||
+            dst->symbol_step > 3u) {
+            free(source);
+            return DM1_V1_ATARI_SAVE_ERR_PART;
+        }
+    }
+    {
+        const uint8_t *info = source +
+            4u * DM1_V1_ATARI_SAVE_CHAMPION_BYTES;
+        memcpy(staged.raw_party_info, info, sizeof(staged.raw_party_info));
+        staged.magical_light_amount = read_be_i16(info);
+        staged.thieves_eye_count = info[2u];
+        staged.footprints_count = info[3u];
+        staged.shield_defense = read_be_i16(info + 4u);
+        staged.fire_shield_defense = read_be_i16(info + 6u);
+        staged.spell_shield_defense = read_be_i16(info + 8u);
+        staged.scent_count = info[10u];
+        staged.freeze_life_ticks = info[11u];
+        /* PARTY_INFO: header through First/LastScentIndex is 14 bytes;
+         * SCENT[24] is 48 bytes and ScentStrengths[24] ends at offset 86. */
+        staged.first_scent_index = info[12u];
+        staged.last_scent_index = info[13u];
+        staged.invisibility_count = info[86u];
+    }
+    free(source);
+    *out_party = staged;
+    return DM1_V1_ATARI_SAVE_OK;
+}
+
 int dm1_v1_original_save_atari_f0435_materialize_active_groups_bytes(
     const uint8_t *bytes, size_t size,
     struct GameWorld_Compat *in_out_world,
