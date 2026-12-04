@@ -104,8 +104,8 @@ contains six `$C5AE` caller candidates for `$5D5C` and a seventh for `$5D5F`;
 the `$C5DC` calls target `$C160`, with a different seventh candidate body.
 No runtime MPR/source copy is selected, and the `$40/$41/$3F` fields remain
 unnamed. This static audit does not change the first-floor fallback gate. See
-the [target-copy report](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md)
-and [authentic-media verifier](../../scripts/verify_theron_jp_static_reader_target_copies.py)
+the [target-copy report](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md),
+[authentic-media verifier](../../scripts/verify_theron_jp_static_reader_target_copies.py),
 and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
 **JP pose-candidate context observer (2026-12-04):** trace format V5 adds
