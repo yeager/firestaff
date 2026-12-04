@@ -338,6 +338,9 @@ struct GameWorld_Compat {
     struct SensorEffectList_Compat     pendingSensorEffects; /* Phase 11 */
     struct TimelineQueue_Compat        timeline;           /* Phase 12 */
     struct RngState_Compat             masterRng;          /* Phase 13 */
+    /* Source executable configuration; omitted from native wire/hash.
+     * Rebound by authenticated M11 startup/resume, not a save-file field. */
+    int dm1RebirthBonesPolicy;
     uint8_t levelUpAntimagicModulus; /* Edition configuration: 0/4 PC34, 3 F20. */
     enum DM1SkillAccumulatorPolicy skillAccumulatorPolicy; /* Source edition, not save data. */
     /* Native program-owned GS G0243 rows, copied before active groups enter

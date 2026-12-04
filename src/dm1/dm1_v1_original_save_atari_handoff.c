@@ -7,6 +7,7 @@
 #include "memory_champion_lifecycle_pc34_compat.h"
 
 #include "dm1_v1_sound_pc34_compat.h"
+#include "dm1_v1_resurrection_pc34_compat.h"
 #include "dm1_v1_original_save_pc34_handoff.h"
 #include "memory_runtime_dynamics_pc34_compat.h"
 
@@ -1582,6 +1583,7 @@ int dm1_v1_original_save_atari_f0435_materialize_session_bytes(
         result = DM1_V1_ATARI_SAVE_ERR_COUNTS;
         goto fail;
     }
+    candidate_world.dm1RebirthBonesPolicy = DM1_REBIRTH_BONES_PRESERVE_ORPHAN;
     *out_world = candidate_world;
     *out_queue = candidate_queue;
     if (out_receipt) *out_receipt = receipt;

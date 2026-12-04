@@ -4991,3 +4991,20 @@ not used as its final verification.
   absent media is skipped, never counted as a pass. No dungeon fixture patches
   are used. This does not establish a natural campaign route to level 11 or
   original-runtime pixel parity.
+
+- 2026-12-04: Added explicit transient C13 bones-reclaim policy. ReDMCSB
+  TIMELINE.C MEDIA346 reclaims consumed C10 bones for PC34/A36; supported
+  early Atari, A2x, F20 and GS editions preserve the documented orphan bug.
+  Unknown source identity stays explicitly UNBOUND and retains prior orphan
+  behavior without claiming edition parity. All 18 supported DM1 catalogue
+  entries are checked against their actual immutable registry MD5 and source
+  policy; no DM1 Mac/F31 entries exist in that registry. PC34, Atari Format1
+  and A20 adapters bind source policy independently, authenticated M11 startup
+  and every resume rebind it, and native adoption retains current source config.
+  The field is omitted from native bytes/hash as executable configuration;
+  serialization tests prove byte identity and no fabricated policy on decode.
+  PC34 champion2 bones now become raw/decoded NextNONE after C13; Atari1 bones
+  remain raw/decoded orphan ENDOFLIST. Focused PC34 and M11 C13 tests pass.
+  The direct local Atari regression passes 466/466 checks after this policy
+  batch; synthetic PC34 handoff and M11 C13 tests also pass. No BIOS or original
+  media is copied or uploaded by this work.

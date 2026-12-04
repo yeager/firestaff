@@ -1,6 +1,8 @@
 #include "dm1_v1_amiga_graphics_dat.h"
 #include "audio_sdl_m11.h"
 #include "dm1_v1_sound_pc34_compat.h"
+#include "dm1_v1_resurrection_pc34_compat.h"
+#include "dm1_v1_original_save_pc34_handoff.h"
 #include "memory_runtime_dynamics_pc34_compat.h"
 #include "dm1_v1_amiga_swsh.h"
 #include "dm1_v1_amiga_title_f0437.h"
@@ -1291,6 +1293,75 @@ static void test_real_amiga_v20_save_disk_receipt(void) {
     free(receipt.primary_bytes);
 }
 
+static void test_rebirth_bones_policy_catalog(void) {
+    static const struct { const char *id; const char *md5; int policy; } rows[] = {
+        {"fmtowns-en","c10c512f63461ebe79b5ac365115b61b",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"fmtowns-ja","edf47d7da5de8184604d6d80477ef01f",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"pc34-en","fa6b1aa29e191418713bf2cda93d962e",DM1_REBIRTH_BONES_RECLAIM},
+        {"pc34-multi","f934d97e43e1ba6e5159839acbcd0611",DM1_REBIRTH_BONES_RECLAIM},
+        {"st10a-en","b3cfd84e44cdf07ce2eeba47e87f772b",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"st10b-en","7eee396993745e8af212f44d75ff6c1a",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"st11-en","5095a13692702235d2e74f6b2b1367a9",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"st12-en","9ce2eaf7a9e78620e3f17594437caffa",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"st12-de","2bdc5f431f84c0ece738f54dbd787c3b",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"st13-fr","0d7af44dd14f383464288abdcec76afc",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"amiga20-en","6a2f135b53c2220f0251fa103e2a6e7e",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"amiga20-fr","dd373954b3fb127db7387946131ea322",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"amiga20-de","0679e39da9dcc2e855cb33c6c64ddcb5",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"amiga21-en","b35931b55db649a1bd2d415b61b29801",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"amiga36-multi","7f9458e4a3972d06e649a6fa85a7f34b",DM1_REBIRTH_BONES_RECLAIM},
+        {"amiga-demo-en","491ca939f9abb33ceeb26619b841fe91",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"iigs20-en","1045a36952e64eb2bc7b4c7b2965b112",DM1_REBIRTH_BONES_PRESERVE_ORPHAN},
+        {"iigs21-en","1045a36952e64eb2bc7b4c7b2965b112",DM1_REBIRTH_BONES_PRESERVE_ORPHAN}
+    };
+    size_t i;
+    CHECK(M12_AssetStatus_GetVersionCount("dm1") == sizeof(rows)/sizeof(rows[0]),
+          "rebirth_bones_policy_covers_complete_supported_dm1_catalog");
+    for (i = 0; i < sizeof(rows)/sizeof(rows[0]); ++i) {
+        const int catalog_index = M12_AssetStatus_FindVersionIndex("dm1", rows[i].id);
+        const char *catalog_md5 = catalog_index >= 0
+            ? M12_AssetStatus_GetVersionSourceMd5("dm1", (size_t)catalog_index) : NULL;
+        CHECK(catalog_md5 && strcmp(catalog_md5, rows[i].md5) == 0 &&
+                  DM1_V1_RebirthBonesPolicyFromGraphicsMd5(catalog_md5) == rows[i].policy,
+              "rebirth_bones_policy_matches_catalog_edition_and_media346");
+    }
+    CHECK(DM1_V1_RebirthBonesPolicyFromGraphicsMd5(NULL) == DM1_REBIRTH_BONES_UNBOUND &&
+              DM1_V1_RebirthBonesPolicyFromGraphicsMd5("unknown") == DM1_REBIRTH_BONES_UNBOUND,
+          "rebirth_bones_policy_unknown_identity_is_explicitly_unbound");
+    {
+        struct GameWorld_Compat *live = (struct GameWorld_Compat *)calloc(1, sizeof(*live));
+        struct GameWorld_Compat *loaded = (struct GameWorld_Compat *)calloc(1, sizeof(*loaded));
+        unsigned char *preserved = NULL, *reclaimed = NULL;
+        int bytes = 0, written = 0, written_again = 0;
+        int initialized = 0;
+        CHECK(live && loaded, "rebirth_bones_policy_native_fixture_allocates");
+        if (live && loaded) initialized = F0881_WORLD_InitDefault_Compat(live, 123u);
+        CHECK(initialized, "rebirth_bones_policy_native_fixture_initializes");
+        if (initialized) {
+            bytes = F0899_WORLD_SerializedSize_Compat(live);
+            preserved = (unsigned char *)malloc((size_t)bytes);
+            reclaimed = (unsigned char *)malloc((size_t)bytes);
+            live->dm1RebirthBonesPolicy = DM1_REBIRTH_BONES_PRESERVE_ORPHAN;
+            CHECK(preserved && reclaimed && F0897_WORLD_Serialize_Compat(live, preserved, bytes, &written),
+                  "rebirth_bones_policy_native_fixture_serializes");
+            live->dm1RebirthBonesPolicy = DM1_REBIRTH_BONES_RECLAIM;
+            CHECK(preserved && reclaimed && F0897_WORLD_Serialize_Compat(live, reclaimed, bytes, &written_again) &&
+                      written == written_again && memcmp(preserved, reclaimed, (size_t)written) == 0,
+                  "rebirth_bones_policy_never_changes_native_save_bytes");
+            CHECK(reclaimed && F0898_WORLD_Deserialize_Compat(loaded, reclaimed, written_again, NULL) &&
+                      loaded->dm1RebirthBonesPolicy == DM1_REBIRTH_BONES_UNBOUND,
+                  "rebirth_bones_policy_native_wire_does_not_invent_source_identity");
+            CHECK(dm1_v1_original_save_pc34_handoff_adopt_runtime_world(live, loaded) ==
+                      DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK &&
+                      live->dm1RebirthBonesPolicy == DM1_REBIRTH_BONES_RECLAIM,
+                  "rebirth_bones_policy_native_adoption_retains_authenticated_runtime_config");
+        }
+        if (live) F0883_WORLD_Free_Compat(live);
+        if (loaded) F0883_WORLD_Free_Compat(loaded);
+        free(preserved); free(reclaimed); free(live); free(loaded);
+    }
+}
+
 static int test_atari_c3_event_precedes(const uint8_t *events,
                                        unsigned int index_a,
                                        unsigned int index_b) {
@@ -1797,6 +1868,11 @@ static void test_atari_c11_resume_sidecar(
                     CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(view.world.dungeon, view.world.things,
                               door_map, door_x, door_y) == flux_next,
                           "atari_c13_step_one_consumes_exact_bones_preserving_neighbor");
+                    CHECK(view.world.dm1RebirthBonesPolicy == DM1_REBIRTH_BONES_PRESERVE_ORPHAN &&
+                              view.world.things->junks[flux_slot].next == THING_ENDOFLIST &&
+                              view.world.things->rawThingData[THING_TYPE_JUNK][flux_slot * 4u] == 0xfeu &&
+                              view.world.things->rawThingData[THING_TYPE_JUNK][flux_slot * 4u + 1u] == 0xffu,
+                          "atari_format_one_retains_source_bug025_orphan_bones_policy");
                 }
                 int maximum = source_party->champions[champion].health_maximum;
                 int reduced = maximum - (maximum >> 6) - 1;
@@ -3229,6 +3305,7 @@ static void test_real_atari_v10_save_receipt(void) {
 }
 
 int main(int argc, char **argv) {
+    test_rebirth_bones_policy_catalog();
     int arg;
     g_atari_v10_save_path = argc > 1 ? argv[1]
                                      : getenv("FIRESTAFF_DM1_ATARI_V10_SAVE");

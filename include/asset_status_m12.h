@@ -228,6 +228,8 @@ int M12_AssetStatus_GetVersionArchitecture(const char* gameId, size_t index);
 int M12_AssetStatus_GameSupportsArchitecture(const char* gameId,
                                              int architecture);
 const char* M12_AssetStatus_GetVersionId(const char* gameId, size_t index);
+/* Immutable catalogue owner fingerprint (not a scan result). */
+const char* M12_AssetStatus_GetVersionSourceMd5(const char* gameId, size_t index);
 const char* M12_Architecture_Label(int architecture);
 const char* M12_Architecture_ShortLabel(int architecture);
 int M12_AssetStatus_FindFirstMatchedVersionForArchitecture(

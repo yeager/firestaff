@@ -1,3 +1,4 @@
+#include "dm1_v1_resurrection_pc34_compat.h"
 #include "dm1_v1_original_save_amiga_handoff.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
@@ -1223,6 +1224,7 @@ int dm1_v1_original_save_amiga_f0435_materialize_session_bytes(
         source_party.thieves_eye_count;
     candidate_world.lifecycle.status.footprintsCount =
         source_party.footprints_count;
+    candidate_world.dm1RebirthBonesPolicy = DM1_REBIRTH_BONES_PRESERVE_ORPHAN;
     *out_world = candidate_world;
     *out_event_queue = candidate_queue;
     memset(&candidate_world, 0, sizeof(candidate_world));

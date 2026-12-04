@@ -10803,6 +10803,13 @@ static int m11_apply_dm1_startup_launch_path_receipt(
     return 1;
 }
 
+static void m11_bind_dm1_rebirth_bones_policy(M11_GameViewState *state,
+                                               const char *graphicsMd5) {
+    const int policy = DM1_V1_RebirthBonesPolicyFromGraphicsMd5(graphicsMd5);
+    if (state && policy != DM1_REBIRTH_BONES_UNBOUND)
+        state->world.dm1RebirthBonesPolicy = policy;
+}
+
 static void m11_bind_dm1_sensor_edition_policy(
     M11_GameViewState* state,
     const char* graphicsMd5) {
@@ -10810,6 +10817,7 @@ static void m11_bind_dm1_sensor_edition_policy(
     struct DungeonDatState_Compat* dungeon;
 
     if (!state || !state->world.dungeon) return;
+    m11_bind_dm1_rebirth_bones_policy(state, graphicsMd5);
     dungeon = state->world.dungeon;
     memset(&policy, 0, sizeof(policy));
     dungeon->dm1SensorEditionPolicyBound = 0;
@@ -18827,6 +18835,15 @@ static void m11_discard_transient_dm1_action_effects_after_resume(
 {
     int i;
     if (!state) return;
+    {
+        char graphicsMd5[33];
+        snprintf(graphicsMd5, sizeof(graphicsMd5), "%s", state->bootAssetMd5);
+        if (!graphicsMd5[0] && state->assetLoader.initialized && state->assetLoader.graphicsDatPath[0])
+            (void)asset_file_md5_hex(state->assetLoader.graphicsDatPath, graphicsMd5);
+        /* All five original/native resume paths pass here after adoption.
+         * Unknown media retains an authenticated adapter binding or UNBOUND. */
+        m11_bind_dm1_rebirth_bones_policy(state, graphicsMd5);
+    }
     /* ReDMCSB TIMELINE.C F0253 owns removal of the F0407 defense delta.
      * Drop pre-resume host projections. Preserve an imported C11's source
      * ActionIndex/ActionDefense until that authenticated timeline receipt is

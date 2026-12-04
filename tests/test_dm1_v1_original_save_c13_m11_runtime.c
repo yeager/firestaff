@@ -103,6 +103,7 @@ int main(void)
     state.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
     strcpy(state.sourceId, "dm1");
     state.world.dungeon = &dungeon;
+    state.world.dm1RebirthBonesPolicy = DM1_REBIRTH_BONES_RECLAIM;
     state.world.things = &things;
     state.world.party.championCount = 1;
     state.world.party.activeChampionIndex = 0;

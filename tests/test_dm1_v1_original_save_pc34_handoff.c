@@ -4571,6 +4571,7 @@ static void test_original_c13_vi_altar_runtime_sequence(void)
     int champion_health_before_missing_bones;
 
     memset(&world, 0, sizeof(world));
+    world.dm1RebirthBonesPolicy = DM1_REBIRTH_BONES_RECLAIM;
     memset(&dungeon, 0, sizeof(dungeon));
     memset(maps, 0, sizeof(maps));
     memset(tiles, 0, sizeof(tiles));
@@ -4677,6 +4678,8 @@ static void test_original_c13_vi_altar_runtime_sequence(void)
               F0511_DUNGEON_GetSquareFirstThing_Compat(
                   &dungeon, &things, 1, 2, 3) == THING_ENDOFLIST,
           "C13 step 1 unlinks its exact PC34 bones owner");
+    CHECK(junks[0].next == THING_NONE && raw_junk[0] == 0xffu && raw_junk[1] == 0xffu,
+          "PC34 MEDIA346 reclaims consumed champion2 bones in raw and decoded C10");
     (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result);
     for (i = 0; i < world.timeline.count; ++i) {
         if (world.timeline.events[i].kind == TIMELINE_EVENT_VI_ALTAR_REBIRTH &&

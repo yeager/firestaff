@@ -11102,6 +11102,11 @@ const char* M12_AssetStatus_GetLegacyFallbackDir(const M12_AssetStatus* status) 
     return status->legacyFallbackDir;
 }
 
+const char* M12_AssetStatus_GetVersionSourceMd5(const char* gameId, size_t index) {
+    const M12_GameVersionSpec* spec = m12_find_game_spec(gameId);
+    return spec && index < spec->versionCount ? spec->versions[index].md5 : NULL;
+}
+
 size_t M12_AssetStatus_GetVersionCount(const char* gameId) {
     const M12_GameVersionSpec* spec = m12_find_game_spec(gameId);
     return spec ? spec->versionCount : 0U;

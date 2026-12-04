@@ -7190,6 +7190,10 @@ static int orch_c13_apply_vi_altar_rebirth_compat(
                                                    ev->mapX, ev->mapY, bones)) {
             return 0;
         }
+        /* TIMELINE.C F0255:1684-1687 enables CHANGE8_03_FIX only for
+         * MEDIA346. Other or unbound executables retain source orphan bones. */
+        if (world->dm1RebirthBonesPolicy == DM1_REBIRTH_BONES_RECLAIM &&
+            !orch_set_next_thing_compat(world->things, bones, THING_NONE)) return 0;
         next = *ev;
         next.fireAtTick = world->gameTick + 1u;
         next.aux1 = 0;

@@ -8963,6 +8963,7 @@ static int load_world_from_bytes_uncommitted(
         (uint16_t)world->magic.event79CountFootprints;
     report->runtime_stage = DM1_ORIGINAL_SAVE_PC34_RUNTIME_STAGE_PARTY_INFO;
 
+    world->dm1RebirthBonesPolicy = DM1_REBIRTH_BONES_RECLAIM;
     world->gameTick = report->original_game_time;
     world->partyMapIndex = world->party.mapIndex;
     world->newPartyMapIndex = world->party.mapIndex;
@@ -9264,6 +9265,10 @@ int dm1_v1_original_save_pc34_handoff_adopt_runtime_world(
         loaded_world->things = runtime_world->things;
         loaded_world->ownsDungeon = 0;
     }
+    /* Native wire data has no executable policy. Carry only the already
+     * bound live configuration; original adapters set their own source policy. */
+    if (loaded_world->dm1RebirthBonesPolicy == DM1_REBIRTH_BONES_UNBOUND)
+        loaded_world->dm1RebirthBonesPolicy = runtime_world->dm1RebirthBonesPolicy;
     reuses_start_dungeon = loaded_world->dungeon == runtime_world->dungeon &&
                          loaded_world->things == runtime_world->things;
     if (reuses_start_dungeon) {

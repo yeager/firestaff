@@ -41,6 +41,15 @@
 
 /* -------- Constants (from DEFS.H) ---------------------------------- */
 
+/* Transient executable policy, never encoded into original/native save data.
+ * UNBOUND deliberately retains bones as an orphan until identity is known. */
+enum DM1RebirthBonesPolicy {
+    DM1_REBIRTH_BONES_UNBOUND = 0,
+    DM1_REBIRTH_BONES_PRESERVE_ORPHAN = 1,
+    DM1_REBIRTH_BONES_RECLAIM = 2
+};
+int DM1_V1_RebirthBonesPolicyFromGraphicsMd5(const char *graphicsMd5);
+
 #define DM1_JUNK_TYPE_BONES                   5   /* C05_JUNK_BONES */
 #define DM1_ICON_CHAMPION_BONES             147   /* C147_ICON_JUNK_CHAMPION_BONES */
 #define DM1_EVENT_TYPE_VI_ALTAR_REBIRTH      13   /* C13_EVENT_VI_ALTAR_REBIRTH */

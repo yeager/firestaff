@@ -9,6 +9,32 @@
 #include <stddef.h>
 #include <string.h>
 
+int DM1_V1_RebirthBonesPolicyFromGraphicsMd5(const char *graphicsMd5) {
+    /* ReDMCSB TIMELINE.C F0255:1684-1687, BUG0_25/CHANGE8_03_FIX.
+     * MEDIA346 includes I34E/I34M and A36M; early S1x, A2x, F20 and GS
+     * retain orphan bones. These hashes are authenticated catalog identities. */
+    static const char *reclaim[] = {
+        "fa6b1aa29e191418713bf2cda93d962e", "f934d97e43e1ba6e5159839acbcd0611",
+        "7f9458e4a3972d06e649a6fa85a7f34b"
+    };
+    static const char *preserve[] = {
+        "b3cfd84e44cdf07ce2eeba47e87f772b", "7eee396993745e8af212f44d75ff6c1a",
+        "5095a13692702235d2e74f6b2b1367a9", "9ce2eaf7a9e78620e3f17594437caffa",
+        "2bdc5f431f84c0ece738f54dbd787c3b", "0d7af44dd14f383464288abdcec76afc",
+        "6a2f135b53c2220f0251fa103e2a6e7e", "dd373954b3fb127db7387946131ea322",
+        "0679e39da9dcc2e855cb33c6c64ddcb5", "491ca939f9abb33ceeb26619b841fe91",
+        "c10c512f63461ebe79b5ac365115b61b", "edf47d7da5de8184604d6d80477ef01f",
+        "b35931b55db649a1bd2d415b61b29801", "1045a36952e64eb2bc7b4c7b2965b112"
+    };
+    size_t i;
+    if (!graphicsMd5) return DM1_REBIRTH_BONES_UNBOUND;
+    for (i = 0; i < sizeof(reclaim)/sizeof(reclaim[0]); ++i)
+        if (strcmp(graphicsMd5, reclaim[i]) == 0) return DM1_REBIRTH_BONES_RECLAIM;
+    for (i = 0; i < sizeof(preserve)/sizeof(preserve[0]); ++i)
+        if (strcmp(graphicsMd5, preserve[i]) == 0) return DM1_REBIRTH_BONES_PRESERVE_ORPHAN;
+    return DM1_REBIRTH_BONES_UNBOUND;
+}
+
 /* -------- Small math helpers (same pattern as other phases) --------- */
 
 static int16_t max_i16(int16_t a, int16_t b) {
