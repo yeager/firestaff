@@ -1539,6 +1539,28 @@ static void test_real_atari_v10_save_receipt(void) {
     }
 
     {
+        M11_GameViewState atari_view;
+        M11_GameView_Init(&atari_view);
+        atari_view.active = 1;
+        strcpy(atari_view.sourceId, "dm1");
+        atari_view.assetLoader.atariStDm1 = 1;
+        CHECK(M11_GameView_LoadDm1SavePath(&atari_view, path, NULL) == 1 &&
+                  atari_view.world.gameTick == receipt.game_time &&
+                  atari_view.world.timeline.nowTick == receipt.game_time &&
+                  atari_view.world.party.mapIndex == receipt.party_map_index &&
+                  atari_view.world.party.mapX == receipt.party_map_x &&
+                  atari_view.world.party.mapY == receipt.party_map_y &&
+                  atari_view.dm1ViewportRuntimeOrigin ==
+                      DM1_V1_VIEWPORT_RUNTIME_ORIGIN_ORIGINAL_SAVE_ATARI &&
+                  atari_view.dm1V1MovementPipeline.gameTick ==
+                      receipt.game_time &&
+                  atari_view.dm1SpellCasting.magicCasterIndex ==
+                      receipt.magic_caster_champion_index,
+              "real_atari_save_m11_load_path_adopts_playable_session");
+        M11_GameView_Shutdown(&atari_view);
+    }
+
+    {
         struct GameWorld_Compat world;
         unsigned int group;
         memset(&world, 0, sizeof(world));

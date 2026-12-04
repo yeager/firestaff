@@ -4734,5 +4734,6 @@ not used as its final verification.
   the signed 16-bit values present in Atari saves (including negative mana),
   and the stat panel prints them as signed values. The authentic local Atari
   save regression and the champion panel/native export regressions pass after
-  a clean build. The M11 entry point still needs a direct end-to-end loader
-  regression before this path can be considered fully proven.
+  a clean build. An end-to-end regression now loads the authentic local save
+  through M11_GameView_LoadDm1SavePath and checks the restored world, timeline,
+  movement state, spell caster, and Atari runtime origin.
