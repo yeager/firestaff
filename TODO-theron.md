@@ -1,17 +1,16 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-04 — preserve CUE sibling media through native resolution
+## 2026-12-04 — preserve CUE sibling media through native resolution — resolved
 
 An authentic JP CUE bundle with all 19 referenced track files was staged in
 the ignored `.firestaff/data/theron` directory. A native Debug launch using
 the CUE path selected `pce-jp-cue-iso` and reached the runtime, but resolved
-Track 02 to a hash-named user-cache ISO. The receipt reported
-`theronTrack01CddaReady=0` and `theronTrack19NameBankReady=0`; sibling-media
-binding is therefore not verified on this route. Update native source
-resolution so it retains the authenticated CUE package context alongside the
-materialized data track, then prove CDDA and Track 19 readiness with a focused
-real-media debug receipt. Keep the current result documented as a limitation
-until that receipt passes. See the [CUE-path probe](docs/theron/THERON_CAPTURE_READINESS.md#jp-cue-path-debug-probe-2026-12-04),
+Track 02 to a hash-named user-cache ISO. Follow-up work now retains the
+authenticated CUE package context and accepts the authentic WAVE data chunk's
+partial final sector. The focused Debug real-media test passed three loops for
+both direct CUE and JP directory routes, verifying Track 01 CDDA streaming of
+8,263,060 bytes and the Track 19 name bank/item mapping. See the [follow-up
+record](docs/theron/THERON_CAPTURE_READINESS.md#jp-cue-and-native-directory-follow-up-2026-12-04),
 [real-data inventory](docs/theron/THERON_REALDATA_INVENTORY.md), and
 [existing native CUE boot coverage](tests/test_theron_v1_jp_cue_runtime_boot.sh).
 

@@ -9,11 +9,13 @@ remains fallback-derived, and dynamic dungeon rendering remains gated. See
 [real-data inventory](theron/THERON_REALDATA_INVENTORY.md), and the [start-pose
 audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
-**Theron JP CUE-path probe (2026-12-04):** the authentic `TQJP.cue` launch
-selects `pce-jp-cue-iso`, but resolves Track 02 to the hash-named user-cache
-ISO. The observed runtime receipt has `theronTrack01CddaReady=0` and
-`theronTrack19NameBankReady=0`. This route has not verified CUE-backed audio
-or Track 19 binding; see the [probe record](theron/THERON_CAPTURE_READINESS.md#jp-cue-path-debug-probe-2026-12-04).
+**Theron JP CUE-path follow-up (2026-12-04):** the initial authentic
+`TQJP.cue` probe's zero CDDA/Track 19 readiness was superseded. The focused
+Debug real-media regression passed three loops on both direct CUE and JP
+directory routes, preserving Track 01 streaming (8,263,060 PCM data bytes),
+the Track 19 name bank and dungeon-4 item mapping. Source-bound first-floor
+pose and production dungeon rendering remain open. See [capture
+readiness](theron/THERON_CAPTURE_READINESS.md#jp-cue-and-native-directory-follow-up-2026-12-04).
 
 **Theron JP `$4FA7` and pose-context verification (2026-12-04):** the
 authentic `$50D2` reader window gives six conditional same-page `$4FA7`
