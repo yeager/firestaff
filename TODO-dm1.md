@@ -2764,9 +2764,12 @@ parity.
   ordinary pool is exhausted. Focused M10 world cases cover protected-pool
   exhaustion, repeated single-slot reclamation, raw/decoded ownership and
   exact F0186 RNG through a following draw. CSB drops share the F0190 caller
-  RNG. Still audit upstream RNG owners and nested sensor effects, and extend
-  from the direct F0186 materializer to full death-route/original-emulator
-  evidence. See `docs/parity/DM1_FIXED_DROP_ALLOCATION_ORDER.md`.
+  RNG. A source-shaped C006 pit-death regression now reaches production
+  F0190/F0186 with one exhausted ordinary junk slot, reclaims the old floor
+  object, checks raw/decoded ownership and the bones reserve, and matches the
+  pit plus F0186 RNG stream through a following draw. Still audit upstream RNG
+  owners, nested sensor effects, and original-emulator evidence. See
+  `docs/parity/DM1_FIXED_DROP_ALLOCATION_ORDER.md`.
 
 - Extend explosion F0191 verification to possession drops and original
   death-smoke captures across supported platforms.

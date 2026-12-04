@@ -1147,12 +1147,14 @@ static int rebuild_as_two_map_pit_world(struct GameWorld_Compat* world) {
     unsigned char* map0;
     unsigned char* map1;
     unsigned short* squareFirstThings;
+    unsigned short* columns;
     int i;
 
     if (!world || !world->dungeon || !world->things) return 0;
     free(world->dungeon->tiles[0].squareData);
     free(world->dungeon->maps);
     free(world->dungeon->tiles);
+    free(world->dungeon->columnsCumulativeSquareFirstThingCount);
     free(world->things->squareFirstThings);
 
     maps = (struct DungeonMapDesc_Compat*)calloc(2, sizeof(*maps));
@@ -1160,12 +1162,14 @@ static int rebuild_as_two_map_pit_world(struct GameWorld_Compat* world) {
     map0 = (unsigned char*)calloc(9, sizeof(unsigned char));
     map1 = (unsigned char*)calloc(9, sizeof(unsigned char));
     squareFirstThings = (unsigned short*)calloc(2, sizeof(unsigned short));
-    if (!maps || !tiles || !map0 || !map1 || !squareFirstThings) {
+    columns = (unsigned short*)calloc(6, sizeof(unsigned short));
+    if (!maps || !tiles || !map0 || !map1 || !squareFirstThings || !columns) {
         free(maps);
         free(tiles);
         free(map0);
         free(map1);
         free(squareFirstThings);
+        free(columns);
         return 0;
     }
 
@@ -1196,10 +1200,20 @@ static int rebuild_as_two_map_pit_world(struct GameWorld_Compat* world) {
 
     squareFirstThings[0] = (unsigned short)((THING_TYPE_SENSOR << 10) | 0);
     squareFirstThings[1] = THING_ENDOFLIST;
+    /* Two complete 3-column maps: the source pit and lower landing each own
+     * one C13 list in column 1. F0510/F0514 use this global prefix. */
+    columns[0] = 0;
+    columns[1] = 0;
+    columns[2] = 1;
+    columns[3] = 1;
+    columns[4] = 1;
+    columns[5] = 2;
 
     world->dungeon->header.mapCount = 2;
     world->dungeon->maps = maps;
     world->dungeon->tiles = tiles;
+    world->dungeon->columnsCumulativeSquareFirstThingCount = columns;
+    world->dungeon->dungeonColumnCount = 6;
     world->things->squareFirstThingCount = 2;
     world->things->squareFirstThings = squareFirstThings;
     world->things->sensors[0].next = THING_ENDOFLIST;
@@ -1257,7 +1271,12 @@ static int test_event60_group_pit_fall_death_drops_carried_slot(void) {
     struct TickInput_Compat input;
     struct TickResult_Compat result;
     struct TimelineEvent_Compat event;
+    struct RngState_Compat expectedRng;
+    unsigned char* rawJunk;
+    unsigned short oldFloorJunk = (unsigned short)((THING_TYPE_JUNK << 10) | 0u);
     unsigned short dropped;
+    int reclaimExhaustedPool = getenv("FIRESTAFF_FOCUS_F0186_DEATH") != NULL;
+    int i;
     int ok = 1;
 
     if (!build_world(&world)) {
@@ -1267,19 +1286,34 @@ static int test_event60_group_pit_fall_death_drops_carried_slot(void) {
 
     ok &= expect(rebuild_as_two_map_pit_world(&world),
                  "build two-map open-pit event60 fixture");
-    ok &= expect(test_allocate_unused_junk_pool(&world, 13),
+    ok &= expect(test_allocate_unused_junk_pool(&world,
+                    reclaimExhaustedPool ? 4 : 13),
                  "allocate red dragon fixed-drop junk pool");
-    world.things->weapons = (struct DungeonWeapon_Compat*)calloc(1, sizeof(*world.things->weapons));
-    if (!world.things->weapons) {
-        F0883_WORLD_Free_Compat(&world);
-        fprintf(stderr, "FAIL: allocate carried weapon\n");
-        return 1;
+    rawJunk = world.things->rawThingData[THING_TYPE_JUNK];
+    if (reclaimExhaustedPool) {
+        /* ReDMCSB DUNGEON.C F0165:1923-2075 scans floor chains; F0166:2077+
+         * reaches that scan after reserving the final three junk records. */
+        world.things->junks[0].next = THING_ENDOFLIST;
+        world.things->junks[0].type = 25;
+        rawJunk[0] = 0xfeu;
+        rawJunk[1] = 0xffu;
+        rawJunk[2] = 25u;
+        world.things->sensors[0].next = oldFloorJunk;
+        test_sync_sensor_raw_record(world.things, 0);
+    } else {
+        world.things->weapons = (struct DungeonWeapon_Compat*)calloc(1, sizeof(*world.things->weapons));
+        if (!world.things->weapons) {
+            F0883_WORLD_Free_Compat(&world);
+            fprintf(stderr, "FAIL: allocate carried weapon\n");
+            return 1;
+        }
+        world.things->weaponCount = 1;
+        world.things->thingCounts[THING_TYPE_WEAPON] = 1;
+        world.things->weapons[0].next = THING_ENDOFLIST;
     }
-    world.things->weaponCount = 1;
-    world.things->thingCounts[THING_TYPE_WEAPON] = 1;
-    world.things->weapons[0].next = THING_ENDOFLIST;
     world.things->groups[0].next = THING_ENDOFLIST;
-    world.things->groups[0].slot = (unsigned short)((THING_TYPE_WEAPON << 10) | 0);
+    world.things->groups[0].slot = reclaimExhaustedPool
+        ? THING_ENDOFLIST : (unsigned short)((THING_TYPE_WEAPON << 10) | 0);
     world.things->groups[0].creatureType = DM1_CREATURE_TYPE_RED_DRAGON;
     test_sync_group_raw_c04_type(world.things, 0, DM1_CREATURE_TYPE_RED_DRAGON);
     test_sync_group_raw_c04_next(world.things, 0, THING_ENDOFLIST);
@@ -1296,25 +1330,64 @@ static int test_event60_group_pit_fall_death_drops_carried_slot(void) {
     event.mapX = 1;
     event.mapY = 1;
     event.aux0 = 0;
+    expectedRng = world.masterRng;
 
     ok &= expect(F0721_TIMELINE_Schedule_Compat(&world.timeline, &event) == 1,
                  "schedule event60 group pit-fall death");
     ok &= expect(F0884_ORCH_AdvanceOneTick_Compat(&world, &input, &result) == ORCH_OK,
                  "advance event60 group pit-fall death");
+    if (reclaimExhaustedPool) {
+        /* The pit draws Random(6), then F0186 emits eight required dragon
+         * entries and two optional rows; successful optionals draw Random(4). */
+        (void)F0732_COMBAT_RngRandom_Compat(&expectedRng, 6);
+        for (i = 0; i < 8; ++i)
+            (void)F0732_COMBAT_RngRandom_Compat(&expectedRng, 4);
+        for (i = 0; i < 2; ++i) {
+            if (F0732_COMBAT_RngRandom_Compat(&expectedRng, 2) == 0) {
+                (void)F0732_COMBAT_RngRandom_Compat(&expectedRng, 4);
+            }
+        }
+    }
     ok &= expect(world.things->squareFirstThings[0] == (unsigned short)((THING_TYPE_SENSOR << 10) | 0),
                  "event60 pit death leaves source pit sensor chain untouched");
     dropped = world.things->squareFirstThings[1];
     ok &= expect(THING_GET_TYPE(dropped) == THING_TYPE_JUNK,
                  "event60 pit death drops fixed possessions before carried slot");
-    ok &= expect(test_count_chain_type(world.things, dropped, THING_TYPE_JUNK) >= 8,
+    ok &= expect(test_count_chain_type(world.things, dropped, THING_TYPE_JUNK) ==
+                    (reclaimExhaustedPool ? 1 : 8),
                  "event60 pit death materializes red dragon fixed possessions");
-    ok &= expect(test_count_chain_type(world.things, dropped, THING_TYPE_WEAPON) == 1,
-                 "event60 pit death also drops carried group slot on lower map square");
-    ok &= expect(world.things->weapons[0].next == THING_ENDOFLIST,
-                 "event60 pit death dropped weapon terminates lower chain");
-    ok &= expect(world.things->groups[0].slot == (unsigned short)((THING_TYPE_WEAPON << 10) | 0) &&
+    if (!reclaimExhaustedPool) {
+        ok &= expect(test_count_chain_type(world.things, dropped, THING_TYPE_WEAPON) == 1,
+                     "event60 pit death also drops carried group slot on lower map square");
+        ok &= expect(world.things->weapons[0].next == THING_ENDOFLIST,
+                     "event60 pit death dropped weapon terminates lower chain");
+    }
+    ok &= expect(world.things->groups[0].slot == (reclaimExhaustedPool
+                    ? THING_ENDOFLIST : (unsigned short)((THING_TYPE_WEAPON << 10) | 0)) &&
                  world.things->groups[0].health[0] == 0,
                  "event60 pit death preserves F0189 source Slot while killing group");
+    if (reclaimExhaustedPool) {
+        int actualNext, expectedNext;
+        ok &= expect(world.masterRng.seed == expectedRng.seed,
+                     "event60 pit death preserves pit and reclaimed F0186 RNG order");
+        actualNext = F0732_COMBAT_RngRandom_Compat(&world.masterRng, 4);
+        expectedNext = F0732_COMBAT_RngRandom_Compat(&expectedRng, 4);
+        ok &= expect(actualNext == expectedNext,
+                     "event60 pit-death F0186 leaves the following RNG decision aligned");
+        ok &= expect(world.things->sensors[0].next == THING_ENDOFLIST &&
+                     test_count_chain_type(world.things,
+                         world.things->squareFirstThings[0], THING_TYPE_JUNK) == 0,
+                     "event60 F0165 unlinks the old floor item from its source square");
+        ok &= expect(world.things->junks[0].type == 36 &&
+                     world.things->junks[0].next == THING_ENDOFLIST &&
+                     rawJunk[0] == 0xfeu && rawJunk[1] == 0xffu &&
+                     (rawJunk[2] & 0x7fu) == 36u,
+                     "event60 F0165 slot is reused for a raw/decoded fixed possession");
+        ok &= expect(world.things->junks[1].next == THING_NONE &&
+                     world.things->junks[2].next == THING_NONE &&
+                     world.things->junks[3].next == THING_NONE,
+                     "event60 F0166 keeps the final three junk records reserved for bones");
+    }
     ok &= expect(world.creatureAICount == 0 && world.timeline.count == 0,
                  "event60 pit death does not insert group or schedule C37 retry");
 
@@ -1961,6 +2034,8 @@ int main(void) {
         if (test_f0186_junk_bones_reserve_and_reclamation_rng() != 0) return 1;
         return test_f0186_junk_bones_reserve_exhaustion_rng();
     }
+    if (getenv("FIRESTAFF_FOCUS_F0186_DEATH") != NULL)
+        return test_event60_group_pit_fall_death_drops_carried_slot();
     if (getenv("FIRESTAFF_FOCUS_F0214") != NULL) {
         return test_c006_f0267_ordinary_moving_group_source_projectile_is_removed();
     }

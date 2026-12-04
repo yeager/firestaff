@@ -35406,6 +35406,11 @@ endif()
         NAME m10_c006_generator_reenable_dispatch_pc34_compat
         COMMAND test_m10_c006_generator_reenable_dispatch_pc34_compat
     )
+    add_test(
+        NAME m10_c006_group_pit_death_f0186_reclamation_pc34_compat
+        COMMAND ${CMAKE_COMMAND} -E env FIRESTAFF_FOCUS_F0186_DEATH=1
+            $<TARGET_FILE:test_m10_c006_generator_reenable_dispatch_pc34_compat>
+    )
 
     # GROUP.C F0209/F0202 must restore the exact C04/SFT chain when an
     # admitted line-of-sight move cannot be linked at its destination.

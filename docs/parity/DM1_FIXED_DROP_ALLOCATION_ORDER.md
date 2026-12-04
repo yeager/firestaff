@@ -66,6 +66,13 @@ owner. Runtime coverage for group-slot drops on teleporter, pit, stairs, and
 other sensor destinations remains open, as do full death-path RNG and
 original-emulator comparisons.
 
+An M10 source-shaped C006 pit-death regression now reaches the production
+F0190/F0186 caller with one exhausted ordinary junk slot. It reclaims a floor
+object from the party map, verifies old-square unlink and raw/decoded reuse,
+keeps the final three junk records reserved, and checks the pit plus F0186 RNG
+sequence through a following draw. This does not establish original-emulator
+death-path parity or all F0165 search/sensor policies.
+
 Affected materializers include:
 
 - `orch_drop_creature_fixed_possessions_compat` (M10 death aftermath, now
