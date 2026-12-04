@@ -4172,6 +4172,12 @@ the same equipped torch provides light after the actual transition. This
 confirms the route needed to carry light into the first dark level; it does not
 establish complete gameplay parity.
 
+2026-12-04 wall storage follow-up: the HoC torch now also returns to its
+clicked C013 wall face and can be recovered with exactly one live owner.
+PC34, Atari ST 1.2 and Amiga 2.0 pass with a controlled cell-0 hand reference,
+followed by their existing equipment/stairs/light route. C016 insertion follows
+the same source cell rule; later campaign exchanger interactions remain open.
+
 2026-10-23 HoC stair torch cross-platform interaction: original-media M12 to
 M11 regressions now cover Atari ST 1.2, Amiga 2.0, and FM Towns. They verify
 the map-0 wall at (3,14), stairs at (3,15), ornament sensor 0x4c98, storage

@@ -23738,16 +23738,18 @@ static unsigned short m11_find_first_item_on_square(
     return THING_NONE;
 }
 
-/* ReDMCSB F0162 returns the first floor object whose source icon/type matches
+/* ReDMCSB F0273 returns the first floor object whose source icon/type matches
  * the wall-storage sensor. Keep the lookup on the loaded Thing chain; a
  * decoded icon without a matching live record is not a valid transfer target.
+ * ReDMCSB MOVESENS.C F0273:1222-1226 also requires the clicked cell.
  */
 static unsigned short m11_find_item_with_icon_on_square(
     const M11_GameViewState* state,
     int mapIndex,
     int mapX,
     int mapY,
-    int iconIndex) {
+    int iconIndex,
+    int clickedCell) {
     unsigned short thing;
     int safety = 0;
 
@@ -23755,7 +23757,8 @@ static unsigned short m11_find_item_with_icon_on_square(
     thing = m11_square_chain_head(&state->world, mapIndex, mapX, mapY);
     while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
         if (dm1_v1_thing_type_is_floor_item_pc34(THING_GET_TYPE(thing)) &&
-            M11_GameView_GetObjectIconIndexForThing(state, thing) == iconIndex) {
+            M11_GameView_GetObjectIconIndexForThing(state, thing) == iconIndex &&
+            (int)THING_GET_CELL(thing) == clickedCell) {
             return thing;
         }
         thing = m11_raw_next_thing(state->world.things, thing);
@@ -23770,18 +23773,24 @@ static int m11_apply_wall_sensor_object_transfer(
     M11_GameViewState* state,
     int mapX,
     int mapY,
+    int clickedCell,
     const struct SensorTriggerResult_Compat* result) {
     unsigned short hand;
+    unsigned short storedHand;
     unsigned short item;
 
-    if (!state || !result) return 0;
+    if (!state || !result || clickedCell < 0 || clickedCell > 3) return 0;
     hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+    /* ReDMCSB MOVESENS.C F0275:1473/1497 uses M015_THING_WITH_NEW_CELL
+     * for C013 storage and C016 exchange. The mouse hand's previous cell
+     * does not own the new wall location. Preserve it only for rollback. */
+    storedHand = (unsigned short)((hand & 0x3fffu) | (clickedCell << 14));
 
     if (result->wallStorageObjectTaken) {
         if (hand != THING_NONE && hand != THING_ENDOFLIST) return 0;
         item = m11_find_item_with_icon_on_square(
             state, state->world.party.mapIndex, mapX, mapY,
-            result->wallStorageObjectType);
+            result->wallStorageObjectType, clickedCell);
         if (item == THING_NONE ||
             !m11_unlink_thing_from_square(&state->world,
                                            state->world.party.mapIndex,
@@ -23806,7 +23815,7 @@ static int m11_apply_wall_sensor_object_transfer(
         DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
         if (!m11_prepend_thing_to_square(&state->world,
                                          state->world.party.mapIndex,
-                                         mapX, mapY, hand)) {
+                                         mapX, mapY, storedHand)) {
             (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, hand);
             return 0;
         }
@@ -23829,10 +23838,10 @@ static int m11_apply_wall_sensor_object_transfer(
         DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
         if (!m11_prepend_thing_to_square(&state->world,
                                          state->world.party.mapIndex,
-                                         mapX, mapY, hand) ||
+                                         mapX, mapY, storedHand) ||
             !DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, item)) {
             (void)m11_unlink_thing_from_square(
-                &state->world, state->world.party.mapIndex, mapX, mapY, hand);
+                &state->world, state->world.party.mapIndex, mapX, mapY, storedHand);
             (void)m11_prepend_thing_to_square(
                 &state->world, state->world.party.mapIndex, mapX, mapY, item);
             (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, hand);
@@ -48968,12 +48977,16 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                                 ctx.squareHasObject = 1;
                                 if (ctx.squareObjectType < 0)
                                     ctx.squareObjectType = sqIcon;
-                                /* Check if any sensor on this cell wants
-                                 * this object type for C013 storage. */
+                                /* ReDMCSB MOVESENS.C F0273:1222-1226 and
+                                 * F0275:1464-1473: C013 storage only sees the
+                                 * clicked cell. C016's first-object context
+                                 * above intentionally remains whole-square. */
                                 {
                                     int si2;
                                     for (si2 = 0; si2 < sensCount; ++si2) {
                                         if (sensorsOnSq[si2].found &&
+                                            sensorsOnSq[si2].cell == ctx.cell &&
+                                            (int)THING_GET_CELL(sqThing) == ctx.cell &&
                                             sensorsOnSq[si2].sensorType ==
                                                 DM1_SENSOR_WALL_SINGLE_OBJECT_STORAGE_ROTATE &&
                                             (int)sensorsOnSq[si2].sensorData == sqIcon) {
@@ -49034,7 +49047,7 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                                 tr->wallObjectTaken ||
                                 tr->wallObjectStored) {
                                 if (!m11_apply_wall_sensor_object_transfer(
-                                        state, frontCell.mapX, frontCell.mapY, tr)) {
+                                        state, frontCell.mapX, frontCell.mapY, ctx.cell, tr)) {
                                     continue;
                                 }
                                 resultObjectMutation = 1;

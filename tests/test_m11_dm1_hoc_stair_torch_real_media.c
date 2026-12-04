@@ -22,6 +22,36 @@
 
 enum { kFrameW = 320, kFrameH = 200 };
 
+/* Count direct live owners of this source record, ignoring packed cell bits.
+ * This corpus torch is not inside a container or projectile. */
+static int torch_owner_count(const M11_GameViewState *state, unsigned short torch)
+{
+    const unsigned short identity = torch & 0x3fffu;
+    int owners = 0;
+    unsigned short hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+    if (hand != THING_NONE && hand != THING_ENDOFLIST &&
+        (hand & 0x3fffu) == identity) ++owners;
+    for (int c = 0; c < CHAMPION_MAX_PARTY; ++c)
+        for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot) {
+            unsigned short thing = state->world.party.champions[c].inventory[slot];
+            if (thing != THING_NONE && thing != THING_ENDOFLIST &&
+                (thing & 0x3fffu) == identity) ++owners;
+        }
+    for (int m = 0; m < state->world.dungeon->header.mapCount; ++m)
+        for (int x = 0; x < state->world.dungeon->maps[m].width; ++x)
+            for (int y = 0; y < state->world.dungeon->maps[m].height; ++y) {
+                unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    state->world.dungeon, state->world.things, m, x, y);
+                int guard = 0;
+                while (thing != THING_NONE && thing != THING_ENDOFLIST && guard++ < 4096) {
+                    if ((thing & 0x3fffu) == identity) ++owners;
+                    thing = F0512_DUNGEON_GetThingNext_Compat(state->world.things, thing);
+                }
+                if (guard >= 4096) return -1;
+            }
+    return owners;
+}
+
 static int start_corpus(M11_GameViewState *state, const char *archive)
 {
     M12_StartupMenuState menu;
@@ -197,6 +227,27 @@ int main(void)
         fputs("native C080 wall click did not pick up the original HoC torch\n", stderr);
         goto done;
     }
+    /* The mouse-hand reference has no spatial owner. Normalize its cell to
+     * zero to prove F0275, not a stale pickup cell, owns wall insertion.
+     * All source records/sensors remain the authentic corpus records. */
+    if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&state, torch & 0x3fffu) ||
+        torch_owner_count(&state, torch) != 1 ||
+        M11_GameView_HandlePointerButton(&state, 112, 82,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) != THING_NONE ||
+        find_wall_torch(&state) != torch || torch_owner_count(&state, torch) != 1) {
+        fputs("C013 return did not restore the unique original torch to clicked wall cell 1\n", stderr);
+        goto done;
+    }
+    M11_GameView_Draw(&state, frame, kFrameW, kFrameH);
+    if (M11_GameView_HandlePointerButton(&state, 112, 82,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) != torch ||
+        torch_owner_count(&state, torch) != 1) {
+        fputs("C013 returned original torch cannot be recovered with a unique live owner\n", stderr);
+        goto done;
+    }
+    puts("ok: C013 original torch returns to clicked cell 1 and is recovered with exactly one live owner");
     state.inventoryPanelActive = 1;
     state.dm1InventoryChampionOrdinal = state.world.party.activeChampionIndex + 1;
     {

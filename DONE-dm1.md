@@ -5010,3 +5010,13 @@ not used as its final verification.
   The direct local Atari regression passes 466/466 checks after this policy
   batch; synthetic PC34 handoff and M11 C13 tests also pass. No BIOS or original
   media is copied or uploaded by this work.
+
+- 2026-12-04: Fixed F0275 wall-object cell ownership in M11. C013 storage
+  lookup and sensor context now require the clicked wall face; C013 storage
+  and C016 exchange insert the held object with that face's cell, including
+  rollback identity. C016 retains its source whole-square selection rule.
+  The original PC34 HoC torch regression failed before the fix. PC34, Atari
+  ST 1.2 and Amiga 2.0 now pass return/recovery with one live owner, then
+  equipment, stairs and light. The fixture explicitly normalizes the held
+  reference to cell 0; dungeon records and sensors stay authentic. Later
+  campaign C016 interaction and full renderer parity are not established.

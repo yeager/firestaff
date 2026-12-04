@@ -2,6 +2,7 @@
 
 ## User-facing changes
 
+- `DM1 wall storage`: return stored and exchanged objects to the clicked wall face, and keep C013 pickup on that face instead of selecting a matching object from another side.
 - `DM1 Atari saved sessions`: restore authenticated party state and supported pending gameplay events, including projectile motion, wall impacts and dropped items. One authentic save resumes and accepts play commands; unsupported event families and complete original-runtime parity remain open.
 - `DM1 Vi altars`: process pending rebirth while waiting, casting spells or taking actions, so revival no longer depends on movement.
 - `DM1 repeated deaths`: rearm death handling after revival and ignore consumed orphan bones when deciding whether to create a new set; retain bones already held or stored in a chest.
