@@ -1241,6 +1241,47 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux2 = DM1_EVENT_ENABLE_GROUP_GENERATOR;
         return 1;
     }
+    if (source->type == DM1_EVENT_MOVE_GROUP_SILENT ||
+        source->type == DM1_EVENT_MOVE_GROUP_AUDIBLE) {
+        const uint16_t slot = (uint16_t)(((uint16_t)source->c_cell << 8u) | source->c_effect);
+        const int group = THING_GET_INDEX(slot);
+        int map;
+        if (source->priority != 0u || !world->dungeon || !world->things ||
+            !world->things->groups || !world->things->rawThingData[THING_TYPE_GROUP] ||
+            THING_GET_TYPE(slot) != THING_TYPE_GROUP || group >= world->things->groupCount ||
+            map_index >= world->dungeon->header.mapCount ||
+            source->b_mapX >= world->dungeon->maps[map_index].width ||
+            source->b_mapY >= world->dungeon->maps[map_index].height ||
+            world->things->groups[group].next != THING_ENDOFLIST ||
+            ((uint16_t)world->things->rawThingData[THING_TYPE_GROUP][(size_t)group * 16u] |
+             ((uint16_t)world->things->rawThingData[THING_TYPE_GROUP][(size_t)group * 16u + 1u] << 8u)) != THING_ENDOFLIST)
+            return 0;
+        /* MOVESENS.C F0265 defers an already detached C04. Never admit a
+         * still-linked group: F0252 would otherwise insert a duplicate.
+         * DUNGEON.C F0164:1920 terminates Next after unlink. The loaded raw
+         * record is canonical little-endian even for an Atari source tail. */
+        for (map = 0; map < world->dungeon->header.mapCount; ++map) {
+            int x, y;
+            for (x = 0; x < world->dungeon->maps[map].width; ++x)
+                for (y = 0; y < world->dungeon->maps[map].height; ++y) {
+                    uint16_t thing = F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon, world->things, map, x, y);
+                    int safety = 0;
+                    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+                        if (THING_GET_TYPE(thing) == THING_TYPE_GROUP && THING_GET_INDEX(thing) == group) return 0;
+                        thing = F0512_DUNGEON_GetThingNext_Compat(world->things, thing);
+                    }
+                    if (safety >= 64) return 0;
+                }
+        }
+        event->kind = source->type == DM1_EVENT_MOVE_GROUP_SILENT ? TIMELINE_EVENT_MOVE_GROUP_SILENT : TIMELINE_EVENT_MOVE_GROUP_AUDIBLE;
+        event->mapIndex = map_index;
+        event->mapX = source->b_mapX;
+        event->mapY = source->b_mapY;
+        event->aux0 = group;
+        event->aux1 = slot;
+        event->aux2 = source->type;
+        return 1;
+    }
     if (source->type == DM1_EVENT_LIGHT) {
         const int power = (int)(int16_t)(((uint16_t)source->b_mapX << 8u) |
                                         source->b_mapY);

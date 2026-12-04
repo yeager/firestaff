@@ -4854,3 +4854,15 @@ not used as its final verification.
   floor-group-generator type. Invalid location rejects without publishing
   partial world/queue state. Direct Atari regression: 280/280 checks.
   This is synthetic saved-event coverage on authentic sensor ownership.
+
+- 2026-12-04: Added Atari C60/C61 deferred group arrivals with big-endian
+  C.Slot and zero Priority. The importer binds canonical raw/decoded C04,
+  requires F0164's detached ENDOFLIST state, and rejects any group still linked
+  on any map before publishing. Authenticated M11 fixtures detach an existing
+  source group whose type is allowed on its map, verify a single reinsertion,
+  silent versus audible buzz, and transactional rejection of an already-linked
+  owner or non-group Thing. Direct Atari regression: 304/304 checks.
+  The save contains other linked groups whose types fail their saved map's
+  allowed list (e.g. group23/type27 on map2 list16,7,10); they are not used as
+  successful arrival fixtures. Investigate that source/canonical-data mismatch
+  separately. Retry and original runtime arrival captures remain open.
