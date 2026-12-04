@@ -524,11 +524,13 @@ int  dm2_v1_runtime_turn(int delta);            /* -1=left, +1=right, returns 0=
 void dm2_v1_runtime_set_outdoor(int is_outdoor);/* 1=outdoor 0=dungeon */
 void dm2_v1_runtime_set_position(int level, int x, int y, int dir);
 
-/* Collect source-ordered DM2 magic-map cells and bounded class-1/class-2/
- * class-3/class-4 summary words from the active authenticated dungeon. The
- * caller supplies the pose and map-pan offsets consumed by guidraw_29ee_1946.
- * This does not claim that every cell has a full summary or that chip pixels
- * were drawn. */
+/* Collect source-ordered DM2 magic-map cells and bounded tile-summary words.
+ * For a committed SKSAVE owner, only source-backed empty-chain classes 0, 1,
+ * 2, 5, 6, and 7 are eligible, and only when its saved tile matches the
+ * mounted tile and its own c_map root is OBJECT_END_MARKER. The caller
+ * supplies the pose and map-pan offsets consumed by guidraw_29ee_1946. This
+ * does not claim that every cell has a full summary or that chip pixels were
+ * drawn. */
 int dm2_v1_runtime_collect_magic_map_grid(
     int16_t party_x, int16_t party_y, int16_t party_map, int16_t heading,
     int16_t pixel_offset_x, int16_t pixel_offset_y,

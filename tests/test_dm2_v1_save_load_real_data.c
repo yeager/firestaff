@@ -266,6 +266,17 @@ static int verify_live_sksave_resume_once(
                         level);
                     goto done;
                 }
+                if (!cell->tile_summary_valid ||
+                    cell->tile_summary_words[0] != 7u ||
+                    cell->tile_summary_words[1] != authentic_map2_tile ||
+                    cell->tile_summary_words[2] != DM2_THING_END_MARKER) {
+                    fprintf(stderr,
+                        "saved class-7 empty-chain summary mismatch map=%d xy=%d,%d tile=%02x valid=%u link=%04x\n",
+                        cell->map, cell->x, cell->y, cell->tile_value,
+                        cell->tile_summary_valid,
+                        cell->tile_summary_words[2]);
+                    goto done;
+                }
                 fallback_center_checked = 1;
                 break;
             }

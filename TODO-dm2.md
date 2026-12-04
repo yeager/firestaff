@@ -1,3 +1,17 @@
+2026-12-04 saved magic-map empty-chain summary seam: the committed saved-grid
+collector now admits the existing source-bounded summaries for classes 0, 1,
+2, 5, 6, and 7 only when the candidate-owned `c_map` root is
+`OBJECT_END_MARKER` and its saved tile byte equals the mounted tile byte. The
+existing helpers therefore still validate the matching immutable tile and
+record view before their words are attached. Candidate roots with records,
+changed saved tiles, class-3/4 summaries, and all other unowned paths remain
+missing/fail-closed. An authentic DOS_EN Resume regression now checks the
+class-7 fallback cell's saved selector and empty-chain summary words. This is
+input-summary coverage only; it does not bind saved record chains, summary
+classes with record-dependent behavior, or render map pixels. Source:
+SKULLWIN/c_gui_vp.cpp::DM2_SUMMARIZE_STONE_ROOM and
+SKULLWIN/c_gui_draw.cpp::DRAW_MAP_CHIP.
+
 2026-12-03 authentic SKSAVE map-cell coverage clarification: rebuilt
 `test_dm2_v1_save_load_real_data` locally and ran it against the original
 `Dungeon-Master-II-Skullkeep_DOS_EN.zip` under `~/.firestaff/data/dm2/`;

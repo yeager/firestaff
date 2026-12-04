@@ -932,6 +932,74 @@ static int dm2_runtime_magic_map_class2_empty_summary(
     int level, int x, int y, uint32_t tick,
     DM2_V1_MagicMapTileSummaryReceipt *out);
 
+/* The save-owned tile byte and c_map root are authoritative after GAME_LOAD.
+ * Reuse the already source-bounded empty-chain summary only when the mounted
+ * tile byte also matches and both owners prove an empty root. This permits
+ * immutable map/GDAT inputs to supply their existing summary fields without
+ * borrowing a different saved DB chain. Record-bearing classes remain closed.
+ * Source: SKULLWIN/c_gui_vp.cpp::DM2_SUMMARIZE_STONE_ROOM:2557-2856. */
+static int dm2_runtime_saved_magic_map_empty_summary(
+    const DM2_V1_DungeonData *dungeon,
+    const DM2_V1_AssetLoader *loader,
+    const DM2_V1_SksaveMapOwner *saved_owner,
+    int map, int x, int y, int direction, uint32_t tick,
+    uint8_t saved_tile,
+    DM2_V1_MagicMapTileSummaryReceipt *out)
+{
+    uint16_t saved_root = DM2_THING_END_MARKER;
+    int mounted_tile;
+    int ok = 0;
+    unsigned tile_class = (saved_tile >> 5) & 7u;
+
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!dungeon || !saved_owner || !saved_owner->valid ||
+        !dm2_v1_sksave_map_owner_tile_record_link(
+            saved_owner, map, x, y, &saved_root) ||
+        saved_root != DM2_THING_END_MARKER) return 0;
+
+    /* A saved c_map tile can differ from the mounted source map. The current
+     * helpers read the immutable map byte and record root, so only call them
+     * when that byte agrees; the saved root check above is independently
+     * required. */
+    mounted_tile = dm2_v1_dungeon_c_map_get_tile_value(dungeon, map, x, y);
+    if (mounted_tile < 0 || mounted_tile > 0xff ||
+        (uint8_t)mounted_tile != saved_tile) return 0;
+
+    switch (tile_class) {
+    case 0u:
+        ok = dm2_v1_dungeon_magic_map_class0_empty_summary(
+            dungeon, map, x, y, direction, out);
+        break;
+    case 1u:
+        ok = dm2_v1_dungeon_magic_map_class1_empty_summary(
+            dungeon, loader, map, x, y, tick, out);
+        break;
+    case 2u:
+        ok = dm2_runtime_magic_map_class2_empty_summary(
+            dungeon, loader, map, x, y, tick, out);
+        break;
+    case 5u:
+        ok = dm2_v1_dungeon_magic_map_class5_empty_summary(
+            dungeon, map, x, y, out);
+        break;
+    case 6u:
+        ok = dm2_v1_dungeon_magic_map_class6_empty_summary(
+            dungeon, loader, map, x, y, tick, out);
+        break;
+    case 7u:
+        ok = dm2_v1_dungeon_magic_map_class7_summary(
+            dungeon, map, x, y, out);
+        break;
+    default:
+        return 0;
+    }
+    /* Class 7's generic source summary also supports a preserved DB root.
+     * The saved route is narrower: its candidate root was proven empty, so
+     * reject a summary that carries an unrelated mounted root. */
+    return ok && out->valid && out->words[2] == DM2_THING_END_MARKER;
+}
+
 /* SKULLWIN/c_gui_draw.cpp::DM2_guidraw_29ee_1946 and
  * SKWINDOS/dm2byf.cpp::SKW_29ee_1946. This pass resolves the source map and
  * tile byte for each visible cell, including same-level overlaps and active
@@ -975,8 +1043,9 @@ int dm2_v1_runtime_collect_magic_map_grid(
      * SKULLWIN/c_savegame.cpp::DM2_savegame_2066_2498 (lines 129-220), then
      * DRAW_MAP_CHIP consumes it for class-1/raw-bit-0x08 cells and the
      * class-7 LOCATE_OTHER_LEVEL fallback in SKULLWIN/c_gui_draw.cpp
-     * (lines 2532-2562 and 3753-3766). Summary helpers still require the
-     * mounted DungeonData record view and remain unavailable for this route. */
+     * (lines 2532-2562 and 3753-3766). Empty-chain summaries are admitted
+     * below only when saved and mounted tile bytes match and the candidate's
+     * own root is OBJECT_END_MARKER. */
     if (rt->boot->source_game_load_session_ready &&
         rt->boot->game_load_runtime_session_candidate) {
         saved_candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
@@ -1107,10 +1176,23 @@ int dm2_v1_runtime_collect_magic_map_grid(
                 }
             }
             if (saved_map_owner) {
-                /* The saved tile may not have the same dynamic record root as
-                 * the mounted DungeonData view. Do not attach a summary from
-                 * that unrelated record graph to this saved tile. */
-                ++receipt.missing_summary_count;
+                DM2_V1_MagicMapTileSummaryReceipt summary;
+                const DM2_V1_AssetLoader *loader =
+                    dm2_v1_boot_asset_loader(rt->boot);
+                int summary_ok = 0;
+                if (cell->tile_type != 0u || selected_map == party_map) {
+                    summary_ok = dm2_runtime_saved_magic_map_empty_summary(
+                        dungeon, loader, saved_map_owner, selected_map,
+                        x, y, heading, (uint32_t)rt->tick_count,
+                        cell->tile_value, &summary) && summary.valid;
+                }
+                if (summary_ok) {
+                    memcpy(cell->tile_summary_words, summary.words,
+                           sizeof(cell->tile_summary_words));
+                    cell->tile_summary_valid = 1u;
+                } else {
+                    ++receipt.missing_summary_count;
+                }
             } else if (cell->tile_type == 0u && selected_map == party_map) {
                 DM2_V1_MagicMapTileSummaryReceipt summary;
                 if (dm2_v1_dungeon_magic_map_class0_empty_summary(
