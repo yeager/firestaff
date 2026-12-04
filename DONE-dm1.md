@@ -1,3 +1,14 @@
+- 2026-12-04: Enabled generic FMTowns F20 D0C F0115 floor-item drawing for all
+  180 authenticated G0237 object-info rows. ReDMCSB `DUNVIEW.C:F0115`
+  (4820-4939, 4946-4949) resolves each row through G0209/M612; the runtime
+  painter now uses that native bitmap mapping and its right-cell flip flag
+  instead of accepting only a few selected objects. The real-media regression
+  compares every final 320x200 pixel for both D0C cells, including C10
+  transparency and native bitmap dimensions, for all rows against original
+  F20E and F20J libraries. The focused test passed. This does not yet extend
+  general object coverage to center D2C/D3C or prove every live map pose; those
+  paths remain open in TODO-dm1.md.
+
 - 2026-12-04: Fixed C006 fresh-group F0262 rotation when the generated C04
   reaches the party map before F0183 creates an ACTIVE_GROUP row. Rotation now
   reads the new group's C04 direction/cells and persists the rotated raw C04

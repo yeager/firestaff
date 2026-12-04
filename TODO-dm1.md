@@ -32,10 +32,12 @@ Atari C75 uses the authenticated C2 poison-event count and big-endian C3
 Attack field; a synthetic M11 resume applies terminal poison damage and rejects
 a mismatched C2 count transactionally.
 
-2026-12-04 FM Towns F20 D0C F0115 item slice: a source-bound mapping now checks
-all 180 `DUNGEON.C` G0237 object-info rows against F20 `DUNVIEW.C` G0209 and
-`M612`; runtime drawing is deliberately limited to per-pixel-tested Apple,
-Corn, Green Box, and Blue Box. Apple maps 156 -> aspect 27 -> G0209 native-relative 28
+2026-12-04 FM Towns F20 D0C F0115 item coverage: runtime drawing now admits
+all 180 authenticated `DUNGEON.C` G0237 object-info rows through F20
+`DUNVIEW.C` G0209 and `M612`. The authentic F20E/F20J pixel regression checks
+both D0C cells, C10 transparency, bitmap extents and G0209 right-cell flips
+for every row. Center D2C/D3C runtime drawing remains limited to the separately
+verified Apple and magic boxes. Apple maps 156 -> aspect 27 -> G0209 native-relative 28
 -> GRAPHICS.DAT 388 (19x13); Corn maps 157 -> aspect 28 -> native-relative 29
 -> GRAPHICS.DAT 389 (27x10); Green Box maps 170 -> aspect 63 -> native-relative
 64 -> GRAPHICS.DAT 424 and exercises G0209 `FLIP_ON_RIGHT` on the right cell.
@@ -46,8 +48,8 @@ beginning at aspect 65. F20
 anchors (66,131)/(158,131); `F0635` aligns each bitmap center/bottom within the
 224x136 parent at (0,0). The production blitter applies F20 D0 `G0217`/`G0223`
 pile offsets and C10 transparency, then adds M11's viewport origin to reach
-the 320x200 framebuffer. The real-media test invokes the same M11 painter for
-all three D0C items and the center D2C/D3C Apple and magic-box slice against
+the 320x200 framebuffer. The real-media test invokes the same M11 D0C painter
+for all 180 G0237 rows and the center D2C/D3C Apple and magic-box slice against
 both original F20E/F20J
 libraries, checks final pixels against source-derived native or F0129-derived
 pixels including C10 transparency, and verifies that pixels outside each

@@ -398,8 +398,12 @@ static int audit_f20_f0115_d0c_item_pixels(M11_AssetLoader *loader,
      * the F20J Entrance aperture origin in ReDMCSB F0797. */
     enum { SCREEN_W = 320, SCREEN_H = 200, BACKGROUND = 7, VIEWPORT_Y = 33 };
     uint8_t framebuffer[SCREEN_W * SCREEN_H];
+    unsigned int mappedAspect, mappedGraphic, graphicInfo;
     const M11_AssetSlot *source = M11_AssetLoader_Load(loader, expectedGraphic);
-    if (!source || !source->loaded || !source->pixels) return 0;
+    if (!dm1_v1_fmtowns_f0115_d0c_item_mapping(objectInfoIndex,
+            &mappedAspect, &mappedGraphic, &graphicInfo) ||
+        mappedAspect != expectedAspect || mappedGraphic != expectedGraphic ||
+        !source || !source->loaded || !source->pixels) return 0;
     for (int relativeCell = 0; relativeCell <= 1; ++relativeCell) {
         const unsigned int shiftIndex = relativeCell == 0 ? 0u : 8u;
         DM1_V1_FmtownsF0115D0cItemPlan plan;
@@ -413,7 +417,7 @@ static int audit_f20_f0115_d0c_item_pixels(M11_AssetLoader *loader,
             plan.zone_index != (unsigned int)(2536 + relativeCell) ||
             plan.transparent_color != 10 || plan.scale_percent != 100 ||
             plan.palette_map_applied ||
-            plan.flip_horizontal != (relativeCell == 1 && expectedAspect == 63u) ||
+            plan.flip_horizontal != (relativeCell == 1 && (graphicInfo & 1u)) ||
             plan.destination_width != (int)source->width ||
             plan.destination_height != (int)source->height) return 0;
         for (int y = 0; y < SCREEN_H; ++y) {
@@ -441,14 +445,31 @@ static int audit_f20_f0115_d0c_item_pixels(M11_AssetLoader *loader,
             }
         }
         if (!changed || !transparent || !opaque) return 0;
-        fprintf(stderr,
-            "F20 F0115 %s D0C info=%u aspect=%u bitmap=%u cell=%d "
-            "zone=%u screen=(%d,%d) size=%dx%d C10=%d opaque=%d\n",
-            edition, objectInfoIndex, expectedAspect, expectedGraphic,
-            relativeCell, plan.zone_index, plan.destination_x,
-            plan.destination_y + VIEWPORT_Y, plan.destination_width,
-            plan.destination_height, transparent, opaque);
     }
+    return 1;
+}
+
+static int audit_f20_f0115_all_d0c_object_pixels(M11_AssetLoader *loader,
+                                                  const char *edition)
+{
+    for (unsigned int objectInfoIndex = 0u; objectInfoIndex < 180u;
+         ++objectInfoIndex) {
+        unsigned int aspectIndex = 0u, graphicIndex = 0u, graphicInfo = 0u;
+        if (!dm1_v1_fmtowns_f0115_d0c_item_mapping(objectInfoIndex,
+                &aspectIndex, &graphicIndex, &graphicInfo) ||
+            !audit_f20_f0115_d0c_item_pixels(loader, edition,
+                objectInfoIndex, aspectIndex, graphicIndex)) {
+            fprintf(stderr,
+                "F20 F0115 %s D0C source pixel mismatch for G0237 row %u "
+                "(aspect=%u bitmap=%u flags=%u)\n",
+                edition, objectInfoIndex, aspectIndex, graphicIndex,
+                graphicInfo);
+            return 0;
+        }
+    }
+    fprintf(stderr,
+        "F20 F0115 %s D0C matched original source pixels for all 180 "
+        "G0237 object rows in both cells\n", edition);
     return 1;
 }
 
@@ -669,12 +690,8 @@ int main(void) {
         "original F20E C208/C026 media resolves through the F0635 mirror zones");
     REQUIRE(audit_f20_f0115_object_mappings(&loader, "F20E"),
         "all F20E G0237 objects resolve through G0209/M612 and original native media");
-    REQUIRE(audit_f20_f0115_d0c_item_pixels(&loader, "F20E", 156u, 27u, 388u),
-        "F20E D0C Apple matches original bitmap pixels through live M11 F0115 painter");
-    REQUIRE(audit_f20_f0115_d0c_item_pixels(&loader, "F20E", 157u, 28u, 389u),
-        "F20E D0C Corn matches original bitmap pixels through live M11 F0115 painter");
-    REQUIRE(audit_f20_f0115_d0c_item_pixels(&loader, "F20E", 170u, 63u, 424u),
-        "F20E D0C Green Box applies G0209 right-cell horizontal flip");
+    REQUIRE(audit_f20_f0115_all_d0c_object_pixels(&loader, "F20E"),
+        "all 180 F20E G0237 objects match G0209-selected D0C source pixels");
     REQUIRE(audit_f20_f0115_center_object_pixels(&loader, "F20E"),
         "F20E D2C/D3C Apple and boxes match derived G0213/G0214/C2500 pixels");
     REQUIRE(M11_AssetLoader_QuerySize(&loader, 1u, &width, &height) &&
@@ -781,12 +798,8 @@ int main(void) {
         "original F20J C208/C026 media resolves through the F0635 mirror zones");
     REQUIRE(audit_f20_f0115_object_mappings(&japaneseLoader, "F20J"),
         "all F20J G0237 objects resolve through G0209/M612 and original native media");
-    REQUIRE(audit_f20_f0115_d0c_item_pixels(&japaneseLoader, "F20J", 156u, 27u, 388u),
-        "F20J D0C Apple matches original bitmap pixels through live M11 F0115 painter");
-    REQUIRE(audit_f20_f0115_d0c_item_pixels(&japaneseLoader, "F20J", 157u, 28u, 389u),
-        "F20J D0C Corn matches original bitmap pixels through live M11 F0115 painter");
-    REQUIRE(audit_f20_f0115_d0c_item_pixels(&japaneseLoader, "F20J", 170u, 63u, 424u),
-        "F20J D0C Green Box applies G0209 right-cell horizontal flip");
+    REQUIRE(audit_f20_f0115_all_d0c_object_pixels(&japaneseLoader, "F20J"),
+        "all 180 F20J G0237 objects match G0209-selected D0C source pixels");
     REQUIRE(audit_f20_f0115_center_object_pixels(&japaneseLoader, "F20J"),
         "F20J D2C/D3C Apple and boxes match derived G0213/G0214/C2500 pixels");
     for (int global = 0; global < 60; ++global) {

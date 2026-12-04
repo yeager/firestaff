@@ -58715,11 +58715,10 @@ static void m11_draw_dm1_d0c_floor_item_pass(const M11_GameViewState* state,
                 }
                 objectShiftIndex = ((unsigned int)((absoluteCell & 1) << 3) +
                                     (unsigned int)precedingObjects) & 0x0fu;
-                /* The resolver audits all 180 G0237 rows. Production remains
-                 * limited to Apple, Corn, and the G0209 right-flip case. */
+                /* ReDMCSB DUNVIEW.C:F0115 (4820-4939, 4946-4949) resolves
+                 * G0237 through G0209/M612 and draws generic floor objects;
+                 * that table supplies the native bitmap and flip metadata. */
                 if (cursor == thing &&
-                    (objectInfoIndex == 156 || objectInfoIndex == 157 ||
-                     objectInfoIndex == 170) &&
                     m11_draw_dm1_fmtowns_d0c_item_from_loader(
                         (M11_AssetLoader*)&state->assetLoader,
                         framebuffer, framebufferWidth, framebufferHeight,
