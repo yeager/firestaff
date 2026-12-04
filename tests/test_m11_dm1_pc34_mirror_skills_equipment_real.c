@@ -415,6 +415,67 @@ int main(void)
         }
         REQUIRE(stowed && click(&state, 54, 14) && !state.inventoryPanelActive,
                 "normal inventory stores the retained flask before waterskin pickup");
+        /* CLIKVIEW.C F0377:419-431 MEDIA720 permits an empty-handed
+         * leader to drink directly, then retains the wall-sensor touch.
+         * Use Boris's unmodified recruitment water, not a seeded value. */
+        {
+            int savedMap = state.world.party.mapIndex;
+            int savedPartyMap = state.world.partyMapIndex;
+            int savedNewMap = state.world.newPartyMapIndex;
+            int savedX = state.world.party.mapX, savedY = state.world.party.mapY;
+            int savedDirection = state.world.party.direction;
+            unsigned short waterBefore = state.world.party.champions[0].water;
+            unsigned short foodBefore = state.world.party.champions[0].food;
+            unsigned short hpBefore = state.world.party.champions[0].hp.current;
+            unsigned short loadBefore = state.world.party.champions[0].load;
+            int fx, fy, fw, fh;
+            REQUIRE(waterBefore < 2048 &&
+                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE,
+                    "original leader starts below full water with an empty hand");
+            state.world.party.mapIndex = state.world.partyMapIndex = state.world.newPartyMapIndex = 1;
+            state.world.party.mapX = 18;
+            state.world.party.mapY = 26;
+            state.world.party.direction = 0;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            /* F0172 reads a one-based sensor ornament ordinal; F0174's
+             * current-map table is indexed by ordinal minus one. Resolve
+             * the actual south-facing sensor, not a presumed table slot. */
+            unsigned short wallThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                state.world.dungeon, state.world.things, 1, 18, 25);
+            int sourceFountain = 0;
+            for (int guard = 0; guard < 64 && wallThing != THING_NONE &&
+                 wallThing != THING_ENDOFLIST; ++guard) {
+                int index = THING_GET_INDEX(wallThing);
+                if (THING_GET_TYPE(wallThing) == THING_TYPE_SENSOR &&
+                    THING_GET_CELL(wallThing) == 2 &&
+                    index < state.world.things->sensorCount) {
+                    int ordinal = state.world.things->sensors[index].ornamentOrdinal;
+                    if (ordinal > 0 && ordinal <= 16 &&
+                        ordinal <= state.world.dungeon->maps[1].wallOrnamentCount &&
+                        state.ornamentCacheSourceValid[1] &&
+                        state.wallOrnamentIndices[1][ordinal - 1] == 35)
+                        sourceFountain = 1;
+                }
+                wallThing = F0512_DUNGEON_GetThingNext_Compat(state.world.things, wallThing);
+            }
+            REQUIRE(sourceFountain &&
+                        M11_GameView_GetD1CWallOrnamentZone(&state, &fx, &fy, &fw, &fh),
+                    "unchanged original fountain exposes its source ornament and wall zone");
+            REQUIRE(click(&state, fx + fw / 2, 33 + fy + fh / 2),
+                    "ordinary empty-hand wall pointer drinks directly from PC34 fountain");
+            CHECK(state.world.party.champions[0].water == 2048 &&
+                      state.world.party.champions[0].food == foodBefore &&
+                      state.world.party.champions[0].hp.current == hpBefore &&
+                      state.world.party.champions[0].load == loadBefore &&
+                      DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE,
+                  "MEDIA720 direct fountain drink fills only leader water and retains empty hand");
+            state.world.party.mapIndex = savedMap;
+            state.world.partyMapIndex = savedPartyMap;
+            state.world.newPartyMapIndex = savedNewMap;
+            state.world.party.mapX = savedX;
+            state.world.party.mapY = savedY;
+            state.world.party.direction = savedDirection;
+        }
         REQUIRE(set_approach_pose(&state, 4, 15, 0), "controlled original HoC waterskin approach");
         unsigned short skin = F0513_DUNGEON_GetSquareFirstObject_Compat(
             state.world.dungeon, state.world.things, 0, 4, 15);

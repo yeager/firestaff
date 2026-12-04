@@ -8623,6 +8623,7 @@ set(M12_SOURCES
     src/engine/firestaff_graphics_dat_reader.c
     src/ui/menu_hit_m12.c
     src/engine/config_m12.c
+    src/shared/dm1_amiga_flat_adf_zip.c
     src/shared/asset_status_m12.c
     src/shared/asset_find_by_hash.c
     src/shared/firestaff_7z_extract.c
@@ -13164,6 +13165,7 @@ if(BUILD_TESTING)
         add_executable(test_asset_status_iso_no_extraction
             tests/test_asset_status_iso_no_extraction.c
             src/shared/asset_status_m12.c
+            src/shared/dm1_amiga_flat_adf_zip.c
             src/shared/firestaff_theron_media_classify.c
             src/shared/asset_find_by_hash.c
             src/shared/fs_portable_compat.c
@@ -13575,6 +13577,61 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_MIRROR_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Amiga_EN_Version-20.zip;FIRESTAFF_DM1_MIRROR_VERSION=amiga20-en"
         LABELS "dm1;amiga;fmtowns;real-media;recruitment;skip-safe")
+    add_executable(test_dm1_amiga_flat_adf_zip
+        tests/test_dm1_amiga_flat_adf_zip.c
+        src/shared/dm1_amiga_flat_adf_zip.c)
+    target_include_directories(test_dm1_amiga_flat_adf_zip PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR})
+    if(NOT MSVC)
+        target_compile_options(test_dm1_amiga_flat_adf_zip PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_amiga_flat_adf_zip
+        COMMAND test_dm1_amiga_flat_adf_zip)
+    set_tests_properties(dm1_amiga_flat_adf_zip PROPERTIES
+        LABELS "dm1;amiga;archive;bounds;synthetic;tier1")
+    add_test(NAME m11_dm1_amiga20_fr_archive_admission_real
+        COMMAND test_m11_dm1_amiga_towns_mirror_lifecycle_real)
+    set_tests_properties(m11_dm1_amiga20_fr_archive_admission_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_MIRROR_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon Master v2.0 (1988)(FTL)(FR)[cr].zip;FIRESTAFF_DM1_MIRROR_VERSION=amiga20-fr;FIRESTAFF_DM1_MIRROR_STARTUP_ONLY=1"
+        LABELS "dm1;amiga;real-media;french;archive-admission;skip-safe")
+    add_test(NAME m11_dm1_amiga20_de_archive_admission_real
+        COMMAND test_m11_dm1_amiga_towns_mirror_lifecycle_real)
+    set_tests_properties(m11_dm1_amiga20_de_archive_admission_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_MIRROR_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon Master v2.0 (1988)(FTL)(DE)[cr Rainbow Trio].zip;FIRESTAFF_DM1_MIRROR_VERSION=amiga20-de;FIRESTAFF_DM1_MIRROR_STARTUP_ONLY=1"
+        LABELS "dm1;amiga;real-media;german;archive-admission;skip-safe")
+    add_test(NAME m11_dm1_amiga20_fr_mirror_lifecycle_real
+        COMMAND test_m11_dm1_amiga_towns_mirror_lifecycle_real)
+    set_tests_properties(m11_dm1_amiga20_fr_mirror_lifecycle_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_MIRROR_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon Master v2.0 (1988)(FTL)(FR)[cr].zip;FIRESTAFF_DM1_MIRROR_VERSION=amiga20-fr"
+        LABELS "dm1;amiga;real-media;french;recruitment;inventory;skip-safe")
+    add_test(NAME m11_dm1_amiga20_de_mirror_lifecycle_real
+        COMMAND test_m11_dm1_amiga_towns_mirror_lifecycle_real)
+    set_tests_properties(m11_dm1_amiga20_de_mirror_lifecycle_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_MIRROR_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon Master v2.0 (1988)(FTL)(DE)[cr Rainbow Trio].zip;FIRESTAFF_DM1_MIRROR_VERSION=amiga20-de"
+        LABELS "dm1;amiga;real-media;german;recruitment;inventory;skip-safe")
+
+    add_test(NAME m11_dm1_amiga36_mirror_lifecycle_real
+        COMMAND test_m11_dm1_amiga_towns_mirror_lifecycle_real)
+    set_tests_properties(m11_dm1_amiga36_mirror_lifecycle_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_MIRROR_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon Master v3.60 (FTL + Psygnosis).zip;FIRESTAFF_DM1_MIRROR_VERSION=amiga36-multi"
+        LABELS "dm1;amiga;real-media;recruitment;inventory;fountain;skip-safe")
+    add_test(NAME m11_dm1_fmtowns_en_mirror_lifecycle_real
+        COMMAND test_m11_dm1_amiga_towns_mirror_lifecycle_real)
+    set_tests_properties(m11_dm1_fmtowns_en_mirror_lifecycle_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_MIRROR_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_FM-Towns_JA-EN.zip;FIRESTAFF_DM1_MIRROR_VERSION=fmtowns-en"
+        LABELS "dm1;fmtowns;english;real-media;recruitment;inventory;fountain;skip-safe")
+    add_test(NAME m11_dm1_fmtowns_ja_mirror_lifecycle_real
+        COMMAND test_m11_dm1_amiga_towns_mirror_lifecycle_real)
+    set_tests_properties(m11_dm1_fmtowns_ja_mirror_lifecycle_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_MIRROR_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_FM-Towns_JA-EN.zip;FIRESTAFF_DM1_MIRROR_VERSION=fmtowns-ja"
+        LABELS "dm1;fmtowns;japanese;real-media;recruitment;inventory;fountain;skip-safe")
 
     add_executable(test_m11_dm1_atari_mirror_lifecycle_real
         tests/test_m11_dm1_atari_mirror_lifecycle_real.c)
@@ -28167,6 +28224,7 @@ endif()
     add_executable(test_asset_status_zip_cache_nested_deflate
         tests/test_asset_status_zip_cache_nested_deflate.c
         src/shared/asset_status_m12.c
+        src/shared/dm1_amiga_flat_adf_zip.c
         src/shared/asset_find_by_hash.c
         src/shared/firestaff_theron_media_classify.c
         src/shared/fs_portable_compat.c
@@ -28220,6 +28278,7 @@ endif()
     add_executable(test_asset_status_zip_cache_materialization
         tests/test_asset_status_zip_cache_materialization.c
         src/shared/asset_status_m12.c
+        src/shared/dm1_amiga_flat_adf_zip.c
         src/shared/asset_find_by_hash.c
         src/shared/firestaff_theron_media_classify.c
         src/shared/fs_portable_compat.c
@@ -28269,6 +28328,7 @@ endif()
     add_executable(test_dm1_pc34_archive_media_receipt
         tests/test_dm1_pc34_archive_media_receipt.c
         src/shared/asset_status_m12.c
+        src/shared/dm1_amiga_flat_adf_zip.c
         src/shared/asset_find_by_hash.c
         src/shared/firestaff_theron_media_classify.c
         src/shared/fs_portable_compat.c
@@ -28321,6 +28381,7 @@ endif()
     add_executable(test_asset_status_dm1_zip_required_materialization
         tests/test_asset_status_dm1_zip_required_materialization.c
         src/shared/asset_status_m12.c
+        src/shared/dm1_amiga_flat_adf_zip.c
         src/shared/asset_find_by_hash.c
         src/shared/firestaff_theron_media_classify.c
         src/shared/fs_portable_compat.c
@@ -28377,6 +28438,7 @@ endif()
     add_executable(test_csb_archive_required_split
         tests/test_csb_archive_required_split.c
         src/shared/asset_status_m12.c
+        src/shared/dm1_amiga_flat_adf_zip.c
         src/shared/asset_find_by_hash.c
         src/shared/firestaff_theron_media_classify.c
         src/shared/fs_portable_compat.c
@@ -28430,6 +28492,7 @@ endif()
     add_executable(test_asset_status_dm2_iso_required_cache_gate
         tests/test_asset_status_dm2_iso_required_cache_gate.c
         src/shared/asset_status_m12.c
+        src/shared/dm1_amiga_flat_adf_zip.c
         src/shared/asset_find_by_hash.c
         src/shared/firestaff_theron_media_classify.c
         src/shared/fs_portable_compat.c
@@ -28474,6 +28537,7 @@ endif()
     add_executable(test_dm1_pc34_multilanguage_required_gate
         tests/test_dm1_pc34_multilanguage_required_gate.c
         src/shared/asset_status_m12.c
+        src/shared/dm1_amiga_flat_adf_zip.c
         src/shared/asset_find_by_hash.c
         src/shared/firestaff_theron_media_classify.c
         src/shared/fs_portable_compat.c
@@ -28509,6 +28573,7 @@ endif()
     add_executable(test_asset_status_nexus_bpk_trailer_metadata
         tests/test_asset_status_nexus_bpk_trailer_metadata.c
         src/shared/asset_status_m12.c
+        src/shared/dm1_amiga_flat_adf_zip.c
         src/shared/asset_find_by_hash.c
         src/shared/firestaff_theron_media_classify.c
         src/shared/fs_portable_compat.c
@@ -28556,6 +28621,7 @@ endif()
     add_executable(test_nexus_v1_availability_profile_gate
         tests/nexus_v1_availability_profile_gate_test.c
         src/shared/asset_status_m12.c
+        src/shared/dm1_amiga_flat_adf_zip.c
         src/shared/asset_find_by_hash.c
         src/shared/firestaff_theron_media_classify.c
         src/shared/fs_portable_compat.c
@@ -44996,6 +45062,7 @@ if(BUILD_TESTING)
         tests/test_firestaff_data_validator_hash_scan.c
         src/engine/firestaff_data_validator.c
         src/shared/asset_status_m12.c
+        src/shared/dm1_amiga_flat_adf_zip.c
         src/shared/asset_find_by_hash.c
         src/shared/fs_portable_compat.c
         src/nexus/nexus_v1_bpk_archive.c
@@ -45046,6 +45113,7 @@ if(BUILD_TESTING)
         src/engine/firestaff_asset_pipeline.c
         src/dm1/dm1_v1_atari_st_stx.c
         src/shared/asset_status_m12.c
+        src/shared/dm1_amiga_flat_adf_zip.c
         src/shared/asset_find_by_hash.c
         src/shared/fs_portable_compat.c
         src/nexus/nexus_v1_bpk_archive.c

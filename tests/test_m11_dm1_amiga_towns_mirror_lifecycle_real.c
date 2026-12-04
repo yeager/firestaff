@@ -23,6 +23,16 @@ static int start(M11_GameViewState *s, const char *archive, const char *version)
     options.skipScreenshotGalleryScan = 1;
     M12_StartupMenu_InitWithOptions(&menu, archive, "dm1", &options);
     int v = M12_AssetStatus_FindVersionIndex("dm1", version), ok = 0;
+    const int diagnostics = getenv("FIRESTAFF_DM1_MIRROR_DIAGNOSTICS") != NULL;
+    if (diagnostics) {
+        const M12_AssetVersionStatus *status =
+            v >= 0 ? M12_AssetStatus_GetVersion(&menu.assetStatus, "dm1", (size_t)v) : NULL;
+        fprintf(stderr, "mirror-start version=%s index=%d matched=%d path=%s md5=%s expected=%s\n",
+                version, v, status ? status->matched : 0,
+                status ? status->matchedPath : "",
+                status ? status->matchedMd5 : "",
+                v >= 0 ? M12_AssetStatus_GetVersionSourceMd5("dm1", (size_t)v) : "");
+    }
     if (v >= 0 && M12_AssetStatus_GetVersion(&menu.assetStatus, "dm1", v)->matched) {
         menu.selectedIndex = menu.activatedIndex = 0;
         menu.launchRequested = 1;
@@ -30,8 +40,14 @@ static int start(M11_GameViewState *s, const char *archive, const char *version)
             (strncmp(version, "fmtowns-", 8) == 0 ? M12_ARCH_FM_TOWNS : M12_ARCH_AMIGA);
         menu.gameOptions[0].versionIndex = v;
         menu.gameOptions[0].presentationModeIndex = M12_PRESENTATION_V1_ORIGINAL;
-        ok = M11_GameView_OpenSelectedMenuEntry(s, &menu) &&
-             strcmp(s->bootAssetMd5, M12_AssetStatus_GetVersionSourceMd5("dm1", v)) == 0;
+        int opened = M11_GameView_OpenSelectedMenuEntry(s, &menu);
+        int hash_matches = strcmp(s->bootAssetMd5,
+                                  M12_AssetStatus_GetVersionSourceMd5("dm1", v)) == 0;
+        if (diagnostics)
+            fprintf(stderr, "mirror-launch opened=%d boot_md5=%s expected=%s hash_matches=%d\n",
+                    opened, s->bootAssetMd5,
+                    M12_AssetStatus_GetVersionSourceMd5("dm1", (size_t)v), hash_matches);
+        ok = opened && hash_matches;
     }
     M12_StartupMenu_Destroy(&menu);
     return ok;
@@ -96,6 +112,7 @@ static int open(M11_GameViewState *s, int ordinal)
 }
 static int take_original_chest(M11_GameViewState *s)
 {
+    const int diagnostics = getenv("FIRESTAFF_DM1_CHEST_DIAGNOSTICS") != NULL;
     for (int m = 0; m < s->world.dungeon->header.mapCount; ++m)
         for (int x = 0; x < s->world.dungeon->maps[m].width; ++x)
             for (int y = 0; y < s->world.dungeon->maps[m].height; ++y) {
@@ -124,6 +141,13 @@ static int take_original_chest(M11_GameViewState *s)
                 }
                 if (contentCount >= 8)
                     continue;
+                if (diagnostics)
+                    fprintf(stderr,
+                            "chest-candidate map=%d pos=%d,%d square=%02x element=%u thing=%04x type=%u cell=%u items=%d contentCount=%d dims=%u,%u\n",
+                            m, x, y, square, (square >> 5) & 7, chest,
+                            THING_GET_TYPE(chest), THING_GET_CELL(chest), items,
+                            contentCount, s->world.dungeon->maps[m].width,
+                            s->world.dungeon->maps[m].height);
                 s->world.party.mapIndex = m;
                 s->world.partyMapIndex = m;
                 s->world.newPartyMapIndex = m;
@@ -133,13 +157,99 @@ static int take_original_chest(M11_GameViewState *s)
                 M11_GameView_Draw(s, frame, 320, 200);
                 M11_Dm1FloorItemHostPresentationReceipt r;
                 M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
-                if (!r.valid || !r.floorItemLane)
+                if (diagnostics)
+                    fprintf(stderr,
+                            "chest-receipt valid=%d lane=%d gfx=%d trans=%d blit=%d zone=%d row=%d dest=%d,%d %dx%d asset=%dx%d changed=%d party=%d,%d dir=%d\n",
+                            r.valid, r.floorItemLane, r.graphicsId, r.transparentColor,
+                            r.usesF0791Blit, r.sourceZone, r.sourceZoneRow,
+                            r.destinationX, r.destinationY, r.destinationW,
+                            r.destinationH, r.assetWidth, r.assetHeight,
+                            r.destinationPixelsChanged, s->world.party.mapX,
+                            s->world.party.mapY, s->world.party.direction);
+                if (diagnostics && (!r.valid || !r.floorItemLane))
+                    fprintf(stderr,
+                            "chest-receipt hashes before=%08x after=%08x sourceScale=%d mirrored=%d\n",
+                            r.destinationBeforeFNV1a, r.destinationAfterFNV1a,
+                            r.sourceScaleIndex, r.sourceMirrored);
+                if (!r.valid || !r.floorItemLane) {
+                    if (diagnostics)
+                        fprintf(stderr, "chest-not-clicked hand=%04x\n",
+                                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s));
                     return 0;
-                return click(s, r.destinationX + r.destinationW / 2,
-                             r.destinationY + r.destinationH / 2) &&
-                       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == chest;
+                }
+                int clicked = click(s, r.destinationX + r.destinationW / 2,
+                                    r.destinationY + r.destinationH / 2);
+                unsigned short hand =
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+                if (diagnostics)
+                    fprintf(stderr, "chest-click result=%d hand=%04x target=%04x\n",
+                            clicked, hand, chest);
+                return clicked && hand == chest;
             }
     return 0;
+}
+/* CLIKVIEW.C F0377:419-423 permits bare-hand drinking only for MEDIA720.
+ * This controlled pose uses the original map1 fountain, not a fabricated
+ * wall or resource value. Recruitment supplied the water precondition. */
+static int bare_hand_fountain(M11_GameViewState *s, int late)
+{
+    const int map = s->world.party.mapIndex, x = s->world.party.mapX,
+              y = s->world.party.mapY, direction = s->world.party.direction;
+    const int partyMap = s->world.partyMapIndex, newMap = s->world.newPartyMapIndex;
+    const struct ChampionState_Compat before = s->world.party.champions[0];
+    if (before.water >= 2048 ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE)
+        return 0;
+    s->world.party.mapIndex = s->world.partyMapIndex = s->world.newPartyMapIndex = 1;
+    s->world.party.mapX = 18;
+    s->world.party.mapY = 26;
+    s->world.party.direction = 0;
+    M11_GameView_Draw(s, frame, 320, 200);
+    int fx, fy, fw, fh, sourceFountain = 0;
+    unsigned short t = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        s->world.dungeon, s->world.things, 1, 18, 25);
+    for (int guard = 0; guard < 4096 && t != THING_NONE && t != THING_ENDOFLIST; ++guard) {
+        if (THING_GET_TYPE(t) == THING_TYPE_SENSOR && THING_GET_CELL(t) == 2) {
+            int ordinal = s->world.things->sensors[THING_GET_INDEX(t)].ornamentOrdinal;
+            if (getenv("FIRESTAFF_DM1_CHEST_DIAGNOSTICS"))
+                fprintf(stderr, "fountain sensor=%u ordinal=%d cache=%d global=%d\n",
+                        THING_GET_INDEX(t), ordinal, s->ornamentCacheLoaded[1],
+                        ordinal > 0 && ordinal <= 16 ? s->wallOrnamentIndices[1][ordinal - 1] : -1);
+            if (ordinal > 0 && ordinal <= 16 && s->ornamentCacheLoaded[1] &&
+                s->ornamentCacheSourceValid[1] &&
+                s->wallOrnamentIndices[1][ordinal - 1] == 35)
+                sourceFountain = 1;
+        }
+        t = F0512_DUNGEON_GetThingNext_Compat(s->world.things, t);
+    }
+    int zone = M11_GameView_GetD1CWallOrnamentZone(s, &fx, &fy, &fw, &fh);
+    int ok = sourceFountain && zone;
+    if (ok) {
+        (void)click(s, fx + fw / 2, 33 + fy + fh / 2);
+        const struct ChampionState_Compat *after = &s->world.party.champions[0];
+        ok = after->water == (late ? 2048 : before.water) &&
+             after->food == before.food && after->load == before.load &&
+             after->hp.current == before.hp.current &&
+             DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE;
+    }
+    if (!ok)
+        fprintf(stderr, "fountain path=%s rawOffset=%ld fileSize=%ld cacheValid=%d\n",
+                s->dungeonPath, s->world.dungeon->rawMapDataFileOffset,
+                s->world.dungeon->fileSize, s->ornamentCacheSourceValid[1]);
+    if (!ok)
+        fprintf(stderr, "fountain source=%d zone=%d late=%d water=%d->%d food=%d->%d load=%u->%u hp=%d->%d hand=%04x\n",
+                sourceFountain, zone, late, before.water, s->world.party.champions[0].water,
+                before.food, s->world.party.champions[0].food,
+                before.load, s->world.party.champions[0].load,
+                before.hp.current, s->world.party.champions[0].hp.current,
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s));
+    s->world.party.mapIndex = map;
+    s->world.partyMapIndex = partyMap;
+    s->world.newPartyMapIndex = newMap;
+    s->world.party.mapX = x;
+    s->world.party.mapY = y;
+    s->world.party.direction = direction;
+    return ok;
 }
 static int slot_click(M11_GameViewState *s, int box)
 {
@@ -229,6 +339,11 @@ int main(void)
     int ord, result = 1;
     M11_GameView_Init(&state);
     REQUIRE(start(&state, archive, version), "M12 pinned Amiga/Towns startup");
+    if (getenv("FIRESTAFF_DM1_MIRROR_STARTUP_ONLY")) {
+        puts("PASS authentic Amiga/Towns archive admission and pinned boot identity");
+        result = 0;
+        goto done;
+    }
     REQUIRE(source(&state, "BORIS", &raw, &ord), "original Boris approach text");
     static const int stepX[4] = {0, 1, 0, -1}, stepY[4] = {-1, 0, 1, 0};
     int wallX = state.world.party.mapX + stepX[state.world.party.direction];
@@ -282,6 +397,8 @@ int main(void)
             "accepted original foot has one floor/party/hand owner");
     REQUIRE(!square_has_foot(&state, wallX, wallY),
             "accept removes original foot from the exact mirror wall");
+    REQUIRE(bare_hand_fountain(&state, strcmp(version, "amiga36-multi") == 0),
+            "source fountain bare-hand edition policy preserves other champion state");
     /* Controlled pose at a real floor chest, then genuine pickup/slot
      * clicks. CHAMPION.C F0299:343-344 excludes MEDIA278 chest slots. */
     REQUIRE(take_original_chest(&state), "pointer pickup of original floor chest");

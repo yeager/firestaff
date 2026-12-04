@@ -47,6 +47,10 @@ typedef struct DM1V1FountainResultPc34Compat {
     const char* sourceEvidence;
 } DM1V1FountainResultPc34Compat;
 
+/* Exact registered graphics identity; unknown identities fail closed.
+ * This policy gates bare-hand drinking only, not filling or sensor touch. */
+int DM1V1_Fountain_AllowsBareHandDrinkForGraphicsMd5(const char* graphicsMd5);
+
 int DM1V1_Fountain_EvaluateFrontWallClickPc34Compat(
     DM1V1FountainClickInputPc34Compat input,
     DM1V1FountainResultPc34Compat* outResult);

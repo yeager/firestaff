@@ -1,20 +1,30 @@
+2026-12-04 F20 map-ornament owner regression fixed: the new real-fountain
+check exposed an unavailable map table despite the original south-wall
+sensor. The selected dungeon is inside the CUE-selected ISO, rather than a
+direct ZIP member. M11 now retains its small authenticated dungeon body for
+metadata reads, releasing it on relaunch/shutdown. Original EN/JP lifecycle
+checks now resolve the source fountain and floor chest; the F20 torch route
+and natural PC34 campaign also pass. This does not close native-frame
+parity or the separate floor-pit raster evidence gap below.
+
 2026-12-04 fountain follow-up: canonical waterskin/flask fill and subsequent
 consumption now pass against the actual PC34 map1 fountain. The old code only
 changed decoded fields, leaving wrong weight and undrinkable raw records.
 The verified probe uses a controlled approach; a natural route must still
-solve the intervening level-one locks. CLIKVIEW.C F0377's bare-hand drinking
-branch is MEDIA720-specific, while the existing generic M11 branch lacks
-that edition gate; verify and correct that separately. The sensor call after
-filling is source-compared, not proof of every co-located sensor outcome.
+solve the intervening level-one locks. CLIKVIEW.C F0377's MEDIA720 bare-hand
+gate is now bound to exact registered PC34/A36 identities. Original PC34/A36 positive checks and Amiga 2.0
+EN/FR/DE negative checks pass without changing recruitment water. The sensor
+call after filling is source-compared, not proof of every co-located sensor outcome.
 
 2026-12-04 new Amiga data: the two newly supplied A36 variants pass the
 source lifecycle and natural first-combat checks. SGT/WOW playable-demo
 variants match the registered demo fingerprint and now pass controlled
 HALK/SYRA/IAIDO recruitment and C161 checks through the explicit demo policy.
-A full natural demo run remains open. French/German 2.0 graphics, dungeon and
-swoosh identities match their known tuples, but current M12 archive admission
-fails before launch for these flat ZIP/ADF packages; that discovery path is
-being corrected without weakening data-hash admission.
+A full natural demo run remains open. French/German 2.0 flat ZIP/ADF packages
+now pass exact-tuple admission and the full controlled recruitment, floor-chest ownership and reincarnation
+checks. Their native rendering tables come from each authenticated original
+dm executable, rather than a missing Atari-style Graphic558 record. General
+French/German text rendering and natural campaign progression remain open.
 
 2026-12-04 Amiga/Towns recruitment follow-up: the source-policy table now
 binds registered retail Amiga 2.x/3.6 and F20 editions separately from Atari's

@@ -15,6 +15,17 @@ static const char* kFountainSourceEvidence =
     "junk type, and icon constants; DUNGEON.C:80-103 maps water flask and empty flask object "
     "info rows.";
 
+/* ReDMCSB CLIKVIEW.C F0377:419-423 wraps bare-hand drinking in
+ * MEDIA720 (I34/A3x/F31/X31/P31), unlike the unconditional fill branch
+ * at 480-496. These are the registered DM1 late graphics identities;
+ * neither an architecture nor a stat floor establishes this source policy. */
+int DM1V1_Fountain_AllowsBareHandDrinkForGraphicsMd5(const char* graphicsMd5) {
+    if (!graphicsMd5) return 0;
+    return strcmp(graphicsMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+           strcmp(graphicsMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0 ||
+           strcmp(graphicsMd5, "7f9458e4a3972d06e649a6fa85a7f34b") == 0;
+}
+
 static void fountain_clear_result(DM1V1FountainResultPc34Compat* outResult) {
     if (!outResult) return;
     memset(outResult, 0, sizeof(*outResult));

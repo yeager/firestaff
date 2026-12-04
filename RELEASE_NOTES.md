@@ -2,7 +2,11 @@
 
 ## User-facing changes
 
-- `DM1 fountains`: make filled waterskins and water flasks drinkable, update their actual weight and cursor, and retain the original wall-sensor pass after filling.
+- `DM1 FM Towns`: preserve the selected dungeon metadata after CD-backed startup so gameplay wall ornaments, including fountains, remain available.
+
+- `DM1 Amiga 2.0 French/German`: admit explicitly selected flat ZIP/ADF packages and restore original-program wall, floor and object rendering tables, including visible chest pickup.
+
+- `DM1 fountains`: restrict direct drinking to the original late editions; make filled waterskins and water flasks drinkable, update their actual weight and cursor, and retain the original wall-sensor pass after filling.
 
 - `DM1 Amiga playable demo`: restore original starting skills, statistics, equipment and source reincarnation for its actual demo champions, including HALK's zero mana.
 

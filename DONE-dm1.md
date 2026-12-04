@@ -1,3 +1,34 @@
+- 2026-12-04: Restored FM Towns map-ornament metadata from the same
+  authenticated EN/JP dungeon body used at startup. Its pseudo member path
+  could not be reopened as a direct ZIP entry after the CUE-selected ISO
+  bytes were discarded. M11 now retains only the small dungeon body and
+  releases it on relaunch/shutdown; cache reads copy that owner without
+  repeatedly inflating the CD image. Original F20 EN/JP lifecycle checks
+  verify the real fountain and visible floor-chest pickup. The F20 torch
+  route and natural PC34 campaign pass. Native-frame parity remains open.
+
+- 2026-12-04: Bound F0377 bare-hand fountain drinking to the exact
+  registered PC34/A36 graphics identities, retaining container filling and
+  ordinary wall-sensor touch for early editions. The pure policy covers all
+  registered DM1 identities and rejects unknown identities. Controlled
+  original PC34/A36 fountain clicks reach water 2048; Amiga 2.0 EN/FR/DE
+  clicks preserve original recruitment water. Food, HP, load and empty-hand
+  ownership remain unchanged. No water values were injected. This is not a
+  natural route to the fountain room.
+
+- 2026-12-04: Restored explicitly selected French/German Amiga 2.0
+  flat ZIP/ADF admission while retaining exact graphics/dungeon/title tuple
+  gates. The bounded single-ADF directory parser rejects ambiguous members,
+  unsupported flags, multidisk/ZIP64 records, oversized members and mismatched
+  local headers. Its EOCD selection stays bound to the subsequent ZIP reader.
+  ReDMCSB STARTUP2.C F0462 loads Graphic558 only for Atari; these Amiga
+  editions instead own their native rendering tables in the dm executable.
+  All wall, floor and object metadata is now copied from the exact selected
+  disk program after full tuple, program size and MD5 validation. Both
+  original FR/DE packages pass the complete controlled mirror lifecycle,
+  including visible floor-chest pickup, canonical ownership and C161. This
+  does not establish general localized text or full campaign parity.
+
 - 2026-12-04: Fixed DM1 fountain filling to commit canonical C10/C07
   bytes together with decoded charge/type fields. F0140 now sees the filled
   weight and the live mouth transaction can actually drink the contents.
@@ -10,7 +41,7 @@
   empty-flask fill/drink paths verify canonical bytes, weights and cursors.
   The natural PC34 healing campaign remains green. These are controlled
   fountain approaches, not a complete natural route to the fountain room;
-  bare-hand drinking's early-edition gate remains separately open.
+  direct drinking is restricted to the source MEDIA720 editions.
 
 - 2026-12-04: Bound the authenticated Amiga playable-demo graphics identity
   to the source MEDIA029 recruitment policy. Newly supplied SGT/WOW disk

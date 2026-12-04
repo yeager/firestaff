@@ -52,6 +52,45 @@ int main(void) {
     printf("probe=dm1_v1_fountain_interaction_pc34_compat\n");
     printf("sourceEvidence=%s\n", DM1V1_Fountain_GetSourceEvidencePc34Compat());
 
+    /* Registered DM1 graphics identities from data_validator_m12.c.
+     * F0377:419-423 MEDIA720 is independent of the Pc34 evaluator. */
+    {
+        static const struct {
+            const char* md5;
+            const char* label;
+            int allowsDrink;
+        } editions[] = {
+            {"0679e39da9dcc2e855cb33c6c64ddcb5", "DM Amiga 2.0 and 2.2 German GRAPHICS.DAT", 0},
+            {"6a2f135b53c2220f0251fa103e2a6e7e", "DM Amiga 2.0 English GRAPHICS.DAT", 0},
+            {"dd373954b3fb127db7387946131ea322", "DM Amiga 2.0 French GRAPHICS.DAT", 0},
+            {"b35931b55db649a1bd2d415b61b29801", "DM Amiga 2.1 and 2.2 English GRAPHICS.DAT", 0},
+            {"7f9458e4a3972d06e649a6fa85a7f34b", "DM Amiga 3.6 Multilanguage GRAPHICS.DAT", 1},
+            {"491ca939f9abb33ceeb26619b841fe91", "DM Amiga Demo English GRAPHICS.DAT", 0},
+            {"1045a36952e64eb2bc7b4c7b2965b112", "DM Apple IIGS English GRAPHICS.GAME", 0},
+            {"b3cfd84e44cdf07ce2eeba47e87f772b", "DM Atari ST 1.0 (1987-12-08) English GRAPHICS.DAT", 0},
+            {"7eee396993745e8af212f44d75ff6c1a", "DM Atari ST 1.0 (1987-12-11) English GRAPHICS.DAT", 0},
+            {"5095a13692702235d2e74f6b2b1367a9", "DM Atari ST 1.1 English GRAPHICS.DAT", 0},
+            {"9ce2eaf7a9e78620e3f17594437caffa", "DM Atari ST 1.2 English GRAPHICS.DAT", 0},
+            {"2bdc5f431f84c0ece738f54dbd787c3b", "DM Atari ST 1.2 German GRAPHICS.DAT", 0},
+            {"0d7af44dd14f383464288abdcec76afc", "DM Atari ST 1.3 French GRAPHICS.DAT", 0},
+            {"c10c512f63461ebe79b5ac365115b61b", "DM FM-Towns English GRAPHICS.DAT", 0},
+            {"edf47d7da5de8184604d6d80477ef01f", "DM FM-Towns Japanese GRAPHICS.DAT", 0},
+            {"fa6b1aa29e191418713bf2cda93d962e", "DM PC 3.4 English GRAPHICS.DAT", 1},
+            {"f934d97e43e1ba6e5159839acbcd0611", "DM PC 3.4 Multilanguage GRAPHICS.DAT", 1},
+            {"eaec2131541573658da99c13865c2e67", "DM PC-98 2.0a Japanese GRAPHICS.DAT", 0},
+            {"3e3b9b1800c67b4ce850e087813c325d", "DM PC-98 2.0b Japanese GRAPHICS.DAT", 0},
+            {"fe08a97c64766614b71164fa06eda545", "DM X68000 Japanese GRAPHICS.DAT", 0},
+            {NULL, "null graphics identity", 0},
+            {"", "empty graphics identity", 0},
+            {"00000000000000000000000000000000", "unknown graphics identity", 0},
+            {"FA6B1AA29E191418713BF2CDA93D962E", "noncanonical graphics identity", 0}
+        };
+        for (size_t i = 0; i < sizeof(editions) / sizeof(editions[0]); ++i)
+            ok &= expect_int(editions[i].label,
+                DM1V1_Fountain_AllowsBareHandDrinkForGraphicsMd5(editions[i].md5),
+                editions[i].allowsDrink);
+    }
+
     memset(&input, 0, sizeof(input));
     input.facingFountain = 1;
     input.leaderIndex = 0;

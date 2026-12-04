@@ -18,6 +18,7 @@
 #include "firestaff_fmtowns_disc.h"
 #include "dm1_v1_fmtowns_startup.h"
 #include "dm1_v1_native_dungeon_compat.h"
+#include "dm1_amiga_flat_adf_zip.h"
 #ifndef FIRESTAFF_ASSET_STATUS_TESTING
 #include "dm2_v1_boot.h"
 #include "dm1_v1_iigs_installation.h"
@@ -1322,6 +1323,38 @@ static int m12_dm1_requested_loose_owner(const char* selected) {
         (m12_dm1_loose_dungeon_md5(md5) || m12_dm1_towns_graphics_language(md5) >= 0);
 }
 
+static int m12_dm1_explicit_flat_adf_graphics_path(
+    const char* archivePath, char* outPath, size_t outPathSize) {
+    enum { M12_DM1_FLAT_ADF_MAX_ARCHIVE_BYTES = 16 * 1024 * 1024 };
+    struct stat st;
+    uint8_t* archive = NULL;
+    size_t archiveSize = 0U;
+    size_t adfSize = 0U;
+    char adfName[512];
+    const char* extension;
+    int written;
+    if (!archivePath || !outPath || outPathSize == 0U) return 0;
+    outPath[0] = '\0';
+    extension = strrchr(archivePath, '.');
+    if (!extension || !m12_ascii_equals_ignore_case(extension, ".zip") ||
+        stat(archivePath, &st) != 0 || st.st_size <= 0 ||
+        (uint64_t)st.st_size > M12_DM1_FLAT_ADF_MAX_ARCHIVE_BYTES ||
+        !m12_read_file_bytes(archivePath, &archive, &archiveSize)) {
+        free(archive);
+        return 0;
+    }
+    if (!dm1_amiga_flat_adf_zip_find_single_member(
+            archive, archiveSize, adfName, sizeof(adfName), &adfSize) ||
+        adfSize == 0U) {
+        free(archive);
+        return 0;
+    }
+    free(archive);
+    written = snprintf(outPath, outPathSize, "%s::%s::GRAPHICS.DAT",
+                       archivePath, adfName);
+    return written >= 0 && (size_t)written < outPathSize;
+}
+
 static int m12_admit_dm1_amiga_archive_packages(
     M12_AssetStatus* status, int gameIndex,
     const char roots[M12_SEARCH_ROOT_COUNT][M12_ASSET_DATA_DIR_CAPACITY],
@@ -1427,6 +1460,24 @@ static int m12_admit_dm1_amiga_archive_packages(
                 }
                 packageMatched = 1;
                 break;
+            }
+            /* An explicitly selected flat ZIP is allowed to supply one ADF
+             * by its disk contents, independent of TOSEC/crack wrapper names.
+             * Require one unambiguous ADF member, then run the same exact
+             * GRAPHICS/DUNGEON/version/title tuple gates as canonical media. */
+            if (!packageMatched && rootIndex == 0U && preferredArchive &&
+                strcmp(candidates[candidateIndex], preferredArchive) == 0 &&
+                m12_dm1_explicit_flat_adf_graphics_path(
+                    preferredArchive, virtualGraphics, sizeof(virtualGraphics))) {
+                if (asset_read_virtual_path_alloc(virtualGraphics, &graphics,
+                                                  &graphicsSize) &&
+                    graphicsSize > 0U) {
+                    packageMatched = 1;
+                } else {
+                    free(graphics);
+                    graphics = NULL;
+                    graphicsSize = 0U;
+                }
             }
             if (!packageMatched) continue;
             m12_bytes_md5_hex(graphics, graphicsSize, md5);

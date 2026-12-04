@@ -28831,6 +28831,9 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
     free(state->fmtownsGraphicsDat);
     state->fmtownsGraphicsDat = NULL;
     state->fmtownsGraphicsDatSize = 0U;
+    free(state->fmtownsDungeonDat);
+    state->fmtownsDungeonDat = NULL;
+    state->fmtownsDungeonDatSize = 0U;
     if (state->active) {
         F0883_WORLD_Free_Compat(&state->world);
     }
@@ -29774,6 +29777,9 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
     DM1_V1_CurrentMap_InitF0173F0174Pc34Compat(
         &state->dm1CurrentMapF0173F0174);
     dm1_v1_wall_ornament_clear_current_map_alcove_list_pc34();
+    free(state->fmtownsDungeonDat);
+    state->fmtownsDungeonDat = NULL;
+    state->fmtownsDungeonDatSize = 0U;
     state->dm1V1MovementOutcomeSerial = 0;
     state->dm1V1MovementOutcomeCounter = 0;
     /* A fresh launch cannot retain a derived generation from an old loader. */
@@ -30752,6 +30758,15 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
             F0882_WORLD_InitFromDungeonDatWithResult_Compat(
                 dungeonPath, 0xF1A5U, &state->world,
                 dm1InitialSoundSourceBound ? &state->lastTickResult : NULL);
+    }
+    /* DUNGEON.C F0173:2758-2762 reads map ornaments from this same
+     * authenticated dungeon owner. The archive's DATA/JDATA member is
+     * inside its CUE-selected ISO, not a direct ZIP member. Retain only
+     * the admitted small dungeon body for later map metadata reads. */
+    if (dm1FmtownsBufferLoaded == 1 && dm1FmtownsDungeonBytes) {
+        state->fmtownsDungeonDat = dm1FmtownsDungeonBytes;
+        state->fmtownsDungeonDatSize = dm1FmtownsDungeonSize;
+        dm1FmtownsDungeonBytes = NULL;
     }
     free(dm1FmtownsDungeonBytes);
     dm1FmtownsDungeonBytes = NULL;
@@ -47833,10 +47848,19 @@ static void m11_ensure_ornament_cache(M11_GameViewState* state, int mapIndex) {
     /* Use the verified dungeon path from launch.  This can be a nested
      * archive member, so retain its bounded bytes in RAM rather than
      * reopening a host pathname. */
-    if (state->dungeonPath[0] == '\0' ||
-        !asset_read_path_alloc(state->dungeonPath, &dungeonBytes,
-                               &dungeonByteCount) ||
-        !dungeonBytes) {
+    if (state->assetLoader.dm1Fmtowns && state->fmtownsDungeonDat &&
+        state->fmtownsDungeonDatSize > 0u &&
+        state->world.dungeon->fileSize > 0 &&
+        state->fmtownsDungeonDatSize == (size_t)state->world.dungeon->fileSize) {
+        dungeonByteCount = state->fmtownsDungeonDatSize;
+        dungeonBytes = malloc(dungeonByteCount);
+        if (dungeonBytes)
+            memcpy(dungeonBytes, state->fmtownsDungeonDat, dungeonByteCount);
+    } else if (state->dungeonPath[0] != '\0') {
+        (void)asset_read_path_alloc(state->dungeonPath, &dungeonBytes,
+                                    &dungeonByteCount);
+    }
+    if (!dungeonBytes) {
         free(dungeonBytes);
         state->ornamentCacheLoaded[mapIndex] = 1;
         return;
@@ -48179,6 +48203,10 @@ static int m11_dm1_apply_fountain_click(
     }
     handThing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
     if (handThing == THING_NONE) {
+        /* CLIKVIEW.C F0377:419-423: only MEDIA720 drinks directly;
+         * early editions can still fill their held containers below. */
+        if (!DM1V1_Fountain_AllowsBareHandDrinkForGraphicsMd5(state->bootAssetMd5))
+            return 0;
         int championIndex = state->world.party.activeChampionIndex;
         if (championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY ||
             !state->world.party.champions[championIndex].present) {
@@ -57016,6 +57044,93 @@ static unsigned int m11_inventory_thing_sprite_index(
  * Both original A20E and S12E store these at the same offsets. Read the
  * selected owner's tables: the native D2 palette differs from the PC
  * constants, which cannot stand in for this data. No bitmap/table is borrowed from a peer. */
+/* STARTUP2.C F0462:571-576 loads Graphic558 only for MEDIA007 ST.
+ * DUNVIEW.C MEDIA353:1047-1302 and :1527-1670 initializes Amiga's
+ * G0191/G0194/G0195/G0198/G0199/G0204/G0205/G0209/G0213/G0214/G0218
+ * inside the executable. Authenticate the selected disk's entire tuple and
+ * copy each actual native table, never synthesize an ST Graphic558 image. */
+static int m11_dm1_media009_amiga_program_metadata(
+    M11_GameViewState* state, const void* graphics, long graphicsSize)
+{
+    static const struct {
+        const char* graphicsMd5;
+        const char* dungeonMd5;
+        const char* swooshMd5;
+        const char* programMd5;
+        size_t programSize;
+    } editions[] = {
+        {"dd373954b3fb127db7387946131ea322", "c0e1bf1b9c5578681879d624bb28e663",
+         "1038138978975415571a878bb08f54be", "a0e6610bab2c4c92d3a9107d3dfed191", 177304},
+        {"0679e39da9dcc2e855cb33c6c64ddcb5", "59e332cf47852d5c7c88a9538f0adcea",
+         "916cb3cd462e7582d2a39c73e40b3339", "0a98705098f749e15c43f702ba948f46", 177352}
+    };
+    char path[ASSET_PATH_MAX];
+    const char* graphicsPath = state->assetLoader.graphicsDatPath;
+    unsigned char* program = NULL;
+    size_t programSize = 0;
+    int edition = -1;
+    int valid = 0;
+    if (!graphics || graphicsSize <= 0 || !graphicsPath[0]) return 0;
+    for (size_t i = 0; i < sizeof(editions) / sizeof(editions[0]); ++i)
+        if (strcmp(state->bootAssetMd5, editions[i].graphicsMd5) == 0) edition = (int)i;
+    if (edition < 0 ||
+        !asset_memory_matches_md5(graphics, (size_t)graphicsSize, editions[edition].graphicsMd5) ||
+        !asset_file_matches_md5(graphicsPath, editions[edition].graphicsMd5) ||
+        !csb_v1_amiga_selected_companion(graphicsPath, "DUNGEON.DAT", path, sizeof(path)) ||
+        !asset_file_matches_md5(path, editions[edition].dungeonMd5) ||
+        !csb_v1_amiga_selected_companion(graphicsPath, "swoosh", path, sizeof(path)) ||
+        !asset_file_matches_md5(path, editions[edition].swooshMd5) ||
+        !csb_v1_amiga_selected_companion(graphicsPath, "dm", path, sizeof(path)) ||
+        !asset_read_path_alloc(path, &program, &programSize)) return 0;
+    /* The shared virtual reader is bounded and keeps ZIP/ADF contents in
+     * RAM. Companion resolution preserves the final selected disk namespace;
+     * neither a sibling ADF nor another package can supply this program. */
+    if (programSize != editions[edition].programSize ||
+        !asset_memory_matches_md5(program, programSize, editions[edition].programMd5)) goto done;
+    /* All offsets below were matched byte-for-byte to the complete source
+     * initializers in both exact original programs. G0209:1216-1302 is 85x6;
+     * G0218:1593ff is 300 bytes. Validate every table covered by the shared
+     * metadata-valid flag before publishing any destination array. */
+    for (int i = 0; i < 85; ++i) {
+        const unsigned char* aspect = program + 11548 + i*6;
+        if (!aspect[2] || !aspect[3] || aspect[5] >= 3 || 360 + aspect[0] >= 446) goto done;
+    }
+    for (int i = 0; i < 300; i += 2)
+        if (program[12242+i] >= 224 || program[12242+i+1] > 136) goto done;
+    for (int i = 0; i < 60; ++i) if (program[10496+i] >= 8) goto done;
+    for (int i = 0; i < 9; ++i)
+        if (program[10556+i] >= 3 || program[10482+i] >= 6) goto done;
+    for (int i = 0; i < 15; ++i) if (program[10650+i] >= 136) goto done;
+    for (int i = 0; i < 624; i += 6) {
+        const unsigned char* frame = program + 10666 + i;
+        if (frame[0] > frame[1] || frame[1] >= 224 ||
+            frame[2] > frame[3] || frame[3] >= 136) goto done;
+    }
+    for (int i = 0; i < 32; ++i)
+        if (program[10578+i] > 150 || program[10578+i] % 10 ||
+            program[12166+i] > 150 || program[12166+i] % 10) goto done;
+    memcpy(state->dm1NativeWallCoordinateSets, program+10496,
+           sizeof(state->dm1NativeWallCoordinateSets));
+    memcpy(state->dm1NativeWallFrames, program+10666, sizeof(state->dm1NativeWallFrames));
+    memcpy(state->dm1NativeUnreadableInscriptionY2, program+10650,
+           sizeof(state->dm1NativeUnreadableInscriptionY2));
+    memcpy(state->dm1NativeWallPalettes[0], program+10578, 16); /* G0198 D3 */
+    memcpy(state->dm1NativeWallPalettes[1], program+10594, 16); /* G0199 D2 */
+    memcpy(state->dm1NativeFloorCoordinateSets, program+10556,
+           sizeof(state->dm1NativeFloorCoordinateSets));
+    memcpy(state->dm1NativeFloorBitmapIncrements, program+10482,
+           sizeof(state->dm1NativeFloorBitmapIncrements));
+    memcpy(state->dm1NativeObjectCoordinates, program+12242,
+           sizeof(state->dm1NativeObjectCoordinates));
+    memcpy(state->dm1NativeObjectAspects, program+11548, sizeof(state->dm1NativeObjectAspects));
+    memcpy(state->dm1NativeObjectPalettes, program+12166, sizeof(state->dm1NativeObjectPalettes));
+    state->dm1NativeObjectMetadataValid = 1;
+    valid = 1;
+done:
+    free(program);
+    return valid;
+}
+
 static int m11_dm1_media009_metadata(M11_GameViewState* state)
 {
     unsigned char raw[4720];
@@ -57041,6 +57156,13 @@ static int m11_dm1_media009_metadata(M11_GameViewState* state)
     state->dm1NativeObjectMetadataValid = 0;
     state->csbAtariStObjectAspectsValid = 0;
     state->csbAtariStWeaponAspectsValid = 0;
+    /* The admitted immutable graphics buffer is the cache lifetime token;
+     * these FR/DE table contents are owned by the authenticated dm program. */
+    if (!csbAtari && state->assetLoader.legacyDm1 &&
+        (strcmp(state->bootAssetMd5, "dd373954b3fb127db7387946131ea322") == 0 ||
+         strcmp(state->bootAssetMd5, "0679e39da9dcc2e855cb33c6c64ddcb5") == 0)) {
+        return m11_dm1_media009_amiga_program_metadata(state, source, sourceSize);
+    }
     if (csbAtari) {
         int count = csb_atari_st_graphics_loader_read_item(
             &state->assetLoader.csbAtariStGraphics, 558u, raw, sizeof(raw));
