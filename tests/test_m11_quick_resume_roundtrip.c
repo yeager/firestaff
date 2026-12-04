@@ -1,4 +1,5 @@
 #include "m11_game_view.h"
+#include "asset_status_m12.h"
 #include "dm1_v1_original_save_classifier.h"
 #include "dm1_v1_original_save_pc34_handoff.h"
 #include "dm1_v1_viewport_runtime_materialization_pc34_compat.h"
@@ -270,6 +271,10 @@ static int explored_cell_is_set(const M11_GameViewState *view, unsigned int cell
 int main(void) {
     const char* dataDir = getenv("FIRESTAFF_DM1_CANONICAL_DIR");
     char defaultDataDir[2048];
+    char pc34Runtime[M12_ASSET_DATA_DIR_CAPACITY];
+    M12_AssetStatus *scan;
+    const M12_AssetVersionStatus *pc34Version;
+    int pc34Index;
     char saveTemplate[] = "/tmp/firestaff-m11-resume-XXXXXX";
     char savePath[512];
     M11_GameViewState view;
@@ -303,10 +308,28 @@ int main(void) {
     m12_test_setenv("FIRESTAFF_QUICKSAVE_PATH", savePath);
     m12_test_setenv("HOME", saveTemplate);
 
+    /* This test exercises PC34 native export/import. A mixed installation
+     * must not silently select Atari or another graphics/runtime owner. */
+    scan = calloc(1, sizeof(*scan));
+    if (!scan) return 1;
+    M12_AssetStatus_ScanGame(scan, dataDir, "dm1");
+    pc34Index = M12_AssetStatus_FindVersionIndex("dm1", "pc34-en");
+    pc34Version = pc34Index < 0 ? NULL :
+        M12_AssetStatus_GetVersion(scan, "dm1", (size_t)pc34Index);
+    if (!pc34Version || !pc34Version->matched ||
+        !M12_AssetStatus_PrepareDM1RuntimeVersion(scan, "pc34-en",
+                                                pc34Runtime, sizeof(pc34Runtime))) {
+        /* Loose canonical installations are admitted by M11's own hash
+         * validation; the catalog scan chiefly disambiguates archives. */
+        snprintf(pc34Runtime, sizeof(pc34Runtime), "%s", dataDir);
+        pc34Version = NULL;
+    }
     memset(&spec, 0, sizeof(spec));
     spec.title = "DUNGEON MASTER";
     spec.gameId = "dm1";
-    spec.dataDir = dataDir;
+    spec.dataDir = pc34Runtime;
+    spec.verifiedAssetPath = pc34Version ? pc34Version->matchedPath : NULL;
+    spec.verifiedAssetMd5 = pc34Version ? pc34Version->matchedMd5 : NULL;
     spec.sourceId = "dm1";
     spec.rendererBackend = M12_RENDERER_BACKEND_SOFTWARE;
     spec.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
@@ -556,7 +579,9 @@ int main(void) {
     memset(&spec, 0, sizeof(spec));
     spec.title = "DUNGEON MASTER";
     spec.gameId = "dm1";
-    spec.dataDir = dataDir;
+    spec.dataDir = pc34Runtime;
+    spec.verifiedAssetPath = pc34Version ? pc34Version->matchedPath : NULL;
+    spec.verifiedAssetMd5 = pc34Version ? pc34Version->matchedMd5 : NULL;
     spec.sourceId = "dm1";
     spec.rendererBackend = M12_RENDERER_BACKEND_SOFTWARE;
     spec.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
@@ -574,5 +599,6 @@ int main(void) {
     M11_GameView_Shutdown(&roundtripLoaded);
 
     puts("ok: DM1 M11 quick-resume restores Firestaff-native and original PC34 saves");
+    free(scan);
     return 0;
 }
