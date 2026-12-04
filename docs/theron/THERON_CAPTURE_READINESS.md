@@ -42,12 +42,15 @@ evidence. See the [diagnostic follow-up](../source-lock/theron-disassembly/thero
 **JP progressed-BRAM acquisition (2026-12-04):** no usable progressed JP
 BRAM was produced. The isolated emulator save remains the known empty 2 KiB
 slot (MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`); attempts to select Soul Room
-companions did not yield an accepted in-game save. A local Mednafen profile
-audit found that PCE Fast port 1 selects `gamepad` while its gamepad button and
-D-pad bindings are blank. This is host-profile-specific and does not prove
-which device or bindings were active in the remote capture. Before retrying,
-record the PCE Fast device and bindings on the capture host, then verify party
-selection, dungeon entry, a real save transaction, and the resulting BRAM hash.
+companions did not yield an accepted in-game save. The local macOS profile has
+blank PCE Fast gamepad bindings, but the isolated TRV2 profile used in this
+attempt has now been inspected: port 1 is `gamepad`, with keyboard bindings
+present for the D-pad, I/II, RUN and SELECT. This rules out blank bindings as
+the explanation for this capture configuration; it does not prove that the
+intended keys reached a guest poll. The profile's 2 KiB `.sav` still matches
+the empty-BRAM hash. Next verify guest-poll receipts for party selection and
+dungeon entry, then complete a real save transaction and verify the resulting
+BRAM hash.
 See the [reference input guide](theron_input.md#reference-pce-pad-bindings)
 and [open save work](../../TODO-theron.md#2026-12-04--acquire-a-progressed-authentic-jp-bram).
 

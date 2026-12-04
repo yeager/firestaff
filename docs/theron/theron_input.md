@@ -45,10 +45,13 @@ profile. It is not Firestaff's native keyboard layout; native in-dungeon
 controls are listed below. Mednafen keeps standard PCE and PCE Fast input
 profiles separate. In the local macOS profile audited on 2026-12-04, PCE Fast
 port 1 selected `gamepad`, but its gamepad D-pad and button bindings were
-blank. Do not assume the keys in this table work on a capture host: inspect
-the PCE Fast port-1 device and configure its bindings before gameplay input
-traces. Mouse bindings in that profile were configured separately; visible
-pointer movement alone does not establish Button I or menu activation.
+blank. The isolated TRV2 profile used in the December 4 JP save attempt was
+different: port 1 selected `gamepad` and keyboard bindings were present for
+the D-pad, I/II, RUN and SELECT. This confirms configuration only; it does not
+prove that a particular key reached the guest or changed game state. Inspect
+the active profile on each capture host before replaying inputs. Mouse
+bindings are configured separately; visible pointer movement alone does not
+establish Button I or menu activation.
 
 | Theron action | Keyboard (primary) | Keyboard (alt) |
 |---------------|-------------------|----------------|
