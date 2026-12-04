@@ -47,12 +47,13 @@ record](docs/theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-
 
 The isolated JP emulator save still matches the known empty 2 KiB BRAM
 (MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`). The isolated TRV2 profile is
-configured for a gamepad with keyboard bindings, and the current emulator
-session has reached the dungeon, but no save output has changed from the empty
-baseline. The original manual states that saves are written automatically
-only when a stage is cleared; stopping within a stage cannot create a save.
-Mirror resurrection is a gameplay mechanic and is not the save trigger. The
-next capture must complete Aku-Tu-Ba, verify a changed BRAM and its campaign
+configured for a gamepad with keyboard bindings, but the latest read-only
+screenshot of its live emulator session shows `Game Over`; the `.mcs`
+directory is empty and no save output has changed from the empty baseline.
+The original manual states that saves are written automatically only when a
+stage is cleared; stopping within a stage cannot create a save. Mirror
+resurrection is a gameplay mechanic and is not the save trigger. Restart a
+fresh isolated run, complete Aku-Tu-Ba, verify a changed BRAM and its campaign
 state against the existing source-locked layout, then use that authentic file
 for positive JP Continue coverage. Preserve the original media and empty-BRAM
 baseline. See the [manual's save instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=3),

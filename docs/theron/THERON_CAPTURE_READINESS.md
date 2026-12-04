@@ -158,14 +158,15 @@ evidence. See the [diagnostic follow-up](../source-lock/theron-disassembly/thero
 **JP progressed-BRAM acquisition (2026-12-04):** no usable progressed JP
 BRAM has been produced. The isolated emulator save remains the known empty
 2 KiB slot (MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`). The TRV2 profile has
-gamepad keyboard bindings, and the active isolated emulator session has
-reached the dungeon, but its `.sav` still matches the empty-BRAM hash. The
-original manual says saves are written automatically only when a stage is
-cleared; stopping mid-stage cannot produce one. Mirror resurrection is not a
-save operation. Complete Aku-Tu-Ba, verify the changed BRAM and campaign state
-against the source-locked save layout, then use that authentic file for
-positive JP Continue coverage. Preserve the source media and empty-BRAM
-baseline. See the [manual's save instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=3),
+gamepad keyboard bindings, but the latest read-only screenshot of the live
+isolated emulator session shows `Game Over`. Its `.mcs` directory is empty and
+the `.sav` still matches the empty-BRAM hash, so this run has produced no
+progressed save. The original manual says saves are written automatically
+only when a stage is cleared; stopping mid-stage cannot produce one. Mirror
+resurrection is not a save operation. Restart a fresh isolated run, complete
+Aku-Tu-Ba, verify the changed BRAM and campaign state against the source-locked
+save layout, then use that authentic file for positive JP Continue coverage.
+Preserve the source media and empty-BRAM baseline. See the [manual's save instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=3),
 [reference input guide](theron_input.md#reference-pce-pad-bindings)
 and [open save work](../../TODO-theron.md#2026-12-04--acquire-a-progressed-authentic-jp-bram).
 
