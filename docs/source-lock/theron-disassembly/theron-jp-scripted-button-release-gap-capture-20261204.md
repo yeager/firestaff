@@ -41,8 +41,12 @@ evidence.
 | Transition receipt | `d2b45c22fe42bf1820990c8dd5c7c4f0040ed77414f84f7238b73c8c4c4f75b0` |
 | Scripted input trace | `b523a1e32121ba6ada583fb5b6bcc079a8d2614a545f2af0b3ad42c06671d8ae` |
 
-The full capture remains on TRV2 under
-`/home/trv2/.cache/firestaff-theron-capture-src-20261204/.codex-scratch/ea9c-startup-hold5-run3`.
+The full capture is archived on TRV2 at
+`/home/trv2/.cache/firestaff-theron-capture-src-20261204/.codex-scratch/ea9c-startup-hold5-run3.tar.gz`
+(SHA-256
+`4cc51ee99a4c1919dbc9fac6ddc460a028d0f863549527f41a81d1727d987368`;
+`gzip -t` passed). The raw capture directory was removed after the archive
+integrity check to recover disk space.
 Only the receipt and input trace are copied to the local ignored
 `.codex-scratch/ea9c-startup-hold5-run3` directory. No production runtime
 behavior is changed by this experiment.
