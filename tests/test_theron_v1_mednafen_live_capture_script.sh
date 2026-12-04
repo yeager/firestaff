@@ -574,7 +574,8 @@ if ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_CD_RAM_TARGET_WRITE_TRACE_LIMIT' "$cd_r
    ! grep -Fq 'poll_last = 0x68 * 8192 + 0x04e6' "$cd_ram_write_patch" ||
    ! grep -Fq 'ram_loop_first = 0x80 * 8192 + 0x00d2' "$cd_ram_write_patch" ||
    ! grep -Fq 'ram_loop_last = 0x80 * 8192 + 0x00e3' "$cd_ram_write_patch" ||
-   ! grep -Fq '!stage2_target && !poll_target && !existing_target && !ram_loop_target && !fetch_mismatch_target' "$cd_ram_write_patch" ||
+   ! grep -Fq '!stage2_target && !poll_target && !existing_target && !ram_loop_target &&' "$cd_ram_write_patch" ||
+   ! grep -Fq '!pose_candidate_target && !fetch_mismatch_target' "$cd_ram_write_patch" ||
    ! grep -Fq 'cd_ram_target_write_trace_limit=%s' "$script"; then
     printf '%s\n' 'FAIL: bounded CD RAM target-write trace must include the source-locked poll-code window' >&2
     exit 1
@@ -1619,6 +1620,7 @@ if [[ ! -f "$pce_fast_movement_context_instrumenter" ]] ||
    ! grep -Fq 'RMW_ZPX(op)' "$pce_fast_movement_context_instrumenter" ||
    ! grep -Fq 'FIRESTAFF_THERON_PCE_FAST_MOVEMENT_CONTEXT_TRACE' "$pce_fast_movement_context_instrumenter" ||
    ! grep -Fq 'instrument_mednafen_theron_pce_fast_movement_context_trace.py' "$build_script" ||
+   ! grep -Fq 'instrument_mednafen_theron_pce_fast_frame_snapshot.py' "$build_script" ||
    ! grep -Fq 'build_jobs=1' "$build_script"; then
     printf 'FAIL: PCE Fast movement context must record data-only reads without borrowing PCE command provenance\n' >&2
     exit 1

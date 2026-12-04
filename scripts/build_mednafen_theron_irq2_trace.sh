@@ -379,6 +379,13 @@ if [[ "$pce_fast_snapshot" == 1 || "$pce_fast_vram_commit_trace" == 1 ]]; then
     python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_movement_context_trace.py" \
         "$build_root/source"
 fi
+if [[ "$pce_fast_enabled" == 1 || "$pce_fast_snapshot" == 1 ||
+      "$pce_fast_vram_commit_trace" == 1 || "$pce_fast_pointer_trace" == 1 ||
+      "$pce_fast_huc6280_23ad_trace" == 1 ||
+      "$pce_fast_code_ram_write_trace" == 1 || "$pce_fast_tia_trace" == 1 ]]; then
+    python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_frame_snapshot.py" \
+        "$build_root/source"
+fi
 python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_a1a9_init_trace.py" \
     "$build_root/source"
 python3 "$repo/scripts/instrument_mednafen_theron_pce_fast_c852_fetch_trace.py" \

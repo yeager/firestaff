@@ -83,12 +83,16 @@ def main() -> None:
     function = extract_function(patch.read_text(encoding="utf-8"))
     header_text = header.read_text(encoding="utf-8")
     source_text = source.read_text(encoding="utf-8")
-    source_text = insert_once(
-        source_text,
-        "#include <stdlib.h>\n",
-        "#include <string.h>\n",
-        "PCE Fast target-write filter string comparison declaration",
-    )
+    string_header = "#include <string.h>\n"
+    if string_header not in source_text:
+        stdlib_header = "#include <stdlib.h>\n"
+        if stdlib_header not in source_text:
+            raise SystemExit(
+                "FAIL: missing PCE Fast target-write filter standard-library include anchor"
+            )
+        source_text = source_text.replace(
+            stdlib_header, stdlib_header + string_header, 1
+        )
     header_text = insert_once(
         header_text,
         "static INLINE void WrMem(unsigned int A, uint8 V)\n",
