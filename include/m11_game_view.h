@@ -2248,6 +2248,12 @@ int M11_GameView_LoadDm1OriginalAmigaSaveBytes(M11_GameViewState* state,
                                                const uint8_t* bytes,
                                                size_t size,
                                                const char* sourcePath);
+/* Adopt an authenticated Atari ST v1.0 F0435/F0434 save from retained bytes.
+ * Source path is diagnostic-only; the save is never reopened. */
+int M11_GameView_LoadDm1OriginalAtariSaveBytes(M11_GameViewState* state,
+                                               const uint8_t* bytes,
+                                               size_t size,
+                                               const char* sourcePath);
 int M11_GameView_ExportQuickSaveAsDM1PC34(const char* quickSavePath,
                                           const char* exportPath);
 int M11_GameView_QuickSave(M11_GameViewState* state);

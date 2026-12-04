@@ -1322,14 +1322,14 @@ int F0603_CHAMPION_Deserialize_Compat(
         off += 4;
     }
 
-    champ->hp.current    = read_u16_le(&buf[50]);
-    champ->hp.maximum    = read_u16_le(&buf[52]);
+    champ->hp.current    = (int16_t)read_u16_le(&buf[50]);
+    champ->hp.maximum    = (int16_t)read_u16_le(&buf[52]);
     champ->hp.shifted    = read_u16_le(&buf[54]);
-    champ->stamina.current = read_u16_le(&buf[56]);
-    champ->stamina.maximum = read_u16_le(&buf[58]);
+    champ->stamina.current = (int16_t)read_u16_le(&buf[56]);
+    champ->stamina.maximum = (int16_t)read_u16_le(&buf[58]);
     champ->stamina.shifted = read_u16_le(&buf[60]);
-    champ->mana.current  = read_u16_le(&buf[62]);
-    champ->mana.maximum  = read_u16_le(&buf[64]);
+    champ->mana.current  = (int16_t)read_u16_le(&buf[62]);
+    champ->mana.maximum  = (int16_t)read_u16_le(&buf[64]);
     champ->mana.shifted  = read_u16_le(&buf[66]);
 
     off = 68;

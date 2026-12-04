@@ -102,7 +102,7 @@ uint16_t F0830_LIFECYCLE_ComputeTimeCriteria_Compat(uint32_t gameTime) {
 }
 
 int16_t F0831_LIFECYCLE_ComputeStaminaAmount_Compat(
-    uint16_t maxStamina,
+    int16_t maxStamina,
     int isResting,
     uint32_t lastMovementTime,
     uint32_t gameTime)
@@ -529,8 +529,8 @@ int F0843_LIFECYCLE_CanChampionMove_Compat(
 
 int F0844_LIFECYCLE_ApplyHealthRegen_Compat(
     struct ChampionLifecycleState_Compat* champ,
-    uint16_t* currentHealth,
-    uint16_t currentStamina,
+    int16_t* currentHealth,
+    int16_t currentStamina,
     uint32_t gameTime,
     int isResting,
     int neckSlotIcon)
@@ -558,13 +558,13 @@ int F0844_LIFECYCLE_ApplyHealthRegen_Compat(
 
     newHealth = (int)(*currentHealth) + gain;
     if (newHealth > (int)champ->maxHealth) newHealth = (int)champ->maxHealth;
-    *currentHealth = (uint16_t)newHealth;
+    *currentHealth = (int16_t)newHealth;
     return 1;
 }
 
 int F0845_LIFECYCLE_ApplyManaRegen_Compat(
     struct ChampionLifecycleState_Compat* champ,
-    uint16_t* currentMana,
+    int16_t* currentMana,
     int16_t* currentStamina,
     int wizardLevel,
     int priestLevel,
@@ -593,7 +593,7 @@ int F0845_LIFECYCLE_ApplyManaRegen_Compat(
             step = 1;
         }
         if (step > excess) step = excess;
-        *currentMana = (uint16_t)((int)(*currentMana) - step);
+        *currentMana = (int16_t)((int)(*currentMana) - step);
         return 2;
     }
 
@@ -619,7 +619,7 @@ int F0845_LIFECYCLE_ApplyManaRegen_Compat(
 
     newMana = (int)(*currentMana) + gain;
     if (newMana > (int)champ->maxMana) newMana = (int)champ->maxMana;
-    *currentMana = (uint16_t)newMana;
+    *currentMana = (int16_t)newMana;
     return 1;
 }
 
@@ -1239,9 +1239,9 @@ static void champ_life_de(
         }
     }
     c->statPadding = (uint8_t)read_u8(p + off); off += 1;
-    c->maxHealth = read_u16_le(p + off); off += 2;
-    c->maxStamina = read_u16_le(p + off); off += 2;
-    c->maxMana = read_u16_le(p + off); off += 2;
+    c->maxHealth = (int16_t)read_u16_le(p + off); off += 2;
+    c->maxStamina = (int16_t)read_u16_le(p + off); off += 2;
+    c->maxMana = (int16_t)read_u16_le(p + off); off += 2;
 }
 
 int F0857_LIFECYCLE_Serialize_Compat(

@@ -86,8 +86,8 @@
 
 /* ---- Champion stat (current/max/shifted triple, per CHAMPION.C) ---- */
 struct ChampionStat_Compat {
-    unsigned short current;
-    unsigned short maximum;
+    int16_t current;
+    int16_t maximum;
     unsigned short shifted;  /* max << 1 for internal precision */
 };
 

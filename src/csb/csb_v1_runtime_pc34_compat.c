@@ -789,14 +789,20 @@ static void csb_v1_runtime_copy_stat(struct ChampionStat_Compat *dst,
                                      int current,
                                      int maximum)
 {
-    unsigned short max_value;
+    int16_t max_value;
+    int16_t current_value;
     unsigned int shifted;
     if (!dst) return;
-    max_value = csb_v1_runtime_clamp_u16(maximum);
-    if (max_value == 0u) {
-        max_value = csb_v1_runtime_clamp_u16(current);
+    if (maximum < 0) maximum = 0;
+    if (maximum > INT16_MAX) maximum = INT16_MAX;
+    if (current < 0) current = 0;
+    if (current > INT16_MAX) current = INT16_MAX;
+    max_value = (int16_t)maximum;
+    current_value = (int16_t)current;
+    if (max_value == 0) {
+        max_value = current_value;
     }
-    dst->current = csb_v1_runtime_clamp_u16(current);
+    dst->current = current_value;
     dst->maximum = max_value;
     shifted = (unsigned int)max_value << 1;
     dst->shifted = (unsigned short)(shifted > 65535u ? 65535u : shifted);

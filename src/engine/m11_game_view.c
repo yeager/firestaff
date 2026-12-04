@@ -256,6 +256,7 @@
 #include "firestaff/dm1/v1/slot_drop_order_pc34_compat.h"
 #include "dm1_v1_champion_mirror_pc34_compat.h"
 #include "dm1_v1_viewport_runtime_materialization_pc34_compat.h"
+#include "dm1_v1_original_save_atari_handoff.h"
 #include "firestaff/dm1/v1/startup_sequence_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_door_ornament_render_pc34_compat.h"
@@ -18984,6 +18985,12 @@ static int m11_dm1_target_is_amiga_save_profile(
          state->assetLoader.legacyBigEndian));
 }
 
+static int m11_dm1_target_is_atari_save_profile(
+    const M11_GameViewState* state)
+{
+    return state && state->assetLoader.atariStDm1;
+}
+
 static int m11_dm1_original_save_bytes_blocked_for_target(
     const M11_GameViewState* state, const uint8_t* bytes, size_t size)
 {
@@ -19065,6 +19072,17 @@ int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
     primaryBytesRead = asset_read_path_alloc(
         path, &virtualSaveBytes, &virtualSaveByteCount);
     if (primaryBytesRead) {
+        DM1OriginalSaveClassifyResult sourceFormat;
+        memset(&sourceFormat, 0, sizeof(sourceFormat));
+        if (dm1_v1_original_save_classify_bytes(
+                virtualSaveBytes, virtualSaveByteCount, &sourceFormat) &&
+            sourceFormat.format_id == DM1_ORIGINAL_SAVE_FORMAT_ATARI_ST) {
+            const int adopted =
+                M11_GameView_LoadDm1OriginalAtariSaveBytes(
+                    state, virtualSaveBytes, virtualSaveByteCount, path);
+            free(virtualSaveBytes);
+            return adopted;
+        }
         const int adopted = M11_GameView_LoadDm1OriginalAmigaSaveBytes(
             state, virtualSaveBytes, virtualSaveByteCount, path);
         if (adopted) {
@@ -19082,8 +19100,18 @@ int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
             dm1_v1_original_save_amiga_backup_sibling_path(path);
         if (backupPath && asset_read_path_alloc(
                 backupPath, &virtualSaveBytes, &virtualSaveByteCount)) {
-            const int adopted = M11_GameView_LoadDm1OriginalAmigaSaveBytes(
-                state, virtualSaveBytes, virtualSaveByteCount, backupPath);
+            DM1OriginalSaveClassifyResult sourceFormat;
+            int adopted;
+            memset(&sourceFormat, 0, sizeof(sourceFormat));
+            if (dm1_v1_original_save_classify_bytes(
+                    virtualSaveBytes, virtualSaveByteCount, &sourceFormat) &&
+                sourceFormat.format_id == DM1_ORIGINAL_SAVE_FORMAT_ATARI_ST) {
+                adopted = M11_GameView_LoadDm1OriginalAtariSaveBytes(
+                    state, virtualSaveBytes, virtualSaveByteCount, backupPath);
+            } else {
+                adopted = M11_GameView_LoadDm1OriginalAmigaSaveBytes(
+                    state, virtualSaveBytes, virtualSaveByteCount, backupPath);
+            }
             if (adopted) {
                 free(virtualSaveBytes);
                 free(backupPath);
@@ -19248,6 +19276,118 @@ int M11_GameView_LoadDm1OriginalPc34SaveBytes(M11_GameViewState* state,
         return 0;
     }
     return 1;
+}
+
+int M11_GameView_LoadDm1OriginalAtariSaveBytes(M11_GameViewState* state,
+                                               const uint8_t* bytes,
+                                               size_t size,
+                                               const char* sourcePath)
+{
+    struct GameWorld_Compat loadedWorld;
+    struct DM1_EventQueue_V1 loadedQueue;
+    struct DM1SaveResumeRequest resumeRequest;
+    struct DM1SaveResumeReceipt resumeReceipt;
+    Dm1V1AtariSaveF0435Receipt saveReceipt;
+    Dm1V1AtariSavePartyReceipt partyReceipt;
+    struct Dm1V1MovementPipelinePc34Compat loadedMovement;
+    DM1_SpellCastingState loadedSpellCasting;
+    int leaderHandPresent;
+    int result;
+
+    if (!state || !state->active || !bytes || size == 0u ||
+        !DM1_SaveResumeSourceAllowed(state->sourceId) ||
+        state->candidateMirrorPanelActive ||
+        !m11_dm1_target_is_atari_save_profile(state)) {
+        return 0;
+    }
+    memset(&loadedWorld, 0, sizeof(loadedWorld));
+    memset(&loadedQueue, 0, sizeof(loadedQueue));
+    memset(&saveReceipt, 0, sizeof(saveReceipt));
+    memset(&partyReceipt, 0, sizeof(partyReceipt));
+    if (dm1_v1_original_save_atari_f0435_materialize_session_bytes(
+            bytes, size, &loadedWorld, &loadedQueue, &saveReceipt) !=
+            DM1_V1_ATARI_SAVE_OK ||
+        dm1_v1_original_save_atari_f0435_party_receipt_bytes(
+            bytes, size, &partyReceipt, NULL) != DM1_V1_ATARI_SAVE_OK ||
+        !loadedWorld.ownsDungeon || !loadedWorld.dungeon ||
+        !loadedWorld.things ||
+        loadedQueue.eventCount != loadedWorld.timeline.count ||
+        loadedQueue.gameTick != loadedWorld.gameTick ||
+        loadedWorld.timeline.nowTick != loadedWorld.gameTick ||
+        saveReceipt.magic_caster_champion_index < -1 ||
+        saveReceipt.magic_caster_champion_index >=
+            (int16_t)loadedWorld.party.championCount) {
+        F0883_WORLD_Free_Compat(&loadedWorld);
+        return 0;
+    }
+
+    leaderHandPresent = saveReceipt.leader_hand_thing != THING_NONE;
+    if (leaderHandPresent) {
+        const unsigned int type =
+            (saveReceipt.leader_hand_thing >> 10u) & 0x0fu;
+        const unsigned int index = saveReceipt.leader_hand_thing & 0x03ffu;
+        if (saveReceipt.leader_hand_thing == THING_ENDOFLIST ||
+            type >= 16u || index >=
+                (unsigned int)loadedWorld.things->thingCounts[type]) {
+            F0883_WORLD_Free_Compat(&loadedWorld);
+            return 0;
+        }
+    }
+
+    DM1_V1_MovementPipeline_InitPc34Compat(&loadedMovement);
+    loadedMovement.disabledMovementTicks = saveReceipt.disabled_movement_ticks;
+    loadedMovement.projectileDisabledMovementTicks =
+        saveReceipt.projectile_disabled_movement_ticks;
+    loadedMovement.lastProjectileDisabledMovementDirection =
+        saveReceipt.last_projectile_disabled_movement_direction;
+    loadedMovement.lastPartyMovementTime =
+        (uint32_t)saveReceipt.last_party_movement_time;
+    loadedMovement.gameTick = saveReceipt.game_time;
+
+    dm1_spell_init(&loadedSpellCasting);
+    loadedSpellCasting.magicCasterIndex =
+        saveReceipt.magic_caster_champion_index;
+    {
+        unsigned int champion;
+        for (champion = 0u; champion < CHAMPION_MAX_PARTY; ++champion) {
+            loadedSpellCasting.input[champion].symbolStep =
+                partyReceipt.champions[champion].symbol_step;
+            memcpy(loadedSpellCasting.input[champion].symbols,
+                   partyReceipt.champions[champion].symbols,
+                   sizeof(loadedSpellCasting.input[champion].symbols));
+        }
+    }
+
+    memset(&resumeRequest, 0, sizeof(resumeRequest));
+    memset(&resumeReceipt, 0, sizeof(resumeReceipt));
+    resumeRequest.sourceId = state->sourceId;
+    resumeRequest.path = sourcePath ? sourcePath : "original-atari-v10-snapshot";
+    resumeRequest.gameTick = saveReceipt.game_time;
+    if (!DM1_BuildSaveResumeReceipt(&resumeRequest, &resumeReceipt) ||
+        !resumeReceipt.allowed || !resumeReceipt.loadSucceeded) {
+        F0883_WORLD_Free_Compat(&loadedWorld);
+        return 0;
+    }
+
+    /* All source components, M11 sidecars and the resume receipt are staged
+     * before replacing the visible session. */
+    F0883_WORLD_Free_Compat(&state->world);
+    state->world = loadedWorld;
+    memset(&loadedWorld, 0, sizeof(loadedWorld));
+    state->dm1V1MovementPipeline = loadedMovement;
+    state->dm1SpellCasting = loadedSpellCasting;
+    state->leaderHandThing = saveReceipt.leader_hand_thing;
+    state->leaderHandObjectPresent = leaderHandPresent;
+    state->dm1ViewportRuntimeOrigin =
+        DM1_V1_VIEWPORT_RUNTIME_ORIGIN_ORIGINAL_SAVE_ATARI;
+    m11_dm1_c13_visible_runtime_handoff_clear(state);
+    m11_dm1_spell_sync_caster_to_legacy(state);
+    memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+    m11_discard_transient_dm1_action_effects_after_resume(state);
+    m11_refresh_hash(state);
+    m11_mark_explored(state);
+    result = m11_apply_dm1_save_resume_receipt(state, &resumeReceipt);
+    return result;
 }
 
 int M11_GameView_LoadDm1OriginalAmigaSaveBytes(M11_GameViewState* state,
@@ -24524,11 +24664,11 @@ static int m11_csb_consume_source_rune_cost(
         return 0;
     }
     cost = source_cost.manaCost;
-    if (cost < 0 || champion->mana.current < (unsigned int)cost) {
+    if (cost < 0 || champion->mana.current < cost) {
         m11_set_status(state, "RUNE", "NOT ENOUGH MANA");
         return 0;
     }
-    champion->mana.current = (unsigned short)(champion->mana.current - cost);
+    champion->mana.current = (int16_t)(champion->mana.current - cost);
     if (profile->runtime.party_state_valid &&
         caster < profile->runtime.party_state.ChampionCount) {
         profile->runtime.party_state.Champions[caster].CurrentMana =
@@ -67639,13 +67779,13 @@ static void m11_format_v1_champion_stats_panel_pc34(
      * draws the skills/statistics panel. Keep the existing compact runtime
      * tokens, then add the source F0351 level/statistic names. */
     m11_appendf_pc34(out, outSize,
-                     "HP %u/%u  STA %u/%u  MANA %u/%u",
-                     (unsigned int)champ->hp.current,
-                     (unsigned int)champ->hp.maximum,
-                     (unsigned int)champ->stamina.current,
-                     (unsigned int)champ->stamina.maximum,
-                     (unsigned int)champ->mana.current,
-                     (unsigned int)champ->mana.maximum);
+                     "HP %d/%d  STA %d/%d  MANA %d/%d",
+                     (int)champ->hp.current,
+                     (int)champ->hp.maximum,
+                     (int)champ->stamina.current,
+                     (int)champ->stamina.maximum,
+                     (int)champ->mana.current,
+                     (int)champ->mana.maximum);
 
     for (i = 0; i < CHAMPION_SKILL_COUNT; ++i) {
         const unsigned int level = (unsigned int)champ->skillLevels[i];

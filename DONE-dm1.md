@@ -48,7 +48,9 @@
   PARTY_INFO status, and converts all 24 packed Atari scent locations into the
   runtime scent receipt. The authenticated local save validates all scents and
   all 20 skill rows. The C3/C4 reader now authenticates and materializes the
-  source event table plus heap ordering (80 focused assertions total). Neither
+  source event table plus heap ordering; it rejects active events omitted from
+  the heap. C2's poison-event count is kept separate from poison dose, and C0
+  movement cooldowns are restored (82 focused assertions total). Neither
   materializer is wired into M11 save resume yet; semantic timeline adoption
   and atomic M11 publication remain open in TODO-dm1.md.
 
@@ -4724,3 +4726,13 @@ not used as its final verification.
   by the full authenticated PC34 CLI/menu matrix (203.46 s). This proves the
   selected-directory startup ownership contract; it does not establish full
   DM1 gameplay or visual parity.
+
+- 2026-12-04: Added a transactional Atari ST v1.0 session loader for the M11
+  DM1 path. It joins authenticated C0-C4 state, restores saved movement and
+  spell sidecars, validates queue ownership, and maps supported C11/C12, C32,
+  C37, and C53 events into the live timeline. Champion runtime stats now keep
+  the signed 16-bit values present in Atari saves (including negative mana),
+  and the stat panel prints them as signed values. The authentic local Atari
+  save regression and the champion panel/native export regressions pass after
+  a clean build. The M11 entry point still needs a direct end-to-end loader
+  regression before this path can be considered fully proven.

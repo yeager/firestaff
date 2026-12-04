@@ -751,17 +751,20 @@ int dm1_v1_original_save_atari_f0435_materialize_party_bytes(
         dst->direction = src->direction;
         dst->cell = src->cell;
         dst->actionIndex = src->action_index;
-        dst->poisonDose = src->poison_event_count;
+        /* C2 stores PoisonEventCount (the number of queued poison events),
+         * not the accumulated poison dose used by gameplay. C3 ownership is
+         * restored separately; never turn a timer count into poison damage. */
+        dst->poisonDose = 0u;
         dst->wounds = src->wounds;
-        dst->hp.current = (uint16_t)src->health_current;
-        dst->hp.maximum = (uint16_t)src->health_maximum;
-        dst->hp.shifted = (uint16_t)(dst->hp.maximum << 1u);
-        dst->stamina.current = (uint16_t)src->stamina_current;
-        dst->stamina.maximum = (uint16_t)src->stamina_maximum;
-        dst->stamina.shifted = (uint16_t)(dst->stamina.maximum << 1u);
-        dst->mana.current = (uint16_t)src->mana_current;
-        dst->mana.maximum = (uint16_t)src->mana_maximum;
-        dst->mana.shifted = (uint16_t)(dst->mana.maximum << 1u);
+        dst->hp.current = src->health_current;
+        dst->hp.maximum = src->health_maximum;
+        dst->hp.shifted = (uint16_t)((uint16_t)dst->hp.maximum << 1u);
+        dst->stamina.current = src->stamina_current;
+        dst->stamina.maximum = src->stamina_maximum;
+        dst->stamina.shifted = (uint16_t)((uint16_t)dst->stamina.maximum << 1u);
+        dst->mana.current = src->mana_current;
+        dst->mana.maximum = src->mana_maximum;
+        dst->mana.shifted = (uint16_t)((uint16_t)dst->mana.maximum << 1u);
         dst->actionDefense = src->action_defense;
         dst->food = src->food;
         dst->water = src->water;
@@ -819,9 +822,9 @@ int dm1_v1_original_save_atari_f0435_materialize_party_bytes(
         dst->poisonEventCount = src->poison_event_count;
         dst->food = src->food;
         dst->water = src->water;
-        dst->maxHealth = (uint16_t)src->health_maximum;
-        dst->maxStamina = (uint16_t)src->stamina_maximum;
-        dst->maxMana = (uint16_t)src->mana_maximum;
+        dst->maxHealth = src->health_maximum;
+        dst->maxStamina = src->stamina_maximum;
+        dst->maxMana = src->mana_maximum;
         for (index = 0u; index < CHAMPION_ATTR_COUNT; ++index) {
             const unsigned int row = index + 1u;
             dst->statistics[row][LIFECYCLE_STAT_MAXIMUM] =
@@ -868,6 +871,11 @@ int dm1_v1_original_save_atari_f0435_materialize_party_bytes(
     in_out_world->partyMapIndex = receipt.party_map_index;
     in_out_world->newPartyMapIndex = receipt.party_map_index;
     in_out_world->freezeLifeTicks = source_party.freeze_life_ticks;
+    in_out_world->disabledMovementTicks = receipt.disabled_movement_ticks;
+    in_out_world->projectileDisabledMovementTicks =
+        receipt.projectile_disabled_movement_ticks;
+    in_out_world->lastProjectileDisabledMovementDirection =
+        receipt.last_projectile_disabled_movement_direction;
     in_out_world->gameTick = receipt.game_time;
     in_out_world->lifecycle.gameTime = receipt.game_time;
     in_out_world->lifecycle.lastCreatureAttackTime =
@@ -897,6 +905,7 @@ int dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
     struct DM1_EventQueue_V1 candidate;
     uint8_t *events = NULL;
     uint8_t *heap = NULL;
+    uint8_t referenced[DM1_EVENT_MAX_COUNT];
     size_t event_size, heap_size;
     unsigned int index;
     int result;
@@ -927,6 +936,7 @@ int dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
                                     &heap, &heap_size);
     if (result != DM1_V1_ATARI_SAVE_OK) goto cleanup;
     memset(&candidate, 0, sizeof(candidate));
+    memset(referenced, 0, sizeof(referenced));
     candidate.gameTick = receipt.game_time;
     candidate.maxEvents = receipt.event_capacity;
     candidate.eventCount = receipt.event_count;
@@ -958,6 +968,7 @@ int dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
             }
         }
         candidate.timeline[index] = event_index;
+        referenced[event_index] = 1u;
         if (index != 0u) {
             const unsigned int parent = (index - 1u) / 2u;
             const uint16_t parent_event = candidate.timeline[parent];
@@ -975,12 +986,246 @@ int dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
         result = DM1_V1_ATARI_SAVE_ERR_COUNTS;
         goto cleanup;
     }
+    /* F0435's C3/C4 pair represents the complete live event set. Like
+     * ReDMCSB's rebuild of the timeline from every non-NONE EVENT row, reject
+     * an active row that the persisted C4 heap would otherwise drop. */
+    for (index = 0u; index < receipt.event_capacity; ++index) {
+        if (candidate.events[index].type != DM1_EVENT_NONE &&
+            !referenced[index]) {
+            result = DM1_V1_ATARI_SAVE_ERR_COUNTS;
+            goto cleanup;
+        }
+    }
     *out_queue = candidate;
     result = DM1_V1_ATARI_SAVE_OK;
 
 cleanup:
     free(events);
     free(heap);
+    return result;
+}
+
+static int atari_group_on_square(const struct GameWorld_Compat *world,
+                                 int map_index, int map_x, int map_y,
+                                 int *out_group_index)
+{
+    uint16_t thing;
+    int group_index = -1;
+    int matches = 0;
+    int safety = 0;
+    if (out_group_index) *out_group_index = -1;
+    if (!world || !world->dungeon || !world->things ||
+        !world->things->groups || map_index < 0 ||
+        map_index >= (int)world->dungeon->header.mapCount || map_x < 0 ||
+        map_y < 0 || map_x >= world->dungeon->maps[map_index].width ||
+        map_y >= world->dungeon->maps[map_index].height) return 0;
+    thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        world->dungeon, world->things, map_index, map_x, map_y);
+    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+        const int index = (int)THING_GET_INDEX(thing);
+        if (THING_GET_TYPE(thing) == THING_TYPE_GROUP && index >= 0 &&
+            index < world->things->groupCount) {
+            group_index = index;
+            ++matches;
+        }
+        thing = F0512_DUNGEON_GetThingNext_Compat(world->things, thing);
+    }
+    if (matches != 1) return 0;
+    if (out_group_index) *out_group_index = group_index;
+    return 1;
+}
+
+static int atari_group_is_active(const struct GameWorld_Compat *world,
+                                 int group_index)
+{
+    int index;
+    if (!world || group_index < 0 || world->creatureAICount < 0 ||
+        world->creatureAICount > DM1_PC34_ACTIVE_GROUP_CAPACITY) return 0;
+    for (index = 0; index < world->creatureAICount; ++index) {
+        const int owner = world->creatureAI[index].reserved0;
+        if (owner == group_index ||
+            ((unsigned int)owner <= 0x03ffu &&
+             (owner & 0x03ff) == group_index)) return 1;
+    }
+    return 0;
+}
+
+static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
+                                   struct GameWorld_Compat *world,
+                                   struct TimelineEvent_Compat *event)
+{
+    int map_index;
+    if (!source || !world || !event) return 0;
+    map_index = (int)((source->map_time >> 24u) & 0xffu);
+    memset(event, 0, sizeof(*event));
+    event->fireAtTick = source->map_time & UINT32_C(0x00ffffff);
+    if (source->type == DM1_EVENT_WATCHDOG) {
+        /* TIMELINE.C F0256 C53 consumes only Map_Time and Type. */
+        if (map_index != 0) return 0;
+        event->kind = TIMELINE_EVENT_WATCHDOG;
+        event->aux0 = DM1_EVENT_WATCHDOG;
+        event->aux2 = DM1_EVENT_WATCHDOG;
+        return 1;
+    }
+    if (source->type == DM1_EVENT_ENABLE_CHAMPION_ACTION) {
+        /* ReDMCSB CHAMPION.C F0330 / MENU.C F0407 stores the champion in
+         * Priority and the slot ordinal in B.MapX. */
+        if (source->priority >= CHAMPION_MAX_PARTY ||
+            (source->b_mapX != 0u && source->b_mapX != 2u)) return 0;
+        event->kind = TIMELINE_EVENT_ENABLE_CHAMPION_ACTION;
+        event->mapIndex = map_index;
+        event->aux0 = DM1_EVENT_ENABLE_CHAMPION_ACTION;
+        event->aux1 = source->b_mapX;
+        event->aux2 = DM1_EVENT_ENABLE_CHAMPION_ACTION;
+        event->mapX = source->b_mapY;
+        event->mapY = source->c_cell;
+        event->cell = source->c_effect;
+        event->aux4 = source->priority;
+        return 1;
+    }
+    if (source->type == DM1_EVENT_HIDE_DAMAGE_RECEIVED) {
+        /* TIMELINE.C F0254 consumes C12 Map_Time and Priority only. */
+        if (source->priority >= CHAMPION_MAX_PARTY) return 0;
+        event->kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        event->mapIndex = map_index;
+        event->aux0 = DM1_EVENT_HIDE_DAMAGE_RECEIVED;
+        event->aux2 = DM1_EVENT_HIDE_DAMAGE_RECEIVED;
+        event->aux4 = source->priority;
+        return 1;
+    }
+    if (source->type == DM1_EVENT_UPDATE_ASPECT_GROUP ||
+        source->type == DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
+        int group_index;
+        if (!atari_group_on_square(world, map_index, source->b_mapX,
+                                   source->b_mapY, &group_index) ||
+            !atari_group_is_active(world, group_index)) return 0;
+        event->kind = TIMELINE_EVENT_CREATURE_REACTION;
+        event->mapIndex = map_index;
+        event->mapX = source->b_mapX;
+        event->mapY = source->b_mapY;
+        event->aux0 = group_index;
+        event->aux1 = world->things->groups[group_index].creatureType;
+        event->aux2 = source->type;
+        /* Atari EVENT.C is big-endian, and C.Ticks is the first byte of C. */
+        event->aux3 = source->c_cell;
+        event->aux4 = (int)source->priority | 0x100 |
+                      TIMELINE_AUX4_SOURCE_PRIORITY_VALID;
+        return 1;
+    }
+    return 0;
+}
+
+static int atari_validate_champion_event_references(
+    const Dm1V1AtariSavePartyReceipt *party,
+    const struct DM1_EventQueue_V1 *queue)
+{
+    unsigned int champion;
+    if (!party || !queue) return 0;
+    for (champion = 0u; champion < CHAMPION_MAX_PARTY; ++champion) {
+        const Dm1V1AtariSaveChampionReceipt *source =
+            &party->champions[champion];
+        const int16_t references[2] = {
+            source->enable_action_event_index,
+            source->hide_damage_event_index
+        };
+        const uint8_t expected_types[2] = {
+            DM1_EVENT_ENABLE_CHAMPION_ACTION,
+            DM1_EVENT_HIDE_DAMAGE_RECEIVED
+        };
+        unsigned int reference;
+        for (reference = 0u; reference < 2u; ++reference) {
+            const int16_t event_index = references[reference];
+            if (event_index == -1) continue;
+            if (event_index < 0 || event_index >= queue->maxEvents ||
+                queue->events[event_index].type != expected_types[reference]) {
+                return 0;
+            }
+            {
+                int heap_index;
+                int found = 0;
+                for (heap_index = 0; heap_index < queue->eventCount;
+                     ++heap_index) {
+                    if (queue->timeline[heap_index] ==
+                        (uint16_t)event_index) {
+                        found = 1;
+                        break;
+                    }
+                }
+                if (!found) return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+int dm1_v1_original_save_atari_f0435_materialize_session_bytes(
+    const uint8_t *bytes, size_t size,
+    struct GameWorld_Compat *out_world,
+    struct DM1_EventQueue_V1 *out_queue,
+    Dm1V1AtariSaveF0435Receipt *out_receipt)
+{
+    struct GameWorld_Compat candidate_world;
+    struct DM1_EventQueue_V1 candidate_queue;
+    Dm1V1AtariSavePartyReceipt source_party;
+    Dm1V1AtariSaveF0435Receipt receipt;
+    int result;
+    int index;
+    if (!bytes || !out_world || !out_queue) {
+        return DM1_V1_ATARI_SAVE_ERR_ARGUMENT;
+    }
+    memset(&candidate_world, 0, sizeof(candidate_world));
+    memset(&candidate_queue, 0, sizeof(candidate_queue));
+    memset(&source_party, 0, sizeof(source_party));
+    memset(&receipt, 0, sizeof(receipt));
+    result = dm1_v1_original_save_atari_f0435_materialize_dungeon_bytes(
+        bytes, size, &candidate_world, &receipt);
+    if (result != DM1_V1_ATARI_SAVE_OK) goto fail;
+    result = dm1_v1_original_save_atari_f0435_party_receipt_bytes(
+        bytes, size, &source_party, NULL);
+    if (result != DM1_V1_ATARI_SAVE_OK) goto fail;
+    result = dm1_v1_original_save_atari_f0435_materialize_party_bytes(
+        bytes, size, &candidate_world, NULL);
+    if (result != DM1_V1_ATARI_SAVE_OK) goto fail;
+    result = dm1_v1_original_save_atari_f0435_materialize_active_groups_bytes(
+        bytes, size, &candidate_world, NULL);
+    if (result != DM1_V1_ATARI_SAVE_OK) goto fail;
+    result = dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
+        bytes, size, &candidate_queue, NULL);
+    if (result != DM1_V1_ATARI_SAVE_OK) goto fail;
+    if (!atari_validate_champion_event_references(&source_party,
+                                                  &candidate_queue) ||
+        !F0720_TIMELINE_Init_Compat(&candidate_world.timeline,
+                                    candidate_world.gameTick)) {
+        result = DM1_V1_ATARI_SAVE_ERR_COUNTS;
+        goto fail;
+    }
+    for (index = 0; index < candidate_queue.eventCount; ++index) {
+        const uint16_t event_index = candidate_queue.timeline[index];
+        struct TimelineEvent_Compat event;
+        if (event_index >= candidate_queue.maxEvents ||
+            !atari_event_to_timeline(
+                &candidate_queue.events[event_index], &candidate_world,
+                &event) ||
+            !F0721_TIMELINE_Schedule_Compat(&candidate_world.timeline,
+                                            &event)) {
+            result = DM1_V1_ATARI_SAVE_ERR_COUNTS;
+            goto fail;
+        }
+    }
+    if (candidate_world.timeline.count != candidate_queue.eventCount ||
+        candidate_world.timeline.nowTick != candidate_world.gameTick ||
+        candidate_queue.gameTick != candidate_world.gameTick) {
+        result = DM1_V1_ATARI_SAVE_ERR_COUNTS;
+        goto fail;
+    }
+    *out_world = candidate_world;
+    *out_queue = candidate_queue;
+    if (out_receipt) *out_receipt = receipt;
+    return DM1_V1_ATARI_SAVE_OK;
+
+fail:
+    F0883_WORLD_Free_Compat(&candidate_world);
+    if (out_receipt) *out_receipt = receipt;
     return result;
 }
 

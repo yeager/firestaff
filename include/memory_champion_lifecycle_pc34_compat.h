@@ -191,9 +191,9 @@ struct ChampionLifecycleState_Compat {
     int16_t  water;               /*   2 — Phase 18 authoritative water */
     uint8_t  statistics[LIFECYCLE_STAT_COUNT][3]; /* 21 — max/cur/min */
     uint8_t  statPadding;         /*   1 */
-    uint16_t maxHealth;           /*   2 */
-    uint16_t maxStamina;          /*   2 */
-    uint16_t maxMana;             /*   2 */
+    int16_t maxHealth;            /*   2 */
+    int16_t maxStamina;           /*   2 */
+    int16_t maxMana;              /*   2 */
     /* C80..C83 magic-map per-champion refresh counters (CSB).
      * 4 bytes (one per champion) lets CSB track per-champion
      * map refresh independently.  DM1 PC 3.4 keeps this 0
@@ -243,7 +243,7 @@ struct LevelUpMarker_Compat {
 uint16_t F0830_LIFECYCLE_ComputeTimeCriteria_Compat(uint32_t gameTime);
 
 int16_t F0831_LIFECYCLE_ComputeStaminaAmount_Compat(
-    uint16_t maxStamina,
+    int16_t maxStamina,
     int isResting,
     uint32_t lastMovementTime,
     uint32_t gameTime);
@@ -323,15 +323,15 @@ int F0843_LIFECYCLE_CanChampionMove_Compat(
 
 int F0844_LIFECYCLE_ApplyHealthRegen_Compat(
     struct ChampionLifecycleState_Compat* champ,
-    uint16_t* currentHealth,
-    uint16_t currentStamina,
+    int16_t* currentHealth,
+    int16_t currentStamina,
     uint32_t gameTime,
     int isResting,
     int neckSlotIcon);
 
 int F0845_LIFECYCLE_ApplyManaRegen_Compat(
     struct ChampionLifecycleState_Compat* champ,
-    uint16_t* currentMana,
+    int16_t* currentMana,
     int16_t* currentStamina,
     int wizardLevel,
     int priestLevel,

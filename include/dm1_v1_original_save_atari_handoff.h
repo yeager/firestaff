@@ -167,6 +167,14 @@ int dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
     struct DM1_EventQueue_V1 *out_queue,
     Dm1V1AtariSaveF0435Receipt *out_receipt);
 
+/* Materialize an Atari FormatID 1 save as one candidate world and timeline.
+ * Unsupported active event families reject the whole candidate. */
+int dm1_v1_original_save_atari_f0435_materialize_session_bytes(
+    const uint8_t *bytes, size_t size,
+    struct GameWorld_Compat *out_world,
+    struct DM1_EventQueue_V1 *out_queue,
+    Dm1V1AtariSaveF0435Receipt *out_receipt);
+
 /* Authenticate and materialize the complete original Atari ST v1.0 save
  * dungeon tail as an owned big-endian runtime dungeon. out_world must point
  * to a zero-initialized GameWorld_Compat. This restores only F0434 state;

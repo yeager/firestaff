@@ -215,7 +215,7 @@ int dm1_spell_addSymbol(DM1_SpellCastingState* s, int champIdx,
         return 0;
     }
 
-    if ((unsigned int)costReceipt.manaCost > (unsigned int)stats->currentMana) {
+    if (costReceipt.manaCost > stats->currentMana) {
         return 0; /* Insufficient mana */
     }
 

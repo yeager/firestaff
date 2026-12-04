@@ -37,6 +37,95 @@ static uint32_t test_read_be32(const uint8_t *bytes) {
            ((uint32_t)bytes[2] << 8) | bytes[3];
 }
 
+static void test_write_be16(uint8_t *bytes, uint16_t value) {
+    bytes[0] = (uint8_t)(value >> 8u);
+    bytes[1] = (uint8_t)value;
+}
+
+static uint16_t test_atari_f0419_decode(uint8_t *bytes, size_t byte_count,
+                                        uint16_t key) {
+    uint16_t checksum = key;
+    size_t index;
+    for (index = 0u; index < byte_count / 2u; ++index) {
+        uint16_t encrypted = test_read_be16(bytes + index * 2u);
+        uint16_t plain = (uint16_t)(encrypted ^ key);
+        checksum = (uint16_t)(checksum + encrypted + plain);
+        test_write_be16(bytes + index * 2u, plain);
+        key = (uint16_t)(key + (uint16_t)(byte_count / 2u - index));
+    }
+    return checksum;
+}
+
+static uint16_t test_atari_f0419_encode(const uint8_t *plain,
+                                        uint8_t *bytes, size_t byte_count,
+                                        uint16_t key) {
+    uint16_t checksum = key;
+    size_t index;
+    for (index = 0u; index < byte_count / 2u; ++index) {
+        uint16_t value = test_read_be16(plain + index * 2u);
+        uint16_t encrypted = (uint16_t)(value ^ key);
+        checksum = (uint16_t)(checksum + encrypted + value);
+        test_write_be16(bytes + index * 2u, encrypted);
+        key = (uint16_t)(key + (uint16_t)(byte_count / 2u - index));
+    }
+    return checksum;
+}
+
+static uint16_t test_atari_header_first_checksum(const uint8_t *header) {
+    uint16_t checksum = 0u;
+    size_t index;
+    for (index = 0u; index < 32u; ++index) {
+        const uint8_t *row = header + index * 8u;
+        checksum = (uint16_t)(checksum + test_read_be16(row));
+        checksum = (uint16_t)(checksum ^ test_read_be16(row + 2u));
+        checksum = (uint16_t)(checksum - test_read_be16(row + 4u));
+        checksum = (uint16_t)(checksum ^ test_read_be16(row + 6u));
+    }
+    return checksum;
+}
+
+/* Rewrite one authenticated Atari part in memory. Used only to produce a
+ * checksum-valid orphan-event regression from the local authentic fixture. */
+static int test_atari_rewrite_part(uint8_t *save, size_t save_size,
+                                   const Dm1V1AtariSaveF0435Receipt *receipt,
+                                   unsigned int part_index,
+                                   uint8_t *plain_part) {
+    uint8_t header[DM1_V1_ATARI_SAVE_F0435_HEADER_BYTES];
+    uint16_t header_key;
+    uint16_t part_key;
+    uint16_t expected_header_sum = 0u;
+    size_t index;
+    if (!save || !receipt || !plain_part || part_index >=
+            DM1_V1_ATARI_SAVE_PART_COUNT ||
+        save_size < sizeof(header) ||
+        receipt->part_offsets[part_index] > save_size ||
+        receipt->part_byte_counts[part_index] >
+            save_size - receipt->part_offsets[part_index]) return 0;
+    memcpy(header, save, sizeof(header));
+    header_key = test_read_be16(header + 20u);
+    (void)test_atari_f0419_decode(header + 256u, 256u, header_key);
+    part_key = test_read_be16(header + 310u + part_index * 2u);
+    test_write_be16(header + 342u + part_index * 2u,
+        test_atari_f0419_encode(
+            plain_part, save + receipt->part_offsets[part_index],
+            receipt->part_byte_counts[part_index], part_key));
+    for (index = 0u; index < 128u; ++index) {
+        expected_header_sum = (uint16_t)(expected_header_sum +
+            test_read_be16(header + 256u + index * 2u));
+    }
+    test_write_be16(header + 254u, 0u);
+    test_write_be16(header + 254u,
+        (uint16_t)(test_atari_header_first_checksum(header) ^
+                   expected_header_sum));
+    if (test_atari_header_first_checksum(header) != expected_header_sum) {
+        return 0;
+    }
+    (void)test_atari_f0419_encode(header + 256u, header + 256u, 256u,
+                                  header_key);
+    memcpy(save, header, sizeof(header));
+    return 1;
+}
+
 /* F0434 stores map descriptors, the compact per-column table, SFT and text
  * ahead of DB0..DB15.  This test-only cursor intentionally follows the A20
  * big-endian header itself, so a host-endian loader cannot accidentally make
@@ -1305,6 +1394,7 @@ static void test_real_atari_v10_save_receipt(void) {
     {
         struct DM1_EventQueue_V1 queue;
         unsigned int event;
+        unsigned int active_events = 0u;
         memset(&queue, 0, sizeof(queue));
         CHECK(dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
                   bytes, file_size, &queue, NULL) == DM1_V1_ATARI_SAVE_OK,
@@ -1319,6 +1409,11 @@ static void test_real_atari_v10_save_receipt(void) {
                       queue.events[queue.timeline[event]].type != DM1_EVENT_NONE,
                   "real_atari_save_c4_heap_owns_live_c3_event");
         }
+        for (event = 0u; event < (unsigned int)queue.maxEvents; ++event) {
+            if (queue.events[event].type != DM1_EVENT_NONE) ++active_events;
+        }
+        CHECK(active_events == (unsigned int)queue.eventCount,
+              "real_atari_save_c4_heap_owns_every_active_c3_event");
         {
             uint8_t *corrupt = (uint8_t *)malloc(file_size);
             struct DM1_EventQueue_V1 rejected_queue;
@@ -1344,6 +1439,102 @@ static void test_real_atari_v10_save_receipt(void) {
                       "checksum_corrupt_c3_is_rejected_by_queue_materializer");
                 free(corrupt);
             }
+        }
+        {
+            uint8_t header[DM1_V1_ATARI_SAVE_F0435_HEADER_BYTES];
+            uint8_t *orphan_save = (uint8_t *)malloc(file_size);
+            uint8_t *plain_events = (uint8_t *)malloc(
+                receipt.part_byte_counts[3u]);
+            struct DM1_EventQueue_V1 rejected_queue;
+            unsigned int orphan_index;
+            int orphan_found = 0;
+            CHECK(orphan_save != NULL && plain_events != NULL,
+                  "real_atari_save_allocates_orphan_c3_fixture");
+            if (orphan_save && plain_events) {
+                uint16_t header_key;
+                uint16_t event_key;
+                memcpy(orphan_save, bytes, file_size);
+                memcpy(header, bytes, sizeof(header));
+                header_key = test_read_be16(header + 20u);
+                (void)test_atari_f0419_decode(header + 256u, 256u,
+                                               header_key);
+                event_key = test_read_be16(header + 310u + 3u * 2u);
+                memcpy(plain_events, bytes + receipt.part_offsets[3u],
+                       receipt.part_byte_counts[3u]);
+                (void)test_atari_f0419_decode(
+                    plain_events, receipt.part_byte_counts[3u], event_key);
+                for (orphan_index = 0u;
+                     orphan_index < (unsigned int)queue.maxEvents;
+                     ++orphan_index) {
+                    if (queue.events[orphan_index].type == DM1_EVENT_NONE &&
+                        orphan_index != queue.firstUnusedIndex) {
+                        memcpy(plain_events +
+                                   (size_t)orphan_index *
+                                       DM1_V1_ATARI_SAVE_EVENT_BYTES,
+                               plain_events,
+                               DM1_V1_ATARI_SAVE_EVENT_BYTES);
+                        orphan_found = 1;
+                        break;
+                    }
+                }
+                CHECK(orphan_found,
+                      "real_atari_save_finds_unused_c3_event_for_orphan_probe");
+                if (orphan_found && test_atari_rewrite_part(
+                        orphan_save, file_size, &receipt, 3u,
+                        plain_events)) {
+                    memset(&rejected_queue, 0xa5, sizeof(rejected_queue));
+                    CHECK(dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
+                              orphan_save, file_size, &rejected_queue, NULL) ==
+                              DM1_V1_ATARI_SAVE_ERR_COUNTS,
+                          "checksum_valid_active_c3_orphan_is_rejected");
+                    CHECK(((const uint8_t *)&rejected_queue)[0] == 0xa5u,
+                          "rejected_c3_orphan_does_not_publish_partial_queue");
+                } else {
+                    CHECK(0, "real_atari_save_rewrites_orphan_c3_checksum");
+                    CHECK(0, "checksum_valid_active_c3_orphan_is_rejected");
+                    CHECK(0, "rejected_c3_orphan_does_not_publish_partial_queue");
+                }
+            }
+            free(plain_events);
+            free(orphan_save);
+        }
+    }
+
+    {
+        struct GameWorld_Compat session_world;
+        struct DM1_EventQueue_V1 session_queue;
+        unsigned int group_reactions = 0u;
+        unsigned int watchdogs = 0u;
+        int event;
+        memset(&session_world, 0, sizeof(session_world));
+        memset(&session_queue, 0, sizeof(session_queue));
+        CHECK(dm1_v1_original_save_atari_f0435_materialize_session_bytes(
+                  bytes, file_size, &session_world, &session_queue, NULL) ==
+                  DM1_V1_ATARI_SAVE_OK,
+              "real_atari_save_materializes_candidate_session_timeline");
+        if (session_world.ownsDungeon) {
+            for (event = 0; event < session_world.timeline.count; ++event) {
+                const struct TimelineEvent_Compat *live =
+                    &session_world.timeline.events[event];
+                if (live->kind == TIMELINE_EVENT_CREATURE_REACTION) {
+                    ++group_reactions;
+                } else if (live->kind == TIMELINE_EVENT_WATCHDOG) {
+                    ++watchdogs;
+                }
+            }
+            CHECK(session_world.party.championCount == 4u &&
+                      session_world.creatureAICount == 4 &&
+                      session_world.timeline.nowTick == receipt.game_time &&
+                      session_queue.gameTick == receipt.game_time &&
+                      session_world.timeline.count == 5 &&
+                      session_queue.eventCount == 5,
+                  "real_atari_save_candidate_joins_c0_to_c4_owners");
+            CHECK(group_reactions == 4u && watchdogs == 1u,
+                  "real_atari_save_translates_c32_c37_and_c53_events");
+            F0883_WORLD_Free_Compat(&session_world);
+        } else {
+            CHECK(0, "real_atari_save_candidate_joins_c0_to_c4_owners");
+            CHECK(0, "real_atari_save_translates_c32_c37_and_c53_events");
         }
     }
 
@@ -1373,10 +1564,26 @@ static void test_real_atari_v10_save_receipt(void) {
             CHECK(world.party.champions[0].present &&
                       world.party.champions[0].portraitBitmapValid &&
                       world.party.champions[0].hp.current ==
-                          (uint16_t)source_party.champions[0].health_current &&
+                          source_party.champions[0].health_current &&
+                      world.party.champions[0].mana.current ==
+                          source_party.champions[0].mana_current &&
+                      world.party.champions[0].mana.maximum ==
+                          source_party.champions[0].mana_maximum &&
+                      world.lifecycle.champions[0].maxMana ==
+                          source_party.champions[0].mana_maximum &&
+                      world.party.champions[0].poisonDose == 0u &&
+                      world.lifecycle.champions[0].poisonEventCount ==
+                          source_party.champions[0].poison_event_count &&
                       world.lifecycle.champions[0].shieldDefense ==
                           source_party.champions[0].shield_defense,
-                  "real_atari_save_materializes_vitals_shield_and_portrait");
+                  "real_atari_save_separates_poison_timers_from_dose");
+            CHECK(world.disabledMovementTicks ==
+                      receipt.disabled_movement_ticks &&
+                      world.projectileDisabledMovementTicks ==
+                      receipt.projectile_disabled_movement_ticks &&
+                      world.lastProjectileDisabledMovementDirection ==
+                      receipt.last_projectile_disabled_movement_direction,
+                  "real_atari_save_materializes_c0_movement_cooldowns");
             CHECK(world.pc34PartyScentReceiptValid &&
                       world.pc34PartyScentReceipt.count ==
                           source_party.scent_count &&
