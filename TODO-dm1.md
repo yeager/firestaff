@@ -4618,6 +4618,20 @@ destination hashes, and mapped-pixel mismatch count. This proves that tested
 icon path; it does not identify the user's screenshot item or establish that
 the dungeon floor-object stripe artifacts are resolved.
 
+2026-12-04 floor-object stripe follow-up: the authentic PC34 HoC apple test
+confirmed graphic 526's 79 transparent C10 pixels, 166 painted pixels, and no
+framebuffer writes outside its sprite bounds; its source decode also matches
+the MEDIA707 image record. `test_m11_dm1_real_object_names` passed all 605
+original Things, including the apple. The Amiga 2.0 English F0115 oracle passed
+900 full-raster floor, alcove, and projectile cases against native M558 data.
+However, the separate Amiga live-item walk stops at `(6,9,3)` before producing
+an item receipt, and the available `/Users/bosse/a` captures show wall texture
+and inscription faults rather than a located floor-item frame. These results
+do not reproduce the reported stripe artifact or prove it fixed in a live
+campaign; keep the issue open until the affected item, pose, and render pass
+are identified. ReDMCSB `DUNVIEW.C:F0115`, `F0675`, and `BLTSHRNK.C:F0129`
+remain the behavior references.
+
 2026-12-04 DM1 combat debug HP semantics: creature-attack receipts are emitted
 before F0889 applies staged champion damage. Their `hpAfter == -1` value is an
 internal pending sentinel; it is now logged as `hp=before->pending` instead of
