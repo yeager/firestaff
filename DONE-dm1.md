@@ -4764,3 +4764,12 @@ not used as its final verification.
   both M11 C33 and C38 events dispatch through 32 resumed ticks. The authentic
   save has no per-creature reaction records; C34-C36/C39-C41 require a fixture
   whose source group has the corresponding creature ordinal.
+- 2026-12-04: Fixed Atari C11 resume ownership. M11 previously discarded the
+  action-enable sidecars on save adoption, so the authenticated C11 reached its
+  due tick but could not pass the runtime owner/ordinal gate. Resume now keeps
+  C2 ActionIndex/ActionDefense when exactly one authenticated C11 owns that
+  champion, reconstructs the M11 cooldown/action/ordinal sidecars, and lets the
+  due C11 perform the source action-defense cleanup. A synthetic C2/C3/C4
+  fixture rewrites and reauthenticates all three parts, checks lock restoration,
+  advances through the event, and checks lock cleanup. The authentic local
+  Atari regression passes 122/122 checks; the live save itself contains no C11.

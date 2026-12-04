@@ -1289,6 +1289,193 @@ static void test_real_amiga_v20_save_disk_receipt(void) {
     free(receipt.primary_bytes);
 }
 
+static int test_atari_c3_event_precedes(const uint8_t *events,
+                                       unsigned int index_a,
+                                       unsigned int index_b) {
+    const uint8_t *a = events + (size_t)index_a *
+        DM1_V1_ATARI_SAVE_EVENT_BYTES;
+    const uint8_t *b = events + (size_t)index_b *
+        DM1_V1_ATARI_SAVE_EVENT_BYTES;
+    const uint32_t time_a = test_read_be32(a) & UINT32_C(0x00ffffff);
+    const uint32_t time_b = test_read_be32(b) & UINT32_C(0x00ffffff);
+    const uint16_t order_a = (uint16_t)(((uint16_t)a[4u] << 8u) | a[5u]);
+    const uint16_t order_b = (uint16_t)(((uint16_t)b[4u] << 8u) | b[5u]);
+    if (time_a != time_b) return time_a < time_b;
+    if (order_a != order_b) return order_a > order_b;
+    return index_a <= index_b;
+}
+
+static void test_atari_c11_resume_sidecar(
+    const uint8_t *bytes, size_t file_size,
+    const Dm1V1AtariSaveF0435Receipt *receipt,
+    const struct DM1_EventQueue_V1 *source_queue,
+    const Dm1V1AtariSavePartyReceipt *source_party) {
+    uint8_t *save = NULL;
+    uint8_t *plain_party = NULL;
+    uint8_t *plain_events = NULL;
+    uint8_t *plain_heap = NULL;
+    uint8_t decoded_header[DM1_V1_ATARI_SAVE_F0435_HEADER_BYTES];
+    uint16_t party_key;
+    uint16_t event_key;
+    uint16_t heap_key;
+    uint16_t heap_indices[DM1_EVENT_MAX_COUNT];
+    int champion = -1;
+    int event_index = -1;
+    unsigned int index;
+    int loaded = 0;
+    CHECK(bytes && receipt && source_queue && source_party &&
+              source_queue->eventCount > 0,
+          "atari_c11_fixture_has_source_components");
+    if (!bytes || !receipt || !source_queue || !source_party ||
+        source_queue->eventCount <= 0) return;
+    for (index = 0u; index < receipt->party_champion_count; ++index) {
+        if (source_party->champions[index].enable_action_event_index >= 0) {
+            const int referenced =
+                source_party->champions[index].enable_action_event_index;
+            if (referenced < source_queue->maxEvents &&
+                source_queue->events[referenced].type ==
+                    DM1_EVENT_ENABLE_CHAMPION_ACTION) {
+                champion = (int)index;
+                event_index = referenced;
+                break;
+            }
+        }
+        if (champion < 0 &&
+            source_party->champions[index].enable_action_event_index == -1) {
+            champion = (int)index;
+        }
+    }
+    if (champion >= 0 && event_index < 0) {
+        int heap_index;
+        for (heap_index = source_queue->eventCount - 1; heap_index >= 0;
+             --heap_index) {
+            const int candidate = source_queue->timeline[heap_index];
+            const uint8_t type = source_queue->events[candidate].type;
+            if (type != DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                type != DM1_EVENT_HIDE_DAMAGE_RECEIVED &&
+                type != DM1_EVENT_NONE) {
+                event_index = candidate;
+                break;
+            }
+        }
+    }
+    CHECK(champion >= 0 && event_index >= 0,
+          "atari_c11_fixture_finds_unowned_champion_and_live_event");
+    if (champion < 0 || event_index < 0) return;
+    save = (uint8_t *)malloc(file_size);
+    plain_party = (uint8_t *)malloc(receipt->part_byte_counts[2u]);
+    plain_events = (uint8_t *)malloc(receipt->part_byte_counts[3u]);
+    plain_heap = (uint8_t *)malloc(receipt->part_byte_counts[4u]);
+    CHECK(save && plain_party && plain_events && plain_heap,
+          "atari_c11_fixture_allocates_authenticated_parts");
+    if (!save || !plain_party || !plain_events || !plain_heap) goto cleanup;
+    memcpy(save, bytes, file_size);
+    memcpy(plain_party, bytes + receipt->part_offsets[2u],
+           receipt->part_byte_counts[2u]);
+    memcpy(plain_events, bytes + receipt->part_offsets[3u],
+           receipt->part_byte_counts[3u]);
+    memcpy(plain_heap, bytes + receipt->part_offsets[4u],
+           receipt->part_byte_counts[4u]);
+    {
+        const uint16_t header_key = test_read_be16(bytes + 20u);
+        memcpy(decoded_header, bytes, sizeof(decoded_header));
+        (void)test_atari_f0419_decode(decoded_header + 256u, 256u,
+                                      header_key);
+        party_key = test_read_be16(decoded_header + 310u + 2u * 2u);
+        event_key = test_read_be16(decoded_header + 310u + 3u * 2u);
+        heap_key = test_read_be16(decoded_header + 310u + 4u * 2u);
+        (void)test_atari_f0419_decode(plain_party,
+            receipt->part_byte_counts[2u], party_key);
+        (void)test_atari_f0419_decode(plain_events,
+            receipt->part_byte_counts[3u], event_key);
+        (void)test_atari_f0419_decode(plain_heap,
+            receipt->part_byte_counts[4u], heap_key);
+    }
+    {
+        uint8_t *source_event = plain_events +
+            (size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES;
+        const uint32_t time = (receipt->game_time + 2u) &
+            UINT32_C(0x00ffffff);
+        test_write_be16(plain_party +
+            (size_t)champion * DM1_V1_ATARI_SAVE_CHAMPION_BYTES + 44u,
+            (uint16_t)event_index);
+        source_event[0] = (uint8_t)((receipt->party_map_index << 24u |
+                                     time) >> 24u);
+        source_event[1] = (uint8_t)((receipt->party_map_index << 24u |
+                                     time) >> 16u);
+        source_event[2] = (uint8_t)(time >> 8u);
+        source_event[3] = (uint8_t)time;
+        source_event[4] = DM1_EVENT_ENABLE_CHAMPION_ACTION;
+        source_event[5] = (uint8_t)champion;
+        source_event[6] = 0u;
+        source_event[7] = 0u;
+        source_event[8] = 0u;
+        source_event[9] = 0u;
+    }
+    for (index = 0u; index < (unsigned int)source_queue->eventCount; ++index) {
+        heap_indices[index] = source_queue->timeline[index];
+    }
+    /* Rebuild a valid min-heap from the source comparator after changing the
+     * event time/type. A sorted array is a valid heap for this ordering. */
+    for (index = 1u; index < (unsigned int)source_queue->eventCount; ++index) {
+        const uint16_t value = heap_indices[index];
+        unsigned int cursor = index;
+        while (cursor > 0u && !test_atari_c3_event_precedes(
+                   plain_events, heap_indices[cursor - 1u], value)) {
+            heap_indices[cursor] = heap_indices[cursor - 1u];
+            --cursor;
+        }
+        heap_indices[cursor] = value;
+    }
+    for (index = 0u; index < (unsigned int)source_queue->eventCount; ++index) {
+        test_write_be16(plain_heap + (size_t)index * 2u, heap_indices[index]);
+    }
+    {
+        int rewrite2 = test_atari_rewrite_part(save, file_size, receipt, 2u, plain_party);
+        int rewrite3 = test_atari_rewrite_part(save, file_size, receipt, 3u, plain_events);
+        int rewrite4 = test_atari_rewrite_part(save, file_size, receipt, 4u, plain_heap);
+        if (!rewrite2 || !rewrite3 || !rewrite4) {
+            CHECK(0, "atari_c11_fixture_reauthenticates_c2_c3_c4");
+            goto cleanup;
+        }
+    }
+    CHECK(1, "atari_c11_fixture_reauthenticates_c2_c3_c4");
+    {
+        M11_GameViewState view;
+        const uint8_t source_action_index = source_party->champions[champion].action_index;
+        M11_GameView_Init(&view);
+        view.active = 1;
+        strcpy(view.sourceId, "dm1");
+        view.assetLoader.atariStDm1 = 1;
+        loaded = M11_GameView_LoadDm1OriginalAtariSaveBytes(
+            &view, save, file_size, "synthetic-authenticated-atari-c11");
+        CHECK(loaded && view.world.timeline.count == source_queue->eventCount &&
+                  view.actionEnableSlotOrdinal[champion] == 0u &&
+                  view.actionDisabledTicks[champion] == 2u &&
+                  view.actionDisabledIndex[champion] ==
+                    (source_action_index < 44u ? source_action_index : 0xFFu),
+              "atari_c11_resume_restores_action_lock_sidecar");
+        if (loaded) {
+            unsigned int tick;
+            for (tick = 0u; tick < 3u; ++tick) {
+                (void)M11_GameView_AdvanceIdleTick(&view);
+            }
+            CHECK(view.actionEnableSlotOrdinal[champion] == 0xFFu &&
+                      view.actionDisabledTicks[champion] == 0u &&
+                      view.actionDisabledIndex[champion] == 0xFFu,
+                  "atari_c11_resume_dispatches_and_clears_action_lock");
+        } else {
+            CHECK(0, "atari_c11_resume_dispatches_and_clears_action_lock");
+        }
+        M11_GameView_Shutdown(&view);
+    }
+cleanup:
+    free(save);
+    free(plain_party);
+    free(plain_events);
+    free(plain_heap);
+}
+
 static void test_real_atari_v10_save_receipt(void) {
     const char *path = g_atari_v10_save_path;
     uint8_t *bytes;
@@ -1451,6 +1638,16 @@ static void test_real_atari_v10_save_receipt(void) {
         }
         CHECK(active_events == (unsigned int)queue.eventCount,
               "real_atari_save_c4_heap_owns_every_active_c3_event");
+        {
+            Dm1V1AtariSavePartyReceipt source_party;
+            memset(&source_party, 0, sizeof(source_party));
+            CHECK(dm1_v1_original_save_atari_f0435_party_receipt_bytes(
+                      bytes, file_size, &source_party, NULL) ==
+                      DM1_V1_ATARI_SAVE_OK,
+                  "atari_c11_fixture_reads_authenticated_c2");
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                                          &queue, &source_party);
+        }
         {
             uint8_t *corrupt = (uint8_t *)malloc(file_size);
             struct DM1_EventQueue_V1 rejected_queue;

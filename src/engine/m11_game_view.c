@@ -18821,10 +18821,27 @@ static void m11_discard_transient_dm1_action_effects_after_resume(
     int i;
     if (!state) return;
     /* ReDMCSB TIMELINE.C F0253 owns removal of the F0407 defense delta.
-     * The Firestaff sidecar intentionally does not serialize live action
-     * receipts, so remove any pre-resume projection before accepting the
-     * restored world; otherwise a stale UI lock can remove defense later. */
+     * Drop pre-resume host projections. Preserve an imported C11's source
+     * ActionIndex/ActionDefense until that authenticated timeline receipt is
+     * due; transient-only locks without C11 are cleaned below as before. */
     for (i = 0; i < state->world.party.championCount && i < CHAMPION_MAX_PARTY; ++i) {
+        int c11_count = 0;
+        int event_index;
+        for (event_index = 0;
+             event_index < state->world.timeline.count; ++event_index) {
+            const struct TimelineEvent_Compat* event =
+                &state->world.timeline.events[event_index];
+            if (event->kind == TIMELINE_EVENT_ENABLE_CHAMPION_ACTION &&
+                event->aux0 == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                event->aux2 == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                event->aux4 == i) {
+                ++c11_count;
+            }
+        }
+        /* An authenticated saved C11 owns the action-defense cleanup when
+         * it becomes due. Preserve C2's ActionIndex/ActionDefense until that
+         * event, then rebuild the M11 lock owner below. */
+        if (c11_count == 1) continue;
         if (state->world.party.champions[i].actionIndex < 44u) {
             DM1_ActionDefenseInputPc34 input;
             DM1_ActionDefensePlanPc34 plan;
@@ -18844,6 +18861,46 @@ static void m11_discard_transient_dm1_action_effects_after_resume(
     memset(state->actionDisabledIndex, 0xFF, sizeof(state->actionDisabledIndex));
     memset(state->actionEnableSlotOrdinal, 0xFF, sizeof(state->actionEnableSlotOrdinal));
     memset(state->pendingShootReadyHandRefill, 0, sizeof(state->pendingShootReadyHandRefill));
+    for (i = 0; i < state->world.timeline.count; ++i) {
+        const struct TimelineEvent_Compat* event =
+            &state->world.timeline.events[i];
+        const int championIndex = event->aux4;
+        uint32_t remaining;
+        if (event->kind != TIMELINE_EVENT_ENABLE_CHAMPION_ACTION ||
+            event->aux0 != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
+            event->aux2 != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
+            championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY ||
+            championIndex >= state->world.party.championCount ||
+            (event->aux1 != 0 &&
+             event->aux1 != DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL)) {
+            continue;
+        }
+        {
+            int matches = 0;
+            int scan;
+            for (scan = 0; scan < state->world.timeline.count; ++scan) {
+                const struct TimelineEvent_Compat* other =
+                    &state->world.timeline.events[scan];
+                if (other->kind == TIMELINE_EVENT_ENABLE_CHAMPION_ACTION &&
+                    other->aux0 == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                    other->aux2 == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                    other->aux4 == championIndex) {
+                    ++matches;
+                }
+            }
+            if (matches != 1) continue;
+        }
+        remaining = event->fireAtTick > state->world.gameTick
+            ? event->fireAtTick - state->world.gameTick : 1u;
+        state->actionDisabledTicks[championIndex] =
+            remaining > 255u ? 255u : (unsigned char)remaining;
+        state->actionDisabledIndex[championIndex] =
+            state->world.party.champions[championIndex].actionIndex < 44u
+                ? state->world.party.champions[championIndex].actionIndex
+                : 0xFFu;
+        state->actionEnableSlotOrdinal[championIndex] =
+            (unsigned char)event->aux1;
+    }
 }
 
 static void m11_dm1_c13_visible_runtime_handoff_clear(
