@@ -127,6 +127,19 @@ See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-can
 and [source-window verifier](../../scripts/verify_theron_jp_pose_candidate_context_source.py)
 and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
+**JP `$5D5F` cold source join (run 8, 2026-12-04):** an isolated authentic
+JP capture joined all 64 bytes at physical `$105D5F-$105D9E` to byte-equal
+Track 02 reads at LBA 4748 using the matching `TQJP.cue` (INDEX 01 LBA 3738).
+The V5 trace had 171 complete contexts resolving to the unique projection
+window at `0x1F955F`. The verifier tools now accept explicit CUE geometry;
+their legacy default LBA 3590 is not valid for this capture. The overall run
+remains rejected: BIOS `$E11D`, CD IRQ callbacks, and accepted handoff were
+absent. The join does not identify a gameplay caller or establish active-map,
+pose, tile, input, or native parity semantics. See the [run 8 source-join and
+disassembly report](../source-lock/theron-disassembly/theron-jp-5d5f-cold-source-join-run8-20261204.md),
+[static candidate audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md),
+and [V5 observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
+
 **JP `$4FA7` same-page source candidates (2026-12-04):** the authenticated
 `$50D2` reader window projects to six repeated same-page `$4FA7` candidates.
 The relationship is conditional on a shared contiguous source window; it does

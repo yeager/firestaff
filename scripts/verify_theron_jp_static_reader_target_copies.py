@@ -72,10 +72,12 @@ def verify_window(data: bytes, offset: int, expected: bytes, label: str) -> None
         )
 
 
-def source_location(projection_offset: int) -> tuple[int, int]:
-    """Return candidate disc LBA and raw-file byte offset for a payload byte."""
+def source_location(
+    projection_offset: int, track02_start_lba: int = TRACK02_START_LBA
+) -> tuple[int, int]:
+    """Return the supplied CUE's candidate LBA and raw-file byte offset."""
     sector, payload_offset = divmod(projection_offset, ISO_SECTOR_SIZE)
-    lba = TRACK02_START_LBA + sector
+    lba = track02_start_lba + sector
     raw_offset = (
         TRACK02_INDEX1_OFFSET
         + sector * RAW_SECTOR_SIZE
@@ -108,7 +110,7 @@ def verify_occurrences(
         )
 
 
-def verify(raw_path: Path) -> list[str]:
+def verify(raw_path: Path, track02_start_lba: int = TRACK02_START_LBA) -> list[str]:
     projected = authenticate_and_project(raw_path)
     verified: list[str] = []
 
@@ -150,9 +152,15 @@ def verify(raw_path: Path) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("jp_track02_raw_bin", type=Path)
+    parser.add_argument(
+        "--track02-start-lba",
+        type=int,
+        default=TRACK02_START_LBA,
+        help="Track 02 INDEX 01 LBA from the matching CUE (default: legacy reference geometry)",
+    )
     args = parser.parse_args()
     try:
-        verified = verify(args.jp_track02_raw_bin)
+        verified = verify(args.jp_track02_raw_bin, args.track02_start_lba)
     except (OSError, ValueError) as error:
         print(f"FAIL: {error}", file=sys.stderr)
         return 1
@@ -165,7 +173,7 @@ def main() -> int:
     print("$C5DC copies 0-6 call $C160; $C160 copy 6 has alternate targets")
     for row in verified:
         projection_offset = int(row.rsplit("0x", 1)[1], 16)
-        lba, raw_offset = source_location(projection_offset)
+        lba, raw_offset = source_location(projection_offset, args.track02_start_lba)
         print(f"{row}; candidate LBA {lba}, raw file offset 0x{raw_offset:x}")
     return 0
 

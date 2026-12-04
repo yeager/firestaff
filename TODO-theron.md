@@ -1,5 +1,18 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — bind JP `$5D5F` candidate bytes to cold media reads
+
+An isolated authentic JP cold capture now joins all 64 bytes of the `$5D5F`
+window at physical `$105D5F-$105D9E` to Track 02 reads at LBA 4748. This LBA
+uses the matching `TQJP.cue` INDEX 01 start LBA 3738; the verifiers now accept
+explicit CUE geometry while retaining their legacy default. The disassembly
+is recorded as a partial byte window and does not establish routine, caller,
+or pose semantics. The run did not observe the BIOS `$E11D` launch branch, a
+CD IRQ, or accepted handoff, so this is not gameplay or parity evidence. Next,
+trace the downstream consumer after a successful cold handoff and source-bind
+active-map, pose, and tile state. See the [run 8 report](docs/source-lock/theron-disassembly/theron-jp-5d5f-cold-source-join-run8-20261204.md)
+and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-04 — preserve CUE sibling media through native resolution — resolved
 
 An authentic JP CUE bundle with all 19 referenced track files was staged in

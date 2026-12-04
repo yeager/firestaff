@@ -23,6 +23,11 @@ MPR1, the `$2100 + S+1/S+2` logical stack addresses and their physical mapping,
 and the derived return-PC candidate. Each complete code window is then matched
 against the hash-authenticated JP MODE1/2048 projection from the raw BIN. It
 prints every matching projection offset, candidate LBA and raw BIN offset.
+The candidate LBA depends on the matching CUE's Track 02 INDEX 01 LBA. Pass
+`--track02-start-lba` from that CUE; for the current `TQJP.cue`, use
+`--track02-start-lba 3738`. The default `3590` is retained only for legacy
+reference geometry and must not label a capture from a different CUE. Raw BIN
+offsets are independent of this LBA choice.
 Focused parser regression cases cover valid rows, duplicate/missing fields,
 and malformed stack bytes. Repeated source matches remain ambiguous: this
 check does not join CD reads to RAM writes, prove that a matching copy was
@@ -56,8 +61,12 @@ The focused parser and instrumenter tests cover source-window and caller/stack
 constraints. This remains state-only evidence and does not establish a cold
 source load, active map, pose, tile, rendering, or native parity.
 
-The next evidence step is a bounded cold authentic JP capture with a CD-read to
-RAM-write source-identity join, followed by a same-run join from the selected
-reader into independently verified active-map, pose, and tile consumers. Until
-those joins exist, retain all candidate labels as static/runtime addresses
-without semantic names.
+Run 8 of a bounded cold authentic JP capture now joins all 64 bytes of the
+`$5D5F` window at physical `$105D5F-$105D9E` to authentic Track 02 reads at
+LBA 4748 using the matching `TQJP.cue` geometry. This is a source-identity
+join for those bytes only. The wrapper rejected the run because the BIOS
+`$E11D` launch branch, CD IRQ, and accepted handoff were absent. The join does
+not establish that `$5D5F` is a gameplay reader, identify its caller, or bind
+map/pose/tile consumers. Next, capture the downstream consumer and an accepted
+cold transition, then join active-map, pose, and tile state. Until those joins
+exist, retain candidate labels without semantic names. See the [run 8 report](theron-jp-5d5f-cold-source-join-run8-20261204.md).

@@ -89,7 +89,11 @@ def parse_context(line: str, line_number: int) -> dict[str, str]:
     return fields
 
 
-def verify(trace_path: Path, raw_bin_path: Path) -> list[str]:
+def verify(
+    trace_path: Path,
+    raw_bin_path: Path,
+    track02_start_lba: int = track02.TRACK02_START_LBA,
+) -> list[str]:
     projected = track02.authenticate_and_project(raw_bin_path)
     lines = trace_path.read_text(encoding="utf-8").splitlines()
     if not lines or lines[0].strip() != HEADER:
@@ -177,7 +181,7 @@ def verify(trace_path: Path, raw_bin_path: Path) -> list[str]:
 
         locations = []
         for offset in matches:
-            lba, raw_offset = track02.source_location(offset)
+            lba, raw_offset = track02.source_location(offset, track02_start_lba)
             locations.append(f"projection=0x{offset:x},LBA={lba},raw=0x{raw_offset:x}")
         reports.append(
             f"line {line_number}: PC=${pc:04X} physical=${physical_pc:06X} "
@@ -193,9 +197,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("v5_context_trace", type=Path)
     parser.add_argument("jp_track02_raw_bin", type=Path)
+    parser.add_argument(
+        "--track02-start-lba",
+        type=int,
+        default=track02.TRACK02_START_LBA,
+        help="Track 02 INDEX 01 LBA from the matching CUE (default: legacy reference geometry)",
+    )
     args = parser.parse_args()
     try:
-        rows = verify(args.v5_context_trace, args.jp_track02_raw_bin)
+        rows = verify(args.v5_context_trace, args.jp_track02_raw_bin, args.track02_start_lba)
     except (OSError, ValueError) as error:
         print(f"FAIL: {error}", file=sys.stderr)
         return 1

@@ -44,6 +44,11 @@ def context_line(**overrides: str) -> str:
 
 
 class PoseCandidateContextParserTests(unittest.TestCase):
+    def test_source_lba_uses_matching_cue_geometry(self):
+        lba, raw_offset = MODULE.track02.source_location(0x1F955F, 3738)
+        self.assertEqual(lba, 4748)
+        self.assertEqual(raw_offset, 0x2C4ECF)
+
     def test_accepts_complete_context_fields(self):
         fields = MODULE.parse_context(context_line(), 2)
         self.assertEqual(fields["stack_mpr"], "20")

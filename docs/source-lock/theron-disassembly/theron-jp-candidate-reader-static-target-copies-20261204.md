@@ -17,15 +17,15 @@ against the authenticated raw BIN. This verifies source offsets and bytes;
 runtime reachability and loaded-copy identity remain separate requirements.
 
 For source navigation, projection sector `s` maps to candidate disc LBA
-`3590+s`. Its first payload byte is at raw BIN offset
+`track02_start_lba+s`. Its first payload byte is at raw BIN offset
 `526848 + 2352*s + 16`; add the byte offset within that 2048-byte payload for
-the raw offset of a particular candidate. These values follow the authenticated
-JP track geometry recorded by
-[`verify_theron_jp_cd_ram_writer_pc_trace.py`](../../../scripts/verify_theron_jp_cd_ram_writer_pc_trace.py).
-The candidate windows are in projection sector 59, so their starting LBA
-candidates are `3649, 3777, 3905, 4033, 4161, 4289, 4417`; the verifier prints
-the corresponding raw BIN start offsets. These are source-location candidates,
-not evidence that any occurrence was loaded or executed.
+the raw offset of a particular candidate. The verifier retains `3590` as its
+legacy reference-geometry default; always pass the INDEX 01 LBA from the CUE
+that accompanies the raw BIN. For the current authentic `TQJP.cue`, Track 02
+starts at LBA `3738`, so use `--track02-start-lba 3738`. With this CUE, the
+candidate windows in projection sector 59 have starting LBA candidates
+`3797, 3925, 4053, 4181, 4309, 4437, 4565`. These are source-location
+candidates, not evidence that any occurrence was loaded or executed.
 
 ## Caller and target candidates
 
@@ -85,3 +85,16 @@ party-coordinate, heading, and tile-consumer join. See the [caller dataflow
 audit](theron-jp-candidate-reader-static-caller-dataflow-20261203.md),
 [candidate reader report](theron-jp-candidate-2040-2041-readers-run18-20261203.md),
 and [start-pose source audit](theron-runtime-start-pose-source-audit-20261203.md).
+
+## CUE-specific runtime source join
+
+The isolated cold run 8 used the matching `TQJP.cue` (Track 02 INDEX 01 LBA
+3738) and the raw BIN identified above. Its candidate at projection offset
+`0x1F955F` therefore maps to candidate LBA `4748`, raw offset `0x2C4ECF`;
+the legacy default geometry would report the wrong LBA for this capture. The
+run's V5 context and target-write traces contain the complete 64-byte window
+at logical `$5D5F`, physical `$105D5F-$105D9E`, and the CD-read-to-RAM-write
+verifier matched all 64 bytes to authentic Track 02 reads at LBA 4748. This
+binds the captured bytes to the supplied media. It does not repair the missing
+BIOS `$E11D` launch branch, CD IRQ, or accepted transition, and it does not
+assign routine, caller, or pose semantics. See the [run 8 evidence report](theron-jp-5d5f-cold-source-join-run8-20261204.md).
