@@ -1812,6 +1812,27 @@ static void test_atari_c11_resume_sidecar(
                               view.world.party.direction == ((facing + 3) & 3) &&
                               view.world.party.champions[champion].hp.maximum == reduced,
                           "atari_c13_revival_keeps_movement_playable_without_double_rebirth");
+                    if (rebirth_chain) {
+                        int before = 0, after = 0, ji;
+                        for (ji = 0; ji < view.world.things->junkCount; ++ji)
+                            if (view.world.things->junks[ji].type == 5 && view.world.things->junks[ji].doNotDiscard &&
+                                view.world.things->junks[ji].chargeCount == champion) before++;
+                        CHECK(!(view.championDeathHandledMask & (1u << champion)),
+                              "atari_c13_revived_champion_rearms_death_transition");
+                        view.world.party.champions[champion].hp.current = 0;
+                        M11_GameView_ProbeCheckPartyDeath(&view);
+                        for (ji = 0; ji < view.world.things->junkCount; ++ji)
+                            if (view.world.things->junks[ji].type == 5 && view.world.things->junks[ji].doNotDiscard &&
+                                view.world.things->junks[ji].chargeCount == champion) after++;
+                        CHECK(after == before + 1 && (view.championDeathHandledMask & (1u << champion)),
+                              "atari_c13_second_death_creates_new_bones_despite_consumed_orphan");
+                        M11_GameView_ProbeCheckPartyDeath(&view);
+                        { int final = 0;
+                          for (ji = 0; ji < view.world.things->junkCount; ++ji)
+                              if (view.world.things->junks[ji].type == 5 && view.world.things->junks[ji].doNotDiscard &&
+                                  view.world.things->junks[ji].chargeCount == champion) final++;
+                          CHECK(final == after, "atari_c13_second_death_is_handled_once"); }
+                    }
                 }
             } else if (projectile_timer) {
                 if (light_power) {
@@ -1970,6 +1991,74 @@ static void test_atari_c11_resume_sidecar(
                   ((const uint8_t *)&rejected_world)[0] == 0xa5u &&
                   ((const uint8_t *)&rejected_queue)[0] == 0xa5u,
               "atari_c11_wrong_owner_rejects_transactionally");
+    }
+    if (rebirth_chain && light_power == 2) {
+        int owner;
+        for (owner = 0; owner < 4; ++owner) {
+            M11_GameViewState owned;
+            const uint16_t bones = (uint16_t)((THING_TYPE_JUNK << 10u) | flux_slot);
+            int before = 0, after = 0, ji;
+            M11_GameView_Init(&owned);
+            owned.active = 1;
+            strcpy(owned.sourceId, "dm1");
+            owned.assetLoader.atariStDm1 = 1;
+            CHECK(M11_GameView_LoadDm1OriginalAtariSaveBytes(&owned, save, file_size, "atari-owned-bones") == 1,
+                  "atari_death_owned_bones_fixture_resumes");
+            CHECK(F0515_DUNGEON_UnlinkThingFromList_Compat(owned.world.dungeon, owned.world.things,
+                      bones, THING_NONE, door_map, door_x, door_y),
+                  "atari_death_owned_bones_unlinks_source_wall");
+            if (owner == 0) {
+                owned.leaderHandThing = bones;
+                owned.leaderHandObjectPresent = 1;
+            } else if (owner == 1) {
+                owned.world.party.champions[0].inventory[2] = bones;
+            } else {
+                const int chosen = owned.world.things->containerCount;
+                struct DungeonContainer_Compat *containers = (struct DungeonContainer_Compat *)malloc(
+                    (size_t)(chosen + 1) * sizeof(*containers));
+                unsigned char *raw_containers = (unsigned char *)malloc((size_t)(chosen + 1) * 8u);
+                CHECK(containers && raw_containers, "atari_death_owned_bones_allocates_synthetic_unowned_chest");
+                if (containers && raw_containers) {
+                    if (chosen > 0) {
+                        memcpy(containers, owned.world.things->containers, (size_t)chosen * sizeof(*containers));
+                        memcpy(raw_containers, owned.world.things->rawThingData[THING_TYPE_CONTAINER], (size_t)chosen * 8u);
+                    }
+                    free(owned.world.things->containers);
+                    free(owned.world.things->rawThingData[THING_TYPE_CONTAINER]);
+                    owned.world.things->containers = containers;
+                    owned.world.things->rawThingData[THING_TYPE_CONTAINER] = raw_containers;
+                    owned.world.things->containerCount = chosen + 1;
+                    owned.world.things->thingCounts[THING_TYPE_CONTAINER] = chosen + 1;
+                    memset(&containers[chosen], 0, sizeof(containers[chosen]));
+                    memset(raw_containers + chosen * 8u, 0, 8u);
+                    unsigned char *raw = owned.world.things->rawThingData[THING_TYPE_CONTAINER] + chosen * 8u;
+                    owned.world.things->containers[chosen].next = THING_ENDOFLIST;
+                    owned.world.things->containers[chosen].slot = bones;
+                    raw[0] = 0xfeu; raw[1] = 0xffu;
+                    raw[2] = (uint8_t)bones; raw[3] = (uint8_t)(bones >> 8u);
+                    owned.world.party.champions[0].inventory[2] = (uint16_t)((THING_TYPE_CONTAINER << 10u) | chosen);
+                    if (owner == 3) {
+                        int slot;
+                        owned.world.things->containers[chosen].slot = THING_ENDOFLIST;
+                        raw[2] = 0xfeu; raw[3] = 0xffu;
+                        owned.v1OpenChestSlotsValid = 1;
+                        owned.v1OpenChestSlotsOwner = (uint16_t)((THING_TYPE_CONTAINER << 10u) | chosen);
+                        for (slot = 0; slot < 8; ++slot) owned.v1OpenChestSlots[slot] = THING_NONE;
+                        owned.v1OpenChestSlots[0] = bones;
+                    }
+                } else { free(containers); free(raw_containers); }
+            }
+            for (ji = 0; ji < owned.world.things->junkCount; ++ji)
+                if (owned.world.things->junks[ji].type == 5 && owned.world.things->junks[ji].doNotDiscard &&
+                    owned.world.things->junks[ji].chargeCount == champion) before++;
+            M11_GameView_ProbeCheckPartyDeath(&owned);
+            for (ji = 0; ji < owned.world.things->junkCount; ++ji)
+                if (owned.world.things->junks[ji].type == 5 && owned.world.things->junks[ji].doNotDiscard &&
+                    owned.world.things->junks[ji].chargeCount == champion) after++;
+            CHECK(after == before && (owned.championDeathHandledMask & (1u << champion)),
+                  "atari_death_preserves_live_bones_in_hand_inventory_or_chest");
+            M11_GameView_Shutdown(&owned);
+        }
     }
 after_positive_view:
     if (rebirth_timer && !rebirth_chain) {

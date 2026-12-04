@@ -23453,16 +23453,63 @@ static int m11_find_unused_object_slot(const struct DungeonThings_Compat* things
  * before M11 sees the zero-health champion for the first time.  Treat that
  * record as the completed F0319 transition instead of dropping its inventory
  * and manufacturing a second bones record after load. */
-static int m11_has_champion_bones_f0319(const struct DungeonThings_Compat* things,
-                                        int championIndex) {
-    int i;
-    if (!things || !things->junks || championIndex < 0) return 0;
-    for (i = 0; i < things->junkCount; ++i) {
-        const struct DungeonJunk_Compat* junk = &things->junks[i];
-        if (junk->type == DM1_JUNK_TYPE_BONES && junk->doNotDiscard &&
-            junk->chargeCount == (unsigned char)championIndex) {
-            return 1;
+static int m11_owned_chain_has_champion_bones_f0319(
+    const M11_GameViewState *state, unsigned short thing,
+    int championIndex, unsigned char visited[16][1024], int depth) {
+    const struct DungeonThings_Compat *things = state ? state->world.things : NULL;
+    if (!things || depth > 64) return 0;
+    while (thing != THING_NONE && thing != THING_ENDOFLIST) {
+        const int type = THING_GET_TYPE(thing), index = THING_GET_INDEX(thing);
+        unsigned short contents = THING_ENDOFLIST;
+        if (index >= things->thingCounts[type] || visited[type][index]) return 0;
+        visited[type][index] = 1u;
+        if (type == THING_TYPE_JUNK && things->junks && index < things->junkCount) {
+            const struct DungeonJunk_Compat *junk = &things->junks[index];
+            if (junk->type == DM1_JUNK_TYPE_BONES && junk->doNotDiscard &&
+                junk->chargeCount == championIndex) return 1;
         }
+        if (type == THING_TYPE_CONTAINER && things->containers && index < things->containerCount) {
+            if (state->v1OpenChestSlotsValid && state->v1OpenChestSlotsOwner == thing) {
+                int child;
+                for (child = 0; child < 8; ++child)
+                    if (m11_owned_chain_has_champion_bones_f0319(state,
+                            state->v1OpenChestSlots[child], championIndex, visited, depth + 1)) return 1;
+            } else contents = things->containers[index].slot;
+        }
+        if (type == THING_TYPE_GROUP && things->groups && index < things->groupCount)
+            contents = things->groups[index].slot;
+        if (type == THING_TYPE_PROJECTILE && things->projectiles && index < things->projectileCount)
+            contents = things->projectiles[index].slot;
+        if (contents != THING_NONE && contents != THING_ENDOFLIST &&
+            m11_owned_chain_has_champion_bones_f0319(state, contents, championIndex, visited, depth + 1)) return 1;
+        thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+    }
+    return 0;
+}
+
+static int m11_has_champion_bones_f0319(const M11_GameViewState *state,
+                                        int championIndex) {
+    unsigned char visited[16][1024] = {{0}};
+    const struct DungeonThings_Compat *things;
+    int map, champion, slot;
+    if (!state || !(things = state->world.things) || championIndex < 0) return 0;
+    /* Early Atari F0255 leaves consumed bones orphaned (TIMELINE.C1684-1687,
+     * BUG0_25). Only reachable bones certify a completed current F0319 death;
+     * an allocated orphan from an earlier life must not suppress a new death. */
+    if (m11_owned_chain_has_champion_bones_f0319(state,
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state), championIndex, visited, 0)) return 1;
+    for (champion = 0; champion < state->world.party.championCount; ++champion)
+        for (slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot)
+            if (m11_owned_chain_has_champion_bones_f0319(state,
+                    state->world.party.champions[champion].inventory[slot], championIndex, visited, 0)) return 1;
+    if (!state->world.dungeon || !state->world.dungeon->maps) return 0;
+    for (map = 0; map < state->world.dungeon->header.mapCount; ++map) {
+        int x, y;
+        for (x = 0; x < state->world.dungeon->maps[map].width; ++x)
+            for (y = 0; y < state->world.dungeon->maps[map].height; ++y)
+                if (m11_owned_chain_has_champion_bones_f0319(state,
+                        F0511_DUNGEON_GetSquareFirstThing_Compat(state->world.dungeon, things, map, x, y),
+                        championIndex, visited, 0)) return 1;
     }
     return 0;
 }
@@ -23506,7 +23553,7 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
     if (state->championDeathHandledMask & (unsigned char)(1u << championIndex)) {
         return;
     }
-    if (m11_has_champion_bones_f0319(state->world.things, championIndex)) {
+    if (m11_has_champion_bones_f0319(state, championIndex)) {
         state->championDeathHandledMask |= (unsigned char)(1u << championIndex);
         return;
     }
@@ -25798,6 +25845,10 @@ static void m11_check_party_death(M11_GameViewState* state) {
         if (state->world.party.champions[i].present &&
             state->world.party.champions[i].hp.current > 0) {
             anyAlive = 1;
+            /* ReDMCSB REVIVE.C F0283:915-937 restores living health without
+             * the mirror recruit helper. Rearm CHAMPION.C F0319 for its next
+             * zero-health transition. */
+            state->championDeathHandledMask &= (unsigned char)~(1u << i);
         } else if (state->world.party.champions[i].present &&
                    state->world.party.champions[i].hp.current == 0) {
             /* Individual champion death: ReDMCSB F0319 runs once per

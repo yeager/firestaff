@@ -4963,3 +4963,14 @@ not used as its final verification.
   Direct Atari regression: 422/422 checks. This proves controlled saved-event
   execution on original map data; it does not prove a natural altar click or
   original-runtime framebuffer parity.
+
+- 2026-12-04: Rearmed M11 F0319 after F0283 restores living health. The
+  death guard now recognizes bones through live dungeon, hand, inventory and
+  nested ownership chains instead of treating every allocated orphan as a
+  current death receipt. Open chests use their live G0425 slot mirror rather
+  than stale raw contents. This preserves early Atari's source BUG0_25 orphan
+  behavior without preventing a later death from producing new bones.
+  The authenticated C13 fixture now proves revival->second death creates one
+  new bones record and repeated death probes do not duplicate it. Controlled
+  resumed hand, inventory, closed-chest and open-chest ownership each suppress
+  duplicate bones correctly. Direct Atari regression: 439/439 checks.
