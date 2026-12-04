@@ -6,12 +6,13 @@ publishing the session. It restores movement cooldowns, saved spell symbols,
 leader hand, magic caster, timeline and signed champion stats. Active C11/C12,
 C32/C37 and C53 records are mapped; unsupported event records fail closed.
 The authentic local `save_disk_working.st::DMGAME.DAT` now passes a real
-`M11_GameView_LoadDm1SavePath` regression: 92 checks pass, including the world
+`M11_GameView_LoadDm1SavePath` regression: 93 checks pass, including the world
 pose, tick, timeline, movement state, spell caster and Atari runtime origin.
 The regression reads the existing `.firestaff/data/atari` disk image in memory;
 no BIOS or game data were copied. It advances the resumed timeline and accepts
-a first turn command, checking that the game clock advances and party facing
-changes. This proves one resume-and-play path for the authentic save, not full
+a first turn command, then advances 32 more ticks until the five saved events
+have drained. It checks that the game clock advances and party facing changes.
+This proves one resume-and-play path for the authentic save, not full
 parity for all Atari saves or events. The authenticated backup remains rejected
 because its party/events checksums fail.
 

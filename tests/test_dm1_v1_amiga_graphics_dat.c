@@ -1570,6 +1570,17 @@ static void test_real_atari_v10_save_receipt(void) {
                       ((old_direction + 3) & 3),
                   "real_atari_save_accepts_first_turn_after_resume");
         }
+        {
+            unsigned int tick;
+            for (tick = 0u; tick < 32u; ++tick) {
+                (void)M11_GameView_AdvanceIdleTick(&atari_view);
+            }
+            CHECK(atari_view.world.gameTick >= receipt.game_time + 32u &&
+                      atari_view.world.timeline.count == 0 &&
+                      atari_view.world.timeline.nowTick <=
+                          atari_view.world.gameTick,
+                  "real_atari_save_runs_group_events_after_resume");
+        }
         M11_GameView_Shutdown(&atari_view);
     }
 

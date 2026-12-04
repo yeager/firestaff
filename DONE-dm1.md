@@ -4737,5 +4737,6 @@ not used as its final verification.
   a clean build. An end-to-end regression now loads the authentic local save
   through M11_GameView_LoadDm1SavePath and checks the restored world, timeline,
   movement state, spell caster, and Atari runtime origin. It advances the game
-  clock and accepts a turn command after resume, checking the party direction;
-  the Atari regression passes 92/92 with the local save disk.
+  clock, accepts a turn command after resume, and advances 32 further ticks
+  until the five saved events drain; it checks party direction and timeline
+  state. The Atari regression passes 93/93 with the local save disk.
