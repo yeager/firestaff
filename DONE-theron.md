@@ -1,5 +1,15 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-04 — validate JP V5 pose-candidate trace stack fields
+
+- Hardened the authentic-media V5 source-window verifier to reject duplicate
+  fields and validate decimal counters, code-window encoding, the MPR1-backed
+  stack addresses, and the derived return-PC candidate before source matching.
+- Added four focused parser regressions for valid contexts, duplicate fields,
+  missing stack mappings, and malformed bytes. All four passed.
+- This verifies trace consistency only. Loaded source-copy identity, field
+  semantics, map/pose/rendering joins, and native gameplay parity remain open.
+
 ## 2026-12-04 — verify a conditional JP `$4FA7` same-page source candidate
 
 - Added an authentic-media verifier that anchors the `$4FA7` candidate to the
