@@ -463,7 +463,10 @@ static int audit_f20_f0115_d3c_object_pixels(M11_AssetLoader *loader,
     static const unsigned graphics[3] = {388u, 424u, 440u};
     static const unsigned derived[3] = {160u, 234u, 268u};
     static const unsigned flipped_derived[3] = {0u, 236u, 270u};
-    static const int expected_x[3][2] = {{121, 89}, {122, 90}, {122, 90}};
+    static const int expected_width[3] = {16, 8, 16};
+    static const int expected_height[3] = {7, 2, 4};
+    static const int expected_x[3][2] = {{118, 86}, {122, 90}, {118, 86}};
+    static const int expected_y[3] = {98, 103, 101};
     const unsigned int shift_indices[2] = {0u, 8u};
     uint8_t framebuffer[SCREEN_W * SCREEN_H];
 
@@ -477,8 +480,8 @@ static int audit_f20_f0115_d3c_object_pixels(M11_AssetLoader *loader,
           source->width == 0u || source->height == 0u) return 0;
       for (int relativeCell = 2; relativeCell <= 3; ++relativeCell) {
         const unsigned int shiftIndex = shift_indices[relativeCell - 2];
-        const int scaledW = ((int)source->width * 16 + 8) >> 5;
-        const int scaledH = ((int)source->height * 16 + 8) >> 5;
+        const int scaledW = expected_width[object];
+        const int scaledH = expected_height[object];
         const uint64_t stepX = ((uint64_t)source->width << 6) / (unsigned)scaledW;
         const uint64_t stepY = ((uint64_t)source->height << 6) / (unsigned)scaledH;
         const int shouldFlip = object != 0u && relativeCell == 3;
@@ -488,7 +491,12 @@ static int audit_f20_f0115_d3c_object_pixels(M11_AssetLoader *loader,
         if (!M11_GameView_ProbeDrawDm1FmtownsF0115D3cItem(loader,
                 framebuffer, SCREEN_W, SCREEN_H, object_info[object],
                 relativeCell, shiftIndex,
-                &plan) || !plan.valid ||
+                &plan)) {
+            fprintf(stderr, "D3C draw failed info=%u cell=%d\n",
+                    object_info[object], relativeCell);
+            return 0;
+        }
+        if (!plan.valid ||
             plan.object_info_index != object_info[object] ||
             plan.graphic_index != graphics[object] ||
             plan.derived_bitmap_index != derived[object] ||
@@ -496,11 +504,25 @@ static int audit_f20_f0115_d3c_object_pixels(M11_AssetLoader *loader,
                 (shouldFlip ? flipped_derived[object] : 0u) ||
             plan.zone_index != (unsigned int)(2500 + relativeCell) ||
             plan.destination_x != expected_x[object][relativeCell - 2] ||
-            plan.destination_y + VIEWPORT_Y != 99 ||
+            plan.destination_y + VIEWPORT_Y != expected_y[object] ||
+            plan.scaled_width != scaledW || plan.scaled_height != scaledH ||
             plan.scale_ratio != 16 || plan.transparent_color != 10 ||
             !plan.palette_map_applied || plan.flip_horizontal != shouldFlip ||
             plan.destination_width != scaledW ||
-            plan.destination_height != scaledH) return 0;
+            plan.destination_height != scaledH) {
+            fprintf(stderr,
+                "D3C plan mismatch info=%u cell=%d aspect=%u graphic=%u "
+                "derived=%u flipcache=%u flip=%d xy=%d,%d size=%dx%d "
+                "scaled=%dx%d expected=%d,%d %dx%d\n", object_info[object],
+                relativeCell, plan.aspect_index, plan.graphic_index,
+                plan.derived_bitmap_index, plan.flip_derived_bitmap_index,
+                plan.flip_horizontal, plan.destination_x, plan.destination_y,
+                plan.destination_width, plan.destination_height,
+                plan.scaled_width, plan.scaled_height,
+                expected_x[object][relativeCell - 2],
+                expected_y[object] - VIEWPORT_Y, scaledW, scaledH);
+            return 0;
+        }
 
         for (int y = 0; y < SCREEN_H; ++y) {
             for (int x = 0; x < SCREEN_W; ++x) {
@@ -523,8 +545,13 @@ static int audit_f20_f0115_d3c_object_pixels(M11_AssetLoader *loader,
                     if (mapped == 10u) ++transparent;
                     else { expected = mapped; ++opaque; }
                 }
-                if (framebuffer[(size_t)y * SCREEN_W + (size_t)x] != expected)
+                if (framebuffer[(size_t)y * SCREEN_W + (size_t)x] != expected) {
+                    fprintf(stderr,
+                        "D3C pixel mismatch info=%u cell=%d at=%d,%d got=%u expected=%u\n",
+                        object_info[object], relativeCell, x, y,
+                        framebuffer[(size_t)y * SCREEN_W + (size_t)x], expected);
                     return 0;
+                }
                 if (expected != BACKGROUND) ++changed;
             }
         }

@@ -24,6 +24,8 @@ typedef struct DM1_V1_FmtownsF0115D0cItemPlan {
     unsigned int derived_bitmap_index;
     unsigned int flip_derived_bitmap_index;
     int scale_ratio;
+    int scaled_width;
+    int scaled_height;
 } DM1_V1_FmtownsF0115D0cItemPlan;
 
 int dm1_v1_fmtowns_f0115_d0c_item_mapping(

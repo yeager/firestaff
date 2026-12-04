@@ -206,6 +206,12 @@ int dm1_v1_fmtowns_f0115_d3c_item_plan(
     static const unsigned char first_derived_relative[85] = {
         [27] = 56, [63] = 130, [79] = 164
     };
+    static const unsigned char f20_byte_width[85] = {
+        [27] = 16, [63] = 8, [79] = 16
+    };
+    static const unsigned char f20_height[85] = {
+        [27] = 15, [63] = 5, [79] = 9
+    };
     const unsigned int d3_scale = 16u;
     const int anchor_x = relative_cell == 2 ? 125 : 95;
     int shift_x, shift_y;
@@ -228,8 +234,12 @@ int dm1_v1_fmtowns_f0115_d3c_item_plan(
 
     /* ReDMCSB DUNVIEW.C:3361-3363 obtains M100_PIXEL_WIDTH/HEIGHT from
      * the native M612 bitmap, then M078 computes ((dimension*16)+8)>>5. */
-    scaled_width = (source_width * (int)d3_scale + 8) >> 5;
-    scaled_height = (source_height * (int)d3_scale + 8) >> 5;
+    /* F20 DUNVIEW.C passes G0209 ByteWidth through M078 then doubles it
+     * for F0129's pixel-width argument. Native GRAPHICS.DAT dimensions are
+     * sampling inputs only; they do not determine the target rectangle. */
+    scaled_width = (((int)f20_byte_width[aspect_index] * (int)d3_scale + 8)
+                    >> 5) * 2;
+    scaled_height = ((int)f20_height[aspect_index] * (int)d3_scale + 8) >> 5;
     if (scaled_width <= 0 || scaled_height <= 0) return 0;
 
     memset(&plan, 0, sizeof(plan));
@@ -242,6 +252,8 @@ int dm1_v1_fmtowns_f0115_d3c_item_plan(
     plan.transparent_color = F20_C10_TRANSPARENT;
     plan.scale_percent = 50;
     plan.scale_ratio = (int)d3_scale;
+    plan.scaled_width = scaled_width;
+    plan.scaled_height = scaled_height;
     plan.palette_map_applied = 1;
     plan.flip_horizontal = relative_cell == 3 && (graphic_info & 1u) != 0u;
     /* F0675's F20 flipped variant uses the paired derived-cache slot +2. */
@@ -302,8 +314,11 @@ int dm1_v1_fmtowns_f0115_d3c_item_blit(
     /* Destination dimensions may be clipped by C696; recover the full F0129
      * output extent from the source scale (M078) before applying the crop. */
     {
-        const int full_width = (source_width * 16 + 8) >> 5;
-        const int full_height = (source_height * 16 + 8) >> 5;
+        const int full_width = plan->scaled_width;
+        const int full_height = plan->scaled_height;
+        if (full_width <= 0 || full_height <= 0 ||
+            plan->source_x + plan->destination_width > full_width ||
+            plan->source_y + plan->destination_height > full_height) return 0;
         const uint64_t step_x = ((uint64_t)(unsigned int)source_width << 6) /
                                 (unsigned int)full_width;
         const uint64_t step_y = ((uint64_t)(unsigned int)source_height << 6) /
