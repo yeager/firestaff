@@ -3246,6 +3246,47 @@ static void test_csb_runtime_overlay_placement_contracts(void)
         check_int("csb.runtime_overlay_scan.collect.last.thing",
                   cells[10].first_thing, 27);
 
+        /* ReDMCSB Atari F0161 may return THING_PARTY for a square whose
+         * present list has no floor Thing. This cell must survive collection
+         * so F0115's Thing consumers can stop on the sentinel. */
+        {
+            uint8_t atari_raw[2048];
+            memset(atari_raw, 0, sizeof(atari_raw));
+            memset(&dungeon, 0, sizeof(dungeon));
+            dungeon.level_count = 1;
+            dungeon.level_widths[0] = 16;
+            dungeon.level_heights[0] = 16;
+            dungeon.level_offsets[0] = 1024;
+            dungeon.square_bytes = 1;
+            dungeon.raw_map_data_base = 1024;
+            dungeon.square_first_thing_base = 1024 + 16 * 16;
+            dungeon.square_first_thing_count = 1;
+            dungeon.raw_data = atari_raw;
+            dungeon.raw_size = (int)sizeof(atari_raw);
+            /* Facing north from (8,8), forward 1/side 0 is (8,7). */
+            atari_raw[1024 + 8 * 16 + 7] = (uint8_t)((1u << 5) | 0x10u);
+            write_fixture_u16(atari_raw, 44 + 16 + 8 * 2, 0);
+            write_fixture_u16(atari_raw, dungeon.square_first_thing_base,
+                              THING_NONE);
+            cell_count = csb_v1_viewport_runtime_collect_overlay_cells(
+                &dungeon, 0, 0, 8, 8, cells,
+                sizeof(cells) / sizeof(cells[0]));
+            check_int("csb.runtime_overlay_scan.party_head_count",
+                      (int)cell_count, 1);
+            check_true("csb.runtime_overlay_scan.party_head_retained",
+                       cells[0].map_x == 8 && cells[0].map_y == 7 &&
+                       cells[0].first_thing == THING_NONE);
+        }
+
+        memset(&dungeon, 0, sizeof(dungeon));
+        dungeon.level_count = 1;
+        dungeon.level_widths[0] = 8;
+        dungeon.level_heights[0] = 8;
+        dungeon.level_offsets[0] = 0;
+        dungeon.square_bytes = 2;
+        dungeon.raw_map_data_base = 66;
+        dungeon.raw_data = raw;
+        dungeon.raw_size = (int)sizeof(raw);
         put_fixture_square16(raw, 8, 8, 4, 3, 0);
         cell_count = csb_v1_viewport_runtime_collect_overlay_cells(
             &dungeon, 0, 0, 4, 4, cells, sizeof(cells) / sizeof(cells[0]));

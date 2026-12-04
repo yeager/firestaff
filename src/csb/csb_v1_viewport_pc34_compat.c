@@ -1799,7 +1799,15 @@ size_t csb_v1_viewport_runtime_collect_overlay_cells(
             }
             first_thing =
                 csb_v1_dungeon_get_first_thing(dungeon, level, map_x, map_y);
-            if (first_thing < 0) {
+            /* ReDMCSB DUNGEON.C:F0161 returns THING_ENDOFLIST when a
+             * square has no list, but a present Atari list can begin with
+             * THING_PARTY (0xFFFF). Preserve that cell so the overlay walker
+             * can stop on the sentinel without losing the rest of F0115. */
+            if (first_thing < 0 &&
+                !(dungeon->square_bytes == 1 &&
+                  (csb_v1_dungeon_get_raw_square(
+                       dungeon, level, map_x, map_y) & 0x10) != 0 &&
+                  first_thing == (int)THING_NONE)) {
                 continue;
             }
             if (out_cells && count < out_capacity) {

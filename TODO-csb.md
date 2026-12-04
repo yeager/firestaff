@@ -1,5 +1,14 @@
 # Firestaff TODO — CSB
 
+2026-12-04 Atari F0115 party-only list head: the overlay-cell collector now
+retains a one-byte Atari square with `THING_LIST_PRESENT` when F0161 returns
+the `THING_PARTY`/`THING_NONE` sentinel. This prevents a party-only chain from
+being discarded before the F0115 object and group walks. A focused synthetic
+collector regression covers a present list whose head is the sentinel; the
+`csb_v1_viewport_phase3_rendering` test passes. ReDMCSB `DUNGEON.C:F0160/F0161`
+and `DEFS.H:433-435` remain the behavior references. An authentic viewed-square
+route receipt is still needed for runtime confirmation.
+
 2026-12-04 Atari F0108 floor-ornament evidence review: ReDMCSB compiles
 `DUNVIEW.C:F0108` for MEDIA009 and contains ordinary D3-to-D1 floor dispatches.
 However, the hash-verified Atari retail `HardDisk/2009-02-22 PP/DUNGEON.DAT`
