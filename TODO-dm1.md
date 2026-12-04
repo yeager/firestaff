@@ -1,3 +1,12 @@
+2026-12-04 PC34 floor-pit pixel gate: the authentic-media runtime test now
+requires every non-transparent pixel in the selected original open-pit source
+rectangle to match the final indexed framebuffer (`exact == expected`), rather
+than accepting a partial match. The installed PC34 archive produced map 1,
+party `(7,8,d0)`, pit `(7,8)`, D0C graphic 57, and 1,458/1,458 exact pixels
+with no occlusion. The focused CTest passes. This proves one source/material
+placement; it does not identify the user's screenshot pose or establish other
+pit views, depths, orientations, platforms, or native display parity.
+
 2026-12-04 PC34 HoC apple composition comparison: strengthened
 `m11_dm1_f0115_floor_item_runtime_capture_pc34` to draw the authentic HoC
 apple at map 0 `(2,11)` twice at the same tick and party pose. The second draw
