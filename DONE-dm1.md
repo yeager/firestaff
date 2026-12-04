@@ -4974,3 +4974,10 @@ not used as its final verification.
   new bones record and repeated death probes do not duplicate it. Controlled
   resumed hand, inventory, closed-chest and open-chest ownership each suppress
   duplicate bones correctly. Direct Atari regression: 439/439 checks.
+
+- 2026-12-04: Ran the PC34 handoff regression with the authentic local
+  multilingual DUNGEON.DAT. Fixed its obsolete failure-report assertion:
+  diagnostic reports may change on a rejected import, while the runtime world
+  must remain unchanged. All three authenticated out-of-bounds pose mutations
+  now exercise that runtime transaction check. The complete configured test
+  passes; provenance-attested original PC34 saved-game corpus is still absent.
