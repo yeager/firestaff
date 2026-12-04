@@ -1,5 +1,34 @@
 # Theron Capture Readiness
 
+## Native direct-start debug probe (2026-12-04)
+
+A native macOS Debug build was run with authentic Japanese Rev. 1 raw Track 02
+(`TQJP02.bin`, MD5 `b7afb338ad31be1025b53f9aff12d73a`):
+
+```sh
+./build/firestaff --game theron --theron-native jp \
+  --data-dir .firestaff/data/theron --debug --boot-probe
+```
+
+Firestaff selected the authenticated JP file and entered Theron directly in
+`mode=direct`; the Firestaff Run menu was bypassed. The game accepted Track 02,
+but the boot probe remained at `theron-startup-0` / `theron-title` with
+`level-loaded=0`, `theronDungeonLevelsLoaded=0`, zero source headers and
+nonzero dungeon tiles, and no active champion. Repeating the probe with
+`--theron-authenticated-fallback` produced the same observed title state. The
+debug line says later original graphics data is not captured and fallback
+visuals stay disabled. Thus the probe verifies direct startup and authentic
+data admission only. It does not show entry into a playable dungeon, dynamic
+dungeon rendering, or complete parity.
+
+The next native acceptance capture must source-bind the JP map, party start
+coordinate and heading, then demonstrate the first-person tile consumer and
+rendered scene from the same authentic route. Keep the start-pose fallback
+gated until those values are established from retail execution. See the
+[start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md),
+[active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md),
+and [native parity overview](../PROJECT_STATUS.md#theron-native-jp-direct-start-debug-probe-2026-12-04).
+
 **JP directional state-only trace (2026-12-04):** three UP and three DOWN
 controls from the same emulator-generated state verified the scripted polls
 at `$44C1`. The UP traces follow the D334 V5 route through `$D534` and record

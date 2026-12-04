@@ -1,5 +1,16 @@
 # Firestaff project status
 
+**Theron native JP direct-start debug probe (2026-12-04):** a native macOS
+Debug build launched with `--game theron --theron-native jp --debug
+--boot-probe` and selected hash-verified `TQJP02.bin` from the real-data
+directory. It entered Theron directly, without the Firestaff Run menu, and
+accepted Track 02. The probe remained on the title startup phase with
+`level-loaded=0`, zero loaded dungeon levels/source headers/nonzero tiles, and
+no active champion. Repeating with `--theron-authenticated-fallback` produced
+the same observed startup boundary. This confirms direct startup and data
+admission only; it does not demonstrate a playable dungeon or full parity.
+See the [Theron capture readiness note](theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04).
+
 **Theron JP `$4FA7` static source audit and V5 verifier hardening
 (2026-12-04):** the authentic `$50D2` source window yields six conditional
 same-page `$4FA7` candidates; repeated bytes do not select a loaded runtime

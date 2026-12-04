@@ -1,5 +1,17 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — take JP native launch from title to a source-bound dungeon
+
+An authentic-media native Debug boot probe selects JP Track 02 and bypasses
+the Firestaff Run menu, but remains at `theron-title` with `level-loaded=0`, no
+loaded dungeon levels and no active champion. Source acceptance is not a playable
+launch. Trace the retail cold handoff through active-map selection, party
+coordinate/heading and the first tile/VDC consumer; then implement the native
+route from those source-backed values and compare the resulting scene against a
+paired retail capture. Do not enable a guessed start-pose fallback. See the
+[probe record](docs/theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04)
+and [source-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## 2026-12-04 — acquire a progressed authentic JP BRAM
 
 The isolated JP emulator save still matches the known empty 2 KiB BRAM
