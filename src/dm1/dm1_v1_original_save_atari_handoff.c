@@ -7,6 +7,7 @@
 #include "memory_champion_lifecycle_pc34_compat.h"
 
 #include "dm1_v1_sound_pc34_compat.h"
+#include "memory_runtime_dynamics_pc34_compat.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -1205,6 +1206,39 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux2 = DM1_EVENT_PLAY_SOUND;
         event->aux3 = DM1_ATARI_C20_RECEIPT;
         event->aux4 = priority;
+        return 1;
+    }
+    if (source->type == DM1_EVENT_ENABLE_GROUP_GENERATOR) {
+        uint16_t thing;
+        int safety = 0;
+        int sensor_index = -1;
+        if (source->priority != 0u || !world->dungeon || !world->things ||
+            !world->things->loaded || !world->things->sensors ||
+            map_index >= world->dungeon->header.mapCount ||
+            source->b_mapX >= world->dungeon->maps[map_index].width ||
+            source->b_mapY >= world->dungeon->maps[map_index].height) return 0;
+        /* ReDMCSB TIMELINE.C F0246 uses B.Location only, not a C.Thing:
+         * the first disabled sensor in this square's chain owns C65. */
+        thing = F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon,
+            world->things, map_index, source->b_mapX, source->b_mapY);
+        while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+            const int index = THING_GET_INDEX(thing);
+            if (THING_GET_TYPE(thing) == THING_TYPE_SENSOR &&
+                index < world->things->sensorCount &&
+                world->things->sensors[index].sensorType == RUNTIME_SENSOR_TYPE_DISABLED) {
+                sensor_index = index;
+                break;
+            }
+            thing = F0512_DUNGEON_GetThingNext_Compat(world->things, thing);
+        }
+        if (sensor_index < 0) return 0;
+        event->kind = TIMELINE_EVENT_GROUP_GENERATOR;
+        event->mapIndex = map_index;
+        event->mapX = source->b_mapX;
+        event->mapY = source->b_mapY;
+        event->aux0 = GENERATOR_EVENT_AUX0_REENABLE;
+        event->aux1 = sensor_index;
+        event->aux2 = DM1_EVENT_ENABLE_GROUP_GENERATOR;
         return 1;
     }
     if (source->type == DM1_EVENT_LIGHT) {

@@ -4846,3 +4846,11 @@ not used as its final verification.
   exact delayed sound location, rejection of native index 22, and no emission
   for forged runtime semantic/priority. Direct Atari regression: 269/269 checks.
   This is runtime emission evidence, not physical audio playback capture.
+
+- 2026-12-04: Added Atari C65 generator re-enable import from B.Location.
+  ReDMCSB TIMELINE.C F0246 owns the first disabled sensor in that square's
+  linked list; C carries no Thing identity. The authenticated M11 fixture finds
+  an actual disabled sensor in the saved dungeon and verifies re-enable to the
+  floor-group-generator type. Invalid location rejects without publishing
+  partial world/queue state. Direct Atari regression: 280/280 checks.
+  This is synthetic saved-event coverage on authentic sensor ownership.

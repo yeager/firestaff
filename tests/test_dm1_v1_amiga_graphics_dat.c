@@ -1,6 +1,7 @@
 #include "dm1_v1_amiga_graphics_dat.h"
 #include "audio_sdl_m11.h"
 #include "dm1_v1_sound_pc34_compat.h"
+#include "memory_runtime_dynamics_pc34_compat.h"
 #include "dm1_v1_amiga_swsh.h"
 #include "dm1_v1_amiga_title_f0437.h"
 #include "dm1_v1_original_save_amiga_handoff.h"
@@ -1334,9 +1335,11 @@ static void test_atari_c11_resume_sidecar(
     const int door_timer = event_type == DM1_EVENT_DOOR_ANIMATION ||
         event_type == DM1_EVENT_DOOR_DESTRUCTION;
     int door_map = -1, door_x = -1, door_y = -1;
+    const int generator_timer = event_type == DM1_EVENT_ENABLE_GROUP_GENERATOR;
+    int generator_sensor = -1;
     const int sound_timer = event_type == DM1_EVENT_PLAY_SOUND;
     const int light_timer = event_type == DM1_EVENT_LIGHT;
-    int champion = (counter_timer || shield_timer || light_timer || door_timer || square_timer || sound_timer) ? 0 : -1;
+    int champion = (counter_timer || shield_timer || light_timer || door_timer || square_timer || sound_timer || generator_timer) ? 0 : -1;
     int event_index = -1;
     unsigned int index;
     int loaded = 0;
@@ -1394,7 +1397,7 @@ static void test_atari_c11_resume_sidecar(
     CHECK(save && plain_party && plain_events && plain_heap,
           "atari_c11_fixture_allocates_authenticated_parts");
     if (!save || !plain_party || !plain_events || !plain_heap) goto cleanup;
-    if (door_timer || square_timer) {
+    if (door_timer || square_timer || generator_timer) {
         struct GameWorld_Compat door_world;
         int map;
         memset(&door_world, 0, sizeof(door_world));
@@ -1406,6 +1409,24 @@ static void test_atari_c11_resume_sidecar(
                     for (y = 0; y < door_world.dungeon->maps[map].height; ++y) {
                         const unsigned char square = door_world.dungeon->tiles[map].squareData[
                             x * door_world.dungeon->maps[map].height + y];
+                        if (generator_timer) {
+                            uint16_t thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                                door_world.dungeon, door_world.things, map, x, y);
+                            int safety = 0;
+                            while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+                                const int si = THING_GET_INDEX(thing);
+                                if (THING_GET_TYPE(thing) == THING_TYPE_SENSOR &&
+                                    si < door_world.things->sensorCount &&
+                                    door_world.things->sensors[si].sensorType == RUNTIME_SENSOR_TYPE_DISABLED) {
+                                    door_map = map; door_x = x; door_y = y;
+                                    generator_sensor = si;
+                                    break;
+                                }
+                                thing = F0512_DUNGEON_GetThingNext_Compat(door_world.things, thing);
+                            }
+                            if (door_map >= 0) break;
+                            continue;
+                        }
                         if ((square >> 5) == wanted_element && (square_timer || (square & 7u) == 4u)) {
                             door_map = map; door_x = x; door_y = y; break;
                         }
@@ -1478,7 +1499,7 @@ static void test_atari_c11_resume_sidecar(
             test_write_be16(source_event + 6u, (uint16_t)(int16_t)light_power);
             test_write_be16(plain_party + 4u * DM1_V1_ATARI_SAVE_CHAMPION_BYTES, 100u);
         }
-        if (door_timer || square_timer) {
+        if (door_timer || square_timer || generator_timer) {
             source_event[0] = (uint8_t)door_map;
             source_event[6] = (uint8_t)door_x;
             source_event[7] = (uint8_t)door_y;
@@ -1538,6 +1559,9 @@ static void test_atari_c11_resume_sidecar(
                       view.actionDisabledIndex[champion] ==
                         (source_action_index < 44u ? source_action_index : 0xFFu),
                   "atari_c11_resume_restores_action_lock_sidecar");
+        } else if (generator_timer) {
+            CHECK(loaded && view.world.things->sensors[generator_sensor].sensorType == RUNTIME_SENSOR_TYPE_DISABLED,
+                  "atari_c65_restores_disabled_sensor_owner");
         } else if (sound_timer) {
             int priority;
             const int semantic = DM1_AtariSoundReceipt(light_power, &priority);
@@ -1615,6 +1639,9 @@ static void test_atari_c11_resume_sidecar(
                           view.actionDisabledTicks[champion] == 0u &&
                           view.actionDisabledIndex[champion] == 0xFFu,
                       "atari_c11_resume_dispatches_and_clears_action_lock");
+            } else if (generator_timer) {
+                CHECK(view.world.things->sensors[generator_sensor].sensorType == RUNTIME_SENSOR_TYPE_FLOOR_GROUP_GENERATOR,
+                      "atari_c65_reenables_exact_disabled_sensor");
             } else if (sound_timer) {
                 CHECK(sound_emitted == 1, "atari_c20_emits_exact_semantic_and_location_once");
             } else if (square_timer) {
@@ -1778,7 +1805,7 @@ static void test_atari_c11_resume_sidecar(
                   ((const uint8_t *)&rejected_queue)[0] == 0xa5u,
               "atari_square_invalid_effect_rejects_transactionally");
     }
-    if (door_timer || event_type == DM1_EVENT_FAKEWALL) {
+    if (door_timer || event_type == DM1_EVENT_FAKEWALL || generator_timer) {
         struct GameWorld_Compat rejected_world;
         struct DM1_EventQueue_V1 rejected_queue;
         int rejected;
@@ -2067,6 +2094,8 @@ static void test_real_atari_v10_save_receipt(void) {
                 &queue, &source_party, DM1_EVENT_PLAY_SOUND, 4);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
                 &queue, &source_party, DM1_EVENT_PLAY_SOUND, 3);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_ENABLE_GROUP_GENERATOR, 0);
         }
         {
             uint8_t *corrupt = (uint8_t *)malloc(file_size);
