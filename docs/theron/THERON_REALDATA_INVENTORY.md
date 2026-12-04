@@ -48,6 +48,14 @@ through `TQ18.wav`. For example, Track 01 has MD5
 relative path, and the bundle was copied and hash-checked against the retained
 TRV2 corpus. It is local ignored user data, not repository content.
 
+CD-audio availability now parses each resolved `.wav` track's RIFF chunk
+bounds and verifies CDDA-compatible 44.1 kHz stereo 16-bit PCM before setting
+the CUE receipt ready. The Track 01 playback handoff and this all-track
+availability check share the same parser. Three focused Debug loops against
+the authentic JP CUE validated all 17 WAVE tracks; the unit regression also
+rejected a readable 48 kHz WAVE. This covers format admission, not retail
+track-trigger mapping or audio timing.
+
 The initial CUE-path probe selected `pce-jp-cue-iso` but resolved the data
 track to a hash-named file in the user cache, and reported Track 01 CDDA and
 Track 19 unavailable. A follow-up fix preserves CUE sibling context across

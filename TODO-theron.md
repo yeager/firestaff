@@ -1,5 +1,15 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — validate all CUE-declared WAVE audio tracks
+
+CD-audio availability now uses the same bounded RIFF and 44.1 kHz stereo PCM
+validator as Track 01 playback for each resolved `.wav` CD-DA track. The
+focused Debug regression rejects a 48 kHz WAVE and passed three loops against
+authentic `.firestaff/data/theron/TQJP.cue`, confirming all 17 original WAVE
+tracks pass format validation. This verifies media admission; it does not
+establish track-trigger timing or complete audio parity. See the [real-data
+inventory](docs/theron/THERON_REALDATA_INVENTORY.md) and [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md).
+
 ## 2026-12-04 — move the JP cold input past the poll-free interval (run 10)
 
 Run 10 retimed the frame-1560 Button I press to frame 1620, the first observed

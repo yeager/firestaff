@@ -700,6 +700,15 @@ static int tqr_file_size(const char *path, size_t *out_size) {
     return 1;
 }
 
+int theron_v1_track02_pcm_wave_data_span(const char *path,
+                                         size_t *out_data_offset,
+                                         size_t *out_data_size) {
+    size_t file_size;
+    if (!tqr_file_size(path, &file_size)) return 0;
+    return tqr_pcm_wave_data_span(path, file_size, out_data_offset,
+                                  out_data_size);
+}
+
 Theron_Track01CddaStatus theron_v1_cdda_handoff_from_verified_media(
     const char *media_path,
     const char *verified_track02_md5,

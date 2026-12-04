@@ -1,5 +1,13 @@
 # Game and platform status
 
+**Theron authentic JP CD-audio admission (2026-12-04):** CUE readiness now
+validates every resolved WAVE as bounded 44.1 kHz stereo 16-bit PCM using the
+Track 01 handoff parser. Three Debug real-media loops passed for all 17 audio
+tracks in authentic `TQJP.cue`; an invalid 48 kHz WAVE was rejected. This
+proves input-media validation, not game-trigger timing or full audio parity.
+See the [real-data inventory](theron/THERON_REALDATA_INVENTORY.md) and
+[capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Theron native JP direct-start debug probe (2026-12-04):** authentic Track 02
 starts directly without the Firestaff Run menu. The `enter,enter,action` route
 loads four dungeon source headers and 455 nonzero tiles; authentic Track 19

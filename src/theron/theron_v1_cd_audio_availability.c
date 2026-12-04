@@ -362,10 +362,20 @@ Theron_V1CdAudioReceipt theron_v1_cd_audio_availability(
                                                current_file,
                                                audio,
                                                receipt.track_paths[track]);
-                    if (audio && receipt.track_present[track] &&
-                        !tqr_raw_audio_file_has_complete_sectors(
-                            receipt.track_paths[track])) {
-                        receipt.track_present[track] = 0;
+                    if (audio && receipt.track_present[track]) {
+                        if (tqr_path_has_extension(receipt.track_paths[track],
+                                                   ".wav")) {
+                            size_t pcm_offset;
+                            size_t pcm_size;
+                            if (!theron_v1_track02_pcm_wave_data_span(
+                                    receipt.track_paths[track], &pcm_offset,
+                                    &pcm_size)) {
+                                receipt.track_present[track] = 0;
+                            }
+                        } else if (!tqr_raw_audio_file_has_complete_sectors(
+                                       receipt.track_paths[track])) {
+                            receipt.track_present[track] = 0;
+                        }
                     }
                 }
             }

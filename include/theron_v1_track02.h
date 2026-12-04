@@ -73,6 +73,13 @@
 #define THERON_TRACK01_CDDA_CHANNELS 2
 #define THERON_TRACK01_CDDA_MAX_QUEUED_SECTORS 16u
 
+/* Validate a RIFF/WAVE CD-DA member using the same exact PCM format and
+ * bounded chunk parser as the Track 01 playback handoff. On success, return
+ * the PCM payload's byte offset and length within the WAVE file. */
+int theron_v1_track02_pcm_wave_data_span(const char *path,
+                                         size_t *out_data_offset,
+                                         size_t *out_data_size);
+
 enum {
     THERON_TRACK02_STARTUP_BITMAP_ROUTE_TITLE = 1u << 0,
     THERON_TRACK02_STARTUP_BITMAP_ROUTE_STAGE = 1u << 1,

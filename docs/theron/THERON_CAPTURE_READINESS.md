@@ -1,5 +1,15 @@
 # Theron Capture Readiness
 
+## Authentic JP CD-DA WAVE admission (2026-12-04)
+
+The CUE availability gate now validates every resolved `.wav` CD-DA member
+with the same bounded RIFF parser and 44.1 kHz, stereo, 16-bit PCM contract
+used by Track 01 playback. A focused Debug regression rejected a 48 kHz WAVE
+and passed three loops against the authentic JP `TQJP.cue`, checking all 17
+original audio tracks. This proves media-format admission only; it does not
+establish game-triggered track selection or audio timing parity. See the
+[real-data inventory](THERON_REALDATA_INVENTORY.md).
+
 ## JP shifted Button I release-gap capture (run 10, 2026-12-04)
 
 The authentic 300-second replay moved the previously unpolled frame-1560 hold

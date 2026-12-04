@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -14,6 +15,38 @@ static int write_file(const char *path, const void *contents, size_t length) {
     }
     fclose(file);
     return 1;
+}
+
+static void write_le16(unsigned char *bytes, size_t offset, uint16_t value) {
+    bytes[offset] = (unsigned char)(value & 0xffu);
+    bytes[offset + 1u] = (unsigned char)(value >> 8);
+}
+
+static void write_le32(unsigned char *bytes, size_t offset, uint32_t value) {
+    bytes[offset] = (unsigned char)(value & 0xffu);
+    bytes[offset + 1u] = (unsigned char)((value >> 8) & 0xffu);
+    bytes[offset + 2u] = (unsigned char)((value >> 16) & 0xffu);
+    bytes[offset + 3u] = (unsigned char)(value >> 24);
+}
+
+/* This is a tiny container/parser fixture, not Theron audio or gameplay
+ * content. Real-media integration below validates the original JP tracks. */
+static int write_pcm_wave(const char *path, uint32_t sample_rate) {
+    unsigned char wave[48] = {0};
+    memcpy(wave, "RIFF", 4u);
+    write_le32(wave, 4u, 40u);
+    memcpy(wave + 8u, "WAVEfmt ", 8u);
+    write_le32(wave, 16u, 16u);
+    write_le16(wave, 20u, 1u);
+    write_le16(wave, 22u, THERON_TRACK01_CDDA_CHANNELS);
+    write_le32(wave, 24u, sample_rate);
+    write_le32(wave, 28u,
+               sample_rate * THERON_TRACK01_CDDA_CHANNELS * 2u);
+    write_le16(wave, 32u, THERON_TRACK01_CDDA_CHANNELS * 2u);
+    write_le16(wave, 34u, 16u);
+    memcpy(wave + 36u, "data", 4u);
+    write_le32(wave, 40u, 4u);
+    return write_file(path, wave, sizeof(wave));
 }
 
 int main(void) {
@@ -57,9 +90,23 @@ int main(void) {
                         receipt.track_is_audio[i]);
                 return 1;
             }
+            if (expected_audio) {
+                size_t pcm_offset;
+                size_t pcm_size;
+                const char *extension = strrchr(receipt.track_paths[i], '.');
+                if (!extension || strcmp(extension, ".wav") != 0 ||
+                    !theron_v1_track02_pcm_wave_data_span(
+                        receipt.track_paths[i], &pcm_offset, &pcm_size) ||
+                    pcm_offset < 44u || pcm_size == 0u) {
+                    fprintf(stderr,
+                            "authentic Theron WAVE track %zu failed PCM validation\n",
+                            i);
+                    return 1;
+                }
+            }
         }
-        printf("PASS: authentic Theron CUE resolves all 19 original tracks "
-               "(17 audio, 2 data)\n");
+        printf("PASS: authentic Theron CUE resolves 19 tracks; all 17 WAVE "
+               "audio tracks are bounded 44.1 kHz stereo PCM\n");
     }
 
     if (!mkdtemp(directory)) return 1;
@@ -94,7 +141,8 @@ int main(void) {
         if (i == 2u) continue;
         snprintf(track_path, sizeof(track_path), "%s/track%02zu.wav",
                  directory, i);
-        if (!write_file(track_path, "wav", 3u)) failed = 1;
+        if (!write_pcm_wave(track_path, THERON_TRACK01_CDDA_SAMPLE_RATE))
+            failed = 1;
     }
     if (!failed) {
         snprintf(track_path, sizeof(track_path), "%s/track02.iso", directory);
@@ -120,6 +168,24 @@ int main(void) {
         failed = 1;
     }
 
+    /* A readable but non-CDDA WAVE must not authorize the complete disc. */
+    if (!failed) {
+        snprintf(track_path, sizeof(track_path), "%s/track03.wav", directory);
+        if (!write_pcm_wave(track_path, 48000u)) {
+            failed = 1;
+        } else {
+            receipt = theron_v1_cd_audio_availability(cue_path, directory);
+            if (receipt.availability != THERON_V1_CD_AUDIO_TRACK_FILE_MISSING ||
+                receipt.playback_allowed || receipt.track_present[3]) {
+                failed = 1;
+            }
+        }
+        if (!failed &&
+            !write_pcm_wave(track_path, THERON_TRACK01_CDDA_SAMPLE_RATE)) {
+            failed = 1;
+        }
+    }
+
     /* The OGG alias is valid for a CUE-declared WAV CD-DA track. */
     if (!failed) {
         char *extension;
@@ -140,7 +206,9 @@ int main(void) {
         }
         remove(track_path);
         snprintf(track_path, sizeof(track_path), "%s/track01.wav", directory);
-        if (!failed && !write_file(track_path, "wav", 3u)) failed = 1;
+        if (!failed &&
+            !write_pcm_wave(track_path, THERON_TRACK01_CDDA_SAMPLE_RATE))
+            failed = 1;
     }
 
     /* An OGG with the same stem must not satisfy missing Track 02 data. */

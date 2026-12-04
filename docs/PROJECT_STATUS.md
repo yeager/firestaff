@@ -1,5 +1,13 @@
 # Firestaff project status
 
+**Theron authentic JP CD-DA format admission (2026-12-04):** the CUE
+availability path now shares Track 01's bounded RIFF parser and checks every
+resolved WAVE for 44.1 kHz stereo 16-bit PCM. The focused Debug test rejected a
+48 kHz WAVE and passed three loops against authentic `TQJP.cue`, validating
+all 17 original WAVE tracks. This is format-admission coverage, not audio
+trigger or timing parity. See the [real-data inventory](theron/THERON_REALDATA_INVENTORY.md)
+and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
+
 **Theron JP shifted-button cold input capture (2026-12-04):** the authentic
 run-10 replay moved Button I from the poll-free frame-1560 window to frame
 1620. All 15 scripted holds now have matching controller reads (1,187,938

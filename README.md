@@ -33,6 +33,15 @@ Saturn title compositor gate and is not a playable route. These SDL dummy and
 CLI checks do not verify native display, audio, or physical input, and do not
 establish complete game parity.
 
+Theron's JP CUE admission now checks the RIFF bounds and CDDA-compatible PCM
+format of every declared WAVE track, using the same parser as the Track 01
+handoff. The focused Debug test passed three loops against the authentic
+19-track JP CUE, validating all 17 WAVE tracks. The separate run-10 cold
+reference trace also matched all 15 scripted holds to BIOS controller polls,
+but it did not reach a game-owned poll or accepted handoff. See [capture
+readiness](docs/theron/THERON_CAPTURE_READINESS.md) and the [run 10
+report](docs/source-lock/theron-disassembly/theron-jp-scripted-button-release-gap-capture-run10-20261204.md).
+
 Theron's latest JP first-person cold emulator replay passed three loops of a
 scoped 23-event controller-poll verifier using authentic JP Rev. 1 media.
 Each event was followed by a matching controller read; the witnesses include
