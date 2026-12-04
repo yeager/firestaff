@@ -223,6 +223,18 @@ int F0276_SENSOR_ProcessObjectFloorChange_Compat(
     int isAddition,
     struct SensorEffectList_Compat* outList);
 
+/* MOVESENS.C F0276:1666-1669: existing party occupancy suppresses C001
+ * object changes. Pass the actual source P0591 party-square predicate;
+ * object-only diagnostics above retain their explicit absent-party context. */
+int F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
+    const struct DungeonDatState_Compat* dungeon,
+    const struct DungeonThings_Compat* things,
+    int mapIndex, int mapX, int mapY,
+    unsigned short thing,
+    int isAddition,
+    int partyOnSquare,
+    struct SensorEffectList_Compat* outList);
+
 /* ReDMCSB MOVESENS.C F0271: apply the final CLEAR/TOGGLE rotation receipt
  * after a complete F0276 sensor pass. Mutates the loaded Thing chain and
  * matching raw Next bytes only. */

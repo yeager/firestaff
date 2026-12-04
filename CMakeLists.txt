@@ -13692,6 +13692,15 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;projectile;controlled-approach;skip-safe")
 
+    add_executable(test_m11_dm1_pc34_action_magic_projectile_real
+        tests/test_m11_dm1_pc34_action_magic_projectile_real.c)
+    target_link_libraries(test_m11_dm1_pc34_action_magic_projectile_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_action_magic_projectile_real COMMAND test_m11_dm1_pc34_action_magic_projectile_real)
+    set_tests_properties(m11_dm1_pc34_action_magic_projectile_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;projectile;controlled-approach;skip-safe")
+
     add_executable(test_m11_dm1_pc34_idle_rest_regen_real
         tests/test_m11_dm1_pc34_idle_rest_regen_real.c)
     target_link_libraries(test_m11_dm1_pc34_idle_rest_regen_real PRIVATE firestaff_m11)

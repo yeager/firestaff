@@ -1,3 +1,29 @@
+- 2026-12-04: Continued the original PC34 campaign through two real food
+  weights, the dynamic corridor Mummy, party TP3/TP4, original Gold283a,
+  sensor4 and the inverted HOLD pit, reaching map1 (24,6,S), tick3193,
+  HP47/48/40. Actual TP3 first reproduced unchanged champion cells/facing
+  despite the party's E-to-N rotation. Pipeline and direct environment,
+  rope and startup commits now call source F0284, preserving relative
+  formation and each present champion's individual facing delta.
+  The next actual sensor140 drop reproduced an extra delay1 CLEAR while
+  the party already occupied its plate. F0276 now receives the real party
+  map/coordinates; C001 suppresses that object pass while C004 retains its
+  separate object-type semantics. The same replay now leaves zero extra
+  events, both genuine floor weights uniquely owned and the real pit safely
+  crossed. Source units cover formation deltas and both HOLD polarities.
+  The three source checks pass in Release and ASAN/UBSAN, including the
+  existing 1553-assertion runtime fixture. SDL dummy and stack-use-after-return
+  detection stay enabled; leak checking is outside this diagnostic scope.
+  Original-media regressions retain the separately documented intermittent
+  IIGS route rejection rather than claiming universal seeded-route parity.
+
+- 2026-12-04: Original TIGGY recruitment and real Yew Staff pickup/equipment
+  admit DISPELL through the genuine skill/charge menu. Actual action input
+  publishes named FF83 raw/decoded C14 with one native movement owner,
+  source mana cost and retained staff ownership. This controlled approach
+  proves magical action publication, not natural staff acquisition, every
+  magic family, rune concurrency or complete-Firestaff INVOKE.
+
 - 2026-12-04: Restored native IIGS action icon/row dispatch and rendering
   from C111/C010, native icon201/font557 and the full G0498 palette lookup.
   Original G20/G21 ELIJA and IAIDO sessions verify exact pixels, available

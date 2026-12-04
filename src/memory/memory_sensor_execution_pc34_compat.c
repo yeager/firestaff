@@ -458,12 +458,13 @@ static int sensor_floor_object_class(int thingType)
         thingType <= THING_TYPE_JUNK;
 }
 
-int F0276_SENSOR_ProcessObjectFloorChange_Compat(
+int F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
     const struct DungeonDatState_Compat* dungeon,
     const struct DungeonThings_Compat* things,
     int mapIndex, int mapX, int mapY,
     unsigned short changedThing,
     int isAddition,
+    int partyOnSquare,
     struct SensorEffectList_Compat* outList)
 {
     struct SensorOnSquare_Compat sensors[SENSOR_ENUM_CAPACITY];
@@ -572,6 +573,9 @@ int F0276_SENSOR_ProcessObjectFloorChange_Compat(
         context.squareHasGroup = existingGroup;
         context.squareHasSameTypeObj = sameTypeObject;
         context.isAddition = isAddition;
+        /* MOVESENS.C F0276:1666-1669 preserves the existing party weight
+         * when an object is added/removed beneath it, including HOLD. */
+        context.partyOnSquare = partyOnSquare ? 1 : 0;
         if (!F0722_SENSOR_EvaluateFloor_Compat(source, &context, &result) ||
             !result.triggered) continue;
         if (outList->count < SENSOR_EFFECT_LIST_MAX_COUNT) {
@@ -600,6 +604,19 @@ int F0276_SENSOR_ProcessObjectFloorChange_Compat(
         }
     }
     return 1;
+}
+
+int F0276_SENSOR_ProcessObjectFloorChange_Compat(
+    const struct DungeonDatState_Compat* dungeon,
+    const struct DungeonThings_Compat* things,
+    int mapIndex, int mapX, int mapY,
+    unsigned short changedThing,
+    int isAddition,
+    struct SensorEffectList_Compat* outList)
+{
+    return F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
+        dungeon, things, mapIndex, mapX, mapY, changedThing,
+        isAddition, 0, outList);
 }
 
 static int sensor_build_party_possession_context(

@@ -1,0 +1,166 @@
+/* Original PC34 controlled approach, not a natural Yew Staff acquisition route.
+ * Actual C127/C040 recruitment, F0003 map handoff, floor pickup, inventory
+ * swap and action-row input. No item/stat/AI/RNG/ownership staging.
+ * ReDMCSB MENU.C F0407:1272/1284-1287 selects DISPELL stamina/energy, then
+ * CHAMPION.C F0327 -> PROJEXPL.C F0212/F0219 owns raw C14 and C48/C49. */
+#include "m11_game_view.h"
+#include "memory_dungeon_dat_pc34_compat.h"
+#include "dm1_v1_action_xp_graphic560_pc34_compat.h"
+#include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+static unsigned char frame[320*200];
+#define REQUIRE(c,m) do { if(!(c)){fprintf(stderr,"FAIL %s\n",m);goto done;} } while(0)
+static unsigned short word(const unsigned char *p){return p[0]|((unsigned short)p[1]<<8);}
+static int click(M11_GameViewState *s,int x,int y)
+{
+    M11_GameView_Draw(s,frame,320,200);
+    int r=M11_GameView_HandlePointerButton(s,x,y,M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_HandlePointerButtonRelease(s,x,y,M11_DM1_MOUSE_MASK_LEFT);
+    return r!=M11_GAME_INPUT_IGNORED;
+}
+static int slot_click(M11_GameViewState *s,int slot)
+{
+    int box=M11_GameView_GetV1InventorySourceSlotBoxForChampionSlot(slot),x,y,w,h;
+    return box>=0&&M11_GameView_GetV1InventorySourceSlotBoxZone(box,&x,&y,&w,&h)&&
+        click(s,x+w/2,33+y+h/2);
+}
+static int chain(M11_GameViewState *s,int map,int x,int y,unsigned short wanted)
+{
+    unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,map,x,y);
+    for(int n=0;n<4096&&t!=THING_NONE&&t!=THING_ENDOFLIST;n++){
+        if((t&0x3fff)==(wanted&0x3fff))return 1;
+        t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t);
+    }
+    return 0;
+}
+static int clear_approach(M11_GameViewState *s)
+{
+    const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[5];
+    const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    for(int x=1;x<map->width-1;x++)for(int y=1;y<map->height-1;y++)for(int d=0;d<4;d++){
+        int clear=1;
+        for(int step=0;step<3;step++){
+            int X=x+step*dx[d],Y=y+step*dy[d];
+            if(X<0||Y<0||X>=map->width||Y>=map->height||
+               (s->world.dungeon->tiles[5].squareData[X*map->height+Y]>>5)!=DUNGEON_ELEMENT_CORRIDOR){clear=0;break;}
+            unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,5,X,Y);
+            for(int n=0;n<4096&&t!=THING_NONE&&t!=THING_ENDOFLIST;n++){
+                if(THING_GET_TYPE(t)==THING_TYPE_GROUP||THING_GET_TYPE(t)==THING_TYPE_SENSOR)clear=0;
+                t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t);
+            }
+        }
+        if(clear){s->world.party.mapX=x;s->world.party.mapY=y;s->world.party.direction=d;return 1;}
+    }
+    return 0;
+}
+static int source(M11_GameViewState *s, const char *name, struct ChampionState_Compat *out,
+                  int *ordinal)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    for (int x = 0; x < s->world.dungeon->maps[0].width; ++x)
+        for (int y = 0; y < s->world.dungeon->maps[0].height; ++y) {
+            unsigned short t = F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,
+                                                                        s->world.things, 0, x, y);
+            for (int g = 0; g < 4096 && t != THING_NONE && t != THING_ENDOFLIST; ++g) {
+                if (THING_GET_TYPE(t) == 3 &&
+                    s->world.things->sensors[THING_GET_INDEX(t)].sensorType == 127) {
+                    int c = THING_GET_CELL(t), X = x + dx[c], Y = y + dy[c];
+                    if (X >= 0 && Y >= 0 && X < s->world.dungeon->maps[0].width &&
+                        Y < s->world.dungeon->maps[0].height) {
+                        unsigned short q = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                            s->world.dungeon, s->world.things, 0, X, Y);
+                        for (int h = 0; h < 4096 && q != THING_NONE && q != THING_ENDOFLIST; ++h) {
+                            if (THING_GET_TYPE(q) == 2 &&
+                                F0607_CHAMPION_ParseMirrorTextString_Compat(
+                                    s->world.things, THING_GET_INDEX(q), out) &&
+                                memcmp(out->name, name, strlen(name)) == 0 &&
+                                out->name[strlen(name)] == ' ') {
+                                s->world.party.mapIndex = 0;
+                                s->world.party.mapX = X;
+                                s->world.party.mapY = Y;
+                                s->world.party.direction = (c + 2) & 3;
+                                s->world.partyMapIndex = 0;
+                                s->world.newPartyMapIndex = 0;
+                                *ordinal = s->world.things->sensors[THING_GET_INDEX(t)].sensorData;
+                                return 1;
+                            }
+                            q = F0512_DUNGEON_GetThingNext_Compat(s->world.things, q);
+                        }
+                    }
+                }
+                t = F0512_DUNGEON_GetThingNext_Compat(s->world.things, t);
+            }
+        }
+    return 0;
+}
+
+int main(void)
+{
+    const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");struct stat st;
+    if(!archive||stat(archive,&st)){puts("SKIP authentic PC34 archive missing");return 77;}
+    static M11_GameViewState s;int result=1,x,y,w,h,index=-1;
+    M11_GameView_Init(&s);
+    REQUIRE(M11_GameView_StartDm1(&s,archive)&&!strcmp(s.bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e"),"hash-pinned original PC34 installation");
+    REQUIRE(!strcmp(s.sourceId,"dm1")&&s.sourceKind==M11_GAME_SOURCE_BUILTIN_CATALOG&&
+        s.world.things->loaded&&s.world.things->rawThingData[THING_TYPE_PROJECTILE],"genuinely admitted native source and raw C14 bank");
+    struct ChampionState_Compat original;int ordinal;
+    REQUIRE(source(&s,"TIGGY",&original,&ordinal)&&click(&s,112,83)&&click(&s,130,115)&&
+        s.world.party.championCount==1&&!memcmp(s.world.party.champions[0].name,"TIGGY",5),"actual original TIGGY recruitment");
+    unsigned short wand=s.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND];
+    REQUIRE(wand!=THING_NONE&&chain(&s,5,23,5,0x143b),"original Wand and Yew Staff alcove preconditions");
+    s.world.party.mapIndex=5;s.world.party.mapX=23;s.world.party.mapY=4;s.world.party.direction=2;s.world.newPartyMapIndex=5;
+    REQUIRE(M11_GameView_AdvanceIdleTick(&s)!=M11_GAME_INPUT_IGNORED&&s.world.partyMapIndex==5&&
+        s.world.newPartyMapIndex==-1,"ordinary F0003 native map5 handoff");
+    M11_GameView_Draw(&s,frame,320,200);M11_Dm1FloorItemHostPresentationReceipt r;
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    REQUIRE(r.valid&&click(&s,r.destinationX+r.destinationW/2,r.destinationY+r.destinationH/2)&&
+        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&s)&0x3fff)==0x143b&&!chain(&s,5,23,5,0x143b),"actual floor Yew Staff pickup");
+    REQUIRE(click(&s,54,14)&&s.inventoryPanelActive&&slot_click(&s,CHAMPION_SLOT_ACTION_HAND)&&
+        (s.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fff)==0x143b&&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&s)==wand,"ordinary inventory swap equips original Yew Staff");
+    int stored=0;
+    for(int k=CHAMPION_SLOT_BACKPACK_1;k<=CHAMPION_SLOT_BACKPACK_17&&!stored;k++)
+        if(s.world.party.champions[0].inventory[k]==THING_NONE&&slot_click(&s,k)&&
+           s.world.party.champions[0].inventory[k]==wand&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&s)==THING_NONE)stored=1;
+    REQUIRE(stored&&click(&s,54,14)&&!s.inventoryPanelActive&&clear_approach(&s),"retain original Wand and choose a genuinely empty source corridor");
+    REQUIRE(M11_GameView_GetV1ActionIconCellZone(0,&x,&y,&w,&h)&&click(&s,x+w/2,y+h/2),"real Yew Staff action icon input");
+    unsigned char actions[3]={255,255,255};
+    REQUIRE(M11_GameView_GetActingActionIndices(&s,actions)&&actions[0]==17&&actions[1]==38&&actions[2]==21&&
+        M11_GameView_GetV1ActionMenuRowZone(2,&x,&y,&w,&h),"original charged Yew Staff and TIGGY Air4 expose source DISPELL row2");
+    REQUIRE(M11_GameView_GetSkillLevel(&s,0,17)>=3,"genuine source DISPELL Air skill minimum3");
+    DM1_ActionProjectileSpellDescriptorPc34 descriptor;DM1_ActionProjectileSpellInputPc34 input={0};DM1_ActionProjectileSpellPlanPc34 expected;
+    REQUIRE(dm1_v1_action_projectile_spell_descriptor_f0407_pc34(21,&descriptor)&&descriptor.valid,"source DISPELL descriptor");
+    struct RngState_Compat rng=s.world.masterRng;
+    int staminaBit=F0732_COMBAT_RngRandom_Compat(&rng,2);
+    input.actionIndex=21;input.skillLevel=M11_GameView_GetSkillLevel(&s,0,descriptor.actionSkillIndex);
+    input.currentMana=s.world.party.champions[0].mana.current;input.maximumMana=s.world.party.champions[0].mana.maximum;
+    unsigned int chargesBefore=s.world.things->weapons[THING_GET_INDEX(0x143b)].chargeCount;
+    unsigned int staminaBefore=s.world.party.champions[0].stamina.current;
+    DM1_ActionF0407TailPc34 tail;REQUIRE(dm1_v1_action_f0407_tail_pc34(21,&tail),"source DISPELL stamina table");
+    REQUIRE(dm1_v1_action_projectile_spell_plan_f0407_pc34(&input,&expected)&&expected.valid,"source plan from untouched live mana and RNG snapshot");
+    unsigned int tick=s.world.gameTick;
+    REQUIRE(click(&s,x+w/2,y+h/2),"ordinary DISPELL action-row execution");
+    int expectedThing=DM1_PROJECTILE_THING_HARM_NON_MATERIAL;
+    for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)if(s.world.projectiles.entries[i].reserved3&&s.world.projectiles.entries[i].reserved1>=0xff80){index=i;break;}
+    fprintf(stderr,"DISPELL tick=%u->%u mana=%d->%u sourceStaminaBit=%d sourceCost=%d observedCost=%d nativeThing=%04x runtime=%d\n",tick,
+        (unsigned)s.world.gameTick,input.currentMana,s.world.party.champions[0].mana.current,staminaBit,tail.staminaBase+staminaBit,
+        (int)staminaBefore-(int)s.world.party.champions[0].stamina.current,index>=0?s.world.projectiles.entries[index].reserved1:0,index);
+    REQUIRE(index>=0&&index<s.world.things->projectileCount,"first-move grace retains an authentic named magical projectile");
+    const struct DungeonProjectile_Compat *p=&s.world.things->projectiles[index];
+    const unsigned char *raw=s.world.things->rawThingData[THING_TYPE_PROJECTILE]+index*8;
+    REQUIRE(p->next!=THING_NONE&&p->slot==expectedThing&&word(raw)==p->next&&word(raw+2)==p->slot&&
+        raw[4]==p->kineticEnergy&&raw[5]==p->attack&&word(raw+6)==p->eventIndex,"actual raw and decoded C14 ownership and payload agree");
+    int events=0;
+    for(int i=0;i<s.world.timeline.count;i++)if(s.world.timeline.events[i].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
+        s.world.timeline.events[i].aux0==index){events++;REQUIRE(p->eventIndex==i,"raw C14 event index identifies its admitted owner");}
+    REQUIRE(events==1&&s.world.gameTick==tick+1&&s.world.party.champions[0].mana.current==expected.remainingMana&&
+        (s.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fff)==0x143b,"one native movement owner, source mana cost and retained original Yew Staff");
+    REQUIRE(chargesBefore>0&&s.world.things->weapons[THING_GET_INDEX(0x143b)].chargeCount==chargesBefore-1&&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&s)==THING_NONE,"source F0405 spends one actual original staff charge and retains empty cursor");
+    puts("PASS original PC34 DISPELL -> named magical Thing/raw C14/native movement owner");result=0;
+done:
+    M11_Audio_Shutdown(&s.audioState);return result;
+}

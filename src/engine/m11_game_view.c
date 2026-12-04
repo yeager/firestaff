@@ -142,6 +142,7 @@
 #include "memory_champion_stamina_adjusted_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "memory_champion_state_pc34_compat.h"
+#include "memory_mov05_f0284_cell_rotation_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
 #include "memory_door_action_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
@@ -21898,9 +21899,12 @@ static void m11_process_dm1_floor_thing_change(M11_GameViewState* state,
     struct SensorEffectList_Compat effects;
     if (!state || !m11_is_dm1_source_kind(state->sourceKind) ||
         !state->world.dungeon || !state->world.things) return;
-    if (F0276_SENSOR_ProcessObjectFloorChange_Compat(
+    if (F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
             state->world.dungeon, state->world.things,
-            mapIndex, mapX, mapY, thing, isAddition, &effects)) {
+            mapIndex, mapX, mapY, thing, isAddition,
+            mapIndex == state->world.party.mapIndex &&
+                mapX == state->world.party.mapX && mapY == state->world.party.mapY,
+            &effects)) {
         m11_apply_sensor_effects(state, &effects);
     }
 }
@@ -22403,7 +22407,9 @@ static int m11_apply_post_move_environment_from_compat(M11_GameViewState* state)
 
     state->world.party.mapX = resolution.finalMapX;
     state->world.party.mapY = resolution.finalMapY;
-    state->world.party.direction = resolution.finalDirection;
+    /* F0267 teleporter rotation owns the full F0284 formation delta. */
+    (void)F0284_CHAMPION_SetPartyDirection_Compat(
+        &state->world.party, resolution.finalDirection);
     state->world.party.mapIndex = resolution.finalMapIndex;
     if (m11_is_dm1_source_kind(state->sourceKind))
         m11_dm1_wire_current_map_alcove_list(state,
@@ -67268,7 +67274,8 @@ static int m11_perform_climb_down_f0407(M11_GameViewState* state,
 
     state->world.party.mapX = postMove.finalMapX;
     state->world.party.mapY = postMove.finalMapY;
-    state->world.party.direction = postMove.finalDirection;
+    (void)F0284_CHAMPION_SetPartyDirection_Compat(
+        &state->world.party, postMove.finalDirection);
     state->world.party.mapIndex = postMove.finalMapIndex;
     state->world.partyMapIndex = postMove.finalMapIndex;
     state->world.newPartyMapIndex = -1;
@@ -85761,7 +85768,8 @@ int M11_GameView_ApplyDm1StartupF0267PartyPlacement(
         placedParty.mapIndex = resolution.finalMapIndex;
         placedParty.mapX = resolution.finalMapX;
         placedParty.mapY = resolution.finalMapY;
-        placedParty.direction = resolution.finalDirection;
+        (void)F0284_CHAMPION_SetPartyDirection_Compat(
+            &placedParty, resolution.finalDirection);
         {
             unsigned char destinationSquare = 0;
             if (!m11_get_square_byte(world, placedParty.mapIndex,

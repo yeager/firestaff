@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- `DM1 teleporters`: rotate each champion's formation cell and facing with the party, including direct environment transitions.
+- `DM1 pressure plates`: preserve the party's existing weight when an object is added or removed beneath it, avoiding extra HOLD events.
+
 - `DM1 IIGS`: restore native action icons, menu labels and pointer input using original graphics and palette tables.
 - `DM1 projectiles`: retain native projectile ownership and first-move timing for newly thrown objects.
 - `DM1 melee`: target remaining creatures correctly after deaths change a group's cell layout; the verified original campaign now reaches the next Gold door.

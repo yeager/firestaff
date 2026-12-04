@@ -1,4 +1,5 @@
 #include "dm1_v1_movement_pipeline_pc34_compat.h"
+#include "memory_mov05_f0284_cell_rotation_pc34_compat.h"
 
 #include <string.h>
 
@@ -301,7 +302,12 @@ int DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
             int i;
             party->mapX = outResult->postMove.finalMapX;
             party->mapY = outResult->postMove.finalMapY;
-            party->direction = outResult->postMove.finalDirection;
+            /* MOVESENS.C F0267:503-518 delegates teleporter facing to
+             * F0284, including every champion's cell/direction delta.
+             * Ordinary turns already ran F0284 in the command core and
+             * do not enter this step-only post-move commit. */
+            (void)F0284_CHAMPION_SetPartyDirection_Compat(
+                party, outResult->postMove.finalDirection);
             party->mapIndex = outResult->postMove.finalMapIndex;
             for (i = 0; i < CHAMPION_MAX_PARTY; ++i) {
                 if (outResult->postMove.championFallDamage[i] > 0 &&

@@ -1,6 +1,27 @@
+2026-12-04 IIGS natural-combat replay intermittently rejects its static
+planned forward step from map1 (6,1,S). The fully relinked current runtime
+failed once, then three ordinary ReadTimeHex-seeded runs passed without
+skips. The helper plans against geometry while live C04 groups move; that
+is a source-reviewed risk, not a proven cause of the observed rejection.
+New failure diagnostics retain the actual group positions, attack clock,
+blocked/cooldown receipt and health context. Preserve the real damage and
+recurring-attack assertions; capture the blocker before changing the oracle.
+
+2026-12-04 action stamina RNG admission remains incorrect: a genuine second
+TIGGY/Yew Staff DISPELL at tick33->34, seed b5ffae83, consumes 2 stamina
+instead of source G0494 + F0028 bit1 = 3. HP is unchanged, no F0331 pass
+occurs, and real mana/charges decrease normally. The live begin-plan uses
+tick/champion/action parity instead of advancing master RNG before action
+resolution (MENU.C F0407:1272; BASE.C F0028:1710-1720). Bind the actual
+source draw and verify its order/cost plus natural-campaign regressions.
+The current DISPELL test proves C14 publication, not this RNG prelude.
+
 2026-12-04 projectile follow-up: ordinary original PC34 Arrow throw now
 verifies raw C14 ownership and first-move grace. Extend authentic evidence
-across magical actions, rune spells, off-map cadence and remaining editions.
+across remaining magical actions, rune spells, off-map cadence and editions.
+Original Yew Staff/TIGGY DISPELL now proves named FF83 publication.
+The original incomplete Firestaff offers SWING, not INVOKE; obtaining its
+complete form through the real Power Gem puzzle remains unverified.
 Source review suggests separate rune-publication event-rebasing and off-map
 cadence gaps; neither has an authentic failure replay yet.
 Positive SONG.DAT/C2 admission is separately verified; synthetic FUSE does
@@ -33,7 +54,10 @@ consumes Emerald at its actual lock, crosses the opened door and acquires
 the original Solid and Iron keys. The replay now consumes Iron/Solid, defeats the two actual Screamers,
 retains their genuine source-ranged food drops, opens Gold44 and solves the
 three-pad TOGGLE sequence, then defeats the next four/two Screamer groups and opens Gold43, ending at
-(22,3,N). Continue the HOLD/object-weight and party-teleporter maze before map2;
+(22,3,N). The next real segment now passes two food-weight HOLD plates,
+the moving corridor Mummy, party TP3/TP4, Gold283a/sensor4 and the closed
+pit24,5, reaching (24,6,S). Continue the Iron/Key Of B, AND-gate and
+object-teleporter puzzles before map2;
 the map2 descent and full dungeon/ending remain open.
 No live pose, statistics, item ownership or RNG state is injected.
 

@@ -754,6 +754,19 @@ static int check_iigs_creature_combat(M11_GameViewState *view) {
             fprintf(stderr,"IIGS route: rejected action=%d pose=%d,%d,d%d\n",
                 action,view->world.party.mapX,view->world.party.mapY,
                 view->world.party.direction);
+            fprintf(stderr,"IIGS route: planned group=%d tick=%u attack=%u->%u hpBefore=%u blocked=%d cooldown=%d\n",
+                targetGroup,(unsigned)view->world.gameTick,(unsigned)attackBefore,
+                (unsigned)view->world.lifecycle.lastCreatureAttackTime,hpBefore,
+                view->lastDm1V1MovementPipelineResult.core.movementBlocked,
+                view->lastDm1V1MovementPipelineResult.core.queue.movementDisabledGate);
+            for (int ai=0;ai<view->world.creatureAICount;++ai) {
+                const struct CreatureAIState_Compat *active=&view->world.creatureAI[ai];
+                if (active->groupMapIndex==view->world.party.mapIndex)
+                    fprintf(stderr,"IIGS route: live C04=%d at %d,%d hp=%u behavior=%u\n",
+                        active->reserved0,active->groupMapX,active->groupMapY,
+                        check_iigs_group_health(view,active->reserved0),
+                        view->world.things->groups[active->reserved0].behavior);
+            }
             return 0;
         }
     }

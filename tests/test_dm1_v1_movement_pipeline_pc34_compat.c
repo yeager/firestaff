@@ -1164,6 +1164,37 @@ static void test_post_move_environment_side_effects(void)
         EXPECT_INT("post_teleporter_abs_rotation", party.direction, DIR_SOUTH);
         EXPECT_INT("post_teleporter_any_movement", result.anyMovementOccurred, 1);
 
+        /* F0267:503-518 calls F0284, not a party-direction assignment.
+         * Exercise both absolute N/E and relative rotation with three
+         * distinct cells and one independently facing champion. */
+        for (int rotationCase = 0; rotationCase < 3; ++rotationCase) {
+            static const unsigned char cells[3] = {1, 2, 0};
+            static const unsigned char directions[3] = {1, 3, 0};
+            int delta = rotationCase == 0 ? 3 : rotationCase == 1 ? 0 : 2;
+            setup_party(&party, 2, 2, DIR_EAST, 3);
+            for (int hero = 0; hero < 3; ++hero) {
+                party.champions[hero].cell = cells[hero];
+                party.champions[hero].direction = directions[hero];
+            }
+            teleporters[0].absoluteRotation = rotationCase != 2;
+            teleporters[0].rotation = rotationCase == 0 ? DIR_NORTH :
+                rotationCase == 1 ? DIR_EAST : DIR_SOUTH;
+            DM1_V1_MovementPipeline_InitPc34Compat(&pipeline);
+            DM1_V1_MovementPipeline_EnqueueInputPc34Compat(
+                &pipeline, key_event(0xAB35));
+            DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
+                &pipeline, &tdungeon, &things, &party, NULL, &result);
+            EXPECT_INT("post_tp_formation_one_hop", result.postMove.teleporterCount, 1);
+            EXPECT_INT("post_tp_formation_party_direction", party.direction, (DIR_EAST + delta) & 3);
+            for (int hero = 0; hero < 3; ++hero) {
+                EXPECT_INT("post_tp_formation_cell", party.champions[hero].cell, (cells[hero] + delta) & 3);
+                EXPECT_INT("post_tp_formation_direction", party.champions[hero].direction, (directions[hero] + delta) & 3);
+                EXPECT_INT("post_tp_formation_hp_unchanged", party.champions[hero].hp.current, 100);
+            }
+        }
+        teleporters[0].absoluteRotation = 1;
+        teleporters[0].rotation = DIR_SOUTH;
+
         /* MOVESENS.C:438-606 resolves the teleporter chain before
          * MOVESENS.C:799-818 fires party leave/enter sensors.  A successful
          * step onto an open teleporter must therefore publish the final

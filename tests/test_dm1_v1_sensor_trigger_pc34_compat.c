@@ -2542,6 +2542,10 @@ static void test_object_floor_change_runtime(void) {
               effects.effects[0].textIndex == DM1_EFFECT_TOGGLE &&
               effects.effects[0].sourceAudible == 1,
           "F0276 C004 add: a lit torch matches base F0032 type4 and keeps audible receipt");
+    CHECK(F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
+              &dungeon, &things, 0, 0, 0, object, 1, 1, &effects) == 1 &&
+              effects.count == 1,
+          "F0276 C004 object-type gate remains independent of party occupancy");
     CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
               &dungeon, &things, 0, 0, 0, differentType, 1, &effects) == 1 &&
               effects.count == 0,
@@ -2582,6 +2586,27 @@ static void test_object_floor_change_runtime(void) {
     CHECK(memcmp(originalRaw, weaponRaw, sizeof(originalRaw)) == 0 &&
               memcmp(originalWeapons, weapons, sizeof(originalWeapons)) == 0,
           "F0276 C004 evaluation preserves all original raw payloads and typed object records");
+
+    /* MOVESENS.C F0276:1666-1669 skips a C001 pass when the party is
+     * already an occupant, for both normal and inverted HOLD. Removing
+     * the final object beneath a party must not release its weight. */
+    sensors[0].sensorType = DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT;
+    sensors[0].sensorData = 0;
+    sensors[0].next = THING_ENDOFLIST;
+    for (int inverted = 0; inverted < 2; ++inverted) {
+        sensors[0].revertEffect = inverted;
+        for (int addition = 0; addition < 2; ++addition) {
+            CHECK(F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
+                      &dungeon, &things, 0, 0, 0, object, addition, 1, &effects) == 1 &&
+                      effects.count == 0,
+                  "F0276 C001 HOLD existing party suppresses object add/remove");
+            CHECK(F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
+                      &dungeon, &things, 0, 0, 0, object, addition, 0, &effects) == 1 &&
+                      effects.count == 1 && effects.effects[0].textIndex ==
+                          ((addition ^ inverted) ? DM1_EFFECT_SET : DM1_EFFECT_CLEAR),
+                  "F0276 C001 HOLD absent party retains exact addition/revert effect");
+        }
+    }
 }
 
 /* Isolate local-square indexing from object-type matching: C001 does not
