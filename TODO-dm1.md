@@ -2740,8 +2740,12 @@ parity.
 - Extend verification of newly allocated fixed drops through F0267's off-square source path.
   GROUP.C F0186:643 passes source X=-1; retain this distinction without relaxing
   source membership on `F0267_MOVE_MoveThingOnLoadedChain_Compat`.
-  Pair the bounded direct-pit and teleporter/plate regressions with original
-  captures; include multi-level falls and sensors at the landing square.
+  `test_csb_v1_f0267_loaded_chain_pc34_compat` now covers a synthetic
+  teleporter-to-pit-to-stairs route with a landing sensor, two F0166 ordinary
+  slots, three preserved bone reserves, two delayed remote events and exact
+  F0186 RNG. Pair that case and the bounded direct-pit regression with
+  original captures; synthetic route coverage does not establish
+  original-media death behavior.
   Successful floor linking or event publication alone is not full move parity.
   Preserve failure ownership: the existing loaded-chain mover restores a
   failed destination link to its source, which is impossible for X=-1.
