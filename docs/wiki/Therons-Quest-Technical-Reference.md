@@ -120,6 +120,8 @@ and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 > **JP candidate-reader target-copy audit (2026-12-04):** authentic Track 02 contains six static `$C5AE` caller candidates targeting `$5D5C` and a seventh targeting `$5D5F`; `$C5DC` candidates target `$C160`, with a variant seventh target body. These projection-level matches do not identify a runtime MPR/source copy or assign meaning to `$40/$41/$3F`. Keep the native first-floor fallback gated. See the [audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
 
+> The audit's authentic raw-BIN projection and 21 static target windows are reproducibly checked by [`verify_theron_jp_static_reader_target_copies.py`](../../scripts/verify_theron_jp_static_reader_target_copies.py).
+
 > **JP pose-candidate context observer (2026-12-04):** movement-context V5 adds bounded physical-PC/MPR, register, code-window and raw stack-byte rows at ten candidate reader/callee sites. The observer source compiled on TRV2, but no capture has used the new rows; runtime source ownership and candidate-field semantics remain unproved. See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
 
 > The follow-up source verifier projects each hash-authenticated MODE1/2352

@@ -6,9 +6,15 @@ This audit uses authentic Japanese Rev. 1 `TQJP02.bin` (8,102,640 bytes,
 MD5 `b7afb338ad31be1025b53f9aff12d73a`, SHA-256
 `d076b2dd64476256803e84985f10c1b4460364dd064ba351c2b7bc89d70d09fb`). The
 MODE1/2048 user-data projection is 6,596,608 bytes with MD5
-`62a39bbf43415c9739c41c2481080a49`. Offsets below use the normalized
-projection after dropping its initial `0x70000` bytes. Repeated matches are
-static source candidates; they do not prove which copy is loaded at runtime.
+`62a39bbf43415c9739c41c2481080a49`. Offsets below are direct offsets in that
+hash-verified projection; no additional `0x70000`-byte prefix is removed.
+Repeated matches are static source candidates; they do not prove which copy
+is loaded at runtime.
+
+The exact projection and 21 candidate windows were revalidated in three loops
+with [`verify_theron_jp_static_reader_target_copies.py`](../../../scripts/verify_theron_jp_static_reader_target_copies.py)
+against the authenticated raw BIN. This verifies source offsets and bytes;
+runtime reachability and loaded-copy identity remain separate requirements.
 
 ## Caller and target candidates
 

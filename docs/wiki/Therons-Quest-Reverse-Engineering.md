@@ -75,6 +75,8 @@ target `$5D5C`, while the seventh targets `$5D5F`; a separate seventh target
 candidate at `$C160` has different bytes. These repeated candidates do not
 identify a loaded runtime copy or establish the field's purpose. See the
 [static target-copy audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
+The seven-copy source windows are checked by the [authentic-media verifier](../../scripts/verify_theron_jp_static_reader_target_copies.py);
+this static check does not identify a runtime source copy.
 
 The movement-context observer now emits V5 rows for ten candidate reader and
 callee PCs, including physical PC/MPR mapping, registers, a bounded code

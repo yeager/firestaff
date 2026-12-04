@@ -1,5 +1,16 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-04 — verify JP candidate-reader target copies against authentic media
+
+- Corrected the projection-offset description in the target-copy audit; its
+  offsets are direct offsets in the hash-verified MODE1/2048 projection.
+- Added an offline verifier that authenticates the JP Rev. 1 raw BIN and
+  projection before checking all seven `$C5AE`, `$C5DC`, and `$C160` windows.
+- Ran the verifier in three loops against the authentic local raw BIN. Six
+  `$C5AE` candidates call `$5D5C`, the seventh calls `$5D5F`, and the seventh
+  `$C160` candidate contains the alternate targets. No runtime source-copy or
+  pose semantics are established by this static check.
+
 ## 2026-12-04 — document the pose-candidate trace observer
 
 - Added the movement-context V5 observer contract for ten candidate

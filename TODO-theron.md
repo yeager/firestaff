@@ -47,6 +47,7 @@ execution, join physical PC/MPR windows to exact Track 02 source bytes, then
 follow the selected reader to independently verified active-map, pose and tile
 consumers. Keep the first-floor fallback gated. See the [observer contract](docs/source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md),
 [static caller dataflow](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md),
+the [authentic-media target verifier](scripts/verify_theron_jp_static_reader_target_copies.py),
 and [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
 ## 2026-12-03 — re-run native regional gameplay routes on authentic media

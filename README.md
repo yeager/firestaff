@@ -121,6 +121,8 @@ The follow-up static target-copy audit records repeated authentic JP caller
 and target candidates, including an ambiguous `$5D5C/$5D5F` disassembly and a
 variant seventh `$C160` candidate. It does not establish runtime MPR/source
 ownership or pose semantics; see the [target-copy audit](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
+The audit's raw-BIN projection and all 21 static target windows are
+reproducibly checked by [the authentic-media verifier](scripts/verify_theron_jp_static_reader_target_copies.py).
 The r22 state was also re-read diagnostically against authentic JP Rev. 1
 media: its descriptor/map span appears in HuC CD RAM bank `$74`, while
 BaseRAM `$40/$41` contains `$02/$03`. These bytes remain semantically
