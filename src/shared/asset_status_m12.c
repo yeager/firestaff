@@ -9153,11 +9153,39 @@ static int m12_publish_direct_theron_match(
             status->versions[theronIndex][versionIndex].matchedPath;
         char parent[M12_ASSET_DATA_DIR_CAPACITY];
         int paired = 0;
+        /* A direct CUE request is materialized to the user's cache before
+         * catalogue publication. Rebind its original CUE only after checking
+         * that the declared Track 02 still hashes to the selected catalogue
+         * identity; the cache path itself cannot be used to rediscover its
+         * source package. */
+        if (configuredDataDir && configuredDataDir[0] != '\0') {
+            const char* configured_extension = strrchr(configuredDataDir, '.');
+            if (configured_extension &&
+                m12_ascii_equals_ignore_case(configured_extension, ".cue")) {
+                Theron_V1Track02RawMediaIntakeReceipt source_intake;
+                FirestaffTheronMediaStatus source_media;
+                if (theron_v1_track02_raw_media_intake_discover(
+                        configuredDataDir, &source_intake) &&
+                    source_intake.status == THERON_V1_TRACK02_MEDIA_INTAKE_READY &&
+                    strcmp(source_intake.track02_md5, matchedMd5) == 0 &&
+                    FirestaffTheronMedia_ClassifyPath(
+                        configuredDataDir, &source_media) == 0 &&
+                    source_media.paired_track01_track02 &&
+                    source_media.has_valid_track02_mode1) {
+                    m12_copy_string(source_media.track02_path,
+                                    sizeof(source_media.track02_path), payload);
+                    m12_copy_string(source_media.candidate_path,
+                                    sizeof(source_media.candidate_path), payload);
+                    status->theronMedia = source_media;
+                    paired = 1;
+                }
+            }
+        }
         /* A selected archive is itself the CUE package owner.  Its Track 02
          * path is virtual, so the directory-only CUE search below cannot
          * discover it; classify the archive directly before trying loose
          * sibling files. */
-        if (configuredDataDir && configuredDataDir[0] != '\0' &&
+        if (!paired && configuredDataDir && configuredDataDir[0] != '\0' &&
             FirestaffTheronMedia_ClassifyPath(configuredDataDir,
                                               &status->theronMedia) == 0 &&
             strcmp(status->theronMedia.track02_path, payload) == 0) {

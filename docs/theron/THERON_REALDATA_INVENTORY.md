@@ -45,12 +45,15 @@ through `TQ18.wav`. For example, Track 01 has MD5
 relative path, and the bundle was copied and hash-checked against the retained
 TRV2 corpus. It is local ignored user data, not repository content.
 
-The CUE-path debug probe selected `pce-jp-cue-iso` but resolved the data track
-to a hash-named file in the user cache. Its receipt reported both
-`theronTrack01CddaReady=0` and `theronTrack19NameBankReady=0`. Thus the media
-bundle's presence and identity do not establish that the current CUE launch
-route binds sibling audio or Track 19 at runtime; see the [CUE probe
-record](THERON_CAPTURE_READINESS.md#jp-cue-path-debug-probe-2026-12-04).
+The initial CUE-path probe selected `pce-jp-cue-iso` but resolved the data
+track to a hash-named file in the user cache, and reported Track 01 CDDA and
+Track 19 unavailable. A follow-up fix preserves CUE sibling context across
+projection resolution and accepts the authentic WAVE data chunk's partial
+final sector. The focused real-media Debug test then passed three loops for
+both direct CUE and JP directory routes: Track 01 CDDA became ready and
+streamed all 8,263,060 data bytes, while Track 19 and its dungeon-4 item
+mapping were verified. The initial result is historical and superseded; see
+the [follow-up readiness record](THERON_CAPTURE_READINESS.md#jp-cue-and-native-directory-follow-up-2026-12-04).
 
 | File | Size | MD5 | Ownership in Firestaff |
 |---|---:|---|---|

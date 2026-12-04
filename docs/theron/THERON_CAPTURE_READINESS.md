@@ -1,6 +1,6 @@
 # Theron Capture Readiness
 
-## JP CUE-path debug probe (2026-12-04)
+## JP CUE-path initial probe (2026-12-04; superseded)
 
 The authentic JP CUE and its declared track files were present under
 `.firestaff/data/theron`. A native macOS Debug invocation used the CUE itself
@@ -19,9 +19,30 @@ The probe reached `phase=theron-runtime`, `levelLoaded=1`, and reported four
 source headers and 455 nonzero tiles. The same receipt reported
 `theronTrack01CddaReady=0` and `theronTrack19NameBankReady=0`. The selected
 cached Track 02 did not retain the CUE's sibling-media context in this route,
-so this run does not verify Track 01 audio or Track 19 metadata binding. Keep
-CUE-backed CDDA status open until a positive receipt proves the verified CUE
-package and sibling tracks remain attached through runtime resolution.
+so this initial run did not verify Track 01 audio or Track 19 metadata binding.
+The follow-up below supersedes that result.
+
+## JP CUE and native-directory follow-up (2026-12-04)
+
+After preserving the CUE package context across verified Track 02 projection
+resolution and accepting the authentic Track 01 WAVE's final partial CD
+sector, the focused debug runtime test passed three loops against the local
+authentic JP media. Both direct CUE and native JP directory routes reported
+Track 01 CDDA ready, started the stream and queued audio, with
+`source-bytes=8263060` (the exact WAVE data chunk length). Both routes also
+reported the authentic Track 19 name bank ready and the dungeon-4 item mapping
+proven. The command used for this repeated check was:
+
+```sh
+FIRESTAFF_THERON_JP_CUE=/path/to/TQJP.cue \
+  tests/test_theron_v1_jp_cue_runtime_boot.sh .codex-scratch/build-fast-dev/firestaff
+```
+
+The test prints a PASS receipt for each loop and verifies both routes. This
+closes the CUE sibling-media and partial-sector CDDA gap for these bounded
+routes. It does not establish a source-bound first-floor pose, production
+dungeon rendering, retail audio parity, or complete gameplay parity. The
+initial zero-readiness probe above is retained as historical evidence only.
 
 ## Native direct-start debug probe (2026-12-04)
 

@@ -665,8 +665,7 @@ static int tqr_pcm_wave_data_span(const char *path, size_t file_size,
                 goto done;
             have_format = 1;
         } else if (memcmp(chunk, "data", 4u) == 0) {
-            if (have_data || chunk_size == 0u || chunk_size % 4u != 0u ||
-                chunk_size % THERON_TRACK01_CDDA_SECTOR_BYTES != 0u)
+            if (have_data || chunk_size == 0u || chunk_size % 4u != 0u)
                 goto done;
             data_offset = payload_offset;
             data_size = chunk_size;
@@ -826,6 +825,7 @@ Theron_Track01CddaStatus theron_v1_cdda_handoff_from_verified_media(
         tqr_path_has_extension_ci(out_handoff->audio_path, ".ogg");
     if (out_handoff->audio_is_vorbis) {
         out_handoff->audio_start_byte = 0u;
+        out_handoff->audio_data_bytes = out_handoff->audio_file_bytes;
         out_handoff->audio_sector_count = 0u;
         out_handoff->status = THERON_TRACK01_CDDA_AVAILABLE;
         out_handoff->track_number = requested_track;
@@ -849,8 +849,10 @@ Theron_Track01CddaStatus theron_v1_cdda_handoff_from_verified_media(
             return out_handoff->status;
         }
         out_handoff->audio_start_byte = pcm_offset;
+        out_handoff->audio_data_bytes = pcm_size;
         out_handoff->audio_sector_count =
-            pcm_size / THERON_TRACK01_CDDA_SECTOR_BYTES;
+            pcm_size / THERON_TRACK01_CDDA_SECTOR_BYTES +
+            (pcm_size % THERON_TRACK01_CDDA_SECTOR_BYTES != 0u);
         out_handoff->status = THERON_TRACK01_CDDA_AVAILABLE;
         out_handoff->track_number = requested_track;
         out_handoff->original_cdda = 1;
@@ -869,6 +871,8 @@ Theron_Track01CddaStatus theron_v1_cdda_handoff_from_verified_media(
     out_handoff->audio_sector_count =
         (out_handoff->audio_file_bytes - out_handoff->audio_start_byte) /
         THERON_TRACK01_CDDA_SECTOR_BYTES;
+    out_handoff->audio_data_bytes = out_handoff->audio_file_bytes -
+        out_handoff->audio_start_byte;
     out_handoff->status = THERON_TRACK01_CDDA_AVAILABLE;
     out_handoff->track_number = requested_track;
     out_handoff->original_cdda = 1;

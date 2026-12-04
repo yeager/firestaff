@@ -33070,16 +33070,30 @@ static void m11_theron_bind_track01_cdda_handoff(
     const char *cue_path,
     const char *verified_track02_md5)
 {
+    Theron_Track01CddaStatus status;
     if (!state) {
         return;
     }
     m11_theron_clear_track01_cdda_handoff(state);
     if (!cue_path || !m11_path_has_extension(cue_path, ".cue") ||
         !verified_track02_md5 || !verified_track02_md5[0]) {
+        if (state->showDebugHUD) {
+            fprintf(stderr,
+                    "firestaff: theron Track 01 CDDA unavailable: no verified CUE provenance (track02=%s)\n",
+                    verified_track02_md5 ? verified_track02_md5 : "missing");
+        }
         return;
     }
-    (void)theron_v1_track01_cdda_handoff_from_verified_media(
+    status = theron_v1_track01_cdda_handoff_from_verified_media(
         cue_path, verified_track02_md5, &state->theronTrack01CddaHandoff);
+    if (status != THERON_TRACK01_CDDA_AVAILABLE && state->showDebugHUD) {
+        fprintf(stderr,
+                "firestaff: theron Track 01 CDDA unavailable: cue=%s track02=%s reason=%s\n",
+                cue_path, verified_track02_md5,
+                state->theronTrack01CddaHandoff.unavailable_reason[0]
+                    ? state->theronTrack01CddaHandoff.unavailable_reason
+                    : "no reason reported");
+    }
 }
 
 static int m11_theron_apply_boot_runtime_receipt(
@@ -34594,7 +34608,9 @@ static void m11_theron_bind_track19_item_names(
     if (!state || !state->theronWorld || !data_dir ||
         !verified_track02_path || !verified_track02_md5) return;
     if (strcmp(verified_track02_md5,
-               "b7afb338ad31be1025b53f9aff12d73a") == 0) {
+               "b7afb338ad31be1025b53f9aff12d73a") == 0 ||
+        strcmp(verified_track02_md5,
+               THERON_TRACK02_MD5_JP_ISO) == 0) {
         variant = THERON_TRACK02_VARIANT_JP_BIN;
         /* The authentic JP Rev 1 CUE corpus names its MODE1/2352 raw Track
          * 19 by the full retail track filename. Prefer it when present; the
@@ -34886,6 +34902,15 @@ static int M11_GameView_StartTheron(M11_GameViewState* state,
         m11_theron_bind_track01_cdda_handoff(state, NULL, verifiedMd5);
     }
     m11_theron_update_track01_cdda_lifecycle(state);
+    if (state->showDebugHUD &&
+        state->theronTrack01CddaHandoff.status ==
+            THERON_TRACK01_CDDA_AVAILABLE) {
+        fprintf(stderr,
+                "firestaff: theron Track 01 CDDA stream started=%d queued-chunks=%zu source-bytes=%zu\n",
+                state->theronTrack01CddaStream.output_started,
+                state->theronTrack01CddaStream.sectors_queued,
+                state->theronTrack01CddaHandoff.audio_data_bytes);
+    }
     if (sectorRecordCorpus &&
         !M11_GameView_TheronBindTrack02SectorRecordCorpusDiscovery(
             state, sectorRecordCorpus)) {
