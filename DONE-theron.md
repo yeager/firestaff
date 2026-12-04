@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-04 — verify a conditional JP `$4FA7` same-page source candidate
+
+- Added an authentic-media verifier that anchors the `$4FA7` candidate to the
+  unique `$50D2` code window in JP Rev. 1 Track 02, applies the same-MPR PC
+  offset in the MODE1/2048 projection, and reports all six repeated 64-byte
+  candidate windows with their LBAs and raw offsets.
+- Ran the verifier in three loops against authentic `TQJP02.bin`. Three
+  TRV2 `unidasm` loops produced the same listing hash for the candidate at
+  LBA 3626, raw offset `0x95c77`.
+- Recorded the bounded instruction behavior and the remaining ambiguity.
+  This does not establish that the call executed this source copy, identify
+  `$2D/$2E` semantics, or prove map, pose, rendering, or gameplay behavior.
+
 ## 2026-12-04 — verify JP candidate-reader target copies against authentic media
 
 - Corrected the projection-offset description in the target-copy audit; its
@@ -29,8 +42,9 @@
   progressed JP BRAM has been acquired; the isolated save remains the known
   empty 2 KiB slot.
 - Documented that the audited local PCE Fast gamepad profile has blank
-  bindings, while leaving the remote capture's device configuration
-  explicitly unknown.
+  bindings. The isolated TRV2 profile used in the December 4 attempt selects
+  `gamepad` and has keyboard bindings for D-pad, I/II, RUN and SELECT; this
+  configuration does not prove that the keys reached a guest poll.
 - Updated the native input-guide review date and added the next steps for
   authentic JP party selection, saving, and positive Continue coverage.
 
