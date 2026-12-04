@@ -1,5 +1,31 @@
 # Theron Capture Readiness
 
+## HuC6280 disassembly tooling
+
+Theron source analysis uses MAME `unidasm` with the `h6280` architecture to
+decode authentic Track 02 bytes and runtime instruction windows. This is a
+development analysis dependency; Firestaff does not use MAME to run Theron.
+On macOS, install the standalone MAME tools with Homebrew:
+
+```sh
+brew install rom-tools
+```
+
+The installed `unidasm` 0.289 was checked against three source-locked JP
+Track 02 windows. Its decoded instruction streams matched the archived MAME
+0.285 listings. Whitespace can differ between versions. For example, the
+authentic JP bytes at raw offset `0x2c4f03` decode as:
+
+```sh
+unidasm .firestaff/data/theron/TQJP02.bin \
+  -arch h6280 -basepc 0x5d93 -skip 0x2c4f03 -count 0x48
+```
+
+Use the raw-media offsets and entry PCs recorded in each source-lock listing;
+decoding from the beginning of the BIN file does not select the same code
+window. Treat linear disassembly as byte interpretation only. Control-flow,
+bank mapping, and runtime ownership require their separate evidence receipts.
+
 ## JP state-only CDDA command probe (run 17, 2026-12-04)
 
 Run 17 autoloaded the previously documented authentic-media first-person JP
