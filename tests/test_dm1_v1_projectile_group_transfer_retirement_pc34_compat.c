@@ -375,7 +375,9 @@ int main(int argc, char** argv)
                     }
                 }
                 CHECK(cursor == THING_ENDOFLIST && weapons == 1);
-                CHECK(group.slot == THING_ENDOFLIST);
+                /* F0188 moves Slot contents but keeps the Slot head; F0189
+                 * clears Next while retiring the group. */
+                CHECK(group.slot == weaponThing);
             }
             if (burstFixedSensor && !burstFixedNoRaw) {
                 struct TickInput_Compat idle = {0};
