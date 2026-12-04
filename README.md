@@ -121,6 +121,8 @@ The follow-up static target-copy audit records repeated authentic JP caller
 and target candidates, including an ambiguous `$5D5C/$5D5F` disassembly and a
 variant seventh `$C160` candidate. It does not establish runtime MPR/source
 ownership or pose semantics; see the [target-copy audit](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
+The audit's raw-BIN projection and all 21 static target windows are
+reproducibly checked by [the authentic-media verifier](scripts/verify_theron_jp_static_reader_target_copies.py).
 The r22 state was also re-read diagnostically against authentic JP Rev. 1
 media: its descriptor/map span appears in HuC CD RAM bank `$74`, while
 BaseRAM `$40/$41` contains `$02/$03`. These bytes remain semantically
@@ -371,6 +373,16 @@ and tick-loop progress, not a visually playable game or complete parity. The
 earlier JP fresh-start runs used `FIRST_FLOOR_FALLBACK` and do not satisfy the
 current source-bound playable-entry gate for Theron's retail start coordinate
 and heading; see the [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+The December 4 static JP reader-copy audit found repeated caller/target byte
+windows and a seventh-copy variant, but did not bind any copy to runtime or
+resolve pose fields. The V5 context observer compiled without a follow-up
+capture; neither result changes this entry gate. See the [static target-copy
+audit](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md)
+and [observer contract](docs/source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
+The V5 source-window verifier checks captured PC/MPR windows against the
+authenticated JP Track 02 projection and retains repeated source occurrences
+as ambiguous; it does not identify a loaded copy. See
+[`verify_theron_jp_pose_candidate_context_source.py`](scripts/verify_theron_jp_pose_candidate_context_source.py).
 In-dungeon `USE_ITEM` routes to the Theron facing-cell door attempt; the
 original T900 item consumer and retail door actuator remain unbound. Normal
 Theron input bypasses the shared M11 DM1 item-use routine, and authentic JP

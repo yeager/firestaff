@@ -6,17 +6,34 @@ This audit uses authentic Japanese Rev. 1 `TQJP02.bin` (8,102,640 bytes,
 MD5 `b7afb338ad31be1025b53f9aff12d73a`, SHA-256
 `d076b2dd64476256803e84985f10c1b4460364dd064ba351c2b7bc89d70d09fb`). The
 MODE1/2048 user-data projection is 6,596,608 bytes with MD5
-`62a39bbf43415c9739c41c2481080a49`. Offsets below use the normalized
-projection after dropping its initial `0x70000` bytes. Repeated matches are
-static source candidates; they do not prove which copy is loaded at runtime.
+`62a39bbf43415c9739c41c2481080a49`. Offsets below are direct offsets in that
+hash-verified projection; no additional `0x70000`-byte prefix is removed.
+Repeated matches are static source candidates; they do not prove which copy
+is loaded at runtime.
+
+The exact projection and 21 candidate windows were revalidated in three loops
+with [`verify_theron_jp_static_reader_target_copies.py`](../../../scripts/verify_theron_jp_static_reader_target_copies.py)
+against the authenticated raw BIN. This verifies source offsets and bytes;
+runtime reachability and loaded-copy identity remain separate requirements.
+
+For source navigation, projection sector `s` maps to candidate disc LBA
+`3590+s`. Its first payload byte is at raw BIN offset
+`526848 + 2352*s + 16`; add the byte offset within that 2048-byte payload for
+the raw offset of a particular candidate. These values follow the authenticated
+JP track geometry recorded by
+[`verify_theron_jp_cd_ram_writer_pc_trace.py`](../../../scripts/verify_theron_jp_cd_ram_writer_pc_trace.py).
+The candidate windows are in projection sector 59, so their starting LBA
+candidates are `3649, 3777, 3905, 4033, 4161, 4289, 4417`; the verifier prints
+the corresponding raw BIN start offsets. These are source-location candidates,
+not evidence that any occurrence was loaded or executed.
 
 ## Caller and target candidates
 
-The seven normalized `$C5AE` caller candidates occur at
+The seven `$C5AE` caller candidates occur at projection offsets
 `0x1DDAE + n*0x40000`, `n=0..6`. The first six contain
 `A6 40 A4 41 20 5C 5D F0 14` (`LDX $40; LDY $41; JSR $5D5C; BEQ +$14`).
 The seventh instead contains `A6 40 A4 41 20 5F 5D F0 14`, which calls
-`$5D5F`. The sixteen-byte candidate body beginning at normalized offset
+`$5D5F`. The sixteen-byte candidate body beginning at projection offset
 `0x1755C + n*0x40000` is identical in all seven copies:
 `36 BD 0B 2E 85 37 A9 FF 9D 0A 2E A9 FF 9D 0B 2E`. This confirms recurring
 static bytes at the `$5D5C` candidate and a distinct call target in the seventh
@@ -29,7 +46,7 @@ same-window target candidates at `0x1D960 + n*0x40000` begin
 `44 EC 4C 4A 5D 44 E7 20 BB 5D 60 86 B6 84 B7 73` in copies 0–5. Copy 6
 instead begins `44 EC 4C 4D 5D 44 E7 20 BE 5D 60 86 B6 84 B7 73`. The
 caller-to-target offsets align by the logical address difference `$C5DC-$C160`
-within the normalized projection, but the variant target bytes show that
+within the projection, but the variant target bytes show that
 address arithmetic alone cannot identify shared behavior.
 
 ## Bounded HuC6280 disassembly

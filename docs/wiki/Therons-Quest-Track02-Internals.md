@@ -82,6 +82,7 @@ Static JP Track 02 copies also differ at candidate reader targets: six
 loaded runtime copy or establish field or pose semantics. See the [static
 target-copy audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md)
 and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+The projection and candidate offsets can be rechecked with the [authentic-media verifier](../../scripts/verify_theron_jp_static_reader_target_copies.py).
 
 The V5 movement-context observer adds bounded runtime contexts for ten
 candidate reader/callee PCs, recording physical PC/MPR, registers, code

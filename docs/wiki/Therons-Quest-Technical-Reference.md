@@ -12,7 +12,7 @@ reproduced. See the [source-lock note](../source-lock/theron-delayed-door-target
 [real-data inventory](../theron/THERON_REALDATA_INVENTORY.md), and
 [remaining Theron work](../../TODO-theron.md).
 
-## Current evidence boundary (2026-12-03)
+## Current evidence boundary (2026-12-04)
 
 Cold JP PCE Fast run 6 records a frame-5400 dungeon-like display and 15/15
 scripted controller-poll receipts from authentic JP Rev. 1 media. The wrapper
@@ -120,7 +120,11 @@ and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
 > **JP candidate-reader target-copy audit (2026-12-04):** authentic Track 02 contains six static `$C5AE` caller candidates targeting `$5D5C` and a seventh targeting `$5D5F`; `$C5DC` candidates target `$C160`, with a variant seventh target body. These projection-level matches do not identify a runtime MPR/source copy or assign meaning to `$40/$41/$3F`. Keep the native first-floor fallback gated. See the [audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
 
-> **JP pose-candidate context observer (2026-12-04):** movement-context V5 adds bounded physical-PC/MPR, register, code-window and raw stack-byte rows at ten candidate reader/callee sites. The observer source compiled on TRV2, but no capture has used the new rows; runtime source ownership and candidate-field semantics remain unproved. See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
+> Candidate projection sector 59 maps to source LBA candidates 3649, 3777, 3905, 4033, 4161, 4289, and 4417. The verifier also prints each raw BIN byte offset using JP Track 02 geometry. These remain static source locations, not runtime-copy evidence.
+
+> The audit's authentic raw-BIN projection and 21 static target windows are reproducibly checked by [`verify_theron_jp_static_reader_target_copies.py`](../../scripts/verify_theron_jp_static_reader_target_copies.py).
+
+> **JP pose-candidate context observer (2026-12-04):** movement-context V5 adds bounded physical-PC/MPR, register, code-window and raw stack-byte rows at ten candidate reader/callee sites. The observer source compiled on TRV2, but no capture has used the new rows; runtime source ownership and candidate-field semantics remain unproved. An offline verifier now checks captured 64-byte windows against authenticated JP Track 02 and preserves repeated matches as ambiguous. See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md) and [source-window verifier](../../scripts/verify_theron_jp_pose_candidate_context_source.py).
 
 > The follow-up source verifier projects each hash-authenticated MODE1/2352
 > sector to its 2048-byte payload and rejects candidate windows crossing a

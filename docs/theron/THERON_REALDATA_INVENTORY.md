@@ -88,6 +88,7 @@ established. A separate three-UP/three-DOWN state-only replay found an
 UP-associated `$D334`/`$D534` route and `$C8` stores after verified `$44C1`
 polls, but not input causality or movement semantics. Neither result creates
 a real-data runtime binding. See the [target-copy audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md),
+[authentic-media verifier](../../scripts/verify_theron_jp_static_reader_target_copies.py),
 [directional trace](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md),
 and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 

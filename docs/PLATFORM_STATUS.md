@@ -9,7 +9,8 @@ semantics, cold handoff, or native parity. See the [trace report](source-lock/th
 candidates target `$5D5C`, while a seventh targets `$5D5F`; `$C5DC` callers
 target `$C160`, whose seventh candidate body differs. These recurring static
 bytes do not bind a runtime MPR/source copy or define candidate fields. See
-the [target-copy report](source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
+the [target-copy report](source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md)
+and its [authentic-media verifier](../scripts/verify_theron_jp_static_reader_target_copies.py).
 
 **Theron JP pose-candidate trace tooling (2026-12-04):** movement-context V5
 adds bounded physical-PC/MPR, register and raw stack-byte contexts at ten

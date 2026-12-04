@@ -5,13 +5,14 @@
 The isolated JP emulator save still matches the known empty 2 KiB BRAM
 (MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`). A recent attempt did not complete
 Soul Room companion selection or produce an accepted progressed save. The
-local macOS Mednafen profile audit found blank PCE Fast gamepad bindings, but
-the remote capture profile was not inspected, so this is not yet a confirmed
-cause. On the capture host, record the PCE Fast port-1 device and map Button I
-and the D-pad before using the retail manual's mirror/resurrection sequence.
-Then enter the dungeon, complete a real save transaction, verify the BRAM
-layout and hash, and add positive JP Continue coverage using that authentic
-save. Preserve the source media and empty-BRAM baseline. See the [capture
+isolated TRV2 Mednafen profile has now been inspected: PCE Fast port 1 is set
+to `gamepad`, and the D-pad, I/II, RUN, and SELECT have keyboard bindings.
+Those bindings do not prove that the intended keys reached a guest poll. The
+capture's `.sav` remains the unchanged empty BRAM. Continue with a bounded
+guest-poll check for party selection and the manual's mirror/resurrection
+sequence, then complete a real save transaction, verify its BRAM layout/hash,
+and add positive JP Continue coverage using that authentic save. Preserve the
+source media and empty-BRAM baseline. See the [capture
 readiness note](docs/theron/THERON_CAPTURE_READINESS.md#jp-progressed-bram-acquisition-2026-12-04)
 and [native empty-BRAM regression](DONE-theron.md#2026-10-31--verify-the-authentic-empty-jp-bram-at-native-m11-startup).
 
@@ -45,8 +46,13 @@ passed in repeated loops. No new emulator capture was made, so no loaded copy
 or runtime field meaning is established. Next, capture authentic JP cold
 execution, join physical PC/MPR windows to exact Track 02 source bytes, then
 follow the selected reader to independently verified active-map, pose and tile
-consumers. Keep the first-floor fallback gated. See the [observer contract](docs/source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md),
+consumers. The offline source-window verifier checks complete V5 code windows
+against the authenticated JP raw BIN projection and reports all candidate
+LBAs/raw offsets; repeated matches do not select a loaded copy. Keep the
+first-floor fallback gated. See the [observer contract](docs/source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md),
+[source-window verifier](scripts/verify_theron_jp_pose_candidate_context_source.py),
 [static caller dataflow](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md),
+the [authentic-media target verifier](scripts/verify_theron_jp_static_reader_target_copies.py),
 and [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
 ## 2026-12-03 — re-run native regional gameplay routes on authentic media
