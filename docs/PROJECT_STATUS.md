@@ -162,7 +162,7 @@ report](source-lock/theron-disassembly/theron-jp-state-only-d220-sampled-mouse-c
 
 **Native JP Map 3 source decoder (2026-12-02):** Firestaff now exposes the bounded `$AE66` sequence as three opaque bytes from authentic JP Track 02. A real-media regression checks both observed X inputs, which produce index `$1F` and bytes `$3C/$63/$18`; bounds, media variant, decimal mode, and truncated input are also guarded. The values do not feed gameplay, map selection, or rendering. This source-decoder addition does not change the Theron parity score or close the active-map/pose/consumer gap. See the [source-correlation report](source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md).
 
-**Last status review: 2026-12-03.** This page is the
+**Last status review: 2026-12-04.** This page is the
 concise status source for the README and wiki. The full documentation
 map is in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 

@@ -1,5 +1,18 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-04 — document the JP directional state-only trace
+
+- Added the three-UP/three-DOWN emulator-generated-state trace to the
+  source-lock report and linked it from the Theron status, capture-readiness,
+  README, documentation index, and reverse-engineering references.
+- Recorded controller polling and the observed `$D334`/`$D534` plus `$C8`
+  write difference while preserving the evidence limits: no input causality,
+  field semantics, cold handoff, rendered movement, or native parity was
+  established.
+- Clarified the JP platform status: loading dungeon data and passing bounded
+  input regressions do not establish admission into playable runtime; that
+  remains gated on a source-bound start coordinate and heading.
+
 ## 2026-12-04 — document the diagnostic r22 state re-read
 
 - Re-parsed the private emulator-generated r22 state against the
