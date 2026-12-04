@@ -1,3 +1,12 @@
+2026-12-04 Atari recruitment follow-up: authenticated S1.x editions now use
+source MEDIA029 raw statistics/Luck minimum 10 and original DM1 reincarnation,
+with the common source skills, gear and RNG bootstrap. The installed ST1.0a EN, ST1.2 EN/DE and ST1.3 FR
+media pass the controlled BORIS/HALK lifecycle and original-chest modifier
+route, including canonical close/reopen persistence. ST1.0b and ST1.1 still
+need the same original-media checks. Early Atari's Rabbit's Foot chest bonus is implemented separately from
+PC34/IIGS's slot-limited rule. Full BUG0_37 chest redraw/repacking behavior,
+complete natural campaigns, and other DM1 platforms' recruitment remain open.
+
 2026-12-04 PC34 mixed loose-tree dungeon selection: M11 previously rejected
 the launch when the selected PC34 `GRAPHICS.DAT` had a same-directory
 `DUNGEON.DAT` from another edition, even if the install tree contained one

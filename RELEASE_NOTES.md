@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 Atari recruitment`: restore original starting skills, equipment, food/water and edition-specific statistics; preserve zero mana and original vitals during reincarnation, including early Atari's Rabbit's Foot chest modifier.
+
 - `DM1 DOS PC34 recruitment`: restore original starting skills, statistics, equipment and food/water; preserve zero-mana champions and original vitals during reincarnation.
 - `DM1 DOS PC34 equipment`: remove item bonuses when unequipping or dying, and restore them exactly once when equipping again.
 

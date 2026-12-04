@@ -23558,9 +23558,9 @@ static void m11_unpoison_champion_f0323(M11_GameViewState* state, int championIn
     state->world.party.champions[championIndex].poisonDose = 0;
 }
 
-static int m11_pc34_equipment_preflight(const M11_GameViewState* state,
+static int m11_dm1_source_equipment_preflight(const M11_GameViewState* state,
     int champion, int sourceSlot, unsigned short incoming, unsigned short outgoing);
-static void m11_pc34_equipment_delta(M11_GameViewState* state,
+static void m11_dm1_source_equipment_delta(M11_GameViewState* state,
     int champion, int sourceSlot, unsigned short thing, int factor);
 
 /* ReDMCSB CHAMPION.C F0318:1527-1550 and F0319:1552-1687. */
@@ -23614,9 +23614,9 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
         }
         /* CHAMPION.C F0318:1544-1547 removes through F0300 before
          * F0267. A dead champion must not retain an equipment modifier. */
-        if (!m11_pc34_equipment_preflight(state, championIndex, sourceSlot,
+        if (!m11_dm1_source_equipment_preflight(state, championIndex, sourceSlot,
                                           THING_NONE, thing)) continue;
-        m11_pc34_equipment_delta(state, championIndex, sourceSlot, thing, -1);
+        m11_dm1_source_equipment_delta(state, championIndex, sourceSlot, thing, -1);
         champion->inventory[inventorySlot] = THING_NONE;
         (void)m11_prepend_thing_to_square(&state->world,
                                            state->world.party.mapIndex,
@@ -38274,7 +38274,7 @@ static int m11_party_square_mirror_text_string_index_pc34(
     return 0;
 }
 
-static int m11_dm1_pc34_stage_mirror_candidate(
+static int m11_dm1_source_stage_mirror_candidate(
     M11_GameViewState* state,
     struct ChampionState_Compat* candidate,
     struct ChampionLifecycleState_Compat* outLifecycle,
@@ -38289,6 +38289,31 @@ static int m11_dm1_is_verified_pc34_runtime(const M11_GameViewState* state)
                 "f934d97e43e1ba6e5159839acbcd0611") == 0);
 }
 
+/* REVIVE.C F0280:234-245: MEDIA029 preserves raw statistics and
+ * uses Luck minimum 10; MEDIA722 I34 clamps stats and Luck minimum to 30.
+ * These are authenticated editions, never a platform/compiler inference. */
+enum M11_Dm1MirrorEditionPolicy {
+    M11_DM1_MIRROR_UNBOUND,
+    M11_DM1_MIRROR_PC34,
+    M11_DM1_MIRROR_ATARI_S1
+};
+static int m11_dm1_mirror_edition_policy(const M11_GameViewState* state)
+{
+    static const char* const atari[] = {
+        "b3cfd84e44cdf07ce2eeba47e87f772b", /* S10EA */
+        "7eee396993745e8af212f44d75ff6c1a", /* S10EB */
+        "5095a13692702235d2e74f6b2b1367a9", /* S11E */
+        "9ce2eaf7a9e78620e3f17594437caffa", /* S12E */
+        "2bdc5f431f84c0ece738f54dbd787c3b", /* S12G */
+        "0d7af44dd14f383464288abdcec76afc"  /* S13F */
+    };
+    if (m11_dm1_is_verified_pc34_runtime(state)) return M11_DM1_MIRROR_PC34;
+    if (!state || !m11_is_dm1_source_kind(state->sourceKind)) return M11_DM1_MIRROR_UNBOUND;
+    for (size_t i = 0; i < sizeof(atari) / sizeof(atari[0]); ++i)
+        if (strcmp(state->bootAssetMd5, atari[i]) == 0) return M11_DM1_MIRROR_ATARI_S1;
+    return M11_DM1_MIRROR_UNBOUND;
+}
+
 static void m11_iigs_equipment_change(M11_GameViewState* state, int champion,
     unsigned short thing, int sourceSlot, int factor);
 
@@ -38296,9 +38321,9 @@ static int m11_recruit_dm1_front_mirror_text_string(
     M11_GameViewState* state, int textStringIndex, int portraitIndex)
 {
     struct ChampionState_Compat candidate;
-    struct ChampionLifecycleState_Compat pc34Lifecycle;
-    struct RngState_Compat pc34StagedRng;
-    int hasPc34Lifecycle = 0;
+    struct ChampionLifecycleState_Compat sourceLifecycle;
+    struct RngState_Compat sourceStagedRng;
+    int hasSourceLifecycle = 0;
     int slot;
 
     if (!state || !state->world.things || textStringIndex < 0 ||
@@ -38315,13 +38340,13 @@ static int m11_recruit_dm1_front_mirror_text_string(
         return 0;
     }
     slot = state->world.party.championCount;
-    if (m11_dm1_is_verified_pc34_runtime(state)) {
-        if (!m11_dm1_pc34_stage_mirror_candidate(state, &candidate,
-                                                  &pc34Lifecycle,
-                                                  &pc34StagedRng)) {
+    if (m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_UNBOUND) {
+        if (!m11_dm1_source_stage_mirror_candidate(state, &candidate,
+                                                  &sourceLifecycle,
+                                                  &sourceStagedRng)) {
             return 0;
         }
-        hasPc34Lifecycle = 1;
+        hasSourceLifecycle = 1;
     }
     F0600_CHAMPION_InitEmpty_Compat(&state->world.party.champions[slot]);
     memcpy(&state->world.party.champions[slot], &candidate, sizeof(candidate));
@@ -38329,7 +38354,7 @@ static int m11_recruit_dm1_front_mirror_text_string(
     /* The CHAMPION record keeps its C026 selector, not the unrelated source
      * TextString index. REVIVE.C F0280 copies this exact atlas rectangle. */
     state->world.party.champions[slot].portraitIndex = portraitIndex;
-    if (hasPc34Lifecycle) {
+    if (hasSourceLifecycle) {
         /* Front C127 is F0280 viewCell 0. Choose the first unused source
          * party cell starting at (partyDirection + viewCell) & 3. */
         int cell = (state->world.party.direction + 0) & 3;
@@ -38347,8 +38372,8 @@ static int m11_recruit_dm1_front_mirror_text_string(
     state->world.party.champions[slot].direction =
         (unsigned char)state->world.party.direction;
     state->world.party.championCount++;
-    if (hasPc34Lifecycle) {
-        state->world.lifecycle.champions[slot] = pc34Lifecycle;
+    if (hasSourceLifecycle) {
+        state->world.lifecycle.champions[slot] = sourceLifecycle;
     }
     if (!m11_pack_recruited_champion_portrait(state, slot, portraitIndex)) {
         F0600_CHAMPION_InitEmpty_Compat(&state->world.party.champions[slot]);
@@ -38357,11 +38382,11 @@ static int m11_recruit_dm1_front_mirror_text_string(
         state->world.party.championCount--;
         return 0;
     }
-    if (hasPc34Lifecycle) {
+    if (hasSourceLifecycle) {
         /* CHAMPION.C F0301:614/618 applies carried weight and F0299 item
          * modifiers after F0280 stages the mirror's original wall-chain
-         * possessions. The shared PC34 raw-item format is checked by the
-         * authenticated PC34 bootstrap before this helper can run. */
+         * possessions. The canonical raw-item format is validated by the
+         * authenticated PC34/Atari bootstrap before this helper can run. */
         for (int host = 0; host < CHAMPION_SLOT_COUNT; ++host) {
             unsigned short thing = state->world.party.champions[slot].inventory[host];
             int sourceSlot;
@@ -38370,7 +38395,7 @@ static int m11_recruit_dm1_front_mirror_text_string(
             if (sourceSlot < 0 || sourceSlot >= 30) return 0;
             m11_iigs_equipment_change(state, slot, thing, sourceSlot, 1);
         }
-        state->world.masterRng = pc34StagedRng;
+        state->world.masterRng = sourceStagedRng;
     }
     state->championDeathHandledMask &= (unsigned char)~(1u << slot);
     return 1;
@@ -39001,12 +39026,12 @@ static int m11_front_mirror_record_already_in_party(const M11_GameViewState* sta
                                                    champion.name);
 }
 
-/* Materialize only the DM1 PC 3.4 F0280 mirror fields. The text field names
+/* Materialize authenticated PC34/Atari S1 F0280 mirror fields. The text field names
  * in ChampionState_Compat reflect an older layout: mirrorSkillsText contains
  * seven public stats, while mirrorInventoryText contains the sixteen hidden
  * skills. ReDMCSB REVIVE.C F0280:234-270 and F0280:295-351 define the decode,
  * PC34 stat floor, and wall-chain equipment staging. */
-static int m11_dm1_pc34_stage_mirror_candidate(
+static int m11_dm1_source_stage_mirror_candidate(
     M11_GameViewState* state,
     struct ChampionState_Compat* candidate,
     struct ChampionLifecycleState_Compat* outLifecycle,
@@ -39055,8 +39080,8 @@ static int m11_dm1_pc34_stage_mirror_candidate(
         candidate->skillLevels[i] = dm1_skill_get_level(&skillState, i, 1);
     }
 
-    /* PC34 MEDIA722 clamps all seven current/maximum statistics to 30 and
-     * keeps Luck's minimum at 30. The IIGS and early MEDIA029 rules differ. */
+    /* REVIVE.C F0280:234-245 MEDIA722 clamps PC34 stats to 30;
+     * MEDIA029 Atari S1 retains raw stats and gives Luck minimum 10. */
     for (int stat = 0; stat < LIFECYCLE_STAT_COUNT; ++stat) {
         int offset = stat * 2;
         unsigned char high = candidate->mirrorSkillsText[offset];
@@ -39064,10 +39089,13 @@ static int m11_dm1_pc34_stage_mirror_candidate(
         unsigned value;
         if (high < 'A' || high > 'P' || low < 'A' || low > 'P') return 0;
         value = (unsigned)(high - 'A') * 16u + (unsigned)(low - 'A');
-        if (value < 30u) value = 30u;
+        if (m11_dm1_mirror_edition_policy(state) == M11_DM1_MIRROR_PC34 && value < 30u)
+            value = 30u;
         lifecycle.statistics[stat][LIFECYCLE_STAT_CURRENT] = (uint8_t)value;
         lifecycle.statistics[stat][LIFECYCLE_STAT_MAXIMUM] = (uint8_t)value;
-        lifecycle.statistics[stat][LIFECYCLE_STAT_MINIMUM] = 30;
+        lifecycle.statistics[stat][LIFECYCLE_STAT_MINIMUM] =
+            stat == LIFECYCLE_STAT_LUCK &&
+            m11_dm1_mirror_edition_policy(state) == M11_DM1_MIRROR_ATARI_S1 ? 10 : 30;
         if (stat > LIFECYCLE_STAT_LUCK) {
             candidate->attributes[stat - 1] = (unsigned short)value;
             candidate->attributeMaximums[stat - 1] = (unsigned short)value;
@@ -39145,7 +39173,7 @@ static int m11_dm1_pc34_stage_mirror_candidate(
     return 1;
 }
 
-static int m11_dm1_pc34_commit_mirror_loadout(M11_GameViewState* state,
+static int m11_dm1_source_commit_mirror_loadout(M11_GameViewState* state,
                                               int championIndex)
 {
     static const int east[4] = {0, 1, 0, -1};
@@ -39156,7 +39184,7 @@ static int m11_dm1_pc34_commit_mirror_loadout(M11_GameViewState* state,
 
     if (!state || championIndex < 0 || championIndex >= state->world.party.championCount)
         return 0;
-    if (!m11_dm1_is_verified_pc34_runtime(state)) return 1;
+    if (m11_dm1_mirror_edition_policy(state) == M11_DM1_MIRROR_UNBOUND) return 1;
     champion = &state->world.party.champions[championIndex];
     if (!champion->present || !state->world.things || !state->world.dungeon) return 0;
     memcpy(items, champion->inventory, sizeof(items));
@@ -39203,10 +39231,10 @@ static void m11_apply_reincarnation_to_candidate(M11_GameViewState* state,
     champ = &state->world.party.champions[championIndex];
     if (!champ->present) return;
 
-    if (m11_dm1_is_verified_pc34_runtime(state)) {
+    if (m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_UNBOUND) {
         struct ChampionLifecycleState_Compat* lifecycle =
             &state->world.lifecycle.champions[championIndex];
-        /* ReDMCSB REVIVE.C F0282:806-835, MEDIA724 I34: clear all skills,
+        /* ReDMCSB REVIVE.C F0282:806-835: Atari S1/PC34 clear all skills,
          * preserve HP/stamina/mana, then apply twelve M002_RANDOM(7)
          * increments to current and maximum values across all seven stats.
          * F0027 is the shared source RNG; F0732 advances the same world seed. */
@@ -39274,12 +39302,12 @@ static void m11_repair_mirror_candidate_survival_fields(M11_GameViewState* state
     struct ChampionState_Compat sourceRecord;
     struct ChampionState_Compat* champ;
 
-    /* PC34 candidates are already materialized from the front wall's actual
-     * C127 text by m11_dm1_pc34_stage_mirror_candidate.  The catalog is only
+    /* Authenticated PC34/Atari S1 candidates are materialized from the actual
+     * approach-square text by m11_dm1_source_stage_mirror_candidate.  The catalog is only
      * a presentation index and can point at a different source record. In
      * particular, zero mana is valid source data; never replace it with a
      * catalog hero's vitals at C160/C161. */
-    if (state && m11_dm1_is_verified_pc34_runtime(state)) return;
+    if (state && m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_UNBOUND) return;
     if (!state || !state->mirrorCatalogAvailable ||
         state->candidateMirrorOrdinal < 0 ||
         championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY) {
@@ -39690,27 +39718,47 @@ static int m11_iigs_equipment_valid(const M11_GameViewState* state, unsigned sho
     return 1;
 }
 
-/* PC34 uses the existing canonical F0299/F0300/F0301 implementation.
- * Other source runtimes retain their current inventory/death owners. */
-static int m11_pc34_equipment_preflight(const M11_GameViewState* state,
+/* Explicit PC34/Atari policies reuse canonical F0299/F0300/F0301.
+ * Only explicit PC34/Atari S1 policies use this owner;
+ * other source runtimes retain their current inventory/death owners. */
+static int m11_dm1_source_equipment_preflight(const M11_GameViewState* state,
     int champion, int sourceSlot, unsigned short incoming, unsigned short outgoing)
 {
-    if (!m11_dm1_is_verified_pc34_runtime(state)) return 1;
+    if (m11_dm1_mirror_edition_policy(state) == M11_DM1_MIRROR_UNBOUND) return 1;
     return champion >= 0 && champion < state->world.party.championCount &&
         sourceSlot >= 0 && sourceSlot < 30 &&
         m11_iigs_equipment_valid(state, incoming) &&
         m11_iigs_equipment_valid(state, outgoing);
 }
 
-static void m11_pc34_equipment_delta(M11_GameViewState* state,
+static void m11_dm1_source_equipment_delta(M11_GameViewState* state,
     int champion, int sourceSlot, unsigned short thing, int factor)
 {
-    if (!m11_dm1_is_verified_pc34_runtime(state) || thing == THING_NONE) return;
+    if (m11_dm1_mirror_edition_policy(state) == M11_DM1_MIRROR_UNBOUND || thing == THING_NONE) return;
     m11_iigs_equipment_change(state, champion, thing, sourceSlot, factor);
     if (state->world.party.activeChampionIndex == champion) {
         state->world.magic.luckCurrent = state->world.lifecycle.champions[champion]
             .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT];
     }
+}
+
+/* CHAMPION.C F0299:334-344 MEDIA006 BUG0_37: early Atari
+ * applies Rabbit's Foot Luck even to source chest slots C30..C37.
+ * This preserves that delta; the original redraw/repack bug is separate. */
+static void m11_atari_chest_equipment_delta(M11_GameViewState* state,
+    int champion, unsigned short thing, int factor)
+{
+    if (m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_ATARI_S1 ||
+        thing == THING_NONE || thing == THING_ENDOFLIST ||
+        !m11_iigs_equipment_valid(state, thing) ||
+        dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,
+            thing, state->world.party.direction) != 137) return;
+    for (int value = 0; value < 3; ++value)
+        state->world.lifecycle.champions[champion]
+            .statistics[LIFECYCLE_STAT_LUCK][value] += 10 * factor;
+    if (state->world.party.activeChampionIndex == champion)
+        state->world.magic.luckCurrent = state->world.lifecycle.champions[champion]
+            .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT];
 }
 
 /* CHAMPION.C F0302:697-715: AllowedSlots first, then remove outgoing
@@ -40115,7 +40163,7 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
      * C162 returns above through CancelMirrorCandidate and keeps the source
      * wall chain intact. */
     if (!m11_source_is_csb(state) &&
-        !m11_dm1_pc34_commit_mirror_loadout(state, championIndex)) {
+        !m11_dm1_source_commit_mirror_loadout(state, championIndex)) {
         m11_set_status(state, "MIRROR", "SOURCE EQUIPMENT STALE");
         return 0;
     }
@@ -68863,6 +68911,13 @@ static int m11_process_v1_chest_slot_box_click(M11_GameViewState* state,
         state->v1OpenChestSlotsOwner = state->v1OpenChestThing;
         state->v1OpenChestSlotsValid = 1;
     }
+    {
+        int champion = m11_inventory_champion_index(state);
+        if (champion >= 0 && champion < state->world.party.championCount) {
+            m11_atari_chest_equipment_delta(state, champion, slotThing, -1);
+            m11_atari_chest_equipment_delta(state, champion, leaderThing, 1);
+        }
+    }
     m11_refresh_hash(state);
     return 1;
 }
@@ -68900,7 +68955,7 @@ static int m11_process_v1_inventory_slot_box_click(M11_GameViewState* state,
     champ = &state->world.party.champions[championIndex];
     if (!champ->present || champ->hp.current <= 0) return 0;
     slotThing = champ->inventory[championSlot];
-    if (!m11_pc34_equipment_preflight(state, championIndex,
+    if (!m11_dm1_source_equipment_preflight(state, championIndex,
             sourceSlotBoxIndex - 8,
             DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state), slotThing)) return 0;
     if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE) {
@@ -68925,9 +68980,9 @@ static int m11_process_v1_inventory_slot_box_click(M11_GameViewState* state,
         }
         /* CHAMPION.C F0302:704-709: remove old modifier, then add new.
          * Commit only after the existing slot/hand rollback checks pass. */
-        m11_pc34_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, slotThing, -1);
-        m11_pc34_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, leaderThing, 1);
-        if (m11_dm1_is_verified_pc34_runtime(state) && slotThing != THING_NONE &&
+        m11_dm1_source_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, slotThing, -1);
+        m11_dm1_source_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, leaderThing, 1);
+        if (m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_UNBOUND && slotThing != THING_NONE &&
             slotThing != THING_ENDOFLIST) {
             /* F0300 may close a scroll or extinguish a torch; refresh the
              * outgoing mouse-hand icon after those activation changes. */
@@ -68952,8 +69007,8 @@ static int m11_process_v1_inventory_slot_box_click(M11_GameViewState* state,
             state, championIndex, championSlot, slotThing);
         return 0;
     }
-    m11_pc34_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, slotThing, -1);
-    if (m11_dm1_is_verified_pc34_runtime(state)) {
+    m11_dm1_source_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, slotThing, -1);
+    if (m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_UNBOUND) {
         (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, slotThing);
     }
     if (championSlot == CHAMPION_SLOT_ACTION_HAND) {

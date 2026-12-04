@@ -1,3 +1,19 @@
+- 2026-12-04: Added an explicit authenticated Atari S1.x mirror policy
+  alongside PC34. ReDMCSB REVIVE.C F0280 MEDIA029 preserves raw statistics
+  and Luck minimum 10; F0282 preserves vitals and uses twelve real RNG
+  increments during reincarnation. Skills20, original equipment ownership,
+  facing-relative cells and food/water draws now reach the source runtime.
+  Authentic ST1.0a EN, ST1.2 EN/DE and ST1.3 FR tests verify BORIS
+  Luck25 plus his original Rabbit's Foot, HALK zero mana, cancellation/
+  acceptance and exact C161 RNG/statistics.
+  Original floor-chest pickup and normal slot clicks verify early Atari's
+  MEDIA006 Rabbit's Foot bonus in chest slots, with unique item ownership
+  through close-time canonical container commit and reopening.
+  This covers the modifier delta, not the original BUG0_37 redraw/repacking
+  side effects or a complete campaign. The policy is bound only to the six
+  registered S1.x graphics identities; PC34 retains its distinct stat floor.
+  ST1.0b and ST1.1 were not media-tested in this batch.
+
 - 2026-12-04: Restored authenticated DOS PC34 F0280 mirror recruitment:
   all twenty skills, seven lifecycle statistics, original wall-owned starter
   equipment, carried weight, facing-relative free party cells, and two real

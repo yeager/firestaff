@@ -185,6 +185,46 @@ int main(void)
                 game.world.party.championCount == 1,
             "production pointer input recruits the authentic C127 champion");
 
+    if (isAtari) {
+        /* REVIVE.C F0280:295-351 restores IAIDO's original weapon.
+         * This regression deliberately exercises F0407 PUNCH, so stow that
+         * weapon through F0302 slot input rather than clearing source gear. */
+        int x, y, w, h, backpackBox = -1;
+        int actionSlot = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(9);
+        unsigned short weapon = game.world.party.champions[0].inventory[actionSlot];
+        REQUIRE(weapon != THING_NONE && weapon != THING_ENDOFLIST,
+                "authentic Atari recruit carries the original action-hand weapon");
+        for (int box = 21; box < 38; ++box) {
+            int slot = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(box);
+            if (slot >= 0 && game.world.party.champions[0].inventory[slot] == THING_NONE) {
+                backpackBox = box;
+                break;
+            }
+        }
+        REQUIRE(backpackBox >= 0 &&
+                    M11_GameView_HandlePointerButton(&game, 54, 14,
+                        M11_DM1_MOUSE_MASK_LEFT) != M11_GAME_INPUT_IGNORED &&
+                    game.inventoryPanelActive,
+                "open Atari inventory to prepare the bare-hand combat route");
+        REQUIRE(M11_GameView_GetV1InventorySourceSlotBoxZone(9, &x, &y, &w, &h) &&
+                    M11_GameView_HandlePointerButton(&game, x + w / 2, 33 + y + h / 2,
+                        M11_DM1_MOUSE_MASK_LEFT) != M11_GAME_INPUT_IGNORED &&
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&game) == weapon,
+                "pointer removes the original weapon from the action hand");
+        REQUIRE(M11_GameView_GetV1InventorySourceSlotBoxZone(backpackBox, &x, &y, &w, &h) &&
+                    M11_GameView_HandlePointerButton(&game, x + w / 2, 33 + y + h / 2,
+                        M11_DM1_MOUSE_MASK_LEFT) != M11_GAME_INPUT_IGNORED &&
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&game) == THING_NONE &&
+                    game.world.party.champions[0].inventory[actionSlot] == THING_NONE &&
+                    game.world.party.champions[0].inventory[
+                        M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(backpackBox)] == weapon,
+                "pointer stores the original weapon in the backpack");
+        REQUIRE(M11_GameView_HandlePointerButton(&game, 54, 14,
+                    M11_DM1_MOUSE_MASK_LEFT) != M11_GAME_INPUT_IGNORED &&
+                    !game.inventoryPanelActive,
+                "close inventory before the natural Atari encounter");
+    }
+
     for (i = 0; i < sizeof(route_to_scroll) / sizeof(route_to_scroll[0]); ++i)
         REQUIRE(advance_input(&game, route_to_scroll[i]), "HoC route input accepted");
     REQUIRE(game.world.party.mapIndex == 0 && game.world.party.mapX == 4 &&
