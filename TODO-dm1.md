@@ -4388,3 +4388,11 @@ weapon (Thing `0x5463`, icon 4, graphic 42) matched all 256 mapped pixels.
 destination hashes, and mapped-pixel mismatch count. This proves that tested
 icon path; it does not identify the user's screenshot item or establish that
 the dungeon floor-object stripe artifacts are resolved.
+
+2026-12-04 DM1 combat debug HP semantics: creature-attack receipts are emitted
+before F0889 applies staged champion damage. Their `hpAfter == -1` value is an
+internal pending sentinel; it is now logged as `hp=before->pending` instead of
+looking like a negative HP result. The subsequent `champion-damaged` receipt
+continues to report the actual HP transition. The authentic PC34 debug
+provenance smoke test and combat-log compatibility test pass; a real interactive
+monster-attack capture remains useful for checking the complete receipt pair.

@@ -2902,6 +2902,7 @@ static void m11_debug_dm1_combat_receipt(const M11_GameViewState* state,
     for (i = 0; i < count; ++i) {
         const DM1RuntimeEventReceipt_Compat* receipt = &receipts[i];
         const char* type = "unknown";
+        char hpAfter[24];
         switch (receipt->kind) {
             case DM1_RUNTIME_EVENT_PLAYER_ATTACK: type = "player-attack"; break;
             case DM1_RUNTIME_EVENT_CREATURE_MOVED: type = "monster-moved"; break;
@@ -2912,19 +2913,28 @@ static void m11_debug_dm1_combat_receipt(const M11_GameViewState* state,
                 break;
             default: break;
         }
+        /* The creature-attack receipt is published before F0889 applies
+         * staged damage later in this tick. Its -1 hpAfter is a sentinel,
+         * not a real HP value; the subsequent champion-damaged receipt owns
+         * the actual before/after transition. */
+        if (receipt->kind == DM1_RUNTIME_EVENT_CREATURE_ATTACK &&
+            receipt->hpAfter < 0) {
+            snprintf(hpAfter, sizeof(hpAfter), "pending");
+        } else {
+            snprintf(hpAfter, sizeof(hpAfter), "%d", receipt->hpAfter);
+        }
         fprintf(stderr,
                 "firestaff: game-event game=dm1 tick=%u type=%s "
                 "source=reDMCSB-derived-simulation sequence=%llu "
                 "map=%d group=%d creature=%d creature-type=%d champion=%d "
-                "outcome=%d attack-power=%d damage=%d hp=%d->%d "
+                "outcome=%d attack-power=%d damage=%d hp=%d->%s "
                 "from=%d,%d to=%d,%d\n",
                 receipt->gameTick, type,
                 (unsigned long long)receipt->sequence, receipt->mapIndex,
                 receipt->groupIndex, receipt->creatureIndex,
                 receipt->creatureType, receipt->championIndex,
                 receipt->outcome, receipt->attackPower, receipt->damage,
-                receipt->hpBefore,
-                receipt->hpAfter, receipt->fromX, receipt->fromY,
+                receipt->hpBefore, hpAfter, receipt->fromX, receipt->fromY,
                 receipt->toX, receipt->toY);
     }
 }
