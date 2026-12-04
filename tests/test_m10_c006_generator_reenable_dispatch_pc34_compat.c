@@ -634,7 +634,7 @@ static int test_f0209_c33_c36_require_source_timeline_ticks(void) {
     struct TickResult_Compat result;
     struct TimelineEvent_Compat event;
     uint32_t rngBefore;
-    static const int expectedTicks[4] = { 2, 3, 2, 2 };
+    static const int expectedAspectDelay[4] = { 2, 3, 2, 2 };
     int eventType;
     int ok = 1;
 
@@ -720,20 +720,22 @@ static int test_f0209_c33_c36_require_source_timeline_ticks(void) {
         for (nextIndex = 0; nextIndex < world.timeline.count; ++nextIndex) {
             if (world.timeline.events[nextIndex].kind ==
                     TIMELINE_EVENT_CREATURE_REACTION &&
-                world.timeline.events[nextIndex].aux2 ==
-                    DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 + creatureIndex) {
+                world.timeline.events[nextIndex].aux2 == eventType) {
                 break;
             }
         }
-        ok &= expect(nextIndex < world.timeline.count &&
+        /* GROUP.C F0209:2457-2463 adds incoming C.Ticks to the behavior
+         * deadline only. F0208:1827-1833 publishes the earlier F0179 aspect
+         * event and retains the remaining delay to the C38-C41 deadline.
+         * This seed's exact F0179 delays are 2,3,2,2; behavior is due at +4. */
+        ok &= expect(world.timeline.count == 1 && nextIndex < world.timeline.count &&
                          (world.timeline.events[nextIndex].aux4 & 0x100) != 0 &&
-                         world.timeline.events[nextIndex].aux2 ==
-                             DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 + creatureIndex &&
-                         world.timeline.events[nextIndex].fireAtTick >=
-                             event.fireAtTick + 4u &&
+                         world.timeline.events[nextIndex].aux2 == eventType &&
+                         world.timeline.events[nextIndex].fireAtTick ==
+                             event.fireAtTick + (uint32_t)expectedAspectDelay[creatureIndex] &&
                          world.timeline.events[nextIndex].aux3 ==
-                             expectedTicks[creatureIndex],
-                     "F0209 C33-C36 preserves the F0208 timeline handoff into C38-C41");
+                             4 - expectedAspectDelay[creatureIndex],
+                     "F0209 C33-C36 preserves the earlier F0179 aspect and deferred C38-C41 deadline");
         world.timeline.count = 0;
     }
 

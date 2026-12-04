@@ -205,8 +205,8 @@ static int dm1heal_find_wuuf_pose(M11_GameViewState *s, int *outX, int *outY,
 /* Reuse the already-recruited WUUF flask through original inventory,
  * Lo Vi, selected-recipient mouth and gear-return UI. No recruitment or
  * world-position change is needed for subsequent local doses. */
-static int dm1heal_vi_resource_loop(M11_GameViewState *s, unsigned char *fb,
-                                    int resumeInitialRoute)
+static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned char *fb,
+                                    int resumeInitialRoute, int preferredRecipient)
 {
     int wuufFlask = -1, emptyBox = -1, potionIndex, heal;
     unsigned short flaskThing, potionThing, outgoing;
@@ -314,7 +314,8 @@ static int dm1heal_vi_resource_loop(M11_GameViewState *s, unsigned char *fb,
     /* PANEL.C F0349:1828 and 1902 use InventoryChampionOrdinal for the
      * recipient, independently of the leader/caster. Source-correct action
      * RNG may leave CHANI healthy and IAIDO hurt; keep actual healing. */
-    for (int hero = 0; hero < 2; ++hero) {
+    for (int hero = 0; hero < (preferredRecipient >= 0 ? 3 : 2); ++hero) {
+        if (preferredRecipient >= 0 && hero != preferredRecipient) continue;
         const struct ChampionState_Compat *candidate = &s->world.party.champions[hero];
         if (candidate->hp.current > 0 && candidate->hp.current < candidate->hp.maximum) {
             recipientIndex = hero;
@@ -322,7 +323,7 @@ static int dm1heal_vi_resource_loop(M11_GameViewState *s, unsigned char *fb,
         }
     }
     if (recipientIndex < 0) {
-        fprintf(stderr, "neither original champion has natural missing HP before Vi drink\n");
+        fprintf(stderr, "no selected champion has natural missing HP before Vi drink\n");
         return 0;
     }
     recipient = &s->world.party.champions[recipientIndex];
@@ -399,6 +400,11 @@ static int dm1heal_vi_resource_loop(M11_GameViewState *s, unsigned char *fb,
         return 0;
     }
     return 1;
+}
+
+static int dm1heal_vi_resource_loop(M11_GameViewState *s,unsigned char *fb,int resumeInitialRoute)
+{
+    return dm1heal_vi_resource_loop_for_recipient(s,fb,resumeInitialRoute,-1);
 }
 
 static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)

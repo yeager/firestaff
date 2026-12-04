@@ -191,6 +191,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_copper_fountain_route_real.h"
 #include "dm1_pc34_first_descent_route_real.h"
 #include "dm1_pc34_map2_central_chest_route_real.h"
+#include "dm1_pc34_map2_matrix_gold_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -405,6 +406,9 @@ int main(void)
     REQUIRE(dm1_pc34_map2_central_chest_route_real(&state, frame),
             "natural map2 central chest pickup and original six-content UI chain");
     puts("PASS natural PC34 campaign through original map2 central chest");
+    REQUIRE(dm1_pc34_map2_matrix_gold_route_real(&state, frame),
+            "natural Matrix door, both original C001 sensors, genuine Gold and first exit lock passage");
+    puts("PASS natural PC34 campaign through original Matrix Gold and first exit lock");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

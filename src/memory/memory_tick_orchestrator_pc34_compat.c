@@ -13507,7 +13507,14 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
          groupIndex, (int32_t)group->creatureType,
          applyPlan.activeMapX, applyPlan.activeMapY);
 
-    if (!applyPlan.shouldRequeue) return 1;
+    /* GROUP.C F0209:2173-2185 only commits F0267's destination here;
+     * its common tail at 2463 schedules the single F0208 continuation.
+     * Requeueing the consumed C37 as well duplicates each move/retry
+     * and eventually starves unrelated door and sensor events. The legacy
+     * creature-tick and other reaction routes retain their existing retry
+     * owner below until their separate continuation plans are complete. */
+    if (!applyPlan.shouldRequeue ||
+        ev->aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP) return 1;
     nextEvent = *ev;
     nextEvent.fireAtTick = applyPlan.nextFireAtTick;
     nextEvent.mapIndex = applyPlan.nextEventMapIndex;
@@ -13732,9 +13739,7 @@ static int orch_f0209_insert_next_event_f0238_compat(
     struct DM1ActiveGroup_Compat* activeGroup,
     struct CreatureAIState_Compat* ai,
     const struct DungeonGroup_Compat* group,
-    uint32_t f0179UpdateTime,
-    int sourceEventType,
-    int sourceEventTicks)
+    uint32_t f0179UpdateTime)
 {
     struct TimelineEvent_Compat next;
     struct DM1CreatureInfo_Compat creatureInfo;
@@ -13763,17 +13768,9 @@ static int orch_f0209_insert_next_event_f0238_compat(
     memcpy(aspectBefore, activeGroup->aspect, sizeof(aspectBefore));
     if (f0179UpdateTime != 0u) {
         requestedTime = f0179UpdateTime;
-        /* ReDMCSB GROUP.C F0209 T0209136 adds incoming C.Ticks to the
-         * F0179 aspect deadline before F0208 for every C32-C36 event.
-         * F0810 already carries that delay in nextEventFireAtTick; the
-         * continuation below is C38-C41 and must retain F0179's timestamp
-         * without adding its C.Ticks a second time. */
-        if (applyPlan->nextEventType >= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 &&
-            applyPlan->nextEventType <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3 &&
-            sourceEventType >= DM1_EVENT_UPDATE_ASPECT_CREATURE_0 &&
-            sourceEventType <= DM1_EVENT_UPDATE_ASPECT_CREATURE_3) {
-            requestedTime += (uint32_t)sourceEventTicks;
-        }
+        /* GROUP.C F0209:2458-2463 adds incoming aspect-event C.Ticks
+         * to the behavior deadline, already carried by F0810, rather
+         * than to F0179's independently resolved aspect deadline. */
     }
 
     if (!F0208_DM1_GROUP_BuildAddEventPlan_Compat(
@@ -14608,8 +14605,7 @@ static int orch_handle_creature_reaction_event_compat(
 schedule_next:
     if (applyPlan.shouldScheduleNextEvent) {
         if (!orch_f0209_insert_next_event_f0238_compat(
-                world, &applyPlan, &activeGroup, ai, group, f0179UpdateTime,
-                ev->aux2, ctx.eventTicks)) {
+                world, &applyPlan, &activeGroup, ai, group, f0179UpdateTime)) {
             return 0;
         }
     }

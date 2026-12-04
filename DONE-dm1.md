@@ -1,3 +1,44 @@
+- 2026-12-04: The same original PC34 campaign now completes the natural
+  Matrix branch and first exit Gold lock at map2 (22,30,E), tick7479,
+  HP59/58/40. The actual button opens Door23; one real south-wall click
+  disables OnceOnly sensor600 and rotates its raw/typed chain behind79.
+  Local.Multiple=1 grants no XP; sensor79 queues the exact delayed SET
+  opening fakewall(0,9). Real floor input obtains Gold Key280d among its
+  original equipment pile and retains unique ownership back to the central
+  room. The same key is then consumed by source C004/OnceOnly sensor11,
+  opening Door29 through its real animation and passage. The two later
+  Gold locks/doors remain unchanged and closed, with original chest contents,
+  Katana and WUUF flask retained. Tactical recovery/combat uses ordinary
+  retreat, rest, Vi potions and source-validated Fireball clicks, including
+  paid underpractice outcomes. Freed Iron slot reuse as a genuine Screamer
+  Slice is tracked separately from the already-consumed key's lifetime.
+  No party, AI, item or RNG state is installed. Other branches and the
+  full dungeon/ending remain open.
+
+- 2026-12-04: Repaired the synthetic F0190 killed-all regression's missing
+  SFT column bases and inconsistent raw/decoded ownership records. Its
+  original exact drop order, sounds and cleanup now pass Release and
+  ASan/UBSan again.
+  The retired C04 retains its source Slot payload (GROUP.C F0188:724-736,
+  F0189:759-766); Next=FFFF retires the owner rather than clearing Slot.
+  The former missing-chain failure also reproduced on unchanged main,
+  independently of the Matrix timing correction. This is a fixture repair,
+  not new original-media or whole-combat parity evidence.
+
+- 2026-12-04: Source regression now verifies a single C37 continuation after
+  a physical F0267 move, preserving the moved C04 owner and original behavior
+  deadline. The natural Matrix probe exposed 256 queued AI events before
+  Door23 (202 for group22); the physical bridge had copied each C37 while
+  F0209 also inserted its continuation. F0209 now owns that scheduling.
+  A separate existing F0179 oracle exposed incoming aspect-event C.Ticks
+  being added to both deadlines; GROUP.C:2458-2463 adds them only to the
+  behavior deadline. Exact C33-C36 aspect/behavior handoffs, packed group
+  directions, generator lifecycle and C38 projectile aftermath pass three
+  Release and three ASan/UBSan source checks. The broader action/stamina
+  source fixture also passes both builds. These source results complement
+  the separate natural Matrix replay; other reaction families and the
+  full dungeon/ending remain open in TODO-dm1.md.
+
 - 2026-12-04: Continued the same original PC34 party from the actual first
   descent through the live map2 corridor to central Chest1/Thing6401 and
   back to (14,17,N), tick6521, HP30/45/40. Actual rendered pickup and

@@ -396,9 +396,38 @@ static int test_m10_c29_reaction_moves_group_through_f0267(int useAdmission)
     reaction.fireAtTick = 201;
     reaction.mapY = 0;
     reaction.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    /* Native EVENT.C.Ticks is zero, independent of its absolute deadline. */
+    reaction.aux3 = 0;
+    reaction.aux4 = 0x100;
     if (!F0721_TIMELINE_Schedule_Compat(&world.timeline, &reaction)) return 1;
     memset(&result, 0, sizeof(result));
     if (!F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result)) return 1;
+    /* GROUP.C:2449-2467 has one F0208 continuation, not a copied C37
+     * movement retry plus another behavior event. F0208:1820-1834 may
+     * publish C32 first; its C.Ticks retains the later behavior deadline. */
+    if (!expect(world.timeline.count == 1,
+                "C37 physical move publishes exactly one source continuation")) return 1;
+    {
+        const struct TimelineEvent_Compat* next = &world.timeline.events[0];
+        struct DM1CreatureInfo_Compat info;
+        uint32_t behaviorTime;
+        if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(
+                &world, groups[0].creatureType, &info)) return 1;
+        if (!expect(next->kind == TIMELINE_EVENT_CREATURE_REACTION &&
+                    next->mapIndex == 0 && next->mapX == 1 && next->mapY == 1 &&
+                    next->aux0 == 0 && next->aux1 == groups[0].creatureType &&
+                    (next->aux2 == DM1_EVENT_UPDATE_ASPECT_GROUP ||
+                     next->aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP) &&
+                    (next->aux4 & 0x100) && next->aux3 >= 0,
+                    "single C37 continuation owns moved C04 and native C.Ticks")) return 1;
+        behaviorTime = next->fireAtTick +
+            (next->aux2 == DM1_EVENT_UPDATE_ASPECT_GROUP ? (uint32_t)next->aux3 : 0u);
+        /* GROUP.C:2449 adds max(1, RANDOM(4)+MovementTicks-1). This
+         * source range allows every genuine draw without fixing AI RNG. */
+        if (!expect(behaviorTime >= 201u + (uint32_t)(info.movementTicks > 1 ? info.movementTicks - 1 : 1) &&
+                    behaviorTime <= 201u + (uint32_t)(info.movementTicks + 2),
+                    "C37 continuation preserves source randomized movement deadline")) return 1;
+    }
     return expect(world.creatureAI[0].groupMapX == 1 &&
                   world.creatureAI[0].groupMapY == 1,
                   "second F0209 event returns through the sole open exit") &&
@@ -1587,7 +1616,20 @@ static int test_timed_aspect_and_freeze_gate(int slot, int frozen, int eventType
         if (frozen == 2)
             ok &= expect(world.masterRng.seed != seedBefore,
                          "Lord Chaos remains immune to Freeze Life");
-        if (frozen == 5)
+        if (frozen == 5) {
+            if (!(world.timeline.count == 1 &&
+                  world.timeline.events[0].aux2 == eventType &&
+                  world.timeline.events[0].fireAtTick >= world.gameTick + 5u &&
+                  world.timeline.events[0].fireAtTick <= world.gameTick + 6u &&
+                  world.timeline.events[0].fireAtTick + world.timeline.events[0].aux3 == world.gameTick + 20u)) {
+                fprintf(stderr, "F0179 frozen5 slot%d input%d tick%u count%d", slot, eventType, world.gameTick, world.timeline.count);
+                for (i = 0; i < world.timeline.count && i < 4; ++i)
+                    fprintf(stderr, " event%d[type%d when%u ticks%d map%d/%d/%d]", i,
+                            world.timeline.events[i].aux2, world.timeline.events[i].fireAtTick,
+                            world.timeline.events[i].aux3, world.timeline.events[i].mapIndex,
+                            world.timeline.events[i].mapX, world.timeline.events[i].mapY);
+                fputc('\n', stderr);
+            }
             ok &= expect(world.timeline.count == 1 &&
                          world.timeline.events[0].aux2 == eventType &&
                          world.timeline.events[0].fireAtTick >= world.gameTick + 5u &&
@@ -1595,6 +1637,7 @@ static int test_timed_aspect_and_freeze_gate(int slot, int frozen, int eventType
                          world.timeline.events[0].fireAtTick +
                              world.timeline.events[0].aux3 == world.gameTick + 20u,
                          "whole-group F0179 deadline preserves deferred behavior time");
+        }
     }
     for (i = 0; i < 4; ++i) {
         if (i != slot)

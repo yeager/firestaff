@@ -1,9 +1,21 @@
+2026-12-04 Matrix continuation exposed C37 move/retry duplication: the
+physical move bridge and F0209 both scheduled a continuation, filling all
+256 timeline slots (202 events for group22) before the actual Door23
+button. The source-shaped single-owner correction now passes the natural
+Matrix branch and first Gold lock to map2 (22,30,E). Separately, C29 danger moves
+still use a copied reaction retry instead of the original F0182 cleanup
+and F0208 common-tail continuation (GROUP.C:2217-2235,2449-2467).
+Complete and verify that reaction family rather than generalizing the
+C37 correction or increasing queue capacity.
+
 2026-12-04 the first natural PC34 descent and central map2 chest route
 now pass to (14,17,N). The same actual party retrieves Chest6401, opens
 its exact source contents and retains the original gear, raw chains and
-six closed branch doors. Continue authentic CHOOSE YOUR DOOR branches
-and obtain actual Gold Keys184 for the eastern three locks; the chest's
-two Gold Coins127 are not keys. No map2 branch or ending replay is claimed.
+six initially closed branch doors. The Matrix branch now yields actual
+Gold Key280d/canonical184 and opens first exit sensor11/Door29; the later
+two Gold locks remain closed controls. Continue the other authentic
+CHOOSE YOUR DOOR branches, remaining Gold locks and ending. The chest's
+two Gold Coins127 are not keys; no whole-map or ending replay is claimed.
 
 2026-12-04 natural PC34 continuation now passes Iron49, Key Of B50,
 the live corridor hazards, source51 and both AND55 inputs to map1(18,20,S).

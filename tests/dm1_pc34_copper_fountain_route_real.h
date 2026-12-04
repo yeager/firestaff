@@ -4,7 +4,139 @@
 #ifndef DM1_PC34_COPPER_FOUNTAIN_ROUTE_REAL_H
 #define DM1_PC34_COPPER_FOUNTAIN_ROUTE_REAL_H
 #include "dm1_v1_throw_shoot_pc34_compat.h"
+#include "memory_magic_pc34_compat.h"
+#include "memory_combat_pc34_compat.h"
 #define COP_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Copper/fountain route: %s at %d:(%d,%d,d%d) tick%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);return 0;}}while(0)
+static int dm1copper_fireball(M11_GameViewState *s,unsigned char *fb)
+{
+    int caster=0;
+    if(s->world.party.champions[caster].mana.current<13||s->actionDisabledTicks[caster])return 1;
+    if(!s->spellPanelOpen)COP_REQUIRE(dm1heal_click(s,fb,319,74),"open actual rune panel for a real Fireball");
+    if(s->dm1SpellCasting.magicCasterIndex!=caster)
+        COP_REQUIRE(dm1heal_click(s,fb,235,43)&&s->dm1SpellCasting.magicCasterIndex==caster,"select original CHANI via actual caster tab");
+    unsigned mana=s->world.party.champions[caster].mana.current;
+    uint32_t castBefore=0;int level=M11_GameView_GetSkillLevel(s,caster,16),beforeActive=0;
+    for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)beforeActive+=s->world.projectiles.entries[i].reserved3!=0;
+    COP_REQUIRE(s->spellBuffer.runeCount==0&&dm1heal_click(s,fb,236,52)&&
+        s->world.party.champions[caster].mana.current==mana-1&&dm1heal_click(s,fb,278,52)&&
+        s->world.party.champions[caster].mana.current==mana-6&&dm1heal_click(s,fb,278,52)&&
+        s->world.party.champions[caster].mana.current==mana-13,
+        "ordinary Lo Ful Ir rune UI pays exact1/5/7 mana before source Fire16 validation");
+    /* The real cast click redraws first. Clone only AFTER that exact draw:
+     * MENU.C F0412:1826 consumes RANDOM8 XP before1834-1841 practice RNG. */
+    M11_GameView_Draw(s,fb,320,200);
+    struct RngState_Compat validationRng=s->world.masterRng;
+    struct SpellDefinition_Compat spell;struct SpellCastRequest_Compat request;
+    int spellIndex=-1,failure=-1;unsigned int packed=0;
+    COP_REQUIRE(F0750_MAGIC_EncodeRuneSequence_Compat(&s->spellBuffer,&packed)&&packed==0x60696f00u&&
+        F0752_MAGIC_LookupSpellInTable_Compat(packed,&spellIndex,&spell)&&spell.skillIndex==16&&
+        spell.baseRequiredSkillLevel==3&&spell.kind==2,
+        "actual encoded LoFulIr selects the original Fire16 projectile spell with source requirement4");
+    memset(&request,0,sizeof(request));
+    const struct ChampionState_Compat *champ=&s->world.party.champions[caster];
+    request.championIndex=caster;request.currentMana=champ->mana.current;request.maximumMana=champ->mana.maximum;
+    request.skillLevelForSpell=M11_GameView_GetSkillLevel(s,caster,spell.skillIndex);
+    request.statisticWisdom=champ->attributes[CHAMPION_ATTR_WISDOM];request.luckCurrent=s->world.magic.luckCurrent;
+    request.partyDirection=s->world.party.direction;request.partyMapIndex=s->world.party.mapIndex;
+    request.partyMapX=s->world.party.mapX;request.partyMapY=s->world.party.mapY;
+    request.gameTimeTicksLow=(int)(s->world.gameTick&0x7fffffffu);request.spellTableIndex=spellIndex;request.rawSymbolsPacked=(int)packed;
+    for(int hand=0;hand<2;hand++) {
+        unsigned short t=champ->inventory[hand?CHAMPION_SLOT_HAND_LEFT:CHAMPION_SLOT_ACTION_HAND];
+        if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_POTION&&s->world.things->potions[THING_GET_INDEX(t)].type==20)request.hasEmptyFlaskInHand=1;
+    }
+    int xpDraw=F0732_COMBAT_RngRandom_Compat(&validationRng,8);
+    int accepted=F0754_MAGIC_ValidatePaidCastRequest_Compat(&request,&spell,1,&validationRng,&failure);
+    fprintf(stderr,"source F0412 cloned validation Fire%d wisdom%d XPdraw%d accepted%d failure%d actualTick%u\n",request.skillLevelForSpell,request.statisticWisdom,xpDraw,accepted,failure,s->world.gameTick);
+    struct ChampionLifecycleState_Compat predictedLife=s->world.lifecycle.champions[caster];
+    if(!accepted) {
+        int beforeLevel,afterLevel;
+        int xp=(xpDraw+80)>>(4-request.skillLevelForSpell);
+        (void)F0849_LIFECYCLE_AddSkillExperienceWithPolicy_Compat(&predictedLife,16,xp,
+            s->world.dungeon->maps[s->world.party.mapIndex].difficulty,s->world.gameTick,
+            s->world.lifecycle.lastCreatureAttackTime,&beforeLevel,&afterLevel,s->world.skillAccumulatorPolicy);
+    }
+    castBefore=s->world.gameTick;
+    COP_REQUIRE(M11_GameView_HandlePointerButton(s,250,68,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED,
+        "dispatch CAST immediately after the validated Draw without another RNG-consuming redraw");
+    (void)M11_GameView_HandlePointerButtonRelease(s,250,68,M11_DM1_MOUSE_MASK_LEFT);
+    if(!accepted) {
+        int activeAfter=0;for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)activeAfter+=s->world.projectiles.entries[i].reserved3!=0;
+        COP_REQUIRE(s->world.party.champions[caster].mana.current==mana-13&&
+            memcmp(s->world.lifecycle.champions[caster].skills20,predictedLife.skills20,sizeof(predictedLife.skills20))==0&&
+            s->spellBuffer.runeCount==0&&activeAfter==beforeActive,
+            "source-predicted real practice failure keeps paid mana, exact F0412 XP and no new Fireball");
+        idle(s,5);
+        return 1;
+    }
+    int active=0,magic=0;
+    for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)if(s->world.projectiles.entries[i].reserved3) {
+        active++;
+        COP_REQUIRE(i<s->world.things->projectileCount,"active projectile has a bounded genuine native pool slot");
+        const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8;
+        fprintf(stderr,"actual rune C14 slot%d subtype%d runtimeThing%04x rawNext%04x rawSlot%04x event%u typedSlot%04x\n",i,s->world.projectiles.entries[i].projectileSubtype,(unsigned short)s->world.projectiles.entries[i].reserved1,dm1topaz_word(raw),dm1topaz_word(raw+2),dm1topaz_word(raw+6),s->world.things->projectiles[i].slot);
+        if(dm1topaz_word(raw+2)==0xff80) {
+            COP_REQUIRE(dm1topaz_word(raw)!=THING_NONE&&
+                dm1topaz_word(raw+2)==0xff80&&dm1topaz_word(raw+6)==s->world.things->projectiles[i].eventIndex&&
+                s->world.projectiles.entries[i].projectileSubtype==128&&key_owner_count(s,(unsigned short)(0x3800|i))==1&&
+                dm1topaz_word(raw+6)<s->world.timeline.count&&
+                s->world.timeline.events[dm1topaz_word(raw+6)].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
+                s->world.timeline.events[dm1topaz_word(raw+6)].aux0==i&&
+                s->world.timeline.events[dm1topaz_word(raw+6)].fireAtTick==castBefore+1,
+                "real successful rune Fireball retains native raw/typed FF80 C14 event ownership");
+            magic++;
+        }
+    }
+    fprintf(stderr,"actual LoFulIr caster%d Fire%d mana%u->%u active%d->%d FF80%d tick%u\n",caster,level,mana,s->world.party.champions[caster].mana.current,beforeActive,active,magic,s->world.gameTick);
+    COP_REQUIRE(s->world.party.champions[caster].mana.current==mana-13&&
+        magic==1&&active==beforeActive+1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
+        "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one native FF80 projectile");
+    idle(s,5);
+    return 1;
+}
+
+static int dm1stairs_walk_one(M11_GameViewState *s,int gx,int gy,int gd,int execute);
+static int dm1stairs_walk(M11_GameViewState *s,int x,int y,int d);
+static int dm1copper_prepare(M11_GameViewState *s)
+{
+    COP_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
+        "ordinary REST prepares the actual Copper corridor encounter");
+    for(int tick=0;tick<256&&s->resting;tick++) {
+        COP_REQUIRE(dm1iron_party_alive(s),"party survives real rest until ready or awakened by a creature");
+        if(s->world.party.champions[0].mana.current>=13&&s->world.party.champions[1].mana.current>=8&&
+            s->world.party.champions[0].hp.current>=s->world.party.champions[0].hp.maximum*3/4)break;
+        (void)M11_GameView_AdvanceIdleTick(s);
+    }
+    if(s->resting)COP_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,
+        "ordinary wake returns the actually recovered party to combat input");
+    return dm1iron_party_alive(s);
+}
+/* Step away from the actual group before the ordinary potion UI takes
+ * time. F0702 projection is read-only; each committed move is real input. */
+static int dm1copper_retreat(M11_GameViewState *s)
+{
+    static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
+    static const M12_MenuInput commands[4]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT};
+    for(int step=0;step<2;step++) {
+        int gx=-1,gy=-1;unsigned cells=0;
+        COP_REQUIRE(locate_group(s,6,&gx,&gy,&cells)==1,"retreat follows the actual original Mummy owner");
+        int distance=abs(s->world.party.mapX-gx)+abs(s->world.party.mapY-gy),best=-1,bestDistance=distance;
+        struct MovementResult_Compat chosen;
+        for(int k=0;k<4;k++) {
+            struct MovementResult_Compat r;
+            if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&s->world.party,moves[k],&r)||r.newMapIndex!=1)continue;
+            int element=(dm1gold_square(s,r.newMapX,r.newMapY)&DUNGEON_SQUARE_MASK_TYPE)>>5;
+            if(element!=DUNGEON_ELEMENT_CORRIDOR&&element!=DUNGEON_ELEMENT_DOOR)continue;
+            if(dm1iron_group_on_square(s,r.newMapX,r.newMapY))continue;
+            int away=abs(r.newMapX-gx)+abs(r.newMapY-gy);
+            if(away>bestDistance){best=k;bestDistance=away;chosen=r;}
+        }
+        if(best<0)break;
+        COP_REQUIRE(input(s,commands[best])&&pose(s,1,chosen.newMapX,chosen.newMapY,chosen.newDirection)&&dm1iron_party_alive(s),
+            "ordinary retreat really reaches an unoccupied source-passable square before healing");
+    }
+    return 1;
+}
+
 static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
 {
     struct DungeonGroup_Compat *g=&s->world.things->groups[6];
@@ -13,6 +145,17 @@ static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
     int deaths=0;
     for(int turn=0;turn<256&&g->health[0];turn++) {
         COP_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
+        int threatened=-1;
+        for(int hero=0;hero<3;hero++) {
+            const struct ChampionState_Compat *c=&s->world.party.champions[hero];
+            if(c->hp.current<c->hp.maximum*3/4&&(threatened<0||
+                c->hp.current*s->world.party.champions[threatened].hp.maximum<
+                s->world.party.champions[threatened].hp.current*c->hp.maximum))threatened=hero;
+        }
+        if(threatened>=0&&s->world.party.champions[1].mana.current>=4) {
+            COP_REQUIRE(dm1copper_retreat(s)&&dm1heal_vi_resource_loop_for_recipient(s,fb,0,threatened)&&dm1iron_party_alive(s),
+                "real local Lo Vi heals the genuinely threatened inventory recipient and returns the original flask and Katana");
+        }
         for(int i=0;i<256&&s->actionDisabledTicks[1];i++)(void)M11_GameView_AdvanceIdleTick(s);
         int x=-1,y=-1;unsigned cells=0;int map=locate_group(s,6,&x,&y,&cells);
         struct ChampionState_Compat *actor=&s->world.party.champions[1];
@@ -23,6 +166,12 @@ static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
         int d=actor->direction&3;
         if(s->world.party.mapX+dx[d]!=x||s->world.party.mapY+dy[d]!=y) {
             COP_REQUIRE(dm1iron_approach_one_input(s,x,y),"follow the actual corridor Mummy through normal collision-aware input");
+            continue;
+        }
+        if(s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]) {
+            int beforeCount=g->count+1;
+            COP_REQUIRE(dm1copper_fireball(s,fb),"ordinary source-validated CHANI Fireball against the actual corridor Mummies");
+            deaths+=beforeCount-(g->health[0]?g->count+1:0);
             continue;
         }
         int zx,zy,w,h;unsigned char actions[3];unsigned before=g->health[0];int beforeCount=g->count+1;
@@ -50,12 +199,18 @@ static int dm1_pc34_copper_fountain_route_real(M11_GameViewState *s,unsigned cha
         dm1_v1_dungeon_get_object_subtype_pc34(s->world.things,0x280a)==6&&
         dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x280a)==125&&key_owner_count(s,0x280a)==1,
         "resume original Gold57 endpoint with the genuine Copper subtype6/type125 on its floor");
-    COP_REQUIRE(dm1copper_mummies(s,fb)&&dm1heal_walk(s,1,31,21,0)&&
+    COP_REQUIRE(dm1copper_prepare(s)&&dm1copper_mummies(s,fb)&&dm1heal_walk(s,1,31,21,0)&&
         input(s,M12_MENU_INPUT_UP)&&pose(s,1,31,20,0)&&dm1heal_walk(s,1,30,20,0)&&
         dm1gold_pick_key(s,fb,30,19,0x280a,125)&&dm1gold_store_hand(s,fb),
         "follow three real Mummies and pick/stow the exact original Copper through floor/inventory UI");
-    COP_REQUIRE(input(s,M12_MENU_INPUT_STRAFE_RIGHT)&&pose(s,1,31,20,0)&&
-        dm1heal_walk(s,1,18,26,0),"party crosses creatures-only TP17 and walks the actual lower maze to the fountain");
+    COP_REQUIRE(input(s,M12_MENU_INPUT_STRAFE_RIGHT)&&pose(s,1,31,20,0),
+        "ordinary strafe leaves the genuine Copper floor approach");
+    for(int wait=0;wait<512&&!dm1stairs_walk_one(s,18,26,0,0);wait++) {
+        COP_REQUIRE(dm1iron_party_alive(s),"party survives ordinary waiting for live corridor occupancy to clear");
+        (void)M11_GameView_AdvanceIdleTick(s);
+    }
+    COP_REQUIRE(dm1stairs_walk(s,18,26,0),
+        "party crosses creatures-only TP17 and walks the actual lower maze to the fountain");
     int copperSlot=-1,flaskSlot=-1;unsigned short flask=THING_NONE;
     for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++) {
         unsigned short t=s->world.party.champions[1].inventory[slot];

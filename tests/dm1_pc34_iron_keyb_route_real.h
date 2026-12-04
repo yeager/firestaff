@@ -104,17 +104,36 @@ static int dm1_pc34_iron_keyb_route_real(M11_GameViewState *s,unsigned char *fb)
     KEYB_REQUIRE(dm1heal_walk(s,1,31,7,0)&&dm1keyb_pick(s,fb,31,6,0x2815,176)&&
         dm1heal_walk(s,1,30,7,2)&&dm1keyb_reusable_lock(s,fb,0x2815,176,49,30,8,31,8),
         "walk the original winding corridor, obtain Iron and open its reusable source49 door");
-    KEYB_REQUIRE(dm1iron_fight_screamer(s,fb,4,katana)&&dm1heal_walk(s,1,31,9,2)&&
-        dm1keyb_pick(s,fb,31,10,0x2816,177),
-        "follow the actual single Screamer through ordinary combat, prove its real food drop and acquire original Key Of B");
+    unsigned char *ironRaw=s->world.things->rawThingData[THING_TYPE_JUNK]+21*4;
+    KEYB_REQUIRE(dm1topaz_word(ironRaw)==THING_NONE&&s->world.things->junks[21].next==THING_NONE&&
+        key_owner_count(s,0x2815)==0,"consumed Iron slot is genuinely free before the real Screamer drop allocator runs");
+    KEYB_REQUIRE(dm1iron_fight_screamer(s,fb,4,katana),
+        "follow the actual single Screamer through ordinary combat and prove its real food drop");
+    int ironReused=s->world.things->junks[21].next!=THING_NONE;
+    unsigned char reusedPayload[2];memcpy(reusedPayload,ironRaw+2,2);
+    if(ironReused) {
+        int dropFloorOwners=0;
+        for(int x=0;x<s->world.dungeon->maps[1].width;x++)for(int y=0;y<s->world.dungeon->maps[1].height;y++)
+            dropFloorOwners+=chain_has(s,1,x,y,0x2815);
+        KEYB_REQUIRE(s->world.things->junks[21].type==33&&(dm1topaz_word(ironRaw+2)&0x7f)==33&&
+            dm1topaz_word(ironRaw)==s->world.things->junks[21].next&&dropFloorOwners==1&&key_owner_count(s,0x2815)==1&&
+            dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x2815)!=176,
+            "source F0186/F0166 may reuse the actually freed Iron slot only as one genuine raw/typed Screamer Slice on its real death floor");
+    }
+    KEYB_REQUIRE(dm1heal_walk(s,1,31,9,2)&&dm1keyb_pick(s,fb,31,10,0x2816,177),
+        "acquire original Key Of B through ordinary floor input after the actual Screamer dies");
     KEYB_REQUIRE(dm1heal_walk(s,1,24,10,2)&&dm1keyb_reusable_lock(s,fb,0x2816,177,50,24,11,25,11)&&
         dm1heal_walk(s,1,25,12,2),
         "consume that same Key Of B through reusable source50 and actually cross door25,11");
     KEYB_REQUIRE(pose(s,1,25,12,2)&&dm1iron_party_alive(s)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
-        key_owner_count(s,0x2815)==0&&key_owner_count(s,0x2816)==0&&key_owner_count(s,katana)==1&&key_owner_count(s,flask)==1&&
+        ((!ironReused&&key_owner_count(s,0x2815)==0&&dm1topaz_word(ironRaw)==THING_NONE)||
+         (ironReused&&key_owner_count(s,0x2815)==1&&s->world.things->junks[21].type==33&&
+          dm1topaz_word(ironRaw)==s->world.things->junks[21].next&&memcmp(ironRaw+2,reusedPayload,2)==0&&
+          dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x2815)!=176))&&
+        key_owner_count(s,0x2816)==0&&key_owner_count(s,katana)==1&&key_owner_count(s,flask)==1&&
         s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==katana&&s->world.party.champions[2].inventory[flaskSlot]==flask&&
         s->world.things->potions[THING_GET_INDEX(flask)].type==20&&(dm1gold_square(s,31,8)&7)==0&&(dm1gold_square(s,25,11)&7)==0,
-        "both real reusable locks remain enabled/open, consumed keys have no owner and original living party/gear/flask survive passage");
+        "both real reusable locks remain enabled/open, consumed key lifetimes end before any verified Slice-slot reuse and original party/gear/flask survive passage");
     fprintf(stderr,"Iron/KeyOfB endpoint map1=25,12,S tick%u HP=%u/%u/%u food=%d/%d/%d water=%d/%d/%d\n",s->world.gameTick,
         s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
         s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,

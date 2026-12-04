@@ -16,8 +16,17 @@ static int dm1_pc34_object_gold_route_real(M11_GameViewState *s,unsigned char *f
     unsigned char *portalRaw=s->world.things->rawThingData[THING_TYPE_TELEPORTER]+16*6;
     unsigned char *padRaw=s->world.things->rawThingData[THING_TYPE_SENSOR]+56*8;
     memcpy(portalPayload,portalRaw+2,4);memcpy(padPayload,padRaw+2,6);
-    OBJ_REQUIRE(dm1hold_collect_food(s,fb)&&dm1heal_walk(s,1,18,20,2),
-        "recover genuine remaining food before leaving the reachable AND-door side");
+    /* Keep the actually crossed AND-door side when a genuine owned Slice
+     * is already available. Chasing another drop can leave that real gate
+     * behind after live creatures change its floor-sensor inputs. */
+    int hasSlice=0;
+    for(int i=CHAMPION_SLOT_BACKPACK_1;i<=CHAMPION_SLOT_BACKPACK_17;i++) {
+        unsigned short t=s->world.party.champions[1].inventory[i];
+        if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_JUNK&&
+            s->world.things->junks[THING_GET_INDEX(t)].type==33&&key_owner_count(s,t)==1)hasSlice=1;
+    }
+    if(!hasSlice)OBJ_REQUIRE(dm1hold_collect_food(s,fb)&&dm1heal_walk(s,1,18,20,2),
+        "recover genuine food only when no owned Slice is available and really return to the AND-door side");
     OBJ_REQUIRE(chain_has(s,1,18,21,0x0412)&&tp18.scope==1&&tp18.targetMapX==19&&tp18.targetMapY==21&&
         !dm1iron_group_on_square(s,18,21)&&input(s,M12_MENU_INPUT_UP)&&pose(s,1,18,21,2),
         "ordinary party enters the actual creatures-only TP18 without teleporting");

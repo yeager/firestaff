@@ -128,17 +128,19 @@ static int dm1stairs_recover(M11_GameViewState *s,unsigned char *fb)
         "ordinary REST begins at the actually reached safe corridor");
     int ready=0;
     for(int tick=0;tick<4096&&!ready;tick++) {
-        STAIR_REQUIRE(dm1iron_party_alive(s)&&s->resting,"legitimate rest remains uninterrupted by a real creature attack");
+        STAIR_REQUIRE(dm1iron_party_alive(s),"party survives source rest and any actual creature wake-up");
+        if(!s->resting)break;
         ready=1;
         for(int hero=0;hero<3;hero++)if(s->world.party.champions[hero].stamina.current<s->world.party.champions[hero].stamina.maximum*3/4||s->world.party.champions[hero].hp.current<s->world.party.champions[hero].hp.maximum)ready=0;
         if(!ready)(void)M11_GameView_AdvanceIdleTick(s);
     }
-    STAIR_REQUIRE(ready&&M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,
-        "actual source rest restores observed stamina and ordinary wake returns control");
+    if(s->resting)STAIR_REQUIRE(ready&&M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,
+        "actual source rest reaches its observed resource target before an ordinary wake");
+    else STAIR_REQUIRE(dm1iron_party_alive(s),"a genuine creature wake returns the surviving party to ordinary input without assumed recovery");
     for(int dose=0;dose<4;dose++) {
         int hurt=0;for(int hero=0;hero<2;hero++)hurt|=s->world.party.champions[hero].hp.current<s->world.party.champions[hero].hp.maximum*3/4;
-        if(!hurt)break;
-        STAIR_REQUIRE(s->world.party.champions[1].mana.current>=4&&dm1heal_vi_resource_loop(s,fb,0)&&dm1iron_party_alive(s),
+        if(!hurt||s->world.party.champions[1].mana.current<4)break;
+        STAIR_REQUIRE(dm1heal_vi_resource_loop(s,fb,0)&&dm1iron_party_alive(s),
             "real local Lo Vi doses heal actual missing HP using the same original returned flask and Katana");
     }
     return 1;

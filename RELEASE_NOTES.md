@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 creature timing`: schedule one continuation per ordinary group update, avoiding duplicate AI events that can exhaust the timeline and prevent doors from opening. Preserve the independent animation deadline when an aspect event hands off to behavior.
+
 - `DM1 stairs`: rotate every champion's formation cell and facing with the original exit direction; the original campaign now passes its first descent to the next dungeon level.
 
 - `DM1 object puzzles`: resolve dropped objects and landed projectiles through original teleporters and floor sensors, preserving ownership and pressure-plate behavior.

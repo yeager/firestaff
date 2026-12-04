@@ -12,6 +12,11 @@ static unsigned short thing_ref(int type, int index) {
     return (unsigned short)(((type & 0x0f) << 10) | (index & 0x03ff));
 }
 
+static void write_u16(unsigned char* bytes, unsigned short value) {
+    bytes[0] = (unsigned char)value;
+    bytes[1] = (unsigned char)(value >> 8);
+}
+
 static __attribute__((unused)) unsigned short read_u16(const unsigned char* bytes) {
     return (unsigned short)(bytes[0] | ((unsigned short)bytes[1] << 8));
 }
@@ -32,6 +37,7 @@ int main(void) {
     struct DungeonMapTiles_Compat tiles[1];
     unsigned char squareData[9];
     unsigned short squareFirstThings[1];
+    unsigned short columnsCumulativeSquareFirstThingCount[3] = {0, 0, 0};
     unsigned char rawGroups[16];
     unsigned char rawJunks[8];
     unsigned char rawWeapons[16];
@@ -87,6 +93,26 @@ int main(void) {
     weapons[2].next = THING_ENDOFLIST;
     weapons[3].next = THING_ENDOFLIST;
     weapons[3].type = 8;
+    /* GROUP.C F0186/F0188 calls F0267 on native item records. Keep the
+     * synthetic C04, floor Junk and carried Slot chain equal to those raw
+     * owners; zero-filled raw links do not describe these decoded chains. */
+    write_u16(rawGroups, groups[0].next);
+    write_u16(rawGroups + 2, groups[0].slot);
+    rawGroups[4] = groups[0].creatureType;
+    rawGroups[5] = groups[0].cells;
+    for (i = 0; i < 4; ++i) {
+        write_u16(rawGroups + 6 + i * 2, groups[0].health[i]);
+        write_u16(rawWeapons + i * 4, weapons[i].next);
+        write_u16(rawWeapons + i * 4 + 2, weapons[i].type);
+        write_u16(rawArmours + i * 4, armours[i].next);
+        write_u16(rawArmours + i * 4 + 2, armours[i].type);
+    }
+    write_u16(rawGroups + 14, (unsigned short)(groups[0].behavior |
+        (groups[0].count << 5) | (groups[0].direction << 8)));
+    for (i = 0; i < 2; ++i) {
+        write_u16(rawJunks + i * 4, junks[i].next);
+        write_u16(rawJunks + i * 4 + 2, junks[i].type);
+    }
     things.loaded = 1;
     things.groups = groups;
     things.groupCount = 1;
@@ -108,6 +134,11 @@ int main(void) {
     things.squareFirstThingCount = 1;
     dungeon.header.mapCount = 1;
     dungeon.header.squareFirstThingCount = 1;
+    /* DUNGEON.C F0163:1798-1837 indexes the compact SFT with cumulative
+     * X-column bases. The sole occupied square is in the final column. */
+    dungeon.dungeonColumnCount = 3;
+    dungeon.columnsCumulativeSquareFirstThingCount =
+        columnsCumulativeSquareFirstThingCount;
     dungeon.maps = maps;
     dungeon.tiles = tiles;
     dungeon.tilesLoaded = 1;
@@ -194,7 +225,11 @@ int main(void) {
     assert(armours[0].type == 41 && armours[0].cursed == 1);
     assert(weapons[0].type == 10 && weapons[0].cursed == 1);
     assert(read_u16(rawGroups + 0) == THING_NONE);
-    assert(read_u16(rawGroups + 2) == THING_ENDOFLIST);
+    /* GROUP.C F0188:724-736 walks a local Slot cursor; F0189:759-766
+     * frees Next/Health without clearing Slot in the retired C04 record.
+     * Its former contents now have their sole live owner in the floor chain. */
+    assert(groups[0].slot == thing_ref(THING_TYPE_JUNK, 1));
+    assert(read_u16(rawGroups + 2) == thing_ref(THING_TYPE_JUNK, 1));
     assert(read_u16(rawGroups + 6) == 0 && read_u16(rawGroups + 8) == 0 &&
            read_u16(rawGroups + 10) == 0 && read_u16(rawGroups + 12) == 0);
     assert(same_thing_identity(read_u16(rawJunks + 0), thing_ref(THING_TYPE_ARMOUR, 0)));
