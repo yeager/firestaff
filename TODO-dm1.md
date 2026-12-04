@@ -29,6 +29,18 @@ with no occlusion. The focused CTest passes. This proves one source/material
 placement; it does not identify the user's screenshot pose or establish other
 pit views, depths, orientations, platforms, or native display parity.
 
+2026-12-04 PC34 playability update: source-backed mirror recruitment now
+materializes original skills, statistics, equipment, food/water and party
+cells. Real-media HALK zero-mana and BORIS low-Luck/equipment checks pass;
+PC34 reincarnation preserves vitals and consumes the original RNG sequence.
+Inventory removal and controlled death balance equipment modifiers. The
+ordinary-input campaign prefix now recruits CHANI and IAIDO before the first
+mummy and Gold Key door. The Vi-altar input route accommodates authentic
+starter-equipment death piles. These checks do not prove the full campaign.
+Next: extend natural play through healing/potion use and longer resource
+management; wire and verify the edition-specific F0280/F0282 policies for
+other DM1 platforms rather than applying PC34's statistic floor globally.
+
 2026-12-04 PC34 HoC apple composition comparison: strengthened
 `m11_dm1_f0115_floor_item_runtime_capture_pc34` to draw the authentic HoC
 apple at map 0 `(2,11)` twice at the same tick and party pose. The second draw

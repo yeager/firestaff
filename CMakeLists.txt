@@ -13558,6 +13558,15 @@ if(BUILD_TESTING)
             LABELS "dm1;dos;pc34;real-media;hoc;scroll;skip-safe")
     endif()
 
+    add_executable(test_m11_dm1_pc34_boris_equipment_lifecycle_real
+        tests/test_m11_dm1_pc34_boris_equipment_lifecycle_real.c)
+    target_link_libraries(test_m11_dm1_pc34_boris_equipment_lifecycle_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_boris_equipment_lifecycle_real COMMAND test_m11_dm1_pc34_boris_equipment_lifecycle_real)
+    set_tests_properties(m11_dm1_pc34_boris_equipment_lifecycle_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;inventory;death;skip-safe")
+
     add_executable(test_m11_dm1_pc34_campaign_first_key_real
         tests/test_m11_dm1_pc34_campaign_first_key_real.c)
     target_link_libraries(test_m11_dm1_pc34_campaign_first_key_real PRIVATE firestaff_m11)
@@ -13566,6 +13575,19 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;campaign;keys;skip-safe")
+
+    add_executable(test_m11_dm1_pc34_mirror_skills_equipment_real
+        tests/test_m11_dm1_pc34_mirror_skills_equipment_real.c)
+    target_link_libraries(test_m11_dm1_pc34_mirror_skills_equipment_real PRIVATE firestaff_m11)
+    if(NOT MSVC)
+        target_compile_options(test_m11_dm1_pc34_mirror_skills_equipment_real PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME m11_dm1_pc34_mirror_skills_equipment_real
+        COMMAND test_m11_dm1_pc34_mirror_skills_equipment_real)
+    set_tests_properties(m11_dm1_pc34_mirror_skills_equipment_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;mirror;skills;equipment;skip-safe")
 
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_pc34_first_monster_combat_real.c")
         add_executable(test_m11_dm1_pc34_first_monster_combat_real

@@ -10874,7 +10874,7 @@ static int m11_apply_dm1_startup_runtime_start_receipt(
     snprintf(state->bootAssetMd5,
              sizeof(state->bootAssetMd5),
              "%s",
-             receipt->boot_asset_md5);
+             skillEditionMd5);
     state->presentationMode = receipt->presentation_mode;
     state->presentationWidth = receipt->presentation_width;
     state->presentationHeight = receipt->presentation_height;
@@ -23558,6 +23558,11 @@ static void m11_unpoison_champion_f0323(M11_GameViewState* state, int championIn
     state->world.party.champions[championIndex].poisonDose = 0;
 }
 
+static int m11_pc34_equipment_preflight(const M11_GameViewState* state,
+    int champion, int sourceSlot, unsigned short incoming, unsigned short outgoing);
+static void m11_pc34_equipment_delta(M11_GameViewState* state,
+    int champion, int sourceSlot, unsigned short thing, int factor);
+
 /* ReDMCSB CHAMPION.C F0318:1527-1550 and F0319:1552-1687. */
 static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex) {
     struct ChampionState_Compat* champion;
@@ -23607,6 +23612,11 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
         if (!dm1_v1_thing_type_is_floor_item_pc34(THING_GET_TYPE(thing))) {
             continue;
         }
+        /* CHAMPION.C F0318:1544-1547 removes through F0300 before
+         * F0267. A dead champion must not retain an equipment modifier. */
+        if (!m11_pc34_equipment_preflight(state, championIndex, sourceSlot,
+                                          THING_NONE, thing)) continue;
+        m11_pc34_equipment_delta(state, championIndex, sourceSlot, thing, -1);
         champion->inventory[inventorySlot] = THING_NONE;
         (void)m11_prepend_thing_to_square(&state->world,
                                            state->world.party.mapIndex,
@@ -38264,10 +38274,31 @@ static int m11_party_square_mirror_text_string_index_pc34(
     return 0;
 }
 
+static int m11_dm1_pc34_stage_mirror_candidate(
+    M11_GameViewState* state,
+    struct ChampionState_Compat* candidate,
+    struct ChampionLifecycleState_Compat* outLifecycle,
+    struct RngState_Compat* outStagedRng);
+
+static int m11_dm1_is_verified_pc34_runtime(const M11_GameViewState* state)
+{
+    return state && m11_is_dm1_source_kind(state->sourceKind) &&
+        (strcmp(state->bootAssetMd5,
+                "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+         strcmp(state->bootAssetMd5,
+                "f934d97e43e1ba6e5159839acbcd0611") == 0);
+}
+
+static void m11_iigs_equipment_change(M11_GameViewState* state, int champion,
+    unsigned short thing, int sourceSlot, int factor);
+
 static int m11_recruit_dm1_front_mirror_text_string(
     M11_GameViewState* state, int textStringIndex, int portraitIndex)
 {
     struct ChampionState_Compat candidate;
+    struct ChampionLifecycleState_Compat pc34Lifecycle;
+    struct RngState_Compat pc34StagedRng;
+    int hasPc34Lifecycle = 0;
     int slot;
 
     if (!state || !state->world.things || textStringIndex < 0 ||
@@ -38284,20 +38315,62 @@ static int m11_recruit_dm1_front_mirror_text_string(
         return 0;
     }
     slot = state->world.party.championCount;
+    if (m11_dm1_is_verified_pc34_runtime(state)) {
+        if (!m11_dm1_pc34_stage_mirror_candidate(state, &candidate,
+                                                  &pc34Lifecycle,
+                                                  &pc34StagedRng)) {
+            return 0;
+        }
+        hasPc34Lifecycle = 1;
+    }
     F0600_CHAMPION_InitEmpty_Compat(&state->world.party.champions[slot]);
     memcpy(&state->world.party.champions[slot], &candidate, sizeof(candidate));
     state->world.party.champions[slot].present = 1;
     /* The CHAMPION record keeps its C026 selector, not the unrelated source
      * TextString index. REVIVE.C F0280 copies this exact atlas rectangle. */
     state->world.party.champions[slot].portraitIndex = portraitIndex;
-    state->world.party.champions[slot].cell = (unsigned char)(slot & 3);
+    if (hasPc34Lifecycle) {
+        /* Front C127 is F0280 viewCell 0. Choose the first unused source
+         * party cell starting at (partyDirection + viewCell) & 3. */
+        int cell = (state->world.party.direction + 0) & 3;
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            int used = 0;
+            for (int prior = 0; prior < slot; ++prior)
+                used |= state->world.party.champions[prior].cell == cell;
+            if (!used) break;
+            cell = (cell + 1) & 3;
+        }
+        state->world.party.champions[slot].cell = (unsigned char)cell;
+    } else {
+        state->world.party.champions[slot].cell = (unsigned char)(slot & 3);
+    }
     state->world.party.champions[slot].direction =
         (unsigned char)state->world.party.direction;
     state->world.party.championCount++;
+    if (hasPc34Lifecycle) {
+        state->world.lifecycle.champions[slot] = pc34Lifecycle;
+    }
     if (!m11_pack_recruited_champion_portrait(state, slot, portraitIndex)) {
         F0600_CHAMPION_InitEmpty_Compat(&state->world.party.champions[slot]);
+        memset(&state->world.lifecycle.champions[slot], 0,
+               sizeof(state->world.lifecycle.champions[slot]));
         state->world.party.championCount--;
         return 0;
+    }
+    if (hasPc34Lifecycle) {
+        /* CHAMPION.C F0301:614/618 applies carried weight and F0299 item
+         * modifiers after F0280 stages the mirror's original wall-chain
+         * possessions. The shared PC34 raw-item format is checked by the
+         * authenticated PC34 bootstrap before this helper can run. */
+        for (int host = 0; host < CHAMPION_SLOT_COUNT; ++host) {
+            unsigned short thing = state->world.party.champions[slot].inventory[host];
+            int sourceSlot;
+            if (thing == THING_NONE) continue;
+            sourceSlot = M11_GameView_GetV1InventorySourceSlotBoxForChampionSlot(host) - 8;
+            if (sourceSlot < 0 || sourceSlot >= 30) return 0;
+            m11_iigs_equipment_change(state, slot, thing, sourceSlot, 1);
+        }
+        state->world.masterRng = pc34StagedRng;
     }
     state->championDeathHandledMask &= (unsigned char)~(1u << slot);
     return 1;
@@ -38928,6 +39001,197 @@ static int m11_front_mirror_record_already_in_party(const M11_GameViewState* sta
                                                    champion.name);
 }
 
+/* Materialize only the DM1 PC 3.4 F0280 mirror fields. The text field names
+ * in ChampionState_Compat reflect an older layout: mirrorSkillsText contains
+ * seven public stats, while mirrorInventoryText contains the sixteen hidden
+ * skills. ReDMCSB REVIVE.C F0280:234-270 and F0280:295-351 define the decode,
+ * PC34 stat floor, and wall-chain equipment staging. */
+static int m11_dm1_pc34_stage_mirror_candidate(
+    M11_GameViewState* state,
+    struct ChampionState_Compat* candidate,
+    struct ChampionLifecycleState_Compat* outLifecycle,
+    struct RngState_Compat* outStagedRng)
+{
+    static const int east[4] = {0, 1, 0, -1};
+    static const int south[4] = {-1, 0, 1, 0};
+    DM1_ChampionSkillState skillState;
+    struct ChampionLifecycleState_Compat lifecycle;
+    struct RngState_Compat stagedRng;
+    const unsigned char* text;
+    int direction, mapX, mapY, head, sourceBackpack = 13;
+    int stagedFood, stagedWater;
+    unsigned short thing;
+    int linkLimit = 0;
+
+    if (!state || !candidate || !outLifecycle || !outStagedRng || !state->world.things ||
+        !state->world.dungeon) return 0;
+    /* F0280:174-185 draws food and water from the same world stream, but
+     * don't publish RNG until all source fields and equipment links validate. */
+    stagedRng = state->world.masterRng;
+    stagedFood = 1500 + F0732_COMBAT_RngRandom_Compat(&stagedRng, 256);
+    stagedWater = 1500 + F0732_COMBAT_RngRandom_Compat(&stagedRng, 256);
+    memset(&skillState, 0, sizeof(skillState));
+    memset(&lifecycle, 0, sizeof(lifecycle));
+    text = candidate->mirrorInventoryText;
+    for (int i = 0; i < 16; ++i) {
+        unsigned value = text[i] >= 'A' && text[i] <= 'P'
+            ? (unsigned)(text[i] - 'A') : 16u;
+        if (value > 15u) return 0;
+        skillState.skills[i + DM1_SUB_SKILL_FIRST].experience = value
+            ? 125UL << value : 0;
+    }
+    for (int base = 0; base < DM1_BASE_SKILL_COUNT; ++base) {
+        for (int hidden = 0; hidden < 4; ++hidden) {
+            skillState.skills[base].experience +=
+                skillState.skills[DM1_SUB_SKILL_FIRST + base * 4 + hidden]
+                    .experience;
+        }
+    }
+    for (int i = 0; i < DM1_TOTAL_SKILL_COUNT; ++i) {
+        lifecycle.skills20[i].experience = skillState.skills[i].experience;
+    }
+    for (int i = 0; i < DM1_BASE_SKILL_COUNT; ++i) {
+        candidate->skillExperience[i] = skillState.skills[i].experience;
+        candidate->skillLevels[i] = dm1_skill_get_level(&skillState, i, 1);
+    }
+
+    /* PC34 MEDIA722 clamps all seven current/maximum statistics to 30 and
+     * keeps Luck's minimum at 30. The IIGS and early MEDIA029 rules differ. */
+    for (int stat = 0; stat < LIFECYCLE_STAT_COUNT; ++stat) {
+        int offset = stat * 2;
+        unsigned char high = candidate->mirrorSkillsText[offset];
+        unsigned char low = candidate->mirrorSkillsText[offset + 1];
+        unsigned value;
+        if (high < 'A' || high > 'P' || low < 'A' || low > 'P') return 0;
+        value = (unsigned)(high - 'A') * 16u + (unsigned)(low - 'A');
+        if (value < 30u) value = 30u;
+        lifecycle.statistics[stat][LIFECYCLE_STAT_CURRENT] = (uint8_t)value;
+        lifecycle.statistics[stat][LIFECYCLE_STAT_MAXIMUM] = (uint8_t)value;
+        lifecycle.statistics[stat][LIFECYCLE_STAT_MINIMUM] = 30;
+        if (stat > LIFECYCLE_STAT_LUCK) {
+            candidate->attributes[stat - 1] = (unsigned short)value;
+            candidate->attributeMaximums[stat - 1] = (unsigned short)value;
+        }
+    }
+    lifecycle.maxHealth = candidate->hp.maximum;
+    lifecycle.maxStamina = candidate->stamina.maximum;
+    lifecycle.maxMana = candidate->mana.maximum;
+    candidate->food = (short)stagedFood;
+    candidate->water = (short)stagedWater;
+    lifecycle.food = (int16_t)stagedFood;
+    lifecycle.water = (int16_t)stagedWater;
+
+    direction = state->world.party.direction & 3;
+    mapX = state->world.party.mapX + east[direction];
+    mapY = state->world.party.mapY + south[direction];
+    head = F0510_DUNGEON_GetSquareFirstThingIndex_Compat(
+        state->world.dungeon, state->world.party.mapIndex, mapX, mapY);
+    if (head < 0 || head >= state->world.things->squareFirstThingCount) return 0;
+    for (int i = 0; i < DUNGEON_THING_TYPE_COUNT; ++i)
+        linkLimit += state->world.things->thingCounts[i];
+    thing = state->world.things->squareFirstThings[head];
+    while (thing != THING_NONE && thing != THING_ENDOFLIST && linkLimit-- > 0) {
+        const int type = THING_GET_TYPE(thing);
+        int sourceSlot = -1, hostSlot;
+        if (type >= THING_TYPE_WEAPON && type <= THING_TYPE_JUNK &&
+            THING_GET_CELL(thing) == ((direction + 2) & 3)) {
+            const unsigned allowed = dm1_v1_dungeon_get_object_allowed_slots_pc34(
+                state->world.things, thing);
+            if (!allowed || !state->world.things->rawThingData[type] ||
+                (int)THING_GET_INDEX(thing) >= state->world.things->thingCounts[type] ||
+                dm1_v1_dungeon_get_object_icon_index_pc34(
+                    state->world.things, thing, direction) < 0) return 0;
+            if (type == THING_TYPE_ARMOUR) {
+                for (int slot = 2; slot <= 5; ++slot) {
+                    if (allowed & m11_v1_inventory_source_slot_box_mask(slot + 8)) {
+                        sourceSlot = slot;
+                        break;
+                    }
+                }
+            } else if (type == THING_TYPE_WEAPON) {
+                sourceSlot = 1;
+            } else if (type == THING_TYPE_SCROLL || type == THING_TYPE_POTION) {
+                int pouch1 = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(19);
+                int pouch2 = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(14);
+                sourceSlot = pouch1 >= 0 && candidate->inventory[pouch1] == THING_NONE
+                    ? 11 : (pouch2 >= 0 && candidate->inventory[pouch2] == THING_NONE
+                        ? 6 : -1);
+            }
+            hostSlot = sourceSlot >= 0
+                ? M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(sourceSlot + 8)
+                : -1;
+            if (hostSlot < 0 || hostSlot >= CHAMPION_SLOT_COUNT ||
+                candidate->inventory[hostSlot] != THING_NONE) {
+                int neck = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(18);
+                if ((allowed & m11_v1_inventory_source_slot_box_mask(18)) && neck >= 0 &&
+                    candidate->inventory[neck] == THING_NONE) {
+                    sourceSlot = 10;
+                } else {
+                    sourceSlot = sourceBackpack++;
+                }
+                if (sourceSlot >= 30) return 0;
+                hostSlot = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(
+                    sourceSlot + 8);
+            }
+            if (hostSlot < 0 || hostSlot >= CHAMPION_SLOT_COUNT ||
+                candidate->inventory[hostSlot] != THING_NONE) return 0;
+            candidate->inventory[hostSlot] = thing;
+        }
+        thing = m11_raw_next_thing(state->world.things, thing);
+    }
+    if (linkLimit < 0) return 0;
+    *outLifecycle = lifecycle;
+    *outStagedRng = stagedRng;
+    return 1;
+}
+
+static int m11_dm1_pc34_commit_mirror_loadout(M11_GameViewState* state,
+                                              int championIndex)
+{
+    static const int east[4] = {0, 1, 0, -1};
+    static const int south[4] = {-1, 0, 1, 0};
+    unsigned short items[CHAMPION_SLOT_COUNT];
+    int direction, mapX, mapY, head;
+    struct ChampionState_Compat* champion;
+
+    if (!state || championIndex < 0 || championIndex >= state->world.party.championCount)
+        return 0;
+    if (!m11_dm1_is_verified_pc34_runtime(state)) return 1;
+    champion = &state->world.party.champions[championIndex];
+    if (!champion->present || !state->world.things || !state->world.dungeon) return 0;
+    memcpy(items, champion->inventory, sizeof(items));
+    direction = state->world.party.direction & 3;
+    mapX = state->world.party.mapX + east[direction];
+    mapY = state->world.party.mapY + south[direction];
+    head = F0510_DUNGEON_GetSquareFirstThingIndex_Compat(
+        state->world.dungeon, state->world.party.mapIndex, mapX, mapY);
+    if (head < 0 || head >= state->world.things->squareFirstThingCount) return 0;
+    for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot) {
+        unsigned short item = items[slot];
+        unsigned short thing;
+        int found = item == THING_NONE;
+        int guard = 0;
+        if (item == THING_ENDOFLIST) return 0;
+        for (int prior = 0; prior < slot; ++prior)
+            if (item != THING_NONE && items[prior] != THING_NONE &&
+                (items[prior] & 0x3FFFu) == (item & 0x3FFFu)) return 0;
+        if (item == THING_NONE) continue;
+        thing = state->world.things->squareFirstThings[head];
+        while (thing != THING_NONE && thing != THING_ENDOFLIST && guard++ < 65536) {
+            if ((thing & 0x3FFFu) == (item & 0x3FFFu)) { found = 1; break; }
+            thing = m11_raw_next_thing(state->world.things, thing);
+        }
+        if (!found || guard >= 65536) return 0;
+    }
+    for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot) {
+        if (items[slot] != THING_NONE &&
+            !F0515_DUNGEON_UnlinkThingFromList_Compat(
+                state->world.dungeon, state->world.things, items[slot], 0,
+                state->world.party.mapIndex, mapX, mapY)) return 0;
+    }
+    return 1;
+}
+
 static void m11_apply_reincarnation_to_candidate(M11_GameViewState* state,
                                                  int championIndex) {
     struct ChampionState_Compat* champ;
@@ -38938,6 +39202,35 @@ static void m11_apply_reincarnation_to_candidate(M11_GameViewState* state,
     if (!state || championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY) return;
     champ = &state->world.party.champions[championIndex];
     if (!champ->present) return;
+
+    if (m11_dm1_is_verified_pc34_runtime(state)) {
+        struct ChampionLifecycleState_Compat* lifecycle =
+            &state->world.lifecycle.champions[championIndex];
+        /* ReDMCSB REVIVE.C F0282:806-835, MEDIA724 I34: clear all skills,
+         * preserve HP/stamina/mana, then apply twelve M002_RANDOM(7)
+         * increments to current and maximum values across all seven stats.
+         * F0027 is the shared source RNG; F0732 advances the same world seed. */
+        memset(lifecycle->skills20, 0, sizeof(lifecycle->skills20));
+        memset(champ->skillLevels, 0, sizeof(champ->skillLevels));
+        memset(champ->skillExperience, 0, sizeof(champ->skillExperience));
+        for (i = 0; i < 12; ++i) {
+            int statistic = F0732_COMBAT_RngRandom_Compat(
+                &state->world.masterRng, LIFECYCLE_STAT_COUNT);
+            if (statistic < 0 || statistic >= LIFECYCLE_STAT_COUNT) return;
+            ++lifecycle->statistics[statistic][LIFECYCLE_STAT_CURRENT];
+            ++lifecycle->statistics[statistic][LIFECYCLE_STAT_MAXIMUM];
+        }
+        for (i = 0; i < CHAMPION_ATTR_COUNT; ++i) {
+            champ->attributes[i] =
+                lifecycle->statistics[i + 1][LIFECYCLE_STAT_CURRENT];
+            champ->attributeMaximums[i] =
+                lifecycle->statistics[i + 1][LIFECYCLE_STAT_MAXIMUM];
+        }
+        if (state->world.party.activeChampionIndex == championIndex)
+            state->world.magic.luckCurrent =
+                lifecycle->statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT];
+        return;
+    }
 
     /* ReDMCSB REVIVE.C F0282 (DM1 V1 MEDIA265_S20E): reincarnation clears
      * skills, halves health/stamina/mana, then distributes 12 RANDOM(7)
@@ -38967,6 +39260,10 @@ static void m11_apply_reincarnation_to_candidate(M11_GameViewState* state,
         champ->skillLevels[i] = 0;
         champ->skillExperience[i] = 0;
     }
+    if (!m11_source_is_csb(state)) {
+        memset(state->world.lifecycle.champions[championIndex].skills20, 0,
+               sizeof(state->world.lifecycle.champions[championIndex].skills20));
+    }
     for (i = 0; i < CHAMPION_ATTR_COUNT; ++i) {
         champ->attributes[i] = (unsigned short)(champ->attributes[i] + r.statIncrements[i]);
     }
@@ -38977,6 +39274,12 @@ static void m11_repair_mirror_candidate_survival_fields(M11_GameViewState* state
     struct ChampionState_Compat sourceRecord;
     struct ChampionState_Compat* champ;
 
+    /* PC34 candidates are already materialized from the front wall's actual
+     * C127 text by m11_dm1_pc34_stage_mirror_candidate.  The catalog is only
+     * a presentation index and can point at a different source record. In
+     * particular, zero mana is valid source data; never replace it with a
+     * catalog hero's vitals at C160/C161. */
+    if (state && m11_dm1_is_verified_pc34_runtime(state)) return;
     if (!state || !state->mirrorCatalogAvailable ||
         state->candidateMirrorOrdinal < 0 ||
         championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY) {
@@ -39387,6 +39690,29 @@ static int m11_iigs_equipment_valid(const M11_GameViewState* state, unsigned sho
     return 1;
 }
 
+/* PC34 uses the existing canonical F0299/F0300/F0301 implementation.
+ * Other source runtimes retain their current inventory/death owners. */
+static int m11_pc34_equipment_preflight(const M11_GameViewState* state,
+    int champion, int sourceSlot, unsigned short incoming, unsigned short outgoing)
+{
+    if (!m11_dm1_is_verified_pc34_runtime(state)) return 1;
+    return champion >= 0 && champion < state->world.party.championCount &&
+        sourceSlot >= 0 && sourceSlot < 30 &&
+        m11_iigs_equipment_valid(state, incoming) &&
+        m11_iigs_equipment_valid(state, outgoing);
+}
+
+static void m11_pc34_equipment_delta(M11_GameViewState* state,
+    int champion, int sourceSlot, unsigned short thing, int factor)
+{
+    if (!m11_dm1_is_verified_pc34_runtime(state) || thing == THING_NONE) return;
+    m11_iigs_equipment_change(state, champion, thing, sourceSlot, factor);
+    if (state->world.party.activeChampionIndex == champion) {
+        state->world.magic.luckCurrent = state->world.lifecycle.champions[champion]
+            .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT];
+    }
+}
+
 /* CHAMPION.C F0302:697-715: AllowedSlots first, then remove outgoing
  * modifiers/activation before inserting the original mouse-hand object. */
 static int m11_iigs_exchange_slot(M11_GameViewState* state, int champion, int sourceSlot)
@@ -39784,6 +40110,15 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
         m11_set_status(state, "MIRROR", "SOURCE RECEIPT STALE");
         return 0;
     }
+    /* ReDMCSB REVIVE.C F0282:789-791 unlinks the staged candidate slots
+     * from the original mirror wall square only on C160/C161 acceptance.
+     * C162 returns above through CancelMirrorCandidate and keeps the source
+     * wall chain intact. */
+    if (!m11_source_is_csb(state) &&
+        !m11_dm1_pc34_commit_mirror_loadout(state, championIndex)) {
+        m11_set_status(state, "MIRROR", "SOURCE EQUIPMENT STALE");
+        return 0;
+    }
     if (m11_source_is_csb(state)) {
         CSB_V1_BootProfile* profile = (CSB_V1_BootProfile*)state->csbBootProfile;
         /* ReDMCSB REVIVE.C F0282:785-800 clears M044 Type_Data in the
@@ -40151,6 +40486,8 @@ int M11_GameView_CancelMirrorCandidate(M11_GameViewState* state) {
         }
         if (F0643_PARTY_ClearChampionSlot_Compat(&state->world.party,
                                                  championIndex)) {
+            memset(&state->world.lifecycle.champions[championIndex], 0,
+                   sizeof(state->world.lifecycle.champions[championIndex]));
             /* ReDMCSB REVIVE.C F0282 C162 cancels this temporary candidate.
              * Its prior F0407/F0330 C11 must not enable a later mirror
              * recruited into the same party slot. */
@@ -68563,6 +68900,9 @@ static int m11_process_v1_inventory_slot_box_click(M11_GameViewState* state,
     champ = &state->world.party.champions[championIndex];
     if (!champ->present || champ->hp.current <= 0) return 0;
     slotThing = champ->inventory[championSlot];
+    if (!m11_pc34_equipment_preflight(state, championIndex,
+            sourceSlotBoxIndex - 8,
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state), slotThing)) return 0;
     if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE) {
         unsigned short leaderThing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
         unsigned int allowedSlots = m11_allowed_slots_for_state_thing(state,
@@ -68583,6 +68923,16 @@ static int m11_process_v1_inventory_slot_box_click(M11_GameViewState* state,
                 state, championIndex, championSlot, slotThing);
             return 0;
         }
+        /* CHAMPION.C F0302:704-709: remove old modifier, then add new.
+         * Commit only after the existing slot/hand rollback checks pass. */
+        m11_pc34_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, slotThing, -1);
+        m11_pc34_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, leaderThing, 1);
+        if (m11_dm1_is_verified_pc34_runtime(state) && slotThing != THING_NONE &&
+            slotThing != THING_ENDOFLIST) {
+            /* F0300 may close a scroll or extinguish a torch; refresh the
+             * outgoing mouse-hand icon after those activation changes. */
+            (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, slotThing);
+        }
         if (championSlot == CHAMPION_SLOT_ACTION_HAND) {
             m11_refresh_v1_action_hand_chest_panel(state, slotThing, leaderThing);
         }
@@ -68601,6 +68951,10 @@ static int m11_process_v1_inventory_slot_box_click(M11_GameViewState* state,
         (void)m11_write_csb_runtime_inventory_slot(
             state, championIndex, championSlot, slotThing);
         return 0;
+    }
+    m11_pc34_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, slotThing, -1);
+    if (m11_dm1_is_verified_pc34_runtime(state)) {
+        (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, slotThing);
     }
     if (championSlot == CHAMPION_SLOT_ACTION_HAND) {
         m11_refresh_v1_action_hand_chest_panel(state, slotThing, THING_NONE);

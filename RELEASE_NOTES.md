@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- `DM1 DOS PC34 recruitment`: restore original starting skills, statistics, equipment and food/water; preserve zero-mana champions and original vitals during reincarnation.
+- `DM1 DOS PC34 equipment`: remove item bonuses when unequipping or dying, and restore them exactly once when equipping again.
+
 - `DM1 key locks`: reclaim object slots after consuming keys at wall locks.
 - `DM1 wall storage`: return stored and exchanged objects to the clicked wall face, and keep C013 pickup on that face instead of selecting a matching object from another side.
 - `DM1 Atari saved sessions`: restore authenticated party state and supported pending gameplay events, including projectile motion, wall impacts and dropped items. One authentic save resumes and accepts play commands; unsupported event families and complete original-runtime parity remain open.
@@ -12,6 +15,8 @@
 - `DM1 group-entry sounds`: carry creature movement and attack sound requests through map and group arrivals, preserving audible teleporter, creature and group-generation request order.
 
 ## Developer changes
+
+- `DM1 DOS PC34 recruitment checks`: verify authentic HALK/BORIS edge cases, candidate cancellation and acceptance, real RNG consumption and balanced Rabbit's Foot bonuses. Extend the natural-input campaign prefix to two recruits and retain the Vi-altar route with authentic equipment death piles.
 
 - `DM1 campaign regression`: play the authentic PC34 HoC, torch, stair descent, first mummy kill, Gold Key and locked-door passage through ordinary inputs without changing stats or dungeon data.
 - `DM1 Vi-altar input regression`: follow original PC34 recruitment and walking, then verify production bones pickup, altar interaction and exact rebirth health after a controlled death.

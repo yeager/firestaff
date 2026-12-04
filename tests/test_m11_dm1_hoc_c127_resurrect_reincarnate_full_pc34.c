@@ -846,6 +846,10 @@ int main(void) {
     bHpMaxBefore = state.world.party.champions[candidateB].hp.maximum;
     bStaMaxBefore = state.world.party.champions[candidateB].stamina.maximum;
     bManaMaxBefore = state.world.party.champions[candidateB].mana.maximum;
+    {
+        unsigned short hpCurrentBefore = state.world.party.champions[candidateB].hp.current;
+        unsigned short staminaCurrentBefore = state.world.party.champions[candidateB].stamina.current;
+        unsigned short manaCurrentBefore = state.world.party.champions[candidateB].mana.current;
     CHECK(M11_GameView_BeginMirrorCandidateReincarnateRename(&state) == 1,
           "C161 should enter the real rename gate before finalization");
     CHECK(state.candidateMirrorRenameActive == 1 &&
@@ -876,13 +880,14 @@ int main(void) {
           strcmp((const char*)state.world.party.champions[candidateB].title,
                  title) == 0,
           "C161 rename should write the chosen champion name/title");
-    CHECK(state.world.party.champions[candidateB].hp.maximum ==
-              (unsigned short)(bHpMaxBefore >> 1) &&
-          state.world.party.champions[candidateB].stamina.maximum ==
-              (unsigned short)(bStaMaxBefore >> 1) &&
-          state.world.party.champions[candidateB].mana.maximum ==
-              (unsigned short)(bManaMaxBefore >> 1),
-          "C161 should apply ReDMCSB DM1 V1 reincarnation vital halving");
+        CHECK(state.world.party.champions[candidateB].hp.current == hpCurrentBefore &&
+              state.world.party.champions[candidateB].hp.maximum == bHpMaxBefore &&
+              state.world.party.champions[candidateB].stamina.current == staminaCurrentBefore &&
+              state.world.party.champions[candidateB].stamina.maximum == bStaMaxBefore &&
+              state.world.party.champions[candidateB].mana.current == manaCurrentBefore &&
+              state.world.party.champions[candidateB].mana.maximum == bManaMaxBefore,
+              "PC34 I34 C161 should preserve source HP, stamina and mana");
+    }
     CHECK(state.world.things->sensors[mirrorB.sensorIndex].sensorType ==
               DM1_SENSOR_DISABLED,
           "C161 should disable mirror B's original sensor owner");

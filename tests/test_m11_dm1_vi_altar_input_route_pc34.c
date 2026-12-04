@@ -13,6 +13,8 @@
 #include "memory_movement_pc34_compat.h"
 #include "memory_champion_state_pc34_compat.h"
 #include "dm1_v1_resurrection_pc34_compat.h"
+#include "dm1_v1_mouse_routes_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -191,6 +193,79 @@ static int recruit_at(M11_GameViewState* s, const Pose* p, unsigned char* fb) {
     return M11_GameView_HandlePointerButton(s,130,114,DM1_V1_MOUSE_MASK_LEFT_PC34)==M11_GAME_INPUT_REDRAW && s->world.party.championCount>0;
 }
 
+/* F0319 drops all authentic possessions before its bones node. Clear any
+ * already-held item and store each displayed overlay item through ordinary
+ * inventory clicks until the source-generated bones are exposed. */
+static int store_leader_hand(M11_GameViewState* s)
+{
+    unsigned short hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+    int champion = s ? s->world.party.activeChampionIndex : -1;
+    int x, y, w, h;
+    int owner;
+    if (hand == THING_NONE) return 1;
+    if (champion < 0 || champion >= s->world.party.championCount) return 0;
+    owner = s->dm1InventoryChampionOrdinal - 1;
+    if (!s->inventoryPanelActive || owner != champion) {
+        int opened = 0;
+        /* ReDMCSB COMMAND.C G0447 C007..C010 opens or switches the selected
+         * champion's inventory. Resolve C008 from the source route table. */
+        for (int py = 0; py < 29 && !opened; ++py) {
+            for (int px = 0; px < 320; ++px) {
+                int space = DM1_V1_MOUSE_SPACE_NONE_PC34, zone = 0;
+                int command = DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+                    DM1_V1_MOUSE_LIST_INTERFACE_PC34, px, py,
+                    M11_DM1_MOUSE_MASK_LEFT, &space, &zone);
+                if (command != 7 + champion || zone != 187 + champion) continue;
+                opened = M11_GameView_HandlePointerButton(
+                    s, px, py, M11_DM1_MOUSE_MASK_LEFT) != M11_GAME_INPUT_IGNORED &&
+                    s->inventoryPanelActive &&
+                    s->dm1InventoryChampionOrdinal == champion + 1;
+                (void)M11_GameView_HandlePointerButtonRelease(
+                    s, px, py, M11_DM1_MOUSE_MASK_LEFT);
+                break;
+            }
+        }
+        if (!opened) return 0;
+    }
+    for (int sourceBox = 8; sourceBox < 38; ++sourceBox) {
+        int slot = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(sourceBox);
+        if (slot < 0 || slot >= CHAMPION_SLOT_COUNT ||
+            s->world.party.champions[champion].inventory[slot] != THING_NONE)
+            continue;
+        if (!M11_GameView_GetV1InventorySourceSlotBoxZone(sourceBox, &x, &y, &w, &h))
+            continue;
+        { M11_GameInputResult put = M11_GameView_HandlePointerButton(
+              s,x+w/2,33+y+h/2,M11_DM1_MOUSE_MASK_LEFT);
+          (void)M11_GameView_HandlePointerButtonRelease(
+              s,x+w/2,33+y+h/2,M11_DM1_MOUSE_MASK_LEFT);
+          if (put != M11_GAME_INPUT_IGNORED &&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
+            s->world.party.champions[champion].inventory[slot] == hand)
+            return 1;
+        }
+    }
+    if (s->inventoryPanelActive) {
+        for (int py = 0; py < 29; ++py) {
+            int closed = 0;
+            for (int px = 0; px < 320; ++px) {
+                int space = DM1_V1_MOUSE_SPACE_NONE_PC34, zone = 0;
+                int command = DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+                    DM1_V1_MOUSE_LIST_INTERFACE_PC34, px, py,
+                    M11_DM1_MOUSE_MASK_LEFT, &space, &zone);
+                if (command != 7 + champion || zone != 187 + champion) continue;
+                (void)M11_GameView_HandlePointerButton(
+                    s, px, py, M11_DM1_MOUSE_MASK_LEFT);
+                (void)M11_GameView_HandlePointerButtonRelease(
+                    s, px, py, M11_DM1_MOUSE_MASK_LEFT);
+                closed = 1;
+                break;
+            }
+            if (closed) break;
+        }
+    }
+    return 0;
+}
+
 static int pending_altar_events(const M11_GameViewState* s) {
     int i,count=0;
     for(i=0;i<s->world.timeline.count;++i)
@@ -241,18 +316,29 @@ int main(void) {
     CHECK(bones!=THING_NONE,"production F0319 should create source-owned champion bones");
     M11_GameView_Draw(&s,fb,W,H);
     if(bones==THING_NONE){CHECK(0,"production F0319 should create source-owned champion bones");goto done;}
-    { M11_Dm1FloorItemHostPresentationReceipt pr; memset(&pr,0,sizeof(pr));M11_GameView_GetDm1FloorItemHostPresentationReceipt(&pr);
-      if(!pr.valid||!pr.floorItemLane||pr.destinationW<=0||pr.destinationH<=0){CHECK(0,"F0115 should present the real bones for normal pickup");goto done;}
-      {int x=pr.destinationX+pr.destinationW/2,y=pr.destinationY+pr.destinationH/2;
-          M11_GameInputResult pick=M11_GameView_HandlePointer(&s,x,y,1);
-          unsigned short hand=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&s);
-          if(pick!=M11_GAME_INPUT_REDRAW||(hand&0x3fffu)!=(bones&0x3fffu)){
-              unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s.world.dungeon,s.world.things,s.world.party.mapIndex,s.world.party.mapX,s.world.party.mapY);
-              int guard=0;
-              fprintf(stderr,"bones pickup diagnostic: result=%d hand=%04x expected=%04x receipt=(%d,%d %dx%d graphic=%d lane=%d) pose=(%d,%d,d%d) partySquareThings=",pick,hand,bones,pr.destinationX,pr.destinationY,pr.destinationW,pr.destinationH,pr.graphicsId,pr.floorItemLane,s.world.party.mapX,s.world.party.mapY,s.world.party.direction);
-              while(t!=THING_NONE&&t!=THING_ENDOFLIST&&guard++<32){fprintf(stderr," %04x(type%d cell%d)",t,THING_GET_TYPE(t),THING_GET_CELL(t));t=F0512_DUNGEON_GetThingNext_Compat(s.world.things,t);}fputc('\n',stderr);
-              CHECK(0,"normal pointer input should pick up the F0319 bones");goto done;
-          }}}
+    if(!store_leader_hand(&s)){CHECK(0,"ordinary inventory clicks should stow any pre-held item");goto done;}
+    {
+      int pickedBones=0;
+      for(int attempt=0;attempt<8&&!pickedBones;++attempt){
+        M11_Dm1FloorItemHostPresentationReceipt pr; unsigned short hand;
+        M11_GameView_Draw(&s,fb,W,H);memset(&pr,0,sizeof(pr));
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&pr);
+        if(!pr.valid||!pr.floorItemLane||pr.destinationW<=0||pr.destinationH<=0){
+          CHECK(0,"F0115 should present the next authentic death-drop item");goto done;
+        }
+        if(M11_GameView_HandlePointer(&s,pr.destinationX+pr.destinationW/2,
+              pr.destinationY+pr.destinationH/2,1)!=M11_GAME_INPUT_REDRAW){
+          CHECK(0,"normal pointer input should pick the next death-drop item");goto done;
+        }
+        hand=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&s);
+        if((hand&0x3fffu)==(bones&0x3fffu)){pickedBones=1;break;}
+        if(hand==THING_NONE||!store_leader_hand(&s)){
+          CHECK(0,"ordinary inventory clicks should store overlay gear before bones");goto done;
+        }
+      }
+      CHECK(pickedBones,"normal pickup should reach the authentic F0319 bones after overlay gear");
+      if(!pickedBones)goto done;
+    }
     if(!M11_GameView_GetD1CWallOrnamentZone(&s,&wx,&wy,&ww,&wh)||ww<=0||wh<=0){CHECK(0,"source wall ornament hitbox should be available");goto done;}
     if(M11_GameView_HandlePointer(&s,wx+ww/2,33+wy+wh/2,1)!=M11_GAME_INPUT_REDRAW){CHECK(0,"normal pointer click should place bones on the real Vi altar");goto done;}
     CHECK(pending_altar_events(&s)>0,"altar click should enqueue a source C13 rebirth event");

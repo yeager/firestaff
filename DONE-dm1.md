@@ -1,3 +1,20 @@
+- 2026-12-04: Restored authenticated DOS PC34 F0280 mirror recruitment:
+  all twenty skills, seven lifecycle statistics, original wall-owned starter
+  equipment, carried weight, facing-relative free party cells, and two real
+  food/water RNG draws. C162 retains wall ownership; C160/C161 unlink only
+  accepted equipment. C161 now preserves PC34 vitals, clears all skills and
+  uses twelve world-RNG increments across all seven stats. Real-media checks
+  cover original HALK zero mana, BORIS Luck clamping and Rabbit's Foot, and
+  candidate cancellation/acceptance. Ordinary inventory changes and F0319
+  death now balance equipment modifiers; Boris follows Luck 40/30/40/30
+  across equip/remove/reequip/controlled death without repeated subtraction.
+  The PC34 input campaign recruits CHANI and IAIDO, wins the first mummy
+  fight and passes the Gold Key lock. The Vi-altar route stores overlying
+  authentic death drops through inventory input before picking up bones.
+  These are focused original-media tests, with controlled approach/death
+  probes explicitly distinguished from the natural campaign prefix. Other
+  editions' recruitment and a complete campaign remain unverified.
+
 - 2026-12-04: Enabled generic FMTowns F20 D0C F0115 floor-item drawing for all
   180 authenticated G0237 object-info rows. ReDMCSB `DUNVIEW.C:F0115`
   (4820-4939, 4946-4949) resolves each row through G0209/M612; the runtime

@@ -6,6 +6,7 @@
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "m11_game_view.h"
 #include "memory_dungeon_dat_pc34_compat.h"
+#include "memory_movement_pc34_compat.h"
 #include "menu_input_m12.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +39,67 @@ static int pose(M11_GameViewState *s, int m, int x, int y, int d)
             s->world.party.mapIndex, s->world.party.mapX, s->world.party.mapY,
             s->world.party.direction);
     return 0;
+}
+
+/* Reach a source mirror through F0702 and normal M11 controls. The verified
+ * PC34 record for IAIDO is ordinal 14 at the approach pose (10,4,north).
+ * ReDMCSB REVIVE.C:F0280 stages the mirror and F0282 commits recruitment. */
+static int walk_map0_to(M11_GameViewState *s, int tx, int ty, int td)
+{
+    enum { N = 32 * 32 * 4 };
+    static const int moves[6] = { MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
+                                  MOVE_LEFT, MOVE_TURN_RIGHT, MOVE_TURN_LEFT };
+    static const M12_MenuInput inputs[6] = {
+        M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_RIGHT,
+        M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT,
+        M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_TURN_LEFT };
+    int q[N], prev[N], via[N], route[N], head = 0, tail = 0, goal = -1;
+    const struct DungeonMapDesc_Compat* map = &s->world.dungeon->maps[0];
+    int w = map->width, h = map->height, node, count = 0;
+#define CAMPAIGN_NODE(x, y, d) ((((y) * w + (x)) << 2) | ((d) & 3))
+    if (w > 32 || h > 32 || s->world.party.mapIndex != 0) return 0;
+    for (int i = 0; i < N; ++i) prev[i] = -2;
+    node = CAMPAIGN_NODE(s->world.party.mapX, s->world.party.mapY,
+                         s->world.party.direction);
+    prev[node] = -1;
+    q[tail++] = node;
+    while (head < tail) {
+        struct PartyState_Compat p = s->world.party;
+        int x, y, d;
+        node = q[head++]; d = node & 3; x = (node >> 2) % w;
+        y = (node >> 2) / w;
+        if (x == tx && y == ty && d == td) { goal = node; break; }
+        p.mapIndex = 0; p.mapX = x; p.mapY = y; p.direction = d;
+        for (int k = 0; k < 6; ++k) {
+            struct MovementResult_Compat r;
+            int next;
+            if (!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &p,
+                                                moves[k], &r) ||
+                r.newMapIndex != 0 || r.newMapX < 0 || r.newMapY < 0 ||
+                r.newMapX >= w || r.newMapY >= h) continue;
+            next = CAMPAIGN_NODE(r.newMapX, r.newMapY, r.newDirection);
+            if (prev[next] != -2) continue;
+            prev[next] = node; via[next] = k; q[tail++] = next;
+        }
+    }
+    if (goal < 0) return 0;
+    while (prev[goal] >= 0) { route[count++] = via[goal]; goal = prev[goal]; }
+    while (count > 0) {
+        int k = route[--count], tick;
+        struct PartyState_Compat before = s->world.party;
+        (void)M11_GameView_HandleInput(s, inputs[k]);
+        for (tick = 0; tick < 5; ++tick) (void)M11_GameView_AdvanceIdleTick(s);
+        for (tick = 0; tick < 30 && before.mapX == s->world.party.mapX &&
+             before.mapY == s->world.party.mapY &&
+             before.direction == s->world.party.direction; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(s);
+        if (before.mapX == s->world.party.mapX &&
+            before.mapY == s->world.party.mapY &&
+            before.direction == s->world.party.direction) return 0;
+    }
+#undef CAMPAIGN_NODE
+    return s->world.party.mapX == tx && s->world.party.mapY == ty &&
+           s->world.party.direction == td;
 }
 static unsigned short head(M11_GameViewState *s, int m, int x, int y)
 {
@@ -81,6 +143,29 @@ static int key_owner_count(const M11_GameViewState *state, unsigned short key)
                     return -1;
             }
     return owners;
+}
+
+static int locate_group(const M11_GameViewState *state, int wanted,
+                        int *outX, int *outY, unsigned *outCells)
+{
+    for (int map = 0; map < state->world.dungeon->header.mapCount; ++map)
+        for (int x = 0; x < state->world.dungeon->maps[map].width; ++x)
+            for (int y = 0; y < state->world.dungeon->maps[map].height; ++y) {
+                unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    state->world.dungeon, state->world.things, map, x, y);
+                int guard = 0;
+                while (thing != THING_NONE && thing != THING_ENDOFLIST && guard++ < 4096) {
+                    if (THING_GET_TYPE(thing) == THING_TYPE_GROUP &&
+                        (int)THING_GET_INDEX(thing) == wanted) {
+                        if (outX) *outX = x;
+                        if (outY) *outY = y;
+                        if (outCells) *outCells = state->world.things->groups[wanted].cells;
+                        return map;
+                    }
+                    thing = F0512_DUNGEON_GetThingNext_Compat(state->world.things, thing);
+                }
+            }
+    return -1;
 }
 
 #define REQUIRE(x, msg)                                                                            \
@@ -128,6 +213,18 @@ int main(void)
         REQUIRE(input(&state, route_to_c127[i]), "HoC input");
     REQUIRE(click(&state, 112, 83) && state.candidateMirrorOrdinal == 5, "original C127 candidate");
     REQUIRE(click(&state, 130, 115) && state.world.party.championCount == 1, "C040 recruit");
+    REQUIRE(walk_map0_to(&state, 10, 4, 0), "normal input route to original IAIDO mirror");
+    REQUIRE(M11_GameView_GetFrontMirrorOrdinal(&state) == 14 &&
+                click(&state, 112, 83) && state.candidateMirrorOrdinal == 14,
+            "original IAIDO C127 candidate");
+    REQUIRE(click(&state, 130, 115) && state.world.party.championCount == 2,
+            "C040 recruits authentic IAIDO with source equipment");
+    REQUIRE(walk_map0_to(&state, 14, 3, 0), "return by normal input to HoC exit route");
+    REQUIRE(click(&state, 80, 3) && state.world.party.activeChampionIndex == 1,
+            "C013 selects the authentic second champion");
+    REQUIRE(state.world.party.champions[1].present &&
+                state.world.party.champions[1].hp.current > 0,
+            "recruited IAIDO enters play alive");
     for (size_t i = 0; i < sizeof(route_to_scroll) / sizeof(*route_to_scroll); ++i)
         REQUIRE(input(&state, route_to_scroll[i]), "HoC plate route");
     REQUIRE(pose(&state, 0, 4, 15, 0), "HoC exit approach");
@@ -164,7 +261,11 @@ int main(void)
     for (int attempts = 0; attempts < 120 && state.world.things->groups[169].health[0];
          ++attempts) {
         int x, y, w, h;
+        int groupX = -1, groupY = -1;
+        unsigned groupCells = 0;
+        int groupMap = locate_group(&state, 169, &groupX, &groupY, &groupCells);
         unsigned char actions[3];
+        unsigned short mummyHpBefore, heroHpBefore;
         while (state.actionDisabledTicks[0] > 0 && !state.partyDead)
             idle(&state, 1);
         REQUIRE(!state.partyDead && !state.world.partyDead, "survive real mummy fight");
@@ -172,10 +273,24 @@ int main(void)
                     click(&state, x + w / 2, y + h / 2) &&
                     M11_GameView_GetActingActionIndices(&state, actions),
                 "open real actions");
+        mummyHpBefore = state.world.things->groups[169].health[0];
+        heroHpBefore = state.world.party.champions[0].hp.current;
+        groupMap = locate_group(&state, 169, &groupX, &groupY, &groupCells);
         REQUIRE(M11_GameView_GetV1ActionMenuRowZone(0, &x, &y, &w, &h) &&
                     click(&state, x + w / 2, y + h / 2),
                 "real attack");
         idle(&state, 5);
+        if (getenv("FIRESTAFF_DM1_CAMPAIGN_COMBAT_TRACE"))
+            fprintf(stderr,
+                    "combat n=%d tick=%u pose=%d:%d,%d,d%d action=%u/%u/%u "
+                    "mummy=%d:%d,%d cells=%02x hp=%u->%u hero=%u->%u\n",
+                    attempts, state.world.gameTick, state.world.party.mapIndex,
+                    state.world.party.mapX, state.world.party.mapY,
+                    state.world.party.direction, actions[0], actions[1], actions[2],
+                    groupMap, groupX, groupY, groupCells,
+                    mummyHpBefore,
+                    state.world.things->groups[169].health[0],
+                    heroHpBefore, state.world.party.champions[0].hp.current);
     }
     REQUIRE(state.world.things->groups[169].health[0] == 0 && !state.partyDead,
             "mummy killed without stat edits");
