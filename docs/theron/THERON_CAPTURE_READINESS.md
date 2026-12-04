@@ -149,7 +149,7 @@ cleared; stopping mid-stage cannot produce one. Mirror resurrection is not a
 save operation. Complete Aku-Tu-Ba, verify the changed BRAM and campaign state
 against the source-locked save layout, then use that authentic file for
 positive JP Continue coverage. Preserve the source media and empty-BRAM
-baseline. See the [manual's save instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=4),
+baseline. See the [manual's save instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=3),
 [reference input guide](theron_input.md#reference-pce-pad-bindings)
 and [open save work](../../TODO-theron.md#2026-12-04--acquire-a-progressed-authentic-jp-bram).
 

@@ -42,7 +42,7 @@ Mirror resurrection is a gameplay mechanic and is not the save trigger. The
 next capture must complete Aku-Tu-Ba, verify a changed BRAM and its campaign
 state against the existing source-locked layout, then use that authentic file
 for positive JP Continue coverage. Preserve the original media and empty-BRAM
-baseline. See the [manual's save instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=4),
+baseline. See the [manual's save instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=3),
 [capture readiness note](docs/theron/THERON_CAPTURE_READINESS.md#jp-progressed-bram-acquisition-2026-12-04),
 and [native empty-BRAM regression](DONE-theron.md#2026-10-31--verify-the-authentic-empty-jp-bram-at-native-m11-startup).
 
