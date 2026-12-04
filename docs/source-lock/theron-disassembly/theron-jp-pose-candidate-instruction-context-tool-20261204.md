@@ -46,12 +46,12 @@ when running the emulator. The file begins with
 `source=mednafen-pce-fast-theron-movement-context-v5` and shares the CD trace
 event sequence. Existing consumers accept both v4 and v5 headers.
 
-On 2026-12-04 the instrumented PCE Fast source compiled on TRV2; an incremental
-`make -j1` completed successfully, and the compiled object timestamp followed
-the instrumented source timestamp. This was a build check only: no fresh
-emulator capture was made with this observer. Focused Python parser and
-instrumenter tests pass in repeated loops; see the repository test suite for
-the corresponding fixtures.
+On 2026-12-04 the instrumented PCE Fast source compiled on TRV2. A separate
+clean build completed successfully, produced the Mednafen executable, and its
+strings include the V5 observer marker and row name. This was a build check
+only: no fresh emulator capture was made with this observer. Focused Python
+parser and instrumenter tests pass in repeated loops; see the repository test
+suite for the corresponding fixtures.
 
 The next evidence step is a bounded cold authentic JP capture followed by the
 source-window verifier, then a same-run join from the selected reader into

@@ -10,9 +10,11 @@ and [start-pose audit](source-lock/theron-disassembly/theron-runtime-start-pose-
 
 **Theron JP pose-candidate trace tooling (2026-12-04):** movement-context V5
 adds bounded physical-PC/MPR, register and raw stack-byte observations at ten
-candidate reader/callee sites. The instrumented PCE Fast source compiled, but
-no capture has yet used the new rows; loaded-copy identity and semantics remain
-open. See the [observer contract](source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
+candidate reader/callee sites. A clean TRV2 build produced a binary containing
+the V5 marker, but no capture has yet used the new rows; loaded-copy identity
+and semantics remain open. The offline source-window verifier also validates
+the MPR1-backed stack mapping and derived return candidate before checking
+authenticated code windows. See the [observer contract](source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
 and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md). The
 [source-window verifier](../scripts/verify_theron_jp_pose_candidate_context_source.py)
 checks complete V5 code windows against authenticated JP Track 02 bytes while

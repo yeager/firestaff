@@ -1,5 +1,15 @@
 # Game and platform status
 
+**Theron JP `$4FA7` and pose-context verification (2026-12-04):** the
+authentic `$50D2` reader window gives six conditional same-page `$4FA7`
+source candidates, and the V5 offline verifier validates stack mapping and
+return-candidate fields before source matching. Neither result identifies a
+loaded code copy or assigns gameplay semantics. See the [`$4FA7` source
+report](source-lock/theron-disassembly/theron-jp-4fa7-same-page-source-candidate-20261204.md)
+and [V5 observer contract](source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
+The observer was rebuilt in a clean TRV2 build tree and its marker was found
+in the executable; no new capture was made.
+
 **Theron JP state-only direction probe (2026-12-04):** repeated UP and DOWN
 controls verify guest polls, with the `$D334`/`$D534` route and `$C8` stores
 present only in the UP captures. These results do not prove causality, field

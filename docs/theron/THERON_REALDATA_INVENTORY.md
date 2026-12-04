@@ -92,6 +92,13 @@ a real-data runtime binding. See the [target-copy audit](../source-lock/theron-d
 [directional trace](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md),
 and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
+The separate `$4FA7` analysis starts from the unique authenticated `$50D2`
+reader window and finds six conditional same-page callee candidates in the
+MODE1/2048 projection. The repeated code remains ambiguous and the call
+relationship is conditional; no runtime source copy or helper-field meaning
+is established. See the [source report](../source-lock/theron-disassembly/theron-jp-4fa7-same-page-source-candidate-20261204.md)
+and [verifier](../../scripts/verify_theron_jp_4fa7_same_page_candidate.py).
+
 The focused native delayed-door regression independently mutates sixteen live
 target identity fields and mutates a live actuator raw byte after queueing.
 Each invalid case leaves the target closed with the event pending; restoring

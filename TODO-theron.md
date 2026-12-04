@@ -41,8 +41,9 @@ See the [r22 diagnostic follow-up](docs/source-lock/theron-disassembly/theron-jp
 
 The movement-context trace V5 now records bounded instruction/register/MPR and
 stack-byte contexts at ten static reader/callee candidate PCs. The instrumented
-PCE Fast source compiled on TRV2, and the focused parser/instrumenter tests
-passed in repeated loops. No new emulator capture was made, so no loaded copy
+PCE Fast source compiled on TRV2; a separate clean build produced a binary
+containing the V5 observer marker. The focused parser/instrumenter tests passed
+in repeated loops. No new emulator capture was made, so no loaded copy
 or runtime field meaning is established. Next, capture authentic JP cold
 execution, join physical PC/MPR windows to exact Track 02 source bytes, then
 follow the selected reader to independently verified active-map, pose and tile

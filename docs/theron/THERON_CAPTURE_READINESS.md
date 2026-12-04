@@ -19,8 +19,10 @@ and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-po
 
 **JP pose-candidate context observer (2026-12-04):** trace format V5 adds
 bounded instruction/register/MPR and raw stack-byte contexts at ten candidate
-reader/callee PCs. The instrumented PCE Fast source compiled on TRV2 and
-focused parser/instrumenter tests passed in repeated loops. No capture has
+reader/callee PCs. The instrumented PCE Fast source compiled on TRV2; a
+separate clean build produced a binary containing the V5 observer marker.
+This verifies build integration only. Focused parser/instrumenter tests passed
+in repeated loops. No capture has
 used these new rows yet; runtime source-copy identity and field semantics are
 still unknown. An offline verifier now checks captured 64-byte PC/MPR windows
 against the authenticated raw JP BIN projection and reports all repeated
@@ -30,6 +32,13 @@ the verifier alone does not identify a loaded copy.
 See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
 and [source-window verifier](../../scripts/verify_theron_jp_pose_candidate_context_source.py)
 and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
+**JP `$4FA7` same-page source candidates (2026-12-04):** the authenticated
+`$50D2` reader window projects to six repeated same-page `$4FA7` candidates.
+The relationship is conditional on a shared contiguous source window; it does
+not identify the loaded runtime copy or the values checked by the adjacent
+helper code. See the [source-candidate report](../source-lock/theron-disassembly/theron-jp-4fa7-same-page-source-candidate-20261204.md)
+and [authentic-media verifier](../../scripts/verify_theron_jp_4fa7_same_page_candidate.py).
 
 **JP r22 diagnostic state re-read (2026-12-04):** the private
 emulator-generated state maps the authenticated Akutuba descriptor/map span

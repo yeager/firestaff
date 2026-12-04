@@ -11,6 +11,12 @@ on TRV2, but no capture has used the new rows; loaded-copy identity and field
 semantics remain open. See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
 
+**Theron JP `$4FA7` static candidate audit (2026-12-04):** an authenticated
+`$50D2` reader window gives six conditional same-page `$4FA7` candidates.
+Repeated source bytes do not identify the loaded runtime copy or helper-field
+semantics. See the [audit](../source-lock/theron-disassembly/theron-jp-4fa7-same-page-source-candidate-20261204.md)
+and [verifier](../../scripts/verify_theron_jp_4fa7_same_page_candidate.py).
+
 **Theron source-analysis capture (2026-12-03):** cold run 20 repeats the
 authentic LBA 3740 to `$1F1809–$1F1810` copy join. Disassembly identifies the
 copied instructions as TAI; run 20's TII-only observer does not determine

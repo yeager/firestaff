@@ -16,6 +16,13 @@ and [static caller dataflow note](../source-lock/theron-disassembly/theron-jp-ca
 
 # Theron's Quest (PC Engine CD) — Reverse Engineering Wiki
 
+**JP `$4FA7` same-page candidate audit (2026-12-04):** the authentic
+`$50D2` caller source window conditionally projects to six repeated `$4FA7`
+code windows in Track 02. Their repeated occurrence and the adjacent
+normalization/check instructions do not identify a loaded copy or assign
+meaning to `$2D/$2E`. See the [source report](../source-lock/theron-disassembly/theron-jp-4fa7-same-page-source-candidate-20261204.md)
+and [authentic-media verifier](../../scripts/verify_theron_jp_4fa7_same_page_candidate.py).
+
 **JP `$AE66` stack-candidate projection (2026-12-03):** the 99 r20 map-reader
 contexts carry `$0D08/$0D0A` stack-value candidates with `MPR0=$FF`, which
 Mednafen maps as I/O rather than System Card ROM. The caller field remains
