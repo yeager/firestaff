@@ -1,3 +1,19 @@
+2026-12-04 SKProject command-slot source variants: the current
+`dm2_v1_draw_cmd_slot` helper follows SPX v5's `b_00/b_01/b_02` command-name
+query order and magical-map icon formula. SPX v4 uses the same normal command
+field order but renders through a separate right-panel flow; DOS
+`SKW_DRAW_CMD_SLOT` calls `QUERY_CMDSTR_NAME(b0, b2, b1)`. The drawing callback
+has no authenticated edition selector, and repository search finds no
+production callback binding or live command-slot panel caller (the one
+non-test call is inside the generic helper). Therefore the matching arithmetic
+does not establish the command UI feature in any supported runtime lane. Bind
+the source command-slot state and draw lifecycle to the live DM2 panel, select
+the DOS/v4/v5 field and graphics conventions from authenticated edition data,
+and verify the resulting icon/name output for PC, Amiga, FM Towns and Macintosh.
+Source: `SKWINDOS/dm2bya.cpp:2589-2604`,
+`SKWINSPX/src/v4/skguidrw.cpp:766-780`,
+`SKWINSPX/src/v5/skguidr5.cpp:694-711`.
+
 2026-12-04 saved magic-map empty-chain summary seam: the committed saved-grid
 collector now admits the existing source-bounded summaries for classes 0, 1,
 2, 5, 6, and 7 only when the candidate-owned `c_map` root is
