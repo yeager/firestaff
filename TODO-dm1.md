@@ -45,6 +45,16 @@ checks now resolve the source fountain and floor chest; the F20 torch route
 and natural PC34 campaign also pass. This does not close native-frame
 parity or the separate floor-pit raster evidence gap below.
 
+2026-12-04 fountain source-edition guard: the shared M11 fountain classifier
+now refuses Atari ST, Apple IIGS and unrecognized legacy graphics before
+reading the PC34-compatible G0193 ornament list. ReDMCSB DUNVIEW.C:840-843
+declares that list only for MEDIA362 and the separate A36M MEDIA744 build;
+registered Amiga hashes, authenticated FM Towns and the PC34 loader retain the
+source-backed path. This prevents a graphic ordinal collision from turning an
+ordinary ornament into a fountain on a source build without G0193. Cross-edition
+fountain input and original-media results remain open; the guard is not a
+claim of fountain parity for every supported platform.
+
 2026-12-04 fountain follow-up: canonical waterskin/flask fill and subsequent
 consumption now pass against the actual PC34 map1 fountain. The old code only
 changed decoded fields, leaving wrong weight and undrinkable raw records.
