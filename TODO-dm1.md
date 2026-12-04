@@ -7,7 +7,7 @@ leader hand, magic caster, timeline and signed champion stats. Active C11/C12,
 C29-C41, C53 and C75 records are mapped with owner and per-creature ordinal
 validation; unsupported event records fail closed.
 The authentic local `save_disk_working.st::DMGAME.DAT` now passes a real
-`M11_GameView_LoadDm1SavePath` regression: 132 checks pass, including the world
+`M11_GameView_LoadDm1SavePath` regression: 134 checks pass, including the world
 pose, tick, timeline, movement state, spell caster and Atari runtime origin.
 The regression reads the existing `.firestaff/data/atari` disk image in memory;
 no BIOS or game data were copied. It advances the resumed timeline and accepts

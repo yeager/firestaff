@@ -1530,6 +1530,21 @@ static void test_atari_c11_resume_sidecar(
                       ((const uint8_t *)&rejected_world)[0] == 0xa5u &&
                       ((const uint8_t *)&rejected_queue)[0] == 0xa5u,
                   "atari_c75_count_mismatch_fails_transactionally");
+            memcpy(invalid_save, save, file_size);
+            plain_events[(size_t)event_index *
+                DM1_V1_ATARI_SAVE_EVENT_BYTES + 7u] = 0u;
+            CHECK(test_atari_rewrite_part(invalid_save, file_size, receipt,
+                                          3u, plain_events),
+                  "atari_c75_zero_attack_fixture_reauthenticates_c3");
+            memset(&rejected_world, 0xa5, sizeof(rejected_world));
+            memset(&rejected_queue, 0xa5, sizeof(rejected_queue));
+            rejected = dm1_v1_original_save_atari_f0435_materialize_session_bytes(
+                invalid_save, file_size, &rejected_world, &rejected_queue,
+                NULL);
+            CHECK(rejected == DM1_V1_ATARI_SAVE_ERR_COUNTS &&
+                      ((const uint8_t *)&rejected_world)[0] == 0xa5u &&
+                      ((const uint8_t *)&rejected_queue)[0] == 0xa5u,
+                  "atari_c75_zero_attack_fails_transactionally");
             free(invalid_save);
         }
     }
