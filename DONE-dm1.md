@@ -1,3 +1,18 @@
+- 2026-12-04: Restored the original PC34 Green Gem floor gate. The
+  F0276 item-floor path now compares canonical F0032 object types for both
+  changed objects and the existing-floor census. The old subtype comparison
+  missed the authentic gem (28 versus 131). Wall/floor classification reads
+  validated local map coordinates, rather than a global compact SFT index.
+  An original-media test uses ordinary pickup, chest UI, transfer and drop
+  from disclosed controlled approaches: the real scroll is ignored, the real
+  gem queues exactly one delayed SET, both source sensor representations
+  become disabled, the original door opens, and retrieving the same gem
+  creates no duplicate event. Pure fixtures isolate local-index/CELL_ANY,
+  last-same-type removal and HOLD behavior without changing original records.
+  The C008, PC34 natural-progression, Vi Altar and sensor-unit regressions
+  pass. A natural route to the map8 chest and full wall-sensor parity remain
+  open; no authentic out-of-bounds execution is claimed.
+
 - 2026-12-04: Restored source C008 Firestaff possession sensors through
   the canonical movement pipeline. F0274 now uses F0032 object types, all
   living-champion slots, one level of chest contents and the separate G4055

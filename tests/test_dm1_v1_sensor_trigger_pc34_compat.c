@@ -2453,13 +2453,21 @@ static void test_object_floor_change_runtime(void) {
     struct DungeonMapDesc_Compat map;
     struct DungeonMapTiles_Compat tiles;
     struct DungeonThings_Compat things;
-    struct DungeonWeapon_Compat weapons[1];
+    struct DungeonWeapon_Compat weapons[3];
     struct DungeonSensor_Compat sensors[1];
     unsigned char square = (unsigned char)((DUNGEON_ELEMENT_CORRIDOR << 5) |
                                             DUNGEON_SQUARE_MASK_THING_LIST);
-    unsigned char weaponRaw[4] = { 0, 0, 2, 0x90u };
+    /* DUNGEON.C G0237: torches have raw subtype2/F0032 type4, independent
+     * of lit/charge state. A dagger has subtype8/F0032 type32. */
+    unsigned char weaponRaw[12] = {
+        0xfe, 0xff, 2, 0x90, 0xfe, 0xff, 2, 0, 0xfe, 0xff, 8, 0
+    };
+    unsigned char originalRaw[sizeof(weaponRaw)];
+    struct DungeonWeapon_Compat originalWeapons[3];
     unsigned short sft[1] = { make_thing(THING_TYPE_SENSOR, 0, 0) };
     unsigned short object = make_thing(THING_TYPE_WEAPON, 0, 0);
+    unsigned short sameType = make_thing(THING_TYPE_WEAPON, 1, 0);
+    unsigned short differentType = make_thing(THING_TYPE_WEAPON, 2, 0);
     struct SensorEffectList_Compat effects;
 
     memset(&dungeon, 0, sizeof(dungeon));
@@ -2481,32 +2489,150 @@ static void test_object_floor_change_runtime(void) {
     things.sensors = sensors;
     things.sensorCount = 1;
     things.weapons = weapons;
-    things.weaponCount = 1;
-    things.thingCounts[THING_TYPE_WEAPON] = 1;
+    things.weaponCount = things.thingCounts[THING_TYPE_WEAPON] = 3;
     things.rawThingData[THING_TYPE_WEAPON] = weaponRaw;
-    weapons[0].next = THING_ENDOFLIST;
-    sensors[0] = make_sensor(DM1_SENSOR_FLOOR_OBJECT, 2,
+    for (int i = 0; i < 3; ++i) {
+        weapons[i].next = THING_ENDOFLIST;
+        weapons[i].type = weaponRaw[i * 4 + 2];
+    }
+    weapons[0].chargeCount = 4;
+    weapons[0].lit = 1;
+    memcpy(originalRaw, weaponRaw, sizeof(originalRaw));
+    memcpy(originalWeapons, weapons, sizeof(originalWeapons));
+    sensors[0] = make_sensor(DM1_SENSOR_FLOOR_OBJECT, 4,
                              DM1_EFFECT_TOGGLE, 0, 0, 1, 0,
                              0, 0, 0, 0);
     sensors[0].next = object;
 
     CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
-              &dungeon, &things, 0, 0, 0, object, 1, &effects) == 1,
-          "F0276 C004 add: bounded floor object pass succeeds");
-    CHECK(effects.count == 1 &&
-          effects.effects[0].kind == SENSOR_EFFECT_TOGGLE_REMOTE,
-          "F0276 C004 add: matching object sensor emits effect");
-    CHECK(effects.effects[0].sourceAudible == 1,
-          "F0276 C004 add: audible bit reaches the effect receipt");
+              &dungeon, &things, 0, 0, 0, object, 1, &effects) == 1 &&
+              effects.count == 1 &&
+              effects.effects[0].kind == SENSOR_EFFECT_TOGGLE_REMOTE &&
+              effects.effects[0].textIndex == DM1_EFFECT_TOGGLE &&
+              effects.effects[0].sourceAudible == 1,
+          "F0276 C004 add: a lit torch matches base F0032 type4 and keeps audible receipt");
+    CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
+              &dungeon, &things, 0, 0, 0, differentType, 1, &effects) == 1 &&
+              effects.count == 0,
+          "F0276 C004 add: actual dagger type32 does not match torch type4");
 
     /* After unlink, the sensor remains the square-chain head. */
     sensors[0].next = THING_ENDOFLIST;
-    sensors[0].revertEffect = 1; /* Source F0276 XORs add/remove with revert. */
+    sensors[0].revertEffect = 1;
     CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
-              &dungeon, &things, 0, 0, 0, object, 0, &effects) == 1,
-          "F0276 C004 remove: bounded floor object pass succeeds");
-    CHECK(effects.count == 1,
-          "F0276 C004 remove: matching object sensor emits effect");
+              &dungeon, &things, 0, 0, 0, object, 0, &effects) == 1 &&
+              effects.count == 1 && effects.effects[0].textIndex == DM1_EFFECT_TOGGLE,
+          "F0276 C004 remove: source RevertEffect inverts removal before TOGGLE");
+    sensors[0].revertEffect = 0;
+    sensors[0].effect = DM1_EFFECT_HOLD;
+    CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
+              &dungeon, &things, 0, 0, 0, object, 1, &effects) == 1 &&
+              effects.count == 1 && effects.effects[0].textIndex == DM1_EFFECT_SET,
+          "F0276 C004 HOLD: first matching addition sets target");
+    CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
+              &dungeon, &things, 0, 0, 0, object, 0, &effects) == 1 &&
+              effects.count == 1 && effects.effects[0].textIndex == DM1_EFFECT_CLEAR,
+          "F0276 C004 HOLD: last matching removal clears target");
+
+    /* Same base F0032 identity suppresses both operations even when the
+     * existing torch has a different dynamic icon (unlit/uncharged). */
+    sensors[0].next = sameType;
+    CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
+              &dungeon, &things, 0, 0, 0, object, 1, &effects) == 1 && effects.count == 0,
+          "F0276 C004 HOLD: existing same-type torch suppresses another addition");
+    CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
+              &dungeon, &things, 0, 0, 0, object, 0, &effects) == 1 && effects.count == 0,
+          "F0276 C004 HOLD: remaining same-type torch suppresses removal CLEAR");
+    sensors[0].next = differentType;
+    CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
+              &dungeon, &things, 0, 0, 0, object, 0, &effects) == 1 &&
+              effects.count == 1 && effects.effects[0].textIndex == DM1_EFFECT_CLEAR,
+          "F0276 C004 HOLD: a remaining different-type dagger does not retain the torch gate");
+    CHECK(memcmp(originalRaw, weaponRaw, sizeof(originalRaw)) == 0 &&
+              memcmp(originalWeapons, weapons, sizeof(originalWeapons)) == 0,
+          "F0276 C004 evaluation preserves all original raw payloads and typed object records");
+}
+
+/* Isolate local-square indexing from object-type matching: C001 does not
+ * compare object types. The global SFT index1 points at a WALL byte in the
+ * local tile array, while the actual local index0 is a floor. F0276 must
+ * therefore retain CELL_ANY despite different object/sensor cell bits. */
+static void test_object_floor_change_uses_map_local_square(void) {
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonMapDesc_Compat maps[2];
+    struct DungeonMapTiles_Compat tiles[2];
+    struct DungeonThings_Compat things;
+    struct DungeonWeapon_Compat weapon;
+    struct DungeonSensor_Compat sensors[2];
+    struct SensorEffectList_Compat effects;
+    unsigned char prefixSquare = 0x30;
+    unsigned char squares[4] = {0x30, 0x00, 0x20, 0x20};
+    unsigned char rawWeapon[4] = {0xfe, 0xff, 2, 0};
+    unsigned char originalRaw[4];
+    unsigned short object = make_thing(THING_TYPE_WEAPON, 0, 2);
+    unsigned short sft[2] = {
+        make_thing(THING_TYPE_SENSOR, 1, 0), make_thing(THING_TYPE_SENSOR, 0, 0)
+    };
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(maps, 0, sizeof(maps));
+    memset(tiles, 0, sizeof(tiles));
+    memset(&things, 0, sizeof(things));
+    memset(&weapon, 0, sizeof(weapon));
+    memset(sensors, 0, sizeof(sensors));
+    maps[0].width = maps[0].height = 1;
+    maps[1].width = maps[1].height = 2;
+    tiles[0].squareData = &prefixSquare;
+    tiles[0].squareCount = 1;
+    tiles[1].squareData = squares;
+    tiles[1].squareCount = 4;
+    dungeon.header.mapCount = 2;
+    dungeon.maps = maps;
+    dungeon.tiles = tiles;
+    dungeon.loaded = dungeon.tilesLoaded = 1;
+    things.loaded = 1;
+    things.squareFirstThings = sft;
+    things.squareFirstThingCount = 2;
+    things.sensors = sensors;
+    things.sensorCount = 2;
+    things.weapons = &weapon;
+    things.weaponCount = things.thingCounts[THING_TYPE_WEAPON] = 1;
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeapon;
+    weapon.next = THING_ENDOFLIST;
+    weapon.type = 2;
+    sensors[0] = make_sensor(DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT, 0,
+                             DM1_EFFECT_SET, 0, 0, 0, 0, 1, 0, 0, 0);
+    sensors[0].localMultiple = DM1_EFFECT_ADD_300XP_STEAL_SKILL;
+    sensors[0].next = object;
+    sensors[1].next = THING_ENDOFLIST; /* Disabled source on the preceding map. */
+    memcpy(originalRaw, rawWeapon, sizeof(originalRaw));
+
+    CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
+              &dungeon, &things, 1, 0, 0, object, 1, &effects) == 1 &&
+              effects.count == 1 && effects.effects[0].kind == SENSOR_EFFECT_LOCAL_STEAL_XP &&
+              effects.effects[0].destMapIndex == 1 &&
+              effects.effects[0].destMapX == 0 && effects.effects[0].destMapY == 0 &&
+              effects.effects[0].destCell == -1,
+          "F0276 floor cell uses local map byte, not the global compact SFT index");
+    {
+        const int invalid[][3] = {{-1,0,0},{2,0,0},{1,-1,0},{1,2,0},{1,0,-1},{1,0,2}};
+        for (size_t i = 0; i < sizeof(invalid)/sizeof(invalid[0]); ++i) {
+            memset(&effects, 0xa5, sizeof(effects));
+            CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
+                      &dungeon, &things, invalid[i][0], invalid[i][1], invalid[i][2],
+                      object, 1, &effects) == 0 && effects.count == 0,
+                  "F0276 invalid map coordinates fail closed and clear stale effects");
+        }
+    }
+    tiles[1].squareCount = 3;
+    CHECK(F0276_SENSOR_ProcessObjectFloorChange_Compat(
+              &dungeon, &things, 1, 0, 0, object, 1, &effects) == 0 && effects.count == 0,
+          "F0276 mismatched map dimensions and tile capacity reject before indexing");
+    tiles[1].squareCount = 4;
+    CHECK(memcmp(originalRaw, rawWeapon, sizeof(originalRaw)) == 0 &&
+              weapon.next == THING_ENDOFLIST && weapon.type == 2 &&
+              sensors[0].next == object && sensors[1].next == THING_ENDOFLIST &&
+              squares[0] == 0x30 && squares[1] == 0x00,
+          "F0276 local-square validation preserves source objects, chains and tile bytes");
 }
 
 /* ================================================================ */
@@ -2563,6 +2689,7 @@ int main(void) {
     test_floor_disabled();
     test_floor_group_generator_skipped();
     test_object_floor_change_runtime();
+    test_object_floor_change_uses_map_local_square();
 
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

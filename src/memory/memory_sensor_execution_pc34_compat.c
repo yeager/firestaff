@@ -5,6 +5,7 @@
 
 #include <string.h>
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "memory_sensor_execution_pc34_compat.h"
 
 /* ---- LE int32 helpers (MEDIA016 / PC LSB-first) ---- */
@@ -442,45 +443,13 @@ int F0717_SENSOR_EnumerateOnSquare_Compat(
     return (count > SENSOR_ENUM_CAPACITY) ? SENSOR_ENUM_CAPACITY : count;
 }
 
+/* MOVESENS.C F0276:1603-1606/1635-1648/1690-1693 compares F0032's
+ * G0237 object Type, never a record subtype or a scroll text index. */
 static int sensor_floor_object_type(
     const struct DungeonThings_Compat* things,
     unsigned short thingRef)
 {
-    int type;
-    int index;
-    if (!things) return -1;
-    type = THING_GET_TYPE(thingRef);
-    index = THING_GET_INDEX(thingRef);
-    switch (type) {
-    case THING_TYPE_WEAPON:
-        if (index >= 0 && index < things->weaponCount) {
-            if (things->rawThingData[THING_TYPE_WEAPON] &&
-                index < things->thingCounts[THING_TYPE_WEAPON]) {
-                const unsigned char* raw =
-                    things->rawThingData[THING_TYPE_WEAPON] + index * 4;
-                return (int)(raw[2] & 0x7fu);
-            }
-            return (int)things->weapons[index].type;
-        }
-        return -1;
-    case THING_TYPE_ARMOUR:
-        return index >= 0 && index < things->armourCount
-            ? (int)things->armours[index].type : -1;
-    case THING_TYPE_SCROLL:
-        return index >= 0 && index < things->scrollCount
-            ? (int)things->scrolls[index].textStringThingIndex : -1;
-    case THING_TYPE_POTION:
-        return index >= 0 && index < things->potionCount
-            ? (int)things->potions[index].type : -1;
-    case THING_TYPE_CONTAINER:
-        return index >= 0 && index < things->containerCount
-            ? (int)things->containers[index].type : -1;
-    case THING_TYPE_JUNK:
-        return index >= 0 && index < things->junkCount
-            ? (int)things->junks[index].type : -1;
-    default:
-        return -1;
-    }
+    return dm1_v1_dungeon_get_object_type_pc34(things, thingRef);
 }
 
 static int sensor_floor_object_class(int thingType)
@@ -505,32 +474,44 @@ int F0276_SENSOR_ProcessObjectFloorChange_Compat(
     int existingObject = 0;
     int existingGroup = 0;
     int sameTypeObject = 0;
+    const struct DungeonMapDesc_Compat* map;
+    const struct DungeonMapTiles_Compat* tiles;
+    int squareIndex;
     int sftIdx;
     int safety = 0;
     int i;
 
     if (!outList) return 0;
     memset(outList, 0, sizeof(*outList));
-    if (!dungeon || !things || !things->loaded ||
+    if (!dungeon || !things || !things->loaded || !dungeon->tilesLoaded ||
+        !dungeon->maps || !dungeon->tiles ||
+        mapIndex < 0 || mapIndex >= (int)dungeon->header.mapCount ||
         (isAddition != 0 && isAddition != 1)) return 0;
+    map = &dungeon->maps[mapIndex];
+    tiles = &dungeon->tiles[mapIndex];
+    if (!map->width || !map->height || !tiles->squareData ||
+        tiles->squareCount != (int)map->width * (int)map->height ||
+        mapX < 0 || mapY < 0 || mapX >= (int)map->width ||
+        mapY >= (int)map->height) return 0;
+    /* DUNGEON.C F0151 and MOVESENS.C F0276:1613-1618 read the local
+     * column-major map square. The global compact SFT index below belongs
+     * only to SquareFirstThings and cannot index this map's tile buffer. */
+    squareIndex = mapX * (int)map->height + mapY;
+    if ((tiles->squareData[squareIndex] & DUNGEON_SQUARE_MASK_TYPE) >> 5 ==
+        DUNGEON_ELEMENT_WALL)
+        triggerCell = (int)THING_GET_CELL(changedThing);
     changedType = THING_GET_TYPE(changedThing);
     changedObjectType = sensor_floor_object_type(things, changedThing);
     if (changedType != THING_TYPE_GROUP &&
         !sensor_floor_object_class(changedType)) return 1;
+    if (changedType != THING_TYPE_GROUP && changedObjectType < 0) return 0;
 
     /* ReDMCSB MOVESENS.C F0276: additions count the old chain before linking;
      * removals unlink before census. Exclude the changed record when a caller
      * has already applied the corresponding mutation. */
     sftIdx = sensor_find_sft_index(dungeon, mapIndex, mapX, mapY);
     if (sftIdx >= 0 && sftIdx < things->squareFirstThingCount) {
-        if (mapIndex >= 0 && mapIndex < (int)dungeon->header.mapCount &&
-            dungeon->tiles && dungeon->tiles[mapIndex].squareData &&
-            (dungeon->tiles[mapIndex].squareData[sftIdx] &
-             DUNGEON_SQUARE_MASK_TYPE) >> 5 == DUNGEON_ELEMENT_WALL) {
-            /* ReDMCSB F0276 keys wall sensor passes to the changed Thing's
-             * M011_CELL; floor passes use CM1_CELL_ANY. */
-            triggerCell = (int)THING_GET_CELL(changedThing);
-        }
+        if (!things->squareFirstThings) return 0;
         unsigned short ref = things->squareFirstThings[sftIdx];
         while (ref != THING_NONE && ref != THING_ENDOFLIST && safety < 64) {
             int type;

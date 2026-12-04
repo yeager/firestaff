@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 Green Gem puzzle`: restore the original floor plate so the correct gem opens its door exactly once; preserve object ownership when retrieving it.
+
 - `DM1 Firestaff puzzles`: recognize the original Firestaff in the mouse hand and champion inventory; restore possession-sensor activation and consume one-shot sensors exactly once.
 
 - `DM1 FM Towns`: preserve the selected dungeon metadata after CD-backed startup so gameplay wall ornaments, including fountains, remain available.

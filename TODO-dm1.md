@@ -1,3 +1,17 @@
+2026-12-04 C004 Green Gem floor gate reproduced: the actual map8
+(9,7) sensor requires source F0032 type131, while the item-floor adapter
+returns the original gem record subtype28. The real chest/gem/scroll UI
+preconditions pass, but the gem produces no door event and leaves sensor253
+active. The independent wrong-scroll control passes. This path also indexes
+a map-local tile buffer with a global compact SFT index; the actual map8
+indices are 295 and 875, respectively. Canonical typing and validated local
+map indexing now pass the original-media regression: the gem queues one
+source-delay SET, disables the source in raw and decoded state, and opens
+the original door. Retrieving the same gem creates no duplicate event. Pure
+fixtures separately cover last-same-type/HOLD and the compact/local index
+difference. PC34 progression, Vi Altar and C008 regressions also pass. The original-data probe uses controlled
+approaches to the genuine chest and closed pit, not a natural map8 route.
+
 2026-12-04 C008 possession blocker reproduced with original PC34 data:
 ordinary IAIDO recruitment and alcove pickup of the real Firestaff
 (Thing 0x1467) succeed, but its subtype 7 is compared with source object

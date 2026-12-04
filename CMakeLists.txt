@@ -13642,6 +13642,15 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_ATARI_ST_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
         LABELS "dm1;atari;real-media;recruitment;skip-safe")
 
+    add_executable(test_m11_dm1_pc34_floor_object_sensor_real
+        tests/test_m11_dm1_pc34_floor_object_sensor_real.c)
+    target_link_libraries(test_m11_dm1_pc34_floor_object_sensor_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_floor_object_sensor_real COMMAND test_m11_dm1_pc34_floor_object_sensor_real)
+    set_tests_properties(m11_dm1_pc34_floor_object_sensor_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;sensor;objects;chest;skip-safe")
+
     add_executable(test_m11_dm1_pc34_possession_sensor_real
         tests/test_m11_dm1_pc34_possession_sensor_real.c)
     target_link_libraries(test_m11_dm1_pc34_possession_sensor_real PRIVATE firestaff_m11)
