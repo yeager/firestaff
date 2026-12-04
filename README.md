@@ -133,6 +133,13 @@ stack-byte contexts at ten candidate reader/callee PCs. The instrumented
 reference source compiled, but no capture has used the new rows, so runtime
 source ownership and pose semantics remain open. See the [observer contract](docs/source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
 and [Theron TODO](TODO-theron.md#2026-12-04--source-bind-the-pose-candidate-instruction-contexts).
+The hardened source-window verifier checks stack mappings and the derived
+return candidate before comparing contexts against authenticated media. A
+separate static audit reports six conditional same-page `$4FA7` source
+candidates from the authentic `$50D2` reader window; neither analysis selects
+the loaded runtime copy or proves gameplay semantics. See the [verifier](scripts/verify_theron_jp_pose_candidate_context_source.py),
+[`$4FA7` report](docs/source-lock/theron-disassembly/theron-jp-4fa7-same-page-source-candidate-20261204.md),
+and [its verifier](scripts/verify_theron_jp_4fa7_same_page_candidate.py).
 Three UP and three DOWN-control replays from that generated state record a
 repeatable `$D334` → `$D534` route and `$C8` stores in the UP runs, with no
 matching route or `$C8` stores in the DOWN controls. The input polls are

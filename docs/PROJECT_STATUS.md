@@ -1,5 +1,17 @@
 # Firestaff project status
 
+**Theron JP `$4FA7` static source audit and V5 verifier hardening
+(2026-12-04):** the authentic `$50D2` source window yields six conditional
+same-page `$4FA7` candidates; repeated bytes do not select a loaded runtime
+copy or establish helper semantics. The V5 source-window verifier now checks
+stack mapping and return-candidate consistency before matching authenticated
+JP media. These are source-analysis and parser-integrity results only. See the
+[`$4FA7` report](source-lock/theron-disassembly/theron-jp-4fa7-same-page-source-candidate-20261204.md),
+[observer contract](source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md),
+and [Theron TODO](../TODO-theron.md#2026-12-04--source-bind-the-pose-candidate-instruction-contexts).
+A separate clean TRV2 build also produced a binary with the V5 marker; it did
+not produce a new emulator capture.
+
 **Theron JP directional state-only trace (2026-12-04):** three UP and three
 DOWN controls from an emulator-generated state verify scripted polls at
 `$44C1`. The UP traces reach the `$D334`/`$D534` path and record `$C8` writes;

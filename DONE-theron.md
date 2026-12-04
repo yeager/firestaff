@@ -45,6 +45,9 @@
 - Recorded that the instrumented PCE Fast source compiled on TRV2; no capture
   has yet used the new rows, so runtime source-copy identity and field meaning
   remain open.
+- Rebuilt the instrumented reference emulator from a separate clean build tree
+  on TRV2 and confirmed the executable contains the V5 trace marker and row
+  name. This adds build-integration evidence only; no gameplay capture was run.
 
 ## 2026-12-04 — synchronize Theron input and save-acquisition documentation
 
