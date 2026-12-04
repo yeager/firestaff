@@ -7,7 +7,7 @@ leader hand, magic caster, timeline and signed champion stats. Active C11/C12,
 C29-C41 and C53 records are mapped with group owner and per-creature ordinal
 validation; unsupported event records fail closed.
 The authentic local `save_disk_working.st::DMGAME.DAT` now passes a real
-`M11_GameView_LoadDm1SavePath` regression: 107 checks pass, including the world
+`M11_GameView_LoadDm1SavePath` regression: 109 checks pass, including the world
 pose, tick, timeline, movement state, spell caster and Atari runtime origin.
 The regression reads the existing `.firestaff/data/atari` disk image in memory;
 no BIOS or game data were copied. It advances the resumed timeline and accepts
@@ -20,8 +20,8 @@ The saved-event adapter also maps C29-C41 group and per-creature reactions by
 resolving the unique authenticated C04 and ACTIVE_GROUP owner at B.Location.
 Per-creature ordinals must exist in the source group, and C.Ticks is preserved
 for the C33-C36/C38-C41 union arms. Checksum-valid in-memory C32 rewrites verify
-C29-C31 and active C33/C38 mappings; C29 and C33 are dispatched through M11
-over 32 ticks. The authentic save itself contains C32/C37 but no C29-C31 or
+C29-C31 and active C33/C38 mappings; C29, C33, and C38 are dispatched through
+M11 over 32 ticks. The authentic save itself contains C32/C37 but no C29-C31 or
 per-creature event records.
 
 2026-12-04 FM Towns F20 D0C F0115 item slice: a source-bound mapping now checks

@@ -1667,26 +1667,36 @@ static void test_real_atari_v10_save_receipt(void) {
                         }
                         CHECK(mapped,
                               "checksum_valid_atari_reaction_type_maps_group_event");
-                        if (mapped && raw_type ==
-                                DM1_EVENT_UPDATE_ASPECT_CREATURE_0) {
-                            M11_GameViewState aspect_view;
+                        if (mapped && (raw_type ==
+                                DM1_EVENT_UPDATE_ASPECT_CREATURE_0 ||
+                                raw_type ==
+                                DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0)) {
+                            M11_GameViewState reaction_view;
                             unsigned int tick;
-                            M11_GameView_Init(&aspect_view);
-                            aspect_view.active = 1;
-                            strcpy(aspect_view.sourceId, "dm1");
-                            aspect_view.assetLoader.atariStDm1 = 1;
+                            const int isAspect = raw_type ==
+                                DM1_EVENT_UPDATE_ASPECT_CREATURE_0;
+                            M11_GameView_Init(&reaction_view);
+                            reaction_view.active = 1;
+                            strcpy(reaction_view.sourceId, "dm1");
+                            reaction_view.assetLoader.atariStDm1 = 1;
                             CHECK(M11_GameView_LoadDm1OriginalAtariSaveBytes(
-                                      &aspect_view, reaction_save, file_size,
-                                      "synthetic-authenticated-atari-c33") == 1,
-                                  "checksum_valid_atari_c33_adopts_in_m11");
+                                      &reaction_view, reaction_save, file_size,
+                                      isAspect
+                                          ? "synthetic-authenticated-atari-c33"
+                                          : "synthetic-authenticated-atari-c38") == 1,
+                                  isAspect
+                                      ? "checksum_valid_atari_c33_adopts_in_m11"
+                                      : "checksum_valid_atari_c38_adopts_in_m11");
                             for (tick = 0u; tick < 32u; ++tick) {
-                                (void)M11_GameView_AdvanceIdleTick(&aspect_view);
+                                (void)M11_GameView_AdvanceIdleTick(&reaction_view);
                             }
-                            CHECK(aspect_view.world.gameTick >=
+                            CHECK(reaction_view.world.gameTick >=
                                       receipt.game_time + 32u &&
-                                      aspect_view.world.creatureAICount == 4,
-                                  "atari_c33_aspect_event_dispatches_after_resume");
-                            M11_GameView_Shutdown(&aspect_view);
+                                      reaction_view.world.creatureAICount == 4,
+                                  isAspect
+                                      ? "atari_c33_aspect_event_dispatches_after_resume"
+                                      : "atari_c38_behavior_event_dispatches_after_resume");
+                            M11_GameView_Shutdown(&reaction_view);
                         }
                         F0883_WORLD_Free_Compat(&reaction_world);
                     }
