@@ -72932,6 +72932,14 @@ static void m11_dm1_f0128_execute_source_step(
     if (dispatch->executionPhase == M11_DM1_F0128_EXECUTE_D0_BEFORE_THINGS &&
         (step->square == DM1_V1_F0128_VIEW_SQUARE_D0L ||
          step->square == DM1_V1_F0128_VIEW_SQUARE_D0R)) {
+        if (step->op == DM1_V1_F0128_STEP_F0104_PIT) {
+            m11_draw_dm1_floor_pits(
+                dispatch->state, dispatch->framebuffer,
+                dispatch->framebufferWidth, dispatch->framebufferHeight,
+                0, 0, dispatch->cells, 0, relSide);
+            ++dispatch->rasterStepCount;
+            return;
+        }
         if (step->op == DM1_V1_F0128_STEP_F0104_WALL_MATERIAL) {
             DM1_ViewportSideWallHostReceiptPc34 receipt;
             DM1_ViewportLaneVisibilityReceiptPc34 visibility =

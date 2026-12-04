@@ -4726,7 +4726,6 @@ not used as its final verification.
   by the full authenticated PC34 CLI/menu matrix (203.46 s). This proves the
   selected-directory startup ownership contract; it does not establish full
   DM1 gameplay or visual parity.
-
 - 2026-12-04: Added a transactional Atari ST v1.0 session loader for the M11
   DM1 path. It joins authenticated C0-C4 state, restores saved movement and
   spell sidecars, validates queue ownership, and maps supported C11/C12, C32,
@@ -4748,3 +4747,14 @@ not used as its final verification.
   three mappings; the C29 case also verifies M11 dispatch through 32 ticks.
   Authentic-media coverage still has no C29-C31 record, and C33-C41
   per-creature reaction forms remain open.
+
+- 2026-12-04: Completed the FMTowns F20 floor-pit viewport route against
+  authentic F20E and F20J media. The D0 scheduler now consumes F0125/F0126's
+  F0104 pit step before its F0115 tail, including the mirrored D0R route.
+  The runtime capture checks all 12 natural visible-pit zones in the final
+  framebuffer after HUD composition, plus the three source-selected invisible
+  center-depth graphics. ReDMCSB COORD.C G3016 places C007 at x=0; correcting
+  the test from PC34's x=48 assumption exposed and verified the D0R pixels at
+  C861. The focused real-media capture passes for both F20E and F20J, and the
+  existing PC34 baseline passes. Natural invisible-pit locations and animated
+  transition captures remain unverified.

@@ -4520,8 +4520,11 @@ zone C801; the corrected renderer uses the matching D3C floor-pit record 851
 from `COORD.C G3021` (also selected by the P20JB branch at DUNVIEW.C:6756).
 The focused real-media test validates the complete F20 index/dimension and
 zone table against the combined JA/EN disc archive, explicitly launches both
-the F20E and F20J catalogue entries, and observes D3C graphic 50 at the live
-M11 framebuffer anchor in each run. The PC34 real-media baseline still passes.
-This verifies the source route and one live pose per edition; it does not
-establish visibility for every pit depth/side after later source-ordered layers
-overpaint the viewport.
+the F20E and F20J catalogue entries, and checks all 12 natural visible-pit
+zones in the final framebuffer, including C861/D0R after HUD composition.
+Three invisible center-depth graphics are also exercised through their source
+flag. D0L/D0R F0104 pit steps are now consumed in their own D0 scheduler
+transactions before F0115. The test uses C007's actual x=0 viewport origin;
+the former x=48 expectation was PC-layout geometry and falsely hid D0R.
+The PC34 real-media baseline still passes. Natural invisible-pit locations
+and animation/camera-transition captures remain unverified.

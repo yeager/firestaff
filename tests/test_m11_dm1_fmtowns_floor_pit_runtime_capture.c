@@ -12,7 +12,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { FB_W = 320, FB_H = 200, VIEWPORT_X = 48, VIEWPORT_Y = 33 };
+/* ReDMCSB COORD.C G3016 F20E/F20J C007 starts at x=0; PC34's x=48 is not
+ * the FMTowns viewport origin. */
+enum { FB_W = 320, FB_H = 200, VIEWPORT_X = 0, VIEWPORT_Y = 33 };
 
 static int start_real_dm1(M11_GameViewState *state, const char *path,
                           const char *version_id, int japanese)
@@ -131,6 +133,112 @@ static int check_native_f20_pit_asset_sizes(M11_GameViewState *state)
     return 1;
 }
 
+static int check_live_pit_variant(M11_GameViewState *state,
+                                  unsigned char *framebuffer,
+                                  int map_index,
+                                  int pit_x,
+                                  int pit_y,
+                                  int party_x,
+                                  int party_y,
+                                  int direction,
+                                  int tile_index,
+                                  unsigned char original_square,
+                                  const DM1_V1_FmtownsFloorPitPlan *plan,
+                                  int invisible)
+{
+    struct DungeonMapTiles_Compat *tiles =
+        &state->world.dungeon->tiles[map_index];
+    int sampled_x = -1;
+    int sampled_y = -1;
+    int sampled_element = -1;
+    unsigned char sampled_square = 0;
+    int graphic;
+    const M11_AssetSlot *asset;
+    DM1_V1_FmtownsFloorPitBlit blit;
+    int expected_pixels = 0;
+    int matched_pixels = 0;
+    int floor_ornament_ordinal = -1;
+    int row;
+    int ok = 0;
+
+    if (invisible) {
+        if (plan->invisible_graphic < 0) return 0;
+        /* The retail maps have no naturally open invisible pit. Exercise the
+         * real F20 alternate-graphic branch by toggling only its source flag
+         * on this authenticated open HoC pit tile, then restore the byte. */
+        tiles->squareData[tile_index] = (unsigned char)(
+            original_square | DM1_V1_FMTOWNS_FLOOR_PIT_INVISIBLE_MASK);
+    }
+    state->world.partyMapIndex = map_index;
+    state->world.newPartyMapIndex = map_index;
+    state->world.party.mapIndex = map_index;
+    state->world.party.mapX = party_x;
+    state->world.party.mapY = party_y;
+    state->world.party.direction = direction;
+    /* Each test pose is a still frame from authenticated map coordinates.
+     * Do not carry turn-pan interpolation from the preceding pose into the
+     * viewport blit comparison. */
+    memset(&state->p5_camera, 0, sizeof(state->p5_camera));
+    if (!M11_GameView_ProbeViewportCellClass(
+            state, plan->rel_forward, plan->rel_side,
+            &sampled_x, &sampled_y, &sampled_square,
+            &sampled_element, NULL, NULL, NULL) ||
+        sampled_x != pit_x || sampled_y != pit_y ||
+        sampled_element != DUNGEON_ELEMENT_PIT ||
+        !dm1_v1_fmtowns_floor_pit_square_is_open(sampled_square) ||
+        dm1_v1_fmtowns_floor_pit_square_is_invisible(sampled_square) !=
+            invisible) {
+        goto cleanup;
+    }
+    (void)M11_GameView_ProbeViewportRenderMetadata(
+        state, plan->rel_forward, plan->rel_side, NULL, NULL,
+        NULL, NULL, NULL, NULL, &floor_ornament_ordinal);
+    graphic = invisible ? plan->invisible_graphic : plan->visible_graphic;
+    asset = M11_AssetLoader_Load(&state->assetLoader, (unsigned int)graphic);
+    if (!asset || !asset->loaded || !asset->pixels ||
+        !dm1_v1_fmtowns_floor_pit_resolve_blit(
+            plan, (int)asset->width, (int)asset->height, &blit)) {
+        goto cleanup;
+    }
+    memset(framebuffer, 0, FB_W * FB_H);
+    M11_GameView_Draw(state, framebuffer, FB_W, FB_H);
+    asset = M11_AssetLoader_Load(&state->assetLoader, (unsigned int)graphic);
+    if (!asset || !asset->loaded || !asset->pixels) goto cleanup;
+    for (row = 0; row < blit.height; ++row) {
+        int column;
+        for (column = 0; column < blit.width; ++column) {
+            int source_x = blit.source_x + column;
+            const int source_y = blit.source_y + row;
+            const int screen_x = VIEWPORT_X + blit.destination_x + column;
+            const int screen_y = VIEWPORT_Y + blit.destination_y + row;
+            unsigned char source;
+            if (plan->flip_horizontally)
+                source_x = (int)asset->width - 1 - source_x;
+            source = asset->pixels[source_y * (int)asset->width + source_x];
+            if (source == DM1_V1_FMTOWNS_FLOOR_PIT_TRANSPARENT_COLOR)
+                continue;
+            ++expected_pixels;
+            if (M11_FB_DECODE_INDEX(
+                    framebuffer[screen_y * FB_W + screen_x]) == source)
+                ++matched_pixels;
+        }
+    }
+    if (expected_pixels > 0 && matched_pixels > 0) {
+        printf("F20 %s pit reaches live framebuffer: map=%d party=(%d,%d,d%d) pit=(%d,%d) cell=(%d,%d) zone=%d graphic=%d anchor=(%d,%d) size=%dx%d flip=%d source=%d matched=%d floor-ornament=%d\n",
+               invisible ? "synthetic-invisible" : "natural-visible",
+               map_index, party_x, party_y, direction, pit_x, pit_y,
+               plan->rel_forward, plan->rel_side, plan->zone_index, graphic,
+               blit.destination_x, blit.destination_y, blit.width,
+               blit.height, plan->flip_horizontally, expected_pixels,
+               matched_pixels, floor_ornament_ordinal);
+        ok = 1;
+    }
+
+cleanup:
+    tiles->squareData[tile_index] = original_square;
+    return ok;
+}
+
 static int find_and_check_live_pit(M11_GameViewState *state,
                                    unsigned char *framebuffer)
 {
@@ -138,6 +246,8 @@ static int find_and_check_live_pit(M11_GameViewState *state,
     static const int forward_y[4] = {-1, 0, 1, 0};
     const struct DungeonDatState_Compat *dungeon = state->world.dungeon;
     int map_index;
+    unsigned int natural_visible_mask = 0u;
+    unsigned int synthetic_invisible_mask = 0u;
     if (!dungeon || !dungeon->maps || !dungeon->tiles || !dungeon->tilesLoaded)
         return 0;
     for (map_index = 0; map_index < (int)dungeon->header.mapCount; ++map_index) {
@@ -162,94 +272,47 @@ static int find_and_check_live_pit(M11_GameViewState *state,
                     if (!dm1_v1_fmtowns_floor_pit_plan_at(plan_index, &plan))
                         continue;
                     for (direction = 0; direction < 4; ++direction) {
-                        const int right_x = forward_y[direction];
-                        const int right_y = -forward_x[direction];
+                        /* Match m11_direction_vectors(): facing north, right
+                         * is +X. The former mirrored vector only exercised
+                         * center cells and made the natural-media coverage
+                         * look like a center-only set. */
+                        const int right_x = -forward_y[direction];
+                        const int right_y = forward_x[direction];
                         const int party_x = x - plan.rel_forward * forward_x[direction] -
                             plan.rel_side * right_x;
                         const int party_y = y - plan.rel_forward * forward_y[direction] -
                             plan.rel_side * right_y;
-                        int sampled_x, sampled_y, sampled_element;
-                        unsigned char sampled_square;
-                        int graphic;
-                        const M11_AssetSlot *asset;
-                        DM1_V1_FmtownsFloorPitBlit blit;
-                        int expected_pixels = 0;
-                        int matched_pixels = 0;
-                        int floor_ornament_ordinal = -1;
-                        int row;
+                        int invisible;
                         if (party_x < 0 || party_y < 0 ||
                             party_x >= map->width || party_y >= map->height)
                             continue;
-                        state->world.partyMapIndex = map_index;
-                        state->world.newPartyMapIndex = map_index;
-                        state->world.party.mapIndex = map_index;
-                        state->world.party.mapX = party_x;
-                        state->world.party.mapY = party_y;
-                        state->world.party.direction = direction;
-                        if (!M11_GameView_ProbeViewportCellClass(
-                                state, plan.rel_forward, plan.rel_side,
-                                &sampled_x, &sampled_y, &sampled_square,
-                                &sampled_element, NULL, NULL, NULL) ||
-                            sampled_x != x || sampled_y != y ||
-                            sampled_element != DUNGEON_ELEMENT_PIT ||
-                            !dm1_v1_fmtowns_floor_pit_square_is_open(sampled_square))
-                            continue;
-                        (void)M11_GameView_ProbeViewportRenderMetadata(
-                            state, plan.rel_forward, plan.rel_side, NULL, NULL,
-                            NULL, NULL, NULL, NULL, &floor_ornament_ordinal);
-                        if (dm1_v1_fmtowns_floor_pit_square_is_invisible(sampled_square)) {
-                            if (plan.invisible_graphic < 0) continue;
-                            graphic = plan.invisible_graphic;
-                        } else {
-                            graphic = plan.visible_graphic;
-                        }
-                        asset = M11_AssetLoader_Load(&state->assetLoader,
-                                                    (unsigned int)graphic);
-                        if (!asset || !asset->loaded || !asset->pixels ||
-                            !dm1_v1_fmtowns_floor_pit_resolve_blit(
-                                &plan, (int)asset->width, (int)asset->height, &blit))
-                            continue;
-                        memset(framebuffer, 0, FB_W * FB_H);
-                        M11_GameView_Draw(state, framebuffer, FB_W, FB_H);
-                        asset = M11_AssetLoader_Load(&state->assetLoader,
-                                                    (unsigned int)graphic);
-                        if (!asset || !asset->loaded || !asset->pixels) continue;
-                        for (row = 0; row < blit.height; ++row) {
-                            int column;
-                            for (column = 0; column < blit.width; ++column) {
-                                int source_x = blit.source_x + column;
-                                const int source_y = blit.source_y + row;
-                                const int screen_x = VIEWPORT_X + blit.destination_x + column;
-                                const int screen_y = VIEWPORT_Y + blit.destination_y + row;
-                                unsigned char source;
-                                if (plan.flip_horizontally)
-                                    source_x = (int)asset->width - 1 - source_x;
-                                source = asset->pixels[source_y * (int)asset->width + source_x];
-                                if (source == DM1_V1_FMTOWNS_FLOOR_PIT_TRANSPARENT_COLOR)
-                                    continue;
-                                ++expected_pixels;
-                                if (M11_FB_DECODE_INDEX(
-                                        framebuffer[screen_y * FB_W + screen_x]) == source)
-                                    ++matched_pixels;
+                        for (invisible = 0; invisible <= 1; ++invisible) {
+                            unsigned int *mask = invisible
+                                ? &synthetic_invisible_mask
+                                : &natural_visible_mask;
+                            if ((invisible &&
+                                 (plan.invisible_graphic < 0 ||
+                                  plan.rel_side != 0)) ||
+                                (*mask & (1u << plan_index)) != 0u)
+                                continue;
+                            if (check_live_pit_variant(
+                                    state, framebuffer, map_index, x, y,
+                                    party_x, party_y, direction, tile_index,
+                                    original_square, &plan, invisible)) {
+                                *mask |= 1u << plan_index;
                             }
-                        }
-                        if (expected_pixels > 0 && matched_pixels > 0) {
-                            printf("F20 open pit reaches live framebuffer: map=%d party=(%d,%d,d%d) pit=(%d,%d) cell=(%d,%d) zone=%d graphic=%d anchor=(%d,%d) size=%dx%d flip=%d source=%d matched=%d\n",
-                                   map_index, party_x, party_y, direction, x, y,
-                                   plan.rel_forward, plan.rel_side, plan.zone_index,
-                                   graphic, blit.destination_x, blit.destination_y,
-                                   blit.width, blit.height, plan.flip_horizontally,
-                                   expected_pixels, matched_pixels);
-                            printf("F20 source floor ornament ordinal=%d\n",
-                                   floor_ornament_ordinal);
-                            return 1;
                         }
                     }
                 }
             }
         }
     }
-    return 0;
+    printf("F20 natural visible pit plan coverage mask=0x%03x\n",
+           natural_visible_mask);
+    printf("F20 synthetic invisible-center plan coverage mask=0x%03x\n",
+           synthetic_invisible_mask);
+    return natural_visible_mask == 0x0fffu &&
+        synthetic_invisible_mask == 0x0490u;
 }
 
 int main(void)
