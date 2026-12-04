@@ -9,6 +9,10 @@ record](theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-
 [real-data inventory](theron/THERON_REALDATA_INVENTORY.md), and [project
 status](PROJECT_STATUS.md#theron-native-jp-direct-start-and-real-data-debug-probe-2026-12-04).
 
+**Theron JP CUE-path probe (2026-12-04):** the authentic CUE is recognized,
+but Track 02 resolves through the user cache and the receipt leaves CDDA and
+the Track 19 name bank unavailable. See the [capture-readiness record](theron/THERON_CAPTURE_READINESS.md#jp-cue-path-debug-probe-2026-12-04).
+
 **Theron JP candidate-reader caller dataflow (2026-12-03):** static analysis
 of authentic Track 02 records register flow and branch behavior for four
 recurring reader windows. Callee MPR/source mapping and pose/map/tile meanings

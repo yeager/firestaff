@@ -1,5 +1,28 @@
 # Theron Capture Readiness
 
+## JP CUE-path debug probe (2026-12-04)
+
+The authentic JP CUE and its declared track files were present under
+`.firestaff/data/theron`. A native macOS Debug invocation used the CUE itself
+as the data path:
+
+```sh
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/firestaff \
+  --game theron --data-dir .firestaff/data/theron/TQJP.cue \
+  --debug --boot-probe --script 'enter,enter,action'
+```
+
+The resolver selected `edition=pce-jp-cue-iso` and materialized the verified
+Track 02 ISO as
+`/Users/bosse/.firestaff/cache/theron/TQJP02-62a39bbf43415c9739c41c2481080a49.iso`.
+The probe reached `phase=theron-runtime`, `levelLoaded=1`, and reported four
+source headers and 455 nonzero tiles. The same receipt reported
+`theronTrack01CddaReady=0` and `theronTrack19NameBankReady=0`. The selected
+cached Track 02 did not retain the CUE's sibling-media context in this route,
+so this run does not verify Track 01 audio or Track 19 metadata binding. Keep
+CUE-backed CDDA status open until a positive receipt proves the verified CUE
+package and sibling tracks remain attached through runtime resolution.
+
 ## Native direct-start debug probe (2026-12-04)
 
 The native macOS Debug build was run against authentic Japanese Rev. 1 data.
