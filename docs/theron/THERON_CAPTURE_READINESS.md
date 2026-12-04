@@ -23,7 +23,10 @@ receipt reached `theron-runtime` with `levelLoaded=1`, `party=1,0,0`, four
 loaded dungeon source headers, and 455 nonzero source tiles. With authentic
 `TQJP19.iso` (MD5 `f9f069a5e489b91207f3156059b756f1`) present, the same receipt
 reported Track 19 name bank ready, JP variant selected, and the dungeon-4
-Track 02 to Track 19 item mapping proven. `TQJP02End.iso` (MD5
+Track 02 to Track 19 item mapping proven. The same native command completed in three loops, and each
+receipt reported `theron-runtime`, `levelLoaded=1`, four source headers,
+`theronTrack19NameBankReady=1`, and
+`theronTrack19ItemMappingProven=1`. `TQJP02End.iso` (MD5
 `397039af02d50d15c70b74088eb8a1cb`) is the authentic 149-sector suffix used
 together with the raw BIN to materialize the complete JP MODE1/2048 projection.
 Both files were copied from the retained TRV2 authentic-media corpus into the
