@@ -27,8 +27,9 @@ static int input(M11_GameViewState *s, M12_MenuInput i)
 static int click(M11_GameViewState *s, int x, int y)
 {
     M11_GameView_Draw(s, frame, 320, 200);
-    return M11_GameView_HandlePointerButton(s, x, y, M11_DM1_MOUSE_MASK_LEFT) !=
-           M11_GAME_INPUT_IGNORED;
+    int result = M11_GameView_HandlePointerButton(s, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_HandlePointerButtonRelease(s, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    return result != M11_GAME_INPUT_IGNORED;
 }
 static int pose(M11_GameViewState *s, int m, int x, int y, int d)
 {
@@ -177,6 +178,8 @@ static int locate_group(const M11_GameViewState *state, int wanted,
         }                                                                                          \
     } while (0)
 #include "dm1_pc34_healing_route_real.h"
+#include "dm1_pc34_topaz_route_real.h"
+#include "dm1_pc34_gold_emerald_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -353,6 +356,11 @@ int main(void)
     REQUIRE(dm1_pc34_healing_route_real(&state, frame),
             "source WUUF flask -> IAIDO Vi potion -> CHANI healing and empty-flask cursor");
     puts("PASS natural PC34 campaign through original Vi potion healing");
+    REQUIRE(dm1_pc34_topaz_route_real(&state, frame),
+            "natural Topaz pickup, original lock and first-door passage");
+    puts("PASS natural PC34 campaign through original Topaz gate");
+    REQUIRE(dm1_pc34_gold_emerald_route_real(&state, frame),
+            "natural Gold levers, pit crossing and Emerald acquisition");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

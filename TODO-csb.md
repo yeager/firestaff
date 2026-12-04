@@ -1,3 +1,9 @@
+2026-12-04 Local.Multiple format corrected and verified by fourteen focused
+source/synthetic tests on trv2: local rotations/XP, launcher energy/native
+reload, generator health/ticks and source-bound receipts. This closes the
+encoded-field contract issue, not original-media CSB gameplay, native audio,
+rendering or complete-campaign parity. Those original-media gates remain open.
+
 # Firestaff TODO — CSB
 
 2026-12-04 Atari ST opening viewport stripe trace: the authentic STX M11 frame

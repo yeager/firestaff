@@ -1,3 +1,14 @@
+2026-12-04 natural Topaz/Gold/Emerald route now passes from the original
+startup through recruitment, mummy combat, WUUF/Vi healing, both key doors,
+the two actual levers, closed pit and Emerald pickup at (7,5,E). The route
+exposed and now verifies both Local.Multiple high12 decoding and local wall
+rotation coordinates. Nine local checks, three original native lifecycle
+regressions and fourteen source-only fixture checks on trv2 pass. The host batch covers shared/CSB contracts with synthetic/source evidence,
+not original-media CSB parity.
+The next natural segment is Emerald's lock and the actual Solid/Iron keys;
+remaining map1 puzzles and the eventual map2 descent are not yet replayed.
+No live pose, statistics, item ownership or RNG state is injected.
+
 2026-12-04 C004 Green Gem floor gate reproduced: the actual map8
 (9,7) sensor requires source F0032 type131, while the item-floor adapter
 returns the original gem record subtype28. The real chest/gem/scroll UI

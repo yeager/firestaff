@@ -4327,7 +4327,10 @@ static void csb_v1_runtime_decode_sensor_words(
     out_sensor->targetCell = (unsigned char)((target_word >> 4) & 0x03u);
     out_sensor->targetMapX = (unsigned char)((target_word >> 6) & 0x1Fu);
     out_sensor->targetMapY = (unsigned char)((target_word >> 11) & 0x1Fu);
-    out_sensor->localMultiple = (unsigned short)(target_word & 0x0FFFu);
+    /* ReDMCSB DEFS.H:1237-1250 SENSOR.Local: MEDIA016's reserved
+     * bUnreferenced occupies bits3:0; Multiple is bits15:4. Canonical
+     * big-endian imports swap words, retaining this numeric bit layout. */
+    out_sensor->localMultiple = (unsigned short)((target_word >> 4) & 0x0FFFu);
 }
 
 static int csb_v1_runtime_projectile_subtype_from_explosion_thing(
@@ -11773,7 +11776,7 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
                 mutable_sensor + 2, (uint16_t)(type_data & 0xFF80u));
         }
         if ((flags_word >> 11) & 0x01u) {
-            int local_effect = (int)(target_word & 0x0FFFu);
+            int local_effect = (int)((target_word >> 4) & 0x0FFFu);
             if (local_effect == 10) {
                 csb_v1_runtime_add_party_steal_skill_experience(profile, 0);
             }
@@ -11971,7 +11974,7 @@ static void csb_v1_runtime_process_object_floor_sensors_at(
             }
         }
         if ((flags_word >> 11) & 0x01u) {
-            int local_effect = (int)(target_word & 0x0FFFu);
+            int local_effect = (int)((target_word >> 4) & 0x0FFFu);
 
             if (local_effect == 10) {
                 csb_v1_runtime_add_party_steal_skill_experience(profile, 0);
@@ -12154,7 +12157,7 @@ static void csb_v1_runtime_process_object_wall_sensors_at(
             }
         }
         if ((flags_word >> 11) & 0x01u) {
-            int local_effect = (int)(target_word & 0x0FFFu);
+            int local_effect = (int)((target_word >> 4) & 0x0FFFu);
             if (local_effect == 10) {
                 csb_v1_runtime_add_party_steal_skill_experience(profile, 0);
             } else {
@@ -18342,7 +18345,7 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
         result->sensor_last_target_y = target_y;
         result->sensor_last_target_cell = target_cell;
         if ((flags_word >> 11) & 0x01u) {
-            int local_effect = (int)(target_word & 0x0FFFu);
+            int local_effect = (int)((target_word >> 4) & 0x0FFFu);
 
             if (local_effect == 10) {
                 csb_v1_runtime_add_party_steal_skill_experience(profile, 0);
@@ -20132,8 +20135,11 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
     ctx.creatureType = sensor_data;
     ctx.creatureCountRaw = (int)((flags_word >> 7) & 0x0Fu);
     ctx.randomizeCount = (ctx.creatureCountRaw & 0x08) ? 1 : 0;
-    ctx.healthMultiplier = (int)(local_word & 0x000Fu);
-    ctx.ticksRaw = (int)(local_word >> 4);
+    /* admission.local_word deliberately preserves the complete raw owner
+     * word for provenance. DEFS.H:1237-1250/1301-1302 M045/M046 consume
+     * decoded Local.Multiple, not its four reserved low bits. */
+    ctx.healthMultiplier = (int)((local_word >> 4) & 0x000Fu);
+    ctx.ticksRaw = (int)(local_word >> 8);
     ctx.onceOnly = (int)((flags_word >> 2) & 0x01u);
     ctx.audible = (int)((flags_word >> 6) & 0x01u);
     ctx.mapDifficulty = 1;
@@ -20274,7 +20280,9 @@ static void csb_v1_runtime_apply_corridor_timeline_record(
             int sensor_type = (int)(type_data & 0x007Fu);
             int sensor_data = (int)(type_data >> 7);
             int once_only = (int)((flags_word >> 2) & 0x01u);
-            uint32_t ticks = (uint32_t)(local_word >> 4);
+            /* DEFS.H M046_TICKS = Local.Multiple >> 4; the raw
+             * local word also carries four reserved low bits. */
+            uint32_t ticks = (uint32_t)(local_word >> 8);
 
             if (sensor_type == 6) {
                 csb_v1_runtime_materialize_corridor_generator_group(
@@ -20460,7 +20468,7 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
             sensor_type = (int)(type_data & 0x007Fu);
             once_only = (int)((flags_word >> 2) & 0x01u);
             local_effect = (int)((flags_word >> 11) & 0x01u);
-            local_multiple = (int)(target_word & 0x0FFFu);
+            local_multiple = (int)((target_word >> 4) & 0x0FFFu);
             target_cell = (int)((target_word >> 4) & 0x03u);
             target_x = (int)((target_word >> 6) & 0x1Fu);
             target_y = (int)((target_word >> 11) & 0x1Fu);

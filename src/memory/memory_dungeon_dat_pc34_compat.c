@@ -716,14 +716,14 @@ static void decode_sensor(const unsigned char* raw, struct DungeonSensor_Compat*
          *   bits 10:6  = TargetMapX
          *   bits 15:11 = TargetMapY
          * Local interpretation:
-         *   bits 11:0  = Multiple
-         *   bits 15:12 = bUnreferenced
+         *   bits 3:0   = bUnreferenced
+         *   bits 15:4  = Multiple (DEFS.H SENSOR.Local MEDIA016:1228-1238)
          */
         unsigned short bf2 = (unsigned short)(raw[6] | ((unsigned short)raw[7] << 8));
         s->targetCell    = (unsigned char)((bf2 >> 4) & 0x03u);
         s->targetMapX    = (unsigned char)((bf2 >> 6) & 0x1Fu);
         s->targetMapY    = (unsigned char)((bf2 >> 11) & 0x1Fu);
-        s->localMultiple = (unsigned short)(bf2 & 0x0FFFu);
+        s->localMultiple = (unsigned short)(bf2 >> 4);
 }
 
 static void decode_teleporter(const unsigned char* raw, struct DungeonTeleporter_Compat* tp) {

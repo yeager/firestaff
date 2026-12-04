@@ -83,6 +83,70 @@ static void test_multirecord_amiga_be_thing_byte_fields(void)
     F0500_DUNGEON_FreeDatHeader_Compat(&dungeon);
 }
 
+/* DEFS.H SENSOR.Local MEDIA016:1228-1238: reserved low4, Multiple high12.
+ * Check both actual source byte orders and ensure normalization only swaps
+ * words, preserving the complete raw union including its reserved nibble. */
+static void test_sensor_local_multiple_byte_orders(void)
+{
+    enum { SENSORS = 7, THING_OFFSET = 64, MAP_OFFSET = THING_OFFSET + SENSORS * 8,
+           TAIL_SIZE = MAP_OFFSET + 3 };
+    static const unsigned short values[SENSORS] = {0, 1, 2, 10, 0x123, 0xabc, 0xfff};
+    for (int bigEndian = 0; bigEndian < 2; ++bigEndian) {
+        unsigned char tail[TAIL_SIZE], original[TAIL_SIZE];
+        struct DungeonDatState_Compat dungeon;
+        struct DungeonThings_Compat things;
+        memset(tail, 0, sizeof(tail));
+        memset(&dungeon, 0, sizeof(dungeon));
+        memset(&things, 0, sizeof(things));
+        /* Build in BE word order, then reverse only structural words for LE. */
+        write_be16(tail + 2, 1);
+        tail[4] = 1;
+        write_be16(tail + 10, 1);
+        write_be16(tail + 18, SENSORS);
+        write_be16(tail + 62, 0x0c00);
+        for (int i = 0; i < SENSORS; ++i) {
+            unsigned char* raw = tail + THING_OFFSET + i * 8;
+            write_be16(raw, i + 1 == SENSORS ? 0xfffe : (unsigned short)(0x0c01 + i));
+            write_be16(raw + 2, i == 5 ? 7 : 1);
+            write_be16(raw + 4, i == 5 ? 0 : 0x0800);
+            write_be16(raw + 6, (unsigned short)((values[i] << 4) | 0x000a));
+        }
+        if (!bigEndian) {
+            for (int offset = 0; offset < MAP_OFFSET; offset += 2) {
+                unsigned char byte;
+                if (offset == 4) continue;
+                byte = tail[offset]; tail[offset] = tail[offset + 1]; tail[offset + 1] = byte;
+            }
+        }
+        tail[MAP_OFFSET] = 0x10;
+        {
+            unsigned short checksum = 0;
+            for (int i = 0; i <= MAP_OFFSET; ++i) checksum = (unsigned short)(checksum + tail[i]);
+            if (bigEndian) write_be16(tail + MAP_OFFSET + 1, checksum);
+            else { tail[MAP_OFFSET + 1] = (unsigned char)checksum;
+                   tail[MAP_OFFSET + 2] = (unsigned char)(checksum >> 8); }
+        }
+        memcpy(original, tail, sizeof(original));
+        assert((bigEndian ? F0505_DUNGEON_LoadTailBufferAmigaBE_Compat(
+                               tail, sizeof(tail), &dungeon, &things)
+                          : F0504_DUNGEON_LoadTailBuffer_Compat(
+                               tail, sizeof(tail), &dungeon, &things)) == 1);
+        assert(things.sensorCount == SENSORS);
+        for (int i = 0; i < SENSORS; ++i) {
+            const unsigned short word = (unsigned short)((values[i] << 4) | 0x000a);
+            const unsigned char* raw = things.rawThingData[THING_TYPE_SENSOR] + i * 8;
+            assert(things.sensors[i].localMultiple == values[i]);
+            assert(things.sensors[i].targetCell == ((word >> 4) & 3));
+            assert(things.sensors[i].targetMapX == ((word >> 6) & 31));
+            assert(things.sensors[i].targetMapY == ((word >> 11) & 31));
+            assert(raw[6] == (unsigned char)word && raw[7] == (unsigned char)(word >> 8));
+        }
+        assert(memcmp(original, tail, sizeof(original)) == 0);
+        F0504_DUNGEON_FreeThingData_Compat(&things);
+        F0500_DUNGEON_FreeDatHeader_Compat(&dungeon);
+    }
+}
+
 static void test_init(void)
 {
     DM1_V1_DungeonDataPc34 dd;
@@ -147,12 +211,13 @@ static void test_source_evidence(void)
 int main(void)
 {
     test_multirecord_amiga_be_thing_byte_fields();
+    test_sensor_local_multiple_byte_orders();
     test_init();
     test_set_party_pos();
     test_set_champion_count();
     test_advance_tick();
     test_shutdown();
     test_source_evidence();
-    puts("ok: DM1 dungeon data (Q-DM1-08) 7 tests passed");
+    puts("ok: DM1 dungeon data (Q-DM1-08) 8 tests passed");
     return 0;
 }

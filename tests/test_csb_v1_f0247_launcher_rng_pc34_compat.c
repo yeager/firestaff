@@ -49,7 +49,7 @@ static void make_fixture(CSB_V1_RuntimeProfile *profile,
     put_le16(raw, 70, (unsigned short)((2u << 7) |
                                         DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_EXPLOSION));
     put_le16(raw, 72, 0u);
-    put_le16(raw, 74, (unsigned short)(7u | (9u << 8)));
+    put_le16(raw, 74, (unsigned short)(((7u | (9u << 8)) << 4) | 0xbu));
 
     csb_v1_runtime_init(profile, NULL);
     profile->chaos_magic.magic_initialized = 1;
@@ -123,6 +123,10 @@ static void test_c008_consumes_one_bit_only_after_cell_match(void)
           "C008 consumes exactly one persisted F028 random bit after selecting its explosion");
     CHECK(profile.projectiles.entries[0].cell == 3,
           "C008 applies the source random bit to the opposite launch cell");
+    CHECK(profile.projectiles.entries[0].kineticEnergy == 7 &&
+              profile.projectiles.entries[0].stepEnergy == 9 &&
+              profile.projectiles.entries[0].attack == 100,
+          "C008 decodes kinetic/step from high12 Multiple and ignores low4 reserved bits");
 }
 
 int main(void)

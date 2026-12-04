@@ -1435,6 +1435,37 @@ static void test_wall_ornament_click(void) {
     memset(&result, 0, sizeof(result));
     F0723_SENSOR_EvaluateWall_Compat(&sensor, &ctx, &result);
     CHECK(result.triggered == 0, "Wall click: HOLD -> skip");
+
+
+    /* F0275 -> F0272 -> F0270 owns the clicked wall, not the overlaid
+     * Remote coordinates or the zero-initialized result square. */
+    {
+        struct SensorOnSquare_Compat onSquare;
+        struct SensorTriggerResultList_Compat results;
+        memset(&onSquare, 0, sizeof(onSquare));
+        onSquare.found = 1;
+        onSquare.sensorIndex = 0;
+        onSquare.cell = 3;
+        ctx.mapX = 4;
+        ctx.mapY = 11;
+        ctx.cell = 3;
+        sensor.effect = DM1_EFFECT_TOGGLE;
+        sensor.localEffect = 1;
+        sensor.localMultiple = DM1_EFFECT_CLEAR;
+        F0723_SENSOR_EvaluateWall_Compat(&sensor, &ctx, &result);
+        CHECK(result.triggered && result.isLocal &&
+              result.effectKind == SENSOR_EFFECT_ROTATION &&
+              result.localEffectValue == DM1_EFFECT_CLEAR &&
+              result.targetMapX == 4 && result.targetMapY == 11 &&
+              result.targetCell == 3,
+              "Wall local CLEAR: F0270 retains clicked square and cell");
+        F0726_SENSOR_ProcessWallClick_Compat(
+            &onSquare, 1, &sensor, 1, &ctx, &results);
+        CHECK(results.count == 1 && results.rotationPending &&
+              results.rotationMapX == 4 && results.rotationMapY == 11 &&
+              results.rotationCell == 3,
+              "Wall local CLEAR: deferred F0271 rotates source wall");
+    }
 }
 
 /* ----------------------------------------------------------------

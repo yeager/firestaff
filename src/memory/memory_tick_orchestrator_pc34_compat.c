@@ -5023,7 +5023,7 @@ static int orch_f0245_sensor_source_bound_compat(
            (unsigned int)((common >> 7) & 0x0fu) == sensor->value &&
            (unsigned int)((common >> 11) & 1u) == sensor->localEffect &&
            (unsigned int)((common >> 12) & 0x0fu) == sensor->ornamentOrdinal &&
-           (unsigned int)(local & 0x0fffu) == sensor->localMultiple;
+           (unsigned int)(local >> 4) == sensor->localMultiple;
 }
 
 static int orch_f0245_preflight_corridor_owner_compat(

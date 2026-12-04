@@ -62,7 +62,7 @@ static void make_fixture(CSB_V1_RuntimeProfile *profile,
     put_le16(raw, 72, (unsigned short)((51u << 7) |
                                         DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_NEW_OBJ));
     put_le16(raw, 74, (unsigned short)(1u << 2));
-    put_le16(raw, 76, (unsigned short)(5u | (7u << 8)));
+    put_le16(raw, 76, (unsigned short)(((5u | (7u << 8)) << 4) | 0xdu));
     put_le16(raw, 82, 0xffffu);
 
     csb_v1_runtime_init(profile, NULL);

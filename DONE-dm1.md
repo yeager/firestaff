@@ -1,3 +1,26 @@
+- 2026-12-04: Extended the unbroken original PC34 campaign through
+  Topaz pickup/consumption, its door, both real levers, the actually closed
+  pit crossing, the next Gold Key/door and Emerald acquisition at (7,5,E).
+  The earlier mummy, WUUF flask, Vi healing and equipment-restoration prefix
+  remains intact. Every action uses ordinary movement or pointer down/up,
+  fresh rendered hitboxes and actual pile pickup/inventory transfer. The
+  planner rejects unmodeled open-pit/active-teleporter transitions; no live
+  pose, statistics, items or RNG state are injected. Exact delayed events,
+  raw/decoded consumption and lever rotation, living party and retained
+  equipment ownership are asserted. The Emerald lock and remaining map1
+  puzzles still need a continuous replay; this is not full dungeon parity.
+
+- 2026-12-04: Corrected SENSOR.Local.Multiple to source bits15:4, with
+  reserved low4 preserved. The real first Gold-route lever reproduced
+  raw0x0010 being decoded as16 instead of1. Shared LE/BE loading and the
+  source-binding comparison now agree; native export selects one local or
+  remote union projection from actual sensor geometry, including decoded
+  fallback chains with no raw banks. Local wall effects retain the clicked
+  source coordinates/cell instead of defaulting rotation to (0,0). The
+  nine-case local batch passes, including the full natural route, native
+  export, LE/BE decoding, square-state guards, C006, C004/C008 and Vi Altar.
+  Original A20 EN, Atari12 and F20 EN lifecycle regressions also pass.
+
 - 2026-12-04: Restored the original PC34 Green Gem floor gate. The
   F0276 item-floor path now compares canonical F0032 object types for both
   changed objects and the existing-floor census. The old subtype comparison

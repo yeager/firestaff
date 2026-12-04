@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `CSB sensors`: use the source local-parameter bit layout for rotations, skill effects, launcher energy, generator health and re-enable timing.
+
+- `DM1 levers`: decode the original local effect correctly and rotate sensors on the clicked wall. Preserve local sensor parameters and reserved bits during native export.
+
 - `DM1 Green Gem puzzle`: restore the original floor plate so the correct gem opens its door exactly once; preserve object ownership when retrieving it.
 
 - `DM1 Firestaff puzzles`: recognize the original Firestaff in the mouse hand and champion inventory; restore possession-sensor activation and consume one-shot sensors exactly once.
@@ -33,6 +37,8 @@
 - `DM1 group-entry sounds`: carry creature movement and attack sound requests through map and group arrivals, preserving audible teleporter, creature and group-generation request order.
 
 ## Developer changes
+
+- `DM1 natural campaign`: continue the original PC34 replay through Topaz, both levers, the closed pit, Gold and Emerald, using ordinary movement and pointer input with exact source-state checks.
 
 - `DM1 source-edition lifecycle checks`: cover authentic Amiga 2.0 and FM Towns EN/JP recruitment, canonical chest persistence and reincarnation; extend the PC34 healing route through equipment restoration and continued dungeon movement. Newly provided Amiga 3.6 media passes lifecycle and first-combat checks; Amiga 2.1 verification remains open.
 

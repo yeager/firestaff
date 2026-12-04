@@ -19,6 +19,7 @@
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
+#include "memory_runtime_dynamics_pc34_compat.h"
 #include "memory_creature_ai_pc34_compat.h"
 
 #include <stdio.h>
@@ -1419,7 +1420,9 @@ static void make_real_format_corridor_text_generator_dungeon(
     test_put_le16(raw, 74, 0xfffeu);
     test_put_le16(raw, 76, (uint16_t)((9u << 7) | 6u));
     test_put_le16(raw, 78, (uint16_t)((1u << 7) | (1u << 6)));
-    test_put_le16(raw, 80, (uint16_t)((3u << 4) | 5u));
+    /* DEFS.H SENSOR.Local.Multiple = (Ticks3 << 4) | HealthMultiplier5;
+     * store the full field in bits15:4 and leave reserved low4 nonzero. */
+    test_put_le16(raw, 80, (uint16_t)((((3u << 4) | 5u) << 4) | 0xbu));
     test_put_le16(raw, 82, 0xffffu);
 }
 
@@ -1445,6 +1448,8 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     uint8_t expected_attack_aspect;
     uint8_t expected_non_attack_aspect;
     uint32_t c38_audio_requests_before;
+    struct RngState_Compat generationRng;
+    int expectedGenerationHealth[4], generationHealthCalls;
     int i;
 
     make_real_format_corridor_text_generator_dungeon(
@@ -1537,6 +1542,15 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
           "C38 fixture finds a deterministic hit/lethal seed window");
     profile.game_time = c38_time_offset;
     profile.timeline_queue.gameTick = c38_time_offset;
+    /* F0185 consumes one direction draw before single-creature health.
+     * The fixture source field is HealthMultiplier5, not reserved low4=11. */
+    F0730_COMBAT_RngInit_Compat(&generationRng,
+        profile.dungeon_seed ^ profile.game_time ^ (1u << 8));
+    (void)F0732_COMBAT_RngRandom_Compat(&generationRng, 4);
+    CHECK(F0862_RUNTIME_ComputeSpawnedGroupHealth_Compat(
+              9, 5, 0, &generationRng, expectedGenerationHealth,
+              &generationHealthCalls) == 1,
+          "C006 expected health uses the source multiplier field");
 
     queue_square_event(
         &profile,
@@ -1560,8 +1574,9 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
           "materialized group writes creature type from sensor data");
     CHECK(raw[87] == 0xffu,
           "single generated creature uses the source centered group cell marker");
-    CHECK((uint16_t)(raw[88] | ((uint16_t)raw[89] << 8)) > 0u,
-          "materialized group writes generated creature health");
+    CHECK((uint16_t)(raw[88] | ((uint16_t)raw[89] << 8)) ==
+              (uint16_t)expectedGenerationHealth[0],
+          "materialized group uses high12 Multiple health5 and ignores reserved low4");
     group_flags = (uint16_t)(raw[96] | ((uint16_t)raw[97] << 8));
     CHECK(((group_flags >> 5) & 0x03u) == 0u,
           "materialized single-creature group stores source 0-based count");
@@ -4755,12 +4770,18 @@ static void test_runtime_save_roundtrips_projectiles_and_explosions(void)
     struct ExplosionCreateInput_Compat explosion_input;
     struct TimelineEvent_Compat first_advance;
     CSB_V1_SaveHeader saved_header;
-    const char *path =
-        "/tmp/firestaff_csb_runtime_projectile_explosion_roundtrip.fsav";
+    char path[1024];
+    const char *scratch = getenv("TMPDIR");
     int projectile_slot = -1;
     int explosion_slot = -1;
 
     printf("\n-- CSB runtime save projectile/explosion persistence --\n");
+    if (!scratch || !scratch[0]) scratch = ".";
+    if (snprintf(path, sizeof(path), "%s/firestaff_csb_runtime_projectile_explosion_roundtrip.fsav",
+                 scratch) >= (int)sizeof(path)) {
+        CHECK(0, "save regression scratch path fits its bounded buffer");
+        return;
+    }
 
     remove(path);
     csb_v1_runtime_init(&profile, NULL);
@@ -4967,7 +4988,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
         (uint8_t)(0u << 5),
         (uint16_t)((0x10u << 7) | 5u), /* C005 gate, ref mask bit 0 */
         (uint16_t)((1u << 2) | (DM1_EFFECT_SET << 3) | (1u << 11)),
-        (uint16_t)DM1_EFFECT_TOGGLE);
+        (uint16_t)((DM1_EFFECT_TOGGLE << 4) | 0xbu));
     dungeon.thing_type_counts[3] = 2;
     test_put_le16(raw, 68, (uint16_t)((3u << 10) | 1u));
     test_put_le16(raw, 76, 0xfffeu);
@@ -5070,7 +5091,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
         (uint16_t)((2u << 7) |
                    DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_EXPLOSION),
         (uint16_t)(1u << 2),
-        (uint16_t)(7u | (9u << 8)));
+        (uint16_t)(((7u | (9u << 8)) << 4) | 0xbu));
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
@@ -5123,7 +5144,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
         (uint16_t)((51u << 7) |
                    DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_NEW_OBJ),
         (uint16_t)(1u << 2),
-        (uint16_t)(6u | (8u << 8)));
+        (uint16_t)(((6u | (8u << 8)) << 4) | 0xdu));
     dungeon.thing_data_bases[5] = 82;
     dungeon.thing_type_counts[5] = 2;
     test_put_le16(raw, 66, (uint16_t)((1u << 14) | (3u << 10)));
@@ -5182,7 +5203,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
         (uint8_t)(0u << 5),
         (uint16_t)DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_SQUARE_OBJ,
         (uint16_t)(1u << 2),
-        (uint16_t)(7u | (9u << 8)));
+        (uint16_t)(((7u | (9u << 8)) << 4) | 0xbu));
     dungeon.thing_data_bases[5] = 82;
     dungeon.thing_type_counts[5] = 2;
     test_put_le16(raw, 68, (uint16_t)(5u << 10));
@@ -5516,7 +5537,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
         (uint16_t)((2u << 7) |
                    DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_EXPLOSION),
         (uint16_t)(1u << 2),
-        (uint16_t)(20u | (2u << 8)));
+        (uint16_t)(((20u | (2u << 8)) << 4) | 0xbu));
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;

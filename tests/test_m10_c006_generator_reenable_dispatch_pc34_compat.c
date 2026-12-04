@@ -215,8 +215,9 @@ static void test_sync_sensor_raw_record(struct DungeonThings_Compat* things,
     raw[3] = (unsigned char)(typeData >> 8);
     raw[4] = (unsigned char)(common & 0xffu);
     raw[5] = (unsigned char)(common >> 8);
-    raw[6] = (unsigned char)(sensor->localMultiple & 0xffu);
-    raw[7] = (unsigned char)((sensor->localMultiple >> 8) & 0x0fu);
+    /* DEFS.H SENSOR.Local MEDIA016 reserves low4 before Multiple:12. */
+    raw[6] = (unsigned char)((sensor->localMultiple & 0x0fffu) << 4);
+    raw[7] = (unsigned char)((sensor->localMultiple >> 4) & 0xffu);
 }
 
 static unsigned short test_next_thing(

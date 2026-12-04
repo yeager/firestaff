@@ -118,7 +118,7 @@ static void sync_sensor_raw(unsigned char raw[8],
     write_u16(raw, sensor->next);
     write_u16(raw + 2, typeData);
     write_u16(raw + 4, common);
-    write_u16(raw + 6, sensor->localMultiple & 0x0fffu);
+    write_u16(raw + 6, (unsigned short)((sensor->localMultiple & 0x0fffu) << 4));
 }
 
 static void sync_teleporter_raw(unsigned char raw[6],
@@ -155,6 +155,7 @@ int main(void)
     unsigned char rawTextData[4];
     unsigned char rawSensorData[24];
     unsigned short squareFirstThings[4];
+    unsigned short teleporterColumns[2] = {0, 2};
     struct GameWorld_Compat world;
     struct TickResult_Compat result;
 
@@ -297,20 +298,29 @@ int main(void)
 
     /* C08 must not run from a decoded-only/stale C01 cache, and C09 must
      * never flip the open bit on a teleporter square. */
-    squares[0] = (unsigned char)(DUNGEON_ELEMENT_TELEPORTER << 5);
+    /* This subcase has two flagged squares in column0. Supply the actual
+     * compact-column metadata too, so F0511 independently proves its owner. */
+    dungeon.columnsCumulativeSquareFirstThingCount = teleporterColumns;
+    dungeon.dungeonColumnCount = 2;
+    squares[0] = (unsigned char)((DUNGEON_ELEMENT_TELEPORTER << 5) |
+                                 DUNGEON_SQUARE_MASK_THING_LIST);
     teleporter.next = THING_ENDOFLIST;
     teleporter.targetMapIndex = 0;
     teleporter.targetMapX = 0;
     teleporter.targetMapY = 1;
     teleporter.scope = 0x02;
     sync_teleporter_raw(rawTeleporterData, &teleporter);
-    rawTeleporterData[2] ^= 0x01u;
     squareFirstThings[0] = (unsigned short)(THING_TYPE_TELEPORTER << 10);
+    assert(F0511_DUNGEON_GetSquareFirstThing_Compat(&dungeon, &things, 0, 0, 0) ==
+           (unsigned short)(THING_TYPE_TELEPORTER << 10));
+    rawTeleporterData[2] ^= 0x01u; /* only the raw target X now disagrees */
     schedule(&world, DM1_EVENT_TELEPORTER, DOOR_EFFECT_SET, 0, 0, 0);
     memset(&result, 0, sizeof(result));
     (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result);
     assert((squares[0] & 0x08) == 0);
     sync_teleporter_raw(rawTeleporterData, &teleporter);
+    assert(F0511_DUNGEON_GetSquareFirstThing_Compat(&dungeon, &things, 0, 0, 0) ==
+           (unsigned short)(THING_TYPE_TELEPORTER << 10));
     schedule(&world, DM1_EVENT_PIT, DOOR_EFFECT_SET, 0, 0, 0);
     memset(&result, 0, sizeof(result));
     (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result);
@@ -319,6 +329,18 @@ int main(void)
     /* F0249 sends party through F0267 before ordinary source-chain things. */
     teleporter.scope = 0x02;
     teleporter.rotation = 0;
+    /* Keep a complete physical C01 owner for both negative guards and this
+     * positive F0267 case. The raw/decoded views already agree; only the
+     * deliberate raw mismatch above was allowed to reject its C08 event. */
+    {
+        unsigned char expectedRaw[6];
+        sync_teleporter_raw(expectedRaw, &teleporter);
+        assert(memcmp(expectedRaw, rawTeleporterData, sizeof(expectedRaw)) == 0);
+        assert((squares[0] & DUNGEON_SQUARE_MASK_THING_LIST) != 0);
+        assert(F0511_DUNGEON_GetSquareFirstThing_Compat(&dungeon, &things, 0, 0, 0) ==
+               (unsigned short)(THING_TYPE_TELEPORTER << 10));
+    }
+    sync_teleporter_raw(rawTeleporterData, &teleporter);
     world.party.mapX = 0;
     world.party.mapY = 0;
     world.party.direction = 1;
@@ -327,6 +349,8 @@ int main(void)
     (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result);
     assert(world.party.mapIndex == 0 && world.party.mapX == 0 &&
            world.party.mapY == 1);
+    dungeon.columnsCumulativeSquareFirstThingCount = NULL;
+    dungeon.dungeonColumnCount = 0;
 
     /* C07 SET exposes the fakewall by setting its open bit. */
     squares[3] = (unsigned char)(DUNGEON_ELEMENT_FAKEWALL << 5);

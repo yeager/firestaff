@@ -2130,7 +2130,76 @@ static int pc34_can_pack_decoded_things(const struct DungeonThings_Compat* thing
            pc34_thing_decoded_count(things, type) == expectedCount;
 }
 
+/* DEFS.H SENSOR.Local MEDIA016:1228-1238 overlays the remote target with
+ * bUnreferenced:4 / Multiple:12. LocalEffect selects local targets, but
+ * F0245 floor C006 generators and F0248 wall launchers use Multiple even
+ * when that flag is clear. Resolve those overlapping type codes from their
+ * actual map square, never by packing both union projections in succession. */
+static int pc34_sensor_uses_local_word(
+    const struct DungeonDatState_Compat* dungeon,
+    const struct DungeonThings_Compat* things,
+    int sensorIndex)
+{
+    const struct DungeonSensor_Compat* sensor = &things->sensors[sensorIndex];
+    int mapIndex, maxLinks = 0;
+    if (sensor->localEffect) return 1;
+    if (sensor->sensorType != 6 && sensor->sensorType != 7 &&
+        sensor->sensorType != 8 && sensor->sensorType != 9 &&
+        sensor->sensorType != 10 && sensor->sensorType != 14 &&
+        sensor->sensorType != 15) return 0;
+    if (!dungeon || !dungeon->maps || !dungeon->tiles) return 0;
+    /* The exported header/decoded counts also cover the supported typed
+     * fallback, whose raw-bank pointers and raw counts may both be absent. */
+    for (int type = 0; type <= THING_TYPE_SENSOR; ++type)
+        maxLinks += dungeon->header.thingCounts[type];
+    for (mapIndex = 0; mapIndex < (int)dungeon->header.mapCount; ++mapIndex) {
+        const struct DungeonMapDesc_Compat* map = &dungeon->maps[mapIndex];
+        const struct DungeonMapTiles_Compat* tiles = &dungeon->tiles[mapIndex];
+        int x, y;
+        if (!tiles->squareData ||
+            tiles->squareCount != (int)map->width * (int)map->height) continue;
+        for (x = 0; x < (int)map->width; ++x) {
+            for (y = 0; y < (int)map->height; ++y) {
+                unsigned short thing;
+                int guard = 0;
+                const unsigned char square = tiles->squareData[x * map->height + y];
+                if (!(square & DUNGEON_SQUARE_MASK_THING_LIST)) continue;
+                thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    dungeon, things, mapIndex, x, y);
+                while (thing != THING_NONE && thing != THING_ENDOFLIST &&
+                       guard++ < maxLinks) {
+                    const int type = THING_GET_TYPE(thing);
+                    const int index = THING_GET_INDEX(thing);
+                    if (type > THING_TYPE_SENSOR) break;
+                    if (type == THING_TYPE_SENSOR && index == sensorIndex) {
+                        if ((square >> 5) != DUNGEON_ELEMENT_WALL)
+                            return sensor->sensorType == 6;
+                        return (sensor->sensorType >= 7 && sensor->sensorType <= 10) ||
+                               sensor->sensorType == 14 || sensor->sensorType == 15;
+                    }
+                    /* The typed fallback has no raw sensor bank. Next still
+                     * belongs to the decoded source chain being exported. */
+                    if (type == THING_TYPE_SENSOR && things->sensors && index < things->sensorCount)
+                        thing = things->sensors[index].next;
+                    else if (type == THING_TYPE_DOOR && things->doors && index < things->doorCount)
+                        thing = things->doors[index].next;
+                    else if (type == THING_TYPE_TELEPORTER && things->teleporters && index < things->teleporterCount)
+                        thing = things->teleporters[index].next;
+                    else if (type == THING_TYPE_TEXTSTRING && things->textStrings && index < things->textStringCount)
+                        thing = things->textStrings[index].next;
+                    else
+                        thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+                }
+            }
+        }
+    }
+    /* An unowned, inactive record has no floor/launcher execution context;
+     * its remote projection preserves an unchanged loaded raw word. */
+    return 0;
+}
+
 static void pc34_pack_decoded_thing_slot(unsigned char* out,
+                                         const struct DungeonDatState_Compat* dungeon,
                                          const struct DungeonThings_Compat* things,
                                          int type,
                                          int index)
@@ -2193,12 +2262,15 @@ static void pc34_pack_decoded_thing_slot(unsigned char* out,
              ((uint16_t)(s->localEffect & 0x01u) << 11) |
              ((uint16_t)(s->ornamentOrdinal & 0x0fu) << 12));
         write_u16_le(out + 4u, bf1);
-        bf2 = (uint16_t)((bf2 & 0xf000u) |
-             ((uint16_t)(s->localMultiple & 0x0fffu)));
-        bf2 = (uint16_t)((bf2 & 0x000fu) |
-             ((uint16_t)(s->targetCell & 0x03u) << 4) |
-             ((uint16_t)(s->targetMapX & 0x1fu) << 6) |
-             ((uint16_t)(s->targetMapY & 0x1fu) << 11));
+        if (pc34_sensor_uses_local_word(dungeon, things, index)) {
+            bf2 = (uint16_t)((bf2 & 0x000fu) |
+                 ((uint16_t)(s->localMultiple & 0x0fffu) << 4));
+        } else {
+            bf2 = (uint16_t)((bf2 & 0x000fu) |
+                 ((uint16_t)(s->targetCell & 0x03u) << 4) |
+                 ((uint16_t)(s->targetMapX & 0x1fu) << 6) |
+                 ((uint16_t)(s->targetMapY & 0x1fu) << 11));
+        }
         write_u16_le(out + 6u, bf2);
         break;
     }
@@ -2346,7 +2418,7 @@ static int pc34_patch_pristine_thing_tail(
                     (size_t)i * slotBytes;
                 if (slotBytes <= 0 || slotBytes > (int)sizeof(packed)) return 0;
                 memcpy(packed, raw, (size_t)slotBytes);
-                pc34_pack_decoded_thing_slot(packed, things, type, i);
+                pc34_pack_decoded_thing_slot(packed, dungeon, things, type, i);
                 if (memcmp(packed, raw, (size_t)slotBytes) != 0) {
                     memcpy(dst + cursor + i * slotBytes, packed,
                            (size_t)slotBytes);
@@ -2410,6 +2482,7 @@ static int pc34_patch_pristine_thing_tail(
 static int pc34_write_dungeon_thing_chunk(
     unsigned char* dst,
     int dstAvail,
+    const struct DungeonDatState_Compat* dungeon,
     const struct DungeonThings_Compat* things,
     int type,
     int expectedCount,
@@ -2433,7 +2506,7 @@ static int pc34_write_dungeon_thing_chunk(
         }
         for (i = 0; i < expectedCount; ++i) {
             pc34_pack_decoded_thing_slot(packed + (size_t)i * slotBytes,
-                                         things, type, i);
+                                         dungeon, things, type, i);
         }
         rc = pc34_write_dungeon_chunk(dst, dstAvail, packed, byteCount,
                                       inOutChecksum);
@@ -2528,7 +2601,7 @@ static int pc34_write_dungeon_tail(
         int bytes = (int)s_thingDataByteCount[type] *
                     (int)dungeon->header.thingCounts[type];
         if (pc34_write_dungeon_thing_chunk(
-                dst + cursor, dstAvail - cursor, things, type,
+                dst + cursor, dstAvail - cursor, dungeon, things, type,
                 (int)dungeon->header.thingCounts[type], &checksum) < 0) {
             return -1;
         }

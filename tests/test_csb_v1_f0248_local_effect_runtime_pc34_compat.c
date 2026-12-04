@@ -25,7 +25,8 @@ static void put_local_c006(unsigned char *raw, int offset,
     put_le16(raw, offset + 2, (unsigned short)((1u << 7) |
                                                 DM1_SENSOR_WALL_COUNTDOWN));
     put_le16(raw, offset + 4, (unsigned short)(1u << 11));
-    put_le16(raw, offset + 6, (unsigned short)local_effect);
+    /* DEFS.H:1237-1250 SENSOR.Local has four reserved low bits. */
+    put_le16(raw, offset + 6, (unsigned short)((local_effect << 4) | 0xbu));
 }
 
 static void make_dungeon(CSB_V1_DungeonData *dungeon,

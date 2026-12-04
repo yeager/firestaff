@@ -10,7 +10,7 @@ static int passed;
 static int failed;
 
 static const char *const kSavePath =
-    "/tmp/firestaff_csb_f0810_f0811_c014c015c25_replay.fsav";
+    "firestaff_csb_f0810_f0811_c014c015c25_replay.fsav";
 
 #define CHECK(condition, message) do { \
     if (condition) { ++passed; printf("  PASS: %s\n", message); } \
@@ -110,7 +110,7 @@ static void test_c014_transfers_only_loaded_source_object(void)
     put_le16(raw, 68, (unsigned short)(5u << 10));
     put_le16(raw, 70, (unsigned short)DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_SQUARE_OBJ);
     put_le16(raw, 72, (unsigned short)(1u << 2));
-    put_le16(raw, 74, (unsigned short)(7u | (9u << 8)));
+    put_le16(raw, 74, (unsigned short)(((7u | (9u << 8)) << 4) | 0xbu));
     put_le16(raw, 82, 0xfffeu);
     put_le16(raw, 84, 27u);
 
@@ -124,6 +124,9 @@ static void test_c014_transfers_only_loaded_source_object(void)
               read_le16(raw, 68) == 0xfffeu &&
               (read_le16(raw, 70) & 0x007fu) == 0u,
           "C014 unlinks one real source object before its C49-owned projectile");
+    CHECK(profile.projectiles.entries[0].kineticEnergy == 7 &&
+              profile.projectiles.entries[0].stepEnergy == 9,
+          "C014 source Multiple decodes kinetic7/step9 despite reserved low4");
     CHECK(csb_v1_runtime_save_game_to_path(&profile, kSavePath) == 0,
           "C014 C14/C49 receipt saves before its first movement tick");
     csb_v1_runtime_init(&loaded, NULL);
@@ -136,6 +139,9 @@ static void test_c014_transfers_only_loaded_source_object(void)
               loaded.projectiles.entries[0].reserved1 ==
                   profile.projectiles.entries[0].reserved1,
           "C014 launcher C14 identity survives native save/load replay");
+    CHECK(loaded.projectiles.entries[0].kineticEnergy == 7 &&
+              loaded.projectiles.entries[0].stepEnergy == 9,
+          "C014 native reload preserves decoded source launcher energies");
     remove(kSavePath);
 }
 

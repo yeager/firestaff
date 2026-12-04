@@ -577,6 +577,11 @@ int F0723_SENSOR_EvaluateWall_Compat(
     /* Local vs remote dispatch (same as floor) */
     if (sensor->localEffect) {
         outResult->isLocal = 1;
+        /* MOVESENS.C:F0275:1539 passes the clicked square/cell to F0272;
+         * F0272:1196 forwards that owner to F0270 for local rotation. */
+        outResult->targetMapX = ctx->mapX;
+        outResult->targetMapY = ctx->mapY;
+        outResult->targetCell = ctx->cell;
         outResult->localEffectValue = sensor->localMultiple;
         if (sensor->localMultiple == DM1_EFFECT_ADD_300XP_STEAL_SKILL) {
             outResult->effectKind = SENSOR_EFFECT_ADD_XP;

@@ -1,3 +1,14 @@
+- 2026-12-04: Corrected canonical SENSOR.Local.Multiple reads to source
+  bits15:4 across CSB local effects, launchers and generators. F0185 receipts
+  retain the complete raw word for provenance; health multiplier and ticks
+  now ignore reserved low4. Generator re-enable timing uses the same source
+  layout. Correct-format Arrow51 fixtures isolate pre-fix rotation/XP failure;
+  the fourteen-test shared/CSB source/synthetic batch passes on trv2 with source-SHA
+  equality, covering launcher energy/native reload and exact generator health.
+  No original CSB media or BIOS was copied, and this is not a new original-
+  media CSB runtime/parity result. Existing format fixtures preserve their
+  gameplay oracles and now encode the actual high12 field.
+
 2026-12-04 Atari F0115 clipped-object pile regression: the real-media
 `csb_v1_atari_f0115_creature_plan_real` test now boots the installed original
 Atari ST v2.1 disk and reads its C558 object-coordinate/aspect records plus

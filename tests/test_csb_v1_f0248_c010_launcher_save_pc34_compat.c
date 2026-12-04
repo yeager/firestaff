@@ -14,7 +14,7 @@ static int failed;
 } while (0)
 
 static const char *const kSavePath =
-    "/tmp/firestaff_csb_f0248_c010_launcher_save.fsav";
+    "firestaff_csb_f0248_c010_launcher_save.fsav";
 
 static void put_le16(unsigned char *bytes, int offset, unsigned short value)
 {
@@ -77,7 +77,7 @@ static void make_fixture(CSB_V1_RuntimeProfile *profile,
     put_le16(raw, 70, (unsigned short)((2u << 7) |
                                         DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_EXPLOSION));
     put_le16(raw, 72, (unsigned short)(1u << 2)); /* OnceOnly */
-    put_le16(raw, 74, (unsigned short)(7u | (9u << 8)));
+    put_le16(raw, 74, (unsigned short)(((7u | (9u << 8)) << 4) | 0xbu));
 
     csb_v1_runtime_init(profile, NULL);
     profile->chaos_magic.magic_initialized = 1;
@@ -129,6 +129,11 @@ static void test_c010_source_launcher_roundtrips_runtime_save(void)
               profile.projectiles.entries[1].cell == 3 &&
               count_queued_events(&profile, DM1_EVENT_MOVE_PROJECTILE) == 2,
           "F0247 retains C010's two source-owned C15 launcher projectiles and C49 events");
+    CHECK(profile.projectiles.entries[0].kineticEnergy == 7 &&
+              profile.projectiles.entries[0].stepEnergy == 9 &&
+              profile.projectiles.entries[1].kineticEnergy == 7 &&
+              profile.projectiles.entries[1].stepEnergy == 9,
+          "C010 consumes high12 Multiple kinetic7/step9 independent of reserved low4");
     CHECK(csb_v1_runtime_save_game_to_path(&profile, kSavePath) == 0,
           "C010 runtime state writes through the existing authenticated save handoff");
     csb_v1_runtime_init(&loaded, NULL);
@@ -149,6 +154,11 @@ static void test_c010_source_launcher_roundtrips_runtime_save(void)
               count_queued_events(&loaded, DM1_EVENT_MOVE_PROJECTILE) == 2 &&
               (read_le16(raw, 70) & 0x007fu) == 0u,
           "save reload preserves only the emitted C010 runtime state and source OnceOnly byte");
+    CHECK(loaded.projectiles.entries[0].kineticEnergy == 7 &&
+              loaded.projectiles.entries[0].stepEnergy == 9 &&
+              loaded.projectiles.entries[1].kineticEnergy == 7 &&
+              loaded.projectiles.entries[1].stepEnergy == 9,
+          "C010 native reload preserves the decoded source launcher energies");
     remove(kSavePath);
 }
 

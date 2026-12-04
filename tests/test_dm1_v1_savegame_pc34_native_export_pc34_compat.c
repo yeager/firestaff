@@ -1783,6 +1783,160 @@ static void test_world_pc34_export_writes_dungeon_tail(void) {
     puts("  PASS world_pc34_export_writes_dungeon_tail");
 }
 
+/* DEFS.H MEDIA016 reserves the low four bits of Sensor.Local word6.
+ * Floor C006 and wall C007 launchers use its high twelve bits even without
+ * LocalEffect. Wall C006 countdown and floor C008 retain the Remote union.
+ * These are synthetic byte-contract fixtures, not gameplay/parity evidence. */
+static void sensor_union_wr16(unsigned char *p, unsigned short value)
+{
+    p[0] = (unsigned char)value;
+    p[1] = (unsigned char)(value >> 8);
+}
+
+static void check_exported_sensor_union(
+    const struct GameWorld_Compat *world, const unsigned short expected[5],
+    const unsigned char *originalTail, int originalSize)
+{
+    unsigned char *exported = malloc(SAVEGAME_PC34_MAX_FILE_SIZE);
+    struct DungeonDatState_Compat decodedDungeon;
+    struct DungeonThings_Compat decodedThings;
+    int written = 0;
+    CHECK(exported != NULL, "sensor union: bounded export allocation");
+    CHECK(F0802_SAVEGAME_ExportPC34FromWorld_Compat(
+              world, 0x53454e53u, exported, SAVEGAME_PC34_MAX_FILE_SIZE, &written) ==
+              SAVEGAME_PC34_OK,
+          "sensor union: world export succeeds");
+    int start = skip_pc34_parts_and_portraits(exported, written);
+    if (originalTail) {
+        CHECK(written - start == originalSize &&
+                  memcmp(exported + start, originalTail, (size_t)originalSize) == 0,
+              "sensor union: untouched source dungeon tail remains byte-identical");
+    }
+    memset(&decodedDungeon, 0, sizeof(decodedDungeon));
+    memset(&decodedThings, 0, sizeof(decodedThings));
+    CHECK(F0504_DUNGEON_LoadTailBuffer_Compat(exported + start, written - start,
+                                            &decodedDungeon, &decodedThings),
+          "sensor union: exported checksum/layout reload through canonical tail decoder");
+    for (int i = 0; i < 5; ++i) {
+        CHECK(rd16le(decodedThings.rawThingData[THING_TYPE_SENSOR] + i * 8 + 6) == expected[i],
+              "sensor union: correct geometry owner wins and reserved bits are preserved");
+    }
+    CHECK(decodedThings.sensors[0].localMultiple == (expected[0] >> 4) &&
+              decodedThings.sensors[2].localMultiple == (expected[2] >> 4) &&
+              decodedThings.sensors[4].localMultiple == (expected[4] >> 4),
+          "sensor union: local payload returns in decoded high-twelve-bit view");
+    CHECK(decodedThings.sensors[1].targetCell == ((expected[1] >> 4) & 3) &&
+              decodedThings.sensors[1].targetMapX == ((expected[1] >> 6) & 31) &&
+              decodedThings.sensors[1].targetMapY == ((expected[1] >> 11) & 31) &&
+              decodedThings.sensors[3].targetCell == ((expected[3] >> 4) & 3) &&
+              decodedThings.sensors[3].targetMapX == ((expected[3] >> 6) & 31) &&
+              decodedThings.sensors[3].targetMapY == ((expected[3] >> 11) & 31),
+          "sensor union: remote payload returns in its independent target view");
+    F0504_DUNGEON_FreeThingData_Compat(&decodedThings);
+    F0500_DUNGEON_FreeDatHeader_Compat(&decodedDungeon);
+    free(exported);
+}
+
+static void test_sensor_local_union_word_contract(void)
+{
+    enum {
+        SENSOR_COUNT = 5,
+        SENSOR_OFFSET = DUNGEON_HEADER_SIZE + DUNGEON_MAP_DESC_SIZE + 4 + 4 + 4,
+        TILE_OFFSET = SENSOR_OFFSET + SENSOR_COUNT * 8,
+        TAIL_SIZE = TILE_OFFSET + 2 + 2
+    };
+    unsigned char tail[TAIL_SIZE];
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonThings_Compat things;
+    struct GameWorld_Compat world;
+    const unsigned short initial[5] = {0x012a, 0x005b, 0x4abc, 0x007d, 0x001e};
+    const unsigned short types[5] = {6, 8, 7, 6, 1};
+    const unsigned short next[5] = {0x0c01, THING_ENDOFLIST, 0x0c03, 0x0c04, THING_ENDOFLIST};
+    memset(tail, 0, sizeof(tail));
+    sensor_union_wr16(tail + 2, 2); /* two map bytes */
+    tail[4] = 1;                 /* one 2x1 map */
+    sensor_union_wr16(tail + 10, 2);
+    sensor_union_wr16(tail + 12 + THING_TYPE_TEXTSTRING * 2, 1);
+    sensor_union_wr16(tail + 12 + THING_TYPE_SENSOR * 2, SENSOR_COUNT);
+    sensor_union_wr16(tail + DUNGEON_HEADER_SIZE + 8, 1u << 6); /* width2, height1 */
+    int offset = DUNGEON_HEADER_SIZE + DUNGEON_MAP_DESC_SIZE;
+    sensor_union_wr16(tail + offset, 0);       /* column0 starts at SFT0 */
+    sensor_union_wr16(tail + offset + 2, 1);   /* column1 starts at SFT1 */
+    sensor_union_wr16(tail + offset + 4, 0x0800); /* floor begins with TEXTSTRING */
+    sensor_union_wr16(tail + offset + 6, 0x0c02); /* wall begins with C007 */
+    sensor_union_wr16(tail + offset + 8, 0x0c00); /* text.Next -> floor C006 */
+    for (int i = 0; i < SENSOR_COUNT; ++i) {
+        unsigned char *sensor = tail + SENSOR_OFFSET + i * 8;
+        sensor_union_wr16(sensor, next[i]);
+        sensor_union_wr16(sensor + 2, types[i]);
+        sensor_union_wr16(sensor + 4, i == 4 ? 0x0800 : 0); /* MEDIA016 LocalEffect bit11 */
+        sensor_union_wr16(sensor + 6, initial[i]);
+    }
+    tail[TILE_OFFSET] = 0x30;     /* floor, Thing-list present */
+    tail[TILE_OFFSET + 1] = 0x10; /* wall, Thing-list present */
+    sensor_union_wr16(tail + TAIL_SIZE - 2, test_byte_checksum(tail, TAIL_SIZE - 2));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(&things, 0, sizeof(things));
+    memset(&world, 0, sizeof(world));
+    CHECK(F0504_DUNGEON_LoadTailBuffer_Compat(tail, sizeof(tail), &dungeon, &things),
+          "sensor union: real parser establishes both union views from a valid synthetic tail");
+    CHECK(things.sensors[0].localEffect == 0 && things.sensors[2].localEffect == 0 &&
+              things.sensors[4].localEffect == 1,
+          "sensor union: geometry-owned floor generator and wall launcher omit LocalEffect");
+    world.dungeon = &dungeon;
+    world.things = &things;
+    F0720_TIMELINE_Init_Compat(&world.timeline, 0);
+    check_exported_sensor_union(&world, initial, tail, sizeof(tail));
+
+    /* Mutate only the actual owner. The other decoded union view deliberately
+     * remains stale, so serializing it afterwards would clobber this edit. */
+    things.sensors[0].localMultiple = 0x345;
+    things.sensors[2].localMultiple = 0x678;
+    things.sensors[4].localMultiple = 0x9ab;
+    things.sensors[1].targetCell = 2;
+    things.sensors[1].targetMapX = 1;
+    things.sensors[1].targetMapY = 0;
+    things.sensors[3].targetCell = 1;
+    things.sensors[3].targetMapX = 0;
+    things.sensors[3].targetMapY = 0;
+    const unsigned short mutated[5] = {0x345a, 0x006b, 0x678c, 0x001d, 0x9abe};
+    check_exported_sensor_union(&world, mutated, NULL, 0);
+    CHECK(memcmp(things.rawThingData[THING_TYPE_SENSOR], tail + SENSOR_OFFSET,
+                 SENSOR_COUNT * 8) == 0,
+          "sensor union: export does not mutate the source raw bank");
+
+    /* Exercise the complete typed fallback, including following TEXTSTRING
+     * Next to discover the floor C006 owner when no raw bank exists. Raw
+     * bank counts are zero too; the valid header and decoded pools own this
+     * already-supported typed-only contract. */
+    unsigned char *savedTail = dungeon.originalSaveTailBytes;
+    int savedTailSize = dungeon.originalSaveTailByteCount;
+    int savedPristine = dungeon.originalSaveTailPristine;
+    unsigned char *savedTextRaw = things.rawThingData[THING_TYPE_TEXTSTRING];
+    unsigned char *savedSensorRaw = things.rawThingData[THING_TYPE_SENSOR];
+    int savedTextCount = things.thingCounts[THING_TYPE_TEXTSTRING];
+    int savedSensorCount = things.thingCounts[THING_TYPE_SENSOR];
+    dungeon.originalSaveTailBytes = NULL;
+    dungeon.originalSaveTailByteCount = 0;
+    dungeon.originalSaveTailPristine = 0;
+    things.rawThingData[THING_TYPE_TEXTSTRING] = NULL;
+    things.rawThingData[THING_TYPE_SENSOR] = NULL;
+    things.thingCounts[THING_TYPE_TEXTSTRING] = 0;
+    things.thingCounts[THING_TYPE_SENSOR] = 0;
+    const unsigned short typed[5] = {0x3450, 0x0060, 0x6780, 0x0010, 0x9ab0};
+    check_exported_sensor_union(&world, typed, NULL, 0);
+    dungeon.originalSaveTailBytes = savedTail;
+    dungeon.originalSaveTailByteCount = savedTailSize;
+    dungeon.originalSaveTailPristine = savedPristine;
+    things.rawThingData[THING_TYPE_TEXTSTRING] = savedTextRaw;
+    things.rawThingData[THING_TYPE_SENSOR] = savedSensorRaw;
+    things.thingCounts[THING_TYPE_TEXTSTRING] = savedTextCount;
+    things.thingCounts[THING_TYPE_SENSOR] = savedSensorCount;
+    F0504_DUNGEON_FreeThingData_Compat(&things);
+    F0500_DUNGEON_FreeDatHeader_Compat(&dungeon);
+    puts("  PASS sensor_local_union_word_contract");
+}
+
 int main(void) {
     printf("# dm1_v1_savegame_pc34_native_export_pc34_compat (LSV-01/02)\n");
     /* LSV-01: source-lock regression (existing). */
@@ -1807,6 +1961,7 @@ int main(void) {
     test_exported_pc34_handoff_preserves_champion_fields();
     test_world_pc34_export_preserves_active_groups();
     test_world_pc34_export_writes_dungeon_tail();
+    test_sensor_local_union_word_contract();
     puts("PASS dm1_v1_savegame_pc34_native_export_source_lock");
     return 0;
 }

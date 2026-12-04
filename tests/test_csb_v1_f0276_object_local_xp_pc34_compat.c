@@ -70,14 +70,16 @@ int main(void)
     put_le16(raw, 66, (unsigned short)(3u << 10));
     put_le16(raw, 72, (unsigned short)((3u << 10) | 1u));
     put_le16(raw, 74,
-             (unsigned short)((27u << 7) | DM1_SENSOR_FLOOR_OBJECT));
+             (unsigned short)((51u << 7) | DM1_SENSOR_FLOOR_OBJECT));
     put_le16(raw, 76, (unsigned short)((DM1_EFFECT_SET << 3) | (1u << 11)));
-    put_le16(raw, 78, 10u);
+    /* Local C10 is raw0x00a0; reserved low4 are independent. */
+    put_le16(raw, 78, (unsigned short)((10u << 4) | 0xdu));
     put_le16(raw, 80, 0xfffeu);
     put_le16(raw, 82, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE);
     put_le16(raw, 84, 0u);
     put_le16(raw, 86, 0u);
     put_le16(raw, 88, 0xfffeu);
+    /* DUNGEON.C G0237[23+27=50] maps Arrow subtype27 to F0032 type51. */
     put_le16(raw, 90, 27u);
 
     csb_v1_runtime_init(&profile, NULL);

@@ -11,12 +11,16 @@
 static int dm1heal_click(M11_GameViewState *s, unsigned char *fb, int x, int y)
 {
     M11_GameView_Draw(s, fb, 320, 200);
-    return M11_GameView_HandlePointerButton(s, x, y, M11_DM1_MOUSE_MASK_LEFT) !=
-           M11_GAME_INPUT_IGNORED;
+    int result = M11_GameView_HandlePointerButton(s, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_HandlePointerButtonRelease(s, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    return result != M11_GAME_INPUT_IGNORED;
 }
 
 /* F0702 graph search across the two original map transitions; replay every
- * edge through M11 input and normal cooldown ticks. */
+ * edge through M11 input and normal cooldown ticks. F0705 projects stairs.
+ * This test planner does not simulate F0267 fall/teleporter chains or sensor
+ * state changes: reject open real pits and active teleporters until their
+ * actual source state admits a non-transitioning step. */
 static int dm1heal_walk(M11_GameViewState *s, int tm, int tx, int ty, int td)
 {
     enum { MAPS = 2, SIDE = 32, N = MAPS * SIDE * SIDE * 4 };
@@ -56,6 +60,16 @@ static int dm1heal_walk(M11_GameViewState *s, int tm, int tx, int ty, int td)
                 r.resultCode == MOVE_BLOCKED_DOOR || r.newMapIndex < 0 ||
                 r.newMapIndex >= maps || r.newMapX < 0 || r.newMapY < 0)
                 continue;
+            if (r.newMapX >= widths[r.newMapIndex] ||
+                r.newMapY >= heights[r.newMapIndex]) continue;
+            if (k < 4) {
+                unsigned char square = s->world.dungeon->tiles[r.newMapIndex].squareData[
+                    r.newMapX * heights[r.newMapIndex] + r.newMapY];
+                int element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+                if ((element == DUNGEON_ELEMENT_PIT &&
+                     (square & 8) && !(square & 1)) ||
+                    (element == DUNGEON_ELEMENT_TELEPORTER && (square & 8))) continue;
+            }
             /* F0702 deliberately reports only the step onto a stair square.
              * Source F0705 resolves the level transition as the next phase. */
             if (k < 4) {
