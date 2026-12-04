@@ -6397,7 +6397,36 @@ static int m11_csb_atari_st_draw_objects_for_square(
                 if (csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
                         dungeon, thing_id, &object_info) && object_info.valid) {
                     unsigned int shift_index;
+                    int source_aspect = -1;
+                    int source_coordinate_y = 0;
                     int result;
+                    if (state->csbAtariStObjectAspectsValid &&
+                        object_info.object_info_index >= 0 &&
+                        object_info.object_info_index <
+                            (int)CSB_V1_CSBWIN_OBJDESC_022F_COUNT) {
+                        source_aspect = state->csbAtariStObjectAspects[
+                            object_info.object_info_index];
+                    }
+                    /* F0115's G0217/G0223 ordinal follows source-object
+                     * eligibility, before F0132 returns whether any pixels
+                     * changed. A transparent/clipped object with a valid
+                     * G0218 Y coordinate still consumes its pile slot. */
+                    if (source_aspect >= 0 && source_aspect < 85 &&
+                        view_square >= 0 && view_square < 10 &&
+                        m11_dm1_media009_metadata(state)) {
+                        const unsigned coordinate_set =
+                            state->dm1NativeObjectAspects[
+                                source_aspect * 6 + 5];
+                        if (coordinate_set < 3u) {
+                            const size_t coordinate_offset =
+                                (((size_t)coordinate_set * 10u +
+                                  (size_t)view_square) * 5u +
+                                 (size_t)view_cell) * 2u;
+                            source_coordinate_y =
+                                state->dm1NativeObjectCoordinates[
+                                    coordinate_offset + 1u];
+                        }
+                    }
                     if (!csb_v1_atari_f0115_object_shift_index(
                             runtime->party_dir & 3, view_cell,
                             pile_ordinal, &shift_index)) return -1;
@@ -6406,13 +6435,7 @@ static int m11_csb_atari_st_draw_objects_for_square(
                         framebuffer_height, object_info.thing_type,
                         object_info.subtype, view_cell, (int)shift_index,
                         forward, side, 0, -1,
-                        state->csbAtariStObjectAspectsValid &&
-                            object_info.object_info_index >= 0 &&
-                            object_info.object_info_index <
-                                (int)CSB_V1_CSBWIN_OBJDESC_022F_COUNT
-                            ? state->csbAtariStObjectAspects[
-                                object_info.object_info_index]
-                            : -1);
+                        source_aspect);
                     if (result > 0 &&
                         state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                         state->assetLoader.csbAtariSt && view_cell < 4 &&
@@ -6442,7 +6465,9 @@ static int m11_csb_atari_st_draw_objects_for_square(
                                 shift_index, result);
                     }
                     if (result < 0) return -1;
-                    if (result > 0) ++pile_ordinal;
+                    pile_ordinal =
+                        csb_v1_atari_f0115_object_pile_ordinal_advance(
+                            pile_ordinal, source_coordinate_y);
                 }
             }
             next = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing_id);

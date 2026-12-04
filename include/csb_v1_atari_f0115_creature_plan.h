@@ -124,6 +124,11 @@ int csb_v1_atari_f0115_object_shift_index(
     int party_direction, int view_cell, unsigned int pile_ordinal,
     unsigned int *out_shift_index);
 
+/* F0115 consumes one pile ordinal for every source-visible object coordinate,
+ * before the later blit can report that no pixels changed. */
+unsigned int csb_v1_atari_f0115_object_pile_ordinal_advance(
+    unsigned int pile_ordinal, int source_y);
+
 /* ReDMCSB DEFS.H M078: round a source dimension using its 32ths scale. */
 unsigned int csb_v1_atari_f0115_scaled_dimension(
     unsigned int dimension, unsigned int scale);

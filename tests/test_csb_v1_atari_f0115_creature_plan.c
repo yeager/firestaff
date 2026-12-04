@@ -183,6 +183,14 @@ static int check_cell_order_unit(void)
             }
         }
     }
+    if (csb_v1_atari_f0115_object_pile_ordinal_advance(0u, 0) != 0u ||
+        csb_v1_atari_f0115_object_pile_ordinal_advance(0u, 47) != 1u ||
+        csb_v1_atari_f0115_object_pile_ordinal_advance(1u, -1) != 1u) {
+        fprintf(stderr,
+                "ReDMCSB F0115 pile ordinal must follow source coordinate, "
+                "not framebuffer pixel writes\n");
+        return 10;
+    }
     {
         unsigned int shift_index = 0u;
         if (csb_v1_atari_f0115_object_shift_index(4, 0, 0u,
