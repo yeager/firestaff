@@ -1546,7 +1546,23 @@ static void test_atari_c11_resume_sidecar(
                 const struct TimelineEvent_Compat *live = &view.world.timeline.events[scan];
                 if (live->kind == TIMELINE_EVENT_PLAY_SOUND && live->aux0 == semantic &&
                     live->aux1 == light_power && live->aux3 == DM1_ATARI_C20_RECEIPT &&
-                    live->aux4 == priority && live->mapX == 17 && live->mapY == 19) found++;
+                    live->aux4 == priority && live->mapX == 17 && live->mapY == 19) {
+                    unsigned char serialized[TIMELINE_EVENT_SERIALIZED_SIZE];
+                    struct TimelineEvent_Compat restored;
+                    memset(&restored, 0, sizeof(restored));
+                    CHECK(F0725_TIMELINE_EventSerialize_Compat(live, serialized,
+                              sizeof(serialized)) &&
+                          F0726_TIMELINE_EventDeserialize_Compat(&restored,
+                              serialized, sizeof(serialized)) &&
+                          restored.aux0 == semantic && restored.aux1 == light_power &&
+                          restored.aux2 == DM1_EVENT_PLAY_SOUND &&
+                          restored.aux3 == DM1_ATARI_C20_RECEIPT &&
+                          restored.aux4 == priority && restored.mapX == 17 &&
+                          restored.mapY == 19 && restored.mapIndex == live->mapIndex &&
+                          restored.fireAtTick == live->fireAtTick,
+                          "atari_c20_serialization_preserves_native_identity");
+                    found++;
+                }
             }
             CHECK(loaded && found == 1, "atari_c20_restores_native_sound_receipt");
             CHECK((light_power == 4 && semantic == 4 && priority == 10) ||
