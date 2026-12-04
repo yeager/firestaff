@@ -4741,9 +4741,10 @@ not used as its final verification.
   until the five saved events drain; it checks party direction and timeline
   state. The Atari regression passes 99/99 with the local save disk.
 
-- 2026-12-04: Atari C29 danger-on-square events now resolve their unique live
-  C04 group owner from B.Location and require the matching ACTIVE_GROUP state
-  before becoming creature-reaction timeline events. A checksum-valid
-  in-memory C32-to-C29 mutation of the authentic local save verifies M11
-  adoption and dispatch through 32 ticks. Authentic-media coverage still has
-  no C29 record; C30/C31 and per-creature reaction forms remain open.
+- 2026-12-04: Atari C29-C31 danger, projectile-hit and party-adjacent events
+  now resolve their unique live C04 group owner from B.Location and require
+  matching ACTIVE_GROUP state before becoming creature-reaction timeline
+  events. Checksum-valid in-memory C32-to-C29/C30/C31 mutations verify all
+  three mappings; the C29 case also verifies M11 dispatch through 32 ticks.
+  Authentic-media coverage still has no C29-C31 record, and C33-C41
+  per-creature reaction forms remain open.

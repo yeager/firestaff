@@ -1599,6 +1599,62 @@ static void test_real_atari_v10_save_receipt(void) {
                     CHECK(0, "atari_c29_reaction_dispatches_after_resume");
                 }
                 F0883_WORLD_Free_Compat(&reaction_world);
+                {
+                    unsigned int raw_type;
+                    for (raw_type = DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE;
+                         raw_type <=
+                             DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT;
+                         ++raw_type) {
+                        uint8_t header[DM1_V1_ATARI_SAVE_F0435_HEADER_BYTES];
+                        uint16_t header_key;
+                        uint16_t event_key;
+                        int mapped = 0;
+                        memcpy(reaction_save, bytes, file_size);
+                        memcpy(header, bytes, sizeof(header));
+                        header_key = test_read_be16(header + 20u);
+                        (void)test_atari_f0419_decode(header + 256u, 256u,
+                                                       header_key);
+                        event_key = test_read_be16(header + 310u + 3u * 2u);
+                        memcpy(plain_events,
+                               bytes + receipt.part_offsets[3u],
+                               receipt.part_byte_counts[3u]);
+                        (void)test_atari_f0419_decode(
+                            plain_events, receipt.part_byte_counts[3u],
+                            event_key);
+                        plain_events[(size_t)source_event *
+                                         DM1_V1_ATARI_SAVE_EVENT_BYTES + 4u] =
+                            (uint8_t)raw_type;
+                        memset(&reaction_world, 0, sizeof(reaction_world));
+                        memset(&reaction_queue, 0, sizeof(reaction_queue));
+                        if (test_atari_rewrite_part(
+                                reaction_save, file_size, &receipt, 3u,
+                                plain_events) &&
+                            dm1_v1_original_save_atari_f0435_materialize_session_bytes(
+                                reaction_save, file_size, &reaction_world,
+                                &reaction_queue, NULL) ==
+                                DM1_V1_ATARI_SAVE_OK) {
+                            for (index = 0u;
+                                 index < (unsigned int)reaction_world.timeline.count;
+                                 ++index) {
+                                if (reaction_world.timeline.events[index].kind ==
+                                        TIMELINE_EVENT_CREATURE_REACTION &&
+                                    reaction_world.timeline.events[index].aux2 ==
+                                        (int)raw_type &&
+                                    reaction_world.timeline.events[index].aux0 >= 0 &&
+                                    (reaction_world.timeline.events[index].aux4 &
+                                     TIMELINE_AUX4_SOURCE_PRIORITY_VALID)) {
+                                    mapped = 1;
+                                    break;
+                                }
+                            }
+                        }
+                        CHECK(mapped, raw_type ==
+                                DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE
+                                ? "checksum_valid_atari_c30_maps_group_reaction"
+                                : "checksum_valid_atari_c31_maps_group_reaction");
+                        F0883_WORLD_Free_Compat(&reaction_world);
+                    }
+                }
             } else {
                 CHECK(0, "real_atari_save_finds_group_event_for_c29_fixture");
                 CHECK(0, "real_atari_save_rewrites_group_event_as_c29");

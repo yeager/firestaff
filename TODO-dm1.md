@@ -15,11 +15,12 @@ have drained. It checks that the game clock advances and party facing changes.
 This proves one resume-and-play path for the authentic save, not full
 parity for all Atari saves or events. The authenticated backup remains rejected
 because its party/events checksums fail.
-The saved-event adapter also maps C29 danger-on-square reactions by resolving
-the unique authenticated C04 and ACTIVE_GROUP owner at B.Location. A
-checksum-valid in-memory C32-to-C29 fixture loads through M11 and dispatches
-the reaction in the same 32-tick resume test. This mapping is covered
-synthetically; the authentic save does not contain C29. C30/C31 and per-creature
+The saved-event adapter also maps C29-C31 danger, projectile-hit and
+party-adjacent reactions by resolving the unique authenticated C04 and
+ACTIVE_GROUP owner at B.Location. Checksum-valid in-memory C32-to-C29/C30/C31
+fixtures verify each mapping; the C29 fixture also loads through M11 and
+dispatches the reaction in the 32-tick resume test. These are synthetic source-
+shape checks; the authentic save does not contain C29-C31. Per-creature
 C33-C36/C38-C41 reaction forms remain unsupported and fail closed.
 
 2026-12-04 FM Towns F20 D0C F0115 item slice: a source-bound mapping now checks
