@@ -6,6 +6,7 @@
  * RAM for their complete lifetime; no game member is materialized on disk. */
 
 #include "csb_v1_amiga_graphics_dat.h"
+#include "csb_v1_inscription_presentation.h"
 #include "firestaff_amiga_adf.h"
 #include "firestaff_zip_extract.h"
 
@@ -73,6 +74,50 @@ static int decode_m648_font(const unsigned char *graphics, size_t size)
     return 1;
 }
 
+static int verify_original_unreadable_inscription_clip(
+    const unsigned char *graphics, size_t size)
+{
+    CSB_V1_AmigaGraphicsItem layout_item;
+    unsigned char wall_pixels[640u * 400u];
+    uint16_t source_width = 0u, source_height = 0u;
+    int shift_x, shift_y;
+    int full_x, full_y, clipped_x, clipped_y;
+    int width, height;
+    if (!csb_v1_amiga_graphics_item(graphics, size, 696u, &layout_item) ||
+        layout_item.compressedByteCount != layout_item.decompressedByteCount ||
+        (size_t)layout_item.dataOffset > size ||
+        (size_t)layout_item.decompressedByteCount >
+            size - (size_t)layout_item.dataOffset ||
+        !csb_v1_amiga_graphics_decode_item(graphics, size, 259u,
+            wall_pixels, sizeof(wall_pixels), &source_width, &source_height))
+        return 0;
+    /* ReDMCSB DUNVIEW.C F0107:3878-3901 sets G2155 from G0204 for
+     * a one-line D3L side inscription. COORD.C F0635 then resolves the
+     * authentic C696 row using that clipped height. */
+    width = (source_width * 14 + 7) >> 5;
+    height = (source_height * 14 + 7) >> 5;
+    if (width <= 0 || height <= 0 ||
+        !csb_v1_unreadable_inscription_shift(
+            2, 1, width, &shift_x, &shift_y) ||
+        shift_x != width || shift_y != 5 || height <= shift_y ||
+        !csb_v1_inscription_media720_f0635_wall_ornament_anchor(
+            graphics + layout_item.dataOffset,
+            layout_item.decompressedByteCount, 1, 0, 2,
+            width, height, &full_x, &full_y) ||
+        !csb_v1_inscription_media720_f0635_wall_ornament_anchor(
+            graphics + layout_item.dataOffset,
+            layout_item.decompressedByteCount, 1, 0, 2,
+            width, shift_y, &clipped_x, &clipped_y) ||
+        full_x != clipped_x || full_y == clipped_y) {
+        fputs("FAIL: authentic Amiga C696 did not resolve clipped F0107 geometry\n",
+              stderr);
+        return 0;
+    }
+    printf("PASS: authentic Amiga C696 anchors a one-line M615 plaque at clipped height %d\n",
+           shift_y);
+    return 1;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_CSB_AMIGA_ADF_ARCHIVE");
@@ -131,6 +176,8 @@ int main(void)
         !decode_range(graphics.bytes, graphics.size, 49u, 77u, "pit/field") ||
         !decode_range(graphics.bytes, graphics.size, 108u, 245u, "stairs") ||
         !decode_range(graphics.bytes, graphics.size, 259u, 384u, "wall") ||
+        !verify_original_unreadable_inscription_clip(graphics.bytes,
+                                                      graphics.size) ||
         !decode_range(graphics.bytes, graphics.size, 385u, 438u, "floor") ||
         !decode_range(graphics.bytes, graphics.size, 439u, 453u, "door")) {
         free(graphics.bytes);
