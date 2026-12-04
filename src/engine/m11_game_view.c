@@ -58251,7 +58251,8 @@ static void m11_draw_dm1_d0c_floor_item_pass(const M11_GameViewState* state,
                     cell.floorItemTypes[itemIndex]) && state->world.things &&
                 (sourceSubtype = dm1_v1_dungeon_get_object_subtype_pc34(
                     state->world.things, thing)) >= 0 &&
-                THING_GET_TYPE(thing) == cell.floorItemTypes[itemIndex] &&
+                THING_GET_TYPE(thing) ==
+                    (unsigned int)cell.floorItemTypes[itemIndex] &&
                 (objectInfoIndex = dm1_v1_dungeon_get_object_info_index_pc34(
                     state->world.things, thing)) >= 0 &&
                 absoluteCell == (int)THING_GET_CELL(thing)) {
@@ -58260,7 +58261,7 @@ static void m11_draw_dm1_d0c_floor_item_pass(const M11_GameViewState* state,
                 while (cursor != thing && cursor != THING_NONE &&
                        cursor != THING_ENDOFLIST) {
                     const int cursorType = THING_GET_TYPE(cursor);
-                    if (THING_GET_CELL(cursor) == absoluteCell &&
+                    if (THING_GET_CELL(cursor) == (unsigned int)absoluteCell &&
                         cursorType >= THING_TYPE_WEAPON &&
                         cursorType <= THING_TYPE_JUNK) {
                         ++precedingObjects;
