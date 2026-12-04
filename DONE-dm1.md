@@ -4810,3 +4810,10 @@ not used as its final verification.
   accumulator (and its lifecycle mirror). C72 exercises negative Defense;
   party timers exercise 0x0102 to detect byte swapping. Direct Atari regression
   passes 176/176 checks. Authentic runtime capture parity remains open.
+
+- 2026-12-04: Added Atari C70 light timers with signed big-endian LightPower,
+  zero Priority and valid nonzero magnitudes through 15. Authenticated M11
+  fixtures verify +2/-2 apply G0039's seven-unit signed light change, retain
+  the native C70 continuation with weaker +1/-1 power, and reject magnitude
+  16 without publishing partial state. Direct Atari regression: 192/192 checks.
+  The installed authentic save contains no C70; original capture parity is open.

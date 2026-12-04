@@ -1127,6 +1127,21 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux4 = owner;
         return 1;
     }
+    if (source->type == DM1_EVENT_LIGHT) {
+        const int power = (int)(int16_t)(((uint16_t)source->b_mapX << 8u) |
+                                        source->b_mapY);
+        /* ReDMCSB TIMELINE.C F0257 consumes signed B.LightPower; G0039
+         * admits magnitudes 1..15 and continuation Priority is zero. */
+        if (source->priority != 0u || power == 0 || power < -15 || power > 15)
+            return 0;
+        event->kind = TIMELINE_EVENT_MAGIC_LIGHT_DECAY;
+        event->mapIndex = map_index;
+        event->mapX = (uint8_t)power;
+        event->mapY = (uint8_t)((uint16_t)power >> 8u);
+        event->aux0 = power;
+        event->aux1 = DM1_EVENT_LIGHT;
+        return 1;
+    }
     if (source->type == DM1_EVENT_POISON_CHAMPION) {
         const int champion_index = source->priority;
         const int attack = ((int)source->b_mapX << 8) | (int)source->b_mapY;

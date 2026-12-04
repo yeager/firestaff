@@ -1310,7 +1310,7 @@ static void test_atari_c11_resume_sidecar(
     const Dm1V1AtariSaveF0435Receipt *receipt,
     const struct DM1_EventQueue_V1 *source_queue,
     const Dm1V1AtariSavePartyReceipt *source_party,
-    uint8_t event_type) {
+    uint8_t event_type, int light_power) {
     uint8_t *save = NULL;
     uint8_t *plain_party = NULL;
     uint8_t *plain_events = NULL;
@@ -1325,7 +1325,8 @@ static void test_atari_c11_resume_sidecar(
     const int shield_timer = event_type == DM1_EVENT_CHAMPION_SHIELD ||
         event_type == DM1_EVENT_PARTY_SHIELD || event_type == DM1_EVENT_SPELLSHIELD ||
         event_type == DM1_EVENT_FIRESHIELD;
-    int champion = (counter_timer || shield_timer) ? 0 : -1;
+    const int light_timer = event_type == DM1_EVENT_LIGHT;
+    int champion = (counter_timer || shield_timer || light_timer) ? 0 : -1;
     int event_index = -1;
     unsigned int index;
     int loaded = 0;
@@ -1440,6 +1441,10 @@ static void test_atari_c11_resume_sidecar(
         source_event[5] = counter_timer ? 0u : (uint8_t)champion;
         source_event[6] = shield_timer ? (event_type == DM1_EVENT_CHAMPION_SHIELD ? 0xfeu : 1u) : 0u;
         source_event[7] = shield_timer ? (event_type == DM1_EVENT_CHAMPION_SHIELD ? 0xfeu : 2u) : (event_type == DM1_EVENT_POISON_CHAMPION ? 2u : 0u);
+        if (light_timer) {
+            test_write_be16(source_event + 6u, (uint16_t)(int16_t)light_power);
+            test_write_be16(plain_party + 4u * DM1_V1_ATARI_SAVE_CHAMPION_BYTES, 100u);
+        }
         source_event[8] = 0u;
         source_event[9] = 0u;
     }
@@ -1487,6 +1492,9 @@ static void test_atari_c11_resume_sidecar(
                       view.actionDisabledIndex[champion] ==
                         (source_action_index < 44u ? source_action_index : 0xFFu),
                   "atari_c11_resume_restores_action_lock_sidecar");
+        } else if (light_timer) {
+            CHECK(loaded && view.world.magic.magicalLightAmount == 100,
+                  "atari_c70_restores_signed_light_timer");
         } else if (shield_timer) {
             CHECK(loaded && view.world.lifecycle.champions[0].shieldDefense == 600 &&
                       view.world.magic.partyShieldDefense == 700 &&
@@ -1517,6 +1525,19 @@ static void test_atari_c11_resume_sidecar(
                           view.actionDisabledTicks[champion] == 0u &&
                           view.actionDisabledIndex[champion] == 0xFFu,
                       "atari_c11_resume_dispatches_and_clears_action_lock");
+            } else if (light_timer) {
+                int continuation = 0;
+                int scan;
+                for (scan = 0; scan < view.world.timeline.count; ++scan) {
+                    const struct TimelineEvent_Compat *live = &view.world.timeline.events[scan];
+                    if (live->kind == TIMELINE_EVENT_MAGIC_LIGHT_DECAY &&
+                        live->aux0 == (light_power > 0 ? 1 : -1) &&
+                        live->aux1 == DM1_EVENT_LIGHT) continuation++;
+                }
+                CHECK(continuation == 1 && (light_power > 0
+                          ? view.world.magic.magicalLightAmount == 107
+                          : view.world.magic.magicalLightAmount == 93),
+                      "atari_c70_signed_decay_schedules_weaker_continuation");
             } else if (shield_timer) {
                 CHECK(view.world.lifecycle.champions[0].shieldDefense ==
                           (event_type == DM1_EVENT_CHAMPION_SHIELD ? 858 : 600) &&
@@ -1561,6 +1582,23 @@ static void test_atari_c11_resume_sidecar(
                 : "atari_c75_resume_applies_poison_and_drains_chain");
         }
         M11_GameView_Shutdown(&view);
+    }
+    if (light_timer) {
+        struct GameWorld_Compat rejected_world;
+        struct DM1_EventQueue_V1 rejected_queue;
+        int rejected;
+        test_write_be16(plain_events + (size_t)event_index *
+            DM1_V1_ATARI_SAVE_EVENT_BYTES + 6u, 16u);
+        CHECK(test_atari_rewrite_part(save, file_size, receipt, 3u, plain_events),
+              "atari_c70_invalid_magnitude_reauthenticates_c3");
+        memset(&rejected_world, 0xa5, sizeof(rejected_world));
+        memset(&rejected_queue, 0xa5, sizeof(rejected_queue));
+        rejected = dm1_v1_original_save_atari_f0435_materialize_session_bytes(
+            save, file_size, &rejected_world, &rejected_queue, NULL);
+        CHECK(rejected == DM1_V1_ATARI_SAVE_ERR_COUNTS &&
+                  ((const uint8_t *)&rejected_world)[0] == 0xa5u &&
+                  ((const uint8_t *)&rejected_queue)[0] == 0xa5u,
+              "atari_c70_invalid_magnitude_rejects_transactionally");
     }
     if (event_type == DM1_EVENT_POISON_CHAMPION) {
         uint8_t *invalid_save = (uint8_t *)malloc(file_size);
@@ -1781,24 +1819,28 @@ static void test_real_atari_v10_save_receipt(void) {
                   "atari_c11_fixture_reads_authenticated_c2");
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
                                           &queue, &source_party,
-                                          DM1_EVENT_ENABLE_CHAMPION_ACTION);
+                                          DM1_EVENT_ENABLE_CHAMPION_ACTION, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
                                           &queue, &source_party,
-                                          DM1_EVENT_POISON_CHAMPION);
+                                          DM1_EVENT_POISON_CHAMPION, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
-                &queue, &source_party, DM1_EVENT_INVISIBILITY);
+                &queue, &source_party, DM1_EVENT_INVISIBILITY, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
-                &queue, &source_party, DM1_EVENT_THIEVES_EYE);
+                &queue, &source_party, DM1_EVENT_THIEVES_EYE, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
-                &queue, &source_party, DM1_EVENT_FOOTPRINTS);
+                &queue, &source_party, DM1_EVENT_FOOTPRINTS, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
-                &queue, &source_party, DM1_EVENT_CHAMPION_SHIELD);
+                &queue, &source_party, DM1_EVENT_CHAMPION_SHIELD, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
-                &queue, &source_party, DM1_EVENT_PARTY_SHIELD);
+                &queue, &source_party, DM1_EVENT_PARTY_SHIELD, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
-                &queue, &source_party, DM1_EVENT_SPELLSHIELD);
+                &queue, &source_party, DM1_EVENT_SPELLSHIELD, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
-                &queue, &source_party, DM1_EVENT_FIRESHIELD);
+                &queue, &source_party, DM1_EVENT_FIRESHIELD, 0);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_LIGHT, 2);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_LIGHT, -2);
         }
         {
             uint8_t *corrupt = (uint8_t *)malloc(file_size);
