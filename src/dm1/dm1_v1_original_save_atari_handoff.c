@@ -2,6 +2,9 @@
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "dm1_v1_group_state_bundle_pc34_compat.h"
+#include "dm1_v1_skill_experience_pc34_compat.h"
+#include "dm1_v1_event_timer_pc34_compat.h"
+#include "memory_champion_lifecycle_pc34_compat.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -520,6 +523,7 @@ int dm1_v1_original_save_atari_f0435_party_receipt_bytes(
             const uint8_t *stat = src + 70u + (index + 1u) * 3u;
             dst->attribute_maximums[index] = stat[0u];
             dst->attribute_values[index] = stat[1u];
+            dst->attribute_minimums[index] = stat[2u];
         }
         for (index = 0u; index < 20u; ++index) {
             const uint8_t *skill = src + 92u + (size_t)index * 6u;
@@ -599,6 +603,385 @@ int dm1_v1_original_save_atari_portrait_to_runtime_bytes(
     }
     memcpy(out_runtime_bitmap, decoded, sizeof(decoded));
     return 1;
+}
+
+static uint32_t atari_scent_receipt_fingerprint(
+    const DM1_V1_NeedsScentListPc34Compat *scents)
+{
+    uint32_t hash = UINT32_C(2166136261);
+    uint16_t index;
+#define ATARI_SCENT_HASH_BYTE(value) \
+    do { hash ^= (uint8_t)(value); hash *= UINT32_C(16777619); } while (0)
+    if (!scents) return 0u;
+    ATARI_SCENT_HASH_BYTE(scents->count);
+    ATARI_SCENT_HASH_BYTE(scents->count >> 8u);
+    ATARI_SCENT_HASH_BYTE(scents->firstScentIndex);
+    ATARI_SCENT_HASH_BYTE(scents->firstScentIndex >> 8u);
+    ATARI_SCENT_HASH_BYTE(scents->lastScentIndex);
+    ATARI_SCENT_HASH_BYTE(scents->lastScentIndex >> 8u);
+    for (index = 0u; index < scents->count; ++index) {
+        const DM1_V1_NeedsScentPc34Compat *scent = &scents->entries[index];
+        ATARI_SCENT_HASH_BYTE(scent->mapX);
+        ATARI_SCENT_HASH_BYTE(scent->mapX >> 8u);
+        ATARI_SCENT_HASH_BYTE(scent->mapY);
+        ATARI_SCENT_HASH_BYTE(scent->mapY >> 8u);
+        ATARI_SCENT_HASH_BYTE(scent->mapIndex);
+        ATARI_SCENT_HASH_BYTE(scent->mapIndex >> 8u);
+        ATARI_SCENT_HASH_BYTE(scent->strength);
+    }
+#undef ATARI_SCENT_HASH_BYTE
+    return hash ? hash : 1u;
+}
+
+static int atari_event_is_before(const struct DM1_Event_V1 *a, int index_a,
+                                const struct DM1_Event_V1 *b, int index_b)
+{
+    const uint32_t time_a = a->map_time & UINT32_C(0x00ffffff);
+    const uint32_t time_b = b->map_time & UINT32_C(0x00ffffff);
+    const uint16_t type_priority_a =
+        (uint16_t)(((uint16_t)a->type << 8u) | a->priority);
+    const uint16_t type_priority_b =
+        (uint16_t)(((uint16_t)b->type << 8u) | b->priority);
+    if (time_a != time_b) return time_a < time_b;
+    if (type_priority_a != type_priority_b) {
+        return type_priority_a > type_priority_b;
+    }
+    return index_a <= index_b;
+}
+
+int dm1_v1_original_save_atari_f0435_materialize_party_bytes(
+    const uint8_t *bytes, size_t size,
+    struct GameWorld_Compat *in_out_world,
+    Dm1V1AtariSaveF0435Receipt *out_receipt)
+{
+    Dm1V1AtariSaveF0435Receipt receipt;
+    Dm1V1AtariSavePartyReceipt source_party;
+    struct PartyState_Compat candidate_party;
+    struct LifecycleState_Compat candidate_lifecycle;
+    struct MagicState_Compat candidate_magic;
+    struct RngState_Compat candidate_rng;
+    DM1_V1_NeedsScentListPc34Compat candidate_scents;
+    uint32_t candidate_scent_fingerprint = 0u;
+    DM1_ChampionSkillState candidate_skill_states[CHAMPION_MAX_PARTY];
+    unsigned int champion;
+    int result;
+
+    if (!bytes || !in_out_world || !in_out_world->dungeon ||
+        !in_out_world->things || !in_out_world->things->loaded) {
+        return DM1_V1_ATARI_SAVE_ERR_ARGUMENT;
+    }
+    memset(&receipt, 0, sizeof(receipt));
+    memset(&source_party, 0, sizeof(source_party));
+    result = dm1_v1_original_save_atari_f0435_receipt_bytes(
+        bytes, size, &receipt);
+    if (out_receipt) *out_receipt = receipt;
+    if (result != DM1_V1_ATARI_SAVE_OK) return result;
+    if (receipt.party_champion_count == 0u ||
+        receipt.party_champion_count > CHAMPION_MAX_PARTY ||
+        receipt.party_map_index < 0 ||
+        receipt.party_map_index >= in_out_world->dungeon->header.mapCount ||
+        receipt.party_map_x < 0 || receipt.party_map_y < 0 ||
+        receipt.party_map_x >=
+            in_out_world->dungeon->maps[receipt.party_map_index].width ||
+        receipt.party_map_y >=
+            in_out_world->dungeon->maps[receipt.party_map_index].height ||
+        receipt.party_direction < 0 || receipt.party_direction > 3 ||
+        receipt.leader_index < 0 ||
+        receipt.leader_index >= (int16_t)receipt.party_champion_count) {
+        return DM1_V1_ATARI_SAVE_ERR_COUNTS;
+    }
+    result = dm1_v1_original_save_atari_f0435_party_receipt_bytes(
+        bytes, size, &source_party, NULL);
+    if (result != DM1_V1_ATARI_SAVE_OK) return result;
+    if (source_party.scent_count > DM1_V1_NEEDS_SCENT_CAPACITY ||
+        source_party.first_scent_index > source_party.scent_count ||
+        source_party.last_scent_index > source_party.scent_count) {
+        return DM1_V1_ATARI_SAVE_ERR_COUNTS;
+    }
+    memset(&candidate_scents, 0, sizeof(candidate_scents));
+    candidate_scents.count = source_party.scent_count;
+    candidate_scents.firstScentIndex = source_party.first_scent_index;
+    candidate_scents.lastScentIndex = source_party.last_scent_index;
+    for (champion = 0u; champion < source_party.scent_count; ++champion) {
+        const uint8_t *info = source_party.raw_party_info;
+        const uint16_t packed_location = read_be16(info + 14u + champion * 2u);
+        DM1_V1_NeedsScentPc34Compat *scent =
+            &candidate_scents.entries[champion];
+        const struct DungeonMapDesc_Compat *map;
+        /* ReDMCSB DEFS.H SCENT overlays MapX:bits0..4, MapY:5..9,
+         * MapIndex:10..15 on Atari ST's 16-bit bitfield ABI. */
+        scent->mapX = (uint16_t)(packed_location & 0x1fu);
+        scent->mapY = (uint16_t)((packed_location >> 5u) & 0x1fu);
+        scent->mapIndex = (uint16_t)((packed_location >> 10u) & 0x3fu);
+        scent->strength = info[62u + champion];
+        if (scent->strength == 0u ||
+            scent->mapIndex >= in_out_world->dungeon->header.mapCount) {
+            return DM1_V1_ATARI_SAVE_ERR_COUNTS;
+        }
+        map = &in_out_world->dungeon->maps[scent->mapIndex];
+        if (scent->mapX >= map->width || scent->mapY >= map->height) {
+            return DM1_V1_ATARI_SAVE_ERR_COUNTS;
+        }
+    }
+    if (candidate_scents.count != 0u) {
+        candidate_scent_fingerprint =
+            atari_scent_receipt_fingerprint(&candidate_scents);
+    }
+
+    memset(&candidate_party, 0, sizeof(candidate_party));
+    candidate_party.championCount = receipt.party_champion_count;
+    candidate_party.mapIndex = receipt.party_map_index;
+    candidate_party.mapX = receipt.party_map_x;
+    candidate_party.mapY = receipt.party_map_y;
+    candidate_party.direction = receipt.party_direction;
+    candidate_party.activeChampionIndex = receipt.leader_index;
+    for (champion = 0u; champion < CHAMPION_MAX_PARTY; ++champion) {
+        const Dm1V1AtariSaveChampionReceipt *src =
+            &source_party.champions[champion];
+        struct ChampionState_Compat *dst =
+            &candidate_party.champions[champion];
+        unsigned int index;
+        F0600_CHAMPION_InitEmpty_Compat(dst);
+        dm1_skill_state_init(&candidate_skill_states[champion]);
+        if (champion >= receipt.party_champion_count) continue;
+        dst->present = 1;
+        dst->portraitIndex = (int)champion;
+        memcpy(dst->name, src->name, sizeof(dst->name));
+        memcpy(dst->title, src->title, sizeof(dst->title));
+        dst->direction = src->direction;
+        dst->cell = src->cell;
+        dst->actionIndex = src->action_index;
+        dst->poisonDose = src->poison_event_count;
+        dst->wounds = src->wounds;
+        dst->hp.current = (uint16_t)src->health_current;
+        dst->hp.maximum = (uint16_t)src->health_maximum;
+        dst->hp.shifted = (uint16_t)(dst->hp.maximum << 1u);
+        dst->stamina.current = (uint16_t)src->stamina_current;
+        dst->stamina.maximum = (uint16_t)src->stamina_maximum;
+        dst->stamina.shifted = (uint16_t)(dst->stamina.maximum << 1u);
+        dst->mana.current = (uint16_t)src->mana_current;
+        dst->mana.maximum = (uint16_t)src->mana_maximum;
+        dst->mana.shifted = (uint16_t)(dst->mana.maximum << 1u);
+        dst->actionDefense = src->action_defense;
+        dst->food = src->food;
+        dst->water = src->water;
+        dst->load = src->load;
+        for (index = 0u; index < CHAMPION_ATTR_COUNT; ++index) {
+            dst->attributeMaximums[index] = src->attribute_maximums[index];
+            dst->attributes[index] = src->attribute_values[index];
+        }
+        for (index = 0u; index < CHAMPION_SLOT_COUNT; ++index) {
+            const uint16_t thing = src->inventory[index];
+            if (thing != THING_NONE) {
+                const unsigned int type = (thing >> 10u) & 0x0fu;
+                const unsigned int thing_index = thing & 0x03ffu;
+                if (thing == THING_ENDOFLIST || type >= 16u ||
+                    thing_index >=
+                        (unsigned int)in_out_world->things->thingCounts[type]) {
+                    return DM1_V1_ATARI_SAVE_ERR_COUNTS;
+                }
+            }
+            dst->inventory[index] = thing;
+        }
+        if (!dm1_v1_original_save_atari_portrait_to_runtime_bytes(
+                src->planar_portrait, dst->portraitBitmap)) {
+            return DM1_V1_ATARI_SAVE_ERR_PART;
+        }
+        dst->portraitBitmapValid = 1;
+        for (index = 0u; index < DM1_BASE_SKILL_COUNT; ++index) {
+            const int32_t experience = src->skills[index].experience;
+            candidate_skill_states[champion].skills[index].temporaryExperience =
+                src->skills[index].temporary_experience;
+            candidate_skill_states[champion].skills[index].experience = experience;
+            dst->skillExperience[index] = (uint32_t)experience;
+            dst->skillLevels[index] = (unsigned short)dm1_skill_get_level(
+                &candidate_skill_states[champion], (int)index, 0);
+        }
+        for (; index < DM1_TOTAL_SKILL_COUNT; ++index) {
+            candidate_skill_states[champion].skills[index].temporaryExperience =
+                src->skills[index].temporary_experience;
+            candidate_skill_states[champion].skills[index].experience =
+                src->skills[index].experience;
+        }
+    }
+
+    if (!F0859_LIFECYCLE_Init_Compat(&candidate_lifecycle,
+                                     &candidate_party)) {
+        return DM1_V1_ATARI_SAVE_ERR_PART;
+    }
+    for (champion = 0u; champion < receipt.party_champion_count; ++champion) {
+        const Dm1V1AtariSaveChampionReceipt *src =
+            &source_party.champions[champion];
+        struct ChampionLifecycleState_Compat *dst =
+            &candidate_lifecycle.champions[champion];
+        unsigned int index;
+        dst->shieldDefense = src->shield_defense;
+        dst->poisonEventCount = src->poison_event_count;
+        dst->food = src->food;
+        dst->water = src->water;
+        dst->maxHealth = (uint16_t)src->health_maximum;
+        dst->maxStamina = (uint16_t)src->stamina_maximum;
+        dst->maxMana = (uint16_t)src->mana_maximum;
+        for (index = 0u; index < CHAMPION_ATTR_COUNT; ++index) {
+            const unsigned int row = index + 1u;
+            dst->statistics[row][LIFECYCLE_STAT_MAXIMUM] =
+                src->attribute_maximums[index];
+            dst->statistics[row][LIFECYCLE_STAT_CURRENT] =
+                src->attribute_values[index];
+            dst->statistics[row][LIFECYCLE_STAT_MINIMUM] =
+                src->attribute_minimums[index];
+        }
+        for (index = 0u; index < LIFECYCLE_SKILL_COUNT; ++index) {
+            dst->skills20[index].experience =
+                candidate_skill_states[champion].skills[index].experience;
+            dst->skills20[index].temporaryExperience =
+                candidate_skill_states[champion].skills[index].temporaryExperience;
+        }
+    }
+    memset(&candidate_magic, 0, sizeof(candidate_magic));
+    candidate_magic.magicalLightAmount = source_party.magical_light_amount;
+    candidate_magic.event73CountThievesEye = source_party.thieves_eye_count;
+    candidate_magic.event79CountFootprints = source_party.footprints_count;
+    candidate_magic.event71CountInvisibility = source_party.invisibility_count;
+    candidate_magic.magicFootprintsActive = source_party.footprints_count > 0u;
+    candidate_magic.partyShieldDefense = source_party.shield_defense;
+    candidate_magic.fireShieldDefense = source_party.fire_shield_defense;
+    candidate_magic.spellShieldDefense = source_party.spell_shield_defense;
+    candidate_magic.scentCount = source_party.scent_count;
+    candidate_magic.firstScentIndex = source_party.first_scent_index;
+    candidate_magic.lastScentIndex = source_party.last_scent_index;
+    candidate_magic.freezeLifeTicks = source_party.freeze_life_ticks;
+
+    if (!F0730_COMBAT_RngInit_Compat(&candidate_rng,
+                                     receipt.last_random_number)) {
+        return DM1_V1_ATARI_SAVE_ERR_PART;
+    }
+
+    in_out_world->party = candidate_party;
+    in_out_world->lifecycle = candidate_lifecycle;
+    in_out_world->magic = candidate_magic;
+    in_out_world->pc34PartyScentReceipt = candidate_scents;
+    in_out_world->pc34PartyScentReceiptFingerprint =
+        candidate_scent_fingerprint;
+    in_out_world->pc34PartyScentReceiptValid =
+        candidate_scents.count != 0u;
+    in_out_world->partyMapIndex = receipt.party_map_index;
+    in_out_world->newPartyMapIndex = receipt.party_map_index;
+    in_out_world->freezeLifeTicks = source_party.freeze_life_ticks;
+    in_out_world->gameTick = receipt.game_time;
+    in_out_world->lifecycle.gameTime = receipt.game_time;
+    in_out_world->lifecycle.lastCreatureAttackTime =
+        (uint32_t)receipt.last_creature_attack_time;
+    in_out_world->masterRng = candidate_rng;
+    in_out_world->lifecycle.status.partyShieldDefense =
+        source_party.shield_defense;
+    in_out_world->lifecycle.status.partyFireShieldDefense =
+        source_party.fire_shield_defense;
+    in_out_world->lifecycle.status.partySpellShieldDefense =
+        source_party.spell_shield_defense;
+    in_out_world->lifecycle.status.invisibilityCount =
+        source_party.invisibility_count;
+    in_out_world->lifecycle.status.thievesEyeCount =
+        source_party.thieves_eye_count;
+    in_out_world->lifecycle.status.footprintsCount =
+        source_party.footprints_count;
+    return DM1_V1_ATARI_SAVE_OK;
+}
+
+int dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
+    const uint8_t *bytes, size_t size,
+    struct DM1_EventQueue_V1 *out_queue,
+    Dm1V1AtariSaveF0435Receipt *out_receipt)
+{
+    Dm1V1AtariSaveF0435Receipt receipt;
+    struct DM1_EventQueue_V1 candidate;
+    uint8_t *events = NULL;
+    uint8_t *heap = NULL;
+    size_t event_size, heap_size;
+    unsigned int index;
+    int result;
+
+    if (!bytes || !out_queue) return DM1_V1_ATARI_SAVE_ERR_ARGUMENT;
+    memset(&receipt, 0, sizeof(receipt));
+    result = dm1_v1_original_save_atari_f0435_receipt_bytes(
+        bytes, size, &receipt);
+    if (out_receipt) *out_receipt = receipt;
+    if (result != DM1_V1_ATARI_SAVE_OK) return result;
+    if (receipt.event_capacity > DM1_EVENT_MAX_COUNT ||
+        receipt.event_count > receipt.event_capacity ||
+        receipt.first_unused_event_index > receipt.event_capacity) {
+        return DM1_V1_ATARI_SAVE_ERR_COUNTS;
+    }
+    event_size = receipt.part_byte_counts[3u];
+    heap_size = receipt.part_byte_counts[4u];
+    if (event_size != (size_t)receipt.event_capacity *
+                      DM1_V1_ATARI_SAVE_EVENT_BYTES ||
+        heap_size != (size_t)receipt.event_capacity *
+                     DM1_V1_ATARI_SAVE_TIMELINE_BYTES) {
+        return DM1_V1_ATARI_SAVE_ERR_PART;
+    }
+    result = atari_f0435_plain_part(bytes, size, &receipt, 3u,
+                                    &events, &event_size);
+    if (result != DM1_V1_ATARI_SAVE_OK) goto cleanup;
+    result = atari_f0435_plain_part(bytes, size, &receipt, 4u,
+                                    &heap, &heap_size);
+    if (result != DM1_V1_ATARI_SAVE_OK) goto cleanup;
+    memset(&candidate, 0, sizeof(candidate));
+    candidate.gameTick = receipt.game_time;
+    candidate.maxEvents = receipt.event_capacity;
+    candidate.eventCount = receipt.event_count;
+    candidate.firstUnusedIndex = receipt.first_unused_event_index;
+    for (index = 0u; index < receipt.event_capacity; ++index) {
+        const uint8_t *src = events +
+            (size_t)index * DM1_V1_ATARI_SAVE_EVENT_BYTES;
+        candidate.events[index].map_time = read_be32(src);
+        candidate.events[index].type = src[4u];
+        candidate.events[index].priority = src[5u];
+        candidate.events[index].b_mapX = src[6u];
+        candidate.events[index].b_mapY = src[7u];
+        candidate.events[index].c_cell = src[8u];
+        candidate.events[index].c_effect = src[9u];
+    }
+    for (index = 0u; index < receipt.event_count; ++index) {
+        const uint16_t event_index = read_be16(
+            heap + (size_t)index * DM1_V1_ATARI_SAVE_TIMELINE_BYTES);
+        unsigned int earlier;
+        if (event_index >= receipt.event_capacity ||
+            candidate.events[event_index].type == DM1_EVENT_NONE) {
+            result = DM1_V1_ATARI_SAVE_ERR_COUNTS;
+            goto cleanup;
+        }
+        for (earlier = 0u; earlier < index; ++earlier) {
+            if (candidate.timeline[earlier] == event_index) {
+                result = DM1_V1_ATARI_SAVE_ERR_COUNTS;
+                goto cleanup;
+            }
+        }
+        candidate.timeline[index] = event_index;
+        if (index != 0u) {
+            const unsigned int parent = (index - 1u) / 2u;
+            const uint16_t parent_event = candidate.timeline[parent];
+            if (!atari_event_is_before(
+                    &candidate.events[parent_event], parent_event,
+                    &candidate.events[event_index], event_index)) {
+                result = DM1_V1_ATARI_SAVE_ERR_COUNTS;
+                goto cleanup;
+            }
+        }
+    }
+    if (receipt.first_unused_event_index < receipt.event_capacity &&
+        candidate.events[receipt.first_unused_event_index].type !=
+            DM1_EVENT_NONE) {
+        result = DM1_V1_ATARI_SAVE_ERR_COUNTS;
+        goto cleanup;
+    }
+    *out_queue = candidate;
+    result = DM1_V1_ATARI_SAVE_OK;
+
+cleanup:
+    free(events);
+    free(heap);
+    return result;
 }
 
 int dm1_v1_original_save_atari_f0435_materialize_active_groups_bytes(

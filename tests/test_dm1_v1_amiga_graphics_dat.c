@@ -1303,6 +1303,51 @@ static void test_real_atari_v10_save_receipt(void) {
     }
 
     {
+        struct DM1_EventQueue_V1 queue;
+        unsigned int event;
+        memset(&queue, 0, sizeof(queue));
+        CHECK(dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
+                  bytes, file_size, &queue, NULL) == DM1_V1_ATARI_SAVE_OK,
+              "real_atari_save_materializes_authenticated_c3_c4_queue");
+        CHECK(queue.gameTick == receipt.game_time &&
+                  queue.eventCount == receipt.event_count &&
+                  queue.maxEvents == receipt.event_capacity &&
+                  queue.firstUnusedIndex == receipt.first_unused_event_index,
+              "real_atari_save_c3_c4_queue_matches_c0_counts");
+        for (event = 0u; event < (unsigned int)queue.eventCount; ++event) {
+            CHECK(queue.timeline[event] < queue.maxEvents &&
+                      queue.events[queue.timeline[event]].type != DM1_EVENT_NONE,
+                  "real_atari_save_c4_heap_owns_live_c3_event");
+        }
+        {
+            uint8_t *corrupt = (uint8_t *)malloc(file_size);
+            struct DM1_EventQueue_V1 rejected_queue;
+            unsigned int byte;
+            int c3_rejected = 0;
+            CHECK(corrupt != NULL,
+                  "real_atari_save_allocates_c3_corruption_copy");
+            if (corrupt) {
+                memcpy(corrupt, bytes, file_size);
+                for (byte = 0u; byte < 64u; ++byte) {
+                    corrupt[receipt.part_offsets[3u] + byte] ^= 1u;
+                    memset(&rejected_queue, 0xa5, sizeof(rejected_queue));
+                    if (dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
+                            corrupt, file_size, &rejected_queue, NULL) ==
+                        DM1_V1_ATARI_SAVE_ERR_PART) {
+                        c3_rejected = 1;
+                        CHECK(((const uint8_t *)&rejected_queue)[0] == 0xa5u,
+                              "rejected_c3_does_not_publish_partial_event_queue");
+                        break;
+                    }
+                }
+                CHECK(c3_rejected,
+                      "checksum_corrupt_c3_is_rejected_by_queue_materializer");
+                free(corrupt);
+            }
+        }
+    }
+
+    {
         struct GameWorld_Compat world;
         unsigned int group;
         memset(&world, 0, sizeof(world));
@@ -1310,6 +1355,45 @@ static void test_real_atari_v10_save_receipt(void) {
                   bytes, file_size, &world, NULL) == DM1_V1_ATARI_SAVE_OK,
               "real_atari_save_materializes_f0434_before_c1");
         if (world.dungeon && world.things) {
+            Dm1V1AtariSavePartyReceipt source_party;
+            unsigned int skill;
+            CHECK(dm1_v1_original_save_atari_f0435_party_receipt_bytes(
+                      bytes, file_size, &source_party, NULL) ==
+                      DM1_V1_ATARI_SAVE_OK,
+                  "real_atari_save_reads_c2_before_runtime_materialization");
+            CHECK(dm1_v1_original_save_atari_f0435_materialize_party_bytes(
+                      bytes, file_size, &world, NULL) == DM1_V1_ATARI_SAVE_OK,
+                  "real_atari_save_materializes_c0_c2_runtime_party");
+            CHECK(world.party.championCount == receipt.party_champion_count &&
+                      world.party.activeChampionIndex == receipt.leader_index &&
+                      world.party.mapIndex == receipt.party_map_index &&
+                      world.partyMapIndex == receipt.party_map_index &&
+                      world.gameTick == receipt.game_time,
+                  "real_atari_save_runtime_party_matches_c0_position");
+            CHECK(world.party.champions[0].present &&
+                      world.party.champions[0].portraitBitmapValid &&
+                      world.party.champions[0].hp.current ==
+                          (uint16_t)source_party.champions[0].health_current &&
+                      world.lifecycle.champions[0].shieldDefense ==
+                          source_party.champions[0].shield_defense,
+                  "real_atari_save_materializes_vitals_shield_and_portrait");
+            CHECK(world.pc34PartyScentReceiptValid &&
+                      world.pc34PartyScentReceipt.count ==
+                          source_party.scent_count &&
+                      world.pc34PartyScentReceipt.count == 24u &&
+                      F0890d_ORCH_PublishPartyScentReceipt_Compat(
+                          &world, &world.pc34PartyScentReceipt,
+                          world.pc34PartyScentReceiptFingerprint),
+                  "real_atari_save_materializes_and_validates_all_source_scents");
+            for (skill = 0u; skill < 20u; ++skill) {
+                CHECK(world.lifecycle.champions[0].skills20[skill].experience ==
+                          source_party.champions[0].skills[skill].experience &&
+                          world.lifecycle.champions[0].skills20[skill].temporaryExperience ==
+                          source_party.champions[0].skills[skill].temporary_experience,
+                      "real_atari_save_preserves_all_twenty_runtime_skills");
+            }
+            /* Keep this C1 component test independent of the C2 result while
+             * still supplying the source party map required by F0196. */
             world.partyMapIndex = receipt.party_map_index;
             world.party.mapIndex = receipt.party_map_index;
             CHECK(dm1_v1_original_save_atari_f0435_materialize_active_groups_bytes(

@@ -7,6 +7,7 @@
 #include "dm1_v1_original_save_classifier.h"
 
 struct GameWorld_Compat;
+struct DM1_EventQueue_V1;
 
 #ifdef __cplusplus
 extern "C" {
@@ -116,6 +117,7 @@ typedef struct {
     int16_t food, water;
     uint8_t attribute_maximums[6];
     uint8_t attribute_values[6];
+    uint8_t attribute_minimums[6];
     Dm1V1AtariSaveSkillReceipt skills[20];
     uint16_t inventory[30];
     uint16_t load;
@@ -150,6 +152,20 @@ int dm1_v1_original_save_atari_f0435_party_receipt_bytes(
 int dm1_v1_original_save_atari_portrait_to_runtime_bytes(
     const uint8_t source[DM1_V1_ATARI_SAVE_PORTRAIT_BYTES],
     uint8_t out_runtime_bitmap[DM1_V1_ATARI_SAVE_PORTRAIT_BYTES]);
+
+/* Materialize Atari C0/C2 champion and PARTY_INFO state into a world whose
+ * dungeon is already loaded. */
+int dm1_v1_original_save_atari_f0435_materialize_party_bytes(
+    const uint8_t *bytes, size_t size,
+    struct GameWorld_Compat *in_out_world,
+    Dm1V1AtariSaveF0435Receipt *out_receipt);
+
+/* Materialize the authenticated Atari C3/C4 source event table and heap.
+ * This is a source queue only; M11 timeline adoption remains transactional. */
+int dm1_v1_original_save_atari_f0435_materialize_event_queue_bytes(
+    const uint8_t *bytes, size_t size,
+    struct DM1_EventQueue_V1 *out_queue,
+    Dm1V1AtariSaveF0435Receipt *out_receipt);
 
 /* Authenticate and materialize the complete original Atari ST v1.0 save
  * dungeon tail as an owned big-endian runtime dungeon. out_world must point

@@ -26,7 +26,7 @@ static void test_bar_colors(void)
 
 static void test_scent_constants(void)
 {
-    assert(DM1_V1_NEEDS_SCENT_CAPACITY == 16);
+    assert(DM1_V1_NEEDS_SCENT_CAPACITY == 24);
     assert(DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34 == 0x8000u);
 }
 

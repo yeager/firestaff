@@ -81,7 +81,7 @@ int DM1_V1_Needs_TimeEffectsDuePc34Compat(uint32_t game_time,
 
 /* ReDMCSB CHAMPION.C F0331:2308-2330.  This is the runtime scent list
  * consumed by Thieves Eye; it is game state, never presentation data. */
-#define DM1_V1_NEEDS_SCENT_CAPACITY 16
+#define DM1_V1_NEEDS_SCENT_CAPACITY 24
 typedef struct {
     uint16_t mapX;
     uint16_t mapY;

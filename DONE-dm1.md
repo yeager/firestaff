@@ -38,8 +38,19 @@
 - 2026-12-04: Added the Atari ST F0516 portrait conversion into the packed
   32x29 4-bpp bitmap used by the M11 champion panel. A synthetic all-colors
   pattern verifies all 928 pixels and in-place conversion; the authentic save
-  focus remains green (45 assertions). Champion party publication and Atari
-  C3/C4 event queues are still open in TODO-dm1.md.
+  focus remains green (45 assertions). The following entry verifies champion
+  party publication; Atari C3/C4 event queues and M11 adoption remain open in
+  TODO-dm1.md.
+
+- 2026-12-04: Added Atari C0/C2 champion-state materialization into a loaded
+  world. It maps all 20 source skills into the already serialized lifecycle
+  skill rows, converts portraits, restores champion vitals/attributes and
+  PARTY_INFO status, and converts all 24 packed Atari scent locations into the
+  runtime scent receipt. The authenticated local save validates all scents and
+  all 20 skill rows. The C3/C4 reader now authenticates and materializes the
+  source event table plus heap ordering (80 focused assertions total). Neither
+  materializer is wired into M11 save resume yet; semantic timeline adoption
+  and atomic M11 publication remain open in TODO-dm1.md.
 
 - 2026-12-04: Extended `test_csb_v1_f0267_loaded_chain_pc34_compat` to carry
   fresh F0186 worm drops through an object teleporter, an open pit and

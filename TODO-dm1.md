@@ -3100,20 +3100,25 @@ parity.
   resumed. C1 ACTIVE_GROUP rows now have an Atari-specific materializer: it
   authenticates the part, validates sparse live rows against C0 counts, then
   maps them onto the materialized F0434 GROUP owners. A focused local save-disk
-  run materialized four live groups. C2 champion conversion and C3/C4
-  event/timeline queue ownership remain unimplemented; no M11 resume path is
-  published until those parts join the same transaction.
+  run materialized four live groups. Atari C0/C1/C2 components now decode to
+  runtime state. A source-shaped C3/C4 event table and heap materializer now
+  authenticates the part checksums, event references, first-unused slot, and
+  heap ordering. Semantic translation of saved event types into the runtime
+  timeline and atomic M11 resume publication remain unimplemented.
   The Atari C2 reader now authenticates and decodes its source-shaped 800-byte
   records, 20 SKILL rows, 30 inventory slots, party info and planar portraits.
   ReDMCSB CHAMPION.C:F0303/F0304 maps skills 0..3 to the four base tracks and
   skills 4..19 to derived tracks whose experience also contributes to the
-  base skill. Runtime currently persists only the four base tracks, so preserve
-  all 20 before claiming save/resume parity. Atari vital words are signed
-  int16_t and must remain signed. F0516 planar portraits now have a tested
-  conversion to Firestaff's packed 4-bpp panel format. Runtime champion
-  materialization, the 16 derived-skill persistence path, per-champion shield
-  defense, and transactional publication with C3/C4 are still required for
-  playable resume.
+  base skill. C2 now seeds all 20 into the already serialized lifecycle skill
+  rows, and F0516 planar portraits are converted to packed 4-bpp pixels.
+  PARTY_INFO contains 24 Atari SCENT locations; the runtime scent capacity was
+  raised to 24 and the Atari big-endian bitfield is decoded and validated
+  against the loaded maps. Atari vital words remain signed in the receipt and
+  are copied by their source bit pattern into runtime fields. C0/C2 party and
+  source-shaped C3/C4 queue materialization are verified against the local
+  authentic save, but neither is called by M11. C3 event semantics, M11
+  transactional publication, and an end-to-end resume-and-play session remain
+  required before Atari resume is playable.
   2026-12-03 local media audit: although the former Automation Disk image is
   still absent, the English preservation ZIP under `.firestaff/data/atari`
   contains two nested raw ST disks with identical `DMGAME.DAT` files. Reading
