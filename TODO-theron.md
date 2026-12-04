@@ -1,5 +1,18 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — complete bounded JP System Card replay (run 15)
+
+Run 15 verified all 15 scripted inputs at the System Card `$E4C5` controller
+poll, with 1,173,278 reads below the 1,300,000 limit. TIA transfer verification
+passed (96 moves, 6,144 byte rows, 384 direct-page rows). System Card status,
+callback-state, I/O/RAM, branch-successor, and return-follow receipts also
+passed. The cold BIOS `$E11D` launch branch, CD IRQ, and game `$E009` dispatch
+were absent; the transition receipt is `missing`. The main-RAM consumer trace
+truncated at its sample cap, so its counts are bounded only. This proves input
+delivery to the System Card, not game handoff or gameplay. The `$FCBF` wait
+flag's writer and meaning remain unknown. See the [run 15 report](docs/source-lock/theron-disassembly/theron-jp-syscard-wait-flag-capture-run15-20261204.md)
+and [run 11 report](docs/source-lock/theron-disassembly/theron-jp-syscard-wait-flag-capture-run11-20261204.md).
+
 ## 2026-12-04 — trace the System Card's `$FCBF` zero-page wait flag
 
 Run 10's System Card target loops over bytes `AD 00 00 29 20 F0 F9`, decoded
