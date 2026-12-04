@@ -8228,6 +8228,7 @@ set(M11_SOURCES
     src/dm1/dm1_v1_fmtowns_entrance_viewport.c
     src/dm1/dm1_v1_fmtowns_layout_crop.c
     src/dm1/dm1_v1_fmtowns_wall_ornament.c
+    src/dm1/dm1_v1_floor_pit_fmtowns.c
     src/dm1/dm1_v1_fmtowns_hud_layout.c
     src/dm1/dm1_v1_fmtowns_f0115_d0c_items.c
     src/dm1/dm1_v1_viewport_wall_ornament_ordinal_provider_pc34_compat.c
@@ -13733,6 +13734,23 @@ if(BUILD_TESTING)
         set_tests_properties(m11_dm1_floor_pit_runtime_capture_pc34 PROPERTIES
             ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_CONFIG_PATH=${CMAKE_CURRENT_BINARY_DIR}/test-runtime/dm1-floor-pit-startup-menu.toml"
             LABELS "dm1;dos;pc34;real-media;runtime-render;floor-pit")
+    endif()
+
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_fmtowns_floor_pit_runtime_capture.c")
+        add_executable(test_m11_dm1_fmtowns_floor_pit_runtime_capture
+            tests/test_m11_dm1_fmtowns_floor_pit_runtime_capture.c)
+        target_link_libraries(test_m11_dm1_fmtowns_floor_pit_runtime_capture
+            PRIVATE firestaff_m12 firestaff_m11)
+        if(NOT MSVC)
+            target_compile_options(test_m11_dm1_fmtowns_floor_pit_runtime_capture
+                PRIVATE -Wall -Wextra -O2)
+        endif()
+        add_test(NAME m11_dm1_fmtowns_floor_pit_runtime_capture
+            COMMAND test_m11_dm1_fmtowns_floor_pit_runtime_capture)
+        set_tests_properties(m11_dm1_fmtowns_floor_pit_runtime_capture PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_FM-Towns_JA-EN.zip;FIRESTAFF_CONFIG_PATH=${CMAKE_CURRENT_BINARY_DIR}/test-runtime/dm1-fmtowns-floor-pit-startup-menu.toml"
+            LABELS "dm1;fmtowns;real-media;runtime-render;floor-pit")
     endif()
 
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_f0115_c15_runtime_capture_pc34.c")

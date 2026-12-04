@@ -263,6 +263,7 @@
 #include "dm1_v1_field_teleporter_effect_pc34_compat.h"
 #include "dm1_v1_floor_ornament_pc34_compat.h"
 #include "dm1_v1_floor_pit_pc34_compat.h"
+#include "dm1_v1_floor_pit_fmtowns.h"
 #include "dm1_v1_ceiling_pit_viewport_pc34_compat.h"
 #include "dm1_v1_location_after_level_change_f0154_pc34_compat.h"
 #include "dm1_v1_inscription_font_pc34_compat.h"
@@ -52480,6 +52481,71 @@ static void m11_draw_dm1_floor_pits(const M11_GameViewState* state,
     int planCount;
     (void)cells;
     if (!state || !state->assetsAvailable) {
+        return;
+    }
+    if (m11_is_dm1_fmtowns(state)) {
+        int planIndex;
+        for (planIndex = 0;
+             planIndex < dm1_v1_fmtowns_floor_pit_plan_count();
+             ++planIndex) {
+            DM1_V1_FmtownsFloorPitPlan plan;
+            M11_ViewportCell cell;
+            const M11_AssetSlot* slot;
+            DM1_V1_FmtownsFloorPitBlit blit;
+            int graphic;
+            int y;
+            if (!dm1_v1_fmtowns_floor_pit_plan_at(planIndex, &plan) ||
+                plan.rel_forward < minVisibleForward ||
+                plan.rel_forward > maxVisibleForward ||
+                (onlyRelForward >= 0 && plan.rel_forward != onlyRelForward) ||
+                (onlyRelSide >= -2 && onlyRelSide <= 2 &&
+                 plan.rel_side != onlyRelSide) ||
+                !m11_sample_viewport_cell(state, plan.rel_forward,
+                                          plan.rel_side, &cell) ||
+                !cell.valid || cell.elementType != DUNGEON_ELEMENT_PIT ||
+                !dm1_v1_fmtowns_floor_pit_square_is_open(cell.square)) {
+                continue;
+            }
+            if (dm1_v1_fmtowns_floor_pit_square_is_invisible(cell.square)) {
+                /* ReDMCSB DUNVIEW.C:6748-6760 has no D3 invisible pit
+                 * bitmap. F20 D2..D0 select the alternate native graphic. */
+                if (plan.invisible_graphic < 0) continue;
+                graphic = plan.invisible_graphic;
+            } else {
+                graphic = plan.visible_graphic;
+            }
+            slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
+                                        (unsigned int)graphic);
+            if (!slot || !slot->loaded || !slot->pixels ||
+                slot->width == 0u || slot->height == 0u ||
+                !dm1_v1_fmtowns_floor_pit_resolve_blit(
+                    &plan, (int)slot->width, (int)slot->height, &blit)) {
+                continue;
+            }
+            /* F20 F0104 passes the native bitmap through F0635 and F0132;
+             * there is no scaling/palette remap here. Apply the C696 zone's
+             * native anchor, viewport clip, C10 transparency and right-lane
+             * F0105 full-bitmap mirror directly to the live framebuffer. */
+            for (y = 0; y < blit.height; ++y) {
+                const int fbY = M11_VIEWPORT_Y + blit.destination_y + y;
+                const int sourceY = blit.source_y + y;
+                int x;
+                if (fbY < 0 || fbY >= fbH) continue;
+                for (x = 0; x < blit.width; ++x) {
+                    const int fbX = M11_VIEWPORT_X + blit.destination_x + x;
+                    int sourceX = blit.source_x + x;
+                    unsigned char pixel;
+                    if (plan.flip_horizontally)
+                        sourceX = (int)slot->width - 1 - sourceX;
+                    if (fbX < 0 || fbX >= fbW || sourceX < 0 ||
+                        sourceX >= (int)slot->width || sourceY < 0 ||
+                        sourceY >= (int)slot->height) continue;
+                    pixel = slot->pixels[sourceY * (int)slot->width + sourceX];
+                    if (pixel != DM1_V1_FMTOWNS_FLOOR_PIT_TRANSPARENT_COLOR)
+                        framebuffer[fbY * fbW + fbX] = pixel;
+                }
+            }
+        }
         return;
     }
     planCount = dm1_v1_floor_pit_plan_count_pc34();

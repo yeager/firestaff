@@ -4484,3 +4484,19 @@ looking like a negative HP result. The subsequent `champion-damaged` receipt
 continues to report the actual HP transition. The authentic PC34 debug
 provenance smoke test and combat-log compatibility test pass; a real interactive
 monster-attack capture remains useful for checking the complete receipt pair.
+
+2026-12-04 FM Towns floor pits: the live M11 F0128 pit pass now selects the
+native F20E/F20J graphic family (49–62) and C696 zones 850–861 instead of
+reusing PC34 graphic indices and rectangles. The route preserves the native
+bitmap dimensions, C10 transparent color, F0635 left/center/right anchors,
+and F0105's full-bitmap right-lane flip. In ReDMCSB `DUNVIEW.C:6748-6760`,
+F20E/F20J's D3C case is explicitly marked `BUGX_XX` and uses the stairs-up
+zone C801; the corrected renderer uses the matching D3C floor-pit record 851
+from `COORD.C G3021` (also selected by the P20JB branch at DUNVIEW.C:6756).
+The focused real-media test validates the complete F20 index/dimension and
+zone table against the combined JA/EN disc archive, explicitly launches both
+the F20E and F20J catalogue entries, and observes D3C graphic 50 at the live
+M11 framebuffer anchor in each run. The PC34 real-media baseline still passes.
+This verifies the source route and one live pose per edition; it does not
+establish visibility for every pit depth/side after later source-ordered layers
+overpaint the viewport.
