@@ -1,19 +1,25 @@
-2026-12-04 FM Towns F20 D0C Apple F0115 slice: the live M11 D0C floor-item
-owner path now admits only the source-authenticated Apple entry while the
-other unported F20 F0115 items fail closed. It traces `DUNGEON.C` object-info
-156 -> F20 `DUNVIEW.C` G0209 aspect 27, whose native-relative index is 28,
-then `M612` 360 + 28 = GRAPHICS.DAT 388. F20 `COORD.C:G3024_s_LayoutData09` C2500 records 2536/2537
-own D0C cells 0/1 at anchors (66,131)/(158,131); `F0635` aligns those native
-19x13 bitmaps center/bottom within the 224x136 parent at (0,0). The production
-blitter applies the F20 D0 `G0217`/`G0223` pile offset and C10 transparency,
-then adds M11's viewport origin to reach the 320x200 framebuffer. The real-media
-test invokes that same M11 painter using original F20E and F20J GRAPHICS.DAT,
-checks final screen pixels against the source bitmap, and verifies pixels
-outside each C696 rectangle remain untouched. This is a bounded D0C Apple
-slice with controlled source-owner inputs, not full live HoC-map or visual
-parity. F20 D3 zone 2502 remains open: ReDMCSB selects a derived bitmap at
-scale 16 with G0213 palette changes there. Other F20 items, view cells, depth
-scales, and palette routes remain unported; never substitute PC34 projections.
+2026-12-04 FM Towns F20 D0C F0115 item slice: a source-bound mapping now checks
+all 180 `DUNGEON.C` G0237 object-info rows against F20 `DUNVIEW.C` G0209 and
+`M612`; runtime drawing is deliberately limited to per-pixel-tested Apple,
+Corn, and Green Box. Apple maps 156 -> aspect 27 -> G0209 native-relative 28
+-> GRAPHICS.DAT 388 (19x13); Corn maps 157 -> aspect 28 -> native-relative 29
+-> GRAPHICS.DAT 389 (27x10); Green Box maps 170 -> aspect 63 -> native-relative
+64 -> GRAPHICS.DAT 424 and exercises G0209 `FLIP_ON_RIGHT` on the right cell.
+Apple and Corn have `GraphicInfo=0` and are correctly not flipped. This uses
+the F20 G0209 table, whose native sequence differs from the PC34 helper
+beginning at aspect 65. F20
+`COORD.C:G3024_s_LayoutData09` C2500 records 2536/2537 own D0C cells 0/1 at
+anchors (66,131)/(158,131); `F0635` aligns each bitmap center/bottom within the
+224x136 parent at (0,0). The production blitter applies F20 D0 `G0217`/`G0223`
+pile offsets and C10 transparency, then adds M11's viewport origin to reach
+the 320x200 framebuffer. The real-media test invokes the same M11 painter for
+all three items and both original F20E/F20J libraries, checks final pixels
+against native bitmap data including the right-cell mirror, and verifies that
+pixels outside each C696 rectangle stay untouched. This is controlled
+owner-input coverage, not full live HoC-map or
+visual parity. F20 D3 zone 2502 remains open: ReDMCSB selects a derived bitmap
+at scale 16 with G0213 palette changes there. Other objects, view cells, depth
+scales, and palette routes remain open; never substitute PC34 projections.
 
 2026-12-04 A36 sound raw-index and channel-reuse follow-up: ReDMCSB
 `DATA.C:G0060`/MEDIA719 assigns Amiga 3.6 effects to GRAPHICS.DAT indices

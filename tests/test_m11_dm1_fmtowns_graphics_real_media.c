@@ -6,6 +6,7 @@
 #include "dm1_v1_fmtowns_font_asset.h"
 #include "dm1_v1_fmtowns_hud_layout.h"
 #include "dm1_v1_graphic_ids_pc34_compat.h"
+#include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include "font_m11.h"
 #include "dm1_v1_fmtowns_pic_library.h"
 #include "dm1_v1_fmtowns_wall_ornament.h"
@@ -308,68 +309,111 @@ static int audit_f20_mirror_geometry_media(M11_AssetLoader *loader,
            portraitRect.width == 32 && portraitRect.height == 29;
 }
 
-static int audit_f20_f0115_apple_source_trace(M11_AssetLoader *loader,
-                                              const char *edition)
+static int audit_f20_f0115_object_mappings(M11_AssetLoader *loader,
+                                          const char *edition)
 {
-    /* ReDMCSB DUNGEON.C:237 object-info 156 is Apple, with aspect 27.
-     * F20 DUNVIEW.C:4927-4933 maps that aspect through G0209 to
-     * G0209 aspect 27 has first native-relative index 28, so
-     * M612(360) + 28 = GRAPHICS.DAT ordinal 388.
-     * For the first C2500 view-square row, cell 2 selects zone 2502;
-     * COORD.C:G3024 record 2502 is the F20 C696 (x=125,y=72) anchor.
-     * F0791 uses color 10 as transparency (DUNVIEW.C:5109). These are
-     * source facts, not PC34 screen-projection coordinates. */
-    const unsigned objectInfoIndex = 156u;
-    const unsigned objectAspectIndex = 27u;
-    const unsigned nativeRelativeIndex = 28u;
-    const unsigned nativeGraphic = 360u + nativeRelativeIndex;
-    const unsigned c696Zone = 2500u + 0u * 4u + 2u;
-    const int expectedX = 125;
-    const int expectedY = 72;
-    const M11_AssetSlot *bitmap = M11_AssetLoader_Load(loader, nativeGraphic);
-    size_t transparent = 0u, opaque = 0u;
-    if (!bitmap || !bitmap->loaded || !bitmap->pixels ||
-        bitmap->graphicIndex != nativeGraphic || bitmap->width == 0u ||
-        bitmap->height == 0u) return 0;
-    for (size_t i = 0u; i < (size_t)bitmap->width * bitmap->height; ++i) {
-        if (bitmap->pixels[i] == 10u) ++transparent;
-        else if (bitmap->pixels[i] < 16u) ++opaque;
-        else return 0;
+    /* ReDMCSB DUNGEON.C G0237 has 180 ObjectInfo rows and F20 DUNVIEW.C
+     * G0209 has 85 aspects. Cross-check every row through the established
+     * object-info/aspect/native mapping helpers and original F20 media. */
+    static const unsigned char f20NativeRelative[85] = {
+        0,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,
+        17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,
+        33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,
+        49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,
+        65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,
+        81,82,83,84,85
+    };
+    static const unsigned char f20GraphicInfo[85] = {
+        0x11,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+        0,0,0,0,0
+    };
+    for (unsigned int info = 0u; info < 180u; ++info) {
+        int thingType, subtype, expectedAspect;
+        unsigned int aspect, graphic, graphicInfo;
+        const M11_AssetSlot *bitmap;
+        if (info == 0u) { thingType = THING_TYPE_SCROLL; subtype = 0; }
+        else if (info == 1u) { thingType = THING_TYPE_CONTAINER; subtype = 0; }
+        else if (info < 23u) { thingType = THING_TYPE_POTION; subtype = (int)info - 2; }
+        else if (info < 69u) { thingType = THING_TYPE_WEAPON; subtype = (int)info - 23; }
+        else if (info < 127u) { thingType = THING_TYPE_ARMOUR; subtype = (int)info - 69; }
+        else { thingType = THING_TYPE_JUNK; subtype = (int)info - 127; }
+        expectedAspect = dm1_item_aspect_index(thingType, subtype);
+        if (expectedAspect < 0 || !dm1_v1_fmtowns_f0115_d0c_item_mapping(
+                info, &aspect, &graphic, &graphicInfo) ||
+            aspect != (unsigned int)expectedAspect || aspect >= 85u ||
+            graphic != 360u + f20NativeRelative[aspect] ||
+            graphicInfo != f20GraphicInfo[aspect] ||
+            graphic < 360u || graphic >= 446u ||
+            graphic >= loader->graphicCount) return 0;
+        bitmap = M11_AssetLoader_Load(loader, graphic);
+        if (!bitmap || !bitmap->loaded || !bitmap->pixels ||
+            bitmap->graphicIndex != graphic || !bitmap->width ||
+            !bitmap->height) return 0;
+        for (size_t px = 0u; px < (size_t)bitmap->width * bitmap->height; ++px) {
+            if (bitmap->pixels[px] >= 16u) return 0;
+        }
     }
-    fprintf(stderr,
-        "F20 F0115 %s trace: object-info[%u] Apple -> aspect %u -> "
-        "native GRAPHICS.DAT[%u] %ux%u; C696 zone %u anchor=(%d,%d); "
-        "C10 transparent=%zu opaque=%zu\n",
-        edition, objectInfoIndex, objectAspectIndex, nativeGraphic,
-        bitmap->width, bitmap->height, c696Zone, expectedX, expectedY,
-        transparent, opaque);
-    return objectInfoIndex == 156u && objectAspectIndex == 27u &&
-           c696Zone == 2502u && expectedX == 125 && expectedY == 72 &&
-           transparent > 0u && opaque > 0u;
+    {
+        unsigned int appleAspect, appleGraphic, appleInfo;
+        unsigned int cornAspect, cornGraphic, cornInfo;
+        unsigned int boxAspect, boxGraphic, boxInfo;
+        const M11_AssetSlot *apple, *corn;
+        if (!dm1_v1_fmtowns_f0115_d0c_item_mapping(156u, &appleAspect,
+                &appleGraphic, &appleInfo) ||
+            !dm1_v1_fmtowns_f0115_d0c_item_mapping(157u, &cornAspect,
+                &cornGraphic, &cornInfo) ||
+            !dm1_v1_fmtowns_f0115_d0c_item_mapping(170u, &boxAspect,
+                &boxGraphic, &boxInfo) ||
+            appleAspect != 27u || appleGraphic != 388u || appleInfo != 0u ||
+            cornAspect != 28u || cornGraphic != 389u || cornInfo != 0u ||
+            boxAspect != 63u || boxGraphic != 424u || boxInfo != 1u)
+            return 0;
+        apple = M11_AssetLoader_Load(loader, appleGraphic);
+        corn = M11_AssetLoader_Load(loader, cornGraphic);
+        const M11_AssetSlot *box = M11_AssetLoader_Load(loader, boxGraphic);
+        if (!apple || apple->width != 19u || apple->height != 13u ||
+            !corn || corn->width != 27u || corn->height != 10u ||
+            !box || !box->loaded || !box->pixels) return 0;
+        fprintf(stderr,
+            "F20 F0115 %s G0237/G0209: all 180 object-info mappings pass; "
+            "Apple 156→27→388 %ux%u, Corn 157→28→389 %ux%u, "
+            "Green Box 170→63→424 GInfo=%u\n",
+            edition, apple->width, apple->height, corn->width, corn->height,
+            boxInfo);
+    }
+    return 1;
 }
 
-static int audit_f20_f0115_d0c_apple_pixels(M11_AssetLoader *loader,
-                                           const char *edition)
+static int audit_f20_f0115_d0c_item_pixels(M11_AssetLoader *loader,
+                                          const char *edition,
+                                          unsigned int objectInfoIndex,
+                                          unsigned int expectedAspect,
+                                          unsigned int expectedGraphic)
 {
     /* M11's DM1 FMTowns framebuffer origin is (0,33); this is separate from
      * the F20J Entrance aperture origin in ReDMCSB F0797. */
     enum { SCREEN_W = 320, SCREEN_H = 200, BACKGROUND = 7, VIEWPORT_Y = 33 };
     uint8_t framebuffer[SCREEN_W * SCREEN_H];
-    const M11_AssetSlot *source = M11_AssetLoader_Load(loader, 388u);
-    if (!source || !source->loaded || !source->pixels ||
-        source->width != 19u || source->height != 13u) return 0;
+    const M11_AssetSlot *source = M11_AssetLoader_Load(loader, expectedGraphic);
+    if (!source || !source->loaded || !source->pixels) return 0;
     for (int relativeCell = 0; relativeCell <= 1; ++relativeCell) {
         const unsigned int shiftIndex = relativeCell == 0 ? 0u : 8u;
-        DM1_V1_FmtownsF0115D0cApplePlan plan;
+        DM1_V1_FmtownsF0115D0cItemPlan plan;
         int changed = 0, transparent = 0, opaque = 0;
         memset(framebuffer, BACKGROUND, sizeof(framebuffer));
-        if (!M11_GameView_ProbeDrawDm1FmtownsF0115D0cApple(loader,
-                framebuffer, SCREEN_W, SCREEN_H, 156u, relativeCell,
-                shiftIndex, &plan) || !plan.valid ||
-            plan.graphic_index != 388u ||
+        if (!M11_GameView_ProbeDrawDm1FmtownsF0115D0cItem(loader,
+                framebuffer, SCREEN_W, SCREEN_H, objectInfoIndex,
+                relativeCell, shiftIndex, &plan) || !plan.valid ||
+            plan.aspect_index != expectedAspect ||
+            plan.graphic_index != expectedGraphic ||
             plan.zone_index != (unsigned int)(2536 + relativeCell) ||
             plan.transparent_color != 10 || plan.scale_percent != 100 ||
             plan.palette_map_applied ||
+            plan.flip_horizontal != (relativeCell == 1 && expectedAspect == 63u) ||
             plan.destination_width != (int)source->width ||
             plan.destination_height != (int)source->height) return 0;
         for (int y = 0; y < SCREEN_H; ++y) {
@@ -381,9 +425,11 @@ static int audit_f20_f0115_d0c_apple_pixels(M11_AssetLoader *loader,
                         plan.destination_height;
                 uint8_t expected = BACKGROUND;
                 if (in) {
-                    const int sx = plan.source_x + x - plan.destination_x;
-                    const int sy = plan.source_y + y - plan.destination_y -
-                                   VIEWPORT_Y;
+                    const int localX = x - plan.destination_x;
+                    const int sx = plan.flip_horizontal
+                        ? (int)source->width - 1 - plan.source_x - localX
+                        : plan.source_x + localX;
+                    const int sy = plan.source_y + y - plan.destination_y - VIEWPORT_Y;
                     const uint8_t color = source->pixels[
                         (size_t)sy * source->width + (size_t)sx];
                     if (color == 10u) ++transparent;
@@ -396,10 +442,10 @@ static int audit_f20_f0115_d0c_apple_pixels(M11_AssetLoader *loader,
         }
         if (!changed || !transparent || !opaque) return 0;
         fprintf(stderr,
-            "F20 F0115 %s live D0C blit: cell=%d zone=%u local=(%d,%d) "
-            "screen=(%d,%d) size=%dx%d C10=%d opaque=%d\n",
-            edition, relativeCell, plan.zone_index, plan.destination_x,
-            plan.destination_y, plan.destination_x,
+            "F20 F0115 %s D0C info=%u aspect=%u bitmap=%u cell=%d "
+            "zone=%u screen=(%d,%d) size=%dx%d C10=%d opaque=%d\n",
+            edition, objectInfoIndex, expectedAspect, expectedGraphic,
+            relativeCell, plan.zone_index, plan.destination_x,
             plan.destination_y + VIEWPORT_Y, plan.destination_width,
             plan.destination_height, transparent, opaque);
     }
@@ -471,10 +517,14 @@ int main(void) {
     REQUIRE(audit_f20_mirror_geometry_media(&loader,
                 DM1_V1_FMTOWNS_HUD_EDITION_F20E, "F20E"),
         "original F20E C208/C026 media resolves through the F0635 mirror zones");
-    REQUIRE(audit_f20_f0115_apple_source_trace(&loader, "F20E"),
-        "F20E F0115 apple source mapping reaches its native graphic, C696 zone, and C10 transparency");
-    REQUIRE(audit_f20_f0115_d0c_apple_pixels(&loader, "F20E"),
-        "F20E D0C F0115 uses source C696 coordinates and preserves C10 through the live M11 blitter");
+    REQUIRE(audit_f20_f0115_object_mappings(&loader, "F20E"),
+        "all F20E G0237 objects resolve through G0209/M612 and original native media");
+    REQUIRE(audit_f20_f0115_d0c_item_pixels(&loader, "F20E", 156u, 27u, 388u),
+        "F20E D0C Apple matches original bitmap pixels through live M11 F0115 painter");
+    REQUIRE(audit_f20_f0115_d0c_item_pixels(&loader, "F20E", 157u, 28u, 389u),
+        "F20E D0C Corn matches original bitmap pixels through live M11 F0115 painter");
+    REQUIRE(audit_f20_f0115_d0c_item_pixels(&loader, "F20E", 170u, 63u, 424u),
+        "F20E D0C Green Box applies G0209 right-cell horizontal flip");
     REQUIRE(M11_AssetLoader_QuerySize(&loader, 1u, &width, &height) &&
             width == 320u && height == 200u,
         "EDM.EXP title raster preserves source dimensions");
@@ -577,10 +627,14 @@ int main(void) {
     REQUIRE(audit_f20_mirror_geometry_media(&japaneseLoader,
                 DM1_V1_FMTOWNS_HUD_EDITION_F20J, "F20J"),
         "original F20J C208/C026 media resolves through the F0635 mirror zones");
-    REQUIRE(audit_f20_f0115_apple_source_trace(&japaneseLoader, "F20J"),
-        "F20J F0115 apple source mapping reaches its native graphic, C696 zone, and C10 transparency");
-    REQUIRE(audit_f20_f0115_d0c_apple_pixels(&japaneseLoader, "F20J"),
-        "F20J D0C F0115 uses source C696 coordinates and preserves C10 through the live M11 blitter");
+    REQUIRE(audit_f20_f0115_object_mappings(&japaneseLoader, "F20J"),
+        "all F20J G0237 objects resolve through G0209/M612 and original native media");
+    REQUIRE(audit_f20_f0115_d0c_item_pixels(&japaneseLoader, "F20J", 156u, 27u, 388u),
+        "F20J D0C Apple matches original bitmap pixels through live M11 F0115 painter");
+    REQUIRE(audit_f20_f0115_d0c_item_pixels(&japaneseLoader, "F20J", 157u, 28u, 389u),
+        "F20J D0C Corn matches original bitmap pixels through live M11 F0115 painter");
+    REQUIRE(audit_f20_f0115_d0c_item_pixels(&japaneseLoader, "F20J", 170u, 63u, 424u),
+        "F20J D0C Green Box applies G0209 right-cell horizontal flip");
     for (int global = 0; global < 60; ++global) {
         for (int view = 0; view < 13; ++view) {
             DM1_V1_FmtownsWallOrnament ornament;
