@@ -31,18 +31,22 @@ sys.modules[SPEC.name] = analyzer
 SPEC.loader.exec_module(analyzer)
 
 
-def trace_rows(table: bytes) -> list[str]:
+def trace_rows(table: bytes, windows: dict[int, bytes] | None = None) -> list[str]:
     mprs = [0] * 8
     mprs[2] = 0x68
     mprs[3] = 0x74
     window = bytes((0xB1,)) + bytes((index * 7) & 0xFF for index in range(63))
+    default_window = bytes((0xB1,)) + bytes((index * 7) & 0xFF for index in range(63))
+    code_windows = windows or {pc: default_window for pc in analyzer.SOURCE_CONTEXT_PCS}
     rows: list[str] = []
-    for sequence, (pc, y) in enumerate(((0x50D2, 4), (0x50D6, 5))):
+    context_specs = ((0x50D2, 4, 10), (0x50D6, 5, 12), (0x4FA7, 6, 14))
+    for context_sequence, (pc, y, event_sequence) in enumerate(context_specs):
         pointer = 0x6A99
         pc_mpr = mprs[pc >> 13]
         physical_pc = (pc_mpr << 13) | (pc & 0x1FFF)
+        window = code_windows[pc]
         fields = [
-            f"sequence={sequence}", f"event_sequence={10 + sequence * 2}",
+            f"sequence={context_sequence}", f"event_sequence={event_sequence}",
             "frame=123", f"pc={pc:04x}", f"pc_mpr={pc_mpr:02x}",
             f"physical_pc={physical_pc:06x}", f"opcode={window[0]:02x}",
             f"code_window={window.hex()}", "a=00 x=00", f"y={y:02x}",
@@ -52,18 +56,20 @@ def trace_rows(table: bytes) -> list[str]:
         fields.extend(f"mpr{index}={value:02x}" for index, value in enumerate(mprs))
         rows.append("map_index_reader_instruction_context " + " ".join(fields))
 
-        logical = pointer + y
-        physical = (0x74 << 13) | (logical & 0x1FFF)
-        table_value = table[logical - analyzer.TABLE_START]
-        read_fields = [
-            f"sequence={sequence}", f"event_sequence={11 + sequence * 2}",
-            "frame=123", f"logical_address={logical:04x}",
-            f"physical_address={physical:06x}", f"value={table_value:02x}",
-            f"pc={pc:04x}", f"pc_mpr={pc_mpr:02x}",
-            f"physical_pc={physical_pc:06x}",
-        ]
-        read_fields.extend(f"mpr{index}={value:02x}" for index, value in enumerate(mprs))
-        rows.append("map_locator_list_read " + " ".join(read_fields))
+        if pc in analyzer.READER_PCS:
+            logical = pointer + y
+            physical = (0x74 << 13) | (logical & 0x1FFF)
+            table_value = table[logical - analyzer.TABLE_START]
+            read_fields = [
+                f"sequence={analyzer.READER_PCS.index(pc)}",
+                f"event_sequence={event_sequence + 1}",
+                "frame=123", f"logical_address={logical:04x}",
+                f"physical_address={physical:06x}", f"value={table_value:02x}",
+                f"pc={pc:04x}", f"pc_mpr={pc_mpr:02x}",
+                f"physical_pc={physical_pc:06x}",
+            ]
+            read_fields.extend(f"mpr{index}={value:02x}" for index, value in enumerate(mprs))
+            rows.append("map_locator_list_read " + " ".join(read_fields))
     return rows
 
 
@@ -74,6 +80,8 @@ class LocatorAnalyzerTests(TestCase):
         self.table[12] = 0x11
         self.table[13] = 0x6B
         self.raw[16 : 16 + len(self.table)] = self.table
+        self.window = bytes((0xB1,)) + bytes((index * 7) & 0xFF for index in range(63))
+        self.raw[200:264] = self.window
         self.temp = TemporaryDirectory(prefix="theron-locator-analyzer-")
         self.root = Path(self.temp.name)
         self.raw_path = self.root / "track02.bin"
@@ -101,15 +109,28 @@ class LocatorAnalyzerTests(TestCase):
 
     def test_authenticates_and_joins_table_reads_to_reader_contexts(self) -> None:
         report = analyzer.analyze(self.trace_path, self.raw_path)
-        self.assertIn("joined_locator_reads=2 reader_contexts=2", report[1])
+        self.assertIn("joined_locator_reads=2 reader_contexts=3", report[1])
         self.assertIn("pc_50d2_reads=1 pc_50d6_reads=1", report[1])
         self.assertIn("$6A9D,$6A9E", report[2])
+        self.assertIn("$4FA7=0xb8/LBA0", report[3])
 
     def test_accepts_v5_trace_header(self) -> None:
         v5 = next(header for header in analyzer.TRACE_HEADERS if "-v5 " in header)
         self.write_trace(trace_rows(bytes(self.table)), header=v5)
         report = analyzer.analyze(self.trace_path, self.raw_path)
-        self.assertIn("joined_locator_reads=2 reader_contexts=2", report[1])
+        self.assertIn("joined_locator_reads=2 reader_contexts=3", report[1])
+
+    def test_ignores_other_reader_context_pcs_in_v5_trace(self) -> None:
+        v5 = next(header for header in analyzer.TRACE_HEADERS if "-v5 " in header)
+        rows = trace_rows(bytes(self.table))
+        rows.insert(
+            0,
+            "map_index_reader_instruction_context sequence=0 event_sequence=9 "
+            "frame=123 pc=50e4",
+        )
+        self.write_trace(rows, header=v5)
+        report = analyzer.analyze(self.trace_path, self.raw_path)
+        self.assertIn("joined_locator_reads=2 reader_contexts=3", report[1])
 
     def test_rejects_wrong_authentic_source_byte(self) -> None:
         rows = trace_rows(bytes(self.table))
@@ -155,7 +176,12 @@ class LocatorAnalyzerTests(TestCase):
         path = Path(source)
         raw = path.read_bytes()
         table = raw[0xB1061 : 0xB1061 + 114]
-        self.write_trace(trace_rows(table))
+        windows = {
+            0x50D2: raw[0x95ED2 : 0x95ED2 + 64],
+            0x50D6: raw[0x95ED6 : 0x95ED6 + 64],
+            0x4FA7: raw[0x95C77 : 0x95C77 + 64],
+        }
+        self.write_trace(trace_rows(table, windows))
         with patch.multiple(
             analyzer,
             TRACK02_SIZE=len(raw),
@@ -165,7 +191,8 @@ class LocatorAnalyzerTests(TestCase):
             TABLE_SHA256="30fd48219520053e4588aecc357bd211a6c3a3f3cb217dfb40c41544426431db",
         ):
             report = analyzer.analyze(self.trace_path, path)
-        self.assertIn("joined_locator_reads=2 reader_contexts=2", report[1])
+        self.assertIn("joined_locator_reads=2 reader_contexts=3", report[1])
+        self.assertIn("$4FA7=", report[3])
 
 
 if __name__ == "__main__":

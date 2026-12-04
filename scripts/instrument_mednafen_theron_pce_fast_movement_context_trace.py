@@ -48,6 +48,30 @@ def replace_macro_once(path: Path, name: str, old: str, new: str) -> None:
     path.write_text("".join(lines), encoding="utf-8")
 
 
+def remove_duplicate_pose_return_field(path: Path) -> None:
+    """Repair the duplicate return-candidate field from the earlier V5 hook."""
+    text = path.read_text(encoding="utf-8")
+    old_format = (
+        'stack_high_physical=%06x stack_high=%02x '
+        'stack_return_candidate_pc=%04x",'
+    )
+    new_format = 'stack_high_physical=%06x stack_high=%02x",'
+    old_arguments = (
+        "stack_high_physical,\n          stack_return_high, "
+        "stack_return_candidate_pc);"
+    )
+    new_arguments = "stack_high_physical,\n          stack_return_high);"
+    old_count = text.count(old_format)
+    argument_count = text.count(old_arguments)
+    if old_count == 0 and argument_count == 0:
+        return
+    if old_count != 1 or argument_count != 1:
+        raise SystemExit("FAIL: ambiguous legacy V5 duplicate return-candidate field")
+    text = text.replace(old_format, new_format, 1)
+    text = text.replace(old_arguments, new_arguments, 1)
+    path.write_text(text, encoding="utf-8")
+
+
 def main() -> None:
     """Instrument the supplied isolated Mednafen PCE Fast source tree."""
     if len(sys.argv) != 2:
@@ -469,10 +493,10 @@ static void TheronPCEFastMapReaderInstructionContext(
  if(pose_candidate_pc)
  {
   fprintf(TheronPCEFastMovementContextTrace,
-          " stack_mpr=%02x stack_sp=%02x stack_low_logical=%04x stack_low_physical=%06x stack_low=%02x stack_high_logical=%04x stack_high_physical=%06x stack_high=%02x stack_return_candidate_pc=%04x",
+          " stack_mpr=%02x stack_sp=%02x stack_low_logical=%04x stack_low_physical=%06x stack_low=%02x stack_high_logical=%04x stack_high_physical=%06x stack_high=%02x",
           stack_mpr, HuCPU.S, stack_low_logical, stack_low_physical,
           stack_return_low, stack_high_logical, stack_high_physical,
-          stack_return_high, stack_return_candidate_pc);
+          stack_return_high);
  }
  fputc('\n', TheronPCEFastMovementContextTrace);
  (*count)++;
@@ -731,6 +755,7 @@ static void TheronPCEFastMovementStateWrite(const char *write_path,
         "\t  b1 = RdAtPC();\n",
         "\t  b1 = RdAtPC();\n\t  TheronPCEFastMovementInstructionContext(GetRealPC(), b1);\n\t  TheronPCEFastMapReaderInstructionContext(GetRealPC(), b1, HuCPU.A, X_local, Y_local, P_local, Page1_local);\n",
     )
+    remove_duplicate_pose_return_field(huc)
 
 
 if __name__ == "__main__":

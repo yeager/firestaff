@@ -76,6 +76,8 @@ def main() -> int:
     missing = [needle for needle in required if needle not in source]
     if missing:
         raise AssertionError(f"instrumented source is missing required locator hook data: {missing}")
+    if source.count("stack_return_candidate_pc=%04x") != 1:
+        raise AssertionError("candidate return PC must be emitted once per context row")
     forbidden = ("map_locator_instruction_context", "map_locator_pc", "pc == 0x6A99")
     present = [needle for needle in forbidden if needle in source]
     if present:
@@ -83,6 +85,32 @@ def main() -> int:
     if source.count("TheronPCEFastMovementContext(\"map_locator_list_read\"") != 1:
         raise AssertionError("locator data-read hook must be inserted exactly once")
     print("PASS: locator read hook filter, independent quota, trace schema, and idempotence")
+
+    with TemporaryDirectory(prefix="theron-v5-legacy-instrumenter-") as temp:
+        root = Path(temp)
+        pce_fast = root / "src/pce_fast"
+        pce_fast.mkdir(parents=True)
+        huc = pce_fast / "huc6280.cpp"
+        huc.write_text(FIXTURE.replace("\\t  b1", "\t  b1"), encoding="utf-8")
+        subprocess.run([sys.executable, str(INSTRUMENTER), str(root)], check=True)
+        legacy = huc.read_text(encoding="utf-8")
+        legacy = legacy.replace(
+            'stack_high_physical=%06x stack_high=%02x\",',
+            'stack_high_physical=%06x stack_high=%02x stack_return_candidate_pc=%04x\",',
+            1,
+        ).replace(
+            "stack_high_physical,\n          stack_return_high);",
+            "stack_high_physical,\n          stack_return_high, stack_return_candidate_pc);",
+            1,
+        )
+        huc.write_text(legacy, encoding="utf-8")
+        subprocess.run([sys.executable, str(INSTRUMENTER), str(root)], check=True)
+        repaired = huc.read_text(encoding="utf-8")
+        if "stack_return_candidate_pc=%04x" not in repaired:
+            raise AssertionError("legacy V5 repair removed the sole return-candidate field")
+        if "stack_high=%02x stack_return_candidate_pc=%04x" in repaired:
+            raise AssertionError("legacy V5 repair left the duplicated return-candidate field")
+    print("PASS: legacy V5 duplicate return-candidate field is repaired")
     return 0
 
 

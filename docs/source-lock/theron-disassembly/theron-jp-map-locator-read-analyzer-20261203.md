@@ -33,10 +33,26 @@ instruction PC, MPR3 is `$74`, and the logical-to-physical mapping agrees. The
 observer has a separate counter and truncation marker. Its structural test
 applies the source instrumenter twice to check that the patch is idempotent.
 The existing cold run 1 predates this observer and recorded no such rows; its
-rejected handoff remains bounded negative evidence only. No accepted gameplay
-capture with joined locator reads is currently documented. A capture must
-retain both reader-context and data-read rows without quota truncation before
-the analyzer can report a positive result.
+rejected handoff remains bounded negative evidence only.
+
+## State-only V5 capture (2026-12-04)
+
+An isolated PCE Fast replay from a generated Mednafen state produced an
+authentic JP-media trace at TRV2. The trace SHA-256 is
+`cc1e3e9e21f0c963c3136e8bd9a702ecdaaac86cba62ad35e8d2c183199e06d8`; the
+loaded state MD5 is `90888568a0f5dda080751efa5ba352e0`, and the authentic raw
+Track 02 MD5 is `b7afb338ad31be1025b53f9aff12d73a`. The bounded analyzer joined
+884 table reads (442 each at `$50D2` and `$50D6`) to same-frame contexts and
+verified source windows for `$50D2`, `$50D6`, and `$4FA7`. Each window has six
+matching Track 02 payload occurrences, so this evidence does not select the
+executed source copy.
+
+The replay loaded a generated state and recorded two scripted input events;
+the wrapper timed out by design after its bounded observation window. It does
+not establish cold-start or CD handoff, that the inputs moved Theron, active
+map or pose ownership, rendering, or native gameplay parity. The capture and
+state remain private on TRV2 and are not repository assets. A gameplay/cold
+capture with a source-identity join is still required.
 
 ## Tooling checks
 

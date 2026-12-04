@@ -41,6 +41,7 @@ SECTOR_BYTES = 2352
 USER_OFFSET = 16
 USER_BYTES = 2048
 READER_PCS = (0x50D2, 0x50D6)
+SOURCE_CONTEXT_PCS = (*READER_PCS, 0x4FA7)
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ class ReaderContext:
     pointer_low: int
     pointer_high: int
     mprs: tuple[int, ...]
+    code_window: bytes
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,22 @@ def raw_to_projected_offset(raw_offset: int) -> int:
     return sector * USER_BYTES + within_sector - USER_OFFSET
 
 
+def matching_offsets(source: bytes, window: bytes) -> list[tuple[int, int]]:
+    """Return all payload-aligned (projection, raw BIN) offsets for a window."""
+    offsets: list[tuple[int, int]] = []
+    start = 0
+    while True:
+        projected = source.find(window, start)
+        if projected < 0:
+            return offsets
+        payload_offset = projected % USER_BYTES
+        if payload_offset + len(window) <= USER_BYTES:
+            sector = projected // USER_BYTES
+            raw_offset = sector * SECTOR_BYTES + USER_OFFSET + payload_offset
+            offsets.append((projected, raw_offset))
+        start = projected + 1
+
+
 def parse_fields(line: str, line_number: int, kind: str) -> dict[str, str]:
     fields = dict(FIELDS.findall(line))
     if not fields:
@@ -112,7 +130,7 @@ def parse_mprs(fields: dict[str, str], line_number: int) -> tuple[int, ...]:
 
 def parse_context(fields: dict[str, str], line_number: int) -> ReaderContext:
     pc = parse_int(fields, "pc", line_number, base=16)
-    if pc not in READER_PCS:
+    if pc not in SOURCE_CONTEXT_PCS:
         raise ValueError(f"unexpected reader-context PC ${pc:04X} on line {line_number}")
     mprs = parse_mprs(fields, line_number)
     pc_mpr = parse_int(fields, "pc_mpr", line_number, base=16)
@@ -126,15 +144,22 @@ def parse_context(fields: dict[str, str], line_number: int) -> ReaderContext:
         raise ValueError(f"malformed reader-context opcode window on line {line_number}") from error
     if len(code_window) != 64 or code_window[0] != opcode:
         raise ValueError(f"invalid 64-byte reader-context window on line {line_number}")
+    sequence = parse_int(fields, "sequence", line_number)
+    event_sequence = parse_int(fields, "event_sequence", line_number)
+    frame = parse_int(fields, "frame", line_number)
+    y = parse_int(fields, "y", line_number, base=16)
+    if any(value > 0xFF for value in (y, *mprs)):
+        raise ValueError(f"reader context byte is out of range on line {line_number}")
     return ReaderContext(
-        sequence=parse_int(fields, "sequence", line_number),
-        event_sequence=parse_int(fields, "event_sequence", line_number),
-        frame=parse_int(fields, "frame", line_number),
+        sequence=sequence,
+        event_sequence=event_sequence,
+        frame=frame,
         pc=pc,
-        y=parse_int(fields, "y", line_number, base=16),
+        y=y,
         pointer_low=parse_int(fields, "page1_2a", line_number, base=16),
         pointer_high=parse_int(fields, "page1_2b", line_number, base=16),
         mprs=mprs,
+        code_window=code_window,
     )
 
 
@@ -182,16 +207,33 @@ def analyze(trace_path: Path, source_path: Path) -> list[str]:
     contexts: list[ReaderContext] = []
     reads: list[LocatorRead] = []
     relevant_events: list[int] = []
+    context_counts = {pc: 0 for pc in SOURCE_CONTEXT_PCS}
+    context_source_matches = {pc: set() for pc in SOURCE_CONTEXT_PCS}
+    previous_context_sequence = -1
     for line_number, line in enumerate(lines[1:], 2):
         if line.startswith(LOCATOR_TRUNCATED_PREFIX):
             raise ValueError(f"locator data-read trace was truncated on line {line_number}")
         if line.startswith(CONTEXT_TRUNCATED_PREFIX):
             fields = parse_fields(line, line_number, "reader truncation")
             pc = parse_int(fields, "pc", line_number, base=16)
-            if pc in READER_PCS:
+            if pc in SOURCE_CONTEXT_PCS:
                 raise ValueError(f"${pc:04X} reader contexts were truncated on line {line_number}")
         if line.startswith(CONTEXT_PREFIX):
-            context = parse_context(parse_fields(line, line_number, "reader context"), line_number)
+            fields = parse_fields(line, line_number, "reader context")
+            context_pc = parse_int(fields, "pc", line_number, base=16)
+            if context_pc not in SOURCE_CONTEXT_PCS:
+                continue
+            context = parse_context(fields, line_number)
+            if context.sequence <= previous_context_sequence:
+                raise ValueError("reader-context sequence is not strictly increasing")
+            previous_context_sequence = context.sequence
+            context_counts[context.pc] += 1
+            matches = matching_offsets(payload, context.code_window)
+            if not matches:
+                raise ValueError(
+                    f"${context.pc:04X} instruction window does not occur in authentic JP Track 02"
+                )
+            context_source_matches[context.pc].update(matches)
             contexts.append(context)
             relevant_events.append(context.event_sequence)
         elif line.startswith(LOCATOR_READ_PREFIX):
@@ -201,6 +243,10 @@ def analyze(trace_path: Path, source_path: Path) -> list[str]:
 
     if not reads:
         raise ValueError("no locator-table data reads were recorded")
+    missing_contexts = [pc for pc in SOURCE_CONTEXT_PCS if context_counts[pc] == 0]
+    if missing_contexts:
+        rendered = ",".join(f"${pc:04X}" for pc in missing_contexts)
+        raise ValueError(f"missing required reader contexts: {rendered}")
     for previous, current in zip(relevant_events, relevant_events[1:]):
         if current <= previous:
             raise ValueError("reader-context and locator-read event order is not strictly increasing")
@@ -244,6 +290,13 @@ def analyze(trace_path: Path, source_path: Path) -> list[str]:
         f"joined_locator_reads={len(reads)} reader_contexts={len(contexts)} "
         f"pc_50d2_reads={counts[0x50D2]} pc_50d6_reads={counts[0x50D6]}",
         "logical_addresses=" + ",".join(f"${address:04X}" for address in addresses),
+        "source_context_candidates=" + ";".join(
+            f"${pc:04X}=" + ",".join(
+                f"0x{projected:x}/LBA{raw_offset // SECTOR_BYTES}"
+                for projected, raw_offset in sorted(context_source_matches[pc])
+            )
+            for pc in SOURCE_CONTEXT_PCS
+        ),
         "boundary=authentic byte reads and effective-address joins only; source-copy, gameplay, and map semantics remain unproven",
     ]
 

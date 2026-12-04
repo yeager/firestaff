@@ -93,6 +93,13 @@ cover malformed rows. This hardens evidence intake only; a matching retail
 source occurrence, map/pose ownership, rendering and native gameplay parity
 remain unproven.
 
+A bounded state-only V5 replay now records 884 authentic JP locator-table reads
+joined to `$50D2/$50D6` instruction contexts. Source windows at `$50D2`, `$50D6`
+and `$4FA7` match six repeated Track 02 occurrences each; the active copy is
+therefore not identified. This capture does not establish a cold CD handoff,
+game response to input, active-map/pose ownership, rendering or native parity.
+See the [V5 locator analyzer report](docs/source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md#state-only-v5-capture-2026-12-04).
+
 A follow-up disassembly relates the unique `$50D2` source window to six
 conditional same-page `$4FA7` callee candidates. The V5 movement-context
 observer already gives `$4FA7` an independent map-index context quota, but no
