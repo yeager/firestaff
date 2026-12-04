@@ -29,11 +29,11 @@ not evidence that any occurrence was loaded or executed.
 
 ## Caller and target candidates
 
-The seven normalized `$C5AE` caller candidates occur at
+The seven `$C5AE` caller candidates occur at projection offsets
 `0x1DDAE + n*0x40000`, `n=0..6`. The first six contain
 `A6 40 A4 41 20 5C 5D F0 14` (`LDX $40; LDY $41; JSR $5D5C; BEQ +$14`).
 The seventh instead contains `A6 40 A4 41 20 5F 5D F0 14`, which calls
-`$5D5F`. The sixteen-byte candidate body beginning at normalized offset
+`$5D5F`. The sixteen-byte candidate body beginning at projection offset
 `0x1755C + n*0x40000` is identical in all seven copies:
 `36 BD 0B 2E 85 37 A9 FF 9D 0A 2E A9 FF 9D 0B 2E`. This confirms recurring
 static bytes at the `$5D5C` candidate and a distinct call target in the seventh
@@ -46,7 +46,7 @@ same-window target candidates at `0x1D960 + n*0x40000` begin
 `44 EC 4C 4A 5D 44 E7 20 BB 5D 60 86 B6 84 B7 73` in copies 0–5. Copy 6
 instead begins `44 EC 4C 4D 5D 44 E7 20 BE 5D 60 86 B6 84 B7 73`. The
 caller-to-target offsets align by the logical address difference `$C5DC-$C160`
-within the normalized projection, but the variant target bytes show that
+within the projection, but the variant target bytes show that
 address arithmetic alone cannot identify shared behavior.
 
 ## Bounded HuC6280 disassembly
