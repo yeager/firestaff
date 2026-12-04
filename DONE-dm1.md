@@ -1,3 +1,13 @@
+- 2026-12-04: Extended `test_csb_v1_f0267_loaded_chain_pc34_compat` to carry
+  fresh F0186 worm drops through an object teleporter, an open pit and
+  descending stairs to a landing floor sensor. The fixture retains two
+  ordinary C10 slots plus the three F0166 bone reserves, so each worm round
+  can trigger the landing sensor while the I34E F0165 filter protects that
+  sensor-owned square. The test verifies raw/decoded ownership, two delayed
+  remote pit events and exact F0186 RNG through the following draw. This is
+  bounded synthetic route evidence; original-media death captures and
+  failure-side-effect atomicity remain open.
+
 - 2026-12-02: Rebuilt from current `main` source (`e5b73977`) and passed
   the authentic DM1 no-game picker routes. `test_m12_main_menu_dm1_only_real_media.sh`
   detected only the installed FM Towns archive, reached the original first
@@ -4625,3 +4635,13 @@ not used as its final verification.
   generator/deferred-arrival path is awaiting its CI run.
   Authentic sound-priority arbitration and edition metadata beyond I34 remain
   unverified.
+- 2026-12-04: Corrected the ReDMCSB `GROUP.C` F0209 C33-C36 continuation
+  handoff. T0209136 adds incoming `C.Ticks` to both the copied event time and
+  the F0179 aspect deadline before F0208. The runtime already carried that
+  delay in its event time but omitted it from the requested deadline, so
+  F0208 could promote the continuation back to C33-C36. The M10 bridge now
+  adds the source delay only for C33-C36 to C38-C41 handoffs; C38-C41 keeps
+  the separately resolved F0179 timestamp. The focused four-slot regression
+  verifies deterministic F0208 `C.Ticks` values 2, 3, 2, and 2. A separate
+  Lord Chaos/C37 assertion still fails locally in the combined executable and
+  remains under investigation; this entry records only the focused fix.

@@ -2674,6 +2674,10 @@ parity.
 - Validate the remaining attack-entry C32-C36 source decision tree. The raw
   active-group dispatcher already routes C32-C36 through F0179/F0208 and the
   clean group-timeline and creature-AI regression targets pass (2,609 checks);
+  2026-12-04 review found and fixed the C33-C36 handoff's missing incoming
+  C.Ticks addition to the F0179 deadline; the focused four-slot regression
+  passes. The combined M10 C006 executable still reports its separate Lord
+  Chaos/C37 assertion locally and needs follow-up against that test's baseline.
   do not duplicate that logic in a second runtime path. Audit C32's lack of
   an individual slot without reproducing an out-of-bounds Aspect[-1] read.
   F0179 now carries its PC3.4 Couatl movement and Animated Armour ongoing-
@@ -2740,8 +2744,12 @@ parity.
 - Extend verification of newly allocated fixed drops through F0267's off-square source path.
   GROUP.C F0186:643 passes source X=-1; retain this distinction without relaxing
   source membership on `F0267_MOVE_MoveThingOnLoadedChain_Compat`.
-  Pair the bounded direct-pit and teleporter/plate regressions with original
-  captures; include multi-level falls and sensors at the landing square.
+  `test_csb_v1_f0267_loaded_chain_pc34_compat` now covers a synthetic
+  teleporter-to-pit-to-stairs route with a landing sensor, two F0166 ordinary
+  slots, three preserved bone reserves, two delayed remote events and exact
+  F0186 RNG. Pair that case and the bounded direct-pit regression with
+  original captures; synthetic route coverage does not establish
+  original-media death behavior.
   Successful floor linking or event publication alone is not full move parity.
   Preserve failure ownership: the existing loaded-chain mover restores a
   failed destination link to its source, which is impossible for X=-1.
@@ -2758,12 +2766,17 @@ parity.
   loaded-chain move API.
 
 - Finish F0186 allocation/RNG ordering across runtime drop materializers.
-  M10/M11/CSB use the streamed helper; CSB drops now share the F0190 caller RNG.
-  Audit upstream RNG owners and nested sensor RNG effects beyond the verified
-  fixed/carried-cell sequence and direct rollback observation.
-  Extend M10 death-path RNG and reclamation evidence. See
-  `docs/parity/DM1_FIXED_DROP_ALLOCATION_ORDER.md` for the confirmed mismatch
-  and the required exhausted-pool regression matrix.
+  M10/M11/CSB use the streamed helper; M10 now routes object reservations
+  through DUNGEON.C F0166, preserves the three junk records for champion bones,
+  and applies I34E F0165's near-party and enabled-sensor exclusions when the
+  ordinary pool is exhausted. Focused M10 world cases cover protected-pool
+  exhaustion, eligible remote single-slot reclamation, raw/decoded
+  ownership and exact F0186 RNG through a following draw. CSB drops share the
+  F0190 caller RNG. The source-shaped C006 pit-death regression verifies that
+  an exhausted pool does not reclaim its only candidate, which is both near
+  the party and behind an enabled sensor; failed allocations skip cell draws.
+  Still audit upstream RNG owners, nested sensor effects and original-emulator
+  evidence. See `docs/parity/DM1_FIXED_DROP_ALLOCATION_ORDER.md`.
 
 - Extend explosion F0191 verification to possession drops and original
   death-smoke captures across supported platforms.
@@ -2777,11 +2790,12 @@ parity.
   ReDMCSB F0188/F0189 leaves the Slot head intact while retiring the group; both
   runtimes now preserve that state, and both clear the full C04 health array
   as F0189 requires. M10 and M11 now follow F0276's removal order: unlink the
-  dead group before evaluating source-square sensors. Full sensor-type/edition
-  coverage and
-  live checks for teleporter, pit, stairs, and sensor destinations remain
-  open; do not treat the source-ordered implementation as complete
-  death-aftermath parity.
+  dead group before evaluating source-square sensors. An M10 regression now
+  checks F0188's object-type floor-sensor trigger for a carried weapon, its
+  raw/decoded destination chain, and the delayed remote pit event through the
+  timeline owner. Full sensor-type/edition coverage and live checks for
+  teleporter, pit, stairs, and other sensor destinations remain open; do not
+  treat the source-ordered implementation as complete death-aftermath parity.
   Nonlethal RNG/raw writeback, survivor compaction, whole-group retirement
   and source C15/C25 smoke publication are verified in bounded fixtures;
   they do not establish full death aftermath or emulator parity.

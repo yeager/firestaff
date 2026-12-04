@@ -17667,6 +17667,8 @@ if(BUILD_TESTING)
         COMMAND test_dm1_v1_projectile_group_transfer_retirement_pc34_compat burst-compact)
     add_test(NAME dm1_v1_explosion_group_carried_drop_pc34_compat
         COMMAND test_dm1_v1_projectile_group_transfer_retirement_pc34_compat burst-drop)
+    add_test(NAME dm1_v1_explosion_group_carried_drop_sensor_pc34_compat
+        COMMAND test_dm1_v1_projectile_group_transfer_retirement_pc34_compat burst-slot-sensor)
     add_test(NAME dm1_v1_explosion_group_fixed_drop_pc34_compat
         COMMAND test_dm1_v1_projectile_group_transfer_retirement_pc34_compat burst-fixed)
     add_test(NAME dm1_v1_explosion_group_fixed_drop_empty_pc34_compat
@@ -35403,6 +35405,11 @@ endif()
     add_test(
         NAME m10_c006_generator_reenable_dispatch_pc34_compat
         COMMAND test_m10_c006_generator_reenable_dispatch_pc34_compat
+    )
+    add_test(
+        NAME m10_c006_group_pit_death_f0186_reclamation_pc34_compat
+        COMMAND ${CMAKE_COMMAND} -E env FIRESTAFF_FOCUS_F0186_DEATH=1
+            $<TARGET_FILE:test_m10_c006_generator_reenable_dispatch_pc34_compat>
     )
 
     # GROUP.C F0209/F0202 must restore the exact C04/SFT chain when an

@@ -1,6 +1,7 @@
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "dm1_v1_c14_layout_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -24,6 +25,7 @@ int main(int argc, char** argv)
     int peer = argc == 2 && strcmp(argv[1], "peer") == 0;
     int fluxcage = argc == 2 && strcmp(argv[1], "fluxcage") == 0;
     int burstDrop = argc == 2 && strcmp(argv[1], "burst-drop") == 0;
+    int burstSlotSensor = argc == 2 && strcmp(argv[1], "burst-slot-sensor") == 0;
     int burstFixedEmpty = argc == 2 && strcmp(argv[1], "burst-fixed-empty") == 0;
     int burstFixedOne = argc == 2 && strcmp(argv[1], "burst-fixed-one") == 0;
     int burstFixedFull = argc == 2 && strcmp(argv[1], "burst-fixed-destination-full") == 0;
@@ -38,7 +40,8 @@ int main(int argc, char** argv)
         (argc == 2 && strcmp(argv[1], "burst-fixed") == 0);
     int foodCapacity = burstFixedEmpty ? 0 : ((burstFixedOne || burstFixedSensor) ? 1 : 6);
     int burstCompact = argc == 2 && strcmp(argv[1], "burst-compact") == 0;
-    int burstAll = burstCompact || burstFixed || burstDrop || (argc == 2 && strcmp(argv[1], "burst-all") == 0);
+    int burstAll = burstCompact || burstFixed || burstDrop || burstSlotSensor ||
+        (argc == 2 && strcmp(argv[1], "burst-all") == 0);
     int burstSmoke = argc == 2 && strcmp(argv[1], "burst-smoke") == 0;
     int burstLethal = burstAll || burstSmoke || (argc == 2 && strcmp(argv[1], "burst-lethal") == 0);
     int burst = burstLethal || (argc == 2 && strcmp(argv[1], "burst") == 0);
@@ -251,9 +254,33 @@ int main(int argc, char** argv)
                 }
             }
         }
-        if (burstDrop) {
+        if (burstDrop || burstSlotSensor) {
             group.slot = weaponThing;
             word(rawGroup + 2, weaponThing);
+        }
+        if (burstSlotSensor) {
+            /* ReDMCSB GROUP.C F0188:724-732 / MOVESENS.C F0276:1644-1654:
+             * the dropped weapon enters an empty square and matches this
+             * object-type plate before F0267 links it. */
+            squares[6] = DUNGEON_ELEMENT_PIT << 5;
+            group.next = THING_TYPE_SENSOR << 10;
+            word(rawGroup, group.next);
+            dropSensor.next = THING_ENDOFLIST;
+            dropSensor.sensorType = DM1_SENSOR_FLOOR_OBJECT;
+            dropSensor.sensorData = (unsigned short)dm1_v1_dungeon_get_object_type_pc34(
+                &things, weaponThing);
+            CHECK(dropSensor.sensorData != 0xffffu);
+            dropSensor.effect = DM1_EFFECT_SET;
+            dropSensor.value = 3;
+            dropSensor.targetMapX = 2;
+            word(rawDropSensor, THING_ENDOFLIST);
+            word(rawDropSensor + 2,
+                 (unsigned short)(dropSensor.sensorType | (dropSensor.sensorData << 7)));
+            word(rawDropSensor + 4, (unsigned short)((dropSensor.effect << 3) | (3u << 7)));
+            word(rawDropSensor + 6, 2u << 6);
+            things.sensors = &dropSensor;
+            things.sensorCount = things.thingCounts[THING_TYPE_SENSOR] = 1;
+            things.rawThingData[THING_TYPE_SENSOR] = rawDropSensor;
         }
         CHECK(F0887_ORCH_CreateSourceExplosion_Compat(&world, &blast, 0));
         if (burstLethal && !burstSmoke) {
@@ -375,7 +402,37 @@ int main(int argc, char** argv)
                     }
                 }
                 CHECK(cursor == THING_ENDOFLIST && weapons == 1);
-                CHECK(group.slot == THING_ENDOFLIST);
+                /* F0188 moves Slot contents but keeps the Slot head; F0189
+                 * clears Next while retiring the group. */
+                CHECK(group.slot == weaponThing);
+            }
+            if (burstSlotSensor) {
+                struct TickInput_Compat idle = {0};
+                int pitEvents = 0;
+                unsigned short cursor = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    &dungeon, &things, 0, 1, 0);
+                CHECK((cursor & 0x3fff) == (THING_TYPE_SENSOR << 10));
+                CHECK((dropSensor.next & 0x3fff) == (THING_TYPE_EXPLOSION << 10));
+                CHECK((c15.next & 0x3fff) == weaponThing);
+                CHECK((readword(rawC15) & 0x3fff) == weaponThing);
+                CHECK(weapon.next == THING_ENDOFLIST);
+                CHECK(readword(rawWeapon) == THING_ENDOFLIST);
+                CHECK(group.slot == weaponThing);
+                CHECK(world.pendingSensorEffects.count == 1);
+                for (i = 0; i < world.timeline.count; ++i) {
+                    const struct TimelineEvent_Compat* queued = &world.timeline.events[i];
+                    if (queued->kind != TIMELINE_EVENT_SQUARE_STATE) continue;
+                    ++pitEvents;
+                    CHECK(queued->aux0 == DM1_EVENT_PIT && queued->aux1 == DM1_EFFECT_SET);
+                    CHECK(queued->fireAtTick == 43 && queued->mapIndex == 0 &&
+                          queued->mapX == 2 && queued->mapY == 0);
+                }
+                CHECK(pitEvents == 1 && !(squares[6] & 0x08));
+                for (i = 40; i <= 44; ++i) {
+                    CHECK(world.gameTick == (unsigned)i);
+                    CHECK(F0884_ORCH_AdvanceOneTick_Compat(&world, &idle, &result) == ORCH_OK);
+                    CHECK(!!(squares[6] & 0x08) == (i >= 43));
+                }
             }
             if (burstFixedSensor && !burstFixedNoRaw) {
                 struct TickInput_Compat idle = {0};

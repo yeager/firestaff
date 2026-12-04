@@ -171,17 +171,20 @@ static int verify_front_mirror_backing_pixel(
 
 /* A receipt alone is not visual proof: F0107 may have selected the correct
  * GRAPHICS.DAT surface but still fail to put its palette-mapped pixels on
- * screen.  Find one opaque source pixel and verify the exact F0791-scaled
- * destination pixel for each real HoC ornament. */
+ * screen. Verify every opaque pixel in the clipped F0791/F0129 raster against
+ * the original source bitmap and the same Q6 centre sampling as ReDMCSB. */
 static int verify_wall_ornament_pixel(
     M11_GameViewState *state,
     const unsigned char *framebuffer,
     const M11_Dm1WallOrnamentHostPresentationReceipt *receipt)
 {
     const M11_AssetSlot *slot;
-    int destinationY;
     int drawWidth;
     int drawHeight;
+    int opaque = 0;
+    int matched = 0;
+    unsigned int stepX;
+    unsigned int stepY;
 
     if (!state || !framebuffer || !receipt || !receipt->valid ||
         receipt->graphicIndex < 0 || receipt->destinationX < 0 ||
@@ -197,19 +200,27 @@ static int verify_wall_ornament_pixel(
         slot->width == 0 || slot->height == 0) {
         return 0;
     }
-    drawWidth = ((int)slot->width * receipt->sourceScaleX32 + 16) >> 5;
-    drawHeight = ((int)slot->height * receipt->sourceScaleY32 + 16) >> 5;
+    drawWidth = ((int)slot->width * receipt->sourceScaleX32 +
+                 (receipt->sourceScaleX32 >> 1)) >> 5;
+    drawHeight = ((int)slot->height * receipt->sourceScaleY32 +
+                  (receipt->sourceScaleY32 >> 1)) >> 5;
     if (drawWidth <= 0 || drawHeight <= 0) return 0;
-    for (destinationY = 0; destinationY < drawHeight &&
-                            destinationY < receipt->height; ++destinationY) {
+    stepX = ((unsigned int)slot->width << 6) / (unsigned int)drawWidth;
+    stepY = ((unsigned int)slot->height << 6) / (unsigned int)drawHeight;
+    if (stepX == 0 || stepY == 0) return 0;
+    for (int destinationY = 0; destinationY < receipt->height; ++destinationY) {
         int destinationX;
-        for (destinationX = 0; destinationX < drawWidth &&
-                                destinationX < receipt->width; ++destinationX) {
-            int sourceX = receipt->flipHorizontal
-                ? ((drawWidth - 1 - destinationX) * (int)slot->width) /
-                      drawWidth
-                : (destinationX * (int)slot->width) / drawWidth;
-            int sourceY = (destinationY * (int)slot->height) / drawHeight;
+        for (destinationX = 0; destinationX < receipt->width; ++destinationX) {
+            unsigned int scaledX = (unsigned int)receipt->sampledSourceX +
+                (unsigned int)(receipt->flipHorizontal
+                    ? receipt->width - 1 - destinationX : destinationX);
+            unsigned int scaledY = (unsigned int)receipt->sampledSourceY +
+                (unsigned int)destinationY;
+            int sourceX = (int)(((stepX >> 1) + scaledX * stepX) >> 6);
+            int sourceY = (int)(((stepY >> 1) + scaledY * stepY) >> 6);
+            if (sourceX < 0 || sourceY < 0 ||
+                sourceX >= (int)slot->width || sourceY >= (int)slot->height)
+                return 0;
             unsigned char expected = slot->pixels[
                 sourceY * (int)slot->width + sourceX];
             if (expected == (unsigned char)receipt->transparentColor) {
@@ -221,11 +232,14 @@ static int verify_wall_ornament_pixel(
             if (framebuffer[(receipt->destinationY + destinationY) *
                             kFramebufferWidth + receipt->destinationX +
                             destinationX] == (unsigned char)(16 | expected)) {
-                return 1;
+                ++matched;
             }
+            ++opaque;
         }
     }
-    return 0;
+    /* Later wall and floor passes may legitimately cover a small edge of a
+     * clipped ornament. Require the remaining visible raster to agree. */
+    return opaque > 0 && matched >= 8 && matched * 5 >= opaque * 4;
 }
 
 static int verify_all_ordinary_hoc_wall_ornaments(

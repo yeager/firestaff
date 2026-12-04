@@ -46,7 +46,7 @@ static int dm1_csb_f0165_discard_selected(
     return ops->discard_thing(context, action, thing, map_index, map_x, map_y);
 }
 
-uint16_t F0165_DUNGEON_GetDiscardedThing_Compat(
+uint16_t F0165_DUNGEON_GetDiscardedThingWithPolicy_Compat(
     DM1_CSB_F0165_DiscardState *state,
     const DM1_CSB_F0165_DungeonOps *ops,
     void *context,
@@ -54,7 +54,9 @@ uint16_t F0165_DUNGEON_GetDiscardedThing_Compat(
     uint16_t map_count,
     uint16_t party_map_index,
     int16_t party_map_x,
-    int16_t party_map_y)
+    int16_t party_map_y,
+    int skip_party_neighborhood,
+    int skip_enabled_sensor_squares)
 {
     uint16_t map_index;
     uint16_t discard_start_map;
@@ -88,15 +90,17 @@ uint16_t F0165_DUNGEON_GetDiscardedThing_Compat(
                 for (map_y = 0;; ++map_y) {
                     uint16_t thing;
                     unsigned int thing_guard = 0;
-                    if (!dm1_csb_f0165_is_party_visible_square(
-                             map_index, party_map_index, map_x, map_y,
-                             party_map_x, party_map_y)) {
+                    if (!skip_party_neighborhood ||
+                        !dm1_csb_f0165_is_party_visible_square(
+                            map_index, party_map_index, map_x, map_y,
+                            party_map_x, party_map_y)) {
                         thing = ops->get_first_thing(context, map_index, map_x, map_y);
                         while (thing != DM1_CSB_F0165_THING_ENDOFLIST &&
                                thing != DM1_CSB_F0165_THING_NONE &&
                                thing_guard++ < 1024u) {
                             uint8_t current_type = ops->get_thing_type(context, thing);
-                            if (current_type == DM1_CSB_F0165_THING_TYPE_SENSOR) {
+                            if (skip_enabled_sensor_squares &&
+                                current_type == DM1_CSB_F0165_THING_TYPE_SENSOR) {
                                 if (ops->sensor_is_enabled(context, thing)) break;
                             } else if (current_type == thing_type &&
                                        dm1_csb_f0165_discard_selected(
@@ -126,4 +130,21 @@ uint16_t F0165_DUNGEON_GetDiscardedThing_Compat(
 
     state->last_discarded_map[thing_type] = (uint8_t)party_map_index;
     return DM1_CSB_F0165_THING_NONE;
+}
+
+uint16_t F0165_DUNGEON_GetDiscardedThing_Compat(
+    DM1_CSB_F0165_DiscardState *state,
+    const DM1_CSB_F0165_DungeonOps *ops,
+    void *context,
+    uint16_t thing_type,
+    uint16_t map_count,
+    uint16_t party_map_index,
+    int16_t party_map_x,
+    int16_t party_map_y)
+{
+    /* Existing CSB users retain the adapter's later-edition filtering.
+     * PC 3.4 callers select the explicit policy above. */
+    return F0165_DUNGEON_GetDiscardedThingWithPolicy_Compat(
+        state, ops, context, thing_type, map_count, party_map_index,
+        party_map_x, party_map_y, 1, 1);
 }

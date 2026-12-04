@@ -570,6 +570,109 @@ static void check_viewport_wall_plan(
           CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1);
 }
 
+static void check_atari_large_heap_wall_flip(void)
+{
+    static const struct {
+        CSB_V1_CSBWinViewportWall wall;
+        uint16_t normal_slot;
+        uint16_t flipped_slot;
+        int source_flip;
+        int source_mirror;
+    } cases[] = {
+        {CSB_V1_CSBWIN_VIEWPORT_WALL_F3L2, 12u, 12u, 0, 0},
+        {CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1, 11u, 11u, 1, 0},
+        {CSB_V1_CSBWIN_VIEWPORT_WALL_F3, 11u, 11u, 1, 0},
+        {CSB_V1_CSBWIN_VIEWPORT_WALL_F3R1, 11u, 11u, 1, 0},
+        {CSB_V1_CSBWIN_VIEWPORT_WALL_F3R2, 12u, 12u, 0, 1},
+        {CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1, 10u, 10u, 1, 0},
+        {CSB_V1_CSBWIN_VIEWPORT_WALL_F1, 9u, 9u, 1, 0},
+        {CSB_V1_CSBWIN_VIEWPORT_WALL_F0L1, 8u, 7u, 1, 0},
+        {CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1, 7u, 8u, 1, 0}
+    };
+    size_t i;
+    for (i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        uint16_t graphic = 0u;
+        int flip = -1;
+        int mirrored = -1;
+        CHECK(csb_v1_csbwin_viewport_wall_large_heap_variant_pc34(
+            2u, cases[i].wall, 0, &graphic, &flip, &mirrored));
+        CHECK(graphic == CSB_V1_CSBWIN_WALLSET_FIRST_GRAPHIC + 2u * 13u +
+                             cases[i].normal_slot && !flip &&
+              mirrored == cases[i].source_mirror);
+        CHECK(csb_v1_csbwin_viewport_wall_large_heap_variant_pc34(
+            2u, cases[i].wall, 1, &graphic, &flip, &mirrored));
+        CHECK(graphic == CSB_V1_CSBWIN_WALLSET_FIRST_GRAPHIC + 2u * 13u +
+                             cases[i].flipped_slot &&
+              flip == cases[i].source_flip &&
+              mirrored == cases[i].source_mirror);
+    }
+    {
+        uint8_t src[128u * 51u];
+        uint8_t dst[sizeof(src)];
+        memset(src, 1, sizeof(src));
+        memset(src + 127, 2, 1u);
+        memset(src + 12, 3, 1u);
+        CHECK(csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
+            CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1,
+            src, sizeof(src), 128, 51, dst, sizeof(dst)));
+        CHECK(dst[0] == 10 && dst[10] == 10 && dst[11] == 2 &&
+              dst[11 + 115] == 3 && dst[127] == 10);
+        CHECK(!csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
+            CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1,
+            src, sizeof(src) - 1u, 128, 51, dst, sizeof(dst)));
+    }
+    {
+        uint8_t src[144u * 71u];
+        uint8_t dst[sizeof(src)];
+        memset(src, 1, sizeof(src));
+        src[143] = 2;
+        src[8] = 3;
+        CHECK(csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
+            CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1,
+            src, sizeof(src), 144, 71, dst, sizeof(dst)));
+        CHECK(dst[0] == 10 && dst[7] == 10 && dst[8] == 2 &&
+              dst[8 + 135] == 3 && dst[143] == 3);
+    }
+    {
+        uint8_t src[256u * 111u];
+        uint8_t dst[sizeof(src)];
+        memset(src, 0, sizeof(src));
+        src[0] = 4;
+        src[255] = 7;
+        CHECK(csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
+            CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1,
+            src, sizeof(src), 256, 111, dst, sizeof(dst)));
+        CHECK(dst[0] == 7 && dst[255] == 4);
+    }
+    {
+        uint8_t src[32u * 136u];
+        uint8_t dst[sizeof(src)];
+        memset(src, 0, sizeof(src));
+        src[0] = 4;
+        src[31] = 7;
+        CHECK(csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
+            CSB_V1_CSBWIN_VIEWPORT_WALL_F0L1,
+            src, sizeof(src), 32, 136, dst, sizeof(dst)));
+        CHECK(dst[0] == 7 && dst[31] == 4);
+    }
+    {
+        uint8_t page[4u * 5u];
+        int row;
+        memset(page, 0, sizeof(page));
+        for (row = 0; row < 5; ++row) {
+            int column;
+            if (row == 1 || row == 2) continue;
+            for (column = 0; column < 4; ++column) {
+                page[row * 4 + column] = (uint8_t)(row * 10 + column);
+            }
+        }
+        CHECK(csb_v1_csbwin_viewport_atari_f0128_flip_floor_ceiling_pc34(
+            page, sizeof(page), 4, 5, 1, 2, 2, 1, 0, 0));
+        CHECK(page[0] == 3 && page[4] == 0 && page[8] == 0 &&
+              page[12] == 33 && page[16] == 43);
+    }
+}
+
 static void check_viewport_door_plans(
     const CSB_V1_CSBWinViewportLayout022e *layout)
 {
@@ -1167,6 +1270,7 @@ int main(void)
             &layout, 30u, 0u, &material));
     }
     check_hud_composition(&plan);
+    check_atari_large_heap_wall_flip();
     layout.magic_box.y2 = 200;
     CHECK(!csb_v1_csbwin_layout_0232_rect_is_screen_valid(&layout.magic_box));
     CHECK(!csb_v1_csbwin_layout_0232_decode(graphic, sizeof(graphic) - 1u, &layout));

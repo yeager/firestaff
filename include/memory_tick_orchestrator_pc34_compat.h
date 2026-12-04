@@ -84,6 +84,7 @@
 #include <stdio.h>
 
 #include "memory_dungeon_dat_pc34_compat.h"
+#include "dm1_csb_f0165_dungeon_discarded_thing_pc34_compat.h"
 #include "memory_champion_state_pc34_compat.h"
 #include "memory_movement_pc34_compat.h"
 #include "memory_sensor_execution_pc34_compat.h"
@@ -419,6 +420,9 @@ struct GameWorld_Compat {
     uint64_t                            dm1RuntimeEventDropped;
     uint32_t                            dm1RuntimeEventCount;
     DM1RuntimeEventReceipt_Compat      dm1RuntimeEvents[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];
+
+    /* Transient DUNGEON.C F0165 round-robin reclaim map; not save data. */
+    DM1_CSB_F0165_DiscardState         pc34F0165DiscardState;
 
     /* Phase 19 state is tracked via timeline chains, explosion slots
        and sensor toggling (see D5). */

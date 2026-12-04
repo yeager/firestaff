@@ -98,6 +98,130 @@ int csb_v1_csbwin_viewport_wall_source(
     return 1;
 }
 
+int csb_v1_csbwin_viewport_wall_large_heap_variant_pc34(
+    uint16_t wall_set, CSB_V1_CSBWinViewportWall wall, int flip_large_heap,
+    uint16_t *out_graphic_index, int *out_flip_source, int *out_mirrored)
+{
+    CSB_V1_CSBWinViewportWall source_wall = wall;
+    int mirrored = 0;
+
+    if (!out_graphic_index || !out_flip_source || !out_mirrored ||
+        (flip_large_heap != 0 && flip_large_heap != 1) ||
+        !csb_v1_csbwin_viewport_wall_source(
+            wall_set, wall, out_graphic_index, &mirrored)) return 0;
+    *out_mirrored = mirrored;
+    *out_flip_source = 0;
+    if (!flip_large_heap) return 1;
+
+    if ((wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1 &&
+         wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F3R1) ||
+        (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1 &&
+         wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F2R1) ||
+        (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1 &&
+         wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1)) {
+        *out_flip_source = 1;
+        return 1;
+    }
+    if (wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F0L1) {
+        source_wall = CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1;
+    } else if (wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1) {
+        source_wall = CSB_V1_CSBWIN_VIEWPORT_WALL_F0L1;
+    } else {
+        /* G0697/G3L2 and generated F3R2 are not replaced in this source
+         * branch. Preserve F3R2's independent MakeMirror contract. */
+        return 1;
+    }
+    if (!csb_v1_csbwin_viewport_wall_source(
+            wall_set, source_wall, out_graphic_index, &mirrored)) return 0;
+    *out_flip_source = 1;
+    return 1;
+}
+
+int csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
+    CSB_V1_CSBWinViewportWall wall, const uint8_t *source,
+    size_t source_size, int width, int height, uint8_t *destination,
+    size_t destination_size)
+{
+    size_t required_size;
+    int copy_x = 0;
+    int copy_width;
+    int y;
+
+    if (!source || !destination ||
+        (unsigned int)wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT ||
+        width <= 0 || height <= 0 ||
+        (size_t)width > SIZE_MAX / (size_t)height) return 0;
+    required_size = (size_t)width * (size_t)height;
+    if (source_size < required_size || destination_size < required_size)
+        return 0;
+    copy_width = width;
+    if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1 &&
+        wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F3R1) {
+        if (width != 128 || height != 51) return 0;
+        copy_x = 11;
+        copy_width = 116;
+    } else if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1 &&
+               wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F2R1) {
+        if (width != 144 || height != 71) return 0;
+        copy_x = 8;
+        copy_width = 136;
+    } else if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1 &&
+               wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1) {
+        if (width != 256 || height != 111) return 0;
+    } else if (wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F0L1 ||
+               wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1) {
+        if (width != 32 || height != 136) return 0;
+    } else {
+        return 0;
+    }
+    for (y = 0; y < height; ++y) {
+        const uint8_t *source_row = source + (size_t)y * (size_t)width;
+        uint8_t *destination_row = destination + (size_t)y * (size_t)width;
+        int x;
+        memset(destination_row, 10, (size_t)width);
+        for (x = 0; x < copy_width; ++x)
+            destination_row[copy_x + x] = source_row[width - 1 - x];
+    }
+    return 1;
+}
+
+static void flip_row_horizontal(uint8_t *row, int width)
+{
+    int left = 0;
+    int right = width - 1;
+    while (left < right) {
+        const uint8_t pixel = row[left];
+        row[left++] = row[right];
+        row[right--] = pixel;
+    }
+}
+
+int csb_v1_csbwin_viewport_atari_f0128_flip_floor_ceiling_pc34(
+    uint8_t *viewport, size_t viewport_size, int width, int height,
+    int ceiling_height, int black_height, int floor_height,
+    int party_x, int party_y, int party_direction)
+{
+    size_t required_size;
+    int row;
+
+    if (!viewport || width <= 0 || height <= 0 || ceiling_height <= 0 ||
+        black_height < 0 || floor_height <= 0 || party_direction < 0 ||
+        party_direction > 3 ||
+        ceiling_height > height || black_height > height - ceiling_height ||
+        floor_height != height - ceiling_height - black_height ||
+        (size_t)width > SIZE_MAX / (size_t)height) return 0;
+    required_size = (size_t)width * (size_t)height;
+    if (viewport_size < required_size) return 0;
+    if (((party_x + party_y + party_direction) & 1) == 0)
+        return 1;
+
+    for (row = 0; row < ceiling_height; ++row)
+        flip_row_horizontal(viewport + (size_t)row * (size_t)width, width);
+    for (row = ceiling_height + black_height; row < height; ++row)
+        flip_row_horizontal(viewport + (size_t)row * (size_t)width, width);
+    return 1;
+}
+
 int csb_v1_csbwin_viewport_wall_projection_rectangle(
     CSB_V1_CSBWinViewportWall wall, uint8_t *out_rectangle_index)
 {

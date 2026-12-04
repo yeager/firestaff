@@ -124,9 +124,9 @@
 - **Functional impact:** Source-locked; creatures respect per-map allow flags.
 - **Severity:** N/A (match)
 
-### DUN-05 — F0161 / F0163 / F0164 / F0165 thing-list primitives are amalgam-only
+### DUN-05 — Thing-list capacity still intentionally differs from PC 3.4
 - **ReDMCSB reference:** `DUNGEON.C:F0161_DUNGEON_GetSquareFirstThing`, `F0163_DUNGEON_LinkThingToList`, `F0164_DUNGEON_UnlinkThingFromList`, `F0165_DUNGEON_GetDiscardedThing`. BUG0_08 in F0163 notes the array can be overfilled (676–690 entries in different Atari ST / CSB versions; 300 extra slots are added at load).
-- **Firestaff state:** Amalgam-only. The new compat layer represents things via `DungeonGroup_Compat` / `DungeonThings_Compat` (`memory_dungeon_dat_pc34_compat.c`) but does not implement the BUG0_08 overfill behavior — Firestaff always allocates `DUNGEON_THINGS_MAX` slots up front and refuses to overfill.
+- **Firestaff state:** The compat layer implements bounded F0161/F0163/F0164 operations as `F0511` and `F0514`/`F0515`, plus F0166 as `F0516`. M10 fixed-possession drops now use F0516's three-record junk reserve and its F0165 callback. F0165's PC 3.4 policy is separate from the existing later-edition filtering policy. Firestaff still allocates a bounded `DUNGEON_THINGS_MAX` SFT and refuses to overfill it.
 - **Functional impact:** In the original, a player who places objects on enough squares can crash the game (BUG0_08). In Firestaff, the overfill is silently dropped, preventing the crash. This is a defensive fix.
 - **Severity:** Major (defensive, but Firestaff intentionally differs from PC 3.4 to avoid the crash — see `san_amalgam.c:1252` BUG0_08 comment)
 

@@ -66,6 +66,20 @@ uint16_t F0165_DUNGEON_GetDiscardedThing_Compat(
     int16_t party_map_x,
     int16_t party_map_y);
 
+/* Edition-bounded F0165 selection. The caller supplies the source edition's
+ * near-party and enabled-sensor square exclusions (both apply to I34E). */
+uint16_t F0165_DUNGEON_GetDiscardedThingWithPolicy_Compat(
+    DM1_CSB_F0165_DiscardState *state,
+    const DM1_CSB_F0165_DungeonOps *ops,
+    void *context,
+    uint16_t thing_type,
+    uint16_t map_count,
+    uint16_t party_map_index,
+    int16_t party_map_x,
+    int16_t party_map_y,
+    int skip_party_neighborhood,
+    int skip_enabled_sensor_squares);
+
 #ifdef __cplusplus
 }
 #endif

@@ -6,8 +6,14 @@ four capacities and centered/off-center cells (256 cases), including exact RNG
 state. The creature behavior executable passes 2,489 checks, and thirteen F0191
 explosion integration cases pass. The M11 runtime gate passes 138 checks,
 including zero/one free junk slot with centered/off-center worm drops and exact
-RNG state. M10 zero/one-slot integration verifies bounded allocation and raw/
-decoded floor-chain ownership, not the complete death-path RNG sequence.
+RNG state. M10 now routes F0186 reservations through DUNGEON.C F0166, keeps the
+last three junk records for champion bones, and invokes I34E-policy F0165 when
+the ordinary pool is exhausted. Its MEDIA070 near-party and MEDIA278
+enabled-sensor exclusions are active. Bounded world tests cover a protected
+exhausted pool and one eligible remote single-slot reclamation, exact
+optional/cell RNG order, raw
+and decoded Next ownership, and subsequent random draws. Full integrated
+F0191/F0186 death-route RNG and original-emulator capture remain open.
 M10 and M11 share an allocation-owned F0267 destination operation. Bounded
 cases cover teleporter insertion, full-list rejection, malformed columns,
 missing raw backing and floor-plate event publication through pit dispatch.
@@ -40,9 +46,13 @@ each optional decision, reservation, cell draw, and publication in source
 order. Failed reservations skip the cell draw, and the publish callback runs
 F0267 before the next table entry. M10 passes the live `world->masterRng`
 through that sequence, so destination effects can influence later decisions.
-Existing pool tests establish the bounded allocation/cell sequence; they do
-not establish the complete death-path RNG stream, all nested F0267 sensor
-effects, or original-emulator parity.
+The M10 integration exercises the production F0166/F0165/F0267 path. Focused
+I34E policy tests cover eligible remote sensor-free objects, the party
+neighborhood exclusion, and enabled-sensor square exclusion. A C006 pit-death
+case confirms that an exhausted pool does not reclaim the active sensor item
+near the party. These are bounded source-shaped checks; they do not establish
+the complete death-path RNG stream, all nested F0267 sensor effects during
+eligible reclamation, or original-emulator parity.
 
 M10 and M11's F0188 group-slot drops now also follow the source's per-item order:
 snapshot `Next`, draw the cell, then call F0267 from the off-square source
@@ -54,9 +64,23 @@ an earlier item partially moved. The shared off-square F0267 entry rechecks
 raw/decoded `Next` ownership for each item. ReDMCSB F0188/F0189 does not clear
 the group's Slot head while retiring it; both runtimes preserve that field. If
 a bounded native F0267 move rejects an item, the failing item and unprocessed
-Slot tail are retained. Runtime coverage for group-slot drops on teleporter, pit, stairs,
-and sensor destinations remains open, as do full death-path RNG and
+Slot tail are retained. An M10 synthetic regression covers a carried weapon
+matching an F0276 C004 object floor sensor on the drop square, including the
+raw/decoded Thing chain and the delayed remote pit event through the timeline
+owner. Runtime coverage for group-slot drops on teleporter, pit, stairs, and
+other sensor destinations remains open, as do full death-path RNG and
 original-emulator comparisons.
+
+An M10 source-shaped C006 pit-death regression reaches the production
+F0190/F0186 caller with one exhausted ordinary junk slot. Its only floor
+candidate is in the party neighborhood and has an enabled sensor, so I34E
+F0165 rejects it; the test verifies the old sensor/object chain remains intact,
+the failed allocations consume no cell RNG, and the final three junk records
+stay reserved. Separate world tests verify raw/decoded reuse for an eligible
+sensor-free candidate. The same F0186 regression also confirms that its first
+reclaimed item, once dropped near the party, cannot be recycled for subsequent
+entries. This does not establish original-emulator death-path parity or every
+F0165 search policy.
 
 Affected materializers include:
 

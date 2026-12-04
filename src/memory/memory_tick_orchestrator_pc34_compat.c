@@ -1530,6 +1530,8 @@ static int world_init_default_with_seed_policy_compat(
     F0730_COMBAT_RngInit_Compat(
         &world->masterRng,
         preserveZeroSeed ? seed : (seed ? seed : 1u));
+    memset(&world->pc34F0165DiscardState, 0,
+           sizeof(world->pc34F0165DiscardState));
     memset(&world->party, 0, sizeof(world->party));
     for (i = 0; i < CHAMPION_MAX_PARTY; i++)
         F0600_CHAMPION_InitEmpty_Compat(&world->party.champions[i]);
@@ -8561,7 +8563,7 @@ static int orch_drop_group_fixed_possessions_compat(
     int mapX,
     int mapY);
 static unsigned short orch_allocate_fixed_possession_thing_compat(
-    struct DungeonThings_Compat* things,
+    struct GameWorld_Compat* world,
     const struct DM1FixedPossessionDrop_Compat* drop);
 static int orch_link_thing_to_square_tail_compat(
     struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY,
@@ -8589,7 +8591,7 @@ static int orch_reserve_fixed_drop(void* opaque,
     const struct DM1FixedPossessionDrop_Compat* drop)
 {
     struct OrchFixedDropContext* ctx = opaque;
-    ctx->thing = orch_allocate_fixed_possession_thing_compat(ctx->world->things, drop);
+    ctx->thing = orch_allocate_fixed_possession_thing_compat(ctx->world, drop);
     return ctx->thing != THING_NONE;
 }
 
@@ -10371,83 +10373,205 @@ static int orch_apply_door_group_damage_f0191_compat(
 }
 
 
+struct OrchF0165DiscardContext {
+    struct GameWorld_Compat* world;
+};
+
+static int orch_f0165_get_map_bounds(void* opaque, uint16_t mapIndex,
+                                      uint16_t* outMaxX, uint16_t* outMaxY)
+{
+    struct OrchF0165DiscardContext* ctx = opaque;
+    const struct DungeonMapDesc_Compat* map;
+    if (!ctx || !ctx->world || !ctx->world->dungeon || !outMaxX || !outMaxY ||
+        mapIndex >= ctx->world->dungeon->header.mapCount ||
+        !ctx->world->dungeon->maps) return 0;
+    map = &ctx->world->dungeon->maps[mapIndex];
+    if (!map->width || !map->height) return 0;
+    *outMaxX = (uint16_t)(map->width - 1);
+    *outMaxY = (uint16_t)(map->height - 1);
+    return 1;
+}
+
+static uint16_t orch_f0165_get_first_thing(void* opaque, uint16_t mapIndex,
+                                            uint16_t mapX, uint16_t mapY)
+{
+    struct OrchF0165DiscardContext* ctx = opaque;
+    int squareIndex;
+    unsigned char square;
+    if (!ctx || !ctx->world || !ctx->world->dungeon || !ctx->world->things ||
+        !orch_read_square_byte_compat(ctx->world->dungeon, mapIndex,
+                                      mapX, mapY, &square) ||
+        !(square & DUNGEON_SQUARE_MASK_THING_LIST)) {
+        return THING_ENDOFLIST;
+    }
+    squareIndex = F0510_DUNGEON_GetSquareFirstThingIndex_Compat(
+        ctx->world->dungeon, mapIndex, mapX, mapY);
+    if (squareIndex < 0 || squareIndex >= ctx->world->things->squareFirstThingCount ||
+        !ctx->world->things->squareFirstThings) return THING_NONE;
+    return ctx->world->things->squareFirstThings[squareIndex];
+}
+
+static uint16_t orch_f0165_get_next_thing(void* opaque, uint16_t thing)
+{
+    struct OrchF0165DiscardContext* ctx = opaque;
+    if (!ctx || !ctx->world || !ctx->world->things) return THING_NONE;
+    return orch_next_thing_compat(ctx->world->things, thing);
+}
+
+static uint8_t orch_f0165_get_thing_type(void* opaque, uint16_t thing)
+{
+    (void)opaque;
+    return (uint8_t)THING_GET_TYPE(thing);
+}
+
+static int orch_f0165_sensor_is_enabled(void* opaque, uint16_t thing)
+{
+    struct OrchF0165DiscardContext* ctx = opaque;
+    int index = (int)THING_GET_INDEX(thing);
+    if (!ctx || !ctx->world || !ctx->world->things ||
+        THING_GET_TYPE(thing) != THING_TYPE_SENSOR ||
+        index < 0 || index >= ctx->world->things->sensorCount ||
+        !ctx->world->things->sensors) return 0;
+    return ctx->world->things->sensors[index].sensorType !=
+        RUNTIME_SENSOR_TYPE_DISABLED;
+}
+
+static int orch_f0165_thing_is_protected(void* opaque, uint16_t thing)
+{
+    struct OrchF0165DiscardContext* ctx = opaque;
+    const struct DungeonThings_Compat* things;
+    int index = (int)THING_GET_INDEX(thing);
+    if (!ctx || !ctx->world || !(things = ctx->world->things) || index < 0)
+        return 1;
+    switch (THING_GET_TYPE(thing)) {
+        case THING_TYPE_WEAPON:
+            return !things->weapons || index >= things->weaponCount ||
+                things->weapons[index].doNotDiscard;
+        case THING_TYPE_ARMOUR:
+            return !things->armours || index >= things->armourCount ||
+                things->armours[index].doNotDiscard;
+        case THING_TYPE_JUNK:
+            return !things->junks || index >= things->junkCount ||
+                things->junks[index].doNotDiscard;
+        default:
+            return 1;
+    }
+}
+
+static int orch_f0165_discard_thing(void* opaque,
+                                    enum DM1_CSB_F0165_DiscardAction action,
+                                    uint16_t thing,
+                                    uint16_t mapIndex,
+                                    uint16_t mapX,
+                                    uint16_t mapY)
+{
+    struct OrchF0165DiscardContext* ctx = opaque;
+    struct F0267ThingMoveResultPc34Compat moveResult;
+    int type = THING_GET_TYPE(thing);
+    if (!ctx || !ctx->world || action != DM1_CSB_F0165_DISCARD_OBJECT ||
+        (type != THING_TYPE_WEAPON && type != THING_TYPE_ARMOUR &&
+         type != THING_TYPE_JUNK)) return 0;
+    memset(&moveResult, 0, sizeof(moveResult));
+    /* ReDMCSB DUNGEON.C F0165 calls F0267 with an off-square destination.
+     * Run source sensors before unlinking, so their live effects are visible
+     * to the next F0186 table entry. */
+    (void)orch_f0267_sensor_pass_dispatch_compat(
+        ctx->world, mapIndex, mapX, mapY, thing, 0, &moveResult);
+    return F0515_DUNGEON_UnlinkThingFromList_Compat(
+        ctx->world->dungeon, ctx->world->things, thing, THING_NONE,
+        mapIndex, mapX, mapY);
+}
+
+static const DM1_CSB_F0165_DungeonOps g_orchF0165DiscardOps = {
+    orch_f0165_get_map_bounds,
+    orch_f0165_get_first_thing,
+    orch_f0165_get_next_thing,
+    orch_f0165_get_thing_type,
+    orch_f0165_sensor_is_enabled,
+    orch_f0165_thing_is_protected,
+    orch_f0165_discard_thing
+};
+
+static unsigned short orch_f0165_discard_for_f0166(void* opaque,
+                                                    unsigned short thingType)
+{
+    struct GameWorld_Compat* world = opaque;
+    struct OrchF0165DiscardContext ctx;
+    DM1_CSB_F0165_DiscardState state;
+    uint16_t result;
+    if (!world || !world->dungeon || !world->things ||
+        world->partyMapIndex < 0 ||
+        world->partyMapIndex >= (int)world->dungeon->header.mapCount) {
+        return THING_NONE;
+    }
+    ctx.world = world;
+    state = world->pc34F0165DiscardState;
+    result = F0165_DUNGEON_GetDiscardedThingWithPolicy_Compat(
+        &state, &g_orchF0165DiscardOps, &ctx, thingType,
+        world->dungeon->header.mapCount, (uint16_t)world->partyMapIndex,
+        (int16_t)world->party.mapX, (int16_t)world->party.mapY, 1, 1);
+    world->pc34F0165DiscardState = state;
+    return result;
+}
+
 static unsigned short orch_allocate_fixed_possession_thing_compat(
-    struct DungeonThings_Compat* things,
+    struct GameWorld_Compat* world,
     const struct DM1FixedPossessionDrop_Compat* drop)
 {
-    int i;
-
-    if (!things || !drop) return THING_NONE;
+    struct DungeonThings_Compat* things;
+    unsigned short thing;
+    int index;
+    if (!world || !(things = world->things) || !drop) return THING_NONE;
     switch (drop->thingType) {
         case DM1_DROP_THING_TYPE_WEAPON:
             if (!things->weapons) return THING_NONE;
-            for (i = 0; i < things->weaponCount; ++i) {
-                if (things->weapons[i].next == THING_NONE &&
-                    (!things->rawThingData[THING_TYPE_WEAPON] ||
-                     (i < things->thingCounts[THING_TYPE_WEAPON] &&
-                      r_u16(things->rawThingData[THING_TYPE_WEAPON] + i * 4) == THING_NONE))) {
-                    memset(&things->weapons[i], 0, sizeof(things->weapons[i]));
-                    things->weapons[i].next = THING_ENDOFLIST;
-                    things->weapons[i].type = (unsigned char)(drop->itemType & 0x7F);
-                    things->weapons[i].cursed = (unsigned char)(drop->cursed ? 1 : 0);
-                    /* ReDMCSB GROUP.C:F0190 lines 831-847 drops fixed
-                     * possessions through the DUNGEON.C:F0163 thing-list
-                     * path.  Keep the decoded slot and the raw DUNGEON.DAT
-                     * record in step when a free object slot is reused. */
-                    orch_write_raw_weapon_compat(things, i);
-                    return orch_thing_with_cell_compat(
-                        orch_make_thing_ref_compat(THING_TYPE_WEAPON, i),
-                        drop->cell);
-                }
-            }
-            return THING_NONE;
+            break;
         case DM1_DROP_THING_TYPE_ARMOUR:
             if (!things->armours) return THING_NONE;
-            for (i = 0; i < things->armourCount; ++i) {
-                if (things->armours[i].next == THING_NONE &&
-                    (!things->rawThingData[THING_TYPE_ARMOUR] ||
-                     (i < things->thingCounts[THING_TYPE_ARMOUR] &&
-                      r_u16(things->rawThingData[THING_TYPE_ARMOUR] + i * 4) == THING_NONE))) {
-                    memset(&things->armours[i], 0, sizeof(things->armours[i]));
-                    things->armours[i].next = THING_ENDOFLIST;
-                    things->armours[i].type = (unsigned char)(drop->itemType & 0x7F);
-                    things->armours[i].cursed = (unsigned char)(drop->cursed ? 1 : 0);
-                    /* ReDMCSB GROUP.C:F0190 lines 831-847 drops fixed
-                     * possessions through the DUNGEON.C:F0163 thing-list
-                     * path.  Keep the decoded slot and the raw DUNGEON.DAT
-                     * record in step when a free object slot is reused. */
-                    orch_write_raw_armour_compat(things, i);
-                    return orch_thing_with_cell_compat(
-                        orch_make_thing_ref_compat(THING_TYPE_ARMOUR, i),
-                        drop->cell);
-                }
-            }
-            return THING_NONE;
+            break;
         case DM1_DROP_THING_TYPE_JUNK:
             if (!things->junks) return THING_NONE;
-            for (i = 0; i < things->junkCount; ++i) {
-                if (things->junks[i].next == THING_NONE &&
-                    (!things->rawThingData[THING_TYPE_JUNK] ||
-                     (i < things->thingCounts[THING_TYPE_JUNK] &&
-                      r_u16(things->rawThingData[THING_TYPE_JUNK] + i * 4) == THING_NONE))) {
-                    memset(&things->junks[i], 0, sizeof(things->junks[i]));
-                    things->junks[i].next = THING_ENDOFLIST;
-                    things->junks[i].type = (unsigned char)(drop->itemType & 0x7F);
-                    things->junks[i].cursed = (unsigned char)(drop->cursed ? 1 : 0);
-                    /* ReDMCSB GROUP.C:F0190 lines 831-847 drops fixed
-                     * possessions through the DUNGEON.C:F0163 thing-list
-                     * path.  Keep the decoded slot and the raw DUNGEON.DAT
-                     * record in step when a free object slot is reused. */
-                    orch_write_raw_junk_compat(things, i);
-                    return orch_thing_with_cell_compat(
-                        orch_make_thing_ref_compat(THING_TYPE_JUNK, i),
-                        drop->cell);
-                }
-            }
-            return THING_NONE;
+            break;
         default:
             return THING_NONE;
     }
+
+    /* ReDMCSB DUNGEON.C F0166:2077-2137 reserves the last three JUNK
+     * records for champion bones, then delegates exhausted pools to F0165. */
+    thing = F0516_DUNGEON_GetUnusedThing_Compat(
+        things, (unsigned short)drop->thingType,
+        orch_f0165_discard_for_f0166, world);
+    if (thing == THING_NONE) return THING_NONE;
+    index = (int)THING_GET_INDEX(thing);
+    switch (THING_GET_TYPE(thing)) {
+        case THING_TYPE_WEAPON:
+            if (index >= things->weaponCount) return THING_NONE;
+            memset(&things->weapons[index], 0, sizeof(things->weapons[index]));
+            things->weapons[index].next = THING_ENDOFLIST;
+            things->weapons[index].type = (unsigned char)(drop->itemType & 0x7f);
+            things->weapons[index].cursed = (unsigned char)(drop->cursed ? 1 : 0);
+            orch_write_raw_weapon_compat(things, index);
+            break;
+        case THING_TYPE_ARMOUR:
+            if (index >= things->armourCount) return THING_NONE;
+            memset(&things->armours[index], 0, sizeof(things->armours[index]));
+            things->armours[index].next = THING_ENDOFLIST;
+            things->armours[index].type = (unsigned char)(drop->itemType & 0x7f);
+            things->armours[index].cursed = (unsigned char)(drop->cursed ? 1 : 0);
+            orch_write_raw_armour_compat(things, index);
+            break;
+        case THING_TYPE_JUNK:
+            if (index >= things->junkCount) return THING_NONE;
+            memset(&things->junks[index], 0, sizeof(things->junks[index]));
+            things->junks[index].next = THING_ENDOFLIST;
+            things->junks[index].type = (unsigned char)(drop->itemType & 0x7f);
+            things->junks[index].cursed = (unsigned char)(drop->cursed ? 1 : 0);
+            orch_write_raw_junk_compat(things, index);
+            break;
+        default:
+            return THING_NONE;
+    }
+    return orch_thing_with_cell_compat(thing, drop->cell);
 }
 
 static int orch_link_thing_to_square_tail_compat(
@@ -13521,7 +13645,9 @@ static int orch_f0209_insert_next_event_f0238_compat(
     struct DM1ActiveGroup_Compat* activeGroup,
     struct CreatureAIState_Compat* ai,
     const struct DungeonGroup_Compat* group,
-    uint32_t f0179UpdateTime)
+    uint32_t f0179UpdateTime,
+    int sourceEventType,
+    int sourceEventTicks)
 {
     struct TimelineEvent_Compat next;
     struct DM1CreatureInfo_Compat creatureInfo;
@@ -13548,7 +13674,20 @@ static int orch_f0209_insert_next_event_f0238_compat(
     timelineBefore = world->timeline;
     rngBefore = world->masterRng;
     memcpy(aspectBefore, activeGroup->aspect, sizeof(aspectBefore));
-    if (f0179UpdateTime != 0u) requestedTime = f0179UpdateTime;
+    if (f0179UpdateTime != 0u) {
+        requestedTime = f0179UpdateTime;
+        /* ReDMCSB GROUP.C F0209 T0209136 adds incoming C.Ticks to the
+         * F0179 aspect deadline before F0208 for every C32-C36 event.
+         * F0810 already carries that delay in nextEventFireAtTick; the
+         * continuation below is C38-C41 and must retain F0179's timestamp
+         * without adding its C.Ticks a second time. */
+        if (applyPlan->nextEventType >= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 &&
+            applyPlan->nextEventType <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3 &&
+            sourceEventType >= DM1_EVENT_UPDATE_ASPECT_CREATURE_0 &&
+            sourceEventType <= DM1_EVENT_UPDATE_ASPECT_CREATURE_3) {
+            requestedTime += (uint32_t)sourceEventTicks;
+        }
+    }
 
     if (!F0208_DM1_GROUP_BuildAddEventPlan_Compat(
             applyPlan->nextEventType, applyPlan->nextEventFireAtTick,
@@ -14374,7 +14513,8 @@ static int orch_handle_creature_reaction_event_compat(
 schedule_next:
     if (applyPlan.shouldScheduleNextEvent) {
         if (!orch_f0209_insert_next_event_f0238_compat(
-                world, &applyPlan, &activeGroup, ai, group, f0179UpdateTime)) {
+                world, &applyPlan, &activeGroup, ai, group, f0179UpdateTime,
+                ev->aux2, ctx.eventTicks)) {
             return 0;
         }
     }
