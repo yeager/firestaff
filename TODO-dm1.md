@@ -8,6 +8,18 @@ the 19x13 apple rectangle. This rules out off-sprite composition changes for
 this isolated pose, not the user's unidentified screenshot pose, native
 presentation, or other floor-item/depth routes. The focused real-media test
 passes using the installed PC34 ZIP in place; no game data was copied.
+An independent Python decoder of the original ZIP member's PC34
+`GRAPHICS.DAT` record 526 matches the live loader: the file SHA-256 is
+`2c3aa836925c64c09402bafb03c645932bd03c4f003ad9a86542383b078ecf8e`, the
+64-byte compressed record SHA-256 is
+`98ce6b2da20abbc130fd060ea93796c214a3bbd2b3db91255e9c89f443ec6aac`, and
+the 19x13 expanded pixels have SHA-256
+`3415e94d1baff7be5a17762ee166a632b2dbb035ed54b88607aa0f341eea6287` and
+FNV-1a `3c8c016d`. The independent implementation follows ReDMCSB
+`IMAGE2.C:F0687/F0688/F0689` (`MEDIA707`) and the `IMAGE3.C` I34E path;
+the real-media CTest now asserts the pixel FNV-1a. This rules out a pixel
+decode mismatch for graphic 526, but does not prove a native executable
+capture or identify the screenshot's exact item pose/composition layer.
 
 2026-12-04 Atari ST 1.0 saved-session update: the old status below saying
 Atari save import is unimplemented is superseded. The M11 save-path dispatcher

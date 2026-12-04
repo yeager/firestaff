@@ -182,6 +182,24 @@ static int verify_real_apple_transparency(M11_GameViewState* state,
                         receipt.presentation.transparentColor != 10) {
                         return 0;
                     }
+                    /* Independent Python IMG3 decode of the authentic I34E
+                     * record, following ReDMCSB IMAGE2.C F0687/F0688/F0689
+                     * MEDIA707 and IMAGE3.C's I34E path. The source record,
+                     * decoded SHA-256, and provenance are documented in
+                     * TODO-dm1.md; this is not a binary-runtime capture. */
+                    {
+                        const uint32_t actual = real_asset_fnv1a(
+                            apple->pixels,
+                            (size_t)apple->width * (size_t)apple->height);
+                        if (actual != UINT32_C(0x3c8c016d)) {
+                            fprintf(stderr,
+                                    "PC34 graphic 526 differs from independent MEDIA707 IMG3 decode: FNV1a=%08x expected=3c8c016d\n",
+                                    actual);
+                            return 0;
+                        }
+                    }
+                    printf("real PC34 graphic 526 IMG3 oracle: 19x13 "
+                           "FNV1a=3c8c016d independent-python=MEDIA707\n");
                     memcpy(withApple, framebuffer, sizeof(withApple));
                     savedFirst = things->squareFirstThings[sftIndex];
                     things->squareFirstThings[sftIndex] = THING_ENDOFLIST;
@@ -238,10 +256,10 @@ static int verify_real_apple_transparency(M11_GameViewState* state,
                             if (source == 10u) {
                                 ++transparentPixels;
                                 if (withApple[offset] != withoutApple[offset]) {
-                                    fprintf(stderr,
-                                            "PC34 apple transparency painted a C10 source pixel at %d,%d\n",
-                                            col, row);
-                                    return 0;
+                                        fprintf(stderr,
+                                                "PC34 apple source decode or C10 transparency mismatch at %d,%d\n",
+                                                col, row);
+                                        return 0;
                                 }
                             } else {
                                 const unsigned char expected = (unsigned char)(
