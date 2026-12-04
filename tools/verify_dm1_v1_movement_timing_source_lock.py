@@ -2,9 +2,10 @@
 from pathlib import Path
 import re
 import sys
+from redmcsb_source import source_root
 
 ROOT = Path(__file__).resolve().parents[1]
-REDMCSB_SOURCE = ROOT / "reference/redmcsb-20210206/Toolchains/Common/Source"
+REDMCSB_SOURCE = source_root(("COMMAND.C", "CLIKMENU.C", "CHAMPION.C", "MOVESENS.C"))
 COMMAND_C = REDMCSB_SOURCE / "COMMAND.C"
 CLIKMENU_C = REDMCSB_SOURCE / "CLIKMENU.C"
 CHAMPION_C = REDMCSB_SOURCE / "CHAMPION.C"

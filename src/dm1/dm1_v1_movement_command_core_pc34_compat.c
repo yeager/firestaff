@@ -385,6 +385,7 @@ static int dm1_v1_process_stair_walk_off_append(
     const struct DungeonDatState_Compat* dungeon,
     const struct DungeonThings_Compat* things,
     const struct PartyState_Compat* party,
+    unsigned short leaderHandThing,
     int mapIndex,
     int mapX,
     int mapY,
@@ -399,7 +400,7 @@ static int dm1_v1_process_stair_walk_off_append(
     memset(&tmp, 0, sizeof(tmp));
     if (!F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
             dungeon, things, mapIndex, mapX, mapY,
-            SENSOR_EVENT_WALK_OFF, 0, party, THING_NONE, &tmp)) {
+            SENSOR_EVENT_WALK_OFF, 0, party, leaderHandThing, &tmp)) {
         return 0;
     }
     for (i = 0; i < tmp.count && outEffects->count < SENSOR_EFFECT_LIST_MAX_COUNT; ++i) {
@@ -408,11 +409,12 @@ static int dm1_v1_process_stair_walk_off_append(
     return 1;
 }
 
-int DM1_V1_MovementCommandCore_ProcessOnePc34Compat(
+static int dm1_v1_movement_core_process_with_leader_hand(
     struct Dm1V1InputCommandQueuePc34Compat* queue,
     const struct DungeonDatState_Compat* dungeon,
     const struct DungeonThings_Compat* things,
     struct PartyState_Compat* party,
+    unsigned short leaderHandThing,
     int disabledMovementTicks,
     int projectileDisabledMovementTicks,
     int lastProjectileDisabledMovementDirection,
@@ -456,7 +458,7 @@ int DM1_V1_MovementCommandCore_ProcessOnePc34Compat(
         if (dm1_v1_dungeon_resolve_stairs_transition_pc34(dungeon, party, &stairs) && stairs.transitioned) {
             struct Dm1V1MovementStairsApplyPlanPc34Compat stairsPlan;
             if (dm1_v1_process_stair_walk_off_append(
-                    dungeon, things, party, party->mapIndex, party->mapX, party->mapY,
+                    dungeon, things, party, leaderHandThing, party->mapIndex, party->mapX, party->mapY,
                     &outResult->leaveEffects)) {
                 outResult->stairSourceLeaveProcessed = 1;
             }
@@ -470,14 +472,14 @@ int DM1_V1_MovementCommandCore_ProcessOnePc34Compat(
 
         (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
             dungeon, things, party->mapIndex, party->mapX, party->mapY,
-            SENSOR_EVENT_WALK_OFF, 1, party, THING_NONE, &outResult->leaveEffects);
+            SENSOR_EVENT_WALK_OFF, 1, party, leaderHandThing, &outResult->leaveEffects);
         m11_v1_turning_apply_party_original_presentation_pc34_compat(
             party,
             outResult->queue.command,
             outResult);
         (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
             dungeon, things, party->mapIndex, party->mapX, party->mapY,
-            SENSOR_EVENT_WALK_ON, 1, party, THING_NONE, &outResult->enterEffects);
+            SENSOR_EVENT_WALK_ON, 1, party, leaderHandThing, &outResult->enterEffects);
         outResult->movement.resultCode = MOVE_TURN_ONLY;
         outResult->movement.newMapX = party->mapX;
         outResult->movement.newMapY = party->mapY;
@@ -512,7 +514,7 @@ int DM1_V1_MovementCommandCore_ProcessOnePc34Compat(
         if (dm1_v1_dungeon_resolve_stairs_transition_pc34(dungeon, party, &stairs) && stairs.transitioned) {
             struct Dm1V1MovementStairsApplyPlanPc34Compat stairsPlan;
             if (dm1_v1_process_stair_walk_off_append(
-                    dungeon, things, party, party->mapIndex, party->mapX, party->mapY,
+                    dungeon, things, party, leaderHandThing, party->mapIndex, party->mapX, party->mapY,
                     &outResult->leaveEffects)) {
                 outResult->stairSourceLeaveProcessed = 1;
             }
@@ -550,12 +552,12 @@ int DM1_V1_MovementCommandCore_ProcessOnePc34Compat(
         if (dm1_v1_dungeon_resolve_stairs_transition_pc34(dungeon, &targetParty, &stairs) && stairs.transitioned) {
             struct Dm1V1MovementStairsApplyPlanPc34Compat stairsPlan;
             if (dm1_v1_process_stair_walk_off_append(
-                    dungeon, things, party, party->mapIndex, party->mapX, party->mapY,
+                    dungeon, things, party, leaderHandThing, party->mapIndex, party->mapX, party->mapY,
                     &outResult->leaveEffects)) {
                 outResult->stairSourceLeaveProcessed = 1;
             }
             if (dm1_v1_process_stair_walk_off_append(
-                    dungeon, things, &targetParty, targetParty.mapIndex, targetParty.mapX, targetParty.mapY,
+                    dungeon, things, &targetParty, leaderHandThing, targetParty.mapIndex, targetParty.mapX, targetParty.mapY,
                     &outResult->leaveEffects)) {
                 outResult->stairTargetLeaveProcessed = 1;
             }
@@ -585,7 +587,7 @@ int DM1_V1_MovementCommandCore_ProcessOnePc34Compat(
     } else {
         (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
             dungeon, things, party->mapIndex, party->mapX, party->mapY,
-            SENSOR_EVENT_WALK_OFF, 0, party, THING_NONE, &outResult->leaveEffects);
+            SENSOR_EVENT_WALK_OFF, 0, party, leaderHandThing, &outResult->leaveEffects);
     }
 
     {
@@ -601,7 +603,7 @@ int DM1_V1_MovementCommandCore_ProcessOnePc34Compat(
 
     (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
         dungeon, things, party->mapIndex, party->mapX, party->mapY,
-        SENSOR_EVENT_WALK_ON, 0, party, THING_NONE, &outResult->enterEffects);
+        SENSOR_EVENT_WALK_ON, 0, party, leaderHandThing, &outResult->enterEffects);
 
     outResult->timing = DM1_V1_MovementTiming_ApplySuccessfulStepPc34Compat(
         party,
@@ -615,6 +617,48 @@ int DM1_V1_MovementCommandCore_ProcessOnePc34Compat(
     outResult->stopWaitingForPlayerInput = 1;
     outResult->viewportRedrawRequested = 1;
     return 1;
+}
+
+int DM1_V1_MovementCommandCore_ProcessOneWithLeaderHandPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    const struct DungeonDatState_Compat* dungeon,
+    const struct DungeonThings_Compat* things,
+    struct PartyState_Compat* party,
+    unsigned short leaderHandThing,
+    int disabledMovementTicks,
+    int projectileDisabledMovementTicks,
+    int lastProjectileDisabledMovementDirection,
+    unsigned long currentGameTick,
+    unsigned long previousLastPartyMovementTime,
+    const int footwearIcons[CHAMPION_MAX_PARTY],
+    struct Dm1V1MovementCommandCoreResultPc34Compat* outResult)
+{
+    int valid = dm1_v1_movement_core_process_with_leader_hand(
+        queue, dungeon, things, party, leaderHandThing, disabledMovementTicks,
+        projectileDisabledMovementTicks, lastProjectileDisabledMovementDirection,
+        currentGameTick, previousLastPartyMovementTime, footwearIcons, outResult);
+    if (valid) SensorEffectList_SuppressRepeatedOnceOnly_Compat(
+        &outResult->leaveEffects, &outResult->enterEffects);
+    return valid;
+}
+
+int DM1_V1_MovementCommandCore_ProcessOnePc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    const struct DungeonDatState_Compat* dungeon,
+    const struct DungeonThings_Compat* things,
+    struct PartyState_Compat* party,
+    int disabledMovementTicks,
+    int projectileDisabledMovementTicks,
+    int lastProjectileDisabledMovementDirection,
+    unsigned long currentGameTick,
+    unsigned long previousLastPartyMovementTime,
+    const int footwearIcons[CHAMPION_MAX_PARTY],
+    struct Dm1V1MovementCommandCoreResultPc34Compat* outResult)
+{
+    return DM1_V1_MovementCommandCore_ProcessOneWithLeaderHandPc34Compat(
+        queue, dungeon, things, party, THING_NONE, disabledMovementTicks,
+        projectileDisabledMovementTicks, lastProjectileDisabledMovementDirection,
+        currentGameTick, previousLastPartyMovementTime, footwearIcons, outResult);
 }
 
 const char* DM1_V1_MovementCommandCore_SourceEvidencePc34Compat(void)

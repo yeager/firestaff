@@ -18,10 +18,12 @@ import subprocess
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from firestaff_build_dir import resolve_build_dir, find_build_dir
+from redmcsb_source import source_root
+from movement_source_entrypoints import CORE_WORKER, verify_movement_entrypoints
 
 ROOT = Path(__file__).resolve().parents[1]
 PASS = "pass505_dm1_v1_blocked_movement_side_effect_source_lock"
-RED = Path.home() / ".firestaff/data/firestaff-redmcsb-source/ReDMCSB_WIP20210206/Toolchains/Common/Source"
+RED = source_root(("CLIKMENU.C",))
 CLIKMENU = RED / "CLIKMENU.C"
 COMMAND_CORE = ROOT / "src/dm1/dm1_v1_movement_command_core_pc34_compat.c"
 COMMAND_TEST = ROOT / "tests/test_dm1_v1_movement_command_core_pc34_compat.c"
@@ -117,7 +119,8 @@ def main() -> int:
         "G0310_i_DisabledMovementTicks = AL1115_ui_Ticks;",
     ], "ReDMCSB blocked branch returns before accepted-move result/cooldown")
 
-    core_start, core_end, process_one = function_range(core, "DM1_V1_MovementCommandCore_ProcessOnePc34Compat", rettype="int")
+    verify_movement_entrypoints(core, (ROOT / "src/dm1/dm1_v1_movement_pipeline_pc34_compat.c").read_text())
+    core_start, core_end, process_one = function_range(core, CORE_WORKER, rettype="int")
     core_order = require_order(process_one, [
         "outResult->commandHandled = 1;",
         "dm1_v1_apply_pre_step_stamina_plan(party, &staminaPlan, outResult);",
@@ -173,7 +176,8 @@ def main() -> int:
             "blockedSideEffects": f"CLIKMENU.C:{source_side_effect_span[0]}-{source_side_effect_span[1]}",
         },
         "firestaffGuards": {
-            "DM1_V1_MovementCommandCore_ProcessOnePc34Compat": f"dm1_v1_movement_command_core_pc34_compat.c:{core_start}-{core_end}",
+            "commandCoreWorker": f"dm1_v1_movement_command_core_pc34_compat.c:{core_start}-{core_end}",
+            "entrypoints": "compat and live APIs delegate to the audited worker; G4055 is forwarded to every party sensor pass",
             "blockedBranch": f"dm1_v1_movement_command_core_pc34_compat.c:{core_side_effect_span[0]}-{core_side_effect_span[1]}",
             "blockedDamageSeam": f"dm1_v1_movement_command_core_pc34_compat.c:{damage_start}-{damage_end}",
             "runtimeExecutable": "build/test_dm1_v1_movement_command_core_pc34_compat",

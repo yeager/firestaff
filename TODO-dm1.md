@@ -1,3 +1,16 @@
+2026-12-04 C008 possession blocker reproduced with original PC34 data:
+ordinary IAIDO recruitment and alcove pickup of the real Firestaff
+(Thing 0x1467) succeed, but its subtype 7 is compared with source object
+type 27. The HoC possession sensors consequently emit no events. Five
+controlled original-data cases fail for hand/inventory possession, walk-on,
+walk-off, two co-located source sensors and turning; the no-staff control
+passes. Source F0274 also requires all 30 living-champion slots, separate
+G4055 and only one level of chest contents. Canonical F0032 mapping, ordered
+OnceOnly dispatch and one complete movement possession context now pass
+the original-data regression, including all three ordered leave/enter
+receipts at the two-sensor destination. PC34 natural progression, Vi Altar
+and Amiga/Towns lifecycle regressions pass. This does not prove a natural route to the Firestaff or the ending.
+
 2026-12-04 F20 map-ornament owner regression fixed: the new real-fountain
 check exposed an unavailable map table despite the original south-wall
 sensor. The selected dungeon is inside the CUE-selected ISO, rather than a

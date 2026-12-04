@@ -1,7 +1,7 @@
 {
   "status": "pass",
   "sourceLock": "DM1 V1 party successful movement sensor order",
-  "redmcsbRoot": "<local-home>/.firestaff/data/firestaff-redmcsb-source/ReDMCSB_WIP20210206/Toolchains/Common/Source",
+  "redmcsbRoot": "<local-home>/.firestaff/data/firestaff-redmcsb-source/Toolchains/Common/Source",
   "focus": "after a successful party movement, ReDMCSB updates party coords, processes source-square removal/leave sensors, then destination-square addition/enter sensors; F0276 traverses sensors in thing-list order",
   "citations": [
     "party coords updated before leave/enter sensor calls: MOVESENS.C:442-818",
@@ -11,7 +11,7 @@
     "F0276 floor-party add/remove traversal/effect order: MOVESENS.C:1553-1793",
     "successful movement reaches F0267 only after block checks: CLIKMENU.C:269-345",
     "queued C003-C006 move dispatch: COMMAND.C:2045-2155",
-    "Firestaff enter/leave walker preserves sensor-list order: memory_sensor_execution_pc34_compat.c:435-495",
-    "probe successful move leave/enter order: test_dm1_v1_command_movement_sensor_timing_pc34_compat.c:267-284"
+    "Firestaff enter/leave walker preserves sensor-list order: memory_sensor_execution_pc34_compat.c:654-810",
+    "probe successful move leave/enter order: test_dm1_v1_command_movement_sensor_timing_pc34_compat.c:268-287"
   ]
 }

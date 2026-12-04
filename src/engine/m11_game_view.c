@@ -21576,7 +21576,8 @@ static int m11_apply_dm1_square_actuator(
     int mapIndex;
 
     if (!state || !effect || !state->world.dungeon || !outResult) return 0;
-    mapIndex = state->world.party.mapIndex;
+    mapIndex = effect->destMapIndex >= 0
+        ? effect->destMapIndex : state->world.party.mapIndex;
     if (mapIndex < 0 ||
         mapIndex >= (int)state->world.dungeon->header.mapCount) return 0;
     map = &state->world.dungeon->maps[mapIndex];
@@ -21604,11 +21605,41 @@ static int m11_apply_dm1_square_actuator(
         &dispatch, tiles, (int)map->width, (int)map->height, outResult);
 }
 
-static void m11_apply_sensor_effects(M11_GameViewState* state,
-                                     struct SensorEffectList_Compat* effects) {
+/* F0276:1782-1785 queues source-position sound before the loop's F0065
+ * flush. Movement calls this at its existing pre-TickAnimation seam; other
+ * floor transactions use it during their effect dispatch. Consuming only the
+ * transient audio receipt prevents a second DIRECT request after the flush. */
+static void m11_request_iigs_sensor_receipt_sounds(
+    M11_GameViewState* state,
+    struct SensorEffectList_Compat* effects,
+    const struct PartyState_Compat* listener)
+{
+    int i;
+    if (!state || !state->dm1IigsActive || !effects || !listener) return;
+    for (i = 0; i < effects->count && i < SENSOR_EFFECT_LIST_MAX_COUNT; ++i) {
+        struct SensorEffect_Compat* effect = &effects->effects[i];
+        if (!effect->sourceAudible || effect->sourceAudibleRequested) continue;
+        effect->sourceAudibleRequested = 1;
+        if (effect->sourceOnceOnly &&
+            (!state->world.things || !state->world.things->sensors ||
+             effect->sourceSensorIndex < 0 ||
+             effect->sourceSensorIndex >= state->world.things->sensorCount ||
+             state->world.things->sensors[effect->sourceSensorIndex].sensorType ==
+                 DM1_SENSOR_DISABLED)) continue;
+        if (effect->sourceMapIndex == listener->mapIndex)
+            m11_iigs_request_sensor_sound(state, listener,
+                effect->sourceMapX, effect->sourceMapY);
+    }
+}
+
+static void m11_apply_sensor_effects_with_listener(
+    M11_GameViewState* state,
+    struct SensorEffectList_Compat* effects,
+    const struct PartyState_Compat* listener) {
     const struct SensorEffect_Compat* lastLocalEffect = NULL;
     int i;
-    if (!state || !effects || effects->count <= 0) return;
+    if (!state || !effects || !listener || effects->count <= 0) return;
+    m11_request_iigs_sensor_receipt_sounds(state, effects, listener);
 
     /* The source sensor pass runs with G0411 stable through dispatch. Snapshot
      * it into transient C10 receipts before any effect mutates runtime state. */
@@ -21618,17 +21649,25 @@ static void m11_apply_sensor_effects(M11_GameViewState* state,
     for (i = 0; i < effects->count && i < SENSOR_EFFECT_LIST_MAX_COUNT; ++i) {
         const struct SensorEffect_Compat* e = &effects->effects[i];
 
-        /* ReDMCSB MOVESENS.C F0272 disables a OnceOnly sensor before
-         * dispatching either its local effect or F0268 remote event. */
+        /* F0272:1191-1193 disables before the next F0276 enumeration.
+         * A stale prebuilt receipt must not replay its sound/local/remote
+         * effect after an earlier pass has consumed this exact source owner. */
+        if (e->sourceOnceOnly &&
+            (!state->world.things || !state->world.things->sensors ||
+             e->sourceSensorIndex < 0 ||
+             e->sourceSensorIndex >= state->world.things->sensorCount ||
+             state->world.things->sensors[e->sourceSensorIndex].sensorType ==
+                 DM1_SENSOR_DISABLED)) continue;
+
+        /* MOVESENS.C F0276:1782-1789 requests C01 at the source square,
+         * then F0272 disables the owner before local or remote dispatch. */
+        if (e->sourceAudible && !e->sourceAudibleRequested &&
+            e->sourceMapIndex == listener->mapIndex) {
+            m11_audio_emit_source_sound(state, 1, M11_AUDIO_MARKER_DOOR);
+        }
         if (e->sourceOnceOnly && F0272_SENSOR_DisableOnceOnly_Compat(
                 &state->world, e->sourceSensorIndex)) {
             m11_refresh_hash(state);
-        }
-
-        /* ReDMCSB MOVESENS.C F0276 requests C01_SOUND_SWITCH through F0064
-         * for each triggered sensor whose source record is audible. */
-        if (e->sourceAudible) {
-            m11_audio_emit_source_sound(state, 1, M11_AUDIO_MARKER_DOOR);
         }
 
         switch (e->kind) {
@@ -21655,9 +21694,11 @@ static void m11_apply_sensor_effects(M11_GameViewState* state,
              * delayTicks > 0, defer via TIMELINE_EVENT_SQUARE_STATE. */
             unsigned char targetSquare = 0;
             int targetElement;
+            const int targetMap = e->destMapIndex >= 0
+                ? e->destMapIndex : state->world.party.mapIndex;
 
             if (!m11_get_square_byte(&state->world,
-                                     state->world.party.mapIndex,
+                                     targetMap,
                                      e->destMapX, e->destMapY,
                                      &targetSquare)) {
                 break;
@@ -21671,7 +21712,7 @@ static void m11_apply_sensor_effects(M11_GameViewState* state,
                     memset(&deferEv, 0, sizeof(deferEv));
                     deferEv.kind = TIMELINE_EVENT_SQUARE_STATE;
                     deferEv.fireAtTick = state->world.gameTick + (uint32_t)e->delayTicks;
-                    deferEv.mapIndex = state->world.party.mapIndex;
+                    deferEv.mapIndex = targetMap;
                     deferEv.mapX = e->destMapX;
                     deferEv.mapY = e->destMapY;
                     deferEv.cell = e->destCell;
@@ -21701,13 +21742,13 @@ static void m11_apply_sensor_effects(M11_GameViewState* state,
                     int currentState = -1;
                     if (F0714_DOOR_ResolveAnimationEffect_Compat(
                             state->world.dungeon,
-                            state->world.party.mapIndex,
+                            targetMap,
                             e->destMapX, e->destMapY,
                             doorEffect,
                             &resolvedEffect, &currentState)) {
                         struct TimelineEvent_Compat animEvent;
                         if (F0713_DOOR_BuildAnimationEvent_Compat(
-                                state->world.party.mapIndex,
+                                targetMap,
                                 e->destMapX, e->destMapY,
                                 resolvedEffect,
                                 state->world.gameTick,
@@ -21718,13 +21759,6 @@ static void m11_apply_sensor_effects(M11_GameViewState* state,
                     }
                 }
                 m11_set_status(state, "SENSOR", "DOOR TRIGGERED");
-                /* ReDMCSB: audible sensors play C01_SOUND_SWITCH.
-                 * Route through M11 audio backend when available. */
-                /* The legacy effect carries no audible/source-owner receipt.
-                 * GS F0268 needs that receipt before it may request C01. */
-                if (!state->dm1IigsActive && state->audioState.lastSoundIndex >= -1) {
-                    m11_audio_emit_source_sound(state, 1, M11_AUDIO_MARKER_DOOR); /* C01_SOUND_SWITCH */
-                }
             } else if (targetElement == DUNGEON_ELEMENT_PIT) {
                 struct Dm1V1ActuatorResult result;
                 if (m11_apply_dm1_square_actuator(
@@ -21840,6 +21874,13 @@ static void m11_apply_sensor_effects(M11_GameViewState* state,
             lastLocalEffect->destCell, lastLocalEffect->textIndex)) {
         m11_refresh_hash(state);
     }
+}
+
+static void m11_apply_sensor_effects(M11_GameViewState* state,
+                                     struct SensorEffectList_Compat* effects)
+{
+    if (!state) return;
+    m11_apply_sensor_effects_with_listener(state, effects, &state->world.party);
 }
 
 /* ReDMCSB MOVESENS.C F0276 runs the floor sensor pass for object/group
@@ -37016,11 +37057,12 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
     DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
         &state->dm1V1MovementPipeline);
 
-    pipelineProcessed = DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
+    pipelineProcessed = DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
             &state->dm1V1MovementPipeline,
             state->world.dungeon,
             state->world.things,
             &state->world.party,
+            state->leaderHandObjectPresent ? state->leaderHandThing : THING_NONE,
             NULL,
             &state->lastDm1V1MovementPipelineResult);
     if (!pipelineProcessed) {
@@ -37029,44 +37071,15 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         return 0;
     }
 
-    if (state->dm1IigsActive && state->world.things &&
-        (state->lastDm1V1MovementPipelineResult.core.turnApplied ||
-         state->lastDm1V1MovementPipelineResult.core.stepApplied)) {
-        const struct Dm1V1MovementCommandCoreResultPc34Compat* core =
-            &state->lastDm1V1MovementPipelineResult.core;
-        int audibleCount = 0;
-        int i;
-        /* F0267/F0276 walks the source square before the destination. Use
-         * the pipeline's final tuple after any pit/teleporter replay, and
-         * read source sensors before any M11 actuator can mutate them. */
-        if (!core->sourceStairsWalkOffSkipped &&
-            F0720_SENSOR_CountAudiblePartyPass_Compat(
-                state->world.dungeon, state->world.things,
-                core->sourceMapIndex, core->sourceMapX, core->sourceMapY,
-                SENSOR_EVENT_WALK_OFF,
-                core->sourceMapIndex == state->world.party.mapIndex &&
-                core->sourceMapX == state->world.party.mapX &&
-                core->sourceMapY == state->world.party.mapY, &beforeParty,
-                state->leaderHandObjectPresent ? state->leaderHandThing : THING_NONE,
-                &audibleCount)) {
-            for (i = 0; i < audibleCount; ++i)
-                m11_iigs_request_sensor_sound(state, &beforeParty,
-                                              core->sourceMapX, core->sourceMapY);
-        }
-        if (F0720_SENSOR_CountAudiblePartyPass_Compat(
-                state->world.dungeon, state->world.things,
-                state->world.party.mapIndex, state->world.party.mapX,
-                state->world.party.mapY, SENSOR_EVENT_WALK_ON,
-                core->sourceMapIndex == state->world.party.mapIndex &&
-                core->sourceMapX == state->world.party.mapX &&
-                core->sourceMapY == state->world.party.mapY,
-                &state->world.party,
-                state->leaderHandObjectPresent ? state->leaderHandThing : THING_NONE,
-                &audibleCount)) {
-            for (i = 0; i < audibleCount; ++i)
-                m11_iigs_request_sensor_sound(state, &state->world.party,
-                    state->world.party.mapX, state->world.party.mapY);
-        }
+    if (state->dm1IigsActive) {
+        /* Preserve the source loop's pending-sound flush in TickAnimation.
+         * Receipts already include final pit/teleporter replay and OnceOnly
+         * source-before-destination ordering; do not enumerate C008 again. */
+        m11_request_iigs_sensor_receipt_sounds(state,
+            &state->lastDm1V1MovementPipelineResult.core.leaveEffects, &beforeParty);
+        m11_request_iigs_sensor_receipt_sounds(state,
+            &state->lastDm1V1MovementPipelineResult.core.enterEffects,
+            &state->world.party);
     }
 
     /* CLIKMENU.C blocked wall/door steps use the source metallic thud
@@ -37282,8 +37295,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
     /* Apply sensor effects from movement pipeline.
      * ReDMCSB: F0276 fires sensors during move; effects are dispatched
      * via F0268/F0272.  We read the accumulated effect lists here. */
-    m11_apply_sensor_effects(state,
-        &state->lastDm1V1MovementPipelineResult.core.leaveEffects);
+    m11_apply_sensor_effects_with_listener(state,
+        &state->lastDm1V1MovementPipelineResult.core.leaveEffects, &beforeParty);
     m11_apply_sensor_effects(state,
         &state->lastDm1V1MovementPipelineResult.core.enterEffects);
     if (state->lastDm1V1MovementPipelineResult.anyMovementOccurred) {
@@ -37291,39 +37304,6 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
             state, state->world.party.mapIndex, state->world.party.mapX,
             state->world.party.mapY);
     }
-    /* The movement pipeline owns ordinary floor effects. C008 additionally
-     * reads G4055's leader-hand object, which is held outside PartyState in
-     * the live M11 view, so resolve that sensor at this source boundary. */
-    if (state->lastDm1V1MovementPipelineResult.anyMovementOccurred &&
-        state->world.things) {
-        struct SensorEffectList_Compat possessionEffects;
-        struct SensorEffectList_Compat filteredEffects;
-        int effectIndex;
-        memset(&possessionEffects, 0, sizeof(possessionEffects));
-        memset(&filteredEffects, 0, sizeof(filteredEffects));
-        if (F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
-                state->world.dungeon, state->world.things,
-                state->world.party.mapIndex, state->world.party.mapX,
-                state->world.party.mapY, SENSOR_EVENT_WALK_ON,
-                0,
-                &state->world.party,
-                state->leaderHandObjectPresent ? state->leaderHandThing : THING_NONE,
-                &possessionEffects)) {
-            for (effectIndex = 0;
-                 effectIndex < possessionEffects.count &&
-                     effectIndex < SENSOR_EFFECT_LIST_MAX_COUNT;
-                 ++effectIndex) {
-                const struct SensorEffect_Compat* effect =
-                    &possessionEffects.effects[effectIndex];
-                if (effect->sensorType == DM1_SENSOR_FLOOR_PARTY_POSSESSION &&
-                    filteredEffects.count < SENSOR_EFFECT_LIST_MAX_COUNT) {
-                    filteredEffects.effects[filteredEffects.count++] = *effect;
-                }
-            }
-            m11_apply_sensor_effects(state, &filteredEffects);
-        }
-    }
-
     if (state->lastDm1V1MovementPipelineResult.core.queue.movementDisabledGate) {
         m11_set_status(state, actionLabel, "MOVEMENT COOLDOWN");
     } else if (state->lastDm1V1MovementPipelineResult.core.turnApplied) {
@@ -49620,6 +49600,8 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                             if (!tr->isLocal) {
                                 effects.effects[effects.count].kind =
                                     SENSOR_EFFECT_TOGGLE_REMOTE;
+                                effects.effects[effects.count].destMapIndex =
+                                    state->world.party.mapIndex;
                                 effects.effects[effects.count].destMapX = tr->targetMapX;
                                 effects.effects[effects.count].destMapY = tr->targetMapY;
                                 effects.effects[effects.count].destCell = tr->targetCell;

@@ -1,3 +1,19 @@
+- 2026-12-04: Restored source C008 Firestaff possession sensors through
+  the canonical movement pipeline. F0274 now uses F0032 object types, all
+  living-champion slots, one level of chest contents and the separate G4055
+  mouse hand. The former subtype comparison missed the authentic Firestaff
+  (7 versus 27). Leader-hand context now reaches leave, enter, stair and
+  turn passes; the extra M11 possession pass is removed. Source-owned
+  receipts preserve map/local targets, OnceOnly and Audible, suppressing
+  later receipts after the first trigger consumes its owner. Original PC34 tests
+  recruit IAIDO, pick up the actual Firestaff and transfer it through normal
+  inventory clicks. The no-staff control and five positive scenarios verify
+  exact delayed events, source order, ownership, and raw/decoded disabling.
+  PC34 natural progression, Vi Altar and Amiga/Towns regressions pass. These
+  controlled late-dungeon approaches do not prove a natural Firestaff route
+  or the ending. IIGS pending-sound timing is source-compared; no new IIGS
+  original-media result is claimed.
+
 - 2026-12-04: Restored FM Towns map-ornament metadata from the same
   authenticated EN/JP dungeon body used at startup. Its pseudo member path
   could not be reopened as a direct ZIP entry after the CUE-selected ISO

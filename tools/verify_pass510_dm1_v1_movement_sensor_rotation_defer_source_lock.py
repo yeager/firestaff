@@ -11,6 +11,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from firestaff_build_dir import resolve_build_dir, find_build_dir
 from redmcsb_source import source_root
+from movement_source_entrypoints import CORE_WORKER, verify_movement_entrypoints, function_body as worker_body
 
 ROOT = Path(__file__).resolve().parents[1]
 RED = source_root(("MOVESENS.C", "COMMAND.C", "DUNGEON.C"))
@@ -190,17 +191,20 @@ def firestaff_audit() -> dict[str, str]:
         "outList->effects[outList->count++] = tmp.effects[j];",
     ], "party enter/leave sensor execution walks sensors in source order")
 
+    verify_movement_entrypoints(movement_core, read(ROOT / "src/dm1/dm1_v1_movement_pipeline_pc34_compat.c", "utf-8"))
+    movement_worker = worker_body(movement_core, CORE_WORKER)
+
     # The movement core now supplies the source P0591_B_PartySquare argument.
     # Same-square turns pass true for both sensor calls; normal successful
     # movement passes false around the position update. The event order stays
     # WALK_OFF -> position apply -> WALK_ON -> successful-step timing.
-    require_order(movement_core, [
-        "SENSOR_EVENT_WALK_OFF, 1, party, THING_NONE, &outResult->leaveEffects);",
-        "SENSOR_EVENT_WALK_ON, 1, party, THING_NONE, &outResult->enterEffects);",
-        "SENSOR_EVENT_WALK_OFF, 0, party, THING_NONE, &outResult->leaveEffects);",
+    require_order(movement_worker, [
+        "SENSOR_EVENT_WALK_OFF, 1, party, leaderHandThing, &outResult->leaveEffects);",
+        "SENSOR_EVENT_WALK_ON, 1, party, leaderHandThing, &outResult->enterEffects);",
+        "SENSOR_EVENT_WALK_OFF, 0, party, leaderHandThing, &outResult->leaveEffects);",
         "struct Dm1V1MovementSuccessfulStepApplyPlanPc34Compat stepPlan;",
         "dm1_v1_apply_successful_step_plan(party, &stepPlan, outResult);",
-        "SENSOR_EVENT_WALK_ON, 0, party, THING_NONE, &outResult->enterEffects);",
+        "SENSOR_EVENT_WALK_ON, 0, party, leaderHandThing, &outResult->enterEffects);",
         "DM1_V1_MovementTiming_ApplySuccessfulStepPc34Compat",
     ], "movement core preserves party-square state and keeps sensor processing on the success-only path")
     require_order(movement_core, [

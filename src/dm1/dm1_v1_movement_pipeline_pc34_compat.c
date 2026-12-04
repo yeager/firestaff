@@ -241,11 +241,12 @@ int DM1_V1_MovementPipeline_EnqueueCommandPc34Compat(
         &pipeline->commandQueue, command, x, y);
 }
 
-int DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
+int DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
     struct Dm1V1MovementPipelinePc34Compat* pipeline,
     const struct DungeonDatState_Compat* dungeon,
     struct DungeonThings_Compat* things,
     struct PartyState_Compat* party,
+    unsigned short leaderHandThing,
     const int footwearIcons[CHAMPION_MAX_PARTY],
     struct Dm1V1MovementPipelineResultPc34Compat* outResult)
 {
@@ -264,11 +265,12 @@ int DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
      *   - F0718_SENSOR_ProcessPartyEnterLeave_Compat (walk-off/walk-on)
      *   - DM1_V1_MovementTiming_ApplySuccessfulStepPc34Compat (cooldown)
      */
-    (void)DM1_V1_MovementCommandCore_ProcessOnePc34Compat(
+    (void)DM1_V1_MovementCommandCore_ProcessOneWithLeaderHandPc34Compat(
         &pipeline->commandQueue,
         dungeon,
         things,
         party,
+        leaderHandThing,
         pipeline->disabledMovementTicks,
         pipeline->projectileDisabledMovementTicks,
         pipeline->lastProjectileDisabledMovementDirection,
@@ -328,7 +330,7 @@ int DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
             (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
                 dungeon, things, outResult->core.sourceMapIndex,
                 outResult->core.sourceMapX, outResult->core.sourceMapY,
-                SENSOR_EVENT_WALK_OFF, 0, party, THING_NONE,
+                SENSOR_EVENT_WALK_OFF, 0, party, leaderHandThing,
                 &outResult->core.leaveEffects);
             outResult->postMoveDestinationGroupDeleted =
                 pipeline_delete_group_on_square_before_enter_sensors(
@@ -336,7 +338,7 @@ int DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
                     &outResult->postMoveDeletedGroupThing);
             (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
                 dungeon, things, party->mapIndex, party->mapX, party->mapY,
-                SENSOR_EVENT_WALK_ON, 0, party, THING_NONE,
+                SENSOR_EVENT_WALK_ON, 0, party, leaderHandThing,
                 &outResult->core.enterEffects);
         } else {
             /* Source lock: MOVESENS.C:810-818 deletes a group already on
@@ -354,7 +356,7 @@ int DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
                 memset(&outResult->core.enterEffects, 0, sizeof(outResult->core.enterEffects));
                 (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
                     dungeon, things, party->mapIndex, party->mapX, party->mapY,
-                    SENSOR_EVENT_WALK_ON, 0, party, THING_NONE,
+                    SENSOR_EVENT_WALK_ON, 0, party, leaderHandThing,
                     &outResult->core.enterEffects);
             }
         }
@@ -401,6 +403,11 @@ int DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
     }
 
     /* Phase 4: Aggregate flags for the game loop. */
+    /* F0272 mutates OnceOnly before the next F0276 pass. The pure pipeline
+     * models that ordering across its precomputed source/destination lists. */
+    SensorEffectList_SuppressRepeatedOnceOnly_Compat(
+        &outResult->core.leaveEffects, &outResult->core.enterEffects);
+
     outResult->anyMovementOccurred =
         outResult->core.stepApplied || outResult->core.stairTransitionApplied ||
         outResult->postMove.transitioned;
@@ -443,6 +450,18 @@ int DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
 
     pipeline->gameTick++;
     return 1;
+}
+
+int DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
+    struct Dm1V1MovementPipelinePc34Compat* pipeline,
+    const struct DungeonDatState_Compat* dungeon,
+    struct DungeonThings_Compat* things,
+    struct PartyState_Compat* party,
+    const int footwearIcons[CHAMPION_MAX_PARTY],
+    struct Dm1V1MovementPipelineResultPc34Compat* outResult)
+{
+    return DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
+        pipeline, dungeon, things, party, THING_NONE, footwearIcons, outResult);
 }
 
 void DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(

@@ -15,6 +15,7 @@
 
 #include <string.h>
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 
 int DM1_V1_SensorEditionPolicy_ResolveGraphicsMd5_Compat(
     const char* graphicsMd5,
@@ -1219,92 +1220,34 @@ int F0726_SENSOR_ProcessWallClick_Compat(
 }
 
 /* ================================================================
- *  F0274 — IsObjectInPartyPossession (POSSESSION SCAN)
- *  Source: MOVESENS.C F0274 lines 1234-1306
- *
- *  Scans living champion slots from C00_SLOT_READY_HAND up to
- *  C30_SLOT_CHEST_1 (exclusive, slot index 0..29), and within each
- *  slot recurses into any closed chest (C144_ICON_CONTAINER_CHEST_CLOSED)
- *  to inspect its contents.  Then, if the leader hand object was not
- *  already processed by the slot scan, it is inspected once.
- *
- *  CHAMPION_STATE_PC34_SLOT_COUNT in this implementation is 30 (matching
- *  ReDMCSB slot range).  ChampionState_Compat::inventory is laid out in
- *  the same order so callers can pass champion->inventory directly.
- *
- *  Container recursion follows the standard DUNGEON.C chain via
- *  DungeonContainer_Compat::slot -> DungeonThing->next.  Object types
- *  are obtained via the THING_GET_TYPE macro on each thing reference.
+ * F0274 — MOVESENS.C:1234-1306. F0032 identifies one slot object,
+ * then (only for a chest) each object in its direct contents chain.
+ * Generic.Next on the slot object does not extend party ownership, and
+ * G4055 is independent of every champion inventory slot.
  * ================================================================ */
-#define F0274_ICON_CONTAINER_CHEST_CLOSED  144
-
-static int f0274_scan_things_for_type(
+static int f0274_slot_contains_type(
     int objectType,
     const struct DungeonThings_Compat* things,
-    unsigned short thing,
-    int depth)
+    unsigned short thing)
 {
+    const unsigned char* raw;
+    int type = dm1_v1_dungeon_get_object_type_pc34(things, thing);
     int steps = 0;
+    if (type < 0) return 0;
+    if (type == objectType) return 1;
+    if (type != 144) return 0; /* C144_ICON_CONTAINER_CHEST_CLOSED */
 
-    if (!things || depth < 0) return 0;
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && steps < DM1_SENSOR_POSSESSION_MAX_SCAN_STEPS) {
-        int type = THING_GET_TYPE(thing);
-        int index = THING_GET_INDEX(thing);
-        unsigned short nextThing = THING_NONE;
-
-        /* Skip malformed/empty refs. */
-        if (type < 0 || type > 15) {
-            /* Advance via THING_ENDOFLIST to avoid infinite loop on
-             * bogus thing refs.  We still step once per loop body. */
-            ++steps;
-            thing = THING_ENDOFLIST;
-            continue;
-        }
-
-        if (type == THING_TYPE_WEAPON && index < things->weaponCount) {
-            if ((int)things->weapons[index].type == objectType) return 1;
-            nextThing = things->weapons[index].next;
-        } else if (type == THING_TYPE_ARMOUR && index < things->armourCount) {
-            if ((int)things->armours[index].type == objectType) return 1;
-            nextThing = things->armours[index].next;
-        } else if (type == THING_TYPE_SCROLL && index < things->scrollCount) {
-            /* Scroll icon is in closed; the type we want to match is
-             * the scroll's slot text-string index.  We compare against
-             * sensor->sensorData, which the call site may treat as a
-             * raw icon code.  Skip if the index doesn't match. */
-            if ((int)things->scrolls[index].textStringThingIndex == objectType) return 1;
-            nextThing = things->scrolls[index].next;
-        } else if (type == THING_TYPE_POTION && index < things->potionCount) {
-            if ((int)things->potions[index].type == objectType) return 1;
-            nextThing = things->potions[index].next;
-        } else if (type == THING_TYPE_CONTAINER && index < things->containerCount) {
-            /* C008 doesn't care about the container type itself, only
-             * its contents.  Recurse into the chest contents chain.
-             * Source: MOVESENS.C F0274 lines 1278-1286, only fires the
-             * recursion when the slot's icon type is
-             * C144_ICON_CONTAINER_CHEST_CLOSED. */
-            if ((int)things->containers[index].type == F0274_ICON_CONTAINER_CHEST_CLOSED) {
-                if (f0274_scan_things_for_type(objectType, things,
-                        things->containers[index].slot, depth + 1)) {
-                    return 1;
-                }
-            }
-            nextThing = things->containers[index].next;
-        } else if (type == THING_TYPE_JUNK && index < things->junkCount) {
-            if ((int)things->junks[index].type == objectType) return 1;
-            nextThing = things->junks[index].next;
-        } else {
-            /* Doors / teleporters / text strings / sensors / groups /
-             * projectiles / explosions live on the floor, not in a
-             * champion's inventory; step to next-thing via THING_ENDOFLIST
-             * to bound loop. */
-            thing = THING_ENDOFLIST;
-            ++steps;
-            continue;
-        }
-
-        thing = nextThing;
-        ++steps;
+    raw = dm1_v1_dungeon_get_thing_data_pc34(things, thing);
+    if (!raw) return 0;
+    thing = (unsigned short)(raw[2] | ((unsigned short)raw[3] << 8));
+    while (thing != THING_NONE && thing != THING_ENDOFLIST &&
+           steps++ < DM1_SENSOR_POSSESSION_MAX_SCAN_STEPS) {
+        raw = dm1_v1_dungeon_get_thing_data_pc34(things, thing);
+        if (!raw) return 0;
+        if (dm1_v1_dungeon_get_object_type_pc34(things, thing) == objectType)
+            return 1;
+        /* F0274 does not recurse into a chest found inside this chain. */
+        thing = (unsigned short)(raw[0] | ((unsigned short)raw[1] << 8));
     }
     return 0;
 }
@@ -1313,52 +1256,23 @@ int F0274_SENSOR_IsObjectInPartyPossession_Compat(
     int objectType,
     const struct PartyPossessionContext_Compat* ctx)
 {
-    int champ;
-    int slotIdx;
-    int leaderHandProcessed = 0;
-    int leaderChampionIndex = -1;
-
-    if (!ctx) return 0;
-    if (ctx->championCount <= 0 || ctx->championCount > DM1_SENSOR_POSSESSION_MAX_CHAMPIONS) return 0;
-    if (objectType < 0) return 0;
-
-    /* Source: MOVESENS.C F0274 lines 1271-1303.
-     *   for each living champion (CurrentHealth > 0):
-     *     for each slot index in [READY_HAND..CHEST_1):
-     *       read slot thing, check type match
-     *       if C144_ICON_CONTAINER_CHEST_CLOSED, recurse into container
-     *   if leader hand object not yet processed, check it once.
-     */
-    for (champ = 0; champ < ctx->championCount; ++champ) {
-        if (!ctx->championAlive[champ]) continue;
-        /* The leader is the first living champion in DM1's slot ordering. */
-        if (leaderChampionIndex < 0) leaderChampionIndex = champ;
-        for (slotIdx = DM1_SENSOR_POSSESSION_SLOT_FIRST;
-             slotIdx < DM1_SENSOR_POSSESSION_SLOT_LAST;
-             ++slotIdx) {
-            unsigned short thing = ctx->championSlots[champ][slotIdx];
-            if (thing == THING_NONE || thing == THING_ENDOFLIST) continue;
-            /* The CHAMPION_SLOT_HAND_RIGHT (20) holds the leader's hand
-             * object in DM1's slot encoding; mark it processed so the
-             * G4055_s_LeaderHandObject fallback is skipped. */
-            if (slotIdx == 20) leaderHandProcessed = 1;
-            if (f0274_scan_things_for_type(objectType, ctx->things,
-                                           thing, 0)) {
+    int champion, slot;
+    if (!ctx || !ctx->things || ctx->championCount < 0 ||
+        ctx->championCount > DM1_SENSOR_POSSESSION_MAX_CHAMPIONS ||
+        objectType < 0) return 0;
+    for (champion = 0; champion < ctx->championCount; ++champion) {
+        if (!ctx->championAlive[champion]) continue;
+        for (slot = DM1_SENSOR_POSSESSION_SLOT_FIRST;
+             slot < DM1_SENSOR_POSSESSION_SLOT_LAST; ++slot) {
+            if (f0274_slot_contains_type(objectType, ctx->things,
+                                         ctx->championSlots[champion][slot]))
                 return 1;
-            }
         }
     }
-
-    if (!leaderHandProcessed && ctx->leaderHandThing != THING_NONE &&
-        ctx->leaderHandThing != THING_ENDOFLIST) {
-        if (f0274_scan_things_for_type(objectType, ctx->things,
-                                       ctx->leaderHandThing, 0)) {
-            return 1;
-        }
-    }
-
-    (void)leaderChampionIndex;
-    return 0;
+    /* MOVESENS.C:1300-1306 checks the mouse hand even when an action-hand
+     * inventory slot is occupied. No champion slot aliases G4055. */
+    return f0274_slot_contains_type(objectType, ctx->things,
+                                    ctx->leaderHandThing);
 }
 
 /* ================================================================

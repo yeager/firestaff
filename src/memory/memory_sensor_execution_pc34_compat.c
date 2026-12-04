@@ -602,9 +602,9 @@ int F0276_SENSOR_ProcessObjectFloorChange_Compat(
                        : SENSOR_EFFECT_LOCAL_DEFERRED)
                 : SENSOR_EFFECT_TOGGLE_REMOTE;
             effect->sensorType = onSquare->sensorType;
-            effect->destMapIndex = source->localEffect ? mapIndex : -1;
-            effect->destMapX = onSquare->targetMapX;
-            effect->destMapY = onSquare->targetMapY;
+            effect->destMapIndex = mapIndex;
+            effect->destMapX = source->localEffect ? mapX : onSquare->targetMapX;
+            effect->destMapY = source->localEffect ? mapY : onSquare->targetMapY;
             effect->destCell = source->localEffect
                 ? triggerCell : onSquare->targetCell;
             effect->textIndex = source->localEffect
@@ -613,6 +613,9 @@ int F0276_SENSOR_ProcessObjectFloorChange_Compat(
             effect->sourceSensorIndex = onSquare->sensorIndex;
             effect->sourceOnceOnly = source->onceOnly ? 1 : 0;
             effect->sourceAudible = source->audible;
+            effect->sourceMapIndex = mapIndex;
+            effect->sourceMapX = mapX;
+            effect->sourceMapY = mapY;
         }
     }
     return 1;
@@ -715,13 +718,17 @@ static int sensor_process_party_enter_leave(
                 DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT ||
             sensors[i].sensorType == DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE ||
             sensors[i].sensorType == DM1_SENSOR_FLOOR_PARTY ||
-            sensors[i].sensorType == DM1_SENSOR_FLOOR_OBJECT) {
+            sensors[i].sensorType == DM1_SENSOR_FLOOR_OBJECT ||
+            sensors[i].sensorType == DM1_SENSOR_FLOOR_PARTY_ON_STAIRS ||
+            sensors[i].sensorType == DM1_SENSOR_FLOOR_PARTY_POSSESSION ||
+            sensors[i].sensorType == DM1_SENSOR_FLOOR_VERSION_CHECKER) {
             struct FloorSensorContext_Compat floorContext;
             struct SensorTriggerResult_Compat triggerResult;
             const struct DungeonSensor_Compat* sourceSensor;
             if (!things->sensors || sensors[i].sensorIndex < 0 ||
                 sensors[i].sensorIndex >= things->sensorCount ||
-                (sensors[i].sensorType == DM1_SENSOR_FLOOR_PARTY && !party)) {
+                ((sensors[i].sensorType == DM1_SENSOR_FLOOR_PARTY ||
+                  sensors[i].sensorType == DM1_SENSOR_FLOOR_PARTY_POSSESSION) && !party)) {
                 continue;
             }
             sourceSensor = &things->sensors[sensors[i].sensorIndex];
@@ -747,6 +754,14 @@ static int sensor_process_party_enter_leave(
                 squareHasExistingFloorWeight && !floorContext.squareHasGroup;
             floorContext.squareType = squareType;
             floorContext.isAddition = (triggerEvent == SENSOR_EVENT_WALK_ON);
+            /* MOVESENS.C F0276:1706-1714 has no AddThing/PartySquare gate
+             * for C008: possession is evaluated on leave, enter and turns. */
+            if (sensors[i].sensorType == DM1_SENSOR_FLOOR_PARTY_POSSESSION) {
+                if (!possessionContextValid) continue;
+                floorContext.partyHasObjectType =
+                    F0274_SENSOR_IsObjectInPartyPossession_Compat(
+                        sourceSensor->sensorData, &possessionContext);
+            }
             if (!F0722_SENSOR_EvaluateFloor_Compat(
                     sourceSensor, &floorContext, &triggerResult) ||
                 !triggerResult.triggered) {
@@ -764,10 +779,9 @@ static int sensor_process_party_enter_leave(
                            : SENSOR_EFFECT_LOCAL_DEFERRED)
                     : SENSOR_EFFECT_TOGGLE_REMOTE;
                 effect->sensorType = sensors[i].sensorType;
-                effect->destMapIndex = sourceSensor->localEffect
-                    ? mapIndex : -1;
-                effect->destMapX = sensors[i].targetMapX;
-                effect->destMapY = sensors[i].targetMapY;
+                effect->destMapIndex = mapIndex;
+                effect->destMapX = sourceSensor->localEffect ? mapX : sensors[i].targetMapX;
+                effect->destMapY = sourceSensor->localEffect ? mapY : sensors[i].targetMapY;
                 /* ReDMCSB F0276 party passes call F0272 with CELL_ANY. */
                 effect->destCell = sourceSensor->localEffect
                     ? -1 : sensors[i].targetCell;
@@ -778,49 +792,9 @@ static int sensor_process_party_enter_leave(
                 effect->sourceSensorIndex = sensors[i].sensorIndex;
                 effect->sourceOnceOnly = sourceSensor->onceOnly ? 1 : 0;
                 effect->sourceAudible = sourceSensor->audible ? 1 : 0;
-            }
-            continue;
-        }
-        if (sensors[i].sensorType == DM1_SENSOR_FLOOR_PARTY_POSSESSION) {
-            struct FloorSensorContext_Compat floorContext;
-            struct SensorTriggerResult_Compat triggerResult;
-            const struct DungeonSensor_Compat* sourceSensor;
-            int hasObject;
-            if (triggerEvent != SENSOR_EVENT_WALK_ON ||
-                !possessionContextValid || !things->sensors ||
-                sensors[i].sensorIndex < 0 ||
-                sensors[i].sensorIndex >= things->sensorCount) {
-                continue;
-            }
-            sourceSensor = &things->sensors[sensors[i].sensorIndex];
-            hasObject = F0274_SENSOR_IsObjectInPartyPossession_Compat(
-                sourceSensor->sensorData, &possessionContext);
-            memset(&floorContext, 0, sizeof(floorContext));
-            floorContext.mapX = mapX;
-            floorContext.mapY = mapY;
-            floorContext.thingType = DM1_TRIGGER_SOURCE_PARTY;
-            floorContext.partyOnSquare = partyOnSquare ? 1 : 0;
-            floorContext.objectType = -1;
-            floorContext.partyDirection = party->direction;
-            floorContext.partyChampionCount = party->championCount;
-            floorContext.partyHasObjectType = hasObject;
-            floorContext.isAddition = 1;
-            if (!F0722_SENSOR_EvaluateFloor_Compat(
-                    sourceSensor, &floorContext, &triggerResult) ||
-                !triggerResult.triggered) {
-                continue;
-            }
-            if (outList->count < SENSOR_EFFECT_LIST_MAX_COUNT) {
-                struct SensorEffect_Compat* effect =
-                    &outList->effects[outList->count++];
-                effect->kind = SENSOR_EFFECT_TOGGLE_REMOTE;
-                effect->sensorType = sensors[i].sensorType;
-                effect->destMapIndex = -1;
-                effect->destMapX = sensors[i].targetMapX;
-                effect->destMapY = sensors[i].targetMapY;
-                effect->destCell = sensors[i].targetCell;
-                effect->textIndex = triggerResult.resolvedEffect;
-                effect->delayTicks = sensors[i].value;
+                effect->sourceMapIndex = mapIndex;
+                effect->sourceMapX = mapX;
+                effect->sourceMapY = mapY;
             }
             continue;
         }
@@ -870,6 +844,35 @@ int F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
     return sensor_process_party_enter_leave(
         dungeon, things, mapIndex, mapX, mapY, triggerEvent, partyOnSquare,
         party, leaderHandThing, outList);
+}
+
+void SensorEffectList_SuppressRepeatedOnceOnly_Compat(
+    struct SensorEffectList_Compat* first,
+    struct SensorEffectList_Compat* second)
+{
+    struct SensorEffectList_Compat* lists[2] = {first, second};
+    int seen[SENSOR_EFFECT_LIST_MAX_COUNT * 2];
+    int seenCount = 0;
+    int pass, i;
+    if (!first || !second) return;
+    /* CLIKMENU.C F0365:171-173 walks remove before add. F0272:1191-1193
+     * clears a triggered OnceOnly owner before that second enumeration. */
+    for (pass = 0; pass < 2; ++pass) {
+        struct SensorEffectList_Compat* list = lists[pass];
+        int kept = 0;
+        for (i = 0; i < list->count && i < SENSOR_EFFECT_LIST_MAX_COUNT; ++i) {
+            const struct SensorEffect_Compat* effect = &list->effects[i];
+            if (effect->sourceOnceOnly && effect->sourceSensorIndex >= 0) {
+                int j;
+                for (j = 0; j < seenCount; ++j)
+                    if (seen[j] == effect->sourceSensorIndex) break;
+                if (j < seenCount) continue;
+                seen[seenCount++] = effect->sourceSensorIndex;
+            }
+            list->effects[kept++] = *effect;
+        }
+        list->count = kept;
+    }
 }
 
 void SensorEffectList_SetLeaderReceipt_Compat(

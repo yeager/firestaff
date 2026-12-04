@@ -159,6 +159,16 @@ int DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
     const int footwearIcons[CHAMPION_MAX_PARTY],
     struct Dm1V1MovementPipelineResultPc34Compat* outResult);
 
+/* Full F0274 context for all source/destination, turn and replay passes. */
+int DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
+    struct Dm1V1MovementPipelinePc34Compat* pipeline,
+    const struct DungeonDatState_Compat* dungeon,
+    struct DungeonThings_Compat* things,
+    struct PartyState_Compat* party,
+    unsigned short leaderHandThing,
+    const int footwearIcons[CHAMPION_MAX_PARTY],
+    struct Dm1V1MovementPipelineResultPc34Compat* outResult);
+
 /*
  * Decrement movement cooldowns.  Call once per game loop tick.
  *

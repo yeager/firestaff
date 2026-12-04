@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from redmcsb_source import source_root
+from movement_source_entrypoints import verify_sensor_entrypoints
 
 ROOT = Path(__file__).resolve().parents[1]
-RED = Path('~/.firestaff/data/firestaff-redmcsb-source/ReDMCSB_WIP20210206/Toolchains/Common/Source').expanduser()
+RED = source_root(("MOVESENS.C", "CLIKMENU.C", "COMMAND.C"))
 OUT = ROOT / 'parity-evidence' / 'verification' / 'dm1_v1_party_movement_sensor_order_source_lock.json'
 
 
@@ -101,25 +103,44 @@ def main() -> int:
         raise AssertionError(f'COMMAND dispatch line range drifted: got {a}-{b}, expected 2045-2155')
     citations.append(f'queued C003-C006 move dispatch: COMMAND.C:{a}-{b}')
 
+    verify_sensor_entrypoints(sensor)
     fire_positions = require_order(sensor, [
-        'int F0718_SENSOR_ProcessPartyEnterLeave_Compat',
+        'static int sensor_process_party_enter_leave(',
         'sensorCount = F0717_SENSOR_EnumerateOnSquare_Compat',
         'F0710_SENSOR_Execute_Compat(dungeon, things, &sensors[i]',
         'outList->effects[outList->count++] = tmp.effects[j];',
-    ], 'Firestaff F0718 enumerates sensors and appends effects in source list order')
+    ], 'Firestaff shared party walker enumerates and appends in source list order')
     a, b = exact_lines(sensor, fire_positions)
     citations.append(f'Firestaff enter/leave walker preserves sensor-list order: memory_sensor_execution_pc34_compat.c:{a}-{b}')
 
+    # The current fixture uses two genuine C003 floor-party sensors,
+    # rather than misclassifying C001/C002 as teleport/text actions. Distinct
+    # remote targets prove that receipt order follows the original Next chain.
+    require_order(probe, [
+        'sensors[0].sensorType = 3;',
+        'sensors[0].targetMapX = 3;',
+        'sensors[0].targetMapY = 2;',
+        'sensors[0].next = thing_ref(THING_TYPE_SENSOR, 1);',
+        'sensors[1].sensorType = 3;',
+        'sensors[1].targetMapX = 2;',
+        'sensors[1].targetMapY = 3;',
+        'sensors[1].next = THING_ENDOFLIST;',
+    ], 'probe source sensor chain has two distinct floor targets')
     probe_positions = require_order(probe, [
         'ok &= expect_int("movement accepted", F0702_MOVEMENT_TryMove_Compat',
         'party.mapX = moveResult.newMapX;',
         'party.mapY = moveResult.newMapY;',
-        'ok &= expect_int("source leave sensors empty after party coord update", F0718_SENSOR_ProcessPartyEnterLeave_Compat',
-        'SENSOR_EVENT_WALK_OFF, &leaveEffects',
-        'ok &= expect_int("destination enter sensors processed", F0718_SENSOR_ProcessPartyEnterLeave_Compat',
-        'SENSOR_EVENT_WALK_ON, &enterEffects',
-        'ok &= expect_int("destination first effect teleport", enterEffects.effects[0].kind, SENSOR_EFFECT_TELEPORT);',
-        'ok &= expect_int("destination second effect text", enterEffects.effects[1].kind, SENSOR_EFFECT_SHOW_TEXT);',
+        'ok &= expect_int("source leave sensors empty after party coord update", F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat',
+        'SENSOR_EVENT_WALK_OFF, 0, &party, THING_NONE, &leaveEffects',
+        'ok &= expect_int("destination enter sensors processed", F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat',
+        'SENSOR_EVENT_WALK_ON, 0, &party, THING_NONE, &enterEffects',
+        'ok &= expect_int("destination enter effect count", enterEffects.count, 2);',
+        'ok &= expect_int("destination first floor effect", enterEffects.effects[0].kind, SENSOR_EFFECT_TOGGLE_REMOTE);',
+        'ok &= expect_int("destination first effect x", enterEffects.effects[0].destMapX, 3);',
+        'ok &= expect_int("destination first effect y", enterEffects.effects[0].destMapY, 2);',
+        'ok &= expect_int("destination second floor effect", enterEffects.effects[1].kind, SENSOR_EFFECT_TOGGLE_REMOTE);',
+        'ok &= expect_int("destination second effect x", enterEffects.effects[1].destMapX, 2);',
+        'ok &= expect_int("destination second effect y", enterEffects.effects[1].destMapY, 3);',
     ], 'probe models successful move -> coord update -> source leave -> destination enter -> list-order effects')
     a, b = exact_lines(probe, probe_positions)
     citations.append(f'probe successful move leave/enter order: test_dm1_v1_command_movement_sensor_timing_pc34_compat.c:{a}-{b}')

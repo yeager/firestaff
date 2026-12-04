@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 Firestaff puzzles`: recognize the original Firestaff in the mouse hand and champion inventory; restore possession-sensor activation and consume one-shot sensors exactly once.
+
 - `DM1 FM Towns`: preserve the selected dungeon metadata after CD-backed startup so gameplay wall ornaments, including fountains, remain available.
 
 - `DM1 Amiga 2.0 French/German`: admit explicitly selected flat ZIP/ADF packages and restore original-program wall, floor and object rendering tables, including visible chest pickup.

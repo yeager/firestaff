@@ -327,13 +327,12 @@ struct PartyPossessionContext_Compat {
     /* CurrentHealth > 0 marks a living champion.  Dead champions are
      * skipped, matching MOVESENS.C lines 1272-1273. */
     int championAlive[DM1_SENSOR_POSSESSION_MAX_CHAMPIONS];
-    /* THING_ENDOFLIST ends each container's slot chain.  The helper
-     * recurses into C144_ICON_CONTAINER_CHEST_CLOSED icon types, so
-     * callers should expose the world->thing data needed to read
-     * container->slot and follow thing chains. */
+    /* Loaded raw records supply F0032 object types and the direct contents
+     * chain of C144_ICON_CONTAINER_CHEST_CLOSED. Nested chests are not
+     * recursively searched; a top-level slot's Generic.Next is ignored. */
     const struct DungeonThings_Compat* things;
-    /* ReDMCSB G4055_s_LeaderHandObject.Thing — the leader's hand object,
-     * scanned last if the slot scan did not already touch it. */
+    /* ReDMCSB G4055_s_LeaderHandObject.Thing — the separate mouse hand,
+     * checked last independently of all champion inventory slots. */
     unsigned short leaderHandThing;
 };
 

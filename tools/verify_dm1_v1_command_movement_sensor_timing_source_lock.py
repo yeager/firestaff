@@ -6,9 +6,11 @@ import json
 import re
 import sys
 from pathlib import Path
+from redmcsb_source import source_root
+from movement_source_entrypoints import CORE_WORKER, verify_movement_entrypoints, verify_sensor_entrypoints
 
 ROOT = Path(__file__).resolve().parents[1]
-RED = ROOT / 'reference/redmcsb-20210206/Toolchains/Common/Source'
+RED = source_root(("COMMAND.C", "CLIKMENU.C", "MOVESENS.C", "CHAMPION.C", "GAMELOOP.C", "DUNGEON.C", "DUNVIEW.C", "DRAWVIEW.C"))
 OUT = ROOT / 'parity-evidence' / 'verification' / 'dm1_v1_command_movement_sensor_timing_source_lock.json'
 
 
@@ -254,17 +256,21 @@ def main() -> int:
         'M526_WaitVerticalBlank();',
     ], 'DRAWVIEW vblank viewport request order')
 
+    verify_movement_entrypoints(fire_core, read(ROOT / 'src/dm1/dm1_v1_movement_pipeline_pc34_compat.c'))
+
+    verify_sensor_entrypoints(fire_sensor)
+
     for body, checks, label in [
         (find_function(fire_queue, 'DM1_V1_InputCommandQueue_EnqueueEventPc34Compat'), ['event.kind == DM1_V1_INPUT_KIND_MOUSE && queue->locked', 'pendingClickPresent', 'return 0;'], 'Firestaff pending click capture'),
         (find_function(fire_queue, 'DM1_V1_InputCommandQueue_ProcessOnePc34Compat'), ['queue->locked = 1;', 'is_move_command(result.command)', 'projectileDisabledMovementTicks', 'lastProjectileDisabledMovementDirection == normalize_dir', 'movementDisabledGate = 1', 'process_pending_click(queue)', 'result.dequeued = 1', 'result.dispatchedMove = 1'], 'Firestaff queue gate/replay/dispatch'),
         (find_function(fire_move, 'F0701_MOVEMENT_GetStepDelta_Compat'), ['case MOVE_FORWARD:  stepDir = direction; break;', 'case MOVE_RIGHT:    stepDir = (direction + 1) & 3; break;', 'case MOVE_BACKWARD: stepDir = (direction + 2) & 3; break;', 'case MOVE_LEFT:     stepDir = (direction + 3) & 3; break;', '*outDx = s_dx[stepDir];', '*outDy = s_dy[stepDir];'], 'Firestaff relative movement delta table'),
         (find_function(fire_move, 'F0702_MOVEMENT_TryMove_Compat'), ['F0701_MOVEMENT_GetStepDelta_Compat', 'MOVE_BLOCKED_DOOR', 'MOVE_BLOCKED_WALL', 'outResult->newMapX = nx', 'outResult->resultCode = MOVE_OK'], 'Firestaff movement legality core'),
         (find_function(fire_move, 'F0708_MOVEMENT_IsPartyStepBlockedByGroup_Compat'), ['party->championCount <= 0', 'F0702_MOVEMENT_TryMove_Compat', 'DUNGEON_SQUARE_MASK_THING_LIST', 'THING_GET_TYPE(thing) == THING_TYPE_GROUP'], 'Firestaff party/group collision gate'),
-        (find_function(fire_sensor, 'F0718_SENSOR_ProcessPartyEnterLeave_Compat'), ['F0717_SENSOR_EnumerateOnSquare_Compat', 'F0710_SENSOR_Execute_Compat', 'outList->effects[outList->count++]'], 'Firestaff sensor enter/leave walker'),
+        (find_function(fire_sensor, 'sensor_process_party_enter_leave'), ['F0717_SENSOR_EnumerateOnSquare_Compat', 'F0710_SENSOR_Execute_Compat', 'outList->effects[outList->count++]'], 'Firestaff sensor enter/leave walker'),
         (find_function(fire_timing, 'DM1_V1_MovementTiming_ComputeChampionTicksPc34Compat'), ['F0841_LIFECYCLE_ComputeMoveTicks_Compat(load, maxLoad, wounds, footwearIcon)'], 'Firestaff movement timing champion tick wrapper'),
         (find_function(fire_lifecycle, 'F0841_LIFECYCLE_ComputeMoveTicks_Compat'), ['if ((int)maxLoad > (int)load)', 'ticks = 2', 'ticks = 4 +', 'LIFECYCLE_ICON_BOOT_OF_SPEED', 'ticks -= 1'], 'Firestaff champion movement ticks'),
         (find_function(fire_timing, 'DM1_V1_MovementTiming_ApplySuccessfulStepPc34Compat'), ['DM1_V1_MovementTiming_ComputePartyStepTicksPc34Compat', 'projectileDisabledMovementTicks = 0', 'scentRecorded = 1', 'lastPartyMovementTime = currentGameTick'], 'Firestaff successful-step timing'),
-        (find_function(fire_core, 'DM1_V1_MovementCommandCore_ProcessOnePc34Compat'), ['viewportRedrawRequested = 1', 'stopWaitingForPlayerInput = 1', 'DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(queue);', 'DM1_V1_MovementCommandCore_BlockedResolutionPlanPc34Compat(', 'F0708_MOVEMENT_IsPartyStepBlockedByGroup_Compat'], 'Firestaff command core redraw/input-release seam'),
+        (find_function(fire_core, CORE_WORKER), ['viewportRedrawRequested = 1', 'stopWaitingForPlayerInput = 1', 'DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(queue);', 'DM1_V1_MovementCommandCore_BlockedResolutionPlanPc34Compat(', 'F0708_MOVEMENT_IsPartyStepBlockedByGroup_Compat'], 'Firestaff command core redraw/input-release seam'),
     ]:
         for needle in checks:
             if needle not in body:

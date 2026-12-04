@@ -10,9 +10,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from firestaff_build_dir import resolve_build_dir, find_build_dir
+from redmcsb_source import source_root
+from movement_source_entrypoints import CORE_WORKER, verify_movement_entrypoints, verify_sensor_entrypoints
 
 ROOT = Path(__file__).resolve().parents[1]
-RED = Path("~/.firestaff/data/firestaff-redmcsb-source/ReDMCSB_WIP20210206/Toolchains/Common/Source").expanduser()
+RED = source_root(("COMMAND.C", "CLIKMENU.C", "MOVESENS.C", "CHAMPION.C", "GAMELOOP.C", "DUNGEON.C"))
 OUT_DIR = ROOT / "parity-evidence/verification/pass507_dm1_v1_movement_stairs_group_timing_source_lock"
 MANIFEST = OUT_DIR / "manifest.json"
 REPORT = ROOT / "parity-evidence/pass507_dm1_v1_movement_stairs_group_timing_source_lock.md"
@@ -198,13 +200,15 @@ def firestaff_rows() -> list[dict[str, str]]:
         "test_core": read(ROOT / "tests/test_dm1_v1_movement_core_pc34_compat.c"),
         "test_int": read(ROOT / "tests/test_dm1_v1_command_movement_sensor_timing_pc34_compat.c"),
     }
+    verify_movement_entrypoints(files["core"], read(ROOT / "src/dm1/dm1_v1_movement_pipeline_pc34_compat.c"))
+    verify_sensor_entrypoints(files["sensor"])
     checks = [
         ("src/dm1/dm1_v1_input_command_queue_pc34_compat.c", "DM1_V1_InputCommandQueue_ProcessOnePc34Compat", files["queue"], ["queue->locked = 1;", "is_move_command(result.command)", "disabledMovementTicks", "projectileDisabledMovementTicks", "process_pending_click(queue)", "result.dequeued = 1", "result.dispatchedMove = 1"], "F0380 move gate/replay/dispatch seam."),
         ("src/memory/memory_movement_pc34_compat.c", "F0701_MOVEMENT_GetStepDelta_Compat", files["move"], ["case MOVE_FORWARD:  stepDir = direction; break;", "case MOVE_RIGHT:    stepDir = (direction + 1) & 3; break;", "case MOVE_BACKWARD: stepDir = (direction + 2) & 3; break;", "case MOVE_LEFT:     stepDir = (direction + 3) & 3; break;"], "relative step delta seam."),
         ("src/memory/memory_movement_pc34_compat.c", "F0708_MOVEMENT_IsPartyStepBlockedByGroup_Compat", files["move"], ["party->championCount <= 0", "DUNGEON_SQUARE_MASK_THING_LIST", "THING_GET_TYPE(thing) == THING_TYPE_GROUP", "return 1;"], "empty-party exception and group block seam."),
-        ("src/dm1/dm1_v1_movement_command_core_pc34_compat.c", "DM1_V1_MovementCommandCore_ProcessOnePc34Compat", files["core"], ["dm1_v1_apply_pre_step_stamina_plan", "dm1_v1_dungeon_resolve_stairs_transition_pc34", "F0708_MOVEMENT_IsPartyStepBlockedByGroup_Compat", "DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(queue);", "DM1_V1_MovementTiming_ApplySuccessfulStepPc34Compat"], "stamina/stairs/group/input-discard/timing command seam."),
+        ("src/dm1/dm1_v1_movement_command_core_pc34_compat.c", CORE_WORKER, files["core"], ["dm1_v1_apply_pre_step_stamina_plan", "dm1_v1_dungeon_resolve_stairs_transition_pc34", "F0708_MOVEMENT_IsPartyStepBlockedByGroup_Compat", "DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(queue);", "DM1_V1_MovementTiming_ApplySuccessfulStepPc34Compat"], "stamina/stairs/group/input-discard/timing command seam."),
         ("src/dm1/dm1_v1_movement_timing_pc34_compat.c", "DM1_V1_MovementTiming_ApplySuccessfulStepPc34Compat", files["timing"], ["DM1_V1_MovementTiming_ComputePartyStepTicksPc34Compat", "projectileDisabledMovementTicks = 0", "scentRecorded = 1", "lastPartyMovementTime = currentGameTick"], "successful-step timing seam."),
-        ("src/memory/memory_sensor_execution_pc34_compat.c", "F0718_SENSOR_ProcessPartyEnterLeave_Compat", files["sensor"], ["F0717_SENSOR_EnumerateOnSquare_Compat", "F0710_SENSOR_Execute_Compat", "outList->effects[outList->count++]"], "source-ordered enter/leave sensor walking."),
+        ("src/memory/memory_sensor_execution_pc34_compat.c", "sensor_process_party_enter_leave", files["sensor"], ["F0717_SENSOR_EnumerateOnSquare_Compat", "F0710_SENSOR_Execute_Compat", "outList->effects[outList->count++]"], "source-ordered enter/leave sensor walking."),
     ]
     rows = []
     for file_name, func, text, needles, claim in checks:

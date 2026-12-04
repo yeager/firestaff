@@ -13,8 +13,6 @@
 
 static int g_pass = 0, g_fail = 0;
 
-#define TEST_ICON_CONTAINER_CHEST_CLOSED 144
-
 #define CHECK(cond, msg) do { \
     if (cond) { g_pass++; } \
     else { g_fail++; printf("FAIL: %s (line %d)\n", msg, __LINE__); } \
@@ -420,8 +418,8 @@ static void test_floor_party_possession(void) {
  *  The C008 sensor type ("DM1_SENSOR_FLOOR_PARTY_POSSESSION") is the
  *  DM1 "carry-an-item-and-step-on-the-plate" pressure plate.  The
  *  trigger condition is computed by F0274_SENSOR_IsObjectInPartyPossession,
- *  which walks every living champion's inventory slots and recurses
- *  into any closed chest.  These tests verify the scan detects a
+ *  which walks every living champion's inventory slots and scans
+ *  the immediate contents of any closed chest.  These tests verify the scan detects a
  *  matching icon type in each slot category.
  *
  *  Each test builds a 4-champion party context, places the matching
@@ -445,122 +443,156 @@ static void init_empty_possession(struct PartyPossessionContext_Compat* ctx,
     ctx->leaderHandThing = leaderHand;
 }
 
+/* DUNGEON.C G0237: row31 weapon subtype8 is Dagger/type32;
+ * row133 junk subtype6 is Copper Coin/type125; row1 container subtype0
+ * is Chest/type144. Raw C05/C10 records are four bytes, C09 eight bytes. */
+static void possession_write_word(unsigned char* raw, unsigned short value) {
+    raw[0] = (unsigned char)value;
+    raw[1] = (unsigned char)(value >> 8);
+}
+
 static void test_f0274_possession_scan_inventory_slot(void) {
     struct PartyPossessionContext_Compat ctx;
     struct DungeonThings_Compat things;
-    /* Slot 5 (CHAMPION_SLOT_POUCH_1) holds a weapon of icon 18.
-     * Make_thing encodes THING_TYPE_WEAPON at index 0 in cell 0. */
     unsigned short dagger = make_thing(THING_TYPE_WEAPON, 0, 0);
-    struct DungeonWeapon_Compat weapons[1];
+    unsigned short falchion = make_thing(THING_TYPE_WEAPON, 1, 0);
+    struct DungeonWeapon_Compat weapons[2];
+    unsigned char rawWeapons[8] = {0};
 
-    memset(&weapons, 0, sizeof(weapons));
-    weapons[0].type = 18;
-    weapons[0].next = THING_ENDOFLIST;
+    memset(weapons, 0, sizeof(weapons));
+    weapons[0].type = rawWeapons[2] = 8; /* G0237[23+8].Type == 32 */
+    weapons[1].type = rawWeapons[6] = 9; /* G0237[23+9].Type == 33 */
+    weapons[0].next = weapons[1].next = THING_ENDOFLIST;
+    possession_write_word(rawWeapons, THING_ENDOFLIST);
+    possession_write_word(rawWeapons + 4, THING_ENDOFLIST);
     memset(&things, 0, sizeof(things));
     things.weapons = weapons;
-    things.weaponCount = 1;
+    things.weaponCount = things.thingCounts[THING_TYPE_WEAPON] = 2;
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeapons;
     things.loaded = 1;
 
     init_empty_possession(&ctx, &things, THING_NONE);
     ctx.championSlots[0][CHAMPION_SLOT_POUCH_1] = dagger;
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(18, &ctx) == 1,
-          "F0274: dagger icon in pouch-1 is detected");
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(19, &ctx) == 0,
-          "F0274: missing icon type does not match");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(32, &ctx) == 1,
+          "F0274: source dagger type in pouch-1 is detected");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(8, &ctx) == 0,
+          "F0274: weapon subtype is not its F0032 object type");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(33, &ctx) == 0,
+          "F0274: unowned source falchion does not match");
 
-    /* Move the dagger to the leader's ready-hand (slot 0). */
     init_empty_possession(&ctx, &things, THING_NONE);
     ctx.championSlots[0][CHAMPION_SLOT_HEAD] = dagger;
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(18, &ctx) == 1,
-          "F0274: dagger icon in head slot (equipped) is detected");
-
-    /* Place it deep in a backpack slot (slot 17 = BACKPACK_7). */
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(32, &ctx) == 1,
+          "F0274: source object in an equipped slot is detected");
     init_empty_possession(&ctx, &things, THING_NONE);
     ctx.championSlots[0][17] = dagger;
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(18, &ctx) == 1,
-          "F0274: dagger icon in backpack-7 is detected");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(32, &ctx) == 1,
+          "F0274: source object deep in backpack is detected");
 
-    /* Dead champions do not contribute their slots. */
+    /* F0274 inspects each slot's own Thing, not the Next link left in its
+     * canonical record. Only a chest's Slot chain is traversed. */
+    weapons[0].next = falchion;
+    possession_write_word(rawWeapons, falchion);
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(33, &ctx) == 0,
+          "F0274: top-level inventory Next does not confer possession");
+    weapons[0].next = THING_ENDOFLIST;
+    possession_write_word(rawWeapons, THING_ENDOFLIST);
+
     init_empty_possession(&ctx, &things, THING_NONE);
     ctx.championSlots[0][CHAMPION_SLOT_POUCH_1] = dagger;
     ctx.championAlive[0] = 0;
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(18, &ctx) == 0,
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(32, &ctx) == 0,
           "F0274: dead champion's slots are skipped");
-
-    /* Leader-hand fallback: leader (champion 0) is dead, but the
-     * dagger is in the leader hand object (G4055_s_LeaderHandObject). */
     init_empty_possession(&ctx, &things, dagger);
     ctx.championAlive[0] = 0;
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(18, &ctx) == 1,
-          "F0274: leader-hand fallback catches the dagger when leader is dead");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(32, &ctx) == 1,
+          "F0274: separate G4055 hand is scanned after living champion slots");
 
-    /* Negative path: invalid args. */
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(0, &ctx) == 0,
-          "F0274: objectType=-1 returns 0");
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(18, NULL) == 0,
+    /* All slots below C30_SLOT_CHEST_1 are ordinary inventory, including
+     * slot20. None substitutes for the separate G4055 leader hand. */
+    init_empty_possession(&ctx, &things, falchion);
+    ctx.championSlots[0][20] = dagger;
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(32, &ctx) == 1,
+          "F0274: ordinary inventory slot20 is scanned");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(33, &ctx) == 1,
+          "F0274: occupied slot20 does not suppress separate G4055 hand");
+    weapons[1].next = dagger;
+    possession_write_word(rawWeapons + 4, dagger);
+    ctx.championSlots[0][20] = THING_NONE;
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(32, &ctx) == 0,
+          "F0274: top-level G4055 Next does not confer possession");
+
+    init_empty_possession(&ctx, &things, dagger);
+    things.rawThingData[THING_TYPE_WEAPON] = NULL;
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(32, &ctx) == 0,
+          "F0274: missing raw object record fails closed without decoded fallback");
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeapons;
+
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(-1, &ctx) == 0,
+          "F0274: invalid negative object type returns 0");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(32, NULL) == 0,
           "F0274: null ctx returns 0");
 }
 
 static void test_f0274_possession_scan_closed_chest(void) {
     struct PartyPossessionContext_Compat ctx;
     struct DungeonThings_Compat things;
-    /* Champion slot 11 (BACKPACK_1) holds a closed chest whose
-     * contents chain holds the matching junk item. */
     unsigned short chest = make_thing(THING_TYPE_CONTAINER, 0, 0);
-    unsigned short torch = make_thing(THING_TYPE_JUNK, 0, 0);
-    struct DungeonContainer_Compat containers[1];
-    struct DungeonJunk_Compat junks[1];
+    unsigned short innerChest = make_thing(THING_TYPE_CONTAINER, 1, 0);
+    unsigned short copper = make_thing(THING_TYPE_JUNK, 0, 0);
+    unsigned short silver = make_thing(THING_TYPE_JUNK, 1, 0);
+    struct DungeonContainer_Compat containers[2];
+    struct DungeonJunk_Compat junks[2];
+    unsigned char rawContainers[16] = {0}, rawJunks[8] = {0};
 
-    memset(&containers, 0, sizeof(containers));
-    containers[0].type = TEST_ICON_CONTAINER_CHEST_CLOSED;
-    containers[0].slot = torch;
-    containers[0].next = THING_ENDOFLIST;
-    memset(&junks, 0, sizeof(junks));
-    junks[0].type = 23; /* some junk icon */
-    junks[0].next = THING_ENDOFLIST;
+    memset(containers, 0, sizeof(containers));
+    containers[0].slot = copper;
+    containers[1].slot = copper;
+    containers[0].next = containers[1].next = THING_ENDOFLIST;
+    possession_write_word(rawContainers, THING_ENDOFLIST);
+    possession_write_word(rawContainers + 2, copper);
+    possession_write_word(rawContainers + 8, THING_ENDOFLIST);
+    possession_write_word(rawContainers + 10, copper);
+    memset(junks, 0, sizeof(junks));
+    junks[0].type = rawJunks[2] = 6; /* G0237[127+6].Type == 125 */
+    junks[1].type = rawJunks[6] = 7; /* G0237[127+7].Type == 126 */
+    junks[0].next = silver;
+    junks[1].next = THING_ENDOFLIST;
+    possession_write_word(rawJunks, silver);
+    possession_write_word(rawJunks + 4, THING_ENDOFLIST);
     memset(&things, 0, sizeof(things));
     things.containers = containers;
-    things.containerCount = 1;
+    things.containerCount = things.thingCounts[THING_TYPE_CONTAINER] = 2;
+    things.rawThingData[THING_TYPE_CONTAINER] = rawContainers;
     things.junks = junks;
-    things.junkCount = 1;
+    things.junkCount = things.thingCounts[THING_TYPE_JUNK] = 2;
+    things.rawThingData[THING_TYPE_JUNK] = rawJunks;
     things.loaded = 1;
 
     init_empty_possession(&ctx, &things, THING_NONE);
     ctx.championSlots[0][CHAMPION_SLOT_BACKPACK_1] = chest;
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(23, &ctx) == 1,
-          "F0274: closed-chest recursion finds junk inside");
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(99, &ctx) == 0,
-          "F0274: closed-chest recursion rejects non-matching icon");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(144, &ctx) == 1,
+          "F0274: owned chest itself matches source F0032 type144");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(125, &ctx) == 1,
+          "F0274: source copper coin in chest is detected");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(126, &ctx) == 1,
+          "F0274: one-level chest scans the complete contents Next chain");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(127, &ctx) == 0,
+          "F0274: absent gold coin does not match chest contents");
 
-    /* Open containers (type != C144) do NOT recurse.  This matches
-     * ReDMCSB F0274 lines 1278-1286: only C144_ICON_CONTAINER_CHEST_CLOSED
-     * opens the slot-scan recursion. */
-    containers[0].type = 1; /* not a closed chest */
-    containers[0].slot = torch;
-    init_empty_possession(&ctx, &things, THING_NONE);
-    ctx.championSlots[0][CHAMPION_SLOT_BACKPACK_1] = chest;
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(23, &ctx) == 0,
-          "F0274: open container does NOT recurse into its slot chain");
-
-    /* Nested chest inside chest still finds the matching icon. */
-    unsigned short innerChest = make_thing(THING_TYPE_CONTAINER, 1, 0);
-    struct DungeonContainer_Compat containers2[2];
-    containers2[0] = containers[0];
-    containers2[0].type = TEST_ICON_CONTAINER_CHEST_CLOSED;
-    containers2[0].slot = innerChest;
-    containers2[1] = containers[0];
-    containers2[1].type = TEST_ICON_CONTAINER_CHEST_CLOSED;
-    containers2[1].slot = torch;
-    memset(&things, 0, sizeof(things));
-    things.containers = containers2;
-    things.containerCount = 2;
-    things.junks = junks;
-    things.junkCount = 1;
-    things.loaded = 1;
-    init_empty_possession(&ctx, &things, THING_NONE);
-    ctx.championSlots[0][CHAMPION_SLOT_BACKPACK_1] = chest;
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(23, &ctx) == 1,
-          "F0274: nested closed chest recursion finds the icon");
+    /* F0274:1280-1288 checks each immediate content's F0032 type;
+     * it does not recurse into a chest found inside that chain. */
+    containers[0].slot = innerChest;
+    possession_write_word(rawContainers + 2, innerChest);
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(125, &ctx) == 0,
+          "F0274: nested chest contents are not recursively possessed");
+    init_empty_possession(&ctx, &things, chest);
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(125, &ctx) == 0,
+          "F0274: G4055 chest also scans only one contents level");
+    containers[0].slot = copper;
+    possession_write_word(rawContainers + 2, copper);
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(125, &ctx) == 1,
+          "F0274: separate G4055 chest scans its immediate contents");
 }
 
 static void test_f0274_possession_scan_mixed_categories(void) {
@@ -569,40 +601,49 @@ static void test_f0274_possession_scan_mixed_categories(void) {
     struct DungeonArmour_Compat armours[1];
     struct DungeonPotion_Compat potions[1];
     struct DungeonScroll_Compat scrolls[1];
-    unsigned short helm = make_thing(THING_TYPE_ARMOUR, 0, 0);
+    unsigned char rawArmour[4] = {0xfe, 0xff, 0, 0};
+    unsigned char rawPotion[4] = {0xfe, 0xff, 75, 12};
+    unsigned char rawScroll[4] = {0xfe, 0xff, 7, 0};
+    unsigned short cape = make_thing(THING_TYPE_ARMOUR, 0, 0);
     unsigned short flask = make_thing(THING_TYPE_POTION, 0, 0);
     unsigned short paper = make_thing(THING_TYPE_SCROLL, 0, 0);
 
-    memset(&armours, 0, sizeof(armours));
-    armours[0].type = 5;
+    memset(armours, 0, sizeof(armours));
+    armours[0].type = 0; /* DUNGEON.C:150 G0237[69].Type == 80, Cape */
     armours[0].next = THING_ENDOFLIST;
-    memset(&potions, 0, sizeof(potions));
-    potions[0].type = 12;
+    memset(potions, 0, sizeof(potions));
+    potions[0].type = 12; /* G0237[2+12].Type == 160, Ya Potion */
+    potions[0].power = 75;
     potions[0].next = THING_ENDOFLIST;
-    memset(&scrolls, 0, sizeof(scrolls));
-    scrolls[0].textStringThingIndex = 7;
+    memset(scrolls, 0, sizeof(scrolls));
+    scrolls[0].textStringThingIndex = 7; /* F0032 always uses G0237[0].Type30 */
     scrolls[0].next = THING_ENDOFLIST;
     memset(&things, 0, sizeof(things));
     things.armours = armours;
-    things.armourCount = 1;
+    things.armourCount = things.thingCounts[THING_TYPE_ARMOUR] = 1;
+    things.rawThingData[THING_TYPE_ARMOUR] = rawArmour;
     things.potions = potions;
-    things.potionCount = 1;
+    things.potionCount = things.thingCounts[THING_TYPE_POTION] = 1;
+    things.rawThingData[THING_TYPE_POTION] = rawPotion;
     things.scrolls = scrolls;
-    things.scrollCount = 1;
+    things.scrollCount = things.thingCounts[THING_TYPE_SCROLL] = 1;
+    things.rawThingData[THING_TYPE_SCROLL] = rawScroll;
     things.loaded = 1;
 
     init_empty_possession(&ctx, &things, THING_NONE);
-    ctx.championSlots[0][CHAMPION_SLOT_TORSO] = helm;
+    ctx.championSlots[0][CHAMPION_SLOT_TORSO] = cape;
     ctx.championSlots[1][CHAMPION_SLOT_POUCH_2] = flask;
     ctx.championSlots[2][CHAMPION_SLOT_BACKPACK_3] = paper;
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(5, &ctx) == 1,
-          "F0274: armour icon in torso slot detected");
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(12, &ctx) == 1,
-          "F0274: potion icon in pouch-2 detected");
-    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(7, &ctx) == 1,
-          "F0274: scroll icon (textStringThingIndex) detected");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(80, &ctx) == 1,
+          "F0274: source armour F0032 type detected");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(160, &ctx) == 1,
+          "F0274: source potion F0032 type detected");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(30, &ctx) == 1,
+          "F0274: scroll is type30 independent of text index");
+    CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(7, &ctx) == 0,
+          "F0274: scroll text index is not its object type");
     CHECK(F0274_SENSOR_IsObjectInPartyPossession_Compat(99, &ctx) == 0,
-          "F0274: missing icon returns 0 across mixed categories");
+          "F0274: missing source type returns 0 across mixed categories");
 }
 
 static void test_pressure_plate_actuator_dispatch_per_square_type(void) {
@@ -856,12 +897,14 @@ static void test_floor_creature_sensor_skips_party_runtime(void) {
 /* F0276 C008 uses F0274 party possession, including G4055's separate hand. */
 static void test_floor_party_possession_runtime_uses_party_context(void) {
     struct DungeonDatState_Compat dungeon;
-    struct DungeonMapDesc_Compat map;
-    struct DungeonMapTiles_Compat tiles;
+    struct DungeonMapDesc_Compat maps[2];
+    struct DungeonMapTiles_Compat tiles[2];
     struct DungeonThings_Compat things;
     struct PartyState_Compat party;
     struct DungeonWeapon_Compat weapons[1];
+    unsigned char rawWeapon[4] = {0xfe, 0xff, 8, 0};
     unsigned char squares[4];
+    unsigned char emptyMapSquares[4];
     unsigned short squareFirstThings[4];
     struct DungeonSensor_Compat sensors[1];
     struct SensorEffectList_Compat effects;
@@ -869,30 +912,32 @@ static void test_floor_party_possession_runtime_uses_party_context(void) {
     int i;
 
     memset(&dungeon, 0, sizeof(dungeon));
-    memset(&map, 0, sizeof(map));
-    memset(&tiles, 0, sizeof(tiles));
+    memset(maps, 0, sizeof(maps));
+    memset(tiles, 0, sizeof(tiles));
     memset(&things, 0, sizeof(things));
     memset(&party, 0, sizeof(party));
     memset(weapons, 0, sizeof(weapons));
     memset(sensors, 0, sizeof(sensors));
     for (i = 0; i < 4; ++i) {
         squares[i] = (unsigned char)(DUNGEON_ELEMENT_CORRIDOR << 5);
+        emptyMapSquares[i] = (unsigned char)(DUNGEON_ELEMENT_CORRIDOR << 5);
         squareFirstThings[i] = THING_ENDOFLIST;
     }
-    map.width = 2;
-    map.height = 2;
-    tiles.squareData = squares;
-    tiles.squareCount = 4;
-    dungeon.header.mapCount = 1;
-    dungeon.maps = &map;
-    dungeon.tiles = &tiles;
+    maps[0].width = maps[1].width = 2;
+    maps[0].height = maps[1].height = 2;
+    tiles[0].squareData = emptyMapSquares;
+    tiles[1].squareData = squares;
+    tiles[0].squareCount = tiles[1].squareCount = 4;
+    dungeon.header.mapCount = 2;
+    dungeon.maps = maps;
+    dungeon.tiles = tiles;
     dungeon.loaded = 1;
     dungeon.tilesLoaded = 1;
     squares[2] = (unsigned char)((DUNGEON_ELEMENT_CORRIDOR << 5) |
                                   DUNGEON_SQUARE_MASK_THING_LIST);
     squareFirstThings[0] = make_thing(THING_TYPE_SENSOR, 0, 0);
-    sensors[0] = make_sensor(DM1_SENSOR_FLOOR_PARTY_POSSESSION, 9,
-                             DM1_EFFECT_TOGGLE, 0, 0, 0, 0,
+    sensors[0] = make_sensor(DM1_SENSOR_FLOOR_PARTY_POSSESSION, 32,
+                             DM1_EFFECT_TOGGLE, 0, 1, 1, 2,
                              0, 1, 1, 2);
     sensors[0].next = THING_ENDOFLIST;
     things.squareFirstThings = squareFirstThings;
@@ -900,48 +945,115 @@ static void test_floor_party_possession_runtime_uses_party_context(void) {
     things.sensors = sensors;
     things.sensorCount = 1;
     things.weapons = weapons;
-    things.weaponCount = 1;
+    things.weaponCount = things.thingCounts[THING_TYPE_WEAPON] = 1;
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeapon;
     things.loaded = 1;
+    party.mapIndex = 1;
+    party.mapX = 1;
+    party.mapY = 0;
     party.championCount = 1;
     party.champions[0].present = 1;
     party.champions[0].hp.current = 10;
     for (i = 0; i < CHAMPION_SLOT_COUNT; ++i) {
         party.champions[0].inventory[i] = THING_NONE;
     }
-    weapons[0].type = 9;
+    weapons[0].type = 8; /* DUNGEON.C G0237[31].Type == 32, Dagger */
     weapons[0].next = THING_ENDOFLIST;
 
     CHECK(F0718_SENSOR_ProcessPartyEnterLeave_Compat(
-              &dungeon, &things, 0, 1, 0, SENSOR_EVENT_WALK_ON,
+              &dungeon, &things, 1, 1, 0, SENSOR_EVENT_WALK_ON,
               &effects) == 1 && effects.count == 0,
           "Runtime C008: context-free wrapper fails closed");
     CHECK(F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
-              &dungeon, &things, 0, 1, 0, SENSOR_EVENT_WALK_ON,
+              &dungeon, &things, 1, 1, 0, SENSOR_EVENT_WALK_ON,
               0, &party, THING_NONE, &effects) == 1 && effects.count == 0,
           "Runtime C008: missing icon does not trigger TOGGLE");
 
     party.champions[0].inventory[CHAMPION_SLOT_BACKPACK_1] = carried;
     CHECK(F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
-              &dungeon, &things, 0, 1, 0, SENSOR_EVENT_WALK_ON,
+              &dungeon, &things, 1, 1, 0, SENSOR_EVENT_WALK_ON,
               0, &party, THING_NONE, &effects) == 1 && effects.count == 1,
           "Runtime C008: carried icon triggers remote effect");
     CHECK(effects.effects[0].textIndex == DM1_EFFECT_TOGGLE &&
               effects.effects[0].destMapX == 1 &&
               effects.effects[0].destMapY == 1,
           "Runtime C008: carried icon preserves sensor effect and target");
+    /* F0276:1782-1789 sound belongs to the triggering square, whereas
+     * F0272/F0268 target the remote square on that same source map. */
+    CHECK(effects.effects[0].destMapIndex == 1 &&
+              effects.effects[0].destCell == 2 &&
+              effects.effects[0].delayTicks == 2 &&
+              effects.effects[0].sourceSensorIndex == 0 &&
+              effects.effects[0].sourceOnceOnly == 1 &&
+              effects.effects[0].sourceAudible == 1 &&
+              effects.effects[0].sourceAudibleRequested == 0 &&
+              effects.effects[0].sourceMapIndex == 1 &&
+              effects.effects[0].sourceMapX == 1 &&
+              effects.effects[0].sourceMapY == 0,
+          "Runtime C008: remote map, OnceOnly owner and pending source sound position survive evaluation");
 
     party.champions[0].inventory[CHAMPION_SLOT_BACKPACK_1] = THING_NONE;
     sensors[0].effect = DM1_EFFECT_HOLD;
     CHECK(F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
-              &dungeon, &things, 0, 1, 0, SENSOR_EVENT_WALK_ON,
+              &dungeon, &things, 1, 1, 0, SENSOR_EVENT_WALK_ON,
               0, &party, THING_NONE, &effects) == 1 && effects.count == 1 &&
               effects.effects[0].textIndex == DM1_EFFECT_CLEAR,
           "Runtime C008: HOLD clears when icon is absent");
     CHECK(F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
-              &dungeon, &things, 0, 1, 0, SENSOR_EVENT_WALK_ON,
+              &dungeon, &things, 1, 1, 0, SENSOR_EVENT_WALK_ON,
               0, &party, carried, &effects) == 1 && effects.count == 1 &&
               effects.effects[0].textIndex == DM1_EFFECT_SET,
           "Runtime C008: G4055 leader-hand icon resolves HOLD as SET");
+
+    /* F0276 C008 deliberately ignores both AddThing and PartySquare. In
+     * particular, removal is not automatically CLEAR when possession holds. */
+    CHECK(F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
+              &dungeon, &things, 1, 1, 0, SENSOR_EVENT_WALK_OFF,
+              1, &party, carried, &effects) == 1 && effects.count == 1 &&
+              effects.effects[0].textIndex == DM1_EFFECT_SET,
+          "Runtime C008: turn/walk-off HOLD remains SET with the mouse-hand object");
+    CHECK(F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
+              &dungeon, &things, 1, 1, 0, SENSOR_EVENT_WALK_OFF,
+              1, &party, THING_NONE, &effects) == 1 && effects.count == 1 &&
+              effects.effects[0].textIndex == DM1_EFFECT_CLEAR,
+          "Runtime C008: turn/walk-off HOLD becomes CLEAR only when possession is absent");
+    sensors[0].revertEffect = 1;
+    CHECK(F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
+              &dungeon, &things, 1, 1, 0, SENSOR_EVENT_WALK_OFF,
+              0, &party, carried, &effects) == 1 && effects.count == 1 &&
+              effects.effects[0].textIndex == DM1_EFFECT_CLEAR,
+          "Runtime C008: walk-off preserves possession XOR RevertEffect before HOLD");
+    sensors[0].revertEffect = 0;
+    sensors[0].localEffect = 1;
+    sensors[0].localMultiple = DM1_EFFECT_ADD_300XP_STEAL_SKILL;
+    CHECK(F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
+              &dungeon, &things, 1, 1, 0, SENSOR_EVENT_WALK_OFF,
+              1, &party, carried, &effects) == 1 && effects.count == 1 &&
+              effects.effects[0].kind == SENSOR_EFFECT_LOCAL_STEAL_XP &&
+              effects.effects[0].textIndex == DM1_EFFECT_ADD_300XP_STEAL_SKILL &&
+              effects.effects[0].destMapIndex == 1 &&
+              effects.effects[0].destMapX == 1 &&
+              effects.effects[0].destMapY == 0 &&
+              effects.effects[0].destCell == -1 &&
+              effects.effects[0].sourceSensorIndex == 0 &&
+              effects.effects[0].sourceOnceOnly == 1 &&
+              effects.effects[0].sourceAudible == 1 &&
+              effects.effects[0].sourceMapIndex == 1 &&
+              effects.effects[0].sourceMapX == 1 &&
+              effects.effects[0].sourceMapY == 0,
+          "Runtime C008: local C10 keeps source square, CELL_ANY, OnceOnly and audible ownership");
+    sensors[0].localMultiple = DM1_EFFECT_CLEAR;
+    CHECK(F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
+              &dungeon, &things, 1, 1, 0, SENSOR_EVENT_WALK_ON,
+              1, &party, carried, &effects) == 1 && effects.count == 1 &&
+              effects.effects[0].kind == SENSOR_EFFECT_LOCAL_DEFERRED &&
+              effects.effects[0].textIndex == DM1_EFFECT_CLEAR &&
+              effects.effects[0].destMapIndex == 1 &&
+              effects.effects[0].destMapX == 1 &&
+              effects.effects[0].destMapY == 0 &&
+              effects.effects[0].destCell == -1,
+          "Runtime C008: deferred rotation targets the source square rather than unused remote coordinates");
+
 }
 
 /* ----------------------------------------------------------------

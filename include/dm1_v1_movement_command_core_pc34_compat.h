@@ -152,6 +152,21 @@ int DM1_V1_MovementCommandCore_ProcessOnePc34Compat(
     const int footwearIcons[CHAMPION_MAX_PARTY],
     struct Dm1V1MovementCommandCoreResultPc34Compat* outResult);
 
+/* MOVESENS.C F0274:1300-1306: G4055 is separate from champion slots. */
+int DM1_V1_MovementCommandCore_ProcessOneWithLeaderHandPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    const struct DungeonDatState_Compat* dungeon,
+    const struct DungeonThings_Compat* things,
+    struct PartyState_Compat* party,
+    unsigned short leaderHandThing,
+    int disabledMovementTicks,
+    int projectileDisabledMovementTicks,
+    int lastProjectileDisabledMovementDirection,
+    unsigned long currentGameTick,
+    unsigned long previousLastPartyMovementTime,
+    const int footwearIcons[CHAMPION_MAX_PARTY],
+    struct Dm1V1MovementCommandCoreResultPc34Compat* outResult);
+
 const char* DM1_V1_MovementCommandCore_SourceEvidencePc34Compat(void);
 
 int DM1_V1_MovementCommandCore_BlockedResolutionPlanPc34Compat(

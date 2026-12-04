@@ -63,6 +63,11 @@ struct SensorEffect_Compat {
     int sourceOnceOnly;      /* Transient F0272 mutation receipt; not serialized */
     int sourceAudible;       /* Transient F0276 switch-sound receipt; not serialized */
     int sourceLeaderIndex;   /* Transient G0411 snapshot; not serialized */
+    /* F0276 sound position, independent of the remote actuator target. */
+    int sourceMapIndex;      /* Transient; not serialized */
+    int sourceMapX;
+    int sourceMapY;
+    int sourceAudibleRequested; /* Transient M11 pending-sound consumption */
 };
 
 struct SensorEffectList_Compat {
@@ -193,6 +198,12 @@ int F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
 
 /* Attach the G0411 leader captured at the source sensor pass to transient
  * local C10 receipts. This never changes the serialized sensor format. */
+/* F0272 disables a OnceOnly sensor before the subsequent F0276 pass.
+ * Preserve that ordering without mutating raw records in the pure evaluator. */
+void SensorEffectList_SuppressRepeatedOnceOnly_Compat(
+    struct SensorEffectList_Compat* first,
+    struct SensorEffectList_Compat* second);
+
 void SensorEffectList_SetLeaderReceipt_Compat(
     struct SensorEffectList_Compat* effects,
     int leaderIndex);
