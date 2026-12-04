@@ -172,6 +172,7 @@ with open(sys.argv[1], encoding="utf-8") as probe_file:
 startup = probe["startup"]
 party = probe["party"]
 frame_ownership = probe["dm2FrameOwnership"]
+frame_receipt = probe["dm2M11Frame"]
 if (probe["launchedEver"] != 1 or probe["active"] != 1 or
         probe["sourceId"] != "dm2" or startup["receiptReady"] != 1 or
         startup["active"] != 1 or startup["startupActive"] != 0 or
@@ -181,8 +182,28 @@ if (probe["launchedEver"] != 1 or probe["active"] != 1 or
     raise SystemExit(f"FAIL: authentic DM2 DOS start menu did not reach runtime: {probe}")
 if (probe["dm2RuntimeFrame"] != {"accepted": 1, "realAssets": 1,
                                   "noCoreFallbacks": 1, "fallbackDraws": 0} or
+        frame_ownership["runtimeOwned"] != 1 or
+        frame_ownership["fullGdatValid"] != 1 or
+        frame_ownership["valid"] != 1 or
+        frame_ownership["floorCeilingBlits"] == 0 or
+        frame_ownership["floorCeilingRequiredMask"] == 0 or
+        frame_ownership["floorCeilingRequiredMask"] !=
+            frame_ownership["floorCeilingConsumedMask"] or
+        frame_ownership["wallBlits"] == 0 or
         frame_ownership["hudBlits"] < 8 or
-        frame_ownership["blockedMaterials"] != 0):
+        frame_ownership["sceneControlConsumed"] == 0 or
+        frame_ownership["wallOrnamentRequiredMask"] !=
+            frame_ownership["wallOrnamentConsumedMask"] or
+        frame_ownership["blockedMaterials"] != 0 or
+        frame_ownership["fallbackDraws"] != 0 or
+        frame_receipt["valid"] != 1 or
+        frame_receipt["floorCeilingComplete"] != 1 or
+        frame_receipt["sceneControlHash"] == 0 or
+        frame_receipt["sceneLightHash"] == 0 or
+        frame_receipt["floorMaterialHash"] == 0 or
+        frame_receipt["ceilingMaterialHash"] == 0 or
+        frame_receipt["wallPlanHash"] == 0 or
+        frame_receipt["presentationStateHash"] == 0):
     raise SystemExit(
         "FAIL: authentic DM2 DOS frame did not consume the complete source HUD: "
         f"{probe}")
@@ -253,6 +274,7 @@ with open(sys.argv[1], encoding="utf-8") as probe_file:
 startup = probe["startup"]
 party = probe["party"]
 frame_ownership = probe["dm2FrameOwnership"]
+frame_receipt = probe["dm2M11Frame"]
 if (probe["launchedEver"] != 1 or probe["active"] != 1 or
         probe["sourceId"] != "dm2" or startup["receiptReady"] != 1 or
         startup["active"] != 1 or startup["startupActive"] != 0 or
@@ -262,8 +284,28 @@ if (probe["launchedEver"] != 1 or probe["active"] != 1 or
     raise SystemExit(f"FAIL: authentic DM2 AUTO start menu did not reach runtime: {probe}")
 if (probe["dm2RuntimeFrame"] != {"accepted": 1, "realAssets": 1,
                                   "noCoreFallbacks": 1, "fallbackDraws": 0} or
+        frame_ownership["runtimeOwned"] != 1 or
+        frame_ownership["fullGdatValid"] != 1 or
+        frame_ownership["valid"] != 1 or
+        frame_ownership["floorCeilingBlits"] == 0 or
+        frame_ownership["floorCeilingRequiredMask"] == 0 or
+        frame_ownership["floorCeilingRequiredMask"] !=
+            frame_ownership["floorCeilingConsumedMask"] or
+        frame_ownership["wallBlits"] == 0 or
         frame_ownership["hudBlits"] < 8 or
-        frame_ownership["blockedMaterials"] != 0):
+        frame_ownership["sceneControlConsumed"] == 0 or
+        frame_ownership["wallOrnamentRequiredMask"] !=
+            frame_ownership["wallOrnamentConsumedMask"] or
+        frame_ownership["blockedMaterials"] != 0 or
+        frame_ownership["fallbackDraws"] != 0 or
+        frame_receipt["valid"] != 1 or
+        frame_receipt["floorCeilingComplete"] != 1 or
+        frame_receipt["sceneControlHash"] == 0 or
+        frame_receipt["sceneLightHash"] == 0 or
+        frame_receipt["floorMaterialHash"] == 0 or
+        frame_receipt["ceilingMaterialHash"] == 0 or
+        frame_receipt["wallPlanHash"] == 0 or
+        frame_receipt["presentationStateHash"] == 0):
     raise SystemExit(
         "FAIL: authentic DM2 AUTO frame did not consume the complete source HUD: "
         f"{probe}")

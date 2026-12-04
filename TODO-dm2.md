@@ -3560,3 +3560,13 @@ FM Towns edition, reached its title-complete/new-game/first-runtime receipts,
 and then passed Back plus reselection. The original archive hash remained
 unchanged. This verifies that startup route only; it does not address the
 reported HUD or viewport parity gap.
+
+2026-12-04 authentic DOS first-frame receipt gate: the native PC boot test now
+requires the presented M11 frame to report complete runtime ownership, valid
+full-GDAT state, matching required/consumed floor-ceiling and wall-ornament
+masks, nonempty wall/HUD/scene passes, and nonzero scene, light, floor,
+ceiling, wall-plan, and presentation hashes. Both explicit PC launch and AUTO
+discovery passed against the installed original DOS ZIP at map 0 `(1,8)`,
+facing north. This rejects missing or incomplete source-material passes; it
+does not compare pixels against a same-pose original-emulator frame and does
+not establish visual parity.
