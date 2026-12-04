@@ -6942,7 +6942,9 @@ static int orch_c13_find_vi_altar_bones_compat(
                 (bits & 0x7fu) != junk->type ||
                 ((bits >> 7) & 1u) != junk->doNotDiscard ||
                 ((bits >> 8) & 1u) != junk->cursed ||
-                ((bits >> 9) & 0x03u) != junk->chargeCount) {
+                /* ReDMCSB DEFS.H:1499-1515 MEDIA016 JUNK.ChargeCount
+                 * occupies bits15:14, matching canonical decode_junk. */
+                ((bits >> 14) & 0x03u) != junk->chargeCount) {
                 return 0;
             }
             if (out_thing) *out_thing = thing;

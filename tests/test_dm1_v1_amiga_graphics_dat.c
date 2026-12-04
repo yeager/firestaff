@@ -1335,9 +1335,11 @@ static void test_atari_c11_resume_sidecar(
     const int door_timer = event_type == DM1_EVENT_DOOR_ANIMATION ||
         event_type == DM1_EVENT_DOOR_DESTRUCTION;
     int door_map = -1, door_x = -1, door_y = -1;
+    const int rebirth_timer = event_type == DM1_EVENT_VI_ALTAR_REBIRTH;
     const int projectile_timer = event_type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS || event_type == DM1_EVENT_MOVE_PROJECTILE;
     const int explosion_timer = event_type == DM1_EVENT_EXPLOSION;
-    const int flux_timer = event_type == DM1_EVENT_REMOVE_FLUXCAGE || explosion_timer || projectile_timer;
+    const int rebirth_chain = rebirth_timer && light_power >= 2;
+    const int flux_timer = event_type == DM1_EVENT_REMOVE_FLUXCAGE || explosion_timer || projectile_timer || rebirth_chain;
     int flux_slot = -1;
     int scroll_slot = -1;
     size_t scroll_offset = 0u;
@@ -1351,7 +1353,8 @@ static void test_atari_c11_resume_sidecar(
     int generator_sensor = -1;
     const int sound_timer = event_type == DM1_EVENT_PLAY_SOUND;
     const int light_timer = event_type == DM1_EVENT_LIGHT;
-    int champion = (counter_timer || shield_timer || light_timer || door_timer || square_timer || sound_timer || generator_timer || move_timer || flux_timer) ? 0 : -1;
+    int champion = (counter_timer || shield_timer || light_timer || door_timer || square_timer || sound_timer || generator_timer || move_timer || flux_timer || rebirth_timer) ? 0 : -1;
+    if (rebirth_chain) champion = 1;
     int event_index = -1;
     unsigned int index;
     int loaded = 0;
@@ -1424,11 +1427,11 @@ static void test_atari_c11_resume_sidecar(
                         if (flux_timer) {
                             const uint16_t first = F0511_DUNGEON_GetSquareFirstThing_Compat(door_world.dungeon, door_world.things, map, x, y);
                             int fi;
-                            if ((square >> 5) != DUNGEON_ELEMENT_CORRIDOR || !(square & DUNGEON_SQUARE_MASK_THING_LIST)) continue;
+                            if ((square >> 5) != (rebirth_chain ? DUNGEON_ELEMENT_WALL : DUNGEON_ELEMENT_CORRIDOR) || !(square & DUNGEON_SQUARE_MASK_THING_LIST)) continue;
                             if (projectile_timer && (x + 1 >= door_world.dungeon->maps[map].width ||
                                 (door_world.dungeon->tiles[map].squareData[(x + 1) * door_world.dungeon->maps[map].height + y] >> 5) != DUNGEON_ELEMENT_WALL)) continue;
-                            for (fi = 0; fi < (projectile_timer ? door_world.things->projectileCount : door_world.things->explosionCount) && fi < 60; ++fi)
-                                if ((projectile_timer ? door_world.things->projectiles[fi].next : door_world.things->explosions[fi].next) == THING_NONE) { flux_slot = fi; break; }
+                            for (fi = 0; fi < (rebirth_chain ? door_world.things->junkCount : (projectile_timer ? door_world.things->projectileCount : door_world.things->explosionCount)) && fi < 60; ++fi)
+                                if ((rebirth_chain ? door_world.things->junks[fi].next : (projectile_timer ? door_world.things->projectiles[fi].next : door_world.things->explosions[fi].next)) == THING_NONE) { flux_slot = fi; break; }
                             if (flux_slot < 0) continue;
                             if (projectile_timer && light_power) {
                                 for (fi = 0; fi < door_world.things->scrollCount; ++fi)
@@ -1440,7 +1443,7 @@ static void test_atari_c11_resume_sidecar(
                             door_map = map; door_x = x; door_y = y;
                             move_sft = F0510_DUNGEON_GetSquareFirstThingIndex_Compat(door_world.dungeon, map, x, y);
                             move_sft_offset = 44u + (size_t)door_world.dungeon->header.mapCount * 16u + (size_t)door_world.dungeon->dungeonColumnCount * 2u;
-                            flux_offset = test_amiga_tail_thing_offset(bytes + receipt->dungeon_offset, receipt->dungeon_byte_count, projectile_timer ? THING_TYPE_PROJECTILE : THING_TYPE_EXPLOSION);
+                            flux_offset = test_amiga_tail_thing_offset(bytes + receipt->dungeon_offset, receipt->dungeon_byte_count, rebirth_chain ? THING_TYPE_JUNK : (projectile_timer ? THING_TYPE_PROJECTILE : THING_TYPE_EXPLOSION));
                             flux_next = first;
                             break;
                         }
@@ -1506,7 +1509,13 @@ static void test_atari_c11_resume_sidecar(
         test_write_be16(save + receipt->dungeon_offset + move_sft_offset + (size_t)move_sft * 2u, move_next);
         test_write_be16(save + receipt->dungeon_offset + move_group_offset + (size_t)move_group * 16u, THING_ENDOFLIST);
     }
-    if (projectile_timer) {
+    if (rebirth_chain) {
+        uint8_t *bones = save + receipt->dungeon_offset + flux_offset + (size_t)flux_slot * 4u;
+        test_write_be16(save + receipt->dungeon_offset + move_sft_offset + (size_t)move_sft * 2u,
+                       (uint16_t)((THING_TYPE_JUNK << 10u) | flux_slot));
+        test_write_be16(bones, flux_next);
+        test_write_be16(bones + 2u, (uint16_t)(0x0085u | ((uint16_t)(light_power == 3 ? 2 : champion) << 14u)));
+    } else if (projectile_timer) {
         uint8_t *raw = save + receipt->dungeon_offset + flux_offset + (size_t)flux_slot * 8u;
         test_write_be16(save + receipt->dungeon_offset + move_sft_offset + (size_t)move_sft * 2u,
                        (uint16_t)((1u << 14u) | (THING_TYPE_PROJECTILE << 10u) | flux_slot));
@@ -1553,6 +1562,9 @@ static void test_atari_c11_resume_sidecar(
             (size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES;
         const uint32_t time = (receipt->game_time + 2u) &
             UINT32_C(0x00ffffff);
+        if (rebirth_timer) {
+            test_write_be16(plain_party + (size_t)champion * DM1_V1_ATARI_SAVE_CHAMPION_BYTES + 52u, 0u);
+        }
         if (event_type == DM1_EVENT_ENABLE_CHAMPION_ACTION) {
             test_write_be16(plain_party +
                 (size_t)champion * DM1_V1_ATARI_SAVE_CHAMPION_BYTES + 44u,
@@ -1595,6 +1607,13 @@ static void test_atari_c11_resume_sidecar(
         source_event[8] = 0u;
         source_event[9] = square_timer ? DM1_EFFECT_SET : 0u;
         if (flux_timer) test_write_be16(source_event + 8u, (uint16_t)((THING_TYPE_EXPLOSION << 10u) | flux_slot));
+        if (rebirth_timer) {
+            source_event[0] = (uint8_t)(rebirth_chain ? door_map : receipt->party_map_index);
+            source_event[6] = (uint8_t)(rebirth_chain ? door_x : receipt->party_map_x);
+            source_event[7] = (uint8_t)(rebirth_chain ? door_y : receipt->party_map_y);
+            source_event[8] = 0u;
+            source_event[9] = (uint8_t)(rebirth_chain ? 2 : light_power);
+        }
         if (projectile_timer) {
             test_write_be16(source_event + 6u, (uint16_t)((1u << 14u) | (THING_TYPE_PROJECTILE << 10u) | flux_slot));
             test_write_be16(source_event + 8u, (uint16_t)(door_x | (door_y << 5u) | (1u << 10u) | (1u << 12u)));
@@ -1653,6 +1672,9 @@ static void test_atari_c11_resume_sidecar(
                       view.actionDisabledIndex[champion] ==
                         (source_action_index < 44u ? source_action_index : 0xFFu),
                   "atari_c11_resume_restores_action_lock_sidecar");
+        } else if (rebirth_timer) {
+            CHECK(loaded && view.world.party.champions[champion].hp.current == 0,
+                  "atari_c13_restores_dead_champion_and_pending_rebirth");
         } else if (projectile_timer) {
             CHECK(loaded && view.world.projectiles.entries[flux_slot].reserved3 == 1 &&
                       view.world.projectiles.entries[flux_slot].cell == 1 &&
@@ -1759,6 +1781,38 @@ static void test_atari_c11_resume_sidecar(
                           view.actionDisabledTicks[champion] == 0u &&
                           view.actionDisabledIndex[champion] == 0xFFu,
                       "atari_c11_resume_dispatches_and_clears_action_lock");
+            } else if (rebirth_timer) {
+                if (rebirth_chain) {
+                    CHECK(view.world.party.champions[champion].hp.current == 0,
+                          "atari_c13_step_two_does_not_revive_early");
+                    for (tick = 0u; tick < 7u; ++tick) (void)M11_GameView_AdvanceIdleTick(&view);
+                    if (light_power == 3) {
+                        CHECK(view.world.party.champions[champion].hp.current == 0 &&
+                                  F0511_DUNGEON_GetSquareFirstThing_Compat(view.world.dungeon, view.world.things,
+                                      door_map, door_x, door_y) == (uint16_t)((THING_TYPE_JUNK << 10u) | flux_slot),
+                              "atari_c13_wrong_bones_owner_stops_chain_without_consumption");
+                        M11_GameView_Shutdown(&view);
+                        goto after_positive_view;
+                    }
+                    CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(view.world.dungeon, view.world.things,
+                              door_map, door_x, door_y) == flux_next,
+                          "atari_c13_step_one_consumes_exact_bones_preserving_neighbor");
+                }
+                int maximum = source_party->champions[champion].health_maximum;
+                int reduced = maximum - (maximum >> 6) - 1;
+                if (reduced < 25) reduced = 25;
+                CHECK(view.world.party.champions[champion].hp.maximum == reduced &&
+                          view.world.party.champions[champion].hp.current == (reduced >> 1) &&
+                          view.world.party.champions[champion].load == 0 &&
+                          view.world.party.champions[champion].direction == view.world.party.direction,
+                      "atari_c13_resume_applies_source_rebirth_health_and_party_state");
+                {
+                    const int facing = view.world.party.direction;
+                    CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_TURN_LEFT) == M11_GAME_INPUT_REDRAW &&
+                              view.world.party.direction == ((facing + 3) & 3) &&
+                              view.world.party.champions[champion].hp.maximum == reduced,
+                          "atari_c13_revival_keeps_movement_playable_without_double_rebirth");
+                }
             } else if (projectile_timer) {
                 if (light_power) {
                     uint16_t thing = F0511_DUNGEON_GetSquareFirstThing_Compat(view.world.dungeon, view.world.things, door_map, door_x, door_y);
@@ -1917,6 +1971,33 @@ static void test_atari_c11_resume_sidecar(
                   ((const uint8_t *)&rejected_queue)[0] == 0xa5u,
               "atari_c11_wrong_owner_rejects_transactionally");
     }
+after_positive_view:
+    if (rebirth_timer && !rebirth_chain) {
+        uint8_t *invalid = (uint8_t *)malloc(file_size);
+        int variant;
+        CHECK(invalid != NULL, "atari_c13_invalid_fixture_allocates");
+        if (invalid) for (variant = 0; variant < 3; ++variant) {
+            struct GameWorld_Compat rejected_world;
+            struct DM1_EventQueue_V1 rejected_queue;
+            uint8_t *event = plain_events + (size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES;
+            int rejected;
+            memcpy(invalid, save, file_size);
+            event[5] = 0u; event[8] = 0u; event[9] = 0u;
+            if (variant == 0) event[5] = CHAMPION_MAX_PARTY;
+            if (variant == 1) event[8] = 4u;
+            if (variant == 2) event[9] = 3u;
+            CHECK(test_atari_rewrite_part(invalid, file_size, receipt, 3u, plain_events),
+                  "atari_c13_invalid_owner_cell_or_step_reauthenticates_c3");
+            memset(&rejected_world, 0xa5, sizeof(rejected_world));
+            memset(&rejected_queue, 0xa5, sizeof(rejected_queue));
+            rejected = dm1_v1_original_save_atari_f0435_materialize_session_bytes(
+                invalid, file_size, &rejected_world, &rejected_queue, NULL);
+            CHECK(rejected == DM1_V1_ATARI_SAVE_ERR_COUNTS &&
+                      ((const uint8_t *)&rejected_world)[0] == 0xa5u,
+                  "atari_c13_invalid_owner_cell_or_step_rejects_transactionally");
+        }
+        free(invalid);
+    }
     if (projectile_timer) {
         uint8_t *invalid = (uint8_t *)malloc(file_size);
         int variant;
@@ -1947,7 +2028,7 @@ static void test_atari_c11_resume_sidecar(
         }
         free(invalid);
     }
-    if (flux_timer && !projectile_timer) {
+    if (flux_timer && !projectile_timer && !rebirth_chain) {
         uint8_t *invalid = (uint8_t *)malloc(file_size);
         int variant;
         CHECK(invalid != NULL, "atari_c24_rejection_fixture_allocates");
@@ -2464,6 +2545,12 @@ static void test_real_atari_v10_save_receipt(void) {
                 &queue, &source_party, DM1_EVENT_MOVE_PROJECTILE, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
                 &queue, &source_party, DM1_EVENT_MOVE_PROJECTILE, 1);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_VI_ALTAR_REBIRTH, 0);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_VI_ALTAR_REBIRTH, 2);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_VI_ALTAR_REBIRTH, 3);
         }
         {
             uint8_t *corrupt = (uint8_t *)malloc(file_size);

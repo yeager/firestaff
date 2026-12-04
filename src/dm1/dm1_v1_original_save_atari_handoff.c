@@ -1288,7 +1288,9 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         source->type == DM1_EVENT_MOVE_PROJECTILE) {
         struct DM1_Event_V1 canonical = *source;
         /* DEFS.H EVENT B.Slot and C.Projectile are BE words. MEDIA016's
-         * MapX:5/MapY:5/Direction:2/StepEnergy:4 bit positions are retained. */
+         * MapX:5/MapY:5/Direction:2/StepEnergy:4 bit positions are retained.
+         * ReDMCSB PROJEXPL.C F0212:43-92 writes Type at82/84, StepEnergy90
+         * and the reciprocal C14.EventIndex at92. */
         {
             const uint16_t slot = (uint16_t)(((uint16_t)source->b_mapX << 8u) | source->b_mapY);
             const uint16_t motion = (uint16_t)(((uint16_t)source->c_cell << 8u) | source->c_effect);
@@ -1343,6 +1345,28 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         canonical.c_effect = source->c_cell;
         return dm1_v1_original_save_materialize_canonical_remove_fluxcage_event(
             &canonical, world, event) == DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (source->type == DM1_EVENT_VI_ALTAR_REBIRTH) {
+        DM1OriginalSavePC34ViAltarRebirthEventPlan plan;
+        /* ReDMCSB CLIKVIEW.C F0374:179-186 and TIMELINE.C F0255:1665-1699:
+         * Priority owns the champion; B.Location and C.Cell/Effect are bytes,
+         * so the Atari event needs no word normalization for this union. */
+        if (!dm1_v1_original_save_pc34_handoff_vi_altar_rebirth_event_plan(
+                source, source_event_index, &plan) ||
+            plan.champion_index >= world->party.championCount ||
+            !world->party.champions[plan.champion_index].present ||
+            !world->dungeon || map_index >= world->dungeon->header.mapCount ||
+            plan.map_x >= world->dungeon->maps[map_index].width ||
+            plan.map_y >= world->dungeon->maps[map_index].height) return 0;
+        event->kind = TIMELINE_EVENT_VI_ALTAR_REBIRTH;
+        event->mapIndex = map_index;
+        event->mapX = plan.map_x;
+        event->mapY = plan.map_y;
+        event->cell = plan.cell;
+        event->aux0 = DM1_EVENT_VI_ALTAR_REBIRTH;
+        event->aux1 = plan.step;
+        event->aux4 = plan.champion_index;
+        return 1;
     }
     if (source->type == DM1_EVENT_LIGHT) {
         const int power = (int)(int16_t)(((uint16_t)source->b_mapX << 8u) |

@@ -18815,6 +18815,13 @@ static void m11_set_status(M11_GameViewState* state,
 static void m11_refresh_hash(M11_GameViewState* state);
 static void m11_mark_explored(M11_GameViewState* state);
 
+/* ReDMCSB TIMELINE.C F0255:1665-1699 owns live C13 progression on every
+ * real DM1 tick. The generic M10 save boundary only consumes these receipts. */
+static void m11_dispatch_due_dm1_rebirth(M11_GameViewState *state) {
+    if (state && strcmp(state->sourceId, "dm1") == 0)
+        (void)DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(&state->world);
+}
+
 static void m11_discard_transient_dm1_action_effects_after_resume(
     M11_GameViewState* state)
 {
@@ -25584,6 +25591,7 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
          * committed.  ReDMCSB GAMELOOP.C:124-155, MENU.C F0412:1861-1870,
          * 2034-2039 and CHAMPION.C F0330:2233-2255. */
         m11_decrement_action_disabled_ticks(state);
+        m11_dispatch_due_dm1_rebirth(state);
         F0884_ORCH_AdvanceOneTick_Compat(&state->world, &input, &state->lastTickResult);
         state->lastWorldHash = state->lastTickResult.worldHashPost;
         M11_GameView_ProcessTickEmissions(state);
@@ -37409,6 +37417,10 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
     DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
         &state->dm1V1MovementPipeline);
     {
+        /* ReDMCSB TIMELINE.C F0255:1665-1699 runs due rebirth steps while
+         * waiting or attacking as well as moving. F0884's save boundary
+         * consumes C13 receipts, so the live M11 owner must dispatch first. */
+        m11_dispatch_due_dm1_rebirth(state);
         int orchResult = F0884_ORCH_AdvanceOneTick_Compat(
             &state->world, &input, &state->lastTickResult);
         if (command == CMD_ATTACK) {
@@ -49896,6 +49908,7 @@ static int m11_toggle_front_door(M11_GameViewState* state) {
          */
         DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
             &state->dm1V1MovementPipeline);
+        m11_dispatch_due_dm1_rebirth(state);
         (void)F0884_ORCH_AdvanceOneTick_Compat(
             &state->world, &input, &state->lastTickResult);
     }
@@ -66743,6 +66756,7 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
         memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
         DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
             &state->dm1V1MovementPipeline);
+        m11_dispatch_due_dm1_rebirth(state);
         (void)F0884_ORCH_AdvanceOneTick_Compat(
             &state->world, &tickIn, &state->lastTickResult);
         state->lastWorldHash = state->lastTickResult.worldHashPost;

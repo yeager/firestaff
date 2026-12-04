@@ -4655,18 +4655,29 @@ static void test_original_c13_vi_altar_runtime_sequence(void)
     }
     CHECK(!found_step1,
           "C13 handoff does not synthesize an external rebirth follow-up");
-    /* The F0255/F0283 rebirth state machine is owned by the runtime
-     * orchestrator, not F0435 handoff. Its source-record admission and
-     * timer consumption are covered above. */
-    return;
+    /* A live host, unlike the F0435 boundary above, owns the complete
+     * TIMELINE.C F0255:1665-1699 sequence before generic queue extraction.
+     * Use champion 2 so the raw JUNK ChargeCount bits 15:14 are exercised. */
+    CHECK(F0721_TIMELINE_Schedule_Compat(&world.timeline, &event),
+          "C13 live step-2 event schedules");
+    CHECK(DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(&world) == 1,
+          "C13 live step 2 creates its source continuation");
+    for (i = 0; i < world.timeline.count; ++i) {
+        if (world.timeline.events[i].kind == TIMELINE_EVENT_VI_ALTAR_REBIRTH &&
+            world.timeline.events[i].aux1 == 1 &&
+            world.timeline.events[i].fireAtTick == 55u) found_step1 = 1;
+    }
+    CHECK(found_step1, "C13 live step 2 stages the five-tick bones delay");
 
     /* ReDMCSB TIMELINE.C F0255:1677-1695 consumes the matching bones only
      * in step 1, unlinks it, and queues the terminal step for the next tick. */
     world.gameTick = 55u;
     memset(&result, 0, sizeof(result));
-    CHECK(F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result) > 0 &&
-              square_first_things[0] == THING_ENDOFLIST,
+    CHECK(DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(&world) == 1 &&
+              F0511_DUNGEON_GetSquareFirstThing_Compat(
+                  &dungeon, &things, 1, 2, 3) == THING_ENDOFLIST,
           "C13 step 1 unlinks its exact PC34 bones owner");
+    (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result);
     for (i = 0; i < world.timeline.count; ++i) {
         if (world.timeline.events[i].kind == TIMELINE_EVENT_VI_ALTAR_REBIRTH &&
             world.timeline.events[i].aux1 == 0 &&
@@ -4677,6 +4688,8 @@ static void test_original_c13_vi_altar_runtime_sequence(void)
     CHECK(found_step0, "C13 step 1 stages terminal rebirth one tick later");
 
     world.gameTick = 56u;
+    CHECK(DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(&world) == 1,
+          "C13 terminal live receipt dispatches");
     (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result);
     CHECK(world.party.champions[2].hp.maximum == 98 &&
               world.party.champions[2].hp.current == 49 &&
@@ -4695,7 +4708,8 @@ static void test_original_c13_vi_altar_runtime_sequence(void)
     CHECK(F0721_TIMELINE_Schedule_Compat(&world.timeline, &event),
           "C13 missing-bones step 1 schedules");
     world.gameTick = 57u;
-    (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result);
+    CHECK(DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(&world) == 1,
+          "C13 missing-bones receipt ends without continuation");
     CHECK(world.timeline.count == 0 &&
               world.party.champions[2].hp.current ==
                   champion_health_before_missing_bones,

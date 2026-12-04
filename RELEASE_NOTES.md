@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 Atari saved sessions`: restore authenticated party state and supported pending gameplay events, including projectile motion, wall impacts and dropped items. One authentic save resumes and accepts play commands; unsupported event families and complete original-runtime parity remain open.
+- `DM1 Vi altars`: process pending rebirth while waiting, casting spells or taking actions, so revival no longer depends on movement.
 - `DM2 native Quit`: complete the original Amiga and FM Towns end stream before returning to the launcher and rescanning installed games.
 - `DM1 group-entry sounds`: carry creature movement and attack sound requests through map and group arrivals, preserving audible teleporter, creature and group-generation request order.
 

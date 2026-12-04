@@ -4924,6 +4924,7 @@ not used as its final verification.
   Reciprocal event-index, wrong Thing and packed-location mismatches reject
   transactionally. Direct Atari regression: 390/390 checks. Original saved
   projectile captures, open-flight and every impact outcome remain unverified.
+
 - 2026-12-04: Generalized F20 D2C/D3C center-cell F0115 floor-item rendering
   from three objects to all 180 G0237 object-info rows. The painter now uses
   the complete MEDIA508 G0209 derived-index table, and the authentic-media test
@@ -4937,3 +4938,28 @@ not used as its final verification.
   Firestaff now publishes that rendered rectangle as a frame-local C080 target.
   The original-media FM Towns item transaction test failed before this change
   and now passes through pickup, inventory placement and floor drop.
+
+- 2026-12-04: Added Atari C13 rebirth receipts using the shared source plan's
+  champion/cell/step validation. M11's ordinary idle/attack/spell/door-action
+  tick paths previously let F0884 consume pending C13 without F0255; those DM1
+  paths now dispatch due rebirth first, matching the existing movement owner.
+  The existing movement dispatch remains unchanged. An authenticated saved
+  step-zero fixture revives a dead champion with F0283's health penalty, then
+  accepts movement without a second health reduction. Invalid owner/cell/step
+  reject transactionally. Full controlled-chain verification is recorded below;
+  natural altar interaction and original-runtime captures remain unverified.
+
+- 2026-12-04: Extended Atari C13 to a full authenticated saved 2->1->0
+  fixture. A free raw C10 slot holds champion1's bones (ChargeCount bits15:14)
+  linked on an original wall square; the saved pending event is the controlled
+  evidence that F0374 already triggered. Idle ticks stage rebirth, consume only
+  matching bones, revive with exact health reduction, and allow later movement
+  without double revival. Wrong-owner bones remain linked and prevent revival.
+  The shared C13 raw validator incorrectly read ChargeCount at bits10:9; it now
+  agrees with DEFS.H MEDIA016 and canonical decode_junk at bits15:14.
+  The PC34 synthetic regression now executes its previously unreachable live
+  2->1->0 assertions with champion2's canonical bones and a missing-bones abort;
+  the separate generic F0435 boundary still does not synthesize follow-ups.
+  Direct Atari regression: 422/422 checks. This proves controlled saved-event
+  execution on original map data; it does not prove a natural altar click or
+  original-runtime framebuffer parity.
