@@ -1127,6 +1127,36 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux4 = owner;
         return 1;
     }
+    if (source->type == DM1_EVENT_DOOR_ANIMATION ||
+        source->type == DM1_EVENT_DOOR_DESTRUCTION) {
+        const struct DungeonMapTiles_Compat *tiles;
+        size_t square_index;
+        if (!world->dungeon || !world->dungeon->maps ||
+            !world->dungeon->tiles || !world->dungeon->tilesLoaded ||
+            map_index >= world->dungeon->header.mapCount ||
+            source->b_mapX >= world->dungeon->maps[map_index].width ||
+            source->b_mapY >= world->dungeon->maps[map_index].height ||
+            (source->type == DM1_EVENT_DOOR_ANIMATION && source->c_effect > 1u) ||
+            (source->type == DM1_EVENT_DOOR_DESTRUCTION && source->priority != 0u)) return 0;
+        tiles = &world->dungeon->tiles[map_index];
+        square_index = (size_t)source->b_mapX *
+            world->dungeon->maps[map_index].height + source->b_mapY;
+        if (!tiles->squareData ||
+            (tiles->squareCount > 0 && square_index >= (size_t)tiles->squareCount) ||
+            (tiles->squareData[square_index] >> 5) != DUNGEON_ELEMENT_DOOR) return 0;
+        /* ReDMCSB TIMELINE.C F0241/F0243 consumes B.Location; C01 also
+         * owns C.A.Effect (SET/CLEAR), while C02 owns no C union arm. */
+        event->kind = source->type == DM1_EVENT_DOOR_ANIMATION
+            ? TIMELINE_EVENT_DOOR_ANIMATE : TIMELINE_EVENT_DOOR_DESTRUCTION;
+        event->mapIndex = map_index;
+        event->mapX = source->b_mapX;
+        event->mapY = source->b_mapY;
+        event->aux0 = source->type;
+        event->aux1 = source->type == DM1_EVENT_DOOR_ANIMATION ? source->c_effect : 0;
+        event->aux2 = source->type;
+        event->aux4 = source->priority;
+        return 1;
+    }
     if (source->type == DM1_EVENT_LIGHT) {
         const int power = (int)(int16_t)(((uint16_t)source->b_mapX << 8u) |
                                         source->b_mapY);
@@ -1240,7 +1270,8 @@ static int atari_validate_champion_event_references(
             const int16_t event_index = references[reference];
             if (event_index == -1) continue;
             if (event_index < 0 || event_index >= queue->maxEvents ||
-                queue->events[event_index].type != expected_types[reference]) {
+                queue->events[event_index].type != expected_types[reference] ||
+                queue->events[event_index].priority != champion) {
                 return 0;
             }
             {

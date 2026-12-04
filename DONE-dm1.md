@@ -4817,3 +4817,12 @@ not used as its final verification.
   the native C70 continuation with weaker +1/-1 power, and reject magnitude
   16 without publishing partial state. Direct Atari regression: 192/192 checks.
   The installed authentic save contains no C70; original capture parity is open.
+
+- 2026-12-04: Added Atari C01 door animation and C02 door destruction import.
+  The adapter validates the actual loaded door square and bounded location;
+  C01 accepts resolved SET/CLEAR effects while C02 requires zero Priority.
+  Authenticated M11 fixtures find a naturally closed door in the original save,
+  verify opening progress and continuation to fully open, verify destruction
+  reaches state five, and reject invalid locations transactionally. Direct
+  Atari regression: 212/212 checks. This covers synthetic saved-event payloads
+  on authentic dungeon tiles, not an original runtime door-event capture.
