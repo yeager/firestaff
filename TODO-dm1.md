@@ -47,15 +47,15 @@ checks now resolve the source fountain and floor chest; the F20 torch route
 and natural PC34 campaign also pass. This does not close native-frame
 parity or the separate floor-pit raster evidence gap below.
 
-2026-12-04 fountain source-edition guard: the shared M11 fountain classifier
-now refuses Atari ST, Apple IIGS and unrecognized legacy graphics before
-reading the PC34-compatible G0193 ornament list. ReDMCSB DUNVIEW.C:840-843
-declares that list only for MEDIA362 and the separate A36M MEDIA744 build;
-registered Amiga hashes, authenticated FM Towns and the PC34 loader retain the
-source-backed path. This prevents a graphic ordinal collision from turning an
-ordinary ornament into a fountain on a source build without G0193. Cross-edition
-fountain input and original-media results remain open; the guard is not a
-claim of fountain parity for every supported platform.
+2026-12-04 fountain source ownership: Atari MEDIA007 owns G0193 through
+its selected C558, not the later compiled DUNVIEW initializer. M11 now reads
+the BE16 singleton at offset3206 after native layout validation, with its own
+cache validity and no PC-list fallback. The ST1.2 EN controlled original test
+passes bare-hand rejection with untouched recruitment water, normal waterskin
+and flask fill/drink, canonical bytes, weights/load, cursor and ownership.
+The blanket Atari refusal is superseded; IIGS and unrecognized layouts still
+lack an admitted fountain owner here. A natural route to the fountain room,
+other Atari editions' input coverage and IIGS runtime proof remain open.
 
 2026-12-04 fountain follow-up: canonical waterskin/flask fill and subsequent
 consumption now pass against the actual PC34 map1 fountain. The old code only

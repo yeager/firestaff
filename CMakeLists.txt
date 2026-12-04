@@ -13633,6 +13633,15 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_MIRROR_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_FM-Towns_JA-EN.zip;FIRESTAFF_DM1_MIRROR_VERSION=fmtowns-ja"
         LABELS "dm1;fmtowns;japanese;real-media;recruitment;inventory;fountain;skip-safe")
 
+    add_executable(test_m11_dm1_atari12_fountain_containers_real
+        tests/test_m11_dm1_atari12_fountain_containers_real.c)
+    target_link_libraries(test_m11_dm1_atari12_fountain_containers_real PRIVATE firestaff_m11 firestaff_m12)
+    add_test(NAME m11_dm1_atari12_fountain_containers_real COMMAND test_m11_dm1_atari12_fountain_containers_real)
+    set_tests_properties(m11_dm1_atari12_fountain_containers_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_ATARI_ST_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
+        LABELS "dm1;atari;real-media;fountain;inventory;skip-safe")
+
     add_executable(test_m11_dm1_atari_mirror_lifecycle_real
         tests/test_m11_dm1_atari_mirror_lifecycle_real.c)
     target_link_libraries(test_m11_dm1_atari_mirror_lifecycle_real PRIVATE firestaff_m11 firestaff_m12)

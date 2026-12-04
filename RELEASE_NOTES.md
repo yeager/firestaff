@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 Atari fountains`: read the selected native fountain table so waterskins and flasks can be filled and drunk, keeping direct drinking disabled in the early edition.
+
 - `CSB sensors`: use the source local-parameter bit layout for rotations, skill effects, launcher energy, generator health and re-enable timing.
 
 - `DM1 levers`: decode the original local effect correctly and rotate sensors on the clicked wall. Preserve local sensor parameters and reserved bits during native export.

@@ -952,6 +952,9 @@ typedef struct {
     const void* dm1NativeObjectMetadataSource;
     long dm1NativeObjectMetadataSourceSize;
     int dm1NativeObjectMetadataValid;
+    /* Atari MEDIA007 loads G0193 from its selected C558, not PC constants. */
+    int dm1NativeFountainMetadataValid;
+    unsigned short dm1NativeFountainOrnamentIndex;
     /* Selected PC C696 ornament records; reset at every launch. */
     int dm1PcWallOrnamentLayoutStatus;
     int16_t dm1PcWallOrnamentLayout[135][4];

@@ -29834,6 +29834,8 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
     state->dm1NativeObjectMetadataSource = NULL;
     state->dm1NativeObjectMetadataSourceSize = 0;
     state->dm1NativeObjectMetadataValid = 0;
+    state->dm1NativeFountainMetadataValid = 0;
+    state->dm1NativeFountainOrnamentIndex = 0;
     state->dm1PcWallOrnamentLayoutStatus = 0;
     state->presentationMode = spec->presentationMode;
     state->presentationWidth = spec->presentationWidth;
@@ -48075,12 +48077,13 @@ static int m11_dm1_front_wall_is_fountain(
     int i;
 
     if (!state || !frontCell || !frontCell->valid ||
-        /* ReDMCSB DUNVIEW.C:840-843 declares G0193 only for the
-         * MEDIA362 family and the separate A36M MEDIA744 build. Atari ST,
-         * IIGS, and unrelated legacy graphics layouts do not own this table.
+        /* IIGS and unrelated legacy layouts have no admitted G0193 owner
+         * here. Atari resolves its loaded MEDIA007 C558 below; the later
+         * compiled DUNVIEW.C:840-843 initializer is not its source owner.
          * Amiga legacy IMG2 is admitted only for a registered source hash. */
-        state->assetLoader.atariStDm1 || state->assetLoader.iigsDm1 ||
-        (state->assetLoader.legacyDm1 && !state->assetLoader.dm1Fmtowns &&
+        state->assetLoader.iigsDm1 ||
+        (state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
+         !state->assetLoader.dm1Fmtowns &&
          !state->assetLoader.dm1Amiga36 &&
          !m11_dm1_graphics_is_amiga(state->bootAssetMd5)) ||
         frontCell->elementType != DUNGEON_ELEMENT_WALL ||
@@ -48100,6 +48103,13 @@ static int m11_dm1_front_wall_is_fountain(
         return 0;
     }
     globalIndex = state->wallOrnamentIndices[mapIndex][localOrdinal];
+    if (state->assetLoader.atariStDm1) {
+        /* DUNVIEW.C:470 / STARTUP2.C:571-576: early G0193 is populated
+         * by the selected original C558. Never fall back to PC's list. */
+        return m11_dm1_media009_metadata(state) &&
+               state->dm1NativeFountainMetadataValid &&
+               globalIndex == state->dm1NativeFountainOrnamentIndex;
+    }
     for (i = 0; i < dm1_v1_g0193_size_pc34(); ++i) {
         if (globalIndex == dm1_v1_g0193_get_pc34(i)) {
             return 1;
@@ -57145,6 +57155,8 @@ static int m11_dm1_media009_metadata(M11_GameViewState* state)
     state->dm1NativeObjectMetadataSource = source;
     state->dm1NativeObjectMetadataSourceSize = sourceSize;
     state->dm1NativeObjectMetadataValid = 0;
+    state->dm1NativeFountainMetadataValid = 0;
+    state->dm1NativeFountainOrnamentIndex = 0;
     state->csbAtariStObjectAspectsValid = 0;
     state->csbAtariStWeaponAspectsValid = 0;
     /* The admitted immutable graphics buffer is the cache lifetime token;
@@ -57279,6 +57291,18 @@ static int m11_dm1_media009_metadata(M11_GameViewState* state)
     memcpy(state->dm1NativeObjectCoordinates, raw+1156, 300);
     memcpy(state->dm1NativeObjectAspects, raw+1642, 510);
     memcpy(state->dm1NativeObjectPalettes, raw+1518, 32);
+    if (state->assetLoader.atariStDm1) {
+        /* DUNVIEW.C:470-471 / STARTUP2.C:571-576: C558's G0193 singleton
+         * is BE int16 at 3206, immediately after G0194[60] at 3146.
+         * Admit only the source ornament domain; an invalid fountain list
+         * must not invalidate unrelated, already checked object metadata. */
+        const unsigned short fountainIndex =
+            (unsigned short)(((unsigned short)raw[3206] << 8) | raw[3207]);
+        if (fountainIndex < sizeof(state->dm1NativeWallCoordinateSets)) {
+            state->dm1NativeFountainOrnamentIndex = fountainIndex;
+            state->dm1NativeFountainMetadataValid = 1;
+        }
+    }
     state->dm1NativeObjectMetadataValid = 1;
     return 1;
 }

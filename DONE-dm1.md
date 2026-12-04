@@ -1,3 +1,17 @@
+- 2026-12-04: Restored Atari fountain classification from the selected
+  original MEDIA007 C558 G0193 singleton (BE16 at offset3206). The later
+  compiled DUNVIEW initializer is not Atari's owner. Native metadata has
+  independent validity/reset semantics; unrelated object rendering remains
+  usable when a fountain index is unavailable, with no PC constant fallback.
+  Original ST1.2 EN reproduces the former refusal and passes after the fix:
+  WUUF's actual waterskin is drained through mouth input, filled to raw/decoded
+  charge3, gains the real weight/load delta and cursor9, and is drinkable.
+  The same original flask fills/drinks with preserved power/flags/identity
+  and cursor163/195. Early bare-hand drinking stays disabled with unmodified
+  initial water below2048. Five rebuilt original regressions also pass for
+  PC34 campaign/fountain, Atari12, A20 EN and F20 EN. These are controlled
+  fountain approaches, not a natural route or all-edition fountain parity.
+
 - 2026-12-04: Continued the unbroken original PC34 campaign through the
   paired C003 SET/CLEAR pads, Emerald lock and actual Solid/Iron acquisition.
   The replay observes one source-delay SET before idle processing, verifies
