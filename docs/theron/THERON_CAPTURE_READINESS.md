@@ -16,6 +16,16 @@ unnamed. This static audit does not change the first-floor fallback gate. See
 the [target-copy report](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md)
 and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
+**JP pose-candidate context observer (2026-12-04):** trace format V5 adds
+bounded instruction/register/MPR and raw stack-byte contexts at ten candidate
+reader/callee PCs. The instrumented PCE Fast source compiled on TRV2 and
+focused parser/instrumenter tests passed in repeated loops. No capture has
+used these new rows yet; runtime source-copy identity and field semantics are
+still unknown. Next, make a cold authentic JP capture and source-bind the
+physical PC/MPR windows before following active-map, pose and tile consumers.
+See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
+and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 **JP r22 diagnostic state re-read (2026-12-04):** the private
 emulator-generated state maps the authenticated Akutuba descriptor/map span
 to HuC CD RAM bank `$74`; BaseRAM offsets `$40/$41` contain `$02/$03`.

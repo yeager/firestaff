@@ -20,6 +20,10 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 ANALYZER_PATH = ROOT / "scripts/analyze_theron_jp_map_locator_context.py"
+HEADER_V4 = (
+    "source=mednafen-pce-fast-theron-movement-context-v4 "
+    "event_sequence_source=TheronTraceCDSharedEventSequence"
+)
 SPEC = importlib.util.spec_from_file_location("theron_locator_analyzer", ANALYZER_PATH)
 assert SPEC and SPEC.loader
 analyzer = importlib.util.module_from_spec(SPEC)
@@ -89,9 +93,10 @@ class LocatorAnalyzerTests(TestCase):
         self.addCleanup(self.patches.stop)
         self.addCleanup(self.temp.cleanup)
 
-    def write_trace(self, rows: list[str]) -> None:
+    def write_trace(self, rows: list[str], header: str | None = None) -> None:
         self.trace_path.write_text(
-            "\n".join((analyzer.TRACE_HEADER, *rows, "")), encoding="ascii"
+            "\n".join((header or HEADER_V4, *rows, "")),
+            encoding="ascii",
         )
 
     def test_authenticates_and_joins_table_reads_to_reader_contexts(self) -> None:
@@ -99,6 +104,12 @@ class LocatorAnalyzerTests(TestCase):
         self.assertIn("joined_locator_reads=2 reader_contexts=2", report[1])
         self.assertIn("pc_50d2_reads=1 pc_50d6_reads=1", report[1])
         self.assertIn("$6A9D,$6A9E", report[2])
+
+    def test_accepts_v5_trace_header(self) -> None:
+        v5 = next(header for header in analyzer.TRACE_HEADERS if "-v5 " in header)
+        self.write_trace(trace_rows(bytes(self.table)), header=v5)
+        report = analyzer.analyze(self.trace_path, self.raw_path)
+        self.assertIn("joined_locator_reads=2 reader_contexts=2", report[1])
 
     def test_rejects_wrong_authentic_source_byte(self) -> None:
         rows = trace_rows(bytes(self.table))

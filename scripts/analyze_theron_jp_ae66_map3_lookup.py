@@ -63,10 +63,11 @@ def event_number(row: dict[str, str]) -> int:
 def parse_trace(path: Path) -> tuple[str, list[tuple[str, dict[str, str]]]]:
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     lines = path.read_text(encoding="ascii").splitlines()
-    if not lines or not lines[0].startswith(
-        "source=mednafen-pce-fast-theron-movement-context-v4 "
-    ):
-        raise ValueError("trace must be a v4 PCE Fast movement-context trace")
+    if not lines or not lines[0].startswith((
+        "source=mednafen-pce-fast-theron-movement-context-v4 ",
+        "source=mednafen-pce-fast-theron-movement-context-v5 ",
+    )):
+        raise ValueError("trace must be a v4 or v5 PCE Fast movement-context trace")
     if "event_sequence_source=TheronTraceCDSharedEventSequence" not in lines[0]:
         raise ValueError("trace lacks the shared event sequence")
     if any("map_reader_scratch_truncated" in line for line in lines):

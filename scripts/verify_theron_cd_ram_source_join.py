@@ -199,6 +199,8 @@ def verify(
             "event_sequence_source=TheronTraceCDSharedEventSequence",
             "source=mednafen-pce-fast-theron-movement-context-v4 "
             "event_sequence_source=TheronTraceCDSharedEventSequence",
+            "source=mednafen-pce-fast-theron-movement-context-v5 "
+            "event_sequence_source=TheronTraceCDSharedEventSequence",
         }
         if not movement_lines or movement_lines[0] not in movement_headers:
             raise ValueError("unexpected movement-context trace header")

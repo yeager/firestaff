@@ -8,6 +8,13 @@ dataflow note](source-lock/theron-disassembly/theron-jp-candidate-reader-static-
 [candidate-reader report](source-lock/theron-disassembly/theron-jp-candidate-2040-2041-readers-run18-20261203.md),
 and [start-pose audit](source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
+**Theron JP pose-candidate trace tooling (2026-12-04):** movement-context V5
+adds bounded physical-PC/MPR, register and raw stack-byte observations at ten
+candidate reader/callee sites. The instrumented PCE Fast source compiled, but
+no capture has yet used the new rows; loaded-copy identity and semantics remain
+open. See the [observer contract](source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
+and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md).
+
 **Theron `$AE66` caller investigation (2026-12-03):** the r20 stack candidates are `$0D08/$0D0A` while `MPR0=$FF`, which Mednafen
 models as I/O, not System Card ROM. The trace has no decoded caller and does
 not prove either value is an executed callsite; the earlier BIOS-bank

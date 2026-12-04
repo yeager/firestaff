@@ -1,5 +1,16 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-04 — document the pose-candidate trace observer
+
+- Added the movement-context V5 observer contract for ten candidate
+  reader/callee PCs, including emitted fields, build/capture configuration,
+  and evidence limits.
+- Updated the Theron TODO, capture-readiness, platform status, real-data
+  inventory, README, documentation index, and reverse-engineering references.
+- Recorded that the instrumented PCE Fast source compiled on TRV2; no capture
+  has yet used the new rows, so runtime source-copy identity and field meaning
+  remain open.
+
 ## 2026-12-04 — synchronize Theron input and save-acquisition documentation
 
 - Updated the maintained capture-readiness date and recorded that no

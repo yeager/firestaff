@@ -83,6 +83,12 @@ loaded runtime copy or establish field or pose semantics. See the [static
 target-copy audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md)
 and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
+The V5 movement-context observer adds bounded runtime contexts for ten
+candidate reader/callee PCs, recording physical PC/MPR, registers, code
+windows and raw stack bytes. It has compiled on TRV2, but no cold authentic
+capture has used it. Runtime source-copy selection and candidate-field
+semantics remain open; see the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
+
 ## Native item-use routing
 
 In-dungeon `USE_ITEM` is intercepted by the Theron branch in M11 and mapped by

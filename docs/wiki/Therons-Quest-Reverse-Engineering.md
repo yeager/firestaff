@@ -76,6 +76,12 @@ candidate at `$C160` has different bytes. These repeated candidates do not
 identify a loaded runtime copy or establish the field's purpose. See the
 [static target-copy audit](../source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
 
+The movement-context observer now emits V5 rows for ten candidate reader and
+callee PCs, including physical PC/MPR mapping, registers, a bounded code
+window, and raw MPR1 stack bytes. The instrumented reference source compiled,
+but no capture has consumed these rows. They do not select a loaded source
+copy or identify pose fields. See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
+
 Run 26's follow-up source-capture attempt was rejected: it filtered LBA 3964
 after confusing raw-payload and ISO-projection offsets. The unique TAI window
 is at raw user-data offset `0x71009`, ISO projection offset `0x1009`, raw BIN

@@ -126,6 +126,11 @@ media: its descriptor/map span appears in HuC CD RAM bank `$74`, while
 BaseRAM `$40/$41` contains `$02/$03`. These bytes remain semantically
 unidentified, and the zero-preview state is not accepted by Firestaff. See
 the [diagnostic follow-up](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
+Movement-context trace V5 now records bounded instruction/register/MPR and
+stack-byte contexts at ten candidate reader/callee PCs. The instrumented
+reference source compiled, but no capture has used the new rows, so runtime
+source ownership and pose semantics remain open. See the [observer contract](docs/source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
+and [Theron TODO](TODO-theron.md#2026-12-04--source-bind-the-pose-candidate-instruction-contexts).
 Three UP and three DOWN-control replays from that generated state record a
 repeatable `$D334` → `$D534` route and `$C8` stores in the UP runs, with no
 matching route or `$C8` stores in the DOWN controls. The input polls are

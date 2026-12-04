@@ -36,6 +36,19 @@ join was produced. Continue from an authentic cold route that joins source
 identity through the guest consumer before assigning meaning to these fields.
 See the [r22 diagnostic follow-up](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
 
+## 2026-12-04 — source-bind the pose-candidate instruction contexts
+
+The movement-context trace V5 now records bounded instruction/register/MPR and
+stack-byte contexts at ten static reader/callee candidate PCs. The instrumented
+PCE Fast source compiled on TRV2, and the focused parser/instrumenter tests
+passed in repeated loops. No new emulator capture was made, so no loaded copy
+or runtime field meaning is established. Next, capture authentic JP cold
+execution, join physical PC/MPR windows to exact Track 02 source bytes, then
+follow the selected reader to independently verified active-map, pose and tile
+consumers. Keep the first-floor fallback gated. See the [observer contract](docs/source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md),
+[static caller dataflow](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md),
+and [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## 2026-12-03 — re-run native regional gameplay routes on authentic media
 
 Three loops of the full Track 02 loader regression passed for authentic JP
