@@ -4159,6 +4159,13 @@ first PUNCH currently hits and is checked directly. Four installed editions
 pass this combat-damage check; this proves that damage can land in the tested
 first encounter and does not prove complete combat parity.
 
+2026-12-04 PC34 natural campaign prefix: a separate original-media regression
+now kills the first mummy through the action menu without shield/stat edits,
+then picks up the original Gold Key, consumes it at its C004 keyhole and walks
+through the opened map1 (1,3) door. It verifies key ownership and raw/decoded
+pool reclamation. Later key/puzzle routes and the next-level exit still need
+continuous ordinary-input coverage; this is not a complete campaign run.
+
 2026-10-22 PC34 HoC stair torch interaction: the original TORCH Thing at map
 cell (3,14), beside the first stairs, is rendered from PC34 GRAPHICS.DAT and
 can be collected through the real C080/C05 pointer route. The original C127

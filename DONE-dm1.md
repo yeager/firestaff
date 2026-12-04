@@ -5030,3 +5030,15 @@ not used as its final verification.
   with exact F0863 health, leave the second alive and reclaim the PC34 bones.
   The original-media CTest passes; unavailable selected media returns skip 77.
   This does not establish a combat-caused death or original-runtime pixels.
+
+- 2026-12-04: Added a natural PC34 campaign prefix through HoC recruitment,
+  torch pickup/equipment, stairs, an action-menu kill of the original mummy,
+  Gold Key pickup, keyhole activation and passage through door (1,3) on map1.
+  There are no pose, stat, shield or dungeon fixture changes. This exposed
+  F0275 consumption leaving the key orphaned: the original-media test failed
+  before the fix. C004/C011/C017 now mark consumed raw and decoded records
+  NextNONE before clearing the hand, following MOVESENS.C:1527-1531. Storage
+  transfers remain allocated. The natural C004 test verifies floor->hand->no
+  owner, the original key's pool slot and the fully opened/passable door;
+  torch and Vi-altar regressions pass. Later locks, C011/C017 natural routes
+  and the complete campaign remain unverified.

@@ -2,6 +2,7 @@
 
 ## User-facing changes
 
+- `DM1 key locks`: reclaim object slots after consuming keys at wall locks.
 - `DM1 wall storage`: return stored and exchanged objects to the clicked wall face, and keep C013 pickup on that face instead of selecting a matching object from another side.
 - `DM1 Atari saved sessions`: restore authenticated party state and supported pending gameplay events, including projectile motion, wall impacts and dropped items. One authentic save resumes and accepts play commands; unsupported event families and complete original-runtime parity remain open.
 - `DM1 Vi altars`: process pending rebirth while waiting, casting spells or taking actions, so revival no longer depends on movement.
@@ -12,6 +13,7 @@
 
 ## Developer changes
 
+- `DM1 campaign regression`: play the authentic PC34 HoC, torch, stair descent, first mummy kill, Gold Key and locked-door passage through ordinary inputs without changing stats or dungeon data.
 - `DM1 Vi-altar input regression`: follow original PC34 recruitment and walking, then verify production bones pickup, altar interaction and exact rebirth health after a controlled death.
 - `DM1 hidden-pit regression`: verify the authentic PC34 level-11 plate, hidden-pit activation, destination-map offsets and 20 HP fall damage through ordinary movement from a controlled start pose.
 - `DM2 native Quit regression coverage`: exercise authentic Amiga and FM Towns startup-menu Quit actions through the launcher loop and verify the return scan begins only after the source end stream.

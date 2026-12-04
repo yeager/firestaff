@@ -49089,10 +49089,22 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                                 }
                             }
 
-                            /* C004/C011/C017 consume the leader hand object
-                             * after the trigger, except where the transaction
-                             * above already consumed it. */
+                            /* ReDMCSB MOVESENS.C F0275:1527-1531 frees
+                             * C004/C011/C017's consumed object before F0298.
+                             * C013/C016 transactions above only transfer the
+                             * object and must retain their allocated record. */
                             if (tr->leaderHandObjectRemoved && !resultObjectMutation) {
+                                int sensorType = state->world.things->sensors[
+                                    tr->sensorIndex].sensorType;
+                                if (sensorType == DM1_SENSOR_WALL_ORNAMENT_CLICK_WITH_SPECIFIC_OBJECT_REMOVED ||
+                                    sensorType == DM1_SENSOR_WALL_CLICK_OBJ_REMOVED_ROTATE ||
+                                    sensorType == DM1_SENSOR_WALL_CLICK_OBJ_REMOVED_REMOVE_SENSOR) {
+                                    unsigned short consumed =
+                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+                                    if (consumed != THING_NONE && consumed != THING_ENDOFLIST) {
+                                        m11_set_next_thing(state->world.things, consumed, THING_NONE);
+                                    }
+                                }
                                 DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
                             }
 
