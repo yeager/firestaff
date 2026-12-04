@@ -1,16 +1,20 @@
 # Firestaff TODO — Theron's Quest
 
-## 2026-12-04 — take JP native launch from title to a source-bound dungeon
+## 2026-12-04 — source-bind the JP native start pose and viewport
 
-An authentic-media native Debug boot probe selects JP Track 02 and bypasses
-the Firestaff Run menu, but remains at `theron-title` with `level-loaded=0`, no
-loaded dungeon levels and no active champion. Source acceptance is not a playable
-launch. Trace the retail cold handoff through active-map selection, party
-coordinate/heading and the first tile/VDC consumer; then implement the native
-route from those source-backed values and compare the resulting scene against a
-paired retail capture. Do not enable a guessed start-pose fallback. See the
-[probe record](docs/theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04)
-and [source-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+With authentic JP Track 02, native `enter,enter,action` startup reaches
+`theron-runtime`, loads four dungeon source headers and 455 nonzero tiles.
+Authentic `TQJP19.iso` also opens the JP Track 19 name bank and the proven
+Sarmon item mapping; `TQJP02End.iso` completes the verified JP ISO projection.
+The resulting party coordinate/heading is still `FIRST_FLOOR_FALLBACK`, and
+production dungeon square-to-tile/UI rendering remains gated. Continue with a
+cold reference trace that joins authenticated source reads, active-map and pose
+consumers to the VDC tile consumer and same-frame VDC/VCE/VRAM scene. Then
+implement only that source-bound route and compare a native scene to the paired
+retail frame. Do not promote inferred fixture mappings. See the [native probe
+record](docs/theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04),
+[real-data inventory](docs/theron/THERON_REALDATA_INVENTORY.md), and
+[start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
 ## 2026-12-04 — acquire a progressed authentic JP BRAM
 

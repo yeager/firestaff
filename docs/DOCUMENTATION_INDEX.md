@@ -1,11 +1,13 @@
 # Firestaff documentation
 
-**Theron native JP direct-start debug probe (2026-12-04):** an authentic-media
-Debug boot probe selects JP Track 02 and enters Theron directly, bypassing the
-Firestaff Run menu. It remains at the title phase with no loaded dungeon level
-or active champion; accepted source data is not a playable-dungeon result. See
-the [probe record](theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04)
-and [project status](PROJECT_STATUS.md#theron-native-jp-direct-start-debug-probe-2026-12-04).
+**Theron native JP direct-start debug probe (2026-12-04):** authentic Track 02
+launches directly without the Firestaff Run menu; the three-action boot route
+loads four dungeon headers and 455 nonzero tiles. Authentic Track 19 enables
+its JP name bank and proven Sarmon item mapping. The party pose remains a
+fallback, and dynamic dungeon rendering is still gated. See the [probe
+record](theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04),
+[real-data inventory](theron/THERON_REALDATA_INVENTORY.md), and [project
+status](PROJECT_STATUS.md#theron-native-jp-direct-start-and-real-data-debug-probe-2026-12-04).
 
 **Theron JP candidate-reader caller dataflow (2026-12-03):** static analysis
 of authentic Track 02 records register flow and branch behavior for four

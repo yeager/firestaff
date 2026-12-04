@@ -1,15 +1,6 @@
 # Firestaff project status
 
-**Theron native JP direct-start debug probe (2026-12-04):** a native macOS
-Debug build launched with `--game theron --theron-native jp --debug
---boot-probe` and selected hash-verified `TQJP02.bin` from the real-data
-directory. It entered Theron directly, without the Firestaff Run menu, and
-accepted Track 02. The probe remained on the title startup phase with
-`level-loaded=0`, zero loaded dungeon levels/source headers/nonzero tiles, and
-no active champion. Repeating with `--theron-authenticated-fallback` produced
-the same observed startup boundary. This confirms direct startup and data
-admission only; it does not demonstrate a playable dungeon or full parity.
-See the [Theron capture readiness note](theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04).
+**Theron native JP direct-start and real-data debug probe (2026-12-04):** the native macOS Debug build selects hash-verified `TQJP02.bin` and launches directly without the Firestaff Run menu. The initial no-input receipt is `theron-title`, `level-loaded=0`. With the documented three-action boot script (`enter,enter,action`), native startup advances through stage select and Soul Room to `theron-runtime`, loads four authentic dungeon source headers (455 nonzero tiles), and reports `level-loaded=1`. Adding authentic JP `TQJP19.iso` changes the runtime receipt to `theronTrack19NameBankReady=1`, `theronTrack19NameVariant=1`, and `theronTrack19ItemMappingProven=1`; the authentic `TQJP02End.iso` completes the verified JP MODE1/2048 projection pair. This is native source-backed startup/data coverage, not complete retail parity: the party pose remains a fallback candidate, and the original graphics bank, dungeon square/tile mapping, dynamic viewport, and paired retail frame remain unresolved. The local user-data files are hash-verified against the [real-data inventory](theron/THERON_REALDATA_INVENTORY.md). See the [capture readiness record](theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04).
 
 **Theron JP `$4FA7` static source audit and V5 verifier hardening
 (2026-12-04):** the authentic `$50D2` source window yields six conditional

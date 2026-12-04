@@ -254,7 +254,7 @@ The [preservation status](docs/PRESERVATION_STATUS_2026-08-11.md) is a dated
 | Chaos Strikes Back | Atari ST, Amiga and FM Towns have bounded real-media runtime routes. FM Towns uses its authenticated entrance palette and MINI.DAT bootstrap state. Amiga F0107 wall ornaments now use source MEDIA720 scales and authentic C696 anchors; matched-frame, palette/light, inscription readability, floor trapdoor, and native-window intro/audio presentation remain open. Campaign and save coverage are also incomplete. |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh have real-media startup and selected runtime coverage. Amiga reaches its initial GDAT-backed M11 frame through the normal start menu with source movement covered. Broader input, save, native display/audio and dungeon-composition parity remain open per edition. |
 | DM Nexus | Saturn disc parsing and source-bound MAPD decoding support a bounded render of the five authentic title planes. Firestaff does not yet reproduce the complete native Saturn title or menu. Ymir reference evidence verifies a no-save Japanese retail cold boot and a separate English-version disc-image cold boot to the native title menu; a separate Japanese New Game replay reaches the native 3D corridor viewport. The English screenshot replay matches the Ymir screenshot pixel-for-pixel, and its source join has 126 informative matches among 137 textured draws. These are emulator results, not Firestaff menu or gameplay support. Full title composition, menu rendering/control, stable gameplay, HUD and dungeon presentation remain capture-gated. |
-| Theron's Quest | Native Debug startup accepts authenticated JP Track 02 and bypasses the Firestaff Run menu, but the verified boot probe remains at the title (`level-loaded=0`, no dungeon or active champion). Bounded native loaders and selected keyboard/mouse-panel routes exist; US Continue reaches a loaded dungeon using matching authentic BRAM. JP first-floor start pose, active map/tile consumer and dynamic rendering remain open; this is partial support, not full parity. See [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04), [native JP input evidence](docs/source-lock/theron-native-jp-sdl-input-events-real-media-20261203.md), [US Continue route](docs/source-lock/theron-native-debug-direct-launch-20261031.md), and the [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md). |
+| Theron's Quest | Native Debug startup accepts authentic JP Track 02 and bypasses the Firestaff Run menu; `enter,enter,action` loads four JP dungeon source headers and 455 nonzero tiles. Authentic JP Track 19 enables its name bank and proven Sarmon item mapping. The resulting first-floor pose is still fallback-derived, and production dungeon rendering remains gated. Selected keyboard/mouse-panel routes and a US Continue route are covered with authentic media. This is partial native support, not full parity. See [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04), [real-data inventory](docs/theron/THERON_REALDATA_INVENTORY.md), [native JP input evidence](docs/source-lock/theron-native-jp-sdl-input-events-real-media-20261203.md), and the [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md). |
 | Edition | Accepted source data | Verified runtime scope |
 |---|---|---|
 | DOSBox / PC English | `GRAPHICS.DAT` + `DUNGEON.DAT`; matching DOS saves are optional resume data | New Game, active runtime, movement, pits, stairs, level transitions, creatures and spell handoff |
@@ -360,15 +360,17 @@ A cold authentic JP Rev. 1 PCE Fast run reached the first-person Akutuba HUD and
 
 Firestaff runs Theron's Quest through its native C/SDL runtime and admits
 hash-verified US or Japanese Track 02 data with `--theron-native us` or
-`--theron-native jp`. A native Debug boot probe on macOS with authentic JP Rev. 1
-Track 02 selects the Japanese edition and bypasses the Firestaff Run menu, but
-remains at `theron-title` with `level-loaded=0`, no loaded dungeon levels and
-no active champion. This verifies direct startup and data admission only.
-Earlier isolated native input/tick probes reached deeper runtime states, but
-their `FIRST_FLOOR_FALLBACK` pose is not source-bound and does not satisfy the
-current playable-entry gate. The original graphics-bank binding, palette and
-dungeon tile mapping are not yet connected to a validated renderer, and no
-paired retail/Firestaff dungeon frame establishes visual parity. See the [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+`--theron-native jp`. A native macOS Debug boot probe selects authentic JP Rev. 1
+Track 02 and bypasses the Firestaff Run menu. With `--script
+'enter,enter,action'`, it reaches `theron-runtime`, loads four source dungeon
+headers and 455 nonzero tiles. Authentic `TQJP19.iso` additionally enables the
+verified JP Track 19 name bank and Sarmon item mapping; `TQJP02End.iso` is the
+149-sector authentic suffix for the complete JP ISO projection. The resulting
+`party=1,0,0` is still a parser fallback, and the original graphics-bank
+binding, dungeon tile mapping and dynamic viewport are not connected to a
+validated renderer. No paired retail/Firestaff dungeon frame establishes
+visual parity. See the [real-data inventory](docs/theron/THERON_REALDATA_INVENTORY.md)
+and [native capture-readiness record](docs/theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04). See the [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 The December 4 static JP reader-copy audit found repeated caller/target byte
 windows and a seventh-copy variant, but did not bind any copy to runtime or
 resolve pose fields. The V5 context observer compiled without a follow-up

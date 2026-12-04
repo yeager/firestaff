@@ -2,32 +2,47 @@
 
 ## Native direct-start debug probe (2026-12-04)
 
-A native macOS Debug build was run with authentic Japanese Rev. 1 raw Track 02
-(`TQJP02.bin`, MD5 `b7afb338ad31be1025b53f9aff12d73a`):
+The native macOS Debug build was run against authentic Japanese Rev. 1 data.
+The initial no-input receipt selected `TQJP02.bin` (MD5
+`b7afb338ad31be1025b53f9aff12d73a`), used `mode=direct`, and entered Theron
+without the Firestaff Run menu. Before game actions, it remained at
+`theron-startup-0` / `theron-title`, with `level-loaded=0` and no loaded dungeon
+levels.
+
+The documented native boot script was then run with a fully populated local JP
+data directory:
 
 ```sh
-./build/firestaff --game theron --theron-native jp \
-  --data-dir .firestaff/data/theron --debug --boot-probe
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/firestaff \
+  --game theron --theron-native jp --data-dir .firestaff/data/theron \
+  --debug --boot-probe --script 'enter,enter,action'
 ```
 
-Firestaff selected the authenticated JP file and entered Theron directly in
-`mode=direct`; the Firestaff Run menu was bypassed. The game accepted Track 02,
-but the boot probe remained at `theron-startup-0` / `theron-title` with
-`level-loaded=0`, `theronDungeonLevelsLoaded=0`, zero source headers and
-nonzero dungeon tiles, and no active champion. Repeating the probe with
-`--theron-authenticated-fallback` produced the same observed title state. The
-debug line says later original graphics data is not captured and fallback
-visuals stay disabled. Thus the probe verifies direct startup and authentic
-data admission only. It does not show entry into a playable dungeon, dynamic
-dungeon rendering, or complete parity.
+The three actions were received as stage select, Soul Room, and `BOOT`. The
+receipt reached `theron-runtime` with `levelLoaded=1`, `party=1,0,0`, four
+loaded dungeon source headers, and 455 nonzero source tiles. With authentic
+`TQJP19.iso` (MD5 `f9f069a5e489b91207f3156059b756f1`) present, the same receipt
+reported Track 19 name bank ready, JP variant selected, and the dungeon-4
+Track 02 to Track 19 item mapping proven. `TQJP02End.iso` (MD5
+`397039af02d50d15c70b74088eb8a1cb`) is the authentic 149-sector suffix used
+together with the raw BIN to materialize the complete JP MODE1/2048 projection.
+Both files were copied from the retained TRV2 authentic-media corpus into the
+external-disk `.firestaff/data/theron` user-data directory and their MD5 hashes
+were checked against the inventory. They are ignored user media, not tracked
+repository payloads.
 
-The next native acceptance capture must source-bind the JP map, party start
-coordinate and heading, then demonstrate the first-person tile consumer and
-rendered scene from the same authentic route. Keep the start-pose fallback
-gated until those values are established from retail execution. See the
-[start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md),
+This confirms the bounded native direct-start, action routing, dungeon-data
+loading and regional Track 19 mapping. It does not prove a retail start
+coordinate/heading (`party=1,0,0` remains fallback-derived), a retail cold CD
+handoff, dynamic dungeon rendering, or complete gameplay parity. The startup
+report says original graphics data remains unbound and fallback visuals are
+disabled. The next acceptance capture must source-bind the active map and pose
+to the tile consumer and atomic VDC/VCE/VRAM scene. Keep the start-pose fallback
+gated until the authentic value is established. See the [start-pose
+audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md),
 [active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md),
-and [native parity overview](../PROJECT_STATUS.md#theron-native-jp-direct-start-debug-probe-2026-12-04).
+[real-data inventory](THERON_REALDATA_INVENTORY.md), and [native parity
+overview](../PROJECT_STATUS.md#theron-native-jp-direct-start-and-real-data-debug-probe-2026-12-04).
 
 **JP directional state-only trace (2026-12-04):** three UP and three DOWN
 controls from the same emulator-generated state verified the scripted polls

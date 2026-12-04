@@ -27,6 +27,14 @@ record](../source-lock/theron-native-regional-runtime-regressions-20261203.md).
 These checks establish bounded loader and input routes, not complete retail
 campaign or presentation parity.
 
+The local external-disk JP runtime directory `.firestaff/data/theron` now
+contains the authentic `TQJP02.bin`, `TQJP02End.iso`, and `TQJP19.iso`. The
+Track 19 file was copied from the retained TRV2 capture corpus and rechecked at
+MD5 `f9f069a5e489b91207f3156059b756f1`; the suffix was rechecked at MD5
+`397039af02d50d15c70b74088eb8a1cb`. Together with the raw BIN, the JP ISO
+components materialize the complete verified MODE1/2048 projection. These
+files are user data and remain outside Git.
+
 | File | Size | MD5 | Ownership in Firestaff |
 |---|---:|---|---|
 | `TQUS02.bin` | 8,104,992 | `f23601102138f87c33025877767ebf76` | US Track 02, raw MODE1/2352 |
