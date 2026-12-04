@@ -1,3 +1,15 @@
+2026-12-04 PC34 mixed loose-tree dungeon selection: M11 previously rejected
+the launch when the selected PC34 `GRAPHICS.DAT` had a same-directory
+`DUNGEON.DAT` from another edition, even if the install tree contained one
+unique dungeon with the authenticated PC34 hash. The resolver now selects that
+unique hash match; absent, ambiguous, or nonmatching candidates remain
+fail-closed. The complete `dm1_v1_pc34_native_cli_boot` test passed against the
+installed original PC34 archive, including the mismatched-only rejection case,
+the mixed-tree selection, and the scripted route through the Hall of
+Champions. This fixes data binding and launch for those cases; it does not
+establish title/Entrance pixel parity or resolve the reported wall and object
+rendering defects.
+
 2026-12-04 F20 floor-pit parity gate remains open: the real-media test's
 `matched > 0` check is only a layer-reachability receipt, not a raster match.
 An attempted full-bitmap assertion against the final composed frame failed:

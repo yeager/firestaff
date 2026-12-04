@@ -30386,13 +30386,17 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
                 if (found == 1 && dm1Pc34Graphics &&
                     !asset_file_matches_md5(dungeonPath,
                                             dm1DefaultDungeonMd5)) {
-                    /* A mixed PC34 tree may contain a same-name dungeon
-                     * from another edition at the selected graphics root.
-                     * It is not this install's companion merely because its
-                     * filename matches. Since the selected installation has
-                     * a native DUNGEON.DAT name, do not bypass that conflict
-                     * by selecting an unrelated renamed hash match below. */
-                    return 0;
+                    char matching[1][ASSET_PATH_MAX];
+                    /* A mixed PC34 tree may expose an unrelated native
+                     * DUNGEON.DAT beside the selected graphics while the
+                     * matching PC34 world remains in its original nested
+                     * install directory. Keep the known-hash gate and accept
+                     * only one unambiguous exact match in this data tree. */
+                    if (asset_collect_files_by_md5(parent,
+                            dm1DefaultDungeonMd5, matching, 1U, 32) != 1)
+                        return 0;
+                    snprintf(dungeonPath, sizeof(dungeonPath), "%s",
+                             matching[0]);
                 }
                 /* PC34 already admits renamed original dungeon payloads.
                  * Keep that compatibility within the selected install tree;
