@@ -5020,3 +5020,13 @@ not used as its final verification.
   equipment, stairs and light. The fixture explicitly normalizes the held
   reference to cell 0; dungeon records and sensors stay authentic. Later
   campaign C016 interaction and full renderer parity are not established.
+
+- 2026-12-04: Added the authentic PC34 Vi-altar input route. M11 pointer
+  input recruits two original HoC champions; ordinary movement with real idle
+  pacing reaches the source altar at map0 (4,18). One controlled zero-health
+  fixture enters production F0319, which creates the bones. Their rendered
+  F0115 target is picked up through normal pointer input, and a normal altar
+  click creates C13 without event injection. Idle ticks revive the first hero
+  with exact F0863 health, leave the second alive and reclaim the PC34 bones.
+  The original-media CTest passes; unavailable selected media returns skip 77.
+  This does not establish a combat-caused death or original-runtime pixels.

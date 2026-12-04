@@ -12,6 +12,7 @@
 
 ## Developer changes
 
+- `DM1 Vi-altar input regression`: follow original PC34 recruitment and walking, then verify production bones pickup, altar interaction and exact rebirth health after a controlled death.
 - `DM1 hidden-pit regression`: verify the authentic PC34 level-11 plate, hidden-pit activation, destination-map offsets and 20 HP fall damage through ordinary movement from a controlled start pose.
 - `DM2 native Quit regression coverage`: exercise authentic Amiga and FM Towns startup-menu Quit actions through the launcher loop and verify the return scan begins only after the source end stream.
 
