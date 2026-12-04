@@ -1,3 +1,55 @@
+- 2026-12-04: Corrected the large action/runtime source fixtures against
+  ReDMCSB without changing production to satisfy invalid inputs. Single
+  centered creatures use FF, not cell3's 0F; fixed-drop worlds supply actual
+  compact SFT and raw C04 ownership. Wall impacts retain the pre-commit
+  projectile square, centered F0190 smoke uses cell255, and MEDIA720 poison
+  bolts remain C006/KE-quarter rather than becoming C007 clouds. Exact
+  damage/reaction/death/drop/raw/cursed/ownership assertions are retained,
+  with explicit wrong-cell/wall/cloud negatives. DISRUPT UI fixtures now
+  meet source AIR4 admission using only the relevant Wizard/Air XP; the
+  unbound FUSE fixture verifies no music request while retaining its C2
+  source plan. The same unchanged b7dbfe226 runtime then passes 1553 source
+  assertions, instead of the prior 36 failures. This establishes corrected
+  fixture contracts, not an original-media projectile or ending replay.
+  ASAN/UBSAN with SDL dummy and stack-use-after-return detection reproduced
+  an actual asynchronous CDDA callback reading an expired fixture state.
+  Static-duration fixture owners, closing audio before reinitialization and
+  final cleanup remove that lifetime error without disabling the backend;
+  the same instrumented b7 runtime passes all 1553 assertions afterward.
+  The actual new champion ABI then passes the same four source checks in
+  Release and ASAN/UBSAN: all 1553 runtime assertions, needs/worldhash,
+  native export and candidate gate. SDL dummy and stack-use-after-return
+  detection stay enabled; no sanitizer diagnostics or skips occur. Leak
+  checking was explicitly outside this diagnostic scope.
+
+- 2026-12-04: Continued the unbroken original PC34 campaign through the
+  Iron/Solid locks, two independent Screamer deaths, next Gold44 and the
+  three-pad TOGGLE puzzle to map1 (20,1,E). All inputs are ordinary movement,
+  inventory and action-row clicks; the planner reads live occupancy and
+  accepts source misses/cooldowns without installing pose, statistics, AI,
+  items or RNG. Each death leaves one or two new raw/typed Junk33 food items
+  with unique real floor ownership and eligible source free-pool provenance.
+  The actual REST/attack prefix reproduced M10 waking both world flags while
+  M11 stayed resting (1/0/0). M11 now mirrors that source wake before F0390
+  and needs processing; original replay verifies 0/0/0 and survives to the
+  same puzzle endpoint with the original Katana/flask ownership retained.
+
+- 2026-12-04: Restored source GROUP damage-facing production, per-loop
+  MENU F0390 consumption and passive CHAMPION F0331 facing recovery. Actual
+  F0230 return plus one is compared before byte truncation, including misses
+  and ties, without extra RNG. Leader/actor exceptions belong only to F0390;
+  the quiet-time reset retains the source unsigned-time comparison. The
+  candidate adapter uses the party ordinal, including portrait zero. Both
+  source bytes initialize on recruitment, clear correctly on death, affect
+  the world hash and round-trip through legacy reserved238/239 and native
+  PC34 bytes40/41 without format-size changes. Tests caught and corrected
+  the separate F0796 import reader in addition to the main handoff reader.
+  Fourteen local checks pass without skips, including the expanded original
+  campaign, PC34/native menus and needs, IIGS/A20/F20/Atari lifecycle, native
+  export, source candidate gate and actual SONG.DAT/F0741 C2 admission.
+  Candidate audio ownership cleanup passes its focused follow-up. Complete
+  original FUSE ending, native-frame and all-edition parity remain open.
+
 - 2026-12-04: Restored live F0331 needs/statistics processing after accepted
   idle/action, movement, spell and door ticks. Ordinary idle previously
   omitted the callback; the IIGS REST branch separately repeated downstream

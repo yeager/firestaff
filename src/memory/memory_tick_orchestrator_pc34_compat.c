@@ -14023,6 +14023,14 @@ static int orch_apply_f0207_creature_attack_compat(
         (void)F0890a_ORCH_ConsumeF0230F0304Parry_Compat(
             world, ev, group, &attacker, targetChampion, creatureIndex,
             &combat, result);
+        /* GROUP.C F0207:1793-1797 records F0230's actual return +1,
+         * even on a miss. The source primary direction is already owned
+         * by this attack context: recomputing F0228 would spend extra RNG. */
+        if (group->creatureType != DM1_CREATURE_TYPE_GIGGLER) {
+            (void)DM1_CHAMPION_RecordDamageFacing_Compat(
+                &world->party.champions[targetChampion], combat.damageApplied,
+                ctx->currentGroupPrimaryDirToParty);
+        }
         if (combat.damageApplied > 0) {
             /* ReDMCSB GROUP.C F0207 lines 1788-1797 chooses this champion
              * and cell before F0230 calls F0321.  Keep the receipt until

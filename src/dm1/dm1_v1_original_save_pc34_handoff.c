@@ -3792,6 +3792,8 @@ static int dm1_original_save_corpus_admit_discovered_bytes(
 #define DM1_PC34_CHAMPION_TITLE_OFFSET 8u
 #define DM1_PC34_CHAMPION_DIRECTION_OFFSET 28u
 #define DM1_PC34_CHAMPION_CELL_OFFSET 29u
+#define DM1_PC34_CHAMPION_DAMAGE_DIRECTION_OFFSET 40u
+#define DM1_PC34_CHAMPION_MAXIMUM_DAMAGE_OFFSET 41u
 #define DM1_PC34_CHAMPION_ATTRIBUTES_OFFSET 48u
 #define DM1_PC34_CHAMPION_WOUNDS_OFFSET 50u
 #define DM1_PC34_CHAMPION_POISON_EVENT_COUNT_OFFSET 42u
@@ -4218,6 +4220,8 @@ static void import_original_pc34_champion(const uint8_t *src,
     memcpy(champ->title, src + DM1_PC34_CHAMPION_TITLE_OFFSET,
            CHAMPION_TITLE_LENGTH);
     champ->direction = src[DM1_PC34_CHAMPION_DIRECTION_OFFSET];
+    champ->directionMaximumDamageReceived = src[DM1_PC34_CHAMPION_DAMAGE_DIRECTION_OFFSET];
+    champ->maximumDamageReceived = src[DM1_PC34_CHAMPION_MAXIMUM_DAMAGE_OFFSET];
     /* ReDMCSB DEFS.H CHAMPION stores Direction followed by Cell; F0435
      * restores the complete fixed C2 record. Keep the saved formation cell,
      * which F0402 uses for melee reach and F0177 target-cell selection. */
@@ -4287,7 +4291,8 @@ static int validate_original_pc34_champion_block(const uint8_t *src)
     int i;
 
     if (!src || src[DM1_PC34_CHAMPION_DIRECTION_OFFSET] > 3u ||
-        src[DM1_PC34_CHAMPION_CELL_OFFSET] > 3u) {
+        src[DM1_PC34_CHAMPION_CELL_OFFSET] > 3u ||
+        src[DM1_PC34_CHAMPION_DAMAGE_DIRECTION_OFFSET] > 3u) {
         return SAVEGAME_PC34_ERROR_BAD_SIZE;
     }
     /* ReDMCSB DEFS.H stores Current/MaximumHealth, Stamina and Mana as
@@ -4664,6 +4669,10 @@ static uint32_t original_pc34_source_party_state_fingerprint(
         int vital_index;
         int attribute_index;
 
+        fingerprint = original_pc34_party_metadata_hash_step(
+            fingerprint, champion[DM1_PC34_CHAMPION_DAMAGE_DIRECTION_OFFSET]);
+        fingerprint = original_pc34_party_metadata_hash_step(
+            fingerprint, champion[DM1_PC34_CHAMPION_MAXIMUM_DAMAGE_OFFSET]);
         for (vital_index = 0;
              vital_index < (int)(sizeof(vital_offsets) / sizeof(vital_offsets[0]));
              ++vital_index) {
@@ -4700,6 +4709,10 @@ static uint32_t original_pc34_runtime_party_state_fingerprint(
             &party->champions[champion_index];
         int attribute_index;
 
+        fingerprint = original_pc34_party_metadata_hash_step(
+            fingerprint, champion->directionMaximumDamageReceived);
+        fingerprint = original_pc34_party_metadata_hash_step(
+            fingerprint, champion->maximumDamageReceived);
         fingerprint = original_pc34_party_metadata_hash_step(
             fingerprint, champion->wounds);
         fingerprint = original_pc34_party_metadata_hash_step(

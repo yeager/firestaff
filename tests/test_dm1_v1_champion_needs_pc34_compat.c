@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "memory_champion_lifecycle_pc34_compat.h"
+#include "memory_tick_orchestrator_pc34_compat.h"
 #include <string.h>
 
 static void test_constants(void)
@@ -201,8 +202,95 @@ static void test_early_source_statistic_drift(void)
     NEEDS_CHECK(early.statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT] == 79);
 }
 
+static void test_damage_facing_source_producer_and_consumer(void)
+{
+    struct PartyState_Compat party;
+    memset(&party, 0, sizeof(party));
+    party.championCount = 3; party.activeChampionIndex = 0;
+    for (int i = 0; i < 3; ++i) {
+        F0600_CHAMPION_InitEmpty_Compat(&party.champions[i]);
+        party.champions[i].present = 1; party.champions[i].hp.current = 10;
+    }
+    struct ChampionState_Compat *c = &party.champions[2];
+    NEEDS_CHECK(DM1_CHAMPION_RecordDamageFacing_Compat(c, 0, 1));
+    NEEDS_CHECK(c->maximumDamageReceived == 1 && c->directionMaximumDamageReceived == 3);
+    NEEDS_CHECK(DM1_CHAMPION_RecordDamageFacing_Compat(c, 4, 0));
+    NEEDS_CHECK(c->maximumDamageReceived == 5 && c->directionMaximumDamageReceived == 2);
+    NEEDS_CHECK(!DM1_CHAMPION_RecordDamageFacing_Compat(c, 4, 2));
+    NEEDS_CHECK(!DM1_CHAMPION_RecordDamageFacing_Compat(c, 1, 3));
+    NEEDS_CHECK(c->maximumDamageReceived == 5 && c->directionMaximumDamageReceived == 2);
+    /* GROUP compares int256 > byte5 BEFORE the uchar store truncates it. */
+    NEEDS_CHECK(DM1_CHAMPION_RecordDamageFacing_Compat(c, 255, 1));
+    NEEDS_CHECK(c->maximumDamageReceived == 0 && c->directionMaximumDamageReceived == 3);
+    NEEDS_CHECK(DM1_CHAMPION_RecordDamageFacing_Compat(c, 6, 3));
+    for (int i = 0; i < 2; ++i) {
+        party.champions[i].maximumDamageReceived = 1;
+        party.champions[i].directionMaximumDamageReceived = 2;
+    }
+    NEEDS_CHECK(!DM1_CHAMPION_RefreshDamageFacing_Compat(&party, 2, 1, 0));
+    NEEDS_CHECK(c->maximumDamageReceived == 7);
+    NEEDS_CHECK(!DM1_CHAMPION_RefreshDamageFacing_Compat(&party, 2, 0, 1));
+    NEEDS_CHECK(c->maximumDamageReceived == 7);
+    NEEDS_CHECK(DM1_CHAMPION_RefreshDamageFacing_Compat(&party, 2, 0, 0) == 1);
+    NEEDS_CHECK(party.champions[0].direction == 0 && party.champions[1].direction == 0);
+    NEEDS_CHECK(c->direction == 1);
+    for (int i = 0; i < 3; ++i) NEEDS_CHECK(party.champions[i].maximumDamageReceived == 0);
+}
+
+static void test_passive_direction_source_quiet_boundary(void)
+{
+    struct ChampionState_Compat c;
+    F0600_CHAMPION_InitEmpty_Compat(&c);
+    c.present = 1; c.hp.current = 10; c.direction = 1; c.maximumDamageReceived = 9;
+    NEEDS_CHECK(!DM1_CHAMPION_ResetQuietDirection_Compat(&c, 0, 0, 128, 68));
+    NEEDS_CHECK(c.direction == 1 && c.maximumDamageReceived == 9);
+    NEEDS_CHECK(!DM1_CHAMPION_ResetQuietDirection_Compat(&c, 0, 1, 128, 67));
+    NEEDS_CHECK(DM1_CHAMPION_ResetQuietDirection_Compat(&c, 0, 0, 128, 67));
+    NEEDS_CHECK(c.direction == 0 && c.maximumDamageReceived == 0);
+    c.direction = 1; c.hp.current = 0;
+    NEEDS_CHECK(!DM1_CHAMPION_ResetQuietDirection_Compat(&c, 0, 0, 128, 67));
+    c.hp.current = 10;
+    /* Preserve signed -200 as uint32 source bits in the unsigned comparison. */
+    NEEDS_CHECK(!DM1_CHAMPION_ResetQuietDirection_Compat(&c, 0, 0, 64, UINT32_MAX - 199u));
+}
+
+static void test_damage_facing_serialization_and_world_hash(void)
+{
+    struct GameWorld_Compat world;
+    struct ChampionState_Compat decoded;
+    unsigned char bytes[CHAMPION_SERIALIZED_SIZE];
+    uint32_t zeroHash, maxHash, directionHash;
+    memset(&world, 0, sizeof(world));
+    for (int i = 0; i < CHAMPION_MAX_PARTY; ++i)
+        F0600_CHAMPION_InitEmpty_Compat(&world.party.champions[i]);
+    world.party.championCount = 1;
+    struct ChampionState_Compat *c = &world.party.champions[0];
+    c->present = 1; c->hp.current = 10;
+    NEEDS_CHECK(F0891_ORCH_WorldHash_Compat(&world, &zeroHash));
+    c->maximumDamageReceived = 17;
+    NEEDS_CHECK(F0891_ORCH_WorldHash_Compat(&world, &maxHash));
+    NEEDS_CHECK(zeroHash != maxHash);
+    c->directionMaximumDamageReceived = 2;
+    NEEDS_CHECK(F0891_ORCH_WorldHash_Compat(&world, &directionHash));
+    NEEDS_CHECK(maxHash != directionHash);
+    NEEDS_CHECK(F0602_CHAMPION_Serialize_Compat(c, bytes, sizeof(bytes)) == CHAMPION_SERIALIZED_SIZE);
+    NEEDS_CHECK(bytes[238] == 2 && bytes[239] == 17);
+    NEEDS_CHECK(F0603_CHAMPION_Deserialize_Compat(&decoded, bytes, sizeof(bytes)) == CHAMPION_SERIALIZED_SIZE);
+    NEEDS_CHECK(decoded.directionMaximumDamageReceived == 2 && decoded.maximumDamageReceived == 17);
+    bytes[238] = bytes[239] = 0; /* documented older-writer reserved values */
+    NEEDS_CHECK(F0603_CHAMPION_Deserialize_Compat(&decoded, bytes, CHAMPION_SERIALIZED_V1_SIZE) == CHAMPION_SERIALIZED_V1_SIZE);
+    NEEDS_CHECK(decoded.directionMaximumDamageReceived == 0 && decoded.maximumDamageReceived == 0);
+    bytes[238] = 4;
+    NEEDS_CHECK(F0603_CHAMPION_Deserialize_Compat(&decoded, bytes, sizeof(bytes)) == -1);
+    c->directionMaximumDamageReceived = 4;
+    NEEDS_CHECK(F0602_CHAMPION_Serialize_Compat(c, bytes, sizeof(bytes)) == -1);
+}
+
 int main(void)
 {
+    test_damage_facing_source_producer_and_consumer();
+    test_passive_direction_source_quiet_boundary();
+    test_damage_facing_serialization_and_world_hash();
     test_source_cadence_pass_counts();
     test_early_source_mana_stamina_and_health();
     test_early_source_statistic_drift();
@@ -219,6 +307,6 @@ int main(void)
     test_stamina_amount();
     test_bar_render_command();
 
-    puts("ok: DM1 champion needs (Q-DM1-07) 15 tests passed");
+    puts("ok: DM1 champion needs (Q-DM1-07) 18 tests passed");
     return 0;
 }

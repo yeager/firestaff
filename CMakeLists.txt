@@ -13664,6 +13664,14 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_ATARI_ST_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
         LABELS "dm1;atari;real-media;recruitment;skip-safe")
 
+    add_executable(test_m11_dm1_damage_facing_candidate_gate_pc34_compat
+        tests/test_m11_dm1_damage_facing_candidate_gate_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_damage_facing_candidate_gate_pc34_compat PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_damage_facing_candidate_gate_pc34_compat
+        COMMAND test_m11_dm1_damage_facing_candidate_gate_pc34_compat)
+    set_tests_properties(m11_dm1_damage_facing_candidate_gate_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;source-unit;damage-facing;mirror")
+
     add_executable(test_m11_dm1_pc34_idle_rest_regen_real
         tests/test_m11_dm1_pc34_idle_rest_regen_real.c)
     target_link_libraries(test_m11_dm1_pc34_idle_rest_regen_real PRIVATE firestaff_m11)

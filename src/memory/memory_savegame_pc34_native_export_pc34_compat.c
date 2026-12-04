@@ -885,6 +885,8 @@ static void pack_champion_excluding_portrait(
     memcpy(dst + 8, champion->title, CHAMPION_TITLE_LENGTH);
     dst[28] = (uint8_t)(champion->direction & 0x03);
     dst[32] = (uint8_t)champion->actionIndex;
+    dst[40] = champion->directionMaximumDamageReceived;
+    dst[41] = champion->maximumDamageReceived;
     dst[42] = (uint8_t)champion->poisonDose;
     write_u16_le(dst + 50, champion->wounds);
     write_u16_le(dst + 52, champion->hp.current);
@@ -944,7 +946,8 @@ static int pack_party(unsigned char* dst, int dstCap,
             memcpy(record, state->party->pc34InactiveChampionRecords[slot],
                    SAVEGAME_PC34_CHAMPION_BYTE_COUNT);
         } else {
-            if (state->party->champions[slot].poisonDose > 0xffu) {
+            if (state->party->champions[slot].poisonDose > 0xffu ||
+                state->party->champions[slot].directionMaximumDamageReceived > 3u) {
                 return -1;
             }
             pack_champion_excluding_portrait(record,
@@ -1049,6 +1052,8 @@ static void unpack_champion_excluding_portrait(
     memcpy(champion->name, src + 0u, CHAMPION_NAME_LENGTH);
     memcpy(champion->title, src + 8u, CHAMPION_TITLE_LENGTH);
     champion->direction = src[28u];
+    champion->directionMaximumDamageReceived = src[40u];
+    champion->maximumDamageReceived = src[41u];
     champion->actionIndex = src[32u];
     champion->poisonDose = src[42u];
     champion->wounds = read_u16_le(src + 50u);

@@ -340,11 +340,30 @@ static void test_projectile_action_required_mana_uses_g0496_route(void) {
               "INVOKE required mana uses G0496 Wizard skill");
 }
 
+/* SDL's CDDA stream retains userdata=&state.audioState even without a
+ * playing track. Fixture states therefore have static lifetime, and the
+ * previous audio owner is closed before any state is initialized/reseeded.
+ * Do not shut down the whole view: many worlds borrow stack Thing banks. */
+static M11_AudioState* g_fixture_audio_owner;
+
+static void close_fixture_audio(void) {
+    if (g_fixture_audio_owner) {
+        M11_Audio_Shutdown(g_fixture_audio_owner);
+        g_fixture_audio_owner = NULL;
+    }
+}
+
+static void init_fixture_state(M11_GameViewState* state) {
+    close_fixture_audio();
+    memset(state, 0, sizeof(*state));
+    M11_GameView_Init(state);
+    g_fixture_audio_owner = &state->audioState;
+}
+
 static void seed_state(M11_GameViewState* state,
                        unsigned short stamina,
                        unsigned int tick) {
-    memset(state, 0, sizeof(*state));
-    M11_GameView_Init(state);
+    init_fixture_state(state);
     state->active = 1;
     state->world.gameTick = tick;
     state->world.party.championCount = 1;
@@ -420,7 +439,7 @@ static void attach_fluxcage_c15_source_fixture(
 }
 
 static void test_melee_action_row_uses_auto_target_and_action_index(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -519,7 +538,7 @@ static void test_melee_action_row_uses_auto_target_and_action_index(void) {
 }
 
 static int run_melee_action_row_target_case(int initialHealth, int actor, int* outDamage) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -710,7 +729,7 @@ static void test_melee_action_row_targets_pref0407_champion_direction(void) {
 }
 
 static void test_melee_action_row_closed_door_targets_pref0407_champion_direction(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -838,7 +857,7 @@ static void test_melee_action_row_closed_door_targets_pref0407_champion_directio
 }
 
 static void test_parry_action_row_routes_through_f0402_f0231(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -957,7 +976,7 @@ static void test_parry_action_row_routes_through_f0402_f0231(void) {
 }
 
 static void test_melee_action_row_halves_disable_ticks_when_f0402_fails(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -1063,7 +1082,7 @@ static void test_melee_action_row_halves_disable_ticks_when_f0402_fails(void) {
 }
 
 static void test_melee_action_row_respects_live_candidate_no_action(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -1167,7 +1186,7 @@ static void test_melee_action_row_respects_live_candidate_no_action(void) {
 }
 
 static void test_disrupt_action_row_rejects_material_creature(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -1220,6 +1239,12 @@ static void test_disrupt_action_row_rejects_material_creature(void) {
     state.world.lifecycle.champions[0]
         .skills20[DM1_SKILL_IDX_SWING].experience = 500;
 
+    /* MENU.C G0496[DISRUPT24]=AIR17; G0489 set18 row2 needs level4.
+     * F0303:752-770 averages AIR/WIZARD XP:2000 gives threshold level4.
+     * Retain the independent Fighter/Swing combat setup above. */
+    state.world.lifecycle.champions[0].skills20[DM1_SKILL_IDX_WIZARD].experience = 2000;
+    state.world.lifecycle.champions[0].skills20[DM1_SKILL_IDX_AIR].experience = 2000;
+
     groups[0].next = THING_ENDOFLIST;
     groups[0].creatureType = DM1_CREATURE_TYPE_ANIMATED_ARMOUR;
     groups[0].count = 0;
@@ -1234,6 +1259,8 @@ static void test_disrupt_action_row_rejects_material_creature(void) {
     things.groupCount = 1;
     state.world.things = &things;
 
+    ASSERT_EQ(M11_GameView_GetSkillLevel(&state, 0, DM1_SKILL_IDX_AIR), 4,
+              "DISRUPT actual AIR level meets source row2 minimum4");
     ASSERT_EQ(M11_GameView_SetActingChampion(&state, 0), 1,
               "DISRUPT material fixture opens action menu");
     ASSERT_EQ(M11_GameView_GetActingActionIndices(&state, actions), 1,
@@ -1275,7 +1302,7 @@ static void test_disrupt_action_row_rejects_material_creature(void) {
 }
 
 static void test_disrupt_action_row_hits_non_material_creature(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -1328,6 +1355,12 @@ static void test_disrupt_action_row_hits_non_material_creature(void) {
     state.world.lifecycle.champions[0]
         .skills20[DM1_SKILL_IDX_SWING].experience = 5000;
 
+    /* MENU.C G0496[DISRUPT24]=AIR17; G0489 set18 row2 needs level4.
+     * F0303:752-770 averages AIR/WIZARD XP:2000 gives threshold level4.
+     * Retain the independent Fighter/Swing combat setup above. */
+    state.world.lifecycle.champions[0].skills20[DM1_SKILL_IDX_WIZARD].experience = 2000;
+    state.world.lifecycle.champions[0].skills20[DM1_SKILL_IDX_AIR].experience = 2000;
+
     groups[0].next = THING_ENDOFLIST;
     groups[0].creatureType = CREATURE_TYPE_GHOST;
     groups[0].count = 0;
@@ -1342,6 +1375,8 @@ static void test_disrupt_action_row_hits_non_material_creature(void) {
     things.groupCount = 1;
     state.world.things = &things;
 
+    ASSERT_EQ(M11_GameView_GetSkillLevel(&state, 0, DM1_SKILL_IDX_AIR), 4,
+              "DISRUPT actual AIR level meets source row2 minimum4");
     ASSERT_EQ(M11_GameView_SetActingChampion(&state, 0), 1,
               "DISRUPT ghost fixture opens action menu");
     ASSERT_EQ(M11_GameView_GetActingActionIndices(&state, actions), 1,
@@ -1383,7 +1418,7 @@ static void test_disrupt_action_row_hits_non_material_creature(void) {
 }
 
 static void test_candidate_panel_blocks_action_menu_open(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
 
     seed_state(&state, 100, 7);
     state.candidateMirrorPanelActive = 1;
@@ -1398,7 +1433,7 @@ static void test_candidate_panel_blocks_action_menu_open(void) {
 }
 
 static void test_direct_non_melee_respects_candidate_panel_gate(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     int staminaBefore;
     uint32_t tickBefore;
 
@@ -1428,7 +1463,7 @@ static void test_direct_non_melee_respects_candidate_panel_gate(void) {
 }
 
 static void test_empty_hand_punch_action_row_uses_live_melee(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -1526,7 +1561,7 @@ static void test_empty_hand_punch_action_row_uses_live_melee(void) {
 }
 
 static void test_empty_hand_war_cry_frightens_front_group(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -1623,7 +1658,7 @@ static void test_empty_hand_war_cry_frightens_front_group(void) {
 }
 
 static void test_war_cry_targets_pref0407_champion_direction(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -1696,7 +1731,7 @@ static void test_war_cry_targets_pref0407_champion_direction(void) {
 }
 
 static void test_blow_horn_frightens_front_group_with_f0401_values(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -1771,7 +1806,7 @@ static void test_blow_horn_frightens_front_group_with_f0401_values(void) {
 }
 
 static void test_calm_frightens_front_group_with_f0401_values(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -1846,7 +1881,7 @@ static void test_calm_frightens_front_group_with_f0401_values(void) {
 }
 
 static void test_brandish_frightens_front_group_with_f0401_values(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -1921,7 +1956,7 @@ static void test_brandish_frightens_front_group_with_f0401_values(void) {
 }
 
 static void test_confuse_decrements_charges_and_frightens_front_group(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -2006,7 +2041,7 @@ static void test_confuse_decrements_charges_and_frightens_front_group(void) {
 }
 
 static void test_war_cry_resistance_halves_xp_without_flee(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -2083,7 +2118,7 @@ static void test_war_cry_resistance_halves_xp_without_flee(void) {
 }
 
 static void test_blow_horn_immune_halves_xp_without_flee(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -2158,7 +2193,7 @@ static void test_blow_horn_immune_halves_xp_without_flee(void) {
 }
 
 static void test_blow_horn_uses_f0304_influence_xp_semantics(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -2250,7 +2285,7 @@ static void test_blow_horn_uses_f0304_influence_xp_semantics(void) {
 }
 
 static void test_block_action_spends_source_stamina(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     seed_state(&state, 20, 1);
 
     (void)M11_GameView_TriggerNonMeleeActionByIndex(&state, 0, 1); /* BLOCK */
@@ -2262,7 +2297,7 @@ static void test_block_action_spends_source_stamina(void) {
 }
 
 static void test_flip_action_prints_source_message_and_keeps_common_tail(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     DM1_ActionXpRoute route;
     const char* message;
     int expectedStaminaCost;
@@ -2331,7 +2366,7 @@ static void test_flip_action_prints_source_message_and_keeps_common_tail(void) {
 }
 
 static void test_throw_action_removes_action_hand_object(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     unsigned char rawWeapon[4];
@@ -2425,7 +2460,7 @@ static void test_throw_action_removes_action_hand_object(void) {
 }
 
 static void test_throw_full_projectile_list_still_accepts_f0328(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     unsigned char rawWeapon[4];
@@ -2498,7 +2533,7 @@ static void test_throw_full_projectile_list_still_accepts_f0328(void) {
 }
 
 static void test_throw_uses_post_f0304_throw_level_for_projectile(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonJunk_Compat junks[1];
     unsigned char rawJunk[4];
@@ -2551,7 +2586,7 @@ static void test_throw_uses_post_f0304_throw_level_for_projectile(void) {
 }
 
 static void test_direct_throw_empty_action_hand_keeps_f0407_tail(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     DM1_ActionXpRoute route;
     int expectedActionXp;
     int expectedStaminaCost;
@@ -2610,7 +2645,7 @@ static void test_direct_throw_empty_action_hand_keeps_f0407_tail(void) {
 }
 
 static void test_throw_ven_potion_launches_removepotion_projectile(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonPotion_Compat potions[1];
     unsigned char rawPotion[4];
@@ -2671,7 +2706,7 @@ static void test_throw_ven_potion_launches_removepotion_projectile(void) {
 }
 
 static void test_throw_ven_potion_advances_to_wall_impact_and_consumes(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -2765,12 +2800,23 @@ static void test_throw_ven_potion_advances_to_wall_impact_and_consumes(void) {
     ASSERT_EQ(state.world.projectiles.entries[0].cell, 2,
               "THROW Ven potion second advance flips cell by parity");
 
+    /* PROJEXPL.C F0219:717-725 calls F0217 with the current source
+     * square before crossing; F0217:440/585 passes it to F0213. */
+    struct ProjectileInstance_Compat beforeWallImpact = state.world.projectiles.entries[0];
+    ASSERT_EQ(beforeWallImpact.mapIndex, 0, "wall impact source map");
+    ASSERT_EQ(beforeWallImpact.mapX, 2, "wall impact source x before crossing");
+    ASSERT_EQ(beforeWallImpact.mapY, 1, "wall impact source y before crossing");
+    ASSERT_EQ(beforeWallImpact.direction, 1, "wall impact eastbound source direction");
+    ASSERT_EQ(beforeWallImpact.cell, 2, "wall impact source cell before crossing");
     state.world.gameTick = 103;
     M11_GameView_AdvanceProjectilesOnce(&state);
     ASSERT_EQ(M11_GameView_GetProjectileCount(&state), 0,
               "THROW Ven potion third advance impacts wall and despawns");
-    ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world, 0, 3, 1), 1,
-              "THROW Ven potion wall impact creates explosion at wall square");
+    ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world,
+                  beforeWallImpact.mapIndex, beforeWallImpact.mapX, beforeWallImpact.mapY), 1,
+              "THROW Ven potion wall impact explodes on source square");
+    ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world, 0, 3, 1), 0,
+              "THROW Ven potion does not create explosion inside blocking wall");
     ASSERT_EQ(state.world.explosions.entries[0].explosionType,
               C007_EXPLOSION_POISON_CLOUD,
               "THROW Ven potion wall impact maps to poison cloud");
@@ -2786,7 +2832,7 @@ static void test_throw_ven_potion_advances_to_wall_impact_and_consumes(void) {
 }
 
 static void test_m10_owned_projectile_is_not_advanced_by_m11_tick(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -2833,7 +2879,7 @@ static void test_m10_owned_projectile_is_not_advanced_by_m11_tick(void) {
 }
 
 static void test_throw_ful_bomb_advances_to_wall_impact_and_consumes(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -2927,12 +2973,23 @@ static void test_throw_ful_bomb_advances_to_wall_impact_and_consumes(void) {
     ASSERT_EQ(state.world.projectiles.entries[0].cell, 2,
               "THROW Ful Bomb second advance flips cell by parity");
 
+    /* PROJEXPL.C F0219:717-725 calls F0217 with the current source
+     * square before crossing; F0217:440/585 passes it to F0213. */
+    struct ProjectileInstance_Compat beforeWallImpact = state.world.projectiles.entries[0];
+    ASSERT_EQ(beforeWallImpact.mapIndex, 0, "wall impact source map");
+    ASSERT_EQ(beforeWallImpact.mapX, 2, "wall impact source x before crossing");
+    ASSERT_EQ(beforeWallImpact.mapY, 1, "wall impact source y before crossing");
+    ASSERT_EQ(beforeWallImpact.direction, 1, "wall impact eastbound source direction");
+    ASSERT_EQ(beforeWallImpact.cell, 2, "wall impact source cell before crossing");
     state.world.gameTick = 103;
     M11_GameView_AdvanceProjectilesOnce(&state);
     ASSERT_EQ(M11_GameView_GetProjectileCount(&state), 0,
               "THROW Ful Bomb third advance impacts wall and despawns");
-    ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world, 0, 3, 1), 1,
-              "THROW Ful Bomb wall impact creates explosion at wall square");
+    ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world,
+                  beforeWallImpact.mapIndex, beforeWallImpact.mapX, beforeWallImpact.mapY), 1,
+              "THROW Ful Bomb wall impact explodes on source square");
+    ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world, 0, 3, 1), 0,
+              "THROW Ful Bomb does not create explosion inside blocking wall");
     ASSERT_EQ(state.world.explosions.entries[0].explosionType,
               C000_EXPLOSION_FIREBALL,
               "THROW Ful Bomb wall impact maps to fireball");
@@ -2947,7 +3004,7 @@ static void test_throw_ful_bomb_advances_to_wall_impact_and_consumes(void) {
 }
 
 static void test_throw_projectile_advances_after_scheduled_tick(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -3046,7 +3103,7 @@ static void test_throw_projectile_advances_after_scheduled_tick(void) {
 }
 
 static void test_projectile_creature_impact_at_zero_zero_applies_damage(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -3095,7 +3152,9 @@ static void test_projectile_creature_impact_at_zero_zero_applies_damage(void) {
 
     groups[0].next = THING_ENDOFLIST;
     groups[0].creatureType = 0;
-    groups[0].cells = 0x0F;
+    /* GROUP.C F0176:88-103: only FF means a single centered creature.
+     * 0F would place slot0 on cell3, missing this westbound cell2 hit. */
+    groups[0].cells = 0xFF;
     groups[0].count = 0;
     groups[0].health[0] = 100;
     rawGroupData[0] = (unsigned char)(THING_ENDOFLIST & 0xFFu);
@@ -3190,7 +3249,7 @@ static void test_projectile_creature_impact_at_zero_zero_applies_damage(void) {
 }
 
 static void test_projectile_creature_kill_spawns_f0190_death_smoke(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -3235,7 +3294,9 @@ static void test_projectile_creature_kill_spawns_f0190_death_smoke(void) {
 
     groups[0].next = THING_ENDOFLIST;
     groups[0].creatureType = CREATURE_TYPE_GIANT_SCORPION;
-    groups[0].cells = 0x0F;
+    /* GROUP.C F0176:88-103: only FF means a single centered creature.
+     * 0F would place slot0 on cell3, missing this westbound cell2 hit. */
+    groups[0].cells = 0xFF;
     groups[0].count = 0;
     groups[0].health[0] = 50;
     rawGroupData[0] = (unsigned char)(THING_ENDOFLIST & 0xffu);
@@ -3316,9 +3377,13 @@ static void test_projectile_creature_kill_spawns_f0190_death_smoke(void) {
      * F0190 therefore emits centered C040 smoke with attack 255. */
     ASSERT_EQ(state.world.explosions.entries[0].attack, 255,
               "C00 full-square death smoke uses F0190 attack 255");
+    /* GROUP.C F0176:88-90 identifies FF as centered; F0190:907-917
+     * preserves that centered killed-cell identity in its F0213 smoke. */
     ASSERT_EQ(state.world.explosions.entries[0].cell,
-              3,
-              "creature death smoke uses killed creature cell");
+              EXPLOSION_CELL_CENTERED,
+              "centered creature death smoke preserves centered killed cell");
+    ASSERT_EQ(state.world.explosions.entries[0].cell == 3, 0,
+              "centered death smoke is not quarter-cell3");
     ASSERT_EQ(state.world.timeline.count, 1,
               "killing creature projectile schedules only smoke advance");
     ASSERT_EQ(state.world.timeline.events[0].kind,
@@ -3327,14 +3392,16 @@ static void test_projectile_creature_kill_spawns_f0190_death_smoke(void) {
 }
 
 static void test_projectile_creature_killed_some_drops_fixed_possessions(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
     unsigned char squareData[12];
     unsigned short squareFirstThings[12];
+    unsigned short columnsCumulativeSquareFirstThingCount[4] = {0, 0, 0, 1};
     struct DungeonThings_Compat things;
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawGroupData[16] = {0};
     struct DungeonWeapon_Compat weapons[8];
     struct DungeonArmour_Compat armours[8];
     struct DungeonJunk_Compat junks[4];
@@ -3382,6 +3449,11 @@ static void test_projectile_creature_killed_some_drops_fixed_possessions(void) {
     mark_raw_object_slots_unused_for_test(&junkRaw[0][0], 4);
 
     dungeon.header.mapCount = 1;
+    /* DUNGEON.C F0160/F0161 and MOVESENS.C F0267: a source F0186
+     * fresh drop needs compact SFT column bases, not a dense tile array.
+     * Only column2 contains a chain before the drop. */
+    dungeon.columnsCumulativeSquareFirstThingCount = columnsCumulativeSquareFirstThingCount;
+    dungeon.dungeonColumnCount = 4;
     dungeon.maps = maps;
     dungeon.tiles = tiles;
     dungeon.tilesLoaded = 1;
@@ -3391,9 +3463,10 @@ static void test_projectile_creature_killed_some_drops_fixed_possessions(void) {
     tiles[0].squareCount = 12;
     squareData[(2 * 3) + 1] = square_for_test(
         DUNGEON_ELEMENT_CORRIDOR, DUNGEON_SQUARE_MASK_THING_LIST);
-    squareFirstThings[(2 * 3) + 1] = make_thing(THING_TYPE_GROUP, 0);
+    squareFirstThings[0] = make_thing(THING_TYPE_GROUP, 0);
 
     groups[0].next = THING_ENDOFLIST;
+    groups[0].slot = THING_ENDOFLIST;
     groups[0].creatureType = DM1_CREATURE_TYPE_ANIMATED_ARMOUR;
     groups[0].cells = 0x09u;
     groups[0].count = 1;
@@ -3406,6 +3479,17 @@ static void test_projectile_creature_killed_some_drops_fixed_possessions(void) {
     things.squareFirstThingCount = 12;
     things.groups = groups;
     things.groupCount = 1;
+    /* DUNGEON.C F0163 appends through the source C04 tail's raw Next;
+     * the typed-only group is insufficient for a valid ownership link. */
+    rawGroupData[0] = rawGroupData[2] = 0xfe;
+    rawGroupData[1] = rawGroupData[3] = 0xff;
+    rawGroupData[4] = groups[0].creatureType;
+    rawGroupData[5] = groups[0].cells;
+    rawGroupData[6] = 1;
+    rawGroupData[8] = 200;
+    rawGroupData[14] = (unsigned char)(groups[0].behavior | (groups[0].count << 5));
+    things.rawThingData[THING_TYPE_GROUP] = rawGroupData;
+    things.thingCounts[THING_TYPE_GROUP] = 1;
     things.weapons = weapons;
     things.weaponCount = 8;
     things.armours = armours;
@@ -3484,7 +3568,7 @@ static void test_projectile_creature_killed_some_drops_fixed_possessions(void) {
               "killed-some projectile compacts group count");
     ASSERT_EQ(groups[0].health[0], 200,
               "killed-some projectile preserves surviving creature health");
-    ASSERT_EQ(squareFirstThings[(2 * 3) + 1], make_thing(THING_TYPE_GROUP, 0),
+    ASSERT_EQ(squareFirstThings[0], make_thing(THING_TYPE_GROUP, 0),
               "killed-some projectile keeps surviving group on square");
     ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world, 0, 2, 1), 1,
               "killed-some projectile still creates F0190 smoke");
@@ -3514,6 +3598,10 @@ static void test_projectile_creature_killed_some_drops_fixed_possessions(void) {
     }
     ASSERT_EQ(dropCount, 6,
               "killed-some projectile materializes six fixed possessions");
+    ASSERT_EQ(read_u16_le_for_test(rawGroupData), groups[0].next,
+              "fixed drops preserve raw and decoded C04 next ownership");
+    ASSERT_EQ(rawGroupData[5], groups[0].cells,
+              "compacted surviving group cells remain raw/decoded consistent");
     ASSERT_EQ(sawArmourDrop, 1,
               "killed-some projectile materializes an armour drop");
     ASSERT_EQ(sawWeaponDrop, 1,
@@ -3559,7 +3647,7 @@ static void test_projectile_creature_killed_some_drops_fixed_possessions(void) {
 static int run_projectile_creature_killed_some_f0190_fear_attempt(
     unsigned int seed,
     int* outFearCounter) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -3678,7 +3766,7 @@ static void test_projectile_creature_killed_some_can_trigger_f0190_fear(void) {
 }
 
 static void test_projectile_creature_zero_scaled_attack_skips_poison_and_reaction(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -3776,7 +3864,7 @@ static void test_projectile_creature_zero_scaled_attack_skips_poison_and_reactio
 }
 
 static void test_projectile_creature_impact_uses_target_cell_creature(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -3874,7 +3962,7 @@ static void test_projectile_creature_impact_uses_target_cell_creature(void) {
 }
 
 static void test_projectile_non_material_creature_passes_through_without_impact(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -3981,7 +4069,7 @@ static void test_projectile_non_material_creature_passes_through_without_impact(
 }
 
 static void test_projectile_harm_non_material_hits_non_material_creature(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -4018,7 +4106,9 @@ static void test_projectile_harm_non_material_hits_non_material_creature(void) {
 
     groups[0].next = THING_ENDOFLIST;
     groups[0].creatureType = CREATURE_TYPE_GHOST;
-    groups[0].cells = 0x0F;
+    /* GROUP.C F0176:88-103: only FF means a single centered creature.
+     * 0F would place slot0 on cell3, missing this westbound cell2 hit. */
+    groups[0].cells = 0xFF;
     groups[0].count = 0;
     groups[0].health[0] = 100;
     things.loaded = 1;
@@ -4095,7 +4185,7 @@ static void test_projectile_harm_non_material_hits_non_material_creature(void) {
 }
 
 static void test_projectile_fireball_heals_black_flame_without_explosion(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -4138,7 +4228,9 @@ static void test_projectile_fireball_heals_black_flame_without_explosion(void) {
 
     groups[0].next = THING_ENDOFLIST;
     groups[0].creatureType = CREATURE_TYPE_BLACK_FLAME;
-    groups[0].cells = 0x0F;
+    /* GROUP.C F0176:88-103: only FF means a single centered creature.
+     * 0F would place slot0 on cell3, missing this westbound cell2 hit. */
+    groups[0].cells = 0xFF;
     groups[0].count = 0;
     groups[0].health[0] = 990;
     rawGroupData[0] = (unsigned char)(THING_ENDOFLIST & 0xFFu);
@@ -4210,7 +4302,7 @@ static void test_projectile_fireball_heals_black_flame_without_explosion(void) {
 }
 
 static void test_projectile_creature_impact_keeps_thrown_sharp_weapon(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -4258,7 +4350,9 @@ static void test_projectile_creature_impact_keeps_thrown_sharp_weapon(void) {
     groups[0].next = THING_ENDOFLIST;
     groups[0].slot = make_thing(THING_TYPE_WEAPON, 1);
     groups[0].creatureType = 3; /* Wizard Eye keeps thrown sharp weapons. */
-    groups[0].cells = 0x0F;
+    /* GROUP.C F0176:88-103: only FF means a single centered creature.
+     * 0F would place slot0 on cell3, missing this westbound cell2 hit. */
+    groups[0].cells = 0xFF;
     groups[0].count = 0;
     groups[0].health[0] = 100;
     weapons[0].next = THING_ENDOFLIST;
@@ -4345,7 +4439,7 @@ static void test_projectile_creature_impact_keeps_thrown_sharp_weapon(void) {
 }
 
 static void test_projectile_door_hit_schedules_and_dispatches_destruction(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -4461,7 +4555,7 @@ static void run_projectile_magical_door_zero_adjusted_no_sound_case(
     int kineticEnergy,
     const char* label)
 {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -4544,7 +4638,7 @@ static void test_projectile_magical_door_zero_adjusted_skips_sound(void) {
 }
 
 static void test_projectile_champion_hit_applies_poison_dose(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -4619,28 +4713,31 @@ static void test_projectile_champion_hit_applies_poison_dose(void) {
     ASSERT_EQ(state.world.party.champions[1].hp.current, 67,
               "poison projectile champion impact applies projectile and immediate poison damage");
     ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world, 0, 0, 0), 1,
-              "poison projectile champion impact spawns poison cloud explosion");
+              "poison projectile champion impact spawns source poison-bolt explosion");
     ASSERT_EQ(state.world.explosions.entries[0].explosionType,
-              C007_EXPLOSION_POISON_CLOUD,
-              "poison projectile champion impact maps to poison cloud explosion");
+              C006_EXPLOSION_POISON_BOLT,
+              "poison bolt impact keeps source C006 explosion identity");
     ASSERT_EQ(state.world.explosions.entries[0].attack, 20,
               "poison projectile champion impact uses kinetic/4 explosion attack");
     ASSERT_EQ(state.world.explosions.entries[0].cell,
-              EXPLOSION_CELL_CENTERED,
-              "poison projectile champion impact creates centered poison cloud");
-    ASSERT_EQ(state.world.explosions.entries[0].centered, 1,
-              "poison projectile champion impact marks poison cloud centered");
+              1,
+              "poison bolt impact preserves the actual struck cell");
+    ASSERT_EQ(state.world.explosions.entries[0].centered, 0,
+              "poison bolt impact is not a centered cloud");
+    ASSERT_EQ(state.world.explosions.entries[0].explosionType == C007_EXPLOSION_POISON_CLOUD, 0,
+              "source poison bolt is not silently converted to C007 cloud");
     ASSERT_EQ(state.world.party.champions[1].poisonDose, 12,
               "poison projectile champion impact applies poison dose after RNG gate");
-    /* ReDMCSB PROJEXPL.C F0217 calls F0213 for the poison cloud before
-     * applying the champion hit/poison path. F0213 schedules the cloud's
-     * C25 at +1; CHAMPION.C F0322 then schedules C75 at +36. */
+    /* PROJEXPL.C F0217:563-585 MEDIA720 keeps C006 POISON_BOLT,
+     * quarters KE80 to20 and preserves the struck cell (only C007 centers).
+     * F0220:817-875 has no C006 damage/repeat case, so C25 merely removes
+     * this visual. CHAMPION.C F0322:1948-1959 schedules C75 at +36. */
     ASSERT_EQ(state.world.timeline.count, 2,
               "poison projectile champion impact schedules C25 and C75 events");
     ASSERT_EQ(state.world.timeline.events[0].kind, TIMELINE_EVENT_EXPLOSION_ADVANCE,
-              "poison projectile champion impact schedules poison-cloud advance first");
+              "poison projectile champion impact schedules poison-bolt advance first");
     ASSERT_EQ((int)state.world.timeline.events[0].fireAtTick, 101,
-              "poison projectile champion impact schedules poison-cloud advance at +1");
+              "poison projectile champion impact schedules poison-bolt advance at +1");
     ASSERT_EQ(state.world.timeline.events[1].kind, TIMELINE_EVENT_STATUS_TIMEOUT,
               "poison projectile champion impact schedules status timeout");
     ASSERT_EQ((int)state.world.timeline.events[1].fireAtTick, 136,
@@ -4656,9 +4753,9 @@ static void test_projectile_champion_hit_applies_poison_dose(void) {
 
     memset(&input, 0, sizeof(input));
     memset(&tickResult, 0, sizeof(tickResult));
-    /* Drive every intervening tick: F0213's poison cloud has its own C25
-     * lifecycle and the original main loop does not jump directly from the
-     * impact tick to C75. */
+    /* Drive every intervening tick. C006 disappears on C25 without cloud
+     * damage; F0322 applies max(1,11>>6)=1 at C75, then stores attack10.
+     * Thus actual impact HP67 stays67 at C25 and becomes66 at tick136. */
     input.command = CMD_NONE;
     for (i = 101; i <= 136; ++i) {
         state.world.gameTick = (unsigned long)i;
@@ -4667,9 +4764,15 @@ static void test_projectile_champion_hit_applies_poison_dose(void) {
                       &state.world, &input, &tickResult) >= 0,
                   1,
                   "poison projectile C25/C75 dispatch succeeds");
+        if (i == 101) {
+            ASSERT_EQ(state.world.party.champions[1].hp.current, 67,
+                      "C006 visual removal adds no cloud damage");
+            ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world, 0, 0, 0), 0,
+                      "C006 bolt visual retires on first C25");
+        }
     }
-    ASSERT_EQ(state.world.party.champions[1].hp.current, 60,
-              "poison projectile lifecycle applies C25 cloud ticks and C75 poison damage");
+    ASSERT_EQ(state.world.party.champions[1].hp.current, 66,
+              "source C75 subtracts one from HP67 after non-damaging C006 visual");
     ASSERT_EQ(state.world.party.champions[1].poisonDose, 10,
               "poison projectile C75 dispatch carries remaining attack");
     ASSERT_EQ(state.world.timeline.count, 1,
@@ -4689,7 +4792,7 @@ static void test_projectile_champion_hit_applies_poison_dose(void) {
 }
 
 static void test_poison_timeline_death_preserves_surviving_party_after_map_change(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct TimelineEvent_Compat poison;
 
     seed_state(&state, 100, 100);
@@ -4736,7 +4839,7 @@ static void test_poison_timeline_death_preserves_surviving_party_after_map_chang
 }
 
 static void test_projectile_champion_hit_uses_f0321_defense_scale(int individualShield) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -4817,7 +4920,7 @@ static void test_projectile_champion_hit_uses_f0321_defense_scale(int individual
 }
 
 static void test_projectile_empty_party_cell_does_not_hit_champion(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -4897,7 +5000,7 @@ static void test_projectile_empty_party_cell_does_not_hit_champion(void) {
 }
 
 static void test_projectile_champion_hit_can_kill_party(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -5022,7 +5125,7 @@ static void test_projectile_champion_hit_can_kill_party(void) {
 }
 
 static void test_thrown_potion_wall_impact_consumes_potion_thing(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -5111,12 +5214,23 @@ static void test_thrown_potion_wall_impact_consumes_potion_thing(void) {
     projectile->reserved1 = potionThing;
     projectile->reserved3 = 1;
 
+    /* PROJEXPL.C F0219:717-725/F0217:440,585: the west wall is
+     * tested from this source square, before projectile relinking. */
+    struct ProjectileInstance_Compat beforeWallImpact = *projectile;
+    ASSERT_EQ(beforeWallImpact.mapIndex, 0, "potion wall impact source map");
+    ASSERT_EQ(beforeWallImpact.mapX, 1, "potion wall impact source x");
+    ASSERT_EQ(beforeWallImpact.mapY, 0, "potion wall impact source y");
+    ASSERT_EQ(beforeWallImpact.direction, 3, "potion wall impact westbound direction");
+    ASSERT_EQ(beforeWallImpact.cell, 3, "potion wall impact source cell");
     M11_GameView_AdvanceProjectilesOnce(&state);
 
     ASSERT_EQ(M11_GameView_GetProjectileCount(&state), 0,
               "thrown potion wall impact despawns projectile");
-    ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world, 0, 0, 0), 1,
-              "thrown potion wall impact spawns explosion on wall cell");
+    ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world,
+                  beforeWallImpact.mapIndex, beforeWallImpact.mapX, beforeWallImpact.mapY), 1,
+              "thrown potion wall impact spawns explosion on source square");
+    ASSERT_EQ(M11_GameView_CountCellExplosions(&state.world, 0, 0, 0), 0,
+              "thrown potion impact does not create explosion inside blocking wall");
     ASSERT_EQ(state.world.explosions.entries[0].explosionType,
               C007_EXPLOSION_POISON_CLOUD,
               "thrown Ven potion impact maps to poison cloud");
@@ -5136,7 +5250,7 @@ static void test_thrown_potion_wall_impact_consumes_potion_thing(void) {
 }
 
 static void test_thrown_weapon_wall_impact_materializes_source_square(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -5236,7 +5350,7 @@ static void test_thrown_weapon_wall_impact_materializes_source_square(void) {
 }
 
 static void test_thrown_weapon_wall_impact_appends_source_square_raw_tail(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -5349,7 +5463,7 @@ static void test_thrown_weapon_wall_impact_appends_source_square_raw_tail(void) 
 }
 
 static void test_leader_hand_throw_uses_f0328_temporary_action_hand(int difficulty) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonThings_Compat things;
@@ -5444,7 +5558,7 @@ static void test_leader_hand_throw_uses_f0328_temporary_action_hand(int difficul
 }
 
 static void test_leader_hand_throw_full_projectile_list_accepts_f0328(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     unsigned char rawWeapon[4];
@@ -5512,7 +5626,7 @@ static void test_leader_hand_throw_full_projectile_list_accepts_f0328(void) {
 }
 
 static void test_leader_hand_throw_waterskin_uses_f0140_charge_weight(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonJunk_Compat junks[1];
     unsigned char rawJunk[4];
@@ -5559,7 +5673,7 @@ static void test_leader_hand_throw_waterskin_uses_f0140_charge_weight(void) {
 }
 
 static void test_leader_hand_throw_container_uses_f0140_recursive_weight(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonContainer_Compat containers[1];
     struct DungeonJunk_Compat junks[1];
@@ -5641,7 +5755,7 @@ static void test_leader_hand_throw_container_uses_f0140_recursive_weight(void) {
 }
 
 static void test_block_action_disables_champion_for_source_ticks(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     DM1_ActionXpRoute route;
     int expectedActionXp;
     int expectedStaminaCost;
@@ -5713,7 +5827,7 @@ static void test_block_action_disables_champion_for_source_ticks(void) {
 }
 
 static void test_direct_parry_empty_front_uses_f0402_failure_tail(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     DM1_ActionXpRoute route;
     int expectedXp;
 
@@ -5748,7 +5862,7 @@ static void test_direct_parry_empty_front_uses_f0402_failure_tail(void) {
 }
 
 static void test_freeze_life_common_branch_decrements_charges(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
 
@@ -5775,7 +5889,7 @@ static void test_freeze_life_common_branch_decrements_charges(void) {
 }
 
 static void test_freeze_life_blue_box_consumes_action_hand(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonJunk_Compat junks[1];
     unsigned char rawJunkData[4];
@@ -5820,7 +5934,7 @@ static void test_freeze_life_blue_box_consumes_action_hand(void) {
 }
 
 static void test_freeze_life_green_box_consumes_action_hand_and_caps(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonJunk_Compat junks[1];
     unsigned char rawJunkData[4];
@@ -5867,7 +5981,7 @@ static void test_freeze_life_green_box_consumes_action_hand_and_caps(void) {
 }
 
 static void test_light_decrements_action_hand_charges(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     unsigned char rawWeaponData[4];
@@ -5982,9 +6096,9 @@ static void test_light_decrements_action_hand_charges(void) {
 }
 
 static void test_csb_bright_map_uses_source_f0337_palette_zero(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
 
-    M11_GameView_Init(&state);
+    init_fixture_state(&state);
     state.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     state.csbState.current_map_difficulty = 0;
     ASSERT_EQ(M11_GameView_GetDungeonPaletteIndex(&state), 0,
@@ -5994,10 +6108,11 @@ static void test_csb_bright_map_uses_source_f0337_palette_zero(void) {
     ASSERT_EQ(M11_GameView_GetDungeonPaletteIndex(&state), 5,
               "CSB nonzero MAP.C difficulty does not claim the bright-map override");
     M11_GameView_Shutdown(&state);
+    g_fixture_audio_owner = NULL;
 }
 
 static void test_heal_action_uses_hidden_heal_skill(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
 
     seed_state(&state, 100, 39);
     state.world.party.champions[0].hp.current = 80;
@@ -6033,7 +6148,7 @@ static void test_heal_action_uses_hidden_heal_skill(void) {
 }
 
 static void test_heal_no_effect_still_runs_f0407_tail(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     DM1_ActionXpRoute route;
 
     seed_state(&state, 100, 60);
@@ -6071,7 +6186,7 @@ static void test_heal_no_effect_still_runs_f0407_tail(void) {
 }
 
 static void test_window_action_schedules_thieves_eye_and_decrements_charges(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     DM1_ActionXpRoute route;
@@ -6165,7 +6280,7 @@ static void test_window_action_schedules_thieves_eye_and_decrements_charges(void
 }
 
 static void test_spit_action_launches_f0327_fireball_and_decrements_charges(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     int i;
@@ -6244,7 +6359,7 @@ static void test_spit_action_launches_f0327_fireball_and_decrements_charges(void
 }
 
 static void test_spit_low_mana_scales_kinetic_energy_before_f0327(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     int fireSkillLevel;
@@ -6309,7 +6424,7 @@ static void test_spit_low_mana_scales_kinetic_energy_before_f0327(void) {
 }
 
 static void test_fireball_action_uses_f0327_and_decrements_charges(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
 
@@ -6361,7 +6476,7 @@ static void test_fireball_action_uses_f0327_and_decrements_charges(void) {
 }
 
 static void test_fireball_low_mana_scales_kinetic_energy_before_f0327(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     int fireSkillLevel;
@@ -6429,7 +6544,7 @@ static void run_air_projectile_action_uses_f0327_and_direction_case(
     int expectedAttackType,
     const char* actionName)
 {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
 
@@ -6505,7 +6620,7 @@ static void run_air_projectile_low_mana_scales_kinetic_case(
     int expectedAttackType,
     const char* actionName)
 {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     int airSkillLevel;
@@ -6584,7 +6699,7 @@ static void test_air_projectile_low_mana_scales_kinetic_energy_before_f0327(void
 }
 
 static void test_fireball_projectile_create_failure_halves_action_xp(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     DM1_ActionXpRoute route;
@@ -6638,7 +6753,7 @@ static void test_fireball_projectile_create_failure_halves_action_xp(void) {
 }
 
 static void test_spit_projectile_create_failure_halves_action_xp(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     DM1_ActionXpRoute route;
@@ -6701,7 +6816,7 @@ static void run_air_projectile_create_failure_halves_action_xp_case(
     int actionIndex,
     const char* actionName)
 {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     DM1_ActionXpRoute route;
@@ -6770,7 +6885,7 @@ static void test_air_projectile_create_failure_halves_action_xp(void) {
 }
 
 static void test_invoke_action_uses_f0327_and_decrements_charges(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     DM1_ActionXpRoute route;
@@ -6863,7 +6978,7 @@ static void test_invoke_action_uses_f0327_and_decrements_charges(void) {
 }
 
 static void test_invoke_low_mana_scales_random_kinetic_before_f0327(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     DM1_ActionXpRoute route;
@@ -6961,7 +7076,7 @@ static void test_invoke_low_mana_scales_random_kinetic_before_f0327(void) {
 }
 
 static void test_invoke_projectile_create_failure_halves_action_xp(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     DM1_ActionXpRoute route;
@@ -7019,7 +7134,7 @@ static void test_invoke_projectile_create_failure_halves_action_xp(void) {
 }
 
 static void test_cast_potion_spell_mutates_empty_flask(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonPotion_Compat potions[1];
     unsigned char rawPotionData[4];
@@ -7135,7 +7250,7 @@ static void test_cast_potion_spell_mutates_empty_flask(void) {
 }
 
 static void test_cast_zokathra_spell_materializes_ready_hand_junk(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonJunk_Compat junks[1];
     unsigned char rawJunkData[4];
@@ -7242,7 +7357,7 @@ static void test_cast_zokathra_spell_materializes_ready_hand_junk(void) {
 }
 
 static void test_failed_practice_spell_awards_shifted_f0412_xp(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct RngState_Compat expectedRng;
     unsigned int seed = 9u;
     int fireXpBefore;
@@ -7328,7 +7443,7 @@ static void test_failed_practice_spell_awards_shifted_f0412_xp(void) {
 }
 
 static void test_spellshield_low_mana_halves_disable_and_quarters_xp(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     DM1_ActionXpRoute route;
     int expectedActionXp;
 
@@ -7370,7 +7485,7 @@ static void test_spellshield_low_mana_halves_disable_and_quarters_xp(void) {
 }
 
 static void test_fireshield_low_mana_schedules_c78_failure_tail(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     DM1_ActionXpRoute route;
@@ -7442,7 +7557,7 @@ static void test_fireshield_low_mana_schedules_c78_failure_tail(void) {
 }
 
 static void test_spellshield_success_consumes_mana_charges_and_full_xp(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     DM1_ActionXpRoute route;
@@ -7519,7 +7634,7 @@ static void test_spellshield_success_consumes_mana_charges_and_full_xp(void) {
 }
 
 static void test_fireshield_success_schedules_c78_and_expires(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     DM1_ActionXpRoute route;
@@ -7593,7 +7708,7 @@ static void test_fireshield_success_schedules_c78_and_expires(void) {
 }
 
 static void test_spellshield_high_defense_quarters_new_event_defense(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     uint32_t expiryTick = 0;
     int expiryIndex = -1;
     int i;
@@ -7638,7 +7753,7 @@ static void test_spellshield_high_defense_quarters_new_event_defense(void) {
 }
 
 static void test_shoot_no_ammunition_clears_action_xp_but_keeps_tail(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     unsigned char actions[3];
@@ -7693,7 +7808,7 @@ static void test_shoot_no_ammunition_clears_action_xp_but_keeps_tail(void) {
 }
 
 static void test_direct_shoot_no_ammunition_clears_action_xp(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     DM1_ActionXpRoute route;
@@ -7739,7 +7854,7 @@ static void test_direct_shoot_no_ammunition_clears_action_xp(void) {
 }
 
 static void test_shoot_action_uses_champion_cell_for_f0326_launch(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[3];
     unsigned char rawWeapons[3][4];
@@ -7846,7 +7961,7 @@ static void test_shoot_action_uses_champion_cell_for_f0326_launch(void) {
 }
 
 static void test_climb_down_failure_cancels_disable_but_keeps_xp(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -7919,7 +8034,7 @@ static void test_climb_down_failure_cancels_disable_but_keeps_xp(void) {
 }
 
 static void test_direct_climb_down_failure_cancels_disable_but_keeps_xp(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -7987,7 +8102,7 @@ static void test_direct_climb_down_failure_cancels_disable_but_keeps_xp(void) {
 }
 
 static void test_climb_down_open_pit_moves_party_and_keeps_tail(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[2];
     struct DungeonMapTiles_Compat tiles[2];
@@ -8090,7 +8205,7 @@ static void test_climb_down_open_pit_moves_party_and_keeps_tail(void) {
 }
 
 static void test_climb_down_closed_pit_moves_forward_without_fall(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -8176,7 +8291,7 @@ static void test_climb_down_closed_pit_moves_forward_without_fall(void) {
 }
 
 static void test_climb_down_group_over_pit_blocks_move_but_keeps_bug79_tail(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -8322,7 +8437,7 @@ static void test_action_defense_serializes_outside_v1_champion_blob(void) {
 }
 
 static void test_action_stamina_underflow_clamps_and_damages(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     seed_state(&state, 2, 1);
 
     (void)M11_GameView_TriggerNonMeleeActionByIndex(&state, 0, 1); /* BLOCK */
@@ -8334,7 +8449,7 @@ static void test_action_stamina_underflow_clamps_and_damages(void) {
 }
 
 static void test_fluxcage_schedules_f0224_remove_event(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -8423,7 +8538,7 @@ static void test_fluxcage_schedules_f0224_remove_event(void) {
 }
 
 static void test_fluxcage_rejects_missing_c15_source(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     int i;
 
     seed_state(&state, 100, 41);
@@ -8447,7 +8562,7 @@ static void test_fluxcage_rejects_missing_c15_source(void) {
 }
 
 static void test_fluxcage_uses_pref0406_champion_target_square(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -8507,7 +8622,7 @@ static void test_fluxcage_uses_pref0406_champion_target_square(void) {
 }
 
 static void test_fluxcage_wall_target_keeps_f0407_tail_without_cage(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -8585,7 +8700,7 @@ static void test_fluxcage_wall_target_keeps_f0407_tail_without_cage(void) {
 }
 
 static void test_fluxcage_third_cage_schedules_lord_chaos_danger(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -8749,7 +8864,7 @@ static void test_fluxcage_third_cage_schedules_lord_chaos_danger(void) {
 }
 
 static void test_fuse_incomplete_fluxcage_moves_lord_chaos_escape(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -8857,7 +8972,7 @@ static void test_fuse_incomplete_fluxcage_moves_lord_chaos_escape(void) {
 }
 
 static void test_fuse_without_lord_chaos_keeps_action_performed_tail(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -8914,7 +9029,7 @@ static void test_fuse_without_lord_chaos_keeps_action_performed_tail(void) {
 }
 
 static void test_fuse_out_of_bounds_keeps_action_performed_without_explosion(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -8964,7 +9079,7 @@ static void test_fuse_out_of_bounds_keeps_action_performed_without_explosion(voi
 }
 
 static void test_fuse_complete_fluxcage_sets_m11_game_won_gate(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -9159,6 +9274,17 @@ static void test_fuse_complete_fluxcage_sets_m11_game_won_gate(void) {
     ASSERT_EQ(artifactExplosionType, C050_EXPLOSION_FLUXCAGE,
               "FUSE complete fixture exposes the fluxcage type before F0446 hide gate");
 
+    /* ENDGAME.C F0446:924-960 intends C2 victory music. This synthetic
+     * world has no authenticated SONG.DAT; F0740/F0743 admission must
+     * remain closed. Positive original C2 binding lives in the dedicated
+     * test_dm1_v1_f0740_f0743_music_source_gate original-media test. */
+    const int musicTrackBeforeFuse = state.audioState.lastMusicTrackId;
+    ASSERT_EQ(state.dm1MusicSourceBound, 0,
+              "unbound FUSE fixture has no authenticated SONG.DAT admission");
+    ASSERT_EQ(state.audioState.titleMusicPlayRequestCount, 0,
+              "unbound FUSE fixture begins without source music requests");
+    ASSERT_EQ(DM1_Endgame_GetEndingParams()->victoryMusicId, 2,
+              "source F0446 plan still intends C2 victory music");
     ASSERT_EQ(M11_GameView_TriggerNonMeleeActionByIndex(
                   &state, 0, DM1_ACTION_FUSE),
               1,
@@ -9290,11 +9416,12 @@ static void test_fuse_complete_fluxcage_sets_m11_game_won_gate(void) {
               "FUSE complete current replay event starts empty");
     ASSERT_EQ(state.endgameTextMessageDelayTicks, 1560,
               "FUSE complete records F0446 780-tick delay per text message");
-    ASSERT_EQ(state.audioState.lastMusicTrackId,
-              DM1_Endgame_GetEndingParams()->victoryMusicId,
-              "FUSE complete requests F0446 game-won music track");
-    ASSERT_EQ(state.audioState.titleMusicPlayRequestCount, 1,
-              "FUSE complete routes C2 game-won music through SONG.DAT playback");
+    ASSERT_EQ(state.dm1MusicSourceBound, 0,
+              "FUSE completion does not invent authentic SONG.DAT admission");
+    ASSERT_EQ(state.audioState.lastMusicTrackId, musicTrackBeforeFuse,
+              "unbound FUSE completion preserves the previous music track");
+    ASSERT_EQ(state.audioState.titleMusicPlayRequestCount, 0,
+              "unbound FUSE completion does not request unauthenticated music");
     ASSERT_EQ(state.audioState.titleMusicQueuedCount <=
                   state.audioState.titleMusicPlayRequestCount,
               1,
@@ -9414,13 +9541,13 @@ static void test_fuse_complete_fluxcage_sets_m11_game_won_gate(void) {
 }
 
 static void test_endgame_restart_controls_respect_restart_allowed(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     unsigned char fbBlocked[320 * 200];
     unsigned char fbAllowed[320 * 200];
     int restartX = 0, restartY = 0, restartW = 0, restartH = 0;
     int quitX = 0, quitY = 0, quitW = 0, quitH = 0;
 
-    M11_GameView_Init(&state);
+    init_fixture_state(&state);
     state.active = 1;
     state.assetsAvailable = 1;
     state.gameWon = 1;
@@ -9490,7 +9617,7 @@ static void test_endgame_restart_controls_respect_restart_allowed(void) {
 }
 
 static void test_dm1_d2_side_walls_sample_and_use_source_rects(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
@@ -9839,7 +9966,7 @@ static void test_dm1_wall_ornament_flip_matches_f0107_pc34(void) {
 }
 
 static void test_f0231_zero_damage_emission_skips_hit_feedback(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     int xpBefore;
     int logBefore;
 
@@ -9871,7 +9998,7 @@ static void test_f0231_zero_damage_emission_skips_hit_feedback(void) {
 }
 
 static void test_spell_action_disable_emission_owns_cooldown(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
 
     seed_state(&state, 100, 7);
     state.actionDisabledTicks[0] = 0;
@@ -9895,7 +10022,7 @@ static void test_spell_action_disable_emission_owns_cooldown(void) {
 }
 
 static void test_f0231_positive_damage_emission_skips_duplicate_xp(void) {
-    M11_GameViewState state;
+    static M11_GameViewState state;
     int xpBefore;
     int logBefore;
 
@@ -10052,6 +10179,7 @@ int main(void) {
     test_blow_horn_immune_halves_xp_without_flee();
     test_blow_horn_uses_f0304_influence_xp_semantics();
 
+    close_fixture_audio();
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

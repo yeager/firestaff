@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 combat`: restore source damage-facing and quiet-time direction recovery, preserve their state across existing imports/exports, and leave the visible resting mode when a real creature attack wakes the party.
+
 - `DM1 recovery`: restore mana recovery and food/water updates on ordinary idle and resting ticks, preserving original edition timing and avoiding duplicate IIGS tick processing.
 
 - `DM1 action menus`: enforce original skill and charge requirements, compact available actions and keep their labels and clicks aligned. Rest cancels the open menu; Atari uses its selected original action tables.

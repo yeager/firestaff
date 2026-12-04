@@ -385,6 +385,8 @@ int F0610_PARTY_AddChampionFromMirrorTextString_Compat(
     party->champions[slot].portraitIndex = textStringIndex;
     party->champions[slot].cell = (unsigned char)(slot & 3);
     party->champions[slot].direction = (unsigned char)party->direction;
+    party->champions[slot].directionMaximumDamageReceived = (unsigned char)party->direction;
+    party->champions[slot].maximumDamageReceived = 0;
     /* CSB V1 CHANGE7_24: when the reincarnation-mode toggle is set,
      * apply the reincarnation penalty (HP/MP/STA halved, other
      * stats -attributePenalty, Luck exempt).  F0280 materializes
@@ -909,6 +911,8 @@ static int catalog_recruit_record(const struct ChampionMirrorRecord_Compat* reco
     party->champions[slot].portraitIndex = record->textStringIndex;
     party->champions[slot].cell = (unsigned char)(slot & 3);
     party->champions[slot].direction = (unsigned char)party->direction;
+    party->champions[slot].directionMaximumDamageReceived = (unsigned char)party->direction;
+    party->champions[slot].maximumDamageReceived = 0;
     party->championCount = F0638_PARTY_CountOccupiedChampionSlots_Compat(party);
     if (party->activeChampionIndex < 0) party->activeChampionIndex = slot;
     return 1;
@@ -1159,6 +1163,58 @@ int F0676_CHAMPION_MirrorCatalogGetOrdinalForTextStringIndex_Compat(
     return -1;
 }
 
+int DM1_CHAMPION_RecordDamageFacing_Compat(
+    struct ChampionState_Compat *champion, int f0230Damage, int directionToParty)
+{
+    int maximum;
+    if (!champion || !champion->present || champion->hp.current <= 0 ||
+        f0230Damage < 0 || f0230Damage > 32767 ||
+        directionToParty < 0 || directionToParty > 3) return 0;
+    maximum = f0230Damage + 1;
+    if (maximum <= champion->maximumDamageReceived) return 0;
+    /* GROUP.C:1793-1797 compares before the source unsigned-byte store.
+     * Do not substitute accumulated F0321 damage or consume another RNG. */
+    champion->maximumDamageReceived = (uint8_t)maximum;
+    champion->directionMaximumDamageReceived = (uint8_t)((directionToParty + 2) & 3);
+    return 1;
+}
+
+int DM1_CHAMPION_RefreshDamageFacing_Compat(
+    struct PartyState_Compat *party, unsigned int actingOrdinal,
+    int isResting, int candidateOrdinal)
+{
+    int i, changed = 0;
+    if (!party || isResting || candidateOrdinal > 0) return 0;
+    for (i = 0; i < party->championCount && i < CHAMPION_MAX_PARTY; ++i) {
+        struct ChampionState_Compat *champion = &party->champions[i];
+        /* MENU.C F0390:768-773 excludes leader/actor only from turning;
+         * their maxima are cleared along with every other visited slot. */
+        if (i != party->activeChampionIndex && (unsigned int)(i + 1) != actingOrdinal &&
+            champion->maximumDamageReceived &&
+            champion->directionMaximumDamageReceived <= 3 &&
+            champion->direction != champion->directionMaximumDamageReceived) {
+            champion->direction = champion->directionMaximumDamageReceived;
+            ++changed;
+        }
+        champion->maximumDamageReceived = 0;
+    }
+    return changed;
+}
+
+int DM1_CHAMPION_ResetQuietDirection_Compat(
+    struct ChampionState_Compat *champion, int partyDirection, int isResting,
+    uint32_t gameTime, uint32_t lastCreatureAttackTime)
+{
+    if (!champion || !champion->present || champion->hp.current <= 0 || isResting ||
+        partyDirection < 0 || partyDirection > 3 || champion->direction == partyDirection ||
+        !(lastCreatureAttackTime < (uint32_t)(gameTime - 60u))) return 0;
+    /* CHAMPION.C:2477-2480 retains the original unsigned GameTime
+     * comparison, including the source signed -200 initial representation. */
+    champion->direction = (uint8_t)partyDirection;
+    champion->maximumDamageReceived = 0;
+    return 1;
+}
+
 /*
  * Serialisation layout (little-endian):
  *
@@ -1190,7 +1246,9 @@ int F0676_CHAMPION_MirrorCatalogGetOrdinalForTextStringIndex_Compat(
  *   [233..234] food (i16 LE, extended)
  *   [235..236] water (i16 LE, extended)
  *   [237]      0xFD = extended food/water present
- *   [238..255] reserved (zero)
+ *   [238] directionMaximumDamageReceived (u8, older writers stored zero)
+ *   [239] maximumDamageReceived (u8, older writers stored zero)
+ *   [240..255] reserved (zero)
  *
  * Champion v2 adds ReDMCSB external portrait payload preservation:
  *   [256..719]  portraitBitmap[464], matching DEFS.H
@@ -1207,7 +1265,8 @@ int F0602_CHAMPION_Serialize_Compat(
     int bufSize)
 {
     int i, off;
-    if (bufSize < CHAMPION_SERIALIZED_SIZE) return -1;
+    if (bufSize < CHAMPION_SERIALIZED_SIZE || champ->directionMaximumDamageReceived > 3u)
+        return -1;
     memset(buf, 0, CHAMPION_SERIALIZED_SIZE);
 
     buf[0] = (unsigned char)champ->present;
@@ -1217,6 +1276,8 @@ int F0602_CHAMPION_Serialize_Compat(
     buf[11] = (unsigned char)(champ->food & 0xFF);
     buf[12] = (unsigned char)(champ->water & 0xFF);
     buf[13] = champ->cell;
+    buf[238] = champ->directionMaximumDamageReceived;
+    buf[239] = champ->maximumDamageReceived;
     /* Extended food/water as i16 in reserved area [233..237] */
     write_u16_le(&buf[233], (uint16_t)champ->food);
     write_u16_le(&buf[235], (uint16_t)champ->water);
@@ -1307,6 +1368,9 @@ int F0603_CHAMPION_Deserialize_Compat(
         champ->water = (int16_t)read_u16_le(&buf[235]);
     }
     champ->cell = (unsigned char)(buf[13] & 3);
+    champ->directionMaximumDamageReceived = buf[238];
+    champ->maximumDamageReceived = buf[239];
+    if (champ->directionMaximumDamageReceived > 3u) return -1;
 
     off = 14;
     for (i = 0; i < CHAMPION_ATTR_COUNT; i++) {

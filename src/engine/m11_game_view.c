@@ -23705,6 +23705,7 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
     memset(&state->dm1SpellCasting.input[championIndex], 0,
            sizeof(state->dm1SpellCasting.input[championIndex]));
     champion->direction = (unsigned char)(state->world.party.direction & 3);
+    champion->maximumDamageReceived = 0; /* CHAMPION.C F0319:1624 */
     m11_unpoison_champion_f0323(state, championIndex);
     state->championDeathHandledMask |= (unsigned char)(1u << championIndex);
     for (slot = 0; slot < state->world.party.championCount; ++slot) {
@@ -25763,7 +25764,7 @@ static void m11_apply_champion_time_effects_pass(
     }
     /* One champion-needs/statistics F0331 adapter pass; cadence belongs
      * only to the live owner below. G20/G21 repeats this adapter at the
-     * same GameTime. Passive champion direction reset remains separate. */
+     * same GameTime. Damage-facing refresh precedes the cadence gate. */
     if (state->world.party.championCount <= 0) return;
     godMode = m11_gameplay_cheat_enabled(state, M11_GAMEPLAY_CHEAT_GOD_MODE);
     infiniteMana = m11_gameplay_cheat_enabled(
@@ -25906,6 +25907,11 @@ static void m11_apply_champion_time_effects_pass(
                     lifecycleChampion->statistics[statistic][LIFECYCLE_STAT_CURRENT];
             }
         }
+        /* CHAMPION.C F0331:2477-2480 is passive facing recovery, not
+         * F0406's action orientation. Leader and actor are not excluded. */
+        (void)DM1_CHAMPION_ResetQuietDirection_Compat(champ,
+            state->world.party.direction, isResting, state->world.gameTick,
+            state->world.lifecycle.lastCreatureAttackTime);
     }
 }
 
@@ -25926,8 +25932,27 @@ static void m11_apply_champion_time_effects(M11_GameViewState* state)
                 state->dm1IigsAudioMetadata.program_version == DM1_V1_IIGS_PROGRAM_G21)) {
         policy = DM1_NEEDS_EDITION_IIGS_G20_G21;
     }
+    /* Native DM1 F0207/F0230 wakes through the M10-owned world flags,
+     * including attacks that miss. At this accepted live boundary, mirror
+     * that completed wake before F0390 and the needs cadence read rest.
+     * Diagnostic worlds retain their independent presentation contract. */
+    if (strcmp(state->sourceId, "dm1") == 0 && state->resting &&
+        !state->world.partyIsResting &&
+        !state->world.lifecycle.rest.isResting) {
+        state->resting = 0;
+    }
     resting = state->resting || state->world.partyIsResting ||
               state->world.lifecycle.rest.isResting;
+    /* GAMELOOP.C:130 invokes F0390 before the F0331 cadence decision.
+     * It consumes damage-facing every live loop, not merely each due pass. */
+    if (resting || state->candidateMirrorPanelActive) {
+        M11_GameView_ClearActingChampion(state);
+    }
+    (void)DM1_CHAMPION_RefreshDamageFacing_Compat(&state->world.party,
+        state->actingChampionOrdinal, resting,
+        /* G0299 is the one-based PARTY candidate, not portrait ordinal
+         * (ELIJA's actual source portrait ordinal is zero). */
+        state->candidateMirrorPanelActive ? state->candidateMirrorPartyIndex + 1 : 0);
     passes = DM1_V1_Needs_TimeEffectsPassCountForSource(state->world.gameTick, resting, policy);
     while (passes-- > 0) m11_apply_champion_time_effects_pass(state, policy, resting);
 }
@@ -38412,6 +38437,10 @@ static int m11_recruit_dm1_front_mirror_text_string(
     }
     state->world.party.champions[slot].direction =
         (unsigned char)state->world.party.direction;
+    /* REVIVE.C F0280:183 initializes the pending damage-facing direction. */
+    state->world.party.champions[slot].directionMaximumDamageReceived =
+        (unsigned char)state->world.party.direction;
+    state->world.party.champions[slot].maximumDamageReceived = 0;
     state->world.party.championCount++;
     if (hasSourceLifecycle) {
         state->world.lifecycle.champions[slot] = sourceLifecycle;

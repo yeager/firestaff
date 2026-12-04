@@ -136,6 +136,9 @@ struct ChampionState_Compat {
      * ReDMCSB CHAMPION.C F0284 rotates both by the party-direction delta. */
     unsigned char  cell;
     unsigned char  direction;
+    /* DEFS.H CHAMPION: GROUP F0207 -> MENU F0390, both source bytes. */
+    uint8_t directionMaximumDamageReceived;
+    uint8_t maximumDamageReceived;
 
     /* Status flags [RUNTIME] */
     unsigned short wounds;      /* bitfield: which body parts wounded */
@@ -230,6 +233,19 @@ int F0601_CHAMPION_InitPartyFromDungeon_Compat(
 #define CHAMPION_SERIALIZED_V2_PORTRAIT_SIZE \
     (CHAMPION_SERIALIZED_V1_SIZE + CHAMPION_PORTRAIT_BITMAP_BYTE_COUNT + 4)
 #define CHAMPION_SERIALIZED_SIZE CHAMPION_SERIALIZED_V2_PORTRAIT_SIZE
+
+/* GROUP.C:1793-1797: record the actual F0230 return +1, including misses.
+ * These helpers never spend RNG, resolve combat, or recompute statistics. */
+int DM1_CHAMPION_RecordDamageFacing_Compat(
+    struct ChampionState_Compat *champion, int f0230Damage, int directionToParty);
+/* MENU.C:768-773: awake/non-candidate refresh, then clear every maximum. */
+int DM1_CHAMPION_RefreshDamageFacing_Compat(
+    struct PartyState_Compat *party, unsigned int actingOrdinal,
+    int isResting, int candidateOrdinal);
+/* CHAMPION.C:2477-2480: called only inside the live F0331 due pass. */
+int DM1_CHAMPION_ResetQuietDirection_Compat(
+    struct ChampionState_Compat *champion, int partyDirection, int isResting,
+    uint32_t gameTime, uint32_t lastCreatureAttackTime);
 
 int F0602_CHAMPION_Serialize_Compat(
     const struct ChampionState_Compat* champ,

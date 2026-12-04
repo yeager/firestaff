@@ -1,10 +1,11 @@
-2026-12-04 large action/runtime fixture baseline: on commit c2dfd2afb,
-`m11_action_stamina_runtime_source_lock` reports 1467 passing assertions and
-36 failures covering projectile impact/reaction/death smoke, poison,
-DISRUPT menu rows and FUSE music. The F0331 patch produces exactly the same
-36 failure lines, including actual/expected values and order. Investigate
-these source-fixture discrepancies with authentic runtime evidence; this
-unchanged baseline is not a passing projectile or complete combat claim.
+2026-12-04 projectile verification still needs original-media throws into
+real C14 occupancy/timing, beyond the corrected source-only fixtures. Use
+actual arrows/daggers and ordinary input/idle, not the force-advance probe.
+Positive SONG.DAT/C2 admission is separately verified; the synthetic FUSE
+case proves only unbound-source rejection and the F0446 plan, not an actual
+original ending or its audio. The fixture callback lifetime error is fixed
+and verified with the actual current ABI under ASAN/UBSAN; memory-leak
+detection was outside that diagnostic scope.
 
 2026-12-04 IIGS action-menu pointer gap: the native pointer branch handles
 inventory and viewport input but does not dispatch action icons/menu rows.
@@ -15,26 +16,18 @@ verify labels and actual row execution with original data. The IIGS resting
 regression proves food/water pass counts only; positive temporary-XP decay
 is covered separately by the PC34 original-media test.
 
-2026-12-04 F0331 passive actor-facing gap: CHAMPION.C:2477-2481
-realigns an awake champion after the last creature attack timeout and clears
-MaximumDamageReceived. The current M11 time-effects adapter stops after
-statistics; M10 does not supply that reset. Actual-action F0406 facing is a
-separate operation. Implement the source-owned timeout/state with regression
-coverage before claiming complete F0331 or actor-facing parity. The prepared
-Iron/Solid/Screamer route is not yet a replay result.
-The existing clock/repaint helper is contract-only and uses scratch time
-zero; it has no direction/maxdamage writeback and cannot serve as a live
-adapter. Full damage-facing also needs source MaximumDamageReceived and
-DirectionMaximumDamageReceived state (DEFS.H:635-636), GROUP.C:1793-1797's
-strict-max F0230-result-plus-one producer and MENU.C F0390:768-773's
-per-loop consumer/reset. Preserve initial last-attack time representation
-and do not substitute accumulated pending damage or another RNG draw.
+2026-12-04 combat-facing verification: extend authentic targeted captures
+of GROUP/F0390/passive-F0331 orientation across remaining editions. The two
+source damage-facing bytes, producer/consumers, strict quiet-time boundary,
+leader/actor exceptions and portrait-zero candidate gate are now bound and
+covered by source units plus the continued original PC34 campaign. This is
+not a same-state emulator-frame or all-edition facing-parity claim.
 
 2026-12-04 live F0331 recovery is now verified for PC34 idle/rest and
 G20/G21 resting pass counts, with source-policy fixtures for early Atari.
-Remaining editions need authentic recovery-route evidence. Passive actor
-facing and native IIGS action-menu pointer dispatch remain open above;
-complete F0331 and all-edition gameplay parity are not established.
+Remaining editions need authentic recovery/facing-route evidence. Native
+IIGS action-menu pointer dispatch remains open above; complete F0331 and
+all-edition gameplay parity are not established.
 
 2026-12-04 natural Topaz/Gold/Emerald route now passes from the original
 startup through recruitment, mummy combat, WUUF/Vi healing, both key doors,
@@ -45,8 +38,11 @@ regressions and fourteen source-only fixture checks on trv2 pass. The host batch
 not original-media CSB parity.
 The natural replay now also passes the paired SET/CLEAR-pad puzzle,
 consumes Emerald at its actual lock, crosses the opened door and acquires
-the original Solid and Iron keys. The next segment requires their real locks
-and Screamer combat; remaining map1 puzzles and the map2 descent are open.
+the original Solid and Iron keys. The replay now consumes Iron/Solid, defeats the two actual Screamers,
+retains their genuine source-ranged food drops, opens Gold44 and solves the
+three-pad TOGGLE sequence, ending at (20,1,E). Continue the real corridors,
+creature-only teleporter semantics and remaining encounters before map2;
+the map2 descent and full dungeon/ending remain open.
 No live pose, statistics, item ownership or RNG state is injected.
 
 2026-12-04 C004 Green Gem floor gate reproduced: the actual map8

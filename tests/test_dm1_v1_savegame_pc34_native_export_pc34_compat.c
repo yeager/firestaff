@@ -91,6 +91,8 @@ static void fill_pc34_export_test_champion(struct ChampionState_Compat* champ)
     memcpy(champ->name, "WUUF", 4u);
     memcpy(champ->title, "BIKA THE BRAVE", 14u);
     champ->direction = DIR_WEST;
+    champ->directionMaximumDamageReceived = DIR_SOUTH;
+    champ->maximumDamageReceived = 17;
     champ->wounds = 0x0024u;
     champ->hp.current = 44u;
     champ->hp.maximum = 55u;
@@ -133,6 +135,9 @@ static void expect_pc34_export_test_champion(
           "pc34 champion: title preserved");
     CHECK(got->direction == DIR_WEST,
           "pc34 champion: champion direction preserved");
+    CHECK(got->directionMaximumDamageReceived == DIR_SOUTH &&
+          got->maximumDamageReceived == 17,
+          "pc34 champion: source damage-facing bytes40/41 preserved");
     CHECK(got->wounds == 0x0024u,
           "pc34 champion: wounds preserved");
     CHECK(got->hp.current == 44u && got->hp.maximum == 55u,
