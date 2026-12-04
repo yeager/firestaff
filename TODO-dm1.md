@@ -4,9 +4,10 @@ now recognizes Atari FormatID 1, and its transactional adapter joins the
 authenticated F0435 C0-C4 party, groups, event queue, and F0434 dungeon before
 publishing the session. It restores movement cooldowns, saved spell symbols,
 leader hand, magic caster, timeline and signed champion stats. Active C11/C12,
-C32/C37 and C53 records are mapped; unsupported event records fail closed.
+C29-C41 and C53 records are mapped with group owner and per-creature ordinal
+validation; unsupported event records fail closed.
 The authentic local `save_disk_working.st::DMGAME.DAT` now passes a real
-`M11_GameView_LoadDm1SavePath` regression: 93 checks pass, including the world
+`M11_GameView_LoadDm1SavePath` regression: 107 checks pass, including the world
 pose, tick, timeline, movement state, spell caster and Atari runtime origin.
 The regression reads the existing `.firestaff/data/atari` disk image in memory;
 no BIOS or game data were copied. It advances the resumed timeline and accepts
@@ -15,13 +16,13 @@ have drained. It checks that the game clock advances and party facing changes.
 This proves one resume-and-play path for the authentic save, not full
 parity for all Atari saves or events. The authenticated backup remains rejected
 because its party/events checksums fail.
-The saved-event adapter also maps C29-C31 danger, projectile-hit and
-party-adjacent reactions by resolving the unique authenticated C04 and
-ACTIVE_GROUP owner at B.Location. Checksum-valid in-memory C32-to-C29/C30/C31
-fixtures verify each mapping; the C29 fixture also loads through M11 and
-dispatches the reaction in the 32-tick resume test. These are synthetic source-
-shape checks; the authentic save does not contain C29-C31. Per-creature
-C33-C36/C38-C41 reaction forms remain unsupported and fail closed.
+The saved-event adapter also maps C29-C41 group and per-creature reactions by
+resolving the unique authenticated C04 and ACTIVE_GROUP owner at B.Location.
+Per-creature ordinals must exist in the source group, and C.Ticks is preserved
+for the C33-C36/C38-C41 union arms. Checksum-valid in-memory C32 rewrites verify
+C29-C31 and active C33/C38 mappings; C29 and C33 are dispatched through M11
+over 32 ticks. The authentic save itself contains C32/C37 but no C29-C31 or
+per-creature event records.
 
 2026-12-04 FM Towns F20 D0C F0115 item slice: a source-bound mapping now checks
 all 180 `DUNGEON.C` G0237 object-info rows against F20 `DUNVIEW.C` G0209 and

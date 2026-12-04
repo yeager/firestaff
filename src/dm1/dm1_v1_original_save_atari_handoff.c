@@ -1113,12 +1113,26 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
                       TIMELINE_AUX4_SOURCE_PRIORITY_VALID;
         return 1;
     }
-    if (source->type == DM1_EVENT_UPDATE_ASPECT_GROUP ||
-        source->type == DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
+    if (source->type >= DM1_EVENT_UPDATE_ASPECT_GROUP &&
+        source->type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
         int group_index;
+        int creature_index = -1;
+        if (source->type >= DM1_EVENT_UPDATE_ASPECT_CREATURE_0 &&
+            source->type <= DM1_EVENT_UPDATE_ASPECT_CREATURE_3) {
+            creature_index = source->type -
+                             DM1_EVENT_UPDATE_ASPECT_CREATURE_0;
+        } else if (source->type >= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 &&
+                   source->type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
+            creature_index = source->type -
+                             DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
+        }
         if (!atari_group_on_square(world, map_index, source->b_mapX,
                                    source->b_mapY, &group_index) ||
             !atari_group_is_active(world, group_index)) return 0;
+        if (creature_index >= 0 &&
+            creature_index > world->things->groups[group_index].count) {
+            return 0;
+        }
         event->kind = TIMELINE_EVENT_CREATURE_REACTION;
         event->mapIndex = map_index;
         event->mapX = source->b_mapX;

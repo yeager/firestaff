@@ -1507,6 +1507,7 @@ static void test_real_atari_v10_save_receipt(void) {
             unsigned int source_event = (unsigned int)queue.maxEvents;
             unsigned int index;
             int mapped_c29 = 0;
+            int source_group_creature_count = -1;
             CHECK(reaction_save != NULL && plain_events != NULL,
                   "real_atari_save_allocates_c29_reaction_fixture");
             if (reaction_save && plain_events) {
@@ -1564,6 +1565,8 @@ static void test_real_atari_v10_save_receipt(void) {
                             (live->aux4 &
                              TIMELINE_AUX4_SOURCE_PRIORITY_VALID)) {
                             mapped_c29 = 1;
+                            source_group_creature_count = reaction_world.things->
+                                groups[live->aux0].count;
                             break;
                         }
                     }
@@ -1602,13 +1605,27 @@ static void test_real_atari_v10_save_receipt(void) {
                 {
                     unsigned int raw_type;
                     for (raw_type = DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE;
-                         raw_type <=
-                             DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT;
+                         raw_type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3;
                          ++raw_type) {
                         uint8_t header[DM1_V1_ATARI_SAVE_F0435_HEADER_BYTES];
                         uint16_t header_key;
                         uint16_t event_key;
                         int mapped = 0;
+                        int creature_ordinal = -1;
+                        if (raw_type >= DM1_EVENT_UPDATE_ASPECT_CREATURE_0 &&
+                            raw_type <= DM1_EVENT_UPDATE_ASPECT_CREATURE_3) {
+                            creature_ordinal = (int)raw_type -
+                                DM1_EVENT_UPDATE_ASPECT_CREATURE_0;
+                        } else if (raw_type >=
+                                       DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 &&
+                                   raw_type <=
+                                       DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
+                            creature_ordinal = (int)raw_type -
+                                DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
+                        }
+                        if (creature_ordinal > source_group_creature_count) {
+                            continue;
+                        }
                         memcpy(reaction_save, bytes, file_size);
                         memcpy(header, bytes, sizeof(header));
                         header_key = test_read_be16(header + 20u);
@@ -1648,10 +1665,29 @@ static void test_real_atari_v10_save_receipt(void) {
                                 }
                             }
                         }
-                        CHECK(mapped, raw_type ==
-                                DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE
-                                ? "checksum_valid_atari_c30_maps_group_reaction"
-                                : "checksum_valid_atari_c31_maps_group_reaction");
+                        CHECK(mapped,
+                              "checksum_valid_atari_reaction_type_maps_group_event");
+                        if (mapped && raw_type ==
+                                DM1_EVENT_UPDATE_ASPECT_CREATURE_0) {
+                            M11_GameViewState aspect_view;
+                            unsigned int tick;
+                            M11_GameView_Init(&aspect_view);
+                            aspect_view.active = 1;
+                            strcpy(aspect_view.sourceId, "dm1");
+                            aspect_view.assetLoader.atariStDm1 = 1;
+                            CHECK(M11_GameView_LoadDm1OriginalAtariSaveBytes(
+                                      &aspect_view, reaction_save, file_size,
+                                      "synthetic-authenticated-atari-c33") == 1,
+                                  "checksum_valid_atari_c33_adopts_in_m11");
+                            for (tick = 0u; tick < 32u; ++tick) {
+                                (void)M11_GameView_AdvanceIdleTick(&aspect_view);
+                            }
+                            CHECK(aspect_view.world.gameTick >=
+                                      receipt.game_time + 32u &&
+                                      aspect_view.world.creatureAICount == 4,
+                                  "atari_c33_aspect_event_dispatches_after_resume");
+                            M11_GameView_Shutdown(&aspect_view);
+                        }
                         F0883_WORLD_Free_Compat(&reaction_world);
                     }
                 }

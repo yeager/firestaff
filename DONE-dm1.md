@@ -4738,15 +4738,14 @@ not used as its final verification.
   movement state, spell caster, and Atari runtime origin. It advances the game
   clock, accepts a turn command after resume, and advances 32 further ticks
   until the five saved events drain; it checks party direction and timeline
-  state. The Atari regression passes 99/99 with the local save disk.
+  state. The Atari regression passes 107/107 with the local save disk.
 
 - 2026-12-04: Atari C29-C31 danger, projectile-hit and party-adjacent events
   now resolve their unique live C04 group owner from B.Location and require
   matching ACTIVE_GROUP state before becoming creature-reaction timeline
   events. Checksum-valid in-memory C32-to-C29/C30/C31 mutations verify all
   three mappings; the C29 case also verifies M11 dispatch through 32 ticks.
-  Authentic-media coverage still has no C29-C31 record, and C33-C41
-  per-creature reaction forms remain open.
+  Authentic-media coverage still has no C29-C31 record.
 
 - 2026-12-04: Completed the FMTowns F20 floor-pit viewport route against
   authentic F20E and F20J media. The D0 scheduler now consumes F0125/F0126's
@@ -4758,3 +4757,10 @@ not used as its final verification.
   C861. The focused real-media capture passes for both F20E and F20J, and the
   existing PC34 baseline passes. Natural invisible-pit locations and animated
   transition captures remain unverified.
+- 2026-12-04: Atari C33-C36 aspect and C38-C41 behavior reaction records now
+  preserve their C.Ticks payload and map to a validated active C04/ACTIVE_GROUP
+  owner. Per-creature type ordinals must resolve inside the live source group.
+  Checksum-valid Atari save mutations verify the accepted C33/C38 forms, and
+  the M11 C33 event dispatches successfully through 32 resumed ticks. The
+  authentic save has no per-creature reaction records; C34-C36/C39-C41 require
+  a fixture whose source group has the corresponding creature ordinal.
