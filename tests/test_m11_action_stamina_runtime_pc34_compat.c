@@ -39,6 +39,7 @@
 #include "firestaff/dm1/v1/G0494_pc34_compat.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 unsigned short G2157_;
@@ -4685,6 +4686,53 @@ static void test_projectile_champion_hit_applies_poison_dose(void) {
               "poison projectile C75 dispatch preserves champion index");
     ASSERT_EQ(state.world.lifecycle.champions[1].poisonEventCount, 1,
               "poison projectile C75 dispatch keeps one active poison event");
+}
+
+static void test_poison_timeline_death_preserves_surviving_party_after_map_change(void) {
+    M11_GameViewState state;
+    struct TimelineEvent_Compat poison;
+
+    seed_state(&state, 100, 100);
+    state.world.party.championCount = 2;
+    state.world.party.champions[0].present = 1;
+    state.world.party.champions[0].hp.current = 80;
+    state.world.party.champions[0].hp.maximum = 80;
+    state.world.party.champions[1].present = 1;
+    state.world.party.champions[1].hp.current = 1;
+    state.world.party.champions[1].hp.maximum = 1;
+    state.world.party.champions[1].poisonDose = 64;
+    state.world.lifecycle.champions[1].poisonEventCount = 1;
+    state.world.party.mapIndex = 0;
+    state.world.partyMapIndex = 0;
+    state.world.gameTick = 100;
+    F0720_TIMELINE_Init_Compat(&state.world.timeline, 100u);
+    memset(&poison, 0, sizeof(poison));
+    poison.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+    poison.fireAtTick = 101u;
+    poison.mapIndex = 3; /* C75 was scheduled before the party changed maps. */
+    poison.aux0 = LIFECYCLE_STATUS_POISON;
+    poison.aux1 = 64;
+    poison.aux2 = DM1_EVENT_POISON_CHAMPION;
+    poison.aux4 = 1;
+    ASSERT_EQ(F0721_TIMELINE_Schedule_Compat(&state.world.timeline, &poison), 1,
+              "C75 source event schedules before the party changes maps");
+
+    ASSERT_EQ(M11_GameView_AdvanceIdleTick(&state), M11_GAME_INPUT_REDRAW,
+              "live M11 idle tick advances to the poison event boundary");
+    ASSERT_EQ(M11_GameView_AdvanceIdleTick(&state), M11_GAME_INPUT_REDRAW,
+              "live M11 idle tick dispatches the due poison event");
+    ASSERT_EQ(state.world.party.champions[1].hp.current, 0,
+              "C75 poison damage kills its champion on the current map");
+    ASSERT_EQ(state.world.party.champions[0].hp.current, 80,
+              "C75 leaves the other living champion intact");
+    ASSERT_EQ(state.championDeathHandledMask & (1u << 1), 1u << 1,
+              "M11 applies the individual F0319 death transition after C75");
+    ASSERT_EQ(state.partyDead, 0,
+              "a survivor prevents C75 from ending the party");
+    ASSERT_EQ(state.world.partyDead, 0,
+              "C75 mirrors the surviving-party state into M10");
+    ASSERT_EQ(state.world.timeline.count, 0,
+              "F0319 removes the dead champion's rescheduled poison chain");
 }
 
 static void test_projectile_champion_hit_uses_f0321_defense_scale(int individualShield) {
@@ -9879,6 +9927,11 @@ static void test_f0231_positive_damage_emission_skips_duplicate_xp(void) {
 }
 
 int main(void) {
+    if (getenv("FIRESTAFF_M11_POISON_SURVIVOR_FOCUS")) {
+        test_poison_timeline_death_preserves_surviving_party_after_map_change();
+        printf("%d passed, %d failed\n", g_pass, g_fail);
+        return g_fail ? 1 : 0;
+    }
     printf("=== M11 Action Stamina Runtime Source-Lock Gate ===\n");
     printf("ReDMCSB: MENU.C G0494/F0407 and CHAMPION.C F0325\n\n");
 
@@ -9908,6 +9961,7 @@ int main(void) {
     test_projectile_door_hit_schedules_and_dispatches_destruction();
     test_projectile_magical_door_zero_adjusted_skips_sound();
     test_projectile_champion_hit_applies_poison_dose();
+    test_poison_timeline_death_preserves_surviving_party_after_map_change();
     test_projectile_champion_hit_uses_f0321_defense_scale(0);
     test_projectile_champion_hit_uses_f0321_defense_scale(1);
     test_projectile_empty_party_cell_does_not_hit_champion();

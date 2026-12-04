@@ -10,6 +10,13 @@
   runtime capture for generated-group teleporter rotation remains open in
   TODO-dm1.md.
 
+- 2026-12-04: Added a focused M11 C75 regression for poison death after the
+  party changes maps. The event fires from its old map, kills the poisoned
+  champion, runs F0319 cleanup, removes that champion's follow-up poison
+  event, and leaves the other living champion playable. The focused test passed
+  (9 assertions); original-runtime cross-map evidence remains open in
+  TODO-dm1.md.
+
 - 2026-12-04: Extended `test_csb_v1_f0267_loaded_chain_pc34_compat` to carry
   fresh F0186 worm drops through an object teleporter, an open pit and
   descending stairs to a landing floor sensor. The fixture retains two

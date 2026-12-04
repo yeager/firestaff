@@ -3156,8 +3156,12 @@ parity.
 - Extend the inventory-open idle-tick regression to other damage sources,
   torch/status expiry and Modern presentation modes.
 
-- Extend poison-triggered death coverage to cross-map events and death
-  with multiple surviving champions; final death through the timeline is covered.
+- Obtain original-runtime evidence for poison-triggered death after a map
+  change with multiple surviving champions. The focused M11 source-lock test
+  now schedules C75 on the former map, dispatches it after a party map change,
+  and verifies the victim's F0319 cleanup while another champion keeps the
+  party alive. Cross-map and surviving-party source behavior still needs an
+  original-media runtime result.
 
 - Extend death spell-input coverage to actual timeline dispatch;
   verify final-death UI and redraw against
