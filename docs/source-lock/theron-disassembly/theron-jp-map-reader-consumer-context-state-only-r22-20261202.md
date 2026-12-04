@@ -47,6 +47,22 @@ The row counts vary with emulator timing, while all three per-PC windows and
 their candidate sets pass in every loop. The raw traces remain outside Git; the
 hashes above identify the retained context traces.
 
+## Follow-up: diagnostic state inspection (2026-12-04)
+
+The same private state (SHA-256 above) was re-read with
+`tools/inspect_theron_mednafen_pce_fast_state.py --diagnostic-empty-preview`
+against the hash-authenticated JP Rev. 1 BIN. The inspector validated the
+state's 415,252-byte, 20-section structure and identified a unique copy of the
+source descriptor/map span in HuC CD RAM: source user range
+`[0x9a11d,0x9a609)`, mapped to ROMSpace bank `$74` at physical `$0E891D`.
+Saved MPR3 is `$74`; no contiguous copy was found in BaseRAM. Main BaseRAM
+offsets `$3F-$41` contain `01 02 03`, so offsets `$40/$41` hold `02/03` in
+this state. These remain unlabelled candidate bytes: the inspection does not
+confirm party coordinates or bind the state to an active map, pose, guest
+consumer, or renderer. The diagnostic preview is `0x0`, and the state remains
+rejected by Firestaff's normal save-state inspector. This revalidation adds no
+cold-load, movement, gameplay, or native-parity evidence.
+
 ## Input observations and limits
 
 In each loop, both scripted events were applied and read, with a guest-side

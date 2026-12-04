@@ -1,5 +1,17 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-04 — document the diagnostic r22 state re-read
+
+- Re-parsed the private emulator-generated r22 state against the
+  hash-authenticated JP Rev. 1 BIN. The inspector found the descriptor/map
+  source span in HuC CD RAM bank `$74` and BaseRAM offsets `$40/$41` equal to
+  `$02/$03`.
+- Recorded the observation in the r22 report and linked it from the Theron
+  status, capture-readiness, TODO, README, and documentation index pages.
+- Kept the evidence boundary explicit: the zero-preview state remains
+  rejected; the bytes are not confirmed party coordinates; no cold-loader,
+  active-map/pose consumer, or renderer join was established.
+
 ## 2026-12-03 — bind queued door dispatch to the live actuator record
 
 - Delayed source-actuator events now require the live actuator to match its

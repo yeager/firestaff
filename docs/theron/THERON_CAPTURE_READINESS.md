@@ -1,5 +1,13 @@
 # Theron Capture Readiness
 
+**JP r22 diagnostic state re-read (2026-12-04):** the private
+emulator-generated state maps the authenticated Akutuba descriptor/map span
+to HuC CD RAM bank `$74`; BaseRAM offsets `$40/$41` contain `$02/$03`.
+These observations do not establish party-pose meaning, active-map selection,
+or a guest consumer. The zero-preview state remains outside Firestaff's
+accepted save-state path, and the r22 run remains state-only reference
+evidence. See the [diagnostic follow-up](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
+
 **Native regional real-media regression (2026-12-03):** three repeated runs
 passed for the focused Track 02 dungeon loader using authentic JP/US raw BIN
 media, the byte-verified JP full ISO projection, authentic JP end suffix and

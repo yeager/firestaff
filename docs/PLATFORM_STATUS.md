@@ -587,6 +587,12 @@ queue acceptance, not audible hardware or retail sound parity.
 
 **JP map-reader consumer-context update (r22, 2026-12-02):** three 45-second state-only PCE Fast loops passed the then-current verifier against authentic JP Track 02. A later source-only TRV2 check revalidated the reported 7/7/6 candidate offsets inside sector payloads; the original runtime traces were not rerun with the hardened verifier. Both scripted inputs were read at `$44C1`; the emulator-generated state remains rejected by Firestaff's inspector and the broader main-RAM trace hit its cap. No cold loader, selected source occurrence, gameplay, or native parity is established. See the [r22 report](source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md), [projection report](source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md), and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
+A 2026-12-04 diagnostic re-read of that same state located the Akutuba source
+span in HuC CD RAM bank `$74` and observed BaseRAM `$40/$41 = $02/$03`.
+Those bytes are not confirmed party coordinates; the zero-preview state
+remains rejected, and the active-map/pose consumer and native gameplay route
+remain unproven. See the [diagnostic follow-up](source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
+
 **Native JP Map 3 source decoder (2026-12-02):** the `$AE66` Map 3 sequence is exposed as a bounded raw-data decoder over authentic JP Track 02. Its real-media regression verifies observed X inputs `$07/$09`, output index `$1F`, and bytes `$3C/$63/$18`, with wrong-variant, decimal-mode, range, and truncation checks. This source access does not establish loaded-source ownership or gameplay semantics; it does not change the native parity score. See the [decoder report](source-lock/theron-disassembly/theron-jp-ae66-map3-lookup-correlation-20261202.md) and [capture readiness](theron/THERON_CAPTURE_READINESS.md).
 
 
