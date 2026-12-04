@@ -2,6 +2,7 @@
 #define FIRESTAFF_M11_GAME_VIEW_H
 
 #include "dm1_v1_champion_needs_pc34_compat.h"
+#include "dm1_v1_action_list_pc34_compat.h"
 #include "dm1_v1_hoc_presented_frame_consumer_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_fmtowns_entrance_viewport.h"
@@ -1269,6 +1270,11 @@ typedef struct {
      *      F0388_MENUS_ClearActingChampion,
      *      ACTIDRAW.C F0387_MENUS_DrawActionArea menu-mode branch. */
     unsigned int actingChampionOrdinal;
+    /* MENU.C F0389 builds G0713 once; F0387 and F0391 share that list. */
+    DM1_V1_ActionListPc34 dm1ActingActionList;
+    unsigned int dm1ActingActionListOwnerOrdinal;
+    int dm1ActingActionCount;
+    int dm1ActingNativeMenuBox[4]; /* selected C560 x,y,width,height */
     /* ReDMCSB MENU.C G0491 + F0407 / TIMELINE.C F0253 bounded
      * action-lock mirror.  DM1 disables a champion's action icon
      * after most F0407 actions and re-enables it when the action

@@ -10,6 +10,8 @@
  * rather than a host-side menu approximation.
  */
 
+#include <stddef.h>
+
 #define DM1_V1_ACTION_LIST_CAPACITY_PC34 3
 #define DM1_V1_ACTION_NONE_PC34 0xff
 #define DM1_V1_ACTION_REQUIRES_CHARGE_PC34 0x0080
@@ -36,6 +38,17 @@ typedef struct {
     int valid;
     int actionCount;
 } DM1_V1_ActionListBuildReceiptPc34;
+
+/* MENU.C MEDIA007 / DEFS.H ACTION_SET: selected Atari C560 contains
+ * 44 eight-byte sets and its own G0496. Reject other layouts; no PC fallback. */
+int dm1_v1_action_list_read_atari_c560_pc34(
+    const unsigned char *bytes, size_t byteCount, unsigned int setIndex,
+    DM1_V1_ActionSetPc34 *outSet, unsigned char outActionSkills[44]);
+
+/* Selected ST12 C560 G0501/G0500/G0499 owns the F0387 crop.
+ * Returns x,y,width,height; rejects unsupported or out-of-bounds boxes. */
+int dm1_v1_action_list_read_atari_c560_menu_box_pc34(
+    const unsigned char *bytes, size_t byteCount, int actionCount, int outBox[4]);
 
 /*
  * Applies F0383 to list in place. actionSkillLevels is indexed by the

@@ -1,3 +1,11 @@
+2026-12-04 live champion-time gap: ordinary PC34 idle ticks omit source
+F0331, so resting does not regenerate mana or advance food/water through
+that path. Repair the common live-tick ownership with edition-specific
+GAMELOOP cadence, including spell ticks and IIGS rest without duplicate
+creature/death processing. Keep the isolated diagnostic action entry
+contract unchanged. Full original-media action-menu coverage for remaining
+editions and complete native-frame parity also remain open.
+
 2026-12-04 natural Topaz/Gold/Emerald route now passes from the original
 startup through recruitment, mummy combat, WUUF/Vi healing, both key doors,
 the two actual levers, closed pit and Emerald pickup at (7,5,E). The route

@@ -43,6 +43,26 @@ static void test_table_values(void)
     }
 }
 
+static void test_charged_actions_retain_source_minimums(void)
+{
+    /* MENU.C G0489:98-127: requires-charge is ORed with the minimum,
+     * never substituted for it. F0383 must enforce BOTH predicates. */
+    static const unsigned char expected[][3] = {
+        {6, 3, 135}, {7, 3, 131}, {8, 4, 131}, {9, 4, 132},
+        {10, 4, 134}, {28, 3, 130}, {29, 3, 131}, {29, 4, 132},
+        {30, 4, 131}, {31, 3, 131}, {31, 4, 132}, {33, 3, 130},
+        {33, 4, 132}, {34, 4, 131}, {35, 4, 132}
+    };
+    unsigned int i;
+    for (i = 0; i < sizeof(expected) / sizeof(expected[0]); ++i) {
+        int property = dm1_v1_g0489_get_pc34(expected[i][0], expected[i][1]);
+        CHECK(property == expected[i][2]);
+        CHECK((property & 0x80) != 0 && (property & 0x7f) != 0);
+    }
+    /* Wand's non-charge HEAL retains minimum3 alongside charged shield2. */
+    CHECK(dm1_v1_g0489_get_pc34(28, 4) == 3);
+}
+
 static void test_lookup_function(void)
 {
     int action, off;
@@ -91,6 +111,7 @@ static void test_run_accepted(void)
 int main(void)
 {
     test_table_values();
+    test_charged_actions_retain_source_minimums();
     test_lookup_function();
     test_first_last_specific();
     test_run_accepted();

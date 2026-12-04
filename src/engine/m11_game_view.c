@@ -160,6 +160,8 @@
 #include "dm1_v1_runtime_sidecar_pc34_compat.h"
 #include "dm1_v1_save_path_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
+#include "firestaff/dm1/v1/G0489_pc34_compat.h"
+#include "firestaff/dm1/v1/G0496_pc34_compat.h"
 #include "dm1_v1_f0259_quiver_refill_pc34_compat.h"
 #include "dm1_v1_spell_casting_pc34_compat.h"
 #include "firestaff/dm1/v1/G0485_pc34_compat.h"
@@ -29807,6 +29809,8 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
     if (!state || !spec || !spec->title) {
         return 0;
     }
+    /* A source F0389 snapshot belongs to one launched dungeon/edition. */
+    M11_GameView_ClearActingChampion(state);
     if (spec->gameId && strcmp(spec->gameId, "dm1") == 0)
         memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
     /* These caches belong to one loaded dungeon owner. A reused M11 state
@@ -41340,6 +41344,8 @@ M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state,
             state->mapOverlayActive = 0;
             state->inventoryPanelActive = 0;
             state->spellPanelOpen = 0;
+            /* MENU.C F0390:751-754 returns to hatched icons during rest. */
+            M11_GameView_ClearActingChampion(state);
             state->resting = 1;
             state->world.partyIsResting = 1;
             state->world.lifecycle.rest.isResting = 1;
@@ -42717,6 +42723,8 @@ M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state,
              * not just the M11 presentation flag.  Save/resume, F0230's
              * attack wake path, and F0303 skill queries consume the world
              * and lifecycle mirrors on later ticks. */
+            /* MENU.C F0390:751-754 returns to hatched icons during rest. */
+            M11_GameView_ClearActingChampion(state);
             state->resting = 1;
             state->world.partyIsResting = 1;
             state->world.lifecycle.rest.isResting = 1;
@@ -61808,75 +61816,6 @@ static int m11_v1_object_panel_source_material_current(
            graphic_index == state->v1ObjectDescriptionSourceGraphicIndex;
 }
 
-/* ---------------------------------------------------------------
- * DM1 ActionSet table (G0489_as_Graphic560_ActionSets[44]).
- *
- * Verbatim ActionIndices[0..2] column copied out of ReDMCSB
- * MENU.C.  Each entry is a 3-tuple of action-name indices that
- * F0387_MENUS_DrawActionArea (menu-mode branch) prints into
- * zones 85, 86 and 87.  0xFF = C0xFF_ACTION_NONE (empty row,
- * rendered as blank space; also short-circuits the 2-/1-action
- * zone selection in F0387).
- *
- * Entry 0 is the all-none sentinel (matches items with
- * ActionSetIndex == 0 after F0389 aborts).  Entry 2 is the
- * empty-hand set (PUNCH, KICK, WAR CRY) — this is the default
- * when a living champion with no action-hand object is activated,
- * per F0389_MENUS_SetActingChampion.  Entries 1 and 3..43 follow
- * the item's declared ActionSetIndex.
- *
- * Ref: ReDMCSB MENU.C lines 46..86 — "ACTION_SET
- * G0489_as_Graphic560_ActionSets[44] = { ... };".  ReDMCSB stores
- * 6 bytes per entry (action[0..2] + properties + useless byte);
- * only the action-index triple is needed for F0387's menu-mode
- * text rendering, so we store just that here. */
-static const unsigned char M11_ACTION_SET_ACTIONS[44][3] = {
-    /* 0 */  {255, 255, 255},
-    /* 1 */  { 27,  43,  35},
-    /* 2 */  {  6,   7,   8}, /* Empty hand: PUNCH, KICK, WAR CRY */
-    /* 3 */  {  0,   0,   0},
-    /* 4 */  {  0,   0,   0},
-    /* 5 */  { 13, 255, 255},
-    /* 6 */  { 13,  20, 255},
-    /* 7 */  { 13,  23, 255},
-    /* 8 */  { 28,  41,  22},
-    /* 9 */  { 16,   2,  23},
-    /* 10 */ {  2,  25,  20},
-    /* 11 */ { 17,  41,  34},
-    /* 12 */ { 42,   9,  28},
-    /* 13 */ { 13,  17,   2},
-    /* 14 */ { 16,  17,  15},
-    /* 15 */ { 28,  17,  25},
-    /* 16 */ {  2,  25,  15},
-    /* 17 */ {  9,   2,  29},
-    /* 18 */ { 16,  29,  24},
-    /* 19 */ { 13,  15,  19},
-    /* 20 */ { 13,   2,  25},
-    /* 21 */ {  2,  29,  19},
-    /* 22 */ { 13,  30,  31},
-    /* 23 */ { 13,  31,  25},
-    /* 24 */ { 42,  30, 255},
-    /* 25 */ {  0,   0,   0},
-    /* 26 */ { 42,   9, 255},
-    /* 27 */ { 32, 255, 255},
-    /* 28 */ { 37,  33,  36},
-    /* 29 */ { 37,  33,  34},
-    /* 30 */ { 17,  38,  21},
-    /* 31 */ { 13,  21,  34},
-    /* 32 */ { 36,  37,  41},
-    /* 33 */ { 13,  23,  39},
-    /* 34 */ { 13,  17,  40},
-    /* 35 */ { 17,  36,  38},
-    /* 36 */ {  4, 255, 255},
-    /* 37 */ {  5, 255, 255},
-    /* 38 */ { 11, 255, 255},
-    /* 39 */ { 10, 255, 255},
-    /* 40 */ { 42,   9, 255},
-    /* 41 */ {  1,  12, 255},
-    /* 42 */ { 42, 255, 255},
-    /* 43 */ {  6,  11, 255}
-};
-
 const char* M11_GameView_GetActionName(unsigned char actionIndex) {
     /* ReDMCSB MENU.C F0384 reads the packed G0490 source string.  Keep
      * that ownership in DM1 so M11 cannot grow a second action-name table. */
@@ -61973,11 +61912,111 @@ unsigned int M11_GameView_GetActingChampionOrdinal(const M11_GameViewState* stat
     return state->actingChampionOrdinal;
 }
 
+/* MENU.C F0382 reads the ACTOR's action hand, independently of G4055. */
+static int m11_action_object_charge_count_f0382(
+    const M11_GameViewState *state, int championIndex, int *outCount)
+{
+    const struct DungeonThings_Compat *things = state->world.things;
+    unsigned short thing = m11_get_action_hand_thing(
+        &state->world.party.champions[championIndex]);
+    int type = THING_GET_TYPE(thing), index = THING_GET_INDEX(thing);
+    *outCount = 1;
+    if (thing == THING_NONE || thing == THING_ENDOFLIST) return 1;
+    if (type != THING_TYPE_WEAPON && type != THING_TYPE_ARMOUR &&
+        type != THING_TYPE_JUNK) return 1;
+    if (!things) return 0;
+    if (type == THING_TYPE_WEAPON) {
+        if (!things->weapons || index >= things->weaponCount) return 0;
+        *outCount = things->weapons[index].chargeCount;
+    } else if (type == THING_TYPE_ARMOUR) {
+        if (!things->armours || index >= things->armourCount) return 0;
+        *outCount = things->armours[index].chargeCount;
+    } else {
+        if (!things->junks || index >= things->junkCount) return 0;
+        *outCount = things->junks[index].chargeCount;
+    }
+    return 1;
+}
+
+static int m11_build_action_list_f0383(
+    const M11_GameViewState *state, int championIndex, unsigned int setIndex,
+    DM1_V1_ActionListPc34 *list, DM1_V1_ActionListBuildReceiptPc34 *receipt,
+    int nativeMenuBox[4])
+{
+    DM1_V1_ActionSetPc34 actionSet;
+    DM1_V1_ActionListBuildInputPc34 input;
+    unsigned char actionSkills[44];
+    unsigned char nativeRaw[1356];
+    int nativeCount = 0;
+    unsigned short levels[44] = {0};
+    unsigned int i;
+    if (setIndex >= 44u) return 0;
+    if (state->assetLoader.atariStDm1) {
+        DM1_V1_AtariStGraphicsDat dat;
+
+        if (state->assetLoader.atariStDataSize <= 0 ||
+            !dm1_v1_atari_st_graphics_open(state->assetLoader.atariStData,
+                (size_t)state->assetLoader.atariStDataSize, &dat)) return 0;
+        nativeCount = dm1_v1_atari_st_graphics_read(&dat, 560, nativeRaw, sizeof(nativeRaw));
+        if (nativeCount <= 0 || !dm1_v1_action_list_read_atari_c560_pc34(
+                nativeRaw, (size_t)nativeCount, setIndex, &actionSet, actionSkills)) return 0;
+    } else {
+        /* MENU.C MEDIA365: Amiga/F20/IIGS/PC share this compiled initializer.
+         * Atari MEDIA007 above must use the selected C560 including padding. */
+        for (i = 0; i < 3u; ++i)
+            actionSet.actionIndices[i] = (unsigned char)dm1_v1_g0489_get_pc34(
+                (int)setIndex, (int)i);
+        for (i = 0; i < 2u; ++i)
+            actionSet.actionProperties[i] = (unsigned short)dm1_v1_g0489_get_pc34(
+                (int)setIndex, (int)i + 3);
+        for (i = 0; i < 44u; ++i)
+            actionSkills[i] = (unsigned char)
+                dm1_v1_graphic560_action_skill_index_get_pc34((int)i);
+    }
+    memset(&input, 0, sizeof(input));
+    input.actionObjectChargeCountKnown = m11_action_object_charge_count_f0382(
+        state, championIndex, &input.actionObjectChargeCount);
+    /* F0383 queries F0303 only for optional entries after the charge gate;
+     * row zero is unconditional. Snapshot once at F0389, not per paint. */
+    for (i = 1; i < 3u; ++i) {
+        unsigned int action = actionSet.actionIndices[i];
+        int level;
+        if (action == DM1_V1_ACTION_NONE_PC34) continue;
+        if (action >= 44u || actionSkills[action] >= 20u) return 0;
+        if ((actionSet.actionProperties[i - 1] & DM1_V1_ACTION_REQUIRES_CHARGE_PC34) &&
+            input.actionObjectChargeCountKnown && input.actionObjectChargeCount <= 0)
+            continue;
+        level = M11_GameView_GetSkillLevel(state, championIndex, actionSkills[action]);
+        if (level < 0 || level > 65535) return 0;
+        levels[action] = (unsigned short)level;
+    }
+    input.actionSet = &actionSet;
+    input.actionSkillLevels = levels;
+    input.actionSkillLevelCount = 44;
+    if (!dm1_v1_action_list_set_f0383_pc34(list, &input, receipt)) return 0;
+    memset(nativeMenuBox, 0, 4u * sizeof(*nativeMenuBox));
+    if (state->assetLoader.atariStDm1 &&
+        !dm1_v1_action_list_read_atari_c560_menu_box_pc34(
+            nativeRaw, (size_t)nativeCount, receipt->actionCount, nativeMenuBox)) return 0;
+    return 1;
+}
+
+static int m11_action_menu_resting_f0390(const M11_GameViewState *state)
+{
+    return state->resting || state->world.partyIsResting ||
+           state->world.lifecycle.rest.isResting;
+}
+
 int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) {
     unsigned int setIdx;
     unsigned char csb_action_indices[3];
     const CSB_V1_BootProfile *csb_profile;
     if (!state) return 0;
+    /* MENU.C F0390:751-754 clears G0506 while the party rests. */
+    if (m11_action_menu_resting_f0390(state)) {
+        M11_GameView_ClearActingChampion(state);
+        return 0;
+    }
     if (state->candidateMirrorPanelActive) {
         /* ReDMCSB MENU.C F0390 lines 751-759: while
          * G0299_ui_CandidateChampionOrdinal owns the C040 panel, the
@@ -62009,6 +62048,20 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
             return 0;
         }
     }
+    if (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
+        DM1_V1_ActionListPc34 list = state->dm1ActingActionList;
+        DM1_V1_ActionListBuildReceiptPc34 receipt;
+        int nativeMenuBox[4];
+        if (!m11_build_action_list_f0383(state, championIndex, setIdx,
+                                        &list, &receipt, nativeMenuBox)) return 0;
+        memcpy(state->dm1ActingNativeMenuBox, nativeMenuBox, sizeof(nativeMenuBox));
+        state->dm1ActingActionList = list;
+        state->dm1ActingActionCount = receipt.actionCount;
+        state->dm1ActingActionListOwnerOrdinal = (unsigned int)(championIndex + 1);
+    } else {
+        state->dm1ActingActionListOwnerOrdinal = 0;
+        state->dm1ActingActionCount = 0;
+    }
     /* DM1 stores an ORDINAL (1-based), matching G0506. */
     state->actingChampionOrdinal = (unsigned int)(championIndex + 1);
     return 1;
@@ -62017,6 +62070,9 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
 void M11_GameView_ClearActingChampion(M11_GameViewState* state) {
     if (!state) return;
     state->actingChampionOrdinal = 0;
+    state->dm1ActingActionListOwnerOrdinal = 0;
+    state->dm1ActingActionCount = 0;
+    memset(state->dm1ActingNativeMenuBox, 0, sizeof(state->dm1ActingNativeMenuBox));
 }
 
 int M11_GameView_GetActingActionIndices(const M11_GameViewState* state,
@@ -62025,6 +62081,7 @@ int M11_GameView_GetActingActionIndices(const M11_GameViewState* state,
     unsigned int setIdx;
     const CSB_V1_BootProfile *csb_profile;
     if (!state || !outIndices) return 0;
+    if (m11_action_menu_resting_f0390(state)) return 0;
     if (state->candidateMirrorPanelActive) {
         /* ReDMCSB MENU.C:F0390 lines 751-754 clears G0506 while
          * G0299_ui_CandidateChampionOrdinal owns the C040 panel.  Keep
@@ -62035,16 +62092,21 @@ int M11_GameView_GetActingActionIndices(const M11_GameViewState* state,
     if (state->actingChampionOrdinal == 0) return 0;
     idx = (int)state->actingChampionOrdinal - 1;
     if (idx < 0 || idx >= CHAMPION_MAX_PARTY) return 0;
-    setIdx = m11_resolve_action_set_for_champion(state, idx);
-    if (setIdx == 0 || setIdx >= 44) return 0;
+    if (idx >= state->world.party.championCount ||
+        !state->world.party.champions[idx].present ||
+        state->world.party.champions[idx].hp.current == 0) return 0;
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        setIdx = m11_resolve_action_set_for_champion(state, idx);
+        if (setIdx == 0 || setIdx >= 44) return 0;
         csb_profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
         return csb_v1_runtime_action_set_indices_g0489(
             csb_profile ? &csb_profile->runtime : NULL, setIdx, outIndices);
     }
-    outIndices[0] = M11_ACTION_SET_ACTIONS[setIdx][0];
-    outIndices[1] = M11_ACTION_SET_ACTIONS[setIdx][1];
-    outIndices[2] = M11_ACTION_SET_ACTIONS[setIdx][2];
+    /* MENU.C F0389/F0383 owns this snapshot. Both the actual painter and
+     * C113..C115 pointer dispatch consume it; never expose the raw set. */
+    if (state->dm1ActingActionListOwnerOrdinal != state->actingChampionOrdinal ||
+        state->dm1ActingActionCount < 1 || state->dm1ActingActionCount > 3) return 0;
+    memcpy(outIndices, state->dm1ActingActionList.actionIndices, 3);
     return 1;
 }
 
@@ -67141,6 +67203,10 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
     if (!state || !state->active) {
         return 0;
     }
+    if (m11_action_menu_resting_f0390(state)) {
+        M11_GameView_ClearActingChampion(state);
+        return 0;
+    }
     if (actionListIndex < 0 || actionListIndex >= 3) {
         /* DM1 F0391 silently returns FALSE for out-of-range
          * indices; preserve that behaviour here. */
@@ -69438,10 +69504,9 @@ static int m11_draw_dm_action_menu(const M11_GameViewState* state,
                 : NULL;
 
     gotActions = M11_GameView_GetActingActionIndices(state, actions);
-    if (gotActions) {
-        visibleRows = m11_count_source_action_menu_rows(actions);
-        if (visibleRows <= 0) return 0;
-    }
+    if (!gotActions) return 0;
+    visibleRows = m11_count_source_action_menu_rows(actions);
+    if (visibleRows <= 0) return 0;
     menuState.acting_champion_ordinal = (int)state->actingChampionOrdinal;
     menuState.champion_count = state->world.party.championCount;
     menuState.acting_champion_present = champ && champ->present;
@@ -69456,6 +69521,24 @@ static int m11_draw_dm_action_menu(const M11_GameViewState* state,
             DM1_V1_ACTION_HUD_PRESENTATION_ACTION_LOCK_PC34,
             visibleRows, &blitPlan) || !blitPlan.accepted ||
         blitPlan.blitCount != 1) return 0;
+
+    DM1_V1_ActionAreaRectPc34 selectedGraphic = renderPlan->graphic_rect;
+    DM1_V1_ActionAreaRectPc34 fullSource = dm1_v1_action_menu_graphic_rect_pc34(3);
+    if (state->assetLoader.atariStDm1) {
+        /* ACTIDRAW.C F0387 MEDIA009: M520 uses the selected C560 box,
+         * 96-pixel C010 stride and 45-line source, never PC's 87-pixel zone. */
+        const int *box = state->dm1ActingNativeMenuBox;
+        if (box[0] != 224 || box[1] != 77 || box[2] != 96 ||
+            box[3] != 9 + visibleRows * 12) return 0;
+        selectedGraphic.x = box[0]; selectedGraphic.y = box[1];
+        selectedGraphic.w = box[2]; selectedGraphic.h = box[3];
+        fullSource.x = 224; fullSource.y = 77;
+        fullSource.w = 96; fullSource.h = 45;
+        blitPlan.blits[0].sourceW = selectedGraphic.w;
+        blitPlan.blits[0].sourceH = selectedGraphic.h;
+        blitPlan.blits[0].destinationX = selectedGraphic.x;
+        blitPlan.blits[0].destinationY = selectedGraphic.y;
+    }
 
     /* F0387 owns the exact C079/C077/C011 crop destination.  Keep the
      * source plan and the layout-696 action box coupled: an unexpected
@@ -69503,14 +69586,28 @@ static int m11_draw_dm_action_menu(const M11_GameViewState* state,
                 slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
                                             (unsigned int)renderPlan->graphic_id);
             }
-            /* F0387 clears C011's 96x45 physical box, then places C010's
-             * 87x45 source graphic in its selected zone.  These extents
-             * deliberately differ; validating C010 against the clear box
-             * rejects the authentic asset and leaves every action menu
-             * black. */
+            /* ACTIDRAW.C F0387:333-358 always reads full C010 (87x45),
+             * cropping it to C079/C077/C011 for one/two/three rows. Native
+             * ST C560 instead owns its 96-wide boxes. Neither
+             * the 96x45 clear box nor the selected crop is the asset size. */
             if (slot && slot->loaded && slot->pixels &&
-                (int)slot->width == renderPlan->graphic_rect.w &&
-                (int)slot->height == renderPlan->graphic_rect.h) {
+                (int)slot->width == fullSource.w &&
+                (int)slot->height == fullSource.h &&
+                blitPlan.blits[0].sourceX >= 0 && blitPlan.blits[0].sourceY >= 0 &&
+                blitPlan.blits[0].sourceW > 0 && blitPlan.blits[0].sourceH > 0 &&
+                blitPlan.blits[0].sourceW <= fullSource.w &&
+                blitPlan.blits[0].sourceH <= fullSource.h &&
+                blitPlan.blits[0].sourceX <= fullSource.w - blitPlan.blits[0].sourceW &&
+                blitPlan.blits[0].sourceY <= fullSource.h - blitPlan.blits[0].sourceH &&
+                blitPlan.blits[0].sourceW == selectedGraphic.w &&
+                blitPlan.blits[0].sourceH == selectedGraphic.h &&
+                blitPlan.blits[0].destinationX == selectedGraphic.x &&
+                blitPlan.blits[0].destinationY == selectedGraphic.y &&
+                blitPlan.blits[0].destinationX >= 0 && blitPlan.blits[0].destinationY >= 0 &&
+                blitPlan.blits[0].sourceW <= framebufferWidth &&
+                blitPlan.blits[0].sourceH <= framebufferHeight &&
+                blitPlan.blits[0].destinationX <= framebufferWidth - blitPlan.blits[0].sourceW &&
+                blitPlan.blits[0].destinationY <= framebufferHeight - blitPlan.blits[0].sourceH) {
                 M11_AssetLoader_BlitRegion(slot,
                                            blitPlan.blits[0].sourceX,
                                            blitPlan.blits[0].sourceY,
@@ -69548,8 +69645,8 @@ static int m11_draw_dm_action_menu(const M11_GameViewState* state,
             &renderPlan->header_rect);
     }
 
-    /* Action rows: pull the 3-tuple from the champion's action-hand
-     * ActionSet.  F0387 prints every row through
+    /* Action rows consume F0389's filtered/compacted G0713 snapshot.
+     * F0387 prints every row through
      * F0041_TEXT_PrintWithTrailingSpaces with C012 length; NONE
      * therefore becomes a 12-character black trailing-space field. */
     for (row = 0; row < renderPlan->row_count; ++row) {
@@ -75315,6 +75412,8 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
         state->mapOverlayActive = 0;
         state->inventoryPanelActive = 0;
         state->spellPanelOpen = 0;
+        /* MENU.C F0390:751-754 cancels the F0389 snapshot before painting. */
+        M11_GameView_ClearActingChampion(state);
         state->resting = 1;
         state->world.partyIsResting = 1;
         state->world.lifecycle.rest.isResting = 1;

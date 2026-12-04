@@ -1,3 +1,25 @@
+- 2026-12-04: Bound live DM1 action menus to source F0383/F0389 skill and
+  actor-hand charge filtering, preserving a single compacted snapshot for
+  rendering and pointer execution. Corrected fifteen G0489 charge properties
+  that had lost their nonzero minimum skill. REST invalidates the menu and
+  wake requires a fresh snapshot. F0387 validates the full selected C010 owner
+  while bounding its selected one/two/three-row crop. Atari reads its own
+  selected C560 G0489/G0496 banks and G0499/G0500/G0501 menu boxes:
+  its full C010 is 96x45 at x224, versus PC34's 87x45 at x233.
+  Unknown native layouts have no PC fallback.
+  Original PC34 IAIDO/Katana reproduces and now rejects unearned MELEE;
+  its remaining SLASH/PARRY labels and pointer gates match the actual font.
+  The original TIGGY Wand is transferred through normal inventory input,
+  depleted by fifteen legitimate shields with real priest skills/mana, then
+  exposes HEAL in the compacted row and dispatches that same action. No
+  stats, XP or charge records are installed. Original ST1.2 EN IAIDO uses
+  its own C560 banks, visible M653 labels and normal PARRY pointer input.
+  Seventeen rebuilt focused tests pass without skips, including the natural
+  PC34 campaign, Atari fountain/lifecycle, A20/F20 lifecycle and action-area
+  rendering contracts. These controlled menu checks do not prove complete
+  native-frame or all-edition action-menu parity; live idle regeneration
+  remains a separate documented gap.
+
 - 2026-12-04: Restored Atari fountain classification from the selected
   original MEDIA007 C558 G0193 singleton (BE16 at offset3206). The later
   compiled DUNVIEW initializer is not Atari's owner. Native metadata has

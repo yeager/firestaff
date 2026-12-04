@@ -8140,6 +8140,8 @@ set(M11_SOURCES
     src/engine/fs_gesture_navigation_gate.c
     src/engine/firestaff_accessibility.c
     src/engine/m11_game_view.c
+    src/dm1/dm1_v1_action_list_pc34_compat.c
+    src/dm1/dm1_v1_g0489_pc34_compat.c
     src/engine/m11_game_view_a11y.c
     src/engine/m11_qol_runtime.c
     src/dm1/dm1_v1_minimap_pc34_compat.c
@@ -13650,6 +13652,24 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_ATARI_ST_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
         LABELS "dm1;atari;real-media;recruitment;skip-safe")
+
+    add_executable(test_m11_dm1_atari12_action_menu_eligibility_real
+        tests/test_m11_dm1_atari12_action_menu_eligibility_real.c)
+    target_link_libraries(test_m11_dm1_atari12_action_menu_eligibility_real PRIVATE firestaff_m11 firestaff_m12)
+    add_test(NAME m11_dm1_atari12_action_menu_eligibility_real COMMAND test_m11_dm1_atari12_action_menu_eligibility_real)
+    set_tests_properties(m11_dm1_atari12_action_menu_eligibility_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_ATARI_ST_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
+        LABELS "dm1;atari;real-media;actions;skills;skip-safe")
+
+    add_executable(test_m11_dm1_pc34_action_menu_eligibility_real
+        tests/test_m11_dm1_pc34_action_menu_eligibility_real.c)
+    target_link_libraries(test_m11_dm1_pc34_action_menu_eligibility_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_action_menu_eligibility_real COMMAND test_m11_dm1_pc34_action_menu_eligibility_real)
+    set_tests_properties(m11_dm1_pc34_action_menu_eligibility_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;actions;skills;skip-safe")
 
     add_executable(test_m11_dm1_pc34_floor_object_sensor_real
         tests/test_m11_dm1_pc34_floor_object_sensor_real.c)

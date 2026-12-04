@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 action menus`: enforce original skill and charge requirements, compact available actions and keep their labels and clicks aligned. Rest cancels the open menu; Atari uses its selected original action tables.
+
 - `DM1 Atari fountains`: read the selected native fountain table so waterskins and flasks can be filled and drunk, keeping direct drinking disabled in the early edition.
 
 - `CSB sensors`: use the source local-parameter bit layout for rotations, skill effects, launcher energy, generator health and re-enable timing.

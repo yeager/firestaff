@@ -8,7 +8,8 @@
  * G0489 is the 44-entry action-set definition table. Each ACTION_SET
  * is {ActionIndices[3], ActionProperties[2], Useless} = 6 bytes × 44
  * = 264 bytes total. Note: PC 3.4 EN has 6 bytes per entry (no padding)
- * vs Amiga 7 bytes per entry (with 1 byte of padding inserted by compiler).
+ * Amiga also uses six bytes; native Atari ST uses eight, with padding
+ * after ActionIndices and Useless (DEFS.H:1786). Its C560 owns its banks.
  *
  * Read sites: MENU.C F0452_ACTIONS_GetActionSet +
  * F0412_MENUS_GetChampionSpellCastResult.
