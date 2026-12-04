@@ -33,17 +33,17 @@ record](docs/theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-
 ## 2026-12-04 — acquire a progressed authentic JP BRAM
 
 The isolated JP emulator save still matches the known empty 2 KiB BRAM
-(MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`). A recent attempt did not complete
-Soul Room companion selection or produce an accepted progressed save. The
-isolated TRV2 Mednafen profile has now been inspected: PCE Fast port 1 is set
-to `gamepad`, and the D-pad, I/II, RUN, and SELECT have keyboard bindings.
-Those bindings do not prove that the intended keys reached a guest poll. The
-capture's `.sav` remains the unchanged empty BRAM. Continue with a bounded
-guest-poll check for party selection and the manual's mirror/resurrection
-sequence, then complete a real save transaction, verify its BRAM layout/hash,
-and add positive JP Continue coverage using that authentic save. Preserve the
-source media and empty-BRAM baseline. See the [capture
-readiness note](docs/theron/THERON_CAPTURE_READINESS.md#jp-progressed-bram-acquisition-2026-12-04)
+(MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`). The isolated TRV2 profile is
+configured for a gamepad with keyboard bindings, and the current emulator
+session has reached the dungeon, but no save output has changed from the empty
+baseline. The original manual states that saves are written automatically
+only when a stage is cleared; stopping within a stage cannot create a save.
+Mirror resurrection is a gameplay mechanic and is not the save trigger. The
+next capture must complete Aku-Tu-Ba, verify a changed BRAM and its campaign
+state against the existing source-locked layout, then use that authentic file
+for positive JP Continue coverage. Preserve the original media and empty-BRAM
+baseline. See the [manual's save instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=4),
+[capture readiness note](docs/theron/THERON_CAPTURE_READINESS.md#jp-progressed-bram-acquisition-2026-12-04),
 and [native empty-BRAM regression](DONE-theron.md#2026-10-31--verify-the-authentic-empty-jp-bram-at-native-m11-startup).
 
 ## 2026-12-04 — resolve the state-only D334/C8 directional trace

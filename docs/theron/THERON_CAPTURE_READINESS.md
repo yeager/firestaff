@@ -140,18 +140,17 @@ accepted save-state path, and the r22 run remains state-only reference
 evidence. See the [diagnostic follow-up](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
 
 **JP progressed-BRAM acquisition (2026-12-04):** no usable progressed JP
-BRAM was produced. The isolated emulator save remains the known empty 2 KiB
-slot (MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`); attempts to select Soul Room
-companions did not yield an accepted in-game save. The local macOS profile has
-blank PCE Fast gamepad bindings, but the isolated TRV2 profile used in this
-attempt has now been inspected: port 1 is `gamepad`, with keyboard bindings
-present for the D-pad, I/II, RUN and SELECT. This rules out blank bindings as
-the explanation for this capture configuration; it does not prove that the
-intended keys reached a guest poll. The profile's 2 KiB `.sav` still matches
-the empty-BRAM hash. Next verify guest-poll receipts for party selection and
-dungeon entry, then complete a real save transaction and verify the resulting
-BRAM hash.
-See the [reference input guide](theron_input.md#reference-pce-pad-bindings)
+BRAM has been produced. The isolated emulator save remains the known empty
+2 KiB slot (MD5 `dbdedb0ec809227b289c2bc5b18b9c9d`). The TRV2 profile has
+gamepad keyboard bindings, and the active isolated emulator session has
+reached the dungeon, but its `.sav` still matches the empty-BRAM hash. The
+original manual says saves are written automatically only when a stage is
+cleared; stopping mid-stage cannot produce one. Mirror resurrection is not a
+save operation. Complete Aku-Tu-Ba, verify the changed BRAM and campaign state
+against the source-locked save layout, then use that authentic file for
+positive JP Continue coverage. Preserve the source media and empty-BRAM
+baseline. See the [manual's save instructions](https://mocagh.org/ftl/theronsquest-manual.pdf#page=4),
+[reference input guide](theron_input.md#reference-pce-pad-bindings)
 and [open save work](../../TODO-theron.md#2026-12-04--acquire-a-progressed-authentic-jp-bram).
 
 **Native regional real-media regression (2026-12-03):** three repeated runs
