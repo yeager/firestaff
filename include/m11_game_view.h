@@ -3669,6 +3669,8 @@ typedef struct M11_Dm1WallOrnamentHostPresentationReceipt {
     unsigned char paletteMap[16];
     int sourceScaleX32;
     int sourceScaleY32;
+    int sampledSourceX;
+    int sampledSourceY;
 } M11_Dm1WallOrnamentHostPresentationReceipt;
 
 void M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(

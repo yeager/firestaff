@@ -53842,6 +53842,7 @@ typedef struct M11_PcOrnamentRaster {
     const unsigned char* palette;
     int width, height, fbWidth, fbHeight, drawn;
     int16_t rect[4];
+    int16_t sampledSourceX, sampledSourceY;
 } M11_PcOrnamentRaster;
 
 /* COORD.C F0635:2300-2419, restricted to C696's checked ornament chain.
@@ -53914,6 +53915,8 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                 M11_VIEWPORT_X+xyz[0]+x] = pixel;
     }
     memcpy(r->rect, xyz, sizeof(r->rect));
+    r->sampledSourceX = source_x;
+    r->sampledSourceY = source_y;
     r->drawn = 1;
 }
 
@@ -53973,6 +53976,8 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
     const M11_AssetSlot* slot;
     const DM1_WallOrnamentRenderPlanPc34* plan;
     DM1_WallOrnamentRenderPlanPc34 presentedPlan;
+    int sampledSourceX = 0;
+    int sampledSourceY = 0;
     memset(&s_m11_dm1_wall_ornament_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_wall_ornament_host_presentation_receipt));
     if (!state || !framebuffer || !material || !material->valid) {
@@ -54051,6 +54056,8 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
             flip, (int16_t)plan->transparentColor, (int16_t)raster.width,
             (int16_t)plan->height);
         if (!raster.drawn) return 0;
+        sampledSourceX = raster.sampledSourceX;
+        sampledSourceY = raster.sampledSourceY;
         presentedPlan = *plan;
         presentedPlan.dstX = raster.rect[0]; presentedPlan.dstY = raster.rect[1];
         presentedPlan.width = raster.rect[2]; presentedPlan.height = raster.rect[3];
@@ -54112,6 +54119,13 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
         plan->sourceScaleX32;
     s_m11_dm1_wall_ornament_host_presentation_receipt.sourceScaleY32 =
         plan->sourceScaleY32;
+    if (m11_dm1_pc_wall_ornaments(state) ||
+        m11_dm1_fmtowns_wall_ornaments(state)) {
+        s_m11_dm1_wall_ornament_host_presentation_receipt.sampledSourceX =
+            sampledSourceX;
+        s_m11_dm1_wall_ornament_host_presentation_receipt.sampledSourceY =
+            sampledSourceY;
+    }
     if (plan->paletteMapValid) {
         memcpy(s_m11_dm1_wall_ornament_host_presentation_receipt.paletteMap,
                plan->paletteMap,
