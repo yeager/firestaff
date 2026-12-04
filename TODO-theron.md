@@ -1,5 +1,16 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — keep the r22 state re-read diagnostic-only
+
+Re-reading the private r22 state against authenticated JP Rev. 1 media
+validated a unique descriptor/map span in HuC CD RAM bank `$74` and observed
+BaseRAM bytes `$40/$41 = $02/$03`. Those values are not confirmed party
+coordinates, and the zero-preview state is still rejected by Firestaff's
+normal inspector. No active-map, pose, tile-consumer, cold-loader, or renderer
+join was produced. Continue from an authentic cold route that joins source
+identity through the guest consumer before assigning meaning to these fields.
+See the [r22 diagnostic follow-up](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
+
 ## 2026-12-03 — re-run native regional gameplay routes on authentic media
 
 Three loops of the full Track 02 loader regression passed for authentic JP

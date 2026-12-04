@@ -150,6 +150,10 @@ selected source occurrence, or gameplay semantics are established. See the
 [projection report](../source-lock/theron-disassembly/theron-jp-map-reader-payload-projection-verifier-20261202.md),
 [capture readiness](../theron/THERON_CAPTURE_READINESS.md), and
 [verifier](../../scripts/verify_theron_map_reader_consumer_context.py).
+The 2026-12-04 diagnostic re-read additionally located the source span in HuC
+CD RAM bank `$74` and recorded unlabelled BaseRAM bytes `$40/$41 = $02/$03`;
+it does not establish a loaded source occurrence, pose semantics, or gameplay.
+See the [diagnostic note](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
 
 
 Documents covering Track 02 IPL/stage-two handoff, the authentic JP Rev 1

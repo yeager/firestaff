@@ -145,6 +145,9 @@ rejected by the inspector, and the wider main-RAM trace hit its cap. This adds
 no cold-loader provenance, active-map/pose binding, VDC-I/O/frame join,
 gameplay, or parity evidence. See the [r22 report](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md)
 and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+The 2026-12-04 diagnostic re-read found the source span in HuC CD RAM bank
+`$74` and observed BaseRAM `$40/$41 = $02/$03`; the bytes remain semantically
+unidentified and do not change the rejected-state boundary. See the [diagnostic note](../source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
 
 **Theron US saved-state update (2026-11-01):** a read-only join maps all four
 authentic Akutuba arrays into `HuC.SysCardRAM` and confirms saved MPR3 selects

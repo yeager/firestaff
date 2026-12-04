@@ -121,6 +121,11 @@ The follow-up static target-copy audit records repeated authentic JP caller
 and target candidates, including an ambiguous `$5D5C/$5D5F` disassembly and a
 variant seventh `$C160` candidate. It does not establish runtime MPR/source
 ownership or pose semantics; see the [target-copy audit](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md).
+The r22 state was also re-read diagnostically against authentic JP Rev. 1
+media: its descriptor/map span appears in HuC CD RAM bank `$74`, while
+BaseRAM `$40/$41` contains `$02/$03`. These bytes remain semantically
+unidentified, and the zero-preview state is not accepted by Firestaff. See
+the [diagnostic follow-up](docs/source-lock/theron-disassembly/theron-jp-map-reader-consumer-context-state-only-r22-20261202.md#follow-up-diagnostic-state-inspection-2026-12-04).
 An authentic JP save-state probe also paired a frame-350 skill-screen snapshot
 with a frame-340 instruction window. It shows the four Apprentice labels and
 two `$D588` helper visits followed by a `$D534` store of `$06` to `$C8`, but
