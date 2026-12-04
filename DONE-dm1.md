@@ -4906,3 +4906,13 @@ not used as its final verification.
   its former neighbor. Wrong priority, swapped-endian slot and invalid location
   reject transactionally. Direct Atari regression: 335/335 checks. The original
   local save contains no C24; original-runtime fluxcage capture remains open.
+
+- 2026-12-04: Added Atari C25 explosion resume through the shared canonical
+  adapter, normalizing BE C.Slot and requiring F0213's zero Priority. F0220
+  continuation copies the event while incrementing time. An authenticated
+  poison-cloud fixture restores linked C15/type7/attack128, transitions the
+  party onto that controlled cloud square, verifies damage, decayed raw attack
+  and one fingerprint-owned continuation retaining the source C15. Wrong
+  priority, endian-swapped slot and invalid location reject transactionally.
+  Direct Atari regression: 351/351 checks. These synthetic owner inputs do not
+  establish original saved C25 or whole-dungeon explosion parity.

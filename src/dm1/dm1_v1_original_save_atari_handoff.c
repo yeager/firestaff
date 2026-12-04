@@ -1283,6 +1283,16 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux2 = source->type;
         return 1;
     }
+    if (source->type == DM1_EVENT_EXPLOSION) {
+        struct DM1_Event_V1 canonical = *source;
+        /* PROJEXPL.C F0213 creates C25 with Priority zero; F0220 retains
+         * that event for continuation. C.Slot is an Atari BE Thing. */
+        if (source->priority != 0u) return 0;
+        canonical.c_cell = source->c_effect;
+        canonical.c_effect = source->c_cell;
+        return dm1_v1_original_save_materialize_canonical_explosion_event(
+            &canonical, world, event) == DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
     if (source->type == DM1_EVENT_REMOVE_FLUXCAGE) {
         struct DM1_Event_V1 canonical = *source;
         canonical.c_cell = source->c_effect;

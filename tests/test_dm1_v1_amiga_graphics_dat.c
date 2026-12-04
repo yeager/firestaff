@@ -1335,7 +1335,8 @@ static void test_atari_c11_resume_sidecar(
     const int door_timer = event_type == DM1_EVENT_DOOR_ANIMATION ||
         event_type == DM1_EVENT_DOOR_DESTRUCTION;
     int door_map = -1, door_x = -1, door_y = -1;
-    const int flux_timer = event_type == DM1_EVENT_REMOVE_FLUXCAGE;
+    const int explosion_timer = event_type == DM1_EVENT_EXPLOSION;
+    const int flux_timer = event_type == DM1_EVENT_REMOVE_FLUXCAGE || explosion_timer;
     int flux_slot = -1;
     size_t flux_offset = 0u;
     uint16_t flux_next = THING_ENDOFLIST;
@@ -1497,7 +1498,7 @@ static void test_atari_c11_resume_sidecar(
         test_write_be16(save + receipt->dungeon_offset + move_sft_offset + (size_t)move_sft * 2u,
                        (uint16_t)((THING_TYPE_EXPLOSION << 10u) | flux_slot));
         test_write_be16(save + receipt->dungeon_offset + flux_offset + (size_t)flux_slot * 4u, flux_next);
-        test_write_be16(save + receipt->dungeon_offset + flux_offset + (size_t)flux_slot * 4u + 2u, 0x01b2u);
+        test_write_be16(save + receipt->dungeon_offset + flux_offset + (size_t)flux_slot * 4u + 2u, explosion_timer ? 0x8087u : 0x01b2u);
     }
     memcpy(plain_party, bytes + receipt->part_offsets[2u],
            receipt->part_byte_counts[2u]);
@@ -1622,7 +1623,7 @@ static void test_atari_c11_resume_sidecar(
                         (source_action_index < 44u ? source_action_index : 0xFFu),
                   "atari_c11_resume_restores_action_lock_sidecar");
         } else if (flux_timer) {
-            CHECK(loaded && view.world.things->explosions[flux_slot].type == 50u,
+            CHECK(loaded && view.world.things->explosions[flux_slot].type == (explosion_timer ? 7u : 50u),
                   "atari_c24_restores_authenticated_fluxcage_owner");
         } else if (move_timer) {
                 CHECK(loaded, "atari_c60_c61_adopts_detached_raw_group");
@@ -1685,6 +1686,16 @@ static void test_atari_c11_resume_sidecar(
         }
         if (loaded) {
             unsigned int tick;
+            int explosion_party_health = 0;
+            if (explosion_timer) {
+                int ci;
+                CHECK(F0003_WORLD_TransitionPartyMap_Compat(&view.world, door_map),
+                      "atari_c25_damage_fixture_transitions_party_to_cloud_map");
+                view.world.party.mapX = door_x;
+                view.world.party.mapY = door_y;
+                for (ci = 0; ci < view.world.party.championCount; ++ci)
+                    explosion_party_health += view.world.party.champions[ci].hp.current;
+            }
             int sound_emitted = 0;
             const int starting_health =
                 view.world.party.champions[champion].hp.current;
@@ -1707,6 +1718,25 @@ static void test_atari_c11_resume_sidecar(
                           view.actionDisabledTicks[champion] == 0u &&
                           view.actionDisabledIndex[champion] == 0xFFu,
                       "atari_c11_resume_dispatches_and_clears_action_lock");
+            } else if (explosion_timer) {
+                int continuation = 0, scan;
+                const unsigned char attack = view.world.things->explosions[flux_slot].attack;
+                for (scan = 0; scan < view.world.timeline.count; ++scan) {
+                    const struct TimelineEvent_Compat *live = &view.world.timeline.events[scan];
+                    if (live->kind == TIMELINE_EVENT_EXPLOSION_ADVANCE && live->aux1 == 7 &&
+                        live->aux2 == attack && live->aux3 != 0 && live->aux4 == 0 &&
+                        live->mapIndex == door_map && live->mapX == door_x && live->mapY == door_y)
+                        continuation++;
+                }
+                CHECK(attack > 0u && attack < 128u && continuation == 1 &&
+                          F0511_DUNGEON_GetSquareFirstThing_Compat(view.world.dungeon, view.world.things,
+                              door_map, door_x, door_y) == (uint16_t)((THING_TYPE_EXPLOSION << 10u) | flux_slot),
+                      "atari_c25_poison_cloud_decays_and_retains_authenticated_continuation");
+                { int ci, remaining_health = 0;
+                  for (ci = 0; ci < view.world.party.championCount; ++ci)
+                      remaining_health += view.world.party.champions[ci].hp.current;
+                  CHECK(remaining_health < explosion_party_health,
+                        "atari_c25_resumed_poison_cloud_applies_party_damage"); }
             } else if (flux_timer) {
                 CHECK(view.world.things->explosions[flux_slot].next == THING_NONE &&
                           F0511_DUNGEON_GetSquareFirstThing_Compat(view.world.dungeon, view.world.things,
@@ -2333,6 +2363,8 @@ static void test_real_atari_v10_save_receipt(void) {
                 &queue, &source_party, DM1_EVENT_MOVE_GROUP_AUDIBLE, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
                 &queue, &source_party, DM1_EVENT_REMOVE_FLUXCAGE, 0);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_EXPLOSION, 0);
         }
         {
             uint8_t *corrupt = (uint8_t *)malloc(file_size);
