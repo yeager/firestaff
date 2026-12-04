@@ -32,6 +32,43 @@ static uint16_t test_read_be16(const uint8_t *bytes) {
     return (uint16_t)(((uint16_t)bytes[0] << 8) | bytes[1]);
 }
 
+static int test_atari_find_group_square(const struct GameWorld_Compat *world,
+                                        int wanted_group,
+                                        int *out_map_index,
+                                        int *out_map_x,
+                                        int *out_map_y) {
+    int map_index;
+    int matches = 0;
+    if (!world || !world->dungeon || !world->things || wanted_group < 0 ||
+        !out_map_index || !out_map_x || !out_map_y) return 0;
+    for (map_index = 0; map_index < world->dungeon->header.mapCount;
+         ++map_index) {
+        int x;
+        for (x = 0; x < world->dungeon->maps[map_index].width; ++x) {
+            int y;
+            for (y = 0; y < world->dungeon->maps[map_index].height; ++y) {
+                unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    world->dungeon, world->things, map_index, x, y);
+                int safety = 0;
+                while (thing != THING_NONE && thing != THING_ENDOFLIST &&
+                       safety++ < 64) {
+                    if (THING_GET_TYPE(thing) == THING_TYPE_GROUP &&
+                        (int)THING_GET_INDEX(thing) == wanted_group) {
+                        ++matches;
+                        *out_map_index = map_index;
+                        *out_map_x = x;
+                        *out_map_y = y;
+                    }
+                    thing = F0512_DUNGEON_GetThingNext_Compat(world->things,
+                                                               thing);
+                }
+                if (safety >= 64) return 0;
+            }
+        }
+    }
+    return matches == 1;
+}
+
 static uint32_t test_read_be32(const uint8_t *bytes) {
     return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) |
            ((uint32_t)bytes[2] << 8) | bytes[3];
@@ -1508,6 +1545,10 @@ static void test_real_atari_v10_save_receipt(void) {
             unsigned int index;
             int mapped_c29 = 0;
             int source_group_creature_count = -1;
+            int reaction_group_index = -1;
+            int reaction_group_map_index = -1;
+            int reaction_group_map_x = -1;
+            int reaction_group_map_y = -1;
             CHECK(reaction_save != NULL && plain_events != NULL,
                   "real_atari_save_allocates_c29_reaction_fixture");
             if (reaction_save && plain_events) {
@@ -1573,6 +1614,25 @@ static void test_real_atari_v10_save_receipt(void) {
                 }
                 CHECK(mapped_c29,
                       "checksum_valid_atari_c29_maps_authenticated_group_reaction");
+                for (index = 0u; index <
+                     (unsigned int)reaction_world.creatureAICount; ++index) {
+                    int owner = reaction_world.creatureAI[index].reserved0;
+                    int map_index = -1;
+                    int map_x = -1;
+                    int map_y = -1;
+                    if (owner >= 0 && owner < reaction_world.things->groupCount &&
+                        reaction_world.things->groups[owner].count >
+                            source_group_creature_count &&
+                        test_atari_find_group_square(&reaction_world, owner,
+                            &map_index, &map_x, &map_y)) {
+                        source_group_creature_count =
+                            reaction_world.things->groups[owner].count;
+                        reaction_group_index = owner;
+                        reaction_group_map_index = map_index;
+                        reaction_group_map_x = map_x;
+                        reaction_group_map_y = map_y;
+                    }
+                }
                 if (mapped_c29) {
                     M11_GameViewState reaction_view;
                     unsigned int tick;
@@ -1639,8 +1699,17 @@ static void test_real_atari_v10_save_receipt(void) {
                             plain_events, receipt.part_byte_counts[3u],
                             event_key);
                         plain_events[(size_t)source_event *
+                                         DM1_V1_ATARI_SAVE_EVENT_BYTES] =
+                            (uint8_t)reaction_group_map_index;
+                        plain_events[(size_t)source_event *
                                          DM1_V1_ATARI_SAVE_EVENT_BYTES + 4u] =
                             (uint8_t)raw_type;
+                        plain_events[(size_t)source_event *
+                                         DM1_V1_ATARI_SAVE_EVENT_BYTES + 6u] =
+                            (uint8_t)reaction_group_map_x;
+                        plain_events[(size_t)source_event *
+                                         DM1_V1_ATARI_SAVE_EVENT_BYTES + 7u] =
+                            (uint8_t)reaction_group_map_y;
                         memset(&reaction_world, 0, sizeof(reaction_world));
                         memset(&reaction_queue, 0, sizeof(reaction_queue));
                         if (test_atari_rewrite_part(
