@@ -1483,6 +1483,8 @@ static int check_original_potion(const char *root, int version) {
     }
     REQUIRE(M11_GameView_GetObjectIconIndexForThing(view,thing)==195,
         "consumed original potion presents the source empty-flask icon");
+    REQUIRE(DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(view)==195,
+        "consumed original potion refreshes the mouse cursor to its empty flask");
     printf("PASS: authentic IIGS %d potion type=%u power=%u at map=%d (%d,%d) applies +%u to stat %u and remains as empty flask\n",
         version,source_potion_type,source_potion_power,map_index,map_x,map_y,statistic_delta,statistic_attribute);
     result=1;

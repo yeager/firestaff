@@ -351,6 +351,91 @@ int main(void)
                   [LIFECYCLE_STAT_MAXIMUM] == (rabbitFootStaged ? 40 : 30),
               "BORIS source Luck 25 clamps to 30 before any authentic Rabbit's Foot bonus");
     }
+    REQUIRE(M11_GameView_ConfirmMirrorCandidate(&state, 0), "accept Boris for retained-drink probe");
+    {
+        /* Controlled approach to an unchanged original floor potion. This
+         * isolates PANEL.C F0349:1938-1942 / CHAMDRAW.C F0296:1215-1223
+         * cursor refresh; it does not claim a natural campaign route. */
+        unsigned short potion = THING_NONE;
+        int map = -1, px = -1, py = -1;
+        for (int m = 0; m < state.world.dungeon->header.mapCount && potion == THING_NONE; ++m)
+            for (int x = 0; x < state.world.dungeon->maps[m].width && potion == THING_NONE; ++x)
+                for (int y = 0; y < state.world.dungeon->maps[m].height && potion == THING_NONE; ++y) {
+                    unsigned short t = F0513_DUNGEON_GetSquareFirstObject_Compat(
+                        state.world.dungeon, state.world.things, m, x, y);
+                    if (t != THING_NONE && t != THING_ENDOFLIST &&
+                        THING_GET_TYPE(t) == THING_TYPE_POTION &&
+                        (int)THING_GET_INDEX(t) < state.world.things->potionCount &&
+                        state.world.things->potions[THING_GET_INDEX(t)].type == 7) {
+                        potion = t; map = m; px = x; py = y;
+                    }
+                }
+        REQUIRE(potion != THING_NONE, "original KU potion is a source square's first object");
+        unsigned power = state.world.things->potions[THING_GET_INDEX(potion)].power;
+        unsigned strength = state.world.party.champions[0].attributes[CHAMPION_ATTR_STRENGTH];
+        state.world.party.mapIndex = map;
+        state.world.party.mapX = px;
+        state.world.party.mapY = py;
+        state.world.party.direction = 0;
+        state.world.partyMapIndex = map;
+        state.world.newPartyMapIndex = map;
+        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_PICKUP_ITEM) == M11_GAME_INPUT_REDRAW &&
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == potion,
+                "normal pickup transfers the unchanged original KU potion");
+        REQUIRE(DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(&state) >= 0 &&
+                    DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(&state) != 195 &&
+                    DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(&state) ==
+                        M11_GameView_GetObjectIconIndexForThing(&state, potion),
+                "original filled potion has a filled cursor icon");
+        if (!state.inventoryPanelActive)
+            REQUIRE(click(&state, 54, 14), "open Boris inventory for original KU potion");
+        REQUIRE(state.inventoryPanelActive && state.dm1InventoryChampionOrdinal == 1,
+                "original KU recipient owns the inventory panel");
+        REQUIRE(click(&state, 64, 54), "normal inventory mouth consumes the original KU potion");
+        CHECK(state.world.party.champions[0].attributes[CHAMPION_ATTR_STRENGTH] ==
+                    strength + power / 35 + 5 &&
+                  state.world.things->potions[THING_GET_INDEX(potion)].type == 20 &&
+                  DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == potion,
+              "source KU effect retains the same original empty flask");
+        CHECK(DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(&state) == 195,
+              "retained empty flask refreshes the mouse cursor immediately");
+        /* F0296 also updates the C008/C009 waterskin icons when the last
+         * charge is drunk. Preserve the emptied potion before approaching
+         * the unchanged original HoC waterskin. */
+        int stowed = 0;
+        for (int box = 21; box < 38 && !stowed; ++box) {
+            int slot = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(box);
+            int x, y, w, h;
+            if (slot < 0 || state.world.party.champions[0].inventory[slot] != THING_NONE)
+                continue;
+            if (M11_GameView_GetV1InventorySourceSlotBoxZone(box, &x, &y, &w, &h) &&
+                click(&state, x + w / 2, 33 + y + h / 2) &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE)
+                stowed = 1;
+        }
+        REQUIRE(stowed && click(&state, 54, 14) && !state.inventoryPanelActive,
+                "normal inventory stores the retained flask before waterskin pickup");
+        REQUIRE(set_approach_pose(&state, 4, 15, 0), "controlled original HoC waterskin approach");
+        unsigned short skin = F0513_DUNGEON_GetSquareFirstObject_Compat(
+            state.world.dungeon, state.world.things, 0, 4, 15);
+        REQUIRE(skin != THING_NONE && skin != THING_ENDOFLIST &&
+                    THING_GET_TYPE(skin) == THING_TYPE_JUNK &&
+                    state.world.things->junks[THING_GET_INDEX(skin)].chargeCount == 3,
+                "unchanged original HoC water is a charged waterskin");
+        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_PICKUP_ITEM) == M11_GAME_INPUT_REDRAW &&
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == skin &&
+                    click(&state, 54, 14) && state.inventoryPanelActive,
+                "normal pickup and inventory input expose the original waterskin");
+        for (int remaining = 2; remaining >= 0; --remaining) {
+            REQUIRE(click(&state, 64, 54) &&
+                        state.world.things->junks[THING_GET_INDEX(skin)].chargeCount == remaining &&
+                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == skin,
+                    "mouth input consumes exactly one original waterskin charge");
+            CHECK(DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(&state) ==
+                        M11_GameView_GetObjectIconIndexForThing(&state, skin),
+                  "retained waterskin cursor follows its current source charge");
+        }
+    }
     result = failures ? 1 : 0;
     if (!failures) puts("PASS PC34 source mirrors, zero-mana C160/C161, MEDIA722 clamp, skills and equipment");
 done:

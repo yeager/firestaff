@@ -68251,6 +68251,17 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
                 /* F0349 retains the panel while leader-hand food disappears;
                  * its statistics redraw follows the final delay at :1944-1949. */
                 state->v1FoodWaterPanelActive = foodPanelBefore;
+        } else if (consumableResult.consumed) {
+            /* PANEL.C F0349:1938-1942 calls F0296 for retained drinks.
+             * CHAMDRAW.C F0296:1215-1223 refreshes the G4055 cursor and
+             * name after a potion becomes empty or waterskin charge changes.
+             * Refresh presentation without reassigning the hand object or
+             * closing its existing inventory/food panel. */
+            state->leaderHandIconIndex = m11_object_icon_index_for_thing(
+                state, state->world.things, thing);
+            state->leaderHandObjectName[0] = '\0';
+            m11_get_source_item_name(state, state->world.things, thing,
+                state->leaderHandObjectName, sizeof(state->leaderHandObjectName));
         }
         /* PANEL.C F0349:1944. Retained drinks are immediate; the verified
          * I34E food command emits C08 only when its final wait completes.

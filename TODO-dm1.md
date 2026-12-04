@@ -1,3 +1,14 @@
+2026-12-04 retained-drink presentation: original PC34 KU consumption now
+refreshes the cursor to empty-flask icon 195 while preserving the original
+Thing. The focused original-media check reproduces the stale cursor before
+and passes after the fix. The ordinary-input PC34 campaign now
+returns to recruit WUUF, transfers his original flask to IAIDO, casts Lo Vi
+for exactly four mana and heals naturally injured CHANI through her own
+inventory. It verifies source healing and same-flask ownership/raw bytes.
+This proves one healing/resource loop. Deeper campaign progression, physical
+cursor captures and the equivalent IIGS original-corpus check remain open;
+the latter test is media-skipped locally.
+
 2026-12-04 Atari recruitment follow-up: authenticated S1.x editions now use
 source MEDIA029 raw statistics/Luck minimum 10 and original DM1 reincarnation,
 with the common source skills, gear and RNG bootstrap. The installed ST1.0a EN, ST1.2 EN/DE and ST1.3 FR

@@ -176,6 +176,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
             goto done;                                                                             \
         }                                                                                          \
     } while (0)
+#include "dm1_pc34_healing_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -349,7 +350,9 @@ int main(void)
                 input(&state, M12_MENU_INPUT_TURN_RIGHT) && input(&state, M12_MENU_INPUT_UP) &&
                 pose(&state, 1, 1, 3, 2),
             "pass original goldkey door");
-    puts("PASS natural HoC/torch/stairs/mummy/goldkey/locked-door campaign prefix");
+    REQUIRE(dm1_pc34_healing_route_real(&state, frame),
+            "source WUUF flask -> IAIDO Vi potion -> CHANI healing and empty-flask cursor");
+    puts("PASS natural PC34 campaign through original Vi potion healing");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

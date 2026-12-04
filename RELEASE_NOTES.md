@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 drinks`: refresh the held object's cursor icon after drinking, so an emptied potion flask or waterskin shows its current source icon immediately.
+
 - `DM1 Atari recruitment`: restore original starting skills, equipment, food/water and edition-specific statistics; preserve zero mana and original vitals during reincarnation, including early Atari's Rabbit's Foot chest modifier.
 
 - `DM1 DOS PC34 recruitment`: restore original starting skills, statistics, equipment and food/water; preserve zero-mana champions and original vitals during reincarnation.
@@ -17,6 +19,8 @@
 - `DM1 group-entry sounds`: carry creature movement and attack sound requests through map and group arrivals, preserving audible teleporter, creature and group-generation request order.
 
 ## Developer changes
+
+- `DM1 PC34 healing campaign`: extend ordinary play from the first mummy and key door through WUUF recruitment, original-flask transfer, Lo Vi brewing and exact healing of naturally injured CHANI; verify mana debit, source potion bytes, single ownership and the retained empty-flask cursor.
 
 - `DM1 DOS PC34 recruitment checks`: verify authentic HALK/BORIS edge cases, candidate cancellation and acceptance, real RNG consumption and balanced Rabbit's Foot bonuses. Extend the natural-input campaign prefix to two recruits and retain the Vi-altar route with authentic equipment death piles.
 

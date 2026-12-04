@@ -1,3 +1,29 @@
+- 2026-12-04: Extended the authentic PC34 ordinary-input campaign beyond
+  the first mummy and Gold Key door. The party returns through the original
+  stairs, discovers WUUF from his actual approach-square champion text and
+  recruits him through C127/C040. Normal inventory clicks transfer his
+  original empty flask to IAIDO while retaining IAIDO's original weapon.
+  Pointer input enters Lo/Vi, pays exactly 1+3 mana and fills the same flask.
+  CHANI, naturally injured in the earlier fight, drinks through her inventory
+  while IAIDO remains the leader/caster. Exact source healing, unchanged
+  IAIDO health, canonical potion/empty-flask bytes, unique item ownership
+  and the refreshed cursor are checked. The focused real-media test passes
+  without pose, statistic, item or RNG injection. This proves one campaign
+  resource/healing loop, not the complete dungeon or other editions.
+
+- 2026-12-04: Fixed retained DM1 drink presentation after F0349. The
+  mouse-hand icon and cached source name now refresh after the canonical
+  potion/waterskin bytes change, following PANEL.C F0349:1938-1942 and
+  CHAMDRAW.C F0296:1215-1223, without reassigning the object or closing panels.
+  A controlled authentic PC34 KU-potion pickup/mouth probe failed before the
+  change only at the retained empty-flask cursor assertion and passes after
+  it; the original potion effect and same-Thing retention are also checked.
+  The same controlled probe drains the authentic HoC waterskin's three
+  charges and checks that its cached cursor follows the source icon.
+  This controlled evidence does not establish native mouse-rendering parity. The additional IIGS
+  cursor assertion remains media-skipped locally because its original corpus
+  is absent.
+
 - 2026-12-04: Added an explicit authenticated Atari S1.x mirror policy
   alongside PC34. ReDMCSB REVIVE.C F0280 MEDIA029 preserves raw statistics
   and Luck minimum 10; F0282 preserves vitals and uses twelve real RNG

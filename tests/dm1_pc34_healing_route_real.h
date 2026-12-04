@@ -1,0 +1,367 @@
+/* Authentic PC34 empty-flask/Vi potion route, continued from the first key door.
+ * ReDMCSB MENU.C F0411:1745-1749 searches the caster's action hand, then
+ * ready hand, for an empty flask; PANEL.C F0349:1824-1919 uses the selected inventory owner;
+ * CHAMDRAW.C F0296 refreshes the leader hand after a potion is consumed. */
+#ifndef DM1_PC34_HEALING_ROUTE_REAL_H
+#define DM1_PC34_HEALING_ROUTE_REAL_H
+
+#include "dm1_v1_mouse_routes_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
+
+static int dm1heal_click(M11_GameViewState *s, unsigned char *fb, int x, int y)
+{
+    M11_GameView_Draw(s, fb, 320, 200);
+    return M11_GameView_HandlePointerButton(s, x, y, M11_DM1_MOUSE_MASK_LEFT) !=
+           M11_GAME_INPUT_IGNORED;
+}
+
+/* F0702 graph search across the two original map transitions; replay every
+ * edge through M11 input and normal cooldown ticks. */
+static int dm1heal_walk(M11_GameViewState *s, int tm, int tx, int ty, int td)
+{
+    enum { MAPS = 2, SIDE = 32, N = MAPS * SIDE * SIDE * 4 };
+    static const int moves[6] = { MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
+        MOVE_LEFT, MOVE_TURN_RIGHT, MOVE_TURN_LEFT };
+    static const M12_MenuInput inputs[6] = { M12_MENU_INPUT_UP,
+        M12_MENU_INPUT_STRAFE_RIGHT, M12_MENU_INPUT_DOWN,
+        M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_TURN_RIGHT,
+        M12_MENU_INPUT_TURN_LEFT };
+    int q[N], prev[N], via[N], route[N], head = 0, tail = 0, goal = -1, count = 0;
+    int widths[MAPS], heights[MAPS], maps;
+    if (!s || !s->world.dungeon || tm < 0 || tm >= MAPS) return 0;
+    maps = s->world.dungeon->header.mapCount < MAPS
+        ? s->world.dungeon->header.mapCount : MAPS;
+    if (maps < 2) return 0;
+    for (int m = 0; m < maps; ++m) {
+        widths[m] = s->world.dungeon->maps[m].width;
+        heights[m] = s->world.dungeon->maps[m].height;
+        if (widths[m] > SIDE || heights[m] > SIDE) return 0;
+    }
+#define HEAL_NODE(m,x,y,d) (((((m) * SIDE + (y)) * SIDE + (x)) << 2) | ((d) & 3))
+    for (int i = 0; i < N; ++i) prev[i] = -2;
+    int start = HEAL_NODE(s->world.party.mapIndex, s->world.party.mapX,
+                          s->world.party.mapY, s->world.party.direction);
+    if (start < 0 || start >= N) return 0;
+    prev[start] = -1; q[tail++] = start;
+    while (head < tail) {
+        int node = q[head++], d = node & 3;
+        int x = (node >> 2) % SIDE, y = (node >> 7) % SIDE;
+        int m = (node >> 12);
+        struct PartyState_Compat p = s->world.party;
+        if (m == tm && x == tx && y == ty && d == td) { goal = node; break; }
+        p.mapIndex = m; p.mapX = x; p.mapY = y; p.direction = d;
+        for (int k = 0; k < 6; ++k) {
+            struct MovementResult_Compat r;
+            if (!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &p, moves[k], &r) ||
+                r.resultCode == MOVE_BLOCKED_DOOR || r.newMapIndex < 0 ||
+                r.newMapIndex >= maps || r.newMapX < 0 || r.newMapY < 0)
+                continue;
+            /* F0702 deliberately reports only the step onto a stair square.
+             * Source F0705 resolves the level transition as the next phase. */
+            if (k < 4) {
+                struct PartyState_Compat projected = p;
+                struct StairsTransitionResult_Compat stairs;
+                projected.mapIndex = r.newMapIndex;
+                projected.mapX = r.newMapX;
+                projected.mapY = r.newMapY;
+                projected.direction = r.newDirection;
+                if (F0705_MOVEMENT_ResolveStairsTransition_Compat(
+                        s->world.dungeon, &projected, &stairs) && stairs.transitioned) {
+                    r.newMapIndex = stairs.toMapIndex;
+                    r.newMapX = stairs.newMapX;
+                    r.newMapY = stairs.newMapY;
+                    r.newDirection = stairs.newDirection;
+                }
+            }
+            if (r.newMapIndex < 0 || r.newMapIndex >= maps ||
+                r.newMapX >= widths[r.newMapIndex] || r.newMapY >= heights[r.newMapIndex])
+                continue;
+            int next = HEAL_NODE(r.newMapIndex, r.newMapX, r.newMapY, r.newDirection);
+            if (next >= 0 && next < N && prev[next] == -2) {
+                prev[next] = node; via[next] = k; q[tail++] = next;
+            }
+        }
+    }
+    if (goal < 0) {
+        fprintf(stderr, "healing route BFS has no path from %d:(%d,%d,d%d) to %d:(%d,%d,d%d)\n",
+                s->world.party.mapIndex, s->world.party.mapX, s->world.party.mapY,
+                s->world.party.direction, tm, tx, ty, td);
+        return 0;
+    }
+    while (prev[goal] >= 0) { route[count++] = via[goal]; goal = prev[goal]; }
+    while (count > 0) {
+        int k = route[--count], beforeM = s->world.party.mapIndex;
+        int beforeX = s->world.party.mapX, beforeY = s->world.party.mapY;
+        int beforeD = s->world.party.direction;
+        (void)M11_GameView_HandleInput(s, inputs[k]);
+        for (int tick = 0; tick < 5; ++tick) (void)M11_GameView_AdvanceIdleTick(s);
+        for (int tick = 0; tick < 30 && beforeM == s->world.party.mapIndex &&
+             beforeX == s->world.party.mapX && beforeY == s->world.party.mapY &&
+             beforeD == s->world.party.direction; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(s);
+        if (beforeM == s->world.party.mapIndex && beforeX == s->world.party.mapX &&
+            beforeY == s->world.party.mapY && beforeD == s->world.party.direction) {
+            fprintf(stderr, "healing route replay stalled at %d:(%d,%d,d%d), input=%d\n",
+                    beforeM, beforeX, beforeY, beforeD, k);
+            return 0;
+        }
+    }
+#undef HEAL_NODE
+    return s->world.party.mapIndex == tm && s->world.party.mapX == tx &&
+           s->world.party.mapY == ty && s->world.party.direction == td;
+}
+
+static int dm1heal_open_inventory(M11_GameViewState *s, unsigned char *fb, int champion)
+{
+    if (s->inventoryPanelActive && s->dm1InventoryChampionOrdinal == champion + 1)
+        return 1;
+    for (int y = 0; y < 29; ++y) for (int x = 0; x < 320; ++x) {
+        int space = DM1_V1_MOUSE_SPACE_NONE_PC34, zone = 0;
+        int cmd = DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+            DM1_V1_MOUSE_LIST_INTERFACE_PC34, x, y, M11_DM1_MOUSE_MASK_LEFT,
+            &space, &zone);
+        if (cmd == 7 + champion && zone == 187 + champion)
+            return dm1heal_click(s, fb, x, y) && s->inventoryPanelActive &&
+                   s->dm1InventoryChampionOrdinal == champion + 1;
+    }
+    return 0;
+}
+
+static int dm1heal_close_inventory(M11_GameViewState *s, unsigned char *fb, int champion)
+{
+    for (int y = 0; y < 29; ++y) for (int x = 0; x < 320; ++x) {
+        int space = DM1_V1_MOUSE_SPACE_NONE_PC34, zone = 0;
+        int cmd = DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+            DM1_V1_MOUSE_LIST_INTERFACE_PC34, x, y, M11_DM1_MOUSE_MASK_LEFT,
+            &space, &zone);
+        if (cmd == 7 + champion && zone == 187 + champion)
+            return dm1heal_click(s, fb, x, y) && !s->inventoryPanelActive;
+    }
+    return 0;
+}
+
+static int dm1heal_click_slot(M11_GameViewState *s, unsigned char *fb, int slot)
+{
+    int box = M11_GameView_GetV1InventorySourceSlotBoxForChampionSlot(slot);
+    int x, y, w, h;
+    return box >= 0 && M11_GameView_GetV1InventorySourceSlotBoxZone(box, &x, &y, &w, &h) &&
+           dm1heal_click(s, fb, x + w / 2, 33 + y + h / 2);
+}
+
+/* REVIVE.C F0280:188-195 reads champion text on the approach square.
+ * Discover the real owner there; portrait/catalog ordinals are not names. */
+static int dm1heal_find_wuuf_pose(M11_GameViewState *s, int *outX, int *outY,
+                                  int *outD, int *outOrdinal)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    const struct DungeonMapDesc_Compat *map = &s->world.dungeon->maps[0];
+    for (int x = 0; x < map->width; ++x) for (int y = 0; y < map->height; ++y) {
+        unsigned short t = F0511_DUNGEON_GetSquareFirstThing_Compat(
+            s->world.dungeon, s->world.things, 0, x, y);
+        for (int guard = 0; t != THING_NONE && t != THING_ENDOFLIST && guard < 64; ++guard) {
+            if (THING_GET_TYPE(t) == THING_TYPE_SENSOR) {
+                int si = (int)THING_GET_INDEX(t);
+                if (si < s->world.things->sensorCount &&
+                    s->world.things->sensors[si].sensorType == DM1_SENSOR_WALL_CHAMPION_PORTRAIT) {
+                    int cell = THING_GET_CELL(t), ax = x + dx[cell], ay = y + dy[cell];
+                    if (ax >= 0 && ay >= 0 && ax < map->width && ay < map->height) {
+                        unsigned short text = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                            s->world.dungeon, s->world.things, 0, ax, ay);
+                        for (int n = 0; text != THING_NONE && text != THING_ENDOFLIST && n < 64; ++n) {
+                            struct ChampionState_Compat source;
+                            if (THING_GET_TYPE(text) == THING_TYPE_TEXTSTRING &&
+                                F0607_CHAMPION_ParseMirrorTextString_Compat(
+                                    s->world.things, THING_GET_INDEX(text), &source) &&
+                                memcmp(source.name, "WUUF", 4) == 0 && source.name[4] == ' ') {
+                                *outX = ax; *outY = ay; *outD = (cell + 2) & 3;
+                                *outOrdinal = s->world.things->sensors[si].sensorData;
+                                return 1;
+                            }
+                            text = F0512_DUNGEON_GetThingNext_Compat(s->world.things, text);
+                        }
+                    }
+                }
+            }
+            t = F0512_DUNGEON_GetThingNext_Compat(s->world.things, t);
+        }
+    }
+    return 0;
+}
+
+static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
+{
+    int wx, wy, wd, ordinal, wuufFlask = -1, emptyBox = -1, potionIndex, heal;
+    unsigned short flaskThing, potionThing, outgoing;
+    unsigned short chaniBefore, iaidoBefore;
+    struct ChampionState_Compat *wuuf, *iaido, *chani;
+    if (!s || s->world.party.championCount != 2 || s->world.party.mapIndex != 1 ||
+        !dm1heal_find_wuuf_pose(s,&wx,&wy,&wd,&ordinal))
+        return 0;
+    chaniBefore = s->world.party.champions[0].hp.current;
+    iaidoBefore = s->world.party.champions[1].hp.current;
+    if (!chaniBefore || chaniBefore >= s->world.party.champions[0].hp.maximum || !iaidoBefore) {
+        fprintf(stderr,"healing route needs naturally hurt CHANI and a living IAIDO (HP %u/%u)\n",
+                chaniBefore,iaidoBefore); return 0;
+    }
+    /* Return by the already-open original Gold Key door and stairs. */
+    if (!dm1heal_walk(s, 0, wx, wy, wd) ||
+        M11_GameView_GetFrontMirrorOrdinal(s) != ordinal) {
+        fprintf(stderr, "healing route did not reach WUUF approach; pose=%d:(%d,%d,d%d) target=(%d,%d,d%d) front=%d\n",
+                s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,
+                s->world.party.direction,wx,wy,wd,M11_GameView_GetFrontMirrorOrdinal(s));
+        return 0;
+    }
+    M11_Dm1HoCMirrorHostPresentationReceipt receipt;
+    memset(&receipt, 0, sizeof(receipt));
+    M11_GameView_Draw(s, fb, 320, 200);
+    M11_GameView_GetDm1HoCMirrorHostPresentationReceipt(&receipt);
+    if (!receipt.valid || receipt.renderIndex != ordinal) {
+        fprintf(stderr,"WUUF host receipt mismatch valid=%d render=%d\n",
+                receipt.valid,receipt.renderIndex); return 0;
+    }
+    if (!dm1heal_click(s, fb, receipt.portraitDestinationX + receipt.portraitWidth / 2,
+                       receipt.portraitDestinationY + receipt.portraitHeight / 2) ||
+        !s->candidateMirrorPanelActive || s->candidateMirrorOrdinal != ordinal) {
+        fprintf(stderr,"WUUF C127 portrait click failed: active=%d ordinal=%d pose=%d:(%d,%d,d%d)\n",
+                s->candidateMirrorPanelActive,s->candidateMirrorOrdinal,
+                s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,
+                s->world.party.direction); return 0;
+    }
+    if (!dm1heal_click(s, fb, 130, 115) || s->world.party.championCount != 3) {
+        fprintf(stderr,"WUUF C040 click failed: count=%d panel=%d candidate=%d\n",
+                s->world.party.championCount,s->candidateMirrorPanelActive,
+                s->candidateMirrorOrdinal); return 0;
+    }
+    wuuf = &s->world.party.champions[2]; iaido = &s->world.party.champions[1];
+    chani = &s->world.party.champions[0];
+    for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot) {
+        unsigned short t = wuuf->inventory[slot];
+        if (t != THING_NONE && t != THING_ENDOFLIST && THING_GET_TYPE(t) == THING_TYPE_POTION &&
+            s->world.things->potions[THING_GET_INDEX(t)].type == 20) {
+            wuufFlask = slot; flaskThing = t; break;
+        }
+    }
+    if (wuufFlask < 0) {
+        fprintf(stderr, "WUUF accepted inventory lacks Empty Flask; items:");
+        for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot) {
+            unsigned short t = wuuf->inventory[slot];
+            if (t != THING_NONE && t != THING_ENDOFLIST) {
+                fprintf(stderr," slot%d=%04x/type%d",slot,t,THING_GET_TYPE(t));
+                if (THING_GET_TYPE(t)==THING_TYPE_POTION)
+                    fprintf(stderr,"(sub%d)",s->world.things->potions[THING_GET_INDEX(t)].type);
+            }
+        }
+        fputc('\n',stderr); return 0;
+    }
+    outgoing = iaido->inventory[CHAMPION_SLOT_ACTION_HAND];
+    if (outgoing == THING_NONE || outgoing == THING_ENDOFLIST) {
+        fprintf(stderr, "IAIDO lacks the expected original action-hand object\n"); return 0;
+    }
+    if (!dm1heal_open_inventory(s, fb, 2) || !dm1heal_click_slot(s, fb, wuufFlask)) {
+        fprintf(stderr, "could not pick up WUUF's source Empty Flask\n"); return 0;
+    }
+    /* IAIDO's authentic Katana is displaced into a free backpack box. */
+    if (!dm1heal_open_inventory(s, fb, 1) || !dm1heal_click_slot(s, fb, CHAMPION_SLOT_ACTION_HAND)) {
+        fprintf(stderr,"could not switch to IAIDO and equip WUUF flask\n"); return 0;
+    }
+    {
+        unsigned short displaced = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+        if (displaced != outgoing) {
+            fprintf(stderr, "IAIDO action-hand swap returned %04x, expected outgoing item %04x\n",
+                    displaced, outgoing); return 0;
+        } else {
+            for (int box = 21; box < 38; ++box) {
+                int slot = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(box);
+                if (slot >= 0 && slot < CHAMPION_SLOT_COUNT && iaido->inventory[slot] == THING_NONE) {
+                    emptyBox = box; break;
+                }
+            }
+            if (emptyBox < 0) return 0;
+            int x, y, w, h;
+            if (!M11_GameView_GetV1InventorySourceSlotBoxZone(emptyBox,&x,&y,&w,&h) ||
+                !dm1heal_click(s,fb,x+w/2,33+y+h/2) ||
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE) return 0;
+        }
+    }
+    if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
+        iaido->inventory[CHAMPION_SLOT_ACTION_HAND] != flaskThing ||
+        !dm1heal_close_inventory(s, fb, 1)) {
+        fprintf(stderr,"could not stow IAIDO's original gear or close inventory\n"); return 0;
+    }
+    /* Select IAIDO through F0393's live tabs, whose positions depend on
+     * the currently expanded caster name. F0408 retains an open panel. */
+    if (!s->spellPanelOpen && !dm1heal_click(s, fb, 319, 74)) {
+        fprintf(stderr, "could not open the native spell panel\n"); return 0;
+    }
+    if (s->dm1SpellCasting.magicCasterIndex != 1) {
+        int tabX = s->dm1SpellCasting.magicCasterIndex == 0 ? 281 : 248;
+        if (!dm1heal_click(s, fb, tabX, 43) || s->dm1SpellCasting.magicCasterIndex != 1) {
+            fprintf(stderr, "could not select IAIDO caster: actual=%d\n", s->dm1SpellCasting.magicCasterIndex);
+            return 0;
+        }
+    }
+    static const int spellClicks[3][2] = {{236,52},{250,52},{250,68}};
+    unsigned short manaBefore = iaido->mana.current;
+    if (manaBefore < 4) return 0;
+    for (int step = 0; step < 3; ++step) {
+        if (!dm1heal_click(s, fb, spellClicks[step][0], spellClicks[step][1])) {
+            fprintf(stderr, "normal Lo Vi pointer step%d failed, caster=%d mana=%u panel=%d runes=%d\n",
+                    step, s->dm1SpellCasting.magicCasterIndex, iaido->mana.current,
+                    s->spellPanelOpen, s->spellBuffer.runeCount); return 0;
+        }
+        /* SYMBOL.C F0399 pays Lo=1 and Vi=3 when entered. MENU.C F0412
+         * does not debit a second mana budget when casting the potion. */
+        if (iaido->mana.current != manaBefore - (step == 0 ? 1 : 4)) {
+            fprintf(stderr, "Lo Vi mana debit mismatch at pointer step%d\n", step);
+            return 0;
+        }
+    }
+    potionThing = iaido->inventory[CHAMPION_SLOT_ACTION_HAND];
+    if (potionThing != flaskThing || THING_GET_TYPE(potionThing) != THING_TYPE_POTION ||
+        key_owner_count(s, flaskThing) != 1) {
+        fprintf(stderr,"Lo Vi cast did not leave a potion in IAIDO action hand (thing=%04x)\n",
+                potionThing); return 0;
+    }
+    potionIndex = (int)THING_GET_INDEX(potionThing);
+    if (s->world.things->potions[potionIndex].type != 14) {
+        fprintf(stderr,"cast potion has type %u, expected Vi=14\n",
+                s->world.things->potions[potionIndex].type); return 0;
+    }
+    int power = s->world.things->potions[potionIndex].power;
+    const unsigned char *raw = s->world.things->rawThingData[THING_TYPE_POTION] + potionIndex * 4;
+    if (raw[2] != power || (raw[3] & 0x7fu) != 14) return 0;
+    if (!dm1heal_open_inventory(s, fb, 1) ||
+        !dm1heal_click_slot(s, fb, CHAMPION_SLOT_ACTION_HAND) ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != potionThing ||
+        !dm1heal_open_inventory(s, fb, 0) || s->dm1InventoryChampionOrdinal != 1 ||
+        s->world.party.activeChampionIndex != 1 || s->dm1SpellCasting.magicCasterIndex != 1) {
+        fprintf(stderr,"could not transfer Vi potion to mouse hand and select CHANI inventory\n"); return 0;
+    }
+    unsigned int counter = ((511u - (unsigned)power) /
+        (32u + (((unsigned)power + 1u) / 8u))) >> 1;
+    if (!counter) counter = 1;
+    chaniBefore = chani->hp.current;
+    if (!chaniBefore || chaniBefore >= chani->hp.maximum) {
+        fprintf(stderr,"CHANI no longer has natural wounds before drinking (%u/%u)\n",
+                chaniBefore,chani->hp.maximum); return 0;
+    }
+    heal = chani->hp.maximum / (int)counter;
+    int expectedHp = chani->hp.current + heal;
+    if (expectedHp > chani->hp.maximum) expectedHp = chani->hp.maximum;
+    if (!dm1heal_click(s, fb, 64, 54) || chani->hp.current <= chaniBefore ||
+        chani->hp.current != expectedHp ||
+        iaido->hp.current != iaidoBefore ||
+        s->world.party.activeChampionIndex != 1 || s->dm1SpellCasting.magicCasterIndex != 1 ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != flaskThing ||
+        key_owner_count(s, flaskThing) != 1 ||
+        s->world.things->potions[potionIndex].type != 20 || (raw[3] & 0x7fu) != 20 ||
+        DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s) != 195) {
+        fprintf(stderr, "potion drink mismatch: CHANI=%u before=%u expected=%d IAIDO=%u before=%u cursor=%d\n",
+                chani->hp.current, chaniBefore,
+                expectedHp, iaido->hp.current, iaidoBefore,
+                DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)); return 0;
+    }
+    return 1;
+}
+
+#endif
