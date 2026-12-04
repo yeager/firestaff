@@ -1,5 +1,18 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — trace CDDA commands from an authentic JP gameplay state (run 17)
+
+A bounded state-only replay loaded the documented authentic-media first-person
+JP state and verified seven scripted controls at game/non-System-Card polls.
+The instrumented CD command observer recorded zero CDDA commands; the
+state-only capture did not attempt a cold handoff. The state is rejected by
+Firestaff's normal save inspector, so this is diagnostic input evidence only.
+Additional music-track dispatch
+still needs a gameplay transition with an observed CDDA command, then a
+source-bound command-to-CUE-track join. Do not infer track selection from the
+available 17 audio tracks. See the [run 17 report](docs/source-lock/theron-disassembly/theron-jp-state-only-cdda-command-probe-run17-20261204.md)
+and [authentic-media inventory](docs/theron/THERON_REALDATA_INVENTORY.md).
+
 ## 2026-12-04 — complete bounded JP System Card replay (run 15)
 
 Run 15 verified all 15 scripted inputs at the System Card `$E4C5` controller

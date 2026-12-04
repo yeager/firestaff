@@ -1,5 +1,13 @@
 # Game and platform status
 
+**Theron JP state-only CDDA probe (run 17, 2026-12-04):** seven scripted
+controls from an authentic-media first-person state were consumed at
+non-System-Card polls. The CDDA-command observer saw zero commands. The
+normal Firestaff inspector rejects this state and no cold handoff was
+attempted; the trace therefore does not identify track selection or prove
+native audio parity. See the [run 17 report](source-lock/theron-disassembly/theron-jp-state-only-cdda-command-probe-run17-20261204.md)
+and [real-media inventory](theron/THERON_REALDATA_INVENTORY.md).
+
 **Theron System Card cold replay (run 15, 2026-12-04):** authentic JP
 verification passed for 15/15 scripted controller events, all observed at
 System Card `$E4C5`; TIA and bounded System Card status, callback-state,
