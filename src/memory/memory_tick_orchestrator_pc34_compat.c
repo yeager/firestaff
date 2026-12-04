@@ -10509,7 +10509,7 @@ static unsigned short orch_f0165_discard_for_f0166(void* opaque,
     result = F0165_DUNGEON_GetDiscardedThingWithPolicy_Compat(
         &state, &g_orchF0165DiscardOps, &ctx, thingType,
         world->dungeon->header.mapCount, (uint16_t)world->partyMapIndex,
-        (int16_t)world->party.mapX, (int16_t)world->party.mapY, 0, 0);
+        (int16_t)world->party.mapX, (int16_t)world->party.mapY, 1, 1);
     world->pc34F0165DiscardState = state;
     return result;
 }

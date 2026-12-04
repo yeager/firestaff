@@ -66,8 +66,8 @@ uint16_t F0165_DUNGEON_GetDiscardedThing_Compat(
     int16_t party_map_x,
     int16_t party_map_y);
 
-/* Edition-bounded F0165 selection. PC 3.4 MEDIA016 does not apply the later
- * near-party or enabled-sensor square exclusions. */
+/* Edition-bounded F0165 selection. The caller supplies the source edition's
+ * near-party and enabled-sensor square exclusions (both apply to I34E). */
 uint16_t F0165_DUNGEON_GetDiscardedThingWithPolicy_Compat(
     DM1_CSB_F0165_DiscardState *state,
     const DM1_CSB_F0165_DungeonOps *ops,

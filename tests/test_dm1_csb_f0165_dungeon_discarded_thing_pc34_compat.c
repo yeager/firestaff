@@ -160,14 +160,26 @@ int main(void)
     fixture.records[1] = (Record){ 0x1402u,
         DM1_CSB_F0165_THING_ENDOFLIST,
         DM1_CSB_F0165_THING_TYPE_WEAPON, 0, 0, 1 };
-    fixture.heads[1][0][0] = fixture.records[0].thing;
+    fixture.heads[0][0][0] = fixture.records[0].thing;
     memset(&state, 0, sizeof(state));
     result = F0165_DUNGEON_GetDiscardedThingWithPolicy_Compat(
         &state, &ops, &fixture, DM1_CSB_F0165_THING_TYPE_WEAPON,
-        3, 1, 0, 0, 0, 0);
-    ok &= check(result == 0x1402u && fixture.last_thing == 0x1402u &&
-                fixture.discarded_count == 1,
-                "PC34 policy admits a nearby weapon after an enabled sensor");
+        3, 1, 0, 0, 1, 1);
+    ok &= check(result == DM1_CSB_F0165_THING_NONE &&
+                fixture.discarded_count == 0,
+                "enabled sensor rejects its remote square for I34E policy");
+
+    init_fixture(&fixture);
+    fixture.records[0] = (Record){ 0x1405u, DM1_CSB_F0165_THING_ENDOFLIST,
+        DM1_CSB_F0165_THING_TYPE_WEAPON, 0, 0, 1 };
+    fixture.heads[1][1][0] = fixture.records[0].thing;
+    memset(&state, 0, sizeof(state));
+    result = F0165_DUNGEON_GetDiscardedThingWithPolicy_Compat(
+        &state, &ops, &fixture, DM1_CSB_F0165_THING_TYPE_WEAPON,
+        3, 1, 0, 0, 1, 1);
+    ok &= check(result == DM1_CSB_F0165_THING_NONE &&
+                fixture.discarded_count == 0,
+                "I34E policy skips a candidate in the party neighborhood");
 
     init_fixture(&fixture);
     fixture.records[0] = (Record){ 0x1005u, DM1_CSB_F0165_THING_ENDOFLIST,

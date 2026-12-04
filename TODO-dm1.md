@@ -2760,16 +2760,15 @@ parity.
 - Finish F0186 allocation/RNG ordering across runtime drop materializers.
   M10/M11/CSB use the streamed helper; M10 now routes object reservations
   through DUNGEON.C F0166, preserves the three junk records for champion bones,
-  and uses the PC34 F0165 policy to reclaim matching floor objects when the
+  and applies I34E F0165's near-party and enabled-sensor exclusions when the
   ordinary pool is exhausted. Focused M10 world cases cover protected-pool
-  exhaustion, repeated single-slot reclamation, raw/decoded ownership and
-  exact F0186 RNG through a following draw. CSB drops share the F0190 caller
-  RNG. A source-shaped C006 pit-death regression now reaches production
-  F0190/F0186 with one exhausted ordinary junk slot, reclaims the old floor
-  object, checks raw/decoded ownership and the bones reserve, and matches the
-  pit plus F0186 RNG stream through a following draw. Still audit upstream RNG
-  owners, nested sensor effects, and original-emulator evidence. See
-  `docs/parity/DM1_FIXED_DROP_ALLOCATION_ORDER.md`.
+  exhaustion, eligible remote single-slot reclamation, raw/decoded
+  ownership and exact F0186 RNG through a following draw. CSB drops share the
+  F0190 caller RNG. The source-shaped C006 pit-death regression verifies that
+  an exhausted pool does not reclaim its only candidate, which is both near
+  the party and behind an enabled sensor; failed allocations skip cell draws.
+  Still audit upstream RNG owners, nested sensor effects and original-emulator
+  evidence. See `docs/parity/DM1_FIXED_DROP_ALLOCATION_ORDER.md`.
 
 - Extend explosion F0191 verification to possession drops and original
   death-smoke captures across supported platforms.
