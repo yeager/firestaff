@@ -48,13 +48,16 @@ event sequence. Existing consumers accept both v4 and v5 headers.
 
 On 2026-12-04 the instrumented PCE Fast source compiled on TRV2. A separate
 clean build completed successfully, produced the Mednafen executable, and its
-strings include the V5 observer marker and row name. This was a build check
-only: no fresh emulator capture was made with this observer. Focused Python
-parser and instrumenter tests pass in repeated loops; see the repository test
-suite for the corresponding fixtures.
+strings include the V5 observer marker and row name. A later bounded replay
+from an emulator-generated state exercised the separate map-index contexts
+`$50D2`, `$50D6`, `$50E4`, and `$4FA7`; the caller/callee return-stack join is
+documented in the [locator analyzer report](theron-jp-map-locator-read-analyzer-20261203.md).
+The focused parser and instrumenter tests cover source-window and caller/stack
+constraints. This remains state-only evidence and does not establish a cold
+source load, active map, pose, tile, rendering, or native parity.
 
-The next evidence step is a bounded cold authentic JP capture followed by the
-source-window verifier, then a same-run join from the selected reader into
-independently verified active-map, pose, and tile consumers. Until those joins
-exist, retain all candidate labels as static/runtime addresses without
-semantic names.
+The next evidence step is a bounded cold authentic JP capture with a CD-read to
+RAM-write source-identity join, followed by a same-run join from the selected
+reader into independently verified active-map, pose, and tile consumers. Until
+those joins exist, retain all candidate labels as static/runtime addresses
+without semantic names.

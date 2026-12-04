@@ -33,13 +33,19 @@ SPEC.loader.exec_module(analyzer)
 
 def trace_rows(table: bytes, windows: dict[int, bytes] | None = None) -> list[str]:
     mprs = [0] * 8
+    mprs[1] = 0xF8
     mprs[2] = 0x68
     mprs[3] = 0x74
     window = bytes((0xB1,)) + bytes((index * 7) & 0xFF for index in range(63))
     default_window = bytes((0xB1,)) + bytes((index * 7) & 0xFF for index in range(63))
     code_windows = windows or {pc: default_window for pc in analyzer.SOURCE_CONTEXT_PCS}
+    if windows is None:
+        code_windows[analyzer.CALLER_PC] = bytes((0x20, 0xA7, 0x4F)) + default_window[3:]
     rows: list[str] = []
-    context_specs = ((0x50D2, 4, 10), (0x50D6, 5, 12), (0x4FA7, 6, 14))
+    context_specs = (
+        (0x50D2, 4, 10), (0x50E4, 5, 12),
+        (0x4FA7, 6, 13), (0x50D6, 5, 16),
+    )
     for context_sequence, (pc, y, event_sequence) in enumerate(context_specs):
         pointer = 0x6A99
         pc_mpr = mprs[pc >> 13]
@@ -54,8 +60,14 @@ def trace_rows(table: bytes, windows: dict[int, bytes] | None = None) -> list[st
             f"page1_2b={pointer >> 8:02x}",
         ]
         fields.extend(f"mpr{index}={value:02x}" for index, value in enumerate(mprs))
+        if pc == analyzer.CALLEE_PC:
+            fields.extend((
+                "stack_mpr=f8", "stack_sp=f2", "stack_low_logical=21f3",
+                "stack_low_physical=1f01f3", "stack_low=e6",
+                "stack_high_logical=21f4", "stack_high_physical=1f01f4",
+                "stack_high=50",
+            ))
         rows.append("map_index_reader_instruction_context " + " ".join(fields))
-
         if pc in analyzer.READER_PCS:
             logical = pointer + y
             physical = (0x74 << 13) | (logical & 0x1FFF)
@@ -82,6 +94,7 @@ class LocatorAnalyzerTests(TestCase):
         self.raw[16 : 16 + len(self.table)] = self.table
         self.window = bytes((0xB1,)) + bytes((index * 7) & 0xFF for index in range(63))
         self.raw[200:264] = self.window
+        self.raw[300:364] = bytes((0x20, 0xA7, 0x4F)) + self.window[3:]
         self.temp = TemporaryDirectory(prefix="theron-locator-analyzer-")
         self.root = Path(self.temp.name)
         self.raw_path = self.root / "track02.bin"
@@ -109,7 +122,8 @@ class LocatorAnalyzerTests(TestCase):
 
     def test_authenticates_and_joins_table_reads_to_reader_contexts(self) -> None:
         report = analyzer.analyze(self.trace_path, self.raw_path)
-        self.assertIn("joined_locator_reads=2 reader_contexts=3", report[1])
+        self.assertIn("joined_locator_reads=2 reader_contexts=4", report[1])
+        self.assertIn("caller_callee_pairs=1", report[1])
         self.assertIn("pc_50d2_reads=1 pc_50d6_reads=1", report[1])
         self.assertIn("$6A9D,$6A9E", report[2])
         self.assertIn("$4FA7=0xb8/LBA0", report[3])
@@ -118,7 +132,37 @@ class LocatorAnalyzerTests(TestCase):
         v5 = next(header for header in analyzer.TRACE_HEADERS if "-v5 " in header)
         self.write_trace(trace_rows(bytes(self.table)), header=v5)
         report = analyzer.analyze(self.trace_path, self.raw_path)
-        self.assertIn("joined_locator_reads=2 reader_contexts=3", report[1])
+        self.assertIn("joined_locator_reads=2 reader_contexts=4", report[1])
+
+    def test_rejects_callee_with_wrong_return_candidate(self) -> None:
+        rows = trace_rows(bytes(self.table))
+        rows[3] = rows[3].replace("stack_high=50", "stack_high=51")
+        self.write_trace(rows)
+        with self.assertRaisesRegex(ValueError, "return candidate"):
+            analyzer.analyze(self.trace_path, self.raw_path)
+
+    def test_rejects_out_of_range_callee_stack_byte(self) -> None:
+        rows = trace_rows(bytes(self.table))
+        rows[3] = rows[3].replace("stack_high=50", "stack_high=100")
+        self.write_trace(rows)
+        with self.assertRaisesRegex(ValueError, "stack byte is out of range"):
+            analyzer.analyze(self.trace_path, self.raw_path)
+
+    def test_rejects_caller_and_callee_on_different_mpr_pages(self) -> None:
+        rows = trace_rows(bytes(self.table))
+        rows[3] = rows[3].replace("pc_mpr=68", "pc_mpr=69")
+        rows[3] = rows[3].replace("physical_pc=0d0fa7", "physical_pc=0d2fa7")
+        rows[3] = rows[3].replace("mpr2=68", "mpr2=69")
+        self.write_trace(rows)
+        with self.assertRaisesRegex(ValueError, "different MPR pages"):
+            analyzer.analyze(self.trace_path, self.raw_path)
+
+    def test_rejects_missing_caller_context(self) -> None:
+        rows = trace_rows(bytes(self.table))
+        rows = [row for row in rows if not (row.startswith("map_index_reader_instruction_context ") and " pc=50e4 " in row)]
+        self.write_trace(rows)
+        with self.assertRaisesRegex(ValueError, "missing required reader contexts.*50E4"):
+            analyzer.analyze(self.trace_path, self.raw_path)
 
     def test_ignores_other_reader_context_pcs_in_v5_trace(self) -> None:
         v5 = next(header for header in analyzer.TRACE_HEADERS if "-v5 " in header)
@@ -126,11 +170,11 @@ class LocatorAnalyzerTests(TestCase):
         rows.insert(
             0,
             "map_index_reader_instruction_context sequence=0 event_sequence=9 "
-            "frame=123 pc=50e4",
+            "frame=123 pc=50e9",
         )
         self.write_trace(rows, header=v5)
         report = analyzer.analyze(self.trace_path, self.raw_path)
-        self.assertIn("joined_locator_reads=2 reader_contexts=3", report[1])
+        self.assertIn("joined_locator_reads=2 reader_contexts=4", report[1])
 
     def test_rejects_wrong_authentic_source_byte(self) -> None:
         rows = trace_rows(bytes(self.table))
@@ -179,6 +223,7 @@ class LocatorAnalyzerTests(TestCase):
         windows = {
             0x50D2: raw[0x95ED2 : 0x95ED2 + 64],
             0x50D6: raw[0x95ED6 : 0x95ED6 + 64],
+            0x50E4: raw[0x95EE4 : 0x95EE4 + 64],
             0x4FA7: raw[0x95C77 : 0x95C77 + 64],
         }
         self.write_trace(trace_rows(table, windows))
@@ -191,8 +236,10 @@ class LocatorAnalyzerTests(TestCase):
             TABLE_SHA256="30fd48219520053e4588aecc357bd211a6c3a3f3cb217dfb40c41544426431db",
         ):
             report = analyzer.analyze(self.trace_path, path)
-        self.assertIn("joined_locator_reads=2 reader_contexts=3", report[1])
+        self.assertIn("joined_locator_reads=2 reader_contexts=4", report[1])
+        self.assertIn("caller_callee_pairs=1", report[1])
         self.assertIn("$4FA7=", report[3])
+        self.assertIn("$50E4=", report[3])
 
 
 if __name__ == "__main__":

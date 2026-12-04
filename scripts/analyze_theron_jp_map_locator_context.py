@@ -41,7 +41,10 @@ SECTOR_BYTES = 2352
 USER_OFFSET = 16
 USER_BYTES = 2048
 READER_PCS = (0x50D2, 0x50D6)
-SOURCE_CONTEXT_PCS = (*READER_PCS, 0x4FA7)
+CALLER_PC = 0x50E4
+CALLEE_PC = 0x4FA7
+EXPECTED_CALLEE_RETURN_PC = 0x50E7
+SOURCE_CONTEXT_PCS = (*READER_PCS, CALLER_PC, CALLEE_PC)
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,7 @@ class ReaderContext:
     pointer_high: int
     mprs: tuple[int, ...]
     code_window: bytes
+    stack_return_candidate_pc: int | None
 
 
 @dataclass(frozen=True)
@@ -150,6 +154,30 @@ def parse_context(fields: dict[str, str], line_number: int) -> ReaderContext:
     y = parse_int(fields, "y", line_number, base=16)
     if any(value > 0xFF for value in (y, *mprs)):
         raise ValueError(f"reader context byte is out of range on line {line_number}")
+    stack_return_candidate_pc = None
+    if pc == CALLER_PC:
+        if code_window[:3] != bytes((0x20, 0xA7, 0x4F)):
+            raise ValueError("$50E4 context does not encode JSR $4FA7")
+    elif pc == CALLEE_PC:
+        stack_mpr = parse_int(fields, "stack_mpr", line_number, base=16)
+        stack_sp = parse_int(fields, "stack_sp", line_number, base=16)
+        low_logical = parse_int(fields, "stack_low_logical", line_number, base=16)
+        high_logical = parse_int(fields, "stack_high_logical", line_number, base=16)
+        low_physical = parse_int(fields, "stack_low_physical", line_number, base=16)
+        high_physical = parse_int(fields, "stack_high_physical", line_number, base=16)
+        low = parse_int(fields, "stack_low", line_number, base=16)
+        high = parse_int(fields, "stack_high", line_number, base=16)
+        if any(value > 0xFF for value in (stack_mpr, stack_sp, low, high)):
+            raise ValueError("$4FA7 stack byte is out of range")
+        expected_low_logical = 0x2100 | ((stack_sp + 1) & 0xFF)
+        expected_high_logical = 0x2100 | ((stack_sp + 2) & 0xFF)
+        if stack_mpr != mprs[1] or low_logical != expected_low_logical or high_logical != expected_high_logical:
+            raise ValueError("$4FA7 stack addresses disagree with MPR1 or stack pointer")
+        if low_physical != (stack_mpr << 13) | (low_logical & 0x1FFF):
+            raise ValueError("$4FA7 low stack physical mapping is inconsistent")
+        if high_physical != (stack_mpr << 13) | (high_logical & 0x1FFF):
+            raise ValueError("$4FA7 high stack physical mapping is inconsistent")
+        stack_return_candidate_pc = ((high << 8) | low) + 1
     return ReaderContext(
         sequence=sequence,
         event_sequence=event_sequence,
@@ -160,6 +188,7 @@ def parse_context(fields: dict[str, str], line_number: int) -> ReaderContext:
         pointer_high=parse_int(fields, "page1_2b", line_number, base=16),
         mprs=mprs,
         code_window=code_window,
+        stack_return_candidate_pc=stack_return_candidate_pc,
     )
 
 
@@ -247,6 +276,25 @@ def analyze(trace_path: Path, source_path: Path) -> list[str]:
     if missing_contexts:
         rendered = ",".join(f"${pc:04X}" for pc in missing_contexts)
         raise ValueError(f"missing required reader contexts: {rendered}")
+    caller_contexts = [context for context in contexts if context.pc == CALLER_PC]
+    callee_contexts = [context for context in contexts if context.pc == CALLEE_PC]
+    caller_callee_pairs = 0
+    for caller in caller_contexts:
+        later_callees = [
+            callee for callee in callee_contexts
+            if callee.frame == caller.frame and callee.event_sequence > caller.event_sequence
+        ]
+        if not later_callees:
+            raise ValueError("$50E4 caller has no later same-frame $4FA7 entry")
+        callee = min(later_callees, key=lambda row: row.event_sequence)
+        if caller.mprs[CALLER_PC >> 13] != callee.mprs[CALLEE_PC >> 13]:
+            raise ValueError("$50E4 caller and $4FA7 callee use different MPR pages")
+        if callee.stack_return_candidate_pc != EXPECTED_CALLEE_RETURN_PC:
+            rendered = callee.stack_return_candidate_pc
+            raise ValueError(
+                f"$4FA7 stack return candidate is {rendered!r}, expected ${EXPECTED_CALLEE_RETURN_PC:04X}"
+            )
+        caller_callee_pairs += 1
     for previous, current in zip(relevant_events, relevant_events[1:]):
         if current <= previous:
             raise ValueError("reader-context and locator-read event order is not strictly increasing")
@@ -288,7 +336,8 @@ def analyze(trace_path: Path, source_path: Path) -> list[str]:
     return [
         f"PASS: authentic_jp_track02_bytes={len(raw)} locator_table_source_sha256={TABLE_SHA256}",
         f"joined_locator_reads={len(reads)} reader_contexts={len(contexts)} "
-        f"pc_50d2_reads={counts[0x50D2]} pc_50d6_reads={counts[0x50D6]}",
+        f"pc_50d2_reads={counts[0x50D2]} pc_50d6_reads={counts[0x50D6]} "
+        f"caller_callee_pairs={caller_callee_pairs}",
         "logical_addresses=" + ",".join(f"${address:04X}" for address in addresses),
         "source_context_candidates=" + ";".join(
             f"${pc:04X}=" + ",".join(

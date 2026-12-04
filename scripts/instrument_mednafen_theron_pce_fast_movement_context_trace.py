@@ -72,6 +72,20 @@ def remove_duplicate_pose_return_field(path: Path) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def add_callee_stack_capture(path: Path) -> None:
+    """Upgrade existing V5 map-index hooks to retain the $4FA7 entry stack."""
+    text = path.read_text(encoding="utf-8")
+    old = " if(pose_candidate_pc)\n {"
+    new = " if(pose_candidate_pc || pc == 0x4FA7)\n {"
+    old_count = text.count(old)
+    new_count = text.count(new)
+    if old_count == 0 and new_count == 2:
+        return
+    if old_count != 2 or new_count != 0:
+        raise SystemExit("FAIL: ambiguous V5 $4FA7 stack-capture upgrade anchor")
+    path.write_text(text.replace(old, new), encoding="utf-8")
+
+
 def main() -> None:
     """Instrument the supplied isolated Mednafen PCE Fast source tree."""
     if len(sys.argv) != 2:
@@ -442,7 +456,7 @@ static void TheronPCEFastMapReaderInstructionContext(
 
  const uint8 mpr = HuCPU.MPR[pc >> 13];
  const uint32 physical_pc = (mpr << 13) | (pc & 0x1FFF);
- if(pose_candidate_pc)
+ if(pose_candidate_pc || pc == 0x4FA7)
  {
   stack_mpr = HuCPU.MPR[1];
   const uint8 *stack_page = HuCPU.FastMap[stack_mpr];
@@ -490,7 +504,7 @@ static void TheronPCEFastMapReaderInstructionContext(
           stack_mpr, stack_low_logical, stack_low_physical, stack_return_low,
           stack_high_logical, stack_high_physical, stack_return_high);
  }
- if(pose_candidate_pc)
+ if(pose_candidate_pc || pc == 0x4FA7)
  {
   fprintf(TheronPCEFastMovementContextTrace,
           " stack_mpr=%02x stack_sp=%02x stack_low_logical=%04x stack_low_physical=%06x stack_low=%02x stack_high_logical=%04x stack_high_physical=%06x stack_high=%02x",
@@ -756,6 +770,7 @@ static void TheronPCEFastMovementStateWrite(const char *write_path,
         "\t  b1 = RdAtPC();\n\t  TheronPCEFastMovementInstructionContext(GetRealPC(), b1);\n\t  TheronPCEFastMapReaderInstructionContext(GetRealPC(), b1, HuCPU.A, X_local, Y_local, P_local, Page1_local);\n",
     )
     remove_duplicate_pose_return_field(huc)
+    add_callee_stack_capture(huc)
 
 
 if __name__ == "__main__":

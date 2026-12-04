@@ -54,6 +54,22 @@ map or pose ownership, rendering, or native gameplay parity. The capture and
 state remain private on TRV2 and are not repository assets. A gameplay/cold
 capture with a source-identity join is still required.
 
+## `$50E4` to `$4FA7` caller/callee capture (2026-12-04)
+
+A follow-up isolated replay used the same generated state with the updated V5
+observer. Trace SHA-256:
+`2eba3a3c195a6ff080ef26cb1124ec08b54c499e1dd5c7d8b86039965cb176e9`. The
+analyzer joined 868 locator reads (434 each at `$50D2/$50D6`) and validated 434
+ordered `$50E4` to `$4FA7` pairs. Each caller window encodes `JSR $4FA7`; each
+callee's MPR1-mapped stack bytes derive return candidate `$50E7`, and caller
+and callee use the same MPR page. Both 64-byte windows match six repeated JP
+Track 02 payload occurrences; the loaded copy remains unidentified.
+
+The generated-state boundary remains unchanged: the run is not cold-start or
+CD-handoff evidence, and it does not prove that input caused movement, identify
+active-map or pose semantics, join tile/video consumers, or establish native
+gameplay parity. The raw trace and state remain private on TRV2.
+
 ## Tooling checks
 
 The schema tests use a tiny byte fixture created in a temporary directory; it

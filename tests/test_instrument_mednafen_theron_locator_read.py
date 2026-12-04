@@ -78,6 +78,8 @@ def main() -> int:
         raise AssertionError(f"instrumented source is missing required locator hook data: {missing}")
     if source.count("stack_return_candidate_pc=%04x") != 1:
         raise AssertionError("candidate return PC must be emitted once per context row")
+    if source.count("pose_candidate_pc || pc == 0x4FA7") != 2:
+        raise AssertionError("$4FA7 callee entry must retain bounded stack bytes and return context")
     forbidden = ("map_locator_instruction_context", "map_locator_pc", "pc == 0x6A99")
     present = [needle for needle in forbidden if needle in source]
     if present:
@@ -95,6 +97,9 @@ def main() -> int:
         subprocess.run([sys.executable, str(INSTRUMENTER), str(root)], check=True)
         legacy = huc.read_text(encoding="utf-8")
         legacy = legacy.replace(
+            "if(pose_candidate_pc || pc == 0x4FA7)", "if(pose_candidate_pc)"
+        )
+        legacy = legacy.replace(
             'stack_high_physical=%06x stack_high=%02x\",',
             'stack_high_physical=%06x stack_high=%02x stack_return_candidate_pc=%04x\",',
             1,
@@ -106,6 +111,8 @@ def main() -> int:
         huc.write_text(legacy, encoding="utf-8")
         subprocess.run([sys.executable, str(INSTRUMENTER), str(root)], check=True)
         repaired = huc.read_text(encoding="utf-8")
+        if repaired.count("pose_candidate_pc || pc == 0x4FA7") != 2:
+            raise AssertionError("legacy V5 hook was not upgraded to capture the $4FA7 stack")
         if "stack_return_candidate_pc=%04x" not in repaired:
             raise AssertionError("legacy V5 repair removed the sole return-candidate field")
         if "stack_high=%02x stack_return_candidate_pc=%04x" in repaired:

@@ -100,6 +100,15 @@ therefore not identified. This capture does not establish a cold CD handoff,
 game response to input, active-map/pose ownership, rendering or native parity.
 See the [V5 locator analyzer report](docs/source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md#state-only-v5-capture-2026-12-04).
 
+A follow-up V5 state-only replay source-matches `$50E4 JSR $4FA7` and captures
+the callee's MPR1-mapped stack bytes: 434 of 434 sampled caller/callee pairs
+share the MPR page and derive return candidate `$50E7`. Both code windows have
+six repeated authentic JP Track 02 candidates, so loaded-copy identity remains
+open. This does not establish cold loading, gameplay input causality, active
+map/pose semantics, or video output. Continue with a cold CD-read-to-RAM-write
+source join, then follow the selected map reader to pose and tile/video
+consumers. See the [caller/callee capture report](docs/source-lock/theron-disassembly/theron-jp-map-locator-read-analyzer-20261203.md).
+
 A follow-up disassembly relates the unique `$50D2` source window to six
 conditional same-page `$4FA7` callee candidates. The V5 movement-context
 observer already gives `$4FA7` an independent map-index context quota, but no
