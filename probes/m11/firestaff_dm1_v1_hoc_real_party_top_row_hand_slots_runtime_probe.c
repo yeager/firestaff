@@ -21,6 +21,8 @@
 #include "dm1_v1_champion_top_row_frame_pc34_compat.h"
 #include "dm1_v1_champion_top_row_presentation_pc34_compat.h"
 #include "dm1_v1_champion_status_layout_pc34_compat.h"
+#include "dm1_v1_graphic_ids_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "m11_game_view.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "render_sdl_m11.h"
@@ -32,6 +34,8 @@
 unsigned short G2157_;
 unsigned char* G2159_puc_Bitmap_Source;
 unsigned char* G2160_puc_Bitmap_Destination;
+
+int DM1_ChampionPanel_EmptyHandIconIndex(int slotIndex, uint16_t wounds);
 
 enum {
     PROBE_FB_W = 320,
@@ -169,6 +173,7 @@ static int check_hand_perimeter(const M11_GameViewState* game,
     int graphic;
     int expected = 0;
     int matched = 0;
+    int iconIndex;
     int yy;
     int ok = 1;
     char label[128];
@@ -208,6 +213,56 @@ static int check_hand_perimeter(const M11_GameViewState* game,
     }
     snprintf(label, sizeof(label), "slot%d hand%d GRAPHICS.DAT perimeter", slot, hand);
     ok &= expect_true(label, expected > 0 && matched == expected);
+
+    /* ReDMCSB OBJECT.C F0036 extracts the exact 16x16 icon atlas cell and
+     * F0038 blits it with no transparency. Compare the live hand crop against
+     * original PC34 pixels so a corrupt atlas stride or displayed crop cannot
+     * hide behind a correct outer slot frame. */
+    {
+        DM1_V1_ObjectIconSourceZonePc34 sourceZone;
+        DM1_V1_ChampionStatusRectPc34 iconRect;
+        const M11_AssetSlot* atlas = NULL;
+        int iconMatched = 0;
+        int iconExpected = 0;
+        /* This real HoC recruitment frame leaves both status hands empty;
+         * ReDMCSB CHAMDRAW.C F0291 uses the wound-aware empty-hand source. */
+        iconIndex = DM1_ChampionPanel_EmptyHandIconIndex(
+            hand, (uint16_t)champion->wounds);
+        if (iconIndex >= 0 &&
+            dm1_v1_object_icon_source_zone_pc34(iconIndex, &sourceZone)) {
+            atlas = M11_AssetLoader_Load(
+                (M11_AssetLoader*)&game->assetLoader,
+                (unsigned int)sourceZone.graphic_index);
+        }
+        snprintf(label, sizeof(label), "slot%d hand%d original icon atlas crop", slot, hand);
+        ok &= expect_true(label, atlas && atlas->loaded && atlas->pixels &&
+                          sourceZone.w == 16 && sourceZone.h == 16 &&
+                          sourceZone.x + 16 <= (int)atlas->width &&
+                          sourceZone.y + 16 <= (int)atlas->height &&
+                          dm1_v1_champion_status_hand_icon_rect_pc34(
+                              slot, hand, &iconRect) &&
+                          iconRect.w == 16 && iconRect.h == 16);
+        if (ok && atlas && atlas->pixels) {
+            for (yy = 0; yy < 16; ++yy) {
+                int xx;
+                for (xx = 0; xx < 16; ++xx) {
+                    const unsigned char expectedPixel = (unsigned char)(
+                        atlas->pixels[(sourceZone.y + yy) * (int)atlas->width +
+                                      sourceZone.x + xx] & 0x0f);
+                    ++iconExpected;
+                    if (pixel_index(fb, iconRect.x + xx, iconRect.y + yy) ==
+                        expectedPixel) {
+                        ++iconMatched;
+                    }
+                }
+            }
+        }
+        snprintf(label, sizeof(label),
+                 "slot%d hand%d icon %d exact PC34 atlas pixels", slot, hand,
+                 iconIndex);
+        ok &= expect_true(label, iconExpected == 256 &&
+                          iconMatched == iconExpected);
+    }
     return ok;
 }
 
@@ -458,6 +513,110 @@ static int check_inventory_pending_damage_receipt(M11_GameViewState* game,
     return ok;
 }
 
+static unsigned short first_real_floor_weapon(const M11_GameViewState* game)
+{
+    int mapIndex;
+    if (!game || !game->world.dungeon || !game->world.things) {
+        return THING_NONE;
+    }
+    for (mapIndex = 0;
+         mapIndex < (int)game->world.dungeon->header.mapCount; ++mapIndex) {
+        const struct DungeonMapDesc_Compat* map =
+            &game->world.dungeon->maps[mapIndex];
+        int x;
+        for (x = 0; x < (int)map->width; ++x) {
+            int y;
+            for (y = 0; y < (int)map->height; ++y) {
+                unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    game->world.dungeon, game->world.things, mapIndex, x, y);
+                for (int guard = 0; guard < 1024 &&
+                     thing != THING_NONE && thing != THING_ENDOFLIST; ++guard) {
+                    if (THING_GET_TYPE(thing) == THING_TYPE_WEAPON &&
+                        dm1_v1_dungeon_get_object_icon_index_pc34(
+                            game->world.things, thing,
+                            game->world.party.direction) >= 0) {
+                        return thing;
+                    }
+                    thing = F0512_DUNGEON_GetThingNext_Compat(
+                        game->world.things, thing);
+                }
+            }
+        }
+    }
+    return THING_NONE;
+}
+
+static int check_real_held_weapon_icon(M11_GameViewState* game,
+                                       unsigned char* fb)
+{
+    const unsigned short thing = first_real_floor_weapon(game);
+    const struct ChampionState_Compat* champion;
+    DM1_V1_ObjectIconSourceZonePc34 source;
+    DM1_V1_ActionIconStatePc34 iconState;
+    DM1_V1_ActionIconReceiptPc34 iconReceipt;
+    const M11_AssetSlot* atlas;
+    int iconIndex;
+    int matched = 0;
+    int total = 0;
+    int ok = 1;
+
+    ok &= expect_true("original HoC dungeon has a drawable floor weapon",
+                      thing != THING_NONE && thing != THING_ENDOFLIST);
+    if (!ok) return 0;
+    game->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] = thing;
+    champion = &game->world.party.champions[0];
+    iconIndex = dm1_v1_dungeon_get_object_icon_index_pc34(
+        game->world.things, thing, game->world.party.direction);
+    ok &= expect_true("original weapon resolves through OBJECT.C F0033",
+                      iconIndex >= 0 &&
+                      dm1_v1_object_icon_source_zone_pc34(iconIndex, &source));
+    if (!ok) return 0;
+    iconState.champion_slot = 0;
+    iconState.champion_count = game->world.party.championCount;
+    iconState.champion_present = champion->present;
+    iconState.champion_dead = champion->hp.current == 0;
+    iconState.global_hatch = 0;
+    iconReceipt = dm1_v1_action_icon_build_receipt_pc34(&iconState);
+    ok &= expect_true("original weapon action-hand destination is drawable",
+                      iconReceipt.accepted && !iconReceipt.draw_dead_only &&
+                      iconReceipt.inner_rect.w == 16 &&
+                      iconReceipt.inner_rect.h == 16);
+    if (!ok) return 0;
+    atlas = M11_AssetLoader_Load((M11_AssetLoader*)&game->assetLoader,
+                                 (unsigned int)source.graphic_index);
+    ok &= expect_true("original weapon icon atlas is loaded",
+                      atlas && atlas->loaded && atlas->pixels &&
+                      source.x + 16 <= (int)atlas->width &&
+                      source.y + 16 <= (int)atlas->height);
+    if (!ok || !atlas || !atlas->pixels) return 0;
+
+    ++game->world.gameTick;
+    memset(fb, 0, PROBE_FB_W * PROBE_FB_H);
+    M11_GameView_Draw(game, fb, PROBE_FB_W, PROBE_FB_H);
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 0; x < 16; ++x) {
+            unsigned char expected = (unsigned char)(
+                atlas->pixels[(source.y + y) * (int)atlas->width +
+                              source.x + x] & 0x0f);
+            if (expected == 12u) expected = 4u;
+            ++total;
+            if (pixel_index(fb, iconReceipt.inner_rect.x + x,
+                            iconReceipt.inner_rect.y + y) ==
+                expected) {
+                ++matched;
+            }
+        }
+    }
+    printf("real held weapon Thing=0x%04x champion=0 icon=%d graphic=%d "
+           "destination=%d,%d matched=%d/%d\n", (unsigned)thing, iconIndex,
+           source.graphic_index, iconReceipt.inner_rect.x,
+           iconReceipt.inner_rect.y, matched, total);
+    ok &= expect_true("held original weapon matches all 256 atlas pixels",
+                      total == 256 && matched == total);
+    (void)champion;
+    return ok;
+}
+
 int main(int argc, char** argv)
 {
     const char* data_dir;
@@ -479,6 +638,7 @@ int main(int argc, char** argv)
     }
     game.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
     game.showDebugHUD = 0;
+    game.debugMovementTraceEnabled = 1;
     ok = recruit_real_hoc_party(&game);
     if (ok) {
         ok = check_source_admission(&game);
@@ -490,6 +650,9 @@ int main(int argc, char** argv)
     }
     if (ok) {
         ok = check_inventory_pending_damage_receipt(&game, framebuffer);
+    }
+    if (ok) {
+        ok = check_real_held_weapon_icon(&game, framebuffer);
     }
     M11_GameView_Shutdown(&game);
     printf("%s DM1 V1 real HoC party top-row hand-slot probe\n",

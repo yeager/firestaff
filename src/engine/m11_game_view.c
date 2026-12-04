@@ -59411,6 +59411,86 @@ static int m11_draw_dm_object_icon_index(const M11_GameViewState* state,
             framebuffer[fbY * framebufferWidth + fbX] = px;
         }
     }
+    /* F0036/F0038 draw the held-object atlas crop as a complete 16x16
+     * opaque icon.  Keep a bounded --debug receipt here so held-hand stripes
+     * can be separated into bad atlas pixels, crop selection, or destination
+     * composition.  The source uses CM1_COLOR_NO_TRANSPARENCY. */
+    if (state->debugMovementTraceEnabled &&
+        m11_is_dm1_source_kind(state->sourceKind)) {
+        typedef struct {
+            int iconIndex;
+            int dstX;
+            int dstY;
+            int actionPalette;
+        } SeenIcon;
+        static const M11_GameViewState* seenOwner;
+        static unsigned int seenTick;
+        static SeenIcon seen[64];
+        static size_t seenCount;
+        static size_t seenCursor;
+        size_t seenIndex;
+        int duplicate = 0;
+        unsigned int sourceHash = 2166136261u;
+        unsigned int mappedMismatchCount = 0u;
+        const unsigned int destinationHash = m11_framebuffer_rect_fnv1a(
+            framebuffer, framebufferWidth, framebufferHeight, dstX, dstY,
+            M11_DM_ACTION_ICON_INNER_W, M11_DM_ACTION_ICON_INNER_H);
+        if (seenOwner != state || seenTick != state->world.gameTick) {
+            seenOwner = state;
+            seenTick = state->world.gameTick;
+            seenCount = 0u;
+            seenCursor = 0u;
+        }
+        for (seenIndex = 0u; seenIndex < seenCount; ++seenIndex) {
+            const SeenIcon* prior = &seen[seenIndex];
+            if (prior->iconIndex == iconIndex && prior->dstX == dstX &&
+                prior->dstY == dstY &&
+                prior->actionPalette == (applyActionPalette != 0)) {
+                duplicate = 1;
+                break;
+            }
+        }
+        if (!duplicate) {
+            int cropY;
+            for (cropY = 0; cropY < M11_DM_ACTION_ICON_INNER_H; ++cropY) {
+                int cropX;
+                for (cropX = 0; cropX < M11_DM_ACTION_ICON_INNER_W; ++cropX) {
+                    const unsigned char sourcePixel = slot->pixels[
+                        (srcY + cropY) * (int)slot->width + srcX + cropX];
+                    const unsigned char expected = (unsigned char)
+                        dm1_v1_champion_panel_action_icon_map_palette_color_pc34(
+                            (unsigned char)(sourcePixel & M11_FB_INDEX_MASK),
+                            applyActionPalette ? true : false);
+                    const int screenX = dstX + cropX;
+                    const int screenY = dstY + cropY;
+                    sourceHash = (sourceHash ^ sourcePixel) * 16777619u;
+                    if (screenX >= 0 && screenX < framebufferWidth &&
+                        screenY >= 0 && screenY < framebufferHeight &&
+                        framebuffer[screenY * framebufferWidth + screenX] !=
+                            expected) {
+                        ++mappedMismatchCount;
+                    }
+                }
+            }
+            seen[seenCursor] = (SeenIcon){iconIndex, dstX, dstY,
+                                         applyActionPalette != 0};
+            seenCursor = (seenCursor + 1u) %
+                (sizeof(seen) / sizeof(seen[0]));
+            if (seenCount < sizeof(seen) / sizeof(seen[0])) ++seenCount;
+            fprintf(stderr,
+                "firestaff: dm1-render-icon tick=%u route=%s icon=%d "
+                "graphic=%d source-rect=%d,%d,16x16 asset=%ux%u "
+                "source-fnv1a=%08x destination-rect=%d,%d,16x16 "
+                "destination-fnv1a=%08x mapped-pixel-mismatches=%u "
+                "transparency=none\n",
+                state->world.gameTick,
+                applyActionPalette ? "action-hand" : "slot-or-status-hand",
+                iconIndex, graphicIndex, srcX, srcY,
+                (unsigned)slot->width, (unsigned)slot->height,
+                sourceHash, dstX, dstY, destinationHash,
+                mappedMismatchCount);
+        }
+    }
     return 1;
 }
 

@@ -4378,3 +4378,13 @@ the HoC apple as Thing `0x6892` at map 0 `(2,11)`, graphic 526, C2500 row 11,
 with 79 transparent source pixels and 166 painted pixels. This confirms that
 test pose's material path; the user's screenshot pose is still unidentified,
 and the separate cyan hand-icon backgrounds need their own HUD trace.
+
+2026-12-04 DM1 held-icon source trace: the authentic PC34 HoC party runtime
+probe now compares a real floor weapon temporarily placed in champion 0's
+action hand against the source GRAPHICS.DAT crop at the PC34 action-hand
+destination, including ACTIDRAW.C's color-12-to-cyan mapping. The tested
+weapon (Thing `0x5463`, icon 4, graphic 42) matched all 256 mapped pixels.
+`--debug` also emits a bounded `dm1-render-icon` receipt with crop, palette,
+destination hashes, and mapped-pixel mismatch count. This proves that tested
+icon path; it does not identify the user's screenshot item or establish that
+the dungeon floor-object stripe artifacts are resolved.
