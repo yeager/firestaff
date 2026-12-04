@@ -194,7 +194,7 @@ int dm1_v1_fmtowns_f0115_d0c_item_blit(
     return changed;
 }
 
-int dm1_v1_fmtowns_f0115_d3c_apple_item_plan(
+int dm1_v1_fmtowns_f0115_d3c_item_plan(
     unsigned int object_info_index,
     int relative_cell,
     unsigned int object_shift_index,
@@ -203,18 +203,22 @@ int dm1_v1_fmtowns_f0115_d3c_apple_item_plan(
     DM1_V1_FmtownsF0115D0cItemPlan *out_plan)
 {
     DM1_V1_FmtownsF0115D0cItemPlan plan;
+    static const unsigned char first_derived_relative[85] = {
+        [27] = 56, [63] = 130, [79] = 164
+    };
     const unsigned int d3_scale = 16u;
     const int anchor_x = relative_cell == 2 ? 125 : 95;
     int shift_x, shift_y;
     int scaled_width, scaled_height, left, top, right, bottom;
     unsigned int aspect_index, graphic_index, graphic_info;
 
-    if (!out_plan || object_info_index != 156u ||
+    if (!out_plan ||
         (relative_cell != 2 && relative_cell != 3) ||
         object_shift_index >= 16u || source_width <= 0 || source_height <= 0 ||
         !dm1_v1_fmtowns_f0115_d0c_item_mapping(object_info_index,
             &aspect_index, &graphic_index, &graphic_info) ||
-        aspect_index != 27u || graphic_index != 388u || graphic_info != 0u) {
+        (aspect_index != 27u && aspect_index != 63u && aspect_index != 79u) ||
+        first_derived_relative[aspect_index] == 0u) {
         return 0;
     }
     shift_x = k_f20_d3_shift_set[
@@ -232,12 +236,17 @@ int dm1_v1_fmtowns_f0115_d3c_apple_item_plan(
     plan.object_info_index = object_info_index;
     plan.aspect_index = aspect_index;
     plan.graphic_index = graphic_index;
-    plan.derived_bitmap_index = F20_FIRST_DERIVED_OBJECT_BITMAP + 56u;
+    plan.derived_bitmap_index = F20_FIRST_DERIVED_OBJECT_BITMAP +
+                                first_derived_relative[aspect_index];
     plan.zone_index = F20_C2500_ZONE_D3C + (unsigned int)relative_cell;
     plan.transparent_color = F20_C10_TRANSPARENT;
     plan.scale_percent = 50;
     plan.scale_ratio = (int)d3_scale;
     plan.palette_map_applied = 1;
+    plan.flip_horizontal = relative_cell == 3 && (graphic_info & 1u) != 0u;
+    /* F0675's F20 flipped variant uses the paired derived-cache slot +2. */
+    plan.flip_derived_bitmap_index = plan.flip_horizontal
+        ? plan.derived_bitmap_index + 2u : 0u;
 
     /* COORD.C G3024 type-7 records 2502/2503: center/bottom anchors
      * (125,72) and (95,72), clipped through parent record 4 (224x136). */
@@ -259,7 +268,7 @@ int dm1_v1_fmtowns_f0115_d3c_apple_item_plan(
     return 1;
 }
 
-int dm1_v1_fmtowns_f0115_d3c_apple_item_blit(
+int dm1_v1_fmtowns_f0115_d3c_item_blit(
     const DM1_V1_FmtownsF0115D0cItemPlan *plan,
     const uint8_t *source_pixels,
     int source_width,
@@ -270,8 +279,15 @@ int dm1_v1_fmtowns_f0115_d3c_apple_item_blit(
 {
     int changed = 0;
     if (!plan || !plan->valid || !source_pixels || !framebuffer ||
-        plan->object_info_index != 156u || plan->aspect_index != 27u ||
-        plan->graphic_index != 388u || plan->derived_bitmap_index != 160u ||
+        (plan->object_info_index != 156u && plan->object_info_index != 170u &&
+         plan->object_info_index != 169u) ||
+        (plan->aspect_index != 27u && plan->aspect_index != 63u &&
+         plan->aspect_index != 79u) ||
+        plan->derived_bitmap_index != F20_FIRST_DERIVED_OBJECT_BITMAP +
+            (plan->aspect_index == 27u ? 56u :
+             plan->aspect_index == 63u ? 130u : 164u) ||
+        plan->graphic_index != (plan->aspect_index == 27u ? 388u :
+                                plan->aspect_index == 63u ? 424u : 440u) ||
         (plan->zone_index != 2502u && plan->zone_index != 2503u) ||
         plan->scale_ratio != 16 || plan->transparent_color != 10 ||
         !plan->palette_map_applied || source_width <= 0 || source_height <= 0 ||
@@ -297,11 +313,14 @@ int dm1_v1_fmtowns_f0115_d3c_apple_item_blit(
                 (uint64_t)(plan->source_y + y) * step_y) >> 6;
             if (source_y >= (unsigned int)source_height) return 0;
             for (int x = 0; x < plan->destination_width; ++x) {
-                const uint64_t source_x = (step_x / 2u +
-                    (uint64_t)(plan->source_x + x) * step_x) >> 6;
+                const int scaled_x = plan->flip_horizontal
+                    ? full_width - 1 - (plan->source_x + x)
+                    : plan->source_x + x;
+                const uint64_t source_x_flipped = (step_x / 2u +
+                    (uint64_t)(unsigned int)scaled_x * step_x) >> 6;
                 const uint8_t source_color = source_pixels[
                     (size_t)source_y * (size_t)source_width +
-                    (size_t)source_x];
+                    (size_t)source_x_flipped];
                 const uint8_t color = k_f20_g0213_d3_palette[source_color & 15u];
                 if (color == F20_C10_TRANSPARENT) continue;
                 framebuffer[(size_t)(plan->destination_y + y) *
@@ -312,4 +331,24 @@ int dm1_v1_fmtowns_f0115_d3c_apple_item_blit(
         }
     }
     return changed;
+}
+
+int dm1_v1_fmtowns_f0115_d3c_apple_item_plan(
+    unsigned int object_info_index, int relative_cell,
+    unsigned int object_shift_index, int source_width, int source_height,
+    DM1_V1_FmtownsF0115D0cItemPlan *out_plan)
+{
+    return object_info_index == 156u && dm1_v1_fmtowns_f0115_d3c_item_plan(
+        object_info_index, relative_cell, object_shift_index, source_width,
+        source_height, out_plan);
+}
+
+int dm1_v1_fmtowns_f0115_d3c_apple_item_blit(
+    const DM1_V1_FmtownsF0115D0cItemPlan *plan, const uint8_t *source_pixels,
+    int source_width, int source_height, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height)
+{
+    return plan && plan->object_info_index == 156u &&
+        dm1_v1_fmtowns_f0115_d3c_item_blit(plan, source_pixels, source_width,
+            source_height, framebuffer, framebuffer_width, framebuffer_height);
 }

@@ -23,6 +23,18 @@ shift set 2 plus G0217 object-pile offsets. This is controlled owner-input
 coverage, not full live HoC-map or visual parity. Other objects, view cells,
 depth scales, and palette routes remain open; never substitute PC34 projections.
 
+2026-12-04 F20 D3C center-cell derived objects: the same bounded route now
+draws Apple, Green Magic Box, and Blue Magic Box from their native F20 bitmaps
+388/424/440. ReDMCSB G0209 supplies first-derived offsets 56/130/164, which
+resolve to temporary derived IDs 160/234/268; only the two boxes carry
+`FLIP_ON_RIGHT`, so their right-cell outputs use mirrored cache IDs 236/270
+and are horizontally mirrored.
+`test_m11_dm1_fmtowns_graphics_real_media` compares all final 320x200 pixels
+against F0129/G0213/C10 source-derived expectations for both original F20E and
+F20J libraries. This remains a controlled D3C owner-input probe and does not
+establish general live HoC floor-object parity, D2/D1 scale coverage, other
+object aspects, or display-capture parity.
+
 2026-12-04 A36 sound raw-index and channel-reuse follow-up: ReDMCSB
 `DATA.C:G0060`/MEDIA719 assigns Amiga 3.6 effects to GRAPHICS.DAT indices
 671–712, while the shared raw reader incorrectly capped the 0x8001 table at
