@@ -4672,3 +4672,13 @@ not used as its final verification.
   and MOVESENS.C:F0267 only calls F0187 for recorded moving cells. The focused
   pit-death test passes. The complete C006 executable passes with the current
   main baseline.
+
+- 2026-12-04: Restored the PC34 selected-install ownership guard after the
+  original-media loose-startup matrix exposed a regression. A present but
+  hash-invalid native `DUNGEON.DAT` now rejects the selected installation
+  rather than being reclassified as missing and bypassed by a renamed valid
+  world. Renamed dungeon data remains supported when the native filename is
+  absent. The focused real-media conflict regression passed (8.13 s), followed
+  by the full authenticated PC34 CLI/menu matrix (203.46 s). This proves the
+  selected-directory startup ownership contract; it does not establish full
+  DM1 gameplay or visual parity.

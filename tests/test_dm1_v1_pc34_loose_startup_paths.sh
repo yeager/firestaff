@@ -165,6 +165,18 @@ require_startup() {
         fi
     done
 }
+if [[ ${FIRESTAFF_FOCUS_PC34_WRONG_NATIVE:-0} == 1 ]]; then
+    if run_route wrong-native "$scratch/wrong-native/DATA" cli; then
+        echo 'FAIL: PC34 accepted a renamed dungeon beside an invalid DUNGEON.DAT' >&2
+        exit 1
+    fi
+    if grep -Fq 'DM1 READY:' "$scratch/wrong-native.log"; then
+        echo 'FAIL: conflicting PC34 dungeon reached runtime' >&2
+        exit 1
+    fi
+    echo 'PASS: PC34 rejects an invalid named dungeon despite a valid renamed sibling'
+    exit 0
+fi
 for route in cli menu; do
     run_route "canonical-$route" "$scratch/canonical/DATA" "$route"
     require_startup "canonical-$route" "$scratch/canonical/DATA/GRAPHICS.DAT"

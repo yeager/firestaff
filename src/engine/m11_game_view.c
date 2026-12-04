@@ -30066,8 +30066,10 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
                     /* A mixed PC34 tree may contain a same-name dungeon
                      * from another edition at the selected graphics root.
                      * It is not this install's companion merely because its
-                     * filename matches. */
-                    found = 0;
+                     * filename matches. Since the selected installation has
+                     * a native DUNGEON.DAT name, do not bypass that conflict
+                     * by selecting an unrelated renamed hash match below. */
+                    return 0;
                 }
                 /* PC34 already admits renamed original dungeon payloads.
                  * Keep that compatibility within the selected install tree;

@@ -1929,6 +1929,14 @@ including explicit graphics-file selection. Original-media HFSX tests reject
 invalid/ambiguous local companions and unrelated parent fallback. Additional
 retail editions, native Windows/Linux and display/audio parity remain open.
 
+2026-12-04 PC34 ownership recheck against the original DOS ZIP found that the
+invalid-native-dungeon guard had regressed to “missing,” allowing a renamed
+valid world to bypass a present but wrong `DUNGEON.DAT`. The runtime now treats
+that native-name/hash conflict as terminal while retaining renamed-world
+support when the native name is absent. The focused conflict test and full
+original-media CLI/menu startup matrix pass. Other PC34 runtime/gameplay
+parity and platform matrices remain separate work.
+
 2026-10-15 loose-file startup: the authentic Amiga demo now passes CLI and
 M12 using the same original bytes as its ZIP regression. The old scanner-to-
 runtime failure is fixed, including the exact graphics filename handoff.

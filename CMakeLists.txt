@@ -65289,6 +65289,14 @@ if(BUILD_TESTING AND UNIX)
     set_tests_properties(dm1_v1_pc34_loose_startup_paths_real_media PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 300
         LABELS "dm1;pc;real-media;case-sensitive;cli;menu;startup;skip-safe")
+    add_test(NAME dm1_v1_pc34_conflicting_native_dungeon_rejected_real_media
+        COMMAND ${CMAKE_COMMAND} -E env FIRESTAFF_FOCUS_PC34_WRONG_NATIVE=1
+            bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_v1_pc34_loose_startup_paths.sh
+            $<TARGET_FILE:firestaff> "${FIRESTAFF_DM1_PC34_LOOSE_INSTALL}"
+            "${FIRESTAFF_DM1_PC34_ARCHIVE}")
+    set_tests_properties(dm1_v1_pc34_conflicting_native_dungeon_rejected_real_media PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 45
+        LABELS "dm1;pc;real-media;startup;skip-safe;regression")
     if(NOT FIRESTAFF_CSB_AMIGA_LOOSE_MEDIA)
         set(FIRESTAFF_CSB_AMIGA_LOOSE_MEDIA
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/amiga33-original"
