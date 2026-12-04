@@ -4780,3 +4780,7 @@ not used as its final verification.
   terminal one-point poison tick, drains the count, and verifies a mismatched
   count rejects transactionally. The direct authentic Atari regression passes
   131/131 checks; the installed authentic save contains no C75 event.
+- 2026-12-04: Extended the authenticated Atari C75 resume fixture to two
+  poison ticks. It verifies the first hit retains the active chain, advances
+  through the 36-tick continuation, then verifies a second hit and terminal
+  count cleanup. The direct Atari regression passes 132/132 checks.

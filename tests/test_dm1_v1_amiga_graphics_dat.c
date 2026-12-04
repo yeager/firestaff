@@ -1422,7 +1422,7 @@ static void test_atari_c11_resume_sidecar(
         source_event[4] = event_type;
         source_event[5] = (uint8_t)champion;
         source_event[6] = 0u;
-        source_event[7] = event_type == DM1_EVENT_POISON_CHAMPION ? 1u : 0u;
+        source_event[7] = event_type == DM1_EVENT_POISON_CHAMPION ? 2u : 0u;
         source_event[8] = 0u;
         source_event[9] = 0u;
     }
@@ -1490,6 +1490,13 @@ static void test_atari_c11_resume_sidecar(
             } else {
                 CHECK(view.world.party.champions[champion].hp.current ==
                           starting_health - 1 &&
+                          view.world.lifecycle.champions[champion].poisonEventCount == 1u,
+                      "atari_c75_resume_keeps_poison_chain_after_first_tick");
+                for (tick = 0u; tick < 36u; ++tick) {
+                    (void)M11_GameView_AdvanceIdleTick(&view);
+                }
+                CHECK(view.world.party.champions[champion].hp.current ==
+                          starting_health - 2 &&
                           view.world.lifecycle.champions[champion].poisonEventCount == 0u,
                       "atari_c75_resume_applies_poison_and_drains_chain");
             }
