@@ -1792,6 +1792,87 @@ static void test_atari_c11_resume_sidecar(
               "atari_c11_wrong_owner_rejects_transactionally");
     }
     if (move_timer) {
+        M11_GameViewState retry_view;
+        int bx = -1, by = -1, x, y, scan;
+        uint16_t blocker = THING_NONE;
+        uint8_t *retry_save = (uint8_t *)malloc(file_size);
+        M11_GameView_Init(&retry_view);
+        retry_view.active = 1;
+        strcpy(retry_view.sourceId, "dm1");
+        retry_view.assetLoader.atariStDm1 = 1;
+        if (retry_save && M11_GameView_LoadDm1OriginalAtariSaveBytes(
+                &retry_view, save, file_size, "atari-retry-owner-scan")) {
+            for (x = 0; x < retry_view.world.dungeon->maps[door_map].width && bx < 0; ++x)
+                for (y = 0; y < retry_view.world.dungeon->maps[door_map].height; ++y) {
+                    const unsigned char square = retry_view.world.dungeon->tiles[door_map].squareData[
+                        x * retry_view.world.dungeon->maps[door_map].height + y];
+                    const uint16_t first = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                        retry_view.world.dungeon, retry_view.world.things, door_map, x, y);
+                    if ((square >> 5) == DUNGEON_ELEMENT_CORRIDOR &&
+                        THING_GET_TYPE(first) == THING_TYPE_GROUP && THING_GET_INDEX(first) != move_group) {
+                        uint16_t cursor = F0512_DUNGEON_GetThingNext_Compat(retry_view.world.things, first);
+                        int groups = 1, safety = 0, sensors = 0;
+                        /* Keep an object on the target after F0164 so this
+                         * fixture isolates retry ownership from SFT compaction. */
+                        if (cursor == THING_ENDOFLIST || cursor == THING_NONE) continue;
+                        while (cursor != THING_NONE && cursor != THING_ENDOFLIST && safety++ < 64) {
+                            if (THING_GET_TYPE(cursor) == THING_TYPE_GROUP) groups++;
+                            if (THING_GET_TYPE(cursor) == THING_TYPE_SENSOR) sensors++;
+                            cursor = F0512_DUNGEON_GetThingNext_Compat(retry_view.world.things, cursor);
+                        }
+                        if (groups != 1 || sensors != 0 || safety >= 64) continue;
+                        bx = x; by = y; blocker = first; break;
+                    }
+                }
+        }
+        CHECK(bx >= 0, "atari_deferred_retry_finds_authentic_blocking_group");
+        if (bx >= 0) {
+            int loaded_retry;
+            int buzzes = 0, retries = 0;
+            memcpy(retry_save, save, file_size);
+            plain_events[(size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES + 6u] = (uint8_t)bx;
+            plain_events[(size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES + 7u] = (uint8_t)by;
+            CHECK(test_atari_rewrite_part(retry_save, file_size, receipt, 3u, plain_events),
+                  "atari_deferred_retry_reauthenticates_c3");
+            loaded_retry = M11_GameView_LoadDm1OriginalAtariSaveBytes(
+                &retry_view, retry_save, file_size, "atari-blocked-retry");
+            CHECK(loaded_retry, "atari_deferred_retry_loads_authenticated_fixture");
+            for (scan = 0; scan < 3 && loaded_retry; ++scan) {
+                int e;
+                (void)M11_GameView_AdvanceIdleTick(&retry_view);
+                for (e = 0; e < retry_view.lastTickResult.emissionCount; ++e)
+                    if (retry_view.lastTickResult.emissions[e].kind == EMIT_SOUND_REQUEST &&
+                        retry_view.lastTickResult.emissions[e].payload[0] == DM1_SND_BUZZ) buzzes++;
+            }
+            for (scan = 0; scan < retry_view.world.timeline.count; ++scan) {
+                const struct TimelineEvent_Compat *live = &retry_view.world.timeline.events[scan];
+                if (live->aux2 == event_type && live->aux0 == move_group &&
+                    live->fireAtTick == receipt->game_time + 7u && live->mapX == bx && live->mapY == by) retries++;
+            }
+            CHECK(retries == 1 && buzzes == 0 && retry_view.world.things->groups[move_group].next == THING_ENDOFLIST,
+                  "atari_deferred_blocked_arrival_retries_at_plus_five_without_buzz");
+            CHECK(F0515_DUNGEON_UnlinkThingFromList_Compat(retry_view.world.dungeon,
+                      retry_view.world.things, blocker, THING_NONE, door_map, bx, by),
+                  "atari_deferred_retry_unblocks_via_source_unlink");
+            for (scan = 0; scan < 5; ++scan) {
+                int e;
+                (void)M11_GameView_AdvanceIdleTick(&retry_view);
+                for (e = 0; e < retry_view.lastTickResult.emissionCount; ++e)
+                    if (retry_view.lastTickResult.emissions[e].kind == EMIT_SOUND_REQUEST &&
+                        retry_view.lastTickResult.emissions[e].payload[0] == DM1_SND_BUZZ) buzzes++;
+            }
+            { int map=-1, mx=-1, my=-1;
+              CHECK(test_atari_find_group_square(&retry_view.world, move_group, &map, &mx, &my) &&
+                        map == door_map && mx == bx && my == by &&
+                        buzzes == (event_type == DM1_EVENT_MOVE_GROUP_AUDIBLE ? 1 : 0),
+                    "atari_deferred_retry_inserts_once_after_unblock_with_source_audio"); }
+            plain_events[(size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES + 6u] = (uint8_t)door_x;
+            plain_events[(size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES + 7u] = (uint8_t)door_y;
+        }
+        M11_GameView_Shutdown(&retry_view);
+        free(retry_save);
+    }
+    if (move_timer) {
         uint8_t *invalid = (uint8_t *)malloc(file_size);
         int variant;
         CHECK(invalid != NULL, "atari_deferred_group_invalid_fixture_allocates");

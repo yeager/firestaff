@@ -4866,3 +4866,11 @@ not used as its final verification.
   allowed list (e.g. group23/type27 on map2 list16,7,10); they are not used as
   successful arrival fixtures. Investigate that source/canonical-data mismatch
   separately. Retry and original runtime arrival captures remain open.
+
+- 2026-12-04: Added authenticated Atari C60/C61 blocked-arrival coverage.
+  An existing group blocks the target; M11 retains exactly one retry at the
+  original deadline plus five ticks and emits no arrival buzz. F0164 unlinks
+  the blocker while an object retains the square list; the retry inserts the
+  deferred group once at the exact target and only C61 emits one buzz.
+  Direct Atari regression: 316/316 checks. An empty-square F0164 variant
+  exposed an SFT compaction coordinate shift and needs a separate runtime fix.

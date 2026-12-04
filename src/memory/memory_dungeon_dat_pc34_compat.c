@@ -55,8 +55,8 @@ static void copy_tail_thing_bytes(unsigned char* destination,
                  * KineticEnergy and Attack at 4/5.  They are not an A20
                  * word and reversing them would create a believable but
                  * wrong creature/projectile state. */
-                if ((thingType == THING_TYPE_GROUP ||
-                     thingType == THING_TYPE_PROJECTILE) && i == 4) {
+                if ((thingType == THING_TYPE_GROUP && i % 16 == 4) ||
+                    (thingType == THING_TYPE_PROJECTILE && i % 8 == 4)) {
                         destination[i] = source[i];
                         destination[i + 1] = source[i + 1];
                         continue;
