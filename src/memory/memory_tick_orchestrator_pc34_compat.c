@@ -6593,6 +6593,7 @@ static int orch_resolve_group_f0267_teleporter_destination_compat(
             unsigned int directions;
             unsigned int cells;
             int creatureSize;
+            int activeIndex = -1;
 
             if (!profile) return 0;
             creatureSize = profile->attributes & DM1_ATTR_SIZE_MASK;
@@ -6600,14 +6601,34 @@ static int orch_resolve_group_f0267_teleporter_destination_compat(
             memset(&rotationTeleporter, 0, sizeof(rotationTeleporter));
             rotationTeleporter.destFacing = (int)tp.rotation;
             rotationTeleporter.absoluteRotation = tp.absoluteRotation ? 1 : 0;
-            if (!dm1_v1_dungeon_get_group_directions_f0147_pc34(
-                    world->things, world->creatureAI, world->creatureAICount,
-                    world->partyMapIndex, *inOutMapIndex, groupIndex,
-                    &directions) ||
-                !dm1_v1_dungeon_get_group_cells_f0145_pc34(
-                    world->things, world->creatureAI, world->creatureAICount,
-                    world->partyMapIndex, *inOutMapIndex, groupIndex,
-                    &cells)) {
+            if (*inOutMapIndex == world->partyMapIndex) {
+                int active;
+                for (active = 0; active < world->creatureAICount; ++active) {
+                    if (world->creatureAI[active].reserved0 == groupIndex) {
+                        activeIndex = active;
+                        break;
+                    }
+                }
+            }
+            /* F0185 creates a raw C04 before F0267 links it or F0183 adds
+             * ACTIVE_GROUP state. F0145/F0147 correctly require the active
+             * row for an existing party-map group, so seed this new/unlinked
+             * case from its source C04 fields and write the F0262 rotation
+             * back to that raw record. */
+            if (*inOutMapIndex == world->partyMapIndex && activeIndex < 0) {
+                static const unsigned char directionsByIndex[4] = {
+                    0x00u, 0x55u, 0xaau, 0xffu
+                };
+                directions = directionsByIndex[group->direction & 0x03u];
+                cells = group->cells;
+            } else if (!dm1_v1_dungeon_get_group_directions_f0147_pc34(
+                           world->things, world->creatureAI, world->creatureAICount,
+                           world->partyMapIndex, *inOutMapIndex, groupIndex,
+                           &directions) ||
+                       !dm1_v1_dungeon_get_group_cells_f0145_pc34(
+                           world->things, world->creatureAI, world->creatureAICount,
+                           world->partyMapIndex, *inOutMapIndex, groupIndex,
+                           &cells)) {
                 return 0;
             }
             if (!DM1_V1_ApplyGroupTeleporterRotationF0262Pc34Compat(
@@ -6616,14 +6637,18 @@ static int orch_resolve_group_f0267_teleporter_destination_compat(
                     &rotatedDirections, &rotatedCells)) {
                 return 0;
             }
-            if (!dm1_v1_dungeon_set_group_directions_f0148_pc34(
-                    world->things, world->creatureAI, world->creatureAICount,
-                    world->partyMapIndex, *inOutMapIndex, groupIndex,
-                    rotatedDirections) ||
-                !dm1_v1_dungeon_set_group_cells_f0146_pc34(
-                    world->things, world->creatureAI, world->creatureAICount,
-                    world->partyMapIndex, *inOutMapIndex, groupIndex,
-                    rotatedCells)) {
+            if (*inOutMapIndex == world->partyMapIndex && activeIndex < 0) {
+                group->direction = (unsigned char)(rotatedDirections & 0x03u);
+                group->cells = (unsigned char)(rotatedCells & 0xffu);
+                orch_write_raw_group_compat(world->things, groupIndex);
+            } else if (!dm1_v1_dungeon_set_group_directions_f0148_pc34(
+                           world->things, world->creatureAI, world->creatureAICount,
+                           world->partyMapIndex, *inOutMapIndex, groupIndex,
+                           rotatedDirections) ||
+                       !dm1_v1_dungeon_set_group_cells_f0146_pc34(
+                           world->things, world->creatureAI, world->creatureAICount,
+                           world->partyMapIndex, *inOutMapIndex, groupIndex,
+                           rotatedCells)) {
                 return 0;
             }
         }

@@ -1,3 +1,15 @@
+- 2026-12-04: Fixed C006 fresh-group F0262 rotation when the generated C04
+  reaches the party map before F0183 creates an ACTIVE_GROUP row. Rotation now
+  reads the new group's C04 direction/cells and persists the rotated raw C04
+  before link; existing admitted-group paths retain F0145/F0147/F0148. The
+  C006 aggregate regression verifies relative and absolute rotation against
+  the zero-rotation source route, as well as C37 timeline ownership and
+  authenticated C14 impact/event cleanup. Corrected stale synthetic fixtures
+  to carry matching raw C01/C04/C05/C14 records and live C14 state. The focused
+  aggregate passed. This is bounded source-backed local evidence; the original
+  runtime capture for generated-group teleporter rotation remains open in
+  TODO-dm1.md.
+
 - 2026-12-04: Extended `test_csb_v1_f0267_loaded_chain_pc34_compat` to carry
   fresh F0186 worm drops through an object teleporter, an open pit and
   descending stairs to a landing floor sensor. The fixture retains two

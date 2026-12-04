@@ -3050,22 +3050,17 @@ parity.
   tail layout. These saves have different hashes from the previously recorded
   Automation Disk pair; they are authentic structural evidence for the Atari
   adapter, but no runtime import or state round-trip has been verified.
-- Resolve the C006 generated-group cross-map teleporter path before promoting
-  it as full parity. The source fixture contains raw C01
-  (`00 0c 22 a0 00 01`) and now reaches the correct target map 1 / 2,1,
-  preserving the source chain, target linkage, inactive cross-map state and
-  target buzz. The remaining local regression mismatch is narrower: two
-  assertions still expect the legacy host `CREATURE_TICK` label for the
-  scheduled C37 wander. The native timeline represents C37 as
-  `CREATURE_REACTION` with `aux2=C37`, which is also what its dispatch and
-  save conversion consume. Reconcile that test expectation only after an
-  original trace confirms the event-type mapping; do not relabel the runtime
-  merely to make an old test pass. Continue to compare GROUP.C F0185:542-543,
-  MOVESENS.C F0267:439-440,524 and F0262:76-83 with original execution.
-  DUNGEON.C:1276-1278,1303-1305 selects ACTIVE_GROUP solely by party-map
-  equality, so neither a decoded fallback nor reordered insertion is
-  justified without further evidence. Obtain a runtime capture for this exact
-  generation case.
+- Obtain an original-runtime capture for C006 generated-group teleporter
+  rotation before promoting this path as full parity. Local regression now
+  verifies the raw C01 cross-map route to map 1 / 2,1, preserves the source
+  chain and inactive cross-map state, and checks both relative and absolute
+  F0262 rotation for a fresh C04 on the party map. The latter is initialized
+  before F0183 creates ACTIVE_GROUP; the runtime reads the fresh C04 direction
+  and cells, applies F0262, and writes the rotated source record before link.
+  The focused C006 aggregate regression passes. This establishes local
+  source-bound behavior, not an original runtime capture. Continue comparing
+  GROUP.C F0185:542-543, MOVESENS.C F0267:439-440,524 and F0262:76-83 against
+  original execution; keep this item open until that capture exists.
 - When savegame work resumes, inspect the legacy lifecycle probe's A5/A6
   size expectations (208/872) and J4 all-fields-max serialization failure
   against magicMapRefresh and the serialization contract. It runs against

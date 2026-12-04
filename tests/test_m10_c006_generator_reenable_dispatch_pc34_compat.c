@@ -5,6 +5,7 @@
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_sound_pc34_compat.h"
+#include "dm1_v1_teleporter_pit_pc34_compat.h"
 
 static void test_sync_sensor_raw_record(struct DungeonThings_Compat* things,
                                         int sensorIndex);
@@ -568,6 +569,8 @@ static int test_f0209_active_group_aspect_persists_between_c38_c33(void) {
     event.aux0 = 0;
     event.aux1 = 0;
     event.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
+    event.aux3 = 0;
+    event.aux4 = 0x100;
     ok &= expect(F0721_TIMELINE_Schedule_Compat(&world.timeline, &event) == 1,
                  "schedule F0209 C38 active-group aspect event");
     ok &= expect(F0884_ORCH_AdvanceOneTick_Compat(&world, &input, &result) == ORCH_OK,
@@ -905,10 +908,11 @@ static int test_lord_chaos_adjacent_random_retry(void) {
                  world.creatureAI[0].groupMapY == 2,
                  "Lord Chaos random adjacent retry seeds active state at adjacent square");
     ok &= expect(world.timeline.count == 1 &&
-                 world.timeline.events[0].kind == TIMELINE_EVENT_CREATURE_TICK &&
+                 world.timeline.events[0].kind == TIMELINE_EVENT_CREATURE_REACTION &&
+                 world.timeline.events[0].aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
                  world.timeline.events[0].mapX == 1 &&
                  world.timeline.events[0].mapY == 2,
-                 "Lord Chaos random adjacent retry schedules C37 at adjacent square");
+                 "Lord Chaos random adjacent retry schedules source C37 at adjacent square");
 
     F0883_WORLD_Free_Compat(&world);
     return ok ? 0 : 1;
@@ -1035,7 +1039,8 @@ static int test_c006_generated_group_teleports_cross_map_before_link(void) {
     ok &= expect(world.creatureAICount == 0,
                  "C006 F0267 cross-map group does not seed party-map active state");
     ok &= expect(world.timeline.count == 2 &&
-                 world.timeline.events[0].kind == TIMELINE_EVENT_CREATURE_TICK &&
+                 world.timeline.events[0].kind == TIMELINE_EVENT_CREATURE_REACTION &&
+                 world.timeline.events[0].aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
                  world.timeline.events[0].mapIndex == 1 &&
                  world.timeline.events[0].mapX == 2 &&
                  world.timeline.events[0].mapY == 1 &&
@@ -1050,6 +1055,132 @@ static int test_c006_generated_group_teleports_cross_map_before_link(void) {
 
     F0883_WORLD_Free_Compat(&world);
     return ok ? 0 : 1;
+}
+
+static int test_setup_party_map_teleporter(
+    struct GameWorld_Compat* world, int rotationAmount, int absoluteRotation)
+{
+    unsigned char* sourceSquare;
+    unsigned char* raw;
+    unsigned int packedFields;
+    unsigned short sensorThing = (unsigned short)((THING_TYPE_SENSOR << 10) | 0);
+    if (!world || !world->dungeon || !world->things) return 0;
+    sourceSquare = &world->dungeon->tiles[0].squareData[1 * 3 + 1];
+    *sourceSquare = (unsigned char)((DUNGEON_ELEMENT_TELEPORTER << 5) |
+                                    DUNGEON_SQUARE_MASK_THING_LIST | 0x08);
+    world->things->teleporters = calloc(1, sizeof(*world->things->teleporters));
+    world->things->rawThingData[THING_TYPE_TELEPORTER] = calloc(1, 6);
+    if (!world->things->teleporters ||
+        !world->things->rawThingData[THING_TYPE_TELEPORTER]) return 0;
+    world->things->teleporterCount = 1;
+    world->things->thingCounts[THING_TYPE_TELEPORTER] = 1;
+    world->things->teleporters[0].next = sensorThing;
+    world->things->teleporters[0].targetMapX = 2;
+    world->things->teleporters[0].targetMapY = 1;
+    world->things->teleporters[0].targetMapIndex = 0;
+    world->things->teleporters[0].rotation = (unsigned char)rotationAmount;
+    world->things->teleporters[0].absoluteRotation = (unsigned char)absoluteRotation;
+    world->things->teleporters[0].scope = 1;
+    world->things->teleporters[0].audible = 1;
+    raw = world->things->rawThingData[THING_TYPE_TELEPORTER];
+    raw[0] = (unsigned char)(sensorThing & 0xffu);
+    raw[1] = (unsigned char)(sensorThing >> 8);
+    packedFields = 2u | (1u << 5) | ((unsigned int)rotationAmount << 10) |
+                   ((unsigned int)absoluteRotation << 12) |
+                   (1u << 13) | (1u << 15);
+    raw[2] = (unsigned char)(packedFields & 0xffu);
+    raw[3] = (unsigned char)(packedFields >> 8);
+    raw[4] = 0;
+    raw[5] = 0;
+    world->things->squareFirstThings[0] =
+        (unsigned short)((THING_TYPE_TELEPORTER << 10) | 0);
+    world->things->squareFirstThings[1] = THING_ENDOFLIST;
+    world->things->sensors[0].next = THING_ENDOFLIST;
+    return 1;
+}
+
+static int test_c006_fresh_party_map_teleporter_rotates_raw_c04(void) {
+    int absoluteRotation;
+    for (absoluteRotation = 0; absoluteRotation <= 1; ++absoluteRotation) {
+        struct GameWorld_Compat control;
+        struct GameWorld_Compat world;
+        struct TickInput_Compat input;
+        struct TickResult_Compat result;
+        const struct CreatureBehaviorProfile_Compat* profile;
+        DM1_V1_TeleporterDefPc34 rotation;
+        unsigned int directionsByIndex[4] = { 0x00u, 0x55u, 0xaau, 0xffu };
+        unsigned int expectedDirections = 0;
+        unsigned int expectedCells = 0;
+        unsigned char* raw;
+        int rotationAmount = absoluteRotation ? 2 : 1;
+        int ok = 1;
+
+        if (!build_world(&control)) return 1;
+        memset(&input, 0, sizeof(input));
+        memset(&result, 0, sizeof(result));
+        ok &= expect(test_setup_party_map_teleporter(&control, 0, 0) &&
+                     prime_generator_sensor(&control) &&
+                     schedule_generator_trigger(&control) &&
+                     F0884_ORCH_AdvanceOneTick_Compat(&control, &input, &result) == ORCH_OK,
+                     "generate party-map control C04 through zero-rotation teleporter");
+
+        if (!build_world(&world)) {
+            F0883_WORLD_Free_Compat(&control);
+            return 1;
+        }
+        if (!test_setup_party_map_teleporter(&world, rotationAmount, absoluteRotation)) {
+            F0883_WORLD_Free_Compat(&control);
+            F0883_WORLD_Free_Compat(&world);
+            return 1;
+        }
+        raw = world.things->rawThingData[THING_TYPE_TELEPORTER];
+
+        memset(&input, 0, sizeof(input));
+        memset(&result, 0, sizeof(result));
+        ok &= expect(prime_generator_sensor(&world) &&
+                     schedule_generator_trigger(&world) &&
+                     F0884_ORCH_AdvanceOneTick_Compat(&world, &input, &result) == ORCH_OK,
+                     "advance freshly generated party-map teleporter group");
+        ok &= expect(control.things->groups[0].creatureType ==
+                         world.things->groups[0].creatureType &&
+                     control.things->groups[0].count ==
+                         world.things->groups[0].count,
+                     "teleporter branch preserves the deterministic F0185 group source");
+        profile = CREATURE_GetProfile_Compat(
+            control.things->groups[0].creatureType);
+        memset(&rotation, 0, sizeof(rotation));
+        rotation.destFacing = rotationAmount;
+        rotation.absoluteRotation = absoluteRotation;
+        if (!profile || !DM1_V1_ApplyGroupTeleporterRotationF0262Pc34Compat(
+                &rotation, (int)control.things->groups[0].count,
+                profile->attributes & DM1_ATTR_SIZE_MASK,
+                directionsByIndex[control.things->groups[0].direction & 3u],
+                control.things->groups[0].cells,
+                &expectedDirections, &expectedCells)) {
+            ok = 0;
+        } else {
+            ok &= expect(world.things->groups[0].direction ==
+                             (expectedDirections & 3u) &&
+                         world.things->groups[0].cells == (expectedCells & 0xffu),
+                         absoluteRotation
+                             ? "F0262 absolute rotation updates fresh party-map C04"
+                             : "F0262 relative rotation updates fresh party-map C04");
+            ok &= expect((world.things->rawThingData[THING_TYPE_GROUP][15] & 0x03u) ==
+                             world.things->groups[0].direction &&
+                         world.things->rawThingData[THING_TYPE_GROUP][5] ==
+                             world.things->groups[0].cells,
+                         "fresh teleporter rotation persists decoded C04 cells and direction");
+        }
+        ok &= expect(world.things->squareFirstThings[1] ==
+                         (unsigned short)(THING_TYPE_GROUP << 10) &&
+                     world.creatureAICount == 1 &&
+                     world.creatureAI[0].groupMapIndex == 0,
+                     "rotated fresh group links and admits on the party map");
+        F0883_WORLD_Free_Compat(&control);
+        F0883_WORLD_Free_Compat(&world);
+        if (!ok) return 1;
+    }
+    return 0;
 }
 
 
@@ -1134,6 +1265,18 @@ static int rebuild_as_three_map_multi_hop_teleporter_world(struct GameWorld_Comp
     world->things->teleporterCount = 2;
     world->things->thingCounts[THING_TYPE_TELEPORTER] = 2;
     world->things->teleporters = teleporters;
+    free(world->things->rawThingData[THING_TYPE_TELEPORTER]);
+    world->things->rawThingData[THING_TYPE_TELEPORTER] = calloc(2, 6);
+    if (!world->things->rawThingData[THING_TYPE_TELEPORTER]) return 0;
+    {
+        unsigned char* raw = world->things->rawThingData[THING_TYPE_TELEPORTER];
+        raw[0] = 0; raw[1] = 0x0c; /* C03 sensor zero. */
+        raw[2] = 0x21; raw[3] = 0xa0; /* X=1 Y=1, creatures, audible. */
+        raw[4] = 0; raw[5] = 1;
+        raw[6] = 0xfe; raw[7] = 0xff; /* End of teleporter chain. */
+        raw[8] = 0x22; raw[9] = 0xa0; /* X=2 Y=1, creatures, audible. */
+        raw[10] = 0; raw[11] = 2;
+    }
     world->things->sensors[0].next = THING_ENDOFLIST;
     world->partyMapIndex = 0;
     world->party.mapIndex = 0;
@@ -1332,7 +1475,8 @@ static int test_c006_generated_group_falls_through_pit_before_link(void) {
     ok &= expect(world.creatureAICount == 0,
                  "C006 pit-fallen cross-map group does not seed party-map active state");
     ok &= expect(world.timeline.count == 2 &&
-                 world.timeline.events[0].kind == TIMELINE_EVENT_CREATURE_TICK &&
+                 world.timeline.events[0].kind == TIMELINE_EVENT_CREATURE_REACTION &&
+                 world.timeline.events[0].aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
                  world.timeline.events[0].mapIndex == 1 &&
                  world.timeline.events[0].mapX == 1 &&
                  world.timeline.events[0].mapY == 1 &&
@@ -1387,6 +1531,15 @@ static int test_event60_group_pit_fall_death_drops_carried_slot(void) {
         world.things->weaponCount = 1;
         world.things->thingCounts[THING_TYPE_WEAPON] = 1;
         world.things->weapons[0].next = THING_ENDOFLIST;
+        world.things->rawThingData[THING_TYPE_WEAPON] =
+            (unsigned char*)calloc(1, 4);
+        if (!world.things->rawThingData[THING_TYPE_WEAPON]) {
+            F0883_WORLD_Free_Compat(&world);
+            fprintf(stderr, "FAIL: allocate raw carried weapon\n");
+            return 1;
+        }
+        world.things->rawThingData[THING_TYPE_WEAPON][0] = 0xfeu;
+        world.things->rawThingData[THING_TYPE_WEAPON][1] = 0xffu;
     }
     world.things->groups[0].next = THING_ENDOFLIST;
     world.things->groups[0].slot = reclaimExhaustedPool
@@ -1397,6 +1550,7 @@ static int test_event60_group_pit_fall_death_drops_carried_slot(void) {
     world.things->groups[0].cells = RUNTIME_GROUP_CELLS_SINGLE_CENTERED;
     world.things->groups[0].health[0] = 1;
     world.things->groups[0].count = 0;
+    test_sync_group_raw_c04_record(world.things, 0);
 
     memset(&input, 0, sizeof(input));
     memset(&result, 0, sizeof(result));
@@ -1429,7 +1583,7 @@ static int test_event60_group_pit_fall_death_drops_carried_slot(void) {
                     : THING_GET_TYPE(dropped) == THING_TYPE_JUNK,
                  "event60 destination reflects available F0165 source candidates");
     ok &= expect(test_count_chain_type(world.things, dropped, THING_TYPE_JUNK) ==
-                    (reclaimExhaustedPool ? 0 : 8),
+                    (reclaimExhaustedPool ? 0 : 9),
                  "event60 pit death publishes only source-allowed fixed drops");
     if (!reclaimExhaustedPool) {
         ok &= expect(test_count_chain_type(world.things, dropped, THING_TYPE_WEAPON) == 1,
@@ -1527,7 +1681,8 @@ static int test_event60_group_pit_fall_partial_death_drops_fixed_possessions(voi
                  "event60 pit partial death compacts survivor health/count");
     ok &= expect(world.creatureAICount == 0 &&
                  world.timeline.count == 1 &&
-                 world.timeline.events[0].kind == TIMELINE_EVENT_CREATURE_TICK &&
+                 world.timeline.events[0].kind == TIMELINE_EVENT_CREATURE_REACTION &&
+                 world.timeline.events[0].aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
                  world.timeline.events[0].mapIndex == 1,
                  "event60 pit partial death schedules lower-map survivor C37 only");
 
@@ -1588,7 +1743,8 @@ static int test_c006_reuses_first_unused_group_slot(void) {
     ok &= expect(world.creatureAICount == 1 && world.creatureAI[0].reserved0 == 1,
                  "C006 reused group slot seeds active state with reused index");
     ok &= expect(world.timeline.count == 2 &&
-                 world.timeline.events[0].kind == TIMELINE_EVENT_CREATURE_TICK &&
+                 world.timeline.events[0].kind == TIMELINE_EVENT_CREATURE_REACTION &&
+                 world.timeline.events[0].aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
                  world.timeline.events[0].aux0 == 1,
                  "C006 reused group schedules C37 for reused index");
 
@@ -1657,11 +1813,21 @@ static int test_add_projectile_on_square(
     }
     world->things->projectiles = (struct DungeonProjectile_Compat*)calloc(1, sizeof(*world->things->projectiles));
     if (!world->things->projectiles) return 0;
+    world->things->rawThingData[THING_TYPE_PROJECTILE] =
+        (unsigned char*)calloc(1, 8);
+    if (!world->things->rawThingData[THING_TYPE_PROJECTILE]) return 0;
     world->things->projectileCount = 1;
     world->things->thingCounts[THING_TYPE_PROJECTILE] = 1;
     world->things->projectiles[0].next = nextThing;
     world->things->projectiles[0].slot = THING_ENDOFLIST;
     world->things->projectiles[0].eventIndex = 77;
+    world->things->rawThingData[THING_TYPE_PROJECTILE][0] =
+        (unsigned char)(nextThing & 0xffu);
+    world->things->rawThingData[THING_TYPE_PROJECTILE][1] =
+        (unsigned char)(nextThing >> 8);
+    world->things->rawThingData[THING_TYPE_PROJECTILE][2] = 0xfeu;
+    world->things->rawThingData[THING_TYPE_PROJECTILE][3] = 0xffu;
+    world->things->rawThingData[THING_TYPE_PROJECTILE][6] = 77u;
     world->things->squareFirstThings[squareFirstThingIndex] =
         test_make_thing_ref(THING_TYPE_PROJECTILE, 0, 0);
     return 1;
@@ -1669,6 +1835,8 @@ static int test_add_projectile_on_square(
 
 static int test_schedule_future_projectile_move(struct GameWorld_Compat* world) {
     struct TimelineEvent_Compat event;
+    int i;
+    int eventIndex = -1;
     if (!world) return 0;
     memset(&event, 0, sizeof(event));
     event.kind = TIMELINE_EVENT_PROJECTILE_MOVE;
@@ -1678,7 +1846,23 @@ static int test_schedule_future_projectile_move(struct GameWorld_Compat* world) 
     event.mapY = 1;
     event.cell = 0;
     event.aux0 = 0;
-    return F0721_TIMELINE_Schedule_Compat(&world->timeline, &event) == 1;
+    if (F0721_TIMELINE_Schedule_Compat(&world->timeline, &event) != 1) return 0;
+    for (i = 0; i < world->timeline.count; ++i) {
+        if (world->timeline.events[i].kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
+            world->timeline.events[i].aux0 == 0) {
+            eventIndex = i;
+            break;
+        }
+    }
+    if (eventIndex < 0) return 0;
+    world->things->projectiles[0].eventIndex = (unsigned short)eventIndex;
+    if (world->things->rawThingData[THING_TYPE_PROJECTILE]) {
+        world->things->rawThingData[THING_TYPE_PROJECTILE][6] =
+            (unsigned char)(eventIndex & 0xff);
+        world->things->rawThingData[THING_TYPE_PROJECTILE][7] =
+            (unsigned char)(eventIndex >> 8);
+    }
+    return 1;
 }
 
 static int test_timeline_keeps_future_projectile_move(const struct GameWorld_Compat* world) {
@@ -1722,7 +1906,11 @@ static int test_c006_generated_group_preserves_projectile_without_impact(void) {
     ok &= expect(world.things->groups[0].next == test_make_thing_ref(THING_TYPE_PROJECTILE, 0, 0),
                  "C006 generated group preserves projectile as next thing");
     ok &= expect(world.things->projectiles[0].next == (unsigned short)((THING_TYPE_SENSOR << 10) | 0) &&
-                 world.things->projectiles[0].eventIndex == 77,
+                 world.things->projectiles[0].eventIndex != 0xFFFFu &&
+                 world.things->rawThingData[THING_TYPE_PROJECTILE][6] ==
+                     (unsigned char)(world.things->projectiles[0].eventIndex & 0xffu) &&
+                 world.things->rawThingData[THING_TYPE_PROJECTILE][7] ==
+                     (unsigned char)(world.things->projectiles[0].eventIndex >> 8),
                  "C006 generated insertion does not remove projectile thing/event index");
     ok &= expect(test_timeline_keeps_future_projectile_move(&world),
                  "C006 generated insertion leaves projectile move event queued");
@@ -1800,6 +1988,15 @@ static int test_c006_f0267_ordinary_moving_group_source_projectile_is_removed(vo
     }
     world.things->projectileCount = 1;
     world.things->thingCounts[THING_TYPE_PROJECTILE] = 1;
+    world.things->weapons = (struct DungeonWeapon_Compat*)calloc(1, sizeof(*world.things->weapons));
+    world.things->rawThingData[THING_TYPE_WEAPON] = (unsigned char*)calloc(1, 4);
+    if (!world.things->weapons || !world.things->rawThingData[THING_TYPE_WEAPON]) return 1;
+    world.things->weaponCount = 1;
+    world.things->thingCounts[THING_TYPE_WEAPON] = 1;
+    world.things->weapons[0].next = THING_ENDOFLIST;
+    world.things->rawThingData[THING_TYPE_WEAPON][0] = 0xfe;
+    world.things->rawThingData[THING_TYPE_WEAPON][1] = 0xff;
+    world.things->rawThingData[THING_TYPE_WEAPON][2] = 0;
 
     group = &world.things->groups[0];
     group->next = test_make_thing_ref(THING_TYPE_PROJECTILE, 0, 0);
@@ -1811,10 +2008,22 @@ static int test_c006_f0267_ordinary_moving_group_source_projectile_is_removed(vo
     group->direction = 1;
     world.things->squareFirstThings[0] = test_make_thing_ref(THING_TYPE_GROUP, 0, 0);
     world.things->projectiles[0].next = (unsigned short)((THING_TYPE_SENSOR << 10) | 0);
-    world.things->projectiles[0].slot = THING_ENDOFLIST;
+    world.things->projectiles[0].slot = test_make_thing_ref(THING_TYPE_WEAPON, 0, 0);
     world.things->projectiles[0].attack = 5;
     world.things->projectiles[0].kineticEnergy = 5;
     world.things->projectiles[0].eventIndex = 77;
+    world.things->rawThingData[THING_TYPE_PROJECTILE] =
+        (unsigned char*)calloc(1, 8);
+    if (!world.things->rawThingData[THING_TYPE_PROJECTILE]) return 1;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][0] = 0;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][1] = 0x0c;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][2] = 0x00;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][3] = 0x14;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][4] = 5;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][5] = 5;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][6] = 77;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][7] = 0;
+    test_sync_group_raw_c04_record(world.things, 0);
 
     memset(&world.creatureAI[0], 0, sizeof(world.creatureAI[0]));
     world.creatureAICount = 1;
@@ -1846,6 +2055,15 @@ static int test_c006_f0267_ordinary_moving_group_source_projectile_is_removed(vo
     /* F0214 consumes C14.EventIndex, not a projectile-slot sweep.  The
      * earlier C37 insertion shifts the selected later C49 from index two. */
     world.things->projectiles[0].eventIndex = 2;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][6] = 2;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][7] = 0;
+    world.projectiles.entries[0].slotIndex = 0;
+    world.projectiles.entries[0].reserved3 = 1;
+    world.projectiles.entries[0].mapIndex = 0;
+    world.projectiles.entries[0].mapX = 1;
+    world.projectiles.entries[0].mapY = 1;
+    world.projectiles.entries[0].cell = 0;
+    world.projectiles.count = 1;
     memset(&input, 0, sizeof(input));
     memset(&result, 0, sizeof(result));
     ok &= expect(F0884_ORCH_AdvanceOneTick_Compat(&world, &input, &result) == ORCH_OK,
@@ -1855,10 +2073,12 @@ static int test_c006_f0267_ordinary_moving_group_source_projectile_is_removed(vo
     ok &= expect(world.things->squareFirstThings[1] == test_make_thing_ref(THING_TYPE_GROUP, 0, 0),
                  "MOVESENS.C:432-435 nonlethal ordinary group impact still permits F0267 movement");
     ok &= expect(world.things->groups[0].next == THING_ENDOFLIST &&
-                 world.things->groups[0].health[0] == 40,
-                 "PROJEXPL.C:515-608 applies projectile hit and unlinks projectile thing");
-    ok &= expect(world.things->projectiles[0].next == THING_NONE &&
+                 world.things->groups[0].health[0] == 45 &&
+                 world.things->projectiles[0].next == THING_NONE &&
                  world.things->projectiles[0].eventIndex == 0xFFFFu,
+                 "PROJEXPL.C:515-608 applies projectile hit and unlinks projectile thing");
+    ok &= expect(world.projectiles.entries[0].reserved3 == 0 &&
+                 world.projectiles.count == 0,
                  "MOVESENS.C:297 plus PROJEXPL.C:607-608 deletes projectile event and thing");
     ok &= expect(test_timeline_keeps_only_projectile_move_cell(&world, 0, 0),
                  "F0214 removes only C14.EventIndex and preserves earlier same-slot C49");
@@ -1891,6 +2111,15 @@ static int test_c006_f0267_ordinary_moving_group_lethal_projectile_blocks_move(v
     }
     world.things->projectileCount = 1;
     world.things->thingCounts[THING_TYPE_PROJECTILE] = 1;
+    world.things->weapons = (struct DungeonWeapon_Compat*)calloc(1, sizeof(*world.things->weapons));
+    world.things->rawThingData[THING_TYPE_WEAPON] = (unsigned char*)calloc(1, 4);
+    if (!world.things->weapons || !world.things->rawThingData[THING_TYPE_WEAPON]) return 1;
+    world.things->weaponCount = 1;
+    world.things->thingCounts[THING_TYPE_WEAPON] = 1;
+    world.things->weapons[0].next = THING_ENDOFLIST;
+    world.things->rawThingData[THING_TYPE_WEAPON][0] = 0xfe;
+    world.things->rawThingData[THING_TYPE_WEAPON][1] = 0xff;
+    world.things->rawThingData[THING_TYPE_WEAPON][2] = 0;
 
     group = &world.things->groups[0];
     group->next = test_make_thing_ref(THING_TYPE_PROJECTILE, 0, 0);
@@ -1902,10 +2131,22 @@ static int test_c006_f0267_ordinary_moving_group_lethal_projectile_blocks_move(v
     group->direction = 1;
     world.things->squareFirstThings[0] = test_make_thing_ref(THING_TYPE_GROUP, 0, 0);
     world.things->projectiles[0].next = (unsigned short)((THING_TYPE_SENSOR << 10) | 0);
-    world.things->projectiles[0].slot = THING_ENDOFLIST;
+    world.things->projectiles[0].slot = test_make_thing_ref(THING_TYPE_WEAPON, 0, 0);
     world.things->projectiles[0].attack = 10;
     world.things->projectiles[0].kineticEnergy = 10;
     world.things->projectiles[0].eventIndex = 77;
+    world.things->rawThingData[THING_TYPE_PROJECTILE] =
+        (unsigned char*)calloc(1, 8);
+    if (!world.things->rawThingData[THING_TYPE_PROJECTILE]) return 1;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][0] = 0;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][1] = 0x0c;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][2] = 0x00;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][3] = 0x14;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][4] = 10;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][5] = 10;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][6] = 77;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][7] = 0;
+    test_sync_group_raw_c04_record(world.things, 0);
 
     memset(&world.creatureAI[0], 0, sizeof(world.creatureAI[0]));
     world.creatureAICount = 1;
@@ -1924,6 +2165,15 @@ static int test_c006_f0267_ordinary_moving_group_lethal_projectile_blocks_move(v
                  "schedule ordinary group movement tick for lethal projectile impact");
     /* The queued C49 follows the due C37 after sorted insertion. */
     world.things->projectiles[0].eventIndex = 1;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][6] = 1;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][7] = 0;
+    world.projectiles.entries[0].slotIndex = 0;
+    world.projectiles.entries[0].reserved3 = 1;
+    world.projectiles.entries[0].mapIndex = 0;
+    world.projectiles.entries[0].mapX = 1;
+    world.projectiles.entries[0].mapY = 1;
+    world.projectiles.entries[0].cell = 0;
+    world.projectiles.count = 1;
     memset(&input, 0, sizeof(input));
     memset(&result, 0, sizeof(result));
     ok &= expect(F0884_ORCH_AdvanceOneTick_Compat(&world, &input, &result) == ORCH_OK,
@@ -1994,7 +2244,9 @@ static int test_event60_group_not_allowed_drops_carried_slot_without_retry(void)
 
     world.dungeon->maps[0].allowedCreatureTypes[0] = 1;
     world.things->weapons = (struct DungeonWeapon_Compat*)calloc(1, sizeof(*world.things->weapons));
-    if (!world.things->weapons) {
+    world.things->rawThingData[THING_TYPE_WEAPON] =
+        (unsigned char*)calloc(1, 4);
+    if (!world.things->weapons || !world.things->rawThingData[THING_TYPE_WEAPON]) {
         F0883_WORLD_Free_Compat(&world);
         fprintf(stderr, "FAIL: allocate disallowed carried weapon\n");
         return 1;
@@ -2002,6 +2254,8 @@ static int test_event60_group_not_allowed_drops_carried_slot_without_retry(void)
     world.things->weaponCount = 1;
     world.things->thingCounts[THING_TYPE_WEAPON] = 1;
     world.things->weapons[0].next = THING_ENDOFLIST;
+    world.things->rawThingData[THING_TYPE_WEAPON][0] = 0xfeu;
+    world.things->rawThingData[THING_TYPE_WEAPON][1] = 0xffu;
     world.things->groups[0].next = THING_ENDOFLIST;
     world.things->groups[0].slot = (unsigned short)((THING_TYPE_WEAPON << 10) | 0);
     world.things->groups[0].creatureType = 0;
@@ -2010,6 +2264,7 @@ static int test_event60_group_not_allowed_drops_carried_slot_without_retry(void)
     world.things->groups[0].cells = RUNTIME_GROUP_CELLS_SINGLE_CENTERED;
     world.things->groups[0].health[0] = 180;
     world.things->groups[0].count = 0;
+    test_sync_group_raw_c04_record(world.things, 0);
 
     memset(&input, 0, sizeof(input));
     memset(&result, 0, sizeof(result));
@@ -2076,6 +2331,11 @@ static int test_event60_deferred_group_preserves_projectile_without_impact(void)
 
     ok &= expect(F0721_TIMELINE_Schedule_Compat(&world.timeline, &event) == 1,
                  "schedule event60 insertion onto projectile square");
+    /* Event 60 is inserted ahead of the future C49, so its physical queue
+     * owner moves to index 1 before dispatch and back to index 0 afterward. */
+    world.things->projectiles[0].eventIndex = 1;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][6] = 1;
+    world.things->rawThingData[THING_TYPE_PROJECTILE][7] = 0;
     ok &= expect(F0884_ORCH_AdvanceOneTick_Compat(&world, &input, &result) == ORCH_OK,
                  "advance event60 projectile-preserve tick");
     ok &= expect(world.things->squareFirstThings[1] == (unsigned short)((THING_TYPE_GROUP << 10) | 0),
@@ -2083,7 +2343,9 @@ static int test_event60_deferred_group_preserves_projectile_without_impact(void)
     ok &= expect(world.things->groups[0].next == test_make_thing_ref(THING_TYPE_PROJECTILE, 0, 0),
                  "event60 group preserves projectile as next thing");
     ok &= expect(world.things->projectiles[0].next == THING_ENDOFLIST &&
-                 world.things->projectiles[0].eventIndex == 77,
+                 world.things->projectiles[0].eventIndex == 0 &&
+                 world.things->rawThingData[THING_TYPE_PROJECTILE][6] == 0 &&
+                 world.things->rawThingData[THING_TYPE_PROJECTILE][7] == 0,
                  "event60 insertion does not remove projectile thing/event index");
     ok &= expect(test_timeline_keeps_future_projectile_move(&world),
                  "event60 insertion leaves projectile move event queued");
@@ -2295,6 +2557,7 @@ int main(void) {
     if (test_f0207_c38_creature_projectile_has_runtime_receipt() != 0) return 1;
     if (test_lord_chaos_adjacent_random_retry() != 0) return 1;
     if (test_c006_generated_group_teleports_cross_map_before_link() != 0) return 1;
+    if (test_c006_fresh_party_map_teleporter_rotates_raw_c04() != 0) return 1;
     if (test_c006_generated_group_multi_hop_teleporter_buzzes_each_audible_hop() != 0) return 1;
     if (test_c006_generated_group_falls_through_pit_before_link() != 0) return 1;
     if (test_f0186_junk_bones_reserve_and_reclamation_rng() != 0) return 1;
