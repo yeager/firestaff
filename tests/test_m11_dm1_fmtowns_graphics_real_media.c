@@ -313,14 +313,16 @@ static int audit_f20_f0115_apple_source_trace(M11_AssetLoader *loader,
 {
     /* ReDMCSB DUNGEON.C:237 object-info 156 is Apple, with aspect 27.
      * F20 DUNVIEW.C:4927-4933 maps that aspect through G0209 to
-     * M612(360) + native-relative-index(27) = GRAPHICS.DAT ordinal 387.
+     * G0209 aspect 27 has first native-relative index 28, so
+     * M612(360) + 28 = GRAPHICS.DAT ordinal 388.
      * For the first C2500 view-square row, cell 2 selects zone 2502;
      * COORD.C:G3024 record 2502 is the F20 C696 (x=125,y=72) anchor.
      * F0791 uses color 10 as transparency (DUNVIEW.C:5109). These are
      * source facts, not PC34 screen-projection coordinates. */
     const unsigned objectInfoIndex = 156u;
     const unsigned objectAspectIndex = 27u;
-    const unsigned nativeGraphic = 360u + 27u;
+    const unsigned nativeRelativeIndex = 28u;
+    const unsigned nativeGraphic = 360u + nativeRelativeIndex;
     const unsigned c696Zone = 2500u + 0u * 4u + 2u;
     const int expectedX = 125;
     const int expectedY = 72;
@@ -353,9 +355,9 @@ static int audit_f20_f0115_d0c_apple_pixels(M11_AssetLoader *loader,
      * the F20J Entrance aperture origin in ReDMCSB F0797. */
     enum { SCREEN_W = 320, SCREEN_H = 200, BACKGROUND = 7, VIEWPORT_Y = 33 };
     uint8_t framebuffer[SCREEN_W * SCREEN_H];
-    const M11_AssetSlot *source = M11_AssetLoader_Load(loader, 387u);
+    const M11_AssetSlot *source = M11_AssetLoader_Load(loader, 388u);
     if (!source || !source->loaded || !source->pixels ||
-        source->width != 29u || source->height != 15u) return 0;
+        source->width != 19u || source->height != 13u) return 0;
     for (int relativeCell = 0; relativeCell <= 1; ++relativeCell) {
         const unsigned int shiftIndex = relativeCell == 0 ? 0u : 8u;
         DM1_V1_FmtownsF0115D0cApplePlan plan;
@@ -364,11 +366,12 @@ static int audit_f20_f0115_d0c_apple_pixels(M11_AssetLoader *loader,
         if (!M11_GameView_ProbeDrawDm1FmtownsF0115D0cApple(loader,
                 framebuffer, SCREEN_W, SCREEN_H, 156u, relativeCell,
                 shiftIndex, &plan) || !plan.valid ||
-            plan.graphic_index != 387u ||
+            plan.graphic_index != 388u ||
             plan.zone_index != (unsigned int)(2536 + relativeCell) ||
             plan.transparent_color != 10 || plan.scale_percent != 100 ||
-            plan.palette_map_applied || plan.destination_width != 29 ||
-            plan.destination_height != 15) return 0;
+            plan.palette_map_applied ||
+            plan.destination_width != (int)source->width ||
+            plan.destination_height != (int)source->height) return 0;
         for (int y = 0; y < SCREEN_H; ++y) {
             for (int x = 0; x < SCREEN_W; ++x) {
                 const int in = x >= plan.destination_x &&

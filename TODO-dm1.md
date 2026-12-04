@@ -1,10 +1,10 @@
 2026-12-04 FM Towns F20 D0C Apple F0115 slice: the live M11 D0C floor-item
 owner path now admits only the source-authenticated Apple entry while the
 other unported F20 F0115 items fail closed. It traces `DUNGEON.C` object-info
-156 -> F20 `DUNVIEW.C` G0209 aspect 27 -> `M612` 360 + native-relative 27 =
-GRAPHICS.DAT 387. F20 `COORD.C:G3024_s_LayoutData09` C2500 records 2536/2537
+156 -> F20 `DUNVIEW.C` G0209 aspect 27, whose native-relative index is 28,
+then `M612` 360 + 28 = GRAPHICS.DAT 388. F20 `COORD.C:G3024_s_LayoutData09` C2500 records 2536/2537
 own D0C cells 0/1 at anchors (66,131)/(158,131); `F0635` aligns those native
-29x15 bitmaps center/bottom within the 224x136 parent at (0,0). The production
+19x13 bitmaps center/bottom within the 224x136 parent at (0,0). The production
 blitter applies the F20 D0 `G0217`/`G0223` pile offset and C10 transparency,
 then adds M11's viewport origin to reach the 320x200 framebuffer. The real-media
 test invokes that same M11 painter using original F20E and F20J GRAPHICS.DAT,

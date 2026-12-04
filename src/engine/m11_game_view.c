@@ -58163,10 +58163,13 @@ static int m11_draw_dm1_fmtowns_d0c_apple_from_loader(
         framebufferWidth < M11_VIEWPORT_X + 224 ||
         framebufferHeight < M11_VIEWPORT_Y + 136 ||
         !dm1_v1_fmtowns_f0115_d0c_apple_plan(objectInfoIndex,
-            relativeCell, objectShiftIndex, 29, 15, &plan)) return 0;
+            relativeCell, objectShiftIndex, 1, 1, &plan)) return 0;
     slot = M11_AssetLoader_Load(loader, plan.graphic_index);
-    if (!slot || !slot->loaded || !slot->pixels || slot->width != 29 ||
-        slot->height != 15) return 0;
+    if (!slot || !slot->loaded || !slot->pixels || slot->width == 0u ||
+        slot->height == 0u || slot->width > 224u || slot->height > 136u) return 0;
+    if (!dm1_v1_fmtowns_f0115_d0c_apple_plan(objectInfoIndex,
+            relativeCell, objectShiftIndex, (int)slot->width,
+            (int)slot->height, &plan)) return 0;
     memset(receipt, 0, sizeof(*receipt));
     receipt->valid = receipt->floorItemLane = 1;
     receipt->graphicsId = (int)plan.graphic_index;
