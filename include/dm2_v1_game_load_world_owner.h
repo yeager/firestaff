@@ -787,6 +787,16 @@ typedef struct {
     int source_display_pose_valid;
 } DM2_V1_GameLoadRuntimeSessionCandidate;
 
+/* Resolve SKULLWIN/c_querydb.cpp::DM2_QUERY_CREATURE_5x5_POS against the
+ * post-handoff mutable DB4/CAII owners and the candidate's immutable AI/GDAT
+ * owners. The DB4 cursor (static AI) or CAII cursor (dynamic AI) is updated
+ * exactly as query_4DA3 does. */
+int dm2_v1_game_load_query_creature_5x5_pos(
+    DM2_V1_RecordPoolSet *record_pools, DM2_V1_CaiiArray *caii,
+    const DM2_V1_CaiiSourceOwner *caii_source,
+    const DM2_V1_AssetLoader *asset_loader, int16_t record_handle,
+    uint8_t direction, uint32_t game_tick, uint8_t *out_pos);
+
 /* Private, source-complete c_querydb spatial scan over a cloned GAME_LOAD
  * candidate. It resolves map-chain DB4 records, the cloned CAII position
  * cursor and hash-admitted GDAT dtRaw7/0xfd. Any cursor mutation remains in

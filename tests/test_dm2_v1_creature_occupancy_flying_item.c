@@ -301,6 +301,26 @@ static void test_occupancy_ordering(void)
           plan.creatures[0].occupancy_5x5 == -1 &&
           plan.creatures[0].object_id == 0x4401u &&
           plan.creatures[1].object_id == 0x4402u);
+
+    /* DB4 FD position is an independent ordering owner: it must work without
+     * claiming a Rect14/V5 image field, preserving the F9 map-chip identity. */
+    s.creatures[0].source_occupancy_5x5_valid = 1u;
+    s.creatures[0].source_occupancy_5x5 = 18u;
+    s.creatures[0].source_v5_field = 0u;
+    s.creatures[1].source_occupancy_5x5_valid = 1u;
+    s.creatures[1].source_occupancy_5x5 = 6u;
+    s.creatures[1].source_v5_field = 0u;
+    CHECK("DB4 FD occupancy orders creatures while retaining F9 artwork",
+          dm2_v1_viewport_build_creature_render_plan(&s, &plan) == 1 &&
+          plan.creature_count == 2 &&
+          plan.creatures[0].occupancy_5x5 == 6 &&
+          plan.creatures[1].occupancy_5x5 == 18 &&
+          plan.creatures[0].source_v5_field == 0 &&
+          plan.creatures[1].source_v5_field == 0 &&
+          plan.creatures[0].gdat_index ==
+              dm2_v1_viewport_creature_graphic_index(7, 1) &&
+          plan.creatures[1].gdat_index ==
+              dm2_v1_viewport_creature_graphic_index(7, 0));
 }
 
 static void setup_admitted_item(DM2_V1_ViewportState *s,

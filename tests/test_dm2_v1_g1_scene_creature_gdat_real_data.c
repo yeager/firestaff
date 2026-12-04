@@ -3,6 +3,9 @@
  * SKWIN/SkWinCore.cpp DRAW_CHIP_OF_MAGIC_MAP. */
 
 #include "dm2_v1_asset_loader.h"
+#include "dm2_v1_caii_alloc_pc34_compat.h"
+#include "dm2_v1_caii_source_owner.h"
+#include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_g1_scene_runtime_bridge.h"
 
 #include <stdio.h>
@@ -149,6 +152,9 @@ int main(void)
     DM2_V1_G1SceneRuntimeHandoffReceipt handoff;
     DM2_V1_G1CreatureMapChipRuntimeReceipt material_receipt;
     DM2_V1_ViewportState viewport;
+    DM2_V1_RecordPoolSet record_pools;
+    DM2_V1_CaiiSourceOwner caii_source;
+    DM2_V1_CaiiArray caii;
     uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
     GdatTrace trace;
     const DM2_V1_G1DirectChainNode *root;
@@ -160,6 +166,9 @@ int main(void)
     int root_object_id = -1;
     uint32_t material_identity = 0u;
     uint32_t altered_identity = 0u;
+    uint8_t source_pos = 0xffu;
+    const uint8_t *source_record;
+    const DM2_AIDefinition *source_ai = NULL;
     int failures = 0;
 
     if (!getenv("FIRESTAFF_DM2_DATA_DIR") ||
@@ -177,6 +186,9 @@ int main(void)
     memset(&scene, 0, sizeof(scene));
     memset(&handoff, 0, sizeof(handoff));
     memset(&trace, 0, sizeof(trace));
+    memset(&record_pools, 0, sizeof(record_pools));
+    memset(&caii_source, 0, sizeof(caii_source));
+    memset(&caii, 0, sizeof(caii));
     if (dm2_v1_asset_loader_init(&loader, graphics, graphics_size) != 0 ||
         dm2_v1_dungeon_load(&dungeon, dungeon_bytes, (int)dungeon_size) != 0 ||
         dungeon_bytes[2] != 0x47u || dungeon_bytes[3] != 0x31u) {
@@ -240,6 +252,67 @@ int main(void)
         &dungeon, creature_level, creature_x, creature_y);
     if (root_object_id < 0) {
         fputs("FAIL: canonical DB4 scene root lost its source ObjectID\n", stderr);
+        failures = 1;
+        goto done;
+    }
+    /* Exercise the actual DB4/AI/FD position path over the selected canonical
+     * G1 root. Dynamic CAII is seeded only with that authentic record's
+     * source cursor and matching record index, as READ/ALLOC_CAII would own. */
+    if (!dm2_v1_record_pool_set_init_from_dungeon(&record_pools, &dungeon) ||
+        !dm2_v1_caii_source_owner_init(&caii_source, &loader, &dungeon)) {
+        fputs("FAIL: could not materialize authentic DB4/AI position owners\n",
+              stderr);
+        failures = 1;
+        goto done;
+    }
+    dm2_v1_caii_array_init(&caii, 256);
+    if (!caii.valid || !caii.slots) {
+        fputs("FAIL: could not allocate bounded CAII test owner\n", stderr);
+        failures = 1;
+        goto done;
+    }
+    source_record = dm2_v1_record_pool_address(
+        &record_pools, (int16_t)root_object_id);
+    if (!source_record || !dm2_v1_caii_source_owner_ai_spec_def(
+            &caii_source, source_record[4], &source_ai) || !source_ai) {
+        fputs("FAIL: authentic DB4 position root lacks its AI definition\n",
+              stderr);
+        failures = 1;
+        goto done;
+    }
+    if ((source_ai->w0AIFlags & 1u) == 0u) {
+        uint8_t *mutable_source_record = dm2_v1_record_pool_address_mut(
+            &record_pools, (int16_t)root_object_id);
+        uint8_t slot_index;
+        uint8_t *slot;
+        int record_index = dm2_v1_record_handle_index((int16_t)root_object_id);
+        if (!mutable_source_record) {
+            fputs("FAIL: authentic DB4 root is not mutable in its pool owner\n",
+                  stderr);
+            failures = 1;
+            goto done;
+        }
+        /* Model the source allocation's slot assignment while preserving the
+         * real cursor bytes; a freshly loaded map root may still have 0xff. */
+        mutable_source_record[5] = 0u;
+        slot_index = mutable_source_record[5];
+        if (slot_index >= caii.capacity || record_index < 0) {
+            fputs("FAIL: authentic dynamic DB4 root has invalid CAII owner index\n",
+                  stderr);
+            failures = 1;
+            goto done;
+        }
+        slot = caii.slots + (size_t)slot_index * DM2_V1_CAII_SLOT_SIZE;
+        slot[0] = (uint8_t)record_index;
+        slot[1] = (uint8_t)(record_index >> 8);
+        memcpy(slot + 8, source_record + 8, 8u);
+    }
+    if (!dm2_v1_game_load_query_creature_5x5_pos(
+            &record_pools, &caii, &caii_source, &loader,
+            (int16_t)root_object_id, 0u, 32u, &source_pos) ||
+        source_pos > 24u) {
+        fputs("FAIL: authentic DB4 root did not resolve a bounded GDAT FD 5x5 position\n",
+              stderr);
         failures = 1;
         goto done;
     }
@@ -467,6 +540,9 @@ int main(void)
 
 done:
     dm2_v1_asset_free_pixels(trace.decoded_pixels);
+    dm2_v1_caii_array_free(&caii);
+    dm2_v1_caii_source_owner_free(&caii_source);
+    dm2_v1_record_pool_set_free(&record_pools);
     dm2_v1_asset_loader_free(&loader);
     dm2_v1_dungeon_free(&dungeon);
     free(graphics);

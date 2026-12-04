@@ -6070,17 +6070,23 @@ static void test_skwin_core_symbol_batch_cycle13(void)
     memcpy(gdat_blob + 8, "abcdefgh", 8u);
     word = 0x8061u; /* interval = 1, period = 0x21 */
     CHECK(!dm2_v1_skproject_query_4da3(
-              0x12u, 0u, &word, NULL, sizeof(gdat_blob), out_bytes, &q4da3) &&
+              0x12u, 0u, &word, 0u, NULL, sizeof(gdat_blob), out_bytes, &q4da3) &&
               q4da3.blocked_missing_gdat,
           "DM2_query_4DA3 fails closed without GDAT blob");
     CHECK(dm2_v1_skproject_query_4da3(
-              0x12u, 0u, &word, gdat_blob, sizeof(gdat_blob), out_bytes,
+              0x12u, 0u, &word, 0u, gdat_blob, sizeof(gdat_blob), out_bytes,
               &q4da3) == 1 &&
               q4da3.valid && q4da3.offset == 8u &&
               memcmp(out_bytes, "abcdefgh", 8u) == 0,
           "DM2_query_4DA3 copies eight bytes at computed offset");
+    word = 0x8061u;
+    CHECK(dm2_v1_skproject_query_4da3(
+              0x12u, 0u, &word, 32u, gdat_blob, sizeof(gdat_blob), out_bytes,
+              &q4da3) == 1 && q4da3.valid && q4da3.interval == 0u &&
+              q4da3.offset == 0u && memcmp(out_bytes, gdat_blob, 8u) == 0,
+          "DM2_query_4DA3 uses the source gametick when resolving its timer interval");
     CHECK(!dm2_v1_skproject_query_4da3(
-              0x12u, 1u, &word, gdat_blob, sizeof(gdat_blob), out_bytes,
+              0x12u, 1u, &word, 0u, gdat_blob, sizeof(gdat_blob), out_bytes,
               &q4da3) &&
               q4da3.blocked_out_of_bounds,
           "DM2_query_4DA3 fails closed when offset overruns blob");
@@ -6093,25 +6099,25 @@ static void test_skwin_core_symbol_batch_cycle13(void)
     ai_spec.word30 = 0u;
     ai_spec.word32 = 0u;
     CHECK(!dm2_v1_skproject_query_creature_5x5_pos(
-              NULL, 0u, &ai_spec, 0u, NULL, gdat_blob, sizeof(gdat_blob), &pos,
+              NULL, 0u, &ai_spec, 0u, NULL, 0u, gdat_blob, sizeof(gdat_blob), &pos,
               &qc5x5) &&
               qc5x5.blocked_missing_record && pos == 0x0cu,
           "DM2_QUERY_CREATURE_5x5_POS fails closed without record");
     creature_timer_word = 0x0021u;
     CHECK(!dm2_v1_skproject_query_creature_5x5_pos(
-              creature_rec, 0u, NULL, 0u, &creature_timer_word, gdat_blob, sizeof(gdat_blob),
+              creature_rec, 0u, NULL, 0u, &creature_timer_word, 0u, gdat_blob, sizeof(gdat_blob),
               &pos, &qc5x5) &&
               qc5x5.blocked_missing_ai_spec,
           "DM2_QUERY_CREATURE_5x5_POS fails closed without AI spec");
     CHECK(!dm2_v1_skproject_query_creature_5x5_pos(
-              creature_rec, 0u, &ai_spec, 0u, NULL, gdat_blob, sizeof(gdat_blob),
+              creature_rec, 0u, &ai_spec, 0u, NULL, 0u, gdat_blob, sizeof(gdat_blob),
               &pos, &qc5x5) && qc5x5.blocked_missing_timer_word &&
               pos == 0x0cu,
           "DM2_QUERY_CREATURE_5x5_POS rejects a missing DB4/CAII timer owner");
     gdat_blob[4] = 0x08u; /* base 8, direction 1 rotates to 6 */
     creature_timer_word = 0x9021u; /* query_4E26 clears source bit 0x1000 */
     CHECK(dm2_v1_skproject_query_creature_5x5_pos(
-              creature_rec, 1u, &ai_spec, 0u, &creature_timer_word, gdat_blob,
+              creature_rec, 1u, &ai_spec, 0u, &creature_timer_word, 0u, gdat_blob,
               sizeof(gdat_blob), &pos, &qc5x5) == 1 &&
               qc5x5.valid && qc5x5.base_pos == 0x08u &&
               qc5x5.rotated_pos == 0x06u && pos == 0x06u &&

@@ -7196,6 +7196,22 @@ static void dm2_runtime_populate_creatures(
         dm2_runtime_append_creature_sprite(
             viewport, material, placement.screen_x, placement.screen_y,
             placement.depth);
+        if (viewport->creature_count > 0 && rt->record_pools_valid &&
+            rt->game_load_candidate) {
+            DM2_CreatureSprite *sprite =
+                &viewport->creatures[viewport->creature_count - 1];
+            uint8_t source_pos = 0x0cu;
+            if (dm2_v1_game_load_query_creature_5x5_pos(
+                    &rt->record_pools, &rt->caii,
+                    &rt->game_load_candidate->caii_source,
+                    rt->game_load_candidate->asset_loader,
+                    (int16_t)material->object_id,
+                    (uint8_t)((party_dir - material->direction) & 3),
+                    (uint32_t)rt->tick_count, &source_pos)) {
+                sprite->source_occupancy_5x5_valid = 1u;
+                sprite->source_occupancy_5x5 = source_pos;
+            }
+        }
         /* SKWINSPX/src/v5/skgdtqdb.cpp:2978-2990 obtains iAnimSeq and
          * iAnimInfo through query_1c9a_02c3, while the V5 FB/FC/FD route is
          * advanced by the live CAII command in c_ai.cpp:5606.  This map

@@ -3584,3 +3584,19 @@ discovery passed against the installed original DOS ZIP at map 0 `(1,8)`,
 facing north. This rejects missing or incomplete source-material passes; it
 does not compare pixels against a same-pose original-emulator frame and does
 not establish visual parity.
+
+2026-12-04 DB4 creature 5x5 placement: runtime DB4 map-chip creatures now
+resolve `DM2_QUERY_CREATURE_5x5_POS` from the retained AI/GDAT owners and the
+post-handoff mutable DB4/CAII cursor owner. The result feeds painter-order
+occupancy and pass keys while CREATURES/type/F9 remains the artwork source.
+The adapter validates dynamic CAII slot ownership against the DB4 handle and
+advances the source timer cursor using the actual game tick; previously
+`DM2_query_4DA3` hard-coded tick zero. The real-media G1 regression exercises
+the authentic DB4 root, AI definition, and CREATURES/type/FD data when present
+(or the source-required center fallback when FD is absent). This is source
+position/painter-order evidence; the focused occupancy regression also proves
+the FD order can change while F9 remains the selected image field. This is
+not same-pose pixel parity or proof that all
+runtime creature actions and animations are complete. References:
+`SKWINSPX/src/v5/skgdtqdb.cpp:2978-3033`,
+`SKWINSPX/src/v5/skguivwp.cpp:4323-4380`.

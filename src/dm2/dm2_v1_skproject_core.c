@@ -13891,6 +13891,7 @@ int dm2_v1_skproject_query_4da3(
     uint8_t cls2,
     uint32_t addend,
     uint16_t *timer_word,
+    uint32_t game_tick,
     const uint8_t *gdat_data,
     uint32_t gdat_size,
     uint8_t out_bytes[8],
@@ -13913,7 +13914,7 @@ int dm2_v1_skproject_query_4da3(
         return 0;
     }
 
-    if (!dm2_v1_skproject_query_4e26(timer_word, 0u, &interval, &timer_receipt)) {
+    if (!dm2_v1_skproject_query_4e26(timer_word, game_tick, &interval, &timer_receipt)) {
         receipt.blocked_missing_timer_word = timer_receipt.blocked_missing_timer_word;
         receipt.blocked_zero_divisor = timer_receipt.blocked_zero_divisor;
         if (out_bytes) memset(out_bytes, 0, 8);
@@ -13948,6 +13949,7 @@ int dm2_v1_skproject_query_creature_5x5_pos(
     const DM2_V1_SkprojectCreatureAISpec *ai_spec,
     uint16_t addend_from_1c9a_02c3,
     uint16_t *io_timer_word_from_1c9a_02c3,
+    uint32_t game_tick,
     const uint8_t *gdat_4da3_data,
     uint32_t gdat_size,
     uint8_t *out_pos,
@@ -13995,7 +13997,7 @@ int dm2_v1_skproject_query_creature_5x5_pos(
 
     if (!dm2_v1_skproject_query_4da3(
             creature_type, addend_from_1c9a_02c3, io_timer_word_from_1c9a_02c3,
-            gdat_4da3_data, gdat_size, bytes, NULL)) {
+            game_tick, gdat_4da3_data, gdat_size, bytes, NULL)) {
         receipt.blocked_4da3_failed = 1;
         if (out_pos) *out_pos = 0x0cu;
         if (out_receipt) *out_receipt = receipt;

@@ -5188,6 +5188,20 @@ int dm2_v1_viewport_build_creature_render_plan(
         row->occupancy_5x5 = -1;
         row->occupancy_display_index = -1;
         row->source_pass = -1;
+        if (src->source_kind == 2 && src->source_occupancy_5x5_valid &&
+            src->source_occupancy_5x5 <= 24u) {
+            int occ_cell;
+            int occ_pass;
+            row->occupancy_5x5 = src->source_occupancy_5x5;
+            if (dm2_v1_viewport_static_object_cell_for_map(
+                    src->map_x, src->map_y, s->party_dir, s->party_x,
+                    s->party_y, &occ_cell, &occ_pass)) {
+                row->occupancy_display_index =
+                    dm2_v1_viewport_static_object_display_index(
+                        occ_cell, row->occupancy_5x5);
+                row->source_pass = occ_pass;
+            }
+        }
         if (src->source_kind != 0 &&
             (src->source_kind != 1 || src->source_material_proven) &&
             /* DB4 map creatures own CREATURES/type/F9.  Rect14's

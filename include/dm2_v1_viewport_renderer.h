@@ -1403,6 +1403,10 @@ typedef struct {
      * V5 animation chain (SKWIN/SkWinCore.cpp QUERY_CREATURE_PICST's live
      * non-static route) rather than the DB4 map-chip F9 route. */
     uint8_t  source_v5_field;
+    /* Queryable SKProject DB4/CAII 5x5 position for painter ordering. This
+     * affects ordering only; DB4 F9 remains the artwork owner. */
+    uint8_t  source_occupancy_5x5_valid;
+    uint8_t  source_occupancy_5x5;
     /* DB4 Creature::w8/w10 (sk1c9a02c3 iAnimSeq/iAnimInfo).  These are
      * source-owned cursor words even on the F9 map-chip route; a live CAII
      * owner is still required before they may select a V5 frame. */

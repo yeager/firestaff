@@ -2529,13 +2529,83 @@ static uint16_t dm2_v1_game_load_spatial_pos5x5(const uint8_t *record,
             &(DM2_V1_SkprojectCreatureAISpec){
                 ai->w30, ai->w32,
                 (uint16_t)ai->b34 | ((uint16_t)ai->b35 << 8)},
-            addend, &timer_word, gdat,
+            addend, &timer_word,
+            context->candidate->source_game_tick, gdat,
             (uint32_t)gdat_size, &pos, NULL)) {
         context->owner_failed = 1;
         return 0x0cu;
     }
     dm2_v1_game_load_owner_write_u16le(cursor + 2u, timer_word);
     return pos;
+}
+
+int dm2_v1_game_load_query_creature_5x5_pos(
+    DM2_V1_RecordPoolSet *record_pools, DM2_V1_CaiiArray *caii,
+    const DM2_V1_CaiiSourceOwner *caii_source,
+    const DM2_V1_AssetLoader *asset_loader, int16_t record_handle,
+    uint8_t direction, uint32_t game_tick, uint8_t *out_pos)
+{
+    const uint8_t *record_ro;
+    uint8_t *record;
+    const uint8_t *cursor_ro;
+    uint8_t *cursor;
+    const DM2_AIDefinition *ai = NULL;
+    const uint8_t *gdat;
+    size_t gdat_size = 0u;
+    uint16_t addend, timer_word;
+    uint8_t pos = 0x0cu;
+    DM2_V1_SkprojectCreatureAISpec spec;
+    int handle_index;
+
+    if (out_pos) *out_pos = 0x0cu;
+    if (!record_pools || !record_pools->valid ||
+        dm2_v1_record_handle_pool(record_handle) != 4 ||
+        !caii_source || !caii_source->valid || !asset_loader ||
+        !asset_loader->loaded || !out_pos ||
+        !(record_ro = dm2_v1_record_pool_address(record_pools, record_handle)) ||
+        record_pools->pools[4].record_size < 16 ||
+        !dm2_v1_caii_source_owner_ai_spec_def(caii_source, record_ro[4], &ai) ||
+        !ai) return 0;
+    record = dm2_v1_record_pool_address_mut(record_pools, record_handle);
+    if (!record) return 0;
+    if (ai->w0AIFlags & 1u) {
+        cursor = record + 8u;
+    } else {
+        uint8_t slot_index = record[5];
+        uint8_t *slot;
+        uint16_t owner_index;
+        handle_index = dm2_v1_record_handle_index(record_handle);
+        if (!caii || !caii->valid || !caii->slots || slot_index == 0xffu ||
+            slot_index >= caii->capacity || handle_index < 0) return 0;
+        slot = caii->slots + (size_t)slot_index * DM2_V1_CAII_SLOT_SIZE;
+        owner_index = (uint16_t)slot[0] | ((uint16_t)slot[1] << 8);
+        if (owner_index != ((uint16_t)handle_index & DM2_V1_RECORD_INDEX_MASK))
+            return 0;
+        cursor = slot + 8u;
+    }
+    cursor_ro = cursor;
+    addend = (uint16_t)cursor_ro[0] | ((uint16_t)cursor_ro[1] << 8);
+    timer_word = (uint16_t)cursor_ro[2] | ((uint16_t)cursor_ro[3] << 8);
+    gdat = dm2_v1_asset_load_typed_sized(
+        asset_loader, DM2_GDAT_CATEGORY_CREATURES, record[4],
+        DM2_GDAT_ENTRY_TYPE_RAW7, DM2_GDAT_CREATURE_ANIM_FRAME_SEQUENCE,
+        &gdat_size);
+    /* DM2_QUERY_CREATURE_5x5_POS returns centre for an absent FD entry after
+     * the source AI/record owners have been resolved. */
+    if (!gdat) {
+        *out_pos = 0x0cu;
+        return 1;
+    }
+    spec.word30 = ai->w30;
+    spec.word32 = ai->w32;
+    spec.word34 = (uint16_t)ai->b34 | ((uint16_t)ai->b35 << 8);
+    if (!dm2_v1_skproject_query_creature_5x5_pos(
+            record, direction, &spec, addend, &timer_word, game_tick,
+            gdat, (uint32_t)gdat_size, &pos, NULL)) return 0;
+    cursor[2] = (uint8_t)timer_word;
+    cursor[3] = (uint8_t)(timer_word >> 8);
+    *out_pos = pos;
+    return 1;
 }
 
 static int dm2_v1_game_load_spatial_query_098d(int16_t x, int16_t y,
