@@ -4,6 +4,13 @@ the observed `$D334`/`$D534` route and recorded `$C8` stores. This repeatable
 association does not prove input causality, `$C8` meaning, visible movement,
 cold handoff, or native parity. See the [trace report](../source-lock/theron-disassembly/theron-jp-d334-c8-direction-state-only-20261204.md).
 
+**Theron JP pose-candidate trace tooling (2026-12-04):** movement-context V5
+adds bounded physical-PC/MPR, register, instruction-window and raw stack-byte
+contexts at ten candidate reader/callee sites. The instrumented source compiled
+on TRV2, but no capture has used the new rows; loaded-copy identity and field
+semantics remain open. See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
+and [capture readiness](../theron/THERON_CAPTURE_READINESS.md).
+
 **Theron source-analysis capture (2026-12-03):** cold run 20 repeats the
 authentic LBA 3740 to `$1F1809–$1F1810` copy join. Disassembly identifies the
 copied instructions as TAI; run 20's TII-only observer does not determine
