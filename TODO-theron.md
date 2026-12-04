@@ -1,5 +1,25 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — reconcile `$EA9C` effective-address trace
+
+- The focused authentic JP run 1 trace resolves the prior pointer/Y/address
+  mismatch for 72 captured byte chains: `$EA99` source read, `$20FA/$20FB`
+  reads at `$EA9C`, actual logical/physical write, and matching CD-RAM
+  callback. The effective Y index can be inferred from the instruction's
+  pointer and the actual logical address; callback-side `y` is stale and is
+  not used for that derivation.
+- Every matched source byte was checked against the authenticated JP raw BIN
+  and MPR mapping. The source-read, direct-page, and generic-write traces hit
+  their configured caps; only 654 callback rows were captured. The 72 joins
+  are partial evidence, not a complete transfer or memory-provenance proof.
+- The run still observed only 7/23 scripted actions, no CD IRQ, no game
+  `$E009` dispatch, no loader TII, and no gameplay handoff. Continue the
+  cold-loader trace toward a game-owned consumer; do not promote these
+  firmware bytes to active-map or pose semantics. See the [capture
+  report](docs/source-lock/theron-disassembly/theron-jp-ea9c-pointer-effective-address-run1-20261204.md)
+  and the partial-chain verifier
+  (`scripts/verify_theron_ea9c_pointer_source_join.py`).
+
 ## 2026-12-04 — capture a combined JP frame and controller trace
 
 An isolated PCE Fast run using authentic JP Rev. 1 Track 02 and the standard

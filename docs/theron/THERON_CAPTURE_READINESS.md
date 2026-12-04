@@ -151,6 +151,20 @@ explicitly temporal-only. It supplies no accepted game handoff, active-map or
 pose ownership, or renderer semantics. See the [combined capture report](../source-lock/theron-disassembly/theron-jp-combined-pce-fast-frame3800-cold-capture-run3-20261204.md)
 and [exact-frame snapshot guide](THERON_EXACT_FRAME_SNAPSHOT.md).
 
+**JP `$EA9C` pointer/effective-address capture (run 1, 2026-12-04):** a
+focused authentic-media run joined 72 captured `$EA99` reads through the
+`$EA9C` `$FA/$FB` pointer reads, actual logical/physical writer address, MPR
+mapping, and matching CD-RAM callback; each matched source byte was checked
+against the authenticated JP raw BIN. The old callback-side `Y` field is stale
+for `GetIY`; the effective Y index is inferable from the pointer and actual
+logical address but was not directly recorded. The source-read, direct-page,
+and generic-write traces reach their configured caps; the callback trace has
+654 rows. This is a partial byte-flow result.
+The same run has no game IRQ or gameplay handoff and observed only 7 of 23
+scripted actions. See the [run report](../source-lock/theron-disassembly/theron-jp-ea9c-pointer-effective-address-run1-20261204.md).
+The bounded row-level verifier is
+[`verify_theron_ea9c_pointer_source_join.py`](../../scripts/verify_theron_ea9c_pointer_source_join.py).
+
 **JP `$4FA7` same-page source candidates (2026-12-04):** the authenticated
 `$50D2` reader window projects to six repeated same-page `$4FA7` candidates.
 The relationship is conditional on a shared contiguous source window; it does
