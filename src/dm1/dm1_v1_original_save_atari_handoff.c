@@ -7,6 +7,7 @@
 #include "memory_champion_lifecycle_pc34_compat.h"
 
 #include "dm1_v1_sound_pc34_compat.h"
+#include "dm1_v1_original_save_pc34_handoff.h"
 #include "memory_runtime_dynamics_pc34_compat.h"
 
 #include <limits.h>
@@ -1281,6 +1282,13 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->aux1 = slot;
         event->aux2 = source->type;
         return 1;
+    }
+    if (source->type == DM1_EVENT_REMOVE_FLUXCAGE) {
+        struct DM1_Event_V1 canonical = *source;
+        canonical.c_cell = source->c_effect;
+        canonical.c_effect = source->c_cell;
+        return dm1_v1_original_save_materialize_canonical_remove_fluxcage_event(
+            &canonical, world, event) == DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
     }
     if (source->type == DM1_EVENT_LIGHT) {
         const int power = (int)(int16_t)(((uint16_t)source->b_mapX << 8u) |

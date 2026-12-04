@@ -1335,6 +1335,10 @@ static void test_atari_c11_resume_sidecar(
     const int door_timer = event_type == DM1_EVENT_DOOR_ANIMATION ||
         event_type == DM1_EVENT_DOOR_DESTRUCTION;
     int door_map = -1, door_x = -1, door_y = -1;
+    const int flux_timer = event_type == DM1_EVENT_REMOVE_FLUXCAGE;
+    int flux_slot = -1;
+    size_t flux_offset = 0u;
+    uint16_t flux_next = THING_ENDOFLIST;
     const int move_timer = event_type == DM1_EVENT_MOVE_GROUP_SILENT || event_type == DM1_EVENT_MOVE_GROUP_AUDIBLE;
     int move_group = -1, move_sft = -1;
     uint16_t move_next = THING_ENDOFLIST;
@@ -1343,7 +1347,7 @@ static void test_atari_c11_resume_sidecar(
     int generator_sensor = -1;
     const int sound_timer = event_type == DM1_EVENT_PLAY_SOUND;
     const int light_timer = event_type == DM1_EVENT_LIGHT;
-    int champion = (counter_timer || shield_timer || light_timer || door_timer || square_timer || sound_timer || generator_timer || move_timer) ? 0 : -1;
+    int champion = (counter_timer || shield_timer || light_timer || door_timer || square_timer || sound_timer || generator_timer || move_timer || flux_timer) ? 0 : -1;
     int event_index = -1;
     unsigned int index;
     int loaded = 0;
@@ -1401,7 +1405,7 @@ static void test_atari_c11_resume_sidecar(
     CHECK(save && plain_party && plain_events && plain_heap,
           "atari_c11_fixture_allocates_authenticated_parts");
     if (!save || !plain_party || !plain_events || !plain_heap) goto cleanup;
-    if (door_timer || square_timer || generator_timer || move_timer) {
+    if (door_timer || square_timer || generator_timer || move_timer || flux_timer) {
         struct GameWorld_Compat door_world;
         int map;
         memset(&door_world, 0, sizeof(door_world));
@@ -1413,6 +1417,20 @@ static void test_atari_c11_resume_sidecar(
                     for (y = 0; y < door_world.dungeon->maps[map].height; ++y) {
                         const unsigned char square = door_world.dungeon->tiles[map].squareData[
                             x * door_world.dungeon->maps[map].height + y];
+                        if (flux_timer) {
+                            const uint16_t first = F0511_DUNGEON_GetSquareFirstThing_Compat(door_world.dungeon, door_world.things, map, x, y);
+                            int fi;
+                            if ((square >> 5) != DUNGEON_ELEMENT_CORRIDOR || !(square & DUNGEON_SQUARE_MASK_THING_LIST)) continue;
+                            for (fi = 0; fi < door_world.things->explosionCount; ++fi)
+                                if (door_world.things->explosions[fi].next == THING_NONE) { flux_slot = fi; break; }
+                            if (flux_slot < 0) continue;
+                            door_map = map; door_x = x; door_y = y;
+                            move_sft = F0510_DUNGEON_GetSquareFirstThingIndex_Compat(door_world.dungeon, map, x, y);
+                            move_sft_offset = 44u + (size_t)door_world.dungeon->header.mapCount * 16u + (size_t)door_world.dungeon->dungeonColumnCount * 2u;
+                            flux_offset = test_amiga_tail_thing_offset(bytes + receipt->dungeon_offset, receipt->dungeon_byte_count, THING_TYPE_EXPLOSION);
+                            flux_next = first;
+                            break;
+                        }
                         if (move_timer) {
                             uint16_t thing = F0511_DUNGEON_GetSquareFirstThing_Compat(door_world.dungeon, door_world.things, map, x, y);
                             if (map != receipt->party_map_index && (square >> 5) == DUNGEON_ELEMENT_CORRIDOR &&
@@ -1475,6 +1493,12 @@ static void test_atari_c11_resume_sidecar(
         test_write_be16(save + receipt->dungeon_offset + move_sft_offset + (size_t)move_sft * 2u, move_next);
         test_write_be16(save + receipt->dungeon_offset + move_group_offset + (size_t)move_group * 16u, THING_ENDOFLIST);
     }
+    if (flux_timer) {
+        test_write_be16(save + receipt->dungeon_offset + move_sft_offset + (size_t)move_sft * 2u,
+                       (uint16_t)((THING_TYPE_EXPLOSION << 10u) | flux_slot));
+        test_write_be16(save + receipt->dungeon_offset + flux_offset + (size_t)flux_slot * 4u, flux_next);
+        test_write_be16(save + receipt->dungeon_offset + flux_offset + (size_t)flux_slot * 4u + 2u, 0x01b2u);
+    }
     memcpy(plain_party, bytes + receipt->part_offsets[2u],
            receipt->part_byte_counts[2u]);
     memcpy(plain_events, bytes + receipt->part_offsets[3u],
@@ -1535,13 +1559,14 @@ static void test_atari_c11_resume_sidecar(
             test_write_be16(source_event + 6u, (uint16_t)(int16_t)light_power);
             test_write_be16(plain_party + 4u * DM1_V1_ATARI_SAVE_CHAMPION_BYTES, 100u);
         }
-        if (door_timer || square_timer || generator_timer || move_timer) {
+        if (door_timer || square_timer || generator_timer || move_timer || flux_timer) {
             source_event[0] = (uint8_t)door_map;
             source_event[6] = (uint8_t)door_x;
             source_event[7] = (uint8_t)door_y;
         }
         source_event[8] = 0u;
         source_event[9] = square_timer ? DM1_EFFECT_SET : 0u;
+        if (flux_timer) test_write_be16(source_event + 8u, (uint16_t)((THING_TYPE_EXPLOSION << 10u) | flux_slot));
         if (move_timer) test_write_be16(source_event + 8u, (uint16_t)((THING_TYPE_GROUP << 10u) | move_group));
         if (sound_timer) {
             int priority;
@@ -1596,6 +1621,9 @@ static void test_atari_c11_resume_sidecar(
                       view.actionDisabledIndex[champion] ==
                         (source_action_index < 44u ? source_action_index : 0xFFu),
                   "atari_c11_resume_restores_action_lock_sidecar");
+        } else if (flux_timer) {
+            CHECK(loaded && view.world.things->explosions[flux_slot].type == 50u,
+                  "atari_c24_restores_authenticated_fluxcage_owner");
         } else if (move_timer) {
                 CHECK(loaded, "atari_c60_c61_adopts_detached_raw_group");
         } else if (generator_timer) {
@@ -1679,6 +1707,11 @@ static void test_atari_c11_resume_sidecar(
                           view.actionDisabledTicks[champion] == 0u &&
                           view.actionDisabledIndex[champion] == 0xFFu,
                       "atari_c11_resume_dispatches_and_clears_action_lock");
+            } else if (flux_timer) {
+                CHECK(view.world.things->explosions[flux_slot].next == THING_NONE &&
+                          F0511_DUNGEON_GetSquareFirstThing_Compat(view.world.dungeon, view.world.things,
+                              door_map, door_x, door_y) == flux_next,
+                      "atari_c24_expiry_unlinks_exact_fluxcage_and_retains_neighbor");
             } else if (move_timer) {
                 int map, x, y;
                 CHECK(test_atari_find_group_square(&view.world, move_group, &map, &x, &y) &&
@@ -1790,6 +1823,34 @@ static void test_atari_c11_resume_sidecar(
                   ((const uint8_t *)&rejected_world)[0] == 0xa5u &&
                   ((const uint8_t *)&rejected_queue)[0] == 0xa5u,
               "atari_c11_wrong_owner_rejects_transactionally");
+    }
+    if (flux_timer) {
+        uint8_t *invalid = (uint8_t *)malloc(file_size);
+        int variant;
+        CHECK(invalid != NULL, "atari_c24_rejection_fixture_allocates");
+        if (invalid) for (variant = 0; variant < 3; ++variant) {
+            struct GameWorld_Compat rejected_world;
+            struct DM1_EventQueue_V1 rejected_queue;
+            uint8_t *event = plain_events + (size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES;
+            int rejected;
+            memcpy(invalid, save, file_size);
+            event[5] = 0u; event[6] = (uint8_t)door_x;
+            test_write_be16(event + 8u, (uint16_t)((THING_TYPE_EXPLOSION << 10u) | flux_slot));
+            if (variant == 0) event[5] = 1u;
+            if (variant == 1) { const uint8_t high = event[8]; event[8] = event[9]; event[9] = high; }
+            if (variant == 2) event[6] = 255u;
+            CHECK(test_atari_rewrite_part(invalid, file_size, receipt, 3u, plain_events),
+                  "atari_c24_invalid_owner_reauthenticates_c3");
+            memset(&rejected_world, 0xa5, sizeof(rejected_world));
+            memset(&rejected_queue, 0xa5, sizeof(rejected_queue));
+            rejected = dm1_v1_original_save_atari_f0435_materialize_session_bytes(
+                invalid, file_size, &rejected_world, &rejected_queue, NULL);
+            CHECK(rejected == DM1_V1_ATARI_SAVE_ERR_COUNTS &&
+                      ((const uint8_t *)&rejected_world)[0] == 0xa5u &&
+                      ((const uint8_t *)&rejected_queue)[0] == 0xa5u,
+                  "atari_c24_wrong_priority_endian_or_location_rejects_transactionally");
+        }
+        free(invalid);
     }
     if (move_timer) {
         M11_GameViewState retry_view;
@@ -2270,6 +2331,8 @@ static void test_real_atari_v10_save_receipt(void) {
                 &queue, &source_party, DM1_EVENT_MOVE_GROUP_SILENT, 0);
             test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
                 &queue, &source_party, DM1_EVENT_MOVE_GROUP_AUDIBLE, 0);
+            test_atari_c11_resume_sidecar(bytes, file_size, &receipt,
+                &queue, &source_party, DM1_EVENT_REMOVE_FLUXCAGE, 0);
         }
         {
             uint8_t *corrupt = (uint8_t *)malloc(file_size);

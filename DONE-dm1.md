@@ -4896,3 +4896,13 @@ not used as its final verification.
   blocked-retry fixture now unlinks a sole blocker, verifies count/flag removal,
   then verifies exact target insertion, compact count/flag restoration and
   matching canonical raw/decoded C04 links. Direct Atari regression: 320 checks.
+
+- 2026-12-04: Added Atari C24 fluxcage expiry through the shared canonical
+  saved-event adapter already used by PC34. The Atari wrapper normalizes only
+  big-endian C.Slot; canonical C15 identity, unique square linkage, raw-record
+  fingerprint and runtime explosion ownership retain the common validation.
+  A synthetic fluxcage uses an actual spare C15 slot and authenticated C3/C4
+  in the original local dungeon. M11 expiry removes that exact C15 and keeps
+  its former neighbor. Wrong priority, swapped-endian slot and invalid location
+  reject transactionally. Direct Atari regression: 335/335 checks. The original
+  local save contains no C24; original-runtime fluxcage capture remains open.

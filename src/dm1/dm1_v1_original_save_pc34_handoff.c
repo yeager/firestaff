@@ -6145,7 +6145,7 @@ static int materialize_original_pc34_explosion_event(
     return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
 }
 
-static int materialize_original_pc34_remove_fluxcage_event(
+int dm1_v1_original_save_materialize_canonical_remove_fluxcage_event(
     const struct DM1_Event_V1 *src,
     struct GameWorld_Compat *world,
     struct TimelineEvent_Compat *out_event)
@@ -6664,7 +6664,7 @@ static int materialize_original_pc34_timeline(
             continue;
         }
         if (src->type == DM1_EVENT_REMOVE_FLUXCAGE) {
-            if (materialize_original_pc34_remove_fluxcage_event(
+            if (dm1_v1_original_save_materialize_canonical_remove_fluxcage_event(
                     src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK ||
                 !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
                 return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;

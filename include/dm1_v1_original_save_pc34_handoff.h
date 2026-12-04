@@ -14,6 +14,13 @@
 extern "C" {
 #endif
 
+/* Shared C24 adapter after platform-specific EVENT normalization. B.Location
+ * is byte-shaped and C.Slot must be canonical little-endian. C15 raw records
+ * and decoded world must already be canonical and authenticated. */
+int dm1_v1_original_save_materialize_canonical_remove_fluxcage_event(
+    const struct DM1_Event_V1 *source, struct GameWorld_Compat *world,
+    struct TimelineEvent_Compat *out_event);
+
 typedef enum {
     DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK = 0,
     DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_ARGUMENT = -1,
