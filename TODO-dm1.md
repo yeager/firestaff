@@ -2780,11 +2780,12 @@ parity.
   ReDMCSB F0188/F0189 leaves the Slot head intact while retiring the group; both
   runtimes now preserve that state, and both clear the full C04 health array
   as F0189 requires. M10 and M11 now follow F0276's removal order: unlink the
-  dead group before evaluating source-square sensors. Full sensor-type/edition
-  coverage and
-  live checks for teleporter, pit, stairs, and sensor destinations remain
-  open; do not treat the source-ordered implementation as complete
-  death-aftermath parity.
+  dead group before evaluating source-square sensors. An M10 regression now
+  checks F0188's object-type floor-sensor trigger for a carried weapon, its
+  raw/decoded destination chain, and the delayed remote pit event through the
+  timeline owner. Full sensor-type/edition coverage and live checks for
+  teleporter, pit, stairs, and other sensor destinations remain open; do not
+  treat the source-ordered implementation as complete death-aftermath parity.
   Nonlethal RNG/raw writeback, survivor compaction, whole-group retirement
   and source C15/C25 smoke publication are verified in bounded fixtures;
   they do not establish full death aftermath or emulator parity.

@@ -59,8 +59,11 @@ an earlier item partially moved. The shared off-square F0267 entry rechecks
 raw/decoded `Next` ownership for each item. ReDMCSB F0188/F0189 does not clear
 the group's Slot head while retiring it; both runtimes preserve that field. If
 a bounded native F0267 move rejects an item, the failing item and unprocessed
-Slot tail are retained. Runtime coverage for group-slot drops on teleporter, pit, stairs,
-and sensor destinations remains open, as do full death-path RNG and
+Slot tail are retained. An M10 synthetic regression covers a carried weapon
+matching an F0276 C004 object floor sensor on the drop square, including the
+raw/decoded Thing chain and the delayed remote pit event through the timeline
+owner. Runtime coverage for group-slot drops on teleporter, pit, stairs, and
+other sensor destinations remains open, as do full death-path RNG and
 original-emulator comparisons.
 
 Affected materializers include:

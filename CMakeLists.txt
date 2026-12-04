@@ -17667,6 +17667,8 @@ if(BUILD_TESTING)
         COMMAND test_dm1_v1_projectile_group_transfer_retirement_pc34_compat burst-compact)
     add_test(NAME dm1_v1_explosion_group_carried_drop_pc34_compat
         COMMAND test_dm1_v1_projectile_group_transfer_retirement_pc34_compat burst-drop)
+    add_test(NAME dm1_v1_explosion_group_carried_drop_sensor_pc34_compat
+        COMMAND test_dm1_v1_projectile_group_transfer_retirement_pc34_compat burst-slot-sensor)
     add_test(NAME dm1_v1_explosion_group_fixed_drop_pc34_compat
         COMMAND test_dm1_v1_projectile_group_transfer_retirement_pc34_compat burst-fixed)
     add_test(NAME dm1_v1_explosion_group_fixed_drop_empty_pc34_compat
