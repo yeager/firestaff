@@ -3202,6 +3202,17 @@ supported-platform route coverage.
 
 2026-11-27 DM2 map-grid rect failure handling: `guidraw_29ee_1946` now skips the background fill unless expanded rect 99 resolves successfully, so a missing/failing layout callback cannot pass an uninitialized rectangle to the renderer. This is a fail-closed guard only; tile enumeration and map-chip drawing remain unimplemented.
 
+2026-12-04 magical-map audit correction: the source comparison above now
+records that `dm2_v1_runtime_collect_magic_map_grid` is already implemented as
+runtime data enumeration with per-cell selected-map, raw-tile, class-specific
+summary, and selector receipts. This narrows the remaining gap accurately:
+`DM2_V1_GuiDrawCallbacks` has no production M11 binder, no active map-container
+panel transition invokes `dm2_v1_draw_majic_map`, and `dm2_v1_draw_map_chip`
+still lacks the source's tile/material/palette selection and atlas composition.
+The outstanding grid is therefore not basic coordinate enumeration; it is the
+end-to-end DOS, SPX v4 and SPX v5 pixel renderer, panel/click state transaction,
+and supported edition/platform routing. Keep all source rows `PARTIAL`.
+
 2026-11-27 magical-map implementation source trace: DOS
 `SKW_29ee_1946` (`dm2byf.cpp:6588-6746`) and SKULLWIN
 `DM2_guidraw_29ee_1946` (`c_gui_draw.cpp:3561-3927`) agree on the live grid
