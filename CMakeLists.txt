@@ -447,6 +447,17 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_IIGS_SOFTWARE_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Game,Dungeon_Master,Apple_IIGS,Software.7z"
         LABELS "dm1;iigs;cli;startup;menu;real-media;skip-safe")
 
+    add_executable(test_m11_dm1_iigs_rest_regen_real
+        tests/test_m11_dm1_iigs_rest_regen_real.c)
+    target_link_libraries(test_m11_dm1_iigs_rest_regen_real PRIVATE firestaff_m12 firestaff_m11)
+    add_test(NAME m11_dm1_iigs_rest_regen_real
+        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_iigs_startup_real_media.sh"
+            $<TARGET_FILE:test_m11_dm1_iigs_rest_regen_real>)
+    set_tests_properties(m11_dm1_iigs_rest_regen_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_IIGS_SOFTWARE_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Game,Dungeon_Master,Apple_IIGS,Software.7z;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;iigs;rest;needs;real-media;in-memory;skip-safe")
+
     add_executable(test_m11_dm1_iigs_startup_real_media
         tests/test_m11_dm1_iigs_startup_real_media.c)
     target_include_directories(test_m11_dm1_iigs_startup_real_media PRIVATE
@@ -13652,6 +13663,15 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_ATARI_ST_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
         LABELS "dm1;atari;real-media;recruitment;skip-safe")
+
+    add_executable(test_m11_dm1_pc34_idle_rest_regen_real
+        tests/test_m11_dm1_pc34_idle_rest_regen_real.c)
+    target_link_libraries(test_m11_dm1_pc34_idle_rest_regen_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_idle_rest_regen_real COMMAND test_m11_dm1_pc34_idle_rest_regen_real)
+    set_tests_properties(m11_dm1_pc34_idle_rest_regen_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;rest;mana;skip-safe")
 
     add_executable(test_m11_dm1_atari12_action_menu_eligibility_real
         tests/test_m11_dm1_atari12_action_menu_eligibility_real.c)

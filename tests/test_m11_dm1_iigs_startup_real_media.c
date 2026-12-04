@@ -1411,6 +1411,32 @@ static int check_original_potion(const char *root, int version) {
     REQUIRE(M11_GameView_StartIigs(view,root,version) && check_recruitment(view,frame) &&
         view->world.dungeon->header.mapCount>4 && view->world.things->potionCount>20,
         "fresh original IIGS campaign and recruited champion load before the authentic potion scenario");
+    /* check_recruitment accepts only ELIJA. The cross-champion potion
+     * oracle below needs a genuinely distinct recipient, so walk the first
+     * already source-pinned equipment route and accept original ZED. */
+    {
+        static const uint8_t route[][2]={{9,6},{9,5},{10,5}};
+        for (unsigned step=0u;step<3u;++step) {
+            int dx=(int)route[step][0]-view->world.party.mapX;
+            int dy=(int)route[step][1]-view->world.party.mapY;
+            int direction=dx>0 ? 1 : dx<0 ? 3 : dy>0 ? 2 : 0;
+            REQUIRE(abs(dx)+abs(dy)==1,"second potion recipient follows original adjacent HoC squares");
+            for (unsigned turn=0u;view->world.party.direction!=direction && turn<4u;++turn)
+                (void)M11_GameView_HandleInput(view,M12_MENU_INPUT_TURN_RIGHT);
+            for (unsigned tick=0u;tick<8u;++tick) (void)M11_GameView_AdvanceIdleTick(view);
+            (void)M11_GameView_HandleInput(view,M12_MENU_INPUT_UP);
+            REQUIRE(view->world.party.mapX==route[step][0] && view->world.party.mapY==route[step][1],
+                "ordinary native movement reaches original ZED mirror approach");
+        }
+        for (unsigned turn=0u;view->world.party.direction!=2 && turn<4u;++turn)
+            (void)M11_GameView_HandleInput(view,M12_MENU_INPUT_TURN_RIGHT);
+        REQUIRE(M11_GameView_GetFrontMirrorOrdinal(view)==4 &&
+            M11_GameView_HandleInput(view,M12_MENU_INPUT_ACTION)==M11_GAME_INPUT_REDRAW &&
+            view->candidateMirrorPanelActive && memcmp(view->world.party.champions[1].name,"ZED",3)==0 &&
+            M11_GameView_HandleInput(view,M12_MENU_INPUT_ACCEPT)==M11_GAME_INPUT_REDRAW &&
+            view->world.party.championCount==2 && !view->candidateMirrorPanelActive,
+            "ordinary native mirror input accepts original ZED as a real separate potion recipient");
+    }
     for (int map=0; map<view->world.dungeon->header.mapCount && thing==THING_NONE; ++map) {
         const struct DungeonMapDesc_Compat *desc=&view->world.dungeon->maps[map];
         for (int x=0; x<desc->width && thing==THING_NONE; ++x) {

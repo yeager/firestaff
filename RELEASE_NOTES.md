@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 recovery`: restore mana recovery and food/water updates on ordinary idle and resting ticks, preserving original edition timing and avoiding duplicate IIGS tick processing.
+
 - `DM1 action menus`: enforce original skill and charge requirements, compact available actions and keep their labels and clicks aligned. Rest cancels the open menu; Atari uses its selected original action tables.
 
 - `DM1 Atari fountains`: read the selected native fountain table so waterskins and flasks can be filled and drunk, keeping direct drinking disabled in the early edition.

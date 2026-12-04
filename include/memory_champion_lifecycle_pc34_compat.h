@@ -343,6 +343,11 @@ int F0846_LIFECYCLE_ApplyStatDrift_Compat(
     uint32_t gameTime,
     int isResting);
 
+/* F0331 MEDIA002: early Atari uses mask255 even resting and excess--. */
+int F0846_LIFECYCLE_ApplyStatDriftForSource_Compat(
+    struct ChampionLifecycleState_Compat* champ,
+    uint32_t gameTime, int isResting, int earlyAtari);
+
 int F0847_LIFECYCLE_ApplyTemporaryXPDecay_Compat(
     struct ChampionLifecycleState_Compat* champ);
 

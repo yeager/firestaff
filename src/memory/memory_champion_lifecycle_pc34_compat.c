@@ -624,16 +624,21 @@ int F0845_LIFECYCLE_ApplyManaRegen_Compat(
 }
 
 int F0846_LIFECYCLE_ApplyStatDrift_Compat(
+    struct ChampionLifecycleState_Compat* champ, uint32_t gameTime, int isResting)
+{
+    return F0846_LIFECYCLE_ApplyStatDriftForSource_Compat(champ, gameTime, isResting, 0);
+}
+
+int F0846_LIFECYCLE_ApplyStatDriftForSource_Compat(
     struct ChampionLifecycleState_Compat* champ,
-    uint32_t gameTime,
-    int isResting)
+    uint32_t gameTime, int isResting, int earlyAtari)
 {
     int i;
     uint32_t period;
     if (champ == 0) return 0;
-    /* ReDMCSB CHAMPION.C:2452..2455 (F0331 stat-drift gate) — rest
-     * modulation of the 256-tick period to 64 ticks when resting. */
-    period = isResting ? (uint32_t)LIFECYCLE_STAT_DRIFT_PERIOD_REST
+    /* CHAMPION.C:2450-2455: MEDIA002 keeps mask255 while resting;
+     * MEDIA240 reduces the 256-tick period to64 during rest. */
+    period = isResting && !earlyAtari ? (uint32_t)LIFECYCLE_STAT_DRIFT_PERIOD_REST
                        : (uint32_t)LIFECYCLE_STAT_DRIFT_PERIOD_NORMAL;
     if (period == 0) return 0;
     if ((gameTime % period) != 0) return 0;
@@ -645,7 +650,7 @@ int F0846_LIFECYCLE_ApplyStatDrift_Compat(
      *       else if (current > maximum) current -= current / maximum;
      *   }
      * The curv -= curv / maxv clamp is the source-locked "drift
-     * toward maximum" recovery used by every DM-era statistic.
+     * toward maximum" recovery is MEDIA240; MEDIA002 uses excess--.
      */
     for (i = 0; i < LIFECYCLE_STAT_COUNT; i++) {
         int maxv = (int)champ->statistics[i][LIFECYCLE_STAT_MAXIMUM];
@@ -654,7 +659,10 @@ int F0846_LIFECYCLE_ApplyStatDrift_Compat(
             curv += 1;
         } else if (curv > maxv) {
             int step;
-            if (maxv > 0) {
+            if (earlyAtari) {
+                /* CHAMPION.C:2450-2476 MEDIA002, not the later ratio. */
+                step = 1;
+            } else if (maxv > 0) {
                 step = curv / maxv;
                 if (step < 1) step = 1;
             } else {

@@ -21912,6 +21912,7 @@ static int m11_apply_dm1_v1_pipeline_tick(M11_GameViewState* state,
 static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
                                             const char* actionLabel);
 static void m11_check_party_death(M11_GameViewState* state);
+static void m11_apply_champion_time_effects(M11_GameViewState* state);
 static int m11_build_projectile_defender_champion_snapshot(
     const struct GameWorld_Compat* world,
     int championIndex,
@@ -25415,6 +25416,7 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
     int spellPowerOrdinal = 1;
     int spellExperience = 0;
     int casterIndex;
+    int liveTickAccepted = 0;
     char champName[16];
 
     if (!dm1_v1_spell_panel_command_allowed_pc34(&panel)) {
@@ -25719,9 +25721,13 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
          * 2034-2039 and CHAMPION.C F0330:2233-2255. */
         m11_decrement_action_disabled_ticks(state);
         m11_dispatch_due_dm1_rebirth(state);
-        F0884_ORCH_AdvanceOneTick_Compat(&state->world, &input, &state->lastTickResult);
-        state->lastWorldHash = state->lastTickResult.worldHashPost;
-        M11_GameView_ProcessTickEmissions(state);
+        if (F0884_ORCH_AdvanceOneTick_Compat(
+                &state->world, &input, &state->lastTickResult) != ORCH_FAIL) {
+            liveTickAccepted = 1;
+            m11_apply_champion_time_effects(state);
+            M11_GameView_ProcessTickEmissions(state);
+            m11_check_party_death(state);
+        }
     }
     m11_log_event(state, M11_COLOR_GREEN, "T%u: %s CAST SPELL #%d (COST %d MANA)",
                   (unsigned int)state->world.gameTick, champName, tableIndex, manaCost);
@@ -25738,6 +25744,7 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
     /* MENU.C F0408:1655-1659 retains the selected caster and controls. */
     if (!m11_is_dm1_source_kind(state->sourceKind)) state->spellPanelOpen = 0;
     m11_refresh_hash(state);
+    if (liveTickAccepted) state->lastTickResult.worldHashPost = state->lastWorldHash;
     return 1;
 }
 
@@ -25745,7 +25752,8 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
  * Food / water drain, rest recovery, champion death
  * ================================================================ */
 
-static void m11_apply_champion_time_effects(M11_GameViewState* state) {
+static void m11_apply_champion_time_effects_pass(
+    M11_GameViewState* state, DM1_NeedsEditionPolicy policy, int isResting) {
     int i;
     int godMode;
     int infiniteMana;
@@ -25753,16 +25761,10 @@ static void m11_apply_champion_time_effects(M11_GameViewState* state) {
     if (!state || !state->active) {
         return;
     }
-    /* ReDMCSB MAIN.C:143 — F0331 runs every 64th tick (GameTime & 63),
-     * or every 16th tick when sleeping.  NOT every tick. */
-    /* ReDMCSB CHAMPION.C F0331:2305-2509 owns scent, mana/stamina,
-     * temporary XP, needs/stamina, health, statistic recovery, and panel
-     * refresh in this order. */
+    /* One champion-needs/statistics F0331 adapter pass; cadence belongs
+     * only to the live owner below. G20/G21 repeats this adapter at the
+     * same GameTime. Passive champion direction reset remains separate. */
     if (state->world.party.championCount <= 0) return;
-    {
-        int mask = state->resting ? 15 : 63;
-        if ((int)state->world.gameTick & mask) return;
-    }
     godMode = m11_gameplay_cheat_enabled(state, M11_GAMEPLAY_CHEAT_GOD_MODE);
     infiniteMana = m11_gameplay_cheat_enabled(
         state, M11_GAMEPLAY_CHEAT_INFINITE_MANA);
@@ -25824,13 +25826,13 @@ static void m11_apply_champion_time_effects(M11_GameViewState* state) {
         ctx.last_movement_time = state->lastPartyMovementTick <= state->world.gameTick
             ? state->lastPartyMovementTick
             : state->world.gameTick;
-        ctx.party_is_resting = state->resting ? 1 : 0;
+        ctx.party_is_resting = isResting;
 
         /* ReDMCSB CHAMPION.C F0331: food/water drain embedded in stamina cycle.
          * F0325_DecrementStamina clamps stamina and produces HP damage on underflow.
          * BUG-031: previously called only for starving champions; normal champions
          * used the fixed 1/tick drain below, bypassing the source formula entirely. */
-        dm1_needs_apply_time_effects(&needs, &ctx, &out);
+        dm1_needs_apply_time_effects_with_policy(&needs, &ctx, &out, policy);
         champ->food = out.food_after;
         champ->water = out.water_after;
 
@@ -25848,7 +25850,9 @@ static void m11_apply_champion_time_effects(M11_GameViewState* state) {
         if (out.mana_delta != 0) {
             int mana = (int)champ->mana.current + (int)out.mana_delta;
             if (mana < 0) mana = 0;
-            if (mana > (int)champ->mana.maximum) mana = champ->mana.maximum;
+            /* F0331:2354-2357 decrements excess mana by one; it does
+             * not collapse a source over-maximum value directly to max. */
+            if (mana > 65535) mana = 65535;
             champ->mana.current = (unsigned short)mana;
         }
         if (out.health_delta > 0) {
@@ -25892,8 +25896,9 @@ static void m11_apply_champion_time_effects(M11_GameViewState* state) {
             }
             (void)F0847_LIFECYCLE_ApplyTemporaryXPDecay_Compat(
                 lifecycleChampion);
-            (void)F0846_LIFECYCLE_ApplyStatDrift_Compat(
-                lifecycleChampion, state->world.gameTick, state->resting);
+            (void)F0846_LIFECYCLE_ApplyStatDriftForSource_Compat(
+                lifecycleChampion, state->world.gameTick, isResting,
+                policy == DM1_NEEDS_EDITION_EARLY_ATARI);
             for (statistic = LIFECYCLE_STAT_STRENGTH;
                  statistic < LIFECYCLE_STAT_COUNT; ++statistic) {
                 int attribute = attributeForStatistic[statistic];
@@ -25902,6 +25907,29 @@ static void m11_apply_champion_time_effects(M11_GameViewState* state) {
             }
         }
     }
+}
+
+/* GAMELOOP.C:124-143 owns one live cadence decision after GameTime++.
+ * Do not hook F0884 globally: the direct ByIndex action probe intentionally
+ * isolates F0407 costs, and CSB owns a different native runtime. */
+static void m11_apply_champion_time_effects(M11_GameViewState* state)
+{
+    DM1_NeedsEditionPolicy policy = DM1_NEEDS_EDITION_LATER;
+    int resting, passes;
+    if (!state || !state->active || !m11_is_dm1_source_kind(state->sourceKind)) return;
+    if (strcmp(state->bootAssetMd5, "b3cfd84e44cdf07ce2eeba47e87f772b") == 0 ||
+        strcmp(state->bootAssetMd5, "7eee396993745e8af212f44d75ff6c1a") == 0 ||
+        strcmp(state->bootAssetMd5, "5095a13692702235d2e74f6b2b1367a9") == 0) {
+        policy = DM1_NEEDS_EDITION_EARLY_ATARI;
+    } else if (state->dm1IigsActive &&
+               (state->dm1IigsAudioMetadata.program_version == DM1_V1_IIGS_PROGRAM_G20 ||
+                state->dm1IigsAudioMetadata.program_version == DM1_V1_IIGS_PROGRAM_G21)) {
+        policy = DM1_NEEDS_EDITION_IIGS_G20_G21;
+    }
+    resting = state->resting || state->world.partyIsResting ||
+              state->world.lifecycle.rest.isResting;
+    passes = DM1_V1_Needs_TimeEffectsPassCountForSource(state->world.gameTick, resting, policy);
+    while (passes-- > 0) m11_apply_champion_time_effects_pass(state, policy, resting);
 }
 
 static void m11_wake_party_from_rest(M11_GameViewState* state) {
@@ -36403,16 +36431,10 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state) {
          * resting party's source-tick recovery. Do not run the movement
          * pipeline while the G0450/G0460 command list is active. */
         if (state->resting) {
-            /* The generic F0884 idle tick advances M10 time but does not
-             * own M11's F0331 champion recovery. Mirror the common idle
-             * boundary here after its successful source tick, without
-             * allowing a queued movement command through F0380. */
-            if (m11_apply_tick(state, CMD_NONE, "WAIT")) {
-                m11_apply_champion_time_effects(state);
-                m11_process_creature_ticks(state);
-                m11_check_party_death(state);
-                m11_refresh_hash(state);
-            }
+            /* The common accepted live tick owns F0331 (including the
+             * source G20/G21 extra resting pass), creatures and death.
+             * Do not repeat that pipeline or consume queued movement. */
+            (void)m11_apply_tick(state, CMD_NONE, "WAIT");
         } else {
             (void)m11_process_dm1_v1_pipeline_tick(state,"WAIT");
         }
@@ -37238,6 +37260,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
     M11_GameView_TickAnimation(state);
     m11_check_party_death(state);
     m11_mark_explored(state);
+    m11_refresh_hash(state);
+    state->lastTickResult.worldHashPost = state->lastWorldHash;
 
     /* DM1 V2 Phase 5 smooth movement bridge — tick the camera controller
      * and propagate interpolation offsets into M11_GameViewState for the
@@ -37539,9 +37563,9 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
         m11_audio_emit_source_sound(state, 13, M11_AUDIO_MARKER_COMBAT);
     }
 
-    /* ReDMCSB MAIN.C:143 — F0331 runs once per game loop iteration,
-     * gated by gameTick & 63.  The idle tick path owns this call;
-     * the attack/command path must not duplicate it. */
+    /* GAMELOOP.C:131-143: one live owner serves idle, rest and actions;
+     * its edition cadence precedes the existing creature/death bridge. */
+    m11_apply_champion_time_effects(state);
 
     /* Creature AI: movement and autonomous damage */
     m11_process_creature_ticks(state);
@@ -37617,6 +37641,8 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
     m11_dm1_refresh_carried_loads(state);
     m11_decrement_action_disabled_ticks(state);
     DM1_V1_VBlankTiming_ResetForNewTick(&state->vblankTiming);
+    m11_refresh_hash(state);
+    state->lastTickResult.worldHashPost = state->lastWorldHash;
     return 1;
 }
 
@@ -50471,6 +50497,7 @@ static int m11_toggle_front_door(M11_GameViewState* state) {
      * and reschedules the event for the next tick until the final
      * state is reached.
      */
+    int doorTickAccepted = 0;
     {
         struct TickInput_Compat input;
         memset(&input, 0, sizeof(input));
@@ -50483,13 +50510,17 @@ static int m11_toggle_front_door(M11_GameViewState* state) {
         DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
             &state->dm1V1MovementPipeline);
         m11_dispatch_due_dm1_rebirth(state);
-        (void)F0884_ORCH_AdvanceOneTick_Compat(
-            &state->world, &input, &state->lastTickResult);
+        if (F0884_ORCH_AdvanceOneTick_Compat(
+                &state->world, &input, &state->lastTickResult) != ORCH_FAIL) {
+            doorTickAccepted = 1;
+            m11_apply_champion_time_effects(state);
+        }
     }
     state->lastWorldHash = state->lastTickResult.worldHashPost;
     M11_GameView_ProcessTickEmissions(state);
+    if (doorTickAccepted) m11_check_party_death(state);
     m11_refresh_hash(state);
-    state->lastTickResult.worldHashPost = state->lastWorldHash;
+    if (doorTickAccepted) state->lastTickResult.worldHashPost = state->lastWorldHash;
 
     /*
      * Status / inspect text reflects the player's *intent*, not the

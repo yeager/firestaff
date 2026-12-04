@@ -74,6 +74,17 @@ typedef struct {
     int     starvation_damage;
 } DM1_NeedsTickResult;
 
+typedef enum DM1_NeedsEditionPolicy {
+    DM1_NEEDS_EDITION_LATER = 0,
+    DM1_NEEDS_EDITION_EARLY_ATARI = 1, /* S10EA/S10EB/S11E, MEDIA002 */
+    DM1_NEEDS_EDITION_IIGS_G20_G21 = 2 /* MEDIA388 extra resting pass */
+} DM1_NeedsEditionPolicy;
+
+/* GAMELOOP.C:131-143: count complete F0331 calls after GameTime++.
+ * The G20/G21 second resting pass is inside the ordinary due gate. */
+int DM1_V1_Needs_TimeEffectsPassCountForSource(
+    uint32_t game_time, int party_is_resting, DM1_NeedsEditionPolicy policy);
+
 /* GAMELOOP.C increments G0313 before testing this cadence.  PC 3.4 invokes
  * F0331 every 64 active ticks and every 16 resting ticks. */
 int DM1_V1_Needs_TimeEffectsDuePc34Compat(uint32_t game_time,
@@ -140,6 +151,12 @@ void dm1_needs_apply_time_effects(
     const DM1_NeedsTickContext *ctx,
     DM1_NeedsTickResult *out
 );
+
+/* CHAMPION.C F0331 MEDIA002 versus MEDIA240: preserve early mana,
+ * stamina-delay/rest and health/cross formulae without changing ctx ABI. */
+void dm1_needs_apply_time_effects_with_policy(
+    const DM1_ChampionNeeds *champ, const DM1_NeedsTickContext *ctx,
+    DM1_NeedsTickResult *out, DM1_NeedsEditionPolicy policy);
 
 /* F0331 decays every scent except the newest entry.  When entry zero reaches
  * zero it is removed through the source F0316 shift-and-decrement route. */

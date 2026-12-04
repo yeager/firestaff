@@ -72,12 +72,23 @@ static int bounded_value(int lo, int val, int hi) {
 static int min_value(int a, int b) { return a < b ? a : b; }
 static int max_value(int a, int b) { return a > b ? a : b; }
 
+int DM1_V1_Needs_TimeEffectsPassCountForSource(
+    uint32_t game_time, int party_is_resting, DM1_NeedsEditionPolicy policy)
+{
+    uint16_t mask;
+    if (policy < DM1_NEEDS_EDITION_LATER || policy > DM1_NEEDS_EDITION_IIGS_G20_G21)
+        return 0;
+    /* GAMELOOP.C:131-143 MEDIA002/240/388. */
+    mask = party_is_resting && policy != DM1_NEEDS_EDITION_EARLY_ATARI ? 15u : 63u;
+    if (((uint16_t)game_time & mask) != 0u) return 0;
+    return party_is_resting && policy == DM1_NEEDS_EDITION_IIGS_G20_G21 ? 2 : 1;
+}
+
 int DM1_V1_Needs_TimeEffectsDuePc34Compat(uint32_t game_time,
                                           int party_is_resting)
 {
-    const uint16_t cadence_mask = party_is_resting ? 15u : 63u;
-
-    return (((uint16_t)game_time & cadence_mask) == 0u) ? 1 : 0;
+    return DM1_V1_Needs_TimeEffectsPassCountForSource(
+        game_time, party_is_resting, DM1_NEEDS_EDITION_LATER) != 0;
 }
 
 static void normalize_scent_count(DM1_V1_NeedsScentListPc34Compat* scents)
@@ -285,10 +296,16 @@ int DM1_V1_Needs_BuildBarRenderCommandPc34Compat(
 
 /* ── dm1_needs_apply_time_effects ─────────────────────────────────── */
 void dm1_needs_apply_time_effects(
-    const DM1_ChampionNeeds *champ,
-    const DM1_NeedsTickContext *ctx,
-    DM1_NeedsTickResult *out
-) {
+    const DM1_ChampionNeeds *champ, const DM1_NeedsTickContext *ctx,
+    DM1_NeedsTickResult *out)
+{
+    dm1_needs_apply_time_effects_with_policy(champ, ctx, out, DM1_NEEDS_EDITION_LATER);
+}
+
+void dm1_needs_apply_time_effects_with_policy(
+    const DM1_ChampionNeeds *champ, const DM1_NeedsTickContext *ctx,
+    DM1_NeedsTickResult *out, DM1_NeedsEditionPolicy policy)
+{
     if (!champ || !ctx || !out) return;
 
     out->stamina_delta = 0;
@@ -320,12 +337,14 @@ void dm1_needs_apply_time_effects(
 
     if (champ->current_mana < champ->max_mana &&
         time_criteria < (unsigned)(champ->wisdom_current + wiz_priest_level)) {
-        /* manaGain = MaxMana / 40 */
-        int mana_gain = champ->max_mana / 40;
-        if (ctx->party_is_resting) mana_gain <<= 1;
+        /* CHAMPION.C:2336-2351 MEDIA002 spends one stamina cost for
+         * (MaxMana>>6)+1; MEDIA240 scales cost by its larger mana gain. */
+        int early = policy == DM1_NEEDS_EDITION_EARLY_ATARI;
+        int mana_gain = early ? (champ->max_mana >> 6) : champ->max_mana / 40;
+        if (!early && ctx->party_is_resting) mana_gain <<= 1;
         mana_gain++;
-        /* staminaCost = manaGain * max(7, 16 - wizPriestLevel) */
-        int stamina_cost = mana_gain * max_value(7, 16 - wiz_priest_level);
+        int stamina_cost = max_value(7, 16 - wiz_priest_level);
+        if (!early) stamina_cost *= mana_gain;
         /* Apply stamina cost (may cause damage) */
         int mana_damage = dm1_needs_decrement_stamina(&cur_stamina, max_stamina,
                                                        (int16_t)stamina_cost);
@@ -356,16 +375,17 @@ void dm1_needs_apply_time_effects(
     int stamina_loss = 0;
     int stamina_amount = dm1_needs_compute_stamina_amount(max_stamina);
 
+    /* CHAMPION.C:2370-2384 keeps both early resting gain and delays. */
+    int early = policy == DM1_NEEDS_EDITION_EARLY_ATARI;
     if (ctx->party_is_resting) {
-        stamina_amount <<= 1;
+        if (early) stamina_amount += max_value(1, stamina_amount >> 1);
+        else stamina_amount <<= 1;
     }
 
     uint32_t delay = ctx->game_time - ctx->last_movement_time;
-    if (delay > 80) {
+    if (delay > (early ? 100u : 80u)) {
         stamina_amount++;
-        if (delay > 250) {
-            stamina_amount++;
-        }
+        if (delay > (early ? 500u : 250u)) stamina_amount++;
     }
 
     do {
@@ -429,9 +449,17 @@ void dm1_needs_apply_time_effects(
     if (champ->current_health < champ->max_health &&
         cur_stamina >= (max_stamina >> 2) &&
         time_criteria < (unsigned)(champ->vitality_current + 12)) {
-        int gain = dm1_needs_compute_health_gain(champ->max_health,
-                                                  ctx->party_is_resting,
-                                                  champ->has_ekkhard_cross);
+        int gain;
+        if (early) {
+            /* CHAMPION.C:2419-2441 MEDIA002: rest adds half (at least1),
+             * and the Ekkhard Cross adds1 instead of the later multiplier. */
+            gain = (champ->max_health >> 7) + 1;
+            if (ctx->party_is_resting) gain += max_value(1, gain >> 1);
+            if (champ->has_ekkhard_cross) gain++;
+        } else {
+            gain = dm1_needs_compute_health_gain(champ->max_health,
+                ctx->party_is_resting, champ->has_ekkhard_cross);
+        }
         gain = min_value(gain, champ->max_health - champ->current_health);
         out->health_delta = (int16_t)gain;
     }

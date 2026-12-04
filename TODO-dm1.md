@@ -1,10 +1,40 @@
-2026-12-04 live champion-time gap: ordinary PC34 idle ticks omit source
-F0331, so resting does not regenerate mana or advance food/water through
-that path. Repair the common live-tick ownership with edition-specific
-GAMELOOP cadence, including spell ticks and IIGS rest without duplicate
-creature/death processing. Keep the isolated diagnostic action entry
-contract unchanged. Full original-media action-menu coverage for remaining
-editions and complete native-frame parity also remain open.
+2026-12-04 large action/runtime fixture baseline: on commit c2dfd2afb,
+`m11_action_stamina_runtime_source_lock` reports 1467 passing assertions and
+36 failures covering projectile impact/reaction/death smoke, poison,
+DISRUPT menu rows and FUSE music. The F0331 patch produces exactly the same
+36 failure lines, including actual/expected values and order. Investigate
+these source-fixture discrepancies with authentic runtime evidence; this
+unchanged baseline is not a passing projectile or complete combat claim.
+
+2026-12-04 IIGS action-menu pointer gap: the native pointer branch handles
+inventory and viewport input but does not dispatch action icons/menu rows.
+The PC-compat action-zone getter is not native IIGS admission. Ordinary
+ACTION requires a real front creature and does not provide Hall-of-Champions
+PUNCH input. Bind the native action-menu geometry and source dispatch, then
+verify labels and actual row execution with original data. The IIGS resting
+regression proves food/water pass counts only; positive temporary-XP decay
+is covered separately by the PC34 original-media test.
+
+2026-12-04 F0331 passive actor-facing gap: CHAMPION.C:2477-2481
+realigns an awake champion after the last creature attack timeout and clears
+MaximumDamageReceived. The current M11 time-effects adapter stops after
+statistics; M10 does not supply that reset. Actual-action F0406 facing is a
+separate operation. Implement the source-owned timeout/state with regression
+coverage before claiming complete F0331 or actor-facing parity. The prepared
+Iron/Solid/Screamer route is not yet a replay result.
+The existing clock/repaint helper is contract-only and uses scratch time
+zero; it has no direction/maxdamage writeback and cannot serve as a live
+adapter. Full damage-facing also needs source MaximumDamageReceived and
+DirectionMaximumDamageReceived state (DEFS.H:635-636), GROUP.C:1793-1797's
+strict-max F0230-result-plus-one producer and MENU.C F0390:768-773's
+per-loop consumer/reset. Preserve initial last-attack time representation
+and do not substitute accumulated pending damage or another RNG draw.
+
+2026-12-04 live F0331 recovery is now verified for PC34 idle/rest and
+G20/G21 resting pass counts, with source-policy fixtures for early Atari.
+Remaining editions need authentic recovery-route evidence. Passive actor
+facing and native IIGS action-menu pointer dispatch remain open above;
+complete F0331 and all-edition gameplay parity are not established.
 
 2026-12-04 natural Topaz/Gold/Emerald route now passes from the original
 startup through recruitment, mummy combat, WUUF/Vi healing, both key doors,

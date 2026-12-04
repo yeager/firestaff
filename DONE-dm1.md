@@ -1,3 +1,32 @@
+- 2026-12-04: Restored live F0331 needs/statistics processing after accepted
+  idle/action, movement, spell and door ticks. Ordinary idle previously
+  omitted the callback; the IIGS REST branch separately repeated downstream
+  creature/death work while missing MEDIA388's second needs pass. The new
+  shared cadence owner preserves S10/S11's 64-tick gate, later awake64/rest16
+  and G20/G21's two complete adapter passes only inside the resting due gate.
+  Early Atari also retains its distinct mana/stamina cost, resting and
+  movement-delay recovery, health/Cross gain and statistic drift. Existing
+  PC helper APIs keep their default contracts. Diagnostic ByIndex action
+  costs remain isolated; live post-tick hashes include the resulting needs.
+  Source anchors: GAMELOOP.C:124-143 and CHAMPION.C F0331:2331-2476.
+  Frozen-HEAD original PC34 WUUF/Lo Vi reproduces missing mana, food/water
+  and temporary-XP decay at REST16/awake64/128. The new runtime passes exact
+  source gain/drain and intervening-tick invariants after ordinary UI mana
+  expenditure. Original G20 and G21 reproduce one resting pass instead of
+  two, then pass exact food-4/water-2 at tick16 with unchanged initial XP0.
+  Positive temporary-XP decay is proven by PC34, not the native IIGS case.
+  Ten rebuilt original-media regressions pass without skips, including the
+  natural PC34 campaign, action menus and Atari/A20/F20/IIGS checks. The old
+  IIGS potion fixture also failed on frozen HEAD because its one-hero setup
+  required a distinct recipient. It now walks three real HoC steps and
+  recruits original ZED normally; the leader/recipient and potion oracles
+  are retained, and the complete original startup test passes.
+  Five source-only needs/clock checks pass on the build host. The large
+  action/runtime fixture still reports 1467 passing assertions and 36
+  failures, identical byte-for-byte to exact HEAD c2dfd2afb; these existing
+  discrepancies remain in TODO. Early Atari formulas are source/fixture
+  evidence only. Passive actor-facing and full native gameplay remain open.
+
 - 2026-12-04: Bound live DM1 action menus to source F0383/F0389 skill and
   actor-hand charge filtering, preserving a single compacted snapshot for
   rendering and pointer execution. Corrected fifteen G0489 charge properties
