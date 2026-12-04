@@ -15,6 +15,15 @@ stack mapping and physical addresses of the two return-candidate bytes; their
 raw values; and the derived candidate return PC. The derived value is only a
 debugging candidate. Stack contents do not prove a call relationship.
 
+The offline [V5 source-window verifier](../../../scripts/verify_theron_jp_pose_candidate_context_source.py)
+checks the shared-sequence header, rejects truncated candidate rows, validates
+logical PC/MPR/physical-PC consistency and the 64-byte window, and matches each
+complete window against the hash-authenticated JP MODE1/2048 projection from
+the raw BIN. It prints every matching projection offset, candidate LBA and raw
+BIN offset. Repeated matches remain ambiguous: this check does not join CD
+reads to RAM writes, prove that a matching copy was loaded, or assign meaning
+to the observed fields.
+
 These sites were selected from static reader/caller analysis and an audit of
 repeated JP Track 02 code copies. This observer adds no runtime capture result
 and does not identify which copy was loaded. It assigns no meaning to any
@@ -40,8 +49,8 @@ emulator capture was made with this observer. Focused Python parser and
 instrumenter tests pass in repeated loops; see the repository test suite for
 the corresponding fixtures.
 
-The next evidence step is a bounded cold authentic JP capture that joins each
-observed physical PC/MPR window to an exact Track 02 source occurrence and
-then follows the selected reader into independently verified active-map,
-pose, and tile consumers. Until that join exists, retain all candidate labels
-as static/runtime addresses without semantic names.
+The next evidence step is a bounded cold authentic JP capture followed by the
+source-window verifier, then a same-run join from the selected reader into
+independently verified active-map, pose, and tile consumers. Until those joins
+exist, retain all candidate labels as static/runtime addresses without
+semantic names.

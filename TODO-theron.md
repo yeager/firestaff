@@ -45,7 +45,11 @@ passed in repeated loops. No new emulator capture was made, so no loaded copy
 or runtime field meaning is established. Next, capture authentic JP cold
 execution, join physical PC/MPR windows to exact Track 02 source bytes, then
 follow the selected reader to independently verified active-map, pose and tile
-consumers. Keep the first-floor fallback gated. See the [observer contract](docs/source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md),
+consumers. The offline source-window verifier checks complete V5 code windows
+against the authenticated JP raw BIN projection and reports all candidate
+LBAs/raw offsets; repeated matches do not select a loaded copy. Keep the
+first-floor fallback gated. See the [observer contract](docs/source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md),
+[source-window verifier](scripts/verify_theron_jp_pose_candidate_context_source.py),
 [static caller dataflow](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-caller-dataflow-20261203.md),
 the [authentic-media target verifier](scripts/verify_theron_jp_static_reader_target_copies.py),
 and [start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).

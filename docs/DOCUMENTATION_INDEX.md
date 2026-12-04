@@ -13,7 +13,10 @@ adds bounded physical-PC/MPR, register and raw stack-byte observations at ten
 candidate reader/callee sites. The instrumented PCE Fast source compiled, but
 no capture has yet used the new rows; loaded-copy identity and semantics remain
 open. See the [observer contract](source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
-and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md).
+and [capture-readiness summary](theron/THERON_CAPTURE_READINESS.md). The
+[source-window verifier](../scripts/verify_theron_jp_pose_candidate_context_source.py)
+checks complete V5 code windows against authenticated JP Track 02 bytes while
+retaining repeated source matches as ambiguous candidates.
 
 The static `$C5AE/$C5DC/$C160` target-copy audit has a repeatable verifier
 that authenticates the JP raw BIN and its MODE1/2048 projection before checking

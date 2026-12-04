@@ -22,9 +22,13 @@ bounded instruction/register/MPR and raw stack-byte contexts at ten candidate
 reader/callee PCs. The instrumented PCE Fast source compiled on TRV2 and
 focused parser/instrumenter tests passed in repeated loops. No capture has
 used these new rows yet; runtime source-copy identity and field semantics are
-still unknown. Next, make a cold authentic JP capture and source-bind the
-physical PC/MPR windows before following active-map, pose and tile consumers.
+still unknown. An offline verifier now checks captured 64-byte PC/MPR windows
+against the authenticated raw JP BIN projection and reports all repeated
+source candidates. Next, make a cold authentic JP capture and source-bind the
+physical PC/MPR windows before following active-map, pose and tile consumers;
+the verifier alone does not identify a loaded copy.
 See the [observer contract](../source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md)
+and [source-window verifier](../../scripts/verify_theron_jp_pose_candidate_context_source.py)
 and [start-pose audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
 
 **JP r22 diagnostic state re-read (2026-12-04):** the private

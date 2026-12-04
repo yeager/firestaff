@@ -379,6 +379,10 @@ resolve pose fields. The V5 context observer compiled without a follow-up
 capture; neither result changes this entry gate. See the [static target-copy
 audit](docs/source-lock/theron-disassembly/theron-jp-candidate-reader-static-target-copies-20261204.md)
 and [observer contract](docs/source-lock/theron-disassembly/theron-jp-pose-candidate-instruction-context-tool-20261204.md).
+The V5 source-window verifier checks captured PC/MPR windows against the
+authenticated JP Track 02 projection and retains repeated source occurrences
+as ambiguous; it does not identify a loaded copy. See
+[`verify_theron_jp_pose_candidate_context_source.py`](scripts/verify_theron_jp_pose_candidate_context_source.py).
 In-dungeon `USE_ITEM` routes to the Theron facing-cell door attempt; the
 original T900 item consumer and retail door actuator remain unbound. Normal
 Theron input bypasses the shared M11 DM1 item-use routine, and authentic JP
