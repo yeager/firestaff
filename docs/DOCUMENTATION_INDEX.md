@@ -437,8 +437,10 @@ release, run the focused tests for the affected game, check Markdown links and
 run the build/CI commands in [CI.md](CI.md). Do not commit original game data,
 emulator saves, private capture logs or generated placeholder art.
 
-**Last reviewed:** 2026-11-01. The current status reflects the source and
-authenticated-media evidence recorded on the linked status and per-game
+**Last reviewed:** 2026-12-04. This index includes the latest JP
+directional state-only trace and links current Theron source-analysis,
+capture-readiness, and native-runtime evidence. It reflects the source and
+authenticated-media limits recorded on the linked status and per-game
 work-log pages. The complete Mednafen 1.32.1 patch-only chain, including the
 new `$3879` window extension, applied in three consecutive isolated loops; a
 separate pass with PCE Fast enabled also passed. The instrumented PCE Fast
