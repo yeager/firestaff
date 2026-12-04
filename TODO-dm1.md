@@ -13,7 +13,8 @@ anchors (66,131)/(158,131); `F0635` aligns each bitmap center/bottom within the
 224x136 parent at (0,0). The production blitter applies F20 D0 `G0217`/`G0223`
 pile offsets and C10 transparency, then adds M11's viewport origin to reach
 the 320x200 framebuffer. The real-media test invokes the same M11 painter for
-all three D0C items and the center D2C/D3C Apple and magic-box slice against both original F20E/F20J
+all three D0C items and the center D2C/D3C Apple and magic-box slice against
+both original F20E/F20J
 libraries, checks final pixels against source-derived native or F0129-derived
 pixels including C10 transparency, and verifies that pixels outside each
 C696 rectangle stay untouched. Center-lane back-left/back-right cells use the
@@ -21,9 +22,12 @@ source-selected view squares and C2500 zones: D2C uses square 3, zones 2514/2515
 scale 20/32, G0214, and G0209's D2 shift set; D3C uses square 0, zones
 2502/2503, scale 16/32, G0213, and the D3 shift set. The derived IDs are
 161/235/269 for D2C and 160/234/268 for D3C; only magic boxes flip on the right
-cell. This is controlled owner-input coverage, not full live HoC-map or visual
-parity. Other objects, view cells, depth scales, and palette routes remain
-open; never substitute PC34 projections.
+cell. F20's `OBJECT_ASPECT` has no `ByteWidth`/`Height`: F0675 reads M100/M101
+from each native bitmap header and applies M078 directly to pixel dimensions.
+The current expectations are Apple 12x8 (D2C), 9x6 (D3C), and both boxes 9x8
+(D2C), 7x6 (D3C). This is controlled owner-input coverage, not full live
+HoC-map or visual parity. Other objects, view cells, depth scales, and palette
+routes remain open; never substitute PC34 projections.
 
 2026-12-04 F20 D2C/D3C center-cell derived objects: the same bounded route now
 draws Apple, Green Magic Box, and Blue Magic Box from their native F20 bitmaps
@@ -31,9 +35,11 @@ draws Apple, Green Magic Box, and Blue Magic Box from their native F20 bitmaps
 resolve to temporary derived IDs 160/234/268 at D3C and 161/235/269 at D2C;
 only the two boxes carry `FLIP_ON_RIGHT`, so right-cell outputs use mirrored
 cache IDs 236/270 at D3C and 237/271 at D2C and are horizontally mirrored.
-The target size follows G0209's `ByteWidth`/`Height` through `M078` (doubling
-the scaled byte width); decoded native dimensions are only the F0129 source
-sampling extent.
+F20 `OBJECT_ASPECT` does not contain `ByteWidth`/`Height`; F0675 reads native
+bitmap dimensions from the M100/M101 header and applies M078 directly. The
+pixel audit checks Apple 12x8 at D2C and 9x6 at D3C; both boxes are 9x8 and
+7x6 respectively. F0129 samples those derived extents from the decoded native
+pixels.
 `test_m11_dm1_fmtowns_graphics_real_media` compares all final 320x200 pixels
 against F0129/G0213/G0214/C10 source-derived expectations and independently
 asserts the C696 screen anchors for both original F20E and F20J libraries. This

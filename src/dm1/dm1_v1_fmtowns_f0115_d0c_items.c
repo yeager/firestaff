@@ -213,12 +213,6 @@ int dm1_v1_fmtowns_f0115_center_item_plan(
     static const unsigned char first_derived_relative[85] = {
         [27] = 56, [63] = 130, [79] = 164
     };
-    static const unsigned char f20_byte_width[85] = {
-        [27] = 16, [63] = 8, [79] = 16
-    };
-    static const unsigned char f20_height[85] = {
-        [27] = 15, [63] = 5, [79] = 9
-    };
     const unsigned int scale = relative_forward == 2 ? 20u : 16u;
     const int view_square_index = relative_forward == 2 ? 3 : 0;
     const int anchor_x = relative_forward == 3
@@ -245,13 +239,10 @@ int dm1_v1_fmtowns_f0115_center_item_plan(
     shift_y = shift_set[
         k_f20_object_pile_shift_indices[object_shift_index][1]];
 
-    /* F20 DUNVIEW.C passes G0209 ByteWidth through M078 then doubles it for
-     * F0129's pixel-width argument. D2C uses scale 20; D3C uses scale 16.
-     * Native GRAPHICS.DAT dimensions are only the F0129 sampling extent. */
-    scaled_width = (((int)f20_byte_width[aspect_index] * (int)scale +
-                     (int)(scale >> 1)) >> 5) * 2;
-    scaled_height = ((int)f20_height[aspect_index] * (int)scale +
-                     (int)(scale >> 1)) >> 5;
+    /* F20 G0209 has no ByteWidth/Height fields. F0675 reads M100/M101 from
+     * the native bitmap header and applies M078 directly to pixel dimensions. */
+    scaled_width = (source_width * (int)scale + (int)(scale >> 1)) >> 5;
+    scaled_height = (source_height * (int)scale + (int)(scale >> 1)) >> 5;
     if (scaled_width <= 0 || scaled_height <= 0) return 0;
 
     memset(&plan, 0, sizeof(plan));
@@ -319,12 +310,6 @@ int dm1_v1_fmtowns_f0115_center_item_blit(
     unsigned int expected_aspect, expected_graphic, graphic_info;
     const unsigned int expected_scale =
         plan && plan->relative_forward == 2 ? 20u : 16u;
-    static const unsigned char f20_byte_width[85] = {
-        [27] = 16, [63] = 8, [79] = 16
-    };
-    static const unsigned char f20_height[85] = {
-        [27] = 15, [63] = 5, [79] = 9
-    };
     if (!plan || !plan->valid || !source_pixels || !framebuffer ||
         (plan->object_info_index != 156u && plan->object_info_index != 170u &&
          plan->object_info_index != 169u) ||
@@ -351,10 +336,10 @@ int dm1_v1_fmtowns_f0115_center_item_blit(
         plan->flip_derived_bitmap_index != (plan->flip_horizontal
             ? plan->derived_bitmap_index + 2u : 0u) ||
         plan->scaled_width !=
-            (((int)f20_byte_width[plan->aspect_index] * (int)expected_scale +
-              (int)(expected_scale >> 1)) >> 5) * 2 ||
+            (source_width * (int)expected_scale +
+             (int)(expected_scale >> 1)) >> 5 ||
         plan->scaled_height !=
-            ((int)f20_height[plan->aspect_index] * (int)expected_scale +
+            (source_height * (int)expected_scale +
              (int)(expected_scale >> 1)) >> 5 ||
         plan->transparent_color != 10 ||
         !plan->palette_map_applied || source_width <= 0 || source_height <= 0 ||

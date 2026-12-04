@@ -471,22 +471,23 @@ static int audit_f20_f0115_center_object_pixels(M11_AssetLoader *loader,
         {0u, 237u, 271u}, {0u, 236u, 270u}
     };
     static const int expected_width[2][3] = {
-        {20, 10, 20}, {16, 8, 16}
+        {12, 9, 9}, {9, 7, 7}
     };
     static const int expected_height[2][3] = {
-        {9, 3, 5}, {7, 2, 4}
+        {8, 8, 8}, {6, 6, 6}
     };
     static const int expected_x[2][3][2] = {
-        {{127, 76}, {132, 81}, {127, 76}},
-        {{118, 86}, {122, 90}, {118, 86}}
+        {{131, 80}, {132, 81}, {132, 81}},
+        {{121, 89}, {122, 90}, {122, 90}}
     };
     static const int expected_y[2][3] = {
-        {109, 115, 113}, {98, 103, 101}
+        {110, 110, 110}, {99, 99, 99}
     };
     const unsigned int shift_indices[2] = {0u, 8u};
     uint8_t framebuffer[SCREEN_W * SCREEN_H];
 
-    /* F0129 uses half-step initialized 6-bit source increments. F20 D2C
+    /* F0675 reads native bitmap header dimensions and applies M078 directly.
+     * F0129 uses half-step initialized 6-bit source increments. F20 D2C
      * applies G0214 at scale 20; D3C applies G0213 at scale 16. */
     for (int relativeForward = 2; relativeForward <= 3; ++relativeForward) {
       const size_t depth = relativeForward == 2 ? 0u : 1u;
