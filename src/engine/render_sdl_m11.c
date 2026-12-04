@@ -3251,10 +3251,26 @@ int M11_Render_SetVSync(int vsyncIndex) {
     (void)SDL_RenderSetVSync(g_state.renderer, vsyncIndex ? 1 : 0);
 #endif
     g_state.vsync = vsyncIndex;
+#if SDL_VERSION_ATLEAST(3, 2, 0)
+    {
+        int effectiveVsync = M11_VSYNC_OFF;
+        if (SDL_GetRenderVSync(g_state.renderer, &effectiveVsync))
+            g_state.vsync = effectiveVsync != M11_VSYNC_OFF
+                ? M11_VSYNC_ON : M11_VSYNC_OFF;
+    }
+#endif
     return M11_RENDER_OK;
 }
 
 int M11_Render_GetVSync(void) {
+#if SDL_VERSION_ATLEAST(3, 2, 0)
+    if (g_state.initialised && g_state.renderer) {
+        int effectiveVsync = M11_VSYNC_OFF;
+        if (SDL_GetRenderVSync(g_state.renderer, &effectiveVsync))
+            g_state.vsync = effectiveVsync != M11_VSYNC_OFF
+                ? M11_VSYNC_ON : M11_VSYNC_OFF;
+    }
+#endif
     return g_state.vsync;
 }
 

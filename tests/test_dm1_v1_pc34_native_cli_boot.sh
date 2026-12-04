@@ -1640,6 +1640,7 @@ if ! grep -Eq 'firestaff: perf game=dm1 active=1 .*process-cpu-of-one-core-perce
    ! grep -Eq 'process-rss-bytes=[1-9][0-9]*' <<< "$perf_output" ||
    ! grep -Eq 'process-virtual-bytes=[1-9][0-9]*' <<< "$perf_output" ||
    ! grep -Fq 'game-frames-rendered-per-sec=' <<< "$perf_output" ||
+   ! grep -Eq 'effective-vsync=[01] display-refresh-hz=[0-9]+\.[0-9]{3} target-loop-fps=[0-9]+\.[0-9]{2}' <<< "$perf_output" ||
    ! grep -Fq 'target-loop-fps=' <<< "$perf_output" ||
    ! grep -Fq 'debug-full-redraw=1' <<< "$perf_output" ||
    ! grep -Fq 'DM1 READY: gameId=dm1' <<< "$perf_output" ||

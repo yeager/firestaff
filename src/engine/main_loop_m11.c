@@ -835,6 +835,7 @@ static int m11_process_cpu_seconds(double* seconds);
 static int m11_process_memory_bytes(uint64_t* residentBytes,
                                    uint64_t* virtualBytes);
 static double m11_counter_milliseconds(Uint64 ticks);
+static double m11_current_display_refresh_hz(void);
 
 static void m11_debug_trace_startup_frame(M11_DebugStartupTrace* trace,
                                           const M11_GameViewState* gameView,
@@ -2698,6 +2699,18 @@ static int m11_process_memory_bytes(uint64_t* residentBytes,
 static double m11_counter_milliseconds(Uint64 ticks) {
     const Uint64 frequency = SDL_GetPerformanceFrequency();
     return frequency ? (double)ticks * 1000.0 / (double)frequency : 0.0;
+}
+
+static double m11_current_display_refresh_hz(void) {
+#if SDL_VERSION_ATLEAST(3, 2, 0)
+    SDL_Window* window = M11_Render_GetWindow();
+    SDL_DisplayID displayId = window ? SDL_GetDisplayForWindow(window) : 0;
+    const SDL_DisplayMode *mode = displayId
+        ? SDL_GetCurrentDisplayMode(displayId) : NULL;
+    if (mode && mode->refresh_rate > 0.0f)
+        return (double)mode->refresh_rate;
+#endif
+    return 0.0;
 }
 
 static Uint64 m11_sdl_event_timestamp_to_counter(Uint64 eventTimestamp) {
@@ -16608,6 +16621,13 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
          * rendering and event handling. */
         {
             Uint64 loopWaitInterval = interval;
+            /* With effective VSync and a known display mode, Present supplies
+             * the display cadence. A fixed 16 ms host cap silently limited
+             * 70 Hz and ProMotion panels to 62.5 FPS. Keep a 1 ms quantum as
+             * a fallback if the backend claims VSync without blocking. */
+            if (M11_Render_GetVSync() &&
+                m11_current_display_refresh_hz() > 0.0)
+                loopWaitInterval = 1u;
             if (gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                 gameView.csbState.startup_title_active) {
                 const CSB_V1_BootProfile* profile =
@@ -16678,6 +16698,13 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 const int memoryAvailable = m11_process_memory_bytes(
                     &residentBytes, &virtualBytes);
                 double cpuPercent = -1.0;
+                const int effectiveVsync = M11_Render_GetVSync();
+                const double displayRefreshHz =
+                    m11_current_display_refresh_hz();
+                const double targetLoopFps = effectiveVsync &&
+                    displayRefreshHz > 0.0
+                    ? displayRefreshHz
+                    : (interval ? 1000.0 / (double)interval : 0.0);
                 if (perfCpuAvailable && cpuNowAvailable &&
                     elapsedMs > 0.0 && cpuNow >= perfCpuWindowStart) {
                     cpuPercent = (cpuNow - perfCpuWindowStart) *
@@ -16691,9 +16718,10 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 if (cpuPercent >= 0.0) fprintf(stderr, "%.1f", cpuPercent);
                 else fprintf(stderr, "unavailable");
                 fprintf(stderr,
-                        " target-loop-fps=%.2f loops-per-sec=%.1f "
+                        " effective-vsync=%d display-refresh-hz=%.3f "
+                        "target-loop-fps=%.2f loops-per-sec=%.1f "
                         "process-rss-bytes=",
-                        interval ? 1000.0 / (double)interval : 0.0,
+                        effectiveVsync, displayRefreshHz, targetLoopFps,
                         (double)perfLoopCount * 1000.0 / elapsedMs);
                 if (memoryAvailable) fprintf(stderr, "%llu",
                     (unsigned long long)residentBytes);
