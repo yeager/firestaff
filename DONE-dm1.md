@@ -4874,3 +4874,25 @@ not used as its final verification.
   deferred group once at the exact target and only C61 emits one buzz.
   Direct Atari regression: 316/316 checks. An empty-square F0164 variant
   exposed an SFT compaction coordinate shift and needs a separate runtime fix.
+
+- 2026-12-04: Fixed Atari/Amiga big-endian F0434 thing-record normalization.
+  The byte-order helper now preserves C04 `Type`/`Cells` and C14
+  `KineticEnergy`/`Attack` at record offset 4 for every row (16-byte group,
+  8-byte projectile stride). It previously skipped only the first row, so
+  later authentic groups could decode to invalid creature types. The focused
+  `test_dm1_v1_dungeon_data_pc34_compat` regression now loads three records of
+  each type and checks every row's preserved bytes plus surrounding word fields;
+  all 7 tests pass. The authentic local Atari save's 253 F0434 group rows also
+  match their exact big-endian source bytes, including decoded type/cells,
+  health and behavior fields. This rules out the byte-swap helper as the cause
+  of the remaining map-allowed-list observations; those rows need a separate
+  source-semantic review.
+
+- 2026-12-04: Fixed group arrivals into an empty square after SFT compaction.
+  The orchestrator treated an insertion index as an existing SFT entry and
+  overwrote a neighboring square without setting the target's list flag.
+  Both full arrival and F0249 head-only linking now use F0163/F0514 for empty
+  squares and preserve head-first group order on populated squares. The Atari
+  blocked-retry fixture now unlinks a sole blocker, verifies count/flag removal,
+  then verifies exact target insertion, compact count/flag restoration and
+  matching canonical raw/decoded C04 links. Direct Atari regression: 320 checks.

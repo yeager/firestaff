@@ -876,6 +876,32 @@ static int test_lord_chaos_adjacent_random_retry(void) {
     group->creatureType = 23;
     group->cells = RUNTIME_GROUP_CELLS_SINGLE_CENTERED;
     group->health[0] = 10000;
+    {
+        unsigned short* expanded = (unsigned short*)realloc(
+            world.things->squareFirstThings, 3u * sizeof(unsigned short));
+        if (!expanded) { F0883_WORLD_Free_Compat(&world); return 1; }
+        world.things->squareFirstThings = expanded;
+        expanded[2] = THING_NONE;
+        world.things->squareFirstThingCount = 3;
+        world.dungeon->header.squareFirstThingCount = 3;
+    }
+
+    /* F0163 links a source C04 record, so keep the raw owner in sync with
+     * the decoded group used by the deferred-move fixture. */
+    if (!world.things->rawThingData[THING_TYPE_GROUP]) {
+        world.things->rawThingData[THING_TYPE_GROUP] =
+            (unsigned char*)calloc(1, 16u);
+    }
+    if (!world.things->rawThingData[THING_TYPE_GROUP]) {
+        F0883_WORLD_Free_Compat(&world);
+        return 1;
+    }
+    {
+        unsigned char* raw = world.things->rawThingData[THING_TYPE_GROUP];
+        raw[0] = raw[2] = 0xfe; raw[1] = raw[3] = 0xff;
+        raw[4] = 23; raw[5] = RUNTIME_GROUP_CELLS_SINGLE_CENTERED;
+        raw[6] = 0x10; raw[7] = 0x27;
+    }
 
     memset(&input, 0, sizeof(input));
     memset(&result, 0, sizeof(result));

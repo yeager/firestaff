@@ -1812,9 +1812,6 @@ static void test_atari_c11_resume_sidecar(
                         THING_GET_TYPE(first) == THING_TYPE_GROUP && THING_GET_INDEX(first) != move_group) {
                         uint16_t cursor = F0512_DUNGEON_GetThingNext_Compat(retry_view.world.things, first);
                         int groups = 1, safety = 0, sensors = 0;
-                        /* Keep an object on the target after F0164 so this
-                         * fixture isolates retry ownership from SFT compaction. */
-                        if (cursor == THING_ENDOFLIST || cursor == THING_NONE) continue;
                         while (cursor != THING_NONE && cursor != THING_ENDOFLIST && safety++ < 64) {
                             if (THING_GET_TYPE(cursor) == THING_TYPE_GROUP) groups++;
                             if (THING_GET_TYPE(cursor) == THING_TYPE_SENSOR) sensors++;
@@ -1829,6 +1826,7 @@ static void test_atari_c11_resume_sidecar(
         if (bx >= 0) {
             int loaded_retry;
             int buzzes = 0, retries = 0;
+            int sft_count_before_unlink = 0;
             memcpy(retry_save, save, file_size);
             plain_events[(size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES + 6u] = (uint8_t)bx;
             plain_events[(size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES + 7u] = (uint8_t)by;
@@ -1851,9 +1849,15 @@ static void test_atari_c11_resume_sidecar(
             }
             CHECK(retries == 1 && buzzes == 0 && retry_view.world.things->groups[move_group].next == THING_ENDOFLIST,
                   "atari_deferred_blocked_arrival_retries_at_plus_five_without_buzz");
+            sft_count_before_unlink = retry_view.world.things->squareFirstThingCount;
             CHECK(F0515_DUNGEON_UnlinkThingFromList_Compat(retry_view.world.dungeon,
                       retry_view.world.things, blocker, THING_NONE, door_map, bx, by),
                   "atari_deferred_retry_unblocks_via_source_unlink");
+            CHECK(retry_view.world.things->squareFirstThingCount == sft_count_before_unlink &&
+                      retry_view.world.things->squareFirstThings[sft_count_before_unlink - 1] == THING_NONE &&
+                      !(retry_view.world.dungeon->tiles[door_map].squareData[
+                          bx * retry_view.world.dungeon->maps[door_map].height + by] & DUNGEON_SQUARE_MASK_THING_LIST),
+                  "atari_deferred_retry_unlink_compacts_empty_square_list");
             for (scan = 0; scan < 5; ++scan) {
                 int e;
                 (void)M11_GameView_AdvanceIdleTick(&retry_view);
@@ -1866,6 +1870,15 @@ static void test_atari_c11_resume_sidecar(
                         map == door_map && mx == bx && my == by &&
                         buzzes == (event_type == DM1_EVENT_MOVE_GROUP_AUDIBLE ? 1 : 0),
                     "atari_deferred_retry_inserts_once_after_unblock_with_source_audio"); }
+            CHECK(retry_view.world.things->squareFirstThingCount == sft_count_before_unlink &&
+                      (retry_view.world.dungeon->tiles[door_map].squareData[
+                          bx * retry_view.world.dungeon->maps[door_map].height + by] & DUNGEON_SQUARE_MASK_THING_LIST) &&
+                      F0511_DUNGEON_GetSquareFirstThing_Compat(retry_view.world.dungeon,
+                          retry_view.world.things, door_map, bx, by) == (uint16_t)((THING_TYPE_GROUP << 10u) | move_group) &&
+                      retry_view.world.things->groups[move_group].next == THING_ENDOFLIST &&
+                      retry_view.world.things->rawThingData[4][move_group * 16u] == 0xfeu &&
+                      retry_view.world.things->rawThingData[4][move_group * 16u + 1u] == 0xffu,
+                  "atari_deferred_retry_inserts_compact_sft_and_raw_group_owner");
             plain_events[(size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES + 6u] = (uint8_t)door_x;
             plain_events[(size_t)event_index * DM1_V1_ATARI_SAVE_EVENT_BYTES + 7u] = (uint8_t)door_y;
         }
@@ -2681,6 +2694,49 @@ static void test_real_atari_v10_save_receipt(void) {
               "real_atari_save_materializes_f0434_before_c1");
         if (world.dungeon && world.things) {
             Dm1V1AtariSavePartyReceipt source_party;
+            const uint8_t *source_tail = bytes + receipt.dungeon_offset;
+            const size_t source_group_offset = test_amiga_tail_thing_offset(
+                source_tail, receipt.dungeon_byte_count, THING_TYPE_GROUP);
+            const unsigned int source_group_rows =
+                test_read_be16(source_tail + 12u + THING_TYPE_GROUP * 2u);
+            unsigned int source_group;
+            int raw_group_rows_match = source_group_offset != 0u &&
+                source_group_rows == (unsigned int)world.things->groupCount &&
+                world.things->rawThingData[THING_TYPE_GROUP] != NULL;
+            for (source_group = 0u; raw_group_rows_match &&
+                 source_group < source_group_rows; ++source_group) {
+                const uint8_t *source = source_tail + source_group_offset +
+                    (size_t)source_group * 16u;
+                const uint8_t *canonical =
+                    world.things->rawThingData[THING_TYPE_GROUP] +
+                    (size_t)source_group * 16u;
+                const struct DungeonGroup_Compat *decoded =
+                    &world.things->groups[source_group];
+                unsigned int byte;
+                for (byte = 0u; byte < 16u; ++byte) {
+                    const unsigned int expected_byte =
+                        byte == 4u || byte == 5u ? byte : (byte ^ 1u);
+                    if (canonical[byte] != source[expected_byte]) {
+                        raw_group_rows_match = 0;
+                        break;
+                    }
+                }
+                if (decoded->creatureType != source[4u] ||
+                    decoded->cells != source[5u] ||
+                    decoded->next != test_read_be16(source) ||
+                    decoded->slot != test_read_be16(source + 2u) ||
+                    decoded->health[0] != test_read_be16(source + 6u) ||
+                    decoded->health[1] != test_read_be16(source + 8u) ||
+                    decoded->health[2] != test_read_be16(source + 10u) ||
+                    decoded->health[3] != test_read_be16(source + 12u) ||
+                    decoded->behavior != (source[15u] & 0x0fu) ||
+                    decoded->count != ((source[15u] >> 5u) & 0x03u) ||
+                    decoded->direction != ((source[14u] >> 0u) & 0x03u)) {
+                    raw_group_rows_match = 0;
+                }
+            }
+            CHECK(raw_group_rows_match,
+                  "real_atari_save_all_f0434_group_rows_match_big_endian_source");
             unsigned int skill;
             CHECK(dm1_v1_original_save_atari_f0435_party_receipt_bytes(
                       bytes, file_size, &source_party, NULL) ==

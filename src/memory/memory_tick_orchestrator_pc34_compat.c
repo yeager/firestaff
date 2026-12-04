@@ -12792,6 +12792,47 @@ int F0003_WORLD_TransitionPartyMap_Compat(
         world, destinationMapIndex, NULL);
 }
 
+static int orch_link_existing_group_to_square_head_only_compat(
+    struct GameWorld_Compat* world,
+    int groupIndex,
+    int mapIndex,
+    int mapX,
+    int mapY)
+{
+    int sftIndex;
+
+    if (!world || !world->dungeon || !world->things) return 0;
+    if (groupIndex < 0 || groupIndex >= world->things->groupCount) return 0;
+    if (!world->dungeon->maps || !world->dungeon->tiles || mapIndex < 0 ||
+        mapIndex >= world->dungeon->header.mapCount || mapX < 0 || mapY < 0 ||
+        mapX >= world->dungeon->maps[mapIndex].width ||
+        mapY >= world->dungeon->maps[mapIndex].height ||
+        !world->dungeon->tiles[mapIndex].squareData) return 0;
+    if (!(world->dungeon->tiles[mapIndex].squareData[
+              mapX * world->dungeon->maps[mapIndex].height + mapY] &
+          DUNGEON_SQUARE_MASK_THING_LIST)) {
+        /* F0163 creates a compact SFT entry and shifts subsequent column
+         * bases. An empty-square insertion index is not an existing list. */
+        return F0514_DUNGEON_LinkThingToList_Compat(world->dungeon, world->things,
+            orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex),
+            THING_NONE, mapIndex, mapX, mapY);
+    }
+    sftIndex = orch_square_first_thing_list_index_compat(
+        world->dungeon, mapIndex, mapX, mapY);
+    if (sftIndex < 0 || sftIndex >= world->things->squareFirstThingCount) return 0;
+
+    /* Match the decoded and raw C04 links for F0209's next source event. */
+    if (!orch_set_next_thing_compat(
+            world->things,
+            orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex),
+            world->things->squareFirstThings[sftIndex])) {
+        return 0;
+    }
+    world->things->squareFirstThings[sftIndex] =
+        orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex);
+    return 1;
+}
+
 static int orch_link_existing_group_to_square_compat(
     struct GameWorld_Compat* world,
     int groupIndex,
@@ -12801,27 +12842,13 @@ static int orch_link_existing_group_to_square_compat(
     struct TickResult_Compat* result)
 {
     struct DungeonGroup_Compat* group;
-    int sftIndex;
 
     if (!world || !world->dungeon || !world->things) return 0;
     if (groupIndex < 0 || groupIndex >= world->things->groupCount) return 0;
 
-    sftIndex = orch_square_first_thing_list_index_compat(
-        world->dungeon, mapIndex, mapX, mapY);
-    if (sftIndex < 0 || sftIndex >= world->things->squareFirstThingCount) return 0;
-
     group = &world->things->groups[groupIndex];
-    /* F0209 authenticates the raw C04 identity before every later C37/C38
-     * event. Keep its next-Thing word synchronized before publishing the
-     * group at the destination square. */
-    if (!orch_set_next_thing_compat(
-            world->things,
-            orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex),
-            world->things->squareFirstThings[sftIndex])) {
-        return 0;
-    }
-    world->things->squareFirstThings[sftIndex] =
-        orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex);
+    if (!orch_link_existing_group_to_square_head_only_compat(
+            world, groupIndex, mapIndex, mapX, mapY)) return 0;
 
     (void)orch_add_generated_group_active_state_compat(
         world, groupIndex, group, mapIndex, mapX, mapY,
@@ -13128,33 +13155,6 @@ static int orch_handle_deferred_group_move_event_compat(
     }
 }
 
-
-static int orch_link_existing_group_to_square_head_only_compat(
-    struct GameWorld_Compat* world,
-    int groupIndex,
-    int mapIndex,
-    int mapX,
-    int mapY)
-{
-    int sftIndex;
-
-    if (!world || !world->dungeon || !world->things) return 0;
-    if (groupIndex < 0 || groupIndex >= world->things->groupCount) return 0;
-    sftIndex = orch_square_first_thing_list_index_compat(
-        world->dungeon, mapIndex, mapX, mapY);
-    if (sftIndex < 0 || sftIndex >= world->things->squareFirstThingCount) return 0;
-
-    /* Match the decoded and raw C04 links for F0209's next source event. */
-    if (!orch_set_next_thing_compat(
-            world->things,
-            orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex),
-            world->things->squareFirstThings[sftIndex])) {
-        return 0;
-    }
-    world->things->squareFirstThings[sftIndex] =
-        orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex);
-    return 1;
-}
 
 /* ReDMCSB TIMELINE.C F0249:1387-1401 locates the C04 group before every
  * ordinary Thing, then re-enters MOVESENS.C F0267 from its real source
