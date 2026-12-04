@@ -6467,7 +6467,7 @@ static int m11_csb_atari_st_draw_objects_for_square(
                     if (result < 0) return -1;
                     pile_ordinal =
                         csb_v1_atari_f0115_object_pile_ordinal_advance(
-                            pile_ordinal, source_coordinate_y);
+                            pile_ordinal, source_coordinate_y, result);
                 }
             }
             next = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing_id);

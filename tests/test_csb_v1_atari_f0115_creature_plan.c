@@ -183,13 +183,26 @@ static int check_cell_order_unit(void)
             }
         }
     }
-    if (csb_v1_atari_f0115_object_pile_ordinal_advance(0u, 0) != 0u ||
-        csb_v1_atari_f0115_object_pile_ordinal_advance(0u, 47) != 1u ||
-        csb_v1_atari_f0115_object_pile_ordinal_advance(1u, -1) != 1u) {
+    {
+        const unsigned int after_zero_pixel_draw =
+            csb_v1_atari_f0115_object_pile_ordinal_advance(0u, 47, 0);
+        const unsigned int after_missing_coordinate =
+            csb_v1_atari_f0115_object_pile_ordinal_advance(0u, 0, 0);
+        unsigned int next_shift = 0u;
+        unsigned int unchanged_shift = 99u;
+        if (after_zero_pixel_draw != 1u ||
+            !csb_v1_atari_f0115_object_shift_index(
+                0, 0, after_zero_pixel_draw, &next_shift) ||
+            next_shift != 1u || after_missing_coordinate != 0u ||
+            !csb_v1_atari_f0115_object_shift_index(
+                0, 0, after_missing_coordinate, &unchanged_shift) ||
+            unchanged_shift != 0u ||
+            csb_v1_atari_f0115_object_pile_ordinal_advance(1u, -1, 0) != 1u) {
         fprintf(stderr,
-                "ReDMCSB F0115 pile ordinal must follow source coordinate, "
-                "not framebuffer pixel writes\n");
-        return 10;
+                    "ReDMCSB F0115 pile ordinal must follow source coordinate, "
+                    "not framebuffer pixel writes\n");
+            return 10;
+        }
     }
     {
         unsigned int shift_index = 0u;

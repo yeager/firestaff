@@ -374,10 +374,11 @@ int csb_v1_atari_f0115_object_shift_index(
 }
 
 unsigned int csb_v1_atari_f0115_object_pile_ordinal_advance(
-    unsigned int pile_ordinal, int source_y)
+    unsigned int pile_ordinal, int source_y, int draw_result)
 {
     /* ReDMCSB DUNVIEW.C F0115 consumes G0217/G0223 when the source object
      * coordinate is admitted, before F0132 can produce zero changed pixels. */
+    (void)draw_result;
     return source_y > 0 ? pile_ordinal + 1u : pile_ordinal;
 }
 

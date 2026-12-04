@@ -125,9 +125,11 @@ int csb_v1_atari_f0115_object_shift_index(
     unsigned int *out_shift_index);
 
 /* F0115 consumes one pile ordinal for every source-visible object coordinate,
- * before the later blit can report that no pixels changed. */
+ * before the later blit can report that no pixels changed. draw_result is
+ * accepted so tests can pin the zero-pixel case; the source coordinate, not
+ * the framebuffer result, controls advancement. */
 unsigned int csb_v1_atari_f0115_object_pile_ordinal_advance(
-    unsigned int pile_ordinal, int source_y);
+    unsigned int pile_ordinal, int source_y, int draw_result);
 
 /* ReDMCSB DEFS.H M078: round a source dimension using its 32ths scale. */
 unsigned int csb_v1_atari_f0115_scaled_dimension(
