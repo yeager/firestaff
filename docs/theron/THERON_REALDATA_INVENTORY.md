@@ -27,6 +27,31 @@ record](../source-lock/theron-native-regional-runtime-regressions-20261203.md).
 These checks establish bounded loader and input routes, not complete retail
 campaign or presentation parity.
 
+The local external-disk JP runtime directory `.firestaff/data/theron` now
+contains the authentic `TQJP02.bin`, `TQJP02End.iso`, and `TQJP19.iso`. The
+Track 19 file was copied from the retained TRV2 capture corpus and rechecked at
+MD5 `f9f069a5e489b91207f3156059b756f1`; the suffix was rechecked at MD5
+`397039af02d50d15c70b74088eb8a1cb`. Together with the raw BIN, the JP ISO
+components materialize the complete verified MODE1/2048 projection. These
+files are user data and remain outside Git.
+
+The local directory also contains an authentic JP `TQJP.cue` (MD5
+`72aeb5deb8410c34af802ea73aa88f38`) and all 19 declared track files. Its
+Track 02 ISO is `TQJP02.iso` (6,596,608 bytes; MD5
+`62a39bbf43415c9739c41c2481080a49`), and Track 19 is `TQJP19.iso`; audio
+members are PCM WAVE files named `TQJP01.wav`, `TQJP03.wav`, and `TQ04.wav`
+through `TQ18.wav`. For example, Track 01 has MD5
+`bd047efbcb8f5f5123d5c056f1df4d0c`. The cue references the existing files by
+relative path, and the bundle was copied and hash-checked against the retained
+TRV2 corpus. It is local ignored user data, not repository content.
+
+The CUE-path debug probe selected `pce-jp-cue-iso` but resolved the data track
+to a hash-named file in the user cache. Its receipt reported both
+`theronTrack01CddaReady=0` and `theronTrack19NameBankReady=0`. Thus the media
+bundle's presence and identity do not establish that the current CUE launch
+route binds sibling audio or Track 19 at runtime; see the [CUE probe
+record](THERON_CAPTURE_READINESS.md#jp-cue-path-debug-probe-2026-12-04).
+
 | File | Size | MD5 | Ownership in Firestaff |
 |---|---:|---|---|
 | `TQUS02.bin` | 8,104,992 | `f23601102138f87c33025877767ebf76` | US Track 02, raw MODE1/2352 |

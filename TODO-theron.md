@@ -1,5 +1,36 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-04 — preserve CUE sibling media through native resolution
+
+An authentic JP CUE bundle with all 19 referenced track files was staged in
+the ignored `.firestaff/data/theron` directory. A native Debug launch using
+the CUE path selected `pce-jp-cue-iso` and reached the runtime, but resolved
+Track 02 to a hash-named user-cache ISO. The receipt reported
+`theronTrack01CddaReady=0` and `theronTrack19NameBankReady=0`; sibling-media
+binding is therefore not verified on this route. Update native source
+resolution so it retains the authenticated CUE package context alongside the
+materialized data track, then prove CDDA and Track 19 readiness with a focused
+real-media debug receipt. Keep the current result documented as a limitation
+until that receipt passes. See the [CUE-path probe](docs/theron/THERON_CAPTURE_READINESS.md#jp-cue-path-debug-probe-2026-12-04),
+[real-data inventory](docs/theron/THERON_REALDATA_INVENTORY.md), and
+[existing native CUE boot coverage](tests/test_theron_v1_jp_cue_runtime_boot.sh).
+
+## 2026-12-04 — source-bind the JP native start pose and viewport
+
+With authentic JP Track 02, native `enter,enter,action` startup reaches
+`theron-runtime`, loads four dungeon source headers and 455 nonzero tiles.
+Authentic `TQJP19.iso` also opens the JP Track 19 name bank and the proven
+Sarmon item mapping; `TQJP02End.iso` completes the verified JP ISO projection.
+The resulting party coordinate/heading is still `FIRST_FLOOR_FALLBACK`, and
+production dungeon square-to-tile/UI rendering remains gated. Continue with a
+cold reference trace that joins authenticated source reads, active-map and pose
+consumers to the VDC tile consumer and same-frame VDC/VCE/VRAM scene. Then
+implement only that source-bound route and compare a native scene to the paired
+retail frame. Do not promote inferred fixture mappings. See the [native probe
+record](docs/theron/THERON_CAPTURE_READINESS.md#native-direct-start-debug-probe-2026-12-04),
+[real-data inventory](docs/theron/THERON_REALDATA_INVENTORY.md), and
+[start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md).
+
 ## 2026-12-04 — acquire a progressed authentic JP BRAM
 
 The isolated JP emulator save still matches the known empty 2 KiB BRAM

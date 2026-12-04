@@ -1,5 +1,75 @@
 # Theron Capture Readiness
 
+## JP CUE-path debug probe (2026-12-04)
+
+The authentic JP CUE and its declared track files were present under
+`.firestaff/data/theron`. A native macOS Debug invocation used the CUE itself
+as the data path:
+
+```sh
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/firestaff \
+  --game theron --data-dir .firestaff/data/theron/TQJP.cue \
+  --debug --boot-probe --script 'enter,enter,action'
+```
+
+The resolver selected `edition=pce-jp-cue-iso` and materialized the verified
+Track 02 ISO as
+`/Users/bosse/.firestaff/cache/theron/TQJP02-62a39bbf43415c9739c41c2481080a49.iso`.
+The probe reached `phase=theron-runtime`, `levelLoaded=1`, and reported four
+source headers and 455 nonzero tiles. The same receipt reported
+`theronTrack01CddaReady=0` and `theronTrack19NameBankReady=0`. The selected
+cached Track 02 did not retain the CUE's sibling-media context in this route,
+so this run does not verify Track 01 audio or Track 19 metadata binding. Keep
+CUE-backed CDDA status open until a positive receipt proves the verified CUE
+package and sibling tracks remain attached through runtime resolution.
+
+## Native direct-start debug probe (2026-12-04)
+
+The native macOS Debug build was run against authentic Japanese Rev. 1 data.
+The initial no-input receipt selected `TQJP02.bin` (MD5
+`b7afb338ad31be1025b53f9aff12d73a`), used `mode=direct`, and entered Theron
+without the Firestaff Run menu. Before game actions, it remained at
+`theron-startup-0` / `theron-title`, with `level-loaded=0` and no loaded dungeon
+levels.
+
+The documented native boot script was then run with a fully populated local JP
+data directory:
+
+```sh
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/firestaff \
+  --game theron --theron-native jp --data-dir .firestaff/data/theron \
+  --debug --boot-probe --script 'enter,enter,action'
+```
+
+The three actions were received as stage select, Soul Room, and `BOOT`. The
+receipt reached `theron-runtime` with `levelLoaded=1`, `party=1,0,0`, four
+loaded dungeon source headers, and 455 nonzero source tiles. With authentic
+`TQJP19.iso` (MD5 `f9f069a5e489b91207f3156059b756f1`) present, the same receipt
+reported Track 19 name bank ready, JP variant selected, and the dungeon-4
+Track 02 to Track 19 item mapping proven. The same native command completed in three loops, and each
+receipt reported `theron-runtime`, `levelLoaded=1`, four source headers,
+`theronTrack19NameBankReady=1`, and
+`theronTrack19ItemMappingProven=1`. `TQJP02End.iso` (MD5
+`397039af02d50d15c70b74088eb8a1cb`) is the authentic 149-sector suffix used
+together with the raw BIN to materialize the complete JP MODE1/2048 projection.
+Both files were copied from the retained TRV2 authentic-media corpus into the
+external-disk `.firestaff/data/theron` user-data directory and their MD5 hashes
+were checked against the inventory. They are ignored user media, not tracked
+repository payloads.
+
+This confirms the bounded native direct-start, action routing, dungeon-data
+loading and regional Track 19 mapping. It does not prove a retail start
+coordinate/heading (`party=1,0,0` remains fallback-derived), a retail cold CD
+handoff, dynamic dungeon rendering, or complete gameplay parity. The startup
+report says original graphics data remains unbound and fallback visuals are
+disabled. The next acceptance capture must source-bind the active map and pose
+to the tile consumer and atomic VDC/VCE/VRAM scene. Keep the start-pose fallback
+gated until the authentic value is established. See the [start-pose
+audit](../source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md),
+[active-map capture report](../source-lock/theron-disassembly/theron-jp-active-map-cold-capture-20261201.md),
+[real-data inventory](THERON_REALDATA_INVENTORY.md), and [native parity
+overview](../PROJECT_STATUS.md#theron-native-jp-direct-start-and-real-data-debug-probe-2026-12-04).
+
 **JP directional state-only trace (2026-12-04):** three UP and three DOWN
 controls from the same emulator-generated state verified the scripted polls
 at `$44C1`. The UP traces follow the D334 V5 route through `$D534` and record
