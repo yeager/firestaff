@@ -8,6 +8,9 @@
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_champion_needs_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include "dm1_v1_sound_pc34_compat.h"
+#include "memory_projectile_pc34_compat.h"
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,6 +61,64 @@ static int clear_approach(M11_GameViewState *s)
             }
         }
         if(clear){s->world.party.mapX=x;s->world.party.mapY=y;s->world.party.direction=d;return 1;}
+    }
+    return 0;
+}
+static int source_c15_spell_sound(M11_GameViewState *s)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    int mapIndex=-1,sx=-1,sy=-1,direction=-1,slot=-1;
+    unsigned int gameTick;
+    int explosionsBefore;
+    if(!s||!s->world.dungeon||!s->world.things||
+       !s->world.things->rawThingData[THING_TYPE_EXPLOSION])return 0;
+    for(int m=0;m<s->world.dungeon->header.mapCount&&mapIndex<0;m++) {
+        const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[m];
+        for(int x=1;x<map->width-1&&mapIndex<0;x++)for(int y=1;y<map->height-1&&mapIndex<0;y++) {
+            unsigned char here=s->world.dungeon->tiles[m].squareData[x*map->height+y];
+            if((here>>5)!=DUNGEON_ELEMENT_CORRIDOR)continue;
+            for(int d=0;d<4;d++) {
+                int X=x+dx[d],Y=y+dy[d];
+                unsigned char next=s->world.dungeon->tiles[m].squareData[X*map->height+Y];
+                if((next>>5)==DUNGEON_ELEMENT_WALL) {
+                    mapIndex=m;sx=x;sy=y;direction=d;break;
+                }
+            }
+        }
+    }
+    if(mapIndex<0)return 0;
+    for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)
+        if(!s->world.projectiles.entries[i].reserved3){slot=i;break;}
+    if(slot<0)return 0;
+    for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)
+        if(i!=slot)s->world.projectiles.entries[i].reserved3=0;
+    s->world.projectiles.count=0;
+    gameTick=s->world.gameTick;explosionsBefore=s->world.explosions.count;
+    struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[slot];
+    memset(p,0,sizeof(*p));p->slotIndex=slot;p->projectileCategory=PROJECTILE_CATEGORY_MAGICAL;
+    p->projectileSubtype=PROJECTILE_SUBTYPE_HARM_NON_MATERIAL;
+    p->ownerKind=PROJECTILE_OWNER_CHAMPION;p->ownerIndex=0;
+    p->mapIndex=mapIndex;p->mapX=sx;p->mapY=sy;p->cell=0;p->direction=direction;
+    p->kineticEnergy=96;p->attack=96;p->stepEnergy=1;p->launchedAtTick=(int)gameTick;
+    p->scheduledAtTick=(int)gameTick;p->reserved1=THING_NONE;p->reserved3=1;
+    s->world.projectiles.count++;
+    s->audioState.lastSoundIndex=-1;
+    int playedBefore=s->audioState.playedMarkerCount;
+    for(int step=0;step<12&&s->world.projectiles.entries[slot].reserved3;step++) {
+        struct ProjectileInstance_Compat *live=&s->world.projectiles.entries[slot];
+        s->world.gameTick=(unsigned)live->scheduledAtTick;
+        M11_GameView_AdvanceProjectilesOnce(s);
+    }
+    if(s->audioState.lastSoundIndex!=DM1_SND_SPELL||
+       s->audioState.playedMarkerCount!=playedBefore+1||
+       s->world.explosions.count!=explosionsBefore+1)return 0;
+    for(int i=0;i<EXPLOSION_LIST_CAPACITY;i++) {
+        const struct ExplosionInstance_Compat *e=&s->world.explosions.entries[i];
+        unsigned short thing=THING_NONE;unsigned char priority=255;
+        if(e->reserved0&&e->explosionType==C003_EXPLOSION_HARM_NON_MATERIAL&&
+           e->sourceC15Fingerprint&&
+           dm1_v1_c25_owner_receipt_unpack_pc34(e->sourceC25Priority,&thing,&priority)&&
+           priority==0&&THING_GET_TYPE(thing)==THING_TYPE_EXPLOSION)return 1;
     }
     return 0;
 }
@@ -205,9 +266,10 @@ int main(void)
     for(int cast=0;cast<2;++cast) {
         int budget=0;
         while((s.actionDisabledTicks[0]>0||
-               DM1_V1_Needs_TimeEffectsPassCountForSource(s.world.gameTick+1,0,DM1_NEEDS_EDITION_LATER)>0)&&budget++<200)
+               DM1_V1_Needs_TimeEffectsPassCountForSource(s.world.gameTick+1,0,DM1_NEEDS_EDITION_LATER)>0)&&budget++<200) {
             REQUIRE(M11_GameView_AdvanceIdleTick(&s)!=M11_GAME_INPUT_IGNORED,
                 "ordinary cooldown and source-cadence wait");
+        }
         REQUIRE(budget<200&&s.world.party.champions[0].hp.current>0,
             "bounded genuine living caster wait");
         REQUIRE(M11_GameView_GetV1ActionIconCellZone(0,&x,&y,&w,&h)&&click(&s,x+w/2,y+h/2)&&
@@ -256,6 +318,8 @@ int main(void)
             }
         REQUIRE(events==1,"repeated magical projectile has one native movement owner");
     }
+    REQUIRE(source_c15_spell_sound(&s),
+        "actual native C15/C25 creation emits exactly one ReDMCSB F0213 spell sound after owner admission");
     puts("PASS original PC34 DISPELL -> named magical Thing/raw C14/native movement owner");result=0;
 done:
     M11_Audio_Shutdown(&s.audioState);return result;

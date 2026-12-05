@@ -65755,7 +65755,10 @@ static void m11_projectile_apply_impact(
     int sourceSoundIndex =
         dm1_v1_projectile_impact_source_sound_index_pc34(p, r);
     int associatedThingMovedToGroup = 0;
-    if (sourceSoundIndex >= 0) {
+    /* F0217's direct impact sound is handled here. When it publishes an
+     * explosion, F0213 owns the sound after C15 allocation below; defer that
+     * request until the native C15/C25 transaction succeeds. */
+    if (sourceSoundIndex >= 0 && !r->emittedExplosion) {
         /* PROJEXPL.C F0217 impact sounds retain their actual source square
          * through F0064; GS must not center a distant projectile on party. */
         if (state->dm1IigsActive) {
@@ -65778,6 +65781,7 @@ static void m11_projectile_apply_impact(
                 r, (int)state->world.gameTick, &eIn)) {
             struct TimelineEvent_Compat eFirst;
             int eSlot = -1;
+            int explosionCreated = 0;
             if (state->world.things && state->world.things->loaded &&
                 state->world.dungeon && state->world.dungeon->loaded &&
                 state->world.things->rawThingData[THING_TYPE_EXPLOSION] &&
@@ -65786,8 +65790,9 @@ static void m11_projectile_apply_impact(
                 state->world.things->explosionCount > 0) {
                 /* ReDMCSB F0217 -> F0213 publishes an authentic C15/C25
                  * pair when the loaded dungeon owns that pool. */
-                (void)F0887_ORCH_CreateSourceExplosion_Compat(
-                    &state->world, &eIn, eIn.centered ? 0 : eIn.cell);
+                explosionCreated = F0887_ORCH_CreateSourceExplosion_Compat(
+                    &state->world, &eIn,
+                    eIn.centered ? 0 : eIn.cell);
             } else if (F0821_EXPLOSION_Create_Compat(
                            &eIn, &state->world.explosions, &eSlot,
                            &eFirst)) {
@@ -65795,6 +65800,27 @@ static void m11_projectile_apply_impact(
                  * advance must still accompany the bounded effect. */
                 (void)F0721_TIMELINE_Schedule_Compat(
                     &state->world.timeline, &eFirst);
+                explosionCreated = 1;
+            }
+            if (explosionCreated && sourceSoundIndex >= 0) {
+                /* ReDMCSB PROJEXPL.C F0213:145-158 requests the
+                 * explosion/spell sound only after obtaining C15. M11 emits
+                 * after successful native C15/C25 publication so exhausted
+                 * pools stay silent; decoded probes retain their existing
+                 * post-allocation sound behavior. */
+                if (state->dm1IigsActive) {
+                    if (eIn.mapIndex == state->world.party.mapIndex) {
+                        m11_iigs_request_sound(state,
+                            dm1_v1_iigs_audio_sound_index_from_pc34(
+                                sourceSoundIndex),
+                            eIn.mapX, eIn.mapY, 1);
+                    }
+                } else {
+                    m11_audio_emit_source_sound(
+                        state, sourceSoundIndex,
+                        M11_Audio_FallbackMarkerForSoundIndex(
+                            sourceSoundIndex));
+                }
             }
         }
     }
