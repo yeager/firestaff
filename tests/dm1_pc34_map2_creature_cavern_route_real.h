@@ -498,6 +498,36 @@ static int dm1cavern_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int
     }
     return pose(s,2,x,y,d);
 }
+static int dm1cavern_typed_next(const struct DungeonThings_Compat *t,unsigned short thing,unsigned short *out)
+{
+ int i=THING_GET_INDEX(thing);
+#define CAVERN_TYPED_NEXT(kind,pool,count) case kind: if(!t->pool||i>=t->count)return 0;*out=t->pool[i].next;return 1
+ switch(THING_GET_TYPE(thing)) {
+ CAVERN_TYPED_NEXT(0,doors,doorCount);CAVERN_TYPED_NEXT(1,teleporters,teleporterCount);
+ CAVERN_TYPED_NEXT(2,textStrings,textStringCount);CAVERN_TYPED_NEXT(3,sensors,sensorCount);
+ CAVERN_TYPED_NEXT(4,groups,groupCount);CAVERN_TYPED_NEXT(5,weapons,weaponCount);
+ CAVERN_TYPED_NEXT(6,armours,armourCount);CAVERN_TYPED_NEXT(7,scrolls,scrollCount);
+ CAVERN_TYPED_NEXT(8,potions,potionCount);CAVERN_TYPED_NEXT(9,containers,containerCount);
+ CAVERN_TYPED_NEXT(10,junks,junkCount);CAVERN_TYPED_NEXT(14,projectiles,projectileCount);
+ CAVERN_TYPED_NEXT(15,explosions,explosionCount);default:return 0;
+ }
+#undef CAVERN_TYPED_NEXT
+}
+static int dm1cavern_native_chain(const M11_GameViewState *s,int x,int y,unsigned short head)
+{
+ static const int size[16]={4,6,4,8,16,4,4,4,4,8,4,0,0,0,8,4};
+ unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,x,y);int guard=0;
+ CAVERN_REQUIRE(t==head,"actual compact floor preserves its original structural head");
+ while(t!=THING_ENDOFLIST) {
+  int type=THING_GET_TYPE(t),i=THING_GET_INDEX(t);unsigned short typed;
+  CAVERN_REQUIRE(t!=THING_NONE&&guard++<128&&size[type]>0&&i<s->world.things->thingCounts[type]&&s->world.things->rawThingData[type]&&
+   key_owner_count(s,t)==1&&dm1cavern_typed_next(s->world.things,t,&typed),"every actual chain member has one bounded native and decoded owner without a cycle");
+  unsigned short raw=dm1topaz_word(s->world.things->rawThingData[type]+i*size[type]);
+  CAVERN_REQUIRE(raw==typed&&F0512_DUNGEON_GetThingNext_Compat(s->world.things,t)==typed,"each raw Next and independent decoded pool Next agree exactly");
+  t=typed;
+ }
+ return 1;
+}
 static int dm1cavern_button(M11_GameViewState *s,unsigned char *fb,int x,int y,int index,unsigned short word)
 {
     unsigned char *raw=s->world.things->rawThingData[THING_TYPE_DOOR]+index*4,before[4];memcpy(before,raw,4);
@@ -506,7 +536,14 @@ static int dm1cavern_button(M11_GameViewState *s,unsigned char *fb,int x,int y,i
         "original closed branch door has its exact source button bitfield and an empty real cursor");
     CAVERN_REQUIRE(dm1heal_click(s,fb,167,81),"click the genuinely rendered source D1C button");
     idle(s,16);
-    CAVERN_REQUIRE((dm1central_square(s,x,y)&7)==0&&memcmp(raw,before,4)==0,"real button animation opens the original door without editing its record");
+    /* F0163 may append a genuine moving C04 during these elapsed phases.
+     * Next is list topology, while the original C00 property word stays
+     * byte-exact. The actual compact list must still start with this door. */
+    CAVERN_REQUIRE((dm1central_square(s,x,y)&7)==0&&memcmp(raw+2,before+2,2)==0&&
+        dm1topaz_word(raw)==s->world.things->doors[index].next&&
+        F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,x,y)==(unsigned short)index,
+        "actual button opens the original door with exact properties and congruent raw/typed structural head");
+    CAVERN_REQUIRE(dm1cavern_native_chain(s,x,y,(unsigned short)index),"actual native append preserves door-prefix topology and unique raw/typed member ownership");
     return 1;
 }
 static int dm1cavern_feed(M11_GameViewState *s,unsigned char *fb)
@@ -750,7 +787,8 @@ static int dm1cavern_generator_entry(M11_GameViewState *s)
     int generated=-1,newCount=0;
     for(int gi=0;gi<s->world.things->groupCount;gi++)if(freeBefore[gi]&&s->world.things->groups[gi].next!=THING_NONE){generated=gi;newCount++;}
     if(!enabled) {
-        CAVERN_REQUIRE(newCount==0&&s->world.things->sensors[545].sensorType==0&&memcmp(gr,generatorExpected,8)==0,
+        CAVERN_REQUIRE(newCount==0&&s->world.things->sensors[545].sensorType==0&&memcmp(gr+2,generatorExpected+2,6)==0&&
+            dm1cavern_native_chain(s,24,28,0x0e21),
             "repeatable floor544 still dispatches SET but source-disabled generator creates no second group");
         fprintf(stderr,"actual Cavern disabled generator SET tick%u no new group\n",dispatchTick);
         return 1;
@@ -776,8 +814,11 @@ static int dm1cavern_generator_entry(M11_GameViewState *s)
         reenable+=e->kind==TIMELINE_EVENT_GROUP_GENERATOR&&e->mapIndex==2&&e->mapX==24&&e->mapY==28&&
             e->aux0==GENERATOR_EVENT_AUX0_REENABLE&&e->fireAtTick==dispatchTick+960;
     }
+    /* F0163 appends the actual generated C04 behind this C03. Keep the
+     * exact disabled sensor payload, independently validate list topology. */
     CAVERN_REQUIRE(((physical==1&&wander==1&&chain_has(s,2,24,28,(unsigned short)(0x1000|generated)))||(physical==0&&deferred==1))&&
-        reenable==1&&s->world.things->sensors[545].sensorType==0&&memcmp(gr,generatorExpected,8)==0&&
+        reenable==1&&s->world.things->sensors[545].sensorType==0&&memcmp(gr+2,generatorExpected+2,6)==0&&
+            dm1cavern_native_chain(s,24,28,0x0e21)&&
         s->world.masterRng.seed!=rngBefore,
         "actual insertion or source event60 retry owns the generated group while exact C65+960 disables only generator type bits");
     dm1cavern_generator_reenable_tick=dispatchTick+960;

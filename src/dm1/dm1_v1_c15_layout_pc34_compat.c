@@ -15,6 +15,19 @@ uint32_t dm1_v1_c15_layout_fingerprint_pc34(const unsigned char* bytes,
     return hash;
 }
 
+uint32_t dm1_v1_c24_fluxcage_owner_fingerprint_pc34(
+    const unsigned char* raw, size_t byte_count)
+{
+    unsigned char owner[4];
+    if (!raw || byte_count != 4u || (raw[0] == 0xffu && raw[1] == 0xffu) ||
+        (raw[2] & 0x7fu) != 50u) return 0u;
+    /* The original explicit C24 Slot survives unrelated F0163/F0164
+     * list edits. Keep Type/Centered/Attack and the static hash unchanged. */
+    owner[0] = 0xfeu; owner[1] = 0xffu;
+    owner[2] = raw[2]; owner[3] = raw[3];
+    return dm1_v1_c15_layout_fingerprint_pc34(owner, sizeof(owner));
+}
+
 int dm1_v1_c15_pool_reserve_pc34(
     struct DungeonThings_Compat* things,
     DM1_C15PoolReservationPc34* out_reservation)

@@ -1820,7 +1820,7 @@ static int pack_events_and_timeline(const struct SaveGame_Compat* state,
             raw = things->rawThingData[THING_TYPE_EXPLOSION] +
                 (size_t)source_index * s_thingDataByteCount[THING_TYPE_EXPLOSION];
             runtime = &explosions->entries[src->aux0];
-            if (dm1_v1_c15_layout_fingerprint_pc34(
+            if (dm1_v1_c24_fluxcage_owner_fingerprint_pc34(
                     raw, s_thingDataByteCount[THING_TYPE_EXPLOSION]) !=
                     (uint32_t)src->aux3 || runtime->reserved0 == 0 ||
                 runtime->slotIndex != src->aux0 ||

@@ -33,6 +33,54 @@ and `DUNGEON.C` `57b2aba28bab373ce1cd0e09b906def30b7754210a7634595029c0611d79259
 
 ## Findings
 
+### Fluxcage expiry and native append order are present in ReDMCSB
+
+`PROJEXPL.C F0224:983-994` stores the exact cage Thing in C24;
+`TIMELINE.C F0261:1906-1916` later expires that owner. A mutable Next link
+is not its identity. The Firestaff regression reproduces two public synthetic
+cage actions plus an ordinary Rock append: both original timers were lost
+when full-record fingerprints changed. The C24-specific correction keeps
+Type/Centered/Attack and the explicit Thing, with raw/typed/runtime checks,
+while leaving the global raw-layout fingerprint unchanged. Viewport presence
+uses the same C24 receipt and checks all active slots rather than assuming
+the live count is an occupied prefix.
+
+`DUNGEON.C F0163:1798-1837` appends to occupied lists. Firestaff's previous
+C04 prepend produced the actual Door57 chain `1003 -> 0039 -> FFFE`, hiding
+the door owner and making its real button click fail. Canonical append
+preserves the structural door prefix. The original-media replay then kills
+the generated two-Worm group through real door mechanics, validates four
+new Worm Rounds and consumes original food2828 with exact +990 nutrition.
+It reaches (6,18,N), tick25850, HP46/55/33, with original Worm30/31 and
+Ghost32 still alive. Dynamic Next bytes are checked against actual source
+links and decoded records; immutable door/sensor properties stay byte-exact.
+
+Thirty-six distinct Release targets, six ASan/UBSan targets and seven
+original-media regressions pass without skips on 17 frozen runtime source
+files. These fixes integrate available ReDMCSB functions, not missing
+upstream code. F0446 raw cage cleanup, ordinary C25 exact-Thing ownership
+and full native ending behavior remain separate gaps below.
+
+### Explosion timer Slot identity is present in ReDMCSB
+
+`PROJEXPL.C F0213:158-165` appends the newly allocated explosion, then
+stores its exact packed Thing in C25 `C.Slot`. Subsequent list changes do
+not change that identity. Firestaff's current C25 adapter instead uses a
+full four-byte C15 fingerprint, which includes the mutable Next link.
+
+Two source-only synthetic runtime probes reproduce the integration gap.
+Appending a real Rock before the one-shot timer leaves both raw and runtime
+explosion owners alive. With identical explosions born at T100/T101 before
+the first T101 dispatch, the first event frees the second raw C15 while
+retiring its own first runtime projection. These are actual failing probes,
+not an original-media or original-executable parity capture.
+
+The required Firestaff patch must carry the exact native Thing separately
+from the runtime slot and retain raw/typed payload and location checks.
+Global raw-layout fingerprints and old unbound projectile/explosion API
+semantics must remain intact. This is available upstream Slot ownership,
+not missing ReDMCSB code; no external source patch is proposed here.
+
 ### Magical projectile identity is present in ReDMCSB
 
 `CHAMPION.C F0327:2091-2102` passes the encoded magical Thing through

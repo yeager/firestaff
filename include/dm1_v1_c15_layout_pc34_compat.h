@@ -38,6 +38,13 @@ typedef struct {
 uint32_t dm1_v1_c15_layout_fingerprint_pc34(const unsigned char* bytes,
                                              size_t byte_count);
 
+/* C24 owns an explicit packed C15 Thing, not the mutable list Next.
+ * PROJEXPL.C F0224:983-994 permits subsequent appends; TIMELINE.C
+ * F0261:1906-1916 still expires that exact Slot. Normalize Next to END
+ * for this receipt only. This is not a unique allocation-generation token. */
+uint32_t dm1_v1_c24_fluxcage_owner_fingerprint_pc34(
+    const unsigned char* raw, size_t byte_count);
+
 int dm1_v1_c15_pool_reserve_pc34(
     struct DungeonThings_Compat* things,
     DM1_C15PoolReservationPc34* out_reservation);

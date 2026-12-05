@@ -63647,7 +63647,7 @@ static int m11_spawn_fluxcage_f0224(M11_GameViewState* state,
      * F0828/F0829 later require before publishing the remove event. */
     rawC15 = dm1_v1_dungeon_get_thing_data_pc34(state->world.things,
                                                   reservation.thing);
-    c15Fingerprint = dm1_v1_c15_layout_fingerprint_pc34(rawC15, 4u);
+    c15Fingerprint = dm1_v1_c24_fluxcage_owner_fingerprint_pc34(rawC15, 4u);
     if (!rawC15 || c15Fingerprint == 0u) {
         state->world.explosions = explosionsBefore;
         (void)dm1_v1_c15_pool_rollback_pc34(&reservation);

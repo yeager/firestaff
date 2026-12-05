@@ -77,10 +77,12 @@ int dm1_v1_viewport_runtime_fluxcage_source_bound_pc34(
                 thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
                 continue;
             }
-            fingerprint = dm1_v1_c15_layout_fingerprint_pc34(raw, 4u);
+            /* F0224/F0261 bind C24 to the cage Thing, not its mutable
+             * Next link. Expiration leaves holes in the host projection;
+             * count is a live count, never an occupied-prefix bound. */
+            fingerprint = dm1_v1_c24_fluxcage_owner_fingerprint_pc34(raw, 4u);
             if (fingerprint == 0u) return 0;
-            for (slot = 0; slot < liveExplosions->count &&
-                           slot < EXPLOSION_LIST_CAPACITY; ++slot) {
+            for (slot = 0; slot < EXPLOSION_LIST_CAPACITY; ++slot) {
                 const struct ExplosionInstance_Compat *live =
                     &liveExplosions->entries[slot];
                 if (dm1_v1_viewport_runtime_explosion_is_active_pc34(live) &&

@@ -200,6 +200,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map3_first_gold_route_real.h"
 #include "dm1_pc34_des_ew_cast_real.h"
 #include "dm1_pc34_map3_worms_teowand_route_real.h"
+#include "dm1_pc34_map3_west_food_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -462,6 +463,9 @@ int main(void)
     REQUIRE(dm1_pc34_map3_worms_teowand_route_real(&state, frame),
             "natural map3 Teowand through original timed entrance, button doors and source-live NPC routes");
     puts("PASS natural PC34 campaign to original map3 Teowand via source-live NPC routes (no Worm or Ghost kill claim)");
+    REQUIRE(dm1_pc34_map3_west_food_route_real(&state, frame),
+            "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, four Rounds and original ration");
+    puts("PASS natural PC34 campaign through original map3 west food and source-owned Worm retirement");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

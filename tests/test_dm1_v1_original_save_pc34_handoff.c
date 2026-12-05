@@ -4103,9 +4103,20 @@ static void test_original_c75_poison_roundtrip(void)
     F0721_TIMELINE_Schedule_Compat(&loaded_world.timeline, &event);
     loaded_world.gameTick = event.fireAtTick;
     memset(&result, 0, sizeof(result)); F0887_ORCH_DispatchTimelineEvents_Compat(&loaded_world, &result);
-    CHECK(loaded_world.party.champions[2].hp.current == 98 && loaded_world.timeline.count == 1 &&
-              loaded_world.timeline.events[0].aux1 == 127 && loaded_world.timeline.events[0].aux4 == 2,
-          "C75 runtime damages and retains native requeue receipt");
+    /* CHAMPION.C F0322:1949 calls F0321's pending NORMAL damage;
+     * F0320, not this isolated timer dispatch, later changes HP. */
+    CHECK(loaded_world.party.champions[2].hp.current == 100 &&
+              loaded_world.pendingChampionCombat[2].damageApplied == 2 &&
+              loaded_world.pendingChampionCombat[2].woundMaskAdded == 0 &&
+              loaded_world.timeline.count == 1 &&
+              loaded_world.timeline.events[0].aux1 == 127 && loaded_world.timeline.events[0].aux4 == 2 &&
+              loaded_world.timeline.events[0].fireAtTick == loaded_world.gameTick + 36u &&
+              loaded_world.timeline.events[0].mapIndex == loaded_world.partyMapIndex,
+          "C75 stages exact source NORMAL damage and retains native requeue receipt");
+    F0889_ORCH_ApplyPendingDamage_Compat(&loaded_world, &result);
+    CHECK(loaded_world.party.champions[2].hp.current == 98 &&
+              loaded_world.pendingChampionCombat[2].damageApplied == 0,
+          "F0320 alone commits the imported C75 pending damage");
     event.aux2 = 0;
     F0720_TIMELINE_Init_Compat(&loaded_world.timeline, event.fireAtTick);
     F0721_TIMELINE_Schedule_Compat(&loaded_world.timeline, &event);

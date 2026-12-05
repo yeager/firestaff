@@ -38962,6 +38962,22 @@ foreach(projectile_runtime_case f0217_champion_damage_runtime f0217_door_runtime
     endif()
 endforeach()
 
+# Native object-chain lifetimes and structural prefixes survive live updates.
+foreach(native_chain_case c24_fluxcage_chain_runtime c04_native_append_chain_runtime)
+    set(native_chain_target test_m11_dm1_${native_chain_case}_pc34_compat)
+    if(NOT TARGET ${native_chain_target})
+        add_executable(${native_chain_target} tests/${native_chain_target}.c)
+        target_link_libraries(${native_chain_target}
+            PRIVATE firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11 firestaff_v2 firestaff_m10 SDL3::SDL3)
+        if(NOT MSVC)
+            target_compile_options(${native_chain_target} PRIVATE -Wall -Wextra -O2)
+        endif()
+        add_test(NAME m11_dm1_${native_chain_case}_source_lock COMMAND ${native_chain_target})
+        set_tests_properties(m11_dm1_${native_chain_case}_source_lock
+            PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+    endif()
+endforeach()
+
 # Native F0407 branch ownership must survive sorted timer insertion and a
 # full presentation emission ledger without becoming persistent game data.
 if(NOT TARGET test_dm1_v1_f0407_closed_door_receipt_pc34_compat)

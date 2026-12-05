@@ -1,0 +1,221 @@
+/* Verified original-PC34 continuation after Teowand to western food.
+ * F0163 preserves static prefixes while live groups append. MENU F0407 /
+ * PROJEXPL F0232 owns Axe/C02 Door59 destruction; TIMELINE F0244 owns
+ * actual Door57 crushing; GROUP F0186/F0190 owns each Worm death/food
+ * birth and captured C04 retirement. PANEL F0349 owns exact food990.
+ * No Door55/prisoner or later-stairs progression is claimed here. */
+#ifndef DM1_PC34_MAP3_WEST_FOOD_ROUTE_REAL_H
+#define DM1_PC34_MAP3_WEST_FOOD_ROUTE_REAL_H
+#define WEST_FOOD_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Map3 west food: %s GT%u HP%u/%u/%u\n",m,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
+static int dm1west_door59(M11_GameViewState *s,unsigned char *fb)
+{
+ unsigned char *raw=s->world.things->rawThingData[THING_TYPE_DOOR]+59*4,expected[4];memcpy(expected,raw,4);
+ WEST_FOOD_REQUIRE(pose(s,3,18,13,2)&&chain_has(s,3,18,14,0x003b)&&dm1topaz_word(raw)==THING_ENDOFLIST&&dm1topaz_word(raw+2)==0x01a1&&
+  !s->world.things->doors[59].button&&s->world.things->doors[59].meleeDestructible&&s->world.things->doors[59].magicDestructible&&
+  (dm1m3_square(s,18,14)&7)==4&&dm1g3_equip(s,fb,dm1g3_original_katana,0x141e),
+  "original closed Door59 has no button and genuine melee/magic destruction flags; actual Axe replaces the stowed Katana");
+ int scheduled=0;uint32_t due=0;
+ for(int attempt=0;attempt<32&&!scheduled;attempt++) {
+  while(s->actionDisabledTicks[1])WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"real source action cooldown expires before another actual Axe strike");
+  WEST_FOOD_REQUIRE(dm1gem_formation(s,fb)&&dm1iron_actor_can_reach(s),"real source formation gives IAIDO an unblocked genuine Axe action");
+  int x,y,w,h;unsigned char actions[3];
+  WEST_FOOD_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,y+h/2)&&
+   M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions),"genuine Axe action icon exposes its source G0490 menu");
+  int row=-1;for(int i=0;i<3;i++)if(actions[i]==DM1_ACTION_CHOP){row=i;break;}
+  if(row<0)for(int i=0;i<3;i++)if(actions[i]==DM1_ACTION_SWING){row=i;break;}
+  WEST_FOOD_REQUIRE(row>=0&&M11_GameView_GetV1ActionMenuRowZone(row,&x,&y,&w,&h),"actual available Axe CHOP or SWING is a source closed-door melee action");
+  uint32_t tick=s->world.gameTick;unsigned stamina=s->world.party.champions[1].stamina.current;
+  int strike=dm1heal_click(s,fb,x+w/2,y+h/2);
+  WEST_FOOD_REQUIRE(strike&&s->world.gameTick==tick+1&&M11_GameView_GetActingChampionOrdinal(s)==0&&
+   s->world.party.champions[1].stamina.current<stamina&&s->actionDisabledTicks[1]==5&&
+   s->lastTickResult.closedDoorMelee.valid&&s->lastTickResult.closedDoorMelee.championIndex==1&&
+   s->lastTickResult.closedDoorMelee.actionIndex==actions[row]&&s->lastTickResult.closedDoorMelee.doorThingIndex==59&&
+   s->lastTickResult.closedDoorMelee.disabledTicks==6&&memcmp(expected,raw,4)==0,
+   "actual source Axe strike completes one input phase, pays real stamina/cooldown and preserves native door data");
+  due=tick+2;scheduled=dm1g3_events(s,TIMELINE_EVENT_DOOR_DESTRUCTION,18,14,-1,due);
+  WEST_FOOD_REQUIRE(scheduled<=1&&(dm1m3_square(s,18,14)&7)==4,"F0232 leaves the real door closed while zero or one exact native delay2 destruction remains queued");
+  fprintf(stderr,"actual map3 Axe action%d commandT%u postT%u C02due%u queued%d stamina%u->%u\n",actions[row],tick,s->world.gameTick,due,scheduled,stamina,s->world.party.champions[1].stamina.current);
+ }
+ WEST_FOOD_REQUIRE(scheduled==1,"one genuinely successful source-strength Axe strike schedules F0232 C02 destruction at commandT+2");
+ while(s->world.gameTick<=due)WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"actual source timeline dispatches the due original door destruction");
+ WEST_FOOD_REQUIRE((dm1m3_square(s,18,14)&7)==5&&!dm1g3_events(s,TIMELINE_EVENT_DOOR_DESTRUCTION,18,14,-1,due)&&memcmp(expected,raw,4)==0&&
+  dm1g3_equip(s,fb,0x141e,dm1g3_original_katana),"native Door59 is genuinely destroyed while its raw record stays unchanged and ordinary UI restores the original Katana");return 1;
+}
+static int dm1west_formation(M11_GameViewState *s,unsigned char *fb)
+{
+ static const int heroes[3]={1,2,0};
+ int targets[3]={0,3,2};
+ for(int step=0;step<3;step++) {
+  int hero=heroes[step],target=targets[step],source=(s->world.party.champions[hero].cell+4-s->world.party.direction)&3;
+  if(source==target)continue;
+  CsbV1F0070ChampionFormationStatePc34 projected;CsbV1F0070ChampionFormationReceiptPc34 receipt;
+  memset(&projected,0,sizeof(projected));projected.champion_count=s->world.party.championCount;projected.party_direction=s->world.party.direction;
+  for(int i=0;i<3;i++){projected.cell[i]=s->world.party.champions[i].cell;projected.direction[i]=s->world.party.champions[i].direction;}
+  WEST_FOOD_REQUIRE(csb_v1_f0070_champion_formation_click_pc34(&projected,source,&receipt)&&receipt.picked_up&&
+   csb_v1_f0070_champion_formation_click_pc34(&projected,target,&receipt)&&receipt.released,
+   "independent source F0070 predicts the actual chosen move or occupied-cell swap");
+  int sx,sy,sw,sh,tx,ty,tw,th;
+  WEST_FOOD_REQUIRE(M11_GameView_GetV1ChampionIconZone(source,&sx,&sy,&sw,&sh)&&M11_GameView_GetV1ChampionIconZone(target,&tx,&ty,&tw,&th),
+   "genuine source champion icons expose their visible pointer rectangles");
+  M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick,rng=s->world.masterRng.seed;
+  unsigned short held=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+  WEST_FOOD_REQUIRE(held==THING_NONE&&M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&
+   s->dm1HeldChampionIconOrdinal==(unsigned)source+1&&M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2)!=M11_GAME_INPUT_IGNORED&&
+   M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&
+   s->dm1HeldChampionIconOrdinal==0&&s->world.gameTick==tick&&s->world.masterRng.seed==rng&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==held,
+   "real formation drag preserves GT/RNG and the empty object cursor before any subsequent redraw");
+  for(int i=0;i<3;i++)WEST_FOOD_REQUIRE(s->world.party.champions[i].cell==projected.cell[i]&&s->world.party.champions[i].direction==projected.direction[i],
+   "actual tactical cells and individual directions exactly match independent source F0070 without direct state writes");
+  (void)M11_GameView_HandlePointerMove(s,225,32);
+ }
+ WEST_FOOD_REQUIRE(((s->world.party.champions[0].cell+4-s->world.party.direction)&3)==targets[2]&&
+  ((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==0&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==targets[1],
+  "genuine pointer input keeps the Katana fighter front and keeps both casters in rear cells and the real Katana fighter alone in the threatened front cell");
+ return 1;
+}
+static int dm1west_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
+{
+ for(int step=0;step<512&&!pose(s,3,x,y,d);step++) {
+  WEST_FOOD_REQUIRE(dm1wt_poison(s)&&dm1m3_walk_one(s,x,y,d,0),"the next real waypoint has an actual unoccupied source-passable path; a new living blocker freezes this verified route");
+  WEST_FOOD_REQUIRE(dm1m3_walk_one(s,x,y,d,1),"ordinary public input actually follows the source-passable corridor");
+ }
+ return pose(s,3,x,y,d);
+}
+static unsigned short dm1west_rounds[6];
+static int dm1west_round_count;
+static unsigned dm1west_worm_death_tick;
+static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
+{
+ WEST_FOOD_REQUIRE(pose(s,3,12,18,3)&&dm1west_formation(s,fb)&&chain_has(s,3,11,18,57),"actual closed door separates the reached party from the source-generated Worm corridor");
+ WEST_FOOD_REQUIRE(dm1wt_button(s,fb,57,11,18),"actual source button opens Door57 before observing the live Worm approach");
+ struct DungeonGroup_Compat *g=&s->world.things->groups[3];
+ const unsigned char *groupRaw=s->world.things->rawThingData[THING_TYPE_GROUP]+3*16;
+ WEST_FOOD_REQUIRE(g->creatureType==15&&g->count==1&&((dm1topaz_word(groupRaw+14)>>5)&3)==1&&g->health[0]>0&&g->health[1]>0&&!g->health[2]&&!g->health[3]&&g->slot==THING_ENDOFLIST&&dm1m3_live(s,3),"actual generated C04 rawCount1 plus one is exactly two living Worms with one native owner");
+ int deaths=0;dm1west_round_count=0;dm1west_worm_death_tick=0;
+ for(int turn=0;turn<512&&g->health[0];turn++) {
+  WEST_FOOD_REQUIRE(dm1wt_poison(s)&&dm1west_formation(s,fb),"actual door tactics retain living champions, native poison and real tank formation");
+  int x,y;unsigned cells;WEST_FOOD_REQUIRE(locate_group(s,3,&x,&y,&cells)==3,"door timing observes the actual Worm physical location");
+  unsigned char freeBefore[1024]={0};int freeCount=0;
+  for(int j=0;j<s->world.things->junkCount-3;j++){freeBefore[j]=s->world.things->junks[j].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+j*4)==THING_NONE;freeCount+=freeBefore[j];}
+  int rawCount=(dm1topaz_word(groupRaw+14)>>5)&3;
+  int before=g->count+1,hp=g->health[0],state=dm1m3_square(s,11,18)&7;
+  WEST_FOOD_REQUIRE(before==rawCount+1,"each live raw C04 Count is count-minus-one, not the displayed active creature count");
+  if((x==11&&y==18&&state==0)||state==4) {
+   int clicked=dm1heal_click(s,fb,167,81);
+   if(!clicked) {
+    unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,3,11,18);
+    fprintf(stderr,"next Door57 ignoredbutton GT%u party%d,%d,d%d tile%02x head%04x rawDoor%04x/%04x button%d held%04x inventory%d rest%d\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,dm1m3_square(s,11,18),t,dm1topaz_word(s->world.things->rawThingData[THING_TYPE_DOOR]+57*4),dm1topaz_word(s->world.things->rawThingData[THING_TYPE_DOOR]+57*4+2),s->world.things->doors[57].button,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),s->inventoryPanelActive,s->resting);
+    for(int n=0;t!=THING_NONE&&t!=THING_ENDOFLIST&&n<32;n++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t))fprintf(stderr,"next Door57 actualchain Thing%04x type%d index%d next%04x\n",t,THING_GET_TYPE(t),THING_GET_INDEX(t),F0512_DUNGEON_GetThingNext_Compat(s->world.things,t));
+   }
+   WEST_FOOD_REQUIRE(clicked,"only the genuinely rendered Door57 button starts a real close or reopen command");
+  }
+  else WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,"one ordinary live input phase observes the actual door animation and approaching AI");
+  int after=g->health[0]?g->count+1:0;
+  WEST_FOOD_REQUIRE(after<=before,"ordinary door handling never invents creatures");
+  if(after<before) {
+   WEST_FOOD_REQUIRE(freeCount>=3*(before-after)&&dm1wt_rounds(s,3,freeBefore,before-after),"each actual door-caused Worm death has genuine allocated native Worm Rounds");
+   deaths+=before-after;
+   for(int j=0;j<s->world.things->junkCount-3;j++)if(freeBefore[j]&&s->world.things->junks[j].next!=THING_NONE) {
+    WEST_FOOD_REQUIRE(dm1west_round_count<6,"observed source Worm Round births fit the two-creature source maximum");
+    dm1west_rounds[dm1west_round_count++]=(unsigned short)(0x2800|j);
+   }
+   fprintf(stderr,"west-food Worm death GT%u rawCountBefore%d active%d->%d totalDeaths%d actualRounds%d\n",s->world.gameTick,rawCount,before,after,deaths,dm1west_round_count);
+  }
+  if(hp!=g->health[0]||before!=after||turn%16==0)fprintf(stderr,"next Door57 lure GT%u Worm%d,%d count%d->%d HP%d->%u door%d->%d partyHP%u/%u/%u\n",s->world.gameTick,x,y,before,after,hp,g->health[0],state,dm1m3_square(s,11,18)&7,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+  WEST_FOOD_REQUIRE(dm1wt_poison(s),"all real champions survive the genuine door timing; no death or poison status is repaired");
+ }
+ WEST_FOOD_REQUIRE(deaths==2&&dm1west_round_count==4&&dm1wt_dead(s,3),"the entire actual two-Worm lifetime retires raw/typed C04, physical/AI/event owners and produces the observed four genuine Rounds");
+ dm1west_worm_death_tick=s->world.gameTick;
+ /* This is a captured retirement boundary. Later native F0185 may reuse
+  * the freed C04 slot; it must not be required to stay dead at the endpoint. */
+ if((dm1m3_square(s,11,18)&7)==4)WEST_FOOD_REQUIRE(dm1heal_click(s,fb,167,81),"ordinary source button reopens the now-cleared door");
+ for(int tick=0;tick<64&&(dm1m3_square(s,11,18)&7);tick++)WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"actual source door animation completes after the real group death");
+ return (dm1m3_square(s,11,18)&7)==0;
+}
+static int dm1west_eat_cursor(M11_GameViewState *s,unsigned char *fb,unsigned short food,int recipient)
+{
+ WEST_FOOD_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==food&&THING_GET_TYPE(food)==THING_TYPE_JUNK&&dm1cavern_owners(s,food)==1,"the real uniquely held floor food owns the source eating command");
+ int amount=dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,food));
+ unsigned char *raw=s->world.things->rawThingData[THING_TYPE_JUNK]+THING_GET_INDEX(food)*4,payload[2];memcpy(payload,raw+2,2);
+ int before[3];for(int h=0;h<3;h++)before[h]=s->world.party.champions[h].food;unsigned tick=s->world.gameTick;
+ WEST_FOOD_REQUIRE(amount>0&&dm1heal_open_inventory(s,fb,recipient)&&dm1heal_click(s,fb,64,54),"actual chosen champion mouth consumes the genuinely held ration");
+ for(int blank=0;blank<128&&s->v1FoodCommandPending;blank++) {
+  M11_GameView_Draw(s,fb,320,200);
+  if(s->v1FoodAwaitingPresentation)WEST_FOOD_REQUIRE(M11_GameView_AcknowledgeFoodPresentation(s,s->v1FoodPresentationSerial),"host acknowledges this exact real native food frame");
+  (void)M11_GameView_AdvanceFoodSourceVblank(s);
+ }
+ int expected=before[recipient]+amount;if(expected>2048)expected=2048;
+ WEST_FOOD_REQUIRE(!s->v1FoodCommandPending&&s->world.gameTick==tick&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&s->world.party.champions[recipient].food==expected&&
+  dm1cavern_owners(s,food)==0&&dm1topaz_word(raw)==THING_NONE&&s->world.things->junks[THING_GET_INDEX(food)].next==THING_NONE&&memcmp(raw+2,payload,2)==0,"actual F0349 grants exact source food and retires only that raw/typed item without a game tick");
+ for(int h=0;h<3;h++)if(h!=recipient)WEST_FOOD_REQUIRE(s->world.party.champions[h].food==before[h],"only the actual mouth recipient gains nutrition");
+ dm1cavern_consumed_food[THING_GET_INDEX(food)]=1;dm1cavern_nutrition_pending[recipient]=1;
+ WEST_FOOD_REQUIRE(dm1heal_close_inventory(s,fb,recipient),"real inventory close restores ordinary dungeon input after eating");
+ fprintf(stderr,"next actual food%04x recipient%d nutrition%d->%d gain%d GT%u\n",food,recipient,before[recipient],expected,amount,tick);return 1;
+}
+static void dm1west_snapshot(M11_GameViewState *s,const char *label)
+{
+ fprintf(stderr,"next Teowand %s map%d:%d,%d,d%d GT%u Goldowners%d\n",label,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,dm1cavern_owners(s,0x287c));
+ for(int h=0;h<3;h++)fprintf(stderr,"next hero%d HP%u/%u mana%u/%u stamina%u/%u food%d water%d wounds%u poisonEvents%u\n",h,s->world.party.champions[h].hp.current,s->world.party.champions[h].hp.maximum,s->world.party.champions[h].mana.current,s->world.party.champions[h].mana.maximum,s->world.party.champions[h].stamina.current,s->world.party.champions[h].stamina.maximum,s->world.party.champions[h].food,s->world.party.champions[h].water,s->world.party.champions[h].wounds,s->world.lifecycle.champions[h].poisonEventCount);
+
+}
+static int dm1_pc34_map3_west_food_route_real(M11_GameViewState *s,unsigned char *fb)
+{
+ WEST_FOOD_REQUIRE(pose(s,3,20,18,0)&&dm1wt_poison(s)&&dm1cavern_owners(s,0x143d)==1&&dm1cavern_owners(s,0x287c)==1,"resume only the authenticated Teowand endpoint with living champions and the real Gold key");
+ unsigned short retained[3*CHAMPION_SLOT_COUNT];int retainedCount=0;
+ for(int h=0;h<3;h++)for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++)if(s->world.party.champions[h].inventory[slot]!=THING_NONE)retained[retainedCount++]=s->world.party.champions[h].inventory[slot];
+ static const int route[][3]={{23,18,0},{23,15,1},{25,15,0},{25,13,1},{30,13,0},{30,10,3},{28,10,0},{28,9,3},{26,9,0},{26,7,1},{28,7,0},{28,6,1},{29,6,0},{29,3,1},{30,3,0},{30,1,3},{27,1,2},{27,4,3},{21,4,2},{21,6,3},{20,6,2},{20,9,3},{19,9,2},{19,12,3},{18,12,2},{18,13,2}};
+ dm1west_snapshot(s,"start");
+ for(unsigned i=0;i<sizeof(route)/sizeof(route[0]);i++) {
+  fprintf(stderr,"next actual waypoint%u goal%d,%d,d%d\n",i,route[i][0],route[i][1],route[i][2]);
+  if(!dm1west_walk(s,fb,route[i][0],route[i][1],route[i][2])){dm1west_snapshot(s,"frontier");return 0;}
+ }
+ dm1west_snapshot(s,"Door59 front");
+ if(!dm1west_door59(s,fb))return 0;
+ dm1west_snapshot(s,"Door59 destroyed");
+ static const int onward[][3]={{18,16,3},{16,16,0},{16,10,0}};
+ for(unsigned i=0;i<sizeof(onward)/sizeof(onward[0]);i++)if(!dm1west_walk(s,fb,onward[i][0],onward[i][1],onward[i][2])){dm1west_snapshot(s,"Door53 approach frontier");return 0;}
+ if(!dm1wt_button(s,fb,53,16,9)){dm1west_snapshot(s,"Door53 button frontier");return 0;}
+ dm1west_snapshot(s,"Door53 open");
+ static const int rapier[][3]={{16,8,0},{16,7,1},{17,7,0},{17,4,3},{15,4,2},{15,5,3},{14,5,3}};
+ for(unsigned i=0;i<sizeof(rapier)/sizeof(rapier[0]);i++)if(!dm1west_walk(s,fb,rapier[i][0],rapier[i][1],rapier[i][2])){dm1west_snapshot(s,"Rapier approach frontier");return 0;}
+ if(!dm1wt_button(s,fb,52,13,5))return 0;
+ static const int west[][3]={{12,5,2},{12,16,1},{14,16,2},{14,18,3},{12,18,3}};
+ for(unsigned i=0;i<sizeof(west)/sizeof(west[0]);i++)if(!dm1west_walk(s,fb,west[i][0],west[i][1],west[i][2])){dm1west_snapshot(s,"Door57 frontier");return 0;}
+ if(s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum*3/4) {
+  WEST_FOOD_REQUIRE(dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)>=3,"genuine observed separation precedes slow Vi preparation");
+  if(s->world.things->potions[21].type==20)WEST_FOOD_REQUIRE(dm1cavern_brew_ready_vi(s,fb),"actual finite IAIDO mana brews the genuinely carried empty flask");
+  WEST_FOOD_REQUIRE(s->world.things->potions[21].type==14&&dm1cavern_drink_ready_vi(s,fb,0),"actual prepared Vi heals CHANI with source HP/RNG and the original flask lifetime");
+ }
+ if(!dm1west_door57_lure(s,fb))return 0;
+ static const int foodway[][3]={{10,18,0},{10,14,3},{7,14,2}};
+ for(unsigned i=0;i<sizeof(foodway)/sizeof(foodway[0]);i++)if(!dm1west_walk(s,fb,foodway[i][0],foodway[i][1],foodway[i][2])){dm1west_snapshot(s,"Door56 frontier");return 0;}
+ if(!dm1wt_button(s,fb,56,7,15))return 0;
+ if(!dm1west_walk(s,fb,7,18,3)||!dm1west_walk(s,fb,6,18,3)){dm1west_snapshot(s,"original food frontier");return 0;}
+ dm1west_snapshot(s,"original food6,18");
+ if(!dm1cavern_face(s,0))return 0;
+ int eaten=0;
+ for(int pickup=0;pickup<3&&!eaten;pickup++) {
+  WEST_FOOD_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED,"ordinary floor pickup obtains a genuinely censused source item at6,18");
+  unsigned short t=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+  WEST_FOOD_REQUIRE(t!=THING_NONE&&dm1cavern_owners(s,t)==1&&!chain_has(s,3,6,18,t),"actual item moves from its floor owner to the unique leader hand");
+  if((t&0x3fff)==0x2828){WEST_FOOD_REQUIRE(dm1west_eat_cursor(s,fb,t,0),"actual original source ration feeds the hungry CHANI");eaten=1;}
+  else WEST_FOOD_REQUIRE((t&0x3fff)==0x2016&&dm1gem_store(s,fb),"the only other original floor item is its real flask, preserved through ordinary UI storage");
+ }
+ WEST_FOOD_REQUIRE(eaten&&dm1wt_poison(s)&&dm1west_worm_death_tick>0,"the genuine finite original ration is consumed before any additional long progression");
+ for(int j=0;j<dm1west_round_count;j++) {
+  unsigned short t=dm1west_rounds[j];int i=THING_GET_INDEX(t);
+  WEST_FOOD_REQUIRE(dm1cavern_owners(s,t)==1&&chain_has(s,3,11,18,t)&&s->world.things->junks[i].type==34&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+i*4+2)==34&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+i*4)==s->world.things->junks[i].next,"each genuine allocated Worm Round retains exact native material and one physical death-square owner");
+ }
+ for(int j=0;j<retainedCount;j++)WEST_FOOD_REQUIRE(dm1cavern_owners(s,retained[j])==1,"every pre-existing carried owner survives ordinary equipment, Vi and western corridor input");
+ for(int j=0;j<s->world.timeline.count;j++) {
+  const struct TimelineEvent_Compat *e=&s->world.timeline.events[j];
+  WEST_FOOD_REQUIRE(!(e->mapIndex==3&&((e->kind==TIMELINE_EVENT_DOOR_DESTRUCTION&&e->mapX==18&&e->mapY==14)||(e->kind==TIMELINE_EVENT_DOOR_ANIMATE&&e->mapX==11&&e->mapY==18))),"completed Door59 destruction and Door57 lure leave no stale door timer owner");
+ }
+ WEST_FOOD_REQUIRE(dm1m3_live(s,30)&&dm1m3_live(s,31)&&dm1m3_live(s,32)&&dm1cavern_owners(s,0x143d)==1&&dm1cavern_owners(s,0x28fe)==1&&dm1cavern_owners(s,0x2016)==1&&chain_has(s,2,17,4,0x1462),"original Worm30/31 and Ghost32 remain native-live while Teowand, Ra and the original Time weight stay genuinely owned");
+ dm1west_snapshot(s,"original food eaten");
+ fprintf(stderr,"actual map3 west-food checkpoint6,18N GT%u HP%u/%u/%u food2828consumed990recipient0 WormRawCount1TwoDeaths4Rounds deathTick%u (C04 slot reuse allowed)\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,dm1west_worm_death_tick);
+ return dm1iron_party_alive(s)&&pose(s,3,6,18,0)&&chain_has(s,3,18,14,59)&&dm1cavern_owners(s,0x287c)==1;
+}
+
+#undef WEST_FOOD_REQUIRE
+#endif

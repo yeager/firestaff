@@ -1,25 +1,31 @@
 Current verified PC34 campaign (2026-12-05): the continuous CHANI/IAIDO/WUUF
 public-input replay completes Cavern, Gem and Time, obtains map3 Gold287c at
-(23,30,E), tick24218, then the original Teowand143d at (20,18,N), tick25308,
-HP64/65/43. Both Worm groups and Ghost32 retain their genuine living native
-owners at the endpoint; no Worm kill, poison hit or Des Ew impact is claimed.
-The returned Wasp25 is defeated through ordinary input. This snapshot
-includes native C48/C49 projectile timing/impact integration, matching encoded
-spell identities in raw/runtime C14, preserved physical ownership on slot
-reuse, native damage/poison and retained-Star HOLD96 behavior. Genuine paid
-practice failures, reserve-caster selection, safe-corridor rest and actual
-gated disengagement remain ordinary UI actions. The campaign and six
-additional original-media regressions pass without skips on this runtime.
+tick24218 and Teowand143d at tick25308, then reaches original food2828 at
+(6,18,N), tick25850, HP46/55/33. The generated two-Worm group (raw Count 1)
+is killed through the actual Door57 mechanism: two captured deaths create
+four genuine Worm Rounds. Its raw/typed/AI/timer retirement is checked before
+any later reuse of the same C04 slot. The original Worm30/31 groups and
+Ghost32 remain alive; no Des Ew impact or poison-combat claim is made.
+CHANI eats the original ration through the ordinary mouth interface and
+gains exactly 990 food, ending at food 1063/843/346. Gold, RA, Teowand, Star,
+original gear and flask owners are preserved. All actions, formation changes,
+rest, door strikes, button presses, pickup and eating use public game input.
+
+This snapshot includes C24 ownership that survives mutable list links,
+correct native C04 append order preserving door/sensor prefixes, the prior
+native projectile/damage/poison integrations and retained-Star behavior.
+Thirty-six distinct Release targets, six ASan/UBSan targets and seven
+original-media regressions pass without skips on the same 17 runtime files.
 Historical endpoints and validation counts below belong to their recorded
 snapshots.
 
-Continue from the actual Teowand endpoint through the rest of map3 and the
-later dungeon. Native Worm/poison combat and Des Ew against a real Ghost
-remain unverified in an original-media replay, despite the passing source
-fixtures and genuine living bypass. Read current physical NPC owners rather
-than installing initial positions. Ordinary Fireball must not be treated as
-an automatic ghost kill. Shortcut's later Gold slot is optional and must
-preserve real key consumption and event order.
+Continue from the west-food checkpoint toward Door55/prisoner and the rest
+of map3, then the later dungeon. Native bite/poison combat and Des Ew against
+a real Ghost still need original-media coverage. Read actual physical NPC
+owners and allow legitimate source-pool reuse after a proven retirement;
+never install initial positions or infer species from a stale slot number.
+Ordinary Fireball must not become an automatic ghost kill. Shortcut's later
+Gold slot is optional and must preserve real key consumption and event order.
 
 Before claiming a complete DM1 ending, restore the actual Chaos/FUSE source
 transactions. F0225 must draw RANDOM4 again for each next untried escape,
@@ -44,6 +50,16 @@ C75 event and byte42 equal to the real byte-sized chain count; do not
 normalize orphan compatibility doses into invented native events. These
 are Firestaff integration gaps in available ReDMCSB source, not missing
 upstream routines.
+
+Restore the exact original C15 Thing identity in live C25 receipts
+(PROJEXPL.C F0213:158-165, C.Slot). Two synthetic runtime regressions are
+RED: an ordinary Rock append invalidates the current full-record fingerprint
+and strands a one-shot explosion; two identical, staggered explosions can
+make the first timer free the second raw record while retiring the first
+runtime projection. Keep the static raw-layout fingerprint unchanged.
+A C25 receipt needs an explicit packed Thing independently of the runtime
+slot and any mutable Next link. Do not repair this with an ambiguous payload
+hash search or by changing old unbound attack-mirror API semantics.
 
 Audit the remaining native Des Ew C25 consumers against PROJEXPL.C
 F0220:832-846. Ghost damage belongs to the delayed C25, not the zero-damage

@@ -1,3 +1,30 @@
+- 2026-12-05: Repaired ordinary native Fluxcage C24 lifetime after list
+  appends. C24 retains its exact packed Thing while its content receipt
+  excludes mutable Next; static raw-layout fingerprints remain unchanged.
+  Import, export and expiry validate congruent source/runtime owners.
+  Source-bound viewport presence follows this C24 policy and scans occupied
+  slots across holes, so the later cage stays visible when the earlier one
+  expires. Two public synthetic FLUXCAGE actions plus a real Rock append
+  reproduce the old expiry failure and pass after the correction.
+
+- 2026-12-05: Restored F0163 append order for compact native C04 movement.
+  Existing Door/Sensor/item prefixes remain intact instead of being hidden
+  by a prepended creature. The original PC34 replay proves Door57's button
+  remains usable with the Worm group on its square; two genuine deaths
+  create four Worm Rounds. The extended campaign reaches original food2828
+  at (6,18,N), tick25850, HP46/55/33, with exact recipient-only +990 food.
+  Original Worm30/31 and Ghost32 remain alive. The companion native fixture
+  checks three prefix shapes and a real button's one-phase/C02 deadline.
+  Route oracles retain exact material properties and check actual raw/typed
+  links rather than incorrectly requiring mutable Next bytes to stay fixed.
+
+- Validation for that snapshot: 36 distinct Release targets, six serial
+  ASan/UBSan targets and seven original-media regressions pass without
+  skips on 17 frozen runtime source files. Existing original-save C75 tests
+  now verify F0321 pending damage followed by F0320 HP commitment; the
+  runtime poison implementation itself was unchanged. This does not close
+  ordinary C25 exact-Thing ownership or the remaining FUSE/endgame gaps.
+
 - 2026-12-05: Connected regular native C48/C49 flight to raw F0216 impact
   attack/poison calculations and edition-specific behavior. Champion and
   creature spell constructors preserve the encoded magical Thing in both

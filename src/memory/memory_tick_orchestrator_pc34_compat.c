@@ -7179,7 +7179,12 @@ static int orch_c24_find_fluxcage_thing_compat(
                  * carried through the signed TimelineEvent compatibility
                  * field, so only the all-zero fingerprint is unbound. */
                 raw[3] != source->attack || ev->aux3 == 0 ||
-                (uint32_t)ev->aux3 != dm1_v1_c15_layout_fingerprint_pc34(raw, 4u)) {
+                world->explosions.entries[ev->aux0].slotIndex != ev->aux0 ||
+                world->explosions.entries[ev->aux0].sourceC15Fingerprint != (uint32_t)ev->aux3 ||
+                world->explosions.entries[ev->aux0].sourceC25Priority != 0 ||
+                world->explosions.entries[ev->aux0].centered != source->centered ||
+                world->explosions.entries[ev->aux0].attack != source->attack ||
+                (uint32_t)ev->aux3 != dm1_v1_c24_fluxcage_owner_fingerprint_pc34(raw, 4u)) {
                 return 0;
             }
             if (outThing) *outThing = thing;
@@ -13580,7 +13585,7 @@ int F0003_WORLD_TransitionPartyMap_Compat(
         world, destinationMapIndex, NULL);
 }
 
-static int orch_link_existing_group_to_square_head_only_compat(
+static int orch_link_existing_group_to_square_list_only_compat(
     struct GameWorld_Compat* world,
     int groupIndex,
     int mapIndex,
@@ -13596,11 +13601,15 @@ static int orch_link_existing_group_to_square_head_only_compat(
         mapX >= world->dungeon->maps[mapIndex].width ||
         mapY >= world->dungeon->maps[mapIndex].height ||
         !world->dungeon->tiles[mapIndex].squareData) return 0;
-    if (!(world->dungeon->tiles[mapIndex].squareData[
+    if ((world->dungeon->columnsCumulativeSquareFirstThingCount &&
+         world->dungeon->dungeonColumnCount > 0) ||
+        !(world->dungeon->tiles[mapIndex].squareData[
               mapX * world->dungeon->maps[mapIndex].height + mapY] &
           DUNGEON_SQUARE_MASK_THING_LIST)) {
-        /* F0163 creates a compact SFT entry and shifts subsequent column
-         * bases. An empty-square insertion index is not an existing list. */
+        /* DUNGEON.C F0163:1798-1837 appends to every occupied native
+         * list as well as creating empty compact SFT entries. Prepending
+         * C04 before C00 hides the door owner from source button/timer
+         * dispatch. Dense legacy fixtures retain their old branch below. */
         return F0514_DUNGEON_LinkThingToList_Compat(world->dungeon, world->things,
             orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex),
             THING_NONE, mapIndex, mapX, mapY);
@@ -13635,7 +13644,7 @@ static int orch_link_existing_group_to_square_compat(
     if (groupIndex < 0 || groupIndex >= world->things->groupCount) return 0;
 
     group = &world->things->groups[groupIndex];
-    if (!orch_link_existing_group_to_square_head_only_compat(
+    if (!orch_link_existing_group_to_square_list_only_compat(
             world, groupIndex, mapIndex, mapX, mapY)) return 0;
 
     (void)orch_add_generated_group_active_state_compat(
@@ -14268,7 +14277,7 @@ static int orch_reaction_group_special_destination_f0267_compat(
         (void)orch_reaction_group_floor_sensor_pass_f0276_compat(world, mapIndex, mapX, mapY,
             groupIndex, 1, &sensors);
     if (sensors.sensorDispatchOverflow ||
-        !orch_link_existing_group_to_square_head_only_compat(world, groupIndex, mapIndex, mapX, mapY)) {
+        !orch_link_existing_group_to_square_list_only_compat(world, groupIndex, mapIndex, mapX, mapY)) {
         (void)orch_restore_unlinked_thing_receipt_compat(world, &unlinkReceipt);
         return ORCH_REACTION_MOVE_REJECTED;
     }
@@ -14453,7 +14462,7 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
         return ORCH_REACTION_MOVE_REJECTED;
     }
     if (applyPlan.shouldLinkDestination &&
-        !orch_link_existing_group_to_square_head_only_compat(
+        !orch_link_existing_group_to_square_list_only_compat(
             world, groupIndex, applyPlan.activeMapIndex,
             applyPlan.activeMapX, applyPlan.activeMapY)) {
         if (applyPlan.shouldUnlinkSource &&
