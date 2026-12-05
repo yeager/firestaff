@@ -1,3 +1,19 @@
+- 2026-12-05: CSB timed C005/C006 wall effects now remain silent, matching
+  TIMELINE.C F0248 and MOVESENS.C F0272. Switch requests belong to the
+  separate F0275/F0276 input/movement paths. The previous nearby-listener
+  fixture incorrectly expected F0248 sound; its corrected silence oracle
+  fails both old wall cases, while the actual F0276 staircase control stays
+  audible. All 133 selected Release and 102 ASan/UBSan checks pass without
+  skips on 840 frozen source files, with executable hashes unchanged.
+  The permanent original-PC34 replay also reaches the northern grave's
+  original second Iron282F after genuine Coin282D consumption in Once164,
+  verifying raw/typed coin retirement, lock disable and exact C07 deadline.
+  Bounded actual Door73/Skeleton play admits a free route without a claimed
+  Skeleton death/drop. The 110-second replay reaches map5(21,16,N), T29975,
+  HP62/55/32, no poison/wounds, preserving every other carried owner and
+  both Iron keys. All 79 source hashes, the separate CSB dependency hash
+  and executable hashes match. Further branch doors and the ending remain open.
+
 - 2026-12-05: Extended the permanent original-PC34 replay through actual
   Iron2911/JUNK273/icon176 pickup and Door68 passage to map5(14,20,E),
   T29872, HP70/90/42 with no poison or wounds. Rendered alcove input follows
@@ -17,8 +33,10 @@
   disables raw/decoded Type without losing Data. Thirteen genuine projectile
   controls cover insertion, malformed ownership, full capacity and once-only
   state; the preceding countdown-only candidate failed eleven of them.
-  Corrected launcher and audible-CSB fixtures retain their assertions and
-  pass against the prior published core. All 132 selected Release and 101
+  The corrected launcher fixture passes against the prior published core.
+  The CSB fixture was brought within hearing range; the later source audit
+  above corrects its separate, erroneous timed-event sound expectation.
+  All 132 selected Release and 101
   ASan/UBSan cases pass without skips on 826 frozen source files.
   The strengthened permanent original-PC34 campaign solves all four Riddle
   alcoves and retrieves the same Bow/Mirror/Gem/Coin, reaching map5(12,18,N),

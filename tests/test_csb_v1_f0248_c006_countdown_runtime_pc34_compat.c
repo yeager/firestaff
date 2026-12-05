@@ -1,4 +1,6 @@
-/* ReDMCSB TIMELINE.C F0248 C005/C006 -> F0730/F0729 -> delayed F0268 path. */
+/* ReDMCSB TIMELINE.C F0248 C005/C006 -> F0730/F0729 -> delayed F0268.
+ * MOVESENS.C F0272 does not request audio; F0275/F0276 own that request.
+ * Audible remains set in both raw fixtures to verify timed-event silence. */
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
@@ -87,9 +89,8 @@ static int run_c005_gate_regression(void)
 
     make_c005_dungeon(&dungeon, raw, sizeof(raw));
     csb_v1_runtime_init(&profile, NULL);
-    /* Explicit source-only I34 sound profile; default init is UNKNOWN
-     * with party5,5, Manhattan10 from this sensor and correctly inaudible.
-     * Adjacent actual corridor gives switch volume2 under G0497 distance. */
+    /* Keep an explicit I34 listener inside switch hearing range: silence
+     * must come from the F0248/F0272 path, not distance attenuation. */
     profile.variant_id=CSB_V1_VARIANT_REFERENCE_I34_EN;
     profile.current_level=0;profile.party_x=0;profile.party_y=1;profile.party_dir=0;
     raw[square_offset(0,1)]=(unsigned char)(1u<<5);
@@ -106,9 +107,9 @@ static int run_c005_gate_regression(void)
         csb_v1_runtime_tick_v1(&profile) != 1 ||
         (raw[square_offset(1, 0)] & 0x04u) != 0 ||
         (raw[70] & 0x007fu) != 0 ||
-        profile.audio_runtime.pendingSoundIndex != CSB_V1_SOUND_SWITCH ||
-        profile.audio_runtime.totalRequests != 1u) {
-        fputs("FAIL: C005 did not consume F0730 live target/mutation receipt\n",
+        profile.audio_runtime.pendingSoundIndex != -1 ||
+        profile.audio_runtime.totalRequests != 0u) {
+        fputs("FAIL: C005 did not consume F0730 live target/mutation/silence receipt\n",
               stderr);
         return 0;
     }
@@ -126,7 +127,7 @@ static int run_c005_gate_regression(void)
     return 1;
 }
 
-int main(void)
+static int run_c006_countdown(void)
 {
     unsigned char raw[128];
     CSB_V1_DungeonData dungeon;
@@ -135,9 +136,8 @@ int main(void)
 
     make_c006_dungeon(&dungeon, raw, sizeof(raw));
     csb_v1_runtime_init(&profile, NULL);
-    /* Explicit source-only I34 sound profile; default init is UNKNOWN
-     * with party5,5, Manhattan10 from this sensor and correctly inaudible.
-     * Adjacent actual corridor gives switch volume2 under G0497 distance. */
+    /* Keep an explicit I34 listener inside switch hearing range: silence
+     * must come from the F0248/F0272 path, not distance attenuation. */
     profile.variant_id=CSB_V1_VARIANT_REFERENCE_I34_EN;
     profile.current_level=0;profile.party_x=0;profile.party_y=1;profile.party_dir=0;
     raw[square_offset(0,1)]=(unsigned char)(1u<<5);
@@ -154,9 +154,9 @@ int main(void)
         csb_v1_runtime_tick_v1(&profile) != 1 ||
         (raw[square_offset(1, 0)] & 0x04u) != 0 ||
         ((raw[70] >> 7) & 0x01u) != 0 ||
-        profile.audio_runtime.pendingSoundIndex != CSB_V1_SOUND_SWITCH ||
-        profile.audio_runtime.totalRequests != 1u) {
-        fputs("FAIL: C006 did not apply F0729 raw mutation/audio/delay\n", stderr);
+        profile.audio_runtime.pendingSoundIndex != -1 ||
+        profile.audio_runtime.totalRequests != 0u) {
+        fputs("FAIL: C006 did not apply F0729 raw mutation/delay/source silence\n", stderr);
         return 1;
     }
     if (csb_v1_runtime_tick_v1(&profile) != 1 ||
@@ -169,7 +169,12 @@ int main(void)
         fputs("FAIL: C006 did not dispatch its F0268 target at Remote.Value\n", stderr);
         return 1;
     }
-    if (!run_c005_gate_regression()) return 1;
-    puts("ok: F0248 C005/C006 consume F0730/F0729 live delay/audio receipts");
+    puts("PASS timed C006 mutation/delay without switch sound");
     return 0;
+}
+
+int main(void)
+{
+    int a=run_c006_countdown();int b=run_c005_gate_regression();
+    return a||!b?1:0;
 }

@@ -1,6 +1,6 @@
 Current verified PC34 campaign (2026-12-05): the permanent continuous
-CHANI/IAIDO/WUUF public-input replay reaches map5(14,20,E), T29872,
-HP70/90/42, with no wounds or pending poison. Original Bow9424/icon49,
+CHANI/IAIDO/WUUF public-input replay reaches map5(21,16,N), T29975,
+HP62/55/32, with no wounds or pending poison. Original Bow9424/icon49,
 BlueGem6830/icon129, Mirror2895/icon134 and GoldCoin682d/icon127 are genuinely
 carried across the native stairs. All 26 inventory lifetimes present at
 map4 entry retain unique owners. The four Riddle Room alcoves are solved
@@ -11,8 +11,14 @@ after all pickups. Original Iron2911/icon176 is then picked through the
 rendered alcove, preserving payload0089 and unique ownership after the
 actual raw/typed549/550 local rotation. Ordinary input crosses the genuinely
 open, buttonless, nondestructible Door68 while its raw0020 stays unchanged.
-The strengthened permanent replay passes in 103 seconds, with all 78 frozen
-source files and executable hashes unchanged before/after execution.
+The northern grave branch then consumes original Coin282D in Once164,
+proving raw/typed retirement and the exact C07SET20,16 deadline. The original
+second Iron282F is picked and stowed; Iron2911 and all other prior carried
+owners remain unique. Bounded actual Door73/Skeleton interaction opens a
+free route; no Skeleton death or drop is asserted.
+The strengthened permanent replay passes in 110 seconds, with all 79 frozen
+source files, the separate CSB dependency hash and executable hashes
+unchanged before/after execution.
 
 This continuation uses the real upper-stair Bow shortcut and live Worm
 lure, native Mirror teleporters with one BUZZ14 per hop, five accepted paid
@@ -53,8 +59,11 @@ consumed event clock while newly created impact effects retain GameTime.
 The current wall/countdown revision also synchronizes C006 raw data,
 resolves native remote destinations, preserves C14 indices through C005/C006
 publication and commits each sensor only after queue/owner admission.
-It passes 132 selected Release and 101 ASan/UBSan checks without skips on
-826 frozen source files; the separate original-data campaign is above.
+The current combined snapshot passes 133 selected Release and 102 ASan/UBSan
+checks without skips on 840 frozen source files. This also covers CSB's
+source-silent timed C005/C006 events and a still-audible F0276 movement
+control; the earlier CSB sound expectation was incorrect. The separate
+original-data campaign is above.
 See docs/dm1/dm1_wall_countdown_transactions.md for the per-sensor scope.
 The preceding native-event-clock revision passed seven selected original-
 media CTests on 69 frozen relevant files, including its then-current map4
@@ -90,8 +99,10 @@ or changing facing during ordinary movement. A manual crossout-followup
 probe remains failing; the positive crossout-transfer check proves only
 owner removal, physical relocation and initial C37 publication.
 
-Continue from the verified map5(14,20,E) Iron-key/Door68 checkpoint through
-the remaining branch doors and later dungeon. Inactive/off-party Des Ew, Materializer
+Continue from the verified map5(21,16,N) northern-grave checkpoint with two
+actual Iron keys, the recovered coin legitimately spent and live current
+creature owners. Verify the return, genuine recovery/nutrition and remaining
+branch doors before the later dungeon. Inactive/off-party Des Ew, Materializer
 aspects and broader native bite/poison combat still need their own coverage.
 Read actual physical NPC owners and allow legitimate source-pool reuse
 after a proven retirement; never install initial positions or infer species

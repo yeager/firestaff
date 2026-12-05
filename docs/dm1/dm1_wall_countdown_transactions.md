@@ -44,10 +44,14 @@ eleven cases; equal/later controls pass.
 Two older fixtures also require coherent source premises. The square-object
 launcher test supplies raw and decoded pools and tests single/double shots
 in separate fresh worlds, keeping each associated object's unique lifetime.
-The CSB countdown test selects its I34 reference profile and places the party
-in an adjacent corridor: its default position was outside switch hearing
-range. Both corrected fixtures pass against the preceding published core;
-neither correction changes gameplay or suppresses an assertion.
+The launcher correction passes against the preceding published core.
+The CSB countdown test keeps an explicit I34 listener in an adjacent corridor
+with Audible set, but requires silence from timed C005/C006 events.
+TIMELINE.C F0248 and MOVESENS.C F0272 do not request switch audio; F0275:1524-
+1525 and F0276:1782-1785 own that request before calling F0272. A previous
+fixture revision incorrectly expected sound from F0248. Both corrected quiet
+cases fail on that revision; a separate real F0276 staircase-movement control
+still requests the switch. Counter, target and delay assertions remain.
 
 The continuous original-PC34 campaign separately exercises the four Riddle
 Room alcoves and retrieval of the same original Bow, Mirror, Blue Gem and
@@ -56,8 +60,8 @@ edition, off-party AI or ending parity.
 
 ## Verified snapshot
 
-The final core passes 132 selected Release and 101 ASan/UBSan cases without
-skips. All 826 frozen source hashes match before and after each run; all
+The current combined core passes 133 selected Release and 102 ASan/UBSan
+cases without skips. All 840 frozen source hashes match before and after each run; all
 selected executable hashes also match afterward.
 
 The permanent original-PC34 replay passes in 102 seconds at map5(12,18,N),
@@ -70,3 +74,9 @@ continuation also verifies the original Iron-key pickup and Door68 passage,
 reaching map5(14,20,E), tick29872 in 103 seconds with the same health and no
 poison/wounds; its 78 source hashes and executable hash match. Remaining
 dungeon branches and the ending are still open.
+
+The subsequent northern-grave continuation consumes the original coin in
+Once164 and carries both real Iron keys at map5(21,16,N), tick29975,
+HP62/55/32 without poison/wounds. Its 110-second run preserves 79 replay
+source hashes, the separate CSB dependency hash and executable hashes.
+No Skeleton death or loot is established by that checkpoint.

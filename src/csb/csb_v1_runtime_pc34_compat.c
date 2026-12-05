@@ -20444,7 +20444,6 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
         int trigger = 0;
         int trigger_effect = DM1_EFFECT_SET;
         int trigger_delay = 0;
-        int trigger_audible = 0;
 
         sensor = csb_v1_runtime_mutable_thing_record(
             dungeon,
@@ -20498,7 +20497,6 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
                     trigger = 1;
                     trigger_effect = countdown_result.resolvedEffect;
                     trigger_delay = countdown_result.delayTicks;
-                    trigger_audible = countdown_result.audible;
                     once_only = countdown_result.sensorDisabled;
                     local_effect = countdown_result.isLocal;
                     local_multiple = countdown_result.localEffectValue;
@@ -20540,7 +20538,6 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
                         trigger = 1;
                         trigger_effect = gate_result.resolvedEffect;
                         trigger_delay = gate_result.delayTicks;
-                        trigger_audible = decoded_sensor.audible;
                         once_only = gate_result.sensorDisabled;
                         local_effect = gate_result.isLocal;
                         local_multiple = gate_result.localEffectValue;
@@ -20774,19 +20771,10 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
                 }
             }
             if (trigger) {
-                if (trigger_audible) {
-                    CsbV1AudioRequest request;
-
-                    memset(&request, 0, sizeof(request));
-                    request.soundIndex = CSB_V1_SOUND_SWITCH;
-                    request.mapX = (int16_t)record->mapX;
-                    request.mapY = (int16_t)record->mapY;
-                    request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
-                    /* ReDMCSB MOVESENS.C F0270:1783 calls F0064 at the
-                     * sensor square, including F31's source distance gate. */
-                    (void)csb_v1_runtime_request_source_sound(profile,
-                                                               &request);
-                }
+                /* TIMELINE.C F0248:1198-1308 and MOVESENS.C
+                 * F0272:1191-1206 do not request switch audio. The Audible
+                 * check belongs to F0275:1524-1525 / F0276:1782-1785,
+                 * before those input/movement paths call F0272. */
                 if (once_only) {
                     type_data = (uint16_t)(type_data & 0xFF80u);
                     csb_v1_runtime_write_u16(sensor + 2, type_data);

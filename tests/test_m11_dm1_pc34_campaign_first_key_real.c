@@ -206,6 +206,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map4_riddle_items_route_real.h"
 #include "dm1_pc34_map5_riddle_room_route_real.h"
 #include "dm1_pc34_map5_iron_key_door68_route_real.h"
+#include "dm1_pc34_map5_north_grave_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -477,6 +478,7 @@ int main(void)
     REQUIRE(dm1_pc34_map4_riddle_items_route_real(&state, frame), "natural map4 riddle prerequisites and native map5 arrival");
     REQUIRE(dm1_pc34_map5_riddle_room_route_real(&state, frame), "natural Riddle Room alcoves and native countdown latch");
     REQUIRE(dm1_pc34_map5_iron_key_door68_route_real(&state, frame), "natural Iron176 pickup and actual Door68 passage");
+    REQUIRE(dm1_pc34_map5_north_grave_route_real(&state, frame), "natural northern grave Coin127 and second Iron176");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

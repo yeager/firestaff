@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `CSB switch sounds`: timed wall countdown and AND/OR effects follow the
+  original silent event path. Actual input and movement triggers retain
+  their switch sounds.
+
 - `DM1 wall countdowns`: keep native puzzle counters synchronized and send
   their delayed effects to the correct destination. Preserve projectile
   timers when countdown or AND/OR effects change the queue; reject incomplete
@@ -32,7 +36,9 @@
   solves all four Riddle Room alcoves and recovers the same original items,
   verifying both countdown destinations and their final zero latch. It then
   retrieves the original Iron key and passes the legitimately opened Door68.
-  Later dungeon branches, levels and the ending remain open.
+  The northern grave branch then consumes the original coin and recovers
+  its second Iron key through the real lock and door route. Further branches,
+  levels and the ending remain open.
 
 - `DM1 native rebirth effects`: keep the source object and its displayed
   phase synchronized, use the one-tick final phase, request its explosion
