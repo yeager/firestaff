@@ -283,6 +283,9 @@ int dm1_v1_f0221_fluxcage_on_square_pc34(
     const unsigned char* raw;
     unsigned short thing;
     int index;
+    /* PROJEXPL.C F0221:895-901 scans through END. Physical Thing rows
+     * have four type bits and ten index bits, independent of cell aliases. */
+    enum { FLUXCAGE_BARE_THING_CAPACITY = 1 << 14 };
     int safety = 0;
 
     if (out_has_fluxcage) *out_has_fluxcage = 0;
@@ -297,7 +300,7 @@ int dm1_v1_f0221_fluxcage_on_square_pc34(
     }
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
         dungeon, things, map_index, map_x, map_y);
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < FLUXCAGE_BARE_THING_CAPACITY) {
         if (THING_GET_TYPE(thing) == THING_TYPE_EXPLOSION) {
             index = THING_GET_INDEX(thing);
             if (index < 0 || index >= things->explosionCount) return 0;
@@ -317,5 +320,5 @@ int dm1_v1_f0221_fluxcage_on_square_pc34(
         }
         thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
     }
-    return safety < 64;
+    return safety <= FLUXCAGE_BARE_THING_CAPACITY;
 }

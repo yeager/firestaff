@@ -1,9 +1,10 @@
 Current verified PC34 campaign (2026-12-05): the permanent continuous
-CHANI/IAIDO/WUUF public-input replay reaches map5(21,21,N), T30117,
-HP63/55/42, with no wounds or pending poison. Original Bow9424/icon49,
+CHANI/IAIDO/WUUF public-input replay reaches map5(17,6,N), T30269,
+HP64/56/42, with no wounds or pending poison. Original Bow9424/icon49,
 BlueGem6830/icon129, Mirror2895/icon134 and GoldCoin682d/icon127 are genuinely
 carried across the native stairs. All 26 inventory lifetimes present at
-map4 entry retain unique owners. The four Riddle Room alcoves are solved
+map4 entry retain unique owners through that stair handoff; later specific
+consumptions are described below. The four Riddle Room alcoves are solved
 with genuine placement and retrieval of those same objects. Countdown135
 produces C10SET(13,20,cell0) at sourceT29798+1; countdown616 produces
 C06CLEAR(13,19,cell3) at sourceT29816+1. Both raw/typed counters stay zero
@@ -23,12 +24,30 @@ carried flask and produce a genuine Healer level-up. Actual wall Thing cells
 select the two southern buttons; their separate C06TOGGLE target bits change
 AND166 raw/typed 3->2->0 and publish its own C07SET20,21 deadline. Original
 third Iron282E/icon176/payload0089 moves floor->cursor->inventory. All three
-Iron keys and earlier carried owners remain unique; Eye43 remains alive.
-The strengthened permanent replay passes in 98 seconds on the integrated
-long-chain-corrected kernel, with all 84 frozen relevant source files
-(including the CSB dependency and F0218 authenticator) and executable hashes
-unchanged before/after execution. Its endpoint and owner receipts match the
-preceding 86-second run on the unchanged published kernel.
+Iron keys and earlier carried owners remain unique at that checkpoint;
+Eye43 remains alive there.
+The three distinct Iron keys are then consumed at actual Once locks202/172/
+264, each with raw/typed retirement and its own C10SET deadline. Ordinary
+input crosses all three genuinely opened doors. Floor400/398 starts the
+native clock; actual pad-off windows and Door131 yield Solid288F/icon178.
+Its four real lock sensors consume that key, stop all three AND masks,
+CLEAR both pads and open Door126. Floor399 reopens Door130. Actual Door123
+input reaches original Corn2890, which grants IAIDO223->823 and retires its
+raw/typed lifetime while retaining payload009e. Earlier carried owners are
+preserved except these specifically proven consumptions.
+The strengthened permanent replay passes in 88 seconds on the integrated
+Fluxcage-corrected kernel, with all 88 frozen relevant source files and
+executable/media hashes unchanged before/after execution. The preceding
+southern-grave endpoint remains historical evidence on its recorded kernel.
+
+Fresh F0224 now retains the original zero Attack/Centered/cell payload.
+Presence, viewport, snapshot and C24 expiry handle complete bounded chains;
+raw/decoded Next disagreement is rejected before owner retirement. All 159
+selected Release and 128 ASan/UBSan checks pass without skips on 844 frozen
+relevant source files, with source/executable hashes unchanged. The earlier
+action-tail fixture expected incorrect 255/Centered1 fields and is corrected
+to the source contract. See docs/dm1/dm1_fluxcage_birth_and_chain_ownership.md.
+This does not establish original-media Fluxcage, full combat or ending parity.
 
 This continuation uses the real upper-stair Bow shortcut and live Worm
 lure, native Mirror teleporters with one BUZZ14 per hop, five accepted paid
@@ -109,10 +128,10 @@ or changing facing during ordinary movement. A manual crossout-followup
 probe remains failing; the positive crossout-transfer check proves only
 owner removal, physical relocation and initial C37 publication.
 
-Continue from the verified map5(21,21,N) southern-grave checkpoint with three
-actual Iron keys, the recovered coin legitimately spent and live current
-creature owners. Verify remaining branch doors, finite recovery/nutrition
-and later stairs before the rest of the dungeon. Inactive/off-party Des Ew, Materializer
+Continue from the verified map5(17,6,N) Corn checkpoint with the three Iron
+keys and Solid key legitimately spent, finite nutrition recovered and live
+current creature owners. Verify the western teleporter, bottom Skeleton
+encounter, actual map6 stairs and later dungeon. Inactive/off-party Des Ew, Materializer
 aspects and broader native bite/poison combat still need their own coverage.
 Read actual physical NPC owners and allow legitimate source-pool reuse
 after a proven retirement; never install initial positions or infer species
@@ -132,6 +151,22 @@ does not establish native lifetime parity. Verify Chaos's cage/double-step react
 between F0445/F0446 mutations. The C016 Amalgam exchange exists, but the
 natural RA/Master/Winged/Square/Zo Kath Ra/Firestaff/Chaos route and final
 presentation still need a complete original-media replay.
+
+PC34 additionally requires its actual edition-specific ending flow:
+F0445 resets the input-wait flags, processes timeline/draw/pending sound,
+waits for the PC34 PIT flag and only then increments GameTime. There is no
+generic Delay3. I34E/I34M bypass the older map(0,0) text/780/600/F0444 block
+and hand off through F0666/F0750 to native ANIM END. The owned END stream
+has record types the current TITLE decoder does not yet support. Native
+EVENT slot/tie history and per-event live C13 dispatch also remain open;
+private cleanup/GameWon controls do not establish this full pipeline.
+
+Native melee also has a separately confirmed F0231 integration gap: raw DEX
+is used instead of source F0311 load/rest/clamp/RNG behavior, PC34 palette
+and hand-icon/weight inputs are incomplete, and F0312/F0190/XP/stamina/C31
+ordering needs correction. Local PC34 binary inspection resolves the source
+expression-order ambiguities; the new kernel and real M11 opt-in binding
+remain private until integration and regression verification are complete.
 
 Continue the source-present F0216/F0217 boundary through F0266 early impacts
 when the party or a creature crosses a projectile. Regular C48/C49 dispatch

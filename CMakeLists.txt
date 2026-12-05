@@ -39117,6 +39117,43 @@ foreach(native_chain_case c24_fluxcage_chain_runtime c04_native_append_chain_run
     endif()
 endforeach()
 
+# DUNGEON.C F0166 clear + PROJEXPL.C F0224 Type-only fresh C050 birth.
+if(NOT TARGET test_m11_dm1_f0224_source_payload_pc34_compat)
+    add_executable(test_m11_dm1_f0224_source_payload_pc34_compat
+        tests/test_m11_dm1_f0224_source_payload_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_f0224_source_payload_pc34_compat
+        PRIVATE firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11 firestaff_v2 firestaff_m10 SDL3::SDL3)
+    if(NOT MSVC)
+        target_compile_options(test_m11_dm1_f0224_source_payload_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    foreach(cage_case birth multiple)
+        add_test(NAME m11_dm1_f0224_source_payload_${cage_case}_pc34_compat
+            COMMAND test_m11_dm1_f0224_source_payload_pc34_compat ${cage_case})
+        set_tests_properties(m11_dm1_f0224_source_payload_${cage_case}_pc34_compat
+            PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+    endforeach()
+endif()
+
+# Native C24 owners remain valid behind complete bounded floor chains.
+if(NOT TARGET test_m11_dm1_c24_long_floor_chain_pc34_compat)
+    add_executable(test_m11_dm1_c24_long_floor_chain_pc34_compat
+        tests/test_m11_dm1_c24_long_floor_chain_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_c24_long_floor_chain_pc34_compat
+        PRIVATE firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11 firestaff_v2 firestaff_m10 SDL3::SDL3)
+    if(NOT MSVC)
+        target_compile_options(test_m11_dm1_c24_long_floor_chain_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    foreach(cage_case due-short due-long snapshot-short snapshot-long
+            visible-short visible-long f0221-short f0221-long
+            due-cycle snapshot-cycle due-bad snapshot-bad
+            due-rawcycle snapshot-rawcycle)
+        add_test(NAME m11_dm1_c24_long_floor_chain_${cage_case}_pc34_compat
+            COMMAND test_m11_dm1_c24_long_floor_chain_pc34_compat ${cage_case})
+        set_tests_properties(m11_dm1_c24_long_floor_chain_${cage_case}_pc34_compat
+            PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+    endforeach()
+endif()
+
 # Native F0407 branch ownership must survive sorted timer insertion and a
 # full presentation emission ledger without becoming persistent game data.
 if(NOT TARGET test_dm1_v1_f0407_closed_door_receipt_pc34_compat)

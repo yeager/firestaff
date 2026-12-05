@@ -29,6 +29,9 @@ int dm1_v1_viewport_runtime_fluxcage_source_bound_pc34(
     int mapY)
 {
     unsigned short thing;
+    /* PROJEXPL.C F0221:895-901 scans through END. Physical Thing rows
+     * have four type bits and ten index bits, independent of cell aliases. */
+    enum { FLUXCAGE_BARE_THING_CAPACITY = 1 << 14 };
     int safety = 0;
 
     if (!dungeon || !things || !liveExplosions || !things->loaded ||
@@ -55,7 +58,7 @@ int dm1_v1_viewport_runtime_fluxcage_source_bound_pc34(
         }
         thing = things->squareFirstThings[denseIndex];
     }
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < FLUXCAGE_BARE_THING_CAPACITY) {
         if (THING_GET_TYPE(thing) == THING_TYPE_EXPLOSION) {
             const unsigned char *raw = dm1_v1_dungeon_get_thing_data_pc34(
                 things, thing);

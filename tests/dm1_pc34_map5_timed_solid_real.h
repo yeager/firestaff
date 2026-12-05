@@ -1,0 +1,45 @@
+#ifndef DM1_PC34_MAP5_TIMED_SOLID_REAL_H
+#define DM1_PC34_MAP5_TIMED_SOLID_REAL_H
+/* Timed native source continuation. Standing on a real stable open
+ * door between the two pads allows two separate actual off windows. */
+#define TS_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Timed Solid: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);dm1m4_frontier(s);return 0;}}while(0)
+static int dm1ts_event(M11_GameViewState *s,int kind,int effect,int x,int y,int cell,uint32_t due)
+{int n=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];n+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==5&&e->mapX==x&&e->mapY==y&&e->aux0==kind&&e->aux1==effect&&e->cell==cell&&e->fireAtTick==due;}return n;}
+static int dm1ts_bridge(M11_GameViewState *s,unsigned char *fb,int finalY)
+{
+ unsigned char *door=&s->world.dungeon->tiles[5].squareData[21*s->world.dungeon->maps[5].height+5];
+ for(int decision=0;decision<192&&!pose(s,5,21,finalY,0);decision++){
+  TS_REQUIRE(dm1wt_poison(s)&&s->world.party.mapIndex==5&&s->world.party.mapX==21&&s->world.party.mapY>=3&&s->world.party.mapY<=7&&s->world.party.direction==0,"only actual source portal displacements and real corridor input define this bounded timing attempt");
+  int y=s->world.party.mapY;
+  if(decision%16==0)fprintf(stderr,"Timed Solid actual attempt%d goalY%d GT%u partyY%d pad153%02x pad155%02x Door131state%d gate%d\n",decision,finalY,s->world.gameTick,y,s->world.dungeon->tiles[5].squareData[21*s->world.dungeon->maps[5].height+6],s->world.dungeon->tiles[5].squareData[21*s->world.dungeon->maps[5].height+4],*door&7,s->dm1V1MovementPipeline.disabledMovementTicks);
+  if(y==6&&(*door&7)==4){TS_REQUIRE(s->world.things->doors[131].button&&dm1topaz_word(s->world.things->rawThingData[0]+131*4+2)==0x0060&&dm1heal_click(s,fb,167,81),"only the actual adjacent Door131 button starts native opening; a portal return remains a real displacement");continue;}
+  int canMove=0;
+  if((y==7||y==5)&&!s->dm1V1MovementPipeline.disabledMovementTicks&&!s->dm1V1MovementPipeline.projectileDisabledMovementTicks){int target=y-1;unsigned char tile=s->world.dungeon->tiles[5].squareData[21*s->world.dungeon->maps[5].height+target];canMove=!(tile&8)&&dm1m4_group(s,5,21,target)<0;}
+  if((y==6&&(*door&7)==0)||y==4)canMove=!s->dm1V1MovementPipeline.disabledMovementTicks&&!s->dm1V1MovementPipeline.projectileDisabledMovementTicks&&dm1m4_group(s,5,21,y-1)<0;
+  if(canMove)TS_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"an actually inactive pad or open door admits real movement, including any subsequently due resident-party C08");
+  else TS_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"ordinary phases wait for true pad/door/gate outcomes, never artificial deadlines");
+ }
+ return pose(s,5,21,finalY,0);
+}
+static int dm1_pc34_map5_timed_solid_real(M11_GameViewState *s,unsigned char *fb)
+{
+ TS_REQUIRE(pose(s,5,25,12,0)&&dm1wt_poison(s),"resume the actual three-Iron checkpoint");dm1m4_frontier(s);
+ unsigned short retained[3*CHAMPION_SLOT_COUNT];int count=0;for(int h=0;h<3;h++)for(int k=0;k<CHAMPION_SLOT_COUNT;k++){unsigned short t=s->world.party.champions[h].inventory[k];if(t!=THING_NONE){TS_REQUIRE(dm1cavern_owners(s,t)==1,"all remaining original carried lifetimes start unique after the three specific Iron consumptions");retained[count++]=t;}}
+ TS_REQUIRE(dm1rr_walk(s,25,8,3)&&dm1rr_walk(s,23,8,3),"ordinary current-C04 corridor crosses the truly initially open Door130 without inventing a button");
+ TS_REQUIRE((s->world.dungeon->tiles[5].squareData[24*s->world.dungeon->maps[5].height+8]&7)==0&&dm1topaz_word(s->world.things->rawThingData[0]+130*4+2)==0x0027&&dm1g3_sensor(s,400,0x0d8e,0x0003,0x10cc,0x2cc0)&&dm1g3_sensor(s,398,0xfffe,0x0003,0x104c,0x4600),"the original active floor Once owners400/398 remain intact before the genuine clock entry");
+ TS_REQUIRE(dm1cavern_wait_step_gate(s)&&dm1m4_group(s,5,22,8)<0,"the real next floor edge is unoccupied after its actual gate");uint32_t t=s->world.gameTick;
+ TS_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&pose(s,5,22,8,3)&&s->world.gameTick==t+1&&dm1wt_poison(s),"ordinary translation onto22,8 really triggers the two floor source owners");
+ TS_REQUIRE(s->world.things->sensors[400].sensorType==0&&s->world.things->sensors[398].sensorType==0&&dm1topaz_word(s->world.things->rawThingData[3]+400*8+2)==0&&dm1topaz_word(s->world.things->rawThingData[3]+398*8+2)==0&&dm1ts_event(s,6,1,19,5,0,t+1)==1,"Once floor400 owns exact C06CLEAR wall19,5/cell0 at commandT+1 while398 closes the real eastern door");
+ uint32_t dispatchT=s->world.gameTick;
+ TS_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&s->world.things->sensors[402].sensorData==0&&s->world.things->sensors[310].sensorData==0&&s->world.things->sensors[127].sensorData==0,"the real first C06 changes all three native C005 masks to zero");
+ TS_REQUIRE(dm1ts_event(s,8,2,21,6,0,dispatchT+3)==1&&dm1ts_event(s,8,2,21,4,0,dispatchT+3)==1&&dm1ts_event(s,6,1,19,5,3,dispatchT+4)==1,"the three original AND owners enqueue both pad TOGGLEs and the exact four-tick self clock with canonical target cells");
+ fprintf(stderr,"Timed Solid actual clock floorT%u dispatchT%u TP153/155due%u selfC06due%u\n",t,dispatchT,dispatchT+3,dispatchT+4);
+ TS_REQUIRE(dm1rr_walk(s,21,7,0)&&dm1ts_bridge(s,fb,5)&&dm1ts_bridge(s,fb,3),"real public input traverses two separate actual pad-off windows using the genuinely opened middle door");
+ TS_REQUIRE(dm1rr_walk(s,20,3,3)&&chain_has(s,5,20,3,0xe88f)&&dm1cavern_owners(s,0x288f)==1&&s->world.things->junks[143].type==11&&dm1topaz_word(s->world.things->rawThingData[10]+143*4+2)==0x008b,"original SolidE88F has one actual floor owner and genuine subtype11 payload008B");
+ TS_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x288f&&M11_GameView_GetObjectIconIndexForThing(s,0x288f)==178&&!chain_has(s,5,20,3,0xe88f)&&dm1gem_store(s,fb)&&dm1cavern_owners(s,0x288f)==1,"actual native floor pickup/stow preserves the exact Solid178 key as one carried lifetime");
+ for(int k=0;k<count;k++)TS_REQUIRE(dm1cavern_owners(s,retained[k])==1,"the actual timed puzzle never spends any previous carried owner");
+ dm1m4_stats(s,"actualTimedSolid");dm1m4_frontier(s);fprintf(stderr,"Timed Solid PASS real clock/two pads/Door131 and original Solid178 carried GT%u\n",s->world.gameTick);return 1;
+}
+#undef TS_REQUIRE
+
+#endif

@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `DM1 Fluxcage`: match the original fresh cage data. Preserve their
+  presence, visibility, snapshot ownership
+  and expiry behind long object chains; reject inconsistent raw/decoded
+  links before retiring an owner. Existing imported cage payloads remain
+  unchanged. Complete native FUSE/ending integration remains open.
+
 - `DM1 long floor chains`: creature movement and projectile contact scan the
   complete bounded object chain instead of stopping after 64 entries. Real
   projectile contact retains damage, RNG, timer retirement and unique object
@@ -46,7 +52,9 @@
   its second Iron key through the real lock and door route. The southern
   grave then verifies genuine inventory space/recovery, both wall buttons,
   the AND-controlled passage and a third distinct Iron key, with all three
-  champions alive. Further branches, levels and the ending remain open.
+  champions alive. It now consumes all three Iron keys at their real locks,
+  solves the timed Solid-key puzzle, stops its clock and recovers finite
+  Corn nutrition. The map6 approach, later levels and ending remain open.
 
 - `DM1 native rebirth effects`: keep the source object and its displayed
   phase synchronized, use the one-tick final phase, request its explosion

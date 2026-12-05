@@ -8953,15 +8953,25 @@ static void test_fluxcage_schedules_f0224_remove_event(void) {
               "FLUXCAGE C24 stores its raw C15 Thing owner");
     ASSERT_EQ(read_u16_le_for_test(rawExplosions), THING_ENDOFLIST,
               "FLUXCAGE raw C15 Next is source end-of-list");
-    ASSERT_EQ(rawExplosions[2], (unsigned char)(C050_EXPLOSION_FLUXCAGE | 0x80),
-              "FLUXCAGE raw C15 writes C050 and Centered");
-    ASSERT_EQ(rawExplosions[3], 255,
-              "FLUXCAGE raw C15 writes source attack 255");
+    /* DUNGEON.C F0166:2135-2137 clears the new C15; PROJEXPL.C
+     * F0224:982-984 writes only Type, leaving Centered/Attack zero. */
+    ASSERT_EQ(rawExplosions[2], (unsigned char)C050_EXPLOSION_FLUXCAGE,
+              "FLUXCAGE raw C15 writes only source type C050");
+    ASSERT_EQ(rawExplosions[3], 0,
+              "FLUXCAGE raw C15 retains the fresh zero attack");
+    ASSERT_EQ(sourceExplosions[0].centered, 0,
+              "FLUXCAGE decoded C15 retains the fresh zero Centered flag");
+    ASSERT_EQ(sourceExplosions[0].attack, 0,
+              "FLUXCAGE decoded C15 retains the fresh zero attack");
     ASSERT_EQ(state.world.explosions.entries[slot].explosionType,
               C050_EXPLOSION_FLUXCAGE,
               "FLUXCAGE explosion uses source explosion type");
-    ASSERT_EQ(state.world.explosions.entries[slot].attack, 255,
-              "FLUXCAGE explosion uses source attack strength");
+    ASSERT_EQ(state.world.explosions.entries[slot].attack, 0,
+              "FLUXCAGE runtime projection preserves the source zero attack");
+    ASSERT_EQ(state.world.explosions.entries[slot].centered, 0,
+              "FLUXCAGE runtime projection preserves the source zero Centered flag");
+    ASSERT_EQ(state.world.explosions.entries[slot].cell, 0,
+              "FLUXCAGE runtime projection preserves the native Thing cell zero");
     ASSERT_EQ(state.world.explosions.entries[slot].mapX, 2,
               "FLUXCAGE explosion stores target x");
     ASSERT_EQ(state.world.explosions.entries[slot].mapY, 1,

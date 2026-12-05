@@ -7187,6 +7187,11 @@ static int orch_c24_find_fluxcage_thing_compat(
 {
     unsigned short thing;
     unsigned short expected;
+    int matches = 0;
+    /* TIMELINE.C F0261:1906-1916 owns the exact linked C15;
+     * DUNGEON.C F0164:1909-1917 searches through the native chain.
+     * Four type bits plus ten index bits bound physical rows; cells alias. */
+    enum { C24_BARE_THING_CAPACITY = 1 << 14 };
     int safety = 0;
 
     if (outThing) *outThing = THING_NONE;
@@ -7217,7 +7222,15 @@ static int orch_c24_find_fluxcage_thing_compat(
     }
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
         world->dungeon, world->things, ev->mapIndex, ev->mapX, ev->mapY);
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < C24_BARE_THING_CAPACITY) {
+        const unsigned char* genericRaw = dm1_v1_dungeon_get_thing_data_pc34(
+            world->things, thing);
+        unsigned short next = orch_next_thing_compat(world->things, thing);
+        /* Admit the same native Next chain F0515 will later unlink before
+         * any runtime retirement; typed-only legacy rows retain their path. */
+        if (world->things->rawThingData[THING_GET_TYPE(thing)] &&
+            (!genericRaw || (unsigned short)(genericRaw[0] |
+                ((unsigned short)genericRaw[1] << 8)) != next)) return 0;
         int index = (int)THING_GET_INDEX(thing);
         if (thing == expected && THING_GET_TYPE(thing) == THING_TYPE_EXPLOSION &&
             index >= 0 && index < world->things->explosionCount &&
@@ -7244,12 +7257,14 @@ static int orch_c24_find_fluxcage_thing_compat(
                 (uint32_t)ev->aux3 != dm1_v1_c24_fluxcage_owner_fingerprint_pc34(raw, 4u)) {
                 return 0;
             }
-            if (outThing) *outThing = thing;
-            return 1;
+            ++matches;
         }
-        thing = orch_next_thing_compat(world->things, thing);
+        thing = next;
     }
-    return 0;
+    if (thing != THING_ENDOFLIST || safety > C24_BARE_THING_CAPACITY ||
+        matches != 1) return 0;
+    if (outThing) *outThing = expected;
+    return 1;
 }
 
 static int orch_c13_find_vi_altar_bones_compat(
@@ -7401,6 +7416,10 @@ static int orch_c24_event_source_bound_compat(
     unsigned short cursor;
     int index;
     int matches = 0;
+    /* TIMELINE.C F0261:1906-1916 owns the exact linked C15;
+     * DUNGEON.C F0164:1909-1917 searches through the native chain.
+     * Four type bits plus ten index bits bound physical rows; cells alias. */
+    enum { C24_BARE_THING_CAPACITY = 1 << 14 };
     int safety = 0;
 
     if (!world || !world->dungeon || !world->things || !ev ||
@@ -7424,11 +7443,20 @@ static int orch_c24_event_source_bound_compat(
     }
     cursor = F0511_DUNGEON_GetSquareFirstThing_Compat(
         world->dungeon, world->things, ev->mapIndex, ev->mapX, ev->mapY);
-    while (cursor != THING_NONE && cursor != THING_ENDOFLIST && safety++ < 64) {
+    while (cursor != THING_NONE && cursor != THING_ENDOFLIST && safety++ < C24_BARE_THING_CAPACITY) {
+        const unsigned char* genericRaw = dm1_v1_dungeon_get_thing_data_pc34(
+            world->things, cursor);
+        unsigned short next = orch_next_thing_compat(world->things, cursor);
+        /* Admit the same native Next chain F0515 will later unlink before
+         * any runtime retirement; typed-only legacy rows retain their path. */
+        if (world->things->rawThingData[THING_GET_TYPE(cursor)] &&
+            (!genericRaw || (unsigned short)(genericRaw[0] |
+                ((unsigned short)genericRaw[1] << 8)) != next)) return 0;
         if (cursor == thing) ++matches;
-        cursor = orch_next_thing_compat(world->things, cursor);
+        cursor = next;
     }
-    if (matches != 1) return 0;
+    if (cursor != THING_ENDOFLIST || safety > C24_BARE_THING_CAPACITY ||
+        matches != 1) return 0;
     raw = dm1_v1_dungeon_get_thing_data_pc34(world->things, thing);
     source = &world->things->explosions[index];
     live = &world->explosions.entries[ev->aux0];

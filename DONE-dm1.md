@@ -1,3 +1,24 @@
+- 2026-12-05: Fresh native F0224 Fluxcages retain source Attack0/Centered0/
+  cell0, following F0166 clear and F0224 Type-only initialization. Actual
+  prior-constructor legacy export/import preserves old payloads; fresh
+  birth/multiple/expiry controls pass without changing serialization.
+  F0221 presence, viewport visibility, C24 snapshot and expiry now traverse
+  complete bounded chains. Four long-chain baseline failures are corrected;
+  two additional raw-cycle failures require raw/decoded Next congruence
+  before retirement. All fourteen chain and two birth controls pass.
+  The older action-tail fixture's 255/Centered1 expectation was incorrect
+  and now checks raw/decoded/runtime zero fields. The integrated snapshot
+  passes 159 selected Release and 128 ASan/UBSan checks without skips on
+  844 frozen relevant source files, with source/executable hashes unchanged.
+  The permanent original-PC34 replay also passes three real Iron-lock
+  consumptions, timed Solid pickup, four-sensor clock shutdown, door
+  reopening and original Corn2890 consumption (IAIDO223->823). It reaches
+  map5(17,6,N), T30269, HP64/56/42 without wounds/poison in 88 seconds.
+  All 88 campaign source and executable/media hashes match; old owners
+  are preserved except proven consumptions. Original-media Fluxcage,
+  complete native melee and the natural ending remain open. See
+  docs/dm1/dm1_fluxcage_birth_and_chain_ownership.md.
+
 - 2026-12-05: Native F0267 unlink/movement and F0266/F0218 projectile
   contact now traverse the bounded representable Thing chain instead of
   imposing four independent 64-node limits. A real F0212-created C14 is

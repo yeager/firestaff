@@ -63609,14 +63609,17 @@ static int m11_spawn_fluxcage_f0224(M11_GameViewState* state,
             return 0;
         }
     }
+    /* ReDMCSB DUNGEON.C F0166:2135-2137 clears the fresh record;
+     * PROJEXPL.C F0224:982-984 sets only Type=C050. Centered and Attack
+     * remain zero. This applies only to this new allocation, never imports. */
     memset(&eIn, 0, sizeof(eIn));
     eIn.explosionType = C050_EXPLOSION_FLUXCAGE;
-    eIn.attack = 255;
+    eIn.attack = 0;
     eIn.mapIndex = mapIndex;
     eIn.mapX = mapX;
     eIn.mapY = mapY;
-    eIn.cell = EXPLOSION_CELL_CENTERED;
-    eIn.centered = 1;
+    eIn.cell = 0;
+    eIn.centered = 0;
     eIn.currentTick = (int)state->world.gameTick;
     eIn.ownerKind = PROJECTILE_OWNER_CHAMPION;
     eIn.ownerIndex = state->world.party.activeChampionIndex;
@@ -63626,7 +63629,7 @@ static int m11_spawn_fluxcage_f0224(M11_GameViewState* state,
     if (!dm1_v1_c15_pool_reserve_pc34(state->world.things, &reservation) ||
         !dm1_v1_c15_pool_initialize_and_link_pc34(
             &reservation, state->world.dungeon, C050_EXPLOSION_FLUXCAGE,
-            255, 1, 0, mapIndex, mapX, mapY)) {
+            0, 0, 0, mapIndex, mapX, mapY)) {
         return 0;
     }
     if (!dm1_v1_f0221_fluxcage_on_square_pc34(
