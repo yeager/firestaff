@@ -412,6 +412,9 @@ static int test_projectile_slot_cm2_floor_pass(void)
         CHECK(!moved.sourceSensorPasses&&moved.destinationSensorPasses==1&&
             moved.sensorReceiptCount==1&&moved.sensorReceipts[0].kind==F0267_SENSOR_RECEIPT_SOUND,
             "one final floor pass supplies its source audible receipt without source-square replay");
+        CHECK(moved.sensorReceipts[0].mapIndex==0&&
+            moved.sensorReceipts[0].mapX==1&&moved.sensorReceipts[0].mapY==0,
+            "audible receipt retains actual F0276 sensor pass map and square");
         CHECK(world.pendingSensorEffects.count==1&&world.timeline.count==1&&
             world.timeline.events[0].fireAtTick==8&&world.timeline.events[0].aux1==DM1_EFFECT_CLEAR,
             "final F0276 queues exactly one source delayed CLEAR");
@@ -421,6 +424,20 @@ static int test_projectile_slot_cm2_floor_pass(void)
         world.gameTick=8;memset(&tick,0,sizeof(tick));
         (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world,&tick);
         CHECK(!(squares[2]&4)&&!world.timeline.count,"normal timeline consumes the floor CLEAR once");
+        /* F0276:1782 uses the departure sensor square, not final Thing
+         * coordinates. Revert makes this object sensor fire on removal. */
+        sensor.revertEffect=1;
+        write_word(rawSensor+4,(1u<<3)|(1u<<5)|(1u<<6)|(1u<<7));
+        squares[2]=0x20; /* ordinary empty destination floor */
+        memset(&request,0,sizeof(request));
+        request.thing=moved.finalThing;
+        request.sourceMapX=1;request.destinationMapX=2;
+        CHECK(F0267_MOVE_MoveThingOnLoadedChain_Compat(&world,&request,&moved)&&
+            moved.moved&&moved.finalMapX==2&&moved.sensorReceiptCount==1&&
+            moved.sensorReceipts[0].kind==F0267_SENSOR_RECEIPT_SOUND&&
+            moved.sensorReceipts[0].mapIndex==0&&
+            moved.sensorReceipts[0].mapX==1&&moved.sensorReceipts[0].mapY==0,
+            "departure sound keeps source sensor coordinates across a different final square");
     }
     return 0;
 }

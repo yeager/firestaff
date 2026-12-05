@@ -1,3 +1,10 @@
+2026-12-05 Room Of The Gem's real weight/HOLD, timed object transfer and
+return throw now have original-media prefix evidence. F0249 forwards the
+floor-sensor sound receipt, retaining source (20,14), not the object's
+teleport destination (20,12). The current longer route still loses CHANI
+to the original Mummy group; improve actual combat/formation and resources.
+No Blue Gem, third Gold lock, map3 descent or ending replay is claimed.
+
 2026-12-05 the current-source original PC34 campaign passes Creature Cavern
 and the second Gold lock at map2 (24,30,E), tick10277, HP65/58/40.
 Early F0266/F0218 retirement now updates raw C14 before same-slot F0212

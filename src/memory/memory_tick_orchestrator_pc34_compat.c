@@ -169,11 +169,17 @@ static int orch_cmd_attack_find_door_on_square_compat(
     int mapX,
     int mapY,
     int* outDoorIndex);
+static void orch_f0267_consume_slot_sensor_receipts_compat(
+    struct GameWorld_Compat* world,
+    const struct F0267ThingMoveResultPc34Compat* moveResult,
+    struct TickResult_Compat* result);
+
 static int orch_f0249_move_non_group_square_things_compat(
     struct GameWorld_Compat* world,
     int mapIndex,
     int mapX,
-    int mapY);
+    int mapY,
+    struct TickResult_Compat* result);
 static int orch_dispatch_wall_event_f0248_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -4957,7 +4963,7 @@ static int orch_dispatch_square_state_event_compat(
                 return 0;
             }
             return orch_f0249_move_non_group_square_things_compat(
-                world, ev->mapIndex, ev->mapX, ev->mapY);
+                world, ev->mapIndex, ev->mapX, ev->mapY, result);
         }
         *square &= (unsigned char)~0x08u;
         return 1;
@@ -8050,11 +8056,6 @@ static int orch_projectile_associated_weapon_type_compat(
     return (int)world->things->weapons[weaponIndex].type;
 }
 
-static void orch_f0267_consume_slot_sensor_receipts_compat(
-    struct GameWorld_Compat* world,
-    const struct F0267ThingMoveResultPc34Compat* moveResult,
-    struct TickResult_Compat* result);
-
 static int orch_process_group_projectile_impacts_on_square_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
@@ -8756,7 +8757,7 @@ static void orch_f0267_consume_slot_sensor_receipts_compat(
         const struct F0267SensorReceiptPc34Compat* receipt = &moveResult->sensorReceipts[i];
         if (receipt->kind == F0267_SENSOR_RECEIPT_SOUND) {
             emit(result, EMIT_SOUND_REQUEST, receipt->value,
-                 moveResult->finalMapX, moveResult->finalMapY, moveResult->finalMapIndex);
+                 receipt->mapX, receipt->mapY, receipt->mapIndex);
         } else if (receipt->kind == F0267_SENSOR_RECEIPT_LOCAL_STEAL_XP &&
                    receipt->value == DM1_EFFECT_ADD_300XP_STEAL_SKILL && amount > 0) {
             for (champion = 0; champion < championCount; ++champion) {
@@ -10999,6 +11000,9 @@ static void orch_f0267_dispatch_sensor_results_compat(
                         moveResult->sensorReceiptCount++];
                 receipt->kind = F0267_SENSOR_RECEIPT_SOUND;
                 receipt->value = DM1_SND_SWITCH;
+                receipt->mapIndex = sourceMapIndex;
+                receipt->mapX = sourceMapX;
+                receipt->mapY = sourceMapY;
             } else {
                 moveResult->sensorDispatchOverflow = 1;
             }
@@ -11581,7 +11585,8 @@ static int orch_f0249_move_non_group_square_things_compat(
     struct GameWorld_Compat* world,
     int mapIndex,
     int mapX,
-    int mapY)
+    int mapY,
+    struct TickResult_Compat* result)
 {
     unsigned short snapshot[64];
     unsigned short thing;
@@ -11632,10 +11637,13 @@ static int orch_f0249_move_non_group_square_things_compat(
         request.destinationMapY = mapY;
         /* A prior F0249 move can have consumed this snapshot entry. F0267
          * validates source membership and makes that case a no-op. */
-        if (F0267_MOVE_MoveThingOnLoadedChain_Compat(
-                world, &request, &moveResult) && moveResult.moved &&
-            (thingType == DM1_F0249_THING_PROJECTILE_PC34 ||
-             thingType == DM1_F0249_THING_EXPLOSION_PC34)) {
+        if (!F0267_MOVE_MoveThingOnLoadedChain_Compat(
+                world, &request, &moveResult) || !moveResult.moved) continue;
+        /* MOVESENS.C F0276:1782 emits the audible move receipt even for
+         * ordinary C05..C10 Things moved by TIMELINE.C F0249. */
+        orch_f0267_consume_slot_sensor_receipts_compat(world, &moveResult, result);
+        if (thingType == DM1_F0249_THING_PROJECTILE_PC34 ||
+            thingType == DM1_F0249_THING_EXPLOSION_PC34) {
             /* ReDMCSB TIMELINE.C F0249:1420-1452 repairs runtime event
              * coordinates only after F0267 has published the final chain
              * location and cell. Fluxcage removal remains source-faithfully

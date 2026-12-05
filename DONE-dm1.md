@@ -1,3 +1,13 @@
+- 2026-12-05: F0249 ordinary object moves now consume their F0267
+  presentation/local-effect receipts. Sound receipts carry the actual sensor
+  pass map and square through M10/M11, preserving departure sound location
+  across teleports. The original Gem prefix reproduces the former missing
+  sound and now observes exactly one switch receipt at map2 (20,14), tick11370,
+  while the same physical weight arrives at (20,12). The loaded-chain
+  fixture distinguishes departure and final squares, and runtime relocation
+  checks pass Release and ASan/UBSan. Five object/sensor/IIGS original-media checks pass
+  without skips. The full Gem combat route remains incomplete.
+
 - 2026-12-05: F0266/F0218 early impacts now restore ordinary thrown
   weapons to the real impact square through F0215's CM2 move, unless
   GROUP.Slot retained a sharp weapon. A native C29/F0212 regression proves

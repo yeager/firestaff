@@ -24311,10 +24311,10 @@ static int m11_drop_detached_thing_to_square(M11_GameViewState* state,
             const struct F0267SensorReceiptPc34Compat* receipt =
                 &result.sensorReceipts[i];
             if (receipt->kind == F0267_SENSOR_RECEIPT_SOUND &&
-                result.finalMapIndex == state->world.party.mapIndex) {
+                receipt->mapIndex == state->world.party.mapIndex) {
                 if (state->dm1IigsActive)
                     m11_iigs_request_sensor_sound(state, &state->world.party,
-                        result.finalMapX, result.finalMapY);
+                        receipt->mapX, receipt->mapY);
                 else
                     m11_audio_emit_source_sound(state, receipt->value,
                         M11_AUDIO_MARKER_DOOR);
@@ -26676,9 +26676,14 @@ static int m11_drop_group_slot_possessions_f0188(
              ++sensorReceiptIndex) {
             const struct F0267SensorReceiptPc34Compat* receipt =
                 &moveResult.sensorReceipts[sensorReceiptIndex];
-            if (receipt->kind == F0267_SENSOR_RECEIPT_SOUND) {
-                m11_audio_emit_source_sound(
-                    state, receipt->value, M11_AUDIO_MARKER_DOOR);
+            if (receipt->kind == F0267_SENSOR_RECEIPT_SOUND &&
+                receipt->mapIndex == state->world.party.mapIndex) {
+                if (state->dm1IigsActive)
+                    m11_iigs_request_sensor_sound(state, &state->world.party,
+                        receipt->mapX, receipt->mapY);
+                else
+                    m11_audio_emit_source_sound(
+                        state, receipt->value, M11_AUDIO_MARKER_DOOR);
             } else if (receipt->kind ==
                        F0267_SENSOR_RECEIPT_LOCAL_STEAL_XP) {
                 struct SensorEffectList_Compat localEffects;

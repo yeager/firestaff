@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 floor sensors`: keep switch sounds when timed teleporters move objects, using the sensor’s original square for the sound.
+
 - `DM1 thrown weapons`: preserve floor ownership when a moving creature hits a projectile before its next scheduled movement.
 
 - `DM1 formation`: drag champion icons to rearrange the PC34 party, with correct cell positions and held champion cursor.

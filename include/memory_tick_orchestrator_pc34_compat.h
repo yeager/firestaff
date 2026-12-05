@@ -654,6 +654,11 @@ enum {
 struct F0267SensorReceiptPc34Compat {
     int kind;
     int value;
+    /* MOVESENS.C F0276:1782: sound belongs to this sensor pass square,
+     * which can differ from the final teleporter destination. */
+    int mapIndex;
+    int mapX;
+    int mapY;
 };
 
 struct F0267ThingMoveResultPc34Compat {
