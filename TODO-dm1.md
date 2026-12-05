@@ -1,10 +1,14 @@
 Current verified PC34 campaign (2026-12-05): the permanent continuous
-CHANI/IAIDO/WUUF public-input replay reaches map5(6,20,E), T29761,
+CHANI/IAIDO/WUUF public-input replay reaches map5(12,18,N), T29863,
 HP70/90/42, with no wounds or pending poison. Original Bow9424/icon49,
 BlueGem6830/icon129, Mirror2895/icon134 and GoldCoin682d/icon127 are genuinely
 carried across the native stairs. All 26 inventory lifetimes present at
-map4 entry retain unique owners. The Riddle Room itself remains unverified.
-The strengthened permanent replay passes in 87 seconds, with all 75 frozen
+map4 entry retain unique owners. The four Riddle Room alcoves are solved
+with genuine placement and retrieval of those same objects. Countdown135
+produces C10SET(13,20,cell0) at sourceT29798+1; countdown616 produces
+C06CLEAR(13,19,cell3) at sourceT29816+1. Both raw/typed counters stay zero
+after all pickups. Original Iron-key pickup and Door68 passage remain open.
+The strengthened permanent replay passes in 102 seconds, with all 77 frozen
 source files and executable hashes unchanged before/after execution.
 
 This continuation uses the real upper-stair Bow shortcut and live Worm
@@ -43,11 +47,15 @@ C24 snapshot ownership, the C100/C101 lifecycle correction and native C25
 insertion rebasing for live C14 owners, plus resident teleporter and group
 reaction index corrections. Native C25/C49 continuations now retain the
 consumed event clock while newly created impact effects retain GameTime.
-The current core passes 112 selected Release and 79 ASan/UBSan checks
-without skips on 31 frozen source files. Seven selected original-media
-CTests pass on 69 frozen relevant files, including the then-current permanent
-campaign to map4 in 87.55 seconds with source/media hashes unchanged.
-The later test-only map5 extension has the separate 75-file replay above.
+The current wall/countdown revision also synchronizes C006 raw data,
+resolves native remote destinations, preserves C14 indices through C005/C006
+publication and commits each sensor only after queue/owner admission.
+It passes 132 selected Release and 101 ASan/UBSan checks without skips on
+826 frozen source files; the separate original-data campaign is above.
+See docs/dm1/dm1_wall_countdown_transactions.md for the per-sensor scope.
+The preceding native-event-clock revision passed seven selected original-
+media CTests on 69 frozen relevant files, including its then-current map4
+campaign in 87.55 seconds. That seven-test count belongs to that snapshot.
 The deliberately overdue controls are synthetic; no natural overdue
 original-media producer is claimed. See docs/dm1/dm1_native_event_clock.md.
 Historical endpoints and validation counts below belong to their recorded
@@ -79,8 +87,8 @@ or changing facing during ordinary movement. A manual crossout-followup
 probe remains failing; the positive crossout-transfer check proves only
 owner removal, physical relocation and initial C37 publication.
 
-Continue from the verified map5(6,20,E) arrival through the actual Riddle
-Room and later dungeon. Inactive/off-party Des Ew, Materializer
+Continue from the verified map5(12,18,N) solved-alcove checkpoint through
+the actual Iron-key pickup, Door68 passage and later dungeon. Inactive/off-party Des Ew, Materializer
 aspects and broader native bite/poison combat still need their own coverage.
 Read actual physical NPC owners and allow legitimate source-pool reuse
 after a proven retirement; never install initial positions or infer species
@@ -143,7 +151,12 @@ copied-event +5/+1 deadlines. F0213 creation must retain current GameTime.
 The altar migration must preserve F0255 phase-2 progress even when F0213's
 C15 pool is exhausted. Audit native C25-before-C13 same-time ordering and
 retain the native C25/C14 insertion correction when adding C13 successor
-publication. C13 still needs its own admission/rebase integration. A later
+publication. Separate genuine same-time baseline controls now prove missing
+native C25-before-C13 and C48-before-C25 ordering; two legacy controls pass.
+The C25/C49 clock interleave deliberately did not assert equal-time order.
+Do not enable broader native sorting without updating actual C14 permutation
+planning and preserving imported-event behavior. C13 still needs its own
+admission/rebase integration. A later
 genuinely live C49 is required as a control; checking only the altar's own
 events cannot establish projectile-owner safety. DM1's
 ordinary off-party F0219 +3 branch (PROJEXPL.C:755-759) provides such a

@@ -161,6 +161,10 @@ static int orch_square_first_thing_list_index_compat(
     int mapIndex,
     int mapX,
     int mapY);
+static int orch_plan_group_timeline_c14_indices_compat(
+    struct GameWorld_Compat*, const struct TimelineQueue_Compat*, int planned[1024]);
+static void orch_publish_group_timeline_c14_indices_compat(
+    struct GameWorld_Compat*, const struct TimelineQueue_Compat*, const int planned[1024]);
 static int orch_set_next_thing_compat(
     struct DungeonThings_Compat* things,
     unsigned short thing,
@@ -5562,15 +5566,16 @@ int F0272_SENSOR_DisableOnceOnly_Compat(
     return 1;
 }
 
-static int orch_f0248_schedule_remote_effect_compat(
+static int orch_f0248_build_remote_effect_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* source,
-    const struct SensorTriggerResult_Compat* trigger)
+    const struct SensorTriggerResult_Compat* trigger,
+    struct TimelineEvent_Compat* outEvent)
 {
     struct TimelineEvent_Compat event;
     int priority;
 
-    if (!world || !world->dungeon || !source || !trigger || !trigger->triggered ||
+    if (!world || !world->dungeon || !source || !trigger || !outEvent || !trigger->triggered ||
         trigger->isLocal ||
         (trigger->targetEventType != DM1_EVENT_WALL &&
          (trigger->targetEventType < DM1_EVENT_FAKEWALL ||
@@ -5593,8 +5598,10 @@ static int orch_f0248_schedule_remote_effect_compat(
             world->dungeon->dm1SensorF0268PriorityByEffect,
             &priority)) return 0;
     event.aux4 = priority;
-    return F0721_TIMELINE_Schedule_Compat(&world->timeline, &event);
+    *outEvent = event;
+    return 1;
 }
+
 
 /* ReDMCSB TIMELINE.C F0247:1033-1133 creates C008/C010 launcher
  * projectiles from a Fontanel explosion Thing.  These two launcher forms
@@ -6289,6 +6296,8 @@ static int orch_dispatch_wall_event_f0248_compat(
             struct SensorTriggerResult_Compat trigger;
             int targetSquareType = -1;
             int evaluated = 0;
+            int wallRemotePlannedC14[1024];
+            struct TimelineQueue_Compat wallRemoteTimeline;
 
             memset(&trigger, 0, sizeof(trigger));
             if (sensor->sensorType == DM1_SENSOR_WALL_COUNTDOWN) {
@@ -6296,6 +6305,17 @@ static int orch_dispatch_wall_event_f0248_compat(
                  * through F0272 to F0270/F0271. */
                 evaluated = F0729_SENSOR_EvaluateWallCountdownEvent_Compat(
                     sensor, ev->aux1, ev->mapX, ev->mapY, ev->cell, &trigger);
+                if (evaluated && trigger.triggered && !trigger.isLocal) {
+                    /* MOVESENS.C F0272:1198-1207 resolves the destination
+                     * square and canonical non-wall cell before F0268. */
+                    targetSquareType = orch_f0248_target_square_type_compat(
+                        world, ev->mapIndex, sensor->targetMapX, sensor->targetMapY);
+                    if (targetSquareType >= 0) {
+                        (void)F0724_SENSOR_ResolveEffectDispatch_Compat(
+                            sensor, trigger.resolvedEffect, targetSquareType,
+                            ev->mapX, ev->mapY, &trigger);
+                    }
+                }
             } else if (sensor->sensorType == DM1_SENSOR_WALL_AND_OR_GATE) {
                 targetSquareType = orch_f0248_target_square_type_compat(
                     world, ev->mapIndex, sensor->targetMapX, sensor->targetMapY);
@@ -6335,13 +6355,30 @@ static int orch_dispatch_wall_event_f0248_compat(
                     applied = 1;
                 }
             }
+            if (evaluated && trigger.triggered && !trigger.isLocal) {
+                struct TimelineEvent_Compat outgoing;
+                wallRemoteTimeline = world->timeline;
+                /* F0248:1211/1288 and F0272 require the C006 count or
+                 * C005 mask transition and its outgoing effect. Admit the
+                 * actual F0721 permutation and affected C14 owners before
+                 * updating the native counter or mask.
+                 * Earlier wall owners and the dispatcher pop are outside
+                 * this per-sensor transaction, not rolled back here. */
+                if (!orch_f0248_build_remote_effect_compat(world, ev, &trigger, &outgoing) ||
+                    !F0721_TIMELINE_Schedule_Compat(&wallRemoteTimeline, &outgoing) ||
+                    !orch_plan_group_timeline_c14_indices_compat(world,
+                        &wallRemoteTimeline, wallRemotePlannedC14)) {
+                    thing = next;
+                    continue;
+                }
+            }
             if (evaluated) {
                 if (trigger.sensorDataChanged) {
                     sensor->sensorData = (unsigned short)trigger.sensorDataAfter;
-                    /* TIMELINE.C F0248:1288 M041_SET_DATA changes only
-                     * the nine data bits in the original Type_Data word. */
-                    if (sensor->sensorType == DM1_SENSOR_WALL_AND_OR_GATE &&
-                        world->things->rawThingData[THING_TYPE_SENSOR] &&
+                    /* TIMELINE.C F0248:1211 (C006) and :1288 (C005)
+                     * M041_SET_DATA change only the nine data bits in
+                     * the original Type_Data word. */
+                    if (world->things->rawThingData[THING_TYPE_SENSOR] &&
                         thingIndex < world->things->thingCounts[THING_TYPE_SENSOR]) {
                         unsigned char* raw = world->things->rawThingData[THING_TYPE_SENSOR] +
                             thingIndex * s_orch_thing_data_byte_count[THING_TYPE_SENSOR] + 2;
@@ -6351,8 +6388,8 @@ static int orch_dispatch_wall_event_f0248_compat(
                     applied = 1;
                 }
                 if (trigger.triggered && trigger.sensorDisabled) {
-                    sensor->sensorType = DM1_SENSOR_DISABLED;
-                    applied = 1;
+                    /* F0272 M044 clears only Type, retaining Data/Remote. */
+                    applied |= F0272_SENSOR_DisableOnceOnly_Compat(world, thingIndex);
                 }
                 if (trigger.triggered && trigger.isLocal &&
                     trigger.localEffectValue == DM1_EFFECT_ADD_300XP_STEAL_SKILL) {
@@ -6363,8 +6400,9 @@ static int orch_dispatch_wall_event_f0248_compat(
                     rotationEffect = trigger.localEffectValue;
                 }
                 if (trigger.triggered && !trigger.isLocal) {
-                    applied |= orch_f0248_schedule_remote_effect_compat(
-                        world, ev, &trigger);
+                    orch_publish_group_timeline_c14_indices_compat(world,
+                        &wallRemoteTimeline, wallRemotePlannedC14);
+                    applied = 1;
                 }
             }
         }
@@ -8033,25 +8071,24 @@ static int orch_projectile_instance_active_compat(
 }
 
 /* The native EVENT pool keeps stable indices, whereas this adapter compacts
- * its queue. Scope this transaction to F0180 insertion/F0181 deletion. Run
+ * its queue. F0180/F0181 and F0248 remote effects share this transaction. Run
  * the existing F0721 comparator first on a clone (including same-time source
  * type/priority), then authenticate each C48/C49 whose physical index moves.
  * Do not infer the result from a time-only insertion position. */
-static int orch_commit_group_timeline_c14_indices_compat(
+static int orch_plan_group_timeline_c14_indices_compat(
     struct GameWorld_Compat* world,
-    const struct TimelineQueue_Compat* staged)
+    const struct TimelineQueue_Compat* staged, int planned[1024])
 {
-    int oldIndex, planned[1024];
+    int oldIndex;
     struct DungeonThings_Compat* things;
     if (!world || !staged || world->timeline.count < 0 ||
         world->timeline.count > TIMELINE_QUEUE_CAPACITY || staged->count < 0 ||
         staged->count > TIMELINE_QUEUE_CAPACITY) return 0;
+    for (oldIndex = 0; oldIndex < 1024; ++oldIndex) planned[oldIndex] = -1;
     things = world->things;
     if (!things || !things->rawThingData[THING_TYPE_PROJECTILE]) {
-        world->timeline = *staged;
         return 1;
     }
-    for (oldIndex = 0; oldIndex < 1024; ++oldIndex) planned[oldIndex] = -1;
     for (oldIndex = 0; oldIndex < world->timeline.count; ++oldIndex) {
         const struct TimelineEvent_Compat* old = &world->timeline.events[oldIndex];
         const struct ProjectileInstance_Compat* live;
@@ -8083,6 +8120,15 @@ static int orch_commit_group_timeline_c14_indices_compat(
             old->mapY != live->mapY || old->cell != live->cell) return 0;
         planned[slot] = newIndex;
     }
+    return 1;
+}
+
+static void orch_publish_group_timeline_c14_indices_compat(
+    struct GameWorld_Compat* world, const struct TimelineQueue_Compat* staged,
+    const int planned[1024])
+{
+    int oldIndex;
+    struct DungeonThings_Compat* things = world->things;
     world->timeline = *staged;
     /* Only the index bytes change; all payload and allocation bytes were
      * admitted above. No fallible operation follows queue publication. */
@@ -8094,6 +8140,14 @@ static int orch_commit_group_timeline_c14_indices_compat(
             raw[6] = (unsigned char)planned[oldIndex];
             raw[7] = (unsigned char)(planned[oldIndex] >> 8);
         }
+}
+
+static int orch_commit_group_timeline_c14_indices_compat(
+    struct GameWorld_Compat* world, const struct TimelineQueue_Compat* staged)
+{
+    int planned[1024];
+    if (!orch_plan_group_timeline_c14_indices_compat(world, staged, planned)) return 0;
+    orch_publish_group_timeline_c14_indices_compat(world, staged, planned);
     return 1;
 }
 

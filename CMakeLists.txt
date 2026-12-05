@@ -18124,6 +18124,10 @@ if(BUILD_TESTING)
         NAME dm1_v1_f0248_square_object_launcher_runtime_pc34_compat
         COMMAND test_dm1_v1_f0248_square_object_launcher_runtime_pc34_compat
     )
+    add_test(
+        NAME dm1_v1_f0248_square_object_launcher_single_runtime_pc34_compat
+        COMMAND test_dm1_v1_f0248_square_object_launcher_runtime_pc34_compat single
+    )
 
     add_executable(test_dm2_v1_wall_ornament_receipt
         tests/test_dm2_v1_wall_ornament_receipt.c
@@ -18253,6 +18257,33 @@ if(BUILD_TESTING)
         NAME csb_v1_runtime_tick_accumulator
         COMMAND test_csb_v1_runtime_tick_accumulator
     )
+
+    add_executable(test_dm1_v1_f0248_remote_c14_transaction_pc34_compat
+        tests/test_dm1_v1_f0248_remote_c14_transaction_pc34_compat.c)
+    target_include_directories(test_dm1_v1_f0248_remote_c14_transaction_pc34_compat PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_link_libraries(test_dm1_v1_f0248_remote_c14_transaction_pc34_compat
+        PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_f0248_remote_c14_transaction_pc34_compat
+            PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    foreach(wall_c14_case early same later bad-raw bad-typed bad-sentinel
+            bad-free bad-runtime full gate gate-bad once gate-once)
+        add_test(NAME dm1_v1_f0248_remote_c14_${wall_c14_case}_pc34_compat
+            COMMAND test_dm1_v1_f0248_remote_c14_transaction_pc34_compat ${wall_c14_case})
+    endforeach()
+
+    add_executable(test_dm1_v1_f0248_c006_raw_countdown_runtime_pc34_compat
+        tests/test_dm1_v1_f0248_c006_raw_countdown_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0248_c006_raw_countdown_runtime_pc34_compat
+        PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_f0248_c006_raw_countdown_runtime_pc34_compat
+            PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm1_v1_f0248_c006_raw_countdown_runtime_pc34_compat
+        COMMAND test_dm1_v1_f0248_c006_raw_countdown_runtime_pc34_compat)
 
     add_executable(test_csb_v1_f0248_c006_countdown_runtime_pc34_compat
         tests/test_csb_v1_f0248_c006_countdown_runtime_pc34_compat.c)

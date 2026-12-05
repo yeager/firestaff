@@ -1,3 +1,23 @@
+- 2026-12-05: Native C006 wall countdowns now synchronize decoded and raw
+  Type_Data, resolve the actual remote event/cell and retain the zero latch.
+  C005/C006 remote publication plans the real F0721 queue permutation and
+  affected C14 owners before counter/mask/once-only writes; failed admission
+  preserves that sensor. F0180/F0181 reuse the factored planner, and F0272
+  disables raw/decoded Type without losing Data. Thirteen genuine projectile
+  controls cover insertion, malformed ownership, full capacity and once-only
+  state; the preceding countdown-only candidate failed eleven of them.
+  Corrected launcher and audible-CSB fixtures retain their assertions and
+  pass against the prior published core. All 132 selected Release and 101
+  ASan/UBSan cases pass without skips on 826 frozen source files.
+  The strengthened permanent original-PC34 campaign solves all four Riddle
+  alcoves and retrieves the same Bow/Mirror/Gem/Coin, reaching map5(12,18,N),
+  T29863, HP70/90/42 with no poison/wounds. It proves countdown135's C10SET
+  and countdown616's C06CLEAR destinations/deadlines, raw/typed zero after
+  pickups and all earlier carried owners. The 102-second replay preserves
+  all 77 source and executable hashes. Iron-key/Door68 passage, later levels,
+  off-party AI and the ending remain open. See
+  docs/dm1/dm1_wall_countdown_transactions.md.
+
 - 2026-12-05: Extended the permanent original-PC34 public-input campaign
   to map5(6,20,E), T29761, HP70/90/42, with no poison or wounds. Real Bow,
   Blue Gem, Mirror and Gold Coin have unique carried owners; all 26 carried

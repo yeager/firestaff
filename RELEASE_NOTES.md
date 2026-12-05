@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `DM1 wall countdowns`: keep native puzzle counters synchronized and send
+  their delayed effects to the correct destination. Preserve projectile
+  timers when countdown or AND/OR effects change the queue; reject incomplete
+  publication before consuming that sensor's state.
+
 - `DM1 native event timing`: continuing clouds, rebirth effects and
   projectile flight retain their original event deadlines when processing
   older queued events. New ZO door commands still use current game time.
@@ -23,8 +28,10 @@
   All three champions survive without wounds or pending poison, preserving
   their inventory owners. Checks cover the prisoner puzzle, live monster
   lures, Mirror teleporters, paid Poison Bolts through a closed grate, delayed
-  pit controls, genuine pickups and native stairs/map activation. The Riddle
-  Room, later levels and the ending remain open.
+  pit controls, genuine pickups and native stairs/map activation. It also
+  solves all four Riddle Room alcoves and recovers the same original items,
+  verifying both countdown destinations and their final zero latch. The next
+  Iron key, Door68 passage, later levels and the ending remain open.
 
 - `DM1 native rebirth effects`: keep the source object and its displayed
   phase synchronized, use the one-tick final phase, request its explosion

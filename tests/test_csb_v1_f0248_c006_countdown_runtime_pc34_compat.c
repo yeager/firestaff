@@ -87,6 +87,12 @@ static int run_c005_gate_regression(void)
 
     make_c005_dungeon(&dungeon, raw, sizeof(raw));
     csb_v1_runtime_init(&profile, NULL);
+    /* Explicit source-only I34 sound profile; default init is UNKNOWN
+     * with party5,5, Manhattan10 from this sensor and correctly inaudible.
+     * Adjacent actual corridor gives switch volume2 under G0497 distance. */
+    profile.variant_id=CSB_V1_VARIANT_REFERENCE_I34_EN;
+    profile.current_level=0;profile.party_x=0;profile.party_y=1;profile.party_dir=0;
+    raw[square_offset(0,1)]=(unsigned char)(1u<<5);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     memset(&event, 0, sizeof(event));
@@ -129,6 +135,12 @@ int main(void)
 
     make_c006_dungeon(&dungeon, raw, sizeof(raw));
     csb_v1_runtime_init(&profile, NULL);
+    /* Explicit source-only I34 sound profile; default init is UNKNOWN
+     * with party5,5, Manhattan10 from this sensor and correctly inaudible.
+     * Adjacent actual corridor gives switch volume2 under G0497 distance. */
+    profile.variant_id=CSB_V1_VARIANT_REFERENCE_I34_EN;
+    profile.current_level=0;profile.party_x=0;profile.party_y=1;profile.party_dir=0;
+    raw[square_offset(0,1)]=(unsigned char)(1u<<5);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     memset(&event, 0, sizeof(event));
