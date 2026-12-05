@@ -1561,6 +1561,46 @@ static void test_empty_hand_punch_action_row_uses_live_melee(void) {
               "F0391 clears acting champion after empty-hand PUNCH");
 }
 
+/* Genuine C04 ownership for successful F0401/F0182/F0180 transactions. */
+static void bind_f0401_native_group_fixture(M11_GameViewState* state,
+    struct DungeonDatState_Compat* dungeon, struct DungeonThings_Compat* things,
+    unsigned char raw[16])
+{
+    struct DungeonGroup_Compat* group = &things->groups[0];
+    static unsigned short columns[3];
+    int used = 0;
+    /* DUNGEON.C F0160 requires genuine compact per-column prefixes. */
+    dungeon->dungeonColumnCount = dungeon->maps[0].width;
+    dungeon->columnsCumulativeSquareFirstThingCount = columns;
+    for (int x = 0; x < dungeon->maps[0].width; ++x) {
+        columns[x] = (unsigned short)used;
+        for (int y = 0; y < dungeon->maps[0].height; ++y)
+            if (dungeon->tiles[0].squareData[x * dungeon->maps[0].height + y] &
+                DUNGEON_SQUARE_MASK_THING_LIST) ++used;
+    }
+    memset(raw, 0, 16);
+    dungeon->loaded = 1;
+    dungeon->header.thingCounts[THING_TYPE_GROUP] = 1;
+    things->thingCounts[THING_TYPE_GROUP] = 1;
+    things->rawThingData[THING_TYPE_GROUP] = raw;
+    group->slot = THING_ENDOFLIST;
+    raw[0] = (unsigned char)group->next; raw[1] = (unsigned char)(group->next >> 8);
+    raw[2] = 0xfe; raw[3] = 0xff;
+    raw[4] = group->creatureType; raw[5] = group->cells;
+    for (int i = 0; i < 4; ++i) {
+        raw[6 + i * 2] = (unsigned char)group->health[i];
+        raw[7 + i * 2] = (unsigned char)(group->health[i] >> 8);
+    }
+    raw[14] = group->behavior | (group->count << 5);
+    raw[15] = group->direction;
+    state->world.pc34ActiveGroupSourceCount = 1;
+    state->world.pc34ActiveGroupSourceSlot[0] = 0;
+    state->world.pc34ActiveGroupSourceSlotValid[0] = 1;
+    state->world.pc34ActiveGroupDirections[0] = group->direction;
+    state->world.pc34ActiveGroupHomeMapX[0] = state->world.creatureAI[0].groupMapX;
+    state->world.pc34ActiveGroupHomeMapY[0] = state->world.creatureAI[0].groupMapY;
+}
+
 static void test_empty_hand_war_cry_frightens_front_group(void) {
     static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
@@ -1570,6 +1610,7 @@ static void test_empty_hand_war_cry_frightens_front_group(void) {
     unsigned short squareFirstThings[1];
     struct DungeonThings_Compat things;
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawFrightGroup[16];
     unsigned char actions[3];
     int warCryRow = -1;
     int i;
@@ -1626,6 +1667,25 @@ static void test_empty_hand_war_cry_frightens_front_group(void) {
     state.world.creatureAI[0].groupMapX = 2;
     state.world.creatureAI[0].groupMapY = 1;
     state.world.creatureAI[0].reserved0 = 0;
+    bind_f0401_native_group_fixture(&state, &dungeon, &things, rawFrightGroup);
+    for (i = 0; i < 4; ++i) state.world.creatureAI[0].aspect[i] = 0x80 | (i + 1);
+    for (i = 0; i < 4; ++i) {
+        struct TimelineEvent_Compat ev;
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = i == 3 ? TIMELINE_EVENT_DOOR_ANIMATE : TIMELINE_EVENT_CREATURE_REACTION;
+        ev.fireAtTick = 500;
+        ev.mapIndex = i == 1 ? 1 : 0;
+        ev.mapX = i == 2 ? 1 : 2; ev.mapY = 1;
+        ev.aux0 = 0; ev.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
+        F0721_TIMELINE_Schedule_Compat(&state.world.timeline, &ev);
+    }
+    /* Stale raw ownership must be rejected before queue/aspect mutation. */
+    rawFrightGroup[0] = 0xff;
+    ASSERT_EQ(F0401_DM1_GROUP_CommitFrightened_Compat(&state.world, 0, 0, 2, 1, 21),
+              0, "F0401 refuses stale raw C04 ownership");
+    ASSERT_EQ(state.world.timeline.count, 4, "stale source preserves every queued event");
+    ASSERT_EQ(state.world.creatureAI[0].aspect[0], 0x81, "stale source preserves attack aspect");
+    rawFrightGroup[0] = 0xfe;
 
     ASSERT_EQ(M11_GameView_SetActingChampion(&state, 0), 1,
               "empty-hand champion opens source action set 2 for WAR CRY");
@@ -1650,6 +1710,27 @@ static void test_empty_hand_war_cry_frightens_front_group(void) {
      * real Giggler profile values 0 and 3 yield 21. */
     ASSERT_EQ(state.world.creatureAI[0].fearCounter, 21,
               "WAR CRY sets source DelayFleeingFromTarget");
+    ASSERT_EQ(rawFrightGroup[14] & 15, DM1_BEHAVIOR_FLEE, "successful fright publishes raw C04 FLEE");
+    for (i = 0; i < 4; ++i)
+        ASSERT_EQ(state.world.creatureAI[0].aspect[i], i + 1,
+                  "F0182 clears attacking bit and preserves remaining Aspect bits");
+    {
+        int targetContinuation = 0, unrelated = 0;
+        for (i = 0; i < state.world.timeline.count; ++i) {
+            const struct TimelineEvent_Compat* ev = &state.world.timeline.events[i];
+            if (ev->kind == TIMELINE_EVENT_CREATURE_REACTION &&
+                ev->mapIndex == 0 && ev->mapX == 2 && ev->mapY == 1) {
+                ++targetContinuation;
+                ASSERT_EQ(ev->aux2, DM1_EVENT_UPDATE_BEHAVIOR_GROUP, "F0180 replaces attack by C37");
+                ASSERT_EQ(ev->fireAtTick, 8, "F0180 exact GT+1 continuation");
+                ASSERT_EQ(ev->aux3, 0, "F0180 native C.Ticks zero");
+                ASSERT_EQ(ev->aux4 & 0x100, 0x100, "native zero time explicitly tagged");
+                ASSERT_EQ(ev->aux4 & 255, 252, "Giggler source priority255-movement3");
+            } else if (ev->fireAtTick == 500) ++unrelated;
+        }
+        ASSERT_EQ(targetContinuation, 1, "exactly one successful ATTACK fright continuation");
+        ASSERT_EQ(unrelated, 3, "F0181 preserves other maps/squares and nonreaction events");
+    }
     ASSERT_EQ(state.world.lifecycle.champions[0]
                   .skills20[DM1_SKILL_IDX_INFLUENCE].experience,
               12,
@@ -1667,6 +1748,7 @@ static void test_war_cry_targets_pref0407_champion_direction(void) {
     unsigned short squareFirstThings[1];
     struct DungeonThings_Compat things;
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawFrightGroup[16];
 
     seed_state(&state, 100, 7);
     memset(&dungeon, 0, sizeof(dungeon));
@@ -1716,6 +1798,7 @@ static void test_war_cry_targets_pref0407_champion_direction(void) {
     state.world.creatureAI[0].groupMapX = 1;
     state.world.creatureAI[0].groupMapY = 2;
     state.world.creatureAI[0].reserved0 = 0;
+    bind_f0401_native_group_fixture(&state, &dungeon, &things, rawFrightGroup);
 
     ASSERT_EQ(M11_GameView_TriggerNonMeleeActionByIndex(&state, 0, 8), 1,
               "WAR CRY targets the pre-F0407 champion-facing square");
@@ -1740,6 +1823,7 @@ static void test_blow_horn_frightens_front_group_with_f0401_values(void) {
     unsigned short squareFirstThings[1];
     struct DungeonThings_Compat things;
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawFrightGroup[16];
 
     seed_state(&state, 100, 7);
     memset(&dungeon, 0, sizeof(dungeon));
@@ -1791,6 +1875,7 @@ static void test_blow_horn_frightens_front_group_with_f0401_values(void) {
     state.world.creatureAI[0].groupMapX = 2;
     state.world.creatureAI[0].groupMapY = 1;
     state.world.creatureAI[0].reserved0 = 0;
+    bind_f0401_native_group_fixture(&state, &dungeon, &things, rawFrightGroup);
 
     ASSERT_EQ(M11_GameView_TriggerNonMeleeActionByIndex(&state, 0, 4), 1,
               "BLOW HORN frightens front group");
@@ -1815,6 +1900,7 @@ static void test_calm_frightens_front_group_with_f0401_values(void) {
     unsigned short squareFirstThings[1];
     struct DungeonThings_Compat things;
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawFrightGroup[16];
 
     seed_state(&state, 100, 7);
     memset(&dungeon, 0, sizeof(dungeon));
@@ -1866,6 +1952,7 @@ static void test_calm_frightens_front_group_with_f0401_values(void) {
     state.world.creatureAI[0].groupMapX = 2;
     state.world.creatureAI[0].groupMapY = 1;
     state.world.creatureAI[0].reserved0 = 0;
+    bind_f0401_native_group_fixture(&state, &dungeon, &things, rawFrightGroup);
 
     ASSERT_EQ(M11_GameView_TriggerNonMeleeActionByIndex(&state, 0, 37), 1,
               "CALM frightens front group");
@@ -1890,6 +1977,7 @@ static void test_brandish_frightens_front_group_with_f0401_values(void) {
     unsigned short squareFirstThings[1];
     struct DungeonThings_Compat things;
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawFrightGroup[16];
 
     seed_state(&state, 100, 7);
     memset(&dungeon, 0, sizeof(dungeon));
@@ -1941,6 +2029,7 @@ static void test_brandish_frightens_front_group_with_f0401_values(void) {
     state.world.creatureAI[0].groupMapX = 2;
     state.world.creatureAI[0].groupMapY = 1;
     state.world.creatureAI[0].reserved0 = 0;
+    bind_f0401_native_group_fixture(&state, &dungeon, &things, rawFrightGroup);
 
     ASSERT_EQ(M11_GameView_TriggerNonMeleeActionByIndex(&state, 0, 41), 1,
               "BRANDISH frightens front group");
@@ -1966,6 +2055,7 @@ static void test_confuse_decrements_charges_and_frightens_front_group(void) {
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawFrightGroup[16];
 
     seed_state(&state, 100, 7);
     memset(&dungeon, 0, sizeof(dungeon));
@@ -2024,6 +2114,7 @@ static void test_confuse_decrements_charges_and_frightens_front_group(void) {
     state.world.creatureAI[0].groupMapX = 2;
     state.world.creatureAI[0].groupMapY = 1;
     state.world.creatureAI[0].reserved0 = 0;
+    bind_f0401_native_group_fixture(&state, &dungeon, &things, rawFrightGroup);
 
     ASSERT_EQ(M11_GameView_TriggerNonMeleeActionByIndex(&state, 0, 22), 1,
               "CONFUSE frightens front group");
@@ -2127,6 +2218,7 @@ static void test_blow_horn_immune_halves_xp_without_flee(void) {
     unsigned short squareFirstThings[1];
     struct DungeonThings_Compat things;
     struct DungeonGroup_Compat groups[1];
+    struct RngState_Compat oracle;
 
     seed_state(&state, 100, 7);
     memset(&dungeon, 0, sizeof(dungeon));
@@ -2179,8 +2271,17 @@ static void test_blow_horn_immune_halves_xp_without_flee(void) {
     state.world.creatureAI[0].groupMapY = 1;
     state.world.creatureAI[0].reserved0 = 0;
 
+    strcpy(state.sourceId, "dm1");
+    oracle = state.world.masterRng;
+    /* F0407:1272 stamina draw precedes F0401:975, even for immune15. */
+    (void)F0732_COMBAT_RngRandom_Compat(&oracle, 2);
+    (void)F0732_COMBAT_RngRandom_Compat(&oracle,
+        dm1_v1_action_fright_random_range_f0401_pc34(4,
+            M11_GameView_GetSkillLevel(&state, 0, DM1_SKILL_IDX_INFLUENCE)));
     ASSERT_EQ(M11_GameView_TriggerNonMeleeActionByIndex(&state, 0, 4), 0,
               "BLOW HORN against fear-immune group returns not frightened");
+    ASSERT_EQ(state.world.masterRng.seed, oracle.seed,
+              "fear15 still consumes the original F0401 RNG draw after stamina");
     ASSERT_EQ(groups[0].behavior, DM1_BEHAVIOR_ATTACK,
               "fear-immune BLOW HORN does not switch group behavior to FLEE");
     ASSERT_EQ(state.world.creatureAI[0].stateKind, AI_STATE_ATTACK,
@@ -2202,6 +2303,7 @@ static void test_blow_horn_uses_f0304_influence_xp_semantics(void) {
     unsigned short squareFirstThings[1];
     struct DungeonThings_Compat things;
     struct DungeonGroup_Compat groups[1];
+    unsigned char rawFrightGroup[16];
 
     seed_state(&state, 100, 7);
     memset(&dungeon, 0, sizeof(dungeon));
@@ -2260,6 +2362,7 @@ static void test_blow_horn_uses_f0304_influence_xp_semantics(void) {
     state.world.creatureAI[0].groupMapX = 2;
     state.world.creatureAI[0].groupMapY = 1;
     state.world.creatureAI[0].reserved0 = 0;
+    bind_f0401_native_group_fixture(&state, &dungeon, &things, rawFrightGroup);
 
     ASSERT_EQ(M11_GameView_TriggerNonMeleeActionByIndex(&state, 0, 4), 1,
               "BLOW HORN frightens front group before F0304 XP award");

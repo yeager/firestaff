@@ -1,22 +1,17 @@
-2026-12-05 Room Of The Gem's real weight/HOLD, timed object transfer and
-return throw now have original-media prefix evidence. F0249 forwards the
-floor-sensor sound receipt, retaining source (20,14), not the object's
-teleport destination (20,12). The current longer route still loses CHANI
-to the original Mummy group; improve actual combat/formation and resources.
-No Blue Gem, third Gold lock, map3 descent or ending replay is claimed.
+2026-12-05 the current-source original PC34 campaign passes Room Of The Gem
+and the third exit Gold lock at map2 (26,30,E), tick13821, HP62/68/40.
+Actual weight/HOLD, timed TP31, source-square switch sounds, throw/C14
+ownership, Blue Gem129 consumption and Gold2821/lock13/Door31 all pass.
+Original consumed food and first two Gold keys may be reused as Rockpile
+Boulders; actual native free-to-birth receipts preserve their distinct lives.
+Eleven focused source fixtures pass Release and ASan/UBSan, and six local
+original-media fixtures pass without skips. This does not establish a full
+DM1 ending or every edition.
 
-2026-12-05 the current-source original PC34 campaign passes Creature Cavern
-and the second Gold lock at map2 (24,30,E), tick10277, HP65/58/40.
-Early F0266/F0218 retirement now updates raw C14 before same-slot F0212
-reuse; empty compact-SFT destinations use canonical F0511 occupancy.
-DM1-PC34 formation dragging now follows F0070 through real mouse input,
-cell-relative icons and the held champion cursor without advancing time/RNG.
-Seven relevant source fixtures pass Release and ASan/UBSan; six original-
-media fixtures pass, including the complete current natural campaign.
-The real Screamer154 kill, food drops/meals, subsequent F0331 food use,
-two generated Trolin groups, delayed generator reenable and Gold281c
-consumption are verified. Third lock13/Door31 remain closed controls.
-Continue Room Of The Gem, the remaining branches, third lock and ending.
+The next source gate to map3 is an additional Gold key at sensor46/Door32.
+Verify another genuine branch (Time Is Of The Essence is under planning),
+the fourth Gold lock, Ra190 pickup and the actual descent; no map3 arrival
+is claimed. Keep remaining branches and the full dungeon/ending in scope.
 
 Early-impact F0215 weapon floor ownership now has a focused source
 regression: the thrown Rock retains its cell on the actual impact square,
@@ -24,10 +19,12 @@ while the group moves to a different square, and C14 remains reusable.
 Release and ASan/UBSan checks pass. Potion/explosion effects
 and broader early-impact parity remain separate; this weapon fix alone must
 not be described as complete F0217 parity.
-Successful F0401 fear also needs separate native handoff coverage: F0182/
-F0180 when leaving ATTACK, raw C04 behavior, and persistence/predecrement
-of ACTIVE_GROUP.DelayFleeingFromTarget. Failed low-Influence WAR CRY against
-a resistant Screamer does not establish a successful-fright failure.
+Ordinary F0401/FLEE handoff, durable byte counter, source-owned movement
+continuations and exact C37/WANDER scent sampling now have native coverage.
+Lord Chaos's separate special path, complete off-party-map AI/reentry and
+other editions still require their own source and authentic-runtime proof.
+A missing next scent post fails bounded validation; no unproven native
+out-of-bounds memory parity is claimed.
 
 2026-12-04 Matrix continuation exposed C37 move/retry duplication: the
 physical move bridge and F0209 both scheduled a continuation, filling all

@@ -398,15 +398,115 @@ static void test_flee_expires_to_wander(void) {
 
     ctx.groupBehavior = DM1_BEHAVIOR_FLEE;
     ctx.eventType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
-    ag.delayFleeingFromTarget = 0; /* No fear left */
+    ag.delayFleeingFromTarget = 1; /* GROUP.C:2297 predecrement expires now */
     ctx.distanceToVisibleParty = 0;
 
     int ok = F0810_DM1_GROUP_DispatchBehavior_Compat(&ctx, &ag, &rng, &result);
     EXPECT_EQ(ok, 1, "flee_expire: dispatch returns 1");
     EXPECT_EQ(result.newBehavior, DM1_BEHAVIOR_WANDER,
               "flee_expire: transitions to WANDER");
-    EXPECT_EQ(result.startWandering, 1,
-              "flee_expire: startWandering flag set");
+    EXPECT_EQ(result.startWandering, 0,
+              "flee_expire: common tail does not call F0180");
+}
+
+static void test_flee_native_target_and_byte_counter(void) {
+    for (int variant = 0; variant < 4; ++variant) {
+        struct DM1GroupBehaviorContext_Compat ctx = make_default_ctx();
+        struct DM1ActiveGroup_Compat ag = make_default_ag();
+        struct DM1BehaviorResult_Compat result;
+        struct RngState_Compat rng, oracle;
+        int home = variant == 1, primary, secondary;
+        unsigned int seed = 1;
+        if (variant < 2) {
+            do { oracle = make_rng(seed++); }
+            while ((F0732_COMBAT_RngRandom_Compat(&oracle, 2) != 0) != home);
+            --seed;
+        }
+        rng = oracle = make_rng(seed);
+        ctx.groupBehavior = DM1_BEHAVIOR_FLEE;
+        ctx.eventType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        ctx.distanceToVisibleParty = variant == 2 ? 1 : 0;
+        ag.delayFleeingFromTarget = variant == 3 ? 0 : 5;
+        ag.targetMapX = 2; ag.targetMapY = 1;
+        ag.homeMapX = 8; ag.homeMapY = 5;
+        int targetX = variant == 2 ? ctx.partyMapX : ag.targetMapX;
+        int targetY = variant == 2 ? ctx.partyMapY : ag.targetMapY;
+        if (variant != 2) {
+            home = F0732_COMBAT_RngRandom_Compat(&oracle, 2) != 0;
+            if (home) { targetX = ag.homeMapX; targetY = ag.homeMapY; }
+        }
+        F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+            ctx.currentGroupMapX, ctx.currentGroupMapY, targetX, targetY,
+            &oracle, &primary, &secondary);
+        if (!home) primary = (primary + 2) & 3;
+        EXPECT_EQ(F0810_DM1_GROUP_DispatchBehavior_Compat(&ctx, &ag, &rng, &result),
+                  1, "native flee target dispatch admitted");
+        EXPECT_EQ(ag.delayFleeingFromTarget, variant == 2 ? 5 : variant == 3 ? 255 : 4,
+                  "native visible-preserve and unsigned-byte predecrement");
+        EXPECT_EQ(result.moveDirection, primary,
+                  "native flee uses home toward or stored/visible target opposite");
+        EXPECT_EQ(result.continuationMovementTicks, home ? 20 : 15,
+                  "home return retains full movement; fleeing has quarter speed boost");
+        EXPECT_EQ(result.deferFleeContinuation, 1,
+                  "physical move and F0206 precede continuation RNG");
+        EXPECT_EQ(rng.seed, oracle.seed, "native hidden and F0228 RNG ordering");
+    }
+    {
+        struct DM1GroupBehaviorContext_Compat ctx = make_default_ctx();
+        struct DM1ActiveGroup_Compat ag = make_default_ag();
+        struct DM1BehaviorResult_Compat result;
+        struct RngState_Compat rng = make_rng(1), oracle = rng;
+        ctx.groupBehavior = DM1_BEHAVIOR_FLEE;
+        ctx.eventType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        ctx.distanceToVisibleParty = 0;
+        ag.delayFleeingFromTarget = 1;
+        int expectedDirection = F0732_COMBAT_RngRandom_Compat(&oracle, 4);
+        F0810_DM1_GROUP_DispatchBehavior_Compat(&ctx, &ag, &rng, &result);
+        EXPECT_EQ(ag.delayFleeingFromTarget, 0, "one fear tick expires on this dispatch");
+        EXPECT_EQ(result.newBehavior, DM1_BEHAVIOR_WANDER, "expired fear enters source WANDER");
+        EXPECT_EQ(result.newDirectionForGroup, expectedDirection, "expiry looks in source random direction");
+        EXPECT_EQ(rng.seed, oracle.seed, "expiry does not draw hidden-party RANDOM2");
+    }
+    {
+        struct DM1GroupBehaviorContext_Compat ctx = make_default_ctx();
+        struct DM1ActiveGroup_Compat ag = make_default_ag();
+        struct DM1BehaviorResult_Compat result;
+        struct RngState_Compat rng, oracle;
+        unsigned int seed = 1;
+        do { oracle = make_rng(seed++); }
+        while (!F0732_COMBAT_RngRandom_Compat(&oracle, 2));
+        rng = oracle = make_rng(seed - 1);
+        ctx.groupBehavior = DM1_BEHAVIOR_FLEE;
+        ctx.eventType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        ctx.distanceToVisibleParty = 0;
+        for (int d = 0; d < 4; ++d) ctx.groupMovementFacts[d].isWall = 1;
+        ag.delayFleeingFromTarget = 5;
+        (void)F0732_COMBAT_RngRandom_Compat(&oracle, 2);
+        int expectedDirection = F0732_COMBAT_RngRandom_Compat(&oracle, 4);
+        F0810_DM1_GROUP_DispatchBehavior_Compat(&ctx, &ag, &rng, &result);
+        EXPECT_EQ(result.newBehavior, DM1_BEHAVIOR_WANDER,
+                  "hidden home branch stops fleeing when blocked and party adjacent");
+        EXPECT_EQ(result.newDirectionForGroup, expectedDirection,
+                  "blocked adjacent source transition uses random look-around");
+        EXPECT_EQ(rng.seed, oracle.seed, "blocked home branch does not consume movement direction RNG");
+    }
+    {
+        struct DM1GroupBehaviorContext_Compat ctx = make_default_ctx();
+        struct DM1ActiveGroup_Compat ag = make_default_ag();
+        struct DM1BehaviorResult_Compat result;
+        struct RngState_Compat rng = make_rng(42);
+        ctx.groupBehavior = DM1_BEHAVIOR_FLEE;
+        ctx.eventType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        ctx.ticksSinceLastMove = 1;
+        ag.delayFleeingFromTarget = 5;
+        F0810_DM1_GROUP_DispatchBehavior_Compat(&ctx, &ag, &rng, &result);
+        EXPECT_EQ(result.actionKind, DM1_ACTION_NONE,
+                  "FLEE obeys source half-movement throttle");
+        EXPECT_EQ(result.continuationMovementTicks, 6,
+                  "throttled FLEE common tail uses remaining half-move ticks");
+        EXPECT_EQ(result.setDirectionOnly, 0, "throttled movement does not turn group");
+    }
+
 }
 
 /* =========================================================
@@ -2158,6 +2258,7 @@ int main(void) {
     test_reaction_party_adjacent();
     test_flee_behavior();
     test_flee_expires_to_wander();
+    test_flee_native_target_and_byte_counter();
     test_approach_arrives_at_target();
     test_should_attack_range();
     test_fear_check();

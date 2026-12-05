@@ -1,3 +1,36 @@
+- 2026-12-05: The same original PC34 party completes the natural Room Of
+  The Gem branch and third Gold exit lock at map2 (26,30,E), tick13821,
+  HP62/68/40. A real Throwing Star holds the pit, TP31 moves that same
+  object, and an actual throw across the open pit returns it. Both switch
+  sound receipts retain sensor (20,14), not the teleport destination. The
+  genuine Blue Gem129 opens Door45 through sensor100's delayed effect;
+  Gold2821 is picked, carried and consumed by lock13 exactly once before
+  Door31 passage. Source F0186 birth receipts distinguish consumed food
+  and first/second Gold handles from later Rockpile Boulder generations,
+  preserving raw/typed payloads and unique physical ownership. Genuine
+  under-practised Fireball acceptance also proves C14 slot0 retirement
+  and reuse; paid failures retain their full source mana/XP checks. Updated
+  prefix tactics use real rest, food, Vi, spellcasters, source movement
+  gates, live creature frontiers and F0070 input. No gameplay state was
+  injected. Six local original-media fixtures pass without skips.
+
+- 2026-12-05: F0401 now draws RNG for immunity15 and commits authenticated
+  ATTACK -> F0182/F0180 -> raw FLEE with durable ACTIVE_GROUP delay. Queue
+  capacity and stale raw owners cannot partially publish that transition.
+  F0209 preserves the byte across dispatches (1->0 expires, 0->255 wraps),
+  follows the visible/stored/home branches, and orders physical movement,
+  F0206, deadline RNG, F0179 and F0208. Native transport fixtures prove
+  blocked TP/C61 retry, off-map handoff and TP/pit/disallowed-map retirement
+  with the real possession drop. Ordinary nonlevitating group moves now
+  perform source/destination F0276 and retain existing floor weights.
+  F0180 also synchronizes the active behavior projection after C61 insertion.
+  F0201 runs only for hidden C37/WANDER, looks up the group's trail square,
+  uses that post's strength and follows the next source post. Missing next
+  posts fail bounded validation. Eleven focused source fixtures pass both
+  Release and ASan/UBSan. Full off-party-map AI/reentry, Chaos's separate
+  special path and every edition remain separate requirements. These source-
+  present behaviors need no new ReDMCSB patch; the report records that boundary.
+
 - 2026-12-05: F0249 ordinary object moves now consume their F0267
   presentation/local-effect receipts. Sound receipts carry the actual sensor
   pass map and square through M10/M11, preserving departure sound location

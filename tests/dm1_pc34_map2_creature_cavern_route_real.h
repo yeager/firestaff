@@ -10,6 +10,28 @@
 #include "vga_palette_pc34_compat.h"
 #define CAVERN_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Creature Cavern: %s at %d:(%d,%d,d%d) tick%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
 
+/* Optional later-route tactic: ordinary source F0070 input only. The
+ * verified Cavern prefix leaves this callback unset. */
+static int (*dm1cavern_tactical_formation)(M11_GameViewState *,unsigned char *);
+static int dm1cavern_tactical_fast_commands;
+static int (*dm1cavern_tactical_loot)(M11_GameViewState *,int,int,int);
+static int dm1cavern_wait_step_gate(M11_GameViewState *s)
+{
+ for(int wait=0;wait<64&&(s->dm1V1MovementPipeline.disabledMovementTicks>1||s->dm1V1MovementPipeline.projectileDisabledMovementTicks>1);wait++)
+  (void)M11_GameView_AdvanceIdleTick(s);
+ return dm1iron_party_alive(s)&&s->dm1V1MovementPipeline.disabledMovementTicks<=1&&s->dm1V1MovementPipeline.projectileDisabledMovementTicks<=1;
+}
+static int dm1cavern_command(M11_GameViewState *s,M12_MenuInput command)
+{
+ if(dm1cavern_tactical_fast_commands) {
+  /* GAMELOOP.C ages G0310/G0311 before source F0380 admission. Wait
+   * only the real remaining gate, rather than adding five idle ticks. */
+  int movement=command==M12_MENU_INPUT_UP||command==M12_MENU_INPUT_DOWN||command==M12_MENU_INPUT_STRAFE_LEFT||command==M12_MENU_INPUT_STRAFE_RIGHT;
+  if(movement&&!dm1cavern_wait_step_gate(s))return 0;
+  return dm1iron_party_alive(s)&&M11_GameView_HandleInput(s,command)!=M11_GAME_INPUT_IGNORED;
+ }
+ return input(s,command);
+}
 static uint32_t dm1cavern_generator_reenable_tick;
 static unsigned char dm1cavern_generated_groups[1024];
 static int dm1cavern_last_spell_index=-1;
@@ -157,7 +179,7 @@ static int dm1cavern_group(const M11_GameViewState *s,int x,int y)
 static int dm1cavern_face(M11_GameViewState *s,int d)
 {
     for(int turn=0;turn<3&&s->world.party.direction!=d;turn++)
-        CAVERN_REQUIRE(input(s,((d+4-s->world.party.direction)&3)==3?M12_MENU_INPUT_TURN_LEFT:M12_MENU_INPUT_TURN_RIGHT),
+        CAVERN_REQUIRE(dm1cavern_command(s,((d+4-s->world.party.direction)&3)==3?M12_MENU_INPUT_TURN_LEFT:M12_MENU_INPUT_TURN_RIGHT),
             "ordinary turns retain actual champion cells and individual directions");
     return s->world.party.direction==d;
 }
@@ -189,7 +211,7 @@ static int dm1cavern_retreat(M11_GameViewState *s,int gi)
             if(away>distance){best=k;distance=away;chosen=r;}
         }
         if(best<0)break;
-        CAVERN_REQUIRE(input(s,commands[best])&&pose(s,2,chosen.newMapX,chosen.newMapY,chosen.newDirection)&&dm1iron_party_alive(s),
+        CAVERN_REQUIRE(dm1cavern_command(s,commands[best])&&pose(s,2,chosen.newMapX,chosen.newMapY,chosen.newDirection)&&dm1iron_party_alive(s),
             "real retreat reaches an unoccupied ordinary square before slow potion UI");
     }
     return 1;
@@ -296,6 +318,8 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         }
         int direction=gx>px?1:gx<px?3:gy>py?2:0;
         CAVERN_REQUIRE(dm1cavern_face(s,direction),"face the genuine adjacent creature through ordinary turns");
+        if(dm1cavern_tactical_formation)CAVERN_REQUIRE(dm1cavern_tactical_formation(s,fb),
+            "later-route tactical formation uses ordinary native F0070 pointer input before the real attack");
         int beforeCount=g->count+1;
         if(s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]) {
             int nativeFree=-1,runtimeFree=-1;
@@ -304,9 +328,7 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
             for(int i=0;i<PROJECTILE_LIST_CAPACITY&&runtimeFree<0;i++)if(!s->world.projectiles.entries[i].reserved3)runtimeFree=i;
             CAVERN_REQUIRE(nativeFree>=0&&nativeFree==runtimeFree,
                 "F0166 native allocation and F0810 runtime allocation agree on the same actually free C14 index");
-            int guaranteed=M11_GameView_GetSkillLevel(s,0,16)>=4;
-            if(guaranteed&&dm1cavern_retired_spell_index>=0)CAVERN_REQUIRE(nativeFree==dm1cavern_retired_spell_index,
-                "next genuine Fireball allocation reuses the same source-retired native/runtime index");
+            int priorRetired=dm1cavern_retired_spell_index;
             int cast=dm1copper_fireball(s,fb);
             if(!cast) {
                 fprintf(stderr,"Cavern failed cast nativeC14count%d queue%d resultTick%u->%u emissions%d\n",s->world.things->projectileCount,
@@ -318,12 +340,15 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
                     fprintf(stderr,"Cavern cast emission kind%d payload%d/%d/%d/%d\n",e->kind,e->payload[0],e->payload[1],e->payload[2],e->payload[3]);}
             }
             CAVERN_REQUIRE(cast,"ordinary Fireball follows source success or real paid practice failure");
-            if(guaranteed) {
-                /* The shared ordinary cast helper authenticates the created
-                 * C14/FF80/event owner before its real five-tick impact wait.
-                 * Its source F0810/F0166 first-free index is checked above. */
+            if(dm1copper_last_cast_created) {
+                /* The actual helper receipt authenticates C14/FF80/event
+                 * ownership before its real impact wait, including a real
+                 * successful under-practised cast. Skill is not an oracle
+                 * for whether this particular source F0412 cast succeeded. */
+                CAVERN_REQUIRE(dm1copper_last_cast_projectile==nativeFree,
+                    "actual accepted cast publishes precisely the independently observed first-free native/runtime C14 index");
                 dm1cavern_last_spell_index=nativeFree;
-                if(dm1cavern_retired_spell_index==nativeFree) {
+                if(priorRetired==nativeFree) {
                     ++dm1cavern_reused_spell_count;
                     if(dm1cavern_reused_spell_count==1)fprintf(stderr,"actual Cavern C14 reused slot%d after source raw/typed/runtime retirement tick%u\n",nativeFree,s->world.gameTick);
                 }
@@ -348,6 +373,8 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         CAVERN_REQUIRE(dm1cavern_watch_c14(s,"after combat action"),"source projectile raw/typed ownership remains synchronized after real impact/cooldown");
         int afterCount=g->health[0]?g->count+1:0;
         CAVERN_REQUIRE(afterCount<=beforeCount,"genuine combat does not fabricate additional creatures");
+        if(dm1cavern_tactical_loot)CAVERN_REQUIRE(dm1cavern_tactical_loot(s,gi,beforeCount,afterCount),
+            "later-route actual fixed-possession lifetimes match source death and native allocation receipts");
         deaths+=beforeCount-afterCount;
         fprintf(stderr,"actual Cavern fight group%d type%u count%d->%d HP%u party%u/%u/%u tick%u\n",gi,g->creatureType,beforeCount,afterCount,g->health[0],s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
     }
@@ -416,17 +443,20 @@ static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,
     struct MovementResult_Compat expected;
     CAVERN_REQUIRE(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &s->world.party, moves[k], &expected),
                  "the chosen route edge is still source-passable");
-    if(k<4&&expected.newMapX==20&&expected.newMapY==17&&s->world.party.mapX==20&&
-        (s->world.party.mapY==16||s->world.party.mapY==18)) {
-        CAVERN_REQUIRE(dm1cavern_face(s,s->world.party.mapY==16?2:0),"face actual mandatory generator floor before its source-monitored entry");
-        return dm1cavern_generator_entry(s);
-    }
     if(k<4) {
         int blocker=dm1cavern_group(s,expected.newMapX,expected.newMapY);
         if(blocker>=0)return dm1cavern_fight(s,fb,blocker,gx,gy,gd);
     }
+    if(k<4&&expected.newMapX==20&&expected.newMapY==17&&s->world.party.mapX==20&&
+        (s->world.party.mapY==16||s->world.party.mapY==18)) {
+        CAVERN_REQUIRE(dm1cavern_face(s,s->world.party.mapY==16?2:0),"face actual mandatory generator floor before its source-monitored entry");
+        int blocker=dm1cavern_group(s,20,17);
+        if(blocker>=0)return dm1cavern_fight(s,fb,blocker,gx,gy,gd);
+        return dm1cavern_generator_entry(s);
+    }
     int beforeX = s->world.party.mapX, beforeY = s->world.party.mapY;
-    (void)M11_GameView_HandleInput(s, inputs[k]);
+    if(dm1cavern_tactical_fast_commands)(void)dm1cavern_command(s,inputs[k]);
+    else (void)M11_GameView_HandleInput(s,inputs[k]);
     int reached = s->world.party.mapIndex == expected.newMapIndex &&
                   s->world.party.mapX == expected.newMapX && s->world.party.mapY == expected.newMapY &&
                   s->world.party.direction == expected.newDirection;
@@ -434,7 +464,7 @@ static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,
         s->world.party.mapX == beforeX && s->world.party.mapY == beforeY &&
         s->lastDm1V1MovementPipelineResult.core.movementBlocked &&
         dm1central_group_on_square(s, expected.newMapX, expected.newMapY) == 1;
-    for (int i = 0; i < 5; ++i) (void)M11_GameView_AdvanceIdleTick(s);
+    if(!dm1cavern_tactical_fast_commands)for (int i = 0; i < 5; ++i) (void)M11_GameView_AdvanceIdleTick(s);
     CAVERN_REQUIRE(reached || realNewBlocker,
                  "ordinary movement either reaches its pose or observes a real new creature blocker");
     /* A real blocked edge is not accepted as passage: the outer bounded
@@ -616,6 +646,7 @@ static int dm1cavern_try_recover(M11_GameViewState *s,unsigned char *fb)
 }
 static int dm1cavern_generator_entry(M11_GameViewState *s)
 {
+    CAVERN_REQUIRE(dm1cavern_wait_step_gate(s),"wait only the actual source G0310/G0311 gate before capturing the genuine party-entry command clock");
     const struct DungeonSensor_Compat trigger=s->world.things->sensors[544],generator=s->world.things->sensors[545];
     unsigned char *tr=s->world.things->rawThingData[THING_TYPE_SENSOR]+544*8;
     unsigned char *gr=s->world.things->rawThingData[THING_TYPE_SENSOR]+545*8;
@@ -800,13 +831,15 @@ static int dm1_pc34_map2_creature_cavern_route_real(M11_GameViewState *s,unsigne
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,"resume the actual Matrix first-Gold exit with genuine party and gear");
     for(unsigned i=0;i<sizeof(retained)/sizeof(retained[0]);i++)CAVERN_REQUIRE(dm1cavern_owners(s,retained[i])==1,
         "original chest contents, Matrix equipment and Trolin19 possession each have one real owner");
+    dm1cavern_tactical_fast_commands=1;
+    CAVERN_REQUIRE(dm1cavern_brew_ready_vi(s,fb),"prepare a genuine carried healing dose at the actually reached Gold exit before live central-corridor threats");
     CAVERN_REQUIRE(dm1cavern_back_row_caster(s,fb),"ordinary native formation protects the actual caster before branch combat");
     unsigned char lock13[8],door31[4];memcpy(lock13,s->world.things->rawThingData[THING_TYPE_SENSOR]+13*8,8);
     memcpy(door31,s->world.things->rawThingData[THING_TYPE_DOOR]+31*4,4);
     static const int approach[][3]={{15,30,0},{15,20,3},{14,20,0},{14,17,1},{16,17,0},{16,16,1},{17,16,1}};
     CAVERN_REQUIRE(dm1cavern_path(s,fb,approach,7)&&dm1cavern_brew_ready_vi(s,fb)&&dm1cavern_button(s,fb,18,16,26,0x60)&&
         dm1cavern_walk(s,fb,20,16,2),"return through actual central corridor and open the genuine Creature Cavern entrance button");
-    CAVERN_REQUIRE(dm1cavern_generator_entry(s),"actual floor544 entry generates and owns source Trolins with real cooldown and RNG");
+    CAVERN_REQUIRE(dm1cavern_walk(s,fb,20,17,2),"actual live frontier reaches floor544 through its source-monitored entry, generator and genuine group ownership");
     static const int outward[][3]={{20,18,3},{19,18,2},{19,20,1},{20,20,2},{20,21,1},{22,21,2},{22,22,1},{23,22,2},{23,25,3},{21,25,0},{21,23,3}};
     CAVERN_REQUIRE(dm1cavern_path(s,fb,outward,11)&&dm1cavern_button(s,fb,20,23,128,0x65),
         "genuine live Cavern corridors reach the second original Type1/Ornament2/Vertical1/Button1 door");
@@ -825,7 +858,7 @@ static int dm1_pc34_map2_creature_cavern_route_real(M11_GameViewState *s,unsigne
     static const int back[][3]={{20,28,0},{20,26,3},{18,26,0},{18,24,1},{19,24,0},{19,23,1},{21,23,2},{21,25,1},
         {23,25,0},{23,22,3},{22,22,0},{22,21,3},{20,21,0},{20,20,3},{19,20,0},{19,18,1},{20,18,0},{20,16,3},
         {17,16,3},{16,16,2},{16,17,3},{14,17,2},{14,20,1},{15,20,2},{15,30,1},{23,30,0}};
-    CAVERN_REQUIRE(dm1cavern_path(s,fb,back,17)&&dm1cavern_face(s,0)&&dm1cavern_generator_entry(s)&&
+    CAVERN_REQUIRE(dm1cavern_path(s,fb,back,17)&&dm1cavern_face(s,0)&&dm1cavern_walk(s,fb,20,17,0)&&
         dm1cavern_path(s,fb,back+17,9),
         "reverse the actual guarded route, follow live reenabled or disabled generator SET, and reach second exit lock");
     int keySlot=-1;unsigned short actualKey=THING_NONE;
@@ -848,7 +881,7 @@ static int dm1_pc34_map2_creature_cavern_route_real(M11_GameViewState *s,unsigne
         s->world.things->sensors[12].sensorType==0&&memcmp(lr,expectedLock,8)==0,
         "ordinary second Gold use consumes its genuine raw/typed owner and disables only lock12 while queuing exact delay1 SET");
     idle(s,16);
-    CAVERN_REQUIRE((dm1central_square(s,24,30)&7)==0&&input(s,M12_MENU_INPUT_TURN_RIGHT)&&input(s,M12_MENU_INPUT_UP)&&
+    CAVERN_REQUIRE((dm1central_square(s,24,30)&7)==0&&dm1cavern_command(s,M12_MENU_INPUT_TURN_RIGHT)&&dm1cavern_command(s,M12_MENU_INPUT_UP)&&
         pose(s,2,24,30,1)&&dm1iron_party_alive(s),"real delayed door30 animation admits the original living party through the second Gold exit");
     for(unsigned i=0;i<sizeof(retained)/sizeof(retained[0]);i++) {
         int eaten=THING_GET_TYPE(retained[i])==THING_TYPE_JUNK&&dm1cavern_consumed_food[THING_GET_INDEX(retained[i])];

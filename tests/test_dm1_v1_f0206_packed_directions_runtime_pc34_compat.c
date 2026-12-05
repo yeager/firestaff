@@ -7,6 +7,8 @@
 #include "dm1_v1_c14_layout_pc34_compat.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "dm1_v1_group_active_state_pc34_compat.h"
+#include "dm1_v1_sensor_trigger_pc34_compat.h"
+#include "dm1_v1_sound_pc34_compat.h"
 
 static int expect(int condition, const char* label)
 {
@@ -510,6 +512,12 @@ static int test_m10_c29_reaction_moves_group_through_f0267(int useAdmission)
             return expect(world.masterRng.seed != seedBefore,
                           "natural first C37 reaches F0209 RNG consumer") ? 0 : 1;
         }
+        /* F0195 invokes F0180, which correctly resets ATTACK to WANDER.
+         * Establish this unit case's subsequent ATTACK precondition in both
+         * native projections before testing danger -> APPROACH. */
+        groups[0].behavior = DM1_BEHAVIOR_ATTACK;
+        world.creatureAI[0].stateKind = AI_STATE_ATTACK;
+        authenticate_group_c04(&things, &groups[0], rawGroup);
         /* Isolate the two explicitly scheduled C29/C37 decisions below. */
         memset(&world.timeline, 0, sizeof(world.timeline));
         world.timeline.nowTick = world.gameTick;
@@ -2038,10 +2046,699 @@ static int test_half_pair_cross_dispatch_owner(void)
     return ok ? 0 : 1;
 }
 
+static int test_flee_ordinary_floor_sensor_passes(int weighted)
+{
+    static struct GameWorld_Compat world;
+    struct TimelineEvent_Compat ev;
+    struct TickResult_Compat tick;
+    struct DungeonGroup_Compat* group;
+    int ok = 1, sounds = 0, sourceSound = 0, destinationSound = 0;
+    if (!build_world(&world)) return 1;
+    /* F0163 consumes spare compact SFT capacity when a real unflagged
+     * square gains its first Thing; no fake empty flagged square. */
+    {
+        unsigned short* heads = realloc(world.things->squareFirstThings, 3 * sizeof(*heads));
+        if (!heads) { F0883_WORLD_Free_Compat(&world); return 1; }
+        world.things->squareFirstThings = heads;
+        heads[1] = heads[2] = THING_NONE;
+        world.things->squareFirstThingCount = 3;
+    }
+    group = &world.things->groups[0];
+    group->count = 0; group->cells = 0xff; group->slot = THING_ENDOFLIST;
+    group->behavior = DM1_BEHAVIOR_FLEE; group->direction = 2;
+    authenticate_group_c04(world.things, group, world.things->rawThingData[THING_TYPE_GROUP]);
+    world.creatureAI[0].stateKind = AI_STATE_FLEE;
+    world.creatureAI[0].groupDirection = 2; world.creatureAI[0].groupCells = 0xff;
+    world.creatureAI[0].fearCounter = 4;
+    world.pc34ActiveGroupSourceCount = 1;
+    world.pc34ActiveGroupSourceSlotValid[0] = 1;
+    world.pc34ActiveGroupSourceSlot[0] = 0;
+    world.pc34ActiveGroupDirections[0] = 2;
+    world.things->sensorCount = world.things->thingCounts[THING_TYPE_SENSOR] = 2;
+    world.dungeon->header.thingCounts[THING_TYPE_SENSOR] = 2;
+    world.things->sensors = calloc(2, sizeof(*world.things->sensors));
+    world.things->rawThingData[THING_TYPE_SENSOR] = calloc(16, 1);
+    if (!world.things->sensors || !world.things->rawThingData[THING_TYPE_SENSOR]) {
+        F0883_WORLD_Free_Compat(&world); return 1;
+    }
+    for (int i = 0; i < 2; ++i) {
+        struct DungeonSensor_Compat* sensor = &world.things->sensors[i];
+        unsigned char* raw = world.things->rawThingData[THING_TYPE_SENSOR] + 8 * i;
+        unsigned short flags = (3 << 3) | (1 << 6) | (3 << 7);
+        unsigned short target = (2 << 6) | ((2 - i) << 11);
+        sensor->next = THING_ENDOFLIST;
+        sensor->sensorType = DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT;
+        sensor->effect = DM1_EFFECT_HOLD; sensor->value = 3; sensor->audible = 1;
+        sensor->targetMapX = 2; sensor->targetMapY = 2 - i;
+        raw[0] = 0xfe; raw[1] = 0xff; raw[2] = sensor->sensorType;
+        raw[4] = flags & 255; raw[5] = flags >> 8;
+        raw[6] = target & 255; raw[7] = target >> 8;
+        ok &= expect(F0514_DUNGEON_LinkThingToList_Compat(world.dungeon, world.things,
+                        (THING_TYPE_SENSOR << 10) | i, THING_ENDOFLIST, 0, 1, 1 - i),
+                     "ordinary FLEE floor sensor owns its real raw and compact chain");
+    }
+    if (weighted) {
+        world.things->weaponCount = world.things->thingCounts[THING_TYPE_WEAPON] = 2;
+        world.dungeon->header.thingCounts[THING_TYPE_WEAPON] = 2;
+        world.things->weapons = calloc(2, sizeof(*world.things->weapons));
+        world.things->rawThingData[THING_TYPE_WEAPON] = calloc(8, 1);
+        if (!world.things->weapons || !world.things->rawThingData[THING_TYPE_WEAPON]) {
+            F0883_WORLD_Free_Compat(&world); return 1;
+        }
+        for (int i = 0; i < 2; ++i) {
+            unsigned char* raw = world.things->rawThingData[THING_TYPE_WEAPON] + i * 4;
+            world.things->weapons[i].next = THING_ENDOFLIST;
+            world.things->weapons[i].type = 8; /* real Rock floor weights */
+            raw[0] = 0xfe; raw[1] = 0xff; raw[2] = 8;
+            ok &= expect(F0514_DUNGEON_LinkThingToList_Compat(world.dungeon, world.things,
+                            (THING_TYPE_WEAPON << 10) | i, THING_ENDOFLIST, 0, 1, 1 - i),
+                         "independent native Rock retains existing source/destination floor weight");
+        }
+    }
+    world.gameTick = 100;
+    memset(&ev, 0, sizeof(ev)); ev.kind = TIMELINE_EVENT_CREATURE_REACTION;
+    ev.fireAtTick = 100; ev.mapX = ev.mapY = 1;
+    ev.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_GROUP; ev.aux4 = 0x100;
+    F0721_TIMELINE_Schedule_Compat(&world.timeline, &ev);
+    memset(&tick, 0, sizeof(tick));
+    (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &tick);
+    ok &= expect(world.creatureAI[0].groupMapX == 1 && world.creatureAI[0].groupMapY == 0,
+                 "ordinary FLEE physically reaches north floor");
+    for (int i = 0; i < tick.emissionCount; ++i) {
+        const struct TickEmission_Compat* emission = &tick.emissions[i];
+        if (emission->kind != EMIT_SOUND_REQUEST || emission->payload[0] != DM1_SND_SWITCH) continue;
+        ++sounds;
+        sourceSound += emission->payload[1] == 1 && emission->payload[2] == 1 && emission->payload[3] == 0;
+        destinationSound += emission->payload[1] == 1 && emission->payload[2] == 0 && emission->payload[3] == 0;
+    }
+    if (weighted) {
+        ok &= expect(sounds == 0 && world.pendingSensorEffects.count == 0,
+                     "existing floor weights suppress false HOLD release and press");
+    } else {
+        ok &= expect(sounds == 2 && sourceSound == 1 && destinationSound == 1,
+                     "ordinary FLEE consumes one audible receipt per real source/destination sensor pass");
+        ok &= expect(world.pendingSensorEffects.count == 2 &&
+                     world.pendingSensorEffects.effects[0].textIndex == DM1_EFFECT_CLEAR &&
+                     world.pendingSensorEffects.effects[1].textIndex == DM1_EFFECT_SET,
+                     "F0276 HOLD publishes departure CLEAR then arrival SET");
+    }
+    F0883_WORLD_Free_Compat(&world);
+    return ok ? 0 : 1;
+}
+
+static int test_flee_teleporter_owns_continuation(void)
+{
+    static struct GameWorld_Compat world;
+    struct TimelineEvent_Compat ev;
+    struct TickResult_Compat tick;
+    struct DungeonGroup_Compat* group;
+    unsigned char* raw;
+    int ok = 1;
+    if (!build_world(&world)) return 1;
+    /* F0163 consumes spare compact SFT capacity when a real unflagged
+     * square gains its first Thing; no fake empty flagged square. */
+    {
+        unsigned short* heads = realloc(world.things->squareFirstThings, 3 * sizeof(*heads));
+        if (!heads) { F0883_WORLD_Free_Compat(&world); return 1; }
+        world.things->squareFirstThings = heads;
+        heads[1] = heads[2] = THING_NONE;
+        world.things->squareFirstThingCount = 3;
+    }
+    group = &world.things->groups[0];
+    group->count = 0; group->cells = 0xff; group->slot = THING_ENDOFLIST;
+    group->behavior = DM1_BEHAVIOR_FLEE; group->direction = 2;
+    authenticate_group_c04(world.things, group, world.things->rawThingData[THING_TYPE_GROUP]);
+    world.creatureAI[0].stateKind = AI_STATE_FLEE;
+    world.creatureAI[0].groupDirection = 2; world.creatureAI[0].groupCells = 0xff;
+    world.creatureAI[0].fearCounter = 4;
+    world.pc34ActiveGroupSourceCount = 1;
+    world.pc34ActiveGroupSourceSlotValid[0] = 1;
+    world.pc34ActiveGroupSourceSlot[0] = 0;
+    world.pc34ActiveGroupDirections[0] = 2;
+    world.pc34ActiveGroupHomeMapX[0] = world.pc34ActiveGroupHomeMapY[0] = 1;
+    world.things->teleporterCount = world.things->thingCounts[THING_TYPE_TELEPORTER] = 1;
+    world.dungeon->header.thingCounts[THING_TYPE_TELEPORTER] = 1;
+    world.things->teleporters = calloc(1, sizeof(*world.things->teleporters));
+    world.things->rawThingData[THING_TYPE_TELEPORTER] = calloc(6, 1);
+    if (!world.things->teleporters || !world.things->rawThingData[THING_TYPE_TELEPORTER]) {
+        F0883_WORLD_Free_Compat(&world); return 1;
+    }
+    world.dungeon->tiles[0].squareData[3] = 0xa8; /* open north teleporter */
+    world.things->teleporters[0].next = THING_ENDOFLIST;
+    world.things->teleporters[0].targetMapX = 2;
+    world.things->teleporters[0].scope = 1;
+    raw = world.things->rawThingData[THING_TYPE_TELEPORTER];
+    raw[0] = 0xfe; raw[1] = 0xff; raw[2] = 2; raw[3] = 0x20;
+    ok &= expect(F0514_DUNGEON_LinkThingToList_Compat(world.dungeon, world.things,
+                    THING_TYPE_TELEPORTER << 10, THING_ENDOFLIST, 0, 1, 0),
+                 "native north teleporter has real raw and compact SFT owners");
+    world.gameTick = 100;
+    memset(&ev, 0, sizeof(ev)); ev.kind = TIMELINE_EVENT_CREATURE_REACTION;
+    ev.fireAtTick = 100; ev.mapX = ev.mapY = 1;
+    ev.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_GROUP; ev.aux4 = 0x100;
+    F0721_TIMELINE_Schedule_Compat(&world.timeline, &ev);
+    memset(&tick, 0, sizeof(tick));
+    (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &tick);
+    ok &= expect(world.creatureAICount == 1 && group->next != THING_NONE &&
+                 world.creatureAI[0].groupMapX == 2 && world.creatureAI[0].groupMapY == 0 &&
+                 F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon, world.things, 0, 2, 0) ==
+                     (THING_TYPE_GROUP << 10),
+                 "FLEE physical F0267 teleports a live group to the actual destination");
+    ok &= expect(world.timeline.count == 1 &&
+                 world.timeline.events[0].aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+                 world.timeline.events[0].fireAtTick == 101 &&
+                 world.timeline.events[0].mapX == 2 && world.timeline.events[0].mapY == 0 &&
+                 world.timeline.events[0].aux3 == 0 && (world.timeline.events[0].aux4 & 0x100),
+                 "F0267 source-return leaves only its F0180 continuation, no extra FLEE tail");
+    F0883_WORLD_Free_Compat(&world);
+    return ok ? 0 : 1;
+}
+
+/* Native FLEE transport corpus. Each destination is a genuine unflagged
+ * floor until F0163 inserts its real owner; NONE entries are spare capacity,
+ * never invented empty square lists. Modes: blocked-party TP, cross-map TP,
+ * and cross-map TP followed by a real fall onto a disallowed creature map. */
+static int build_flee_transport_world(struct GameWorld_Compat* world, int mode)
+{
+    int maps = mode == 1 ? 1 : mode == 2 ? 2 : 3;
+    struct DungeonGroup_Compat* group;
+    unsigned short* heads;
+    unsigned short* columns;
+    struct DungeonMapDesc_Compat* map;
+    struct DungeonMapTiles_Compat* tiles;
+    unsigned char* raw;
+    unsigned short packed;
+    if (!build_world(world)) return 0;
+    heads = realloc(world->things->squareFirstThings, 6 * sizeof(*heads));
+    if (!heads) return 0;
+    world->things->squareFirstThings = heads;
+    for (int i = 1; i < 6; ++i) heads[i] = THING_NONE;
+    world->things->squareFirstThingCount = 6;
+    world->dungeon->header.squareFirstThingCount = 6;
+    map = realloc(world->dungeon->maps, (size_t)maps * sizeof(*map));
+    if (!map) return 0;
+    world->dungeon->maps = map;
+    tiles = realloc(world->dungeon->tiles, (size_t)maps * sizeof(*tiles));
+    if (!tiles) return 0;
+    world->dungeon->tiles = tiles;
+    for (int i = 1; i < maps; ++i) {
+        memset(&map[i], 0, sizeof(map[i]));
+        memset(&tiles[i], 0, sizeof(tiles[i]));
+    }
+    world->dungeon->header.mapCount = (unsigned char)maps;
+    for (int i = 0; i < maps; ++i) {
+        map[i].width = map[i].height = 3;
+        map[i].level = (unsigned char)i;
+        map[i].creatureTypeCount = 1;
+        map[i].allowedCreatureTypes[0] = (unsigned char)(mode == 3 && i == 2 ? 6 : 0);
+        if (i) {
+            tiles[i].squareCount = 9;
+            tiles[i].squareData = calloc(9, 1);
+            if (!tiles[i].squareData) return 0;
+            for (int j = 0; j < 9; ++j)
+                tiles[i].squareData[j] = DUNGEON_ELEMENT_CORRIDOR << 5;
+        }
+    }
+    columns = realloc(world->dungeon->columnsCumulativeSquareFirstThingCount,
+                      (size_t)(3 * maps) * sizeof(*columns));
+    if (!columns) return 0;
+    world->dungeon->columnsCumulativeSquareFirstThingCount = columns;
+    world->dungeon->dungeonColumnCount = 3 * maps;
+    columns[0] = columns[1] = 0;
+    for (int i = 2; i < 3 * maps; ++i) columns[i] = 1;
+    if (mode == 3) tiles[1].squareData[3] = (DUNGEON_ELEMENT_PIT << 5) | 8;
+
+    group = &world->things->groups[0];
+    group->count = 0; group->cells = 0xff; group->direction = 2;
+    group->slot = THING_ENDOFLIST; group->behavior = DM1_BEHAVIOR_FLEE;
+    group->health[0] = 100;
+    for (int i = 1; i < 4; ++i) group->health[i] = 0;
+    if (mode == 3) {
+        world->things->weaponCount = world->things->thingCounts[THING_TYPE_WEAPON] = 1;
+        world->dungeon->header.thingCounts[THING_TYPE_WEAPON] = 1;
+        world->things->weapons = calloc(1, sizeof(*world->things->weapons));
+        world->things->rawThingData[THING_TYPE_WEAPON] = calloc(4, 1);
+        if (!world->things->weapons || !world->things->rawThingData[THING_TYPE_WEAPON]) return 0;
+        world->things->weapons[0].next = THING_ENDOFLIST;
+        world->things->weapons[0].type = 30; /* Genuine carried Rock. */
+        raw = world->things->rawThingData[THING_TYPE_WEAPON];
+        raw[0] = 0xfe; raw[1] = 0xff; raw[2] = 30;
+        group->slot = THING_TYPE_WEAPON << 10;
+    }
+    authenticate_group_c04(world->things, group, world->things->rawThingData[THING_TYPE_GROUP]);
+    world->creatureAI[0].reserved0 = 0;
+    world->creatureAI[0].stateKind = AI_STATE_FLEE;
+    world->creatureAI[0].groupDirection = 2;
+    world->creatureAI[0].groupCells = 0xff;
+    world->creatureAI[0].fearCounter = 4;
+    world->pc34ActiveGroupSourceCount = 1;
+    world->pc34ActiveGroupSourceSlotValid[0] = 1;
+    world->pc34ActiveGroupSourceSlot[0] = 0;
+    world->pc34ActiveGroupDirections[0] = 2;
+    world->pc34ActiveGroupHomeMapX[0] = world->pc34ActiveGroupHomeMapY[0] = 1;
+    world->pc34ActiveGroupHistory[0].valid = 1;
+    world->pc34ActiveGroupHistory[0].groupThingIndex = 0;
+
+    world->things->teleporterCount = world->things->thingCounts[THING_TYPE_TELEPORTER] = 1;
+    world->dungeon->header.thingCounts[THING_TYPE_TELEPORTER] = 1;
+    world->things->teleporters = calloc(1, sizeof(*world->things->teleporters));
+    world->things->rawThingData[THING_TYPE_TELEPORTER] = calloc(6, 1);
+    if (!world->things->teleporters || !world->things->rawThingData[THING_TYPE_TELEPORTER]) return 0;
+    tiles[0].squareData[3] = (DUNGEON_ELEMENT_TELEPORTER << 5) | 8;
+    world->things->teleporters[0].next = THING_ENDOFLIST;
+    world->things->teleporters[0].targetMapX = 1;
+    world->things->teleporters[0].targetMapY = mode == 1 ? 2 : 0;
+    world->things->teleporters[0].targetMapIndex = mode == 1 ? 0 : 1;
+    world->things->teleporters[0].scope = 1;
+    world->things->teleporters[0].audible = mode == 1;
+    raw = world->things->rawThingData[THING_TYPE_TELEPORTER];
+    raw[0] = 0xfe; raw[1] = 0xff;
+    packed = (unsigned short)(1 | ((mode == 1 ? 2 : 0) << 5) | (1 << 13) |
+                              ((mode == 1) << 15));
+    raw[2] = (unsigned char)packed; raw[3] = (unsigned char)(packed >> 8);
+    raw[5] = mode == 1 ? 0 : 1;
+    if (!F0514_DUNGEON_LinkThingToList_Compat(world->dungeon, world->things,
+            THING_TYPE_TELEPORTER << 10, THING_ENDOFLIST, 0, 1, 0)) return 0;
+    world->gameTick = world->timeline.nowTick = 100;
+    F0730_COMBAT_RngInit_Compat(&world->masterRng, 0xf1eeu);
+    return 1;
+}
+
+static int dispatch_flee_transport(struct GameWorld_Compat* world,
+                                   struct TickResult_Compat* tick)
+{
+    struct TimelineEvent_Compat ev;
+    memset(&ev, 0, sizeof(ev));
+    memset(tick, 0, sizeof(*tick));
+    ev.kind = TIMELINE_EVENT_CREATURE_REACTION;
+    ev.fireAtTick = world->gameTick;
+    ev.mapX = ev.mapY = 1;
+    ev.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.aux4 = 0x100;
+    return F0721_TIMELINE_Schedule_Compat(&world->timeline, &ev) &&
+           F0887_ORCH_DispatchTimelineEvents_Compat(world, tick);
+}
+
+static unsigned short transport_word(const unsigned char* raw)
+{
+    return (unsigned short)(raw[0] | ((unsigned short)raw[1] << 8));
+}
+
+/* GROUP.C F0228: two aligned direction queries precede the admitted north
+ * FLEE move. F0203 accepts its first candidate, so there is no direction,
+ * F0206 turn, F0179 aspect, or F0208 common-tail draw before handoff. */
+static struct RngState_Compat transport_rng_after_direction_queries(
+    const struct RngState_Compat* before)
+{
+    struct RngState_Compat expected = *before;
+    (void)F0732_COMBAT_RngRandom_Compat(&expected, 65536);
+    (void)F0732_COMBAT_RngRandom_Compat(&expected, 65536);
+    return expected;
+}
+
+static int test_flee_tp_blocked_party_detaches_to_c61(void)
+{
+    static struct GameWorld_Compat world;
+    struct TickResult_Compat tick;
+    struct RngState_Compat expected;
+    struct DungeonGroup_Compat* group;
+    unsigned char* raw;
+    int ok = 1;
+    if (!build_flee_transport_world(&world, 1)) {
+        F0883_WORLD_Free_Compat(&world); return 1;
+    }
+    group = &world.things->groups[0];
+    raw = world.things->rawThingData[THING_TYPE_GROUP];
+    expected = transport_rng_after_direction_queries(&world.masterRng);
+    ok &= expect(dispatch_flee_transport(&world, &tick), "native FLEE enters occupied-party teleporter destination");
+    ok &= expect(world.creatureAICount == 0 && group->next == THING_ENDOFLIST &&
+                 transport_word(raw) == THING_ENDOFLIST && group->health[0] == 100 &&
+                 transport_word(raw + 2) == THING_ENDOFLIST &&
+                 (transport_word(raw + 14) & 15) == DM1_BEHAVIOR_FLEE &&
+                 F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon, world.things, 0, 1, 1) == THING_ENDOFLIST &&
+                 F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon, world.things, 0, 1, 2) == THING_ENDOFLIST,
+                 "blocked TP retains allocated raw C04 detached from SFT and ACTIVE_GROUP");
+    ok &= expect(world.timeline.count == 1 &&
+                 world.timeline.events[0].kind == TIMELINE_EVENT_MOVE_GROUP_AUDIBLE &&
+                 world.timeline.events[0].fireAtTick == 105 &&
+                 world.timeline.events[0].mapIndex == 0 &&
+                 world.timeline.events[0].mapX == 1 && world.timeline.events[0].mapY == 2 &&
+                 world.timeline.events[0].aux0 == 0 &&
+                 world.timeline.events[0].aux1 == (THING_TYPE_GROUP << 10),
+                 "F0265 owns exactly one audible C61 at +5 with native C04 identity");
+    ok &= expect(world.masterRng.seed == expected.seed,
+                 "blocked TP performs no FLEE turn, aspect, or common-tail RNG after source-return");
+    /* Unit-context occupancy changes here; this is not campaign movement.
+     * TIMELINE.C F0252 then admits the genuine detached C61-owned group. */
+    world.party.mapX = world.party.mapY = 2;
+    world.gameTick = world.timeline.nowTick = 105;
+    memset(&tick, 0, sizeof(tick));
+    ok &= expect(F0887_ORCH_DispatchTimelineEvents_Compat(&world, &tick) &&
+                 world.creatureAICount == 1 && world.creatureAI[0].reserved0 == 0 &&
+                 world.creatureAI[0].groupMapX == 1 && world.creatureAI[0].groupMapY == 2 &&
+                 F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon, world.things, 0, 1, 2) ==
+                     (THING_TYPE_GROUP << 10) && group->behavior == DM1_BEHAVIOR_WANDER &&
+                 world.creatureAI[0].stateKind == AI_STATE_WANDER,
+                 "real C61 retry inserts its native group and publishes F0180 WANDER consistently");
+    ok &= expect(world.timeline.count == 1 && world.timeline.events[0].aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+                 world.timeline.events[0].fireAtTick == 106 && world.timeline.events[0].mapX == 1 &&
+                 world.timeline.events[0].mapY == 2 && world.timeline.events[0].aux3 == 0 &&
+                 (world.timeline.events[0].aux4 & 0x100),
+                 "successful C61 insertion leaves only its actual F0180 continuation");
+    F0883_WORLD_Free_Compat(&world);
+    return ok ? 0 : 1;
+}
+
+static int test_flee_tp_cross_map_source_return(void)
+{
+    static struct GameWorld_Compat world;
+    struct TickResult_Compat tick;
+    struct RngState_Compat expected;
+    struct DungeonGroup_Compat* group;
+    unsigned char* raw;
+    int ok = 1;
+    if (!build_flee_transport_world(&world, 2)) {
+        F0883_WORLD_Free_Compat(&world); return 1;
+    }
+    group = &world.things->groups[0]; raw = world.things->rawThingData[THING_TYPE_GROUP];
+    expected = transport_rng_after_direction_queries(&world.masterRng);
+    ok &= expect(dispatch_flee_transport(&world, &tick), "native FLEE teleporter dispatch crosses a real map descriptor");
+    ok &= expect(world.creatureAICount == 0 && group->next == THING_ENDOFLIST &&
+                 transport_word(raw) == group->next && raw[4] == 0 && raw[5] == group->cells &&
+                 transport_word(raw + 6) == 100 && group->behavior == DM1_BEHAVIOR_WANDER &&
+                 (transport_word(raw + 14) & 15) == DM1_BEHAVIOR_WANDER &&
+                 F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon, world.things, 0, 1, 1) == THING_ENDOFLIST &&
+                 F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon, world.things, 1, 1, 0) ==
+                     (THING_TYPE_GROUP << 10),
+                 "cross-map TP retains one live raw C04 on final SFT while retiring party-map ACTIVE_GROUP");
+    ok &= expect(world.timeline.count == 1 && world.timeline.events[0].aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+                 world.timeline.events[0].mapIndex == 1 && world.timeline.events[0].mapX == 1 &&
+                 world.timeline.events[0].mapY == 0 && world.timeline.events[0].fireAtTick == 101 &&
+                 world.timeline.events[0].aux3 == 0 && (world.timeline.events[0].aux4 & 0x100) &&
+                 world.masterRng.seed == expected.seed,
+                 "cross-map source-return owns only off-map F0180 C37, no extra FLEE RNG or events");
+    F0883_WORLD_Free_Compat(&world);
+    return ok ? 0 : 1;
+}
+
+static int test_flee_tp_pit_disallowed_map_drops_real_slot(void)
+{
+    static struct GameWorld_Compat world;
+    struct TickResult_Compat tick;
+    struct RngState_Compat expected;
+    struct DungeonGroup_Compat* group;
+    unsigned char* raw;
+    unsigned short floor;
+    int hp, cell, ok = 1, groupEvents = 0;
+    if (!build_flee_transport_world(&world, 3)) {
+        F0883_WORLD_Free_Compat(&world); return 1;
+    }
+    group = &world.things->groups[0]; raw = world.things->rawThingData[THING_TYPE_GROUP];
+    expected = transport_rng_after_direction_queries(&world.masterRng);
+    /* GROUP.C F0191:958-968: attack20 ->17+RANDOM(6), one survivor.
+     * MOVESENS.C:656-663/F0188:724-732 then drops its genuine Slot after
+     * F0139 rejects type0 on the final map, whose allowed list contains6. */
+    hp = 100 - 17 - F0732_COMBAT_RngRandom_Compat(&expected, 6);
+    cell = F0732_COMBAT_RngRandom_Compat(&expected, 4);
+    ok &= expect(dispatch_flee_transport(&world, &tick), "native TP reaches an actual open pit and lower map");
+    floor = F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon, world.things, 2, 1, 0);
+    ok &= expect(world.creatureAICount == 0 && group->next == THING_NONE &&
+                 transport_word(raw) == THING_NONE && group->health[0] == hp &&
+                 transport_word(raw + 6) == hp &&
+                 F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon, world.things, 0, 1, 1) == THING_ENDOFLIST &&
+                 F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon, world.things, 1, 1, 0) == THING_ENDOFLIST,
+                 "real fall damage preserves raw health before F0139 removal retires source C04");
+    ok &= expect((floor & 0x3fff) == (THING_TYPE_WEAPON << 10) &&
+                 THING_GET_CELL(floor) == cell && world.things->weapons[0].next == THING_ENDOFLIST &&
+                 world.things->weapons[0].type == 30 &&
+                 transport_word(world.things->rawThingData[THING_TYPE_WEAPON]) == THING_ENDOFLIST &&
+                 transport_word(world.things->rawThingData[THING_TYPE_WEAPON] + 2) == 30,
+                 "F0188 materializes the original allocated Rock Slot exactly once at the real lower destination");
+    {
+        int owners = 0;
+        for (int m = 0; m < world.dungeon->header.mapCount; ++m)
+            for (int x = 0; x < world.dungeon->maps[m].width; ++x)
+                for (int y = 0; y < world.dungeon->maps[m].height; ++y) {
+                    unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                        world.dungeon, world.things, m, x, y);
+                    int remaining = 32;
+                    while (thing != THING_NONE && thing != THING_ENDOFLIST && remaining-- > 0) {
+                        owners += (thing & 0x3fff) == (THING_TYPE_WEAPON << 10);
+                        thing = F0512_DUNGEON_GetThingNext_Compat(world.things, thing);
+                    }
+                    ok &= expect(remaining > 0, "fall/drop physical owner chains stay finite");
+                }
+        ok &= expect(owners == 1, "removed C04 leaves exactly one real lower-map Rock owner");
+    }
+    for (int i = 0; i < world.timeline.count; ++i) {
+        const struct TimelineEvent_Compat* ev = &world.timeline.events[i];
+        groupEvents += ev->kind == TIMELINE_EVENT_CREATURE_REACTION ||
+            ev->kind == TIMELINE_EVENT_CREATURE_TICK ||
+            ev->kind == TIMELINE_EVENT_MOVE_GROUP_SILENT || ev->kind == TIMELINE_EVENT_MOVE_GROUP_AUDIBLE;
+    }
+    ok &= expect(groupEvents == 0 && world.masterRng.seed == expected.seed,
+                 "TP/pit/F0139 source-return owns exact fall/drop RNG and leaves no FLEE continuation");
+    F0883_WORLD_Free_Compat(&world);
+    return ok ? 0 : 1;
+}
+
+static uint32_t f0201_fixture_scent_fingerprint(const DM1_V1_NeedsScentListPc34Compat* scents)
+{
+    uint32_t hash = 2166136261u;
+#define SCENT_BYTE(v) do { hash ^= (unsigned char)(v); hash *= 16777619u; } while (0)
+    SCENT_BYTE(scents->count); SCENT_BYTE(scents->count >> 8);
+    SCENT_BYTE(scents->firstScentIndex); SCENT_BYTE(scents->firstScentIndex >> 8);
+    SCENT_BYTE(scents->lastScentIndex); SCENT_BYTE(scents->lastScentIndex >> 8);
+    for (unsigned int i = 0; i < scents->count; ++i) {
+        SCENT_BYTE(scents->entries[i].mapX); SCENT_BYTE(scents->entries[i].mapX >> 8);
+        SCENT_BYTE(scents->entries[i].mapY); SCENT_BYTE(scents->entries[i].mapY >> 8);
+        SCENT_BYTE(scents->entries[i].mapIndex); SCENT_BYTE(scents->entries[i].mapIndex >> 8);
+        SCENT_BYTE(scents->entries[i].strength);
+    }
+#undef SCENT_BYTE
+    return hash;
+}
+
+static int test_native_nonwander_events_do_not_sample_scent(void)
+{
+    static struct GameWorld_Compat world;
+    struct TimelineQueue_Compat baselineQueue;
+    struct CreatureAIState_Compat baselineAi;
+    struct DungeonGroup_Compat baselineGroup;
+    uint32_t baselineSeed = 0;
+    const int events[2] = {DM1_EVENT_REACTION_DANGER_ON_SQUARE, DM1_EVENT_UPDATE_BEHAVIOR_GROUP};
+    int ok = 1;
+    for (int kind = 0; kind < 2; ++kind) for (int scented = 0; scented < 2; ++scented) {
+        struct DungeonGroup_Compat* group;
+        struct TimelineEvent_Compat ev;
+        struct TickResult_Compat tick;
+        DM1_V1_NeedsScentListPc34Compat scents;
+        if (!build_world(&world)) return 1;
+        group = &world.things->groups[0];
+        group->count = 0; group->cells = 0xff; group->direction = 2;
+        group->slot = THING_ENDOFLIST; group->behavior = DM1_BEHAVIOR_ATTACK;
+        authenticate_group_c04(world.things, group, world.things->rawThingData[THING_TYPE_GROUP]);
+        world.party.mapX = world.party.mapY = 0;
+        world.creatureAI[0].stateKind = AI_STATE_ATTACK;
+        world.creatureAI[0].groupCells = 0xff; world.creatureAI[0].groupDirection = 2;
+        world.creatureAI[0].lastSeenPartyMapX = world.creatureAI[0].lastSeenPartyMapY = 2;
+        world.pc34ActiveGroupSourceCount = 1;
+        world.pc34ActiveGroupSourceSlotValid[0] = 1;
+        world.pc34ActiveGroupSourceSlot[0] = 0;
+        world.pc34ActiveGroupDirections[0] = 2;
+        for (int i = 0; i < 9; ++i) world.dungeon->tiles[0].squareData[i] = i == 4 ? 0x30 : 0;
+        world.gameTick = 100;
+        if (scented) {
+            memset(&scents, 0, sizeof(scents)); scents.count = 2;
+            scents.entries[0].mapX = scents.entries[0].mapY = 1;
+            scents.entries[0].strength = scents.entries[1].strength = 80;
+            ok &= expect(F0890d_ORCH_PublishPartyScentReceipt_Compat(
+                            &world, &scents, f0201_fixture_scent_fingerprint(&scents)),
+                         "native nonWANDER event has a real authenticated group scent trail");
+        }
+        memset(&ev, 0, sizeof(ev)); ev.kind = TIMELINE_EVENT_CREATURE_REACTION;
+        ev.fireAtTick = 100; ev.mapX = ev.mapY = 1;
+        ev.aux2 = events[kind]; ev.aux4 = 0x100;
+        F0721_TIMELINE_Schedule_Compat(&world.timeline, &ev);
+        memset(&tick, 0, sizeof(tick));
+        (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &tick);
+        if (!scented) {
+            baselineSeed = world.masterRng.seed;
+            baselineAi = world.creatureAI[0]; baselineGroup = *group;
+            baselineQueue = world.timeline;
+        } else {
+            ok &= expect(world.masterRng.seed == baselineSeed &&
+                         !memcmp(&baselineAi, &world.creatureAI[0], sizeof(baselineAi)) &&
+                         !memcmp(&baselineGroup, group, sizeof(baselineGroup)),
+                         "C29 and ATTACK keep exact native RNG/state/target regardless of a usable scent");
+            ok &= expect(world.timeline.count == baselineQueue.count &&
+                         !memcmp(world.timeline.events, baselineQueue.events,
+                                 baselineQueue.count * sizeof(world.timeline.events[0])),
+                         "nonWANDER scent exclusion preserves exact continuation types/timing");
+        }
+        F0883_WORLD_Free_Compat(&world);
+    }
+    return ok ? 0 : 1;
+}
+
+static int test_hidden_flee_ignores_authenticated_party_scent(void)
+{
+    static struct GameWorld_Compat world, scentProbe;
+    struct DungeonGroup_Compat* group;
+    struct DM1GroupBehaviorContext_Compat context;
+    struct DM1GroupSmellDirectionPlan_Compat smell;
+    struct DM1CreatureInfo_Compat info;
+    struct DM1ActiveGroup_Compat active;
+    struct RngState_Compat oracle;
+    struct DM1GroupAddEventPlan_Compat expected;
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+    DM1_V1_NeedsScentListPc34Compat scents;
+    struct TimelineEvent_Compat ev;
+    struct TickResult_Compat tick;
+    int primary, secondary, direction, delay, ok = 1;
+    if (!build_world(&world)) return 1;
+    group = &world.things->groups[0];
+    group->count = 0; group->cells = 0xff; group->direction = 2;
+    group->slot = THING_ENDOFLIST; group->behavior = DM1_BEHAVIOR_FLEE;
+    authenticate_group_c04(world.things, group, world.things->rawThingData[THING_TYPE_GROUP]);
+    world.party.mapX = world.party.mapY = 0;
+    world.creatureAI[0].stateKind = AI_STATE_FLEE;
+    world.creatureAI[0].fearCounter = 1;
+    world.creatureAI[0].groupCells = 0xff; world.creatureAI[0].groupDirection = 2;
+    world.creatureAI[0].lastSeenPartyMapX = world.creatureAI[0].lastSeenPartyMapY = 2;
+    world.pc34ActiveGroupSourceCount = 1;
+    world.pc34ActiveGroupSourceSlotValid[0] = 1;
+    world.pc34ActiveGroupSourceSlot[0] = 0;
+    world.pc34ActiveGroupDirections[0] = 2;
+    for (int i = 0; i < 9; ++i) world.dungeon->tiles[0].squareData[i] = i == 4 ? 0x30 : 0;
+    world.gameTick = 100;
+    memset(&scents, 0, sizeof(scents)); scents.count = 2;
+    scents.entries[0].mapX = scents.entries[0].mapY = 1;
+    scents.entries[0].strength = 80; /* native maximum strength on the group square */
+    scents.entries[1].strength = 80; /* next real trail point at party square0,0 */
+    ok &= expect(F0890d_ORCH_PublishPartyScentReceipt_Compat(
+                    &world, &scents, f0201_fixture_scent_fingerprint(&scents)),
+                 "hidden FLEE fixture publishes a valid fingerprinted G0407 scent");
+    memset(&context, 0, sizeof(context));
+    F0890d_ORCH_GetCreatureInfoForWorld_Compat(&world, 0, &info);
+    context.creatureInfo = info;
+    context.currentGroupMapX = context.currentGroupMapY = 1;
+    context.currentGroupDistanceToParty = 2;
+    scentProbe = world;
+    ok &= expect(F0890e_ORCH_BuildGroupSmellDirectionPlan_Compat(&scentProbe, &context, &smell) &&
+                 smell.usedStoredScent && scentProbe.masterRng.seed != world.masterRng.seed,
+                 "same authenticated scent would really consume F0201 RNG if wrongly evaluated");
+    /* Source GROUP.C:2294-2301,2449-2467: F0209 prelude F0228,
+     * invisible (facing south, party northwest) -> byte1->0 -> RANDOM4
+     * look-around, F0206, common deadline RANDOM4, F0179 and F0208.
+     * There is no F0201 draw and no hidden-branch RANDOM2 on expiry. */
+    oracle = world.masterRng;
+    F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+        1, 1, 0, 0, &oracle, &primary, &secondary);
+    direction = F0732_COMBAT_RngRandom_Compat(&oracle, 4);
+    memset(&active, 0, sizeof(active)); active.cells = 0xff; active.directions = 2;
+    F0817a_DM1_GROUP_SetGroupDirectionsWithRng_Compat(
+        &active, direction, info.attributes & DM1_ATTR_SIZE_MASK, 0, &oracle);
+    delay = F0732_COMBAT_RngRandom_Compat(&oracle, 4) + info.movementTicks - 1;
+    if (delay < 1) delay = 1;
+    F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+        &active, group, &info, -1, 0, world.gameTick, &oracle, &aspect);
+    F0208_DM1_GROUP_BuildAddEventPlan_Compat(DM1_EVENT_UPDATE_BEHAVIOR_GROUP,
+        world.gameTick + delay, aspect.next_update_time + 7, &expected);
+    memset(&ev, 0, sizeof(ev)); ev.kind = TIMELINE_EVENT_CREATURE_REACTION;
+    ev.fireAtTick = 100; ev.mapX = ev.mapY = 1;
+    ev.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_GROUP; ev.aux3 = 7; ev.aux4 = 0x100;
+    F0721_TIMELINE_Schedule_Compat(&world.timeline, &ev);
+    memset(&tick, 0, sizeof(tick));
+    (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &tick);
+    ok &= expect(world.masterRng.seed == oracle.seed && world.creatureAI[0].fearCounter == 0 &&
+                 group->behavior == DM1_BEHAVIOR_WANDER &&
+                 world.creatureAI[0].lastSeenPartyMapX == 2 && world.creatureAI[0].lastSeenPartyMapY == 2,
+                 "hidden FLEE follows source RNG/counter/target despite a usable stored scent");
+    ok &= expect(world.timeline.count == 1 &&
+                 world.timeline.events[0].aux2 == expected.eventType &&
+                 world.timeline.events[0].fireAtTick == expected.mapTime &&
+                 world.timeline.events[0].aux3 == (int)expected.ticks,
+                 "hidden FLEE keeps exact source F0208 deadline and native7 timing");
+    F0883_WORLD_Free_Compat(&world);
+    return ok ? 0 : 1;
+}
+
+static int test_f0401_native_handoff_and_persistent_flee_counter(void)
+{
+    static struct GameWorld_Compat world;
+    struct TimelineEvent_Compat ev;
+    struct TickResult_Compat tick;
+    struct TimelineQueue_Compat before;
+    int ok = 1;
+    if (!build_world(&world)) return 1;
+    world.pc34ActiveGroupSourceCount = 1;
+    world.pc34ActiveGroupSourceSlotValid[0] = 1;
+    world.pc34ActiveGroupSourceSlot[0] = 0;
+    world.pc34ActiveGroupHomeMapX[0] = world.pc34ActiveGroupHomeMapY[0] = 1;
+    world.party.mapX = world.party.mapY = 0;
+    world.gameTick = 10;
+    world.things->groups[0].slot = THING_ENDOFLIST;
+    world.things->groups[0].behavior = DM1_BEHAVIOR_ATTACK;
+    authenticate_group_c04(world.things, &world.things->groups[0],
+                           world.things->rawThingData[THING_TYPE_GROUP]);
+    world.creatureAI[0].stateKind = AI_STATE_ATTACK;
+    for (int i = 0; i < 9; ++i)
+        world.dungeon->tiles[0].squareData[i] = i == 4 ? 0x30 : 0;
+    memset(&ev, 0, sizeof(ev));
+    ev.kind = TIMELINE_EVENT_DOOR_ANIMATE; ev.fireAtTick = 9999;
+    for (int i = 0; i < TIMELINE_QUEUE_CAPACITY; ++i)
+        world.timeline.events[i] = ev;
+    world.timeline.count = TIMELINE_QUEUE_CAPACITY;
+    before = world.timeline;
+    world.creatureAI[0].aspect[0] = 0x83;
+    ok &= expect(!F0401_DM1_GROUP_CommitFrightened_Compat(&world, 0, 0, 1, 1, 2),
+                 "full unrelated queue rejects entire F0401 handoff");
+    ok &= expect(!memcmp(&before, &world.timeline, sizeof(before)) &&
+                 world.creatureAI[0].aspect[0] == 0x83 &&
+                 world.things->groups[0].behavior == DM1_BEHAVIOR_ATTACK &&
+                 (world.things->rawThingData[THING_TYPE_GROUP][14] & 15) == DM1_BEHAVIOR_ATTACK,
+                 "failed continuation admission preserves queue/aspect/raw behavior");
+    world.timeline.count = 0;
+    ok &= expect(F0401_DM1_GROUP_CommitFrightened_Compat(&world, 0, 0, 1, 1, 2),
+                 "native ATTACK fright admits exact F0180 continuation");
+    before = world.timeline;
+    ok &= expect(F0401_DM1_GROUP_CommitFrightened_Compat(&world, 0, 0, 1, 1, 2) &&
+                 !memcmp(&before, &world.timeline, sizeof(before)),
+                 "already nonATTACK fright preserves existing native event exactly");
+    world.gameTick = 11;
+    memset(&tick, 0, sizeof(tick));
+    (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &tick);
+    ok &= expect(world.creatureAI[0].fearCounter == 1 &&
+                 world.things->groups[0].behavior == DM1_BEHAVIOR_FLEE &&
+                 world.timeline.count == 1,
+                 "first hidden C37 imports/decrements/exports durable fear2 to1");
+    for (int step = 0; step < 8 && world.creatureAI[0].fearCounter == 1 && world.timeline.count; ++step) {
+        world.gameTick = world.timeline.events[0].fireAtTick;
+        memset(&tick, 0, sizeof(tick));
+        (void)F0887_ORCH_DispatchTimelineEvents_Compat(&world, &tick);
+    }
+    ok &= expect(world.creatureAI[0].fearCounter == 0 &&
+                 world.things->groups[0].behavior == DM1_BEHAVIOR_WANDER &&
+                 (world.things->rawThingData[THING_TYPE_GROUP][14] & 15) == DM1_BEHAVIOR_WANDER,
+                 "later native C37 preserves counter and expires1 to0 in raw and decoded state");
+    F0883_WORLD_Free_Compat(&world);
+    return ok ? 0 : 1;
+}
+
 int main(void)
 {
     int slot;
     int eventType;
+    if (test_hidden_flee_ignores_authenticated_party_scent() != 0) return 1;
+    if (test_native_nonwander_events_do_not_sample_scent() != 0) return 1;
+    if (test_f0401_native_handoff_and_persistent_flee_counter() != 0) return 1;
+    if (test_flee_teleporter_owns_continuation() != 0) return 1;
+    if (test_flee_tp_blocked_party_detaches_to_c61() != 0 ||
+        test_flee_tp_cross_map_source_return() != 0 ||
+        test_flee_tp_pit_disallowed_map_drops_real_slot() != 0) return 1;
+    if (test_flee_ordinary_floor_sensor_passes(0) != 0 ||
+        test_flee_ordinary_floor_sensor_passes(1) != 0) return 1;
     for (slot = 1; slot <= 128; ++slot)
         if (test_half_pair_attack_turn((unsigned)slot) != 0) return 1;
     if (test_half_pair_cross_dispatch_owner() != 0) return 1;

@@ -1,6 +1,6 @@
 # ReDMCSB source-gap and patch report
 
-**Review date:** 2026-12-04
+**Review date:** 2026-12-05
 **Reference:** ReDMCSB source archive and Apple IIgs disk images found in the
 locally installed ZIP under `.firestaff` (program revision not authenticated)
 **Scope:** source defects and omissions relevant to Firestaff DM1/CSB work.
@@ -24,7 +24,41 @@ The primary disk image's unadmitted `DUNGEON.MASTER` has MD5
 `3265c912344d847a628e8e27e481f17a` and SHA-256
 `46abaf65e3265cf305969b147abf322624762a823255ebf341c3f8d284d18107`.
 
+Additional source identities inspected for the 2026-12-05 native creature review:
+`MENU.C` `f3bdd1d7ca6480bd93becee6df07d4f3912ffb583fc9b8e35615438dabbb9fa3`,
+`GROUP.C` `838cdf1bdb0d09a9771be8e8e9ef41a6a806688c9715b5f284dbb8986973e662`,
+`MOVESENS.C` `35cfd3ba0a4e33bd5f8731eb52184271cd22093e95ff98b639f240b3afb508da`,
+`CHAMPION.C` `f4983741edc1c6ef4a7673271a36fefed39345c9dcb15e5a2eee06deaa7b8787`,
+and `DUNGEON.C` `57b2aba28bab373ce1cd0e09b906def30b7754210a7634595029c0611d79259c`.
+
 ## Findings
+
+### Native fright, flight and scent following are present in ReDMCSB
+
+`MENU.C F0401:975-984` draws fright RNG even for fear immunity15, stops an
+attacking group through F0182/F0180, then writes FLEE and its native delay.
+`GROUP.C F0209:2294-2330` preserves the visible-party counter, predecrements
+its unsigned byte otherwise, and chooses the stored target or home route.
+The physical move, F0206 turn, deadline RNG, F0179 and F0208 have distinct
+source owners. `MOVESENS.C F0267:831-886` transfers blocked insertion to
+C60/C61, and owns the continuation after teleport or map handoff. Its F0276
+passes also apply to nonlevitating ordinary group moves. These behaviors
+were incomplete Firestaff integrations; they are not missing upstream code.
+
+`GROUP.C:2147` invokes F0201 only for a hidden C37/WANDER group.
+F0201:1445-1452 queries the group's square through `CHAMPION.C F0315`,
+reads strength at ordinal-minus-one, and follows coordinates at ordinal
+(the next trail post). Firestaff previously queried the party's square and
+sampled scent RNG on unrelated event paths. Source-cloned regressions expose
+that difference before the correction. A missing next trail post now fails
+bounded validation; this does not claim parity with an unproven native
+out-of-bounds or uninitialized memory read.
+
+No new ReDMCSB patch is proposed for these source-present behaviors.
+Full off-party-map AI/reentry, Lord Chaos's separate special path and every
+edition still require their own runtime evidence. This review does not
+establish completion of those broader requirements or a matched binary trace.
+
 
 ### Held unlit torch charge drain is present in ReDMCSB
 

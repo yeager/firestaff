@@ -193,6 +193,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map2_central_chest_route_real.h"
 #include "dm1_pc34_map2_matrix_gold_route_real.h"
 #include "dm1_pc34_map2_creature_cavern_route_real.h"
+#include "dm1_pc34_map2_room_of_gem_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -413,6 +414,9 @@ int main(void)
     REQUIRE(dm1_pc34_map2_creature_cavern_route_real(&state, frame),
             "natural Creature Cavern generator, real guards, original Gold and second exit lock");
     puts("PASS natural PC34 campaign through original Creature Cavern and second Gold exit");
+    REQUIRE(dm1_pc34_map2_room_of_gem_route_real(&state, frame),
+            "natural Room Of The Gem weight, timed object return, Blue Gem and third Gold exit");
+    puts("PASS natural PC34 campaign through original Room Of The Gem and third Gold exit");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

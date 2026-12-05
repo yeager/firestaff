@@ -1692,6 +1692,79 @@ int F0821_DM1_GROUP_ShouldFrighten_Compat(
  *    7. For C38-C41: per-creature attack behavior
  * ========================================================================= */
 
+/* GROUP.C F0209:2290-2331. Fear's byte decrement and hidden-party
+ * RANDOM(2) precede direction selection. M10 owns F0267/F0206 and the
+ * common-tail RNG, so a projectile death cannot consume continuation RNG. */
+static int plan_flee_f0209(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    struct DM1ActiveGroup_Compat* active,
+    struct RngState_Compat* rng, struct DM1BehaviorResult_Compat* result)
+{
+    int movementTicks = ctx->movementTicks == 255 ? 100 : ctx->movementTicks;
+    int targetX = active->targetMapX, targetY = active->targetMapY;
+    int primary, secondary, direction = -1, home = 0;
+    int tested[4], possible;
+    result->deferFleeContinuation = 1;
+    result->continuationMovementTicks = movementTicks;
+    result->nextEventType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    result->newDirectionForGroup = -1;
+    result->stopAttacking = ctx->eventType >= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 &&
+                            ctx->creatureCount > 0;
+    if (ctx->distanceToVisibleParty) {
+        targetX = active->targetMapX = ctx->partyMapX;
+        targetY = active->targetMapY = ctx->partyMapY;
+    } else {
+        /* DEFS.H:579 unsigned char; predecrement0 wraps to255. */
+        active->delayFleeingFromTarget = (active->delayFleeingFromTarget - 1) & 255;
+        if (!active->delayFleeingFromTarget) goto wander;
+        if (F0732_COMBAT_RngRandom_Compat(rng, 2)) {
+            memcpy(tested, ctx->groupMovementTestedDirs, sizeof(tested));
+            if (!F0812a_DM1_GROUP_GetFirstPossibleMovementDirWithTestState_Compat(
+                    ctx, tested, 0, &possible) && ctx->currentGroupDistanceToParty <= 1)
+                goto wander;
+            targetX = active->homeMapX;
+            targetY = active->homeMapY;
+            home = 1;
+        }
+    }
+    if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+            ctx->currentGroupMapX, ctx->currentGroupMapY, targetX, targetY,
+            rng, &primary, &secondary)) return 0;
+    if (!home) {
+        primary = opposite_dir(primary);
+        secondary = opposite_dir(secondary);
+        movementTicks -= movementTicks >> 2;
+    }
+    result->continuationMovementTicks = movementTicks;
+    F0813_DM1_GROUP_PickSingleSquareMove_Compat(
+        ctx, primary, secondary, 1, rng, &direction);
+    if (direction >= 0) {
+        int remaining = (movementTicks >> 1) - ctx->ticksSinceLastMove;
+        if (remaining > 0) {
+            /* T0209061: no physical move or turn until half-move time. */
+            result->continuationMovementTicks = remaining;
+            return 1;
+        }
+        result->actionKind = DM1_ACTION_FLEE_MOVE;
+        result->moveDirection = direction;
+        result->moveDestMapX = ctx->currentGroupMapX + g_dx[direction];
+        result->moveDestMapY = ctx->currentGroupMapY + g_dy[direction];
+    } else {
+        /* GROUP.C:2287 faces primary when all ordinary moves fail. */
+        result->setDirectionOnly = 1;
+        result->newDirectionForGroup = primary;
+    }
+    return 1;
+wander:
+    /* T0209096 -> T0209073 does not call F0180 or replace the queue. */
+    result->newBehavior = DM1_BEHAVIOR_WANDER;
+    if (ctx->ticksSinceLastMove >= 0) {
+        result->setDirectionOnly = 1;
+        result->newDirectionForGroup = F0732_COMBAT_RngRandom_Compat(rng, 4);
+    }
+    return 1;
+}
+
 int F0810_DM1_GROUP_DispatchBehavior_Compat(
     const struct DM1GroupBehaviorContext_Compat* ctx,
     struct DM1ActiveGroup_Compat* activeGroup,
@@ -1954,6 +2027,13 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
      *
      * This is the core AI decision loop.
      * ======================================================= */
+    /* F0401 cannot frighten the fear15 Archenemy; preserve its separate
+     * legacy special-movement path rather than inventing a Chaos FLEE move. */
+    if (behavior == DM1_BEHAVIOR_FLEE && !ctx->isArchenemy &&
+        eventType >= DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+        eventType <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3)
+        return plan_flee_f0209(ctx, activeGroup, rng, result);
+
     if (eventType == DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
 
         /* WANDER behavior (source: F0209 behavior == C0) */

@@ -547,6 +547,11 @@ int F0182_DM1_GROUP_StopAttacking_Compat(
     int mapX,
     int mapY);
 
+/* MENU.C F0401:978-984: source successful fright handoff and durable C04/active state. */
+int F0401_DM1_GROUP_CommitFrightened_Compat(
+    struct GameWorld_Compat* world, int groupIndex,
+    int mapIndex, int mapX, int mapY, int delayFleeingFromTarget);
+
 /* ReDMCSB GROUP.C F0196, PC 3.4 branch: initialize exactly the sixty
  * ACTIVE_GROUP owners used by a new DM1 world. Firestaff maps the original
  * GroupThingIndex sentinel to CreatureAIState_Compat.reserved0. */

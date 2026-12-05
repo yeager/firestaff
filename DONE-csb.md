@@ -3,7 +3,7 @@
   allocated detached groups for retry; DUNGEON.C F0166:2115 uses Next=NONE
   for free records. The regression retains linked admission, adds explicit
   detached admission, and rejects a freed record with an invalid receipt.
-  Three focused retry/transaction source fixtures pass Release on trv2.
+  Three focused retry/transaction source fixtures pass Release and ASan/UBSan on trv2.
   This is source/invariant evidence, not a new original-media CSB replay.
 
 - 2026-12-04: Corrected canonical SENSOR.Local.Multiple reads to source

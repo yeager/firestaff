@@ -1,6 +1,6 @@
 2026-12-05 source-only F0252 admission now preserves legitimate detached
 C60/C61 ownership and rejects freed C04 slots. Three focused retry/transaction
-fixtures pass; original-media CSB retry gameplay and full campaign parity
+fixtures pass Release and ASan/UBSan; original-media CSB retry gameplay and full campaign parity
 remain separate unverified requirements.
 
 2026-12-04 Local.Multiple format corrected and verified by fourteen focused

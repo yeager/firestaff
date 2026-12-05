@@ -64524,8 +64524,8 @@ static int m11_perform_f0401_frighten_action(M11_GameViewState* state,
     randomRange = dm1_v1_action_fright_random_range_f0401_pc34(
         actionIndex, influenceLevel);
     if (randomRange <= 0) return 0;
-    randomDraw = fearResistance == DM1_IMMUNE_TO_FEAR ? 0 :
-        F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, randomRange);
+    /* MENU.C:975 evaluates RANDOM before the immune15 disjunct. */
+    randomDraw = F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, randomRange);
     memset(&frightIn, 0, sizeof(frightIn));
     frightIn.actionIndex = actionIndex;
     frightIn.influenceSkillLevel = influenceLevel;
@@ -64543,14 +64543,9 @@ static int m11_perform_f0401_frighten_action(M11_GameViewState* state,
         return 0;
     }
 
-    group->behavior = DM1_BEHAVIOR_FLEE;
-    if (activeIndex < 0) {
-        activeIndex = m11_find_creature_ai_on_square(state, mapIndex, mapX, mapY);
-    }
-    if (activeIndex >= 0) {
-        state->world.creatureAI[activeIndex].stateKind = AI_STATE_FLEE;
-        state->world.creatureAI[activeIndex].fearCounter = frightPlan.fleeDelayTicks;
-    }
+    if (!F0401_DM1_GROUP_CommitFrightened_Compat(
+            &state->world, groupIndex, mapIndex, mapX, mapY,
+            frightPlan.fleeDelayTicks)) return 0;
     (void)m11_add_influence_experience(
         state, championIndex, frightPlan.influenceExperience);
     return frightPlan.frightened;

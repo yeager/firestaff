@@ -77,6 +77,8 @@ static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb)
     return 1;
 }
 
+static unsigned char dm1stairs_mummy_killed[2];
+static int dm1stairs_mummy_deaths[2];
 static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,int count)
 {
     struct DungeonGroup_Compat *g=&s->world.things->groups[index];
@@ -84,7 +86,12 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
         "the actual indexed Mummy group retains its source active count and one physical owner");
     int deaths=0;
     for(int turn=0;turn<256&&g->health[0];turn++) {
-        if(dm1stairs_walk_one(s,6,27,0,0))return 1; /* Stop chasing as soon as the real corridor opens. */
+        if(dm1stairs_walk_one(s,6,27,0,0)) {
+            dm1stairs_mummy_deaths[index-8]+=deaths;
+            STAIR_REQUIRE(dm1stairs_mummy_deaths[index-8]+g->count+1==(index==8?4:2),
+                "actual cumulative kills plus surviving native Mummies retain the original group creature count");
+            return 1;
+        } /* Stop chasing while the real corridor is physically open. */
         STAIR_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
         for(int i=0;i<256&&s->actionDisabledTicks[1];i++)(void)M11_GameView_AdvanceIdleTick(s);
         int x=-1,y=-1;unsigned cells=0;int map=locate_group(s,index,&x,&y,&cells);
@@ -119,6 +126,9 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
     STAIR_REQUIRE(deaths==count&&!g->health[0]&&g->next==THING_NONE&&key_owner_count(s,(unsigned short)(0x1000|index))==0&&
         dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+index*16)==THING_NONE&&dm1iron_party_alive(s),
         "the actual Mummy dies through ordinary actions and loses raw/typed physical ownership");
+    dm1stairs_mummy_deaths[index-8]+=deaths;
+    STAIR_REQUIRE(dm1stairs_mummy_deaths[index-8]==(index==8?4:2),"every creature in the killed original Mummy group has an actual source-proven cumulative death");
+    dm1stairs_mummy_killed[index-8]=1;
     return 1;
 }
 
@@ -285,7 +295,7 @@ static int dm1stairs_collect_verified_food(M11_GameViewState *s,unsigned char *f
 static int dm1stairs_optional_blocker_killed;
 static int dm1stairs_clear_living_blocker(M11_GameViewState *s,unsigned char *fb,unsigned short katana)
 {
-    if(dm1stairs_walk_one(s,7,23,0,0))return 1;
+    if(dm1stairs_walk_one(s,6,27,0,0))return 1;
     int x=-1,y=-1;unsigned cells=0;
     const struct CreatureBehaviorProfile_Compat *profile=F0890e_ORCH_GetCreatureProfileForWorld_Compat(&s->world,6);
     STAIR_REQUIRE(locate_group(s,154,&x,&y,&cells)==1&&s->world.things->groups[154].creatureType==6&&
@@ -296,10 +306,69 @@ static int dm1stairs_clear_living_blocker(M11_GameViewState *s,unsigned char *fb
         "genuinely blocking fear-immune Screamer dies through actual native combat, F0190 release and exact source food allocation");
     dm1stairs_optional_blocker_killed=1;
     STAIR_REQUIRE(dm1stairs_collect_verified_food(s,fb,154),"carry actual newly dropped blocker rations before the long descent route");
-    STAIR_REQUIRE(dm1stairs_walk_one(s,7,23,0,0),"the fully source-verified blocker death actually opens the ordinary corridor");
+    STAIR_REQUIRE(dm1stairs_walk_one(s,7,23,0,0),"the verified fear-immune death leaves the real next button-door approach source-passable before separate northern Mummy frontiers");
     return 1;
 }
 
+static int dm1stairs_group_has_approach(M11_GameViewState *s,int group)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    int gx=-1,gy=-1;unsigned cells=0;if(locate_group(s,group,&gx,&gy,&cells)!=1)return 0;
+    int offset=(s->world.party.champions[1].direction+4-s->world.party.direction)&3;
+    for(int aim=0;aim<4;aim++) {
+        int x=gx-dx[aim],y=gy-dy[aim];if(x<0||y<0||x>=32||y>=32)continue;
+        if(dm1stairs_walk_one(s,x,y,(aim+4-offset)&3,0))return 1;
+    }
+    return 0;
+}
+static int dm1stairs_mummy_frontier(M11_GameViewState *s,unsigned char *fb)
+{
+    int handled[2]={0,0};
+    for(int wait=0;wait<512;wait++) {
+        if(dm1stairs_walk_one(s,6,27,0,0))return 1;
+        int chosen=-1;
+        for(int i=0;i<2;i++)if(!handled[i]&&dm1stairs_group_has_approach(s,8+i)){chosen=i;break;}
+        if(chosen>=0) {
+            STAIR_REQUIRE(dm1stairs_mummies(s,fb,8+chosen,s->world.things->groups[8+chosen].count+1),
+                "follow the genuinely source-passable northern Mummy frontier rather than chasing through a different living group");
+            handled[chosen]=1;
+        } else {
+            STAIR_REQUIRE(dm1iron_party_alive(s),"party survives actual waiting while remaining northern Mummy frontiers are physically blocked");
+            (void)M11_GameView_AdvanceIdleTick(s);
+        }
+    }
+    STAIR_REQUIRE(0,"real northern Mummy movement or genuine combat opens the actually required down-stairs route");
+}
+static int dm1stairs_live_downstairs(M11_GameViewState *s,unsigned char *fb)
+{
+    for(int step=0;step<1024&&!pose(s,1,6,27,0);step++) {
+        STAIR_REQUIRE(dm1iron_party_alive(s),"all real champions survive the continuously replanned stair approach");
+        if(dm1stairs_walk_one(s,6,27,0,0))STAIR_REQUIRE(dm1stairs_walk_one(s,6,27,0,1),
+            "one normal movement follows the currently source-passable next corridor edge");
+        else STAIR_REQUIRE(dm1stairs_mummy_frontier(s,fb),
+            "a genuine newly blocking northern Mummy is handled through ordinary live combat before replanning again");
+    }
+    return pose(s,1,6,27,0);
+}
+static int dm1stairs_source_frontier(M11_GameViewState *s,unsigned char *fb,unsigned short katana)
+{
+    for(int wait=0;wait<256;wait++) {
+        int fourReachable=dm1stairs_group_has_approach(s,7),singleReachable=dm1stairs_group_has_approach(s,154);
+        if(fourReachable) {
+            STAIR_REQUIRE(dm1iron_fight_screamer_count(s,fb,7,katana,4)&&dm1stairs_collect_verified_food(s,fb,7),
+                "the actually reachable original four-Screamer group is fought before a farther living corridor owner");
+            return dm1stairs_clear_living_blocker(s,fb,katana);
+        }
+        if(singleReachable) {
+            STAIR_REQUIRE(dm1stairs_clear_living_blocker(s,fb,katana)&&dm1iron_fight_screamer_count(s,fb,7,katana,4)&&dm1stairs_collect_verified_food(s,fb,7),
+                "the actually nearer fear-immune owner is genuinely cleared before the four original Screamers");
+            return 1;
+        }
+        STAIR_REQUIRE(dm1iron_party_alive(s),"party survives actual source waiting while both observed creature frontiers are blocked");
+        (void)M11_GameView_AdvanceIdleTick(s);
+    }
+    STAIR_REQUIRE(0,"an actual source-passable adjacent frontier becomes available for one original Screamer group");
+}
 static int dm1_pc34_first_descent_route_real(M11_GameViewState *s,unsigned char *fb)
 {
     unsigned short katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND],flask=THING_NONE;int fs=-1;
@@ -308,7 +377,7 @@ static int dm1_pc34_first_descent_route_real(M11_GameViewState *s,unsigned char 
         s->world.things->groups[7].creatureType==6&&s->world.things->groups[7].count==3,
         "resume actual Copper endpoint with same original flask/Katana and four active Screamers7");
     STAIR_REQUIRE(dm1stairs_recover(s,fb),"ordinary source recovery prepares the actual next corridor");
-    STAIR_REQUIRE(dm1stairs_clear_living_blocker(s,fb,katana)&&dm1iron_fight_screamer_count(s,fb,7,katana,4)&&dm1stairs_collect_verified_food(s,fb,7)&&dm1heal_walk(s,1,7,23,0),
+    STAIR_REQUIRE(dm1stairs_source_frontier(s,fb,katana)&&dm1heal_walk(s,1,7,23,0),
         "follow four actual Screamers through real combat and food drops before original button-door approach");
     STAIR_REQUIRE(dm1stairs_recover(s,fb),"recover through real rest in the cleared Screamer corridor before opening the Mummy door");
     unsigned char *doorRaw=s->world.things->rawThingData[THING_TYPE_DOOR]+165*4;unsigned char before[4];memcpy(before,doorRaw,4);
@@ -323,9 +392,21 @@ static int dm1_pc34_first_descent_route_real(M11_GameViewState *s,unsigned char 
         return 0;
     }
     for(int gi=8;gi<=9;gi++) {int gx=-1,gy=-1;unsigned cells=0;locate_group(s,gi,&gx,&gy,&cells);fprintf(stderr,"live pre-stairs Mummy%d at%d,%d count%u HP%u/%u/%u/%u cells%02x partyHP%u/%u/%u stamina%u/%u/%u actorcell%u dir%u\n",gi,gx,gy,s->world.things->groups[gi].count,s->world.things->groups[gi].health[0],s->world.things->groups[gi].health[1],s->world.things->groups[gi].health[2],s->world.things->groups[gi].health[3],cells,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.party.champions[0].stamina.current,s->world.party.champions[1].stamina.current,s->world.party.champions[2].stamina.current,s->world.party.champions[1].cell,s->world.party.champions[1].direction);}
-    STAIR_REQUIRE(dm1stairs_mummies(s,fb,8,4)&&dm1stairs_mummies(s,fb,9,2),"fight real corridor blockers only until an actual source-passable route exists");
-    STAIR_REQUIRE(dm1stairs_walk(s,6,27,0),
-        "walk the actual source-passable corridor to the down-stairs while live Mummy8/9 occupancy remains authoritative");
+    STAIR_REQUIRE(dm1stairs_mummy_frontier(s,fb),"fight actual northern corridor blockers in their live reachable order until the real stairs route opens");
+    STAIR_REQUIRE(dm1stairs_live_downstairs(s,fb),
+        "continuously replanned source movement and actual live Mummy frontiers reach the genuine down-stairs approach");
+    for(int i=0;i<2;i++) {
+        int gi=8+i;const struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
+        const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+gi*16;
+        if(dm1stairs_mummy_killed[i])STAIR_REQUIRE(g->health[0]==0&&g->next==THING_NONE&&dm1topaz_word(raw)==THING_NONE&&
+            key_owner_count(s,(unsigned short)(0x1000|gi))==0,"each genuinely killed northern Mummy group retains its exact source-proven raw/typed retirement");
+        else {
+            STAIR_REQUIRE(g->health[0]>0&&dm1stairs_mummy_deaths[i]+g->count+1==(i==0?4:2)&&dm1topaz_word(raw)==g->next&&key_owner_count(s,(unsigned short)(0x1000|gi))==1&&
+                raw[4]==g->creatureType&&raw[5]==g->cells&&((dm1topaz_word(raw+14)>>5)&3)==g->count,
+                "a genuinely bypassed living northern Mummy group retains its source raw/typed state and unique physical owner without a kill claim");
+            for(int creature=0;creature<4;creature++)STAIR_REQUIRE(dm1topaz_word(raw+6+creature*2)==g->health[creature],"all actual bypassed Mummy health lanes remain source-owned");
+        }
+    }
     struct PartyState_Compat projected=s->world.party;projected.mapX=6;projected.mapY=26;
     struct StairsTransitionResult_Compat stairs;
     STAIR_REQUIRE(dm1gold_square(s,6,26)==0x68&&

@@ -7,13 +7,17 @@
 #include "memory_magic_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
 #define COP_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Copper/fountain route: %s at %d:(%d,%d,d%d) tick%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);return 0;}}while(0)
-static int dm1copper_fireball(M11_GameViewState *s,unsigned char *fb)
+static int dm1copper_last_cast_created;
+static int dm1copper_last_cast_projectile=-1;
+static int dm1copper_fireball_for_caster(M11_GameViewState *s,unsigned char *fb,int caster)
 {
-    int caster=0;
+    dm1copper_last_cast_created=0;dm1copper_last_cast_projectile=-1;
+    COP_REQUIRE(caster>=0&&caster<3&&s->world.party.champions[caster].present,"real Fireball caster is an actual present party champion");
     if(s->world.party.champions[caster].mana.current<13||s->actionDisabledTicks[caster])return 1;
     if(!s->spellPanelOpen)COP_REQUIRE(dm1heal_click(s,fb,319,74),"open actual rune panel for a real Fireball");
     if(s->dm1SpellCasting.magicCasterIndex!=caster)
-        COP_REQUIRE(dm1heal_click(s,fb,235,43)&&s->dm1SpellCasting.magicCasterIndex==caster,"select original CHANI via actual caster tab");
+        COP_REQUIRE(dm1heal_click(s,fb,caster==0?235:caster==1?(s->dm1SpellCasting.magicCasterIndex==0?281:248):295,43)&&
+            s->dm1SpellCasting.magicCasterIndex==caster,"select the actual champion through F0393's genuinely rendered caster tab");
     unsigned mana=s->world.party.champions[caster].mana.current;
     uint32_t castBefore=0;int level=M11_GameView_GetSkillLevel(s,caster,16),beforeActive=0;
     for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)beforeActive+=s->world.projectiles.entries[i].reserved3!=0;
@@ -83,6 +87,7 @@ static int dm1copper_fireball(M11_GameViewState *s,unsigned char *fb)
                 s->world.timeline.events[dm1topaz_word(raw+6)].aux0==i&&
                 s->world.timeline.events[dm1topaz_word(raw+6)].fireAtTick==castBefore+1,
                 "real successful rune Fireball retains native raw/typed FF80 C14 event ownership");
+            dm1copper_last_cast_projectile=i;
             magic++;
         }
     }
@@ -90,8 +95,16 @@ static int dm1copper_fireball(M11_GameViewState *s,unsigned char *fb)
     COP_REQUIRE(s->world.party.champions[caster].mana.current==mana-13&&
         magic==1&&active==beforeActive+1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
         "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one native FF80 projectile");
+    dm1copper_last_cast_created=1;
     idle(s,5);
     return 1;
+}
+
+/* Preserve the dedicated CHANI callers while tactical play may select
+ * another actual champion with exactly the same paid-cast source oracle. */
+static int dm1copper_fireball(M11_GameViewState *s,unsigned char *fb)
+{
+    return dm1copper_fireball_for_caster(s,fb,0);
 }
 
 static int dm1stairs_walk_one(M11_GameViewState *s,int gx,int gy,int gd,int execute);
@@ -102,8 +115,9 @@ static int dm1copper_prepare(M11_GameViewState *s)
         "ordinary REST prepares the actual Copper corridor encounter");
     for(int tick=0;tick<256&&s->resting;tick++) {
         COP_REQUIRE(dm1iron_party_alive(s),"party survives real rest until ready or awakened by a creature");
-        if(s->world.party.champions[0].mana.current>=13&&s->world.party.champions[1].mana.current>=8&&
-            s->world.party.champions[0].hp.current>=s->world.party.champions[0].hp.maximum*3/4)break;
+        int ready=s->world.party.champions[0].mana.current>=13&&s->world.party.champions[1].mana.current>=8;
+        for(int hero=0;hero<3;hero++)ready&=s->world.party.champions[hero].hp.current==s->world.party.champions[hero].hp.maximum;
+        if(ready)break;
         (void)M11_GameView_AdvanceIdleTick(s);
     }
     if(s->resting)COP_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,
@@ -112,6 +126,14 @@ static int dm1copper_prepare(M11_GameViewState *s)
 }
 /* Step away from the actual group before the ordinary potion UI takes
  * time. F0702 projection is read-only; each committed move is real input. */
+static int dm1copper_move(M11_GameViewState *s,M12_MenuInput command)
+{
+    /* GAMELOOP.C ages the actual G0310/G0311 gate before F0380. The
+     * player waits only that source gate, without five extra idle ticks. */
+    for(int wait=0;wait<64&&(s->dm1V1MovementPipeline.disabledMovementTicks>1||s->dm1V1MovementPipeline.projectileDisabledMovementTicks>1);wait++)
+        (void)M11_GameView_AdvanceIdleTick(s);
+    return dm1iron_party_alive(s)&&M11_GameView_HandleInput(s,command)!=M11_GAME_INPUT_IGNORED;
+}
 static int dm1copper_retreat(M11_GameViewState *s)
 {
     static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
@@ -131,7 +153,7 @@ static int dm1copper_retreat(M11_GameViewState *s)
             if(away>bestDistance){best=k;bestDistance=away;chosen=r;}
         }
         if(best<0)break;
-        COP_REQUIRE(input(s,commands[best])&&pose(s,1,chosen.newMapX,chosen.newMapY,chosen.newDirection)&&dm1iron_party_alive(s),
+        COP_REQUIRE(dm1copper_move(s,commands[best])&&pose(s,1,chosen.newMapX,chosen.newMapY,chosen.newDirection)&&dm1iron_party_alive(s),
             "ordinary retreat really reaches an unoccupied source-passable square before healing");
     }
     return 1;
@@ -156,7 +178,12 @@ static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
             COP_REQUIRE(dm1copper_retreat(s)&&dm1heal_vi_resource_loop_for_recipient(s,fb,0,threatened)&&dm1iron_party_alive(s),
                 "real local Lo Vi heals the genuinely threatened inventory recipient and returns the original flask and Katana");
         }
-        for(int i=0;i<256&&s->actionDisabledTicks[1];i++)(void)M11_GameView_AdvanceIdleTick(s);
+        if(s->actionDisabledTicks[1]) {
+            uint32_t before=s->world.gameTick;
+            COP_REQUIRE(dm1copper_retreat(s),"ordinary retreat spends actual Katana cooldown away from the living Mummies");
+            if(s->world.gameTick==before)(void)M11_GameView_AdvanceIdleTick(s);
+            continue;
+        }
         int x=-1,y=-1;unsigned cells=0;int map=locate_group(s,6,&x,&y,&cells);
         struct ChampionState_Compat *actor=&s->world.party.champions[1];
         static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
@@ -168,9 +195,11 @@ static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
             COP_REQUIRE(dm1iron_approach_one_input(s,x,y),"follow the actual corridor Mummy through normal collision-aware input");
             continue;
         }
-        if(s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]) {
+        int caster=-1;
+        for(int candidate=0;candidate<3;candidate+=2)if(s->world.party.champions[candidate].mana.current>=13&&!s->actionDisabledTicks[candidate]){caster=candidate;break;}
+        if(caster>=0) {
             int beforeCount=g->count+1;
-            COP_REQUIRE(dm1copper_fireball(s,fb),"ordinary source-validated CHANI Fireball against the actual corridor Mummies");
+            COP_REQUIRE(dm1copper_fireball_for_caster(s,fb,caster),"ordinary chosen champion Fireball follows exact source success or genuine paid practice failure against actual Mummies");
             deaths+=beforeCount-(g->health[0]?g->count+1:0);
             continue;
         }
@@ -199,7 +228,7 @@ static int dm1_pc34_copper_fountain_route_real(M11_GameViewState *s,unsigned cha
         dm1_v1_dungeon_get_object_subtype_pc34(s->world.things,0x280a)==6&&
         dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x280a)==125&&key_owner_count(s,0x280a)==1,
         "resume original Gold57 endpoint with the genuine Copper subtype6/type125 on its floor");
-    COP_REQUIRE(dm1copper_prepare(s)&&dm1copper_mummies(s,fb)&&dm1heal_walk(s,1,31,21,0)&&
+    COP_REQUIRE(dm1copper_prepare(s)&&dm1copper_mummies(s,fb)&&dm1stairs_walk(s,31,21,0)&&
         input(s,M12_MENU_INPUT_UP)&&pose(s,1,31,20,0)&&dm1heal_walk(s,1,30,20,0)&&
         dm1gold_pick_key(s,fb,30,19,0x280a,125)&&dm1gold_store_hand(s,fb),
         "follow three real Mummies and pick/stow the exact original Copper through floor/inventory UI");

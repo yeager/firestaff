@@ -517,11 +517,15 @@ static void test_m10_f0201_stored_scent_receipt(void) {
     ctx.creatureInfo.ranges = 0x3645; /* C24 Red Dragon: smell 6. */
     map1Tiles[1] = (unsigned char)(DUNGEON_ELEMENT_WALL << 5);
 
-    scents.count = 1;
+    scents.count = 2;
     scents.entries[0].mapIndex = 1;
-    scents.entries[0].mapX = 0;
+    scents.entries[0].mapX = 2; /* F0315 locates the group square. */
     scents.entries[0].mapY = 0;
     scents.entries[0].strength = 30;
+    scents.entries[1].mapIndex = 1;
+    scents.entries[1].mapX = 0; /* F0201 targets Scents[ordinal], next trail point. */
+    scents.entries[1].mapY = 0;
+    scents.entries[1].strength = 30;
     fingerprint = scent_receipt_fingerprint(&scents);
     ASSERT_EQ(F0890d_ORCH_PublishPartyScentReceipt_Compat(
                   &state.world, &scents, fingerprint), 1,
@@ -532,7 +536,7 @@ static void test_m10_f0201_stored_scent_receipt(void) {
     ASSERT_EQ(plan.usedDirectPartyRoute, 0,
               "raw wall rejects the direct F0198/F0199 branch");
     ASSERT_EQ(plan.usedStoredScent, 1,
-              "authenticated party-square scent is used after blocked route");
+              "authenticated group-square scent follows the next real trail point");
     ASSERT_EQ(plan.directionOrdinal, 4,
               "stored scent keeps source westward F0228 direction");
 
@@ -545,6 +549,37 @@ static void test_m10_f0201_stored_scent_receipt(void) {
               "mutated receipt cannot drive stored-scent movement");
     ASSERT_EQ(plan.usedStoredScent, 0,
               "mutated receipt remains fail-closed");
+
+    scents.count = 1;
+    scents.entries[0] = scents.entries[1]; /* only the party square, no group trail */
+    fingerprint = scent_receipt_fingerprint(&scents);
+    ASSERT_EQ(F0890d_ORCH_PublishPartyScentReceipt_Compat(
+                  &state.world, &scents, fingerprint), 1,
+              "party-only scent is a valid receipt, but not a group-square trail");
+    {
+        unsigned int seed = state.world.masterRng.seed;
+        memset(&plan, 0, sizeof(plan));
+        ASSERT_EQ(F0890e_ORCH_BuildGroupSmellDirectionPlan_Compat(
+                      &state.world, &ctx, &plan), 1,
+                  "missing group scent has no fabricated fallback");
+        ASSERT_EQ(plan.usedStoredScent, 0, "party-only receipt cannot replace group-square lookup");
+        ASSERT_EQ(state.world.masterRng.seed, seed, "no group scent means no F0201 scent RNG draw");
+    }
+
+    scents.entries[0].mapX = 2; /* group scent exists, but no authenticated next point */
+    fingerprint = scent_receipt_fingerprint(&scents);
+    ASSERT_EQ(F0890d_ORCH_PublishPartyScentReceipt_Compat(
+                  &state.world, &scents, fingerprint), 1,
+              "bounded receipt may end at group square without a next owner");
+    {
+        unsigned int seed = state.world.masterRng.seed;
+        memset(&plan, 0, sizeof(plan));
+        ASSERT_EQ(F0890e_ORCH_BuildGroupSmellDirectionPlan_Compat(
+                      &state.world, &ctx, &plan), 0,
+                  "missing next scent owner fails closed before unproven native memory read");
+        ASSERT_EQ(plan.valid, 0, "missing next point cannot fabricate own-square target");
+        ASSERT_EQ(state.world.masterRng.seed, seed, "invalid next owner does not consume partial scent RNG");
+    }
 
     scents.entries[0].mapIndex = 7;
     fingerprint = scent_receipt_fingerprint(&scents);

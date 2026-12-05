@@ -4434,16 +4434,26 @@ int F0890e_ORCH_BuildGroupSmellDirectionPlan_Compat(
         scentOrdinal = DM1_V1_Needs_GetScentOrdinalPc34Compat(
             &world->pc34PartyScentReceipt,
             (uint16_t)context->currentMapIndex,
-            (uint16_t)context->partyMapX,
-            (uint16_t)context->partyMapY);
-        if (scentOrdinal > 0 &&
-            scentOrdinal <= (int)world->pc34PartyScentReceipt.count) {
-            const DM1_V1_NeedsScentPc34Compat* entry =
-                &world->pc34PartyScentReceipt.entries[scentOrdinal - 1];
+            (uint16_t)context->currentGroupMapX,
+            (uint16_t)context->currentGroupMapY);
+        if (scentOrdinal > 0) {
+            const DM1_V1_NeedsScentPc34Compat* entry;
+            const DM1_V1_NeedsScentPc34Compat* next;
+            /* CHAMPION.C F0315:1436-1447 returns index+1. GROUP.C
+             * F0201:1445-1452 takes strength[ordinal-1], but follows the
+             * NEXT trail entry Scents[ordinal], not the group's own square.
+             * A receipt without that next owner cannot prove native bytes;
+             * reject boundedly rather than replaying uninitialized/OOB data. */
+            if (scentOrdinal >= (int)world->pc34PartyScentReceipt.count) {
+                memset(outPlan, 0, sizeof(*outPlan));
+                return 0;
+            }
+            entry = &world->pc34PartyScentReceipt.entries[scentOrdinal - 1];
+            next = &world->pc34PartyScentReceipt.entries[scentOrdinal];
             scent.present = 1;
             scent.strength = entry->strength;
-            scent.mapX = entry->mapX;
-            scent.mapY = entry->mapY;
+            scent.mapX = next->mapX;
+            scent.mapY = next->mapY;
             scentPtr = &scent;
         }
     }
@@ -12647,7 +12657,13 @@ static void orch_schedule_generated_group_wandering_event_compat(
     if (F0721_TIMELINE_Schedule_Compat(&world->timeline, &wander) &&
         group->behavior >= DM1_BEHAVIOR_USELESS4) {
         /* GROUP.C F0180:328-330 resets only nonpersistent behaviors. */
+        int activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
         group->behavior = DM1_BEHAVIOR_WANDER;
+        /* GROUP.C F0180:328-330 also changes the behavior used by the
+         * next F0209. Keep its active projection in step after C61 admits
+         * a formerly detached FLEE/ATTACK group through F0183. */
+        if (activeIndex >= 0)
+            world->creatureAI[activeIndex].stateKind = AI_STATE_WANDER;
         orch_write_raw_group_compat(world->things, groupIndex);
     }
 }
@@ -13410,6 +13426,250 @@ static int orch_f0209_off_party_map_event_is_admitted_compat(int eventType)
  * visibility/behavior chain, then enters MOVESENS.C F0267 from the source
  * square.  Keep the physical half separate from timeline routing so C37 can
  * consume that decision without re-dispatching F0209. */
+/* Distinguish a valid local move from F0267's nonzero source return.
+ * GROUP.C:2173-2186 must not run F0206/F0208 after a teleporter, map
+ * handoff, death, or detached C60/C61 insertion owner has taken over. */
+enum OrchReactionPhysicalMoveOutcome {
+    ORCH_REACTION_MOVE_REJECTED = 0,
+    ORCH_REACTION_MOVE_LOCAL = 1,
+    ORCH_REACTION_MOVE_SOURCE_RETURN = 2,
+    ORCH_REACTION_MOVE_LOCAL_RETRY = 3
+};
+
+/* F0276:1608-1653 excludes the moving Thing while counting existing
+ * floor weight. A second object, group, or party must suppress a false
+ * release/press; merely passing CREATURE to a zeroed context is insufficient. */
+static int orch_reaction_group_floor_sensor_pass_f0276_compat(
+    struct GameWorld_Compat* world,
+    int mapIndex, int mapX, int mapY, int groupIndex, int isAddition,
+    struct F0267ThingMoveResultPc34Compat* move)
+{
+    struct FloorSensorContext_Compat context;
+    struct SensorOnSquare_Compat sensors[SENSOR_ENUM_CAPACITY];
+    struct SensorTriggerResultList_Compat triggers;
+    unsigned short thing;
+    unsigned char square;
+    int count, safety = 0;
+    if (!world || !world->dungeon || !world->things || !move) return 0;
+    memset(&context, 0, sizeof(context));
+    context.mapX = mapX; context.mapY = mapY;
+    context.thingType = DM1_TRIGGER_SOURCE_CREATURE;
+    context.objectType = -1;
+    context.isAddition = isAddition;
+    context.partyOnSquare = world->partyMapIndex == mapIndex &&
+        world->party.mapX == mapX && world->party.mapY == mapY;
+    context.partyChampionCount = world->party.championCount;
+    context.editionPolicyBound = world->dungeon->dm1SensorEditionPolicyBound;
+    context.floorC005PartyTypeFix = world->dungeon->dm1SensorFloorC005PartyTypeFix;
+    context.floorC009Supported = world->dungeon->dm1SensorFloorC009Supported;
+    context.floorC009VersionLimit = world->dungeon->dm1SensorFloorC009VersionLimit;
+    if (!orch_read_square_byte_compat(world->dungeon, mapIndex, mapX, mapY, &square)) {
+        move->sensorDispatchOverflow = 1;
+        return 0;
+    }
+    context.squareType = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+    thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        world->dungeon, world->things, mapIndex, mapX, mapY);
+    while (thing != THING_ENDOFLIST && thing != THING_NONE && safety++ < 64) {
+        int type = THING_GET_TYPE(thing);
+        if (type == THING_TYPE_GROUP && THING_GET_INDEX(thing) != groupIndex)
+            context.squareHasGroup = 1;
+        else if (type > THING_TYPE_GROUP && type < THING_TYPE_PROJECTILE)
+            context.squareHasObject = 1;
+        thing = orch_next_thing_compat(world->things, thing);
+    }
+    if (safety >= 64 || thing == THING_NONE) {
+        move->sensorDispatchOverflow = 1;
+        return 0;
+    }
+    count = F0717_SENSOR_EnumerateOnSquare_Compat(
+        world->dungeon, world->things, mapIndex, mapX, mapY, sensors);
+    if (count <= 0) return 0;
+    memset(&triggers, 0, sizeof(triggers));
+    if (!F0725_SENSOR_ProcessFloorSquare_Compat(sensors, count,
+            world->things->sensors, world->things->sensorCount, &context, &triggers)) {
+        move->sensorDispatchOverflow = 1;
+        return 0;
+    }
+    orch_f0267_dispatch_sensor_results_compat(world, &triggers, mapIndex, mapX, mapY, move);
+    if (triggers.rotationPending &&
+        (triggers.rotationEffect == DM1_EFFECT_CLEAR || triggers.rotationEffect == DM1_EFFECT_TOGGLE) &&
+        F0271_SENSOR_ProcessRotation_Compat(world, mapIndex, triggers.rotationMapX,
+            triggers.rotationMapY, triggers.rotationCell, triggers.rotationEffect))
+        ++move->localSensorRotations;
+    return triggers.count;
+}
+
+static int orch_reaction_group_special_destination_f0267_compat(
+    struct GameWorld_Compat* world,
+    const struct TimelineEvent_Compat* ev,
+    int groupIndex,
+    int mapX,
+    int mapY,
+    const struct DM1CreatureInfo_Compat* info,
+    struct TickResult_Compat* result)
+{
+    struct DungeonGroup_Compat* group = &world->things->groups[groupIndex];
+    struct F0267ThingMoveResultPc34Compat sensors;
+    struct OrchThingUnlinkReceipt_Compat unlinkReceipt;
+    struct TimelineEvent_Compat finalEvent = *ev;
+    unsigned char dropCells[4];
+    int dropCount = 0, fallKilled = 0, finalKillCell = EXPLOSION_CELL_CENTERED;
+    int mapIndex = ev->mapIndex, teleported = 0, lastAudible = 0;
+    int activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
+    int wasAttacking = group->behavior == DM1_BEHAVIOR_ATTACK;
+    int levitates = (info->attributes & DM1_ATTR_LEVITATION) != 0;
+    int remaining;
+
+    memset(&sensors, 0, sizeof(sensors));
+    memset(&unlinkReceipt, 0, sizeof(unlinkReceipt));
+    for (remaining = 100; remaining > 0; --remaining) {
+        unsigned char square;
+        int type;
+        if (!orch_read_square_byte_compat(world->dungeon, mapIndex, mapX, mapY, &square))
+            return ORCH_REACTION_MOVE_REJECTED;
+        type = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+        if (type == DUNGEON_ELEMENT_TELEPORTER && (square & 8)) {
+            struct DungeonTeleporter_Compat tp;
+            DM1_V1_TeleporterDefPc34 rotation;
+            unsigned int directions, cells, rotatedDirections, rotatedCells;
+            int selfTarget;
+            if (!orch_find_teleporter_on_square_compat(world, mapIndex, mapX, mapY, &tp))
+                return ORCH_REACTION_MOVE_REJECTED;
+            if (!(tp.scope & 1)) break;
+            if (tp.targetMapIndex >= world->dungeon->header.mapCount)
+                return ORCH_REACTION_MOVE_REJECTED;
+            /* MOVESENS.C F0267:524 passes the ORIGINAL source map to
+             * F0262 for every hop, retaining its ACTIVE_GROUP direction owner. */
+            if (!dm1_v1_dungeon_get_group_directions_f0147_pc34(
+                    world->things, world->creatureAI, world->creatureAICount,
+                    world->partyMapIndex, ev->mapIndex, groupIndex, &directions) ||
+                !dm1_v1_dungeon_get_group_cells_f0145_pc34(
+                    world->things, world->creatureAI, world->creatureAICount,
+                    world->partyMapIndex, ev->mapIndex, groupIndex, &cells))
+                return ORCH_REACTION_MOVE_REJECTED;
+            memset(&rotation, 0, sizeof(rotation));
+            rotation.destFacing = tp.rotation;
+            rotation.absoluteRotation = tp.absoluteRotation;
+            if (!DM1_V1_ApplyGroupTeleporterRotationF0262Pc34Compat(
+                    &rotation, group->count, info->attributes & DM1_ATTR_SIZE_MASK,
+                    directions, cells, &rotatedDirections, &rotatedCells) ||
+                !dm1_v1_dungeon_set_group_directions_f0148_pc34(
+                    world->things, world->creatureAI, world->creatureAICount,
+                    world->partyMapIndex, ev->mapIndex, groupIndex, rotatedDirections) ||
+                !dm1_v1_dungeon_set_group_cells_f0146_pc34(
+                    world->things, world->creatureAI, world->creatureAICount,
+                    world->partyMapIndex, ev->mapIndex, groupIndex, rotatedCells))
+                return ORCH_REACTION_MOVE_REJECTED;
+            group->direction = (unsigned char)(rotatedDirections & 3);
+            group->cells = (unsigned char)rotatedCells;
+            if (activeIndex >= 0)
+                world->pc34ActiveGroupDirections[activeIndex] = (unsigned char)rotatedDirections;
+            selfTarget = mapIndex == tp.targetMapIndex && mapX == tp.targetMapX && mapY == tp.targetMapY;
+            mapIndex = tp.targetMapIndex; mapX = tp.targetMapX; mapY = tp.targetMapY;
+            teleported = 1; lastAudible = tp.audible;
+            if (tp.audible) emit(result, EMIT_SOUND_REQUEST, DM1_SND_BUZZ, mapX, mapY, mapIndex);
+            if (selfTarget) break;
+            continue;
+        }
+        if (type == DUNGEON_ELEMENT_PIT && (square & 8) && !(square & 1) && !levitates) {
+            unsigned char cells[4];
+            int count = 0, priorMap = mapIndex;
+            if (!orch_resolve_group_f0267_pit_destination_compat(
+                    world, group, &mapIndex, &mapX, &mapY, &fallKilled,
+                    cells, &count, &finalKillCell)) return ORCH_REACTION_MOVE_REJECTED;
+            for (int i = 0; i < count && dropCount < 4; ++i) dropCells[dropCount++] = cells[i];
+            if (fallKilled) break;
+            if (mapIndex == priorMap) return ORCH_REACTION_MOVE_REJECTED;
+            continue;
+        }
+        break;
+    }
+    if (!remaining) return ORCH_REACTION_MOVE_REJECTED;
+    if (!teleported && mapIndex == ev->mapIndex && !fallKilled)
+        return ORCH_REACTION_MOVE_LOCAL; /* No admitted special route. */
+
+    finalEvent.mapIndex = mapIndex; finalEvent.mapX = mapX; finalEvent.mapY = mapY;
+    if (fallKilled || !orch_is_group_creature_allowed_on_map_compat(world, group, mapIndex)) {
+        int allowed = orch_is_group_creature_allowed_on_map_compat(world, group, mapIndex);
+        if (fallKilled)
+            orch_apply_moving_killed_all_afterplay_f0190_compat(
+                world, groupIndex, group, 1, ev->mapIndex, ev->mapX, ev->mapY,
+                finalKillCell, mapIndex, mapX, mapY);
+        if (!orch_apply_group_move_removal_plan_f0267_compat(
+                world, group, dropCells, dropCount, fallKilled, allowed,
+                ev->mapX, ev->mapY, mapIndex, mapX, mapY, result) ||
+            !orch_unlink_thing_from_square_compat(world, ev->mapIndex, ev->mapX,
+                ev->mapY, orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex)) ||
+            !orch_delete_group_reaction_events_f0181_compat(world, ev->mapIndex,
+                ev->mapX, ev->mapY)) return ORCH_REACTION_MOVE_REJECTED;
+        orch_remove_active_group_state_compat(world, groupIndex);
+        group->next = THING_NONE;
+        orch_write_raw_group_compat(world->things, groupIndex);
+        return ORCH_REACTION_MOVE_SOURCE_RETURN;
+    }
+    (void)orch_drop_moving_fixed_possessions_compat(world, group->creatureType,
+        dropCells, dropCount, mapIndex, mapX, mapY);
+    /* MOVESENS.C:799-807 runs source F0276 before unlink and :831-843
+     * transfers blocked final insertion to the detached C60/C61 owner. */
+    if (!levitates)
+        (void)orch_reaction_group_floor_sensor_pass_f0276_compat(world, ev->mapIndex,
+            ev->mapX, ev->mapY, groupIndex, 0, &sensors);
+    if (sensors.sensorDispatchOverflow ||
+        !orch_unlink_thing_from_square_with_receipt_compat(world, ev->mapIndex,
+            ev->mapX, ev->mapY, orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex),
+            &unlinkReceipt)) return ORCH_REACTION_MOVE_REJECTED;
+    if (orch_square_has_group_or_party_compat(world, mapIndex, mapX, mapY)) {
+        if (!orch_delete_group_reaction_events_f0181_compat(world, ev->mapIndex,
+                ev->mapX, ev->mapY) ||
+            !orch_schedule_deferred_group_move_compat(world, &finalEvent, groupIndex, lastAudible))
+            return ORCH_REACTION_MOVE_REJECTED;
+        orch_remove_active_group_state_compat(world, groupIndex);
+        group->next = THING_ENDOFLIST;
+        orch_write_raw_group_compat(world->things, groupIndex);
+        orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result);
+        return ORCH_REACTION_MOVE_SOURCE_RETURN;
+    }
+    if (!levitates)
+        (void)orch_reaction_group_floor_sensor_pass_f0276_compat(world, mapIndex, mapX, mapY,
+            groupIndex, 1, &sensors);
+    if (sensors.sensorDispatchOverflow ||
+        !orch_link_existing_group_to_square_head_only_compat(world, groupIndex, mapIndex, mapX, mapY)) {
+        (void)orch_restore_unlinked_thing_receipt_compat(world, &unlinkReceipt);
+        return ORCH_REACTION_MOVE_REJECTED;
+    }
+    orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result);
+    emit(result, EMIT_CREATURE_MOVED, groupIndex, group->creatureType, mapX, mapY);
+    if (mapIndex != world->partyMapIndex) {
+        orch_remove_active_group_state_compat(world, groupIndex);
+    } else {
+        activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
+        if (activeIndex < 0) return ORCH_REACTION_MOVE_REJECTED;
+        world->creatureAI[activeIndex].groupMapIndex = mapIndex;
+        world->creatureAI[activeIndex].groupMapX = mapX;
+        world->creatureAI[activeIndex].groupMapY = mapY;
+        world->creatureAI[activeIndex].groupCells = group->cells;
+        if (teleported && wasAttacking)
+            for (int i = 0; i < 4; ++i) world->creatureAI[activeIndex].aspect[i] &= ~0x80;
+    }
+    /* F0262:101-112 returns nonzero for EVERY admitted group TP.
+     * F0267:873-886 then owns F0180 and old-square event cleanup. */
+    {
+        int before = world->timeline.count;
+        orch_schedule_generated_group_wandering_event_compat(world, groupIndex, group, mapIndex, mapX, mapY);
+        if (world->timeline.count != before + 1) return ORCH_REACTION_MOVE_REJECTED;
+    }
+    /* Preserve :873-885 ordering: F0180 creates the new event before
+     * F0181/F0182 removes old-square events, even for self-targeting TPs. */
+    if (!orch_delete_group_reaction_events_f0181_compat(world, ev->mapIndex,
+            ev->mapX, ev->mapY)) return ORCH_REACTION_MOVE_REJECTED;
+    activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
+    if (activeIndex >= 0 && group->behavior == DM1_BEHAVIOR_WANDER)
+        world->creatureAI[activeIndex].stateKind = AI_STATE_WANDER;
+    orch_write_raw_group_compat(world->things, groupIndex);
+    return ORCH_REACTION_MOVE_SOURCE_RETURN;
+}
+
 static int orch_apply_creature_tick_group_move_f0267_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -13431,13 +13691,14 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
     DM1_V1_OrdinaryGroupMovePlanPc34 movePlan;
     DM1_V1_OrdinaryGroupMoveApplyPlanPc34 applyPlan;
     struct OrchThingUnlinkReceipt_Compat unlinkReceipt;
+    struct F0267ThingMoveResultPc34Compat sensors;
 
     if (!world || !ev || !world->things || !world->dungeon) return 0;
 
     groupIndex = ev->aux0;
     if (groupIndex < 0 || groupIndex >= world->things->groupCount || !world->things->groups) return 0;
     activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
-    if (activeIndex < 0) return 1;
+    if (activeIndex < 0) return ORCH_REACTION_MOVE_SOURCE_RETURN;
     group = &world->things->groups[groupIndex];
     /* GROUP.C F0209:2162-2176 moves along the selected candidate, not
      * the packed creature facing subsequently published by F0206. */
@@ -13498,8 +13759,11 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
             !movePlan.valid) {
             return 0;
         }
-        if (killedByProjectile) {
-            return 1;
+        if (killedByProjectile) return ORCH_REACTION_MOVE_SOURCE_RETURN;
+        {
+            int special = orch_reaction_group_special_destination_f0267_compat(
+                world, ev, groupIndex, destMapX, destMapY, &creatureInfo, result);
+            if (special != ORCH_REACTION_MOVE_LOCAL) return special;
         }
     }
     memset(&applyPlan, 0, sizeof(applyPlan));
@@ -13516,10 +13780,27 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
             orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex));
         group->next = THING_NONE;
         orch_remove_active_group_state_compat(world, groupIndex);
-        return 1;
+        return ORCH_REACTION_MOVE_SOURCE_RETURN;
+    }
+    if (movePlan.route == DM1_V1_GROUP_MOVE_ROUTE_RETRY_PC34) {
+        if (!sourceOwnsContinuation) {
+            nextEvent = *ev;
+            nextEvent.fireAtTick = world->gameTick + 1u;
+            if (!F0721_TIMELINE_Schedule_Compat(&world->timeline, &nextEvent))
+                return ORCH_REACTION_MOVE_REJECTED;
+        }
+        return ORCH_REACTION_MOVE_LOCAL_RETRY;
     }
 
     memset(&unlinkReceipt, 0, sizeof(unlinkReceipt));
+    memset(&sensors, 0, sizeof(sensors));
+    /* MOVESENS.C F0267:799-807 and :869-873 share F0276 for every
+     * ordinary non-levitating group move, not only special destinations. */
+    if (!(creatureInfo.attributes & DM1_ATTR_LEVITATION) && applyPlan.shouldUnlinkSource)
+        (void)orch_reaction_group_floor_sensor_pass_f0276_compat(world,
+            applyPlan.sourceMapIndex, applyPlan.sourceMapX, applyPlan.sourceMapY,
+            groupIndex, 0, &sensors);
+    if (sensors.sensorDispatchOverflow) return ORCH_REACTION_MOVE_REJECTED;
     if (applyPlan.shouldUnlinkSource &&
         !orch_unlink_thing_from_square_with_receipt_compat(
                 world, applyPlan.sourceMapIndex, applyPlan.sourceMapX,
@@ -13527,6 +13808,15 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
                 orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex),
                 &unlinkReceipt)) {
         return 0;
+    }
+    if (!(creatureInfo.attributes & DM1_ATTR_LEVITATION) && applyPlan.shouldLinkDestination)
+        (void)orch_reaction_group_floor_sensor_pass_f0276_compat(world,
+            applyPlan.activeMapIndex, applyPlan.activeMapX, applyPlan.activeMapY,
+            groupIndex, 1, &sensors);
+    if (sensors.sensorDispatchOverflow) {
+        if (applyPlan.shouldUnlinkSource)
+            (void)orch_restore_unlinked_thing_receipt_compat(world, &unlinkReceipt);
+        return ORCH_REACTION_MOVE_REJECTED;
     }
     if (applyPlan.shouldLinkDestination &&
         !orch_link_existing_group_to_square_head_only_compat(
@@ -13536,8 +13826,9 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
             !orch_restore_unlinked_thing_receipt_compat(world, &unlinkReceipt)) {
             return 0;
         }
-        return 1;
+        return ORCH_REACTION_MOVE_REJECTED;
     }
+    orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result);
     group->direction = (unsigned char)applyPlan.groupDirection;
 
     world->creatureAI[activeIndex].groupMapIndex = applyPlan.activeMapIndex;
@@ -13713,11 +14004,12 @@ static int orch_apply_f0209_reaction_move_f0267_compat(
     const struct TimelineEvent_Compat* ev,
     int groupIndex,
     const struct DM1BehaviorResult_Compat* behavior,
+    struct TickResult_Compat* result,
     int* outReactionMoveHandled,
-    int* outGroupRemoved)
+    int* outSourceMustReturn)
 {
     if (outReactionMoveHandled) *outReactionMoveHandled = 0;
-    if (outGroupRemoved) *outGroupRemoved = 0;
+    if (outSourceMustReturn) *outSourceMustReturn = 0;
     if (!world || !ev || !behavior || groupIndex != ev->aux0) return 0;
     if (behavior->actionKind != DM1_ACTION_MOVE &&
         behavior->actionKind != DM1_ACTION_FLEE_MOVE) {
@@ -13727,13 +14019,16 @@ static int orch_apply_f0209_reaction_move_f0267_compat(
     /* GROUP.C F0209 reaches MOVESENS.C F0267 only after its authenticated
      * C29-C41 direction decision.  Do not manufacture a group move when
      * the physical source owner refuses the loaded C04/SFT state. */
-    if (!orch_apply_creature_tick_group_move_f0267_compat(
-            world, ev, NULL, behavior->moveDirection,
+    int outcome = orch_apply_creature_tick_group_move_f0267_compat(
+            world, ev, result, behavior->moveDirection,
             ev->aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP ||
-                behavior->deferDangerMoveContinuation)) {
-        return 0;
-    }
-    if (outReactionMoveHandled) *outReactionMoveHandled = 1;
+                behavior->deferDangerMoveContinuation ||
+                behavior->deferFleeContinuation);
+    if (outcome == ORCH_REACTION_MOVE_REJECTED) return 0;
+    if (outReactionMoveHandled)
+        *outReactionMoveHandled = outcome == ORCH_REACTION_MOVE_LOCAL;
+    if (outSourceMustReturn)
+        *outSourceMustReturn = outcome == ORCH_REACTION_MOVE_SOURCE_RETURN;
     return 1;
 }
 
@@ -14213,6 +14508,61 @@ static int orch_apply_f0207_creature_attack_compat(
     return 1;
 }
 
+/* MENU.C F0401:978-984 orders ATTACK cleanup/F0180 before final raw
+ * C04 FLEE and ACTIVE_GROUP byte assignment. No movement or RNG here. */
+int F0401_DM1_GROUP_CommitFrightened_Compat(
+    struct GameWorld_Compat* world, int groupIndex,
+    int mapIndex, int mapX, int mapY, int delayFleeingFromTarget)
+{
+    struct DungeonGroup_Compat* group;
+    struct CreatureAIState_Compat* ai;
+    struct DM1ActiveGroup_Compat active;
+    struct DM1CreatureInfo_Compat info;
+    struct TimelineEvent_Compat wander;
+    struct TimelineQueue_Compat stagedTimeline;
+    int index;
+    if (!world || !world->things || !world->things->groups ||
+        groupIndex < 0 || groupIndex >= world->things->groupCount ||
+        (index = orch_find_active_group_state_index_compat(world, groupIndex)) < 0)
+        return 0;
+    group = &world->things->groups[groupIndex];
+    ai = &world->creatureAI[index];
+    if (!F0890b_ORCH_AdmitF0231ReactionSource_Compat(
+            world, groupIndex, mapIndex, mapX, mapY) ||
+        ai->groupMapIndex != mapIndex || ai->groupMapX != mapX || ai->groupMapY != mapY)
+        return 0;
+    if (group->behavior == DM1_BEHAVIOR_ATTACK) {
+        if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(world, group->creatureType, &info))
+            return 0;
+        memset(&wander, 0, sizeof(wander));
+        wander.kind = TIMELINE_EVENT_CREATURE_REACTION;
+        wander.fireAtTick = world->gameTick + 1u;
+        wander.mapIndex = mapIndex; wander.mapX = mapX; wander.mapY = mapY;
+        wander.aux0 = groupIndex; wander.aux1 = group->creatureType;
+        wander.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        wander.aux4 = 0x100 | TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
+                      (255 - info.movementTicks);
+        /* Admit the whole source handoff before publishing any partial
+         * cleanup. A full host queue must not strand ATTACK in WANDER. */
+        stagedTimeline = world->timeline;
+        if (!orch_delete_group_reaction_queue_f0181_compat(
+                &stagedTimeline, mapIndex, mapX, mapY) ||
+            !F0721_TIMELINE_Schedule_Compat(&stagedTimeline, &wander)) return 0;
+        memset(&active, 0, sizeof(active));
+        orch_read_group_aspects_compat(&active, ai);
+        if (!F0182_DM1_GROUP_StopAttacking_Compat(world, &active, mapIndex, mapX, mapY))
+            return 0;
+        orch_write_group_aspects_compat(ai, &active);
+        group->behavior = DM1_BEHAVIOR_WANDER;
+        world->timeline = stagedTimeline;
+    }
+    group->behavior = DM1_BEHAVIOR_FLEE;
+    ai->stateKind = AI_STATE_FLEE;
+    ai->fearCounter = delayFleeingFromTarget & 0xff;
+    orch_write_raw_group_compat(world->things, groupIndex);
+    return 1;
+}
+
 static int orch_handle_creature_reaction_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -14315,7 +14665,10 @@ static int orch_handle_creature_reaction_event_compat(
     activeGroup.groupThingIndex = groupIndex;
     activeGroup.cells = group->cells;
     activeGroup.directions = world->pc34ActiveGroupDirections[activeIndex];
+    activeGroup.delayFleeingFromTarget = ai->fearCounter & 0xff;
     activeGroup.lastMoveTime = ai->lastSeenPartyTick;
+    activeGroup.homeMapX = world->pc34ActiveGroupHomeMapX[activeIndex];
+    activeGroup.homeMapY = world->pc34ActiveGroupHomeMapY[activeIndex];
     activeGroup.targetMapX = ai->lastSeenPartyMapX;
     activeGroup.targetMapY = ai->lastSeenPartyMapY;
     activeGroup.priorMapX = ai->groupMapX;
@@ -14326,7 +14679,10 @@ static int orch_handle_creature_reaction_event_compat(
     ctx.distanceToVisibleParty =
         F0890f_ORCH_GetActiveGroupVisibleDistance_Compat(
             world, &ctx, &activeGroup);
-    if (ctx.distanceToVisibleParty == 0) {
+    /* GROUP.C:2145-2147 is the only F0201 call: hidden C37 WANDER.
+     * Reaction, aspect, ATTACK, APPROACH and FLEE must not sample scent. */
+    if (ev->aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+        ctx.groupBehavior == DM1_BEHAVIOR_WANDER && ctx.distanceToVisibleParty == 0) {
         struct DM1GroupSmellDirectionPlan_Compat smellPlan;
 
         memset(&smellPlan, 0, sizeof(smellPlan));
@@ -14388,7 +14744,8 @@ static int orch_handle_creature_reaction_event_compat(
          * Firestaff's broader attack resolver before that source turn. */
         currentDirection =
             (activeGroup.directions >> (creatureIndex << 1)) & 0x03;
-        if (creatureIndex <= (int)group->count &&
+        if (ctx.groupBehavior != DM1_BEHAVIOR_FLEE &&
+            creatureIndex <= (int)group->count &&
             !(activeGroup.aspect[creatureIndex] & 0x80) &&
             ctx.distanceToVisibleParty > 0 &&
             !(ctx.creatureInfo.attributes & DM1_ATTR_SIDE_ATTACK) &&
@@ -14420,7 +14777,8 @@ static int orch_handle_creature_reaction_event_compat(
         int inAttackLine = ctx.currentGroupDistanceToParty > 0 &&
             ctx.currentGroupDistanceToParty <= DM1_ATTACK_RANGE(ctx.creatureInfo.ranges) &&
             (ctx.currentGroupMapX == ctx.partyMapX || ctx.currentGroupMapY == ctx.partyMapY);
-        if (inAttackLine && !(activeGroup.aspect[creatureIndex] & 0x80) &&
+        if (ctx.groupBehavior != DM1_BEHAVIOR_FLEE &&
+            inAttackLine && !(activeGroup.aspect[creatureIndex] & 0x80) &&
             orch_apply_f0205_creature_turn_retry_compat(
                 world, ev, ai, group, &activeGroup, activeIndex, creatureIndex,
                 ctx.currentGroupPrimaryDirToParty, ctx.creatureSize)) {
@@ -14441,9 +14799,62 @@ static int orch_handle_creature_reaction_event_compat(
             &ctx, &activeGroup, &world->masterRng, &behavior)) {
         return 0;
     }
+    if (behavior.deferFleeContinuation) {
+        DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+        int sourceMustReturn = 0;
+        int direction = behavior.setDirectionOnly ? behavior.newDirectionForGroup : -1;
+        /* GROUP.C:2337-2340 performs cleanup before the shared FLEE tail. */
+        if (behavior.stopAttacking) {
+            if (!F0182_DM1_GROUP_StopAttacking_Compat(
+                    world, &activeGroup, ev->mapIndex, ev->mapX, ev->mapY)) return 0;
+            orch_write_group_aspects_compat(ai, &activeGroup);
+        }
+        /* Source ACTIVE_GROUP mutations precede F0267's map/slot handoff. */
+        ai->fearCounter = activeGroup.delayFleeingFromTarget & 0xff;
+        ai->lastSeenPartyMapX = activeGroup.targetMapX;
+        ai->lastSeenPartyMapY = activeGroup.targetMapY;
+        if (behavior.actionKind == DM1_ACTION_FLEE_MOVE) {
+            if (!orch_apply_f0209_reaction_move_f0267_compat(
+                    world, ev, groupIndex, &behavior, result, &reactionMoveHandled,
+                    &sourceMustReturn)) return 0;
+            activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
+            if (sourceMustReturn || activeIndex < 0 ||
+                world->things->groups[groupIndex].next == THING_NONE) return 1;
+            group = &world->things->groups[groupIndex];
+            ai = &world->creatureAI[activeIndex];
+            if (!reactionMoveHandled) {
+                behavior.actionKind = DM1_ACTION_NONE;
+            } else {
+                behavior.moveDestMapX = ai->groupMapX;
+                behavior.moveDestMapY = ai->groupMapY;
+            }
+            activeGroup.cells = group->cells;
+            activeGroup.directions = world->pc34ActiveGroupDirections[activeIndex];
+            /* Retain post-F0266 compaction aspects unless F0182 cleared them. */
+            orch_read_group_aspects_compat(&activeGroup, ai);
+            if (behavior.stopAttacking)
+                for (int i = 0; i < 4; ++i) activeGroup.aspect[i] &= ~0x80;
+            direction = reactionMoveHandled ? behavior.moveDirection : -1;
+        }
+        if (direction >= 0 && !orch_apply_f0206_active_group_directions_compat(
+                world, ai, group, &activeGroup, activeIndex, direction,
+                ctx.creatureSize)) return 0;
+        /* GROUP.C:2449-2467: physical move/history and F0206 precede
+         * deadline RNG, F0179 and F0208. A behavior event's incoming C.Ticks
+         * belongs to the aspect deadline, not its new behavior deadline. */
+        behavior.nextEventDelayTicks = (int)F0732_COMBAT_RngRandom_Compat(
+            &world->masterRng, 4) + behavior.continuationMovementTicks - 1;
+        if (behavior.nextEventDelayTicks < 1) behavior.nextEventDelayTicks = 1;
+        if (!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+                &activeGroup, group, &ctx.creatureInfo, -1, 0,
+                world->gameTick, &world->masterRng, &aspect) || !aspect.valid) return 0;
+        orch_record_f0179_sounds_compat(&f0179Sounds, &aspect);
+        f0179UpdateTime = aspect.next_update_time + (uint32_t)ctx.eventTicks;
+        goto apply_behavior;
+    }
     if (behavior.deferDangerMoveContinuation) {
         DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
-        int groupRemoved = 0;
+        int sourceMustReturn = 0;
         int movementTicks = ctx.movementTicks == 255 ? 100 : ctx.movementTicks;
         int delay;
         /* GROUP.C F0209:2173-2185 completes F0267 and history before
@@ -14451,10 +14862,10 @@ static int orch_handle_creature_reaction_event_compat(
          * before any turn, cleanup or continuation RNG is consumed. */
         if (ev->aux2 != DM1_EVENT_REACTION_DANGER_ON_SQUARE ||
             !orch_apply_f0209_reaction_move_f0267_compat(
-                world, ev, groupIndex, &behavior, &reactionMoveHandled,
-                &groupRemoved)) return 0;
+                world, ev, groupIndex, &behavior, result, &reactionMoveHandled,
+                &sourceMustReturn)) return 0;
         activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
-        if (groupRemoved || activeIndex < 0 ||
+        if (sourceMustReturn || activeIndex < 0 ||
             world->things->groups[groupIndex].next == THING_NONE) return 1;
         group = &world->things->groups[groupIndex];
         ai = &world->creatureAI[activeIndex];
@@ -14578,14 +14989,14 @@ static int orch_handle_creature_reaction_event_compat(
     }
 
     {
-        int groupRemoved = 0;
+        int sourceMustReturn = 0;
 
         if (!orch_apply_f0209_reaction_move_f0267_compat(
-                world, ev, groupIndex, &behavior, &reactionMoveHandled,
-                &groupRemoved)) {
+                world, ev, groupIndex, &behavior, result, &reactionMoveHandled,
+                &sourceMustReturn)) {
             return 0;
         }
-        if (groupRemoved) return 1;
+        if (sourceMustReturn) return 1;
         if (reactionMoveHandled) {
             activeIndex = orch_find_active_group_state_index_compat(
                 world, groupIndex);
@@ -14674,6 +15085,7 @@ apply_behavior:
         return 0;
     }
 
+    ai->fearCounter = activeGroup.delayFleeingFromTarget & 0xff;
     ai->stateKind = applyPlan.newAiStateKind;
     ai->groupMapIndex = applyPlan.groupMapIndex;
     ai->groupMapX = applyPlan.groupMapX;
@@ -14684,6 +15096,8 @@ apply_behavior:
     ai->lastSeenPartyTick = applyPlan.lastSeenPartyTick;
     orch_write_group_aspects_compat(ai, &activeGroup);
     group->behavior = (unsigned char)applyPlan.groupBehavior;
+    /* GROUP.C assigns the native C04 Behavior even without a physical move. */
+    orch_write_raw_group_compat(world->things, groupIndex);
 
     if (behavior.actionKind == DM1_ACTION_MOVE ||
         behavior.actionKind == DM1_ACTION_FLEE_MOVE) {
@@ -14702,13 +15116,13 @@ apply_behavior:
          * GROUP.Direction is only its low two-bit F0184-compatible view. */
         group->direction = (unsigned char)(ai->groupDirection & 0x03);
         {
-            int moved = orch_apply_creature_tick_group_move_f0267_compat(
+            int outcome = orch_apply_creature_tick_group_move_f0267_compat(
                 world, ev, result, behavior.moveDirection, 0);
-            if (moved) {
+            if (outcome == ORCH_REACTION_MOVE_LOCAL) {
                 orch_emit_f0179_sounds_compat(world, ev, result,
                                                &f0179Sounds);
             }
-            return moved;
+            return outcome != ORCH_REACTION_MOVE_REJECTED;
         }
     }
 

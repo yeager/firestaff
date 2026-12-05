@@ -426,6 +426,9 @@ struct DM1BehaviorResult_Compat {
     /* GROUP.C:2173-2185,2217-2235,2449-2467: M10 must resolve the
      * C29 physical move and F0206 before drawing its continuation delay. */
     int deferDangerMoveContinuation;
+    /* GROUP.C:2290-2331,2449-2467: FLEE shares physical/turn then F0208 tail. */
+    int deferFleeContinuation;
+    int continuationMovementTicks;
     int setDirectionOnly;    /* 1 if just turning, no move */
     int stopAttacking;       /* 1 if group should stop attacking */
     int startWandering;      /* 1 if group should transition to wander */
