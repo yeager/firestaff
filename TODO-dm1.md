@@ -1,3 +1,9 @@
+The opt-in native F0230/F0321 continuation and empty-mask wound RNG helper
+are available as preparation. Adopting them in the native runtime still
+requires a passing continuous campaign, including genuine failed casts and
+finite food recovery under the changed RNG stream. Compatibility callers
+retain their previous behavior until that integration is verified.
+
 Current verified PC34 campaign (2026-12-05): the same CHANI/IAIDO/WUUF
 party completes Cavern, Gem and Time, descends to map3, obtains the real
 first Gold287c and returns to (23,30,E), tick20129, HP54/32/40. All six

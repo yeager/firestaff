@@ -685,13 +685,14 @@ int F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
     return 1;
 }
 
-int F0739c_COMBAT_SelectChampionWoundsF0321Rng_Compat(
+static int combat_select_champion_wounds_f0321_rng(
     int scaledAttack,
     int allowedWounds,
     const struct CombatantChampionSnapshot_Compat* defender,
     struct RngState_Compat* rng,
     int* outWoundMask,
-    int* outRngCallCount)
+    int* outRngCallCount,
+    int sourceComplete)
 {
     int adjustedAttack;
     int vitalityAttack;
@@ -701,7 +702,7 @@ int F0739c_COMBAT_SelectChampionWoundsF0321Rng_Compat(
     if (!defender || !rng || !outWoundMask) return 0;
     *outWoundMask = 0;
     if (outRngCallCount) *outRngCallCount = 0;
-    if (scaledAttack <= 0 || allowedWounds == 0) return 1;
+    if (scaledAttack <= 0 || (!sourceComplete && allowedWounds == 0)) return 1;
 
     /* ReDMCSB CHAMPION.C F0321 lines 1900-1907: after attack scaling,
      * draw M003_RANDOM(128)+10, adjust it through F0307(VITALITY), then
@@ -734,6 +735,27 @@ int F0739c_COMBAT_SelectChampionWoundsF0321Rng_Compat(
     }
     return 1;
 }
+
+int F0739c_COMBAT_SelectChampionWoundsF0321Rng_Compat(
+    int scaledAttack, int allowedWounds,
+    const struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng, int* outWoundMask, int* outRngCallCount)
+{
+    return combat_select_champion_wounds_f0321_rng(scaledAttack, allowedWounds,
+        defender, rng, outWoundMask, outRngCallCount, 0);
+}
+
+int F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
+    int scaledAttack, int allowedWounds,
+    const struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng, int* outWoundMask, int* outRngCallCount)
+{
+    /* CHAMPION.C:1900-1907 has no AllowedWounds gate. A disallowed
+     * random wound still advances the original generator. */
+    return combat_select_champion_wounds_f0321_rng(scaledAttack, allowedWounds,
+        defender, rng, outWoundMask, outRngCallCount, 1);
+}
+
 
 /* ==========================================================
  *  Group C — Resolvers (F0735 champion→creature, F0736 creature→champion)
@@ -956,11 +978,13 @@ done:
     return 1;
 }
 
-int F0736_COMBAT_ResolveCreatureMelee_Compat(
+static int combat_resolve_creature_melee(
     const struct CombatantCreatureSnapshot_Compat* attacker,
     struct CombatantChampionSnapshot_Compat* defender,
     struct RngState_Compat* rng,
-    struct CombatResult_Compat* out)
+    struct CombatResult_Compat* out,
+    DM1ChampionDamageResolver_Compat resolveDamage, void* context,
+    DM1CreatureMeleePostlude_Compat* postlude)
 {
     int rand1;
     int rand2;
@@ -990,7 +1014,7 @@ int F0736_COMBAT_ResolveCreatureMelee_Compat(
     if (defender->currentHealth <= 0) return 1;
     if (defender->championIndex < 0 || defender->championIndex >= CHAMPION_MAX_PARTY) return 1;
 
-    if (defender->isResting) {
+    if (!resolveDamage && defender->isResting) {
         out->wakeFromRest = 1;
         /* ReDMCSB CHAMPION.C:1914 (F0321 tail) + CHAMPION.C:1382
          * (F0314_CHAMPION_WakeUp): the original calls
@@ -1100,21 +1124,30 @@ int F0736_COMBAT_ResolveCreatureMelee_Compat(
             out->rngCallCount++;
         }
 
-        /* ReDMCSB: CHAMPION.C F0321_CHAMPION_AddPendingDamageAndWounds_GetDamage
-         * line 1407 is the F0230 handoff. F0321 then (1) applies the per
-         * attack-type F0307 statistic adjustment (C1/C5 only — the
-         * C3/C4/C7 common case is `break;`), (2) sums F0313 per allowed
-         * wound slot and averages, then (3) scales attack by
-         * (130 - defense) / 64. The wound-vs-vitality extra-wound loop
-         * (CHAMPION.C:1902-1911) and the pending-damage accumulator
-         * (line 1922) remain in M11 — the compat resolver returns the
-         * scaled atk as damageApplied. */
-        atk = combat_apply_defender_statistic_adjustment(
-            attacker->attackType, defender, atk);
-
-        atk = combat_apply_f0321_armor_defense_scale_rng(
-            attacker->attackType, atk, out->woundMaskAdded, defender,
-            rng, &out->rngCallCount);
+        if (resolveDamage) {
+            DM1ChampionDamageResult_Compat damage;
+            memset(&damage, 0, sizeof(damage));
+            /* PROJEXPL.C:1403 transfers raw attack and AllowedWounds to
+             * F0321. Its source owner resolves native equipment, skill,
+             * wound RNG and wake ordering before the poison postlude. */
+            if (!resolveDamage(context, atk, out->woundMaskAdded,
+                    attacker->attackType, rng, &damage) ||
+                damage.damage < 0 || damage.wounds < 0 || damage.rngCallCount < 0)
+                return 0;
+            atk = damage.damage;
+            out->woundMaskAdded = damage.wounds;
+            out->wakeFromRest = damage.wakeFromRest;
+            out->rngCallCount += damage.rngCallCount;
+        } else {
+            /* Legacy serialized-snapshot contract: this older resolver
+             * retains its historical armor-only continuation. Native
+             * callers can supply the complete F0321 callback above. */
+            atk = combat_apply_defender_statistic_adjustment(
+                attacker->attackType, defender, atk);
+            atk = combat_apply_f0321_armor_defense_scale_rng(
+                attacker->attackType, atk, out->woundMaskAdded, defender,
+                rng, &out->rngCallCount);
+        }
 
         if (atk <= 0) {
             out->outcome = COMBAT_OUTCOME_MISS;
@@ -1127,30 +1160,58 @@ int F0736_COMBAT_ResolveCreatureMelee_Compat(
         out->defenseRoll = defender->skillLevelParry << 1;
         out->outcome = COMBAT_OUTCOME_HIT_DAMAGE;
 
-        /* Poison follow-up trigger — flag only, caller handles. */
         if (attacker->poisonAttack != 0) {
-            if (F0732_COMBAT_RngRandom_Compat(rng, 2) != 0) {
-                out->rngCallCount++;
-                /* ReDMCSB CHAMPION.C:1926-1962 (F0322_CHAMPION_Poison):
-                 * the original does NOT run the poison value through
-                 * F0307 vs vitality before committing.  F0322 is
-                 * called from the creature-attack postlude with the
-                 * raw poison attack value; F0321 separately scales
-                 * the wound probability by vitality (line 1908,
-                 * F0307 with C4_STATISTIC_VITALITY).  v1 emits the
-                 * raw poisonAttack and the defender's vitality so the
-                 * caller (memory_creature_ai_pc34_compat.c, group
-                 * AI loop) can decide whether to apply F0322; see
-                 * CHAMPION.C:1926-1962 for the original and
-                 * CHAMPION.C:1908 for the vitality-based wound
-                 * probability check. */
-                out->poisonAttackPending = attacker->poisonAttack;
-            } else {
-                out->rngCallCount++;
+            int coin = F0732_COMBAT_RngRandom_Compat(rng, 2);
+            out->rngCallCount++;
+            if (coin) {
+                if (resolveDamage) {
+                    int adjusted;
+                    /* PROJEXPL.C:1406-1407, not F0322, owns F0307.
+                     * Zero is accepted and must survive the transient
+                     * receipt: native unsigned F0322 then underflows it. */
+                    if (!F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
+                            defender->statisticVitality, defender->statisticVitality,
+                            attacker->poisonAttack, defender->preserveMegamaxF0307Bug,
+                            &adjusted)) return 0;
+                    if (adjusted >= 0) {
+                        postlude->poisonTriggered = 1;
+                        postlude->adjustedPoisonAttack = adjusted;
+                    }
+                } else {
+                    /* Explicit legacy scalar receipt, never consumed by
+                     * the native source continuation. */
+                    out->poisonAttackPending = attacker->poisonAttack;
+                }
             }
         }
     }
     return 1;
+}
+
+
+int F0736_COMBAT_ResolveCreatureMelee_Compat(
+    const struct CombatantCreatureSnapshot_Compat* attacker,
+    struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng, struct CombatResult_Compat* out)
+{
+    return combat_resolve_creature_melee(attacker, defender, rng, out,
+        NULL, NULL, NULL);
+}
+
+int F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
+    const struct CombatantCreatureSnapshot_Compat* attacker,
+    struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng, struct CombatResult_Compat* out,
+    DM1ChampionDamageResolver_Compat resolveDamage, void* context,
+    DM1CreatureMeleePostlude_Compat* postlude)
+{
+    if (postlude) memset(postlude, 0, sizeof(*postlude));
+    if (!resolveDamage || !postlude) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return combat_resolve_creature_melee(attacker, defender, rng, out,
+        resolveDamage, context, postlude);
 }
 
 /* ==========================================================

@@ -34,6 +34,8 @@ static void test_f0735_weak_damage_zero_roll_uses_miss_tail(void);
 static void test_ordered_cells_to_attack_priority(void);
 static void test_f0192_per_creature_resistance(void);
 static void test_f0801b_archenemy_double_move(void);
+static void test_f0736_source_continuation_contract(void);
+static void test_f0739c_source_zero_wound_mask(void);
 
 /* ── Test: scaled product matches F0030 ──────────────────────────── */
 static void test_scaled_product(void) {
@@ -1067,6 +1069,8 @@ static void test_f0294_raw_weapon_records(void) {
 
 /* ── Main ─────────────────────────────────────────────────────────── */
 int main(void) {
+    test_f0736_source_continuation_contract();
+    test_f0739c_source_zero_wound_mask();
     printf("=== DM1 V1 Combat System — Source-locked CTest Gate ===\n");
 
     test_scaled_product();
@@ -1852,5 +1856,117 @@ static void test_f0801b_archenemy_double_move(void) {
         }
     }
 
+    PASS();
+}
+
+/* The supplied damage owner is deliberately controlled here: this checks
+ * the additive callback ABI/order, not M10 equipment or a full F0321 world.
+ * A positive owner consumes one source vitality draw; a zero-damage owner
+ * returns before that loop and does not wake the resting defender. */
+typedef struct SourceDamageOwnerTest {
+    int calls, damage, rawAttack, allowedWounds, attackType;
+    struct RngState_Compat before, after;
+} SourceDamageOwnerTest;
+
+static int source_damage_owner_for_test(void* opaque,int rawAttack,
+    int allowedWounds,int attackType,struct RngState_Compat* rng,
+    DM1ChampionDamageResult_Compat* out)
+{
+    SourceDamageOwnerTest* owner=opaque;
+    ++owner->calls; owner->rawAttack=rawAttack;
+    owner->allowedWounds=allowedWounds; owner->attackType=attackType;
+    owner->before=*rng;
+    memset(out,0,sizeof(*out));
+    out->damage=owner->damage;
+    if(owner->damage>0) {
+        (void)F0732_COMBAT_RngRandom_Compat(rng,128);
+        out->rngCallCount=1;
+        out->wakeFromRest=1;
+    }
+    owner->after=*rng;
+    return 1;
+}
+
+static void test_f0736_source_continuation_contract(void)
+{
+    int acceptedPositive=0,acceptedZero=0;
+    TEST(f0736_source_continuation_contract);
+    for(int zero=0;zero<2;++zero) for(uint32_t seed=1;seed<=8;++seed) {
+        struct CombatantCreatureSnapshot_Compat attacker;
+        struct CombatantChampionSnapshot_Compat defender;
+        struct CombatResult_Compat result;
+        DM1CreatureMeleePostlude_Compat postlude={1,999};
+        SourceDamageOwnerTest owner;
+        struct RngState_Compat rng={seed},expected;
+        int coin,adjusted,prefixCalls=0;
+        memset(&attacker,0,sizeof(attacker)); memset(&defender,0,sizeof(defender));
+        memset(&owner,0,sizeof(owner));
+        attacker.attackType=COMBAT_ATTACK_SHARP; attacker.attack=80;
+        attacker.dexterity=255; attacker.poisonAttack=zero?1:35;
+        attacker.woundProbabilities=0xffff;
+        defender.championIndex=0; defender.currentHealth=100;
+        defender.isResting=1; defender.statisticVitality=zero?170:50;
+        owner.damage=7;
+        CHECK(F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(&attacker,
+            &defender,&rng,&result,source_damage_owner_for_test,&owner,&postlude),
+            "source resolver must call the supplied complete damage owner");
+        CHECK(owner.calls==1 && owner.rawAttack>0 && owner.attackType==COMBAT_ATTACK_SHARP,
+            "raw positive attack and source attack type reach the damage owner exactly once");
+        CHECK(owner.allowedWounds>=0 && owner.allowedWounds<=0x3f,
+            "source selected AllowedWounds reaches the damage owner unchanged in its native domain");
+        expected=owner.after; coin=F0732_COMBAT_RngRandom_Compat(&expected,2);
+        CHECK(F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
+            defender.statisticVitality,defender.statisticVitality,attacker.poisonAttack,
+            defender.preserveMegamaxF0307Bug,&adjusted),"source F0307 oracle admits vitality adjustment");
+        CHECK(rng.seed==expected.seed && postlude.poisonTriggered==(coin!=0),
+            "exactly one poison coin follows the callback's final RNG state");
+        CHECK(postlude.adjustedPoisonAttack==(coin?adjusted:0),
+            "poison postlude uses source vitality and clears old rejected values");
+        CHECK(result.damageApplied==7 && result.woundMaskAdded==0 && result.wakeFromRest==1 &&
+              result.poisonAttackPending==0,
+            "source owner result is authoritative without double scaling or legacy scalar poison");
+        expected.seed=seed;
+        while(expected.seed!=owner.before.seed && prefixCalls<64) {
+            (void)F0731_COMBAT_RngNextRaw_Compat(&expected); ++prefixCalls;
+        }
+        CHECK(prefixCalls<64 && result.rngCallCount==prefixCalls+2,
+            "source RNG count includes prefix, one callback draw, and the later poison coin");
+        if(coin) { if(zero) { CHECK(adjusted==0,"accepted zero poison remains distinct from no poison"); ++acceptedZero; }
+                   else { CHECK(adjusted==32,"35 poison versus vitality50 adjusts to32"); ++acceptedPositive; } }
+        /* Same real prefix, but an owner rejecting all damage must prevent
+         * both the poison coin and the old unconditional resting wake. */
+        owner.damage=0; owner.calls=0; rng.seed=seed;
+        postlude.poisonTriggered=1; postlude.adjustedPoisonAttack=999;
+        CHECK(F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(&attacker,
+            &defender,&rng,&result,source_damage_owner_for_test,&owner,&postlude),
+            "zero-damage source owner is a valid resolved miss");
+        CHECK(owner.calls==1 && rng.seed==owner.after.seed && !result.damageApplied &&
+              !result.wakeFromRest && !result.poisonAttackPending &&
+              !postlude.poisonTriggered && !postlude.adjustedPoisonAttack,
+            "zero body damage skips poison RNG and leaves the resting party asleep");
+        expected=rng; postlude.poisonTriggered=1; postlude.adjustedPoisonAttack=999;
+        CHECK(!F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(&attacker,
+            &defender,&rng,&result,NULL,NULL,&postlude) && rng.seed==expected.seed &&
+            !postlude.poisonTriggered && !postlude.adjustedPoisonAttack && !result.poisonAttackPending,
+            "missing native owner fails closed and clears old postlude without RNG");
+    }
+    CHECK(acceptedPositive>0 && acceptedZero>0,"fixed source seeds exercise positive and accepted-zero poison receipts");
+    PASS();
+}
+
+static void test_f0739c_source_zero_wound_mask(void)
+{
+    struct CombatantChampionSnapshot_Compat defender;
+    struct RngState_Compat source={1},legacy={1},expected={1};
+    int wounds=99,calls=99;
+    TEST(f0739c_source_zero_wound_mask);
+    memset(&defender,0,sizeof(defender)); defender.statisticVitality=50;
+    (void)F0732_COMBAT_RngRandom_Compat(&expected,128);
+    CHECK(F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
+        1,0,&defender,&source,&wounds,&calls) && wounds==0 && calls==1 && source.seed==expected.seed,
+        "CHAMPION1900 source NONNORMAL vitality draw occurs even with zero AllowedWounds");
+    CHECK(F0739c_COMBAT_SelectChampionWoundsF0321Rng_Compat(
+        1,0,&defender,&legacy,&wounds,&calls) && wounds==0 && calls==0 && legacy.seed==1,
+        "existing compatibility wrapper retains its prior zero-mask contract");
     PASS();
 }

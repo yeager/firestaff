@@ -1,3 +1,13 @@
+- 2026-12-05: Added an opt-in F0230 damage continuation that completes its
+  supplied F0321 owner before the poison coin and Vitality adjustment,
+  preserving accepted zero poison separately from an absent poison result.
+  The source wound helper consumes the native RNG draw even with an empty
+  wound mask. Existing compatibility APIs and serialized CombatResult remain
+  unchanged. The combat fixture passes 47 checks, including ASan/UBSan
+  instrumentation of the changed combat module and its new API contracts.
+  Native runtime adoption and original-media Worm playability
+  remain separate work; this preparation does not establish those claims.
+
 - 2026-12-05: F0407 closed-door completion now uses an authoritative
   per-command TickResult receipt instead of scanning a sorted timeline by
   its old count. A weak genuine CHOP with twelve existing timers previously

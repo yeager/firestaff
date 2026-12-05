@@ -317,6 +317,16 @@ int F0739c_COMBAT_SelectChampionWoundsF0321Rng_Compat(
     int* outWoundMask,
     int* outRngCallCount);
 
+/* Native NONNORMAL F0321 always performs the vitality/wound RNG loop,
+ * including AllowedWounds==0. The caller bypasses this for C0 NORMAL. */
+int F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
+    int scaledAttack,
+    int allowedWounds,
+    const struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng,
+    int* outWoundMask,
+    int* outRngCallCount);
+
 /* ==========================================================
  * Group C — Resolvers (F0735–F0736).
  * Pure except for the RNG advance, recorded in out->rngCallCount.
@@ -334,6 +344,36 @@ int F0736_COMBAT_ResolveCreatureMelee_Compat(
     struct CombatantChampionSnapshot_Compat* defender,
     struct RngState_Compat* rng,
     struct CombatResult_Compat* out);
+
+/* Ephemeral F0230 -> full native F0321 continuation. These are not added
+ * to the serialized CombatResult snapshot or any World/save state. */
+typedef struct DM1ChampionDamageResult_Compat {
+    int damage;
+    int wounds;
+    int wakeFromRest;
+    int rngCallCount;
+} DM1ChampionDamageResult_Compat;
+
+typedef int (*DM1ChampionDamageResolver_Compat)(
+    void* context, int rawAttack, int allowedWounds, int attackType,
+    struct RngState_Compat* rng, DM1ChampionDamageResult_Compat* out);
+
+typedef struct DM1CreatureMeleePostlude_Compat {
+    int poisonTriggered;
+    int adjustedPoisonAttack; /* zero is a valid accepted F0307 result */
+} DM1CreatureMeleePostlude_Compat;
+
+/* PROJEXPL.C F0230:1387-1407: invoke the native damage owner before the
+ * poison coin/F0307. Missing callback/postlude fails closed; no legacy
+ * damage or scalar poison fallback is used on this source boundary. */
+int F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
+    const struct CombatantCreatureSnapshot_Compat* attacker,
+    struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng,
+    struct CombatResult_Compat* out,
+    DM1ChampionDamageResolver_Compat resolveDamage,
+    void* context,
+    DM1CreatureMeleePostlude_Compat* postlude);
 
 /* ==========================================================
  * Group D — Application (F0737–F0738). Pure mutators.

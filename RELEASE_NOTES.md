@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 combat groundwork`: add an explicit native damage continuation before the creature poison draw and a source wound-RNG helper for empty wound masks. Existing runtime callers retain their compatibility path; native poison integration and its campaign replay remain in progress.
+
 - `DM1 door attacks`: recognize an actual closed-door strike independently of sorted timer insertion and sound queues. Weak strikes now retain their original performed result, input-time advance, stamina cost and six-tick cooldown.
 - `DM1 campaign verification`: the continuous original PC34 replay now recovers finite supplies, clears the Cavern/Gem/Time prefix under native scent following and obtains map3's first Gold through genuine Axe destruction, timed party transport and the return gate. Later levels and the full ending remain open.
 
