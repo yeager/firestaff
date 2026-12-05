@@ -1,3 +1,12 @@
+C05/C06 party-floor follow-up (2026-12-05): the queue and capacity preflight
+now admit the source's corridor/wall target types through existing native
+kernels. C06 text visibility also keeps raw C02 synchronized. Native M10 and
+public M11 regressions pass within a seventeen-fixture Release selection;
+nine ASan/UBSan fixtures and five separate original-media fixtures pass.
+Party-entry C02 message printing, complete native fall injuries, off-party-
+map AI and full dungeon/ending remain open; queue support alone does not
+establish every C05/C06 actuator's complete binary parity.
+
 F0003 entry follow-up (2026-12-05): full party environment resolution is
 restored through the shared C08 kernel. Native M10/public M11 constructed
 self-target teleporter tests prove the extra arrival rotation and immediate
@@ -14,8 +23,8 @@ pass 19 relevant Release regressions and eight ASan/UBSan fixtures. Replay
 of the continuous original-media campaign on this runtime is still pending:
 actual scent following changes earlier encounters and finite resource tactics.
 Do not treat the historical endpoint receipts below as current-source proof.
-Remaining transport scope includes party text, C05/C06 actuator targets,
-complete native F0324 fall damage parity
+Remaining transport scope includes party text and complete native F0324
+fall damage parity
 (the existing fixed fall amount is not proof of that parity). Full off-party-
 map AI and the complete dungeon/ending also remain open. These behaviors are
 present in ReDMCSB; this is a Firestaff implementation gap, not an upstream

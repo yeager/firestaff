@@ -49,7 +49,10 @@ static void make_c006_corridor(CSB_V1_DungeonData *dungeon,
     put_le16(raw, 68, 0xfffeu);
     put_le16(raw, 70, (unsigned short)((1u << 7) | 6u));
     put_le16(raw, 72, (unsigned short)((1u << 6) | (2u << 7)));
-    put_le16(raw, 74, (unsigned short)((2u << 4) | 1u));
+    /* DEFS.H:1237-1250,1302: four reserved low bits precede
+     * Local.Multiple; M046_TICKS is therefore rawWord >> 8. Preserve
+     * health multiplier2 and reserved1, and encode the intended two ticks. */
+    put_le16(raw, 74, (unsigned short)((2u << 8) | (2u << 4) | 1u));
     put_le16(raw, 76, 0xffffu);
 }
 
@@ -75,9 +78,23 @@ static void test_f0245_generator_source_order(void)
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     profile.dungeon_seed = 0xC5B10006u;
+    /* F0064 measures source distance from the party coordinates. Bind
+     * this one-square fixture's listener instead of init's unrelated5,5.
+     * The source party remains empty, so it cannot block generation. */
+    profile.party_x = profile.party_y = 0;
 
     CHECK(tick_event(&profile, DM1_EVENT_CORRIDOR),
           "F0245 consumes a real-format C006 corridor event");
+    if ((get_le16(raw, 70) & 0x007fu) != 0u ||
+        get_le16(raw, 66) != (unsigned short)(4u << 10) ||
+        profile.audio_runtime.pendingSoundIndex != CSB_V1_SOUND_BUZZ ||
+        profile.audio_runtime.totalRequests != 1u ||
+        profile.timeline_queue.eventCount != 2)
+        printf("  DIAG: type=%u head=%04x groupNext=%04x sound=%d requests=%u events=%d tick=%u\n",
+            get_le16(raw,70)&0x7fu,get_le16(raw,66),get_le16(raw,76),
+            profile.audio_runtime.pendingSoundIndex,
+            (unsigned)profile.audio_runtime.totalRequests,
+            profile.timeline_queue.eventCount,(unsigned)profile.game_time);
     CHECK((get_le16(raw, 70) & 0x007fu) == 0u &&
               get_le16(raw, 66) == (unsigned short)(4u << 10) &&
               profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_BUZZ &&

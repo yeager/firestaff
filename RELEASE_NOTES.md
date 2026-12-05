@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 floor effects`: queue native corridor and wall targets from party floor sensors with correct deadlines, priority and wall-cell selection. Keep raw wall-text visibility synchronized with the decoded state.
+
 - `DM1 map arrival`: resolve active teleporters and pits again after map entry, preserving the original extra rotation and immediate sound for self-target teleporters, before destination floor triggers. Native movement and public-input regressions verify the handoff; complete fall-injury parity remains open.
 
 - `DM1 party transport`: restore departure and arrival pressure sensors, held-object context, occupied landing cleanup and deferred floor entry across maps. Publish real movement scents before subsequent creature events and play each audible teleporter hop at its destination. Focused Release and sanitizer regressions pass; the continuous original-media campaign replay on this runtime remains pending.
@@ -86,6 +88,8 @@
 - `DM1 group-entry sounds`: carry creature movement and attack sound requests through map and group arrivals, preserving audible teleporter, creature and group-generation request order.
 
 ## Developer changes
+
+- Correct the CSB corridor-generator regression's native timer packing and audible listener position while retaining its exact ownership, sound and re-enable timing checks.
 
 - `DM1 natural campaign`: continue the original PC34 replay through Topaz, both levers, the closed pit, Gold, paired pressure pads, the Emerald lock and original Solid/Iron keys, using ordinary movement and pointer input with exact source-state checks.
 

@@ -350,6 +350,134 @@ static void crossmap_entry_resolves_self_teleporter(void) {
  assert(pair[1].next==((THING_TYPE_SENSOR<<10)|1) && (raw[6]|((unsigned int)raw[7]<<8))==pair[1].next);
 }
 
+/* F0272 maps every native target element to C05..C10; floor cell is
+ * canonical zero, while a wall dispatch keeps its actual selected cell. */
+static void party_remote_c05_c06(int wall, int fullLedger)
+{
+    struct DungeonTextString_Compat texts[2];
+    unsigned char rawTexts[8];
+    struct SensorEffectList_Compat ledger;
+    struct TickResult_Compat r;
+    int priority=-1, found=0;
+    setup(2,0); memset(texts,0,sizeof(texts));
+    squares[3]=(unsigned char)((wall?DUNGEON_ELEMENT_WALL:DUNGEON_ELEMENT_CORRIDOR)<<5)|0x10;
+    columns[2]=3;
+    heads[2]=(unsigned short)((2u<<14)|(THING_TYPE_TEXTSTRING<<10));
+    texts[0].next=(unsigned short)((1u<<14)|(THING_TYPE_TEXTSTRING<<10)|1);
+    texts[1].next=THING_ENDOFLIST;
+    for(int i=0;i<2;++i) {
+        texts[i].visible=1;
+        word(rawTexts+4*i,texts[i].next);word(rawTexts+4*i+2,1);
+    }
+    things.textStrings=texts;things.textStringCount=things.thingCounts[THING_TYPE_TEXTSTRING]=2;
+    things.rawThingData[THING_TYPE_TEXTSTRING]=rawTexts;
+    dungeon.header.thingCounts[THING_TYPE_TEXTSTRING]=2;
+    sensors[0].onceOnly=1;rawSensors[4]|=4;
+    if(fullLedger) {
+        world.pendingSensorEffects.count=SENSOR_EFFECT_LIST_MAX_COUNT;
+        for(int i=0;i<SENSOR_EFFECT_LIST_MAX_COUNT;++i)
+            world.pendingSensorEffects.effects[i].textIndex=700+i;
+    }
+    ledger=world.pendingSensorEffects;
+    activate();
+    assert(world.timeline.count==2);
+    assert(DM1_V1_F0268_EventPriority_Compat(DM1_EFFECT_CLEAR,
+        dungeon.dm1SensorF0268PriorityByEffect,&priority));
+    for(int i=0;i<world.timeline.count;++i) {
+        const struct TimelineEvent_Compat* e=&world.timeline.events[i];
+        if(e->fireAtTick==102) {
+            assert(e->kind==TIMELINE_EVENT_SQUARE_STATE && e->mapIndex==0 && e->mapX==1 && e->mapY==1);
+            assert(e->aux0==(wall?DM1_EVENT_WALL:DM1_EVENT_CORRIDOR));
+            assert(e->aux1==DM1_EFFECT_CLEAR && e->aux4==priority && e->cell==(wall?2:0));++found;
+        }
+    }
+    assert(found==1 && world.timeline.events[1].fireAtTick==103);
+    assert(sensors[0].sensorType==0 && (rawSensors[2]&127)==0 && (rawSensors[4]&4));
+    if(fullLedger)assert(memcmp(&ledger,&world.pendingSensorEffects,sizeof(ledger))==0);
+    assert(texts[0].visible && texts[1].visible);
+    world.gameTick=world.timeline.nowTick=102;memset(&r,0,sizeof(r));
+    assert(F0887_ORCH_DispatchTimelineEvents_Compat(&world,&r)==1);
+    assert(!texts[0].visible && (rawTexts[2]&1)==0);
+    assert(texts[1].visible==(wall?1:0) && (rawTexts[6]&1)==(wall?1:0));
+    assert(texts[0].next==((1u<<14)|(THING_TYPE_TEXTSTRING<<10)|1));
+    assert(world.timeline.count==1 && world.timeline.events[0].fireAtTick==103);
+}
+
+/* The pre-existing bounded-capacity policy must count C05/C06 exactly as
+ * C07..C10. This does not claim rollback of pose/Once side effects. */
+static void party_remote_native_capacity(int eventType, int twoSources)
+{
+    struct TimelineEvent_Compat filler;
+    struct TickResult_Compat r;
+    setup(2,0);
+    squares[3]=(unsigned char)((eventType==DM1_EVENT_WALL?DUNGEON_ELEMENT_WALL:
+        eventType==DM1_EVENT_CORRIDOR?DUNGEON_ELEMENT_CORRIDOR:DUNGEON_ELEMENT_FAKEWALL)<<5);
+    squares[1]=0xc4; /* genuine, distinct target of the future C07 rows */
+    if(twoSources) {
+        /* Two distinct native HOLD owners require two source-pass slots.
+         * Their targets differ, so no event-combination rule can merge them. */
+        sensors[2]=sensors[0];sensors[2].targetMapX=2;
+        memcpy(rawSensors+16,rawSensors,8);
+        word(rawSensors+16,THING_ENDOFLIST);
+        word(rawSensors+22,(2<<4)|(2<<6)|(1<<11));
+        sensors[0].next=(THING_TYPE_SENSOR<<10)|2;
+        word(rawSensors,sensors[0].next);
+        things.sensorCount=things.thingCounts[THING_TYPE_SENSOR]=3;
+        dungeon.header.thingCounts[THING_TYPE_SENSOR]=3;
+        squares[5]=squares[3];
+    }
+    memset(&filler,0,sizeof(filler));
+    filler.kind=TIMELINE_EVENT_SQUARE_STATE;filler.aux0=DM1_EVENT_FAKEWALL;
+    filler.aux1=DM1_EFFECT_SET;filler.mapX=0;filler.mapY=1;
+    for(int i=0;i<TIMELINE_QUEUE_CAPACITY-1;++i) {
+        filler.fireAtTick=10000u+(unsigned)i;
+        assert(F0721_TIMELINE_Schedule_Compat(&world.timeline,&filler));
+    }
+    queue_activation();memset(&r,0,sizeof(r));
+    assert(F0887_ORCH_DispatchTimelineEvents_Compat(&world,&r)==1);
+    if(twoSources) {
+        assert(world.timeline.count==TIMELINE_QUEUE_CAPACITY-1);
+        for(int i=0;i<world.timeline.count;++i) {
+            const struct TimelineEvent_Compat* e=&world.timeline.events[i];
+            assert(e->fireAtTick==10000u+(unsigned)i &&
+                   e->kind==TIMELINE_EVENT_SQUARE_STATE && e->aux0==DM1_EVENT_FAKEWALL &&
+                   e->aux1==DM1_EFFECT_SET && e->mapIndex==0 && e->mapX==0 && e->mapY==1);
+        }
+        assert(sensors[0].next==((THING_TYPE_SENSOR<<10)|2) && sensors[2].next==THING_ENDOFLIST);
+        assert((rawSensors[0]|((unsigned int)rawSensors[1]<<8))==sensors[0].next &&
+               (rawSensors[16]|((unsigned int)rawSensors[17]<<8))==sensors[2].next);
+        printf("PASS C%02d two-source preflight: future=255, source CLEAR=0, arrival SET=0\n",eventType);
+        return;
+    }
+    /* Capacity belongs to each F0276 pass, not an atomic whole move.
+     * Departure owns the single freed slot; arrival cannot queue its SET. */
+    assert(world.timeline.count==TIMELINE_QUEUE_CAPACITY);
+    {
+        int source=0, future=0;
+        for(int i=0;i<world.timeline.count;++i) {
+            const struct TimelineEvent_Compat* e=&world.timeline.events[i];
+            if(e->fireAtTick>=10000) {
+                assert(e->fireAtTick<10000u+TIMELINE_QUEUE_CAPACITY-1 &&
+                       e->aux0==DM1_EVENT_FAKEWALL && e->aux1==DM1_EFFECT_SET &&
+                       e->mapX==0 && e->mapY==1);
+                ++future;
+            } else {
+                int priority=-1;
+                assert(DM1_V1_F0268_EventPriority_Compat(DM1_EFFECT_CLEAR,
+                    dungeon.dm1SensorF0268PriorityByEffect,&priority));
+                assert(e->fireAtTick==102 && e->aux0==eventType &&
+                       e->aux1==DM1_EFFECT_CLEAR && e->aux4==priority &&
+                       e->mapIndex==0 && e->mapX==1 && e->mapY==1 &&
+                       e->cell==(eventType==DM1_EVENT_WALL?2:0));
+                ++source;
+            }
+        }
+        assert(source==1 && future==TIMELINE_QUEUE_CAPACITY-1);
+        printf("PASS per-pass C%02d capacity: source CLEAR@102=1, future=%d, arrival SET=0\n",
+               eventType,future);
+    }
+}
+
 int main(void)
 {
     setup(2,0); activate();
@@ -370,6 +498,16 @@ int main(void)
     assert(world.party.mapX==0 && world.party.direction==0 && world.timeline.count==0);
     setup(1,0); activate();
     assert(world.party.mapX==0 && world.party.direction==0 && world.timeline.count==0);
+    party_remote_c05_c06(0,0);
+    party_remote_c05_c06(1,0);
+    party_remote_c05_c06(0,1);
+    party_remote_c05_c06(1,1);
+    party_remote_native_capacity(DM1_EVENT_CORRIDOR,0);
+    party_remote_native_capacity(DM1_EVENT_WALL,0);
+    party_remote_native_capacity(DM1_EVENT_FAKEWALL,0);
+    party_remote_native_capacity(DM1_EVENT_CORRIDOR,1);
+    party_remote_native_capacity(DM1_EVENT_WALL,1);
+    party_remote_native_capacity(DM1_EVENT_FAKEWALL,1);
     same_map_once_and_sound();
     full_presentation_ledger_keeps_resident_move();
     native_audible_hops();

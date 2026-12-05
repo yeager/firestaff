@@ -438,10 +438,97 @@ static int step_off_stairs(void)
     return ok;
 }
 
+static int delayed_corridor_and_wall_targets(void)
+{
+    static Fixture f;
+    struct DungeonSensor_Compat floor[2];
+    struct DungeonTextString_Compat text[3];
+    unsigned char rawFloor[16], rawText[12];
+    unsigned char selectedBefore[4], otherCellBefore[4];
+    unsigned short heads[5], textData[3];
+    int corridor=0, wall=0, clearPriority=0, setPriority=0, ok=1;
+    if(!setup(&f,0,0,0)) return 0;
+    memset(floor,0,sizeof(floor)); memset(text,0,sizeof(text));
+    memset(rawFloor,0,sizeof(rawFloor)); memset(rawText,0,sizeof(rawText));
+    /* Genuine compact ownership: TP/source-floor, group, corridor text,
+     * wall texts, destination floor. No arrival C02 is involved here. */
+    f.squares[9]=0x30; f.squares[12]=0x10; f.squares[14]=0x30;
+    f.columns[0]=0; f.columns[1]=1; f.columns[2]=2; f.columns[3]=2; f.columns[4]=3;
+    heads[0]=THING_TYPE_TELEPORTER<<10; heads[1]=THING_TYPE_GROUP<<10;
+    heads[2]=THING_TYPE_TEXTSTRING<<10;
+    heads[3]=(2<<14)|(THING_TYPE_TEXTSTRING<<10)|1;
+    heads[4]=(THING_TYPE_SENSOR<<10)|1;
+    f.things.squareFirstThings=heads; f.things.squareFirstThingCount=5;
+    f.things.sensors=floor; f.things.sensorCount=f.things.thingCounts[THING_TYPE_SENSOR]=2;
+    f.dungeon.header.thingCounts[THING_TYPE_SENSOR]=2;
+    f.things.rawThingData[THING_TYPE_SENSOR]=rawFloor;
+    for(int i=0;i<2;++i) {
+        floor[i].next=THING_ENDOFLIST; floor[i].sensorType=DM1_SENSOR_FLOOR_PARTY;
+        floor[i].effect=i?DM1_EFFECT_SET:DM1_EFFECT_HOLD;
+        floor[i].value=i?3:2; floor[i].targetMapX=i?4:3;
+        floor[i].targetCell=i?2:3;
+        word(rawFloor+i*8,THING_ENDOFLIST); word(rawFloor+i*8+2,DM1_SENSOR_FLOOR_PARTY);
+        word(rawFloor+i*8+4,(floor[i].value<<7)|(floor[i].effect<<3));
+        word(rawFloor+i*8+6,(floor[i].targetMapX<<6)|(floor[i].targetCell<<4));
+    }
+    f.things.textStrings=text; f.things.textStringCount=f.things.thingCounts[THING_TYPE_TEXTSTRING]=3;
+    f.dungeon.header.thingCounts[THING_TYPE_TEXTSTRING]=3;
+    f.things.rawThingData[THING_TYPE_TEXTSTRING]=rawText;
+    f.things.textData=textData; f.things.textDataWordCount=3;
+    for(int i=0;i<3;++i) {
+        text[i].next=THING_ENDOFLIST; text[i].visible=i==0;
+        text[i].textDataWordOffset=(unsigned short)i; textData[i]=(31u<<5)|31u;
+    }
+    text[1].next=(1<<14)|(THING_TYPE_TEXTSTRING<<10)|2;
+    for(int i=0;i<3;++i) {
+        word(rawText+i*4,text[i].next);
+        word(rawText+i*4+2,(i<<3)|text[i].visible);
+    }
+    memcpy(selectedBefore,rawText+4,sizeof(selectedBefore));
+    memcpy(otherCellBefore,rawText+8,sizeof(otherCellBefore));
+    (void)M11_GameView_AdvanceIdleTick(&f.state);
+    (void)DM1_V1_F0268_EventPriority_Compat(DM1_EFFECT_CLEAR,
+        f.dungeon.dm1SensorF0268PriorityByEffect,&clearPriority);
+    (void)DM1_V1_F0268_EventPriority_Compat(DM1_EFFECT_SET,
+        f.dungeon.dm1SensorF0268PriorityByEffect,&setPriority);
+    for(int i=0;i<f.state.world.timeline.count;++i) {
+        const struct TimelineEvent_Compat* e=&f.state.world.timeline.events[i];
+        if(e->kind!=TIMELINE_EVENT_SQUARE_STATE || e->mapIndex!=0 || e->mapY!=0) continue;
+        corridor += e->aux0==DM1_EVENT_CORRIDOR && e->aux1==DM1_EFFECT_CLEAR &&
+                    e->fireAtTick==102 && e->mapX==3 && e->cell==0 && e->aux4==clearPriority;
+        wall += e->aux0==DM1_EVENT_WALL && e->aux1==DM1_EFFECT_SET &&
+                e->fireAtTick==103 && e->mapX==4 && e->cell==2 && e->aux4==setPriority;
+    }
+    /* F0272:1200-1210 canonically selects C05/cell0 versus C06/packed
+     * wall cell. F0245:949-954 and F0248:1178-1191 own later visibility. */
+    ok &= expect(f.state.world.gameTick==101 && f.state.world.party.mapX==4 &&
+                 f.state.world.party.mapY==2 && corridor==1 && wall==1 &&
+                 f.state.world.timeline.count==2 && text[0].visible &&
+                 !text[1].visible && !text[2].visible,
+                 "public timed party transport queues exact native departure C05 and arrival C06 deadlines/cells");
+    (void)M11_GameView_AdvanceIdleTick(&f.state);
+    ok &= expect(f.state.world.gameTick==102 && text[0].visible && !text[1].visible,
+                 "future C05/C06 effects remain unapplied during End101");
+    (void)M11_GameView_AdvanceIdleTick(&f.state);
+    ok &= expect(f.state.world.gameTick==103 && !text[0].visible && !(rawText[2]&1) &&
+                 !text[1].visible && !text[2].visible && f.state.world.timeline.count==1,
+                 "native C05 CLEAR changes real corridor text only at End102, before the wall timer");
+    (void)M11_GameView_AdvanceIdleTick(&f.state);
+    ok &= expect(f.state.world.gameTick==104 && !text[0].visible &&
+                 text[1].visible && !text[2].visible && f.state.world.timeline.count==0 &&
+                 rawText[4]==selectedBefore[0] && rawText[5]==selectedBefore[1] &&
+                 rawText[6]==(unsigned char)(selectedBefore[2]|1u) && rawText[7]==selectedBefore[3] &&
+                 memcmp(rawText+8,otherCellBefore,sizeof(otherCellBefore))==0,
+                 "native C06 SET reaches its matching wall cell at End103 and leaves other-cell text unchanged");
+    M11_Audio_Shutdown(&f.state.audioState);
+    return ok;
+}
+
 int main(void)
 {
     return transport(1,1) && transport(0,0) && full_ring_and_rotation() &&
            normal_step_turn_and_decay() && normal_teleporter_hops(0) &&
            normal_teleporter_hops(1) && map_entry_scents(1) &&
-           map_entry_scents(0) && map_entry_scents(2) && step_off_stairs() ? 0 : 1;
+           map_entry_scents(0) && map_entry_scents(2) && step_off_stairs() &&
+           delayed_corridor_and_wall_targets() ? 0 : 1;
 }

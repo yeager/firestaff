@@ -1,3 +1,16 @@
+- 2026-12-05: Native party floor effects now admit corridor C05 and wall
+  C06 targets through the existing actuator kernels, with matching timeline
+  capacity preflight. Wall text visibility updates both raw C02 and decoded
+  state. Native M10/public M11 regressions verify T+Value, priority, canonical
+  non-wall cell0 versus selected wall cell2, OnceOnly raw/typed disabling,
+  delayed effects, untouched other wall cells and preserved chains. A full
+  presentation ledger cannot suppress gameplay. Two actual source sensors
+  requiring two slots are refused when only one is available; single-source
+  cases preserve the existing per-floor-pass capacity policy without claiming
+  whole-move rollback. Seventeen relevant Release regressions and nine
+  ASan/UBSan fixtures pass; five separate original-media fixtures pass without
+  skips. The extended campaign and full dungeon/ending remain open.
+
 - 2026-12-05: F0003 map entry now re-enters the same party F0267
   environment kernel as C08 before committing scents and floor addition.
   A source-only native cross-map/self-target teleporter regression reproduces

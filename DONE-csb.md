@@ -1,3 +1,12 @@
+- 2026-12-05: Corrected the C006 corridor route-guard test prerequisites:
+  Local.rawWord now packs ticks2 in bits15:8 while preserving health2 and
+  reserved low bits, and the fixture listener is explicitly within range.
+  Existing exact C04 ownership, audible BUZZ, event counts, C65 tick and
+  wrong-square rejection assertions remain intact and pass Release and
+  ASan/UBSan. The
+  production CSB runtime already decoded the source fields and distance
+  correctly; no runtime behavior or new original-media CSB parity is claimed.
+
 - 2026-12-05: F0252 C60/C61 receipt validation distinguishes an allocated
   detached C04 from a freed pool slot. Original MOVESENS.C:831-843 leaves
   allocated detached groups for retry; DUNGEON.C F0166:2115 uses Next=NONE

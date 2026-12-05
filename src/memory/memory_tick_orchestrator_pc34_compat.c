@@ -6082,6 +6082,10 @@ static int orch_dispatch_wall_event_f0248_compat(
                 &world->things->textStrings[thingIndex];
             text->visible = (unsigned char)(ev->aux1 == DM1_EFFECT_TOGGLE ?
                 !text->visible : ev->aux1 == DM1_EFFECT_SET);
+            /* F0248 changes the native TextString.Visible bit, just as
+             * F0245 does; the decoded view must not leave raw C02 stale. */
+            orch_f0245_write_raw_text_visible_compat(
+                world->things, thingIndex, text->visible);
             applied = 1;
         } else if (type == THING_TYPE_SENSOR &&
                    thingIndex >= 0 && thingIndex < world->things->sensorCount) {
@@ -11135,10 +11139,8 @@ static void orch_f0267_dispatch_sensor_results_compat(
          * F0276 has evaluated the sensor. Remote floor sensors do not carry
          * a target map, so F0272 keeps the triggering map context.
          * MOVESENS.C F0272:1194 uses GameTime + Value, including zero. */
-        if (resolved.targetEventType == DM1_EVENT_FAKEWALL ||
-            resolved.targetEventType == DM1_EVENT_TELEPORTER ||
-            resolved.targetEventType == DM1_EVENT_PIT ||
-            resolved.targetEventType == DM1_EVENT_DOOR) {
+        if (resolved.targetEventType >= DM1_EVENT_CORRIDOR &&
+            resolved.targetEventType <= DM1_EVENT_DOOR) {
             struct TimelineEvent_Compat event;
             int priority;
             if (!DM1_V1_F0268_EventPriority_Compat(
@@ -11306,7 +11308,7 @@ static int orch_f0267_party_floor_pass_compat(
         if (!F0724_SENSOR_ResolveEffectDispatch_Compat(
                 &world->things->sensors[trigger->sensorIndex],
                 trigger->resolvedEffect, squareType, mapX, mapY, &resolved)) return 0;
-        if (resolved.targetEventType >= DM1_EVENT_FAKEWALL &&
+        if (resolved.targetEventType >= DM1_EVENT_CORRIDOR &&
             resolved.targetEventType <= DM1_EVENT_DOOR) ++eventsNeeded;
     }
     if (world->timeline.count > TIMELINE_QUEUE_CAPACITY - eventsNeeded) return 0;

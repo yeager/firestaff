@@ -79,14 +79,15 @@ map-request clearing after entry rather than adding a pre-timeline loop.
 The inherited fixed 20-HP fall model still does not establish F0324 parity
 for wounds, RNG, rope stamina or scream audio.
 
-### Remaining party-floor integration gaps are source-present
+### Party-floor target admission and text behavior are source-present
 
 F0272 (`MOVESENS.C:1191-1206`) supports all C05..C10 square events,
-including corridor and selected wall-cell targets. Firestaff's shared party
-floor queue and its capacity preflight currently admit only C07..C10 even
-though its C05/C06 native dispatch kernels already exist. The next correction
-should widen both gates together, retaining source T+Value, priority,
-OnceOnly raw/typed mutation and wall-cell versus non-wall-cell0 semantics.
+including corridor and selected wall-cell targets. The preceding Firestaff
+party-floor queue and its capacity preflight admit only C07..C10 even though
+its C05/C06 native dispatch kernels already exist. The follow-up widens both
+gates together, retaining source T+Value, priority, OnceOnly raw/typed
+mutation and wall-cell versus non-wall-cell0 semantics. It also synchronizes
+C06's native C02 visibility bit instead of updating only the decoded copy.
 Original PC34 examples include party sensor544 at map2(20,17), targeting
 corridor(24,28)/generator545, and sensor625 at map2(10,28), targeting
 wall(4,27). These examples locate authentic source/data coverage; they do
@@ -95,6 +96,17 @@ A separate source-only raw/typed probe confirms both queue omissions:
 C05 CLEAR@102/cell0 and C06 CLEAR@102/cell2 are absent, while the control's
 real C07 destination SET@103 is present. This isolates queue admission;
 it does not claim verification of the full downstream actuator behavior.
+The corrected native M10 and public M11 tests additionally verify real
+downstream C05/C06 visibility changes, raw/typed agreement, selected-cell
+isolation and unchanged native chains. Both target types retain gameplay
+when the presentation ledger is full. A two-source/one-free-slot control
+proves their admission to the real capacity preflight; it does not invent
+whole-move rollback beyond the established per-floor-pass policy.
+Seventeen relevant Release regressions and nine ASan/UBSan fixtures pass;
+five separate original-media fixtures also pass without skips on this source.
+A pre-existing CSB route-guard fixture required native tick packing and an
+in-range listener; its production runtime was unchanged, and the original
+exact materialization/audio/C65 assertions now pass.
 
 F0276 (`MOVESENS.C:1630-1632`) also prints visible C02 floor text on party
 addition when PartySquare is false, continuing through the native chain.
@@ -106,8 +118,8 @@ visible Text118 at map0(9,1) and initially hidden Text31 at map0(1,4) provide
 separate visibility cases. A source-only native raw/typed C02 probe now
 reproduces the missing visible-text receipt while observing the destination
 SWITCH; hidden text and same-square rotation controls stay silent as
-required. Neither correction requires an upstream source patch. Native raw/typed, timed-entry and downstream actuator regressions
-remain required before marking these Firestaff gaps resolved.
+required. Neither correction requires an upstream source patch. The remaining text-entry branch still requires native raw/typed, timed-entry
+and downstream message regressions before it can be marked resolved.
 
 ### Native fall injuries remain a Firestaff integration gap
 
