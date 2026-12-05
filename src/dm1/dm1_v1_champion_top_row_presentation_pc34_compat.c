@@ -80,7 +80,7 @@ int dm1_v1_champion_top_row_presentation_from_frame_pc34(
         if (!plan->present) continue;
         if (!dm1_v1_champion_status_name_rect_pc34(slot, &nameRect) ||
             !dm1_v1_champion_status_name_text_rect_pc34(slot, &nameTextRect) ||
-            !dm1_v1_champion_icon_rect_pc34(slot, &iconRect)) return 0;
+            !dm1_v1_champion_icon_rect_pc34(plan->iconIndex, &iconRect)) return 0;
 
         if (plan->alive) {
             if (!append_op(outReceipt, DM1_V1_CHAMPION_TOP_ROW_OP_CLEAR_STATUS_PC34,
@@ -108,7 +108,7 @@ int dm1_v1_champion_top_row_presentation_from_frame_pc34(
         surface = surface_for_graphic(&assetReceipt->assets, DM1_GFX_CHAMPION_ICONS);
         if (!surface || !surface->pixels ||
             !append_op(outReceipt, DM1_V1_CHAMPION_TOP_ROW_OP_COMPOSE_ICON_PC34,
-                       slot, 113 + slot, DM1_GFX_CHAMPION_ICONS, surface->pixels,
+                       slot, 113 + plan->iconIndex, DM1_GFX_CHAMPION_ICONS, surface->pixels,
                        plan->iconSourceX, 0, DM1_CHAMPION_ICON_WIDTH,
                        DM1_CHAMPION_ICON_HEIGHT, iconRect.x, iconRect.y,
                        iconRect.w, iconRect.h, plan->iconFillColor)) return 0;

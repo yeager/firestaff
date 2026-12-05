@@ -92,6 +92,9 @@ int dm1_v1_champion_top_row_frame_from_party_pc34(
                 invisibilityCount, &(DM1_ChampionPanel_IconBitmapModel){0})) {
             return 0;
         }
+        /* CHAMDRAW.C:1019 positions the icon by Cell relative to party
+         * direction, while its source frame/color still belongs to slot. */
+        dst->iconIndex = (champ->cell + 4 - party->direction) & 3;
         dst->iconSourceX = ((champ->direction + 4 - party->direction) & 3) *
                            DM1_CHAMPION_ICON_WIDTH;
         dst->iconFillColor = invisibilityCount > 0 ? DM1_COLOR_DARK_GRAY :

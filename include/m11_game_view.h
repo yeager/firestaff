@@ -1227,6 +1227,8 @@ typedef struct {
     int pointerY;
     /* Host-side Button II modifier state for Theron's simplified movement. */
     int theronButtonIIHeld;
+    /* IO.C F0070/G0599: transient formation icon, never a G4055 item. */
+    unsigned int dm1HeldChampionIconOrdinal;
     /* COMMAND.C G0449 selects the source slot on button-down; a later
      * button-up may place the carried raw Thing through another G0449 slot. */
     int v1InventoryDragActive;
@@ -3278,6 +3280,8 @@ int DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(M11_GameViewState* state,
 void DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(M11_GameViewState* state);
 unsigned short DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(const M11_GameViewState* state);
 int DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(const M11_GameViewState* state);
+/* PC34 F0070 owns the native cursor independently of the object hand. */
+int M11_GameView_HasFormationCursor(const M11_GameViewState* state);
 void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                                        unsigned char* framebuffer,
                                        int framebufferWidth,

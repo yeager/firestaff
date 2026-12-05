@@ -32,6 +32,7 @@ int main(void)
     memset(&assets, 0, sizeof(assets));
     party.championCount = 2; party.activeChampionIndex = 0; party.direction = 0;
     for (int i = 0; i < 2; ++i) {
+        party.champions[i].cell = (unsigned char)(3 - i);
         party.champions[i].present = 1; party.champions[i].direction = (unsigned char)i;
         party.champions[i].hp.maximum = 100; party.champions[i].stamina.maximum = 100;
         party.champions[i].mana.maximum = 100; party.champions[i].hp.current = 50;
@@ -58,6 +59,10 @@ int main(void)
                 DM1_V1_CHAMPION_TOP_ROW_OP_COMPOSE_ICON_PC34 &&
                 receipt.operations[3].graphicIndex == DM1_GFX_CHAMPION_ICONS &&
                 receipt.operations[3].sourcePixels == pixels);
+    ok &= check("icon destination follows cell while identity stays slot zero",
+                receipt.operations[3].championSlot == 0 &&
+                receipt.operations[3].zoneId == 116 &&
+                receipt.operations[3].x == 281 && receipt.operations[3].y == 15);
     for (int op = 0; op < receipt.operationCount; ++op) {
         if (receipt.operations[op].kind ==
                 DM1_V1_CHAMPION_TOP_ROW_OP_BLIT_DEAD_STATUS_PC34 &&

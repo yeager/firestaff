@@ -20812,6 +20812,7 @@ static int m11_runtime_fluxcage_visible_in_viewport(
 /* Forward declarations for helpers defined later in this
  * translation unit that the Pass 42 chrome reroute needs. */
 static int m11_v1_chrome_mode_enabled(const M11_GameViewState* state);
+static int m11_is_dm1_fmtowns(const M11_GameViewState* state);
 static const M11_LogEntry* m11_log_entry_at(const M11_MessageLog* log, int reverseIndex);
 
 static int m11_chrome_reroute_is_player_facing_pass42(const char* text) {
@@ -43999,6 +44000,79 @@ M11_GameInputResult M11_GameView_HandleTouchEvent(M11_GameViewState* state,
     return M11_GAME_INPUT_IGNORED;
 }
 
+/* COMMAND.C F0380:2164-2171 -> IO.C F0070:2395-2647. PC34's
+ * C113..C116 are formation positions, independent of status-box champions. */
+static int m11_dm1_formation_enabled(const M11_GameViewState* state)
+{
+    return state && m11_is_dm1_source_kind(state->sourceKind) &&
+        !state->dm1IigsActive && !m11_is_dm1_fmtowns(state) &&
+        !state->assetLoader.legacyDm1 && !state->assetLoader.dm1Amiga36 &&
+        !state->assetLoader.atariStDm1 && !state->showDebugHUD &&
+        m11_v1_chrome_mode_enabled(state) && !m11_v2_vertical_slice_enabled(state);
+}
+
+int M11_GameView_HasFormationCursor(const M11_GameViewState* state)
+{
+    return state && state->active && m11_dm1_formation_enabled(state) &&
+        state->dm1HeldChampionIconOrdinal != 0;
+}
+
+static int m11_dm1_formation_icon_at(int x, int y)
+{
+    int icon;
+    for (icon = 0; icon < 4; ++icon) {
+        DM1_V1_LayoutZoneRectPc34 rect;
+        if (dm1_v1_champion_icon_rect_pc34(icon, &rect) &&
+            x >= rect.x && x < rect.x + rect.w &&
+            y >= rect.y && y < rect.y + rect.h) return icon;
+    }
+    return -1;
+}
+
+static M11_GameInputResult m11_dm1_formation_click(M11_GameViewState* state, int icon)
+{
+    CsbV1F0070ChampionFormationStatePc34 formation;
+    CsbV1F0070ChampionFormationReceiptPc34 receipt;
+    int living[4], count = 0, hero, index, changed = 0;
+    if (!m11_dm1_formation_enabled(state) || icon < 0 || icon > 3)
+        return M11_GAME_INPUT_IGNORED;
+    memset(&formation, 0, sizeof(formation));
+    formation.party_direction = state->world.party.direction & 3;
+    formation.held_icon_ordinal = state->dm1HeldChampionIconOrdinal;
+    /* CHAMPION.C F0285:203-205 only finds champions with CurrentHealth.
+     * Project living rows and map back so dead duplicate Cells cannot hide
+     * a living occupant or change a dead champion's durable record. */
+    for (hero = 0; hero < state->world.party.championCount && hero < 4; ++hero) {
+        const struct ChampionState_Compat* champion = &state->world.party.champions[hero];
+        if (!champion->present || !champion->hp.current) continue;
+        living[count] = hero;
+        formation.cell[count] = champion->cell;
+        formation.direction[count] = champion->direction;
+        ++count;
+    }
+    formation.champion_count = count;
+    if (!csb_v1_f0070_champion_formation_click_pc34(&formation, icon, &receipt)) {
+        if (state->dm1HeldChampionIconOrdinal) {
+            state->dm1HeldChampionIconOrdinal = 0;
+            return M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
+    }
+    state->dm1HeldChampionIconOrdinal = formation.held_icon_ordinal;
+    for (index = 0; index < count; ++index) {
+        struct ChampionState_Compat* champion = &state->world.party.champions[living[index]];
+        changed |= champion->cell != formation.cell[index] ||
+                   champion->direction != formation.direction[index];
+        champion->cell = formation.cell[index];
+        champion->direction = formation.direction[index];
+    }
+    if (changed)
+        (void)F0891_ORCH_WorldHash_Compat(&state->world, &state->lastWorldHash);
+    /* Source MASK0x0400 requests icon redraw, not statistic Attributes[].
+     * M11 consumes a complete native top-row receipt on this redraw. */
+    return M11_GAME_INPUT_REDRAW;
+}
+
 M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
                                                    int x,
                                                    int y) {
@@ -44025,6 +44099,8 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
     state->pointerPositionKnown = 1;
     state->pointerX = x;
     state->pointerY = y;
+    if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal)
+        return M11_GAME_INPUT_REDRAW;
     if (track_theron_control) {
         current_theron_control = m11_theron_mouse_control_input_at(
             state, x, y);
@@ -44077,6 +44153,13 @@ M11_GameInputResult M11_GameView_HandlePointerButtonRelease(
     state->pointerPositionKnown = 1;
     state->pointerX = x;
     state->pointerY = y;
+    if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal) {
+        int icon = m11_dm1_formation_icon_at(x, y);
+        /* COMMAND.C C129/F0703 restores the picked source icon when the
+         * release is outside C113..C116, rather than inventing a cell. */
+        if (icon < 0) icon = (int)state->dm1HeldChampionIconOrdinal - 1;
+        return m11_dm1_formation_click(state, icon);
+    }
     /* SKProject IBMIO_USER_INPUT_CHECK maps the left-button release to
      * source event 129; c_input.cpp then recomputes the champion squad only
      * when CHANGE_PLAYER_POS has an active drag. */
@@ -45085,6 +45168,12 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state,
                 x, y, buttonMask, &csb_pointer)) {
             return M11_GameView_HandleInput(state, csb_pointer.input);
         }
+    }
+
+    if (m11_dm1_formation_enabled(state) &&
+        (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)) {
+        int icon = m11_dm1_formation_icon_at(x, y);
+        if (icon >= 0) return m11_dm1_formation_click(state, icon);
     }
 
     /* Native A31/A35 and F31 C125..C128 formation cells, C012..C015 status
@@ -50773,7 +50862,6 @@ static int m11_draw_dm1_fmtowns_center_items(
     int framebufferHeight,
     const M11_ViewportCell* cell,
     int f0115CellOrder);
-static int m11_is_dm1_fmtowns(const M11_GameViewState* state);
 
 /* NOTE: g_drawState forward-declared near file top. */
 
@@ -68038,6 +68126,38 @@ int DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(const M11_GameViewS
     return m11_object_icon_index_for_thing(state, state->world.things, thing);
 }
 
+/* IO.C F0070:2514-2530 clips F0622's real 19x14 C028 composition into
+ * an 18x18 C12-transparent PC pointer, with hotspot(8,6), no invented raster. */
+static int m11_draw_dm1_formation_cursor(const M11_GameViewState* state,
+    unsigned char* framebuffer, int width, int height)
+{
+    const M11_AssetSlot* strip;
+    DM1_ChampionPanel_IconBitmapModel model;
+    int hero, sourceCell;
+    if (!m11_dm1_formation_enabled(state) || !state->dm1HeldChampionIconOrdinal ||
+        !state->pointerPositionKnown || !framebuffer) return 0;
+    sourceCell = ((int)state->dm1HeldChampionIconOrdinal - 1 + state->world.party.direction) & 3;
+    for (hero = 0; hero < state->world.party.championCount && hero < 4; ++hero) {
+        const struct ChampionState_Compat* champion = &state->world.party.champions[hero];
+        if (champion->present && champion->hp.current && champion->cell == sourceCell) break;
+    }
+    if (hero >= state->world.party.championCount || hero >= 4) return 1;
+    strip = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
+                               dm1_v1_graphic_champion_icons_pc34());
+    if (!strip || !strip->loaded || !strip->pixels || strip->width != 76 || strip->height != 14 ||
+        !DM1_ChampionPanel_BuildIconBitmapModel(hero, state->world.party.champions[hero].direction,
+            state->world.party.direction, state->world.magic.event71CountInvisibility, &model)) return 1;
+    for (int y = 0; y < 14; ++y) for (int x = 0; x < 18; ++x) {
+        unsigned char pixel = strip->pixels[y * strip->width + model.sourceX + x] & 15;
+        int dx = state->pointerX - 8 + x, dy = state->pointerY - 6 + y;
+        if (pixel == model.transparentColor) pixel = (unsigned char)model.fillColor;
+        /* F0070 blits the prepared bitmap with C00 transparent into C12. */
+        if (pixel != 0 && dx >= 0 && dy >= 0 && dx < width && dy < height)
+            framebuffer[dy * width + dx] = pixel;
+    }
+    return 1;
+}
+
 void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                                        unsigned char* framebuffer,
                                        int framebufferWidth,
@@ -68047,6 +68167,7 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
     uint8_t objectBitmap[REDMCSB_F0702_OBJECT_BITMAP_BYTES_PC34];
     uint8_t pointerBitmap[REDMCSB_F0702_POINTER_BITMAP_BYTES_PC34];
     int iconIndex;
+    if (m11_draw_dm1_formation_cursor(state, framebuffer, framebufferWidth, framebufferHeight)) return;
     /* GS composes its source-owned icon cursor in the native Draw path. */
     if (!state || state->dm1IigsActive || !framebuffer || !state->pointerPositionKnown ||
         !state->leaderHandObjectPresent ||
@@ -76048,11 +76169,24 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
      * blits the result to the clipped champion-icon zones.  This restores
      * the visible top-right party-position icons that the V1 status-box
      * pass exposed as hit zones but did not yet draw. */
+    if (m11_dm1_formation_enabled(state)) for (int icon = 0; icon < 4; ++icon) {
+        DM1_V1_LayoutZoneRectPc34 rect;
+        if (dm1_v1_champion_icon_rect_pc34(icon, &rect))
+            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          rect.x, rect.y, rect.w, rect.h, M11_COLOR_BLACK);
+    }
     for (slot = 0; slot < CHAMPION_MAX_PARTY; ++slot) {
         DM1_V1_LayoutZoneRectPc34 rect;
         int x, y, w, h;
         if (!dm1_v1_champion_icon_rect_pc34(slot, &rect)) {
             continue;
+        }
+        if (m11_dm1_formation_enabled(state)) {
+            if (slot >= state->world.party.championCount || !state->world.party.champions[slot].present ||
+                !state->world.party.champions[slot].hp.current) continue;
+            int icon = (state->world.party.champions[slot].cell + 4 - state->world.party.direction) & 3;
+            if (state->dm1HeldChampionIconOrdinal == (unsigned int)icon + 1u) continue;
+            if (!dm1_v1_champion_icon_rect_pc34(icon, &rect)) continue;
         }
         x = rect.x;
         y = rect.y;
@@ -77252,6 +77386,15 @@ static int m11_draw_dm1_v1_top_row_receipt(
         }
     }
 
+    /* IO.C F0070:2617-2625 clears the vacated formation position.
+     * Clear all four source zones before composing the live positions, so
+     * an empty rear cell cannot retain an earlier champion's pixels. */
+    for (int icon = 0; icon < 4; ++icon) {
+        DM1_V1_LayoutZoneRectPc34 rect;
+        if (dm1_v1_champion_icon_rect_pc34(icon, &rect))
+            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          rect.x, rect.y, rect.w, rect.h, M11_COLOR_BLACK);
+    }
     for (operationIndex = 0;
          operationIndex < presentation.operationCount;
          ++operationIndex) {
@@ -77329,6 +77472,10 @@ static int m11_draw_dm1_v1_top_row_receipt(
             }
 
             case DM1_V1_CHAMPION_TOP_ROW_OP_COMPOSE_ICON_PC34: {
+                if (operation->championSlot < 0 || operation->championSlot >= state->world.party.championCount ||
+                    !state->world.party.champions[operation->championSlot].hp.current ||
+                    (state->dm1HeldChampionIconOrdinal &&
+                     operation->zoneId == 112 + (int)state->dm1HeldChampionIconOrdinal)) break;
                 const M11_AssetSlot* slot =
                     m11_dm1_v1_top_row_receipt_source_slot(state, operation);
                 m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,

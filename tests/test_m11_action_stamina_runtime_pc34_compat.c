@@ -17,6 +17,7 @@
  */
 
 #include "m11_game_view.h"
+#include "dm1_v1_mouse_routes_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
@@ -10073,12 +10074,71 @@ static void test_f0231_positive_damage_emission_skips_duplicate_xp(void) {
               "positive F0231 emission does not duplicate M10 damage XP");
 }
 
+/* IO.C F0070 and F0703: living formation cells, no world-time or RNG cost. */
+static void test_dm1_f0070_native_formation_pointer(void) {
+    static M11_GameViewState state;
+    int d;
+    for (d = 0; d < 4; ++d) {
+        struct RngState_Compat rng;
+        unsigned int hash, actualHash;
+        int hand;
+        seed_state(&state, 100, 7);
+        state.world.party.direction = d;
+        state.world.party.championCount = 3;
+        state.world.party.champions[0].cell = d;
+        state.world.party.champions[0].direction = (d + 1) & 3;
+        state.world.party.champions[1] = state.world.party.champions[0];
+        state.world.party.champions[1].cell = (d + 1) & 3;
+        state.world.party.champions[2] = state.world.party.champions[0];
+        state.world.party.champions[2].hp.current = 0; /* dead duplicate source cell */
+        rng = state.world.masterRng;
+        hand = state.leaderHandObjectPresent;
+        F0891_ORCH_WorldHash_Compat(&state.world, &state.lastWorldHash);
+        hash = state.lastWorldHash;
+        ASSERT_EQ(M11_GameView_HasFormationCursor(&state), 0, "no formation cursor before pickup");
+        ASSERT_EQ(M11_GameView_HandlePointerButton(&state, 282, 1, DM1_V1_MOUSE_MASK_LEFT_PC34),
+                  M11_GAME_INPUT_REDRAW, "F0070 picks native icon zero");
+        ASSERT_EQ(state.dm1HeldChampionIconOrdinal, 1, "formation holds icon separately");
+        ASSERT_EQ(M11_GameView_HasFormationCursor(&state), 1, "formation owns source cursor with empty object hand");
+        state.assetLoader.atariStDm1 = 1;
+        ASSERT_EQ(M11_GameView_HasFormationCursor(&state), 0, "PC cursor excludes Atari layout");
+        state.assetLoader.atariStDm1 = 0;
+        ASSERT_EQ(state.lastWorldHash, hash, "pickup does not mutate world hash");
+        ASSERT_EQ(M11_GameView_HandlePointerButtonRelease(&state, 282, 16, DM1_V1_MOUSE_MASK_RIGHT_PC34),
+                  M11_GAME_INPUT_IGNORED, "right release preserves held formation");
+        ASSERT_EQ(state.dm1HeldChampionIconOrdinal, 1, "right release does not drop hero");
+        M11_GameView_HandlePointerMove(&state, 282, 16);
+        ASSERT_EQ(M11_GameView_HandlePointerButtonRelease(&state, 282, 16, DM1_V1_MOUSE_MASK_LEFT_PC34),
+                  M11_GAME_INPUT_REDRAW, "left release moves to empty native icon three");
+        ASSERT_EQ(state.world.party.champions[0].cell, (d + 3) & 3, "empty destination cell rotation");
+        ASSERT_EQ(state.world.party.champions[0].direction, d, "source faces party on release");
+        ASSERT_EQ(state.world.party.champions[2].cell, d, "dead duplicate stays untouched");
+        F0891_ORCH_WorldHash_Compat(&state.world, &actualHash);
+        ASSERT_EQ(state.lastWorldHash, actualHash, "formation refreshes cached hash");
+        M11_GameView_HandlePointerButton(&state, 282, 16, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        M11_GameView_HandlePointerButtonRelease(&state, 302, 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        ASSERT_EQ(state.world.party.champions[0].cell, (d + 1) & 3, "occupied destination receives held hero");
+        ASSERT_EQ(state.world.party.champions[1].cell, (d + 3) & 3, "occupied destination swaps cells");
+        state.world.party.champions[0].direction = (d + 2) & 3;
+        M11_GameView_HandlePointerButton(&state, 302, 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        M11_GameView_HandlePointerButtonRelease(&state, 100, 100, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        ASSERT_EQ(state.world.party.champions[0].cell, (d + 1) & 3, "C129 outside restores source cell");
+        ASSERT_EQ(state.world.party.champions[0].direction, d, "F0703 same-cell release restores direction");
+        ASSERT_EQ(state.dm1HeldChampionIconOrdinal, 0, "C129 clears held icon");
+        ASSERT_EQ(M11_GameView_HasFormationCursor(&state), 0, "release returns cursor ownership");
+        ASSERT_EQ(state.world.gameTick, 7, "formation transaction costs no game tick");
+        ASSERT_EQ(memcmp(&rng, &state.world.masterRng, sizeof(rng)), 0, "formation consumes no RNG");
+        ASSERT_EQ(state.leaderHandObjectPresent, hand, "formation preserves object hand");
+    }
+}
+
 int main(void) {
     if (getenv("FIRESTAFF_M11_POISON_SURVIVOR_FOCUS")) {
         test_poison_timeline_death_preserves_surviving_party_after_map_change();
         printf("%d passed, %d failed\n", g_pass, g_fail);
         return g_fail ? 1 : 0;
     }
+    test_dm1_f0070_native_formation_pointer();
     printf("=== M11 Action Stamina Runtime Source-Lock Gate ===\n");
     printf("ReDMCSB: MENU.C G0494/F0407 and CHAMPION.C F0325\n\n");
 

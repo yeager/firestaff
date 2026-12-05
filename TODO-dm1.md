@@ -1,3 +1,25 @@
+2026-12-05 the current-source original PC34 campaign passes Creature Cavern
+and the second Gold lock at map2 (24,30,E), tick10277, HP65/58/40.
+Early F0266/F0218 retirement now updates raw C14 before same-slot F0212
+reuse; empty compact-SFT destinations use canonical F0511 occupancy.
+DM1-PC34 formation dragging now follows F0070 through real mouse input,
+cell-relative icons and the held champion cursor without advancing time/RNG.
+Seven relevant source fixtures pass Release and ASan/UBSan; six original-
+media fixtures pass, including the complete current natural campaign.
+The real Screamer154 kill, food drops/meals, subsequent F0331 food use,
+two generated Trolin groups, delayed generator reenable and Gold281c
+consumption are verified. Third lock13/Door31 remain closed controls.
+Continue Room Of The Gem, the remaining branches, third lock and ending.
+
+Early-impact associated-object materialization remains a separate F0215
+scope: the C14 reuse fixture's Rock payload checks do not prove a final
+floor/group owner for the associated Rock. Retain the source requirement
+and add a dedicated ownership regression before claiming full F0215 parity.
+Successful F0401 fear also needs separate native handoff coverage: F0182/
+F0180 when leaving ATTACK, raw C04 behavior, and persistence/predecrement
+of ACTIVE_GROUP.DelayFleeingFromTarget. Failed low-Influence WAR CRY against
+a resistant Screamer does not establish a successful-fright failure.
+
 2026-12-04 Matrix continuation exposed C37 move/retry duplication: the
 physical move bridge and F0209 both scheduled a continuation, filling all
 256 timeline slots (202 events for group22) before the actual Door23
@@ -9,20 +31,12 @@ CM2/C30 and Lord Chaos's fluxcage/double-square danger path still need
 separate source and authentic-runtime completion; do not generalize the
 ordinary C29 proof to those paths or increase queue capacity.
 
-2026-12-04 the next natural Creature Cavern replay has activated the real
-floor544/generator545, verified generated Trolins and exact C65 +960, opened
-the second button door and obtained Gold281c. Its safe return and second
-exit-lock passage are still under verification. Real inventory meals now
-have exact native Food and subsequent F0331 continuity evidence. Long
-combat/rest must use genuine food/water and preserve item lifetimes; no
-completed Cavern branch or second Gold lock is claimed yet.
-
 2026-12-04 the first natural PC34 descent and central map2 chest route
 now pass to (14,17,N). The same actual party retrieves Chest6401, opens
 its exact source contents and retains the original gear, raw chains and
 six initially closed branch doors. The Matrix branch now yields actual
 Gold Key280d/canonical184 and opens first exit sensor11/Door29; the later
-two Gold locks remain closed controls. Continue the other authentic
+locks were closed controls at that earlier boundary. Continue the other authentic
 CHOOSE YOUR DOOR branches, remaining Gold locks and ending. The chest's
 two Gold Coins127 are not keys; no whole-map or ending replay is claimed.
 

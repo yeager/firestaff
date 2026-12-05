@@ -37,6 +37,7 @@ int main(void)
     party.direction = 3;
     for (int i = 0; i < 4; ++i) {
         party.champions[i].present = 1;
+        party.champions[i].cell = (unsigned char)i;
         party.champions[i].direction = (unsigned char)i;
         party.champions[i].hp.current = (unsigned short)(100 - i * 20);
         party.champions[i].hp.maximum = 100;
@@ -57,6 +58,9 @@ int main(void)
     ok &= check("source-bound live party frame", dm1_v1_champion_top_row_frame_from_party_pc34(
         &party, 2, 0, &assets, &frame));
     ok &= check("frame valid", frame.valid && frame.partyChampionCount == 4);
+    for (int i = 0; i < 4; ++i)
+        ok &= check("formation icon follows world cell, not champion slot",
+                    frame.slots[i].iconIndex == ((i + 1) & 3));
     ok &= check("slot one leader name", frame.slots[1].nameColor == DM1_COLOR_YELLOW);
     ok &= check("slot two wounded ready hand", frame.slots[2].hands[0].graphicIndex == DM1_GFX_SLOT_WOUNDED);
     ok &= check("acting action hand", frame.slots[1].hands[1].graphicIndex == DM1_GFX_SLOT_ACTING);

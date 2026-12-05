@@ -142,6 +142,161 @@ fail:
     return 0;
 }
 
+/* F0266 consumes a pending C14 before its C49 dispatch when a group
+ * moves out of the projectile square. F0215 must free the native pool too,
+ * so the next F0212 allocation can reuse the same runtime/source index.
+ * This scope does not prove F0215 materialization of the associated Rock;
+ * that separate ownership gap remains open in TODO-dm1.md. */
+static int test_f0266_retires_raw_c14_before_same_slot_reuse(void)
+{
+    struct GameWorld_Compat world;
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat reaction;
+    struct TickResult_Compat result;
+    unsigned char payload[4];
+    unsigned char* raw;
+    int slot = -1;
+    int ok = 0;
+    int i;
+
+    if (!build_world(&world)) return 0;
+    {
+        unsigned short* sft = realloc(world.things->squareFirstThings,
+                                     2 * sizeof(*sft));
+        if (!sft) goto done;
+        world.things->squareFirstThings = sft;
+        world.things->squareFirstThingCount = 2;
+        world.dungeon->header.squareFirstThingCount = 2;
+        /* F0163 needs spare capacity for a newly flagged destination.
+         * This NONE slot owns no square: the single compact source list
+         * and its genuine column bases remain [0,0,1]. */
+        sft[1] = THING_NONE;
+    }
+    world.things->projectileCount = 1;
+    world.things->thingCounts[THING_TYPE_PROJECTILE] = 1;
+    world.things->projectiles = calloc(1, sizeof(*world.things->projectiles));
+    world.things->rawThingData[THING_TYPE_PROJECTILE] = calloc(8, 1);
+    world.things->weaponCount = 2;
+    world.things->thingCounts[THING_TYPE_WEAPON] = 2;
+    world.things->weapons = calloc(2, sizeof(*world.things->weapons));
+    world.things->rawThingData[THING_TYPE_WEAPON] = calloc(8, 1);
+    if (!world.things->projectiles ||
+        !world.things->rawThingData[THING_TYPE_PROJECTILE] ||
+        !world.things->weapons ||
+        !world.things->rawThingData[THING_TYPE_WEAPON]) goto done;
+    /* Centered Wizard Eye, one genuine north exit: the C29 danger move
+     * must reach F0266 before F0206 turns and before its C49 is due. */
+    world.gameTick = world.timeline.nowTick = 101;
+    for (i = 0; i < 9; ++i)
+        world.dungeon->tiles[0].squareData[i] = DUNGEON_ELEMENT_WALL << 5;
+    world.dungeon->tiles[0].squareData[3] = DUNGEON_ELEMENT_CORRIDOR << 5;
+    world.dungeon->tiles[0].squareData[4] =
+        (DUNGEON_ELEMENT_CORRIDOR << 5) | DUNGEON_SQUARE_MASK_THING_LIST;
+    world.party.mapX = world.party.mapY = 2;
+    world.dungeon->maps[0].allowedCreatureTypes[0] = CREATURE_TYPE_WIZARD_EYE;
+    world.things->groups[0].creatureType = CREATURE_TYPE_WIZARD_EYE;
+    world.things->groups[0].count = 0;
+    for (i = 1; i < 4; ++i) world.things->groups[0].health[i] = 0;
+    world.things->groups[0].cells = 0xff;
+    world.things->groups[0].behavior = DM1_BEHAVIOR_ATTACK;
+    authenticate_group_c04(world.things, &world.things->groups[0],
+                           world.things->rawThingData[THING_TYPE_GROUP]);
+    /* F0881/F0196 initializes every ACTIVE_GROUP identity to -1.
+     * Publish this fixture's actual C04 owner, as F0183 does at admission. */
+    world.creatureAI[0].reserved0 = 0;
+    world.creatureAI[0].stateKind = AI_STATE_ATTACK;
+    world.creatureAI[0].creatureType = CREATURE_TYPE_WIZARD_EYE;
+    world.creatureAI[0].groupCells = 0xff;
+    world.creatureAI[0].groupDirection = 0;
+    world.pc34ActiveGroupSourceCount = 1;
+    world.pc34ActiveGroupDirections[0] = 0;
+    world.pc34ActiveGroupHistory[0].valid = 1;
+    world.pc34ActiveGroupHistory[0].groupThingIndex = 0;
+    world.pc34ActiveGroupHistory[0].priorMapX = 2;
+    world.pc34ActiveGroupHistory[0].priorMapY = 1;
+    F0730_COMBAT_RngInit_Compat(&world.masterRng, 1u);
+    raw = world.things->rawThingData[THING_TYPE_PROJECTILE];
+    raw[0] = raw[1] = 0xff;
+    world.things->projectiles[0].next = THING_NONE;
+    for (i = 0; i < 2; ++i) {
+        unsigned char* weapon = world.things->rawThingData[THING_TYPE_WEAPON] + i * 4;
+        world.things->weapons[i].next = THING_ENDOFLIST;
+        world.things->weapons[i].type = 30; /* Original Rock, not a sharp weapon. */
+        weapon[0] = 0xfe; weapon[1] = 0xff; weapon[2] = 30;
+    }
+    memset(&input, 0, sizeof(input));
+    input.category = PROJECTILE_CATEGORY_KINETIC;
+    input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION;
+    input.ownerIndex = 0;
+    input.mapIndex = 0;
+    input.mapX = 1; input.mapY = 1; input.cell = 0;
+    input.direction = 0;
+    input.kineticEnergy = 12; input.attack = 1; input.stepEnergy = 4;
+    input.currentTick = (int)world.gameTick;
+    input.associatedThing = THING_TYPE_WEAPON << 10;
+    if (!expect(F0212_ORCH_CreateSourceProjectile_Compat(&world, &input, &slot) &&
+                slot == 0 && F0890g_ORCH_ValidateF0218ImpactOwner_Compat(&world, slot),
+                "F0212 creates actual native C14/SFT/C49 owner before F0266")) goto done;
+    if (!expect(!(world.dungeon->tiles[0].squareData[3] &
+                   DUNGEON_SQUARE_MASK_THING_LIST) &&
+                world.things->squareFirstThingCount == 2 &&
+                world.things->squareFirstThings[1] == THING_NONE &&
+                F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    world.dungeon, world.things, 0, 1, 0) == THING_ENDOFLIST &&
+                world.things->squareFirstThings[0] == (THING_TYPE_GROUP << 10),
+                "empty north tile has no SFT owner; next compact list belongs to source group")) goto done;
+    memcpy(payload, raw + 2, sizeof(payload));
+    memset(&reaction, 0, sizeof(reaction));
+    memset(&result, 0, sizeof(result));
+    reaction.kind = TIMELINE_EVENT_CREATURE_REACTION;
+    reaction.fireAtTick = world.gameTick;
+    reaction.mapIndex = 0; reaction.mapX = 1; reaction.mapY = 1;
+    reaction.aux0 = 0; reaction.aux1 = CREATURE_TYPE_WIZARD_EYE;
+    reaction.aux2 = DM1_EVENT_REACTION_DANGER_ON_SQUARE;
+    reaction.aux4 = 0x100;
+    if (!expect(F0721_TIMELINE_Schedule_Compat(&world.timeline, &reaction) &&
+                F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result) &&
+                world.creatureAI[0].groupMapX == 1 &&
+                world.creatureAI[0].groupMapY == 0,
+                "real C29 group movement consumes its pending source C14 through F0266")) goto done;
+    if (!expect(world.projectiles.count == 0 && world.projectiles.entries[0].reserved3 == 0 &&
+                world.things->projectiles[0].next == THING_NONE &&
+                raw[0] == 0xff && raw[1] == 0xff &&
+                world.things->projectiles[0].eventIndex == 0xffffu &&
+                raw[6] == 0xff && raw[7] == 0xff &&
+                memcmp(payload, raw + 2, sizeof(payload)) == 0,
+                "F0266/F0215 retire raw and decoded C14 without changing Slot/energy/attack")) goto done;
+    for (i = 0; i < world.timeline.count; ++i)
+        if (!expect(world.timeline.events[i].kind != TIMELINE_EVENT_PROJECTILE_MOVE,
+                    "F0214 removes the exact retired projectile C49")) goto done;
+    for (i = 0; i < world.things->squareFirstThingCount; ++i) {
+        unsigned short thing = world.things->squareFirstThings[i];
+        int remaining = 32;
+        while (thing != THING_ENDOFLIST && thing != THING_NONE && remaining-- > 0) {
+            if (!expect(THING_GET_TYPE(thing) != THING_TYPE_PROJECTILE,
+                        "retired C14 has no remaining physical square owner")) goto done;
+            thing = F0512_DUNGEON_GetThingNext_Compat(world.things, thing);
+        }
+        if (!expect(remaining > 0, "physical square chains remain finite after F0266")) goto done;
+    }
+    input.associatedThing = (THING_TYPE_WEAPON << 10) | 1;
+    input.mapX = 1; input.mapY = 1;
+    slot = -1;
+    if (!expect(F0212_ORCH_CreateSourceProjectile_Compat(&world, &input, &slot) &&
+                slot == 0 && world.projectiles.count == 1 &&
+                world.projectiles.entries[0].reserved3 != 0 &&
+                world.things->projectiles[0].slot == input.associatedThing &&
+                raw[2] == (unsigned char)input.associatedThing &&
+                raw[3] == (unsigned char)(input.associatedThing >> 8) &&
+                F0890g_ORCH_ValidateF0218ImpactOwner_Compat(&world, slot),
+                "next F0212 reuses the same physical C14/runtime slot with a fresh C49")) goto done;
+    ok = 1;
+done:
+    F0883_WORLD_Free_Compat(&world);
+    return ok;
+}
+
 static int test_f0206_rng_direction_adapter(void)
 {
     struct DM1ActiveGroup_Compat activeGroup;
@@ -1897,6 +2052,7 @@ int main(void)
         if (eventType >= 33 && eventType <= 36) continue;
         if (test_timed_aspect_and_freeze_gate(0, 1, eventType) != 0) return 1;
     }
+    if (!test_f0266_retires_raw_c14_before_same_slot_reuse()) return 1;
     if (test_f0206_rng_direction_adapter() != 0) return 1;
     if (test_f0231_c31_reaction_requires_raw_c04_sft_owner() != 0) return 1;
     if (test_m10_c38_preserves_packed_active_group_directions() != 0) return 1;

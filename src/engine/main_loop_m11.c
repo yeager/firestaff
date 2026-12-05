@@ -1674,14 +1674,15 @@ static void m11_sync_source_object_cursor(const M11_GameViewState* gameView) {
     static int hostCursorHidden = 0;
     int shouldHide;
 
-    shouldHide = gameView && gameView->active &&
+    shouldHide = M11_GameView_HasFormationCursor(gameView) ||
+        (gameView && gameView->active &&
         ((gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
           gameView->nexusState.hand_pointer_active) ||
          gameView->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG ||
          gameView->sourceKind == M11_GAME_SOURCE_CUSTOM_DUNGEON ||
          gameView->sourceKind == M11_GAME_SOURCE_DIRECT_DUNGEON ||
          gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT) &&
-        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(gameView) != THING_NONE;
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(gameView) != THING_NONE);
     if (shouldHide == hostCursorHidden) {
         return;
     }

@@ -178,10 +178,15 @@ static int dm1iron_approach_one_input(M11_GameViewState *s, int gx, int gy)
             }
         }
     }
-    if (goal < 0 || goal == start) {
-        fprintf(stderr, "Iron/Solid/Screamer route: no ordinary approach to live group at %d,%d\n", gx, gy);
-        return 0;
+    if (goal < 0) {
+        /* A different live group may temporarily own the only corridor.
+         * Let actual F0209 events move it; never count a blocked edge as
+         * passage or replace its physical owner with an original pose. */
+        IRON_REQUIRE(dm1iron_party_alive(s),"party survives ordinary waiting for the real combat corridor");
+        (void)M11_GameView_AdvanceIdleTick(s);
+        return 1;
     }
+    if (goal == start) return 1;
     while (previous[goal] != start) goal = previous[goal];
     int k = via[goal];
     struct MovementResult_Compat expected;
@@ -232,6 +237,9 @@ static int dm1iron_capture_drop_before(M11_GameViewState *s,int gx,int gy,
     }
     return 1;
 }
+/* Read-only receipt of the actual F0186/F0190 death floor, for later
+ * ordinary pickup of source-proven rations. Never an installed pose. */
+static int dm1iron_last_food_group=-1,dm1iron_last_food_x=-1,dm1iron_last_food_y=-1;
 static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,int gy,
                                        const struct Dm1IronDropBefore *before)
 {
@@ -254,6 +262,7 @@ static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,in
     fprintf(stderr,"Screamer%d actual death=%d,%d eligibleFreeJunk=%d slices=%d sourceRange=1..2\n",group,gx,gy,before->freeCount,slices);
     IRON_REQUIRE(before->freeCount>=2,"actual unused non-bones records admit both possible source drops");
     IRON_REQUIRE(slices>=1&&slices<=2,"genuine source RNG drops one mandatory Screamer Slice and at most one optional extra");
+    dm1iron_last_food_group=group;dm1iron_last_food_x=gx;dm1iron_last_food_y=gy;
     return 1;
 }
 

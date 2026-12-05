@@ -237,6 +237,69 @@ static int dm1stairs_walk(M11_GameViewState *s,int x,int y,int d)
     return pose(s,1,x,y,d);
 }
 
+static unsigned short dm1stairs_carried_food[16];
+static int dm1stairs_carried_food_count;
+static unsigned short dm1stairs_carried_weapons[16];
+static int dm1stairs_carried_weapon_count;
+static unsigned char dm1stairs_carried_weapon_payload[16][2];
+static int dm1stairs_collect_verified_food(M11_GameViewState *s,unsigned char *fb,int group)
+{
+    int x=dm1iron_last_food_x,y=dm1iron_last_food_y;
+    STAIR_REQUIRE(dm1iron_last_food_group==group&&x>=0&&y>=0&&x<32&&y<32,
+        "food recovery uses the actually verified Screamer death-floor receipt");
+    unsigned short members[16],t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,x,y);int count=0;
+    for(int guard=0;t!=THING_NONE&&t!=THING_ENDOFLIST;guard++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t)) {
+        STAIR_REQUIRE(guard<64,"verified food recovery retains a bounded actual death-floor chain");
+        /* Leave every sensor/HOLD floor untouched, including old weights. */
+        if(THING_GET_TYPE(t)==THING_TYPE_SENSOR||THING_GET_TYPE(t)==THING_TYPE_GROUP)return 1;
+        /* C14 projectiles and transient C15 death smoke are not pickup objects. */
+        if(THING_GET_TYPE(t)>=THING_TYPE_WEAPON&&THING_GET_TYPE(t)<=THING_TYPE_JUNK) {
+            if(THING_GET_TYPE(t)!=THING_TYPE_WEAPON&&
+                !(THING_GET_TYPE(t)==THING_TYPE_JUNK&&s->world.things->junks[THING_GET_INDEX(t)].type==33))return 1;
+            STAIR_REQUIRE(count<16&&key_owner_count(s,t)==1,"actual new Screamer rations have bounded distinct physical owners");
+            members[count++]=t;
+        }
+    }
+    STAIR_REQUIRE(count>0&&dm1stairs_walk(s,x,y,0)&&dm1iron_party_alive(s),
+        "ordinary collision-aware movement reaches only the actual safe food and weapon death floor");
+    for(int item=0;item<count;item++) {
+        STAIR_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+            M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED,
+            "ordinary keyboard pickup takes a real verified ration from the reached party floor");
+        unsigned short picked=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);int found=0;
+        for(int i=0;i<count;i++)found|=(picked&0x3fff)==(members[i]&0x3fff);
+        STAIR_REQUIRE(picked!=THING_NONE&&found&&!chain_has(s,1,x,y,picked)&&key_owner_count(s,picked)==1&&
+            (THING_GET_TYPE(picked)==THING_TYPE_WEAPON||(THING_GET_TYPE(picked)==THING_TYPE_JUNK&&s->world.things->junks[THING_GET_INDEX(picked)].type==33))&&dm1gold_store_hand(s,fb)&&key_owner_count(s,picked)==1,
+            "actual censused pile item transfers floor-to-cursor-to-backpack through ordinary UI while preserving unique source ownership");
+        STAIR_REQUIRE(dm1stairs_carried_food_count<16,"bounded receipt tracks only genuinely recovered rations");
+        if(THING_GET_TYPE(picked)==THING_TYPE_JUNK)dm1stairs_carried_food[dm1stairs_carried_food_count++]=picked&0x3fff;
+        else { STAIR_REQUIRE(dm1stairs_carried_weapon_count<16,"bounded original mixed-pile weapon receipts");dm1stairs_carried_weapons[dm1stairs_carried_weapon_count]=picked&0x3fff;memcpy(dm1stairs_carried_weapon_payload[dm1stairs_carried_weapon_count++],s->world.things->rawThingData[THING_TYPE_WEAPON]+THING_GET_INDEX(picked)*4+2,2); }
+        fprintf(stderr,"actual descent pile item Screamer%d floor%d,%d Thing%04x stored tick%u\n",group,x,y,picked,s->world.gameTick);
+    }
+    return 1;
+}
+
+/* I34 source G0243 Screamer properties0x10F1 have fear resistance15:
+ * War Cry cannot clear this living corridor owner. GROUP.C F0186/F0190
+ * still owns a real single-creature kill and its 1..2 source food drops. */
+static int dm1stairs_optional_blocker_killed;
+static int dm1stairs_clear_living_blocker(M11_GameViewState *s,unsigned char *fb,unsigned short katana)
+{
+    if(dm1stairs_walk_one(s,7,23,0,0))return 1;
+    int x=-1,y=-1;unsigned cells=0;
+    const struct CreatureBehaviorProfile_Compat *profile=F0890e_ORCH_GetCreatureProfileForWorld_Compat(&s->world,6);
+    STAIR_REQUIRE(locate_group(s,154,&x,&y,&cells)==1&&s->world.things->groups[154].creatureType==6&&
+        s->world.things->groups[154].count==0&&s->world.things->groups[154].health[0]>0&&key_owner_count(s,0x109a)==1&&
+        profile&&((profile->properties>>4)&15)==15,
+        "the actual single Screamer corridor owner has source-projected immunity to fear and one living physical owner");
+    STAIR_REQUIRE(dm1iron_fight_screamer_count(s,fb,154,katana,1),
+        "genuinely blocking fear-immune Screamer dies through actual native combat, F0190 release and exact source food allocation");
+    dm1stairs_optional_blocker_killed=1;
+    STAIR_REQUIRE(dm1stairs_collect_verified_food(s,fb,154),"carry actual newly dropped blocker rations before the long descent route");
+    STAIR_REQUIRE(dm1stairs_walk_one(s,7,23,0,0),"the fully source-verified blocker death actually opens the ordinary corridor");
+    return 1;
+}
+
 static int dm1_pc34_first_descent_route_real(M11_GameViewState *s,unsigned char *fb)
 {
     unsigned short katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND],flask=THING_NONE;int fs=-1;
@@ -244,7 +307,8 @@ static int dm1_pc34_first_descent_route_real(M11_GameViewState *s,unsigned char 
     STAIR_REQUIRE(pose(s,1,16,26,3)&&dm1iron_party_alive(s)&&fs>=0&&key_owner_count(s,flask)==1&&
         s->world.things->groups[7].creatureType==6&&s->world.things->groups[7].count==3,
         "resume actual Copper endpoint with same original flask/Katana and four active Screamers7");
-    STAIR_REQUIRE(dm1stairs_recover(s,fb)&&dm1iron_fight_screamer_count(s,fb,7,katana,4)&&dm1heal_walk(s,1,7,23,0),
+    STAIR_REQUIRE(dm1stairs_recover(s,fb),"ordinary source recovery prepares the actual next corridor");
+    STAIR_REQUIRE(dm1stairs_clear_living_blocker(s,fb,katana)&&dm1iron_fight_screamer_count(s,fb,7,katana,4)&&dm1stairs_collect_verified_food(s,fb,7)&&dm1heal_walk(s,1,7,23,0),
         "follow four actual Screamers through real combat and food drops before original button-door approach");
     STAIR_REQUIRE(dm1stairs_recover(s,fb),"recover through real rest in the cleared Screamer corridor before opening the Mummy door");
     unsigned char *doorRaw=s->world.things->rawThingData[THING_TYPE_DOOR]+165*4;unsigned char before[4];memcpy(before,doorRaw,4);
@@ -277,8 +341,10 @@ static int dm1_pc34_first_descent_route_real(M11_GameViewState *s,unsigned char 
         key_owner_count(s,katana)==1&&s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==katana&&
         key_owner_count(s,flask)==1&&s->world.party.champions[2].inventory[fs]==flask&&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
-        s->world.things->groups[154].health[0]>0,
-        "ordinary down-stairs input performs the actual map2 handoff with living party/original gear and optional Screamer154 untouched");
+        ((s->world.things->groups[154].health[0]>0&&key_owner_count(s,0x109a)==1)||
+         (dm1stairs_optional_blocker_killed&&s->world.things->groups[154].health[0]==0&&
+          dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+154*16)==THING_NONE&&key_owner_count(s,0x109a)==0)),
+        "ordinary down-stairs input performs the actual map2 handoff with living party/original gear and optional blocker154 retains a living owner or its fully source-verified death");
     for(int hero=0;hero<3;hero++)
         fprintf(stderr,"actual descent hero%d delta%d cell%u->%u direction%u->%u\n",hero,delta,cells[hero],s->world.party.champions[hero].cell,directions[hero],s->world.party.champions[hero].direction);
     for(int hero=0;hero<3;hero++)

@@ -6331,7 +6331,6 @@ static int orch_square_has_group_or_party_compat(
     int mapX,
     int mapY)
 {
-    int sftIndex;
     unsigned short thing;
     int safety = 0;
 
@@ -6340,10 +6339,12 @@ static int orch_square_has_group_or_party_compat(
         world->party.mapX == mapX && world->party.mapY == mapY) {
         return 1;
     }
-    sftIndex = orch_square_first_thing_list_index_compat(
-        world->dungeon, mapIndex, mapX, mapY);
-    if (sftIndex < 0 || sftIndex >= world->things->squareFirstThingCount) return 0;
-    thing = world->things->squareFirstThings[sftIndex];
+    /* GROUP.C F0203:1553 -> F0175:52-67 uses F0161/F0160;
+     * DUNGEON.C:1717-1741 gates compact SFT lookup on the Thing-list flag.
+     * Counting preceding lists alone aliases an empty destination to the
+     * next occupied square, incorrectly blocking a genuine group move. */
+    thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        world->dungeon, world->things, mapIndex, mapX, mapY);
     while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
         int type = THING_GET_TYPE(thing);
         int index = THING_GET_INDEX(thing);
@@ -8150,6 +8151,13 @@ authenticated_projectile_scan_complete:
                 (void)orch_unlink_thing_from_square_compat(world, mapIndex, mapX, mapY, thing);
                 projectile->next = THING_NONE;
                 projectile->eventIndex = 0xFFFFu;
+                /* PROJEXPL.C F0215:248-260 frees the same C14 Next word
+                 * that F0166 later scans. Keep the raw pool and decoded
+                 * owner together, including the host retired-event sentinel;
+                 * otherwise F0212 cannot reuse the inactive runtime slot. */
+                if (!orch_write_raw_projectile_f0219_compat(world->things, index)) {
+                    return 0;
+                }
                 /* F0217/F0214 have consumed the authenticated C14/C49 pair
                  * before C38 commits its deferred C04 cell write. Retire the
                  * matching M10 projection here as well: leaving it live lets

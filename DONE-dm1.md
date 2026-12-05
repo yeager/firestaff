@@ -1,3 +1,18 @@
+- 2026-12-05: Early F0266/F0218 impact retirement synchronizes raw C14
+  before native F0212 slot reuse. Empty compact-SFT destinations now use
+  canonical F0511 occupancy, allowing authentic creature movement.
+  DM1-PC34 connects real formation dragging to source F0070, including
+  cell-relative icon placement, living champion projection, held cursor
+  rendering and SDL cursor suppression, with no world-time or RNG change.
+  The current natural original-media campaign completes Creature Cavern
+  and second Gold sensor12/Door30 at map2 (24,30,E), tick10277, HP65/58/40.
+  Actual combat, Screamer154 death/drop ownership, meals and later F0331
+  consumption, two Trolin generators with exact C65 +960, source doors,
+  Gold281c pickup and one-time lock consumption pass. Lock13/Door31 stay
+  closed. Seven source fixtures pass Release and ASan/UBSan; six media
+  fixtures pass without skips. This does not establish full dungeon parity,
+  associated Rock floor/group materialization, or successful F0401 fear.
+
 - 2026-12-04: Ordinary C29 danger movement now follows GROUP.C F0209's
   physical F0267 move, F0206 turn, F0182 old-square cleanup, movement-delay
   RNG and whole-group F0179/F0208 continuation, in that order. Blocked and

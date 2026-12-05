@@ -68,6 +68,7 @@ typedef struct Dm1V1ChampionTopRowSlotPc34 {
     int nameClearZoneId;
     int nameTextZoneId;
     int nameColor;
+    int iconIndex; /* CHAMDRAW.C:1019 M026(Cell, PartyDirection). */
     int iconSourceX;
     int iconFillColor;
     Dm1V1ChampionTopRowStatPc34 stats[DM1_V1_CHAMPION_TOP_ROW_STAT_COUNT_PC34];
