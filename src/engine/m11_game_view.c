@@ -27093,6 +27093,12 @@ static void m11_creature_attack_party(
          * creature melee used to change HP/wounds without publishing it. */
         M11_GameView_NotifyChampionDamage(state, targetChamp, damage);
 
+        /* ReDMCSB PROJEXPL.C F0230 -> SOUND.C F0064 owns the delayed native
+         * C20 hurt cue. Share the same T+1 receipt with the M10 path so the
+         * aggregate damage notification cannot play an early duplicate. */
+        (void)DM1_V1_F0230_ScheduleChampionHurtC20Pc34Compat(
+            &state->world, targetChamp);
+
         /* ReDMCSB: PROJEXPL.C F0230 lines 1404-1408 calls F0322 with the
          * raw poison attack after the 50% F0230 poison gate; F0736 exposes
          * that pending value after consuming the same RNG branch. */

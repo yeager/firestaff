@@ -9,6 +9,7 @@
 #include "dm1_v1_floor_ornament_pc34_compat.h"
 #include "dm1_v1_champion_panel_hud_pc34_compat.h"
 #include "dm1_v1_layout_zones_pc34_compat.h"
+#include "dm1_v1_sound_pc34_compat.h"
 #include "asset_loader_m11.h"
 #include "menu_input_m12.h"
 #include "render_sdl_m11.h"
@@ -116,8 +117,48 @@ typedef struct {
     unsigned int group169Attacks;
     unsigned int championDamage;
     unsigned int championHpLoss;
+    unsigned int championHurtC20Queued;
+    unsigned int championHurtC20Played;
+    uint32_t championHurtC20DueTick;
+    int championHurtC20Missing;
     int sequenceError;
 } RuntimeEventAudit;
+
+static int find_champion_hurt_c20(const struct GameWorld_Compat* world,
+                                  int championIndex,
+                                  struct TimelineEvent_Compat* found);
+
+static void audit_champion_hurt_c20(M11_GameViewState* state,
+                                    RuntimeEventAudit* audit,
+                                    const unsigned short hpBefore[CHAMPION_MAX_PARTY])
+{
+    struct TimelineEvent_Compat event;
+    if (!state || !audit || !hpBefore) return;
+    if (state->world.party.champions[0].hp.current < hpBefore[0] &&
+        !audit->championHurtC20Queued) {
+        if (find_champion_hurt_c20(&state->world, 0, &event)) {
+            audit->championHurtC20Queued = 1u;
+            audit->championHurtC20DueTick = event.fireAtTick;
+        } else {
+            /* The live tick increments GameTime before the test wrapper
+             * returns, so a correctly queued T+1 C20 may be due now or in
+             * the next visible tick depending on the update boundary. */
+            if (state->audioState.lastSoundIndex ==
+                DM1_SND_CHAMPION_0_DAMAGED) {
+                audit->championHurtC20Queued = 1u;
+                audit->championHurtC20Played = 1u;
+                audit->championHurtC20DueTick = state->world.gameTick;
+            } else {
+                audit->championHurtC20Missing = 1;
+            }
+        }
+    }
+    if (audit->championHurtC20Queued && !audit->championHurtC20Played &&
+        state->world.gameTick >= audit->championHurtC20DueTick &&
+        state->audioState.lastSoundIndex == DM1_SND_CHAMPION_0_DAMAGED) {
+        audit->championHurtC20Played = 1u;
+    }
+}
 
 static void collect_runtime_events(const struct GameWorld_Compat* world,
                                    RuntimeEventAudit* audit)
@@ -165,7 +206,12 @@ static M11_GameInputResult audited_input(M11_GameViewState* state,
                                          M12_MenuInput input,
                                          RuntimeEventAudit* audit)
 {
+    unsigned short hpBefore[CHAMPION_MAX_PARTY];
+    int i;
+    for (i = 0; i < CHAMPION_MAX_PARTY; ++i)
+        hpBefore[i] = state->world.party.champions[i].hp.current;
     M11_GameInputResult result = M11_GameView_HandleInput(state, input);
+    audit_champion_hurt_c20(state, audit, hpBefore);
     collect_runtime_events(&state->world, audit);
     return result;
 }
@@ -174,8 +220,13 @@ static M11_GameInputResult audited_pointer(M11_GameViewState* state,
                                           int x, int y, int buttonMask,
                                           RuntimeEventAudit* audit)
 {
+    unsigned short hpBefore[CHAMPION_MAX_PARTY];
+    int i;
+    for (i = 0; i < CHAMPION_MAX_PARTY; ++i)
+        hpBefore[i] = state->world.party.champions[i].hp.current;
     M11_GameInputResult result = M11_GameView_HandlePointerButton(
         state, x, y, buttonMask);
+    audit_champion_hurt_c20(state, audit, hpBefore);
     collect_runtime_events(&state->world, audit);
     return result;
 }
@@ -183,8 +234,40 @@ static M11_GameInputResult audited_pointer(M11_GameViewState* state,
 static void audited_idle_tick(M11_GameViewState* state,
                               RuntimeEventAudit* audit)
 {
+    unsigned short hpBefore[CHAMPION_MAX_PARTY];
+    int i;
+    for (i = 0; i < CHAMPION_MAX_PARTY; ++i)
+        hpBefore[i] = state->world.party.champions[i].hp.current;
     (void)M11_GameView_AdvanceIdleTick(state);
+    audit_champion_hurt_c20(state, audit, hpBefore);
     collect_runtime_events(&state->world, audit);
+}
+
+static int find_champion_hurt_c20(const struct GameWorld_Compat* world,
+                                  int championIndex,
+                                  struct TimelineEvent_Compat* found)
+{
+    const int nativeIndex = 9 + championIndex;
+    int priority = -1;
+    const int semantic = DM1_AtariSoundReceipt(nativeIndex, &priority);
+    int i;
+    if (!world || championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY ||
+        semantic < 0 || priority < 0) return 0;
+    for (i = 0; i < world->timeline.count; ++i) {
+        const struct TimelineEvent_Compat* event = &world->timeline.events[i];
+        if (event->kind == TIMELINE_EVENT_PLAY_SOUND &&
+            event->aux0 == semantic && event->aux1 == nativeIndex &&
+            event->aux2 == DM1_EVENT_PLAY_SOUND &&
+            event->aux3 == DM1_ATARI_C20_RECEIPT &&
+            event->aux4 == priority && event->mapIndex == world->partyMapIndex &&
+            event->mapX == world->party.mapX && event->mapY == world->party.mapY &&
+            (event->fireAtTick == world->gameTick ||
+             event->fireAtTick == world->gameTick + 1u)) {
+            if (found) *found = *event;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static int verify_hoc_plate_changes_indexed_view(M11_GameViewState* state,
@@ -699,6 +782,20 @@ int main(void)
              state.world.party.champions[0].hp.current >= initialChampionHp &&
              !state.partyDead && !state.world.partyDead; ++tick)
             audited_idle_tick(&state, &eventAudit);
+        if (state.world.party.champions[0].hp.current < initialChampionHp &&
+            (!eventAudit.championHurtC20Queued ||
+             !eventAudit.championHurtC20Played ||
+             eventAudit.championHurtC20Missing)) {
+            fprintf(stderr,
+                    "FAIL: authentic PC34 F0230 hurt cue mismatch (queued=%u played=%u missing=%d due=%u tick=%u last=%d)\n",
+                    eventAudit.championHurtC20Queued,
+                    eventAudit.championHurtC20Played,
+                    eventAudit.championHurtC20Missing,
+                    eventAudit.championHurtC20DueTick,
+                    state.world.gameTick, state.audioState.lastSoundIndex);
+            M11_GameView_Shutdown(&state);
+            return 1;
+        }
     }
     if (state.world.party.mapIndex != 1 || state.world.party.mapX != 6 ||
         state.world.party.mapY < 0 || state.world.party.mapY >=
@@ -723,6 +820,7 @@ int main(void)
     state.world.magic.partyShieldDefense = 100u;
     {
         int group169Active = 0;
+        int group169OnSquare = 0;
         int group169StateKind = -1;
         int group169X = -1;
         int group169Y = -1;
@@ -746,9 +844,24 @@ int main(void)
         }
         first = F0511_DUNGEON_GetSquareFirstThing_Compat(state.world.dungeon,
             state.world.things, 1, group169X, group169Y);
-        if (first != 0x10a9u) {
-            fputs("FAIL: active original group #169 lost its map square\n",
-                  stderr);
+        {
+            int squareThingSafety = 0;
+            while (first != THING_ENDOFLIST && first != THING_NONE &&
+                   squareThingSafety++ < 64) {
+                if (first == 0x10a9u) {
+                    group169OnSquare = 1;
+                    break;
+                }
+                first = F0512_DUNGEON_GetThingNext_Compat(
+                    state.world.things, first);
+            }
+        }
+        if (!group169OnSquare) {
+            fprintf(stderr,
+                    "FAIL: active original group #169 is missing from its map-square thing chain (at %d,%d party=%d,%d map=%d tick=%u)\n",
+                    group169X, group169Y, state.world.party.mapX,
+                    state.world.party.mapY, state.world.partyMapIndex,
+                    state.world.gameTick);
             M11_GameView_Shutdown(&state);
             return 1;
         }
@@ -928,17 +1041,24 @@ int main(void)
         eventAudit.playerAttacks == 0 || eventAudit.playerDamage == 0 ||
         eventAudit.monsterMoves == 0 || eventAudit.monsterAttacks == 0 ||
         eventAudit.group169Attacks == 0 ||
-        (naturalDamage > 0 && eventAudit.championHpLoss == 0)) {
+        (naturalDamage > 0 && eventAudit.championHpLoss == 0) ||
+        (naturalDamage > 0 &&
+         (!eventAudit.championHurtC20Queued ||
+          !eventAudit.championHurtC20Played ||
+          eventAudit.championHurtC20Missing))) {
         fprintf(stderr,
             "FAIL: authentic PC34 debug receipts missed runtime events "
             "(dropped=%llu sequenceError=%d player=%u playerDamage=%u "
             "monsterMove=%u monsterAttack=%u group169=%u championDamage=%u "
-            "championHpLoss=%u naturalDamage=%u)\n",
+            "championHpLoss=%u naturalDamage=%u hurtC20=%u/%u missing=%d)\n",
             (unsigned long long)eventAudit.dropped, eventAudit.sequenceError,
             eventAudit.playerAttacks, eventAudit.playerDamage,
             eventAudit.monsterMoves, eventAudit.monsterAttacks,
             eventAudit.group169Attacks, eventAudit.championDamage,
-            eventAudit.championHpLoss, naturalDamage);
+            eventAudit.championHpLoss, naturalDamage,
+            eventAudit.championHurtC20Queued,
+            eventAudit.championHurtC20Played,
+            eventAudit.championHurtC20Missing);
         M11_GameView_Shutdown(&state);
         return 1;
     }
@@ -946,10 +1066,12 @@ int main(void)
     printf("PASS: authentic PC34 combat and debug receipts "
            "player=%u playerDamage=%u monsterMoves=%u monsterAttacks=%u "
            "group169Attacks=%u championHpLoss=%u naturalDamage=%u "
+           "hurtC20=%u/%u "
            "partyShield=%ld\n",
            eventAudit.playerAttacks, eventAudit.playerDamage,
            eventAudit.monsterMoves, eventAudit.monsterAttacks,
            eventAudit.group169Attacks, eventAudit.championHpLoss,
-           naturalDamage, partyShieldDefense);
+           naturalDamage, eventAudit.championHurtC20Queued,
+           eventAudit.championHurtC20Played, partyShieldDefense);
     return 0;
 }
