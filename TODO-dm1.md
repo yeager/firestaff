@@ -251,9 +251,8 @@ lifetime. This is one original-media native-engine encounter, not full
 Des Ew or original-executable parity. Replace C25's
 active-AI-only creature lookup with authentic floor-owner admission where
 needed for inactive/off-party groups. Connect the existing Materializer19
-aspect gate to its live C25 consumer and verify F0213:152-158 spell-sound
-publication for a native C15. These are source-present integration gaps;
-ordinary Fireball must not become an automatic nonmaterial-creature kill.
+aspect gate to its live C25 consumer. Ordinary Fireball must not become an
+automatic nonmaterial-creature kill.
 The off-party C25 creature lookup now uses the source square's raw/typed C04
 floor chain before falling back to the AI cache for isolated worlds without
 decoded Thing data. A permanent source-shaped regression uses fixed seed 1
@@ -262,14 +261,28 @@ F0220/F0191 oracle requires damage 16, HP 984 and RNG af3ec7e3. Raw and typed
 HP now agree at 984 and the native RNG reaches the oracle value. This synthetic
 runtime check is not an original Ghost encounter or executable capture.
 Ordinary Fireball still does not become an automatic nonmaterial-creature kill.
-Connecting the Materializer19 aspect gate to its live C25 consumer and
-verifying F0213:152-158 spell-sound publication for native C15 remain open.
+The F0213:145-158 creation sound now follows the authenticated native C15/C25
+publication, and the M11 path defers emitted-explosion audio until that
+publication succeeds. A controlled projectile against an original PC34 wall
+verifies one DM1_SND_SPELL request and one audio playback for the actual raw
+C15/C25 owner. The projectile is synthetic; this does not prove a natural
+campaign encounter or original-executable sound timing. Connecting the
+Materializer19 aspect gate to its live C25 consumer remains open.
 
-Native F0230 champion-hurt audio still needs its own C20 at T+1 before
-the poison draw (PROJEXPL.C:1404-1407, SOUND.C:1523-1544), with priority
-80/82/84/86. Its current aggregate damage emission plays too early. Keep
-the HUD update silent once that real queued sound owns playback; projectile
-and NORMAL poison damage must not acquire an invented hurt sound.
+Native F0230 champion-hurt audio now uses its own authenticated C20 at T+1
+before the poison draw (PROJEXPL.C:1404-1407, SOUND.C:1523-1544), retaining
+the source location, SoundIndex and priority 80/82/84/86. Both the M10 F0207
+path and M11 live combat share the queue helper; F0889 keeps its damage/HUD
+emission silent to avoid early duplicate playback. The PC34 original-media
+combat test verifies the champion sample, and the M10 source test verifies
+the exact C20 payload and due tick. The original-media HoC combat route now
+also verifies the queued C20 and accepted champion sample against Amiga v2.0,
+Amiga 3.6, Atari ST v1.2 and FM Towns media. Amiga 3.6 now records the accepted
+source sound index consistently with the other DM1 backends. These headless
+tests prove source decoding and backend acceptance, not audible output or
+physical-device timing; verify those separately. Repeat C20 validation against
+IIGS and remaining supported editions. Projectile and NORMAL poison damage
+remain silent.
 
 Remaining transport scope includes party-entry C02 message printing and
 complete native F0324 fall injuries. The current fixed fall amount does not

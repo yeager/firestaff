@@ -914,6 +914,11 @@ void F0889_ORCH_ApplyPendingDamage_Compat(
     struct GameWorld_Compat* world,
     struct TickResult_Compat* result);
 
+/* ReDMCSB PROJEXPL.C F0230 -> SOUND.C F0064: schedule the selected
+ * champion's native C20 hurt cue at GameTime+1 after positive melee damage. */
+int DM1_V1_F0230_ScheduleChampionHurtC20Pc34Compat(
+    struct GameWorld_Compat* world, int championIndex);
+
 /* ReDMCSB PROJEXPL.C F0230 -> CHAMPION.C F0304: source-gated Parry XP
  * consumer for authenticated C38/C39 creature melee events.  Returns 0
  * when the raw C04/event/champion receipt is stale; callers keep combat

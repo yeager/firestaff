@@ -8,6 +8,7 @@
 #include "dm1_v1_skill_experience_pc34_compat.h"
 #include "memory_mov05_f0284_cell_rotation_pc34_compat.h"
 #include "dm1_v1_event_timer_pc34_compat.h"
+#include "dm1_v1_sound_pc34_compat.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -148,8 +149,12 @@ static int test_native_worm_bite(void)
 {
     static Fixture f;
     struct TimelineEvent_Compat ev;
+    struct TimelineEvent_Compat hurtSound;
     struct TickResult_Compat result;
-    int damage=0,wounds=0,poison=0,events=0,ok=1; uint32_t seed,finalSeed=0;
+    int damage=0,wounds=0,poison=0,events=0,ok=1,pendingBeforeApply=0;
+    int c20Queued=0,earlyHurtSounds=0,delayedHurtSounds=0;
+    uint32_t seed,finalSeed=0; int nativePriority=-1;
+    const int hurtSemantic=DM1_AtariSoundReceipt(9,&nativePriority);
     if(!setup(&f)) return expect(0,"real raw Worm C04 is admitted through F0195");
     f.world.partyIsResting=f.world.lifecycle.rest.isResting=1;
     /* Select a deterministic source-oracle positive poison coin BEFORE
@@ -179,8 +184,53 @@ static int test_native_worm_bite(void)
     }
     ok &= expect(events==1 && f.world.lifecycle.champions[0].poisonEventCount==1,
                  "Worm poison creates one authentic native C75 Attack-1 at T+36 and its count");
+    memset(&hurtSound,0,sizeof(hurtSound));
+    for(int i=0;i<f.world.timeline.count;++i) {
+        const struct TimelineEvent_Compat* p=&f.world.timeline.events[i];
+        if(p->kind==TIMELINE_EVENT_PLAY_SOUND && p->aux0==hurtSemantic &&
+           p->aux1==9 && p->aux2==DM1_EVENT_PLAY_SOUND &&
+           p->aux3==DM1_ATARI_C20_RECEIPT && p->aux4==nativePriority &&
+           p->mapIndex==f.world.partyMapIndex && p->mapX==f.world.party.mapX &&
+           p->mapY==f.world.party.mapY &&
+           p->fireAtTick==f.world.gameTick+1u) {
+            hurtSound=*p;
+            c20Queued++;
+        }
+    }
+    for(int i=0;i<result.emissionCount;++i) {
+        const struct TickEmission_Compat* p=&result.emissions[i];
+        if(p->kind==EMIT_SOUND_REQUEST && p->payload[0]==hurtSemantic)
+            earlyHurtSounds++;
+    }
+    ok &= expect(c20Queued==1 && earlyHurtSounds==0,
+                 "F0230 queues exactly one source-priority C20 at T+1 without an immediate champion hurt sound");
+    pendingBeforeApply=f.world.pendingChampionCombat[0].damageApplied;
+    F0889_ORCH_ApplyPendingDamage_Compat(&f.world,&result);
+    {
+        int silentDamage=0, audibleDamage=0;
+        for(int i=0;i<result.emissionCount;++i) {
+            if(result.emissions[i].kind==EMIT_CHAMPION_DAMAGED_SILENT)
+                ++silentDamage;
+            if(result.emissions[i].kind==EMIT_CHAMPION_DAMAGED)
+                ++audibleDamage;
+        }
+        ok &= expect(silentDamage==1 && audibleDamage==0,
+                     "F0889 publishes the melee damage overlay without duplicating F0230 C20 audio");
+    }
+    f.world.gameTick=hurtSound.fireAtTick;
+    memset(&result,0,sizeof(result));
+    (void)F0887_ORCH_DispatchTimelineEvents_Compat(&f.world,&result);
+    for(int i=0;i<result.emissionCount;++i) {
+        const struct TickEmission_Compat* p=&result.emissions[i];
+        if(p->kind==EMIT_SOUND_REQUEST && p->payload[0]==hurtSemantic &&
+           p->payload[1]==f.world.party.mapX && p->payload[2]==f.world.party.mapY &&
+           p->payload[3]==f.world.partyMapIndex)
+            delayedHurtSounds++;
+    }
+    ok &= expect(delayedHurtSounds==1,
+                 "due native C20 dispatches the matching champion hurt sound exactly once");
     printf("Worm source seed=%u melee=%d adjustedPoison=%d pending=%d C75=%d\n",
-        seed,damage,poison,f.world.pendingChampionCombat[0].damageApplied,events);
+        seed,damage,poison,pendingBeforeApply,events);
     return ok;
 }
 

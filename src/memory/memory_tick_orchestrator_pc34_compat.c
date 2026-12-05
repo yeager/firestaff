@@ -699,6 +699,33 @@ static void orch_stage_champion_combat_silent_compat(
             ORCH_PENDING_DAMAGE_NO_SOUND_PC34;
 }
 
+int DM1_V1_F0230_ScheduleChampionHurtC20Pc34Compat(
+    struct GameWorld_Compat* world, int championIndex)
+{
+    struct TimelineEvent_Compat event;
+    const int nativeIndex = 9 + championIndex;
+    int priority = -1;
+    const int semantic = DM1_AtariSoundReceipt(nativeIndex, &priority);
+    if (!world || championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY ||
+        semantic < 0 || priority < 0) return 0;
+    memset(&event, 0, sizeof(event));
+    /* ReDMCSB PROJEXPL.C F0230:1404-1408 requests C09+championIndex
+     * with C02_MODE_PLAY_ONE_TICK_LATER before the poison branch. SOUND.C
+     * F0064 serializes it as C20 at GameTime+1, retaining location, native
+     * SoundIndex and DATA.C priority for the normal authenticated dispatcher. */
+    event.kind = TIMELINE_EVENT_PLAY_SOUND;
+    event.fireAtTick = world->gameTick + 1u;
+    event.mapIndex = world->partyMapIndex;
+    event.mapX = world->party.mapX;
+    event.mapY = world->party.mapY;
+    event.aux0 = semantic;
+    event.aux1 = nativeIndex;
+    event.aux2 = DM1_EVENT_PLAY_SOUND;
+    event.aux3 = DM1_ATARI_C20_RECEIPT;
+    event.aux4 = priority;
+    return F0721_TIMELINE_Schedule_Compat(&world->timeline, &event);
+}
+
 /* F0230 calls F0304 for Parry before its damage roll.  Keep that award on
  * the live C38/C39 owner rather than letting a presentation/action helper
  * manufacture combat XP later.  The receipt is deliberately short-lived:
@@ -15615,8 +15642,13 @@ static int orch_apply_f0207_creature_attack_compat(
              * and cell before F0230 calls F0321.  Keep the receipt until
              * F0889's same-tick damage boundary rather than collapsing it
              * onto PartyState.activeChampionIndex. */
-            orch_stage_champion_combat_compat(world, targetChampion,
-                                              targetCell, &combat);
+            /* F0230 owns C09+championIndex as delayed native C20. Keep
+             * F0889's aggregate damage receipt silent so it cannot play an
+             * early duplicate; F0322 poison remains independently silent. */
+            orch_stage_champion_combat_silent_compat(world, targetChampion,
+                                                      targetCell, &combat);
+            (void)DM1_V1_F0230_ScheduleChampionHurtC20Pc34Compat(
+                world, targetChampion);
             if (postlude.poisonTriggered &&
                 !F0322_ORCH_PoisonChampionWithContext_Compat(world,
                     targetChampion, (uint16_t)postlude.adjustedPoisonAttack,

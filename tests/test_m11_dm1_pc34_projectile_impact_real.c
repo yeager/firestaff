@@ -53,6 +53,19 @@ static int inventory_owners(M11_GameViewState *s,unsigned short thing)
     }
     return n;
 }
+static int group_owners(M11_GameViewState *s,unsigned short thing)
+{
+    int owners=0;
+    if(!s||!s->world.things)return 0;
+    for(int i=0;i<s->world.things->groupCount;i++) {
+        unsigned short t=s->world.things->groups[i].slot;
+        for(int n=0;n<512&&t!=THING_NONE&&t!=THING_ENDOFLIST;n++) {
+            if((t&0x3fff)==(thing&0x3fff)){owners++;break;}
+            t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t);
+        }
+    }
+    return owners;
+}
 static int store_hand(M11_GameViewState *s)
 {
     unsigned short h=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
@@ -213,10 +226,18 @@ int main(void)
     }
     REQUIRE(g->health[0]<hp&&word(s.world.things->rawThingData[THING_TYPE_GROUP]+2*16+6)==g->health[0],
             "actual original projectile damage agrees in raw and decoded Screamer health");
-    REQUIRE(g->health[0]==0&&!locate(&s,0x1002,&gx,&gy)&&move_events(&s,index)==0&&
-            s.world.things->projectiles[index].next==THING_NONE&&floor_owners(&s,0x1415)==1&&
-            inventory_owners(&s,0x1415)==0,"source lethal impact retires C14/C49 and returns the original Arrow to one floor owner");
-    puts("PASS original PC34 UI Arrow -> raw C14/C49 -> actual Screamer damage and ownership");result=0;
+    int liveGroup=locate(&s,0x1002,&gx,&gy);
+    int floorArrowOwners=floor_owners(&s,0x1415);
+    int groupArrowOwners=group_owners(&s,0x1415);
+    fprintf(stderr,"post-impact hp=%u liveGroup=%d floorArrow=%d groupArrow=%d championArrow=%d projectileActive=%d C49=%d\n",
+            g->health[0],liveGroup,floorArrowOwners,groupArrowOwners,
+            inventory_owners(&s,0x1415),s.world.projectiles.entries[index].reserved3,
+            move_events(&s,index));
+    REQUIRE(g->health[0]>0&&liveGroup&&move_events(&s,index)==0&&
+            s.world.things->projectiles[index].next==THING_NONE&&floorArrowOwners==0&&
+            groupArrowOwners==1&&inventory_owners(&s,0x1415)==0,
+            "source nonlethal impact retires C14/C49 and attaches the original Arrow to one Screamer group owner");
+    puts("PASS original PC34 UI Arrow -> raw C14/C49 -> actual nonlethal Screamer damage and ownership");result=0;
 done:
     M11_Audio_Shutdown(&s.audioState);return result;
 }

@@ -5,6 +5,9 @@
 #include "asset_find_by_hash.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_resurrection_pc34_compat.h"
+#include "dm1_v1_event_timer_pc34_compat.h"
+#include "dm1_v1_sound_pc34_compat.h"
+#include "memory_timeline_pc34_compat.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -84,6 +87,67 @@ static unsigned int group_health_total(const struct DungeonGroup_Compat *group)
     return total;
 }
 
+typedef struct {
+    unsigned int queued;
+    unsigned int played;
+    int missing;
+    uint32_t dueTick;
+} ChampionHurtAudioAudit;
+
+static int find_champion_hurt_c20(const struct GameWorld_Compat *world,
+                                  struct TimelineEvent_Compat *found)
+{
+    int priority = -1;
+    const int semantic = DM1_AtariSoundReceipt(
+        DM1_SND_CHAMPION_0_DAMAGED, &priority);
+    int i;
+    if (!world || semantic < 0 || priority < 0) return 0;
+    for (i = 0; i < world->timeline.count; ++i) {
+        const struct TimelineEvent_Compat *event = &world->timeline.events[i];
+        if (event->kind == TIMELINE_EVENT_PLAY_SOUND &&
+            event->aux0 == semantic &&
+            event->aux1 == DM1_SND_CHAMPION_0_DAMAGED &&
+            event->aux2 == DM1_EVENT_PLAY_SOUND &&
+            event->aux3 == DM1_ATARI_C20_RECEIPT &&
+            event->aux4 == priority &&
+            event->mapIndex == world->partyMapIndex &&
+            event->mapX == world->party.mapX &&
+            event->mapY == world->party.mapY &&
+            (event->fireAtTick == world->gameTick ||
+             event->fireAtTick == world->gameTick + 1u)) {
+            if (found) *found = *event;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void audit_champion_hurt_audio(M11_GameViewState *game,
+                                      ChampionHurtAudioAudit *audit,
+                                      unsigned short hpBefore)
+{
+    struct TimelineEvent_Compat event;
+    if (!game || !audit) return;
+    if (!audit->queued &&
+        game->world.party.champions[0].hp.current < hpBefore) {
+        if (find_champion_hurt_c20(&game->world, &event)) {
+            audit->queued = 1u;
+            audit->dueTick = event.fireAtTick;
+        } else if (game->audioState.lastSoundIndex ==
+                   DM1_SND_CHAMPION_0_DAMAGED) {
+            /* A same-tick C20 may already have left the timeline. */
+            audit->queued = audit->played = 1u;
+            audit->dueTick = game->world.gameTick;
+        } else {
+            audit->missing = 1;
+        }
+    }
+    if (audit->queued && !audit->played &&
+        game->world.gameTick >= audit->dueTick &&
+        game->audioState.lastSoundIndex == DM1_SND_CHAMPION_0_DAMAGED)
+        audit->played = 1u;
+}
+
 int main(void)
 {
     const char *atariArchive = getenv("FIRESTAFF_DM1_ATARI_ST_ARCHIVE");
@@ -110,6 +174,7 @@ int main(void)
     uint32_t attackBefore;
     unsigned short initialChampionHp;
     unsigned int naturalDamage;
+    ChampionHurtAudioAudit hurtAudioAudit = {0};
     uint32_t attackAfterFirstEncounter;
     int repeatedGroup169Attacks = 0;
 
@@ -370,6 +435,9 @@ int main(void)
             "authentic map-1 creature enters its source attack behavior");
     {
         int landedAttack = 0;
+        /* Discard any unrelated earlier sound receipt so the C20 audit below
+         * can only pass on a fresh accepted cue from this real encounter. */
+        game.audioState.lastSoundIndex = DM1_SND_NONE;
         for (i = 0; i < 4000 &&
                     !landedAttack;
              ++i) {
@@ -378,6 +446,7 @@ int main(void)
             const unsigned short hpBeforeTick =
                 game.world.party.champions[0].hp.current;
             (void)M11_GameView_AdvanceIdleTick(&game);
+            audit_champion_hurt_audio(&game, &hurtAudioAudit, hpBeforeTick);
             for (emissionIndex = 0;
                  emissionIndex < game.lastTickResult.emissionCount;
                  ++emissionIndex) {
@@ -393,6 +462,15 @@ int main(void)
                     game.world.party.champions[0].hp.current < initialChampionHp,
                 "authentic platform creature eventually lands a source-timeline attack");
     }
+    for (i = 0; i < 3u && !hurtAudioAudit.played; ++i) {
+        unsigned short hpBeforeTick = game.world.party.champions[0].hp.current;
+        (void)M11_GameView_AdvanceIdleTick(&game);
+        audit_champion_hurt_audio(&game, &hurtAudioAudit, hpBeforeTick);
+    }
+    REQUIRE(hurtAudioAudit.queued && hurtAudioAudit.played &&
+                !hurtAudioAudit.missing &&
+                game.audioState.lastSoundIndex == DM1_SND_CHAMPION_0_DAMAGED,
+            "authentic edition C20 decodes and accepts the delayed champion hurt sample");
     naturalDamage = (unsigned int)(initialChampionHp -
         game.world.party.champions[0].hp.current);
     {
@@ -507,7 +585,7 @@ int main(void)
                 repeatedGroup169Attacks > 0,
             "authentic group 169 emits a later source-timeline attack");
     result = 0;
-    printf("PASS: authentic %s M12 startup, HoC route and repeated first-monster combat naturalDamage=%u repeatedAttacks=%d\n",
+    printf("PASS: authentic %s M12 startup, HoC route, delayed champion hurt audio and repeated first-monster combat naturalDamage=%u repeatedAttacks=%d\n",
            isAtari ? "Atari ST v1.2" : isTowns ? "FM Towns English"
            : isAmiga36 ? "Amiga 3.6" : "Amiga v2.0",
            naturalDamage, repeatedGroup169Attacks);
