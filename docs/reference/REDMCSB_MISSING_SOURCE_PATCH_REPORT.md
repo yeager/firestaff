@@ -143,6 +143,56 @@ entry and CLIMB DOWN, source pending-damage staging, and interleaved immediate
 scream/BUZZ audio at each hop destination. The source already contains this
 logic; no upstream omission or binary-matched fall parity is claimed here.
 
+### Closed-door action completion is present in ReDMCSB
+
+`MENU.C F0407:1276,1308-1317` keeps ActionPerformed TRUE and uses a six-tick
+action lock for the closed-door branch even when F0232 cannot destroy the
+door. `TIMELINE.C` inserts events by deadline/priority; their array positions
+are not append-only command ownership. Firestaff's M10 branch already
+scheduled native delayed C20 and optional C02, but M11 scanned only indices
+at or beyond the queue's old count to infer that branch.
+
+The original PC34 campaign reproduced the gap with a real weak CHOP facing
+Door48: twelve existing events became fourteen, the new native C20 was at
+index1, input time incorrectly stayed19843 and the failure cooldown was4.
+A dedicated transient TickResult receipt now carries verified actor/action/
+door ownership and the source plan's lock before queue insertion. M11 reads
+that current command receipt rather than old sounds or sorted positions.
+It is independent of the bounded presentation list and is not serialized as
+World/save/hash state. Rejected/NONE commands clear it; unrelated old thuds
+cannot prove a performed action. The correction consumes no extra RNG.
+
+Native raw/typed and public M11 regressions cover sorted existing traffic,
+weak and indestructible doors, full emission/timer capacity, original actor
+facing, exact stamina/RNG and old-thud negative controls. Twenty-one Release
+and nine ASan/UBSan fixtures pass. All six original-media fixtures pass without skips; the real
+campaign now destroys Door48 after natural stamina recovery and obtains
+Gold287c, returning to map3(23,30,E), tick20129, HP54/32/40. This is a
+Firestaff integration correction; the upstream source already contains the
+performed branch. It does not establish full dungeon/ending parity.
+
+### Native Worm poisoning remains source-present but incomplete in Firestaff
+
+`PROJEXPL.C F0230:1403-1407` follows positive melee damage with the poison
+coin draw, F0307 Vitality adjustment and F0322. `CHAMPION.C F0322:1945-1962`
+stages the initial poison damage, decrements the native 16-bit attack and
+schedules C75 at current GameTime+36 with the champion priority and counter.
+`TIMELINE.C:1991-1994` decrements that counter before re-entering F0322;
+HP commits through F0320 after the timeline, not during the C75 handler.
+
+The current creature melee bridge instead retains an unadjusted generic
+poison dose and does not create that initial native C75 chain. The existing
+C75 handler applies HP directly and computes its next time from the expired
+event rather than actual current GameTime in overdue cases. These are
+concrete Firestaff integration gaps, not missing upstream logic. A correction
+must preserve native bite RNG order, pending damage, separate sting chains,
+counts, current-map migration and actual-time requeueing. Native unsigned
+zero-attack behavior also needs an explicit source policy rather than an
+invented skip. The existing real Vi Bro mouth path clears the recipient's
+poison events; a complete poisoned-Worm gameplay claim still requires
+native bite, tick and antidote transaction evidence. No such new claim is
+made by the first-Gold campaign replay.
+
 ### Input-phase closure and zero-delay remote effects are present in ReDMCSB
 
 `CLIKVIEW.C F0372:25` assigns F0275's actual trigger result to StopWaiting;

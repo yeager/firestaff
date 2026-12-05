@@ -6208,7 +6208,6 @@ static int orch_cmd_attack_f0407_closed_door_compat(
     DM1_ActionClosedDoorDestructionInputPc34 destructionIn;
     DM1_ActionClosedDoorDestructionPlanPc34 destructionPlan;
 
-    (void)result;
     if (!world || !input || !weaponInfo || !world->dungeon ||
         !world->dungeon->tiles || !world->dungeon->maps) {
         return 0;
@@ -6263,8 +6262,18 @@ static int orch_cmd_attack_f0407_closed_door_compat(
     doorPlanIn.observedWoodenThudSound = 1;
     (void)dm1_v1_action_closed_door_melee_plan_f0407_pc34(
         &doorPlanIn, &doorPlan);
+    /* MENU.C F0407:1276/1308-1317 keeps ActionPerformed TRUE and uses
+     * disable6 independently of F0232 destruction or queue capacity. */
+    if (result && champion->hp.current > 0 &&
+        orch_f0245_f0248_door_source_bound_compat(world, mapIndex, mapX, mapY)) {
+        result->closedDoorMelee.valid = 1;
+        result->closedDoorMelee.championIndex = input->commandArg1;
+        result->closedDoorMelee.actionIndex = actionIndex;
+        result->closedDoorMelee.doorThingIndex = doorIndex;
+        result->closedDoorMelee.disabledTicks = doorPlan.disabledTicksOverride;
+    }
 
-    /* ReDMCSB MENU.C F0407 lines 1268-1275 handles closed-door melee
+    /* ReDMCSB MENU.C F0407 lines 1308-1317 handles closed-door melee
      * before F0402/F0231 creature melee.  DM1 owns the branch action/delay
      * plan; M10 keeps live door lookup, F0312 strength, and event scheduling. */
     {
@@ -15507,6 +15516,7 @@ int F0888_ORCH_ApplyPlayerInput_Compat(
     const struct TickInput_Compat* input,
     struct TickResult_Compat* result)
 {
+    if (result) memset(&result->closedDoorMelee, 0, sizeof(result->closedDoorMelee));
     if (!world || !input) return 0;
     if (input->command == CMD_NONE) return 0;
 
@@ -17358,6 +17368,7 @@ int F0884_ORCH_ApplySourceFrameCommand_Compat(
     const struct TickInput_Compat* input,
     struct TickResult_Compat* outResult)
 {
+    if (outResult) memset(&outResult->closedDoorMelee, 0, sizeof(outResult->closedDoorMelee));
     if (!world || !input || !outResult) return ORCH_FAIL;
     outResult->preTick = world->gameTick;
     outResult->postTick = world->gameTick;

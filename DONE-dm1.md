@@ -1,3 +1,32 @@
+- 2026-12-05: F0407 closed-door completion now uses an authoritative
+  per-command TickResult receipt instead of scanning a sorted timeline by
+  its old count. A weak genuine CHOP with twelve existing timers previously
+  queued C20 before that count and incorrectly returned FALSE, kept input T
+  open and used the failure cooldown. Native branch ownership now preserves
+  TRUE, END(T) and the original six-tick lock even without C02 destruction.
+  The receipt is independent of bounded emission/timer insertion, clears on
+  new/rejected/NONE commands and is outside World/save/hash state. Exact
+  source RNG, stamina, original actor-facing targeting and unrelated-thud
+  negative controls pass. Twenty-one relevant Release fixtures, nine
+  ASan/UBSan fixtures and six original-media fixtures pass without skips
+  on this runtime.
+
+- 2026-12-05: The continuous original PC34 campaign now obtains map3's
+  first Gold287c and returns to (23,30,E), tick20129, HP54/32/40. Genuine
+  finite Screamer rations, fountain trips, formation, source-followed guards
+  and verified safe-room tactics restore the complete Cavern/Gem/Time
+  prefix on the corrected scent runtime. Actual REST restores the Axe
+  wielder's stamina245->533/694. The first CHOP at20032 is genuinely weak
+  but performs; the second at20039 queues C02@20041. TP33 at20059 moves
+  the real party to (15,30,S), with exact destination BUZZ, source HOLD
+  switch and both CLEAR@T+2 events. Original C013 storage352 disables
+  OnceOnly, yields the actual Gold184 and grants no Steal XP; the return
+  wall rotates locally and toggles the real gate. Door48 remains destroyed,
+  TP33 inactive and Door65 closed after escape. Original Katana, Ra, flask,
+  finite skin, chest contents and the legitimately left Star retain their
+  native ownership. Source coins127 remain distinct from Gold184. Full
+  dungeon/ending, later map3 encounters and other editions remain open.
+
 - 2026-12-05: Native party floor effects now admit corridor C05 and wall
   C06 targets through the existing actuator kernels, with matching timeline
   capacity preflight. Wall text visibility updates both raw C02 and decoded

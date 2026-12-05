@@ -240,6 +240,7 @@ static int dm1iron_capture_drop_before(M11_GameViewState *s,int gx,int gy,
 /* Read-only receipt of the actual F0186/F0190 death floor, for later
  * ordinary pickup of source-proven rations. Never an installed pose. */
 static unsigned short dm1iron_reborn_copper_food=THING_NONE;
+static int dm1iron_153_food_floor_count,dm1iron_153_food_floors[4][2];
 static int dm1iron_last_food_group=-1,dm1iron_last_food_x=-1,dm1iron_last_food_y=-1;
 static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,int gy,
                                        const struct Dm1IronDropBefore *before)
@@ -264,6 +265,11 @@ static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,in
     fprintf(stderr,"Screamer%d actual death=%d,%d eligibleFreeJunk=%d slices=%d sourceRange=1..2\n",group,gx,gy,before->freeCount,slices);
     IRON_REQUIRE(before->freeCount>=2,"actual unused non-bones records admit both possible source drops");
     IRON_REQUIRE(slices>=1&&slices<=2,"genuine source RNG drops one mandatory Screamer Slice and at most one optional extra");
+    if(group==153) {
+        int known=0;for(int i=0;i<dm1iron_153_food_floor_count;i++)known|=dm1iron_153_food_floors[i][0]==gx&&dm1iron_153_food_floors[i][1]==gy;
+        if(!known){IRON_REQUIRE(dm1iron_153_food_floor_count<4,"four actual Screamer153 deaths have at most four source-proven food floors");
+            dm1iron_153_food_floors[dm1iron_153_food_floor_count][0]=gx;dm1iron_153_food_floors[dm1iron_153_food_floor_count++][1]=gy;}
+    }
     if(copperBirth!=THING_NONE)dm1iron_reborn_copper_food=copperBirth;
     dm1iron_last_food_group=group;dm1iron_last_food_x=gx;dm1iron_last_food_y=gy;
     return 1;

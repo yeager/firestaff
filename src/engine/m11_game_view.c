@@ -37487,47 +37487,28 @@ static int m11_last_attack_tick_observed_damage(
     return 0;
 }
 
-static int m11_last_attack_tick_performed_closed_door_f0407(
+/* MENU.C F0407:1276,1312-1317 keeps performed TRUE and disables for six
+ * ticks even when F0232 cannot destroy the door. Only the current command's
+ * authoritative M10 branch receipt proves that owner: F0721 sorted insertion
+ * makes timeline count ranges invalid, and unrelated C20 sounds prove none. */
+static int m11_command_performed_closed_door_f0407(
     const M11_GameViewState* state,
+    const struct TickResult_Compat* commandReceipt,
+    int championIndex,
     unsigned char actionIndex,
-    int firstTimelineIndex,
     unsigned char* outDisabledTicksOverride)
 {
-    DM1_ActionClosedDoorMeleeInputPc34 in;
-    DM1_ActionClosedDoorMeleePlanPc34 plan;
-    int i;
-    if (!state) return 0;
+    const DM1ClosedDoorMeleeReceipt_Compat* receipt;
     if (outDisabledTicksOverride) *outDisabledTicksOverride = 0u;
-    memset(&in, 0, sizeof(in));
-    in.actionIndex = (int)actionIndex;
-    if (firstTimelineIndex < 0) firstTimelineIndex = 0;
-    for (i = firstTimelineIndex; i < state->world.timeline.count; ++i) {
-        const struct TimelineEvent_Compat* event =
-            &state->world.timeline.events[i];
-        if (event->kind == TIMELINE_EVENT_DOOR_DESTRUCTION) {
-            in.observedDoorDestructionEvent = 1;
-        }
-        /* ReDMCSB MENU.C F0407:1311-1319 reaches its closed-door branch
-         * only through SOUND.C F0064's delayed native C20.  Sound four is
-         * also used by drops and impacts, so require the exact C20 receipt
-         * rather than treating the shared sound index as an action owner. */
-        if (event->kind == TIMELINE_EVENT_PLAY_SOUND &&
-            event->aux0 == DM1_SND_WOODEN_THUD &&
-            event->aux1 == 0 &&
-            event->aux2 == DM1_EVENT_PLAY_SOUND &&
-            event->aux3 == 0 &&
-            event->aux4 == 70 &&
-            event->cell == 0) {
-            in.observedWoodenThudSound = 1;
-        }
-    }
-    if (!dm1_v1_action_closed_door_melee_plan_f0407_pc34(&in, &plan) ||
-        !plan.valid || !plan.performed) {
-        return 0;
-    }
-    if (outDisabledTicksOverride && plan.disabledTicksOverride > 0) {
-        *outDisabledTicksOverride = (unsigned char)plan.disabledTicksOverride;
-    }
+    if (!state || !commandReceipt || !state->world.things) return 0;
+    receipt = &commandReceipt->closedDoorMelee;
+    if (!receipt->valid || receipt->championIndex != championIndex ||
+        receipt->actionIndex != (int)actionIndex ||
+        receipt->doorThingIndex < 0 ||
+        receipt->doorThingIndex >= state->world.things->doorCount ||
+        receipt->disabledTicks <= 0 || receipt->disabledTicks > UINT8_MAX) return 0;
+    if (outDisabledTicksOverride)
+        *outDisabledTicksOverride = (unsigned char)receipt->disabledTicks;
     return 1;
 }
 
@@ -67624,7 +67605,6 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
         DM1_MeleeRuntimeOutcomePlanPc34 meleeOutcomePlan;
         int observedDamage = 0;
         int observedCombatOutcome = COMBAT_OUTCOME_INVALID;
-        int timelineCountBeforeAttack = state->world.timeline.count;
         if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
             memset(&meleeOutcomeIn, 0, sizeof(meleeOutcomeIn));
             memset(&meleeOutcomePlan, 0, sizeof(meleeOutcomePlan));
@@ -67671,8 +67651,8 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
         meleeOutcomeIn.observedAttackDamage = observedDamage;
         meleeOutcomeIn.combatOutcome = observedCombatOutcome;
         meleeOutcomeIn.closedDoorBranchPerformed =
-            m11_last_attack_tick_performed_closed_door_f0407(
-                state, chosen, timelineCountBeforeAttack,
+            m11_command_performed_closed_door_f0407(
+                state, &commandReceipt, championIndex, chosen,
                 &closedDoorDisabledTicks);
         meleeOutcomeIn.closedDoorDisabledTicks =
             (int)closedDoorDisabledTicks;

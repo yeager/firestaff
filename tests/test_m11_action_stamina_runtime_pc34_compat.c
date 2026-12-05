@@ -757,6 +757,8 @@ static void test_melee_action_row_closed_door_targets_pref0407_champion_directio
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
     struct DungeonDoor_Compat doors[1];
+    unsigned char rawWeapon[4] = {0xfe,0xff,2,0};
+    unsigned char rawDoor[4] = {0xfe,0xff,0,1};
     unsigned char actions[3];
     int swingRow = -1;
     int sawDestruction = 0;
@@ -806,6 +808,7 @@ static void test_melee_action_row_closed_door_targets_pref0407_champion_directio
         .skills20[DM1_SKILL_IDX_SWING].experience = 500;
 
     weapons[0].type = 2; /* ActionSet 5: SWING. */
+    weapons[0].next = THING_ENDOFLIST;
     doors[0].next = THING_ENDOFLIST;
     doors[0].type = 0;
     doors[0].meleeDestructible = 1;
@@ -814,8 +817,12 @@ static void test_melee_action_row_closed_door_targets_pref0407_champion_directio
     things.squareFirstThingCount = 1;
     things.weapons = weapons;
     things.weaponCount = 1;
+    things.thingCounts[THING_TYPE_WEAPON] = 1;
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeapon;
     things.doors = doors;
     things.doorCount = 1;
+    things.thingCounts[THING_TYPE_DOOR] = 1;
+    things.rawThingData[THING_TYPE_DOOR] = rawDoor;
     state.world.things = &things;
 
     ASSERT_EQ(M11_GameView_SetActingChampion(&state, 0), 1,
@@ -832,8 +839,27 @@ static void test_melee_action_row_closed_door_targets_pref0407_champion_directio
               "champion-facing door fixture exposes SWING row");
     if (swingRow < 0) return;
 
+    /* F0721 sorts new C20/C02 ahead of this existing native-format future
+     * traffic. An old-count..new-count scan sees only the displaced rows. */
+    for (i = 0; i < 2; ++i) {
+        struct TimelineEvent_Compat prior;
+        memset(&prior, 0, sizeof(prior));
+        prior.kind = TIMELINE_EVENT_PLAY_SOUND;
+        prior.fireAtTick = 47u + (unsigned)i;
+        prior.mapX = 1; prior.mapY = 2;
+        prior.aux0 = DM1_SND_WOODEN_THUD;
+        prior.aux2 = DM1_EVENT_PLAY_SOUND; prior.aux4 = 70;
+        ASSERT_EQ(F0721_TIMELINE_Schedule_Compat(&state.world.timeline, &prior), 1,
+                  "future native C20 traffic precedes the door command");
+    }
     ASSERT_EQ(M11_GameView_TriggerActionRow(&state, swingRow), 1,
               "SWING row uses champion-facing F0407 door target");
+    ASSERT_EQ(state.world.gameTick, 8,
+              "closed-door branch ends input once despite sorted timeline insertion");
+    ASSERT_EQ(state.actionDisabledTicks[0], 5,
+              "source closed-door six-tick lock has five ticks left at next input phase");
+    ASSERT_EQ(state.lastTickResult.closedDoorMelee.valid, 1,
+              "current command retains its authoritative closed-door receipt");
 
     /* ReDMCSB MENU.C F0407 lines 1266-1275 computes L1251/L1252 from
      * Champion.Direction, then lines 1308-1317 route SWING against a
@@ -873,6 +899,107 @@ static void test_melee_action_row_closed_door_targets_pref0407_champion_directio
               "door melee action does not rewrite party direction");
     ASSERT_EQ(state.world.party.champions[0].direction, 2,
               "door melee action preserves champion direction");
+}
+
+static void test_closed_door_receipt_rejects_unrelated_thuds(void)
+{
+    static M11_GameViewState state;
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonMapDesc_Compat map;
+    struct DungeonMapTiles_Compat tiles;
+    struct DungeonThings_Compat things;
+    struct DungeonWeapon_Compat weapon;
+    struct DungeonDoor_Compat door;
+    unsigned char squares[9], rawWeapon[4], rawDoor[4], actions[3];
+    unsigned short head[1], columns[3] = {0,0,1};
+    /* Cases: unbreakable melee target, weak attack below iron defense,
+     * empty champion-facing front with either native or generic old thud. */
+    for (int kind = 0; kind < 4; ++kind) {
+        struct RngState_Compat oracle;
+        int row=-1, newThuds=0, destruction=0, oldThuds=0;
+        int expectedCost;
+        seed_state(&state, 100, 17);
+        /* Bind the live DM1 F0407 source owner. Generic diagnostic views
+         * deliberately use their independent cost model without F0028. */
+        state.sourceKind=M11_GAME_SOURCE_DIRECT_DUNGEON;
+        strcpy(state.sourceId,"dm1");
+        memset(&dungeon,0,sizeof(dungeon)); memset(&map,0,sizeof(map));
+        memset(&tiles,0,sizeof(tiles)); memset(&things,0,sizeof(things));
+        memset(&weapon,0,sizeof(weapon)); memset(&door,0,sizeof(door));
+        memset(squares,0x20,sizeof(squares)); memset(rawWeapon,0,sizeof(rawWeapon));
+        memset(rawDoor,0,sizeof(rawDoor));
+        dungeon.loaded=dungeon.tilesLoaded=1; dungeon.header.mapCount=1;
+        dungeon.maps=&map; dungeon.tiles=&tiles;
+        dungeon.columnsCumulativeSquareFirstThingCount=columns; dungeon.dungeonColumnCount=3;
+        map.width=map.height=3; map.doorSet0=kind==1?2:1;
+        tiles.squareData=squares; tiles.squareCount=9;
+        squares[5]=square_for_test(DUNGEON_ELEMENT_DOOR,DUNGEON_SQUARE_MASK_THING_LIST|4);
+        head[0]=make_thing(THING_TYPE_DOOR,0);
+        door.next=THING_ENDOFLIST; door.meleeDestructible=kind!=0;
+        weapon.next=THING_ENDOFLIST; weapon.type=2;
+        rawWeapon[0]=rawDoor[0]=0xfe; rawWeapon[1]=rawDoor[1]=0xff;
+        rawWeapon[2]=2; rawDoor[3]=(unsigned char)(door.meleeDestructible?1:0);
+        things.loaded=1; things.squareFirstThings=head; things.squareFirstThingCount=1;
+        things.doors=&door; things.doorCount=things.thingCounts[THING_TYPE_DOOR]=1;
+        things.weapons=&weapon; things.weaponCount=things.thingCounts[THING_TYPE_WEAPON]=1;
+        things.rawThingData[THING_TYPE_DOOR]=rawDoor;
+        things.rawThingData[THING_TYPE_WEAPON]=rawWeapon;
+        state.world.dungeon=&dungeon; state.world.things=&things;
+        state.world.party.mapIndex=state.world.partyMapIndex=0;
+        state.world.party.mapX=state.world.party.mapY=1;
+        state.world.party.direction=1;
+        state.world.party.champions[0].direction=kind<2?2:1;
+        state.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]=make_thing(THING_TYPE_WEAPON,0);
+        state.world.party.champions[0].attributes[CHAMPION_ATTR_STRENGTH]=100;
+        state.world.party.champions[0].attributes[CHAMPION_ATTR_VITALITY]=100;
+        for(int i=0;i<2;++i) {
+            struct TimelineEvent_Compat old;
+            memset(&old,0,sizeof(old)); old.kind=TIMELINE_EVENT_PLAY_SOUND;
+            old.fireAtTick=57u+(unsigned)i; old.mapX=1; old.mapY=2;
+            old.aux0=DM1_SND_WOODEN_THUD;
+            if(kind!=3) { old.aux2=DM1_EVENT_PLAY_SOUND; old.aux4=70; }
+            ASSERT_EQ(F0721_TIMELINE_Schedule_Compat(&state.world.timeline,&old),1,
+                      "unrelated future thuds enter native sorted queue");
+        }
+        ASSERT_EQ(M11_GameView_SetActingChampion(&state,0),1,
+                  "door receipt control opens actual action menu");
+        ASSERT_EQ(M11_GameView_GetActingActionIndices(&state,actions),1,
+                  "door receipt control reads source action rows");
+        for(int i=0;i<3;++i) if(actions[i]==DM1_ACTION_SWING) row=i;
+        ASSERT_EQ(row>=0,1,"door receipt control exposes SWING");
+        if(row<0) continue;
+        oracle=state.world.masterRng;
+        expectedCost=dm1_v1_graphic560_action_stamina_get_pc34(DM1_ACTION_SWING)+
+            F0732_COMBAT_RngRandom_Compat(&oracle,2);
+        /* MENU.C:1272 F0407 stamina draw precedes F0312:1266's one
+         * strength draw on a closed door; empty-front F0402 has none. */
+        if(kind<2) (void)F0732_COMBAT_RngRandom_Compat(&oracle,16);
+        (void)M11_GameView_TriggerActionRow(&state,row);
+        ASSERT_EQ(state.world.gameTick,kind<2?18:17,
+                  "only actual closed-door branch closes input; old thuds prove no action");
+        ASSERT_EQ(state.lastTickResult.closedDoorMelee.valid,kind<2,
+                  "only current authenticated closed door publishes performed receipt");
+        ASSERT_EQ(state.world.party.champions[0].stamina.current,100-expectedCost,
+                  "door receipt does not duplicate or omit source action stamina tail");
+        ASSERT_EQ(state.world.masterRng.seed,oracle.seed,
+                  "door receipt preserves exact source stamina and conditional F0312 RNG");
+        if(kind<2) ASSERT_EQ(state.actionDisabledTicks[0],5,
+                  "failed F0232 still performs full six-tick door disable");
+        for(int i=0;i<state.world.timeline.count;++i) {
+            const struct TimelineEvent_Compat* e=&state.world.timeline.events[i];
+            destruction+=e->kind==TIMELINE_EVENT_DOOR_DESTRUCTION;
+            newThuds+=e->kind==TIMELINE_EVENT_PLAY_SOUND && e->fireAtTick==18 &&
+                e->aux0==DM1_SND_WOODEN_THUD && e->aux2==DM1_EVENT_PLAY_SOUND && e->aux4==70;
+            oldThuds+=e->kind==TIMELINE_EVENT_PLAY_SOUND && e->fireAtTick>=57;
+        }
+        ASSERT_EQ(destruction,0,"unbreakable/iron door and empty front create no C02");
+        ASSERT_EQ(newThuds,kind<2?1:0,"only real door branch creates its exact C20 at T+1");
+        ASSERT_EQ(oldThuds,2,"unrelated native or generic thuds remain independently owned");
+        ASSERT_EQ(squares[5]&7,4,"receipt does not directly destroy the door");
+        ASSERT_EQ(state.world.party.direction,1,"door receipt preserves party facing");
+        ASSERT_EQ(state.world.party.champions[0].direction,kind<2?2:1,
+                  "door target uses original champion facing");
+    }
 }
 
 static void test_parry_action_row_routes_through_f0402_f0231(void) {
@@ -10392,6 +10519,7 @@ int main(void) {
     test_melee_action_row_uses_auto_target_and_action_index();
     test_melee_action_row_targets_pref0407_champion_direction();
     test_melee_action_row_closed_door_targets_pref0407_champion_direction();
+    test_closed_door_receipt_rejects_unrelated_thuds();
     test_parry_action_row_routes_through_f0402_f0231();
     test_melee_action_row_halves_disable_ticks_when_f0402_fails();
     test_melee_action_row_respects_live_candidate_no_action();

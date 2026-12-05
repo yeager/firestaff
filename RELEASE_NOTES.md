@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- `DM1 door attacks`: recognize an actual closed-door strike independently of sorted timer insertion and sound queues. Weak strikes now retain their original performed result, input-time advance, stamina cost and six-tick cooldown.
+- `DM1 campaign verification`: the continuous original PC34 replay now recovers finite supplies, clears the Cavern/Gem/Time prefix under native scent following and obtains map3's first Gold through genuine Axe destruction, timed party transport and the return gate. Later levels and the full ending remain open.
+
 - `DM1 floor effects`: queue native corridor and wall targets from party floor sensors with correct deadlines, priority and wall-cell selection. Keep raw wall-text visibility synchronized with the decoded state.
 
 - `DM1 map arrival`: resolve active teleporters and pits again after map entry, preserving the original extra rotation and immediate sound for self-target teleporters, before destination floor triggers. Native movement and public-input regressions verify the handoff; complete fall-injury parity remains open.

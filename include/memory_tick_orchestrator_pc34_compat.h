@@ -245,12 +245,20 @@ struct TickEmission_Compat {
     int32_t  payload[4];
 };
 
+/* Ephemeral F0407 command outcome, independent of bounded presentation
+ * emissions and of whether F0232 could destroy/queue the native door.
+ * TickResult only: never part of World, save data or world hashes. */
+typedef struct DM1ClosedDoorMeleeReceipt_Compat {
+    int valid, championIndex, actionIndex, doorThingIndex, disabledTicks;
+} DM1ClosedDoorMeleeReceipt_Compat;
+
 struct TickResult_Compat {
     uint32_t preTick;
     uint32_t postTick;
     uint32_t worldHashPost;
     int      emissionCount;
     struct TickEmission_Compat emissions[TICK_EMISSION_CAPACITY];
+    DM1ClosedDoorMeleeReceipt_Compat closedDoorMelee;
 };
 
 /* Transient, sequenced receipts published at DM1 runtime mutation boundaries.

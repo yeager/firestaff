@@ -14,7 +14,11 @@
  * verified Cavern prefix leaves this callback unset. */
 static int (*dm1cavern_tactical_formation)(M11_GameViewState *,unsigned char *);
 static int dm1cavern_tactical_fast_commands;
+static int dm1cavern_reserve_small_mummy_spells=1;
+static int dm1cavern_recover_primary_spell;
+static int dm1cavern_automatic_shelter_enabled=1;
 static int (*dm1cavern_tactical_loot)(M11_GameViewState *,int,int,int);
+static int (*dm1cavern_tactical_shelter)(M11_GameViewState *,unsigned char *);
 static int dm1cavern_wait_step_gate(M11_GameViewState *s)
 {
  for(int wait=0;wait<64&&(s->dm1V1MovementPipeline.disabledMovementTicks>0||s->dm1V1MovementPipeline.projectileDisabledMovementTicks>0);wait++)
@@ -326,7 +330,7 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         int caster=s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
             s->world.party.champions[2].mana.current>=13&&!s->actionDisabledTicks[2]?2:-1;
         /* Reserve area damage for Rockpiles/Trolins and larger Mummy groups. */
-        if(caster>=0&&(g->creatureType!=10||g->count>=2)) {
+        if(caster>=0&&(!dm1cavern_reserve_small_mummy_spells||g->creatureType!=10||g->count>=2)) {
             int nativeFree=-1,runtimeFree=-1;
             for(int i=0;i<s->world.things->projectileCount&&nativeFree<0;i++)
                 if(dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8)==THING_NONE)nativeFree=i;
@@ -592,19 +596,68 @@ static int dm1cavern_next_rest_food(const M11_GameViewState *s,int hero)
     while(--cycles&&stamina-loss<c->stamina.maximum);
     return food;
 }
+/* Conservative map2 threat graph: admit pits/stairs and both directions
+ * of active creature teleports. Only genuinely non-destructible closed
+ * doors and actual closed walls can certify a separated room. */
+static int dm1cavern_current_room_clear(M11_GameViewState *s)
+{
+ int width=s->world.dungeon->maps[2].width,height=s->world.dungeon->maps[2].height;
+ if(s->world.party.mapIndex!=2||width>32||height>32)return 0;
+ int from[1024],to[1024],links=0;
+ for(int x=0;x<width;x++)for(int y=0;y<height;y++) {
+  unsigned char square=dm1central_square(s,x,y);if((square>>5)!=DUNGEON_ELEMENT_TELEPORTER||!(square&8))continue;
+  unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,x,y);
+  for(int n=0;t!=THING_NONE&&t!=THING_ENDOFLIST;n++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t)) {
+   if(n>=64)return 0;if(THING_GET_TYPE(t)!=THING_TYPE_TELEPORTER)continue;
+   if(THING_GET_INDEX(t)>=s->world.things->teleporterCount)return 0;
+   const struct DungeonTeleporter_Compat *tp=&s->world.things->teleporters[THING_GET_INDEX(t)];if(!(tp->scope&1))continue;
+   if(links>=1024)return 0;from[links]=y*32+x;
+   to[links++]=tp->targetMapIndex==2&&tp->targetMapX<width&&tp->targetMapY<height?tp->targetMapY*32+tp->targetMapX:-1;
+  }
+ }
+ unsigned char seen[1024]={0};int queue[1024],head=0,tail=0,start=s->world.party.mapY*32+s->world.party.mapX;
+ seen[start]=1;queue[tail++]=start;static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+ while(head<tail){int node=queue[head++],x=node%32,y=node/32;
+  if(dm1cavern_group(s,x,y)>=0)return 0;
+  for(int k=0;k<4;k++){int nx=x+dx[k],ny=y+dy[k];if(nx<0||ny<0||nx>=width||ny>=height)continue;
+   int pass=F0706_MOVEMENT_IsSquarePassable_Compat(s->world.dungeon,2,nx,ny);
+   if(!pass&&(dm1central_square(s,nx,ny)>>5)==DUNGEON_ELEMENT_DOOR) {
+    unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,nx,ny);
+    for(int n=0;t!=THING_NONE&&t!=THING_ENDOFLIST&&n<64;n++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t))if(THING_GET_TYPE(t)==THING_TYPE_DOOR) {
+     if(THING_GET_INDEX(t)>=s->world.things->doorCount)return 0;
+     const struct DungeonDoor_Compat *door=&s->world.things->doors[THING_GET_INDEX(t)];pass=door->magicDestructible||door->meleeDestructible;break;}
+   }
+   int next=ny*32+nx;if(pass&&!seen[next]){seen[next]=1;queue[tail++]=next;}
+  }
+  for(int i=0;i<links;i++){int next=-1;if(from[i]==node){if(to[i]<0)return 0;next=to[i];}else if(to[i]==node)next=from[i];
+   if(next>=0&&!seen[next]){seen[next]=1;queue[tail++]=next;}}
+ }
+ return 1;
+}
 static int dm1cavern_try_recover(M11_GameViewState *s,unsigned char *fb)
 {
-    if(dm1cavern_recovery_active||(dm1central_square(s,18,16)&7)!=0)return 1;
+    if(!dm1cavern_automatic_shelter_enabled||dm1cavern_recovery_active||(dm1central_square(s,18,16)&7)!=0)return 1;
     int hurt=0;
     for(int hero=0;hero<3;hero++)hurt|=s->world.party.champions[hero].hp.current<s->world.party.champions[hero].hp.maximum*3/4;
-    if(!hurt&&!(s->world.party.champions[0].mana.current<13&&s->world.party.champions[2].mana.current<26))return 1;
-    if(!dm1central_walk_one(s,17,16,1,0))return 1;
+    if(!hurt&&!(s->world.party.champions[0].mana.current<13&&(dm1cavern_recover_primary_spell||s->world.party.champions[2].mana.current<26)))return 1;
+    if(!dm1central_walk_one(s,17,16,1,0)) {
+        if(!dm1cavern_tactical_shelter)return 1;
+        dm1cavern_recovery_active=1;
+        CAVERN_REQUIRE(dm1cavern_tactical_shelter(s,fb),"a genuinely closed intervening door requires ordinary button traversal to a separately verified shelter");
+        dm1cavern_recovery_active=0;return 2;
+    }
     dm1cavern_recovery_active=1;
     CAVERN_REQUIRE(dm1cavern_walk(s,fb,17,16,1)&&dm1heal_click(s,fb,167,81),
         "ordinary retreat crosses the real entrance and presses its actual button to close it");
     for(int tick=0;tick<64&&(dm1central_square(s,18,16)&7)!=4;tick++) {
         CAVERN_REQUIRE(dm1iron_party_alive(s),"actual closing-door hazard and creature reactions preserve the party");
         (void)M11_GameView_AdvanceIdleTick(s);
+    }
+    int ready=0;
+    if(!dm1cavern_current_room_clear(s)) {
+        CAVERN_REQUIRE(dm1cavern_tactical_shelter&&dm1cavern_tactical_shelter(s,fb),
+            "a genuinely reachable central enemy forbids REST here; ordinary input reaches a separately verified safe shelter");
+        ready=1;goto recovered_shelter;
     }
     CAVERN_REQUIRE((dm1central_square(s,18,16)&7)==4&&dm1cavern_feed(s,fb)&&
         M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
@@ -613,7 +666,6 @@ static int dm1cavern_try_recover(M11_GameViewState *s,unsigned char *fb)
         s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,
         s->world.party.champions[0].water,s->world.party.champions[1].water,s->world.party.champions[2].water,
         s->world.party.champions[0].stamina.current,s->world.party.champions[1].stamina.current,s->world.party.champions[2].stamina.current,s->world.lifecycle.lastCreatureAttackTime);
-    int ready=0;
     for(int tick=0;tick<4096&&s->resting&&!ready;tick++) {
         if(!dm1iron_party_alive(s))fprintf(stderr,"Cavern rest-death tick%u food%d/%d/%d water%d/%d/%d stamina%u/%u/%u lastAttack%u door%u\n",s->world.gameTick,
             s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,
@@ -643,6 +695,10 @@ static int dm1cavern_try_recover(M11_GameViewState *s,unsigned char *fb)
     }
     if(s->resting)CAVERN_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,
         "ordinary wake returns the actually recovered party to input");
+    if(!ready&&dm1cavern_tactical_shelter) {
+        CAVERN_REQUIRE(dm1cavern_tactical_shelter(s,fb),"actual creature wake returns control before slow brewing or passive door waiting beside that enemy");ready=1;
+    }
+recovered_shelter:
     CAVERN_REQUIRE(dm1iron_party_alive(s)&&dm1cavern_brew_ready_vi(s,fb)&&dm1cavern_button(s,fb,18,16,26,0x60),
         "actual source wake or recovery ends with a real entrance-button reopening");
     fprintf(stderr,"actual Cavern closed-door recovery ready%d tick%u HP%u/%u/%u mana%u/%u/%u\n",ready,s->world.gameTick,

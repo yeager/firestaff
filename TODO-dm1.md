@@ -1,57 +1,31 @@
-C05/C06 party-floor follow-up (2026-12-05): the queue and capacity preflight
-now admit the source's corridor/wall target types through existing native
-kernels. C06 text visibility also keeps raw C02 synchronized. Native M10 and
-public M11 regressions pass within a seventeen-fixture Release selection;
-nine ASan/UBSan fixtures and five separate original-media fixtures pass.
-Party-entry C02 message printing, complete native fall injuries, off-party-
-map AI and full dungeon/ending remain open; queue support alone does not
-establish every C05/C06 actuator's complete binary parity.
+Current verified PC34 campaign (2026-12-05): the same CHANI/IAIDO/WUUF
+party completes Cavern, Gem and Time, descends to map3, obtains the real
+first Gold287c and returns to (23,30,E), tick20129, HP54/32/40. All six
+original-media fixtures pass without skips. The corrected F0407 door
+receipt also passes twenty-one Release and nine ASan/UBSan fixtures, preserving
+source costs/RNG, TRUE/END and six-tick cooldown for weak door strikes.
+Completed route and source evidence is recorded in DONE-dm1.md and the
+ReDMCSB source-gap report; older campaign endpoints are historical snapshots.
 
-F0003 entry follow-up (2026-12-05): full party environment resolution is
-restored through the shared C08 kernel. Native M10/public M11 constructed
-self-target teleporter tests prove the extra arrival rotation and immediate
-sound, exact scents/deferred floor event, and source request clearing.
-Nine relevant Release regressions, eight ASan/UBSan fixtures and five
-separate original-media fixtures pass without skips. Complete campaign
-replay remains pending; Cavern now passes with actual finite rations and
-safe-room tactics, while Gem continuation remains under replay. Historical
-source-snapshot endpoints below remain historical, not current full proof.
+Continue from the actual first-Gold endpoint through the native Worm/poison
+frontier, real button doors49/50 and Teowand543d. Read current physical NPC
+owners rather than installing initial map positions. Ghost32 needs a genuine
+non-material attack or source-proven living disengagement; ordinary Fireball
+must not be treated as an automatic ghost kill. Native Worm bite poisoning
+remains source-incomplete: Vitality adjustment, initial pending damage and
+C75 chains must be verified rather than relying on the generic poison dose.
+Shortcut's later Gold slot
+is optional and must preserve real key consumption and timed event order.
 
-Previous runtime baseline `2fab51441` (2026-12-05): F0249/F0267 party floor transport,
-held-hand context, synchronous scent publication and per-hop immediate audio
-pass 19 relevant Release regressions and eight ASan/UBSan fixtures. Replay
-of the continuous original-media campaign on this runtime is still pending:
-actual scent following changes earlier encounters and finite resource tactics.
-Do not treat the historical endpoint receipts below as current-source proof.
-Remaining transport scope includes party text and complete native F0324
-fall damage parity
-(the existing fixed fall amount is not proof of that parity). Full off-party-
-map AI and the complete dungeon/ending also remain open. These behaviors are
-present in ReDMCSB; this is a Firestaff implementation gap, not an upstream
-missing-source claim or a patch to the external reference archive.
-
-Historical campaign baseline `b49c19361` (2026-12-05): the original PC34
-campaign completes Time Is Of
-The Essence and the fourth Gold gate, then reaches map3 (30,31,N), tick19572,
-HP71/68/40. Ra190 remains uniquely carried; Star1462 remains on its real
-Time landing floor (17,4). Actual wall deadlines, scope0 C14 transport,
-ordinary Slot landing/floor90, CLEAR0/SET7 and the reset list all pass.
-The resource stair round trip preserves actual gear, food/water effects,
-champion formation and destination AI re-entry. Fourth Gold281d consumes
-through sensor46/Door32; actual stairs activate 13 unique native map3
-C04/ACTIVE_GROUP/C37 owners with exact commandT+1 deadlines.
-The extended original-media campaign passes without skips. The engine is
-unchanged from the previously verified Release and sanitizer snapshot.
-
-On that historical snapshot the same party reaches map3 (24,31,W),
-tick19648, HP71/68/40,
-with the genuine Axe and an empty three-use skin. Original Cheese820,
-its four-frame source food command and following awake F0331 are verified.
-Rockpile29 wanders clear with HP132 and a unique preserved native owner;
-no kill is claimed. Continue the genuine buttonless Door48 and TP33/HOLD104/
-Door65 path toward the first map3 Gold. Door47's side-room coins are not
-keys. Remaining rooms, levels, full dungeon/ending and other editions remain
-in scope. These proofs do not establish full off-party-map AI parity.
+Remaining transport scope includes party-entry C02 message printing and
+complete native F0324 fall injuries. The current fixed fall amount does not
+prove wounds, source RNG, rope-first-hop stamina or ordered scream/BUZZ
+parity. C05/C06 target admission and selected wall-text raw synchronization
+are verified, but complete binary parity of every actuator is not implied.
+Full off-party-map AI, Lord Chaos's special paths, subsequent rooms/levels,
+the complete dungeon/ending and other editions remain in scope. These
+source-present gaps require Firestaff integration work, not an upstream
+missing-source claim or modification of the external reference archive.
 
 Early-impact F0215 weapon floor ownership now has a focused source
 regression: the thrown Rock retains its cell on the actual impact square,

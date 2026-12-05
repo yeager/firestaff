@@ -6,6 +6,7 @@
 #include "memory_combat_pc34_compat.h"
 #define STAIR_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"First-descent route: %s at %d:(%d,%d,d%d) tick%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);return 0;}}while(0)
 static int dm1stairs_walk_one(M11_GameViewState *s,int gx,int gy,int gd,int execute);
+static int dm1stairs_goal_x=6,dm1stairs_goal_y=27,dm1stairs_goal_direction;
 static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb)
 {
     int caster=0;
@@ -86,7 +87,7 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
         "the actual indexed Mummy group retains its source active count and one physical owner");
     int deaths=0;
     for(int turn=0;turn<256&&g->health[0];turn++) {
-        if(dm1stairs_walk_one(s,6,27,0,0)) {
+        if(dm1stairs_walk_one(s,dm1stairs_goal_x,dm1stairs_goal_y,dm1stairs_goal_direction,0)) {
             dm1stairs_mummy_deaths[index-8]+=deaths;
             STAIR_REQUIRE(dm1stairs_mummy_deaths[index-8]+g->count+1==(index==8?4:2),
                 "actual cumulative kills plus surviving native Mummies retain the original group creature count");
@@ -295,7 +296,7 @@ static int dm1stairs_collect_verified_food(M11_GameViewState *s,unsigned char *f
 static int dm1stairs_optional_blocker_killed;
 static int dm1stairs_clear_living_blocker(M11_GameViewState *s,unsigned char *fb,unsigned short katana)
 {
-    if(dm1stairs_walk_one(s,6,27,0,0))return 1;
+    if(dm1stairs_walk_one(s,dm1stairs_goal_x,dm1stairs_goal_y,dm1stairs_goal_direction,0))return 1;
     int x=-1,y=-1;unsigned cells=0;
     const struct CreatureBehaviorProfile_Compat *profile=F0890e_ORCH_GetCreatureProfileForWorld_Compat(&s->world,6);
     STAIR_REQUIRE(locate_group(s,154,&x,&y,&cells)==1&&s->world.things->groups[154].creatureType==6&&
@@ -325,7 +326,7 @@ static int dm1stairs_mummy_frontier(M11_GameViewState *s,unsigned char *fb)
 {
     int handled[2]={0,0};
     for(int wait=0;wait<512;wait++) {
-        if(dm1stairs_walk_one(s,6,27,0,0))return 1;
+        if(dm1stairs_walk_one(s,dm1stairs_goal_x,dm1stairs_goal_y,dm1stairs_goal_direction,0))return 1;
         int chosen=-1;
         for(int i=0;i<2;i++)if(!handled[i]&&dm1stairs_group_has_approach(s,8+i)){chosen=i;break;}
         if(chosen>=0) {
@@ -341,14 +342,14 @@ static int dm1stairs_mummy_frontier(M11_GameViewState *s,unsigned char *fb)
 }
 static int dm1stairs_live_downstairs(M11_GameViewState *s,unsigned char *fb)
 {
-    for(int step=0;step<1024&&!pose(s,1,6,27,0);step++) {
+    for(int step=0;step<1024&&!pose(s,1,dm1stairs_goal_x,dm1stairs_goal_y,dm1stairs_goal_direction);step++) {
         STAIR_REQUIRE(dm1iron_party_alive(s),"all real champions survive the continuously replanned stair approach");
-        if(dm1stairs_walk_one(s,6,27,0,0))STAIR_REQUIRE(dm1stairs_walk_one(s,6,27,0,1),
+        if(dm1stairs_walk_one(s,dm1stairs_goal_x,dm1stairs_goal_y,dm1stairs_goal_direction,0))STAIR_REQUIRE(dm1stairs_walk_one(s,dm1stairs_goal_x,dm1stairs_goal_y,dm1stairs_goal_direction,1),
             "one normal movement follows the currently source-passable next corridor edge");
         else STAIR_REQUIRE(dm1stairs_mummy_frontier(s,fb),
             "a genuine newly blocking northern Mummy is handled through ordinary live combat before replanning again");
     }
-    return pose(s,1,6,27,0);
+    return pose(s,1,dm1stairs_goal_x,dm1stairs_goal_y,dm1stairs_goal_direction);
 }
 static int dm1stairs_source_frontier(M11_GameViewState *s,unsigned char *fb,unsigned short katana)
 {

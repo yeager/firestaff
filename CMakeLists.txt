@@ -38920,6 +38920,21 @@ if(NOT TARGET test_dm1_v1_action_f0407_tail_pc34_compat)
     )
 endif()
 
+# Native F0407 branch ownership must survive sorted timer insertion and a
+# full presentation emission ledger without becoming persistent game data.
+if(NOT TARGET test_dm1_v1_f0407_closed_door_receipt_pc34_compat)
+    add_executable(test_dm1_v1_f0407_closed_door_receipt_pc34_compat
+        tests/test_dm1_v1_f0407_closed_door_receipt_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0407_closed_door_receipt_pc34_compat
+        PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_f0407_closed_door_receipt_pc34_compat
+            PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm1_v1_f0407_closed_door_receipt_source_lock
+        COMMAND test_dm1_v1_f0407_closed_door_receipt_pc34_compat)
+endif()
+
 # DM1 MENU.C F0407 -> CHAMPION.C F0330 C11 action-lock handoff.  The
 # focused regression enters a real SWING action, observes its C11 receipt,
 # and verifies that the HUD hatch ends with the original timer route.

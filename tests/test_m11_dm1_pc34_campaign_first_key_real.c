@@ -197,6 +197,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map3_arrival_route_real.h"
 #include "dm1_pc34_map2_time_essence_route_real.h"
 #include "dm1_pc34_map3_first_play_route_real.h"
+#include "dm1_pc34_map3_first_gold_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -414,19 +415,38 @@ int main(void)
     REQUIRE(dm1_pc34_map2_matrix_gold_route_real(&state, frame),
             "natural Matrix door, both original C001 sensors, genuine Gold and first exit lock passage");
     puts("PASS natural PC34 campaign through original Matrix Gold and first exit lock");
+    /* Actual F0070 input protects whichever caster is genuinely more hurt. */
+    dm1cavern_tactical_formation = dm1gem_formation;
+    dm1cavern_reserve_small_mummy_spells = 0;
+    dm1cavern_tactical_fast_commands = 1;
+    dm1cavern_tactical_loot = dm1gem_loot;
+    dm1cavern_tactical_shelter = dm1time_safe_shelter_recover;
+    REQUIRE(dm1time_resource_trip(&state, frame),
+            "actual pre-Cavern original stairs, fountain and finite source-proven Screamer153 ration recovery");
+    REQUIRE(dm1cavern_walk(&state,frame,14,20,1)&&dm1cavern_walk(&state,frame,15,20,2)&&
+            dm1cavern_walk(&state,frame,15,30,1)&&dm1cavern_walk(&state,frame,22,30,1),
+            "genuine source corridors return the supplied party to the original Matrix exit before Creature Cavern");
+
     REQUIRE(dm1_pc34_map2_creature_cavern_route_real(&state, frame),
             "natural Creature Cavern generator, real guards, original Gold and second exit lock");
+    dm1cavern_reserve_small_mummy_spells = 1;
     puts("PASS natural PC34 campaign through original Creature Cavern and second Gold exit");
+    dm1cavern_recover_primary_spell = 1;
     REQUIRE(dm1_pc34_map2_room_of_gem_route_real(&state, frame),
             "natural Room Of The Gem weight, timed object return, Blue Gem and third Gold exit");
     REQUIRE(dm1heal_positive_hp_verified,
             "at least one exact native Vi loop positively heals genuine combat HP loss before the complete Gem endpoint");
     puts("PASS natural PC34 campaign through original Room Of The Gem and third Gold exit");
+    dm1cavern_recover_primary_spell = 0;
     REQUIRE(dm1_pc34_map3_ra_key_pickup_real(&state, frame),
             "natural original Ra190 alcove pickup preserving the separate fourth Gold gate");
     puts("PASS natural PC34 campaign through original Ra key alcove");
+    /* The opened Hit And Run wall no longer isolates the Time shelter.
+     * Finish its genuine low-HP guard through ordinary combat/disengagement. */
+    dm1cavern_automatic_shelter_enabled = 0;
     REQUIRE(dm1_pc34_map2_time_essence_route_real(&state, frame),
             "natural Time Is Of The Essence timed object portal, both pits, reset and fourth Gold");
+    dm1cavern_automatic_shelter_enabled = 1;
     puts("PASS natural PC34 campaign through original Time Is Of The Essence and fourth Gold");
     REQUIRE(dm1_pc34_map3_arrival_route_real(&state, frame),
             "natural fourth Gold gate, preserved Ra and actual map3 stairs handoff");
@@ -434,6 +454,9 @@ int main(void)
     REQUIRE(dm1_pc34_map3_first_play_route_real(&state, frame),
             "natural map3 live Rockpile frontier and authentic first resupply");
     puts("PASS natural PC34 campaign through original map3 first supply floor");
+    REQUIRE(dm1_pc34_map3_first_gold_route_real(&state, frame),
+            "natural map3 Axe door, timed party HOLD transport, Wasp and first Gold gate escape");
+    puts("PASS natural PC34 campaign through original map3 first Gold and gate escape");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

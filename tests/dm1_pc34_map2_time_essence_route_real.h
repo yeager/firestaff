@@ -108,12 +108,33 @@ static int dm1time_stair_step(M11_GameViewState *s,int stairX,int stairY,int exp
  fprintf(stderr,"actual Time resource stairs map%d=%d,%d,d%d tick%u nativeGroups%d\n",expectedMap,stairs.newMapX,stairs.newMapY,stairs.newDirection,s->world.gameTick,groups);
  return 1;
 }
+/* Reuse the original native Mummy death/living-owner frontier proof with
+ * an explicit actual map1 destination. Only planner goals change here. */
+static int dm1time_map1_frontier_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int direction)
+{
+ int oldX=dm1stairs_goal_x,oldY=dm1stairs_goal_y,oldDirection=dm1stairs_goal_direction;
+ dm1stairs_goal_x=x;dm1stairs_goal_y=y;dm1stairs_goal_direction=direction;
+ int reached=dm1stairs_live_downstairs(s,fb);
+ dm1stairs_goal_x=oldX;dm1stairs_goal_y=oldY;dm1stairs_goal_direction=oldDirection;
+ return reached;
+}
+static int dm1time_screamer153_rations_recovered;
 static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
 {
  /* The original southern Screamer153 deaths were proved earlier. Recover
   * only actual surviving Slice owners from those reached death floors. */
+ unsigned short original[3*CHAMPION_SLOT_COUNT];unsigned char edible[3*CHAMPION_SLOT_COUNT];int originalCount=0,raInParty=0;
+ for(int h=0;h<3;h++)for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++) {
+  unsigned short t=s->world.party.champions[h].inventory[slot];if(t==THING_NONE)continue;
+  TIME_REQUIRE(dm1cavern_owners(s,t)==1,"every actual pre-excursion carried gear/food lifetime begins uniquely inventory-owned");
+  original[originalCount]=t;edible[originalCount++]=THING_GET_TYPE(t)==THING_TYPE_JUNK&&dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))>0;
+  raInParty+=(t&0x3fff)==0x28fe;
+ }
+ int raOnAlcove=chain_has(s,2,28,30,0x28fe);unsigned char raAlcoveRaw[8],raPayload[2];
+ memcpy(raAlcoveRaw,s->world.things->rawThingData[THING_TYPE_SENSOR]+619*8,8);memcpy(raPayload,s->world.things->rawThingData[THING_TYPE_JUNK]+254*4+2,2);
+ TIME_REQUIRE(raOnAlcove+raInParty==1&&dm1cavern_owners(s,0x28fe)==1,"original Ra is either genuinely still in its source alcove or actually carried, never fabricated for the earlier excursion");
  int restoreRecovery=dm1cavern_recovery_active;dm1cavern_recovery_active=1;
- TIME_REQUIRE(dm1cavern_walk(s,fb,2,30,3)&&dm1time_stair_step(s,1,30,1)&&dm1stairs_walk(s,18,26,0),
+ TIME_REQUIRE(dm1cavern_walk(s,fb,2,30,3)&&dm1time_stair_step(s,1,30,1)&&dm1time_map1_frontier_walk(s,fb,18,26,0),
   "walk back through actual stairs and the genuinely cleared original corridors to the source fountain");
  if(s->world.things->potions[21].type==14)TIME_REQUIRE(dm1cavern_drink_ready_vi(s,fb,0),"drink the real carried Vi before using its same empty flask for water");
  for(int hero=0;hero<3;hero++) {
@@ -140,13 +161,13 @@ static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
   TIME_REQUIRE(stored&&dm1heal_close_inventory(s,fb,2),"actual original empty flask returns to a genuine WUUF backpack slot");
   fprintf(stderr,"actual Time fountain hero%d water%d->%d flask%04x owners1 tick%u\n",hero,water[hero],expected,flask,s->world.gameTick);
  }
- static const int foodFloors[2][2]={{23,29},{22,29}};
  TIME_REQUIRE(s->world.things->groups[153].creatureType==6&&s->world.things->groups[153].health[0]==0&&
   s->world.things->groups[153].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+153*16)==THING_NONE&&dm1cavern_owners(s,0x1099)==0,
   "earlier source-proven four-Screamer153 deaths retain their actual raw/typed retirement before recovering remaining rations");
  int recoveredFood=0;
- for(int floor=0;floor<2;floor++) {
-  int x=foodFloors[floor][0],y=foodFloors[floor][1];
+ TIME_REQUIRE(dm1iron_153_food_floor_count>=1&&dm1iron_153_food_floor_count<=4,"only actual source-proven Screamer153 food-birth floors authorize finite ration recovery");
+ for(int floor=0;!dm1time_screamer153_rations_recovered&&floor<dm1iron_153_food_floor_count;floor++) {
+  int x=dm1iron_153_food_floors[floor][0],y=dm1iron_153_food_floors[floor][1];
   TIME_REQUIRE(dm1stairs_walk(s,x,y,0),"genuine map1 movement reaches the earlier actual southern Screamer death floor");
   for(int item=0;item<8;item++) {
    unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,x,y),food=THING_NONE,members[16];unsigned char payloads[16][2];int count=0;
@@ -169,12 +190,124 @@ static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
    ++recoveredFood;
   }
  }
- TIME_REQUIRE(recoveredFood>0&&dm1cavern_feed(s,fb)&&dm1stairs_walk(s,6,27,0)&&dm1time_stair_step(s,6,26,2)&&
+ TIME_REQUIRE((dm1time_screamer153_rations_recovered||recoveredFood>0)&&dm1cavern_feed(s,fb)&&dm1time_map1_frontier_walk(s,fb,6,27,0)&&dm1time_stair_step(s,6,26,2)&&
   dm1cavern_walk(s,fb,14,17,0),"real recovered food and actual stairs return the fed living party to the original central room");
+ if(recoveredFood>0)dm1time_screamer153_rations_recovered=1;
+ TIME_REQUIRE(dm1cavern_owners(s,0x28fe)==1&&memcmp(raPayload,s->world.things->rawThingData[THING_TYPE_JUNK]+254*4+2,2)==0&&
+  (!raOnAlcove||(chain_has(s,2,28,30,0x28fe)&&memcmp(raAlcoveRaw,s->world.things->rawThingData[THING_TYPE_SENSOR]+619*8,8)==0)),
+  "pre-Cavern Ra remains in its real untouched alcove; a later genuinely carried Ra retains its original unique lifetime");
+ for(int i=0;i<originalCount;i++) {
+  unsigned short t=original[i];int index=THING_GET_INDEX(t);
+  TIME_REQUIRE(dm1cavern_owners(s,t)==1||(edible[i]&&dm1cavern_consumed_food[index]&&dm1cavern_owners(s,t)==0&&
+   s->world.things->junks[index].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+index*4)==THING_NONE),
+   "every actual pre-excursion gear or food owner survives uniquely or has exact genuine mouth-consumption retirement");
+ }
  dm1cavern_recovery_active=restoreRecovery;
- fprintf(stderr,"actual Time resource trip complete slices%d food%d/%d/%d water%d/%d/%d tick%u\n",recoveredFood,
+ fprintf(stderr,"actual Time resource trip complete newlyRecoveredSlices%d food%d/%d/%d water%d/%d/%d tick%u\n",recoveredFood,
   s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,
   s->world.party.champions[0].water,s->world.party.champions[1].water,s->world.party.champions[2].water,s->world.gameTick);
+ return 1;
+}
+/* Classify the actual Gem-side component without pretending a living
+ * blocker is absent from subsequent real movement. This read-only static
+ * reachability test chooses which genuine button must first be opened. */
+static int dm1time_gem_side_geometry(M11_GameViewState *s)
+{
+ int queue[1024],head=0,tail=0;unsigned char seen[1024]={0};
+ int width=s->world.dungeon->maps[2].width,height=s->world.dungeon->maps[2].height,start=s->world.party.mapY*32+s->world.party.mapX;
+ if(width>32||height>32||s->world.party.mapIndex!=2)return 0;queue[tail++]=start;seen[start]=1;
+ static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+ while(head<tail){int node=queue[head++],x=node%32,y=node/32;if(x==19&&y==14)return 1;
+  for(int d=0;d<4;d++){int nx=x+dx[d],ny=y+dy[d];if(nx<0||ny<0||nx>=width||ny>=height||!F0706_MOVEMENT_IsSquarePassable_Compat(s->world.dungeon,2,nx,ny))continue;
+   unsigned char sq=dm1central_square(s,nx,ny);int kind=sq>>5;if(kind==DUNGEON_ELEMENT_STAIRS||(kind==DUNGEON_ELEMENT_PIT&&(sq&8)&&!(sq&1)))continue;
+   if(kind==DUNGEON_ELEMENT_TELEPORTER&&(sq&8)){int partyTransport=0;unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,nx,ny);
+    for(int n=0;t!=THING_NONE&&t!=THING_ENDOFLIST&&n<64;n++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t))if(THING_GET_TYPE(t)==THING_TYPE_TELEPORTER)partyTransport|=s->world.things->teleporters[THING_GET_INDEX(t)].scope&2;
+    if(partyTransport)continue;
+   }
+   int next=ny*32+nx;if(!seen[next]){seen[next]=1;queue[tail++]=next;}
+  }
+ }
+ return 0;
+}
+/* A second genuine non-destructible shelter. Door26 does not protect
+ * the party from a creature already in the central room on its west side. */
+static int dm1time_safe_shelter_recover(M11_GameViewState *s,unsigned char *fb)
+{
+ TIME_REQUIRE(dm1iron_party_alive(s)&&!s->resting&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
+  "actual awake survivors retain control before choosing the separate Time entrance shelter");
+ int restoreGem=(dm1central_square(s,18,14)&7)==4&&dm1time_gem_side_geometry(s);
+ if(restoreGem) {
+  TIME_REQUIRE(dm1cavern_walk(s,fb,19,14,3)&&chain_has(s,2,18,14,0x0019)&&
+   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_DOOR]+25*4+2)==0x0060&&dm1heal_click(s,fb,167,81),
+   "genuine Gem inner button opens its actual closed entrance to permit a physical resource retreat");
+  for(int tick=0;tick<64&&(dm1central_square(s,18,14)&7);tick++)TIME_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"wait only the actual Gem exit opening animation while all source AI continues");
+  TIME_REQUIRE((dm1central_square(s,18,14)&7)==0&&dm1cavern_walk(s,fb,17,14,1)&&dm1heal_click(s,fb,167,81),"real steps exit the open Gem door and its actual outer button closes it behind the retreating party");
+  for(int tick=0;tick<64&&(dm1central_square(s,18,14)&7)!=4;tick++)TIME_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"the real Gem door closes before the central-room retreat");
+  TIME_REQUIRE((dm1central_square(s,18,14)&7)==4,"actual closed Gem door separates its pursuing corridor creatures");
+ }
+ int hurt=-1;for(int h=0;h<3;h++)if(s->world.party.champions[h].hp.current<s->world.party.champions[h].hp.maximum*3/4&&
+  (hurt<0||s->world.party.champions[h].hp.current*s->world.party.champions[hurt].hp.maximum<s->world.party.champions[hurt].hp.current*s->world.party.champions[h].hp.maximum))hurt=h;
+ if(hurt>=0) {
+  if(s->world.things->potions[21].type==20&&s->world.party.champions[1].mana.current>=4&&
+   dm1cavern_nearest_group_distance(s,s->world.party.mapX,s->world.party.mapY)>=4)
+   TIME_REQUIRE(dm1cavern_brew_ready_vi(s,fb),"observed actual separation permits genuine paid brewing before the retreat");
+  if(s->world.things->potions[21].type==14)TIME_REQUIRE(dm1cavern_drink_ready_vi(s,fb,hurt),"actual prepared Vi heals the genuinely weakest retreating champion");
+ }
+ if(s->world.party.champions[1].hp.current<s->world.party.champions[1].hp.maximum*3/4) {
+  int source=(s->world.party.champions[1].cell+4-s->world.party.direction)&3,target=2;
+  if(source!=target) {
+   CsbV1F0070ChampionFormationStatePc34 projected;CsbV1F0070ChampionFormationReceiptPc34 receipt;
+   memset(&projected,0,sizeof(projected));projected.champion_count=s->world.party.championCount;projected.party_direction=s->world.party.direction;
+   for(int h=0;h<3;h++){projected.cell[h]=s->world.party.champions[h].cell;projected.direction[h]=s->world.party.champions[h].direction;}
+   int sx,sy,sw,sh,tx,ty,tw,th;
+   TIME_REQUIRE(csb_v1_f0070_champion_formation_click_pc34(&projected,source,&receipt)&&csb_v1_f0070_champion_formation_click_pc34(&projected,target,&receipt)&&
+    M11_GameView_GetV1ChampionIconZone(source,&sx,&sy,&sw,&sh)&&M11_GameView_GetV1ChampionIconZone(target,&tx,&ty,&tw,&th),"independent source F0070 predicts the actual wounded fighter's retreat position");
+   M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick,rng=s->world.masterRng.seed;
+   TIME_REQUIRE(M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&
+    M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2)!=M11_GAME_INPUT_IGNORED&&
+    M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&
+    s->world.gameTick==tick&&s->world.masterRng.seed==rng&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
+    "real source icon drag protects the wounded retreating fighter without any GT/RNG/held-object mutation");
+   for(int h=0;h<3;h++)TIME_REQUIRE(s->world.party.champions[h].cell==projected.cell[h]&&s->world.party.champions[h].direction==projected.direction[h],"all actual retreat-formation cells and directions match exact source F0070");
+   (void)M11_GameView_HandlePointerMove(s,225,32);
+  }
+ }
+ TIME_REQUIRE(dm1cavern_walk(s,fb,14,13,1)&&dm1cavern_walk(s,fb,15,13,0)&&dm1cavern_walk(s,fb,15,12,0)&&
+  chain_has(s,2,15,11,0x0018)&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_DOOR]+24*4+2)==0x0060&&
+  !s->world.things->doors[24].magicDestructible&&!s->world.things->doors[24].meleeDestructible,
+  "actual source-passable retreat reaches the real Time entrance with its non-destructible original button door");
+ if((dm1central_square(s,15,11)&7)==4)TIME_REQUIRE(dm1heal_click(s,fb,167,81),"actual Time button begins opening the still-closed source door");
+ for(int tick=0;tick<64&&(dm1central_square(s,15,11)&7);tick++)TIME_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"wait only actual opening animation before entering the Time room");
+ TIME_REQUIRE((dm1central_square(s,15,11)&7)==0&&dm1cavern_walk(s,fb,15,10,2)&&dm1heal_click(s,fb,167,81),"actual movement crosses the real open door and its genuine inner button closes it behind the party");
+ for(int tick=0;tick<64&&(dm1central_square(s,15,11)&7)!=4;tick++)TIME_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"native Time-door closing and every source AI reaction remain live");
+ TIME_REQUIRE((dm1central_square(s,15,11)&7)==4&&dm1cavern_current_room_clear(s)&&dm1cavern_feed(s,fb)&&
+  M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,"only the actually closed, non-destructible and conservatively NPC-separated Time room authorizes real REST");
+ int ready=0;
+ for(int tick=0;tick<4096&&s->resting&&!ready;tick++) {
+  TIME_REQUIRE(dm1iron_party_alive(s)&&dm1cavern_current_room_clear(s),"actual map2 movement, pit and creature-teleport reachability still certifies the real shelter each rest tick");
+  ready=s->world.party.champions[0].mana.current==s->world.party.champions[0].mana.maximum&&s->world.party.champions[2].mana.current==s->world.party.champions[2].mana.maximum&&s->world.party.champions[1].mana.current>=8;
+  for(int h=0;h<3;h++)ready&=s->world.party.champions[h].hp.current==s->world.party.champions[h].hp.maximum&&s->world.party.champions[h].stamina.current>=s->world.party.champions[h].stamina.maximum*3/4&&!dm1cavern_nutrition_pending[h];
+  if(!ready){int expected[3],check[3];unsigned next=s->world.gameTick+1;
+   for(int h=0;h<3;h++){check[h]=dm1cavern_nutrition_pending[h]&&!(next&15);expected[h]=check[h]?dm1cavern_next_rest_food(s,h):0;}
+   (void)M11_GameView_AdvanceIdleTick(s);
+   for(int h=0;h<3;h++)if(check[h]){TIME_REQUIRE(s->world.party.champions[h].food==expected[h],"following native REST F0331 uses actual newly eaten source nutrition, not a stale lifecycle mirror");dm1cavern_nutrition_pending[h]=0;}
+  }
+ }
+ TIME_REQUIRE(ready&&s->resting&&M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting&&
+  dm1cavern_brew_ready_vi(s,fb)&&dm1gem_formation(s,fb)&&dm1heal_click(s,fb,167,81),"genuine source recovery and ordinary wake restore real combat resources before opening the actual shelter exit");
+ for(int tick=0;tick<64&&(dm1central_square(s,15,11)&7);tick++)TIME_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"actual shelter exit animation admits ordinary departure");
+ TIME_REQUIRE((dm1central_square(s,15,11)&7)==0&&dm1cavern_walk(s,fb,15,12,0)&&dm1heal_click(s,fb,167,81),"real departure and button input close the original Time entrance again without changing future puzzle owners");
+ for(int tick=0;tick<64&&(dm1central_square(s,15,11)&7)!=4;tick++)TIME_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"source Time door actually closes behind the departed party");
+ TIME_REQUIRE((dm1central_square(s,15,11)&7)==4,"the actual Time shelter is closed again before returning to the interrupted branch");
+ if(restoreGem) {
+  TIME_REQUIRE(dm1cavern_walk(s,fb,17,14,1)&&dm1heal_click(s,fb,167,81),"ordinary central movement and the original outer Gem button reopen its genuine entrance");
+  for(int tick=0;tick<64&&(dm1central_square(s,18,14)&7);tick++)TIME_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"actual Gem re-entry animation finishes before movement");
+  TIME_REQUIRE((dm1central_square(s,18,14)&7)==0&&dm1cavern_walk(s,fb,19,14,3)&&dm1heal_click(s,fb,167,81),"real re-entry and original inner button restore the Gem entrance's prior closed state");
+  for(int tick=0;tick<64&&(dm1central_square(s,18,14)&7)!=4;tick++)TIME_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"source Gem entrance closes behind the genuinely recovered party");
+  TIME_REQUIRE((dm1central_square(s,18,14)&7)==4&&chain_has(s,2,20,14,0x1462)&&dm1cavern_owners(s,0x1462)==1&&!(dm1central_square(s,20,13)&8),"actual Gem shelter return preserves the original real HOLD weight and closed pit without removing or recreating it");
+ }else TIME_REQUIRE(dm1cavern_walk(s,fb,14,17,1)&&dm1cavern_walk(s,fb,16,17,0)&&
+  dm1cavern_walk(s,fb,16,16,1)&&dm1cavern_walk(s,fb,17,16,1)&&dm1iron_party_alive(s),"ordinary central corridors return genuine recovered survivors to the still-closed Creature entrance");
+ fprintf(stderr,"actual Time-door shelter recovery tick%u HP%u/%u/%u mana%u/%u/%u Door24closed Door26%u\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,dm1central_square(s,18,16)&7);
  return 1;
 }
 static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned char *fb)
