@@ -27,7 +27,7 @@ is a narrower result than completing the original game.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS; selected original-data dungeon routes. A continuous PC34 public-input replay reaches map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route. | Finish the natural campaign; integrate source-correct melee, off-party AI, native event ordering and the FUSE/ending sequence. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS; selected original-data dungeon routes. A historical PC34 public-input replay at commit `893516026` reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route; this is not a full-campaign result for current development code. | Finish the natural campaign; integrate source-correct melee, off-party AI, native event ordering and the FUSE/ending sequence. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
@@ -40,9 +40,11 @@ chains. These fixes do not close the FUSE/ending integration gap; see the
 [Fluxcage evidence](docs/dm1/dm1_fluxcage_birth_and_chain_ownership.md).
 
 PC34 melee corrections and the END-animation controller are being integrated
-and tested. Their focused component results are separate from a complete
-original-media campaign and a rendered, audible ending. Follow the remaining
-integration work in [DM1 TODO](TODO-dm1.md).
+and tested. Focused original-media checks verify the first-monster combat
+route and END-animation decoding; the complete natural campaign remains open.
+The END component does not yet establish a rendered, audible ending reached
+through FUSE. Off-party AI and native event-queue integration also remain
+active work. Follow the remaining integration work in [DM1 TODO](TODO-dm1.md).
 
 The five-game launcher has authentic-media keyboard/mouse selection and
 handoff checks. Headless SDL/CLI checks establish only their stated scope;
