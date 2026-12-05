@@ -1015,9 +1015,17 @@ capture-gated Nexus title; this change does not make the game playable.
   event-46 hit-test dispatch; matching live hitbox rows enqueue their own
   event/argument pairs afterward. No retained capture supplies a populated
   runtime table or scheduled ShuttleMouse report, so the physical `0x0400`
-  trigger and live click-to-action binding remain unknown. Continue tracing
-  the held-item helper and capture a controlled click's guest RAM and visible
-  result before enabling pointer actions. See
+  trigger and live click-to-action binding remain unknown. First calibrate the host-to-Saturn coordinate transform. The 2026-10-25
+  host click at `(974,435)` used an assumed viewport transform; a matched
+  no-click/click trial showed no visible pointer movement and no attributable
+  WRAM delta. Reproduce from the same authentic retail savestate and Ymir
+  profile. Establish the displayed Saturn content rectangle and hand-cursor
+  coordinates using the documented ControlPad hand-pointer movement, then send
+  host mouse motion to those calibrated coordinates. Capture a timed no-click
+  control and a click on a known retail hitbox with `--debug` SMPC reports,
+  same-run screenshots, and pre/post high-WRAM snapshots. Confirm the live
+  event-46 hit test and resulting event/context state before enabling pointer
+  actions; use the queue count and read cursor to exclude stale ring slots. See
   `parity-evidence/verification/nexus-shuttle-mouse-event-path-20261029/README.md`.
   See `parity-evidence/verification/keyboard-mouse-debug-20261024/README.md`.
   See also `parity-evidence/verification/nexus-mouse-callback-dispatch-20261024/README.md`.
