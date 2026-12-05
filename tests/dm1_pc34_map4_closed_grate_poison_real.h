@@ -1,0 +1,65 @@
+/* Original G0254/F0217 closed Portcullis admits native FF86 while
+ * Couatl42 remains a real moving material creature. Bounded actual casts and
+ * finite native REST preserve paid F0412 outcomes and every C14 lifetime. */
+#ifndef DM1_PC34_MAP4_CLOSED_GRATE_POISON_REAL_H
+#define DM1_PC34_MAP4_CLOSED_GRATE_POISON_REAL_H
+/* Source G0254 Portcullis permits FF86 but blocks this material Couatl.
+ * Do not open the grate or substitute a Fireball for Poison Bolt. */
+static int dm1m4_closed_grate_poison(M11_GameViewState *s,unsigned char *fb)
+{
+ M4_REQUIRE(pose(s,4,4,22,1)&&dm1wt_poison(s)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,"actual western grate frontier has living real champions and an empty cursor");
+ const struct DungeonGroup_Compat *g=&s->world.things->groups[42];const unsigned char *r=s->world.things->rawThingData[4]+42*16;
+ unsigned char *door=s->world.things->rawThingData[0]+44*4;unsigned char *sq=&s->world.dungeon->tiles[4].squareData[5*s->world.dungeon->maps[4].height+22];
+ M4_REQUIRE(g->creatureType==13&&g->count==0&&g->health[0]>0&&dm1cavern_owners(s,0x102a)==1&&chain_has(s,4,5,22,0x002c)&&dm1topaz_word(door+2)==0x0060&&s->world.dungeon->maps[4].doorSet0==0&&(*sq&7)==4,"actual nondestructible closed type0 Portcullis and native Couatl own this ranged puzzle");
+ if(s->world.things->potions[21].type==14&&s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum*4/5)M4_REQUIRE(dm1cavern_drink_ready_vi(s,fb,0),"the genuinely carried Vi treats actual prior damage before waiting behind the grate");
+ dm1m4_stats(s,"preClosedGrate");int accepted=0,passed=0,rests=0;
+ for(int attempt=0;attempt<8&&g->health[0];attempt++){
+  int x=-1,y=-1;unsigned cells;int ready=0;
+  for(int wait=0;wait<256;wait++){
+   M4_REQUIRE(dm1wt_poison(s)&&(*sq&7)==4&&dm1topaz_word(door+2)==0x0060,"the real grate remains closed while all native AI, HP and poison continue");
+   M4_REQUIRE(locate_group(s,42,&x,&y,&cells)==4,"actual Couatl target retains its real map4 floor owner");
+   if(x==6&&y==22){ready=1;break;}
+   M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,"ordinary real time waits for a source-owned aligned target, never a placed creature");
+  }
+  if(!ready){dm1m4_stats(s,"closedGrateNoAlignment");dm1m4_frontier(s);return 0;}
+  int caster=-1;
+  for(int h=0;h<3;h++)if(h!=1&&s->world.party.champions[h].mana.current>=11&&!s->actionDisabledTicks[h]&&(caster<0||M11_GameView_GetSkillLevel(s,h,19)>M11_GameView_GetSkillLevel(s,caster,19)))caster=h;
+  if(caster<0){
+   if(rests++>=2)return 0;
+   M4_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,"real bounded REST behind the actually closed grate recovers finite wizard mana");
+   for(int wait=0;wait<512&&s->resting&&(s->world.party.champions[0].mana.current<22||s->world.party.champions[2].mana.current<22);wait++)M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(*sq&7)==4,"native mana regeneration, nutrition, AI and wake reactions remain live");
+   if(s->resting)M4_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,"ordinary wake ends actual recovery");
+   attempt--;continue;
+  }
+  unsigned hp=g->health[0];M4_REQUIRE(dm1des_ven_cast_for_caster(s,fb,caster),"real Lo Des Ven pays exact11 mana and independent F0412 success/practice outcome");
+  if(!dm1des_ven_last_cast_created)continue;
+  accepted++;int pi=dm1des_ven_last_cast_projectile,atDoor=0,beyond=0;
+  for(int wait=0;wait<64&&s->world.projectiles.entries[pi].reserved3;wait++){
+   const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[pi];
+   if(p->mapIndex==4&&p->mapX==5&&p->mapY==22){M4_REQUIRE(chain_has(s,4,5,22,(unsigned short)(0x3800|pi))&&s->world.things->projectiles[pi].slot==0xff86,"actual native FF86 C14 physically owns the still-closed Portcullis square");atDoor=1;}
+   if(p->mapIndex==4&&p->mapX>=6&&p->mapY==22)beyond=1;
+   M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(*sq&7)==4&&dm1topaz_word(door+2)==0x0060,"only real projectile/AI phases carry FF86 through the nondestructible closed grate");
+  }
+  int pending48=0,pending49=0;
+  for(int q=0;q<s->world.timeline.count;q++){
+   const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];
+   if(e->kind==TIMELINE_EVENT_PROJECTILE_MOVE&&e->aux0==pi){pending48+=e->aux2==DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;pending49+=e->aux2==DM1_EVENT_MOVE_PROJECTILE;}
+  }
+  M4_REQUIRE(s->world.things->projectiles[pi].eventIndex==THING_NONE,"retired native C14 has no typed host queue owner");
+  M4_REQUIRE(dm1topaz_word(s->world.things->rawThingData[14]+pi*8+6)==THING_NONE,"retired native C14 has no raw host queue owner");
+  M4_REQUIRE(!pending48,"retired native C14 retains no source C48 event");
+  M4_REQUIRE(!pending49,"retired native C14 retains no source C49 event");
+  M4_REQUIRE(!s->world.projectiles.entries[pi].reserved3&&s->world.things->projectiles[pi].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[14]+pi*8)==THING_NONE&&dm1cavern_owners(s,(unsigned short)(0x3800|pi))==0,"actual C14 retirement frees raw/typed and physical lifetime without a stale projectile owner");
+  M4_REQUIRE(atDoor&&beyond,"this accepted poison projectile genuinely crossed the closed grate before impact");passed++;
+  fprintf(stderr,"Map4 actual closed-grate PoisonBolt accepted%d caster%d Water%d C14%d CouatlHP%u->%u GT%u\n",accepted,caster,M11_GameView_GetSkillLevel(s,caster,19),pi,hp,g->health[0],s->world.gameTick);
+  for(int wait=0;wait<128&&s->actionDisabledTicks[caster];wait++)M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(*sq&7)==4,"actual native C11 cooldown finishes behind the still-closed grate");
+ }
+ dm1m4_stats(s,"postClosedGrate");dm1m4_frontier(s);
+ if(g->health[0]){fprintf(stderr,"Map4 finite native poison attempts leave a living Couatl; no kill claimed\n");return 0;}
+ int ai=0,events=0;for(int a=0;a<s->world.creatureAICount;a++)ai+=s->world.creatureAI[a].reserved0==42&&s->world.creatureAI[a].groupMapIndex==4;
+ for(int q=0;q<s->world.timeline.count;q++)events+=s->world.timeline.events[q].kind==TIMELINE_EVENT_CREATURE_REACTION&&s->world.timeline.events[q].mapIndex==4&&s->world.timeline.events[q].aux0==42;
+ M4_REQUIRE(accepted>0&&passed==accepted&&g->next==THING_NONE&&dm1topaz_word(r)==THING_NONE&&g->slot==THING_ENDOFLIST&&dm1topaz_word(r+2)==THING_ENDOFLIST&&dm1cavern_owners(s,0x102a)==0&&!ai&&!events&&(*sq&7)==4,"actual native poison impacts retire the Couatl C04/physical/active/event owner while the real grate never opens");
+ fprintf(stderr,"Map4 actual closed-grate Couatl42 native retirement proved GT%u shots%d; no food/drop claim\n",s->world.gameTick,accepted);return 1;
+}
+
+#endif

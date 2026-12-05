@@ -1,3 +1,17 @@
+- 2026-12-05: Extended the permanent original-PC34 public-input campaign
+  to map5(6,20,E), T29761, HP70/90/42, with no poison or wounds. Real Bow,
+  Blue Gem, Mirror and Gold Coin have unique carried owners; all 26 carried
+  lifetimes at map4 entry survive. Actual shortcut, live Worm/Screamer lures,
+  Mirror teleporters, closed-Portcullis Poison Bolts/Couatl death, source
+  lever rotation and delayed plate/pit toggles, Axe/C02 doors and native
+  map5 handoff are exercised. Each accepted projectile has complete raw/
+  typed/runtime/physical/C48/C49 retirement; each single portal requests one
+  BUZZ14. The strengthened replay passes in 87 seconds with 75 source and
+  executable hashes unchanged. A first run correctly rejected an unsupported
+  inventory-count assertion before any map4 input; the corrected test counts
+  actual owners without changing gameplay. Engine sources remain unchanged.
+  The Riddle Room and later dungeon/ending remain open.
+
 - 2026-12-05: Native C25 and continued C49 now retain consumed EVENT
   time during an overdue due-drain. New F0217 ZO commands and impact
   creations keep current GameTime; legacy unbound APIs keep caller time.

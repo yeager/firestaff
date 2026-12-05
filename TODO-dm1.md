@@ -1,10 +1,24 @@
 Current verified PC34 campaign (2026-12-05): the permanent continuous
-CHANI/IAIDO/WUUF public-input replay now reaches map4(1,8,W), T28462,
-HP70/71/42, with no wounds or pending poison. It completes the original
-map3 prisoner puzzle, proves a real sight-contact lure of the released
-living Worms and crosses the genuine stairs through F0705/F0364/F0284/F0003.
-All 12 actual destination C04 groups have unique physical/AI/source-slot/C37
-owners. The full raw/typed floor chains are checked independently.
+CHANI/IAIDO/WUUF public-input replay reaches map5(6,20,E), T29761,
+HP70/90/42, with no wounds or pending poison. Original Bow9424/icon49,
+BlueGem6830/icon129, Mirror2895/icon134 and GoldCoin682d/icon127 are genuinely
+carried across the native stairs. All 26 inventory lifetimes present at
+map4 entry retain unique owners. The Riddle Room itself remains unverified.
+The strengthened permanent replay passes in 87 seconds, with all 75 frozen
+source files and executable hashes unchanged before/after execution.
+
+This continuation uses the real upper-stair Bow shortcut and live Worm
+lure, native Mirror teleporters with one BUZZ14 per hop, five accepted paid
+Lo Des Ven casts through the closed Portcullis and actual Couatl42 death.
+Every projectile retires its raw/typed/runtime/physical/timer owner. Native
+lever rotation, both translating plate547 entries and delayed pit toggles,
+Axe/C02 destruction of Doors66/67, genuine item pickups, a live Screamer
+bottleneck lure and Door60 precede the actual F0705/F0284/F0003 map5 entry.
+
+The preceding map4(1,8,W), T28462 checkpoint completes the original map3
+prisoner puzzle and proves a real sight-contact lure of released living
+Worms. All 12 actual map4 destination C04 groups have unique physical/AI/
+source-slot/C37 owners; full raw/typed floor chains are checked independently.
 
 The earlier west-food checkpoint still proves plate129/C05/generator122,
 Door57's two native Worm deaths and five uniquely born Rounds (three then
@@ -18,8 +32,8 @@ of optional-drop RNG. Cleanup is asserted before the exact loot count.
 Throwing Star144a kills the HP1 prisoner Mummy38 and retires its complete
 raw/typed/runtime/physical/C49 owner. Seven exact delayed effects release
 four two-Worm groups with preserved history/source slots and open the
-original fakewall/text/door path. All four groups remain alive at the new
-endpoint. All 25 pre-existing carried owners survive; Gold287c, Ra28fe,
+original fakewall/text/door path. All four groups remain alive at that prisoner
+checkpoint. All 25 pre-existing carried owners survive; Gold287c, Ra28fe,
 Teowand143d, flask2015, TimeStar1462 at map2(17,4) and throw-Star144a at
 map3(7,5) retain their actual unique owners. No pose/stat/AI/RNG writes or
 save installation are used.
@@ -31,8 +45,9 @@ reaction index corrections. Native C25/C49 continuations now retain the
 consumed event clock while newly created impact effects retain GameTime.
 The current core passes 112 selected Release and 79 ASan/UBSan checks
 without skips on 31 frozen source files. Seven selected original-media
-CTests pass on 69 frozen relevant files, including the complete permanent
+CTests pass on 69 frozen relevant files, including the then-current permanent
 campaign to map4 in 87.55 seconds with source/media hashes unchanged.
+The later test-only map5 extension has the separate 75-file replay above.
 The deliberately overdue controls are synthetic; no natural overdue
 original-media producer is claimed. See docs/dm1/dm1_native_event_clock.md.
 Historical endpoints and validation counts below belong to their recorded
@@ -64,7 +79,8 @@ or changing facing during ordinary movement. A manual crossout-followup
 probe remains failing; the positive crossout-transfer check proves only
 owner removal, physical relocation and initial C37 publication.
 
-Continue from the verified map4(1,8,W) arrival into the later dungeon. Inactive/off-party Des Ew, Materializer
+Continue from the verified map5(6,20,E) arrival through the actual Riddle
+Room and later dungeon. Inactive/off-party Des Ew, Materializer
 aspects and broader native bite/poison combat still need their own coverage.
 Read actual physical NPC owners and allow legitimate source-pool reuse
 after a proven retirement; never install initial positions or infer species
@@ -102,7 +118,8 @@ of its runtime slot and mutable Next link. Focused source-shaped tests
 cover append/staggered owners, requeue, cells, malformed metadata, legacy
 strict receipts and the existing export/import/quick-resume contract.
 The permanent original-media campaign now passes on that runtime through
-the west-food endpoint above. Genuine Falchion access opens Door21 before
+the map4 endpoint above, retaining the earlier west-food checkpoint.
+Genuine Falchion access opens Door21 before
 finite Screamer153 recovery. Corrected C25 door admission preserves the
 original raw0060 Door26, while fresh movement planning follows actual
 Cavern creatures. This replay is bounded prefix evidence; it does not prove
@@ -118,10 +135,11 @@ lifecycle regression coverage: initial delay five, Type++ in raw/typed/runtime,
 one-tick continuation, strong-explosion request and exact final retirement.
 The ordinary C13 altar still creates an ownerless F0213 effect; migrate that
 caller to authentic C15/C25 creation and verify its original-media lifetime.
-F0213 creation spell sound remains separate. Also test overdue C25 dispatch:
-F0220:870-872 increments the popped event's Map_Time, whereas the current
-handler supplies world gameTick to the continuation transform. Exact-tick
-lifecycle cases do not establish that catch-up behavior.
+F0213 creation spell sound remains separate. Native C25 catch-up is now
+verified by ten dedicated controls and the real C25/C49 interleave, with
+the late-ZO clock contrast preserved (d734eabb8). This does not migrate
+C13: its own F0255 successors still use world time and need the source
+copied-event +5/+1 deadlines. F0213 creation must retain current GameTime.
 The altar migration must preserve F0255 phase-2 progress even when F0213's
 C15 pool is exhausted. Audit native C25-before-C13 same-time ordering and
 retain the native C25/C14 insertion correction when adding C13 successor
@@ -130,10 +148,11 @@ genuinely live C49 is required as a control; checking only the altar's own
 events cannot establish projectile-owner safety. DM1's
 ordinary off-party F0219 +3 branch (PROJEXPL.C:755-759) provides such a
 producer: launch at T100, dispatch at T101 to C49T104, then create C25T102.
-An actual standalone native runtime probe now reproduces the failure:
-the real queue owner moves to index1 while raw/typed C14.EventIndex stays0.
-Both physical owners and RNG remain unchanged. Generic snapshot serialization
-still succeeds, so it is not a C14-owner oracle. Native C25 birth and requeue
+The pre-correction standalone native probe exposed the now-fixed C25
+insertion failure: the real queue owner moved to index1 while raw/typed
+C14.EventIndex stayed0. Both physical owners and RNG remained unchanged.
+Generic snapshot serialization still succeeded, so it is not a C14-owner
+oracle. Reuse that genuine producer when validating C13's separate edits. Native C25 birth and requeue
 now admit affected owners and rebase their exact raw/typed indices, with
 fourteen passing focused controls. The reproduction is source-shaped runtime
 evidence; the original-media campaign separately passes on the correction.

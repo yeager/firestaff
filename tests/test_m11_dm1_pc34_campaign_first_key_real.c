@@ -203,6 +203,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map3_worms_teowand_route_real.h"
 #include "dm1_pc34_map3_west_food_route_real.h"
 #include "dm1_pc34_map3_prisoner_route_real.h"
+#include "dm1_pc34_map4_riddle_items_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -471,6 +472,7 @@ int main(void)
     REQUIRE(dm1_pc34_map3_prisoner_route_real(&state, frame),
             "natural prisoner release, live Worm lure, preserved owners and native map4 stairs handoff");
     puts("PASS natural PC34 campaign through original map3 prisoners and native map4 arrival");
+    REQUIRE(dm1_pc34_map4_riddle_items_route_real(&state, frame), "natural map4 riddle prerequisites and native map5 arrival");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

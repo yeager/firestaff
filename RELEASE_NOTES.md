@@ -19,11 +19,12 @@
   inconsistent source owners before publishing the new effect or damage.
 
 - `DM1 campaign verification`: the permanent original-PC34 replay now
-  reaches the next dungeon level after solving the prisoner puzzle and
-  luring the released living Worms out of the way. All three champions
-  survive with their original inventory owners and no pending poison.
-  Checks cover genuine food births, Star impact, delayed puzzle effects
-  and native stairs/map activation. Later levels and the ending remain open.
+  reaches dungeon map5 with the original Bow, Blue Gem, Mirror and Gold Coin.
+  All three champions survive without wounds or pending poison, preserving
+  their inventory owners. Checks cover the prisoner puzzle, live monster
+  lures, Mirror teleporters, paid Poison Bolts through a closed grate, delayed
+  pit controls, genuine pickups and native stairs/map activation. The Riddle
+  Room, later levels and the ending remain open.
 
 - `DM1 native rebirth effects`: keep the source object and its displayed
   phase synchronized, use the one-tick final phase, request its explosion
