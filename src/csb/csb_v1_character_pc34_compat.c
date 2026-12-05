@@ -73,7 +73,7 @@ static int16_t read_le16(const uint8_t *p)
     return (int16_t)(p[0] | (p[1] << 8));
 }
 
-/* ── Utility: seeded pseudo-random (matching ReDMCSB LCG) ────────────── */
+/* ── Utility: legacy seeded 16-bit compatibility generator ──────────── */
 static uint16_t g_lcg_seed = 1;
 
 static void seed_lcg(uint32_t val)
@@ -83,7 +83,9 @@ static void seed_lcg(uint32_t val)
 
 static uint16_t next_lcg(void)
 {
-    g_lcg_seed = (uint16_t)(g_lcg_seed * 0xC007 + 1);
+    /* Preserve the intended 16-bit wrap without signed integer-promotion
+     * overflow in the intermediate product (e.g. 57594 * 49159). */
+    g_lcg_seed = (uint16_t)((uint32_t)g_lcg_seed * UINT32_C(0xC007) + UINT32_C(1));
     return g_lcg_seed;
 }
 

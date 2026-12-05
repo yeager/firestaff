@@ -1,3 +1,10 @@
+- 2026-12-05: Removed signed intermediate overflow from the legacy seeded
+  16-bit reincarnation compatibility generator. Unsigned multiplication keeps
+  the intended low-word stream without undefined behavior. The existing
+  per-stat F0309 reincarnation/max-load regression exposed the overflow under
+  UBSan and passes after the fix, within the 150-case integrated sanitizer
+  selection. This is a compatibility correction, not original RNG parity.
+
 - 2026-12-05: Corrected the C006 corridor route-guard test prerequisites:
   Local.rawWord now packs ticks2 in bits15:8 while preserving health2 and
   reserved low bits, and the fixture listener is explicitly within range.

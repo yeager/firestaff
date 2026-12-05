@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- `CSB reincarnation`: remove signed overflow from the legacy seeded
+  compatibility generator while preserving its intended 16-bit sequence.
+
 - `DM1 Fluxcage`: match the original fresh cage data. Preserve their
   presence, visibility, snapshot ownership
   and expiry behind long object chains; reject inconsistent raw/decoded
