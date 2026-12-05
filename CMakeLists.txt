@@ -18062,6 +18062,17 @@ if(BUILD_TESTING)
             COMMAND test_dm1_v1_c25_native_door_attack_runtime_pc34_compat ${c25_door_case})
     endforeach()
 
+    add_executable(test_dm1_v1_c25_native_rebirth_runtime_pc34_compat
+        tests/test_dm1_v1_c25_native_rebirth_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_c25_native_rebirth_runtime_pc34_compat PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_c25_native_rebirth_runtime_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    foreach(c25_rebirth_case lifecycle step2 sound centered)
+        add_test(NAME dm1_v1_c25_native_rebirth_${c25_rebirth_case}_pc34_compat
+            COMMAND test_dm1_v1_c25_native_rebirth_runtime_pc34_compat ${c25_rebirth_case})
+    endforeach()
+
     add_executable(test_dm1_v1_f0248_square_object_launcher_runtime_pc34_compat
         tests/test_dm1_v1_f0248_square_object_launcher_runtime_pc34_compat.c
     )

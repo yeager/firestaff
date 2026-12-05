@@ -1,3 +1,16 @@
+- 2026-12-05: Corrected explicitly owned native C100/C101 rebirth effects.
+  F0213's initial delay remains five ticks; F0220 now updates the exact
+  raw/typed/runtime Type to C101, preserves Centered and packed Thing,
+  requests prioritized strong-explosion sound and continues at +1. C101
+  then retires its raw/typed/physical/runtime/timer owners. Four independent
+  source-shaped cases are RED on the preceding runtime and GREEN with
+  the correction. The integrated revision passes 40 selected Release and
+  40 ASan/UBSan checks without skips, on 24 matching frozen source files.
+  These synthetic results do not prove an original-media altar lifecycle.
+  C13's ownerless creation, F0213 creation sound and overdue-event timing
+  remain separate integration work; legacy unbound effect behavior stays
+  unchanged.
+
 - 2026-12-05: Verified a real original-PC34 Lo Des Ew encounter against
   Ghost32. The source F0327 low-energy launch adjustment gives KE24/step5;
   raw/typed FF83 C14 ownership remains congruent. C14 retirement leaves

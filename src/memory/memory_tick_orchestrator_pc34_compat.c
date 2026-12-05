@@ -7404,9 +7404,14 @@ static int orch_c25_prepare_continuation_owner_compat(
         unsigned char* writable;
         int index;
         if (next->attack < 0 || next->attack > 255 ||
+            next->explosionType < 0 || next->explosionType > 127 ||
             !orch_c25_find_source_thing_compat(world, ev, &thing)) return 0;
         index = THING_GET_INDEX(thing);
         writable = world->things->rawThingData[THING_TYPE_EXPLOSION] + (size_t)index * 4u;
+        /* F0220:850 increments C100 Type before publishing its C101
+         * successor. Preserve Centered and the exact packed owner. */
+        writable[2] = (unsigned char)((writable[2] & 0x80u) | next->explosionType);
+        world->things->explosions[index].type = (unsigned char)next->explosionType;
         writable[3] = (unsigned char)next->attack;
         world->things->explosions[index].attack = (unsigned char)next->attack;
         next->sourceC15Fingerprint = dm1_v1_c15_layout_fingerprint_pc34(writable, 4u);
@@ -10752,6 +10757,13 @@ static int orch_handle_explosion_advance_event_compat(
          * updated owner fingerprint, not the previous cloud strength. */
         tickResult.outNextTick.aux3 = (int)newState.sourceC15Fingerprint;
         tickResult.outNextTick.aux4 = newState.sourceC25Priority;
+    }
+
+    if (sourceThing != THING_NONE &&
+        explosion->explosionType == C100_EXPLOSION_REBIRTH_STEP1) {
+        /* PROJEXPL.C F0220:851: F0064 strong explosion, prioritized. */
+        emit(result, EMIT_SOUND_REQUEST, DM1_SND_STRONG_EXPLOSION,
+            event->mapX, event->mapY, event->mapIndex);
     }
 
     if (tickResult.emittedCombatActionPartyCount > 0) {

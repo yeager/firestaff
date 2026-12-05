@@ -111,6 +111,28 @@ Global duplicate-cross-square admission remains open. This implements
 available upstream Slot ownership, not missing ReDMCSB code; no external
 source patch is proposed here.
 
+### Rebirth explosion phases already mutate and retire their source C15
+
+`PROJEXPL.C F0213:158-165` schedules the initial C100 at +5.
+`F0220:849-852,869-877` increments its source Type, requests prioritized
+strong-explosion sound and copies its event at +1. C101 has no special
+continuation and therefore unlinks/frees the exact source C15.
+
+Actual standalone synthetic RED probes on the published owner/door revision
+show raw/typed C100 unchanged while runtime becomes C101 and schedules +5;
+a separately created C101 loses its timer but remains physically/runtime
+owned. A separate sound probe observes no strong-explosion request. The
+proposed correction passes those same four cases, including Centered-bit
+preservation, using the changed objects before unchanged Release archives.
+Production integration passes 39 CTest cases plus the direct two-cage
+runtime check in both Release and ASan/UBSan builds, without skips. All
+24 frozen source hashes match both builds. These are native-engine
+source-shaped checks, not original-media or executable captures.
+
+The C13 altar caller still creates ownerless effects, creation spell sound
+and overdue-event Map_Time behavior remain open. No missing ReDMCSB source
+patch is needed for these available routines.
+
 ### Delayed nonmaterial damage still needs its floor owner
 
 `PROJEXPL.C F0220:808-815` calls F0175 to find the actual floor GROUP.

@@ -1784,12 +1784,16 @@ int F0822_EXPLOSION_Advance_Compat(
     struct ExplosionTickResult_Compat* outResult)
 {
     int attackApplied = 0;
+    int nativeC25;
 
     if (in == NULL || digest == NULL || outNewState == NULL
         || outResult == NULL) {
         return 0;
     }
 
+    nativeC25 = in->sourceC15Fingerprint != 0u &&
+        dm1_v1_c25_owner_receipt_valid_pc34(in->sourceC25Priority) &&
+        ((uint32_t)in->sourceC25Priority & DM1_C25_OWNER_PRESENT_PC34);
     memset(outResult, 0, sizeof(*outResult));
     *outNewState = *in;
 
@@ -1853,8 +1857,12 @@ int F0822_EXPLOSION_Advance_Compat(
         break;
     case C100_EXPLOSION_REBIRTH_STEP1:
         outNewState->explosionType = C101_EXPLOSION_REBIRTH_STEP2;
+        /* PROJEXPL.C F0220:849-852,869-872 advances native C100
+         * to C101 for one tick; five ticks belongs only to F0213 birth. */
         F0826_EXPLOSION_ScheduleNextAdvance_Compat(
-            outNewState, currentTick, 5, &outResult->outNextTick);
+            outNewState, currentTick,
+            nativeC25 ? 1 : 5,
+            &outResult->outNextTick);
         outResult->despawn    = 0;
         outResult->resultKind = EXPLOSION_RESULT_ADVANCED_FRAME;
         break;
@@ -1920,8 +1928,16 @@ int F0822_EXPLOSION_Advance_Compat(
             outResult->resultKind = EXPLOSION_RESULT_ONE_SHOT;
         }
         break;
-    case C050_EXPLOSION_FLUXCAGE:
     case C101_EXPLOSION_REBIRTH_STEP2:
+        /* F0220 has no C101 continuation: retire its exact source C15. */
+        if (nativeC25) {
+            outResult->despawn = 1;
+            outResult->resultKind = EXPLOSION_RESULT_ONE_SHOT;
+            break;
+        }
+        /* Legacy unbound effects retain their existing contract. */
+        /* fall through */
+    case C050_EXPLOSION_FLUXCAGE:
         /* Persistent; REMOVE_FLUXCAGE event is Phase 12's slot —
          * Phase 17 does not emit it in v1 (plan §1 #8). */
         outResult->despawn    = 0;

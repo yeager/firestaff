@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `DM1 native rebirth effects`: keep the source object and its displayed
+  phase synchronized, use the one-tick final phase, request its explosion
+  sound and reclaim the finished effect. This covers explicitly owned
+  native effects; the altar's older creation path still needs integration.
+
 - `DM1 spell impacts on doors`: preserve doors that the original dungeon
   marks as indestructible. Native explosions now respect whether magic can destroy a door,
   its state and the affected map's door defense; a successful destruction

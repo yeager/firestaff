@@ -67,6 +67,16 @@ owner. Global duplicate-cross-square admission remains unverified. Full
 original-media C25/Des Ew coverage and ending parity are not established
 by these bounded synthetic tests.
 
+Native explicit-receipt C100/C101 rebirth effects now have source-shaped
+lifecycle regression coverage: initial delay five, Type++ in raw/typed/runtime,
+one-tick continuation, strong-explosion request and exact final retirement.
+The ordinary C13 altar still creates an ownerless F0213 effect; migrate that
+caller to authentic C15/C25 creation and verify its original-media lifetime.
+F0213 creation spell sound remains separate. Also test overdue C25 dispatch:
+F0220:870-872 increments the popped event's Map_Time, whereas the current
+handler supplies world gameTick to the continuation transform. Exact-tick
+lifecycle cases do not establish that catch-up behavior.
+
 Audit the remaining native Des Ew C25 consumers against PROJEXPL.C
 F0220:832-846. Ghost damage belongs to the delayed C25, not the zero-damage
 FF83 projectile impact. An original-PC34 Ghost32 encounter now verifies
