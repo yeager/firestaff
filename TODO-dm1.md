@@ -3380,8 +3380,13 @@ parity.
   beyond the bounded multi-group scan-order and partial-admission rollback tests.
   Couatl/Animated Armour requests are now carried for I34 F0183 admissions;
   verify edition-specific metadata beyond I34 and original sound arbitration.
-  ReDMCSB TIMELINE.C F0234:126-151 orders equal-time events by descending
-  native type, descending priority, then ascending source event-pool address.
+  ReDMCSB TIMELINE.C F0234:126-151 and the optimized PC34 FIRES routine
+  require literal C4 heap/history semantics. The equal-type address clause
+  does not require equal priority: two opposite comparisons can both be true.
+  A descending-type/priority/address sort is therefore not an exact model.
+  Original-program execution confirms that slot reuse can pop a newer
+  lower-priority same-type event first. Preserve physical EVENT slots and
+  F0236/F0237/F0238/F0239 mutations rather than rebuilding a sorted queue.
   The M11 queue now preserves those first two keys for C29-C41 events when
   authenticated: C37 admission and generated continuations attach
   255-MovementTicks where creature metadata is available, and original-save
@@ -3391,7 +3396,8 @@ parity.
   priorities precede unknown priorities; equal or unknown priorities keep
   stable insertion order. Reactions sort across untyped event slots, which
   retain their own order. This is a partial bridge, not complete scheduler parity:
-  source-pool address is not represented, and non-creature event families
+  source-pool address and the non-strict heap history are not represented,
+  and non-creature event families
   still need native type/priority mapping and source-backed coverage. Do not
   treat the seeded queue regression as proof of the complete admission
   sequence.

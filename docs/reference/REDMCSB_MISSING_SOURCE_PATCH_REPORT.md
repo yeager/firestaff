@@ -33,6 +33,46 @@ and `DUNGEON.C` `57b2aba28bab373ce1cd0e09b906def30b7754210a7634595029c0611d79259
 
 ## Findings
 
+### PC34 F0234 needs heap history, not a strict priority sort
+
+ReDMCSB `TIMELINE.C F0234:148–151` already contains the relevant behavior.
+The final address clause checks equal Type, without requiring equal Priority.
+For simultaneous same-Type events, slot 0/priority 1 compares before
+slot 1/priority 2 by address; the reverse comparison also succeeds by priority.
+This relation is not a strict ordering and cannot be passed to a generic sort
+as a substitute for the original event heap.
+
+Local execution of the original EN PC34 FIRES routine at decoded image
+`0x14D05` confirms both comparisons. Executing F0238/F0237/F0239 confirms
+this mutation sequence: add slot 0/priority 0, add slot 1/priority 2, delete
+slot 0, reuse slot 0/priority 1. The actual C4 heap is then `[0,1]`, and
+priority 1 pops before the older priority 2 event. This is original-program
+control evidence; no original program bytes are included in this report.
+
+The required Firestaff patch is literal physical EVENT-slot ownership plus
+F0236/F0237/F0238/F0239 heap mutations, retaining C4 history across reuse.
+Adding an equality guard to ReDMCSB would change the historical program and
+is not a fidelity fix. The private native-queue implementation has focused
+original-program comparisons; live producer, dispatcher, import/export and
+M11 lifetime integration remain required before complete scheduler parity.
+
+### F0264 explosion levitation is edition-specific source behavior
+
+`MOVESENS.C F0264:151–154` has two explicit policies. MEDIA014 returns true
+for C14 only: early ST, IIGS, Amiga 2.x and FM Towns 2.0 retain BUG0_26,
+where a C15 explosion can fall through an open pit. MEDIA593 includes C15
+as well: PC34 and later Amiga/PC-98/X68000 versions keep it levitating.
+`F0267:538` applies that result at the pit check. Its stairs condition is a
+separate source rule and must not be changed merely to resemble the pit rule.
+
+ReDMCSB is not missing this code. Firestaff must bind an explicit movement
+policy to the authenticated selected edition, rather than infer it from
+unrelated projectile, bones or floor-sensor flags. A global C15 exemption
+would fix the PC34 path while silently changing early-edition behavior.
+The source-bound policy integration and its cross-edition controls remain
+open until their coherent build and original-data boundaries are recorded.
+
+
 ### Fluxcage expiry and native append order are present in ReDMCSB
 
 `PROJEXPL.C F0224:983-994` stores the exact cage Thing in C24;
