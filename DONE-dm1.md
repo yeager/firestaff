@@ -1,3 +1,17 @@
+- 2026-12-05: Public input time T now closes through F0261(T), pending
+  damage/F0319, then GameTime++. Genuine triggered wall clicks close input;
+  blocked/gated movement and unsuccessful native spell/action results do not.
+  Zero-delay remote effects use the native timer queue, equal-deadline order,
+  square occupancy retry and nonwall cell0. Newly allocated bones have matching
+  raw/typed Next=END and equipment/bones use F0267 before the clock increment.
+  Paid practice failure retains mana/RNG/partial XP and publishes a fresh hash
+  without advancing time. Keyboard pickup/drop now share that source boundary;
+  map-arrival emissions have one consumer. Two public-boundary regressions
+  reproduce the previous defects. Fifteen focused Release fixtures pass;
+  the frame, zero-delay, action and death fixtures also pass ASan/UBSan
+  (leak detection disabled). These checks do not prove the
+  full dungeon, all editions or a matched original-binary trace.
+
 - 2026-12-05: The same original PC34 party completes the natural Room Of
   The Gem branch and third Gold exit lock at map2 (26,30,E), tick13821,
   HP62/68/40. A real Throwing Star holds the pit, TP31 moves that same

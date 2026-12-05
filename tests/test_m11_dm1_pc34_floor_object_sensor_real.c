@@ -278,6 +278,7 @@ static int run(const char *archive, int wrongCase)
 
     uint32_t tick = state.world.gameTick;
     REQUIRE(click(&state, 120, 133) && hand(&state) == THING_NONE &&
+                state.world.gameTick == tick + 1 &&
                 square_count(&state, 8, 9, 7, ORIGINAL_GEM) == 1 &&
                 owners(&state, ORIGINAL_GEM) == 1,
             "ordinary pointer drop places exactly the real Green Gem on C004");
@@ -305,10 +306,22 @@ static int run(const char *archive, int wrongCase)
                     state.world.things->junks[72].next,
             "drop preserves original gem payload and synchronizes its actual floor linkage");
     REQUIRE(pickup_rendered_floor_item(&state, ORIGINAL_GEM) &&
+                state.world.gameTick == tick + 2 &&
                 square_count(&state, 8, 9, 7, ORIGINAL_GEM) == 0 &&
-                owners(&state, ORIGINAL_GEM) == 1 && door_events(&state) == 1 &&
-                exact_source_event(&state, tick + 1) == 1,
-            "retrieving the same gem creates no duplicate effect from the consumed sensor");
+                owners(&state, ORIGINAL_GEM) == 1 && door_events(&state) == 0 &&
+                exact_source_event(&state, tick + 1) == 0,
+            "pickup End(T+1) consumes the sole due SET without retriggering the OnceOnly sensor");
+    {
+        int animations = 0;
+        for (int i = 0; i < state.world.timeline.count; ++i) {
+            const struct TimelineEvent_Compat* event = &state.world.timeline.events[i];
+            animations += event->kind == TIMELINE_EVENT_DOOR_ANIMATE &&
+                event->mapIndex == 8 && event->mapX == 9 && event->mapY == 8 &&
+                event->aux1 == 0 && event->fireAtTick == tick + 2;
+        }
+        REQUIRE(animations == 1 && (square(&state, 9, 8) & 7) == 3,
+                "the one due F0244 SET becomes one F0241 opening continuation after pickup");
+    }
     REQUIRE(raw_word(state.world.things->rawThingData[THING_TYPE_JUNK] + 72 * 4) ==
                     THING_ENDOFLIST && state.world.things->junks[72].next == THING_ENDOFLIST &&
                 memcmp(gemPayload, state.world.things->rawThingData[THING_TYPE_JUNK] + 72 * 4 + 2,

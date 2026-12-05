@@ -313,6 +313,7 @@ struct GameConfig_Compat {
  */
 struct GameWorld_Compat {
     /* ---- Orchestrator scalars (mirror GAMELOOP.C globals) ---- */
+    /* Public boundary: GameTime of the OPEN F0380 input phase. */
     uint32_t gameTick;
     int32_t  partyDead;
     int32_t  gameWon;
@@ -584,6 +585,26 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
 /* ================================================================
  *  Group B — Tick Orchestrator (F0884-F0886)
  * ================================================================ */
+
+/* Public world.gameTick=T denotes an OPEN F0380 input phase. A command
+ * mutates at T; StopWaiting closes that phase through F0003/F0261/F0320,
+ * then GameTime++ and periodic effects expose the next input phase T+1.
+ * Non-StopWaiting UI commands must not call this owner. */
+int F0884_ORCH_EndSourceInputPhase_Compat(
+    struct GameWorld_Compat* world,
+    struct TickResult_Compat* outResult);
+/* M11 owns C13's live source continuation and F0319 cleanup. The prelude
+ * runs after each map handoff/before F0261; afterPendingDamage runs after
+ * F0320/before GameTime++. Neither may re-enter End or redispatch F0261. */
+int F0884_ORCH_EndSourceInputPhaseWithPrelude_Compat(
+    struct GameWorld_Compat* world,
+    struct TickResult_Compat* outResult,
+    void (*timelinePrelude)(void*),
+    void (*afterPendingDamage)(void*), void* phaseContext);
+int F0884_ORCH_ApplySourceFrameCommand_Compat(
+    struct GameWorld_Compat* world,
+    const struct TickInput_Compat* input,
+    struct TickResult_Compat* outResult);
 
 int F0884_ORCH_AdvanceOneTick_Compat(
     struct GameWorld_Compat* world,

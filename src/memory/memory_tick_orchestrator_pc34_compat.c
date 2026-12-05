@@ -17025,35 +17025,21 @@ void F0890_ORCH_ApplyPeriodicEffects_Compat(
     world->lifecycle.gameTime = world->gameTick;
 }
 
-int F0884_ORCH_AdvanceOneTick_Compat(
+int F0884_ORCH_EndSourceInputPhaseWithPrelude_Compat(
     struct GameWorld_Compat* world,
-    const struct TickInput_Compat* input,
-    struct TickResult_Compat* outResult)
+    struct TickResult_Compat* outResult,
+    void (*timelinePrelude)(void*),
+    void (*afterPendingDamage)(void*), void* phaseContext)
 {
-    uint32_t i, n;
     int mapTransitions;
 
-    if (!world || !input || !outResult) return ORCH_FAIL;
+    if (!world || !outResult) return ORCH_FAIL;
 
-    memset(outResult, 0, sizeof(*outResult));
     outResult->preTick = world->gameTick;
 
-    /* Step 0: forced RNG advances (for fuzzing) */
-    n = input->forcedRngAdvance;
-    for (i = 0; i < n; i++) {
-        (void)F0731_COMBAT_RngNextRaw_Compat(&world->masterRng);
-    }
-
-    /* Step 1: player input */
-    if (input->command != CMD_NONE) {
-        F0888_ORCH_ApplyPlayerInput_Compat(world, input, outResult);
-        /* ReDMCSB CHAMPION.C F0330 schedules C11 immediately after an
-         * action emits its disabled duration, before the next timeline
-         * extraction can refill the ready hand. */
-        orch_f0330_schedule_action_disabled_emissions_compat(world, outResult);
-    }
-
-    /* Step 2/3b: map-transition loop + timeline dispatch */
+    /* The public boundary is the OPEN input phase, a cyclic rotation of
+     * GAMELOOP.C. F0380 has just set StopWaiting at time T; F0261(T)
+     * sees that command's final square before GameTime becomes T+1. */
     mapTransitions = 0;
     do {
         if (world->newPartyMapIndex != -1) {
@@ -17068,24 +17054,27 @@ int F0884_ORCH_AdvanceOneTick_Compat(
             }
             mapTransitions++;
         }
+        if (timelinePrelude) timelinePrelude(phaseContext);
         F0887_ORCH_DispatchTimelineEvents_Compat(world, outResult);
     } while (world->newPartyMapIndex != -1 &&
              mapTransitions < ORCH_MAX_MAP_TRANSITIONS_PER_TICK);
 
     /* Step 4: apply pending damage */
     F0889_ORCH_ApplyPendingDamage_Compat(world, outResult);
+    /* F0320 calls F0319 before GameTime++. Its inventory/bones drops
+     * can enqueue F0272 events at this same T, but F0261 has finished:
+     * never redispatch those newly created events in this End. */
+    if (afterPendingDamage) afterPendingDamage(phaseContext);
 
     /* Step 5: party dead? */
     if (world->partyDead) {
         emit(outResult, EMIT_PARTY_DEAD, 0, 0, 0, 0);
-        world->gameTick++;
         outResult->postTick = world->gameTick;
         F0891_ORCH_WorldHash_Compat(world, &outResult->worldHashPost);
         return ORCH_PARTY_DEAD;
     }
     if (world->gameWon) {
         emit(outResult, EMIT_GAME_WON, 0, 0, 0, 0);
-        world->gameTick++;
         outResult->postTick = world->gameTick;
         F0891_ORCH_WorldHash_Compat(world, &outResult->worldHashPost);
         return ORCH_GAME_WON;
@@ -17102,6 +17091,52 @@ int F0884_ORCH_AdvanceOneTick_Compat(
     F0891_ORCH_WorldHash_Compat(world, &outResult->worldHashPost);
 
     return ORCH_OK;
+}
+
+int F0884_ORCH_EndSourceInputPhase_Compat(
+    struct GameWorld_Compat* world,
+    struct TickResult_Compat* outResult)
+{
+    return F0884_ORCH_EndSourceInputPhaseWithPrelude_Compat(
+        world, outResult, NULL, NULL, NULL);
+}
+
+int F0884_ORCH_ApplySourceFrameCommand_Compat(
+    struct GameWorld_Compat* world,
+    const struct TickInput_Compat* input,
+    struct TickResult_Compat* outResult)
+{
+    if (!world || !input || !outResult) return ORCH_FAIL;
+    outResult->preTick = world->gameTick;
+    outResult->postTick = world->gameTick;
+    if (world->partyDead) return ORCH_PARTY_DEAD;
+    if (world->gameWon) return ORCH_GAME_WON;
+    if (input->command != CMD_NONE) {
+        F0888_ORCH_ApplyPlayerInput_Compat(world, input, outResult);
+        orch_f0330_schedule_action_disabled_emissions_compat(world, outResult);
+    }
+    /* F0272 only queues; the StopWaiting owner decides when F0261 runs. */
+    outResult->postTick = world->gameTick;
+    F0891_ORCH_WorldHash_Compat(world, &outResult->worldHashPost);
+    return world->partyDead ? ORCH_PARTY_DEAD :
+        world->gameWon ? ORCH_GAME_WON : ORCH_OK;
+}
+
+int F0884_ORCH_AdvanceOneTick_Compat(
+    struct GameWorld_Compat* world,
+    const struct TickInput_Compat* input,
+    struct TickResult_Compat* outResult)
+{
+    uint32_t i;
+    int rc;
+    if (!world || !input || !outResult) return ORCH_FAIL;
+    for (i = 0; i < input->forcedRngAdvance; ++i)
+        (void)F0731_COMBAT_RngNextRaw_Compat(&world->masterRng);
+    memset(outResult, 0, sizeof(*outResult));
+    outResult->preTick = world->gameTick;
+    rc = F0884_ORCH_ApplySourceFrameCommand_Compat(world, input, outResult);
+    if (rc != ORCH_OK) return rc;
+    return F0884_ORCH_EndSourceInputPhase_Compat(world, outResult);
 }
 
 int F0885_ORCH_RunNTicks_Compat(

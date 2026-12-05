@@ -1,3 +1,8 @@
+Input/timer source corrections are covered by focused public-boundary tests;
+continue genuine campaign replay under the corrected clock. Earlier campaign
+endpoint ticks below describe the previously verified snapshot until replayed.
+Time Is Of The Essence, fourth Gold and map3 remain unclaimed.
+
 2026-12-05 the current-source original PC34 campaign passes Room Of The Gem
 and the third exit Gold lock at map2 (26,30,E), tick13821, HP62/68/40.
 Actual weight/HOLD, timed TP31, source-square switch sounds, throw/C14

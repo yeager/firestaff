@@ -111,7 +111,9 @@ static int run(const char *archive, int inventory, int mode, int twoSensors)
     const int sy=twoSensors ? 3 : 4;
     pose(&s,0,1,mode==0 ? sy+1 : sy,mode==1 ? 2 : 0);
     M12_MenuInput command=mode==2 ? M12_MENU_INPUT_TURN_RIGHT : M12_MENU_INPUT_UP;
+    uint32_t commandTick=s.world.gameTick;
     (void)M11_GameView_HandleInput(&s,command);
+    check(s.world.gameTick==commandTick+1,scenario,"source command ends input T exactly once");
     check(s.world.party.mapX==1 && s.world.party.mapY==(mode==1 ? sy+1 : sy) &&
           s.world.party.direction==(mode==2 ? 1 : mode==1 ? 2 : 0),
           scenario,"ordinary input applied the expected move or turn");
@@ -146,7 +148,7 @@ static int run(const char *archive, int inventory, int mode, int twoSensors)
             if(v->kind==TIMELINE_EVENT_SQUARE_STATE && v->mapIndex==0 &&
                v->mapX==original[k].targetMapX && v->mapY==original[k].targetMapY &&
                v->aux1==original[k].effect &&
-               v->fireAtTick==s.world.gameTick+original[k].value) ++queued;
+               v->fireAtTick==commandTick+original[k].value) ++queued;
         }
         if(queued!=1) fprintf(stderr,"observed %s sensor%d queued=%d\n",scenario,i,queued);
         check(queued==1,scenario,"exactly one delayed event, with original target, effect and delay");

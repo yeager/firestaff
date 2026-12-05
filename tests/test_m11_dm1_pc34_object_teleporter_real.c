@@ -173,7 +173,7 @@ static int run(const char *archive,int keyboard,int creaturesOnly,int projectile
         int retired=0;
         uint32_t sourceImpactTick=0;
         for(int tick=0;tick<8;tick++) {
-            /* F0880 dispatches F0887 before incrementing gameTick. The
+            /* End(T) dispatches F0887 before incrementing gameTick. The
              * F0276 delay belongs to this source GT, not the post-frame GT. */
             uint32_t sourceTick=s.world.gameTick;
             REQUIRE(M11_GameView_AdvanceIdleTick(&s)!=M11_GAME_INPUT_IGNORED,"ordinary source flight/impact tick");
@@ -231,7 +231,7 @@ static int run(const char *archive,int keyboard,int creaturesOnly,int projectile
             label,drop,katana,tick,(unsigned)s.world.gameTick,s.world.party.mapIndex,s.world.party.mapX,s.world.party.mapY,
             chain(&s,1,entryX,entryY,katana),chain(&s,1,original.targetMapX,original.targetMapY,katana),
             floor_owners(&s,katana),inventory_owners(&s,katana),square(&s,13,15),before,clear_events(&s,due));
-        REQUIRE(drop&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&s)==THING_NONE&&s.world.gameTick==tick&&
+        REQUIRE(drop&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&s)==THING_NONE&&s.world.gameTick==tick+1&&
             floor_owners(&s,katana)==1&&inventory_owners(&s,katana)==0,"real drop consumes cursor and preserves exactly one physical owner");
         REQUIRE(memcmp(portalPayload,portalRaw+2,4)==0&&memcmp(sensorPayload,sensorRaw+2,6)==0&&
             memcmp(weaponPayload,weaponRaw+2,2)==0&&word(weaponRaw)==s.world.things->weapons[THING_GET_INDEX(katana)].next,

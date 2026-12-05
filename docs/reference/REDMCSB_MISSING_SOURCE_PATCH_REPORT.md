@@ -33,6 +33,25 @@ and `DUNGEON.C` `57b2aba28bab373ce1cd0e09b906def30b7754210a7634595029c0611d79259
 
 ## Findings
 
+### Input-phase closure and zero-delay remote effects are present in ReDMCSB
+
+`CLIKVIEW.C F0372:25` assigns F0275's actual trigger result to StopWaiting;
+`MOVESENS.C F0275:1549-1550` returns whether a sensor triggered. A successful
+wall trigger therefore closes input time T. The cyclic public engine boundary
+must dispatch F0261(T), apply pending damage/F0319, then increment GameTime;
+it must not dispatch future T+1 timers before the next input phase.
+`CLIKMENU.C:317-323` keeps blocked movement in the input phase, while
+F0408/F0391 return values determine spell/action closure. A paid practice
+failure retains native mana/RNG/partial XP without incrementing time.
+
+`MOVESENS.C F0272:1194-1210` schedules GameTime+Value even for zero delay,
+and retains TargetCell only for walls. Native timeline dispatch owns square
+occupancy retries and equal-deadline order. F0319 inventory and bones drops
+also pass through F0267 before the clock increment; `DUNGEON.C F0166:2136`
+marks a newly allocated record Next=END in both raw and typed views.
+These are Firestaff integration corrections, not missing upstream code.
+No additional ReDMCSB patch or binary-parity claim follows from this review.
+
 ### Native fright, flight and scent following are present in ReDMCSB
 
 `MENU.C F0401:975-984` draws fright RNG even for fear immunity15, stops an

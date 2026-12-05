@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- `DM1 input and timers`: resolve commands at the current input time, run due timers before advancing the clock, and preserve native zero-delay wall effects and occupancy retries. Blocked movement and failed spells/actions retain their original input-phase behavior.
+- `DM1 champion deaths`: drop equipment and bones through native floor sensors before advancing time, including when other champions survive.
+
 - `DM1 creature behavior`: restore original fright RNG, fleeing duration, scent following, floor triggers and teleporter handoffs; keep behavior consistent after blocked insertion retries.
 
 - `CSB creature retries`: reject movement events referring to freed creature records while preserving valid groups waiting for insertion.

@@ -593,6 +593,7 @@ static int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
     struct TimelineEvent_Compat event;
     uint32_t updatedSourceTime;
     int i;
+    (void)sourceTickAlreadyConsumed; /* legacy private argument; all clocks are source T */
 
     if (!world || championIndex < 0 ||
         championIndex >= CHAMPION_MAX_PARTY || ticks <= 0) {
@@ -625,11 +626,8 @@ static int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
             continue;
         }
         {
-            /* F0884 dispatches its queue before it increments gameTick,
-             * whereas F0330 records a source GameTime. Convert the queued
-             * deadline back to that source clock before applying the two
-             * CHAMPION.C replacement branches. */
-            uint32_t currentSourceTime = prior->fireAtTick + 1u;
+            /* CHAMPION.C F0330 compares the two absolute source times. */
+            uint32_t currentSourceTime = prior->fireAtTick;
             if (updatedSourceTime >= currentSourceTime) {
                 updatedSourceTime +=
                     (currentSourceTime - world->gameTick) >> 1;
@@ -645,13 +643,9 @@ static int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
         break;
     }
 
-    /* F0407's ordinary action path publishes C11 after the host has
-     * consumed its current source tick; F0328 publishes while that tick is
-     * still in flight. The M10 queue dispatches at the beginning of a tick,
-     * so only the former needs the one-tick queue-clock translation. */
-    event.fireAtTick = sourceTickAlreadyConsumed
-        ? updatedSourceTime - 1u
-        : updatedSourceTime;
+    /* Public GameTime is the open command phase: F0330 stores T+Ticks
+     * directly. No queue/source-clock translation is necessary. */
+    event.fireAtTick = updatedSourceTime;
 
     return F0721_TIMELINE_Schedule_Compat(&world->timeline, &event);
 }
@@ -21194,7 +21188,9 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
                                              uint8_t command,
                                              const char* actionLabel,
                                              int actionIndex,
-                                             int actingChampionIndex);
+                                             int actingChampionIndex,
+                                             int deferPhaseEnd);
+static int m11_end_source_input_phase(M11_GameViewState* state);
 static void m11_clear_v1_mouth_visual(M11_GameViewState* state);
 static int m11_start_v1_mouth_animation(M11_GameViewState* state,
                                         const DM1ConsumableResultPc34* result);
@@ -21564,52 +21560,6 @@ static void m11_print_dm1_party_entry_textstrings(
     }
 }
 
-/* ReDMCSB F0268/F0244 square-state effects must cross the DM1 actuator
- * boundary before they mutate live map bytes.  Keep door animation on the
- * F0713/F0714 timeline path below; this helper covers the immediate pit and
- * fakewall state owners without duplicating their bit packing in M11. */
-static int m11_apply_dm1_square_actuator(
-    M11_GameViewState* state,
-    const struct SensorEffect_Compat* effect,
-    int targetElement,
-    int actuatorKind,
-    struct Dm1V1ActuatorResult* outResult) {
-    struct DungeonMapTiles_Compat* tiles;
-    const struct DungeonMapDesc_Compat* map;
-    struct SensorActuatorDispatch_Compat dispatch;
-    int action;
-    int mapIndex;
-
-    if (!state || !effect || !state->world.dungeon || !outResult) return 0;
-    mapIndex = effect->destMapIndex >= 0
-        ? effect->destMapIndex : state->world.party.mapIndex;
-    if (mapIndex < 0 ||
-        mapIndex >= (int)state->world.dungeon->header.mapCount) return 0;
-    map = &state->world.dungeon->maps[mapIndex];
-    tiles = &state->world.dungeon->tiles[mapIndex];
-
-    /* SET/CLEAR/TOGGLE are the only mutating F0268 effects. HOLD must
-     * preserve the source square and therefore has no actuator action. */
-    if (effect->textIndex == 0) action = DM1_ACTUATOR_ACTION_OPEN;
-    else if (effect->textIndex == 1) action = DM1_ACTUATOR_ACTION_CLOSE;
-    else if (effect->textIndex == 2) action = DM1_ACTUATOR_ACTION_TOGGLE;
-    else return 0;
-
-    memset(&dispatch, 0, sizeof(dispatch));
-    dispatch.valid = 1;
-    dispatch.targetMapX = effect->destMapX;
-    dispatch.targetMapY = effect->destMapY;
-    dispatch.targetSquareType = targetElement;
-    dispatch.targetEventType = DUNGEON_ELEMENT_PIT == targetElement
-        ? DM1_EVENT_PIT : DM1_EVENT_FAKEWALL;
-    dispatch.actuatorKindMask = actuatorKind;
-    dispatch.action = action;
-    dispatch.resolvedEffect = effect->textIndex;
-
-    return dm1_v1_actuator_execute_dispatch_pc34(
-        &dispatch, tiles, (int)map->width, (int)map->height, outResult);
-}
-
 /* F0276:1782-1785 queues source-position sound before the loop's F0065
  * flush. Movement calls this at its existing pre-TickAnimation seam; other
  * floor transactions use it during their effect dispatch. Consuming only the
@@ -21694,9 +21644,9 @@ static void m11_apply_sensor_effects_with_listener(
         }
 
         case SENSOR_EFFECT_TOGGLE_REMOTE: {
-            /* ReDMCSB F0272→F0268: resolves target square type and
-             * schedules an event at gameTick + sensor->Value.  When
-             * delayTicks > 0, defer via TIMELINE_EVENT_SQUARE_STATE. */
+            /* MOVESENS.C F0272:1194-1210 always hands remote effects
+             * to F0268 at GameTime+Value, including zero. The next frame's
+             * timeline phase owns F0242/F0251 occupancy and square changes. */
             unsigned char targetSquare = 0;
             int targetElement;
             const int targetMap = e->destMapIndex >= 0
@@ -21710,7 +21660,7 @@ static void m11_apply_sensor_effects_with_listener(
             }
             targetElement = (targetSquare & DUNGEON_SQUARE_MASK_TYPE) >> 5;
 
-            if (e->delayTicks > 0) {
+            if (e->delayTicks >= 0) {
                 int eventType = F0727_SENSOR_SquareTypeToEventType_Compat(targetElement);
                 if (eventType > 0) {
                     struct TimelineEvent_Compat deferEv;
@@ -21720,7 +21670,9 @@ static void m11_apply_sensor_effects_with_listener(
                     deferEv.mapIndex = targetMap;
                     deferEv.mapX = e->destMapX;
                     deferEv.mapY = e->destMapY;
-                    deferEv.cell = e->destCell;
+                    /* F0272:1200-1208 only retains TargetCell for walls. */
+                    deferEv.cell = targetElement == DUNGEON_ELEMENT_WALL
+                        ? e->destCell : 0;
                     deferEv.aux0 = eventType;
                     deferEv.aux1 = e->textIndex;
                     if (!state->world.dungeon ||
@@ -21736,84 +21688,6 @@ static void m11_apply_sensor_effects_with_listener(
                 break;
             }
 
-            if (targetElement == DUNGEON_ELEMENT_DOOR) {
-                /* Toggle door at remote location */
-                int doorEffect = 2; /* DOOR_EFFECT_TOGGLE */
-                if (e->textIndex == 0) doorEffect = 0; /* SET = open */
-                else if (e->textIndex == 1) doorEffect = 1; /* CLEAR = close */
-
-                {
-                    int resolvedEffect = -1;
-                    int currentState = -1;
-                    if (F0714_DOOR_ResolveAnimationEffect_Compat(
-                            state->world.dungeon,
-                            targetMap,
-                            e->destMapX, e->destMapY,
-                            doorEffect,
-                            &resolvedEffect, &currentState)) {
-                        struct TimelineEvent_Compat animEvent;
-                        if (F0713_DOOR_BuildAnimationEvent_Compat(
-                                targetMap,
-                                e->destMapX, e->destMapY,
-                                resolvedEffect,
-                                state->world.gameTick,
-                                &animEvent)) {
-                            (void)F0721_TIMELINE_Schedule_Compat(
-                                &state->world.timeline, &animEvent);
-                        }
-                    }
-                }
-                m11_set_status(state, "SENSOR", "DOOR TRIGGERED");
-            } else if (targetElement == DUNGEON_ELEMENT_PIT) {
-                struct Dm1V1ActuatorResult result;
-                if (m11_apply_dm1_square_actuator(
-                        state, e, targetElement, DM1_ACTUATOR_KIND_PIT,
-                        &result)) {
-                    m11_set_status(state, "SENSOR",
-                                   result.newState ? "PIT OPENED" : "PIT CLOSED");
-                    m11_refresh_hash(state);
-                }
-            } else if (targetElement == DUNGEON_ELEMENT_FAKEWALL) {
-                struct Dm1V1ActuatorResult result;
-                if (m11_apply_dm1_square_actuator(
-                        state, e, targetElement, DM1_ACTUATOR_KIND_FAKEWALL,
-                        &result)) {
-                    m11_set_status(state, "SENSOR",
-                                   result.newState == DUNGEON_ELEMENT_CORRIDOR
-                                       ? "WALL REVEALED" : "WALL HIDDEN");
-                    m11_refresh_hash(state);
-                }
-            } else if (targetElement == DUNGEON_ELEMENT_CORRIDOR) {
-                struct Dm1V1ActuatorResult result;
-                if (m11_apply_dm1_square_actuator(
-                        state, e, targetElement, DM1_ACTUATOR_KIND_CORRIDOR,
-                        &result)) {
-                    m11_set_status(state, "SENSOR",
-                                   result.newState == DUNGEON_ELEMENT_CORRIDOR
-                                       ? "CORRIDOR OPENED" : "CORRIDOR CLOSED");
-                    m11_refresh_hash(state);
-                }
-            } else if (targetElement == DUNGEON_ELEMENT_WALL) {
-                struct Dm1V1ActuatorResult result;
-                if (m11_apply_dm1_square_actuator(
-                        state, e, targetElement, DM1_ACTUATOR_KIND_WALL,
-                        &result)) {
-                    m11_set_status(state, "SENSOR",
-                                   result.newState == DUNGEON_ELEMENT_CORRIDOR
-                                       ? "WALL REMOVED" : "WALL CREATED");
-                    m11_refresh_hash(state);
-                }
-            } else if (targetElement == DUNGEON_ELEMENT_TELEPORTER) {
-                struct Dm1V1ActuatorResult result;
-                if (m11_apply_dm1_square_actuator(
-                        state, e, targetElement, DM1_ACTUATOR_KIND_TELEPORTER,
-                        &result)) {
-                    m11_set_status(state, "SENSOR",
-                                   result.newState ? "TELEPORTER ACTIVATED"
-                                                   : "TELEPORTER DEACTIVATED");
-                    m11_refresh_hash(state);
-                }
-            }
             break;
         }
         case SENSOR_EFFECT_UNSUPPORTED:
@@ -21915,7 +21789,8 @@ static int m11_apply_dm1_v1_pipeline_tick(M11_GameViewState* state,
                                            M12_MenuInput input,
                                            const char* actionLabel);
 static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
-                                            const char* actionLabel);
+                                            const char* actionLabel,
+                                            int elapsedWait);
 static void m11_check_party_death(M11_GameViewState* state);
 static void m11_apply_champion_time_effects(M11_GameViewState* state);
 static int m11_build_projectile_defender_champion_snapshot(
@@ -23617,6 +23492,9 @@ static int m11_dm1_source_equipment_preflight(const M11_GameViewState* state,
     int champion, int sourceSlot, unsigned short incoming, unsigned short outgoing);
 static void m11_dm1_source_equipment_delta(M11_GameViewState* state,
     int champion, int sourceSlot, unsigned short thing, int factor);
+/* Private F0267 core only: death cleanup must never re-enter StopWaiting. */
+static int m11_drop_detached_thing_to_square(M11_GameViewState* state,
+    unsigned short thing, int mapX, int mapY);
 
 /* ReDMCSB CHAMPION.C F0318:1527-1550 and F0319:1552-1687. */
 static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex) {
@@ -23673,12 +23551,11 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
                                           THING_NONE, thing)) continue;
         m11_dm1_source_equipment_delta(state, championIndex, sourceSlot, thing, -1);
         champion->inventory[inventorySlot] = THING_NONE;
-        (void)m11_prepend_thing_to_square(&state->world,
-                                           state->world.party.mapIndex,
-                                           state->world.party.mapX,
-                                           state->world.party.mapY,
+        (void)m11_drop_detached_thing_to_square(state,
                                            (unsigned short)((thing & 0x3fffu) |
-                                               ((unsigned short)(champion->cell & 3) << 14)));
+                                               ((unsigned short)(champion->cell & 3) << 14)),
+                                           state->world.party.mapX,
+                                           state->world.party.mapY);
     }
 
     /* F0319 allocates an actual unused JUNK record; lack of one leaves the
@@ -23699,14 +23576,15 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
                 (unsigned char)championIndex;
             if (raw && junkIndex < state->world.things->thingCounts[THING_TYPE_JUNK]) {
                 raw += junkIndex * s_thingDataByteCount[THING_TYPE_JUNK];
-                raw[0] = 0xff; raw[1] = 0xff;
+                /* DUNGEON.C F0166:2136 allocates Next=END, not the
+                 * free-slot NONE marker. F0267 authenticates both views. */
+                raw[0] = 0xfe; raw[1] = 0xff;
                 raw[2] = DM1_JUNK_TYPE_BONES | 0x80u;
                 raw[3] = (unsigned char)((championIndex & 3) << 6);
             }
-            (void)m11_prepend_thing_to_square(&state->world,
-                                               state->world.party.mapIndex,
+            (void)m11_drop_detached_thing_to_square(state, bones,
                                                state->world.party.mapX,
-                                               state->world.party.mapY, bones);
+                                               state->world.party.mapY);
         }
     }
     champion->wounds = 0;
@@ -24236,6 +24114,12 @@ int M11_GameView_PickupItem(M11_GameViewState* state) {
     m11_set_inspect_readoutf(state, "PICKED UP", "%s -> MOUSE HAND",
                              itemName);
     m11_refresh_hash(state);
+    /* Keyboard gameplay counterpart of F0373:128. The pointer C080
+     * owner uses its own private helper and does not enter this function. */
+    if (m11_is_dm1_source_kind(state->sourceKind)) {
+        memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+        (void)m11_end_source_input_phase(state);
+    }
     return 1;
 }
 
@@ -24396,6 +24280,11 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
         m11_set_inspect_readoutf(state, "DROPPED", "%s FROM MOUSE HAND",
                                  itemName);
         m11_refresh_hash(state);
+        /* F0374:188 sets StopWaiting after successful object placement. */
+        if (m11_is_dm1_source_kind(state->sourceKind)) {
+            memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+            (void)m11_end_source_input_phase(state);
+        }
         return 1;
     }
 
@@ -24459,6 +24348,10 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
     m11_set_inspect_readoutf(state, "DROPPED", "%s FROM %s SLOT %d",
                              itemName, champName, dropSlot);
     m11_refresh_hash(state);
+    if (m11_is_dm1_source_kind(state->sourceKind)) {
+        memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+        (void)m11_end_source_input_phase(state);
+    }
     return 1;
 }
 
@@ -25727,6 +25620,10 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
             M11_GameView_ClearSpell(state);
             state->spellPanelOpen = 0;
         }
+        /* F0408 FALSE leaves input time open, but F0412 already changed
+         * RNG, paid symbols and possibly partial XP. Publish that state. */
+        m11_refresh_hash(state);
+        state->lastTickResult.worldHashPost = state->lastWorldHash;
         return 1;
     }
 
@@ -25761,30 +25658,11 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                    req.hasMagicMapInHand) {
             input.reserved2 |= CMD_CAST_SPELL_RESERVED2_HAS_MAGIC_MAP;
         }
-        memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-        /* Spell casting consumes a real game tick outside m11_apply_tick();
-         * age the live DM1-V1 movement cooldown mirror the same way
-         * GAMELOOP.C:150-155 does before F0380 command polling.
-         */
-        DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
-            &state->dm1V1MovementPipeline);
-        /* Keep the M11 action-enable mirror on that same tick boundary.
-         * F0412 materializes its F0327 projectile before it calls F0330;
-         * therefore an older action disable ages now, while the successful
-         * cast's EMIT_ACTION_DISABLED is applied below and cannot lose a
-         * tick in its creation frame.  This is also the boundary shared by
-         * action-projectile rows: both routes reach the live F0810/F0821
-         * materialization pass with the caster direction and energy already
-         * committed.  ReDMCSB GAMELOOP.C:124-155, MENU.C F0412:1861-1870,
-         * 2034-2039 and CHAMPION.C F0330:2233-2255. */
-        m11_decrement_action_disabled_ticks(state);
-        m11_dispatch_due_dm1_rebirth(state);
-        if (F0884_ORCH_AdvanceOneTick_Compat(
+        state->lastTickResult.emissionCount = 0;
+        if (F0884_ORCH_ApplySourceFrameCommand_Compat(
                 &state->world, &input, &state->lastTickResult) != ORCH_FAIL) {
             liveTickAccepted = 1;
-            m11_apply_champion_time_effects(state);
-            M11_GameView_ProcessTickEmissions(state);
-            m11_check_party_death(state);
+            (void)m11_end_source_input_phase(state);
         }
     }
     m11_log_event(state, M11_COLOR_GREEN, "T%u: %s CAST SPELL #%d (COST %d MANA)",
@@ -36523,7 +36401,7 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state) {
              * Do not repeat that pipeline or consume queued movement. */
             (void)m11_apply_tick(state, CMD_NONE, "WAIT");
         } else {
-            (void)m11_process_dm1_v1_pipeline_tick(state,"WAIT");
+            (void)m11_process_dm1_v1_pipeline_tick(state,"WAIT", 1);
         }
         return M11_GAME_INPUT_REDRAW;
     }
@@ -37005,7 +36883,7 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state) {
          * idle tick as well as the immediate input path so a movement key
          * pressed during cooldown materializes without requiring a second
          * physical key press. */
-        return m11_process_dm1_v1_pipeline_tick(state, "MOVE QUEUE");
+        return m11_process_dm1_v1_pipeline_tick(state, "MOVE QUEUE", 1);
     }
     if (!m11_apply_tick(state, CMD_NONE, "WAIT")) {
         return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
@@ -37112,7 +36990,7 @@ static int m11_apply_dm1_v1_pipeline_tick(M11_GameViewState* state,
         return 0;
     }
 
-    return m11_process_dm1_v1_pipeline_tick(state, actionLabel);
+    return m11_process_dm1_v1_pipeline_tick(state, actionLabel, 0);
 }
 
 /* ReDMCSB COMMAND.C:2045 F0380_COMMAND_ProcessQueue_CPSC outcome identity
@@ -37127,34 +37005,18 @@ static void m11_publish_dm1_v1_movement_outcome(M11_GameViewState* state)
 }
 
 static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
-                                            const char* actionLabel) {
+                                            const char* actionLabel,
+                                            int elapsedWait) {
     struct PartyState_Compat beforeParty;
     struct Dm1V1MovementPipelinePc34Compat beforePipeline;
     int pipelineProcessed;
+    int phaseEnded;
     if (!state || !state->active) {
         return 0;
     }
-
-    if (state->dm1IigsActive) {
-        struct TickResult_Compat pendingDamageResult;
-        memset(&pendingDamageResult, 0, sizeof(pendingDamageResult));
-        /* ReDMCSB GAMELOOP.C:117-124 runs F0320 after the preceding
-         * command/timeline effects and before F0380 accepts another input.
-         * Wall bumps stage F0321 here; they must reach the normal pending
-         * damage owner on the next loop, not subtract HP at collision time. */
-        F0889_ORCH_ApplyPendingDamage_Compat(&state->world,
-                                             &pendingDamageResult);
-        if (pendingDamageResult.emissionCount > 0) {
-            state->lastTickResult = pendingDamageResult;
-            M11_GameView_ProcessTickEmissions(state);
-            m11_check_party_death(state);
-            if (state->partyDead || state->world.partyDead) {
-                (void)F0891_ORCH_WorldHash_Compat(
-                    &state->world, &state->lastWorldHash);
-                return 1;
-            }
-        }
-    }
+    memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+    state->lastTickResult.preTick = state->lastTickResult.postTick =
+        state->world.gameTick;
 
     /* F0310/F0312 consume F0309's current result, including any native
      * equipment, stamina or wound change since the previous command. */
@@ -37163,15 +37025,6 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
     beforePipeline = state->dm1V1MovementPipeline;
     memset(&state->lastDm1V1MovementPipelineResult, 0,
            sizeof(state->lastDm1V1MovementPipelineResult));
-
-    /* ReDMCSB GAMELOOP.C:124-155 advances game time and decrements
-     * G0310/G0311 before entering the input/command wait loop at
-     * GAMELOOP.C:164-219.  Keep that ordering here: old cooldowns age
-     * before F0380 gates the queued movement command; a cooldown written
-     * by this successful step must not be decremented in the same tick.
-     */
-    DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
-        &state->dm1V1MovementPipeline);
 
     pipelineProcessed = DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
             &state->dm1V1MovementPipeline,
@@ -37186,6 +37039,15 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         m11_publish_dm1_v1_movement_outcome(state);
         return 0;
     }
+
+    /* F0276/F0272 run inside F0380 at the OPEN input clock T.
+     * Source leave precedes destination enter before the shared End(T). */
+    m11_apply_sensor_effects_with_listener(state,
+        &state->lastDm1V1MovementPipelineResult.core.leaveEffects, &beforeParty);
+    m11_apply_sensor_effects(state,
+        &state->lastDm1V1MovementPipelineResult.core.enterEffects);
+    if (state->lastDm1V1MovementPipelineResult.anyMovementOccurred)
+        state->lastPartyMovementTick = state->world.gameTick;
 
     if (state->dm1IigsActive) {
         /* Preserve the source loop's pending-sound flush in TickAnimation.
@@ -37247,7 +37109,6 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
             m11_iigs_request_sound(state,18,targetX,targetY,0);
     }
 
-    state->world.gameTick++;
     /* ReDMCSB GAMELOOP.C:60-68 enters NEWMAP.C F0003 on every map change,
      * not only on the native IIGS renderer. F0195's new C37 group events
      * remain at arrival time + 1, so they cannot fire during this arrival's
@@ -37259,13 +37120,14 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         if (!F0003_WORLD_TransitionPartyMapWithResult_Compat(
                 &state->world, state->world.party.mapIndex,
                 &state->lastTickResult)) {
-            --state->world.gameTick;
             state->world.party = beforeParty;
             state->dm1V1MovementPipeline = beforePipeline;
             m11_set_status(state,actionLabel,"DM1 MAP HANDOFF REJECTED");
             return 0;
         }
-        M11_GameView_ProcessTickEmissions(state);
+        /* Preserve F0195/F0183 arrival receipts for the shared End below.
+         * Its single consumer must not replay arrival sounds once here and
+         * again after timeline receipts have been appended. */
     }
     if (m11_is_dm1_source_kind(state->sourceKind) &&
         beforeParty.mapIndex != state->world.partyMapIndex) {
@@ -37287,12 +37149,15 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
                 m11_dm1_dispatch_fmtowns_cdda(state, cdTrack);
         }
     }
-    /* GAMELOOP.C:124-126 burns native hand torches after GameTime++;
-     * the source movement queue does not invoke the generic tick wrapper. */
-    if (state->dm1IigsActive) {
-        F0890_ORCH_ApplyPeriodicEffects_Compat(&state->world,&state->lastTickResult);
-        m11_dm1_refresh_carried_loads(state);
-    }
+    /* CLIKMENU.C:317-323 restores StopWaiting=FALSE for blocked moves;
+     * COMMAND.C's cooldown gate never dispatches F0366. Only a genuine
+     * input-wait timeout may end those still-open input phases. */
+    phaseEnded = elapsedWait ||
+        state->lastDm1V1MovementPipelineResult.core.stopWaitingForPlayerInput;
+    if (phaseEnded)
+        (void)m11_end_source_input_phase(state);
+    /* GAMELOOP.C:124-126 burns native hand torches after GameTime++. */
+    if (state->dm1IigsActive) m11_dm1_refresh_carried_loads(state);
     if (state->dm1MusicSourceBound && state->dm1MusicOn) {
         DM1_V1_F0740F0743MusicReceiptPc34 musicReceipt;
         (void)dm1_v1_f0743_update_music_pc34(
@@ -37306,46 +37171,15 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         if (cdTrack > 0)
             m11_dm1_dispatch_fmtowns_cdda(state, cdTrack);
     }
-    m11_decrement_action_disabled_ticks(state);
-    if (state->lastDm1V1MovementPipelineResult.anyMovementOccurred) {
-        /* ReDMCSB MOVESENS.C:763-775 updates
-         * G0362_l_LastPartyMovementTime when the party actually changes
-         * square, and CHAMPION.C F0331 uses that timestamp for stamina
-         * recovery/drain thresholds. */
-        state->lastPartyMovementTick = state->world.gameTick;
-    }
     (void)F0891_ORCH_WorldHash_Compat(&state->world, &state->lastWorldHash);
 
-    m11_apply_champion_time_effects(state);
-    m11_process_creature_ticks(state);
-    /* ReDMCSB TIMELINE.C F0255: the live game runs the C13 rebirth
-     * state machine as part of its due-queue processing.  F0887 is the
-     * F0435 save/HOC boundary and deliberately consumes external C13
-     * receipts without synthesizing follow-ups, so the live M11 path
-     * drives its due rebirth steps first; the F0887 pass below then
-     * owns every remaining due receipt, including the explosion
-     * advances the C13 chain schedules. */
-    (void)DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(&state->world);
-    /* ReDMCSB GAMELOOP.C processes TIMELINE.C's due queue before the next
-     * command surface is exposed. Original F0435 rows already enter
-     * world.timeline through the source-owned materializer. Consume the
-     * one F0887 result here: C11 reaches M11 through its action-enabled
-     * emission. */
-    {
-        struct TickResult_Compat timelineResult;
-        memset(&timelineResult, 0, sizeof(timelineResult));
-        (void)F0887_ORCH_DispatchTimelineEvents_Compat(
-            &state->world, &timelineResult);
-        state->lastTickResult = timelineResult;
-        M11_GameView_ProcessTickEmissions(state);
-        /* F0887 and its M11-owned emissions may mutate the world after the
-         * movement-path pre-dispatch hash above. Publish the resulting live
-         * state, otherwise save/HoC callers retain a stale timeline hash. */
-        (void)F0891_ORCH_WorldHash_Compat(
-            &state->world, &state->lastWorldHash);
+    if (phaseEnded) {
+        m11_process_creature_ticks(state);
+        /* Do not advance source projectile/animation timers merely for
+         * another blocked/gated attempt in the same open input phase. */
+        M11_GameView_TickAnimation(state);
+        m11_check_party_death(state);
     }
-    M11_GameView_TickAnimation(state);
-    m11_check_party_death(state);
     m11_mark_explored(state);
     m11_refresh_hash(state);
     state->lastTickResult.worldHashPost = state->lastWorldHash;
@@ -37410,13 +37244,6 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         }
     }
 
-    /* Apply sensor effects from movement pipeline.
-     * ReDMCSB: F0276 fires sensors during move; effects are dispatched
-     * via F0268/F0272.  We read the accumulated effect lists here. */
-    m11_apply_sensor_effects_with_listener(state,
-        &state->lastDm1V1MovementPipelineResult.core.leaveEffects, &beforeParty);
-    m11_apply_sensor_effects(state,
-        &state->lastDm1V1MovementPipelineResult.core.enterEffects);
     if (state->lastDm1V1MovementPipelineResult.anyMovementOccurred) {
         m11_print_dm1_party_entry_textstrings(
             state, state->world.party.mapIndex, state->world.party.mapX,
@@ -37452,7 +37279,39 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
 static int m11_apply_tick(M11_GameViewState* state,
                           uint8_t command,
                           const char* actionLabel) {
-    return m11_apply_tick_with_attack_action(state, command, actionLabel, -1, -1);
+    return m11_apply_tick_with_attack_action(state, command, actionLabel, -1, -1, 0);
+}
+
+static void m11_source_frame_timeline_prelude(void* context)
+{
+    m11_dispatch_due_dm1_rebirth((M11_GameViewState*)context);
+}
+
+static void m11_source_frame_after_pending_damage(void* context)
+{
+    m11_check_party_death((M11_GameViewState*)context);
+}
+
+static int m11_end_source_input_phase(M11_GameViewState* state)
+{
+    int rc;
+    if (!state || !state->active) return 0;
+    /* C13 remains M11-owned. The shared cyclic boundary sees the final
+     * command coordinates at T, then exposes open input phase T+1. */
+    rc = F0884_ORCH_EndSourceInputPhaseWithPrelude_Compat(&state->world,
+        &state->lastTickResult, m11_source_frame_timeline_prelude,
+        m11_source_frame_after_pending_damage, state);
+    M11_GameView_ProcessTickEmissions(state);
+    m11_check_party_death(state);
+    state->lastWorldHash = state->lastTickResult.worldHashPost;
+    if (rc != ORCH_OK || state->partyDead || state->world.partyDead) return 0;
+    DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
+        &state->dm1V1MovementPipeline);
+    m11_decrement_action_disabled_ticks(state);
+    m11_apply_champion_time_effects(state);
+    m11_refresh_hash(state);
+    state->lastTickResult.worldHashPost = state->lastWorldHash;
+    return 1;
 }
 
 static int m11_last_attack_tick_observed_damage(
@@ -37559,7 +37418,8 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
                                              uint8_t command,
                                              const char* actionLabel,
                                              int actionIndex,
-                                             int actingChampionIndex) {
+                                             int actingChampionIndex,
+                                             int deferPhaseEnd) {
     struct TickInput_Compat input;
     struct PartyState_Compat beforeParty;
     uint32_t beforeTick;
@@ -37613,19 +37473,9 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
             &oldCandidateMarkerCreatureIndex);
     }
     memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-    /* ReDMCSB GAMELOOP.C:122-127 ages movement cooldowns once per
-     * real tick before F0380_COMMAND_ProcessQueue_CPSC can gate queued
-     * movement.  Keep the live M11 DM1-V1 pipeline cooldown mirror in
-     * sync even when this tick is attack/wait/door rather than movement.
-     */
-    DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
-        &state->dm1V1MovementPipeline);
     {
-        /* ReDMCSB TIMELINE.C F0255:1665-1699 runs due rebirth steps while
-         * waiting or attacking as well as moving. F0884's save boundary
-         * consumes C13 receipts, so the live M11 owner must dispatch first. */
-        m11_dispatch_due_dm1_rebirth(state);
-        int orchResult = F0884_ORCH_AdvanceOneTick_Compat(
+        /* Execute F0380 at the already open input clock, then close it. */
+        int orchResult = F0884_ORCH_ApplySourceFrameCommand_Compat(
             &state->world, &input, &state->lastTickResult);
         if (command == CMD_ATTACK) {
             m11_restore_candidate_attack_marker_after_tick(
@@ -37641,18 +37491,23 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
         /* ORCH_PARTY_DEAD and ORCH_GAME_WON are handled via emissions
          * below — the tick was still successfully processed. */
     }
+    if (deferPhaseEnd) {
+        /* F0391 still needs F0407's actual outcome and completion/C11
+         * tail before deciding StopWaiting. No time passes on FALSE. */
+        M11_GameView_ProcessTickEmissions(state);
+        return 1;
+    }
+    (void)m11_end_source_input_phase(state);
     state->lastWorldHash = state->lastTickResult.worldHashPost;
 
     /* Process emissions into the message log (also sets gameWon/partyDead
      * via EMIT_GAME_WON / EMIT_PARTY_DEAD handling). */
-    M11_GameView_ProcessTickEmissions(state);
     if (command == CMD_ATTACK) {
         m11_audio_emit_source_sound(state, 13, M11_AUDIO_MARKER_COMBAT);
     }
 
     /* GAMELOOP.C:131-143: one live owner serves idle, rest and actions;
      * its edition cadence precedes the existing creature/death bridge. */
-    m11_apply_champion_time_effects(state);
 
     /* Creature AI: movement and autonomous damage */
     m11_process_creature_ticks(state);
@@ -37726,7 +37581,6 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
      * equipment. Refresh it after every completed source tick so HUD/load
      * consumers never observe the previous tick's cache. */
     m11_dm1_refresh_carried_loads(state);
-    m11_decrement_action_disabled_ticks(state);
     DM1_V1_VBlankTiming_ResetForNewTick(&state->vblankTiming);
     m11_refresh_hash(state);
     state->lastTickResult.worldHashPost = state->lastWorldHash;
@@ -49325,6 +49179,9 @@ static int m11_c080_grab_leader_hand(M11_GameViewState* state,
         m11_set_status(state, "PICKUP", itemName);
     }
     m11_refresh_hash(state);
+    /* F0373:128 ends the input phase after the real floor pickup. */
+    memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+    (void)m11_end_source_input_phase(state);
     return 1;
 }
 
@@ -49375,6 +49232,8 @@ static int m11_c080_grab_rendered_pile_target(M11_GameViewState* state,
                                  itemName, sizeof(itemName));
         m11_set_status(state, "PICKUP", itemName);
         m11_refresh_hash(state);
+        memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+        (void)m11_end_source_input_phase(state);
         return 1;
     }
     return 0;
@@ -49382,7 +49241,7 @@ static int m11_c080_grab_rendered_pile_target(M11_GameViewState* state,
 
 /* Drop the leader hand object onto a floor cell or alcove.
  * Mirrors ReDMCSB CLIKVIEW.C F0374. */
-static int m11_c080_drop_leader_hand(M11_GameViewState* state,
+static int m11_c080_drop_leader_hand_without_end(M11_GameViewState* state,
                                      int viewCell) {
     unsigned short item;
     unsigned short placedItem;
@@ -49431,6 +49290,15 @@ static int m11_c080_drop_leader_hand(M11_GameViewState* state,
         m11_set_status(state, "DROP", itemName);
     }
     m11_refresh_hash(state);
+    return 1;
+}
+
+static int m11_c080_drop_leader_hand(M11_GameViewState* state, int viewCell)
+{
+    if (!m11_c080_drop_leader_hand_without_end(state, viewCell)) return 0;
+    /* F0374:188 sets StopWaiting after the drop and optional C13 enqueue. */
+    memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+    (void)m11_end_source_input_phase(state);
     return 1;
 }
 
@@ -49705,6 +49573,7 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                         struct SensorEffectList_Compat effects;
                         int ri;
                         int anyAudible = 0;
+                        int atLeastOneTriggered = 0;
                         int objectMutation = 0;
                         int rotationPending = trigResults.rotationPending;
                         int rotationMapX = trigResults.rotationMapX;
@@ -49751,6 +49620,7 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                                 resultObjectMutation = 1;
                                 objectMutation = 1;
                             }
+                            atLeastOneTriggered = 1;
 
                             /* ReDMCSB MOVESENS.C:F0275 C017 unlinks the
                              * current sensor when a previous Thing exists.
@@ -49882,6 +49752,11 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                             m11_audio_emit_source_sound(state, 1,
                                                       M11_AUDIO_MARKER_DOOR);
                         }
+                        if (!atLeastOneTriggered) return M11_GAME_INPUT_IGNORED;
+                        /* F0372:25 assigns F0275's TRUE to StopWaiting.
+                         * Its effects and final rotation precede F0261(T). */
+                        memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+                        (void)m11_end_source_input_phase(state);
                         m11_set_status(state, "WALL", "SENSOR ACTIVATED");
                         return M11_GAME_INPUT_REDRAW;
                     }
@@ -50203,7 +50078,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                          * path rather than creating an ownerless event. */
                         if (championIndex >= 0 &&
                             state->world.timeline.count < TIMELINE_QUEUE_CAPACITY &&
-                            m11_c080_drop_leader_hand(state, 4)) {
+                            m11_c080_drop_leader_hand_without_end(state, 4)) {
                             m11_set_status(state, "ALTAR", "CHAMPION BONES PLACED — REBIRTH");
                             /* ReDMCSB CLIKVIEW.C F0374: dropping bones at Vi Altar
                              * schedules C13_EVENT_VI_ALTAR_REBIRTH at gameTick + 1.
@@ -50248,6 +50123,8 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                                  * for the pre-event world. */
                                 m11_refresh_hash(state);
                             }
+                            memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+                            (void)m11_end_source_input_phase(state);
                             return M11_GAME_INPUT_REDRAW;
                         }
                     }
@@ -50629,6 +50506,7 @@ static int m11_toggle_front_door(M11_GameViewState* state) {
         return 0;
     }
 
+
     if (!F0715_DOOR_ResolveToggleAction_Compat(state->world.dungeon,
                                                state->world.party.mapIndex,
                                                frontCell.mapX,
@@ -50703,21 +50581,14 @@ static int m11_toggle_front_door(M11_GameViewState* state) {
         memset(&input, 0, sizeof(input));
         input.tick    = state->world.gameTick;
         input.command = CMD_NONE;
-        memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-        /* Door animation consumes a real game tick; GAMELOOP.C:122-127
-         * still decrements G0310/G0311 on that tick before command polling.
-         */
-        DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
-            &state->dm1V1MovementPipeline);
-        m11_dispatch_due_dm1_rebirth(state);
-        if (F0884_ORCH_AdvanceOneTick_Compat(
+        state->lastTickResult.emissionCount = 0;
+        if (F0884_ORCH_ApplySourceFrameCommand_Compat(
                 &state->world, &input, &state->lastTickResult) != ORCH_FAIL) {
             doorTickAccepted = 1;
-            m11_apply_champion_time_effects(state);
         }
     }
+    (void)m11_end_source_input_phase(state);
     state->lastWorldHash = state->lastTickResult.worldHashPost;
-    M11_GameView_ProcessTickEmissions(state);
     if (doorTickAccepted) m11_check_party_death(state);
     m11_refresh_hash(state);
     if (doorTickAccepted) state->lastTickResult.worldHashPost = state->lastWorldHash;
@@ -67492,10 +67363,13 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
     int actionExperienceGain = 0;
     int cancelActionDisable = 0;
     DM1_ActionF0407BeginPlanPc34 beginPlan;
+    struct TickResult_Compat commandReceipt;
+    int phaseConsumed = 0;
 
     if (!state || !state->active) {
         return 0;
     }
+    memset(&commandReceipt, 0, sizeof(commandReceipt));
     if (m11_action_menu_resting_f0390(state)) {
         M11_GameView_ClearActingChampion(state);
         return 0;
@@ -67633,7 +67507,8 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
          * F0407 action index.  M10 owns front-square group/creature
          * selection through its ReDMCSB F0177/F0229 auto-target bridge. */
         (void)m11_apply_tick_with_attack_action(
-            state, CMD_ATTACK, "ATTACK", (int)chosen, championIndex);
+            state, CMD_ATTACK, "ATTACK", (int)chosen, championIndex, 1);
+        commandReceipt = state->lastTickResult;
         (void)m11_last_attack_tick_observed_damage(
             state, &observedDamage, &observedCombatOutcome);
         /* ReDMCSB MENU.C F0407 lines 1308-1317 treats the closed-door
@@ -67672,24 +67547,13 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
             &actionExperienceGain, disabledTicks);
     } else {
         unsigned char disabledTicks = (unsigned char)beginPlan.disabledTicks;
-        /* Non-melee: apply bounded effect (if any), then advance
-         * a CMD_NONE tick so "time passes" semantics hold —
-         * action stamina has drained, action-disabled ticks roll forward,
-         * creature AI resolves, freeze-life decrements are
-         * observed.  This keeps the action-menu loop visibly
-         * identical to DM1: the player picks an action, the
-         * world advances one tick, the menu closes. */
+        /* F0407's effect and completion tail run at command time T.
+         * F0391's final TRUE result below alone closes the input phase. */
         performed = m11_perform_non_melee_action(state, championIndex,
                                                  chosen, champName,
                                                  &actionExperienceGain,
                                                  &cancelActionDisable);
         m11_write_csb_runtime_champion_vitals(state, championIndex);
-        /* ReDMCSB ENDGAME.C F0446 lines 890-910 runs its own fuse-sequence
-         * update loop after setting game-won.  Do not run the normal ACTION
-         * tick over the completed M11 endgame state in the same dispatch. */
-        if (!state->gameWon) {
-            (void)m11_apply_tick(state, CMD_NONE, "ACTION");
-        }
         (void)m11_apply_action_completion_plan_f0407(
             state, championIndex, chosen, performed, cancelActionDisable, 0,
             beginPlan.staminaCost,
@@ -67705,6 +67569,37 @@ action_tail_award_and_clear:
      * the menu and returns to idle icon-cell presentation. */
     M11_GameView_ClearActingChampion(state);
 
+    /* CLIKMENU.C:573 uses F0391's actual F0407 result as StopWaiting.
+     * C11 and the action XP tail above are part of command time T. */
+    if (performed && !state->gameWon &&
+        state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
+        state->lastTickResult.emissionCount = 0;
+        (void)m11_end_source_input_phase(state);
+        phaseConsumed = 1;
+        m11_process_creature_ticks(state);
+        M11_GameView_TickAnimation(state);
+        m11_check_party_death(state);
+        m11_mark_explored(state);
+        DM1_V1_VBlankTiming_ResetForNewTick(&state->vblankTiming);
+    }
+    /* The deferred command receipts were already consumed by M11 before
+     * F0407's outcome/completion. Retain them for observers, without
+     * replaying damage/action-disable consumers during End. */
+    if (commandReceipt.emissionCount > 0) {
+        int count = commandReceipt.emissionCount;
+        int tail = state->lastTickResult.emissionCount;
+        if (count > TICK_EMISSION_CAPACITY) count = TICK_EMISSION_CAPACITY;
+        if (tail > TICK_EMISSION_CAPACITY - count) tail = TICK_EMISSION_CAPACITY - count;
+        if (!phaseConsumed) tail = 0; /* lastTickResult still is commandReceipt */
+        memmove(state->lastTickResult.emissions + count,
+            state->lastTickResult.emissions, (size_t)tail * sizeof(commandReceipt.emissions[0]));
+        memcpy(state->lastTickResult.emissions, commandReceipt.emissions,
+            (size_t)count * sizeof(commandReceipt.emissions[0]));
+        state->lastTickResult.emissionCount = count + tail;
+    }
+    /* F0391 FALSE may still spend stamina/RNG and award F0407 XP. */
+    m11_refresh_hash(state);
+    state->lastTickResult.worldHashPost = state->lastWorldHash;
     return performed;
 }
 
@@ -67775,32 +67670,6 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
                                              &actionExperienceGain,
                                              &cancelActionDisable);
     m11_write_csb_runtime_champion_vitals(state, championIndex);
-    /* Advance one game tick for timeline scheduling (projectile movement,
-     * action cooldown).  Unlike the live TriggerActionRow path, this direct
-     * helper intentionally skips m11_apply_champion_time_effects (F0331)
-     * so the caller can observe the action's isolated mana/stamina effect
-     * without F0331 regen noise.  The live game loop runs F0331 separately
-     * through its own tick path. */
-    if (!state->gameWon) {
-        struct TickInput_Compat tickIn;
-        memset(&tickIn, 0, sizeof(tickIn));
-        tickIn.tick = state->world.gameTick;
-        tickIn.command = CMD_NONE;
-        memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-        DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
-            &state->dm1V1MovementPipeline);
-        m11_dispatch_due_dm1_rebirth(state);
-        (void)F0884_ORCH_AdvanceOneTick_Compat(
-            &state->world, &tickIn, &state->lastTickResult);
-        state->lastWorldHash = state->lastTickResult.worldHashPost;
-        M11_GameView_ProcessTickEmissions(state);
-        m11_process_creature_ticks(state);
-        M11_GameView_TickAnimation(state);
-        m11_check_party_death(state);
-        m11_mark_explored(state);
-        m11_decrement_action_disabled_ticks(state);
-        DM1_V1_VBlankTiming_ResetForNewTick(&state->vblankTiming);
-    }
     {
         DM1_MeleeRuntimeOutcomeInputPc34 meleeOutcomeIn;
         DM1_MeleeRuntimeOutcomePlanPc34 meleeOutcomePlan;
@@ -67830,6 +67699,19 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
     m11_award_action_xp_f0407(
         state, championIndex, (unsigned char)actionIndex, actionExperienceGain);
     M11_GameView_ClearActingChampion(state);
+    /* A direct accepted F0407 action completes the same command phase
+     * once, after its completion/C11 tail. FALSE retains the open phase. */
+    if (performed && !state->gameWon) {
+        memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+        (void)m11_end_source_input_phase(state);
+        m11_process_creature_ticks(state);
+        M11_GameView_TickAnimation(state);
+        m11_check_party_death(state);
+        m11_mark_explored(state);
+        DM1_V1_VBlankTiming_ResetForNewTick(&state->vblankTiming);
+    }
+    m11_refresh_hash(state);
+    state->lastTickResult.worldHashPost = state->lastWorldHash;
     return performed;
 }
 
@@ -75794,12 +75676,10 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
              * these source locks in the live CSB owner instead of repeatedly
              * passing a synthetic zero through M11. */
             state->world.gameTick++;
-            if (state->world.disabledMovementTicks > 0) {
+            if (state->world.disabledMovementTicks > 0)
                 state->world.disabledMovementTicks--;
-            }
-            if (state->world.projectileDisabledMovementTicks > 0) {
+            if (state->world.projectileDisabledMovementTicks > 0)
                 state->world.projectileDisabledMovementTicks--;
-            }
         }
         memset(&bridge, 0, sizeof(bridge));
         if (CSB_V1_InputCommandBridge_ProcessMenuInputFromBootProfilePc34Compat(

@@ -197,18 +197,21 @@ static int run(const char *root,int version,int iaido)
         int r=click(&s,250,91);
         fprintf(stderr,"G%d PUNCH click=%d tick=%u->%u stamina=%u->%u cooldown=%d actor=%u\n",
             version,r,tick,s.world.gameTick,stamina,c->stamina.current,s.actionDisabledTicks[0],s.actingChampionOrdinal);
-        REQUIRE(s.world.gameTick==tick+1&&c->actionIndex==DM1_ACTION_PUNCH&&s.actingChampionOrdinal==0&&
+        /* MENU.C F0402/F0407:1331-1344 returns FALSE for empty-front
+         * melee while retaining stamina/half-delay costs. F0391:837-841
+         * passes that FALSE to CLIKMENU.C:573 StopWaiting: no phase END. */
+        REQUIRE(r==0&&s.world.gameTick==tick&&c->actionIndex==DM1_ACTION_PUNCH&&s.actingChampionOrdinal==0&&
             s.actionDisabledTicks[0]==0&&stamina-c->stamina.current>=base&&stamina-c->stamina.current<=base+1,
-            "ordinary native PUNCH whiff spends source tick/stamina and has zero half-delay (G0491=1>>1)");
+            "ordinary native PUNCH whiff keeps input time, spends stamina and has zero half-delay (G0491=1>>1)");
         /* MENU.C:164/165,1334-1344: a failed PUNCH has no disable;
          * source KICK instead halves5 to2, allowing a real hatch check. */
         REQUIRE(click(&s,242,100),"zero-delay source PUNCH permits immediately reopening the native menu");
         tick=s.world.gameTick;stamina=c->stamina.current;
         base=dm1_v1_graphic560_action_stamina_get_pc34(DM1_ACTION_KICK);
-        (void)click(&s,250,103);
-        REQUIRE(s.world.gameTick==tick+1&&c->actionIndex==DM1_ACTION_KICK&&s.actingChampionOrdinal==0&&
-            s.actionDisabledTicks[0]>0&&stamina-c->stamina.current>=base&&stamina-c->stamina.current<=base+1,
-            "ordinary native KICK whiff has source half-delay, stamina cost and accepted tick");
+        r=click(&s,250,103);
+        REQUIRE(r==0&&s.world.gameTick==tick&&c->actionIndex==DM1_ACTION_KICK&&s.actingChampionOrdinal==0&&
+            s.actionDisabledTicks[0]==2&&stamina-c->stamina.current>=base&&stamina-c->stamina.current<=base+1,
+            "ordinary native KICK whiff keeps input time with source half-delay and stamina cost");
         tick=s.world.gameTick;(void)click(&s,242,100);
         CHECK(s.actingChampionOrdinal==0&&s.world.gameTick==tick,"disabled native icon cannot reopen during the actual cooldown");
         REQUIRE(M11_GameView_HandleInput(&s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s.resting,

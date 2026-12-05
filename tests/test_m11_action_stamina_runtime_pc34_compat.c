@@ -293,6 +293,24 @@ static unsigned char action_disabled_ticks_for_test(unsigned char actionIndex) {
     return ticks < 0 ? 0u : (unsigned char)ticks;
 }
 
+static void assert_public_c11_deadline(const M11_GameViewState* state,
+                                      uint32_t commandTime, int duration) {
+    int count = 0;
+    ASSERT_EQ(state->world.gameTick, commandTime + 1u,
+              "public StopWaiting opens exactly the next input time");
+    for (int i = 0; i < state->world.timeline.count; ++i) {
+        const struct TimelineEvent_Compat* event = &state->world.timeline.events[i];
+        if (event->kind != TIMELINE_EVENT_ENABLE_CHAMPION_ACTION ||
+            event->aux0 != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
+            event->aux2 != DM1_EVENT_ENABLE_CHAMPION_ACTION || event->aux4 != 0)
+            continue;
+        ++count;
+        ASSERT_EQ(event->fireAtTick, commandTime + (uint32_t)duration,
+                  "actual native C11 stores command T plus source duration");
+    }
+    ASSERT_EQ(count, 1, "exactly one native C11 owns the public action lock");
+}
+
 static void test_melee_contact_gate_reads_g0492_with_block_exception(void) {
     ASSERT_EQ(dm1_v1_graphic560_action_damage_factor_get_pc34(DM1_ACTION_BLOCK),
               15,
@@ -948,8 +966,13 @@ static void test_parry_action_row_routes_through_f0402_f0231(void) {
               "ActionSet 13 exposes PARRY row");
     if (parryRow < 0) return;
 
-    ASSERT_EQ(M11_GameView_TriggerActionRow(&state, parryRow), 1,
-              "PARRY action row routes through F0402/F0231 when target exists");
+    {
+        uint32_t commandTime = state.world.gameTick;
+        ASSERT_EQ(M11_GameView_TriggerActionRow(&state, parryRow), 1,
+                  "PARRY action row routes through F0402/F0231 when target exists");
+        assert_public_c11_deadline(&state, commandTime,
+            action_disabled_ticks_for_test(DM1_ACTION_PARRY));
+    }
 
     for (i = 0; i < state.lastTickResult.emissionCount; ++i) {
         if (state.lastTickResult.emissions[i].kind == EMIT_DAMAGE_DEALT) {
@@ -960,8 +983,8 @@ static void test_parry_action_row_routes_through_f0402_f0231(void) {
     ASSERT_EQ(damageEmission >= 0, 1,
               "PARRY action row emits live F0231 damage result");
     ASSERT_EQ(state.actionDisabledTicks[0],
-              action_disabled_ticks_for_test(DM1_ACTION_PARRY),
-              "successful action-row PARRY keeps full disabled ticks");
+              action_disabled_ticks_for_test(DM1_ACTION_PARRY) - 1,
+              "PARRY C11=T+duration; post-End T+1 has duration-1 remaining");
     ASSERT_EQ(state.actionDisabledIndex[0], DM1_ACTION_PARRY,
               "successful action-row PARRY records PARRY as disabled action");
     ASSERT_EQ(state.world.lifecycle.champions[0]
@@ -1391,8 +1414,13 @@ static void test_disrupt_action_row_hits_non_material_creature(void) {
     ASSERT_EQ(disruptRow >= 0, 1,
               "ActionSet 18 exposes DISRUPT for ghost fixture");
     if (disruptRow < 0) return;
-    ASSERT_EQ(M11_GameView_TriggerActionRow(&state, disruptRow), 1,
-              "DISRUPT against non-material creature routes through F0231");
+    {
+        uint32_t commandTime = state.world.gameTick;
+        ASSERT_EQ(M11_GameView_TriggerActionRow(&state, disruptRow), 1,
+                  "DISRUPT against non-material creature routes through F0231");
+        assert_public_c11_deadline(&state, commandTime,
+            action_disabled_ticks_for_test(DM1_ACTION_DISRUPT));
+    }
 
     for (i = 0; i < state.lastTickResult.emissionCount; ++i) {
         if (state.lastTickResult.emissions[i].kind == EMIT_DAMAGE_DEALT) {
@@ -1412,8 +1440,8 @@ static void test_disrupt_action_row_hits_non_material_creature(void) {
     ASSERT_EQ(groups[0].health[0] < 200, 1,
               "ghost DISRUPT reduces non-material group HP");
     ASSERT_EQ(state.actionDisabledTicks[0],
-              action_disabled_ticks_for_test(DM1_ACTION_DISRUPT),
-              "successful DISRUPT keeps full disabled ticks");
+              action_disabled_ticks_for_test(DM1_ACTION_DISRUPT) - 1,
+              "DISRUPT C11=T+duration; post-End T+1 has duration-1 remaining");
     ASSERT_EQ(state.actionDisabledIndex[0], DM1_ACTION_DISRUPT,
               "successful DISRUPT stores disabled action index");
 }
@@ -2428,8 +2456,8 @@ static void test_flip_action_prints_source_message_and_keeps_common_tail(void) {
               100 - expectedStaminaCost,
               "FLIP spends the common G0494 stamina tail");
     ASSERT_EQ(state.actionDisabledTicks[0],
-              action_disabled_ticks_for_test(DM1_ACTION_FLIP),
-              "FLIP keeps the common G0491 disabled-tick tail");
+              action_disabled_ticks_for_test(DM1_ACTION_FLIP) - 1,
+              "accepted FLIP ends once: C11=T+D, public time T+1");
     ASSERT_EQ(state.actionDisabledIndex[0], DM1_ACTION_FLIP,
               "FLIP records the source action index while disabled");
     ASSERT_EQ(state.world.lifecycle.champions[0]
@@ -2600,10 +2628,16 @@ static void test_throw_full_projectile_list_still_accepts_f0328(void) {
     state.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
         thrownThing;
 
-    ASSERT_EQ(M11_GameView_TriggerNonMeleeActionByIndex(
-                  &state, 0, DM1_ACTION_THROW),
-              1,
-              "full-list THROW still returns accepted F0328 result");
+    {
+        uint32_t commandTime = state.world.gameTick;
+        ASSERT_EQ(M11_GameView_TriggerNonMeleeActionByIndex(
+                      &state, 0, DM1_ACTION_THROW),
+                  1,
+                  "full-list THROW still returns accepted F0328 result");
+        /* F0328 returns TRUE after void F0212: the diagnostic PJE-05
+         * capacity drop does not undo the accepted action or inner F0330. */
+        assert_public_c11_deadline(&state, commandTime, 4);
+    }
     ASSERT_EQ(state.world.projectiles.count, PROJECTILE_LIST_CAPACITY,
               "full-list THROW does not allocate past the PJE-05 cap");
     ASSERT_EQ(state.world.party.champions[0]
@@ -5882,8 +5916,8 @@ static void test_block_action_disables_champion_for_source_ticks(void) {
     ASSERT_EQ(state.world.party.champions[0].stamina.current,
               30 - expectedStaminaCost,
               "BLOCK spends source G0494 action stamina before F0325 tail");
-    ASSERT_EQ(state.actionDisabledTicks[0], 6,
-              "BLOCK applies G0491 six-tick action disable");
+    ASSERT_EQ(state.actionDisabledTicks[0], 5,
+              "BLOCK C11=T+6; accepted command exposes input T+1");
     ASSERT_EQ(state.actionDisabledIndex[0], 1,
               "BLOCK records disabled action index");
     ASSERT_EQ(state.world.party.champions[0].actionDefense, 36,
@@ -6277,8 +6311,8 @@ static void test_heal_no_effect_still_runs_f0407_tail(void) {
     ASSERT_EQ(state.world.party.champions[0].mana.current, 10,
               "no-effect HEAL does not enter the mana-spending heal loop");
     ASSERT_EQ(state.actionDisabledTicks[0],
-              action_disabled_ticks_for_test(DM1_ACTION_HEAL),
-              "no-effect HEAL keeps the common F0407 action-disabled tail");
+              action_disabled_ticks_for_test(DM1_ACTION_HEAL) - 1,
+              "performed HEAL ends once even at full health: remaining D-1");
     ASSERT_EQ(state.world.lifecycle.champions[0]
                   .skills20[DM1_SKILL_IDX_HEAL].experience,
               10000 + 2 * route.experienceGain,
@@ -7302,8 +7336,12 @@ static void test_cast_potion_spell_mutates_empty_flask(void) {
                   packedSpell, &tableIndex, &potionSpell),
               1,
               "potion spell row resolves before cast");
-    ASSERT_EQ(M11_GameView_CastSpell(&state), 1,
-              "potion spell casts with empty flask in hand");
+    {
+        uint32_t commandTime = state.world.gameTick;
+        ASSERT_EQ(M11_GameView_CastSpell(&state), 1,
+                  "potion spell casts with empty flask in hand");
+        assert_public_c11_deadline(&state, commandTime, potionSpell.disabledTicks);
+    }
 
     ASSERT_EQ(potions[0].type, 11,
               "potion spell mutates empty flask to Ya stamina potion");
@@ -7345,8 +7383,8 @@ static void test_cast_potion_spell_mutates_empty_flask(void) {
                   .skills20[DM1_SKILL_IDX_PRIEST].experience,
               priestXpBefore + spellXp,
               "potion cast propagates exact F0412 Priest spell XP");
-    ASSERT_EQ(state.actionDisabledTicks[0], potionSpell.disabledTicks,
-              "potion cast applies F0412 M069 spell disabled ticks");
+    ASSERT_EQ(state.actionDisabledTicks[0], potionSpell.disabledTicks - 1,
+              "F0412 C11=T+duration; post-End T+1 has duration-1 remaining");
     ASSERT_EQ(state.actionDisabledIndex[0], 0xFF,
               "potion cast disabled tail keeps no action index");
     ASSERT_EQ(state.actionEnableSlotOrdinal[0], 0,
@@ -7717,8 +7755,8 @@ static void test_spellshield_success_consumes_mana_charges_and_full_xp(void) {
     ASSERT_EQ(weapons[0].chargeCount, 2,
               "successful SPELLSHIELD decrements action-hand charges through F0405");
     ASSERT_EQ(state.actionDisabledTicks[0],
-              action_disabled_ticks_for_test(DM1_ACTION_SPELLSHIELD),
-              "successful SPELLSHIELD keeps full G0491 disabled ticks");
+              action_disabled_ticks_for_test(DM1_ACTION_SPELLSHIELD) - 1,
+              "successful SPELLSHIELD C11=T+D, post-End time T+1");
     ASSERT_EQ(state.world.lifecycle.champions[0]
                   .skills20[route.skillIndex].experience,
               route.experienceGain,
@@ -8277,8 +8315,13 @@ static void test_climb_down_open_pit_moves_party_and_keeps_tail(void) {
         (int)((state.world.gameTick + (uint32_t)DM1_ACTION_CLIMB_DOWN) & 1u) -
         1; /* MOVESENS.C F0267 rope cost at zero load. */
 
-    ASSERT_EQ(M11_GameView_TriggerActionRow(&state, 0), 1,
-              "CLIMB DOWN in front of an open pit returns success");
+    {
+        uint32_t commandTime = state.world.gameTick;
+        ASSERT_EQ(M11_GameView_TriggerActionRow(&state, 0), 1,
+                  "CLIMB DOWN in front of an open pit returns success");
+        assert_public_c11_deadline(&state, commandTime,
+            action_disabled_ticks_for_test(DM1_ACTION_CLIMB_DOWN));
+    }
     ASSERT_EQ(state.world.party.mapIndex, 1,
               "successful CLIMB DOWN resolves pit fall to lower map");
     ASSERT_EQ(state.world.partyMapIndex, 1,
@@ -8292,8 +8335,8 @@ static void test_climb_down_open_pit_moves_party_and_keeps_tail(void) {
     ASSERT_EQ(state.world.party.champions[0].stamina.current, expectedStamina,
               "successful CLIMB DOWN applies rope plus common action stamina costs");
     ASSERT_EQ(state.actionDisabledTicks[0],
-              action_disabled_ticks_for_test(DM1_ACTION_CLIMB_DOWN),
-              "successful CLIMB DOWN keeps full disabled-tick tail");
+              action_disabled_ticks_for_test(DM1_ACTION_CLIMB_DOWN) - 1,
+              "CLIMB C11=T+duration; post-End T+1 has duration-1 remaining");
     ASSERT_EQ(state.actionDisabledIndex[0], DM1_ACTION_CLIMB_DOWN,
               "successful CLIMB DOWN records disabled action index");
     ASSERT_EQ(state.world.lifecycle.champions[0]
@@ -8367,8 +8410,13 @@ static void test_climb_down_closed_pit_moves_forward_without_fall(void) {
     /* F0304:866 unsigned startup stale halve, then :883 recent double. */
     expectedXp = (route.experienceGain >> 1) * 2;
 
-    ASSERT_EQ(M11_GameView_TriggerActionRow(&state, 0), 1,
-              "CLIMB DOWN in front of a closed pit returns success");
+    {
+        uint32_t commandTime = state.world.gameTick;
+        ASSERT_EQ(M11_GameView_TriggerActionRow(&state, 0), 1,
+                  "CLIMB DOWN in front of a closed pit returns success");
+        assert_public_c11_deadline(&state, commandTime,
+            action_disabled_ticks_for_test(DM1_ACTION_CLIMB_DOWN));
+    }
     ASSERT_EQ(state.world.party.mapIndex, 0,
               "closed-pit CLIMB DOWN stays on original map");
     ASSERT_EQ(state.world.party.mapX, 2,
@@ -8378,8 +8426,8 @@ static void test_climb_down_closed_pit_moves_forward_without_fall(void) {
     ASSERT_EQ(state.world.party.champions[0].hp.current, 100,
               "closed-pit CLIMB DOWN applies no fall damage");
     ASSERT_EQ(state.actionDisabledTicks[0],
-              action_disabled_ticks_for_test(DM1_ACTION_CLIMB_DOWN),
-              "closed-pit CLIMB DOWN keeps full disabled-tick tail");
+              action_disabled_ticks_for_test(DM1_ACTION_CLIMB_DOWN) - 1,
+              "closed-pit CLIMB C11=T+duration; post-End T+1 has duration-1 remaining");
     ASSERT_EQ(state.actionDisabledIndex[0], DM1_ACTION_CLIMB_DOWN,
               "closed-pit CLIMB DOWN records disabled action index");
     ASSERT_EQ(state.world.lifecycle.champions[0]
@@ -8587,8 +8635,8 @@ static void test_fluxcage_schedules_f0224_remove_event(void) {
     ASSERT_EQ(state.world.party.champions[0].direction, 0,
               "FLUXCAGE mirrors F0406 champion direction to party direction");
     ASSERT_EQ(state.actionDisabledTicks[0],
-              action_disabled_ticks_for_test(DM1_ACTION_FLUXCAGE),
-              "FLUXCAGE runtime action-disable tail reads source G0491");
+              action_disabled_ticks_for_test(DM1_ACTION_FLUXCAGE) - 1,
+              "FLUXCAGE C11=T+D, post-End time T+1");
     ASSERT_EQ(state.world.explosions.count, 1,
               "FLUXCAGE leaves one live explosion instance");
 
@@ -8785,8 +8833,8 @@ static void test_fluxcage_wall_target_keeps_f0407_tail_without_cage(void) {
     ASSERT_EQ(removeIndex, -1,
               "wall-target F0224 schedules no remove-fluxcage event");
     ASSERT_EQ(state.actionDisabledTicks[0],
-              action_disabled_ticks_for_test(DM1_ACTION_FLUXCAGE),
-              "wall-target FLUXCAGE keeps the common G0491 disabled tail");
+              action_disabled_ticks_for_test(DM1_ACTION_FLUXCAGE) - 1,
+              "performed wall-target FLUXCAGE C11=T+D, post-End T+1");
     ASSERT_EQ(state.actionDisabledIndex[0], DM1_ACTION_FLUXCAGE,
               "wall-target FLUXCAGE records the disabled action index");
     ASSERT_EQ(state.world.lifecycle.champions[0]
@@ -9146,8 +9194,8 @@ static void test_fuse_without_lord_chaos_keeps_action_performed_tail(void) {
     ASSERT_EQ(state.world.party.champions[0].direction, 0,
               "FUSE without Lord Chaos mirrors F0406 champion direction");
     ASSERT_EQ(state.actionDisabledTicks[0],
-              action_disabled_ticks_for_test(DM1_ACTION_FUSE),
-              "FUSE without Lord Chaos keeps the common G0491 tail");
+              action_disabled_ticks_for_test(DM1_ACTION_FUSE) - 1,
+              "performed FUSE C11=T+D, post-End T+1");
     ASSERT_EQ(state.world.gameWon, 0,
               "FUSE without Lord Chaos does not trigger the ending");
 }
@@ -9196,8 +9244,8 @@ static void test_fuse_out_of_bounds_keeps_action_performed_without_explosion(voi
     ASSERT_EQ(state.world.explosions.count, 0,
               "out-of-bounds FUSE skips the guarded F0225 explosion");
     ASSERT_EQ(state.actionDisabledTicks[0],
-              action_disabled_ticks_for_test(DM1_ACTION_FUSE),
-              "out-of-bounds FUSE keeps the common G0491 tail");
+              action_disabled_ticks_for_test(DM1_ACTION_FUSE) - 1,
+              "performed out-of-bounds FUSE C11=T+D, post-End T+1");
     ASSERT_EQ(state.world.gameWon, 0,
               "out-of-bounds FUSE does not trigger the ending");
 }
