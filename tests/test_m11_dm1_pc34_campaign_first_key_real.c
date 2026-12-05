@@ -196,6 +196,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map2_room_of_gem_route_real.h"
 #include "dm1_pc34_map3_arrival_route_real.h"
 #include "dm1_pc34_map2_time_essence_route_real.h"
+#include "dm1_pc34_map3_first_play_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -430,6 +431,9 @@ int main(void)
     REQUIRE(dm1_pc34_map3_arrival_route_real(&state, frame),
             "natural fourth Gold gate, preserved Ra and actual map3 stairs handoff");
     puts("PASS natural PC34 campaign through fourth Gold exit and actual map3 arrival");
+    REQUIRE(dm1_pc34_map3_first_play_route_real(&state, frame),
+            "natural map3 live Rockpile frontier and authentic first resupply");
+    puts("PASS natural PC34 campaign through original map3 first supply floor");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

@@ -17,6 +17,7 @@
 - `DM1 projectiles`: release native projectile records after early impacts so later casts can reuse them.
 - `DM1 creature movement`: correctly recognize empty destinations in compact dungeon object lists.
 - `DM1 campaign verification`: the same original PC34 party now completes Time Is Of The Essence, uses the fourth Gold lock and descends to map3. The replay verifies timed walls, object teleport/landing, both pits, reset controls, real food/water recovery, preserved Ra and native group activation. Earlier Gem, casting and formation proofs remain part of the continuous route.
+- `DM1 original supplies`: the continuous map3 replay now verifies real Axe/Waterskin/Cheese pickup, exactly three finite drinks, food animation and subsequent native hunger processing.
 
 - `DM1 creature reactions`: preserve the original movement, direction and timing order when ordinary creatures react to danger.
 - `DM1 torches`: consume charge from held torches using the original rules, including those marked unlit.

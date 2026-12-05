@@ -1,3 +1,18 @@
+- 2026-12-05: The continuous original PC34 campaign now reaches the first
+  map3 supply floor (24,31,W), tick19648, HP71/68/40. Rockpile29 genuinely
+  wanders clear; its original HP132, raw/typed count, cells, possessions and
+  unique live owner are preserved, with no kill claim. Actual F0115 pickups
+  recover Axe141e, Waterskin282a and Cheesea887. The finite skin consumes
+  exactly three charges, raw c081->8081->4081->0081 and weight9->7->5->3,
+  giving source +800/cap2048 to each selected recipient and leader load-2.
+  A fourth empty attempt changes no water, load, audio, time or RNG. Cheese
+  gives exactly820 food and load-8, four presented native frames/36 blanks,
+  one swallow and raw/typed retirement. The next awake F0331 at19648 uses
+  that actual food (1239->1231), compared with a separate non-rest source
+  calculation. Earlier Ra, Katana, flask, chest and legitimate map2 Star
+  owners remain preserved. The full extended media replay passes without
+  skips; no production change was needed for this segment.
+
 - 2026-12-05: The same original PC34 campaign now completes Time Is Of
   The Essence, obtains the fourth Gold and reaches map3 (30,31,N), tick19572,
   HP71/68/40. Ra190 remains uniquely carried. The source-timed Hit And Run

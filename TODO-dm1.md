@@ -10,10 +10,14 @@ C04/ACTIVE_GROUP/C37 owners with exact commandT+1 deadlines.
 The extended original-media campaign passes without skips. The engine is
 unchanged from the previously verified Release and sanitizer snapshot.
 
-Continue actual map3 play, starting with original resources and Rockpile29;
-neither those pickups nor that encounter are claimed yet. Remaining rooms,
-levels, the full dungeon/ending and other editions remain in scope. This
-arrival proof does not establish full off-party-map AI simulation parity.
+The same party now reaches map3 (24,31,W), tick19648, HP71/68/40,
+with the genuine Axe and an empty three-use skin. Original Cheese820,
+its four-frame source food command and following awake F0331 are verified.
+Rockpile29 wanders clear with HP132 and a unique preserved native owner;
+no kill is claimed. Continue the genuine buttonless Door48 and TP33/HOLD104/
+Door65 path toward the first map3 Gold. Door47's side-room coins are not
+keys. Remaining rooms, levels, full dungeon/ending and other editions remain
+in scope. These proofs do not establish full off-party-map AI parity.
 
 Early-impact F0215 weapon floor ownership now has a focused source
 regression: the thrown Rock retains its cell on the actual impact square,
