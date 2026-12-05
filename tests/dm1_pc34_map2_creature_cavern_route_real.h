@@ -303,6 +303,11 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         CAVERN_REQUIRE(locate_group(s,gi,&gx,&gy,&cells)==2,"the genuine target remains physically on the active dungeon level");
         int px=s->world.party.mapX,py=s->world.party.mapY;
         if(abs(px-gx)+abs(py-gy)!=1) {
+            /* Wait G0310 before planning, then re-read the live owner. */
+            CAVERN_REQUIRE(dm1cavern_wait_step_gate(s)&&dm1iron_party_alive(s),"actual movement gate expires before a fresh live creature approach");
+            CAVERN_REQUIRE(locate_group(s,gi,&gx,&gy,&cells)==2,"after real gate ticks the actual target retains its current native map2 owner");
+            px=s->world.party.mapX;py=s->world.party.mapY;
+            if(abs(px-gx)+abs(py-gy)==1)continue;
             /* Follow only to an actually unoccupied adjacent pose. */
             static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
             int approached=0;
@@ -678,6 +683,7 @@ static int dm1cavern_current_room_clear(M11_GameViewState *s)
 }
 static int dm1cavern_try_recover(M11_GameViewState *s,unsigned char *fb)
 {
+    CAVERN_REQUIRE(dm1topaz_word(s->world.things->rawThingData[THING_TYPE_DOOR]+26*4+2)==0x0060&&(dm1central_square(s,18,16)&7)!=5,"original nondestructible Door26 keeps exact native0060 properties and is never falsely destroyed by explosions");
     if(!dm1cavern_automatic_shelter_enabled||dm1cavern_recovery_active||(dm1central_square(s,18,16)&7)!=0)return 1;
     int hurt=0;
     for(int hero=0;hero<3;hero++)hurt|=s->world.party.champions[hero].hp.current<s->world.party.champions[hero].hp.maximum*3/4;

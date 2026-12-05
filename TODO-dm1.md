@@ -1,40 +1,48 @@
-Current verified PC34 campaign (2026-12-05): the continuous CHANI/IAIDO/WUUF
-public-input replay completes Cavern, Gem and Time, obtains map3 Gold287c at
-tick24218 and Teowand143d at tick25308, then reaches original food2828 at
-(6,18,N), tick25850, HP46/55/33. The generated two-Worm group (raw Count 1)
-is killed through the actual Door57 mechanism: two captured deaths create
-four genuine Worm Rounds. Its raw/typed/AI/timer retirement is checked before
-any later reuse of the same C04 slot. The original Worm30/31 groups and
-Ghost32 remain alive; no Des Ew impact or poison-combat claim is made.
-CHANI eats the original ration through the ordinary mouth interface and
-gains exactly 990 food, ending at food 1063/843/346. Gold, RA, Teowand, Star,
-original gear and flask owners are preserved. All actions, formation changes,
-rest, door strikes, button presses, pickup and eating use public game input.
+Current verified PC34 campaign (2026-12-05): the permanent continuous
+CHANI/IAIDO/WUUF public-input replay completes Cavern, Gem and Time,
+obtains map3 Gold287c at tick24974 and Teowand143d at tick26456, then
+reaches original food2828 at (6,18,N), tick26957, HP60/54/34.
+The real plate129/C05/generator122 chain creates a first-free native C04;
+Door57 kills its two Worms and produces five uniquely owned Worm Rounds
+(three then two). Raw/typed/physical/AI/timer retirement is checked separately
+before the exact loot count. The original Worm30/31 groups remain alive.
+Paid Lo Des Ew leaves Ghost32 HP unchanged at C14 retirement, then its
+named C15/C25 kills the Ghost and retires the complete native death smoke.
+CHANI eats the original ration through ordinary mouth input, gaining exactly
+990 food; final food is 1906/579/325 with zero pending poison events.
+Gold, RA, Teowand, Star, original gear and flask owners are preserved.
+All movement, formation, rest, strikes, casts, pickups and eating use public
+input. Five Rounds is observed birth provenance, not an independent proof
+of the optional-drop RNG sequence.
 
-This snapshot includes C24 ownership that survives mutable list links,
-correct native C04 append order preserving door/sensor prefixes, the prior
-native projectile/damage/poison integrations and retained-Star behavior.
-Thirty-six distinct Release targets, six ASan/UBSan targets and seven
-original-media regressions pass without skips on the same 17 runtime files.
+This revision includes exact C25 ownership, source-native door admission,
+C24 snapshot ownership and the C100/C101 lifecycle correction. The frozen
+core passes 40 selected Release and 40 ASan/UBSan checks without skips.
+Seven selected original-media CTest regressions also pass without skips,
+including the permanent campaign on 52 frozen core/test files.
 Historical endpoints and validation counts below belong to their recorded
-snapshots.
+snapshots. The permanent campaign headers reuse existing formation,
+inventory and path helpers with scoped policies; no pose/stat/AI/RNG writes
+or weaker death/food ownership oracles were added.
 
 Continue from the west-food checkpoint toward Door55/prisoner and the rest
-of map3, then the later dungeon. Native bite/poison combat and Des Ew against
-a real Ghost still need original-media coverage. Read actual physical NPC
-owners and allow legitimate source-pool reuse after a proven retirement;
-never install initial positions or infer species from a stale slot number.
-Ordinary Fireball must not become an automatic ghost kill. Shortcut's later
-Gold slot is optional and must preserve real key consumption and event order.
+of map3, then the later dungeon. Inactive/off-party Des Ew, Materializer
+aspects and broader native bite/poison combat still need their own coverage.
+Read actual physical NPC owners and allow legitimate source-pool reuse
+after a proven retirement; never install initial positions or infer species
+from a stale slot number. Ordinary Fireball must not become an automatic
+Ghost kill. Shortcut's later Gold is optional and must preserve real key
+consumption and event order.
 
 Before claiming a complete DM1 ending, restore the actual Chaos/FUSE source
 transactions. F0225 must draw RANDOM4 again for each next untried escape,
 use F0223 admission and move through F0267 then F0180, rather than a generic
 walkability scan and direct list/AI relocation (PROJEXPL.C:1083-1119).
-F0446 must unlink and free the real C050/raw C15 owners on both squares,
-retire their exact C24 events and runtime mirrors (ENDGAME.C:853-875).
-Its current runtime-only cage cleanup does not establish native lifetime
-parity. Verify Chaos's cage/double-step reaction and real timer processing
+F0446 must unlink and free the real C050/raw C15 owners on both squares
+and retire runtime mirrors (ENDGAME.C:853-875). Preserve queued C24 events:
+the source GameWon path stops their dispatch instead of deleting them or
+shifting live C14 EventIndex owners. Its current runtime-only cage cleanup
+does not establish native lifetime parity. Verify Chaos's cage/double-step reaction and real timer processing
 between F0445/F0446 mutations. The C016 Amalgam exchange exists, but the
 natural RA/Master/Winged/Square/Zo Kath Ra/Firestaff/Chaos route and final
 presentation still need a complete original-media replay.
@@ -55,12 +63,12 @@ Native C25 now retains the exact original packed C15 Thing independently
 of its runtime slot and mutable Next link. Focused source-shaped tests
 cover append/staggered owners, requeue, cells, malformed metadata, legacy
 strict receipts and the existing export/import/quick-resume contract.
-Reverify the continuous original-media campaign on the final C25 runtime.
-Earlier candidates stopped in finite Screamer153 recovery and later Cavern
-combat. The subsequent native C25 door correction prevents raw0060 Door26
-from receiving an invalid delayed destruction event; fourteen source-shaped
-door cases, 69 Release checks and 39 sanitizer checks pass, but these
-synthetic results alone do not establish the replay outcome.
+The permanent original-media campaign now passes on that runtime through
+the west-food endpoint above. Genuine Falchion access opens Door21 before
+finite Screamer153 recovery. Corrected C25 door admission preserves the
+original raw0060 Door26, while fresh movement planning follows actual
+Cavern creatures. This replay is bounded prefix evidence; it does not prove
+the rest of the dungeon or the ending.
 The resolver detects cycles/duplicate bare Things in the target square's
 chain, but does not census every other square/map for an already duplicated
 owner. Global duplicate-cross-square admission remains unverified. Full
@@ -76,6 +84,18 @@ F0213 creation spell sound remains separate. Also test overdue C25 dispatch:
 F0220:870-872 increments the popped event's Map_Time, whereas the current
 handler supplies world gameTick to the continuation transform. Exact-tick
 lifecycle cases do not establish that catch-up behavior.
+The altar migration must preserve F0255 phase-2 progress even when F0213's
+C15 pool is exhausted. Audit native C25-before-C13 same-time ordering and
+C14 EventIndex rebasing when F0887 or a C13 successor inserts an earlier
+timer. A later genuinely live C49 is required as a control; checking only
+the altar's own events cannot establish projectile-owner safety. DM1's
+ordinary off-party F0219 +3 branch (PROJEXPL.C:755-759) provides such a
+producer: launch at T100, dispatch at T101 to C49T104, then create C25T102.
+An actual standalone native runtime probe now reproduces the failure:
+the real queue owner moves to index1 while raw/typed C14.EventIndex stays0.
+Both physical owners and RNG remain unchanged. Generic snapshot serialization
+still succeeds, so it is not a C14-owner oracle. The correction is pending;
+this is source-shaped evidence, not an original-media reproduction.
 
 Audit the remaining native Des Ew C25 consumers against PROJEXPL.C
 F0220:832-846. Ghost damage belongs to the delayed C25, not the zero-damage

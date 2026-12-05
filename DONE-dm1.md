@@ -1,3 +1,23 @@
+- 2026-12-05: Restored the permanent continuous original-PC34 campaign
+  on the corrected native C25 runtime. Actual wall512/Door163 access and
+  the genuine Falchion open Door21 for four finite Screamer deaths; the
+  remaining original Apple supplies real nutrition. Fresh Cavern movement
+  planning preserves indestructible Door26. Full native rest, F0070
+  formation and an ordinary corridor loop bypass the living Worms; a paid
+  FF83 cast kills Ghost32 only through its actual C15/C25 and completes
+  the named smoke lifetime. The exact plate129/C05/generator122 chain
+  creates its first-free C04, followed by two real Door57 deaths, separately
+  proven full retirement and five genuine Worm Rounds (3+2). At 6,18,N,
+  T26957, all three champions survive at HP60/54/34 with no poison events;
+  CHANI consumes original ration2828 for exactly990 food. Keys, gear,
+  Teowand, Star and living original Worm30/31 owners remain congruent.
+  The route uses public input and bounded real waits, preserving all
+  death/food oracles. Small late helpers reuse existing paths/casters;
+  scoped policies restore on failure. This proves a native-engine prefix
+  with original media, not later map3, full ending or optional-loot RNG parity.
+  All seven selected original-media CTest regressions pass without skips
+  on 52 frozen core/test files, including the permanent campaign.
+
 - 2026-12-05: Corrected explicitly owned native C100/C101 rebirth effects.
   F0213's initial delay remains five ticks; F0220 now updates the exact
   raw/typed/runtime Type to C101, preserves Centered and packed Thing,

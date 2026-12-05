@@ -80,7 +80,7 @@ static int dm1g3_door48(M11_GameViewState *s,unsigned char *fb)
  G3_REQUIRE((dm1m3_square(s,22,30)&7)==5&&!dm1g3_events(s,TIMELINE_EVENT_DOOR_DESTRUCTION,22,30,-1,due)&&memcmp(expected,raw,4)==0&&
   dm1g3_equip(s,fb,0x141e,dm1g3_original_katana),"native Door48 is genuinely destroyed while its raw record stays unchanged and ordinary UI restores the original Katana");return 1;
 }
-static int dm1g3_wasp(M11_GameViewState *s,unsigned char *fb,int goalX,int goalY,int goalDirection)
+static int dm1g3_wasp_with_formation(M11_GameViewState *s,unsigned char *fb,int goalX,int goalY,int goalDirection,int (*formation)(M11_GameViewState *,unsigned char *))
 {
  struct DungeonGroup_Compat *g=&s->world.things->groups[25];
  G3_REQUIRE(g->creatureType==17&&g->count==0&&g->health[0]>0&&g->slot==THING_ENDOFLIST&&dm1m3_live(s,25),
@@ -94,7 +94,7 @@ static int dm1g3_wasp(M11_GameViewState *s,unsigned char *fb,int goalX,int goalY
    for(int d=0;d<4&&!approach;d++){int ax=x-dx[d],ay=y-dy[d];if(ax>=0&&ay>=0&&ax<32&&ay<32&&dm1m3_walk_one(s,ax,ay,d,0))approach=dm1m3_walk_one(s,ax,ay,d,1);}
    G3_REQUIRE(approach,"genuine unoccupied source corridor reaches the current Wasp frontier");continue;}
   int d=x>s->world.party.mapX?1:x<s->world.party.mapX?3:y>s->world.party.mapY?2:0;
-  G3_REQUIRE(dm1cavern_face(s,d)&&dm1gem_formation(s,fb),"ordinary turns and source pointer formation aim the real party at the live Wasp");
+  G3_REQUIRE(dm1cavern_face(s,d)&&(formation?formation(s,fb):dm1gem_formation(s,fb)),"ordinary turns and source pointer formation aim the real party at the live Wasp");
   unsigned hp=g->health[0];int caster=s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:s->world.party.champions[2].mana.current>=13&&!s->actionDisabledTicks[2]?2:-1;
   if(caster>=0){int freeNative=-1,freeRuntime=-1;for(int i=0;i<s->world.things->projectileCount&&freeNative<0;i++)if(dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8)==THING_NONE)freeNative=i;
    for(int i=0;i<PROJECTILE_LIST_CAPACITY&&freeRuntime<0;i++)if(!s->world.projectiles.entries[i].reserved3)freeRuntime=i;
@@ -112,6 +112,10 @@ static int dm1g3_wasp(M11_GameViewState *s,unsigned char *fb,int goalX,int goalY
  for(int i=0;i<s->world.creatureAICount;i++)active+=s->world.creatureAI[i].groupMapIndex==3&&s->world.creatureAI[i].reserved0==25;
  G3_REQUIRE(!g->health[0]&&g->next==THING_NONE&&dm1topaz_word(raw)==THING_NONE&&dm1topaz_word(raw+6)==0&&dm1cavern_owners(s,0x1019)==0&&!events&&!active,
   "genuine original Wasp death frees raw/typed C04, physical ownership, ACTIVE_GROUP and pending native creature events");return 1;
+}
+static int dm1g3_wasp(M11_GameViewState *s,unsigned char *fb,int goalX,int goalY,int goalDirection)
+{
+ return dm1g3_wasp_with_formation(s,fb,goalX,goalY,goalDirection,NULL);
 }
 static int dm1g3_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
 {

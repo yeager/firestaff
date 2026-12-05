@@ -203,8 +203,23 @@ static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
    ++recoveredFood;
   }
  }
+ int extraApple=0;unsigned char extraApplePayload[2]={0};
+ if(dm1time_screamer153_rations_recovered) {
+  unsigned char *appleRaw=s->world.things->rawThingData[THING_TYPE_JUNK]+234*4;
+  TIME_REQUIRE(dm1cavern_owners(s,0x28ea)==1&&chain_has(s,1,14,28,0x28ea)&&s->world.things->junks[234].type==29&&(dm1topaz_word(appleRaw+2)&0x7f)==29&&dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,0x28ea))==500,
+   "the genuinely remaining original Apple has one floor owner, congruent raw/typed edible subtype29 and source nutrition500 before any resource detour");
+  memcpy(extraApplePayload,appleRaw+2,2);
+  TIME_REQUIRE(dm1time_map1_frontier_walk(s,fb,14,28,1)&&chain_has(s,1,14,28,0x28ea)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
+   "real collision-aware movement returns to the already reached original wall-button floor without fabricating food or bypassing living blockers");
+  int beforeFood[3];for(int h=0;h<3;h++)beforeFood[h]=s->world.party.champions[h].food;
+  TIME_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x28ea&&!chain_has(s,1,14,28,0x28ea)&&dm1cavern_owners(s,0x28ea)==1&&memcmp(extraApplePayload,appleRaw+2,2)==0&&dm1topaz_word(appleRaw)==s->world.things->junks[234].next&&dm1gem_store(s,fb),
+   "actual floor pickup and ordinary inventory storage transfer only the exact original Apple with preserved native payload and unique ownership");
+  extraApple=1;fprintf(stderr,"actual Time extra Apple28ea pickup GT%u type%d raw%04x owners%d food%d/%d/%d before%d/%d/%d\n",s->world.gameTick,s->world.things->junks[234].type,dm1topaz_word(appleRaw+2),dm1cavern_owners(s,0x28ea),s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,beforeFood[0],beforeFood[1],beforeFood[2]);
+ }
  TIME_REQUIRE((dm1time_screamer153_rations_recovered||recoveredFood>0)&&dm1cavern_feed(s,fb)&&dm1time_map1_frontier_walk(s,fb,6,27,0)&&dm1time_stair_step(s,6,26,2)&&
   dm1cavern_walk(s,fb,14,17,0),"real recovered food and actual stairs return the fed living party to the original central room");
+ if(extraApple)TIME_REQUIRE(dm1cavern_consumed_food[234]&&dm1cavern_owners(s,0x28ea)==0&&s->world.things->junks[234].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+234*4)==THING_NONE&&memcmp(extraApplePayload,s->world.things->rawThingData[THING_TYPE_JUNK]+234*4+2,2)==0,
+  "existing exact source mouth nutrition proof consumes the recovered finite Apple with raw/typed retirement, preserved payload and zero remaining owners");
  if(recoveredFood>0)dm1time_screamer153_rations_recovered=1;
  TIME_REQUIRE(dm1cavern_owners(s,0x28fe)==1&&memcmp(raPayload,s->world.things->rawThingData[THING_TYPE_JUNK]+254*4+2,2)==0&&
   (!raOnAlcove||(chain_has(s,2,28,30,0x28fe)&&memcmp(raAlcoveRaw,s->world.things->rawThingData[THING_TYPE_SENSOR]+619*8,8)==0)),

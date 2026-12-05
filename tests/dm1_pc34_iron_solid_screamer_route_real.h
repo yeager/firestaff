@@ -124,6 +124,10 @@ static int dm1iron_party_safe_teleporter(const M11_GameViewState *s,int x,int y)
     return 0;
 }
 
+/* Optional late campaign frontier policy. -1 declines, 0 fails, 1 performs
+ * a genuine route action. Earlier prefixes keep the NULL default. */
+static int (*dm1iron_blocked_approach_hook)(M11_GameViewState *,int,int)=NULL;
+
 static int dm1iron_approach_one_input(M11_GameViewState *s, int gx, int gy)
 {
     enum { SIDE = 32, N = SIDE * SIDE * 4 };
@@ -179,6 +183,10 @@ static int dm1iron_approach_one_input(M11_GameViewState *s, int gx, int gy)
         }
     }
     if (goal < 0) {
+        if (dm1iron_blocked_approach_hook) {
+            int handled=dm1iron_blocked_approach_hook(s,gx,gy);
+            if (handled>=0) return handled;
+        }
         /* A different live group may temporarily own the only corridor.
          * Let actual F0209 events move it; never count a blocked edge as
          * passage or replace its physical owner with an original pose. */

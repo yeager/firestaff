@@ -1,9 +1,9 @@
 /* Natural Teowand continuation on original PC34 mapIndex3 after Gold287c.
- * Verified replay uses ordinary closed-gate REST, actual unoccupied paths,
- * and genuine combat against the returned Wasp25. Worms30/31 and Ghost32
- * remain alive on that replay: no Worm kill, poison hit or Des Ew impact
- * is claimed. The conditional Worm/Ghost combat branches remain unverified
- * original-media scaffolding and preserve strict source-owner oracles.
+ * Actual input uses full closed-gate recovery, CHANI/IAIDO in front,
+ * a native-live Worm loop bypass and the returned Wasp frontier. Ghost32
+ * dies through a paid FF83 -> exact C15/C25 -> F0191/F0190 chain; its
+ * complete native death-smoke lifetime must retire before the receipt.
+ * The unused conditional Worm combat remains unverified scaffolding.
  * GROUP.C F0186:574-653 / DUNGEON.C:543-546: each Worm death drops
  * one mandatory and two optional Worm Rounds (JUNK34). F0188/F0190
  * releases the original carried Gold Coin only on the final group death.
@@ -87,6 +87,10 @@ static int dm1wt_retreat(M11_GameViewState *s)
  }
  return 1;
 }
+/* Original map3 corridor loop: all six squares are native corridors.
+ * This is a finite actual-input lure; it never projects a creature move. */
+#include "dm1_pc34_map3_frontier_tactics_real.h"
+#include "dm1_pc34_map3_ghost_c25_receipt_real.h"
 static int dm1wt_worm(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,int goalY,int goalDirection)
 {
  static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
@@ -104,7 +108,7 @@ static int dm1wt_worm(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,in
    WT_REQUIRE(approach,"a genuinely unoccupied source-passable approach reaches the observed Worm frontier");continue;
   }
   int d=x>s->world.party.mapX?1:x<s->world.party.mapX?3:y>s->world.party.mapY?2:0;
-  WT_REQUIRE(dm1cavern_face(s,d)&&dm1gem_formation(s,fb),"actual turns and original F0070 pointer formation face the real Worm");
+  WT_REQUIRE(dm1cavern_face(s,d)&&dm1wt_front_formation(s,fb),"actual turns and original F0070 pointer formation face the real Worm");
   unsigned char freeBefore[1024]={0};int freeCount=0;
   WT_REQUIRE(s->world.things->junkCount<=1024,"native JUNK pool is bounded before source food-birth census");
   for(int i=0;i<s->world.things->junkCount-3;i++){freeBefore[i]=s->world.things->junks[i].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+i*4)==THING_NONE;freeCount+=freeBefore[i];}
@@ -150,13 +154,13 @@ static int dm1wt_ghost(M11_GameViewState *s,unsigned char *fb,int goalX,int goal
    WT_REQUIRE(approach,"ordinary source corridor movement reaches a real unoccupied Ghost approach");continue;
   }
   int direction=x>s->world.party.mapX?1:x<s->world.party.mapX?3:y>s->world.party.mapY?2:0;
-  WT_REQUIRE(dm1cavern_face(s,direction)&&dm1gem_formation(s,fb),"actual turn and F0070 formation face the genuinely adjacent non-material creature");
+  WT_REQUIRE(dm1cavern_face(s,direction)&&dm1wt_front_formation(s,fb),"actual turn and F0070 formation face the genuinely adjacent non-material creature");
   int caster=s->world.party.champions[0].mana.current>=12&&!s->actionDisabledTicks[0]?0:s->world.party.champions[2].mana.current>=12&&!s->actionDisabledTicks[2]?2:-1;
   WT_REQUIRE(caster>=0&&dm1des_ew_cast_for_caster(s,fb,caster),"genuine Lo Des Ew pays12 mana and exact Earth18 success/practice XP; no ordinary Fireball substitutes for harm-non-material");
   if(dm1des_ew_last_cast_created) {
-   dm1m3_last_spell=dm1des_ew_last_cast_projectile;
-   for(int tick=0;tick<32&&dm1m3_last_spell>=0;tick++)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"real native C49/FF83 impact advances through ordinary AI-active idle and retires its complete C14 ownership");
-   WT_REQUIRE(dm1m3_last_spell<0,"the actually adjacent Ghost-directed Des Ew reaches a genuine native terminal impact");
+   dm1m3_last_spell=dm1des_ew_last_cast_projectile;int castProjectile=dm1m3_last_spell,hpBefore=g->health[0],freeNative=-1,freeHost=-1;
+   for(int tick=0;tick<32&&dm1m3_last_spell>=0;tick++){freeNative=dm1wt_free_native_c15(s);freeHost=dm1wt_free_host_c15(s);WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"real native C49/FF83 impact advances through ordinary AI-active idle and retires its complete C14 ownership");}
+   WT_REQUIRE(dm1m3_last_spell<0&&dm1wt_ghost_c25_tail(s,castProjectile,hpBefore,freeNative,freeHost),"actual FF83 retirement precedes its named native C15/C25 source damage and full death/smoke aftermath");
   }
  }
  WT_REQUIRE(dm1wt_dead(s,32),"actual non-material impact genuinely retires Ghost32 native C04/physical/ACTIVE_GROUP/event ownership without a melee or Fireball kill claim");return 1;
@@ -167,11 +171,11 @@ static int dm1wt_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
   WT_REQUIRE(dm1wt_poison(s),"actual map3 progression retains source poison status and live champions");
   if(dm1m3_walk_one(s,x,y,d,0)){WT_REQUIRE(dm1m3_walk_one(s,x,y,d,1),"real source corridor movement replans against actual NPC occupancy");continue;}
   int chosen=-1;for(int gi=30;gi<=31&&chosen<0;gi++)if(s->world.things->groups[gi].health[0]){int gx,gy;unsigned cells;if(locate_group(s,gi,&gx,&gy,&cells)==3&&abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=3)chosen=gi;}
-  if(chosen>=0)WT_REQUIRE(dm1wt_worm(s,fb,chosen,x,y,d),"actual Worm frontier resolves through source-correct ordinary combat or living disengagement");
+  if(chosen>=0)WT_REQUIRE(dm1wt_lure_loop(s,fb,chosen,x,y,d),"actual Worm frontier resolves through source-correct ordinary combat or living disengagement");
   else if(s->world.things->groups[25].health[0]) {
    int gx,gy;unsigned cells;
-   if(locate_group(s,25,&gx,&gy,&cells)==3&&abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=3) {
-    WT_REQUIRE(dm1g3_wasp(s,fb,x,y,d),"the genuinely returned original Wasp frontier uses its existing source-verified public combat or living disengagement");
+   if(locate_group(s,25,&gx,&gy,&cells)==3&&(abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=3||(gx==x&&gy==y))) {
+    WT_REQUIRE(dm1g3_wasp_with_formation(s,fb,x,y,d,dm1wt_front_formation),"the genuinely returned original Wasp frontier uses its existing source-verified public combat or living disengagement");
     continue;
    }
    WT_REQUIRE(0,"a distant Wasp is not evidence that the actual blocked corridor is a Ghost frontier");
@@ -222,9 +226,10 @@ static int dm1_pc34_map3_worms_teowand_route_real(M11_GameViewState *s,unsigned 
   "both original two-Worm groups have actual live raw/typed native owners before new gameplay, without assuming their historical positions");
  WT_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
   "ordinary REST behind the genuinely closed western gate prepares real casting resources before opening the Worm frontier");
- for(int tick=0;tick<2048&&s->resting&&(s->world.party.champions[0].mana.current<s->world.party.champions[0].mana.maximum||s->world.party.champions[2].mana.current<s->world.party.champions[2].mana.maximum);tick++)
+ for(int tick=0;tick<2048&&s->resting&&(s->world.party.champions[0].mana.current<s->world.party.champions[0].mana.maximum||s->world.party.champions[2].mana.current<s->world.party.champions[2].mana.maximum||!dm1wt_hp_ready(s));tick++)
   WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"finite actual REST retains native AI, nutrition and poison owners");
  if(s->resting)WT_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,"ordinary wake returns the actually recovered party to control");
+ WT_REQUIRE(dm1wt_hp_ready(s)&&dm1wt_front_formation(s,fb),"actual bounded native REST heals the genuinely wounded party before real F0070 input places CHANI and IAIDO in front and WUUF behind");
  fprintf(stderr,"actual Worm preparation tick%u HP%u/%u/%u mana%u/%u/%u food%d/%d/%d water%d/%d/%d\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,s->world.party.champions[0].water,s->world.party.champions[1].water,s->world.party.champions[2].water);
  WT_REQUIRE(dm1wt_west_entry(s,fb),"repeat the real original timed entrance rather than bypassing still-closed Door65");
  static const int south[][3]={{12,30,0},{12,29,3},{11,29,0},{11,28,3},{9,28,0},{9,24,1},{14,24,2},{14,26,1},{15,26,2},{15,27,1},{17,27,0},{17,24,3},{16,24,0},{16,20,1},{23,20,2},{23,21,1}};
@@ -245,7 +250,8 @@ static int dm1_pc34_map3_worms_teowand_route_real(M11_GameViewState *s,unsigned 
  for(int i=0;i<carriedCount;i++)WT_REQUIRE(dm1cavern_owners(s,carried[i])==1,"every genuinely retained original gear, key, flask and chest owner survives the new Worm/Teowand segment");
  WT_REQUIRE(dm1wt_poison(s)&&dm1cavern_owners(s,0x143d)==1&&dm1cavern_owners(s,0x287c)==1&&dm1cavern_owners(s,0x28fe)==1&&chain_has(s,2,17,4,0x1462),
   "actual new Teowand, unchanged Gold/Ra/Star and native poison consequences remain source-owned at the bounded endpoint");
- for(int gi=30;gi<=32;gi++)WT_REQUIRE(dm1m3_live(s,gi),"this verified Teowand path leaves both original Worm groups and the Ghost genuinely alive with native owners");
- fprintf(stderr,"actual map3 Teowand endpoint20,18N tick%u HP%u/%u/%u Teowand143downer1 Gold287cowner1 Worm30/31alive1 Ghost32alive1 (no Worm/Ghost kill claim)\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 1;
+ for(int gi=30;gi<=31;gi++)WT_REQUIRE(dm1m3_live(s,gi),"both original Worm groups remain genuinely alive with native owners after the ordinary loop bypass");
+ WT_REQUIRE(dm1wt_ghost_c25_death_valid(s),"original Ghost32 has the actual source C25 death receipt and current native death validation");
+ fprintf(stderr,"actual map3 Teowand endpoint20,18N tick%u HP%u/%u/%u Teowand143downer1 Gold287cowner1 Worm30/31alive1 Ghost32nativeC25death1 (no Worm kill claim)\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 1;
 }
 #endif

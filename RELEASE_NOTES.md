@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `DM1 campaign verification`: the permanent original-PC34 replay again
+  reaches western map3 food after the native explosion corrections, with
+  all three champions alive. It now proves a paid Des Ew Ghost kill,
+  complete death-smoke cleanup, the actual Worm generator lifetime and
+  five genuine food drops. Later dungeon levels and the ending remain open.
+
 - `DM1 native rebirth effects`: keep the source object and its displayed
   phase synchronized, use the one-tick final phase, request its explosion
   sound and reclaim the finished effect. This covers explicitly owned

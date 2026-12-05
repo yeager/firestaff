@@ -68,6 +68,10 @@ static int dm1des_ew_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int 
             s->world.dungeon->maps[s->world.party.mapIndex].difficulty,s->world.gameTick,
             s->world.lifecycle.lastCreatureAttackTime,&beforeLevel,&afterLevel,s->world.skillAccumulatorPolicy);
     }
+    /* CHAMPION.C F0327:2098-2104 adjusts weak spell launches before F0326. */
+    int sourceLaunchKE=dm1_spell_projectileKineticEnergy(1,request.skillLevelForSpell,3);
+    int sourceLaunchStep=dm1_spell_projectileStepEnergy(request.maximumMana);
+    if(sourceLaunchKE<(sourceLaunchStep<<2)){sourceLaunchKE+=3;--sourceLaunchStep;}
     castBefore=s->world.gameTick;
     DES_EW_REQUIRE(M11_GameView_HandlePointerButton(s,250,68,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED,
         "dispatch CAST immediately after the validated Draw without another RNG-consuming redraw");
@@ -92,12 +96,12 @@ static int dm1des_ew_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int 
                 dm1topaz_word(raw+2)==0xff83&&dm1topaz_word(raw+6)==s->world.things->projectiles[i].eventIndex&&
                 s->world.things->projectiles[i].slot==0xff83&&
                 s->world.projectiles.entries[i].projectileSubtype==PROJECTILE_SUBTYPE_HARM_NON_MATERIAL&&
-                s->world.projectiles.entries[i].kineticEnergy==dm1_spell_projectileKineticEnergy(1,request.skillLevelForSpell,3)&&
+                s->world.projectiles.entries[i].kineticEnergy==sourceLaunchKE&&
                 raw[4]==s->world.projectiles.entries[i].kineticEnergy&&
                 s->world.things->projectiles[i].kineticEnergy==raw[4]&&
                 raw[5]==s->world.things->projectiles[i].attack&&
                 s->world.projectiles.entries[i].attack==raw[5]&&
-                s->world.projectiles.entries[i].stepEnergy==dm1_spell_projectileStepEnergy(request.maximumMana)&&
+                s->world.projectiles.entries[i].stepEnergy==sourceLaunchStep&&
                 key_owner_count(s,(unsigned short)(0x3800|i))==1&&
                 dm1topaz_word(raw+6)<s->world.timeline.count&&
                 s->world.timeline.events[dm1topaz_word(raw+6)].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&

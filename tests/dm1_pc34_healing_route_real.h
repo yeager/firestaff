@@ -20,8 +20,12 @@ static int dm1heal_click(M11_GameViewState *s, unsigned char *fb, int x, int y)
  * edge through M11 input and normal cooldown ticks. F0705 projects stairs.
  * This test planner does not simulate F0267 fall/teleporter chains or sensor
  * state changes: reject open real pits and active teleporters until their
- * actual source state admits a non-transitioning step. */
-static int dm1heal_walk(M11_GameViewState *s, int tm, int tx, int ty, int td)
+ * actual source state admits a non-transitioning step. An explicit late
+ * policy may admit a source-proven non-transporting active portal; the
+ * original wrapper below always passes NULL and keeps the old blocking. */
+static int dm1heal_walk_with_teleporter_policy(M11_GameViewState *s,
+    int tm, int tx, int ty, int td,
+    int (*allowActiveTeleporter)(const M11_GameViewState *,int,int,int))
 {
     enum { MAPS = 2, SIDE = 32, N = MAPS * SIDE * SIDE * 4 };
     static const int moves[6] = { MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
@@ -68,7 +72,9 @@ static int dm1heal_walk(M11_GameViewState *s, int tm, int tx, int ty, int td)
                 int element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
                 if ((element == DUNGEON_ELEMENT_PIT &&
                      (square & 8) && !(square & 1)) ||
-                    (element == DUNGEON_ELEMENT_TELEPORTER && (square & 8))) continue;
+                    (element == DUNGEON_ELEMENT_TELEPORTER && (square & 8) &&
+                     (!allowActiveTeleporter || !allowActiveTeleporter(
+                         s,r.newMapIndex,r.newMapX,r.newMapY)))) continue;
             }
             /* F0702 deliberately reports only the step onto a stair square.
              * Source F0705 resolves the level transition as the next phase. */
@@ -123,6 +129,12 @@ static int dm1heal_walk(M11_GameViewState *s, int tm, int tx, int ty, int td)
 #undef HEAL_NODE
     return s->world.party.mapIndex == tm && s->world.party.mapX == tx &&
            s->world.party.mapY == ty && s->world.party.direction == td;
+}
+
+/* Earlier prefixes retain the original no-active-teleporter policy. */
+static int dm1heal_walk(M11_GameViewState *s,int tm,int tx,int ty,int td)
+{
+    return dm1heal_walk_with_teleporter_policy(s,tm,tx,ty,td,NULL);
 }
 
 static int dm1heal_open_inventory(M11_GameViewState *s, unsigned char *fb, int champion)

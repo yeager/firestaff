@@ -198,6 +198,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map2_time_essence_route_real.h"
 #include "dm1_pc34_map3_first_play_route_real.h"
 #include "dm1_pc34_map3_first_gold_route_real.h"
+#include "dm1_pc34_screamer153_rations_real.h"
 #include "dm1_pc34_des_ew_cast_real.h"
 #include "dm1_pc34_map3_worms_teowand_route_real.h"
 #include "dm1_pc34_map3_west_food_route_real.h"
@@ -424,7 +425,7 @@ int main(void)
     dm1cavern_tactical_fast_commands = 1;
     dm1cavern_tactical_loot = dm1gem_loot;
     dm1cavern_tactical_shelter = dm1time_safe_shelter_recover;
-    REQUIRE(dm1time_resource_trip(&state, frame),
+    REQUIRE(dm1ration_resource_trip(&state, frame),
             "actual pre-Cavern original stairs, fountain and finite source-proven Screamer153 ration recovery");
     REQUIRE(dm1cavern_walk(&state,frame,14,20,1)&&dm1cavern_walk(&state,frame,15,20,2)&&
             dm1cavern_walk(&state,frame,15,30,1)&&dm1cavern_walk(&state,frame,22,30,1),
@@ -461,10 +462,10 @@ int main(void)
             "natural map3 Axe door, timed party HOLD transport, Wasp and first Gold gate escape");
     puts("PASS natural PC34 campaign through original map3 first Gold and gate escape");
     REQUIRE(dm1_pc34_map3_worms_teowand_route_real(&state, frame),
-            "natural map3 Teowand through original timed entrance, button doors and source-live NPC routes");
-    puts("PASS natural PC34 campaign to original map3 Teowand via source-live NPC routes (no Worm or Ghost kill claim)");
+            "natural map3 Teowand through original doors, source-live Worm bypass and native Ghost C25 death");
+    puts("PASS natural PC34 campaign to original map3 Teowand with living original Worms and native Ghost C25 death");
     REQUIRE(dm1_pc34_map3_west_food_route_real(&state, frame),
-            "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, four Rounds and original ration");
+            "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, five Rounds and original ration");
     puts("PASS natural PC34 campaign through original map3 west food and source-owned Worm retirement");
     result = 0;
 done:

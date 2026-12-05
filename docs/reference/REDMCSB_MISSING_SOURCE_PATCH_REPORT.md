@@ -96,8 +96,8 @@ inferred from the design.
 The final owner-and-door revision passes 69 selected Release checks and
 39 ASan/UBSan checks across eight executables, without skips. All 23 source
 hashes match the frozen source in both build trees. Six companion
-original-media tests pass on this corrected revision, without skips. Its
-continuous original-media campaign is still being reverified; this batch
+original-media tests pass on this corrected revision, without skips. At publication its
+continuous original-media campaign was still being reverified; that batch
 does not inherit the preceding published runtime's seven-media PASS claim.
 
 The companion public two-cage snapshot regression fails before the C24
@@ -111,6 +111,47 @@ Global duplicate-cross-square admission remains open. This implements
 available upstream Slot ownership, not missing ReDMCSB code; no external
 source patch is proposed here.
 
+### Updated permanent original-media campaign on the corrected core
+
+The permanent PC34 public-input replay now reaches (6,18,N), tick26957,
+HP60/54/34, on the core containing native C25 ownership/door checks and
+C100/C101 lifecycle fixes. It proves real Falchion/wall-switch access,
+finite Screamer recovery, native Cavern movement, a live Worm corridor
+bypass, paid FF83 impact followed by the named C25 Ghost death, and the
+complete source death-smoke lifetime. The actual plate129/C05/generator122
+producer is bound to the first-free native C04; its two Door57 deaths have
+separate full cleanup proof and five unique native JUNK34 births (3+2).
+Original ration2828 grants exactly990 food through the public mouth input.
+No initial NPC positions, champion stats, poses or RNG are installed.
+
+Five drops is observed birth provenance, not an independently cloned
+optional-loot RNG result. GROUP.C F0186:605-643 and DUNGEON.C:543-546
+provide one mandatory and two optional Worm Rounds per creature. The
+preceding revision's four-drop endpoint above is historical. The new
+permanent tests reuse small scoped path/formation helpers and retain every
+death/food ownership oracle; they prove a bounded original-media prefix,
+not the later dungeon or full ending.
+All seven selected original-media CTest regressions pass without skips,
+including this permanent campaign on 52 frozen core/test files.
+
+### Compact queue insertion must preserve native C14 EventIndex
+
+`PROJEXPL.C F0219:755-762` schedules ordinary PC34 off-party projectiles
+at +3. A standalone native runtime probe now launches via F0212 at T100,
+dispatches at T101 to a real C49 dueT104, then creates a genuine C15/C25
+dueT102 through F0887. The sorted host queue moves the C49 from index0
+to index1, but raw/typed C14.EventIndex stays0. Both physical owners and
+RNG remain unchanged. The exact owner assertion is RED; generic snapshot
+serialization still passes and therefore cannot establish C14 congruence.
+
+The Firestaff correction must admit affected raw/typed owners before
+publication and rebase their physical queue indices when the C25 inserts.
+The existing F0219 scheduler already demonstrates the relevant mechanism.
+A source-only proposal is being prepared; production is unchanged. This
+is source-shaped runtime evidence, not an original-media reproduction or
+missing ReDMCSB source. C13 altar adoption, same-time C25/C13 ordering,
+creation sound and overdue-event timing remain separate integration work.
+
 ### Rebirth explosion phases already mutate and retire their source C15
 
 `PROJEXPL.C F0213:158-165` schedules the initial C100 at +5.
@@ -122,7 +163,7 @@ Actual standalone synthetic RED probes on the published owner/door revision
 show raw/typed C100 unchanged while runtime becomes C101 and schedules +5;
 a separately created C101 loses its timer but remains physically/runtime
 owned. A separate sound probe observes no strong-explosion request. The
-proposed correction passes those same four cases, including Centered-bit
+correction passes those same four cases, including Centered-bit
 preservation, using the changed objects before unchanged Release archives.
 Production integration passes 39 CTest cases plus the direct two-cage
 runtime check in both Release and ASan/UBSan builds, without skips. All
@@ -179,8 +220,9 @@ Fourteen focused door cases and all 69 selected Release checks pass,
 including exact wood threshold 42 versus 41, no C02 for native results,
 open/partial/destroyed states, target-map defense, Lightning one-halving,
 raw/typed C00 mismatch before RNG and preserved legacy behavior. All 39
-sanitizer checks pass as recorded above; the final original-media replay
-remains unverified.
+sanitizer checks pass as recorded above; the original-media replay was
+pending at that revision's publication. The updated permanent prefix above
+now passes on the subsequent corrected core.
 This is source-present integration work, not missing upstream code; it does
 not implement the separate Des Ew inactive-GROUP/Materializer gap or F0446.
 
