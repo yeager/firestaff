@@ -42,7 +42,10 @@ static int dm1gem_retired_lifetime(M11_GameViewState *s,unsigned short t)
  * cell through actual icon input. Apply this after genuine combat turns. */
 static int dm1gem_formation(M11_GameViewState *s,unsigned char *fb)
 {
- static const int heroes[3]={1,2,0},targets[3]={1,0,3};
+ static const int heroes[3]={1,2,0};
+ int protectWuuf=s->world.party.champions[2].hp.current*s->world.party.champions[0].hp.maximum<
+  s->world.party.champions[0].hp.current*s->world.party.champions[2].hp.maximum;
+ int targets[3]={1,protectWuuf?3:0,protectWuuf?0:3};
  for(int step=0;step<3;step++) {
   int hero=heroes[step],target=targets[step],source=(s->world.party.champions[hero].cell+4-s->world.party.direction)&3;
   if(source==target)continue;
@@ -66,9 +69,9 @@ static int dm1gem_formation(M11_GameViewState *s,unsigned char *fb)
    "actual tactical cells and individual directions exactly match independent source F0070 without direct state writes");
   (void)M11_GameView_HandlePointerMove(s,225,32);
  }
- GEM_REQUIRE(((s->world.party.champions[0].cell+4-s->world.party.direction)&3)==3&&
-  ((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==1&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==0,
-  "genuine pointer input places the real Katana fighter and WUUF front with the actual caster behind them");
+ GEM_REQUIRE(((s->world.party.champions[0].cell+4-s->world.party.direction)&3)==targets[2]&&
+  ((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==1&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==targets[1],
+  "genuine pointer input keeps the Katana fighter front and protects the actually more wounded caster behind the healthier one");
  GEM_REQUIRE(s->world.things->junkCount>=3&&s->world.things->junkCount<=1024,"source fixed-possession census stays inside the actual bounded JUNK pool");
  memset(dm1gem_unused_junk,0,sizeof(dm1gem_unused_junk));
  for(int i=0;i<s->world.things->junkCount-3;i++) {
@@ -242,7 +245,7 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
  unsigned char *weightRaw=s->world.things->rawThingData[THING_TYPE_WEAPON]+THING_GET_INDEX(weight)*4;
  memcpy(weightPayload,weightRaw+2,2);
  uint32_t tick=s->world.gameTick;
- GEM_REQUIRE(dm1matrix_events(s,20,13,1,tick+1)==0&&dm1heal_click(s,fb,120,133)&&s->world.gameTick==tick&&
+ GEM_REQUIRE(dm1matrix_events(s,20,13,1,tick+1)==0&&dm1heal_click(s,fb,120,133)&&s->world.gameTick==tick+1&&
   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&chain_has(s,2,20,14,weight)&&dm1cavern_owners(s,weight)==1&&
   dm1topaz_word(weightRaw)==s->world.things->weapons[THING_GET_INDEX(weight)].next&&memcmp(weightPayload,weightRaw+2,2)==0&&
   memcmp(padPayload,padRaw+2,6)==0&&dm1matrix_events(s,20,13,1,tick+1)==1,
@@ -262,7 +265,7 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
  switchExpected[3][0]=0xa6;switchExpected[3][1]=0x8e;
  unsigned long xp[3][CHAMPION_SKILL_COUNT];for(int hero=0;hero<3;hero++)memcpy(xp[hero],s->world.party.champions[hero].skillExperience,sizeof(xp[hero]));
  tick=s->world.gameTick;
- GEM_REQUIRE(dm1gem_wall_click(s,fb)&&s->world.gameTick==tick&&dm1matrix_events(s,20,14,0,tick+1)==1&&
+ GEM_REQUIRE(dm1gem_wall_click(s,fb)&&s->world.gameTick==tick+1&&dm1matrix_events(s,20,14,0,tick+1)==1&&
   dm1matrix_events(s,20,14,1,tick+3)==1&&dm1matrix_events(s,22,12,0,tick+3)==1,
   "one genuine switch click queues all three exact remote effects and source delays");
  GEM_REQUIRE(F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,21,11)==0x8c63&&
@@ -379,7 +382,7 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
  unsigned char gemPayload[2],gemGate[8];unsigned char *gemRaw=s->world.things->rawThingData[THING_TYPE_JUNK]+32*4;
  memcpy(gemPayload,gemRaw+2,2);memcpy(gemGate,s->world.things->rawThingData[THING_TYPE_SENSOR]+100*8,8);
  tick=s->world.gameTick;
- GEM_REQUIRE(dm1matrix_events(s,22,14,0,tick+3)==0&&dm1gem_wall_click(s,fb)&&s->world.gameTick==tick&&
+ GEM_REQUIRE(dm1matrix_events(s,22,14,0,tick+3)==0&&dm1gem_wall_click(s,fb)&&s->world.gameTick==tick+1&&
   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&dm1matrix_events(s,22,14,0,tick+3)==1&&
   dm1cavern_owners(s,0x2820)==0&&s->world.things->junks[32].next==THING_NONE&&dm1topaz_word(gemRaw)==THING_NONE&&
   memcmp(gemPayload,gemRaw+2,2)==0&&memcmp(gemGate,s->world.things->rawThingData[THING_TYPE_SENSOR]+100*8,8)==0&&
@@ -414,7 +417,7 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
  unsigned char keyPayload[2],expectedLock[8];unsigned char *keyRaw=s->world.things->rawThingData[THING_TYPE_JUNK]+33*4;
  memcpy(keyPayload,keyRaw+2,2);memcpy(expectedLock,lock13,8);expectedLock[2]&=0x80;
  tick=s->world.gameTick;
- GEM_REQUIRE(dm1gem_wall_click(s,fb)&&s->world.gameTick==tick&&dm1matrix_events(s,26,30,0,tick+1)==1&&
+ GEM_REQUIRE(dm1gem_wall_click(s,fb)&&s->world.gameTick==tick+1&&dm1matrix_events(s,26,30,0,tick+1)==1&&
   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&dm1cavern_owners(s,0x2821)==0&&
   dm1topaz_word(keyRaw)==THING_NONE&&s->world.things->junks[33].next==THING_NONE&&memcmp(keyPayload,keyRaw+2,2)==0&&
   memcmp(expectedLock,s->world.things->rawThingData[THING_TYPE_SENSOR]+13*8,8)==0&&s->world.things->sensors[13].sensorType==0,

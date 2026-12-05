@@ -1,17 +1,14 @@
-Input/timer source corrections are covered by focused public-boundary tests;
-continue genuine campaign replay under the corrected clock. Earlier campaign
-endpoint ticks below describe the previously verified snapshot until replayed.
-Time Is Of The Essence, fourth Gold and map3 remain unclaimed.
-
 2026-12-05 the current-source original PC34 campaign passes Room Of The Gem
-and the third exit Gold lock at map2 (26,30,E), tick13821, HP62/68/40.
+and the third exit Gold lock at map2 (26,30,E), tick16927, HP71/68/40.
 Actual weight/HOLD, timed TP31, source-square switch sounds, throw/C14
 ownership, Blue Gem129 consumption and Gold2821/lock13/Door31 all pass.
-Original consumed food and first two Gold keys may be reused as Rockpile
-Boulders; actual native free-to-birth receipts preserve their distinct lives.
-Eleven focused source fixtures pass Release and ASan/UBSan, and six local
-original-media fixtures pass without skips. This does not establish a full
-DM1 ending or every edition.
+The same party uses real recovery, two spellcasters and F0070 formation
+changes. Native death/birth receipts distinguish consumed keys from later
+food or Boulder record reuse, with unique raw/typed physical ownership.
+Fifteen focused Release fixtures pass; four phase/action/death fixtures
+also pass ASan/UBSan with leak detection disabled. Six local original-media
+fixtures pass without skips. This does not establish a full DM1 ending or
+every edition.
 
 The next source gate to map3 is an additional Gold key at sensor46/Door32.
 Verify another genuine branch (Time Is Of The Essence is under planning),

@@ -120,12 +120,12 @@ static int dm1hold_food_weight(M11_GameViewState *s,unsigned char *fb,int sensor
     int partyOnPad=s->world.party.mapX==px&&s->world.party.mapY==py;
     int eventsBefore=dm1gold_events(s,tx,ty,effect,due);
     uint32_t beforeDropTick=s->world.gameTick;
-    int drop=partyOnPad?M11_GameView_HandleInput(s,M12_MENU_INPUT_DROP_ITEM)!=M11_GAME_INPUT_IGNORED:
-        dm1heal_click(s,fb,120,133);
+    /* Source G0462 cell0 drops on the party square; cell2 is in front. */
+    int drop=dm1heal_click(s,fb,partyOnPad?64:120,partyOnPad?158:133);
     fprintf(stderr,"actual HOLD%d drop partyOnPad%d weight%04x tick%u->%u delay%u target%d,%d effect%d queued%d->%d owners%d\n",
         sensor,partyOnPad,weight,beforeDropTick,s->world.gameTick,original.value,tx,ty,effect,eventsBefore,
         dm1gold_events(s,tx,ty,effect,due),key_owner_count(s,weight));
-    HOLD_REQUIRE(drop&&s->world.gameTick==beforeDropTick&&
+    HOLD_REQUIRE(drop&&s->world.gameTick==beforeDropTick+1&&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
         chain_has(s,1,px,py,weight)&&key_owner_count(s,weight)==1&&
         dm1topaz_word(foodRaw)==s->world.things->junks[THING_GET_INDEX(weight)].next&&

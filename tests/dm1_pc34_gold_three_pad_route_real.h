@@ -15,9 +15,11 @@ static int dm1pad_step(M11_GameViewState *s,M12_MenuInput command,int x,int pad,
         projected.resultCode!=MOVE_BLOCKED_DOOR&&projected.newMapIndex==1&&
         projected.newMapX==x&&projected.newMapY==1&&projected.newDirection==1&&
         !dm1iron_group_on_square(s,x,1),"the next centerline edge is actually passable and unoccupied");
+    uint32_t commandTick=s->world.gameTick;
     PAD_REQUIRE(M11_GameView_HandleInput(s,command)!=M11_GAME_INPUT_IGNORED&&pose(s,1,x,1,1),
         "ordinary input reaches the exact original centerline square");
-    uint32_t when=s->world.gameTick+1;
+    uint32_t when=commandTick+1;
+    PAD_REQUIRE(s->world.gameTick==commandTick+1,"END of the actual movement phase opens T+1 while its Value1 event remains queued");
     for(int sensor=36;sensor<=38;sensor++) {
         PAD_REQUIRE(dm1emerald_pad_effects(&s->lastDm1V1MovementPipelineResult.core.enterEffects,sensor)==(sensor==pad)&&
             dm1emerald_pad_effects(&s->lastDm1V1MovementPipelineResult.core.leaveEffects,sensor)==0,

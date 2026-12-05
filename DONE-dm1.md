@@ -1,3 +1,16 @@
+- 2026-12-05: Replayed the complete original PC34 Gem/third-Gold prefix
+  with the corrected input clock: map2 (26,30,E), tick16927, HP71/68/40.
+  The same CHANI/IAIDO/WUUF party uses actual source cooldown waits,
+  native Vi HP clamping and positive healing, both Fireball casters,
+  safe-door recovery and exact F0070 formation swaps. Genuine southern
+  and Copper-gate Screamer fights retain every native death/food receipt;
+  consumed Copper can become a new Slice record with a distinct lifetime.
+  Wall/drop and movement deadlines use actual pre-command T+Value.
+  Weight, TP31, source-square sounds, C14 reuse, Gem129 and Gold2821
+  ownership/consumption remain exact. Six original-media fixtures pass
+  without skips on this source snapshot. Fourth Gold/map3 and the full
+  dungeon/ending remain unverified.
+
 - 2026-12-05: Public input time T now closes through F0261(T), pending
   damage/F0319, then GameTime++. Genuine triggered wall clicks close input;
   blocked/gated movement and unsuccessful native spell/action results do not.

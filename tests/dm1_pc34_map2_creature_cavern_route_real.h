@@ -17,14 +17,14 @@ static int dm1cavern_tactical_fast_commands;
 static int (*dm1cavern_tactical_loot)(M11_GameViewState *,int,int,int);
 static int dm1cavern_wait_step_gate(M11_GameViewState *s)
 {
- for(int wait=0;wait<64&&(s->dm1V1MovementPipeline.disabledMovementTicks>1||s->dm1V1MovementPipeline.projectileDisabledMovementTicks>1);wait++)
+ for(int wait=0;wait<64&&(s->dm1V1MovementPipeline.disabledMovementTicks>0||s->dm1V1MovementPipeline.projectileDisabledMovementTicks>0);wait++)
   (void)M11_GameView_AdvanceIdleTick(s);
- return dm1iron_party_alive(s)&&s->dm1V1MovementPipeline.disabledMovementTicks<=1&&s->dm1V1MovementPipeline.projectileDisabledMovementTicks<=1;
+ return dm1iron_party_alive(s)&&s->dm1V1MovementPipeline.disabledMovementTicks==0&&s->dm1V1MovementPipeline.projectileDisabledMovementTicks==0;
 }
 static int dm1cavern_command(M11_GameViewState *s,M12_MenuInput command)
 {
  if(dm1cavern_tactical_fast_commands) {
-  /* GAMELOOP.C ages G0310/G0311 before source F0380 admission. Wait
+  /* GAMELOOP.C has already aged G0310/G0311 on phase entry. Wait
    * only the real remaining gate, rather than adding five idle ticks. */
   int movement=command==M12_MENU_INPUT_UP||command==M12_MENU_INPUT_DOWN||command==M12_MENU_INPUT_STRAFE_LEFT||command==M12_MENU_INPUT_STRAFE_RIGHT;
   if(movement&&!dm1cavern_wait_step_gate(s))return 0;
@@ -147,6 +147,7 @@ static int dm1cavern_drink_ready_vi(M11_GameViewState *s,unsigned char *fb,int r
         s->world.party.champions[2].inventory[slot]==flask&&key_owner_count(s,flask)==1&&
         s->world.gameTick==tick&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
         "prepared healing and original-flask restoration use real UI without brewing or idle game ticks beside enemies");
+    if(expected>hp[recipient])dm1heal_positive_hp_verified=1;
     fprintf(stderr,"actual Cavern quick Vi recipient%d HP%u->%d tick%u\n",recipient,hp[recipient],expected,tick);
     return 1;
 }
@@ -255,7 +256,8 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
     int initialCount=g->count+1,deaths=0;
     CAVERN_REQUIRE(g->health[0]>0&&key_owner_count(s,(unsigned short)(0x1000|gi))==1,
         "combat follows one genuinely owned living original or generated group");
-    for(int turn=0;turn<256&&g->health[0];turn++) {
+    /* Count real retreat, replan and approach inputs as well as attacks. */
+    for(int turn=0;turn<512&&g->health[0];turn++) {
         CAVERN_REQUIRE(dm1iron_party_alive(s),"all original champions survive genuine branch combat");
         CAVERN_REQUIRE(dm1cavern_watch_c14(s,"combat loop"),"native and typed projectile Next retain one actual lifetime");
         int recovered=dm1cavern_try_recover(s,fb);
@@ -321,7 +323,10 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         if(dm1cavern_tactical_formation)CAVERN_REQUIRE(dm1cavern_tactical_formation(s,fb),
             "later-route tactical formation uses ordinary native F0070 pointer input before the real attack");
         int beforeCount=g->count+1;
-        if(s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]) {
+        int caster=s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
+            s->world.party.champions[2].mana.current>=13&&!s->actionDisabledTicks[2]?2:-1;
+        /* Reserve area damage for Rockpiles/Trolins and larger Mummy groups. */
+        if(caster>=0&&(g->creatureType!=10||g->count>=2)) {
             int nativeFree=-1,runtimeFree=-1;
             for(int i=0;i<s->world.things->projectileCount&&nativeFree<0;i++)
                 if(dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8)==THING_NONE)nativeFree=i;
@@ -329,7 +334,7 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
             CAVERN_REQUIRE(nativeFree>=0&&nativeFree==runtimeFree,
                 "F0166 native allocation and F0810 runtime allocation agree on the same actually free C14 index");
             int priorRetired=dm1cavern_retired_spell_index;
-            int cast=dm1copper_fireball(s,fb);
+            int cast=dm1copper_fireball_for_caster(s,fb,caster);
             if(!cast) {
                 fprintf(stderr,"Cavern failed cast nativeC14count%d queue%d resultTick%u->%u emissions%d\n",s->world.things->projectileCount,
                     s->world.timeline.count,s->lastTickResult.preTick,s->lastTickResult.postTick,s->lastTickResult.emissionCount);
@@ -592,7 +597,7 @@ static int dm1cavern_try_recover(M11_GameViewState *s,unsigned char *fb)
     if(dm1cavern_recovery_active||(dm1central_square(s,18,16)&7)!=0)return 1;
     int hurt=0;
     for(int hero=0;hero<3;hero++)hurt|=s->world.party.champions[hero].hp.current<s->world.party.champions[hero].hp.maximum*3/4;
-    if(!hurt&&!(s->world.party.champions[0].mana.current<13&&s->world.party.champions[1].mana.current<4))return 1;
+    if(!hurt&&!(s->world.party.champions[0].mana.current<13&&s->world.party.champions[2].mana.current<26))return 1;
     if(!dm1central_walk_one(s,17,16,1,0))return 1;
     dm1cavern_recovery_active=1;
     CAVERN_REQUIRE(dm1cavern_walk(s,fb,17,16,1)&&dm1heal_click(s,fb,167,81),
@@ -615,7 +620,9 @@ static int dm1cavern_try_recover(M11_GameViewState *s,unsigned char *fb)
             s->world.party.champions[0].water,s->world.party.champions[1].water,s->world.party.champions[2].water,
             s->world.party.champions[0].stamina.current,s->world.party.champions[1].stamina.current,s->world.party.champions[2].stamina.current,s->world.lifecycle.lastCreatureAttackTime,dm1central_square(s,18,16)&7);
         CAVERN_REQUIRE(dm1iron_party_alive(s),"all original champions survive actual rest and any source wake-up");
-        ready=s->world.party.champions[0].mana.current>=13&&s->world.party.champions[1].mana.current>=8;
+        ready=s->world.party.champions[0].mana.current==s->world.party.champions[0].mana.maximum&&
+            s->world.party.champions[2].mana.current==s->world.party.champions[2].mana.maximum&&
+            s->world.party.champions[1].mana.current>=8;
         for(int hero=0;hero<3;hero++)ready&=s->world.party.champions[hero].hp.current==s->world.party.champions[hero].hp.maximum&&
             s->world.party.champions[hero].stamina.current>=s->world.party.champions[hero].stamina.maximum*3/4;
         for(int hero=0;hero<3;hero++)if(dm1cavern_nutrition_pending[hero])ready=0;
@@ -665,12 +672,12 @@ static int dm1cavern_generator_entry(M11_GameViewState *s)
     for(int gi=0;gi<s->world.things->groupCount;gi++)freeBefore[gi]=
         s->world.things->groups[gi].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+gi*16)==THING_NONE;
     uint32_t enterTick=s->world.gameTick;
-    CAVERN_REQUIRE(dm1matrix_events(s,24,28,0,enterTick+2)==0,"no duplicate target SET exists before actual floor entry");
+    CAVERN_REQUIRE(dm1matrix_events(s,24,28,0,enterTick+1)==0,"no duplicate target SET exists before actual floor entry");
     int entered=M11_GameView_HandleInput(s,M12_MENU_INPUT_UP);
-    /* GAMELOOP.C:124 increments G0313 before F0380 accepts movement.
-     * M11 publishes that command-time clock before applying enterEffects;
-     * F0272 Value1 is relative to this observed post-entry time. */
-    uint32_t due=s->world.gameTick+1;
+    /* F0380 executes in the already-open source phase enterTick.
+     * F0272 schedules enterTick+Value1 before END dispatches enterTick
+     * and opens post-input enterTick+1; the future event stays queued. */
+    uint32_t due=enterTick+trigger.value;
     CAVERN_REQUIRE(entered!=M11_GAME_INPUT_IGNORED&&pose(s,2,20,17,approachDirection)&&
         s->world.gameTick==enterTick+1&&dm1matrix_events(s,24,28,0,due)==1&&memcmp(tr,triggerBefore,8)==0,
         "ordinary party entry queues exactly source-command-time plus Value1 SET without disabling repeatable floor544");

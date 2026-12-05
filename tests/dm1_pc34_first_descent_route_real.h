@@ -352,6 +352,12 @@ static int dm1stairs_live_downstairs(M11_GameViewState *s,unsigned char *fb)
 }
 static int dm1stairs_source_frontier(M11_GameViewState *s,unsigned char *fb,unsigned short katana)
 {
+    if(dm1stairs_screamer7_precleared) {
+        STAIR_REQUIRE(s->world.things->groups[7].health[0]==0&&s->world.things->groups[7].next==THING_NONE&&
+            dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+7*16)==THING_NONE&&
+            key_owner_count(s,0x1007)==0,"earlier actual four-Screamer death/food proof retains raw/typed retirement");
+        return dm1stairs_clear_living_blocker(s,fb,katana);
+    }
     for(int wait=0;wait<256;wait++) {
         int fourReachable=dm1stairs_group_has_approach(s,7),singleReachable=dm1stairs_group_has_approach(s,154);
         if(fourReachable) {
@@ -374,8 +380,9 @@ static int dm1_pc34_first_descent_route_real(M11_GameViewState *s,unsigned char 
     unsigned short katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND],flask=THING_NONE;int fs=-1;
     for(int i=0;i<CHAMPION_SLOT_COUNT;i++){unsigned short t=s->world.party.champions[2].inventory[i];if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_POTION&&s->world.things->potions[THING_GET_INDEX(t)].type==20){flask=t;fs=i;break;}}
     STAIR_REQUIRE(pose(s,1,16,26,3)&&dm1iron_party_alive(s)&&fs>=0&&key_owner_count(s,flask)==1&&
-        s->world.things->groups[7].creatureType==6&&s->world.things->groups[7].count==3,
-        "resume actual Copper endpoint with same original flask/Katana and four active Screamers7");
+        s->world.things->groups[7].creatureType==6&&
+        (dm1stairs_screamer7_precleared?s->world.things->groups[7].health[0]==0:s->world.things->groups[7].count==3),
+        "resume actual Copper endpoint with same original flask/Katana and four original Screamers7 or their earlier exact death/food receipts");
     STAIR_REQUIRE(dm1stairs_recover(s,fb),"ordinary source recovery prepares the actual next corridor");
     STAIR_REQUIRE(dm1stairs_source_frontier(s,fb,katana)&&dm1heal_walk(s,1,7,23,0),
         "follow four actual Screamers through real combat and food drops before original button-door approach");

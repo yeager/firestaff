@@ -239,11 +239,12 @@ static int dm1iron_capture_drop_before(M11_GameViewState *s,int gx,int gy,
 }
 /* Read-only receipt of the actual F0186/F0190 death floor, for later
  * ordinary pickup of source-proven rations. Never an installed pose. */
+static unsigned short dm1iron_reborn_copper_food=THING_NONE;
 static int dm1iron_last_food_group=-1,dm1iron_last_food_x=-1,dm1iron_last_food_y=-1;
 static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,int gy,
                                        const struct Dm1IronDropBefore *before)
 {
-    int slices=0;
+    int slices=0;unsigned short copperBirth=THING_NONE;
     unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,gx,gy);
     for(int guard=0;t!=THING_NONE&&t!=THING_ENDOFLIST;guard++) {
         IRON_REQUIRE(guard<64,"the actual post-death floor chain is bounded");
@@ -255,6 +256,7 @@ static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,in
             IRON_REQUIRE(before->unused[i]&&s->world.things->junks[i].type==33&&(raw[2]&0x7f)==33&&
                 dm1topaz_word(raw)==s->world.things->junks[i].next&&key_owner_count(s,t)==1,
                 "the newly materialized source food has matching raw/typed subtype33 and one real floor owner");
+            if(i==10&&group==7)copperBirth=t;
             ++slices;
         }
         t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t);
@@ -262,6 +264,7 @@ static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,in
     fprintf(stderr,"Screamer%d actual death=%d,%d eligibleFreeJunk=%d slices=%d sourceRange=1..2\n",group,gx,gy,before->freeCount,slices);
     IRON_REQUIRE(before->freeCount>=2,"actual unused non-bones records admit both possible source drops");
     IRON_REQUIRE(slices>=1&&slices<=2,"genuine source RNG drops one mandatory Screamer Slice and at most one optional extra");
+    if(copperBirth!=THING_NONE)dm1iron_reborn_copper_food=copperBirth;
     dm1iron_last_food_group=group;dm1iron_last_food_x=gx;dm1iron_last_food_y=gy;
     return 1;
 }

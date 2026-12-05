@@ -112,11 +112,14 @@ static int dm1_pc34_emerald_solid_iron_route_real(M11_GameViewState *s, unsigned
                     "the next actual forward step selects the SET pad, not its CLEAR neighbor");
     /* Observe the receipt before the usual idle/cooldown helper consumes
      * its delay1 event. The party position is changed only by normal input. */
+    uint32_t padCommandTick=s->world.gameTick;
     EMERALD_REQUIRE(M11_GameView_HandleInput(s, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
                         pose(s, 1, 2, 15, 1),
                     "ordinary input enters the original SET pad");
-    uint32_t padTick = s->world.gameTick;
-    EMERALD_REQUIRE(dm1gold_events(s, 5, 15, 0, padTick + 1) == 1 &&
+    /* F0272 uses the still-open command T. END(T) dispatches T before
+     * opening post-input T+1; the Value1 event remains queued at T+1. */
+    EMERALD_REQUIRE(s->world.gameTick==padCommandTick+1&&
+                        dm1gold_events(s, 5, 15, 0, padCommandTick + setPad.value) == 1 &&
                         dm1emerald_pad_effects(&s->lastDm1V1MovementPipelineResult.core.enterEffects, 31) == 1 &&
                         dm1emerald_pad_effects(&s->lastDm1V1MovementPipelineResult.core.enterEffects, 32) == 0 &&
                         dm1emerald_no_target_clear(s) &&

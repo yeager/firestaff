@@ -205,6 +205,8 @@ static int dm1heal_find_wuuf_pose(M11_GameViewState *s, int *outX, int *outY,
 /* Reuse the already-recruited WUUF flask through original inventory,
  * Lo Vi, selected-recipient mouth and gear-return UI. No recruitment or
  * world-position change is needed for subsequent local doses. */
+/* Test receipt only: set after an exact native Vi result actually raises HP. */
+static int dm1heal_positive_hp_verified;
 static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned char *fb,
                                     int resumeInitialRoute, int preferredRecipient)
 {
@@ -322,6 +324,11 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
             break;
         }
     }
+    /* PANEL.C F0349:1898/1918 permits a healthy recipient too: HP is
+     * clamped to MaximumHealth. The initial resource loop need not demand
+     * that a correctly played earlier fight has already injured somebody. */
+    if (recipientIndex < 0 && resumeInitialRoute && preferredRecipient < 0 &&
+        s->world.party.champions[0].hp.current > 0) recipientIndex = 0;
     if (recipientIndex < 0) {
         fprintf(stderr, "no selected champion has natural missing HP before Vi drink\n");
         return 0;
@@ -342,7 +349,7 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
     for (int hero = 0; hero < 3; ++hero)
         hpBeforeDrink[hero] = s->world.party.champions[hero].hp.current;
     unsigned short recipientBefore = recipient->hp.current;
-    if (!recipientBefore || recipientBefore >= recipient->hp.maximum) {
+    if (!recipientBefore || (recipientBefore >= recipient->hp.maximum && !resumeInitialRoute)) {
         fprintf(stderr,"recipient%d no longer has natural missing HP before drinking (%u/%u)\n",
                 recipientIndex,recipientBefore,recipient->hp.maximum); return 0;
     }
@@ -353,8 +360,7 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
     for (int hero = 0; hero < 3; ++hero)
         if (hero != recipientIndex && s->world.party.champions[hero].hp.current != hpBeforeDrink[hero])
             otherHpUnchanged = 0;
-    if (!drank || recipient->hp.current <= recipientBefore ||
-        recipient->hp.current != expectedHp || !otherHpUnchanged ||
+    if (!drank || recipient->hp.current != expectedHp || !otherHpUnchanged ||
         s->dm1InventoryChampionOrdinal != recipientIndex + 1 ||
         s->world.party.activeChampionIndex != 1 || s->dm1SpellCasting.magicCasterIndex != 1 ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != flaskThing ||
@@ -365,6 +371,7 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
                 recipientIndex,recipient->hp.current,recipientBefore,expectedHp,otherHpUnchanged,
                 DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)); return 0;
     }
+    if(recipient->hp.current>recipientBefore)dm1heal_positive_hp_verified=1;
     fprintf(stderr,"natural Vi recipient%d HP%u->%u sourceExpected%d leader/caster1 flask%04x rawType20 cursor195\n",
         recipientIndex,recipientBefore,recipient->hp.current,expectedHp,flaskThing);
     /* Finish the resource loop through ordinary F0302/F0366 input: return
@@ -416,10 +423,8 @@ static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
         return 0;
     chaniBefore = s->world.party.champions[0].hp.current;
     iaidoBefore = s->world.party.champions[1].hp.current;
-    if (!chaniBefore || !iaidoBefore ||
-        (chaniBefore >= s->world.party.champions[0].hp.maximum &&
-         iaidoBefore >= s->world.party.champions[1].hp.maximum)) {
-        fprintf(stderr,"healing route needs a naturally hurt living recipient and both original champions alive (HP %u/%u)\n",
+    if (!chaniBefore || !iaidoBefore) {
+        fprintf(stderr,"healing route needs both original champions genuinely alive (HP %u/%u)\n",
                 chaniBefore,iaidoBefore); return 0;
     }
     /* Return by the already-open original Gold Key door and stairs. */

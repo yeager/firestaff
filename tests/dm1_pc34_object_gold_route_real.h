@@ -49,7 +49,7 @@ static int dm1_pc34_object_gold_route_real(M11_GameViewState *s,unsigned char *f
     unsigned char payload[2];memcpy(payload,raw+2,2);
     uint32_t tick=s->world.gameTick,due=tick+1;
     OBJ_REQUIRE(dm1gold_events(s,13,15,1,due)==0&&dm1heal_click(s,fb,120,133)&&
-        s->world.gameTick==tick&&pose(s,1,12,16,1)&&
+        s->world.gameTick==tick+1&&pose(s,1,12,16,1)&&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
         !chain_has(s,1,13,16,weight)&&chain_has(s,1,14,14,weight)&&key_owner_count(s,weight)==1&&
         dm1topaz_word(raw)==s->world.things->junks[THING_GET_INDEX(weight)].next&&memcmp(payload,raw+2,2)==0&&

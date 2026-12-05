@@ -16,7 +16,7 @@
 - `DM1 formation`: drag champion icons to rearrange the PC34 party, with correct cell positions and held champion cursor.
 - `DM1 projectiles`: release native projectile records after early impacts so later casts can reuse them.
 - `DM1 creature movement`: correctly recognize empty destinations in compact dungeon object lists.
-- `DM1 campaign verification`: the natural original PC34 route now passes Room Of The Gem and the third Gold lock, including actual weight, timed teleport, throw, gem and inventory lifetime proofs.
+- `DM1 campaign verification`: the natural original PC34 route now passes Room Of The Gem and the third Gold lock, including actual weight, timed teleport, throw, gem and inventory lifetime proofs. The route is replayed under the corrected input clock with native recovery, both spellcasters and formation changes.
 
 - `DM1 creature reactions`: preserve the original movement, direction and timing order when ordinary creatures react to danger.
 - `DM1 torches`: consume charge from held torches using the original rules, including those marked unlit.

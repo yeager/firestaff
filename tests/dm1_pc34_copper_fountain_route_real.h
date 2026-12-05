@@ -6,6 +6,9 @@
 #include "dm1_v1_throw_shoot_pc34_compat.h"
 #include "memory_magic_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
+static int dm1stairs_screamer7_precleared;
+static int dm1stairs_recover(M11_GameViewState *s,unsigned char *fb);
+static int dm1stairs_collect_verified_food(M11_GameViewState *s,unsigned char *fb,int group);
 #define COP_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Copper/fountain route: %s at %d:(%d,%d,d%d) tick%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);return 0;}}while(0)
 static int dm1copper_last_cast_created;
 static int dm1copper_last_cast_projectile=-1;
@@ -128,9 +131,9 @@ static int dm1copper_prepare(M11_GameViewState *s)
  * time. F0702 projection is read-only; each committed move is real input. */
 static int dm1copper_move(M11_GameViewState *s,M12_MenuInput command)
 {
-    /* GAMELOOP.C ages the actual G0310/G0311 gate before F0380. The
+    /* GAMELOOP.C opens the input phase with G0310/G0311 already aged. The
      * player waits only that source gate, without five extra idle ticks. */
-    for(int wait=0;wait<64&&(s->dm1V1MovementPipeline.disabledMovementTicks>1||s->dm1V1MovementPipeline.projectileDisabledMovementTicks>1);wait++)
+    for(int wait=0;wait<64&&(s->dm1V1MovementPipeline.disabledMovementTicks>0||s->dm1V1MovementPipeline.projectileDisabledMovementTicks>0);wait++)
         (void)M11_GameView_AdvanceIdleTick(s);
     return dm1iron_party_alive(s)&&M11_GameView_HandleInput(s,command)!=M11_GAME_INPUT_IGNORED;
 }
@@ -234,12 +237,18 @@ static int dm1_pc34_copper_fountain_route_real(M11_GameViewState *s,unsigned cha
         "follow three real Mummies and pick/stow the exact original Copper through floor/inventory UI");
     COP_REQUIRE(input(s,M12_MENU_INPUT_STRAFE_RIGHT)&&pose(s,1,31,20,0),
         "ordinary strafe leaves the genuine Copper floor approach");
-    for(int wait=0;wait<512&&!dm1stairs_walk_one(s,18,26,0,0);wait++) {
-        COP_REQUIRE(dm1iron_party_alive(s),"party survives ordinary waiting for live corridor occupancy to clear");
-        (void)M11_GameView_AdvanceIdleTick(s);
+    if(!dm1stairs_walk_one(s,18,26,0,0)) {
+        /* The original southern Screamer group may now physically occupy
+         * the only maze corridor. Defeat it through ordinary source actions;
+         * the shared helper proves every real F0190 death and food birth. */
+        COP_REQUIRE(s->world.things->groups[153].creatureType==6&&
+            dm1iron_fight_screamer_count(s,fb,153,
+                s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND],4),
+            "clear the actual four-Screamer southern corridor blocker with exact native death/loot receipts");
     }
     COP_REQUIRE(dm1stairs_walk(s,18,26,0),
         "party crosses creatures-only TP17 and walks the actual lower maze to the fountain");
+    COP_REQUIRE(dm1stairs_recover(s,fb),"recover actual HP/stamina behind the still-closed Copper door before the next original encounter");
     int copperSlot=-1,flaskSlot=-1;unsigned short flask=THING_NONE;
     for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++) {
         unsigned short t=s->world.party.champions[1].inventory[slot];
@@ -281,8 +290,24 @@ static int dm1_pc34_copper_fountain_route_real(M11_GameViewState *s,unsigned cha
         dm1heal_close_inventory(s,fb,2)&&dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,copperSlot)&&
         (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x280a&&dm1heal_close_inventory(s,fb,1),
         "same empty flask/raw/load/cursor returns to WUUF while original stored Copper is retrieved normally");
-    COP_REQUIRE(dm1keyb_reusable_lock(s,fb,0x280a,125,10,18,25,17,26)&&dm1heal_walk(s,1,16,26,3)&&
-        dm1iron_party_alive(s)&&key_owner_count(s,0x280a)==0&&key_owner_count(s,flask)==1&&
+    COP_REQUIRE(dm1keyb_reusable_lock(s,fb,0x280a,125,10,18,25,17,26),
+        "actual original Copper opens its reusable gate");
+    if(!dm1stairs_walk_one(s,16,26,3,0)) {
+        COP_REQUIRE(dm1iron_fight_screamer_count(s,fb,7,katana,4)&&
+            dm1stairs_collect_verified_food(s,fb,7),
+            "actual gate-blocking four Screamers die with exact source loot and ordinary food pickup");
+        dm1stairs_screamer7_precleared=1;
+    }
+    COP_REQUIRE(dm1stairs_walk(s,16,26,3),"cross the actual unoccupied Copper gate after genuine combat");
+    COP_REQUIRE(pose(s,1,16,26,3)&&
+        dm1iron_party_alive(s)&&
+        (key_owner_count(s,0x280a)==0||
+         (dm1stairs_screamer7_precleared&&dm1iron_reborn_copper_food!=THING_NONE&&
+          (dm1iron_reborn_copper_food&0x3fff)==0x280a&&key_owner_count(s,dm1iron_reborn_copper_food)==1&&
+          s->world.things->junks[10].type==33&&
+          (s->world.things->rawThingData[THING_TYPE_JUNK][10*4+2]&0x7f)==33&&
+          dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+10*4)==s->world.things->junks[10].next))&&
+        key_owner_count(s,flask)==1&&
         s->world.party.champions[2].inventory[flaskSlot]==flask&&key_owner_count(s,katana)==1&&
         s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==katana,
         "exact original Copper consumes through reusable10 and real door17,26 is crossed with original party/flask/Katana intact");

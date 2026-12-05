@@ -368,7 +368,7 @@ int main(void)
                 pose(&state, 1, 1, 3, 2),
             "pass original goldkey door");
     REQUIRE(dm1_pc34_healing_route_real(&state, frame),
-            "source WUUF flask -> IAIDO Vi potion -> naturally injured inventory recipient and empty-flask cursor");
+            "source WUUF flask -> IAIDO Vi potion -> native recipient HP/clamp and empty-flask cursor");
     puts("PASS natural PC34 campaign through original Vi potion healing");
     REQUIRE(dm1_pc34_topaz_route_real(&state, frame),
             "natural Topaz pickup, original lock and first-door passage");
@@ -416,6 +416,8 @@ int main(void)
     puts("PASS natural PC34 campaign through original Creature Cavern and second Gold exit");
     REQUIRE(dm1_pc34_map2_room_of_gem_route_real(&state, frame),
             "natural Room Of The Gem weight, timed object return, Blue Gem and third Gold exit");
+    REQUIRE(dm1heal_positive_hp_verified,
+            "at least one exact native Vi loop positively heals genuine combat HP loss before the complete Gem endpoint");
     puts("PASS natural PC34 campaign through original Room Of The Gem and third Gold exit");
     result = 0;
 done:
