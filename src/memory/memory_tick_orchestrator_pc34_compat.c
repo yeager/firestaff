@@ -10879,6 +10879,7 @@ static int orch_build_explosion_digest_compat(
     unsigned char square = 0;
     int hasSquare;
     int i;
+    int groupIndex = -1;
 
     if (!world || !explosion || !out) return 0;
     memset(out, 0, sizeof(*out));
@@ -10924,6 +10925,31 @@ static int orch_build_explosion_digest_compat(
         out->destHasChampion = 1;
         out->destPartyDirection = world->party.direction & 3;
         out->destChampionCellMask = 0x0F;
+    }
+
+    /* ReDMCSB PROJEXPL.C F0220 resolves the creature group on the impact
+     * square.  The active-AI list is only a scheduling cache: off-party
+     * groups still occupy their source C04 square and must receive the C25
+     * effect.  Preserve the AI fallback for isolated worlds without decoded
+     * Dungeon Things, but prefer the authoritative floor chain whenever it
+     * is available. */
+    if (orch_cmd_attack_find_group_on_square_compat(
+            world, explosion->mapIndex, explosion->mapX,
+            explosion->mapY, &groupIndex) &&
+        groupIndex >= 0 && groupIndex < world->things->groupCount &&
+        world->things->groups) {
+        const struct DungeonGroup_Compat* group =
+            &world->things->groups[groupIndex];
+        struct DM1CreatureInfo_Compat info;
+        out->destHasCreatureGroup = 1;
+        out->destCreatureType = group->creatureType;
+        out->destCreatureCellMask = 0x0F;
+        if (F0890d_ORCH_GetCreatureInfoForWorld_Compat(
+                world, group->creatureType, &info)) {
+            out->destCreatureIsNonMaterial =
+                (info.attributes & CREATURE_ATTR_MASK_NON_MATERIAL) != 0;
+        }
+        return 1;
     }
 
     for (i = 0; i < world->creatureAICount &&

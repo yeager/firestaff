@@ -20,7 +20,9 @@ static struct {
     struct DungeonMapTiles_Compat tiles[2];
     struct DungeonWeapon_Compat rock;
     struct DungeonExplosion_Compat c15;
+    struct DungeonGroup_Compat ghost;
     unsigned char square[2],rawRock[4],rawC15[4];
+    unsigned char rawGhost[16];
     unsigned short sft[2],columns[2];
 } f;
 static void word(unsigned char* p,unsigned short v){p[0]=(unsigned char)v;p[1]=(unsigned char)(v>>8);}
@@ -108,11 +110,12 @@ int main(int argc,char** argv)
 {
     const char* mode=argc>1?argv[1]:"rebirth";
     int smoke=strstr(mode,"smoke")!=NULL,poison=strstr(mode,"poison")!=NULL;
+    int ghost=strstr(mode,"ghost")!=NULL;
     int legacy=!strncmp(mode,"legacy-",7),full=strstr(mode,"full")!=NULL;
     int ontime=!strcmp(mode,"rebirth-ontime");
     int centered=smoke||poison||!strcmp(mode,"rebirth-centered");
-    int type=smoke?C040_EXPLOSION_SMOKE:poison?C007_EXPLOSION_POISON_CLOUD:C100_EXPLOSION_REBIRTH_STEP1;
-    int attack=smoke?110:poison?12:0,cell=centered?0:2,host=-1,receipt=0;
+    int type=ghost?C003_EXPLOSION_HARM_NON_MATERIAL:smoke?C040_EXPLOSION_SMOKE:poison?C007_EXPLOSION_POISON_CLOUD:C100_EXPLOSION_REBIRTH_STEP1;
+    int attack=ghost?18:smoke?110:poison?12:0,cell=centered?0:2,host=-1,receipt=0;
     struct ExplosionCreateInput_Compat input;
     struct TimelineEvent_Compat birth,foreign;
     struct TickResult_Compat result;
@@ -136,6 +139,22 @@ int main(int argc,char** argv)
     f.rock.next=THING_ENDOFLIST;f.rock.type=30;word(f.rawRock,THING_ENDOFLIST);word(f.rawRock+2,30);
     f.things.weapons=&f.rock;f.things.weaponCount=f.things.thingCounts[THING_TYPE_WEAPON]=1;
     f.things.rawThingData[THING_TYPE_WEAPON]=f.rawRock;
+    if(ghost) {
+        unsigned short groupThing=(unsigned short)(THING_TYPE_GROUP<<10);
+        f.ghost.next=THING_ENDOFLIST;f.ghost.creatureType=CREATURE_TYPE_GHOST;
+        f.ghost.health[0]=1000;f.ghost.count=0;
+        f.things.groups=&f.ghost;f.things.groupCount=1;
+        f.things.thingCounts[THING_TYPE_GROUP]=1;
+        f.things.rawThingData[THING_TYPE_GROUP]=f.rawGhost;
+        f.dungeon.header.thingCounts[THING_TYPE_GROUP]=1;
+        f.sft[0]=groupThing;
+        word(f.rawGhost,THING_ENDOFLIST);word(f.rawGhost+2,THING_ENDOFLIST);
+        f.rawGhost[4]=CREATURE_TYPE_GHOST;f.rawGhost[5]=0;
+        f.rawGhost[6]=0xe8;f.rawGhost[7]=0x03;
+        f.rawGhost[8]=f.rawGhost[9]=f.rawGhost[10]=f.rawGhost[11]=f.rawGhost[12]=f.rawGhost[13]=0;
+        f.rawGhost[14]=f.rawGhost[15]=0;
+        f.rock.next=THING_ENDOFLIST;word(f.rawRock,THING_ENDOFLIST);
+    }
     memset(f.rawC15,0xff,sizeof(f.rawC15));f.c15.next=THING_NONE;f.c15.type=127;f.c15.centered=1;f.c15.attack=255;
     f.things.explosions=&f.c15;f.things.explosionCount=f.things.thingCounts[THING_TYPE_EXPLOSION]=1;
     f.things.rawThingData[THING_TYPE_EXPLOSION]=f.rawC15;
@@ -153,9 +172,21 @@ int main(int argc,char** argv)
         birth=f.world.timeline.events[0];host=birth.aux0;receipt=birth.aux4;
         CHECK(dm1_v1_c25_owner_receipt_unpack_pc34(receipt,&thing,&priority)&&
             thing==(((unsigned)cell<<14)|(THING_TYPE_EXPLOSION<<10))&&priority==0);
-        CHECK(!native_live(host,thing,receipt,type,attack,centered,type==100?105:101,0,&foreign));
+        if(!ghost) CHECK(!native_live(host,thing,receipt,type,attack,centered,type==100?105:101,0,&foreign));
     }
     CHECK(birth.fireAtTick==(type==100?105u:101u)&&f.world.masterRng.seed==1);
+    if(ghost) {
+        f.world.gameTick=101;memset(&result,0,sizeof(result));
+        dispatched=F0887_ORCH_DispatchTimelineEvents_Compat(&f.world,&result);
+        fprintf(stderr,"off-party ghost C25 dispatched%d rawHP%u typedHP%u RNG%08x\n",
+            dispatched,(unsigned)(f.rawGhost[6]|((unsigned)f.rawGhost[7]<<8)),
+            f.ghost.health[0],f.world.masterRng.seed);
+        CHECK(dispatched==1&&f.ghost.health[0]==984&&
+            (unsigned)(f.rawGhost[6]|((unsigned)f.rawGhost[7]<<8))==984&&
+            f.world.masterRng.seed==UINT32_C(0xaf3ec7e3));
+        puts("PASS off-party Ghost receives native F0220 C25 damage from its C04 floor owner");
+        return 0;
+    }
     if(legacy) {
         source_common(&oracle,type,attack);
         f.world.gameTick=107;memset(&result,0,sizeof(result));

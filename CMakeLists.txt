@@ -18092,6 +18092,7 @@ if(BUILD_TESTING)
         target_compile_options(test_dm1_v1_c25_overdue_runtime_pc34_compat PRIVATE -Wall -Wextra -O2)
     endif()
     foreach(c25_overdue_case rebirth rebirth-centered rebirth-ontime smoke smoke-full
+            ghost
             poison poison-full legacy-rebirth legacy-smoke legacy-poison)
         add_test(NAME dm1_v1_c25_overdue_${c25_overdue_case}_pc34_compat
             COMMAND test_dm1_v1_c25_overdue_runtime_pc34_compat ${c25_overdue_case})

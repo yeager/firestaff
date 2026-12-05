@@ -254,12 +254,16 @@ needed for inactive/off-party groups. Connect the existing Materializer19
 aspect gate to its live C25 consumer and verify F0213:152-158 spell-sound
 publication for a native C15. These are source-present integration gaps;
 ordinary Fireball must not become an automatic nonmaterial-creature kill.
-An actual source-shaped off-party Ghost regression confirms the lookup gap:
-with fixed seed 1 and one raw C04 Ghost at HP 1000 but no active AI entry,
-the independent F0220/F0191 oracle requires damage 16, HP 984 and RNG af3ec7e3.
-Native C25 instead leaves raw/typed HP 1000 and RNG bb40e638 while correctly
-retiring its exact C15. This is synthetic runtime evidence, not an original
-Ghost encounter or executable capture; the production correction is pending.
+The off-party C25 creature lookup now uses the source square's raw/typed C04
+floor chain before falling back to the AI cache for isolated worlds without
+decoded Thing data. A permanent source-shaped regression uses fixed seed 1
+and one raw C04 Ghost at HP 1000 with no active AI entry; the independent
+F0220/F0191 oracle requires damage 16, HP 984 and RNG af3ec7e3. Raw and typed
+HP now agree at 984 and the native RNG reaches the oracle value. This synthetic
+runtime check is not an original Ghost encounter or executable capture.
+Ordinary Fireball still does not become an automatic nonmaterial-creature kill.
+Connecting the Materializer19 aspect gate to its live C25 consumer and
+verifying F0213:152-158 spell-sound publication for native C15 remain open.
 
 Native F0230 champion-hurt audio still needs its own C20 at T+1 before
 the poison draw (PROJEXPL.C:1404-1407, SOUND.C:1523-1544), with priority
