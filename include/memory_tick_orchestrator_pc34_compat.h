@@ -612,6 +612,10 @@ typedef struct DM1RuntimeContext_Compat {
     /* G0299 candidate ordinal: zero means none. Bound synchronously by
      * the frontend, never stored in World/native save/hash state. */
     int candidateChampionOrdinal;
+    /* Explicit F0216 program policy; zero-bound isolated callers retain
+     * the legacy projectile API. This is not World/save/hash state. */
+    int projectileSourceProfileBound;
+    int projectileSourceProfile;
 } DM1RuntimeContext_Compat;
 
 /* CHAMPION.C F0322: stage NORMAL damage, then own one native C75 chain.

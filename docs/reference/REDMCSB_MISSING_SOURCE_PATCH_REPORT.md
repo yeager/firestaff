@@ -33,6 +33,40 @@ and `DUNGEON.C` `57b2aba28bab373ce1cd0e09b906def30b7754210a7634595029c0611d79259
 
 ## Findings
 
+### Magical projectile identity is present in ReDMCSB
+
+`CHAMPION.C F0327:2091-2102` passes the encoded magical Thing through
+F0326; `PROJEXPL.C F0212:76` stores it in `PROJECTILE.Slot`. F0216 reads
+that same Slot for the impact calculation, and F0217:607-608 unlinks the
+projectile before F0215 frees it. This is available upstream code, not a
+missing ReDMCSB routine.
+
+An original-media Firestaff campaign trace establishes an integration defect:
+at tick4683 a genuine Fireball has native Slot FF80 but runtime associated
+Thing FFFF. Its first two native moves succeed; the tick4685 impact rejects
+this disagreement. The frontend then advances the runtime mirror alone to
+(31,20), while the original C14 remains physically linked at (30,20), cell1.
+A later frontend wall impact frees the raw pool record without removing that
+original owner. Reusing the slot consequently creates two physical owners.
+
+The working patch retains the encoded Thing in both champion and creature
+projectile constructors and keeps allocated source C14 projectiles under M10
+ownership even in a fresh game. The updated constructor and four focused native projectile fixtures pass
+ASan/UBSan. The corrected original-media prefix confirms runtime/native FF80
+agreement, zero owners before slot reuse and exactly one owner afterward.
+Genuine reserve-caster selection and actual gated disengagement around
+living creatures subsequently pass the first descent, Matrix, Cavern, Gem
+and Time. The continuous replay obtains map3 first Gold at tick24218 and
+Teowand at tick25308, HP64/65/43. Both Worm groups and Ghost retain living
+native owners: this verifies the path, not a Worm kill or Des Ew hit.
+The campaign and six other original-media regressions pass without skips
+on the same frozen runtime. Thirty-one distinct Release targets and
+five native projectile ASan/UBSan targets pass; the separate packed fixture
+also passes ASan/UBSan with negative sight lines and genuine empty-square
+movement while preserving the adjacent projectile owner. These checks do not establish complete F0266
+projectile parity or full campaign completion.
+
+
 ### Party transport sensors and movement scents are present in ReDMCSB
 
 `MOVESENS.C F0267` owns party floor removal/addition, movement scent updates
@@ -636,6 +670,33 @@ C30 and C31 through creation and their next aspect/behavior handoff. Compare
 deadline differences and RNG/state against the unmodified target; record
 the observed indeterminate value separately rather than presenting zero
 as historical byte parity. The external reference archive remains unchanged.
+
+### ReDMCSB portability patch I — signed sight-line scaling
+
+`GROUP.C F0199:1293-1302` scales signed coordinate differences with `<< 6`
+in six expressions. Westward or northward sight lines can make these
+operands negative. Left-shifting a negative signed integer is undefined in
+modern C; UBSan reproduced this in Firestaff's direct source translation.
+
+For a portable build, replace each of those six scaling subexpressions:
+
+```diff
+- (signed_coordinate_difference << 6)
++ (signed_coordinate_difference * 64)
+```
+
+This is a schematic patch: retain each original coordinate expression,
+parentheses, divisor, branch and tie rule. Native map coordinates and their
+one-step candidates bound the product to the signed 16-bit range. This
+replacement preserves the intended mathematical scaling without assuming
+modern compiler behavior for negative shifts.
+
+Firestaff applies the six replacements in its F0199 implementation. Exact
+negative-X and negative-Y path/callback sequences, blocked sight and return
+distances pass under UBSan. A separate packed movement fixture still needs
+its own completed verification; it is not evidence that this portability
+patch changes creature movement policy. No external reference file or
+original target binary was modified or rebuilt for this proposal.
 
 ## Other ReDMCSB annotations to investigate
 

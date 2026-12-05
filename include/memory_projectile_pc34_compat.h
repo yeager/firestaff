@@ -405,6 +405,34 @@ int F0810_PROJECTILE_Create_Compat(
     int* outSlotIndex,
     struct TimelineEvent_Compat* outFirstMoveEvent);
 
+/* Ephemeral F0216 receipt; never serialized with projectile state. A zero
+ * attack is authoritative. The source callback also authenticates/commits
+ * the presented C14 projection before downstream impact side effects. */
+typedef struct DM1ProjectileImpactReceipt_Compat {
+    int impactAttack, poisonAttack, attackTypeCode;
+} DM1ProjectileImpactReceipt_Compat;
+typedef int (*DM1ProjectileImpactResolver_Compat)(
+    void* context, const struct ProjectileInstance_Compat* projectile,
+    int impactTarget, struct RngState_Compat* rng,
+    DM1ProjectileImpactReceipt_Compat* out);
+
+/* keysThroughDoorFix is ephemeral source-edition admission (late PC34
+ * correction); zero preserves the earlier source's passable-key rule. */
+int F0811_PROJECTILE_AdvanceForSource_Compat(
+    const struct ProjectileInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest, uint32_t currentTick, int partyMapIndex,
+    int keysThroughDoorFix,
+    struct RngState_Compat* rng, struct ProjectileInstance_Compat* outNewState,
+    struct ProjectileTickResult_Compat* outResult,
+    DM1ProjectileImpactResolver_Compat resolveImpact, void* context);
+int F0219_PROJECTILE_ProcessEvents48To49ForSource_Compat(
+    const struct ProjectileInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest, uint32_t currentTick, int partyMapIndex,
+    int keysThroughDoorFix,
+    struct RngState_Compat* rng, struct ProjectileInstance_Compat* outNewState,
+    struct ProjectileTickResult_Compat* outResult,
+    DM1ProjectileImpactResolver_Compat resolveImpact, void* context);
+
 int F0811_PROJECTILE_Advance_Compat(
     const struct ProjectileInstance_Compat* in,
     const struct CellContentDigest_Compat* digest,
@@ -413,7 +441,8 @@ int F0811_PROJECTILE_Advance_Compat(
     struct ProjectileInstance_Compat* outNewState,
     struct ProjectileTickResult_Compat* outResult);
 
-/* ReDMCSB PROJEXPL.C F0219 source boundary. The caller supplies the live
+/* Legacy-compatible F0219 boundary; native timing/impact admission is the
+ * explicit ForSource entry point above. The caller supplies the live
  * C14-derived slot and loaded-square digest; invalid records do not create a
  * replacement projectile or material. */
 int F0219_PROJECTILE_ProcessEvents48To49_Compat(
@@ -490,6 +519,17 @@ int F0820_PROJECTILE_ResolveCollision_Compat(
     uint32_t currentTick,
     struct RngState_Compat* rng,
     struct ProjectileTickResult_Compat* outResult);
+
+/* Native entry points require a callback. It runs once after door passage
+ * and nonmaterial admission, before damage/poison/door attack RNG. Wall,
+ * fluxcage, peer and OPEN_DOOR calls request projection-only authentication:
+ * the callback returns zeroed attack fields without F0216 draws for them. */
+int F0820_PROJECTILE_ResolveCollisionForSource_Compat(
+    const struct ProjectileInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest, int impactTarget,
+    uint32_t currentTick, int keysThroughDoorFix, struct RngState_Compat* rng,
+    struct ProjectileTickResult_Compat* outResult,
+    DM1ProjectileImpactResolver_Compat resolveImpact, void* context);
 
 /* ==========================================================
  *  Group D — Explosion lifecycle (F0821 – F0824).

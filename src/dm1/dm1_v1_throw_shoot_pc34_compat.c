@@ -742,7 +742,9 @@ int dm1_v1_build_spell_projectile_create_input_f0327_pc34(
     outInput->stepEnergy = plan.stepEnergyAfterF0327;
     outInput->currentTick = context->gameTick;
     outInput->attackTypeCode = plan.attackTypeCode;
-    outInput->associatedThing = THING_NONE;
+    /* PROJEXPL.C F0212:76 stores the encoded magical Thing in Slot.
+     * The runtime mirror must retain that same owner for F0216/F0217. */
+    outInput->associatedThing = plan.projectileThing;
     outInput->firstMoveGraceFlag = 1;
     return 1;
 }
@@ -781,7 +783,7 @@ int dm1_v1_build_creature_projectile_create_input_pc34(
         (subtype == PROJECTILE_SUBTYPE_POISON_CLOUD) ? req->attack : 0;
     outInput->attackTypeCode =
         dm1_v1_projectile_attack_type_for_subtype_pc34(subtype);
-    outInput->associatedThing = THING_NONE;
+    outInput->associatedThing = req->projectileThing;
     outInput->firstMoveGraceFlag = 1;
     return 1;
 }

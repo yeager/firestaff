@@ -236,6 +236,11 @@ static int dm1cavern_preserve_live_group(M11_GameViewState *s,int gi)
 static int dm1cavern_disengage(M11_GameViewState *s,int gi,int x,int y,int d)
 {
     CAVERN_REQUIRE(dm1central_walk_one(s,x,y,d,0),"continuation after ordinary disengage is currently source-passable");
+    /* A safe alternate route is a player decision to take a real step,
+     * not a completed move. Otherwise the geometric frontier repeatedly
+     * picks the same occupied shortcut without advancing input or time. */
+    CAVERN_REQUIRE(dm1cavern_wait_step_gate(s)&&dm1central_walk_one(s,x,y,d,1),
+        "ordinary disengage waits its actual movement gate and executes one collision-aware continuation input");
     return dm1cavern_preserve_live_group(s,gi);
 }
 static int dm1cavern_regain_casting_distance(M11_GameViewState *s,int gi)

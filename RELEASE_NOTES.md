@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 projectiles`: restore native impact calculations and encounter timing, preserve the original magical object identity, and prevent frontend flight from stranding a projectile's floor owner. The continuous original PC34 campaign reaches map3's first Gold and continues to Teowand at tick25308 with all three champions alive, bypassing living Worms and Ghost through actual paths. Later dungeon routes and complete early-impact parity remain open.
+
 - `DM1 native damage and poisoning`: apply the original creature damage/wound RNG before the poison draw, preserve separate native poison chains and defer their HP damage to the source pending-damage phase. Poison does not invent a hurt sound or wake a resting survivor. Real antivenin clears only its recipient's chains; full native projectile-impact parity remains open.
 - `DM1 retained floor weights`: preserve pressure from a real object when the last creature sharing its plate dies. The corrected original PC34 campaign reaches map3's first Gold again, with genuine failed spell practice and finite food recovered from four actual Screamer deaths. Seven original-media regressions, twenty-six relevant Release fixtures and two focused ASan/UBSan fixtures pass without skips.
 

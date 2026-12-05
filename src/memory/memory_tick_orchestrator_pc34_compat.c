@@ -91,6 +91,7 @@ int F0884_WORLD_AwardSkillExperience_Compat(
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "dm1_v1_c14_layout_pc34_compat.h"
 #include "dm1_v1_projectile_impact_count_pc34_compat.h"
+#include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
 #include "dm1_v1_champion_needs_pc34_compat.h"
 #include "dm1_v1_dungeon_light_admission_f0337_pc34_compat.h"
 #include "dm1_v1_torch_drain_f0338_pc34_compat.h"
@@ -8344,6 +8345,16 @@ static int orch_process_group_projectile_impacts_on_square_compat(
     sftIndex = orch_square_first_thing_list_index_compat(world->dungeon, mapIndex, mapX, mapY);
     if (sftIndex < 0 || sftIndex >= world->things->squareFirstThingCount) return 1;
 
+    /* MOVESENS.C F0266:286 uses F0161: an empty source/destination
+     * square has no projectile impacts. The compact SFT insertion index
+     * points at the next occupied square, not an owner on this empty one.
+     * Keep dense legacy fixtures on their separate list representation. */
+    if (world->dungeon->columnsCumulativeSquareFirstThingCount &&
+        world->dungeon->dungeonColumnCount > 0 &&
+        !(world->dungeon->tiles[mapIndex].squareData[
+            mapX * world->dungeon->maps[mapIndex].height + mapY] &
+          DUNGEON_SQUARE_MASK_THING_LIST)) return 1;
+
     /* F0209 calls F0218 before the deferred C38 cell write. A loaded C14
      * chain is authoritative when the square actually contains a C14.
      * Empty projectile chains are not malformed PC34 state and must not
@@ -8620,6 +8631,7 @@ static int orch_build_projectile_digest_compat(
     const struct GameWorld_Compat* world,
     const struct ProjectileInstance_Compat* projectile,
     int projectileIndex,
+    int sourcePhase,
     struct CellContentDigest_Compat* out)
 {
     const struct DungeonMapDesc_Compat* map;
@@ -8641,7 +8653,11 @@ static int orch_build_projectile_digest_compat(
     }
 
     map = &world->dungeon->maps[projectile->mapIndex];
-    orch_projectile_step_compat(projectile->direction, &dx, &dy);
+    /* F0219:714-744 looks ahead only when crossing a square edge.
+     * The intra-square door test uses the current square/new cell. */
+    if (!sourcePhase || projectile->cell == projectile->direction ||
+        projectile->cell == ((projectile->direction + 1) & 3))
+        orch_projectile_step_compat(projectile->direction, &dx, &dy);
     destX = projectile->mapX + dx;
     destY = projectile->mapY + dy;
 
@@ -9224,6 +9240,12 @@ static int orch_projectile_associated_icon_index_compat(
     index = (int)THING_GET_INDEX(thing);
     if (index < 0) return -1;
 
+    /* F0033 returns the ObjectInfo icon, not the raw subtype: for
+     * example JUNK subtype9 is Iron Key icon176. PROJEXPL.C F0217:500-501
+     * compares that icon against the late-edition key range. */
+    if (things->loaded && things->rawThingData[type])
+        return dm1_v1_dungeon_get_object_icon_index_pc34(things, thing, 0);
+
     /* ReDMCSB PROJEXPL.C:F0217 lines 496-501 calls
      * F0033_OBJECT_GetIconIndex for the PC 3.4 key-through-door fix.  The
      * orchestrator only needs the decoded icon/type value before F0811; the
@@ -9608,12 +9630,14 @@ static int orch_retire_dispatched_projectile_event_owner_compat(
     return orch_write_raw_projectile_f0219_compat(world->things, projectileIndex);
 }
 
-/* ReDMCSB F0217 publishes the C02 door follow-up before its F0215 C14
- * cleanup. Keep that door route explicit so a rejected C02 receipt cannot
- * consume the source projectile owner. */
+/* F0217:506-507 calls F0232(FALSE,0) before F0215 cleanup. Native
+ * delay zero destroys immediately (:1580-1592); the legacy descriptor
+ * remains a queued approximation for callers without source admission. */
 static int orch_schedule_projectile_door_impact_followup_compat(
     struct GameWorld_Compat* world,
-    const struct ProjectileTickResult_Compat* tickResult)
+    const struct ProjectileTickResult_Compat* tickResult,
+    int sourceBound,
+    struct TickResult_Compat* result)
 {
     struct TimelineEvent_Compat event;
     int priority;
@@ -9627,6 +9651,38 @@ static int orch_schedule_projectile_door_impact_followup_compat(
         return 0;
     }
     event = tickResult->outNextTick;
+    if (sourceBound && tickResult->emittedDoorDestructionEvent) {
+        static const unsigned char defense[4] = {110, 42, 230, 255};
+        const struct DungeonMapDesc_Compat* map;
+        const struct DungeonDoor_Compat* door;
+        int doorIndex, square, doorSet;
+        (void)result; /* Native F0232 mutates the square, without a sound. */
+        if (!orch_f0245_f0248_door_source_bound_compat(
+                world, event.mapIndex, event.mapX, event.mapY) ||
+            !orch_cmd_attack_find_door_on_square_compat(
+                world, event.mapIndex, event.mapX, event.mapY, &doorIndex) ||
+            !world->dungeon || !world->dungeon->maps || !world->dungeon->tiles ||
+            event.mapIndex < 0 || event.mapIndex >= world->dungeon->header.mapCount)
+            return 0;
+        map = &world->dungeon->maps[event.mapIndex];
+        if (event.mapX < 0 || event.mapX >= map->width ||
+            event.mapY < 0 || event.mapY >= map->height ||
+            !world->dungeon->tiles[event.mapIndex].squareData) return 0;
+        square = world->dungeon->tiles[event.mapIndex].squareData[
+            event.mapX * map->height + event.mapY];
+        if (((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) != DUNGEON_ELEMENT_DOOR)
+            return 0;
+        door = &world->things->doors[doorIndex];
+        doorSet = door->type ? map->doorSet1 : map->doorSet0;
+        if (doorSet < 0 || doorSet >= 4) return 0;
+        /* F0232 receives FALSE even for a spell projectile: use melee,
+         * never MagicDestructible. F0819 already drew the attack roll. */
+        if ((square & 7) == 4 && door->meleeDestructible &&
+            event.aux0 >= defense[doorSet])
+            return orch_set_door_state_compat(
+                world, event.mapIndex, event.mapX, event.mapY, 5);
+        return 1;
+    }
     if (tickResult->emittedDoorToggleEvent) {
         if (!world->dungeon ||
             !DM1_V1_F0268_EventPriority_Compat(
@@ -9639,6 +9695,100 @@ static int orch_schedule_projectile_door_impact_followup_compat(
         &world->timeline, &event);
 }
 
+struct OrchProjectileSourceImpactContext {
+    struct GameWorld_Compat* world;
+    struct ProjectileInstance_Compat before;
+    struct ProjectileInstance_Compat impact;
+    DM1_F0216SourceProfilePc34 profile;
+    int impactValid;
+};
+
+/* PROJEXPL.C F0219:692-744 resolves current hits before decay, solid
+ * crossing hits after decay/pre-flip, and intra-door hits on the new cell.
+ * Commit that real C14 energy transition before F0216:283-347 reads it;
+ * the dispatched C48/C49 owner is still live until F0217's cleanup. */
+static int orch_projectile_source_impact_f0216_compat(
+    void* opaque, const struct ProjectileInstance_Compat* impact,
+    int target, struct RngState_Compat* rng,
+    DM1ProjectileImpactReceipt_Compat* out)
+{
+    struct OrchProjectileSourceImpactContext* context = opaque;
+    struct DungeonProjectile_Compat* source;
+    struct DungeonProjectile_Compat sourceBefore;
+    struct ProjectileInstance_Compat* live;
+    DM1_F0216ImpactReceiptPc34 attack;
+    const struct ProjectileInstance_Compat* before;
+    int index, expectedEnergy, expectedAttack, expectedCell, currentHit;
+    if (!context || !context->world || !impact || !rng || !out) return 0;
+    memset(out, 0, sizeof(*out));
+    before = &context->before;
+    index = before->slotIndex;
+    if (!context->world->things || !context->world->things->loaded ||
+        !context->world->things->projectiles || index < 0 ||
+        index >= context->world->things->projectileCount ||
+        !orch_validate_raw_projectile_f0219_compat(context->world->things, index) ||
+        impact->slotIndex != index || impact->reserved1 != before->reserved1 ||
+        impact->mapIndex != before->mapIndex || impact->mapX != before->mapX ||
+        impact->mapY != before->mapY || impact->direction != before->direction ||
+        before->stepEnergy < 0 ||
+        (context->profile != DM1_F0216_SOURCE_PC34 &&
+         context->profile != DM1_F0216_SOURCE_LEGACY)) return 0;
+    source = &context->world->things->projectiles[index];
+    if (source->slot != (unsigned short)before->reserved1 ||
+        source->kineticEnergy != before->kineticEnergy || source->attack != before->attack)
+        return 0;
+    currentHit = target == PROJECTILE_RESULT_HIT_CHAMPION ||
+        target == PROJECTILE_RESULT_HIT_CREATURE;
+    expectedCell = before->cell;
+    expectedEnergy = before->kineticEnergy;
+    expectedAttack = before->attack;
+    if (currentHit) {
+        if (before->firstMoveGraceFlag) return 0;
+    } else if (target == PROJECTILE_RESULT_HIT_DOOR ||
+               target == PROJECTILE_RESULT_HIT_WALL) {
+        int crosses = before->cell == before->direction ||
+            before->cell == ((before->direction + 1) & 3);
+        if (target == PROJECTILE_RESULT_HIT_DOOR) {
+            if (crosses) return 0;
+            expectedCell = ((before->direction & 1) == (before->cell & 1))
+                ? (before->cell - 1) & 3 : (before->cell + 1) & 3;
+        } else if (!crosses) return 0;
+        if (!before->firstMoveGraceFlag) {
+            if (before->kineticEnergy <= before->stepEnergy) return 0;
+            expectedEnergy -= before->stepEnergy;
+            expectedAttack -= before->attack < before->stepEnergy
+                ? before->attack : before->stepEnergy;
+        }
+    } else return 0;
+    if (impact->cell != expectedCell || impact->kineticEnergy != expectedEnergy ||
+        impact->attack != expectedAttack || expectedEnergy < 0 || expectedEnergy > 255 ||
+        expectedAttack < 0 || expectedAttack > 255) return 0;
+    sourceBefore = *source;
+    source->kineticEnergy = (unsigned char)expectedEnergy;
+    source->attack = (unsigned char)expectedAttack;
+    if (!orch_write_raw_projectile_f0219_compat(context->world->things, index)) return 0;
+    memset(&attack, 0, sizeof(attack));
+    if ((currentHit || (target == PROJECTILE_RESULT_HIT_DOOR &&
+             impact->projectileSubtype != PROJECTILE_SUBTYPE_OPEN_DOOR)) &&
+        !dm1_v1_projectile_get_impact_attack_f0216_from_source_for_profile_pc34(
+            context->world->things, source, context->profile, rng, &attack)) {
+        *source = sourceBefore;
+        (void)orch_write_raw_projectile_f0219_compat(context->world->things, index);
+        return 0;
+    }
+    live = &context->world->projectiles.entries[index];
+    live->kineticEnergy = expectedEnergy;
+    live->attack = expectedAttack;
+    out->impactAttack = attack.impactAttack;
+    out->poisonAttack = attack.poisonAttack;
+    out->attackTypeCode = attack.attackTypeCode;
+    context->impact = *impact;
+    context->impact.poisonAttack = attack.poisonAttack;
+    context->impact.attackTypeCode = attack.attackTypeCode;
+    context->impactValid = 1;
+    return 1;
+}
+
 static int orch_handle_projectile_move_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* event,
@@ -9647,12 +9797,15 @@ static int orch_handle_projectile_move_event_compat(
 {
     struct ProjectileInstance_Compat* projectile;
     struct ProjectileInstance_Compat projectileForAdvance;
+    struct OrchProjectileSourceImpactContext sourceImpact;
+    const struct ProjectileInstance_Compat* impactProjectile;
     struct ProjectileInstance_Compat newState;
     struct ProjectileTickResult_Compat tickResult;
     struct CellContentDigest_Compat digest;
     DM1_ProjectileFlightRelinkReceiptPc34 relinkReceipt;
     int projectileIndex;
     int associatedThingMovedToGroup = 0;
+    int sourceBound, advanced;
 
     if (!world || !event) return 0;
     projectileIndex = event->aux0;
@@ -9663,8 +9816,11 @@ static int orch_handle_projectile_move_event_compat(
             world->things, projectileIndex)) {
         return 0;
     }
+    sourceBound = runtimeContext && runtimeContext->projectileSourceProfileBound &&
+        world->things && world->things->loaded &&
+        world->things->rawThingData[THING_TYPE_PROJECTILE];
     if (!orch_build_projectile_digest_compat(
-            world, projectile, projectileIndex, &digest)) {
+            world, projectile, projectileIndex, sourceBound, &digest)) {
         return 0;
     }
     projectileForAdvance = *projectile;
@@ -9675,12 +9831,26 @@ static int orch_handle_projectile_move_event_compat(
         orch_projectile_associated_allowed_slots_compat(
             world->things, (unsigned short)projectile->reserved1);
 
-    if (!F0219_PROJECTILE_ProcessEvents48To49_Compat(
-            &projectileForAdvance, &digest, world->gameTick, &world->masterRng,
-            &newState, &tickResult)) {
+    memset(&sourceImpact, 0, sizeof(sourceImpact));
+    if (sourceBound) {
+        sourceImpact.world = world;
+        sourceImpact.before = *projectile;
+        sourceImpact.profile = (DM1_F0216SourceProfilePc34)
+            runtimeContext->projectileSourceProfile;
+        advanced = F0219_PROJECTILE_ProcessEvents48To49ForSource_Compat(
+            &projectileForAdvance, &digest, world->gameTick, world->partyMapIndex,
+            sourceImpact.profile == DM1_F0216_SOURCE_PC34,
+            &world->masterRng, &newState, &tickResult,
+            orch_projectile_source_impact_f0216_compat, &sourceImpact);
+    } else advanced = F0219_PROJECTILE_ProcessEvents48To49_Compat(
+        &projectileForAdvance, &digest, world->gameTick, &world->masterRng,
+        &newState, &tickResult);
+    if (!advanced) {
+        if (sourceBound) return 0;
         F0813_PROJECTILE_Despawn_Compat(&world->projectiles, projectileIndex);
         return 1;
     }
+    impactProjectile = sourceImpact.impactValid ? &sourceImpact.impact : projectile;
     if (!tickResult.despawn &&
         !orch_projectile_move_schedule_admissible_f0219_compat(
             world, projectile->slotIndex, &tickResult.outNextTick)) {
@@ -9695,7 +9865,7 @@ static int orch_handle_projectile_move_event_compat(
 
     if (tickResult.despawn) {
         if (!orch_schedule_projectile_door_impact_followup_compat(
-                world, &tickResult)) {
+                world, &tickResult, sourceBound, result)) {
             return 0;
         }
         if (!orch_retire_dispatched_projectile_event_owner_compat(
@@ -9705,19 +9875,19 @@ static int orch_handle_projectile_move_event_compat(
         if (tickResult.emittedCombatAction &&
             tickResult.outAction.kind == COMBAT_ACTION_APPLY_DAMAGE_CHAMPION) {
             (void)orch_apply_projectile_champion_action_compat(
-                world, &tickResult.outAction, projectile, result, runtimeContext);
+                world, &tickResult.outAction, impactProjectile, result, runtimeContext);
         }
         if (tickResult.emittedCombatAction &&
             tickResult.outAction.kind == COMBAT_ACTION_APPLY_DAMAGE_GROUP) {
             int groupApplyResult = orch_apply_projectile_group_action_compat(
-                world, &tickResult.outAction, projectile, result);
+                world, &tickResult.outAction, impactProjectile, result);
             if (groupApplyResult == 2) {
                 associatedThingMovedToGroup = 1;
             }
         }
         if (tickResult.emittedExplosion) {
             (void)orch_materialize_projectile_tick_explosion_compat(
-                world, projectile, projectileIndex, &tickResult);
+                world, impactProjectile, projectileIndex, &tickResult);
         }
         if (tickResult.resultKind == PROJECTILE_RESULT_HIT_WALL &&
             tickResult.emittedSoundRequest) {
@@ -9784,6 +9954,9 @@ static int orch_handle_projectile_move_event_compat(
                     &world->projectiles, otherIndex);
             }
         }
+        /* F0219:743 passes the new hit cell separately from the original
+         * ProjectileThing. F0215:258 drops its Slot with that original
+         * Thing's cell bits, even for an intra-door hit on the new cell. */
         (void)orch_materialize_projectile_associated_thing_compat(
             world, projectile, &tickResult, associatedThingMovedToGroup, result);
         F0813_PROJECTILE_Despawn_Compat(&world->projectiles, projectileIndex);

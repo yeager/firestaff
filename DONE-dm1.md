@@ -1,3 +1,26 @@
+- 2026-12-05: Connected regular native C48/C49 flight to raw F0216 impact
+  attack/poison calculations and edition-specific behavior. Champion and
+  creature spell constructors preserve the encoded magical Thing in both
+  native Slot and runtime projection; allocated source C14 never falls
+  through to frontend-only flight. Original-media tracing reproduces and
+  removes the stale floor owner caused by that fallthrough. The continuous
+  campaign passes to map3 first Gold at (23,30,E), tick24218, HP64/65/43,
+  including genuine reserve-caster practice and actual gated disengagement
+  around living creatures. Focused source fixtures cover candidate damage,
+  poison bolts, delayed current-cell encounters, door attack timing and
+  native physical ownership. Early F0266 source impacts, complete binary
+  parity and original-media Worm combat remain open. The subsequent
+  continuous Teowand replay reaches (20,18,N), tick25308, HP64/65/43,
+  after ordinary safe-corridor rest and real combat with returned Wasp25;
+  both Worm groups and Ghost retain their living native owners. This
+  verifies Teowand progression without claiming a Worm kill or Des Ew hit.
+
+- Validation for the projectile/Teowand snapshot: 31 distinct Release
+  regression targets, five native projectile ASan/UBSan targets and the
+  separate packed-direction/negative-LOS/empty-square ASan/UBSan fixture
+  pass. The extended campaign and six other original-media regressions
+  pass without skips on the same twelve frozen runtime source files.
+
 - 2026-12-05: Adopted the native F0230/F0321 continuation for actual DM1
   creature melee and connected F0307-adjusted poisoning to source F0322.
   The authenticated native Worm fixture resolves melee26 plus initial
@@ -10,8 +33,9 @@
   dispatch-time/current-map requeueing, candidate exclusion and real
   inventory-mouth antivenin clearing only the recipient's two chains while
   preserving another champion, unrelated timers and already staged damage.
-  These checks do not prove the unplayed map3 Worm/Teowand continuation or
-  complete native projectile impact parity.
+  Those checks did not prove the then-unplayed map3 continuation or complete
+  native projectile impact parity. Teowand progression is now verified above;
+  original-media Worm combat and Des Ew impact coverage remain open.
 
 - 2026-12-05: Corrected the generic C04 removal sensor context used by
   F0190 final creature death and occupied-group deletion. Original-media

@@ -7,13 +7,24 @@
 #define STAIR_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"First-descent route: %s at %d:(%d,%d,d%d) tick%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);return 0;}}while(0)
 static int dm1stairs_walk_one(M11_GameViewState *s,int gx,int gy,int gd,int execute);
 static int dm1stairs_goal_x=6,dm1stairs_goal_y=27,dm1stairs_goal_direction;
-static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb)
+static void dm1stairs_trace_c14_owners(M11_GameViewState *s,const char *stage,int slot)
 {
-    int caster=0;
+ if(!getenv("FIRESTAFF_DESCENT_DOOR_TRACE"))return;
+ fprintf(stderr,"descent165 %s slot%d rawNext%04x owners%d\n",stage,slot,
+  dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+slot*8),key_owner_count(s,(unsigned short)(0x3800|slot)));
+ for(int m=0;m<s->world.dungeon->header.mapCount;m++)for(int x=0;x<s->world.dungeon->maps[m].width;x++)for(int y=0;y<s->world.dungeon->maps[m].height;y++){
+  unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,m,x,y),previous=THING_NONE;
+  for(int n=0;t!=THING_NONE&&t!=THING_ENDOFLIST&&n<64;n++,previous=t,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t))
+   if((t&0x3fff)==(0x3800|slot))fprintf(stderr,"descent165 %s C14owner%d:%d,%d thing%04x previous%04x next%04x tile%02x\n",stage,m,x,y,t,previous,F0512_DUNGEON_GetThingNext_Compat(s->world.things,t),s->world.dungeon->tiles[m].squareData[x*s->world.dungeon->maps[m].height+y]);
+ }
+}
+static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb,int caster)
+{
     if(s->world.party.champions[caster].mana.current<13||s->actionDisabledTicks[caster])return 1;
     if(!s->spellPanelOpen)STAIR_REQUIRE(dm1heal_click(s,fb,319,74),"open actual rune panel for a real Fireball");
     if(s->dm1SpellCasting.magicCasterIndex!=caster)
-        STAIR_REQUIRE(dm1heal_click(s,fb,235,43)&&s->dm1SpellCasting.magicCasterIndex==caster,"select original CHANI via actual caster tab");
+        STAIR_REQUIRE(dm1heal_click(s,fb,caster==0?235:caster==1?(s->dm1SpellCasting.magicCasterIndex==0?281:248):295,43)&&
+            s->dm1SpellCasting.magicCasterIndex==caster,"select the actual champion through the genuinely rendered caster tab");
     unsigned mana=s->world.party.champions[caster].mana.current;
     uint32_t castBefore=0;int level=M11_GameView_GetSkillLevel(s,caster,16),beforeActive=0;
     for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)beforeActive+=s->world.projectiles.entries[i].reserved3!=0;
@@ -61,6 +72,7 @@ static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb)
             s->world.lifecycle.lastCreatureAttackTime,&beforeLevel,&afterLevel,s->world.skillAccumulatorPolicy);
     }
     castBefore=s->world.gameTick;
+    dm1stairs_trace_c14_owners(s,"beforecast",0);
     STAIR_REQUIRE(M11_GameView_HandlePointerButton(s,250,68,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED,
         "dispatch CAST immediately after the validated Draw without another RNG-consuming redraw");
     (void)M11_GameView_HandlePointerButtonRelease(s,250,68,M11_DM1_MOUSE_MASK_LEFT);
@@ -80,6 +92,7 @@ static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb)
         const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8;
         fprintf(stderr,"actual rune C14 slot%d subtype%d runtimeThing%04x rawNext%04x rawSlot%04x event%u typedSlot%04x\n",i,s->world.projectiles.entries[i].projectileSubtype,(unsigned short)s->world.projectiles.entries[i].reserved1,dm1topaz_word(raw),dm1topaz_word(raw+2),dm1topaz_word(raw+6),s->world.things->projectiles[i].slot);
         if(dm1topaz_word(raw+2)==0xff80) {
+            dm1stairs_trace_c14_owners(s,"aftercast",i);
             STAIR_REQUIRE(dm1topaz_word(raw)!=THING_NONE&&
                 dm1topaz_word(raw+2)==0xff80&&dm1topaz_word(raw+6)==s->world.things->projectiles[i].eventIndex&&
                 s->world.projectiles.entries[i].projectileSubtype==128&&key_owner_count(s,(unsigned short)(0x3800|i))==1&&
@@ -127,9 +140,11 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
             STAIR_REQUIRE(dm1iron_approach_one_input(s,x,y),"follow the actual corridor Mummy through normal collision-aware input");
             continue;
         }
-        if(s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]) {
+        int caster=s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
+            s->world.party.champions[2].mana.current>=13&&!s->actionDisabledTicks[2]?2:-1;
+        if(caster>=0) {
             int beforeCount=g->count+1;
-            STAIR_REQUIRE(dm1stairs_fireball(s,fb),"attempt genuine source Fireball against the actual corridor group");
+            STAIR_REQUIRE(dm1stairs_fireball(s,fb,caster),"attempt genuine source Fireball against the actual corridor group");
             deaths+=beforeCount-(g->health[0]?g->count+1:0);
             continue;
         }
@@ -414,7 +429,19 @@ static int dm1_pc34_first_descent_route_real(M11_GameViewState *s,unsigned char 
         (dm1gold_square(s,7,22)&7)==4&&dm1heal_click(s,fb,167,81)&&memcmp(before,doorRaw,4)==0,
         "actual original button zone opens real door165 while its raw button record stays unchanged");
     idle(s,16);
-    STAIR_REQUIRE((dm1gold_square(s,7,22)&7)==0&&dm1heal_walk(s,1,7,21,0),
+    int mummyBlockingPassage=0;
+    for(int gi=8;gi<=9;gi++) {int x=-1,y=-1;unsigned cells=0;
+        mummyBlockingPassage|=locate_group(s,gi,&x,&y,&cells)==1&&x==7&&(y==21||y==22)&&s->world.things->groups[gi].health[0]>0;}
+    int crossedDoor;
+    if(mummyBlockingPassage) {
+        /* A genuinely moved Mummy may occupy the now-open door. Reuse
+         * actual source combat/frontier proof rather than idle into it. */
+        int oldX=dm1stairs_goal_x,oldY=dm1stairs_goal_y,oldDirection=dm1stairs_goal_direction;
+        dm1stairs_goal_x=7;dm1stairs_goal_y=21;dm1stairs_goal_direction=0;
+        crossedDoor=dm1stairs_live_downstairs(s,fb);
+        dm1stairs_goal_x=oldX;dm1stairs_goal_y=oldY;dm1stairs_goal_direction=oldDirection;
+    }else crossedDoor=dm1heal_walk(s,1,7,21,0);
+    STAIR_REQUIRE((dm1gold_square(s,7,22)&7)==0&&crossedDoor&&pose(s,1,7,21,0),
         "actual button-door animation opens and the party really crosses to its northern corridor");
     if(getenv("FIRESTAFF_DESCENT_MAGIC_SCOUT")) {
         for(int hero=0;hero<3;hero++)fprintf(stderr,"actual pre-Mummy magic hero%d mana%u/%u fireSkill%d wizardSkill%d wisdom%u disabled%u HP%u stamina%u cell%u dir%u tick%u\n",hero,s->world.party.champions[hero].mana.current,s->world.party.champions[hero].mana.maximum,M11_GameView_GetSkillLevel(s,hero,16),M11_GameView_GetSkillLevel(s,hero,3),s->world.party.champions[hero].attributes[3],s->actionDisabledTicks[hero],s->world.party.champions[hero].hp.current,s->world.party.champions[hero].stamina.current,s->world.party.champions[hero].cell,s->world.party.champions[hero].direction,s->world.gameTick);

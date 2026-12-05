@@ -198,6 +198,8 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map2_time_essence_route_real.h"
 #include "dm1_pc34_map3_first_play_route_real.h"
 #include "dm1_pc34_map3_first_gold_route_real.h"
+#include "dm1_pc34_des_ew_cast_real.h"
+#include "dm1_pc34_map3_worms_teowand_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -457,6 +459,9 @@ int main(void)
     REQUIRE(dm1_pc34_map3_first_gold_route_real(&state, frame),
             "natural map3 Axe door, timed party HOLD transport, Wasp and first Gold gate escape");
     puts("PASS natural PC34 campaign through original map3 first Gold and gate escape");
+    REQUIRE(dm1_pc34_map3_worms_teowand_route_real(&state, frame),
+            "natural map3 Teowand through original timed entrance, button doors and source-live NPC routes");
+    puts("PASS natural PC34 campaign to original map3 Teowand via source-live NPC routes (no Worm or Ghost kill claim)");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

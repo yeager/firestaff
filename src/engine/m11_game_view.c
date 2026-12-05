@@ -192,6 +192,7 @@
 #include "dm1_v1_endgame_presentation_pc34_compat.h"
 #include "memory_runtime_dynamics_pc34_compat.h"
 #include "memory_projectile_pc34_compat.h"
+#include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 #include "firestaff/dm1/v1/projectile/ra_door_projectile_reject_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
@@ -37443,6 +37444,16 @@ static void m11_source_runtime_context(M11_GameViewState* state,
         state->candidateMirrorPartyIndex < state->world.party.championCount &&
         state->world.party.champions[state->candidateMirrorPartyIndex].present)
         context->candidateChampionOrdinal = state->candidateMirrorPartyIndex + 1;
+    {
+        DM1_F0216SourceProfilePc34 profile;
+        /* Startup retains the admitted graphics identity, including GS;
+         * re-resolve after every world adoption instead of saving policy. */
+        if (dm1_v1_projectile_source_profile_from_graphics_md5_pc34(
+                state->bootAssetMd5, &profile)) {
+            context->projectileSourceProfileBound = 1;
+            context->projectileSourceProfile = profile;
+        }
+    }
     context->user = state;
     context->partyMoveCommitted = m11_source_party_move_committed;
 }
@@ -65283,7 +65294,6 @@ static int m11_projectile_has_m10_move_owner(
     uint64_t slotMask;
     uint32_t dispatchedAt;
     uint32_t currentTick;
-    int i;
     /* A pending source C48/C49 is already owned by M10, even before its
      * first dispatch. M11 runs after GameTime increments and must not
      * consume that next tick early without F0219's raw C14/SFT relink. */
@@ -65292,11 +65302,10 @@ static int m11_projectile_has_m10_move_owner(
         projectileSlot >= 0 && projectileSlot < state->world.things->projectileCount &&
         state->world.things->projectiles &&
         state->world.things->projectiles[projectileSlot].next != THING_NONE) {
-        for (i = 0; i < state->world.timeline.count; ++i) {
-            const struct TimelineEvent_Compat* event = &state->world.timeline.events[i];
-            if (event->kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
-                event->aux0 == projectileSlot) return 1;
-        }
+        /* F0212/F0219 owns every allocated source C14, including fresh
+         * games. A rejected/popped event must fail closed; advancing the
+         * host mirror alone would strand its original square-chain owner. */
+        return 1;
     }
     if (!state || !state->world.pc34OriginalC3C4ReceiptValid ||
         projectileSlot < 0 ||

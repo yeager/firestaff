@@ -1277,10 +1277,14 @@ int F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
     yAxisStep = destinationMapY - sourceMapY > 0 ? -1 : 1;
     largestAxisDistance = distanceXSmallerThanDistanceY
         ? pathMapY - sourceMapY : pathMapX - sourceMapX;
+    /* GROUP.C F0199:1293-1302 scales signed coordinate differences by
+     * 64. A negative signed left shift is undefined in C11; multiplication
+     * preserves the source arithmetic. Native map coordinates are 0..31,
+     * with one-step candidates at -1..32: these products fit int16_t. */
     valueC = largestAxisDistance
         ? (distanceXSmallerThanDistanceY
-            ? ((pathMapX - sourceMapX) << 6) / largestAxisDistance
-            : ((pathMapY - sourceMapY) << 6) / largestAxisDistance)
+            ? ((pathMapX - sourceMapX) * 64) / largestAxisDistance
+            : ((pathMapY - sourceMapY) * 64) / largestAxisDistance)
         : 0x80;
 
     do {
@@ -1296,16 +1300,16 @@ int F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
                 ? pathMapY - sourceMapY : pathMapX + xAxisStep - sourceMapX;
             valueA = dm1_abs_int((largestAxisDistance
                 ? (distanceXSmallerThanDistanceY
-                    ? ((pathMapX + xAxisStep - sourceMapX) << 6) /
+                    ? ((pathMapX + xAxisStep - sourceMapX) * 64) /
                         largestAxisDistance
-                    : ((pathMapY - sourceMapY) << 6) / largestAxisDistance)
+                    : ((pathMapY - sourceMapY) * 64) / largestAxisDistance)
                 : 0x80) - valueC);
             largestAxisDistance = distanceXSmallerThanDistanceY
                 ? pathMapY + yAxisStep - sourceMapY : pathMapX - sourceMapX;
             valueB = dm1_abs_int((largestAxisDistance
                 ? (distanceXSmallerThanDistanceY
-                    ? ((pathMapX - sourceMapX) << 6) / largestAxisDistance
-                    : ((pathMapY + yAxisStep - sourceMapY) << 6) /
+                    ? ((pathMapX - sourceMapX) * 64) / largestAxisDistance
+                    : ((pathMapY + yAxisStep - sourceMapY) * 64) /
                         largestAxisDistance)
                 : 0x80) - valueC);
             if (valueA < valueB) pathMapX += xAxisStep;

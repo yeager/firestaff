@@ -4,6 +4,7 @@
 
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include "dm1_v1_event_timer_pc34_compat.h"
 #include "dm1_v1_c14_layout_pc34_compat.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "dm1_v1_group_active_state_pc34_compat.h"
@@ -310,6 +311,239 @@ static int test_f0266_retires_raw_c14_before_same_slot_reuse(void)
 done:
     F0883_WORLD_Free_Compat(&world);
     return ok;
+}
+
+/* MOVESENS.C F0266:286-307 calls F0161 on the actual source/destination
+ * square. An unflagged destination must not borrow the next compact SFT
+ * list (a real neighboring C14). C48 is the source ignore-impact control. */
+static int run_f0266_empty_tile_before_projectile(int grace, unsigned int* outSeed)
+{
+    struct GameWorld_Compat world;
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat reaction;
+    struct TickResult_Compat result;
+    unsigned char ownerBefore[8];
+    struct ProjectileInstance_Compat runtimeBefore;
+    struct TimelineEvent_Compat projectileEvent;
+    unsigned short projectileThing;
+    unsigned char* raw;
+    int slot = -1;
+    int ok = 0;
+    int i;
+
+    if (!build_world(&world)) return 0;
+    {
+        unsigned short* sft = realloc(world.things->squareFirstThings,
+                                     3 * sizeof(*sft));
+        if (!sft) goto done;
+        world.things->squareFirstThings = sft;
+        world.things->squareFirstThingCount = 3;
+        world.dungeon->header.squareFirstThingCount = 3;
+        /* F0163 needs spare capacity for a newly flagged destination.
+         * This NONE slot owns no square: the single compact source list
+         * before F0212 inserts a distinct preceding projectile list. */
+        /* F0506 reserves spare SFT entries. The rollback-capable move
+         * retains the old source entry until destination publication. */
+        sft[1] = sft[2] = THING_NONE;
+    }
+    world.things->projectileCount = 1;
+    world.things->thingCounts[THING_TYPE_PROJECTILE] = 1;
+    world.things->projectiles = calloc(1, sizeof(*world.things->projectiles));
+    world.things->rawThingData[THING_TYPE_PROJECTILE] = calloc(8, 1);
+    world.things->weaponCount = 2;
+    world.things->thingCounts[THING_TYPE_WEAPON] = 2;
+    world.things->weapons = calloc(2, sizeof(*world.things->weapons));
+    world.things->rawThingData[THING_TYPE_WEAPON] = calloc(8, 1);
+    if (!world.things->projectiles ||
+        !world.things->rawThingData[THING_TYPE_PROJECTILE] ||
+        !world.things->weapons ||
+        !world.things->rawThingData[THING_TYPE_WEAPON]) goto done;
+    for (i = 0; i < DUNGEON_THING_TYPE_COUNT; ++i)
+        world.dungeon->header.thingCounts[i] = (unsigned short)world.things->thingCounts[i];
+    /* Centered Wizard Eye at (2,0), one genuine west exit (1,0).
+     * The separate projectile square (1,1) follows that empty destination. */
+    world.gameTick = world.timeline.nowTick = 101;
+    for (i = 0; i < 9; ++i)
+        world.dungeon->tiles[0].squareData[i] = DUNGEON_ELEMENT_WALL << 5;
+    world.dungeon->tiles[0].squareData[3] = DUNGEON_ELEMENT_CORRIDOR << 5;
+    world.dungeon->tiles[0].squareData[4] = DUNGEON_ELEMENT_CORRIDOR << 5;
+    world.dungeon->tiles[0].squareData[6] =
+        (DUNGEON_ELEMENT_CORRIDOR << 5) | DUNGEON_SQUARE_MASK_THING_LIST;
+    world.dungeon->columnsCumulativeSquareFirstThingCount[2] = 0;
+    world.creatureAI[0].groupMapX = 2;
+    world.creatureAI[0].groupMapY = 0;
+    world.party.mapX = world.party.mapY = 2;
+    world.dungeon->maps[0].allowedCreatureTypes[0] = CREATURE_TYPE_WIZARD_EYE;
+    world.things->groups[0].creatureType = CREATURE_TYPE_WIZARD_EYE;
+    world.things->groups[0].count = 0;
+    world.things->groups[0].slot = THING_ENDOFLIST;
+    for (i = 1; i < 4; ++i) world.things->groups[0].health[i] = 0;
+    world.things->groups[0].cells = 0xff;
+    world.things->groups[0].behavior = DM1_BEHAVIOR_ATTACK;
+    authenticate_group_c04(world.things, &world.things->groups[0],
+                           world.things->rawThingData[THING_TYPE_GROUP]);
+    /* F0881/F0196 initializes every ACTIVE_GROUP identity to -1.
+     * Publish this fixture's actual C04 owner, as F0183 does at admission. */
+    world.creatureAI[0].reserved0 = 0;
+    world.creatureAI[0].stateKind = AI_STATE_ATTACK;
+    world.creatureAI[0].creatureType = CREATURE_TYPE_WIZARD_EYE;
+    world.creatureAI[0].groupCells = 0xff;
+    world.creatureAI[0].groupDirection = 0;
+    world.pc34ActiveGroupSourceCount = 1;
+    world.pc34ActiveGroupDirections[0] = 0;
+    world.pc34ActiveGroupHistory[0].valid = 1;
+    world.pc34ActiveGroupHistory[0].groupThingIndex = 0;
+    world.pc34ActiveGroupHistory[0].priorMapX = 2;
+    world.pc34ActiveGroupHistory[0].priorMapY = 1;
+    F0730_COMBAT_RngInit_Compat(&world.masterRng, 1u);
+    raw = world.things->rawThingData[THING_TYPE_PROJECTILE];
+    raw[0] = raw[1] = 0xff;
+    world.things->projectiles[0].next = THING_NONE;
+    for (i = 0; i < 2; ++i) {
+        unsigned char* weapon = world.things->rawThingData[THING_TYPE_WEAPON] + i * 4;
+        world.things->weapons[i].next = THING_ENDOFLIST;
+        world.things->weapons[i].type = 30; /* Original Rock, not a sharp weapon. */
+        weapon[0] = 0xfe; weapon[1] = 0xff; weapon[2] = 30;
+    }
+    memset(&input, 0, sizeof(input));
+    input.category = PROJECTILE_CATEGORY_KINETIC;
+    input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION;
+    input.ownerIndex = 0;
+    input.mapIndex = 0;
+    input.mapX = 1; input.mapY = 1; input.cell = 2;
+    input.direction = 0;
+    input.kineticEnergy = 12; input.attack = 1; input.stepEnergy = 4;
+    input.currentTick = (int)world.gameTick;
+    input.firstMoveGraceFlag = grace;
+    input.associatedThing = THING_TYPE_WEAPON << 10;
+    if (!expect(F0212_ORCH_CreateSourceProjectile_Compat(&world, &input, &slot) &&
+                slot == 0 && F0890g_ORCH_ValidateF0218ImpactOwner_Compat(&world, slot),
+                "F0212 creates actual native C14/SFT/C49 owner before F0266")) goto done;
+    projectileThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        world.dungeon, world.things, 0, 1, 1);
+    if (!expect(!(world.dungeon->tiles[0].squareData[3] & DUNGEON_SQUARE_MASK_THING_LIST) &&
+                F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    world.dungeon, world.things, 0, 1, 0) == THING_ENDOFLIST &&
+                THING_GET_TYPE(projectileThing) == THING_TYPE_PROJECTILE &&
+                THING_GET_INDEX(projectileThing) == 0 && world.timeline.count == 1,
+                "empty destination precedes a separate genuine compact C14 square")) goto done;
+    memcpy(ownerBefore, raw, sizeof(ownerBefore));
+    runtimeBefore = world.projectiles.entries[0];
+    projectileEvent = world.timeline.events[0];
+    /* F0810's initial host event carries ownerIndex in aux2; the source
+     * grace distinction is explicit on the admitted runtime projectile.
+     * Do not reinterpret that initial payload as a requeued C49 code. */
+    if (!expect(world.projectiles.entries[0].firstMoveGraceFlag == grace &&
+                projectileEvent.kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
+                F0890g_ORCH_ValidateF0218ImpactOwner_Compat(&world, slot),
+                "F0212 creates actual grace-control or impact-capable source owner")) goto done;
+    memset(&reaction, 0, sizeof(reaction));
+    memset(&result, 0, sizeof(result));
+    reaction.kind = TIMELINE_EVENT_CREATURE_REACTION;
+    reaction.fireAtTick = world.gameTick;
+    reaction.mapIndex = 0; reaction.mapX = 2; reaction.mapY = 0;
+    reaction.aux0 = 0; reaction.aux1 = CREATURE_TYPE_WIZARD_EYE;
+    reaction.aux2 = DM1_EVENT_REACTION_DANGER_ON_SQUARE;
+    reaction.aux4 = 0x100;
+    {
+    int scheduled=F0721_TIMELINE_Schedule_Compat(&world.timeline,&reaction);
+    int dispatched=scheduled ? F0887_ORCH_DispatchTimelineEvents_Compat(&world,&result) : 0;
+    if (!expect(scheduled && dispatched &&
+                world.creatureAI[0].groupMapX == 1 && world.creatureAI[0].groupMapY == 0 &&
+                F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    world.dungeon, world.things, 0, 1, 0) == (THING_TYPE_GROUP << 10),
+                "genuine C29 completes its ordinary empty-square move")) {
+        fprintf(stderr,"EMPTY grace%d scheduled%d dispatched%d group=%d:%d,%d state%d hp%d behavior%d rng%08x projectileCount%d rawNext%04x rawEvent%04x sourceHead%04x destHead%04x nextHead%04x flags=%02x/%02x/%02x queue%d emissions%d\n",
+                grace,scheduled,dispatched,world.creatureAI[0].groupMapIndex,
+                world.creatureAI[0].groupMapX,world.creatureAI[0].groupMapY,
+                world.creatureAI[0].stateKind,world.things->groups[0].health[0],
+                world.things->groups[0].behavior,(unsigned)world.masterRng.seed,
+                world.projectiles.count,raw[0]|(raw[1]<<8),raw[6]|(raw[7]<<8),
+                F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon,world.things,0,2,0),
+                F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon,world.things,0,1,0),
+                F0511_DUNGEON_GetSquareFirstThing_Compat(world.dungeon,world.things,0,1,1),
+                world.dungeon->tiles[0].squareData[6],world.dungeon->tiles[0].squareData[3],
+                world.dungeon->tiles[0].squareData[4],world.timeline.count,result.emissionCount);
+        for(i=0;i<world.timeline.count && i<4;++i) {
+            const struct TimelineEvent_Compat* e=&world.timeline.events[i];
+            fprintf(stderr,"EMPTY q%d kind%d T%u %d:%d,%d cell%d aux=%d/%d/%d/%d/%d\n",
+                    i,e->kind,(unsigned)e->fireAtTick,e->mapIndex,e->mapX,e->mapY,e->cell,
+                    e->aux0,e->aux1,e->aux2,e->aux3,e->aux4);
+        }
+        goto done;
+    }
+    }
+    if (!expect(world.things->groups[0].health[0] == 100 &&
+                world.projectiles.count == 1 &&
+                memcmp(ownerBefore, raw, sizeof(ownerBefore)) == 0 &&
+                memcmp(&runtimeBefore, &world.projectiles.entries[0], sizeof(runtimeBefore)) == 0 &&
+                F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    world.dungeon, world.things, 0, 1, 1) == projectileThing &&
+                world.things->projectiles[0].next == THING_ENDOFLIST &&
+                F0890g_ORCH_ValidateF0218ImpactOwner_Compat(&world, slot),
+                "neighboring projectile keeps raw/runtime/payload/event and unique physical owner without damage")) goto done;
+    {
+        int found = 0;
+        for (i = 0; i < world.timeline.count; ++i)
+            if (world.timeline.events[i].kind == TIMELINE_EVENT_PROJECTILE_MOVE) {
+                ++found;
+                if (!expect(memcmp(&projectileEvent, &world.timeline.events[i], sizeof(projectileEvent)) == 0,
+                            "neighbor C48/C49 exact deadline and event payload stay unchanged")) goto done;
+            }
+        if (!expect(found == 1, "neighbor projectile retains exactly one event owner")) goto done;
+    }
+    *outSeed = world.masterRng.seed;
+    ok = 1;
+done:
+    F0883_WORLD_Free_Compat(&world);
+    return ok;
+}
+
+struct NegativeSightTrace {
+    int count;
+    int x[8], y[8];
+    int blockAll;
+};
+static int negative_sight_trace(int x,int y,void* context)
+{
+    struct NegativeSightTrace* trace=context;
+    if(trace->count<8) { trace->x[trace->count]=x; trace->y[trace->count]=y; }
+    ++trace->count;
+    return trace->blockAll;
+}
+static int test_f0199_negative_coordinate_differences(void)
+{
+    struct NegativeSightTrace trace;
+    int ok=1;
+    memset(&trace,0,sizeof(trace));
+    /* GROUP.C F0199:1293-1302: signed slope -64/2=-32. Tie first
+     * steps Y, then X; this is the actual negative-X LOS of the C29 case. */
+    ok &= expect(F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
+                     2,0,1,2,negative_sight_trace,&trace)==3 &&
+                 trace.count==2 && trace.x[0]==1 && trace.y[0]==1 &&
+                 trace.x[1]==2 && trace.y[1]==1,
+                 "F0199 negative-X source slope keeps exact unobstructed route");
+    memset(&trace,0,sizeof(trace));
+    ok &= expect(F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
+                     0,2,2,1,negative_sight_trace,&trace)==3 &&
+                 trace.count==2 && trace.x[0]==2 && trace.y[0]==2 &&
+                 trace.x[1]==1 && trace.y[1]==2,
+                 "F0199 negative-Y source slope keeps exact unobstructed route");
+    memset(&trace,0,sizeof(trace)); trace.blockAll=1;
+    ok &= expect(F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
+                     2,0,1,2,negative_sight_trace,&trace)==0,
+                 "negative signed slope still rejects source-blocked route");
+    return ok;
+}
+
+static int test_f0266_empty_tile_before_projectile(void)
+{
+    unsigned int ignoredSeed = 0, ordinarySeed = 0;
+    if (!run_f0266_empty_tile_before_projectile(1, &ignoredSeed) ||
+        !run_f0266_empty_tile_before_projectile(0, &ordinarySeed)) return 0;
+    return expect(ordinarySeed == ignoredSeed,
+                  "C49 on a different physical square adds no impact RNG over source C48 control");
 }
 
 static int test_f0206_rng_direction_adapter(void)
@@ -2763,6 +2997,8 @@ int main(void)
         if (test_timed_aspect_and_freeze_gate(0, 1, eventType) != 0) return 1;
     }
     if (!test_f0266_retires_raw_c14_before_same_slot_reuse()) return 1;
+    if (!test_f0199_negative_coordinate_differences()) return 1;
+    if (!test_f0266_empty_tile_before_projectile()) return 1;
     if (test_f0206_rng_direction_adapter() != 0) return 1;
     if (test_f0231_c31_reaction_requires_raw_c04_sft_owner() != 0) return 1;
     if (test_m10_c38_preserves_packed_active_group_directions() != 0) return 1;

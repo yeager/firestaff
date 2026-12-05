@@ -1,34 +1,59 @@
-Current verified PC34 campaign (2026-12-05): the same CHANI/IAIDO/WUUF
-party completes Cavern, Gem and Time, descends to map3, obtains the real
-first Gold287c and returns to (23,30,E), tick21434, HP28/68/40. Native
-F0230/F0321 damage and F0322 poison integration, real paid Fireball practice
-failure, four actual Screamer153 deaths/six finite rations and retained-Star
-HOLD96 behavior are part of this continuous public-input replay. It and five
-additional original-media regressions plus original GS startup pass without
-skips. Focused native poison/candidate/antivenin and final-group-removal
-checks pass. Twenty-six relevant Release fixtures and two ASan/UBSan
-fixtures (native poison and final-group floor weight) pass on this runtime.
-Previous endpoint and validation counts are historical snapshots.
+Current verified PC34 campaign (2026-12-05): the continuous CHANI/IAIDO/WUUF
+public-input replay completes Cavern, Gem and Time, obtains map3 Gold287c at
+(23,30,E), tick24218, then the original Teowand143d at (20,18,N), tick25308,
+HP64/65/43. Both Worm groups and Ghost32 retain their genuine living native
+owners at the endpoint; no Worm kill, poison hit or Des Ew impact is claimed.
+The returned Wasp25 is defeated through ordinary input. This snapshot
+includes native C48/C49 projectile timing/impact integration, matching encoded
+spell identities in raw/runtime C14, preserved physical ownership on slot
+reuse, native damage/poison and retained-Star HOLD96 behavior. Genuine paid
+practice failures, reserve-caster selection, safe-corridor rest and actual
+gated disengagement remain ordinary UI actions. The campaign and six
+additional original-media regressions pass without skips on this runtime.
+Historical endpoints and validation counts below belong to their recorded
+snapshots.
 
-Continue from the actual first-Gold endpoint through the native Worm/poison
-frontier, real button doors49/50 and Teowand543d. Read current physical NPC
-owners rather than installing initial map positions. Ghost32 needs a genuine
-non-material attack or source-proven living disengagement; ordinary Fireball
-must not be treated as an automatic ghost kill. Native bite/F0322 source-lock
-fixtures are verified, but a completed original-media Worm/Teowand route and
-its actual poison consequences have not yet been replayed. Shortcut's later
-Gold slot is optional and must preserve real key consumption and event order.
+Continue from the actual Teowand endpoint through the rest of map3 and the
+later dungeon. Native Worm/poison combat and Des Ew against a real Ghost
+remain unverified in an original-media replay, despite the passing source
+fixtures and genuine living bypass. Read current physical NPC owners rather
+than installing initial positions. Ordinary Fireball must not be treated as
+an automatic ghost kill. Shortcut's later Gold slot is optional and must
+preserve real key consumption and event order.
 
-Prioritize the source-present F0216/F0217 live projectile boundary next.
-A new native source-lock regression is RED: the source F0216 attack helper
-is not called from the live path, which instead uses cached attack/poison
-values. Audit and connect the actual F0217 damage/poison order, destination
-impact timing, door-pass double handling and wall-impact energy. Existing
-projectile/C75 examples do not establish complete native projectile parity.
-Keep remaining poison attack in each C75 event and byte42 equal to the real
-byte-sized chain count; do not normalize orphan compatibility doses into
-invented native events. These are Firestaff integration gaps in available
-ReDMCSB source, not missing upstream routines.
+Before claiming a complete DM1 ending, restore the actual Chaos/FUSE source
+transactions. F0225 must draw RANDOM4 again for each next untried escape,
+use F0223 admission and move through F0267 then F0180, rather than a generic
+walkability scan and direct list/AI relocation (PROJEXPL.C:1083-1119).
+F0446 must unlink and free the real C050/raw C15 owners on both squares,
+retire their exact C24 events and runtime mirrors (ENDGAME.C:853-875).
+Its current runtime-only cage cleanup does not establish native lifetime
+parity. Verify Chaos's cage/double-step reaction and real timer processing
+between F0445/F0446 mutations. The C016 Amalgam exchange exists, but the
+natural RA/Master/Winged/Square/Zo Kath Ra/Firestaff/Chaos route and final
+presentation still need a complete original-media replay.
+
+Continue the source-present F0216/F0217 boundary through F0266 early impacts
+when the party or a creature crosses a projectile. Regular C48/C49 dispatch
+now invokes the raw source impact helper with admitted edition policy; this
+does not establish the remaining early-impact path, all special creature
+cases or complete original-binary parity. Preserve each real C14 owner and
+its native timeline relation rather than falling back to frontend-only
+flight after a rejected source step. Keep remaining poison attack in each
+C75 event and byte42 equal to the real byte-sized chain count; do not
+normalize orphan compatibility doses into invented native events. These
+are Firestaff integration gaps in available ReDMCSB source, not missing
+upstream routines.
+
+Audit the remaining native Des Ew C25 consumers against PROJEXPL.C
+F0220:832-846. Ghost damage belongs to the delayed C25, not the zero-damage
+FF83 projectile impact. Current-map active Ghost structure is source-shaped,
+but no original-media Des Ew hit has yet been verified. Replace C25's
+active-AI-only creature lookup with authentic floor-owner admission where
+needed for inactive/off-party groups. Connect the existing Materializer19
+aspect gate to its live C25 consumer and verify F0213:152-158 spell-sound
+publication for a native C15. These are source-present integration gaps;
+ordinary Fireball must not become an automatic nonmaterial-creature kill.
 
 Native F0230 champion-hurt audio still needs its own C20 at T+1 before
 the poison draw (PROJEXPL.C:1404-1407, SOUND.C:1523-1544), with priority

@@ -338,8 +338,8 @@ static void test_spell_projectile_f0412_to_f0327_create_input(void) {
     ASSERT_EQ(input.currentTick, 1234, "spell projectile create tick");
     ASSERT_EQ(input.attackTypeCode, COMBAT_ATTACK_FIRE,
               "spell projectile create attack type");
-    ASSERT_EQ(input.associatedThing, THING_NONE,
-              "spell projectile carries no thrown item");
+    ASSERT_EQ(input.associatedThing, receipt.projectileThing,
+              "spell projectile retains its encoded native Slot");
     ASSERT_EQ(input.firstMoveGraceFlag, 1, "spell projectile first move grace");
 
     receipt.projectileThing = DM1_PROJECTILE_THING_OPEN_DOOR;
@@ -468,8 +468,8 @@ static void test_projectile_create_input_model(void) {
     ASSERT_EQ(input.poisonAttack, 55, "creature poison attack");
     ASSERT_EQ(input.attackTypeCode, COMBAT_ATTACK_NORMAL,
               "creature poison attack type");
-    ASSERT_EQ(input.associatedThing, THING_NONE,
-              "creature projectile no associated thing");
+    ASSERT_EQ(input.associatedThing, creatureReq.projectileThing,
+              "creature projectile retains its encoded native Slot");
     ASSERT_EQ(input.firstMoveGraceFlag, 1,
               "creature projectile first move grace");
 

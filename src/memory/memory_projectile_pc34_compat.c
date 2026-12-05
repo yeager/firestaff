@@ -20,6 +20,7 @@
 #include "memory_combat_pc34_compat.h"  /* F0192 resistance adjustment */
 #include "memory_creature_ai_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
+#include "dm1_v1_event_timer_pc34_compat.h"
 #include "csb_v1_projectile_speed_pc34_compat.h"  /* CHANGE7_20 gate */
 
 /* ==========================================================
@@ -457,9 +458,9 @@ int F0815_PROJECTILE_ComputeImpactAttack_Compat(
     int* outAttack)
 {
     if (in == NULL || outAttack == NULL) return 0;
-    /* Mirror of F0216: attack-value base = in->attack. Magical
-     * halving (lightning / poison-bolt) is caller's / F0823's job
-     * at damage-roll time. Plan §4.8. */
+    /* Legacy cached-runtime approximation, not native F0216 parity.
+     * The opt-in ForSource pipeline obtains its authenticated F0216
+     * attack/type/poison from the explicit impact resolver instead. */
     *outAttack = in->attack;
     return 1;
 }
@@ -714,16 +715,59 @@ static int populate_explosion_on_impact(
     return 1;
 }
 
-int F0820_PROJECTILE_ResolveCollision_Compat(
+/* F0217:490-502 evaluates kinetic RANDOM128 before AllowedSlots and
+ * the edition-admitted late key exclusion. The public legacy F0816 keeps its old admission
+ * order; native callers must not omit this draw for a key/heavy object. */
+static int projectile_door_passes_source(
+    const struct ProjectileInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest, int keysThroughDoorFix,
+    struct RngState_Compat* rng)
+{
+    int roll;
+    if (projectile_digest_door_is_destroyed(digest) ||
+        digest->destDoorState == PROJECTILE_DOOR_STATE_OPEN ||
+        digest->destDoorState == PROJECTILE_DOOR_STATE_CLOSED_ONE_FOURTH) return 1;
+    if (!digest->destDoorAllowsProjectilePassThrough) return 0;
+    if (in->projectileCategory == PROJECTILE_CATEGORY_MAGICAL)
+        return in->projectileSubtype >= PROJECTILE_SUBTYPE_HARM_NON_MATERIAL;
+    roll = F0732_COMBAT_RngRandom_Compat(rng, 128);
+    if (in->attack <= roll || !(in->reserved2 &
+            PROJECTILE_ASSOCIATED_ALLOWED_SLOTS_POUCH_PASS_THROUGH_DOORS)) return 0;
+    if (keysThroughDoorFix &&
+        THING_GET_TYPE((unsigned short)in->reserved1) == THING_TYPE_JUNK &&
+        in->reserved0 >= PROJECTILE_ASSOCIATED_ICON_IRON_KEY &&
+        in->reserved0 <= PROJECTILE_ASSOCIATED_ICON_MASTER_KEY) return 0;
+    return 1;
+}
+
+static int projectile_source_impact_receipt(
+    DM1ProjectileImpactResolver_Compat resolveImpact, void* context,
+    const struct ProjectileInstance_Compat* in, int target,
+    struct RngState_Compat* rng, struct ProjectileInstance_Compat* projected,
+    int* attack)
+{
+    DM1ProjectileImpactReceipt_Compat receipt;
+    memset(&receipt, 0, sizeof(receipt));
+    if (!resolveImpact(context, in, target, rng, &receipt)) return 0;
+    *projected = *in;
+    projected->poisonAttack = receipt.poisonAttack;
+    projected->attackTypeCode = receipt.attackTypeCode;
+    *attack = receipt.impactAttack;
+    return 1;
+}
+
+static int projectile_resolve_collision_policy(
     const struct ProjectileInstance_Compat* in,
     const struct CellContentDigest_Compat* digest,
     int impactTarget,
     uint32_t currentTick,
     struct RngState_Compat* rng,
-    struct ProjectileTickResult_Compat* outResult)
+    struct ProjectileTickResult_Compat* outResult, int keysThroughDoorFix,
+    DM1ProjectileImpactResolver_Compat resolveImpact, void* context)
 {
     int impactAttack = 0;
     int createsExplosion;
+    struct ProjectileInstance_Compat projected;
 
     if (in == NULL || digest == NULL || outResult == NULL) return 0;
 
@@ -737,7 +781,7 @@ int F0820_PROJECTILE_ResolveCollision_Compat(
     outResult->emittedSoundRequest          = 0;
     outResult->emittedSoundCode            = 0;
 
-    F0815_PROJECTILE_ComputeImpactAttack_Compat(in, &impactAttack);
+    if (!resolveImpact) F0815_PROJECTILE_ComputeImpactAttack_Compat(in, &impactAttack);
 
     createsExplosion = ((in->projectileCategory == PROJECTILE_CATEGORY_MAGICAL)
                         && Phase17_SubtypeCreatesExplosion[in->projectileSubtype & 0xFF])
@@ -746,9 +790,15 @@ int F0820_PROJECTILE_ResolveCollision_Compat(
     switch (impactTarget) {
     case PROJECTILE_RESULT_HIT_CHAMPION: {
         int championIndex = champion_index_from_cell(digest, in->cell);
+        if (resolveImpact) {
+            if (!projectile_source_impact_receipt(resolveImpact, context, in,
+                    impactTarget, rng, &projected, &impactAttack)) return 0;
+            in = &projected;
+        }
         outResult->resultKind = PROJECTILE_RESULT_HIT_CHAMPION;
         F0818_PROJECTILE_BuildHitChampionAction_Compat(
             in, digest, impactAttack, championIndex, &outResult->outAction);
+        if (resolveImpact) outResult->outAction.allowedWounds = 0x000c;
         outResult->emittedCombatAction = 1;
         if (createsExplosion) {
             outResult->emittedExplosion = populate_explosion_on_impact(
@@ -770,6 +820,11 @@ int F0820_PROJECTILE_ResolveCollision_Compat(
             outResult->despawn    = 0;
             return 1;
         }
+        if (resolveImpact) {
+            if (!projectile_source_impact_receipt(resolveImpact, context, in,
+                    impactTarget, rng, &projected, &impactAttack)) return 0;
+            in = &projected;
+        }
         outResult->resultKind = PROJECTILE_RESULT_HIT_CREATURE;
         projectile_build_hit_creature_action_with_rng(
             in, digest, impactAttack, rng, &outResult->outAction);
@@ -787,13 +842,19 @@ int F0820_PROJECTILE_ResolveCollision_Compat(
     case PROJECTILE_RESULT_HIT_DOOR: {
         if (in->projectileSubtype != PROJECTILE_SUBTYPE_OPEN_DOOR) {
             int passes = 0;
-            F0816_PROJECTILE_DoesPassThroughDoor_Compat(in, digest, rng, &passes);
+            if (resolveImpact) passes = projectile_door_passes_source(in, digest, keysThroughDoorFix, rng);
+            else F0816_PROJECTILE_DoesPassThroughDoor_Compat(in, digest, rng, &passes);
             if (passes) {
                 outResult->resultKind = PROJECTILE_RESULT_FLEW;
                 outResult->despawn    = 0;
                 /* Caller re-enqueues next PROJECTILE_MOVE normally. */
                 return 1;
             }
+        }
+        if (resolveImpact) {
+            if (!projectile_source_impact_receipt(resolveImpact, context, in,
+                    impactTarget, rng, &projected, &impactAttack)) return 0;
+            in = &projected;
         }
         outResult->resultKind = PROJECTILE_RESULT_HIT_DOOR;
         if (in->projectileSubtype == PROJECTILE_SUBTYPE_OPEN_DOOR) {
@@ -849,6 +910,11 @@ int F0820_PROJECTILE_ResolveCollision_Compat(
         return 1;
     }
     case PROJECTILE_RESULT_HIT_WALL:
+        if (resolveImpact) {
+            if (!projectile_source_impact_receipt(resolveImpact, context, in,
+                    impactTarget, rng, &projected, &impactAttack)) return 0;
+            in = &projected;
+        }
         outResult->resultKind = PROJECTILE_RESULT_HIT_WALL;
         if (createsExplosion) {
             outResult->emittedExplosion = populate_explosion_on_impact(
@@ -869,10 +935,17 @@ int F0820_PROJECTILE_ResolveCollision_Compat(
         outResult->despawn = 1;
         return 1;
     case PROJECTILE_RESULT_HIT_FLUXCAGE:
+        if (resolveImpact && !projectile_source_impact_receipt(resolveImpact,
+                context, in, impactTarget, rng, &projected, &impactAttack)) return 0;
         outResult->resultKind = PROJECTILE_RESULT_HIT_FLUXCAGE;
         outResult->despawn    = 1;
         return 1;
     case PROJECTILE_RESULT_HIT_OTHER_PROJECTILE:
+        if (resolveImpact) {
+            if (!projectile_source_impact_receipt(resolveImpact, context, in,
+                    impactTarget, rng, &projected, &impactAttack)) return 0;
+            in = &projected;
+        }
         outResult->resultKind = PROJECTILE_RESULT_HIT_OTHER_PROJECTILE;
         /* ReDMCSB PROJEXPL.C:F0218 lines 621-638 calls F0217 for each
          * same-cell projectile impact. F0217 then reaches the common
@@ -894,6 +967,28 @@ int F0820_PROJECTILE_ResolveCollision_Compat(
         outResult->despawn    = 1;
         return 0;
     }
+}
+
+int F0820_PROJECTILE_ResolveCollision_Compat(
+    const struct ProjectileInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest, int target,
+    uint32_t tick, struct RngState_Compat* rng,
+    struct ProjectileTickResult_Compat* result)
+{
+    return projectile_resolve_collision_policy(in, digest, target, tick,
+        rng, result, 0, NULL, NULL);
+}
+
+int F0820_PROJECTILE_ResolveCollisionForSource_Compat(
+    const struct ProjectileInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest, int target,
+    uint32_t tick, int keysThroughDoorFix, struct RngState_Compat* rng,
+    struct ProjectileTickResult_Compat* result,
+    DM1ProjectileImpactResolver_Compat resolveImpact, void* context)
+{
+    if (!resolveImpact) return 0;
+    return projectile_resolve_collision_policy(in, digest, target, tick,
+        rng, result, keysThroughDoorFix, resolveImpact, context);
 }
 
 /* ==========================================================
@@ -973,13 +1068,14 @@ int F0826_EXPLOSION_ScheduleNextAdvance_Compat(
  *  Mirror of F0219_PROJECTILE_ProcessEvents48To49 (PROJEXPL.C:644).
  * ========================================================== */
 
-int F0811_PROJECTILE_Advance_Compat(
+static int projectile_advance_policy(
     const struct ProjectileInstance_Compat* in,
     const struct CellContentDigest_Compat* digest,
     uint32_t currentTick,
     struct RngState_Compat* rng,
     struct ProjectileInstance_Compat* outNewState,
-    struct ProjectileTickResult_Compat* outResult)
+    struct ProjectileTickResult_Compat* outResult, int partyMapIndex, int keysThroughDoorFix,
+    DM1ProjectileImpactResolver_Compat resolveImpact, void* context)
 {
     int crossesCell = 0;
     int newCell;
@@ -1067,7 +1163,7 @@ int F0811_PROJECTILE_Advance_Compat(
             goto RESOLVE;
         }
     }
-    if (digest->sourceHasOtherProjectile) {
+    if (!resolveImpact && digest->sourceHasOtherProjectile) {
         dispatch = PROJECTILE_RESULT_HIT_OTHER_PROJECTILE;
         goto RESOLVE;
     }
@@ -1110,6 +1206,19 @@ MOTION_STEP:
     if (crossesCell) {
         /* (7) Inspect destination cell. */
         F0814_PROJECTILE_InspectDestination_Compat(digest, &blocker);
+
+        /* F0219:717-740: crossing only tests solid walls/fakewalls and
+         * stairs-to-stairs. Occupants/doors/fluxcages are not encounters
+         * here; F0267 C14 movement does not run the PARTY/C04 F0266 gate. */
+        if (resolveImpact) {
+            if (blocker == PROJECTILE_BLOCKER_WALL ||
+                blocker == PROJECTILE_BLOCKER_STAIRS ||
+                blocker == PROJECTILE_BLOCKER_BOUNDARY) {
+                dispatch = PROJECTILE_RESULT_HIT_WALL;
+                goto RESOLVE;
+            }
+            goto COMMIT_CROSS_CELL;
+        }
 
         if (projectile_open_door_spell_impacts_door(in, digest)) {
             dispatch = PROJECTILE_RESULT_HIT_DOOR;
@@ -1171,6 +1280,7 @@ MOTION_STEP:
             }
         }
 
+COMMIT_CROSS_CELL:
         /* Commit the cross-cell step. The loaded M10 C04 route carries
          * MOVESENS.C F0263's direction and packed cell through the stable
          * digest word; older callers may still provide direction only. */
@@ -1191,6 +1301,7 @@ MOTION_STEP:
     } else {
         /* Intra-cell flip, did we land on a door inside the square? */
         if (projectile_open_door_spell_impacts_door(in, digest)) {
+            if (resolveImpact) outNewState->cell = newCell;
             dispatch = PROJECTILE_RESULT_HIT_DOOR;
             goto RESOLVE;
         }
@@ -1199,6 +1310,13 @@ MOTION_STEP:
             && !projectile_digest_door_is_destroyed(digest)
             && digest->destDoorState >= PROJECTILE_DOOR_STATE_CLOSED_HALF) {
             int passesDoor = 0;
+            if (resolveImpact) {
+                /* F0219:744 passes the new cell, and F0217 alone owns
+                 * the single passage test before any F0216 attack. */
+                outNewState->cell = newCell;
+                dispatch = PROJECTILE_RESULT_HIT_DOOR;
+                goto RESOLVE;
+            }
             F0816_PROJECTILE_DoesPassThroughDoor_Compat(
                 outNewState, digest, rng, &passesDoor);
             if (!passesDoor) {
@@ -1211,13 +1329,26 @@ MOTION_STEP:
         outNewState->cell = newCell;
     }
 
+SCHEDULE_MOVE:
     /* (8) Reschedule next PROJECTILE_MOVE event. */
     outResult->resultKind = PROJECTILE_RESULT_FLEW;
     F0825_PROJECTILE_ScheduleNextMove_Compat(
         outNewState,
-        (digest->destMapIndex == digest->sourceMapIndex) ? 1 : 0,
+        resolveImpact ? (outNewState->mapIndex == partyMapIndex) :
+            ((digest->destMapIndex == digest->sourceMapIndex) ? 1 : 0),
         currentTick,
         &outResult->outNextTick);
+    if (resolveImpact) {
+        /* F0219:675/761 stores the actual C14 Thing in EVENT.B.Slot;
+         * every requeue is C49, even when the consumed event was C48.
+         * aux3 remains the adapter's ephemeral subtype mirror (F0435),
+         * while aux4 is native EVENT.Priority, never an owner ordinal. */
+        outResult->outNextTick.aux1 =
+            ((THING_TYPE_PROJECTILE << 10) | (outNewState->slotIndex & 0x03ff) |
+             ((outNewState->cell & 3) << 14));
+        outResult->outNextTick.aux2 = DM1_EVENT_MOVE_PROJECTILE;
+        outResult->outNextTick.aux4 = 0;
+    }
 
     outResult->newCell               = outNewState->cell;
     outResult->newMapIndex           = outNewState->mapIndex;
@@ -1244,7 +1375,13 @@ RESOLVE:
          * move. F0217 lines 509-558 then receives the impact cell for
          * champion damage; preserve wall/door blocker behavior by only
          * forwarding the parity-adjusted cell for champion/creature hits. */
-        if ((dispatch == PROJECTILE_RESULT_HIT_DOOR && decrementedBeforeImpact) ||
+        if (resolveImpact) {
+            /* Current-square impacts precede decay; crossing solid
+             * impacts follow decay but precede the cell flip/movement.
+             * Intra-door impacts use the new cell and decayed energies. */
+            resolveState = *outNewState;
+            resolveIn = &resolveState;
+        } else if ((dispatch == PROJECTILE_RESULT_HIT_DOOR && decrementedBeforeImpact) ||
             ((dispatch == PROJECTILE_RESULT_HIT_CHAMPION
               || dispatch == PROJECTILE_RESULT_HIT_CREATURE)
              && (outNewState->cell != in->cell
@@ -1277,8 +1414,15 @@ RESOLVE:
             resolveDigestPtr = &resolveDigest;
         }
 
-        F0820_PROJECTILE_ResolveCollision_Compat(
-            resolveIn, resolveDigestPtr, dispatch, currentTick, rng, outResult);
+        {
+            int resolved = projectile_resolve_collision_policy(resolveIn,
+                resolveDigestPtr, dispatch, currentTick, rng, outResult, keysThroughDoorFix,
+                resolveImpact, context);
+            if (resolveImpact && !resolved) return 0;
+        }
+        if (resolveImpact && !outResult->despawn &&
+            outResult->resultKind == PROJECTILE_RESULT_FLEW)
+            goto SCHEDULE_MOVE;
     }
     /* ReDMCSB PROJEXPL.C:F0219 lines 717-755 resolves wall/door
      * impacts before the destination-square move is committed. Keep
@@ -1294,6 +1438,38 @@ RESOLVE:
     outResult->newAttack             = outNewState->attack;
     outResult->newFirstMoveGraceFlag = outNewState->firstMoveGraceFlag;
     return 1;
+}
+
+int F0811_PROJECTILE_Advance_Compat(
+    const struct ProjectileInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest, uint32_t tick,
+    struct RngState_Compat* rng, struct ProjectileInstance_Compat* state,
+    struct ProjectileTickResult_Compat* result)
+{
+    return projectile_advance_policy(in, digest, tick, rng, state, result, 0, 0, NULL, NULL);
+}
+
+int F0811_PROJECTILE_AdvanceForSource_Compat(
+    const struct ProjectileInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest, uint32_t tick, int partyMapIndex, int keysThroughDoorFix,
+    struct RngState_Compat* rng, struct ProjectileInstance_Compat* state,
+    struct ProjectileTickResult_Compat* result,
+    DM1ProjectileImpactResolver_Compat resolveImpact, void* context)
+{
+    if (!resolveImpact) return 0;
+    return projectile_advance_policy(in, digest, tick, rng, state, result, partyMapIndex, keysThroughDoorFix,
+        resolveImpact, context);
+}
+
+int F0219_PROJECTILE_ProcessEvents48To49ForSource_Compat(
+    const struct ProjectileInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest, uint32_t tick, int partyMapIndex, int keysThroughDoorFix,
+    struct RngState_Compat* rng, struct ProjectileInstance_Compat* state,
+    struct ProjectileTickResult_Compat* result,
+    DM1ProjectileImpactResolver_Compat resolveImpact, void* context)
+{
+    return F0811_PROJECTILE_AdvanceForSource_Compat(in, digest, tick, partyMapIndex, keysThroughDoorFix, rng,
+        state, result, resolveImpact, context);
 }
 
 int F0219_PROJECTILE_ProcessEvents48To49_Compat(

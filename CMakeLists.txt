@@ -38948,6 +38948,20 @@ if(NOT TARGET test_dm1_v1_f0190_floor_weight_runtime_pc34_compat)
         COMMAND test_dm1_v1_f0190_floor_weight_runtime_pc34_compat)
 endif()
 
+# Source projectile phase contracts and authenticated C14 champion damage.
+foreach(projectile_runtime_case f0217_champion_damage_runtime f0217_door_runtime f0219_source_phase)
+    set(projectile_runtime_target test_dm1_v1_${projectile_runtime_case}_pc34_compat)
+    if(NOT TARGET ${projectile_runtime_target})
+        add_executable(${projectile_runtime_target} tests/${projectile_runtime_target}.c)
+        target_link_libraries(${projectile_runtime_target} PRIVATE firestaff_m10)
+        if(NOT MSVC)
+            target_compile_options(${projectile_runtime_target} PRIVATE -Wall -Wextra -Werror -O2)
+        endif()
+        add_test(NAME dm1_v1_${projectile_runtime_case}_source_lock
+            COMMAND ${projectile_runtime_target})
+    endif()
+endforeach()
+
 # Native F0407 branch ownership must survive sorted timer insertion and a
 # full presentation emission ledger without becoming persistent game data.
 if(NOT TARGET test_dm1_v1_f0407_closed_door_receipt_pc34_compat)
