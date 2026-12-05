@@ -1,3 +1,4 @@
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 /*
  * Phase 20 — Tick orchestrator & deterministic harness.
  *
@@ -965,8 +966,7 @@ static int orch_pc34_c25_snapshot_admissible(
         if (live->reserved0 == 0 || live->sourceC15Fingerprint == 0u) {
             continue;
         }
-        if (live->slotIndex != i || live->sourceC25Priority < 0 ||
-            live->sourceC25Priority > 0xff) {
+        if (live->slotIndex != i || !dm1_v1_c25_owner_receipt_valid_pc34(live->sourceC25Priority)) {
             return 0;
         }
         for (event_index = 0; event_index < world->timeline.count;
@@ -7265,11 +7265,25 @@ static int orch_c25_find_source_thing_compat(
         ev->kind != TIMELINE_EVENT_EXPLOSION_ADVANCE ||
         ev->aux0 < 0 || ev->aux0 >= EXPLOSION_LIST_CAPACITY ||
         ev->aux1 < 0 || ev->aux2 < 0 || ev->aux3 == 0 ||
-        ev->aux4 < 0 || ev->aux4 > 0xff ||
+        !dm1_v1_c25_owner_receipt_valid_pc34(ev->aux4) ||
         world->explosions.entries[ev->aux0].reserved0 == 0) {
         return 0;
     }
     live = &world->explosions.entries[ev->aux0];
+    if ((uint32_t)ev->aux4 & DM1_C25_OWNER_PRESENT_PC34) {
+        unsigned short exact;
+        if (live->slotIndex != ev->aux0 ||
+            live->sourceC15Fingerprint != (uint32_t)ev->aux3 ||
+            live->sourceC25Priority != ev->aux4 ||
+            live->explosionType != ev->aux1 || live->attack != ev->aux2 ||
+            live->mapIndex != ev->mapIndex || live->mapX != ev->mapX ||
+            live->mapY != ev->mapY || live->cell != ev->cell ||
+            !dm1_v1_c25_owner_resolve_pc34(world->dungeon, world->things,
+                ev->aux4, ev->mapIndex, ev->mapX, ev->mapY, ev->cell,
+                ev->aux1, live->centered, ev->aux2, &exact)) return 0;
+        if (outThing) *outThing = exact;
+        return 1;
+    }
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
         world->dungeon, world->things, ev->mapIndex, ev->mapX, ev->mapY);
     while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
@@ -7364,7 +7378,7 @@ static int orch_c24_event_source_bound_compat(
     return raw && source->type == C050_EXPLOSION_FLUXCAGE &&
         (unsigned short)(raw[0] | ((unsigned short)raw[1] << 8)) == source->next &&
         (raw[2] & 0x7fu) == source->type && raw[3] == source->attack &&
-        dm1_v1_c15_layout_fingerprint_pc34(raw, 4u) == (uint32_t)ev->aux3 &&
+        dm1_v1_c24_fluxcage_owner_fingerprint_pc34(raw, 4u) == (uint32_t)ev->aux3 &&
         live->reserved0 != 0 && live->slotIndex == ev->aux0 &&
         live->sourceC15Fingerprint == (uint32_t)ev->aux3 &&
         live->sourceC25Priority == 0 &&
@@ -7382,9 +7396,22 @@ static int orch_c25_prepare_continuation_owner_compat(
     int safety = 0;
 
     if (!world || !world->dungeon || !world->things || !ev || !next ||
-        ev->aux3 == 0 || ev->aux4 < 0 || ev->aux4 > 0xff ||
+        ev->aux3 == 0 || !dm1_v1_c25_owner_receipt_valid_pc34(ev->aux4) ||
         next->sourceC15Fingerprint != (uint32_t)ev->aux3) {
         return 0;
+    }
+    if ((uint32_t)ev->aux4 & DM1_C25_OWNER_PRESENT_PC34) {
+        unsigned char* writable;
+        int index;
+        if (next->attack < 0 || next->attack > 255 ||
+            !orch_c25_find_source_thing_compat(world, ev, &thing)) return 0;
+        index = THING_GET_INDEX(thing);
+        writable = world->things->rawThingData[THING_TYPE_EXPLOSION] + (size_t)index * 4u;
+        writable[3] = (unsigned char)next->attack;
+        world->things->explosions[index].attack = (unsigned char)next->attack;
+        next->sourceC15Fingerprint = dm1_v1_c15_layout_fingerprint_pc34(writable, 4u);
+        next->sourceC25Priority = ev->aux4;
+        return next->sourceC15Fingerprint != 0u;
     }
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
         world->dungeon, world->things, ev->mapIndex, ev->mapX, ev->mapY);
@@ -9484,11 +9511,17 @@ int F0887_ORCH_CreateSourceExplosion_Compat(
         }
         world->explosions.entries[explosionSlot].sourceC15Fingerprint =
             publication.c15Fingerprint;
-        world->explosions.entries[explosionSlot].sourceC25Priority =
-            publication.priority;
+        if (!dm1_v1_c25_owner_receipt_pack_pc34(publication.slot,
+                publication.priority,
+                &world->explosions.entries[explosionSlot].sourceC25Priority)) {
+            world->explosions = explosionsBefore;
+            world->timeline = timelineBefore;
+            (void)dm1_v1_c15_pool_rollback_pc34(&reservation);
+            return 0;
+        }
     }
     firstExplosionAdvance.aux3 = (int)publication.c15Fingerprint;
-    firstExplosionAdvance.aux4 = publication.priority;
+    firstExplosionAdvance.aux4 = world->explosions.entries[explosionSlot].sourceC25Priority;
     if (!F0721_TIMELINE_Schedule_Compat(&world->timeline, &firstExplosionAdvance)) {
         world->explosions = explosionsBefore;
         world->timeline = timelineBefore;
@@ -9635,6 +9668,39 @@ static int orch_retire_dispatched_projectile_event_owner_compat(
     return orch_write_raw_projectile_f0219_compat(world->things, projectileIndex);
 }
 
+/* PROJEXPL.C F0232:1575-1592 checks the requested destruction flag,
+ * target map's door defense and exactly CLOSED before a delay-zero attack
+ * changes the square immediately. F0217:506-507 passes FALSE; F0220:827
+ * passes TRUE. Both callers have already drawn their own attack roll. */
+static int orch_apply_source_door_attack_f0232_compat(
+    struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY,
+    int attack, int magicAttack)
+{
+    static const unsigned char defense[4] = {110, 42, 230, 255};
+    const struct DungeonMapDesc_Compat* map;
+    const struct DungeonDoor_Compat* door;
+    int doorIndex, square, doorSet;
+    if (!orch_f0245_f0248_door_source_bound_compat(
+            world, mapIndex, mapX, mapY) ||
+        !orch_cmd_attack_find_door_on_square_compat(
+            world, mapIndex, mapX, mapY, &doorIndex) ||
+        !world->dungeon || !world->dungeon->maps || !world->dungeon->tiles ||
+        mapIndex < 0 || mapIndex >= world->dungeon->header.mapCount) return 0;
+    map = &world->dungeon->maps[mapIndex];
+    if (mapX < 0 || mapX >= map->width || mapY < 0 || mapY >= map->height ||
+        !world->dungeon->tiles[mapIndex].squareData) return 0;
+    square = world->dungeon->tiles[mapIndex].squareData[mapX * map->height + mapY];
+    if (((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) != DUNGEON_ELEMENT_DOOR) return 0;
+    door = &world->things->doors[doorIndex];
+    doorSet = door->type ? map->doorSet1 : map->doorSet0;
+    if (doorSet < 0 || doorSet >= 4) return 0;
+    if ((square & 7) == 4 &&
+        (magicAttack ? door->magicDestructible : door->meleeDestructible) &&
+        attack >= defense[doorSet])
+        return orch_set_door_state_compat(world, mapIndex, mapX, mapY, 5);
+    return 1;
+}
+
 /* F0217:506-507 calls F0232(FALSE,0) before F0215 cleanup. Native
  * delay zero destroys immediately (:1580-1592); the legacy descriptor
  * remains a queued approximation for callers without source admission. */
@@ -9646,6 +9712,7 @@ static int orch_schedule_projectile_door_impact_followup_compat(
 {
     struct TimelineEvent_Compat event;
     int priority;
+    (void)result; /* Native F0232 mutates the square, without a sound. */
     if (!world || !tickResult) return 0;
     if (!tickResult->emittedDoorDestructionEvent &&
         !tickResult->emittedDoorToggleEvent) {
@@ -9657,36 +9724,10 @@ static int orch_schedule_projectile_door_impact_followup_compat(
     }
     event = tickResult->outNextTick;
     if (sourceBound && tickResult->emittedDoorDestructionEvent) {
-        static const unsigned char defense[4] = {110, 42, 230, 255};
-        const struct DungeonMapDesc_Compat* map;
-        const struct DungeonDoor_Compat* door;
-        int doorIndex, square, doorSet;
-        (void)result; /* Native F0232 mutates the square, without a sound. */
-        if (!orch_f0245_f0248_door_source_bound_compat(
-                world, event.mapIndex, event.mapX, event.mapY) ||
-            !orch_cmd_attack_find_door_on_square_compat(
-                world, event.mapIndex, event.mapX, event.mapY, &doorIndex) ||
-            !world->dungeon || !world->dungeon->maps || !world->dungeon->tiles ||
-            event.mapIndex < 0 || event.mapIndex >= world->dungeon->header.mapCount)
-            return 0;
-        map = &world->dungeon->maps[event.mapIndex];
-        if (event.mapX < 0 || event.mapX >= map->width ||
-            event.mapY < 0 || event.mapY >= map->height ||
-            !world->dungeon->tiles[event.mapIndex].squareData) return 0;
-        square = world->dungeon->tiles[event.mapIndex].squareData[
-            event.mapX * map->height + event.mapY];
-        if (((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) != DUNGEON_ELEMENT_DOOR)
-            return 0;
-        door = &world->things->doors[doorIndex];
-        doorSet = door->type ? map->doorSet1 : map->doorSet0;
-        if (doorSet < 0 || doorSet >= 4) return 0;
         /* F0232 receives FALSE even for a spell projectile: use melee,
          * never MagicDestructible. F0819 already drew the attack roll. */
-        if ((square & 7) == 4 && door->meleeDestructible &&
-            event.aux0 >= defense[doorSet])
-            return orch_set_door_state_compat(
-                world, event.mapIndex, event.mapX, event.mapY, 5);
-        return 1;
+        return orch_apply_source_door_attack_f0232_compat(world,
+            event.mapIndex, event.mapX, event.mapY, event.aux0, 0);
     }
     if (tickResult->emittedDoorToggleEvent) {
         if (!world->dungeon ||
@@ -10687,6 +10728,12 @@ static int orch_handle_explosion_advance_event_compat(
     if (!orch_build_explosion_digest_compat(world, explosion, &digest)) {
         return 0;
     }
+    if (sourceThing != THING_NONE &&
+        (explosion->explosionType == C000_EXPLOSION_FIREBALL ||
+         explosion->explosionType == C002_EXPLOSION_LIGHTNING_BOLT) &&
+        digest.destSquareType == PROJECTILE_ELEMENT_DOOR &&
+        !orch_f0245_f0248_door_source_bound_compat(world,
+            explosion->mapIndex, explosion->mapX, explosion->mapY)) return 0;
     if (!F0220_EXPLOSION_ProcessEvent25_Compat(
             explosion, &digest, world->gameTick, &world->masterRng,
             &newState, &tickResult)) {
@@ -10717,8 +10764,16 @@ static int orch_handle_explosion_advance_event_compat(
     }
 
     if (tickResult.emittedDoorDestructionEvent) {
-        (void)F0721_TIMELINE_Schedule_Compat(
-            &world->timeline, &tickResult.outNextTick);
+        if (sourceThing != THING_NONE) {
+            /* F0220:827 calls F0232(TRUE,0), not a delayed C02. The
+             * common AoE draw still occurs for an indestructible door. */
+            if (!orch_apply_source_door_attack_f0232_compat(world,
+                    event->mapIndex, event->mapX, event->mapY,
+                    tickResult.outNextTick.aux0, 1)) return 0;
+        } else {
+            (void)F0721_TIMELINE_Schedule_Compat(
+                &world->timeline, &tickResult.outNextTick);
+        }
     }
 
     if (tickResult.despawn) {

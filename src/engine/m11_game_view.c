@@ -1,3 +1,4 @@
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
 #include "memory_graphics_dat_state_pc34_compat.h"
@@ -66285,6 +66286,7 @@ static int m11_sync_source_explosion_owner(
 
     if (outFingerprint) *outFingerprint = 0;
     if (!explosion || explosion->sourceC15Fingerprint == 0u) return 1;
+    if (!dm1_v1_c25_owner_receipt_valid_pc34(explosion->sourceC25Priority)) return 0;
     if (!state || !state->world.dungeon || !state->world.things ||
         !state->world.things->loaded ||
         !state->world.things->rawThingData[THING_TYPE_EXPLOSION] ||
@@ -66293,6 +66295,28 @@ static int m11_sync_source_explosion_owner(
         return 0;
     }
 
+    if ((uint32_t)explosion->sourceC25Priority & DM1_C25_OWNER_PRESENT_PC34) {
+        unsigned char* raw;
+        int index;
+        if (!dm1_v1_c25_owner_resolve_pc34(state->world.dungeon,
+                state->world.things, explosion->sourceC25Priority,
+                explosion->mapIndex, explosion->mapX, explosion->mapY,
+                explosion->cell, explosion->explosionType, explosion->centered,
+                explosion->attack, &thing)) return 0;
+        if (removeOwner) {
+            if (!m11_unlink_thing_from_square(&state->world, explosion->mapIndex,
+                    explosion->mapX, explosion->mapY, thing)) return 0;
+            m11_set_next_thing(state->world.things, thing, THING_NONE);
+            return 1;
+        }
+        if (newAttack < 0 || newAttack > 255) return 0;
+        index = THING_GET_INDEX(thing);
+        raw = state->world.things->rawThingData[THING_TYPE_EXPLOSION] + (size_t)index * 4u;
+        raw[3] = (unsigned char)newAttack;
+        state->world.things->explosions[index].attack = (unsigned char)newAttack;
+        if (outFingerprint) *outFingerprint = dm1_v1_c15_layout_fingerprint_pc34(raw, 4u);
+        return outFingerprint && *outFingerprint != 0u;
+    }
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
         state->world.dungeon, state->world.things,
         explosion->mapIndex, explosion->mapX, explosion->mapY);

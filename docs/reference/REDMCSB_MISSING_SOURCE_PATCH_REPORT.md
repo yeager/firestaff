@@ -58,28 +58,109 @@ links and decoded records; immutable door/sensor properties stay byte-exact.
 Thirty-six distinct Release targets, six ASan/UBSan targets and seven
 original-media regressions pass without skips on 17 frozen runtime source
 files. These fixes integrate available ReDMCSB functions, not missing
-upstream code. F0446 raw cage cleanup, ordinary C25 exact-Thing ownership
-and full native ending behavior remain separate gaps below.
+upstream code. F0446 raw cage cleanup and full native ending behavior remain separate
+gaps below. The subsequent bounded C25 integration is described separately.
 
 ### Explosion timer Slot identity is present in ReDMCSB
 
 `PROJEXPL.C F0213:158-165` appends the newly allocated explosion, then
 stores its exact packed Thing in C25 `C.Slot`. Subsequent list changes do
-not change that identity. Firestaff's current C25 adapter instead uses a
+not change that identity. Before this correction, Firestaff's C25 adapter used a
 full four-byte C15 fingerprint, which includes the mutable Next link.
 
-Two source-only synthetic runtime probes reproduce the integration gap.
+Two source-only synthetic runtime probes reproduced the integration gap.
 Appending a real Rock before the one-shot timer leaves both raw and runtime
 explosion owners alive. With identical explosions born at T100/T101 before
 the first T101 dispatch, the first event frees the second raw C15 while
-retiring its own first runtime projection. These are actual failing probes,
+retiring its own first runtime projection. These captured RED failures are synthetic runtime evidence,
 not an original-media or original-executable parity capture.
 
-The required Firestaff patch must carry the exact native Thing separately
-from the runtime slot and retain raw/typed payload and location checks.
-Global raw-layout fingerprints and old unbound projectile/explosion API
-semantics must remain intact. This is available upstream Slot ownership,
-not missing ReDMCSB code; no external source patch is proposed here.
+The Firestaff integration now carries the exact native Thing in unused
+upper bits of the existing runtime/event priority receipt, with presence
+bit 24 and native priority in the low eight bits. Attack remains in aux2. Event/runtime
+publication snapshots must agree; the exact current raw/typed payload,
+cell and physical square are validated without treating a changed Next
+link as a new object. Requeues retain this identity while updating Attack.
+Old unflagged receipts retain strict full-record behavior; the global raw
+layout fingerprint and C24-specific policy are unchanged.
+
+Nineteen focused Release cases pass, including the two original RED probes,
+independent raw/runtime indices, all cells, centered C15, poison-cloud
+Attack decay/requeue, malformed metadata and legacy compatibility controls.
+The existing native export/import/quick-resume test also passes after a real
+Rock append, retaining packed cell 1 and original priority 7. These are
+synthetic source-shaped tests, not original-media or executable ending
+captures. Broader validation is recorded below from terminal runs rather than
+inferred from the design.
+
+The final owner-and-door revision passes 69 selected Release checks and
+39 ASan/UBSan checks across eight executables, without skips. All 23 source
+hashes match the frozen source in both build trees. Six companion
+original-media tests pass on this corrected revision, without skips. Its
+continuous original-media campaign is still being reverified; this batch
+does not inherit the preceding published runtime's seven-media PASS claim.
+
+The companion public two-cage snapshot regression fails before the C24
+snapshot admission switches from the full raw-row hash to its existing
+canonical C24 owner helper, then passes. This aligns snapshot validation
+with the published live-expiry policy; no timer or live-cage semantics change.
+
+The resolver detects cycles and duplicate bare Things in the target chain;
+it does not scan every other map/square for pre-existing duplicate ownership.
+Global duplicate-cross-square admission remains open. This implements
+available upstream Slot ownership, not missing ReDMCSB code; no external
+source patch is proposed here.
+
+### Delayed nonmaterial damage still needs its floor owner
+
+`PROJEXPL.C F0220:808-815` calls F0175 to find the actual floor GROUP.
+Firestaff's current C25 digest searches active AI coordinates, which can
+omit a legitimate inactive or off-party raw C04 owner. A fixed-seed synthetic
+runtime probe now demonstrates this: Ghost 8 starts at HP 1000 with one raw
+floor owner and no active AI entry. The independent F0220/F0191 formula
+requires 16 damage and final RNG `af3ec7e3`; production leaves raw/typed
+HP 1000 and RNG `bb40e638`, while correctly retiring its exact C15.
+
+A separate proposed object makes that same nonlethal probe pass at HP 984
+with the exact required RNG. Production is unchanged. The required patch
+must also preserve F0190 death/loot/smoke effects and connect the party-map
+Materializer 19 Aspect gate (`F0220:832-846`) without applying F0191's random
+fanout a second time. Those broader production regressions remain unverified.
+A separate original-PC34 encounter now proves the existing active/current-map
+Ghost32 path: paid Lo Des Ew, source F0327 launch KE24/step5, no direct FF83
+impact damage, actual type3 C15/C25 retirement and Ghost death, followed by
+the complete type40 smoke lifetime (Attack110/70/30/free). This does not
+cover the inactive/off-party omission demonstrated above or original-executable
+parity. This is available ReDMCSB logic needing integration,
+not missing upstream source or a completed production correction.
+
+### Delayed explosion door damage already calls F0232 in ReDMCSB
+
+`PROJEXPL.C F0220:824-831` sends Fireball/Lightning C25 door damage to
+`F0232(TRUE,0)`. F0232:1575-1592 checks MagicDestructible, target-map door
+info Defense and exactly CLOSED; delay zero changes the square immediately.
+It neither schedules a C02 nor consumes another attack RNG draw. Lightning
+has already been halved by F0220 before this call. F0217:506-507 separately
+passes FALSE and must continue using MeleeDestructible even for a spell
+projectile impact.
+
+The actual synthetic RED had raw C00 properties 0060, C25 attack 200 at T101,
+no destruction flag and a real native C15/C25 owner. The old adapter
+forwarded the generic C02 descriptor regardless of native flags, leaving a
+C02 at T101 and changing this indestructible door to state 5 at T102. Firestaff
+now shares its native F0232 helper between the two callers with the correct
+TRUE/FALSE selector. Native C25 validates raw/typed C00 before its common
+AoE RNG, but does not suppress that source RNG merely because destruction
+will fail. The old unbound descriptor path remains unchanged.
+
+Fourteen focused door cases and all 69 selected Release checks pass,
+including exact wood threshold 42 versus 41, no C02 for native results,
+open/partial/destroyed states, target-map defense, Lightning one-halving,
+raw/typed C00 mismatch before RNG and preserved legacy behavior. All 39
+sanitizer checks pass as recorded above; the final original-media replay
+remains unverified.
+This is source-present integration work, not missing upstream code; it does
+not implement the separate Des Ew inactive-GROUP/Materializer gap or F0446.
 
 ### Magical projectile identity is present in ReDMCSB
 

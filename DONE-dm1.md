@@ -1,3 +1,46 @@
+- 2026-12-05: Verified a real original-PC34 Lo Des Ew encounter against
+  Ghost32. The source F0327 low-energy launch adjustment gives KE24/step5;
+  raw/typed FF83 C14 ownership remains congruent. C14 retirement leaves
+  Ghost HP1 unchanged. Its exact type3 C15/C25 then kills the Ghost in the
+  next source phase, retiring C04/physical/AI/event owners and the original
+  harm explosion. The actual first-free type40 smoke completes Attack
+  110/70/30/free with native C25 ownership throughout. This proves one
+  active, current-map native-engine encounter using original media, not
+  inactive/off-party behavior or original-executable/full-ending parity.
+
+- 2026-12-05: Native Fireball/Lightning C25 door attacks now use the
+  existing source F0232(TRUE,0) checks: MagicDestructible, target-map door
+  defense and exactly CLOSED, with immediate state 5 and no invented C02.
+  The actual raw 0060 RED queued C02 at T101 and destroyed an indestructible
+  door at T102; the corrected runtime preserves it. Fourteen door cases
+  cover wood defense 42 equality/41 rejection, states/flags, event-map
+  defense, one Lightning halving, malformed raw C00 preflight and legacy
+  ownerless behavior. F0217 retains its separate FALSE/melee flag.
+  All 69 selected Release checks and 39 ASan/UBSan checks pass without
+  skips on 23 frozen source files. Six companion original-media tests also
+  pass on this revision (IIGS menu/rest/startup and PC34 teleporter/floor/
+  possession sensors). The continuous original-media campaign is still
+  being reverified; these checks alone do not prove that route or full ending
+  parity.
+
+- 2026-12-05: Restored explicit native C25 C15 ownership from ReDMCSB
+  PROJEXPL.C F0213:158-165 and F0220:876-877. The existing receipt int
+  carries the exact packed Thing separately from the runtime slot and low-byte
+  priority; aux2 remains Attack and the static four-byte fingerprint is
+  unchanged. Nineteen focused Release cases cover real Rock append,
+  identical staggered births, independent raw/runtime indices, all four
+  cells, centered publication, persistent poison-cloud decay/requeue,
+  legacy strict receipts and malformed metadata. Existing original-save
+  export/import/quick-resume passes with priority 7/cell 1 after a legitimate
+  append. C24 snapshot admission now shares its canonical owner fingerprint.
+  Its new public two-cage snapshot assertion is RED with the old full-row
+  snapshot check and GREEN with the existing canonical C24 helper; ordinary
+  expiry and live cage behavior are unchanged from the published fix.
+  The current 69 Release/39 sanitizer selection above includes these owner
+  and snapshot checks. These are synthetic source-shaped results, not
+  original-media ending evidence. Cross-square duplicate-owner census
+  remains a separate limit.
+
 - 2026-12-05: Repaired ordinary native Fluxcage C24 lifetime after list
   appends. C24 retains its exact packed Thing while its content receipt
   excludes mutable Next; static raw-layout fingerprints remain unchanged.

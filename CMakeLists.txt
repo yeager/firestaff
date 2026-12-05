@@ -18040,6 +18040,28 @@ if(BUILD_TESTING)
         COMMAND test_dm1_v1_f0190_source_c15_m11_handoff_pc34_compat
     )
 
+    add_executable(test_dm1_v1_c25_exact_owner_runtime_pc34_compat
+        tests/test_dm1_v1_c25_exact_owner_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_c25_exact_owner_runtime_pc34_compat PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_c25_exact_owner_runtime_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    foreach(c25_case append stagger roundtrip centered offset persistent cell0 cell1 cell2 cell3 legacy-clean legacy-append bad-reserved bad-thing bad-cell bad-fingerprint bad-payload bad-freed bad-tail)
+        add_test(NAME dm1_v1_c25_exact_owner_${c25_case}_pc34_compat
+            COMMAND test_dm1_v1_c25_exact_owner_runtime_pc34_compat ${c25_case})
+    endforeach()
+
+    add_executable(test_dm1_v1_c25_native_door_attack_runtime_pc34_compat
+        tests/test_dm1_v1_c25_native_door_attack_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_c25_native_door_attack_runtime_pc34_compat PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_c25_native_door_attack_runtime_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    foreach(c25_door_case nondestructible magic melee-only below boundary under-boundary bad-raw open partial destroyed event-defense lightning lightning-wood legacy)
+        add_test(NAME dm1_v1_c25_native_door_${c25_door_case}_pc34_compat
+            COMMAND test_dm1_v1_c25_native_door_attack_runtime_pc34_compat ${c25_door_case})
+    endforeach()
+
     add_executable(test_dm1_v1_f0248_square_object_launcher_runtime_pc34_compat
         tests/test_dm1_v1_f0248_square_object_launcher_runtime_pc34_compat.c
     )

@@ -1,3 +1,4 @@
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "dm1_v1_original_save_pc34_handoff.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "dm1_v1_graphic_ids_pc34_compat.h"
@@ -4752,6 +4753,8 @@ static void test_runtime_materializer_binds_original_explosion_union(void)
     unsigned short first_things[1];
     unsigned short column_sft_bases[3 * 32];
     unsigned char raw_explosion[4];
+    unsigned char raw_rock[4];
+    struct DungeonWeapon_Compat rock;
     struct DungeonExplosion_Compat explosions[1];
     DM1_C15PoolReservationPc34 reservation;
     DM1_C15C25PublicationReceiptPc34 receipt;
@@ -4862,6 +4865,23 @@ static void test_runtime_materializer_binds_original_explosion_union(void)
     memset(&imported, 0, sizeof(imported));
     memset(&imported_party, 0, sizeof(imported_party));
     imported.party = &imported_party;
+    {
+        unsigned short owner;
+        unsigned char priority;
+        CHECK(dm1_v1_c25_owner_receipt_unpack_pc34(
+                  loaded_world.timeline.events[2].aux4,&owner,&priority) &&
+                  owner==source_thing && priority==7,
+              "imported C25 retains exact packed Thing/cell and native priority7");
+        memset(&rock,0,sizeof(rock));rock.type=30;rock.next=THING_ENDOFLIST;
+        wr16le(raw_rock,THING_ENDOFLIST);wr16le(raw_rock+2,30);
+        things.weapons=&rock;things.weaponCount=1;
+        things.thingCounts[THING_TYPE_WEAPON]=1;
+        things.rawThingData[THING_TYPE_WEAPON]=raw_rock;
+        CHECK(F0514_DUNGEON_LinkThingToList_Compat(&dungeon,&things,
+                  THING_TYPE_WEAPON<<10,0,2,11,12) &&
+                  explosions[0].next==(THING_TYPE_WEAPON<<10),
+              "legitimate Rock append changes Next after imported C25 publication");
+    }
     event = loaded_world.timeline.events[2];
     F0720_TIMELINE_Init_Compat(&loaded_world.timeline, event.fireAtTick);
     CHECK(F0721_TIMELINE_Schedule_Compat(&loaded_world.timeline, &event),
@@ -4925,6 +4945,7 @@ static void test_runtime_materializer_binds_original_explosion_union(void)
           "C25 transaction export parses through F0435");
     CHECK(report.original_event_count == 1 &&
               report.events[0].type == DM1_EVENT_EXPLOSION &&
+              report.events[0].priority == 7 &&
               rd16le(&report.events[0].c_cell) == source_thing,
           "C25 source C15 Slot round-trips through F0433/F0435");
     memset(&resumed_world, 0, sizeof(resumed_world));

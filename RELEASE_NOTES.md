@@ -2,8 +2,20 @@
 
 ## User-facing changes
 
+- `DM1 spell impacts on doors`: preserve doors that the original dungeon
+  marks as indestructible. Native explosions now respect whether magic can destroy a door,
+  its state and the affected map's door defense; a successful destruction
+  occurs immediately in its source phase.
+
+- `DM1 explosion ownership`: keep each native explosion timer attached to
+  its exact original object after ordinary list updates, including identical
+  effects created on successive ticks. Preserve source priority, centered
+  effects and continuing cloud damage without changing raw capture hashes
+  or old unbound API behavior. Focused synthetic regressions pass; full
+  original-media explosion and ending parity remain open.
+
 - `DM1 Fluxcage`: expire the correct cage after ordinary object-list updates and keep later cages visible when an earlier runtime slot becomes empty.
-- `DM1 creature movement and doors`: preserve native door/sensor prefixes when creatures enter occupied squares, keeping buttons and door timers usable. The continuous original PC34 replay now reaches western map3 food at tick25850 with all three champions alive, after a real door-assisted Worm fight and four genuine Worm Rounds.
+- `DM1 creature movement and doors`: preserve native door/sensor prefixes when creatures enter occupied squares, keeping buttons and door timers usable. On the preceding runtime revision, the continuous original PC34 replay reached western map3 food at tick25850 with all three champions alive, after a real door-assisted Worm fight and four genuine Worm Rounds. That endpoint has not yet been reverified after the explosion corrections above; the current full campaign regression remains open.
 
 - `DM1 projectiles`: restore native impact calculations and encounter timing, preserve the original magical object identity, and prevent frontend flight from stranding a projectile's floor owner. The continuous original PC34 campaign reaches map3's first Gold and continues to Teowand at tick25308 with all three champions alive, bypassing living Worms and Ghost through actual paths. Later dungeon routes and complete early-impact parity remain open.
 

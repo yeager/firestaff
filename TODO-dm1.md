@@ -51,25 +51,42 @@ normalize orphan compatibility doses into invented native events. These
 are Firestaff integration gaps in available ReDMCSB source, not missing
 upstream routines.
 
-Restore the exact original C15 Thing identity in live C25 receipts
-(PROJEXPL.C F0213:158-165, C.Slot). Two synthetic runtime regressions are
-RED: an ordinary Rock append invalidates the current full-record fingerprint
-and strands a one-shot explosion; two identical, staggered explosions can
-make the first timer free the second raw record while retiring the first
-runtime projection. Keep the static raw-layout fingerprint unchanged.
-A C25 receipt needs an explicit packed Thing independently of the runtime
-slot and any mutable Next link. Do not repair this with an ambiguous payload
-hash search or by changing old unbound attack-mirror API semantics.
+Native C25 now retains the exact original packed C15 Thing independently
+of its runtime slot and mutable Next link. Focused source-shaped tests
+cover append/staggered owners, requeue, cells, malformed metadata, legacy
+strict receipts and the existing export/import/quick-resume contract.
+Reverify the continuous original-media campaign on the final C25 runtime.
+Earlier candidates stopped in finite Screamer153 recovery and later Cavern
+combat. The subsequent native C25 door correction prevents raw0060 Door26
+from receiving an invalid delayed destruction event; fourteen source-shaped
+door cases, 69 Release checks and 39 sanitizer checks pass, but these
+synthetic results alone do not establish the replay outcome.
+The resolver detects cycles/duplicate bare Things in the target square's
+chain, but does not census every other square/map for an already duplicated
+owner. Global duplicate-cross-square admission remains unverified. Full
+original-media C25/Des Ew coverage and ending parity are not established
+by these bounded synthetic tests.
 
 Audit the remaining native Des Ew C25 consumers against PROJEXPL.C
 F0220:832-846. Ghost damage belongs to the delayed C25, not the zero-damage
-FF83 projectile impact. Current-map active Ghost structure is source-shaped,
-but no original-media Des Ew hit has yet been verified. Replace C25's
+FF83 projectile impact. An original-PC34 Ghost32 encounter now verifies
+the active, current-map path: paid Lo Des Ew publishes FF83 with the F0327
+low-energy launch adjustment, C14 retirement leaves HP1 unchanged, and the
+actual type3 C15/C25 kills it on the next source phase. Raw/typed C04, AI,
+event and explosion owners retire, including the complete type40 smoke
+lifetime. This is one original-media native-engine encounter, not full
+Des Ew or original-executable parity. Replace C25's
 active-AI-only creature lookup with authentic floor-owner admission where
 needed for inactive/off-party groups. Connect the existing Materializer19
 aspect gate to its live C25 consumer and verify F0213:152-158 spell-sound
 publication for a native C15. These are source-present integration gaps;
 ordinary Fireball must not become an automatic nonmaterial-creature kill.
+An actual source-shaped off-party Ghost regression confirms the lookup gap:
+with fixed seed 1 and one raw C04 Ghost at HP 1000 but no active AI entry,
+the independent F0220/F0191 oracle requires damage 16, HP 984 and RNG af3ec7e3.
+Native C25 instead leaves raw/typed HP 1000 and RNG bb40e638 while correctly
+retiring its exact C15. This is synthetic runtime evidence, not an original
+Ghost encounter or executable capture; the production correction is pending.
 
 Native F0230 champion-hurt audio still needs its own C20 at T+1 before
 the poison draw (PROJEXPL.C:1404-1407, SOUND.C:1523-1544), with priority

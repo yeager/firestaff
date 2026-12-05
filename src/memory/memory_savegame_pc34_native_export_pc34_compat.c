@@ -1,3 +1,4 @@
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 /*
  * memory_savegame_pc34_native_export_pc34_compat.c
  *
@@ -1435,7 +1436,7 @@ static int pc34_original_explosion_thing_for_runtime_event(
     if (!dungeon || !things || !explosions || !event ||
         event->kind != TIMELINE_EVENT_EXPLOSION_ADVANCE ||
         event->aux0 < 0 || event->aux0 >= EXPLOSION_LIST_CAPACITY ||
-        event->aux3 == 0 || event->aux4 < 0 || event->aux4 > 0xff ||
+        event->aux3 == 0 || !dm1_v1_c25_owner_receipt_valid_pc34(event->aux4) ||
         event->mapIndex < 0 || event->mapIndex >= (int)dungeon->header.mapCount ||
         event->mapX < 0 || event->mapY < 0 ||
         event->mapX >= (int)dungeon->maps[event->mapIndex].width ||
@@ -1454,6 +1455,12 @@ static int pc34_original_explosion_thing_for_runtime_event(
         runtime->mapX != event->mapX || runtime->mapY != event->mapY ||
         runtime->cell != event->cell) {
         return 0;
+    }
+    if ((uint32_t)event->aux4 & DM1_C25_OWNER_PRESENT_PC34) {
+        if (runtime->explosionType != event->aux1 || runtime->attack != event->aux2) return 0;
+        return dm1_v1_c25_owner_resolve_pc34(dungeon, things, event->aux4,
+            event->mapIndex, event->mapX, event->mapY, event->cell,
+            event->aux1, runtime->centered, event->aux2, out_thing);
     }
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
         dungeon, things, event->mapIndex, event->mapX, event->mapY);

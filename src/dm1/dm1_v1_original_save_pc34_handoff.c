@@ -1,3 +1,4 @@
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "dm1_v1_original_save_pc34_handoff.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_group_state_bundle_pc34_compat.h"
@@ -5581,6 +5582,18 @@ static int dm1_original_save_special_events_adoptable(
                 continue;
             }
             if (source->type == DM1_EVENT_EXPLOSION) {
+                unsigned short receipt_thing;
+                unsigned char receipt_priority;
+                int priority_matches = runtime->aux4 == source->priority;
+                if ((uint32_t)runtime->aux4 & DM1_C25_OWNER_PRESENT_PC34) {
+                    priority_matches = dm1_v1_c25_owner_receipt_unpack_pc34(
+                        runtime->aux4, &receipt_thing, &receipt_priority) &&
+                        receipt_thing == source_thing &&
+                        receipt_priority == source->priority;
+                }
+                if (!priority_matches || runtime->aux3 == 0 ||
+                    runtime_explosion->sourceC15Fingerprint != (uint32_t)runtime->aux3 ||
+                    runtime_explosion->sourceC25Priority != runtime->aux4) continue;
                 if (runtime->kind != TIMELINE_EVENT_EXPLOSION_ADVANCE ||
                     runtime->fireAtTick != fire_at_tick ||
                     runtime->mapIndex != map_index ||
@@ -5589,7 +5602,6 @@ static int dm1_original_save_special_events_adoptable(
                     runtime->cell != (int)THING_GET_CELL(source_thing) ||
                     runtime->aux1 != source_explosion->type ||
                     runtime->aux2 != source_explosion->attack ||
-                    runtime->aux4 != source->priority ||
                     runtime_explosion->explosionType != source_explosion->type) {
                     continue;
                 }
@@ -6142,7 +6154,8 @@ int dm1_v1_original_save_materialize_canonical_explosion_event(
         world->things->rawThingData[THING_TYPE_EXPLOSION] +
             (size_t)source_index * s_thingDataByteCount[THING_TYPE_EXPLOSION],
         s_thingDataByteCount[THING_TYPE_EXPLOSION]);
-    out_event->aux4 = src->priority;
+    if (!dm1_v1_c25_owner_receipt_pack_pc34(source_thing, src->priority,
+            &out_event->aux4)) return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
     /* The imported C25 is the only original PC34 admission point for this
      * F0828 record. Preserve that exact raw C15/C25 owner pair so later
      * export never turns a decoded runtime image into source evidence. */

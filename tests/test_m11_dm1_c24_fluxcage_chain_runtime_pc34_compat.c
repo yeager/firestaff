@@ -81,6 +81,14 @@ int main(void)
     ok &= check_c24(dm1_v1_viewport_runtime_fluxcage_source_bound_pc34(
                         &dungeon,&things,&state.world.explosions,0,2,1),
                     "linked native cages remain visible after legitimate Next changes");
+    {
+        int size=F0899_WORLD_SerializedSize_Compat(&state.world),written=0;
+        unsigned char* snapshot=size>0?malloc((size_t)size):NULL;
+        ok &= check_c24(snapshot && F0897_WORLD_Serialize_Compat(
+                            &state.world,snapshot,size,&written) && written==size,
+                        "native snapshot accepts both exact C24 owners after legitimate Next changes");
+        free(snapshot);
+    }
     guard=0;
     while(state.world.gameTick<=owners[0].fireAtTick && guard++<150)
         (void)M11_GameView_AdvanceIdleTick(&state);

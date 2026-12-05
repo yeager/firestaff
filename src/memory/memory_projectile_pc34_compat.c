@@ -1,3 +1,4 @@
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 /*
  * Projectile & explosion flight data layer — Phase 17 of M10.
  *
@@ -1040,6 +1041,8 @@ int F0826_EXPLOSION_ScheduleNextAdvance_Compat(
 {
     int delay;
     if (in == NULL || outEvent == NULL) return 0;
+    if (in->sourceC15Fingerprint != 0u &&
+        !dm1_v1_c25_owner_receipt_valid_pc34(in->sourceC25Priority)) return 0;
     delay = (forcedDelay < 1) ? 1 : forcedDelay;
 
     memset(outEvent, 0, sizeof(*outEvent));
@@ -1052,8 +1055,7 @@ int F0826_EXPLOSION_ScheduleNextAdvance_Compat(
     outEvent->aux0       = in->slotIndex;
     outEvent->aux1       = in->explosionType;
     outEvent->aux2       = in->attack;
-    if (in->sourceC15Fingerprint != 0u &&
-        in->sourceC25Priority >= 0 && in->sourceC25Priority <= 0xff) {
+    if (in->sourceC15Fingerprint != 0u) {
         outEvent->aux3 = (int)in->sourceC15Fingerprint;
         outEvent->aux4 = in->sourceC25Priority;
     } else {
