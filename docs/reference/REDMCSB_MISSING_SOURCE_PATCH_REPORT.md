@@ -52,6 +52,14 @@ marks a newly allocated record Next=END in both raw and typed views.
 These are Firestaff integration corrections, not missing upstream code.
 No additional ReDMCSB patch or binary-parity claim follows from this review.
 
+The continuous original PC34 campaign now supplies authentic runtime evidence
+for those source-present owners: Time Is Of The Essence passes Hit And Run,
+silent scope0 TP30, actual C14 wall-impact Slot landing and floor90, followed
+by CLEAR0/SET7 and the reset-list rotation. The fourth Gold46/Door32 and
+actual map3 descent also pass. This required no further engine or upstream
+patch. It establishes this campaign path, not matched binary timing, every
+edition or full dungeon/ending parity.
+
 ### Native fright, flight and scent following are present in ReDMCSB
 
 `MENU.C F0401:975-984` draws fright RNG even for fear immunity15, stops an

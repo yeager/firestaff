@@ -1,0 +1,402 @@
+/* Natural Time Is Of The Essence. MOVESENS.C F0275:1400/F0272:1191
+ * dispatch both original wall owners; TIMELINE.C F0242:820-870 owns the
+ * timed fakewall and occupied-square retries. No clock or pose injection. */
+#ifndef DM1_PC34_MAP2_TIME_ESSENCE_ROUTE_REAL_H
+#define DM1_PC34_MAP2_TIME_ESSENCE_ROUTE_REAL_H
+#define TIME_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Time Is Of The Essence: %s at %d:(%d,%d,d%d) tick%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
+static int dm1time_events(const M11_GameViewState *s,int x,int y,int effect)
+{
+ int n=0;for(int i=0;i<s->world.timeline.count;i++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[i];n+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==2&&e->mapX==x&&e->mapY==y&&e->aux1==effect;}return n;
+}
+static int dm1time_input(M11_GameViewState *s,M12_MenuInput command,int x,int y,int d)
+{
+ uint32_t before=s->world.gameTick;
+ TIME_REQUIRE(dm1cavern_command(s,command)&&pose(s,2,x,y,d)&&dm1iron_party_alive(s),
+  "ordinary source-admitted input reaches its exact puzzle pose while native AI and all timers continue");
+ fprintf(stderr,"actual Time input%d %d,%d,d%d tick%u->%u G0310=%d G0311=%d\n",command,x,y,d,before,s->world.gameTick,s->dm1V1MovementPipeline.disabledMovementTicks,s->dm1V1MovementPipeline.projectileDisabledMovementTicks);
+ return 1;
+}
+/* PANEL.C F0349:1898-1910 permits genuine Vi wound treatment even at
+ * full HP. Clone only the source mask calculation; never install its RNG. */
+static int dm1time_drink_wound_vi(M11_GameViewState *s,unsigned char *fb,int hero)
+{
+ TIME_REQUIRE(s->world.things->potions[21].type==14&&dm1gem_retrieve(s,fb,0x2015)&&dm1heal_open_inventory(s,fb,hero),
+  "ordinary inventory input offers the genuinely brewed original Vi flask to the actually foot-wounded champion");
+ unsigned power=s->world.things->potions[21].power;unsigned short hp[3],wounds[3];
+ for(int i=0;i<3;i++){hp[i]=s->world.party.champions[i].hp.current;wounds[i]=s->world.party.champions[i].wounds;}
+ unsigned counter=((511u-power)/(32u+((power+1u)/8u)))>>1;if(!counter)counter=1;
+ int expectedHp=hp[hero]+s->world.party.champions[hero].hp.maximum/(int)counter;
+ if(expectedHp>s->world.party.champions[hero].hp.maximum)expectedHp=s->world.party.champions[hero].hp.maximum;
+ M11_GameView_Draw(s,fb,320,200);struct RngState_Compat predicted=s->world.masterRng;
+ unsigned expected=wounds[hero],iterations=power/42;if(!iterations)iterations=1;int tries=10,draws=0;
+ do {for(unsigned i=0;i<iterations;i++){expected&=(unsigned short)(F0731_COMBAT_RngNextRaw_Compat(&predicted)>>8);++draws;}iterations=1;}
+ while(expected==wounds[hero]&&--tries);
+ uint32_t tick=s->world.gameTick;
+ TIME_REQUIRE(M11_GameView_HandlePointerButton(s,64,54,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED,
+  "actual mouth input drinks the real dose rather than modifying wound or HP fields");
+ (void)M11_GameView_HandlePointerButtonRelease(s,64,54,M11_DM1_MOUSE_MASK_LEFT);
+ TIME_REQUIRE(s->world.party.champions[hero].hp.current==expectedHp&&s->world.party.champions[hero].wounds==expected&&
+  s->world.masterRng.seed==predicted.seed&&s->world.gameTick==tick&&s->world.things->potions[21].type==20&&
+  s->world.things->potions[21].power==power&&dm1cavern_owners(s,0x2015)==1,
+  "actual F0349 matches exact source Vi HP, wound-mask RNG consumption, same empty-flask owner and zero input ticks");
+ for(int i=0;i<3;i++)if(i!=hero)TIME_REQUIRE(s->world.party.champions[i].hp.current==hp[i]&&s->world.party.champions[i].wounds==wounds[i],
+  "only the actually selected champion receives source wound and health treatment");
+ unsigned short actualFlask=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+ TIME_REQUIRE((actualFlask&0x3fff)==0x2015&&dm1heal_open_inventory(s,fb,2),"ordinary UI restores the same retained empty flask to WUUF after drinking");
+ int stored=0;for(int slot=CHAMPION_SLOT_BACKPACK_1;slot<=CHAMPION_SLOT_BACKPACK_17&&!stored;slot++)if(slot!=CHAMPION_SLOT_HAND_LEFT&&slot!=CHAMPION_SLOT_HAND_RIGHT&&s->world.party.champions[2].inventory[slot]==THING_NONE)
+  stored=dm1heal_click_slot(s,fb,slot)&&s->world.party.champions[2].inventory[slot]==actualFlask&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE;
+ TIME_REQUIRE(stored&&dm1heal_close_inventory(s,fb,2)&&dm1cavern_owners(s,0x2015)==1,"the actual original empty flask returns uniquely to a genuine WUUF backpack slot");
+ fprintf(stderr,"actual Time Vi feet treatment hero%d power%u wounds%04x->%04x HP%u->%d sourceMaskDraws%d tick%u\n",hero,power,wounds[hero],expected,hp[hero],expectedHp,draws,tick);
+ return 1;
+}
+static int dm1time_prepare_pace(M11_GameViewState *s,unsigned char *fb)
+{
+ for(int dose=0;dose<8;dose++) {
+  int wounded=-1;for(int hero=0;hero<3;hero++)if(s->world.party.champions[hero].wounds&0x20){wounded=hero;break;}
+  if(wounded<0)return 1;
+  if(s->world.things->potions[21].type!=14&&s->world.party.champions[1].mana.current<4) {
+   TIME_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,"ordinary REST pays actual time before another real wound-healing dose");
+   for(int wait=0;wait<256&&s->resting&&s->world.party.champions[1].mana.current<4;wait++){idle(s,1);TIME_REQUIRE(dm1iron_party_alive(s),"all real champions survive genuine mana recovery and native hunger/AI");}
+   if(s->resting)TIME_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,"ordinary wake returns the actually recovered party to control");
+  }
+  TIME_REQUIRE(dm1cavern_brew_ready_vi(s,fb)&&s->world.things->potions[21].type==14&&dm1time_drink_wound_vi(s,fb,wounded),
+   "genuine brewing and actual source wound treatment prepare foot speed without changing timers or filtering RNG");
+ }
+ TIME_REQUIRE(0,"bounded genuinely paid Vi treatments clear the observed foot wounds before attempting a timed run");
+}
+/* F0364/F0154/F0155/F0284: predict a real adjacent stair command on
+ * a detached read-only party copy, then verify the actual map handoff. */
+static int dm1time_stair_step(M11_GameViewState *s,int stairX,int stairY,int expectedMap)
+{
+ TIME_REQUIRE(dm1cavern_wait_step_gate(s),"source stair input waits for its actual movement gate");
+ struct PartyState_Compat projected=s->world.party;
+ struct MovementResult_Compat movement;struct StairsTransitionResult_Compat stairs;
+ TIME_REQUIRE(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,MOVE_FORWARD,&movement)&&
+  movement.newMapX==stairX&&movement.newMapY==stairY,"actual stair is the original adjacent source-passable square");
+ projected.mapX=stairX;projected.mapY=stairY;
+ TIME_REQUIRE(F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&projected,&stairs)&&stairs.toMapIndex==expectedMap,
+  "original source offsets and stair orientation independently resolve the resource-trip destination");
+ int cells[3],directions[3],delta=(stairs.newDirection+4-projected.direction)&3;
+ unsigned short katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
+ for(int i=0;i<3;i++){cells[i]=s->world.party.champions[i].cell;directions[i]=s->world.party.champions[i].direction;}
+ uint32_t tick=s->world.gameTick;
+ TIME_REQUIRE(dm1cavern_command(s,M12_MENU_INPUT_UP)&&pose(s,expectedMap,stairs.newMapX,stairs.newMapY,stairs.newDirection)&&
+  s->world.gameTick==tick+1&&s->world.partyMapIndex==expectedMap&&s->world.newPartyMapIndex==-1&&dm1iron_party_alive(s)&&
+  dm1cavern_owners(s,katana)==1&&dm1cavern_owners(s,0x28fe)==1&&dm1cavern_owners(s,0x2015)==1,
+  "actual stair input changes levels once while genuine gear, flask and Ra retain one native owner");
+ for(int i=0;i<3;i++)TIME_REQUIRE(s->world.party.champions[i].cell==((cells[i]+delta)&3)&&
+  s->world.party.champions[i].direction==((directions[i]+delta)&3),"source stair rotation applies exactly to every real champion");
+ int groups=0;
+ for(int x=0;x<s->world.dungeon->maps[expectedMap].width;x++)for(int y=0;y<s->world.dungeon->maps[expectedMap].height;y++) {
+  unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,expectedMap,x,y);
+  for(int guard=0;t!=THING_NONE&&t!=THING_ENDOFLIST;guard++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t)) {
+   TIME_REQUIRE(guard<64,"actual source destination lists remain bounded during native AI handoff");
+   if(THING_GET_TYPE(t)!=THING_TYPE_GROUP)continue;
+   int gi=THING_GET_INDEX(t),active=0,events=0;
+   for(int a=0;a<s->world.creatureAICount;a++)active+=s->world.creatureAI[a].reserved0==gi&&s->world.creatureAI[a].groupMapIndex==expectedMap&&s->world.creatureAI[a].groupMapX==x&&s->world.creatureAI[a].groupMapY==y;
+   for(int e=0;e<s->world.timeline.count;e++) {
+    const struct TimelineEvent_Compat *event=&s->world.timeline.events[e];
+    if(event->kind==TIMELINE_EVENT_CREATURE_REACTION&&event->mapIndex==expectedMap&&event->aux0==gi) {
+     TIME_REQUIRE(event->aux2==37&&event->aux3==0&&(event->aux4&0x100)&&event->mapX==x&&event->mapY==y&&event->fireAtTick==tick+1,
+      "F0195/F0180 map re-entry gives each actual group its source C37 on stair-command T+1");++events;
+    }
+   }
+   TIME_REQUIRE(active==1&&events==1&&dm1cavern_owners(s,t)==1,"actual destination group has one native physical owner, one ACTIVE_GROUP and one C37");++groups;break;
+  }
+ }
+ TIME_REQUIRE(s->world.creatureAICount==groups,"real F0003 activates exactly the destination-map native group census");
+ fprintf(stderr,"actual Time resource stairs map%d=%d,%d,d%d tick%u nativeGroups%d\n",expectedMap,stairs.newMapX,stairs.newMapY,stairs.newDirection,s->world.gameTick,groups);
+ return 1;
+}
+static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
+{
+ /* The original southern Screamer153 deaths were proved earlier. Recover
+  * only actual surviving Slice owners from those reached death floors. */
+ int restoreRecovery=dm1cavern_recovery_active;dm1cavern_recovery_active=1;
+ TIME_REQUIRE(dm1cavern_walk(s,fb,2,30,3)&&dm1time_stair_step(s,1,30,1)&&dm1stairs_walk(s,18,26,0),
+  "walk back through actual stairs and the genuinely cleared original corridors to the source fountain");
+ if(s->world.things->potions[21].type==14)TIME_REQUIRE(dm1cavern_drink_ready_vi(s,fb,0),"drink the real carried Vi before using its same empty flask for water");
+ for(int hero=0;hero<3;hero++) {
+  TIME_REQUIRE(s->world.things->potions[21].type==20&&dm1gem_retrieve(s,fb,0x2015),"retrieve the one original empty WUUF flask through actual inventory UI");
+  unsigned short flask=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);unsigned char *raw=s->world.things->rawThingData[THING_TYPE_POTION]+21*4;
+  unsigned char payload[2];memcpy(payload,raw+2,2);int beforeWeight=0,fullWeight=0;
+  int leader=s->world.party.activeChampionIndex;unsigned load=s->world.party.champions[leader].load;
+  int x,y,w,h;
+  TIME_REQUIRE(dm1_v1_dungeon_get_object_weight_f0140_pc34(s->world.things,flask,&beforeWeight)&&
+   M11_GameView_GetD1CWallOrnamentZone(s,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,33+y+h/2)&&
+   s->world.things->potions[21].type==15&&(raw[3]&0x7f)==15&&raw[2]==payload[0]&&(raw[3]&0x80)==(payload[1]&0x80)&&
+   dm1_v1_dungeon_get_object_weight_f0140_pc34(s->world.things,flask,&fullWeight)&&
+   s->world.party.champions[leader].load==load+fullWeight-beforeWeight&&dm1cavern_owners(s,flask)==1,
+   "genuine fountain click fills that flask with exact native water subtype, payload and source load change");
+  int water[3];for(int i=0;i<3;i++)water[i]=s->world.party.champions[i].water;
+  TIME_REQUIRE(dm1heal_open_inventory(s,fb,hero)&&dm1heal_click(s,fb,64,54),"actual selected inventory mouth drinks the genuine filled flask");
+  int expected=water[hero]+1600;if(expected>2048)expected=2048;
+  for(int i=0;i<3;i++)TIME_REQUIRE(s->world.party.champions[i].water==(i==hero?expected:water[i]),"source water1600 capped2048 changes only the actual selected recipient");
+  TIME_REQUIRE(s->world.things->potions[21].type==20&&(raw[3]&0x7f)==20&&raw[2]==payload[0]&&s->world.party.champions[leader].load==load&&
+   (raw[3]&0x80)==(payload[1]&0x80)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==flask&&dm1cavern_owners(s,flask)==1&&
+   dm1heal_close_inventory(s,fb,hero)&&dm1heal_open_inventory(s,fb,2),"same original empty flask and source payload return uniquely through real inventory input");
+  int stored=0;for(int slot=CHAMPION_SLOT_BACKPACK_1;slot<=CHAMPION_SLOT_BACKPACK_17&&!stored;slot++)if(slot!=CHAMPION_SLOT_HAND_LEFT&&slot!=CHAMPION_SLOT_HAND_RIGHT&&s->world.party.champions[2].inventory[slot]==THING_NONE)
+   stored=dm1heal_click_slot(s,fb,slot)&&s->world.party.champions[2].inventory[slot]==flask&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE;
+  TIME_REQUIRE(stored&&dm1heal_close_inventory(s,fb,2),"actual original empty flask returns to a genuine WUUF backpack slot");
+  fprintf(stderr,"actual Time fountain hero%d water%d->%d flask%04x owners1 tick%u\n",hero,water[hero],expected,flask,s->world.gameTick);
+ }
+ static const int foodFloors[2][2]={{23,29},{22,29}};
+ TIME_REQUIRE(s->world.things->groups[153].creatureType==6&&s->world.things->groups[153].health[0]==0&&
+  s->world.things->groups[153].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+153*16)==THING_NONE&&dm1cavern_owners(s,0x1099)==0,
+  "earlier source-proven four-Screamer153 deaths retain their actual raw/typed retirement before recovering remaining rations");
+ int recoveredFood=0;
+ for(int floor=0;floor<2;floor++) {
+  int x=foodFloors[floor][0],y=foodFloors[floor][1];
+  TIME_REQUIRE(dm1stairs_walk(s,x,y,0),"genuine map1 movement reaches the earlier actual southern Screamer death floor");
+  for(int item=0;item<8;item++) {
+   unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,x,y),food=THING_NONE,members[16];unsigned char payloads[16][2];int count=0;
+   for(int guard=0;t!=THING_NONE&&t!=THING_ENDOFLIST;guard++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t)) {
+    TIME_REQUIRE(guard<64&&THING_GET_TYPE(t)!=THING_TYPE_SENSOR&&THING_GET_TYPE(t)!=THING_TYPE_GROUP,"only genuinely unoccupied non-sensor food floors are touched");
+    if(THING_GET_TYPE(t)==THING_TYPE_JUNK&&s->world.things->junks[THING_GET_INDEX(t)].type==33){
+     TIME_REQUIRE(count<16,"actual recovered food floor has a bounded source-native Slice census");
+     food=t;members[count]=t;memcpy(payloads[count++],s->world.things->rawThingData[THING_TYPE_JUNK]+THING_GET_INDEX(t)*4+2,2);
+    }
+   }
+   if(food==THING_NONE)break;
+   TIME_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&dm1cavern_owners(s,food)==1&&
+    M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED,"ordinary floor pickup takes an actual remaining uniquely floor-owned Slice");
+   unsigned short picked=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+   int known=-1;for(int i=0;i<count;i++)if((picked&0x3fff)==(members[i]&0x3fff))known=i;
+   unsigned char *foodRaw=s->world.things->rawThingData[THING_TYPE_JUNK]+(known>=0?THING_GET_INDEX(picked):0)*4;
+   TIME_REQUIRE(picked!=THING_NONE&&known>=0&&THING_GET_TYPE(picked)==THING_TYPE_JUNK&&s->world.things->junks[THING_GET_INDEX(picked)].type==33&&
+    memcmp(payloads[known],foodRaw+2,2)==0&&dm1topaz_word(foodRaw)==s->world.things->junks[THING_GET_INDEX(picked)].next&&
+    !chain_has(s,1,x,y,picked)&&dm1cavern_owners(s,picked)==1&&dm1gem_store(s,fb),"actual native Slice owner transfers floor-to-cursor-to-inventory exactly once");
+   ++recoveredFood;
+  }
+ }
+ TIME_REQUIRE(recoveredFood>0&&dm1cavern_feed(s,fb)&&dm1stairs_walk(s,6,27,0)&&dm1time_stair_step(s,6,26,2)&&
+  dm1cavern_walk(s,fb,14,17,0),"real recovered food and actual stairs return the fed living party to the original central room");
+ dm1cavern_recovery_active=restoreRecovery;
+ fprintf(stderr,"actual Time resource trip complete slices%d food%d/%d/%d water%d/%d/%d tick%u\n",recoveredFood,
+  s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,
+  s->world.party.champions[0].water,s->world.party.champions[1].water,s->world.party.champions[2].water,s->world.gameTick);
+ return 1;
+}
+static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned char *fb)
+{
+ TIME_REQUIRE(pose(s,2,27,30,1)&&dm1iron_party_alive(s)&&dm1cavern_owners(s,0x28fe)==1&&
+  DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,"resume the actual Ra pickup with the genuine preserved canonical190 owner");
+ unsigned short katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
+ unsigned short retainedItems[3*CHAMPION_SLOT_COUNT];unsigned char retainedFood[3*CHAMPION_SLOT_COUNT];int retainedCount=0;
+ for(int hero=0;hero<3;hero++)for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++) {
+  unsigned short t=s->world.party.champions[hero].inventory[slot];if(t==THING_NONE)continue;
+  TIME_REQUIRE(dm1cavern_owners(s,t)==1&&retainedCount<3*CHAMPION_SLOT_COUNT,"every genuine carried owner begins the Time branch uniquely held");
+  retainedItems[retainedCount]=t;retainedFood[retainedCount]=(THING_GET_TYPE(t)==THING_TYPE_JUNK&&dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))>0);++retainedCount;
+ }
+
+ TIME_REQUIRE(dm1time_resource_trip(s,fb),"genuine original stairs, water and surviving source-drop food support the next branch");
+
+ unsigned char fourthLock[8],easternDoor[4];memcpy(fourthLock,s->world.things->rawThingData[THING_TYPE_SENSOR]+46*8,8);
+ memcpy(easternDoor,s->world.things->rawThingData[THING_TYPE_DOOR]+32*4,4);
+ static const int back[][3]={{17,14,1},{19,14,1}};
+ TIME_REQUIRE(dm1cavern_path(s,fb,back,2)&&chain_has(s,2,20,14,0x1462)&&dm1cavern_owners(s,0x1462)==1&&
+  !(dm1central_square(s,20,13)&8)&&!(dm1central_square(s,20,14)&8)&&
+  dm1gem_raw_sensor(s,96,s->world.things->sensors[96].next,0x0001,0x10f8,0x6d00),
+  "actual reverse travel reaches the genuine Gem weight without crossing the now-unneeded pit");
+ unsigned short weight=0x1462;unsigned char *wr=s->world.things->rawThingData[THING_TYPE_WEAPON]+98*4,weightPayload[2];memcpy(weightPayload,wr+2,2);
+ M11_Dm1FloorItemHostPresentationReceipt r;M11_GameView_Draw(s,fb,320,200);M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+ uint32_t tick=s->world.gameTick;
+ TIME_REQUIRE(r.valid&&r.floorItemLane&&dm1heal_click(s,fb,r.destinationX+r.destinationW/2,r.destinationY+r.destinationH/2)&&
+  (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==weight&&dm1cavern_owners(s,weight)==1&&
+  !chain_has(s,2,20,14,weight)&&dm1matrix_events(s,20,13,0,tick+1)==1&&memcmp(weightPayload,wr+2,2)==0,
+  "real rendered Star pickup removes the actual Gem HOLD weight and queues its exact inverted delay1 pit SET");
+ idle(s,2);
+ TIME_REQUIRE((dm1central_square(s,20,13)&8)&&dm1gem_store(s,fb),
+  "actual HOLD removal reopens the Gem pit and ordinary UI stows the same throwable before the Time door button");
+ static const int entrance[][3]={{17,14,3},{14,14,0},{14,13,1},{15,13,0},{15,12,0}};
+ TIME_REQUIRE(dm1cavern_path(s,fb,entrance,5)&&dm1cavern_button(s,fb,15,11,24,0x60)&&dm1cavern_walk(s,fb,15,8,0),
+  "every actual Time entrance edge uses original floors and the genuine Door24 button");
+ TIME_REQUIRE(dm1gem_raw_sensor(s,87,0x8c56,0x0001,0xb648,0x3ae0)&&dm1gem_raw_sensor(s,86,0xfffe,0x0001,0xb0c0,0x3ae0)&&
+  F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,15,7)==0x8c57&&
+  dm1central_square(s,11,7)==0xc0,"exact original south-face C00187/86 own CLEAR12 and SET1 of the closed Hit And Run fakewall");
+ unsigned char wallOwners[2][8];memcpy(wallOwners[0],s->world.things->rawThingData[THING_TYPE_SENSOR]+87*8,8);memcpy(wallOwners[1],s->world.things->rawThingData[THING_TYPE_SENSOR]+86*8,8);
+ TIME_REQUIRE(dm1time_prepare_pace(s,fb),"actual foot healing removes source F0310 wound penalties before Hit And Run");
+ for(int hero=0;hero<3;hero++)fprintf(stderr,"actual Time native pace hero%d load%u maxLoad%u wounds%04x feet%04x stamina%u/%u mana%u/%u food%d water%d\n",hero,s->world.party.champions[hero].load,s->world.party.champions[hero].maxLoad,s->world.party.champions[hero].wounds,s->world.party.champions[hero].inventory[CHAMPION_SLOT_FEET],s->world.party.champions[hero].stamina.current,s->world.party.champions[hero].stamina.maximum,s->world.party.champions[hero].mana.current,s->world.party.champions[hero].mana.maximum,s->world.party.champions[hero].food,s->world.party.champions[hero].water);
+ TIME_REQUIRE(dm1cavern_wait_step_gate(s),"wait only actual prior G0310 before starting the source timed run");
+ tick=s->world.gameTick;
+ TIME_REQUIRE(dm1gem_wall_click(s,fb)&&s->world.gameTick==tick+1&&dm1matrix_events(s,11,7,0,tick+1)==1&&dm1matrix_events(s,11,7,1,tick+12)==1&&
+  memcmp(wallOwners[0],s->world.things->rawThingData[THING_TYPE_SENSOR]+87*8,8)==0&&
+  memcmp(wallOwners[1],s->world.things->rawThingData[THING_TYPE_SENSOR]+86*8,8)==0,
+  "one genuine Hit And Run click retains both original owners and queues exact source deadlines without adjusting timers");
+ TIME_REQUIRE(dm1time_input(s,M12_MENU_INPUT_STRAFE_LEFT,14,8,0)&&dm1time_input(s,M12_MENU_INPUT_STRAFE_LEFT,13,8,0)&&
+  dm1time_input(s,M12_MENU_INPUT_STRAFE_LEFT,12,8,0)&&dm1time_input(s,M12_MENU_INPUT_STRAFE_LEFT,11,8,0),
+  "genuine source-cooldown strafes approach the actual timed fakewall without freezing its CLEAR deadline");
+ uint32_t legalEntry=s->world.gameTick+(unsigned)(s->dm1V1MovementPipeline.disabledMovementTicks>0?s->dm1V1MovementPipeline.disabledMovementTicks:0);
+ TIME_REQUIRE(legalEntry<tick+12,"actual load and wounds permit a genuine entry command strictly before the original CLEAR deadline");
+ TIME_REQUIRE(dm1time_input(s,M12_MENU_INPUT_UP,11,7,0)&&s->world.gameTick<=tick+12&&dm1time_input(s,M12_MENU_INPUT_UP,11,6,0),
+  "actual timed-wall entry occurs inside the original source deadline, not through stale-due movement occupancy");
+ static const int inside[][3]={{12,6,0},{12,5,1},{14,5,2}};
+ TIME_REQUIRE(dm1cavern_path(s,fb,inside,3)&&dm1time_events(s,11,7,1)==0&&dm1gem_raw_sensor(s,434,0xfffe,0x0001,0x10c0,0x3ac0)&&
+  dm1cavern_wait_step_gate(s),"older timed CLEAR expires before the original floor434 weight can establish a persistent return opening");
+ uint32_t beforeFloor=s->world.gameTick;
+ TIME_REQUIRE(dm1time_input(s,M12_MENU_INPUT_UP,14,6,2)&&s->world.gameTick==beforeFloor+1&&
+  dm1matrix_events(s,11,7,0,beforeFloor+1)==1,
+  "actual party addition to original floor434 queues source commandT plusValue1 SET");
+ idle(s,2);
+ TIME_REQUIRE((dm1central_square(s,11,7)&4)&&dm1time_events(s,11,7,1)==0&&dm1cavern_walk(s,fb,16,6,1)&&
+  dm1cavern_owners(s,weight)==1&&dm1cavern_owners(s,0x28fe)==1&&dm1cavern_owners(s,katana)==1&&
+  memcmp(fourthLock,s->world.things->rawThingData[THING_TYPE_SENSOR]+46*8,8)==0&&memcmp(easternDoor,s->world.things->rawThingData[THING_TYPE_DOOR]+32*4,4)==0,
+  "the genuine floor pad opens the stable return wall while Star, Ra and Katana owners survive and the fourth Gold lock remains untouched");
+ fprintf(stderr,"actual Time Hit And Run endpoint16,6E tick%u sourceCLEAR12expired Star%04x owners%d\n",s->world.gameTick,weight,dm1cavern_owners(s,weight));
+ TIME_REQUIRE(dm1gem_retrieve(s,fb,weight)&&dm1gem_raw_sensor(s,89,0xcc58,0x0001,0xb548,0x2420)&&
+  dm1gem_raw_sensor(s,88,0xfffe,0x0001,0xb0c0,0x2420)&&dm1gem_raw_sensor(s,90,0xfffe,0x0001,0x10c8,0x2c00)&&
+  dm1central_square(s,16,4)==0xb4&&dm1central_square(s,16,5)==0x48&&
+  s->world.things->teleporters[30].scope==0&&s->world.things->teleporters[30].targetMapIndex==2&&
+  s->world.things->teleporters[30].targetMapX==17&&s->world.things->teleporters[30].targetMapY==4&&
+  !s->world.things->teleporters[30].rotation&&!s->world.things->teleporters[30].absoluteRotation,
+  "original timed C00189/88 and scope0 TP30 lead to genuine weight-only CLEAR90 and the originally open pit");
+ unsigned char *tpRaw=s->world.things->rawThingData[THING_TYPE_TELEPORTER]+30*6,tpBefore[6],pad90[6];
+ memcpy(tpBefore,tpRaw,6);memcpy(pad90,s->world.things->rawThingData[THING_TYPE_SENSOR]+90*8+2,6);
+ TIME_REQUIRE(dm1topaz_word(tpRaw)==THING_ENDOFLIST&&dm1topaz_word(tpRaw+2)==0x0091&&dm1topaz_word(tpRaw+4)==0x0200,
+  "exact original silent object-only TP30 retains its native destination and relative zero rotation");
+ uint32_t portalClick=s->world.gameTick;
+ TIME_REQUIRE(dm1gem_wall_click(s,fb)&&s->world.gameTick==portalClick+1&&dm1matrix_events(s,16,4,0,portalClick+1)==1&&
+  dm1matrix_events(s,16,4,1,portalClick+10)==1&&
+  (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==weight,
+  "actual timed wall click with the real held Star queues exact SET1/CLEAR10 and does not consume that object");
+ TIME_REQUIRE(dm1time_input(s,M12_MENU_INPUT_TURN_LEFT,16,6,0),"ordinary source turn aims the actual throwable north across the real pit");
+ int native=-1,runtime=-1;for(int i=0;i<s->world.things->projectileCount&&native<0;i++)if(dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8)==THING_NONE)native=i;
+ for(int i=0;i<PROJECTILE_LIST_CAPACITY&&runtime<0;i++)if(!s->world.projectiles.entries[i].reserved3)runtime=i;
+ TIME_REQUIRE(native>=0&&runtime==native,"native F0166 and runtime F0810 choose the same actually free C14 for the real timed throw");
+ unsigned short heldStar=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);uint32_t throwTick=s->world.gameTick;
+ TIME_REQUIRE(dm1heal_click(s,fb,100,75)&&s->world.gameTick==throwTick+1&&
+  DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&s->world.projectiles.entries[native].reserved3&&
+  (s->world.projectiles.entries[native].reserved1&0x3fff)==weight&&
+  s->world.things->projectiles[native].slot==heldStar&&
+  dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+native*8+2)==heldStar&&
+  key_owner_count(s,(unsigned short)(0x3800|native))==1&&dm1cavern_owners(s,weight)==0,
+  "actual F0328 throw pays its source command tick and transfers the unique real item into matching raw/typed/runtime C14 ownership");
+ int sawPortal=0,lastCell=-1,switchSounds=0,impactSounds=0,buzzSounds=0,landed=0;uint32_t landingSourceTick=0;
+ for(int wait=0;wait<64&&!landed;wait++) {
+  const struct ProjectileInstance_Compat *pr=&s->world.projectiles.entries[native];
+  for(int event=0;event<s->lastTickResult.emissionCount;event++) {
+   const struct TickEmission_Compat *e=&s->lastTickResult.emissions[event];if(e->kind!=EMIT_SOUND_REQUEST)continue;
+   if(e->payload[0]==DM1_SND_BUZZ)++buzzSounds;
+   if(e->payload[1]==17&&e->payload[2]==4&&e->payload[3]==2){switchSounds+=e->payload[0]==DM1_SND_SWITCH;impactSounds+=e->payload[0]==0;}
+  }
+  if(pr->reserved3&&pr->mapX==17&&pr->mapY==4) {
+   sawPortal=1;lastCell=pr->cell;
+   int index=s->world.things->projectiles[native].eventIndex;
+   TIME_REQUIRE(pr->mapIndex==2&&pr->direction==0&&chain_has(s,2,17,4,(unsigned short)(0x3800|native))&&
+    !chain_has(s,2,16,4,(unsigned short)(0x3800|native))&&key_owner_count(s,(unsigned short)(0x3800|native))==1&&
+    index>=0&&index<s->world.timeline.count&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+native*8+6)==index&&
+    s->world.timeline.events[index].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&s->world.timeline.events[index].aux0==native&&
+    s->world.timeline.events[index].mapIndex==2&&s->world.timeline.events[index].mapX==17&&s->world.timeline.events[index].mapY==4&&
+    !chain_has(s,2,17,4,weight)&&dm1cavern_owners(s,weight)==0&&(dm1central_square(s,16,5)&8)&&dm1time_events(s,16,5,1)==0,
+    "the actual levitating C14 teleports through scope0 with repaired SFT/native C49 coordinates while no ordinary weight or pit effect exists");
+   fprintf(stderr,"actual Time C14 TP30 slot%d map%d=%d,%d cell%d event%d due%u tick%u\n",native,pr->mapIndex,pr->mapX,pr->mapY,pr->cell,index,s->world.timeline.events[index].fireAtTick,s->world.gameTick);
+  }
+  if(chain_has(s,2,17,4,weight)) {
+   landed=1;landingSourceTick=s->lastTickResult.preTick;
+   unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,17,4),physical=THING_NONE;
+   for(int guard=0;t!=THING_NONE&&t!=THING_ENDOFLIST&&guard<32;guard++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t))if((t&0x3fff)==weight)physical=t;
+   TIME_REQUIRE(sawPortal&&lastCell>=0&&physical!=THING_NONE&&(physical>>14)==lastCell&&dm1cavern_owners(s,weight)==1&&
+    memcmp(weightPayload,wr+2,2)==0&&dm1topaz_word(wr)==s->world.things->weapons[98].next&&
+    !pr->reserved3&&s->world.things->projectiles[native].next==THING_NONE&&
+    dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+native*8)==THING_NONE&&
+    s->world.things->projectiles[native].eventIndex==0xffff&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+native*8+6)==0xffff&&
+    key_owner_count(s,(unsigned short)(0x3800|native))==0&&dm1matrix_events(s,16,5,1,landingSourceTick+1)==1&&
+    (dm1central_square(s,16,5)&8)&&memcmp(pad90,s->world.things->rawThingData[THING_TYPE_SENSOR]+90*8+2,6)==0,
+    "F0215 wall impact materializes the very same ordinary Slot with current C14 cell, retires raw/typed C14 and only then queues floor90 CLEAR at actual dispatchGT+1");
+   fprintf(stderr,"actual Time Slot landing%04x sourceTick%u observedTick%u floor90due%u switch%d impact%d buzz%d\n",physical,landingSourceTick,s->world.gameTick,landingSourceTick+1,switchSounds,impactSounds,buzzSounds);
+  }
+  if(!landed)idle(s,1);
+ }
+ TIME_REQUIRE(landed&&switchSounds==1&&impactSounds==1&&buzzSounds==0,
+  "actual object TP and landing have exactly floor90 switch plus metal impact sounds at17,4 and no silent-TP buzz");
+ for(int event=0;event<s->world.timeline.count;event++)TIME_REQUIRE(s->world.timeline.events[event].kind!=TIMELINE_EVENT_PROJECTILE_MOVE||s->world.timeline.events[event].aux0!=native,
+  "the actually retired thrown C14 has no remaining native movement event owner");
+ while(s->world.gameTick<portalClick+12)idle(s,1);
+ TIME_REQUIRE(!(dm1central_square(s,16,5)&8)&&dm1central_square(s,16,4)==0xb4&&memcmp(tpBefore,tpRaw,6)==0&&
+  chain_has(s,2,17,4,weight)&&dm1cavern_owners(s,weight)==1,
+  "real ordinary-weight CLEAR closes pit16,5 and the original timed CLEAR restores silent TP30 without duplicating its payload");
+ TIME_REQUIRE(dm1cavern_walk(s,fb,16,3,1)&&dm1gem_raw_sensor(s,94,0xcc5d,0x0001,0xb3c0,0x1be0)&&
+  dm1gem_raw_sensor(s,93,0xfffe,0x0001,0xb048,0x1be0)&&(dm1central_square(s,15,3)&8),
+  "actual closed first pit and inactive TP admit the party to the original CLEAR0/SET7 second-pit switch");
+ tick=s->world.gameTick;
+ int shortClick=dm1gem_wall_click(s,fb);
+ fprintf(stderr,"actual Time source93 CLEAR0 click%d GT%u->%u pit%02x nativeCLEAR0=%d SET7=%d\n",shortClick,tick,s->world.gameTick,dm1central_square(s,15,3),dm1matrix_events(s,15,3,1,tick),dm1matrix_events(s,15,3,0,tick+7));
+ TIME_REQUIRE(shortClick&&s->world.gameTick==tick+1&&s->lastTickResult.preTick==tick&&s->lastTickResult.postTick==tick+1&&dm1matrix_events(s,15,3,1,tick)==0&&
+  dm1matrix_events(s,15,3,0,tick+7)==1&&!(dm1central_square(s,15,3)&8),
+  "source93 CLEAR0 dispatches in the genuine click END(T), closes its pit and leaves the exact future SET7 queued");
+ uint32_t shortClickTick=tick;
+ TIME_REQUIRE(!(dm1central_square(s,15,3)&8)&&dm1time_input(s,M12_MENU_INPUT_DOWN,15,3,1)&&s->world.gameTick<=shortClickTick+7&&
+  dm1time_input(s,M12_MENU_INPUT_DOWN,14,3,1)&&s->world.gameTick<=shortClickTick+7,
+  "actual zero-delay timeline dispatch closes pit15,3 before both ordinary backsteps finish inside the source SET7 window");
+ static const int resetPath[][3]={{13,3,0},{13,1,1}};
+ TIME_REQUIRE(dm1cavern_path(s,fb,resetPath,2),"verified original corridors reach the genuine reset button without touching the optional original Arrow");
+ while(s->world.gameTick<shortClickTick+8)idle(s,1);
+ TIME_REQUIRE((dm1central_square(s,15,3)&8)&&dm1time_events(s,15,3,0)==0&&
+  dm1gem_raw_sensor(s,479,0xcc67,0x0001,0x3890,0x0010)&&dm1gem_raw_sensor(s,103,0xfffe,0x0001,0xb0d0,0x1bc0)&&
+  F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,14,1)==0xcddf&&
+  !s->world.things->sensors[479].onceOnly&&s->world.things->sensors[479].localMultiple==1,
+  "the older SET7 actually reopens the pit before exact non-OnceOnly local479 and TOGGLE103 reset owners are clicked");
+ unsigned char resetExpected[2][8];memcpy(resetExpected[0],s->world.things->rawThingData[THING_TYPE_SENSOR]+479*8,8);
+ memcpy(resetExpected[1],s->world.things->rawThingData[THING_TYPE_SENSOR]+103*8,8);
+ resetExpected[0][0]=0xfe;resetExpected[0][1]=0xff;resetExpected[1][0]=0xdf;resetExpected[1][1]=0xcd;
+ unsigned long xp[3][CHAMPION_SKILL_COUNT];for(int hero=0;hero<3;hero++)memcpy(xp[hero],s->world.party.champions[hero].skillExperience,sizeof(xp[hero]));
+ tick=s->world.gameTick;
+ TIME_REQUIRE(dm1gem_wall_click(s,fb)&&s->world.gameTick==tick+1&&dm1matrix_events(s,15,3,2,tick+1)==1&&s->world.things->sensors[479].sensorType==1&&
+  F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,14,1)==0xcc67&&
+  memcmp(resetExpected[0],s->world.things->rawThingData[THING_TYPE_SENSOR]+479*8,8)==0&&
+  memcmp(resetExpected[1],s->world.things->rawThingData[THING_TYPE_SENSOR]+103*8,8)==0,
+  "actual reset click rotates103 before479 without disabling either owner and queues the exact delayed pit TOGGLE");
+ for(int hero=0;hero<3;hero++)TIME_REQUIRE(memcmp(xp[hero],s->world.party.champions[hero].skillExperience,sizeof(xp[hero]))==0,
+  "source localMultiple1 only rotates the real reset list and grants no C10 Steal experience");
+ idle(s,2);
+ TIME_REQUIRE(!(dm1central_square(s,15,3)&8)&&dm1time_events(s,15,3,0)==0,"actual reset closes pit15,3 with no older pending reopen deadline");
+ const struct DungeonGroup_Compat *guard=&s->world.things->groups[68];
+ TIME_REQUIRE(guard->creatureType==16&&guard->health[0]>0&&guard->count==1&&dm1cavern_owners(s,0x1044)==1,
+  "the actual original two-Trolin guard remains genuinely alive and owned before entry to the northern Gold corridor");
+ TIME_REQUIRE(chain_has(s,2,22,5,0x681d)&&dm1cavern_owners(s,0x681d)==1&&s->world.things->junks[29].type==17&&
+  dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x681d)==184&&
+  dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+29*4)==THING_ENDOFLIST&&
+  dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+29*4+2)==0x0091,
+  "original singleton fourth Gold681d has exact subtype17 canonical184 rather than a coin or the preserved Ra key");
+ static const int northern[][3]={{13,0,1},{18,0,2},{18,2,1},{20,2,2},{20,4,1},{21,4,2},{21,5,1}};
+ TIME_REQUIRE(dm1cavern_path(s,fb,northern,7)&&dm1iron_party_alive(s),
+  "every original northern corridor edge follows live Trolin movement, genuine combat or uniquely owned disengagement");
+ for(int attempt=0;attempt<8;attempt++) {
+  unsigned short members[16],t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,22,5);int count=0;
+  for(int n=0;t!=THING_NONE&&t!=THING_ENDOFLIST;n++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t)) {
+   TIME_REQUIRE(n<64,"the actually exposed Gold and any genuine combat loot retain a bounded native floor chain");
+   if(THING_GET_TYPE(t)>=THING_TYPE_WEAPON&&THING_GET_TYPE(t)<=THING_TYPE_JUNK){TIME_REQUIRE(count<16,"bounded real fourth-Gold floor-item census");members[count++]=t;}
+  }
+  M11_GameView_Draw(s,fb,320,200);M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+  TIME_REQUIRE(r.valid&&r.floorItemLane&&dm1heal_click(s,fb,r.destinationX+r.destinationW/2,r.destinationY+r.destinationH/2),
+   "ordinary pointer pickup follows the actual native F0115 visible fourth-Gold pile");
+  unsigned short picked=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);int known=0;
+  for(int i=0;i<count;i++)known|=(picked&0x3fff)==(members[i]&0x3fff);
+  TIME_REQUIRE(picked!=THING_NONE&&known&&dm1cavern_owners(s,picked)==1&&!chain_has(s,2,22,5,picked)&&dm1gem_store(s,fb),
+   "actual Gold and any original or source-generated neighboring loot move uniquely through cursor to ordinary inventory");
+  if((picked&0x3fff)==0x281d)break;
+ }
+ TIME_REQUIRE(dm1cavern_owners(s,0x281d)==1&&!chain_has(s,2,22,5,0x281d),"fourth original Gold was genuinely obtained and stowed");
+ static const int backNorth[][3]={{21,4,3},{20,4,0},{20,2,3},{18,2,0},{18,0,3},{13,0,2},{13,3,1},{16,3,2},{16,6,3},
+  {14,6,0},{14,5,3},{12,5,2},{12,6,3},{11,6,2},{11,8,1},{15,8,2},{15,12,2},{15,13,3},{14,13,2},{14,17,0}};
+ TIME_REQUIRE(!(dm1central_square(s,15,3)&8)&&!(dm1central_square(s,16,5)&8)&&dm1central_square(s,16,4)==0xb4&&
+  (dm1central_square(s,11,7)&4)&&dm1cavern_path(s,fb,backNorth,20)&&
+  dm1cavern_owners(s,0x281d)==1&&dm1cavern_owners(s,0x28fe)==1&&dm1cavern_owners(s,weight)==1&&chain_has(s,2,17,4,weight)&&
+  memcmp(weightPayload,wr+2,2)==0&&dm1cavern_owners(s,katana)==1&&s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==katana&&
+  memcmp(fourthLock,s->world.things->rawThingData[THING_TYPE_SENSOR]+46*8,8)==0&&memcmp(easternDoor,s->world.things->rawThingData[THING_TYPE_DOOR]+32*4,4)==0,
+  "reverse the source-safe reset/weight/TP/fakewall corridors with genuine fourth Gold, original Ra, Katana and actual left-behind Star owners preserved");
+ for(int item=0;item<retainedCount;item++) {
+  unsigned short t=retainedItems[item];int i=THING_GET_INDEX(t);
+  TIME_REQUIRE(dm1cavern_owners(s,t)==1||(retainedFood[item]&&dm1cavern_consumed_food[i]&&dm1cavern_owners(s,t)==0&&
+   s->world.things->junks[i].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+i*4)==THING_NONE),
+   "every original carried gear, flask, Ra and food owner survives or has its exact genuinely eaten source lifetime retirement");
+ }
+ const unsigned char *guardRaw=s->world.things->rawThingData[THING_TYPE_GROUP]+68*16;
+ if(guard->health[0])TIME_REQUIRE(dm1cavern_preserve_live_group(s,68),"a genuinely bypassed Time Trolin group preserves exact raw/typed health, count and physical ownership without a kill claim");
+ else TIME_REQUIRE(guard->next==THING_NONE&&dm1topaz_word(guardRaw)==THING_NONE&&dm1topaz_word(guardRaw+6)==0&&key_owner_count(s,0x1044)==0,
+  "actual Time guard combat retains the original group's raw/typed native retirement after genuine deaths");
+ fprintf(stderr,"actual Time fourth Gold central endpoint14,17N tick%u HP%u/%u/%u Gold281d owners1 Ra28fe owners1 Star17,4owners1\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+ return 1;
+}
+#undef TIME_REQUIRE
+#endif

@@ -1,19 +1,19 @@
-2026-12-05 the current-source original PC34 campaign passes Room Of The Gem
-and the third exit Gold lock at map2 (26,30,E), tick16927, HP71/68/40.
-Actual weight/HOLD, timed TP31, source-square switch sounds, throw/C14
-ownership, Blue Gem129 consumption and Gold2821/lock13/Door31 all pass.
-The same party uses real recovery, two spellcasters and F0070 formation
-changes. Native death/birth receipts distinguish consumed keys from later
-food or Boulder record reuse, with unique raw/typed physical ownership.
-Fifteen focused Release fixtures pass; four phase/action/death fixtures
-also pass ASan/UBSan with leak detection disabled. Six local original-media
-fixtures pass without skips. This does not establish a full DM1 ending or
-every edition.
+2026-12-05 the current-source original PC34 campaign completes Time Is Of
+The Essence and the fourth Gold gate, then reaches map3 (30,31,N), tick19572,
+HP71/68/40. Ra190 remains uniquely carried; Star1462 remains on its real
+Time landing floor (17,4). Actual wall deadlines, scope0 C14 transport,
+ordinary Slot landing/floor90, CLEAR0/SET7 and the reset list all pass.
+The resource stair round trip preserves actual gear, food/water effects,
+champion formation and destination AI re-entry. Fourth Gold281d consumes
+through sensor46/Door32; actual stairs activate 13 unique native map3
+C04/ACTIVE_GROUP/C37 owners with exact commandT+1 deadlines.
+The extended original-media campaign passes without skips. The engine is
+unchanged from the previously verified Release and sanitizer snapshot.
 
-The next source gate to map3 is an additional Gold key at sensor46/Door32.
-Verify another genuine branch (Time Is Of The Essence is under planning),
-the fourth Gold lock, Ra190 pickup and the actual descent; no map3 arrival
-is claimed. Keep remaining branches and the full dungeon/ending in scope.
+Continue actual map3 play, starting with original resources and Rockpile29;
+neither those pickups nor that encounter are claimed yet. Remaining rooms,
+levels, the full dungeon/ending and other editions remain in scope. This
+arrival proof does not establish full off-party-map AI simulation parity.
 
 Early-impact F0215 weapon floor ownership now has a focused source
 regression: the thrown Rock retains its cell on the actual impact square,

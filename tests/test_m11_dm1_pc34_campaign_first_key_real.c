@@ -194,6 +194,8 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map2_matrix_gold_route_real.h"
 #include "dm1_pc34_map2_creature_cavern_route_real.h"
 #include "dm1_pc34_map2_room_of_gem_route_real.h"
+#include "dm1_pc34_map3_arrival_route_real.h"
+#include "dm1_pc34_map2_time_essence_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -419,6 +421,15 @@ int main(void)
     REQUIRE(dm1heal_positive_hp_verified,
             "at least one exact native Vi loop positively heals genuine combat HP loss before the complete Gem endpoint");
     puts("PASS natural PC34 campaign through original Room Of The Gem and third Gold exit");
+    REQUIRE(dm1_pc34_map3_ra_key_pickup_real(&state, frame),
+            "natural original Ra190 alcove pickup preserving the separate fourth Gold gate");
+    puts("PASS natural PC34 campaign through original Ra key alcove");
+    REQUIRE(dm1_pc34_map2_time_essence_route_real(&state, frame),
+            "natural Time Is Of The Essence timed object portal, both pits, reset and fourth Gold");
+    puts("PASS natural PC34 campaign through original Time Is Of The Essence and fourth Gold");
+    REQUIRE(dm1_pc34_map3_arrival_route_real(&state, frame),
+            "natural fourth Gold gate, preserved Ra and actual map3 stairs handoff");
+    puts("PASS natural PC34 campaign through fourth Gold exit and actual map3 arrival");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

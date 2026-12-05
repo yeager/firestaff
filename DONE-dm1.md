@@ -1,3 +1,18 @@
+- 2026-12-05: The same original PC34 campaign now completes Time Is Of
+  The Essence, obtains the fourth Gold and reaches map3 (30,31,N), tick19572,
+  HP71/68/40. Ra190 remains uniquely carried. The source-timed Hit And Run
+  fakewall, persistent return pad, scope0 TP30, real C14-to-Slot landing,
+  both pit crossings, CLEAR0/SET7 and local-list reset all pass. The same
+  Star1462 remains uniquely on (17,4); floor90 triggers only after landing,
+  with one switch, one metal impact and no silent-TP buzz. A genuine stair
+  trip recovers water and surviving source-born food, preserving raw gear
+  owners and native C37 re-entry. Fourth Gold281d is consumed only by
+  OnceOnly46/Door32; actual stairs rotate every champion and activate
+  exactly 13 original map3 groups, each with one C37 at commandT+1.
+  The full extended original-media campaign passes without skips on the
+  previously verified engine. No new runtime patch was needed. Map3's
+  subsequent encounters/resources and the full ending remain open.
+
 - 2026-12-05: Replayed the complete original PC34 Gem/third-Gold prefix
   with the corrected input clock: map2 (26,30,E), tick16927, HP71/68/40.
   The same CHANI/IAIDO/WUUF party uses actual source cooldown waits,
