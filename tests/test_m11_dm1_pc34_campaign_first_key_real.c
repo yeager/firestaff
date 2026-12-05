@@ -202,6 +202,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_des_ew_cast_real.h"
 #include "dm1_pc34_map3_worms_teowand_route_real.h"
 #include "dm1_pc34_map3_west_food_route_real.h"
+#include "dm1_pc34_map3_prisoner_route_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -467,6 +468,9 @@ int main(void)
     REQUIRE(dm1_pc34_map3_west_food_route_real(&state, frame),
             "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, five Rounds and original ration");
     puts("PASS natural PC34 campaign through original map3 west food and source-owned Worm retirement");
+    REQUIRE(dm1_pc34_map3_prisoner_route_real(&state, frame),
+            "natural prisoner release, live Worm lure, preserved owners and native map4 stairs handoff");
+    puts("PASS natural PC34 campaign through original map3 prisoners and native map4 arrival");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

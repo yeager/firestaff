@@ -55,7 +55,12 @@ prisoner, preserved source slots1/2/3/4 and full movement history, exact
 initial destination C37 ownership, and no old-square reactions. At T27760,
 groups33,36,37 have genuinely moved. The former route then encounters
 living Worm33/34 at T27783; that route failure is not counted as a complete
-campaign pass. Extending the permanent gameplay route remains work.
+campaign pass. The permanent gameplay route now uses actual sight contact and a bounded
+two-square leash to lure the released living Worms, and reaches map4(1,8,W)
+at T28462 with HP70/71/42. Its strengthened full replay passes in 86.20
+seconds on 56 frozen source files. It checks full destination raw/typed
+floor chains, unique active/source/timer owners, Star retirement and raw
+Once184 synchronization. This extends the campaign, not off-map AI parity.
 
 A separate manual `crossout-followup` control still fails. GROUP.C
 F0209:1923-1944 processes off-party groups before ACTIVE_GROUP access and

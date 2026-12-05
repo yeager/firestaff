@@ -12,11 +12,12 @@
   native explosion or continuing cloud inserts an earlier timer. Reject
   inconsistent source owners before publishing the new effect or damage.
 
-- `DM1 campaign verification`: the permanent original-PC34 replay again
-  reaches western map3 food after the native explosion corrections, with
-  all three champions alive. It now proves a paid Des Ew Ghost kill,
-  complete death-smoke cleanup, the actual Worm generator lifetime and
-  five genuine food drops. Later dungeon levels and the ending remain open.
+- `DM1 campaign verification`: the permanent original-PC34 replay now
+  reaches the next dungeon level after solving the prisoner puzzle and
+  luring the released living Worms out of the way. All three champions
+  survive with their original inventory owners and no pending poison.
+  Checks cover genuine food births, Star impact, delayed puzzle effects
+  and native stairs/map activation. Later levels and the ending remain open.
 
 - `DM1 native rebirth effects`: keep the source object and its displayed
   phase synchronized, use the one-tick final phase, request its explosion
@@ -36,7 +37,7 @@
   original-media explosion and ending parity remain open.
 
 - `DM1 Fluxcage`: expire the correct cage after ordinary object-list updates and keep later cages visible when an earlier runtime slot becomes empty.
-- `DM1 creature movement and doors`: preserve native door/sensor prefixes when creatures enter occupied squares, keeping buttons and door timers usable. On the preceding runtime revision, the continuous original PC34 replay reached western map3 food at tick25850 with all three champions alive, after a real door-assisted Worm fight and four genuine Worm Rounds. That endpoint has not yet been reverified after the explosion corrections above; the current full campaign regression remains open.
+- `DM1 creature movement and doors`: preserve native door/sensor prefixes when creatures enter occupied squares, keeping buttons and door timers usable. On the preceding runtime revision, the continuous original PC34 replay reached western map3 food at tick25850 with all three champions alive, after a real door-assisted Worm fight and four genuine Worm Rounds. That historical endpoint is superseded by the verified map4 arrival above; complete campaign parity remains open.
 
 - `DM1 projectiles`: restore native impact calculations and encounter timing, preserve the original magical object identity, and prevent frontend flight from stranding a projectile's floor owner. The continuous original PC34 campaign reaches map3's first Gold and continues to Teowand at tick25308 with all three champions alive, bypassing living Worms and Ghost through actual paths. Later dungeon routes and complete early-impact parity remain open.
 

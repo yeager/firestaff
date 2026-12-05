@@ -1,3 +1,19 @@
+- 2026-12-05: Extended the permanent original-PC34 public-input campaign
+  through Door55 and the prisoner puzzle to actual map4(1,8,W), T28462,
+  HP70/71/42 with no wounds or poison. Real sight contact and a bounded
+  two-square leash lure the living released Worms into the northern room;
+  the test never installs NPC poses or accepts an occupied edge. It proves
+  the genuine plate121/C05/generator118 lifetime, separate Door55 death/
+  Round births and nutrition, paid Star144a Mummy38 death, complete C14
+  retirement, seven delayed effects and raw Once184/Text59 synchronization.
+  The actual F0705/F0364/F0284/F0003 transition verifies all destination
+  floor-chain/raw/typed/AI/source-slot/timer owners, plus retained inventory
+  and both distinct Stars. All four released two-Worm groups remain alive.
+  The strengthened permanent replay passed in 86.20 seconds without skips;
+  56 frozen source files and original-media hashes match afterward. The
+  unchanged engine is the resident correction from 7c9ffe237. Later dungeon,
+  off-party AI and the ending remain open; no new engine parity is implied.
+
 - 2026-12-05: Resident F0249 teleportation now uses the real F0267 source
   path instead of detached insertion. Same-party-map transport preserves
   the active owner and source history; actual arrivals/departures update

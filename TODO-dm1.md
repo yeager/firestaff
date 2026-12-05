@@ -1,47 +1,56 @@
 Current verified PC34 campaign (2026-12-05): the permanent continuous
-CHANI/IAIDO/WUUF public-input replay completes Cavern, Gem and Time,
-obtains map3 Gold287c at tick24974 and Teowand143d at tick26456, then
-reaches original food2828 at (6,18,N), tick26957, HP60/54/34.
-The real plate129/C05/generator122 chain creates a first-free native C04;
-Door57 kills its two Worms and produces five uniquely owned Worm Rounds
-(three then two). Raw/typed/physical/AI/timer retirement is checked separately
-before the exact loot count. The original Worm30/31 groups remain alive.
-Paid Lo Des Ew leaves Ghost32 HP unchanged at C14 retirement, then its
-named C15/C25 kills the Ghost and retires the complete native death smoke.
-CHANI eats the original ration through ordinary mouth input, gaining exactly
-990 food; final food is 1906/579/325 with zero pending poison events.
-Gold, RA, Teowand, Star, original gear and flask owners are preserved.
-All movement, formation, rest, strikes, casts, pickups and eating use public
-input. Five Rounds is observed birth provenance, not an independent proof
-of the optional-drop RNG sequence.
+CHANI/IAIDO/WUUF public-input replay now reaches map4(1,8,W), T28462,
+HP70/71/42, with no wounds or pending poison. It completes the original
+map3 prisoner puzzle, proves a real sight-contact lure of the released
+living Worms and crosses the genuine stairs through F0705/F0364/F0284/F0003.
+All 12 actual destination C04 groups have unique physical/AI/source-slot/C37
+owners. The full raw/typed floor chains are checked independently.
+
+The earlier west-food checkpoint still proves plate129/C05/generator122,
+Door57's two native Worm deaths and five uniquely born Rounds (three then
+two), paid Des Ew Ghost death and complete smoke cleanup, and original
+ration2828 consumption (+990). The extension separately proves plate121/
+C05/generator118, a reused first-free C04 lifetime, two Door55 Worm deaths,
+two actual Round births (+350 each), and original food287e (+990).
+These observed allocations are birth provenance, not an independent proof
+of optional-drop RNG. Cleanup is asserted before the exact loot count.
+
+Throwing Star144a kills the HP1 prisoner Mummy38 and retires its complete
+raw/typed/runtime/physical/C49 owner. Seven exact delayed effects release
+four two-Worm groups with preserved history/source slots and open the
+original fakewall/text/door path. All four groups remain alive at the new
+endpoint. All 25 pre-existing carried owners survive; Gold287c, Ra28fe,
+Teowand143d, flask2015, TimeStar1462 at map2(17,4) and throw-Star144a at
+map3(7,5) retain their actual unique owners. No pose/stat/AI/RNG writes or
+save installation are used.
 
 This revision includes exact C25 ownership, source-native door admission,
 C24 snapshot ownership, the C100/C101 lifecycle correction and native C25
 insertion rebasing for live C14 owners, plus resident teleporter and group
 reaction index corrections. The current core passes 100 selected Release
 and 67 ASan/UBSan checks without skips. The existing 87-check selection
-uses 25 frozen files; the 13 new checks and sanitizer run use 29. Seven
-selected original-media CTest regressions also pass without skips,
-including the permanent campaign on 53 frozen core/test files.
+uses 25 frozen files; the 13 new checks and sanitizer run use 29. The
+preceding seven selected original-media CTests passed without skips.
+The extended permanent campaign separately passes on 56 frozen core/test
+files in 86.20 seconds, with all source/media hashes unchanged.
 Historical endpoints and validation counts below belong to their recorded
 snapshots. The permanent campaign headers reuse existing formation,
 inventory and path helpers with scoped policies; no pose/stat/AI/RNG writes
 or weaker death/food ownership oracles were added.
 
-Resident teleporter follow-up (2026-12-05, correction verified): an
-original-media scratch replay solves the map3 prisoner puzzle, but its C08
-transfers expose duplicate ACTIVE_GROUP owners for groups33/34/36/37.
-Old source-square and new destination timers eventually drain, leaving the
-Worms stationary. ReDMCSB TIMELINE.C F0249:1387-1401 and MOVESENS.C
+Resident teleporter follow-up (2026-12-05, correction verified): the
+pre-correction original-media scratch replay exposed duplicate ACTIVE_GROUP
+owners for groups33/34/36/37 after C08 transport. Old source-square and new
+destination timers eventually drained, leaving the Worms stationary. ReDMCSB TIMELINE.C F0249:1387-1401 and MOVESENS.C
 F0267:857-885 preserve same-party-map active state, start F0180 and then
-cancel old-square reactions with F0181. The proposed correction also stages
+cancel old-square reactions with F0181. The published correction also stages
 compact C14 index changes across F0180/F0181, F0401 and F0003. The fresh original-media scratch replay now proves a single active owner
 and preserved full source history for all four groups; by T27760 groups33,
 36 and37 have actually moved. The old route then correctly encounters
 living Worm33/34 at T27783, rather than stationary prisoners. The 87 existing
 Release checks and all 13 new permanent controls pass on the corrected
-core; 67 selected ASan/UBSan controls also pass without skips. This is not a permanent
-campaign extension or complete off-map AI proof.
+core; 67 selected ASan/UBSan controls also pass without skips. The route is now a permanent campaign extension; it is not complete
+off-map AI or full-game proof.
 
 Separate remaining gap: a group correctly transported off the party map
 loses active state, but the current F0209 consumer requires that state and
@@ -53,8 +62,7 @@ or changing facing during ordinary movement. A manual crossout-followup
 probe remains failing; the positive crossout-transfer check proves only
 owner removal, physical relocation and initial C37 publication.
 
-Continue from the west-food checkpoint toward Door55/prisoner and the rest
-of map3, then the later dungeon. Inactive/off-party Des Ew, Materializer
+Continue from the verified map4(1,8,W) arrival into the later dungeon. Inactive/off-party Des Ew, Materializer
 aspects and broader native bite/poison combat still need their own coverage.
 Read actual physical NPC owners and allow legitimate source-pool reuse
 after a proven retirement; never install initial positions or infer species
