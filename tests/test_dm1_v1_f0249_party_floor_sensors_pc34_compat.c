@@ -312,6 +312,44 @@ static void native_pit_deferred_entry(int imaginary)
      * F0321 fall-damage model; the pre-existing F0704 damage is unchanged. */
 }
 
+/* GAMELOOP:60-62 executes F0267 again after F0003. The destination
+ * self-target TP therefore rotates/sounds once in each native call. */
+static void crossmap_entry_resolves_self_teleporter(void) {
+ struct DungeonMapDesc_Compat maps[2]; struct DungeonMapTiles_Compat mts[2];
+ struct DungeonTeleporter_Compat pair[2]; unsigned char raw[12], dest[6];
+ unsigned short cols[6]={0,1,1,1,1,2};
+ struct TickResult_Compat r; struct TickInput_Compat in; int buzz=0;
+ setup(2,0); maps[0]=maps[1]=map; mts[0]=mts[1]=tiles;
+ memset(dest,0x20,sizeof(dest)); dest[2]=0xb8; dest[5]=0xc4; squares[2]=0x20;
+ mts[1].squareData=dest; dungeon.maps=maps; dungeon.tiles=mts;
+ dungeon.header.mapCount=2; dungeon.columnsCumulativeSquareFirstThingCount=cols;
+ dungeon.dungeonColumnCount=6;
+ pair[0]=pair[1]=tp; pair[0].targetMapIndex=pair[1].targetMapIndex=1;
+ pair[0].audible=pair[1].audible=1;
+ pair[1].next=(THING_TYPE_SENSOR<<10)|1;
+ heads[1]=(THING_TYPE_TELEPORTER<<10)|1;
+ for(int i=0;i<2;++i) {word(raw+i*6,pair[i].next);word(raw+i*6+2,1|(1<<10)|(2<<13)|(1<<15));word(raw+i*6+4,1<<8);}
+ things.teleporters=pair;things.teleporterCount=things.thingCounts[THING_TYPE_TELEPORTER]=2;
+ dungeon.header.thingCounts[THING_TYPE_TELEPORTER]=2;things.rawThingData[THING_TYPE_TELEPORTER]=raw;
+ queue_activation();memset(&r,0,sizeof(r));
+ assert(F0887_ORCH_DispatchTimelineEvents_Compat(&world,&r)==1);
+ assert(world.partyMapIndex==0 && world.newPartyMapIndex==1 && world.party.direction==2);
+ memset(&r,0,sizeof(r));memset(&in,0,sizeof(in));
+ assert(F0884_ORCH_AdvanceOneTick_Compat(&world,&in,&r)==ORCH_OK);
+ for(int i=0;i<r.emissionCount;++i)if(r.emissions[i].kind==EMIT_SOUND_REQUEST_IMMEDIATE && r.emissions[i].payload[0]==DM1_SND_BUZZ) {
+  assert(r.emissions[i].payload[1]==1 && r.emissions[i].payload[2]==0 && r.emissions[i].payload[3]==1);
+  ++buzz;
+ }
+ assert(world.party.direction==3 && buzz==1);
+ assert(world.party.champions[0].cell==3 && world.party.champions[0].hp.current==100);
+ assert(world.partyMapIndex==1 && world.party.mapIndex==1 && world.newPartyMapIndex==-1 && world.gameTick==101);
+ assert(world.timeline.count==2 && world.timeline.events[0].fireAtTick==102 &&
+        world.timeline.events[0].mapIndex==0 && world.timeline.events[0].aux1==DM1_EFFECT_CLEAR);
+ assert(world.timeline.events[1].fireAtTick==103 && world.timeline.events[1].mapIndex==1 &&
+        world.timeline.events[1].aux1==DM1_EFFECT_SET && world.timeline.events[1].cell==0);
+ assert(pair[1].next==((THING_TYPE_SENSOR<<10)|1) && (raw[6]|((unsigned int)raw[7]<<8))==pair[1].next);
+}
+
 int main(void)
 {
     setup(2,0); activate();
@@ -337,6 +375,7 @@ int main(void)
     native_audible_hops();
     source_local_rotation_after_remote();
     crossmap_deferred_entry();
+    crossmap_entry_resolves_self_teleporter();
     occupied_destination_group();
     native_pit_deferred_entry(0);
     native_pit_deferred_entry(1);

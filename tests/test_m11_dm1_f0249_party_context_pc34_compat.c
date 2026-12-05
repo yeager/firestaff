@@ -321,7 +321,7 @@ static int map_entry_scents(int stairs)
     f.dungeon.dungeonColumnCount=10; f.dungeon.columnsCumulativeSquareFirstThingCount=columns;
     f.state.championScents.entries[0].mapIndex=1;
     f.state.championScents.entries[0].strength=20;
-    if(stairs) {
+    if(stairs==1) {
         /* F0364 removes from old map with destination -1; GAMELOOP61
          * alone appends the new-map entry from source(-1,0). An older
          * destination-map scent at the old XY must NOT gain ten cycles. */
@@ -335,12 +335,34 @@ static int map_entry_scents(int stairs)
         f.teleporter[0].targetMapIndex=1; word(f.rawTeleporter+4,1<<8);
         f.state.championScents.entries[0].mapX=0;
         f.state.championScents.entries[0].mapY=1;
+        if(stairs==2) {
+            /* GAMELOOP.C:60-61 re-enters full F0267 after F0003. The
+             * arrival self-target TP runs once again: MOVESENS.C:488,
+             * 492-518,535 puts sound/rotation BEFORE the self-target break.
+             * This synthetic boundary case is not an original-route claim. */
+            lower[14]=0xb8; lower[12]=0xc4;
+            f.things.teleporterCount=f.things.thingCounts[THING_TYPE_TELEPORTER]=2;
+            f.things.squareFirstThingCount=3;
+            f.heads[2]=(THING_TYPE_TELEPORTER<<10)|1;
+            f.teleporter[0].next=THING_ENDOFLIST;
+            word(f.rawTeleporter,THING_ENDOFLIST);
+            f.teleporter[1]=f.teleporter[0];
+            f.teleporter[1].next=THING_TYPE_SENSOR<<10;
+            f.teleporter[1].rotation=1;
+            word(f.rawTeleporter+6,f.teleporter[1].next);
+            word(f.rawTeleporter+8,4|(2<<5)|(1<<10)|(3<<13)|(1<<15));
+            word(f.rawTeleporter+10,1<<8);
+            f.sensor.sensorType=DM1_SENSOR_FLOOR_PARTY;
+            f.sensor.sensorData=0; f.sensor.effect=DM1_EFFECT_SET;
+            word(f.rawSensor+2,DM1_SENSOR_FLOOR_PARTY);
+            word(f.rawSensor+4,3<<7);
+        }
     }
     (void)M11_GameView_HandleInput(&f.state,M12_MENU_INPUT_UP);
     ok &= expect(f.state.world.gameTick==101 && f.state.world.party.mapIndex==1 &&
                  f.state.world.partyMapIndex==1 && f.state.lastPartyMovementTick==100,
                  "public cross-map command completes real F0003 and native entry at T");
-    if(stairs)
+    if(stairs==1)
         ok &= expect(f.state.lastDm1V1MovementPipelineResult.core.stairTransitionApplied &&
                      f.state.championScents.count==2 &&
                      f.state.championScents.entries[0].strength==20 &&
@@ -361,6 +383,32 @@ static int map_entry_scents(int stairs)
                      f.state.championScents.entries[1].strength==24 &&
                      f.state.championScents.entries[2].strength==24,
                      "cross-map TP owns its spatial scent then a second F0003 entry scent");
+    if(stairs==2) {
+        int buzz=0, floor=0;
+        const struct PostMoveResolution_Compat* initial=
+            &f.state.lastDm1V1MovementPipelineResult.postMove;
+        for(int i=0;i<f.state.lastTickResult.emissionCount;++i) {
+            const struct TickEmission_Compat* e=&f.state.lastTickResult.emissions[i];
+            if(e->kind==EMIT_SOUND_REQUEST_IMMEDIATE && e->payload[0]==DM1_SND_BUZZ &&
+               e->payload[1]==4 && e->payload[2]==2 && e->payload[3]==1) ++buzz;
+        }
+        for(int i=0;i<f.state.world.timeline.count;++i) {
+            const struct TimelineEvent_Compat* e=&f.state.world.timeline.events[i];
+            if(e->kind==TIMELINE_EVENT_SQUARE_STATE && e->aux0==DM1_EVENT_FAKEWALL &&
+               e->aux1==DM1_EFFECT_SET && e->mapIndex==1 && e->mapX==4 &&
+               e->mapY==0 && e->cell==0 && e->fireAtTick==103) ++floor;
+        }
+        ok &= expect(initial->teleporterAudibleCount==2 && initial->finalDirection==3 &&
+                     initial->teleporterAudibleHops[0].mapIndex==1 &&
+                     initial->teleporterAudibleHops[0].mapX==4 &&
+                     initial->teleporterAudibleHops[1].mapIndex==1 &&
+                     initial->teleporterAudibleHops[1].mapX==4 &&
+                     f.state.world.party.direction==0 && buzz==1 && f.state.audioEventCount==3,
+                     "native F0003 entry repeats arrival self-TP: two initial C00 sounds plus one entry C00, two rotations");
+        ok &= expect(floor==1 && f.state.lastDm1V1MovementPipelineResult.core.enterEffects.count==0 &&
+                     f.sensor.sensorType==DM1_SENSOR_FLOOR_PARTY && lower[12]==0xc4,
+                     "self-TP final floor SET is deferred through real F0003 and queued exactly once at T+3");
+    }
     M11_Audio_Shutdown(&f.state.audioState);
     return ok;
 }
@@ -395,5 +443,5 @@ int main(void)
     return transport(1,1) && transport(0,0) && full_ring_and_rotation() &&
            normal_step_turn_and_decay() && normal_teleporter_hops(0) &&
            normal_teleporter_hops(1) && map_entry_scents(1) &&
-           map_entry_scents(0) && step_off_stairs() ? 0 : 1;
+           map_entry_scents(0) && map_entry_scents(2) && step_off_stairs() ? 0 : 1;
 }

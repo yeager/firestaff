@@ -799,8 +799,8 @@ int F0887_ORCH_DispatchTimelineEvents_Compat(
 int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
     struct GameWorld_Compat* world, struct TickResult_Compat* result,
     const DM1RuntimeContext_Compat* context);
-/* After a genuine F0003 handoff: source(-1,0) scent callback then F0276
- * destination addition. Does not resolve destination environment again. */
+/* After a genuine F0003 handoff: full source(-1,0) F0267 environment,
+ * scent callback and destination addition, then GAMELOOP:62 request clearing. */
 int F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
     struct GameWorld_Compat* world, struct TickResult_Compat* result,
     const DM1RuntimeContext_Compat* context);

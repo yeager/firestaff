@@ -33,6 +33,104 @@ and `DUNGEON.C` `57b2aba28bab373ce1cd0e09b906def30b7754210a7634595029c0611d79259
 
 ## Findings
 
+### Party transport sensors and movement scents are present in ReDMCSB
+
+`MOVESENS.C F0267` owns party floor removal/addition, movement scent updates
+(lines 764-783), occupied-destination drops/retirement (812-815), and the
+map-entry distinction (817-822). `GAMELOOP.C:60-61` calls F0003 before a
+separate F0267 PARTY(-1,0) destination entry. A held-object snapshot belongs
+to the synchronous runtime context; a later creature event must observe the
+movement scent already published. Audible teleporter hops use immediate
+F0064 C00 playback at each actual destination, whereas a pressure-switch
+sound retains its source square.
+
+Firestaff commit `2fab51441` restores these source-present integration
+paths, with 19 relevant Release regressions and eight ASan/UBSan fixtures.
+Five separate original-media fixtures also pass without skips on this exact
+source: IIgs action-menu/rest and PC34 object-teleporter, floor-object and
+possession sensors.
+This supplies no evidence of missing upstream code and requires no patch to
+the external ReDMCSB archive. Continuous original-media campaign verification
+on this corrected scent runtime is pending: real scent following changes
+encounters and finite resource tactics. The historical campaign endpoints in
+this report refer to their recorded engine snapshots.
+
+The preceding commit's map-entry helper commits destination sensors and
+scent records without repeating the complete entry environment resolution.
+The follow-up below addresses that specific gap. Party text, C05/C06 actuator
+targets, complete native fall damage and full off-party-map AI remain outside
+the established coverage. Focused transport regressions do not establish
+full dungeon or ending parity.
+
+A separate source-only native raw/typed probe reproduces the entry gap:
+a cross-map C08 transport ends on an active audible self-target teleporter
+with relative rotation1. The first F0267 correctly performs both hops; after
+F0003, entry must perform the self-target hop once more. The preceding entry implementation gives
+facing2/no additional BUZZ instead of facing3/one additional immediate BUZZ.
+This is a constructed source-boundary regression, not an original-campaign
+claim: the inspected initial PC34 dungeon has self-target teleporters but
+no directly matching cross-map teleporter or pit destination. Preserve the
+source's one-hop self-target break after audio/rotation. The follow-up shares the C08 party environment kernel with F0003 entry and
+restores that exact extra rotation and immediate sound. Both focused native
+M10 and public M11 regressions pass; the final source also passes nine
+relevant Release regressions, eight ASan/UBSan fixtures and five separate
+original-media fixtures without skips. It preserves GAMELOOP:62's unconditional
+map-request clearing after entry rather than adding a pre-timeline loop.
+The inherited fixed 20-HP fall model still does not establish F0324 parity
+for wounds, RNG, rope stamina or scream audio.
+
+### Remaining party-floor integration gaps are source-present
+
+F0272 (`MOVESENS.C:1191-1206`) supports all C05..C10 square events,
+including corridor and selected wall-cell targets. Firestaff's shared party
+floor queue and its capacity preflight currently admit only C07..C10 even
+though its C05/C06 native dispatch kernels already exist. The next correction
+should widen both gates together, retaining source T+Value, priority,
+OnceOnly raw/typed mutation and wall-cell versus non-wall-cell0 semantics.
+Original PC34 examples include party sensor544 at map2(20,17), targeting
+corridor(24,28)/generator545, and sensor625 at map2(10,28), targeting
+wall(4,27). These examples locate authentic source/data coverage; they do
+not establish that the current timed party transport path handles them.
+A separate source-only raw/typed probe confirms both queue omissions:
+C05 CLEAR@102/cell0 and C06 CLEAR@102/cell2 are absent, while the control's
+real C07 destination SET@103 is present. This isolates queue admission;
+it does not claim verification of the full downstream actuator behavior.
+
+F0276 (`MOVESENS.C:1630-1632`) also prints visible C02 floor text on party
+addition when PartySquare is false, continuing through the native chain.
+The current party adapter handles C03 sensors without that text branch.
+A correction should reuse the existing text-message receipt/decoder and
+F0168 visibility gate, preserving text-before-sensor ordering. It must not
+print on departure, unchanged-square rotation or scope rejection. Genuine
+visible Text118 at map0(9,1) and initially hidden Text31 at map0(1,4) provide
+separate visibility cases. A source-only native raw/typed C02 probe now
+reproduces the missing visible-text receipt while observing the destination
+SWITCH; hidden text and same-square rotation controls stay silent as
+required. Neither correction requires an upstream source patch. Native raw/typed, timed-entry and downstream actuator regressions
+remain required before marking these Firestaff gaps resolved.
+
+### Native fall injuries remain a Firestaff integration gap
+
+`MOVESENS.C:583-605` calls F0324 for an ordinary pit hop. In PC34,
+`CHAMPION.C F0324:2015-2018` draws the attack perturbation for each champion
+ordinal before F0321's live/candidate guard. F0321 stages pending damage and
+wounds; HP and newly applied wounds change later through F0320, after the
+timeline. Its SELF defense includes native legs/feet F0313 and the PC34
+F0303 Ninja addition. Shield, vitality, existing wounds and wound-threshold
+RNG order must survive any shared helper extraction. Positive staged damage
+also wakes the party before later champions or later pit hops are evaluated.
+
+The rope flag applies only to the first actual pit hop: F0325 consumes
+`(load * 25 / F0309 maximumLoad) + 1` stamina and the flag resets. A later
+pit in the same move uses normal fall injury and scream rules. A closed pit
+does not consume that flag through a fall or incur the extra fall cost.
+Firestaff's existing fixed-20 HP resolver and separate rope handling do not
+prove these behaviors. A complete correction needs an ordered pit/teleporter
+hop receipt, one shared live consumer for ordinary movement, timed movement,
+entry and CLIMB DOWN, source pending-damage staging, and interleaved immediate
+scream/BUZZ audio at each hop destination. The source already contains this
+logic; no upstream omission or binary-matched fall parity is claimed here.
+
 ### Input-phase closure and zero-delay remote effects are present in ReDMCSB
 
 `CLIKVIEW.C F0372:25` assigns F0275's actual trigger result to StopWaiting;

@@ -1,17 +1,28 @@
-Current runtime verification (2026-12-05): F0249/F0267 party floor transport,
+F0003 entry follow-up (2026-12-05): full party environment resolution is
+restored through the shared C08 kernel. Native M10/public M11 constructed
+self-target teleporter tests prove the extra arrival rotation and immediate
+sound, exact scents/deferred floor event, and source request clearing.
+Nine relevant Release regressions, eight ASan/UBSan fixtures and five
+separate original-media fixtures pass without skips. Complete campaign
+replay remains pending; Cavern now passes with actual finite rations and
+safe-room tactics, while Gem continuation remains under replay. Historical
+source-snapshot endpoints below remain historical, not current full proof.
+
+Previous runtime baseline `2fab51441` (2026-12-05): F0249/F0267 party floor transport,
 held-hand context, synchronous scent publication and per-hop immediate audio
 pass 19 relevant Release regressions and eight ASan/UBSan fixtures. Replay
 of the continuous original-media campaign on this runtime is still pending:
 actual scent following changes earlier encounters and finite resource tactics.
 Do not treat the historical endpoint receipts below as current-source proof.
 Remaining transport scope includes party text, C05/C06 actuator targets,
-map-entry environment re-resolution and complete F0321 fall damage parity
+complete native F0324 fall damage parity
 (the existing fixed fall amount is not proof of that parity). Full off-party-
 map AI and the complete dungeon/ending also remain open. These behaviors are
 present in ReDMCSB; this is a Firestaff implementation gap, not an upstream
 missing-source claim or a patch to the external reference archive.
 
-2026-12-05 the current-source original PC34 campaign completes Time Is Of
+Historical campaign baseline `b49c19361` (2026-12-05): the original PC34
+campaign completes Time Is Of
 The Essence and the fourth Gold gate, then reaches map3 (30,31,N), tick19572,
 HP71/68/40. Ra190 remains uniquely carried; Star1462 remains on its real
 Time landing floor (17,4). Actual wall deadlines, scope0 C14 transport,
@@ -23,7 +34,8 @@ C04/ACTIVE_GROUP/C37 owners with exact commandT+1 deadlines.
 The extended original-media campaign passes without skips. The engine is
 unchanged from the previously verified Release and sanitizer snapshot.
 
-The same party now reaches map3 (24,31,W), tick19648, HP71/68/40,
+On that historical snapshot the same party reaches map3 (24,31,W),
+tick19648, HP71/68/40,
 with the genuine Axe and an empty three-use skin. Original Cheese820,
 its four-frame source food command and following awake F0331 are verified.
 Rockpile29 wanders clear with HP132 and a unique preserved native owner;

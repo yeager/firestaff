@@ -4841,10 +4841,83 @@ static int orch_f0249_move_group_first_square_thing_compat(
     int mapY,
     struct TickResult_Compat* result);
 
-/* ReDMCSB TIMELINE.C F0242/F0244/F0245/F0248/F0250/F0251 dispatches C05..C10
- * square effects after F0261 extracts the event.  M10 represents that
- * original event family as TIMELINE_EVENT_SQUARE_STATE: aux0 is the
- * original C05..C10 type and aux1 is C00_SET/C01_CLEAR/C02_TOGGLE. */
+/* Shared party F0267 kernel: F0249 submits its physical source square;
+ * GAMELOOP submits source(-1,0) after F0003. Both resolve the environment
+ * before committing rotation, audio, scent and floor ownership. */
+static int orch_f0267_party_environment_compat(
+    struct GameWorld_Compat* world, int sourceMapIndex, int sourceX, int sourceY,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
+{
+    struct PostMoveResolution_Compat postMove;
+    int sourceDirection = world->party.direction;
+
+    memset(&postMove, 0, sizeof(postMove));
+    if (F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
+            world->dungeon, world->things, &world->party,
+            world->gameTick, &postMove)) {
+        world->party.mapIndex = postMove.finalMapIndex;
+        world->party.mapX = postMove.finalMapX;
+        world->party.mapY = postMove.finalMapY;
+        (void)F0284_CHAMPION_SetPartyDirection_Compat(
+            &world->party, postMove.finalDirection);
+        for (int hop = 0; hop < postMove.teleporterAudibleCount; ++hop)
+            emit(result, EMIT_SOUND_REQUEST_IMMEDIATE, DM1_SND_BUZZ,
+                postMove.teleporterAudibleHops[hop].mapX,
+                postMove.teleporterAudibleHops[hop].mapY,
+                postMove.teleporterAudibleHops[hop].mapIndex);
+        /* F0267:752-760 suppresses a genuine unchanged
+         * same-square result (including scope rejection). */
+        if (sourceX < 0 || postMove.finalMapIndex != sourceMapIndex ||
+            postMove.finalMapX != sourceX ||
+             postMove.finalMapY != sourceY ||
+             postMove.finalDirection != sourceDirection) {
+            int sameSquare = sourceX >= 0 && postMove.finalMapIndex == sourceMapIndex &&
+                postMove.finalMapX == sourceX &&
+                postMove.finalMapY == sourceY;
+            if (!sameSquare && context && context->partyMoveCommitted) {
+                DM1PartyMoveReceipt_Compat receipt;
+                receipt.sourceMapIndex = sourceMapIndex;
+                receipt.sourceX = sourceX; receipt.sourceY = sourceY;
+                receipt.destinationMapIndex = postMove.finalMapIndex;
+                receipt.destinationX = postMove.finalMapX;
+                receipt.destinationY = postMove.finalMapY;
+                receipt.gameTick = world->gameTick;
+                context->partyMoveCommitted(context->user, world, &receipt);
+            }
+            if (sourceX >= 0 && !orch_f0267_party_floor_pass_compat(world,
+                    sourceMapIndex, sourceX, sourceY,
+                    0, sameSquare, result, context)) return 0;
+            if (!orch_f0267_party_clear_destination_group_compat(world,
+                    postMove.finalMapIndex, postMove.finalMapX,
+                    postMove.finalMapY, result)) return 0;
+            if (postMove.finalMapIndex == sourceMapIndex) {
+                if (!orch_f0267_party_floor_pass_compat(world,
+                    postMove.finalMapIndex, postMove.finalMapX,
+                    postMove.finalMapY, 1, sameSquare, result, context)) return 0;
+            } else {
+                /* F0267:818-822 defers destination addition
+                 * until GAMELOOP's F0003/PARTY(-1) handoff. */
+                world->newPartyMapIndex = postMove.finalMapIndex;
+            }
+        }
+        for (int championIndex = 0;
+             championIndex < CHAMPION_MAX_PARTY;
+             ++championIndex) {
+            int damage = postMove.championFallDamage[championIndex];
+            if (damage > 0 &&
+                world->party.champions[championIndex].present &&
+                world->party.champions[championIndex].hp.current > 0) {
+                int health = world->party.champions[championIndex].hp.current -
+                             damage;
+                world->party.champions[championIndex].hp.current =
+                    (int16_t)(health > 0 ? health : 0);
+            }
+        }
+    }
+    return 1;
+}
+
+/* Native C05..C10 square effects extracted by F0261. */
 static int orch_dispatch_square_state_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -4943,8 +5016,6 @@ static int orch_dispatch_square_state_event_compat(
         if (effect == DOOR_EFFECT_TOGGLE) effect = (*square & 0x08) ?
             DOOR_EFFECT_CLEAR : DOOR_EFFECT_SET;
         if (effect == DOOR_EFFECT_SET) {
-            int championIndex;
-
             *square |= 0x08u;
             /* ReDMCSB TIMELINE.C F0249:1382-1385 re-enters F0267 with
              * THING_PARTY before it walks the group/object chain. Reuse the
@@ -4954,72 +5025,9 @@ static int orch_dispatch_square_state_event_compat(
             if (world->party.mapIndex == ev->mapIndex &&
                 world->party.mapX == ev->mapX &&
                 world->party.mapY == ev->mapY) {
-                struct PostMoveResolution_Compat postMove;
-                int sourceDirection = world->party.direction;
-
-                memset(&postMove, 0, sizeof(postMove));
-                if (F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
-                        world->dungeon, world->things, &world->party,
-                        world->gameTick, &postMove)) {
-                    world->party.mapIndex = postMove.finalMapIndex;
-                    world->party.mapX = postMove.finalMapX;
-                    world->party.mapY = postMove.finalMapY;
-                    (void)F0284_CHAMPION_SetPartyDirection_Compat(
-                        &world->party, postMove.finalDirection);
-                    for (int hop = 0; hop < postMove.teleporterAudibleCount; ++hop)
-                        emit(result, EMIT_SOUND_REQUEST_IMMEDIATE, DM1_SND_BUZZ,
-                            postMove.teleporterAudibleHops[hop].mapX,
-                            postMove.teleporterAudibleHops[hop].mapY,
-                            postMove.teleporterAudibleHops[hop].mapIndex);
-                    /* F0267:752-760 suppresses a genuine unchanged
-                     * same-square result (including scope rejection). */
-                    if (postMove.finalMapIndex != ev->mapIndex ||
-                        postMove.finalMapX != ev->mapX ||
-                         postMove.finalMapY != ev->mapY ||
-                         postMove.finalDirection != sourceDirection) {
-                        int sameSquare = postMove.finalMapIndex == ev->mapIndex &&
-                            postMove.finalMapX == ev->mapX &&
-                            postMove.finalMapY == ev->mapY;
-                        if (!sameSquare && context && context->partyMoveCommitted) {
-                            DM1PartyMoveReceipt_Compat receipt;
-                            receipt.sourceMapIndex = ev->mapIndex;
-                            receipt.sourceX = ev->mapX; receipt.sourceY = ev->mapY;
-                            receipt.destinationMapIndex = postMove.finalMapIndex;
-                            receipt.destinationX = postMove.finalMapX;
-                            receipt.destinationY = postMove.finalMapY;
-                            receipt.gameTick = world->gameTick;
-                            context->partyMoveCommitted(context->user, world, &receipt);
-                        }
-                        if (!orch_f0267_party_floor_pass_compat(world,
-                                ev->mapIndex, ev->mapX, ev->mapY,
-                                0, sameSquare, result, context)) return 0;
-                        if (!orch_f0267_party_clear_destination_group_compat(world,
-                                postMove.finalMapIndex, postMove.finalMapX,
-                                postMove.finalMapY, result)) return 0;
-                        if (postMove.finalMapIndex == ev->mapIndex) {
-                            if (!orch_f0267_party_floor_pass_compat(world,
-                                postMove.finalMapIndex, postMove.finalMapX,
-                                postMove.finalMapY, 1, sameSquare, result, context)) return 0;
-                        } else {
-                            /* F0267:818-822 defers destination addition
-                             * until GAMELOOP's F0003/PARTY(-1) handoff. */
-                            world->newPartyMapIndex = postMove.finalMapIndex;
-                        }
-                    }
-                    for (championIndex = 0;
-                         championIndex < CHAMPION_MAX_PARTY;
-                         ++championIndex) {
-                        int damage = postMove.championFallDamage[championIndex];
-                        if (damage > 0 &&
-                            world->party.champions[championIndex].present &&
-                            world->party.champions[championIndex].hp.current > 0) {
-                            int health = world->party.champions[championIndex].hp.current -
-                                         damage;
-                            world->party.champions[championIndex].hp.current =
-                                (int16_t)(health > 0 ? health : 0);
-                        }
-                    }
-                }
+                if (!orch_f0267_party_environment_compat(world,
+                        ev->mapIndex, ev->mapX, ev->mapY, result, context))
+                    return 0;
             }
             /* ReDMCSB TIMELINE.C F0249 moves C04 before it snapshots the
              * ordinary C05..C15 list.  A source-square group move must keep
@@ -17242,22 +17250,16 @@ int F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
 {
     if (!world || !result || world->partyMapIndex != world->party.mapIndex)
         return 0;
-    /* GAMELOOP:61 invokes F0267(PARTY,-1,0,finalXY) after F0003.
-     * This adapter commits its frontend-owned scent and F0276 addition;
-     * it does not re-resolve destination teleporters/pits. */
-    if (context && context->partyMoveCommitted) {
-        DM1PartyMoveReceipt_Compat receipt;
-        receipt.sourceMapIndex = world->party.mapIndex;
-        receipt.sourceX = -1; receipt.sourceY = 0;
-        receipt.destinationMapIndex = world->party.mapIndex;
-        receipt.destinationX = world->party.mapX;
-        receipt.destinationY = world->party.mapY;
-        receipt.gameTick = world->gameTick;
-        context->partyMoveCommitted(context->user, world, &receipt);
+    /* GAMELOOP:61 calls the same F0267 kernel with no source square:
+     * resolve environment/rotation/audio before scent and destination F0276. */
+    {
+        int committed = orch_f0267_party_environment_compat(world,
+            world->partyMapIndex, -1, 0, result, context);
+        /* GAMELOOP:62 clears G0327 unconditionally after entry F0267;
+         * only a later F0261 request owns another pre-timeline handoff. */
+        world->newPartyMapIndex = -1;
+        return committed;
     }
-    return orch_f0267_party_floor_pass_compat(world,
-        world->party.mapIndex, world->party.mapX, world->party.mapY,
-        1, 0, result, context);
 }
 
 int F0884_ORCH_EndSourceInputPhaseWithContext_Compat(

@@ -1,3 +1,15 @@
+- 2026-12-05: F0003 map entry now re-enters the same party F0267
+  environment kernel as C08 before committing scents and floor addition.
+  A source-only native cross-map/self-target teleporter regression reproduces
+  the missing extra rotation and immediate BUZZ before the correction; both
+  M10 and public M11 now preserve the exact extra hop, two movement scents
+  and one deferred destination event. GAMELOOP:62 clears the entry request
+  before timeline dispatch. Nine relevant Release regressions, eight
+  ASan/UBSan fixtures and five separate original-media fixtures pass without
+  skips on this runtime. This
+  boundary proof is constructed, not an original-dungeon route claim; full
+  native fall injuries, party text and remaining actuator parity stay open.
+
 - 2026-12-05: Restored source F0249/F0267 party departure/arrival floor
   sensors for timed movement, including held-hand context, occupied landing
   retirement and deferred cross-map floor entry. Native ordinary and timed
