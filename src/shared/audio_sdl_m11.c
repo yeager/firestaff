@@ -2095,6 +2095,7 @@ int M11_Audio_PlayDm1Amiga36Sound(M11_AudioState* state,
 done:
     free(stereo);
     free(raw);
+    if (accepted) state->lastSoundIndex = soundIndex;
     return accepted;
 }
 

@@ -275,9 +275,14 @@ the source location, SoundIndex and priority 80/82/84/86. Both the M10 F0207
 path and M11 live combat share the queue helper; F0889 keeps its damage/HUD
 emission silent to avoid early duplicate playback. The PC34 original-media
 combat test verifies the champion sample, and the M10 source test verifies
-the exact C20 payload and due tick. Projectile and NORMAL poison damage
-remain silent. Verify the same behavior against each supported edition's
-sound data and playback backend.
+the exact C20 payload and due tick. The original-media HoC combat route now
+also verifies the queued C20 and accepted champion sample against Amiga v2.0,
+Amiga 3.6, Atari ST v1.2 and FM Towns media. Amiga 3.6 now records the accepted
+source sound index consistently with the other DM1 backends. These headless
+tests prove source decoding and backend acceptance, not audible output or
+physical-device timing; verify those separately. Repeat C20 validation against
+IIGS and remaining supported editions. Projectile and NORMAL poison damage
+remain silent.
 
 Remaining transport scope includes party-entry C02 message printing and
 complete native F0324 fall injuries. The current fixed fall amount does not
