@@ -1,3 +1,17 @@
+2026-12-06 DM1 PC34 first-frame investigation: an authenticated direct CLI
+`--boot-probe --boot-probe-frames 1` capture with original PC 3.4 media records
+map 0, party `(1,3)`, direction 2, tick 1, and zero champions. The 864x540
+presented screenshot is useful as a reproducible direct-start diagnostic, but
+the receipt also reports `dm1StartupHandoffExecuted=0`,
+`dm1CompleteEntranceToHoC=0`, and `dm1HoCRenderCommandCount=0`; it is not the
+source C407 handoff or a complete HoC first-view capture. The DOSBox-X original
+route reached its capture stage, but neither the documented `F12+P` nor
+`Ctrl+F5` shortcut produced raw screenshots in this macOS session. No original
+pixel comparison was made. Keep the reported first-view wall/inscription,
+alcove, and door artifacts open until an original C407 frame and Firestaff
+frame are captured at the same source pose and compared across the complete
+224x136 viewport with their palettes.
+
 Current verified PC34 campaign (2026-12-05): the permanent continuous
 CHANI/IAIDO/WUUF public-input replay reaches map5(17,6,N), T30269,
 HP64/56/42, with no wounds or pending poison. Original Bow9424/icon49,
