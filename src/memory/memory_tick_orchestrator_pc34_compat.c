@@ -7909,6 +7909,99 @@ static int orch_schedule_projectile_move_f0219_compat(
     return orch_write_raw_projectile_f0219_compat(world->things, projectileIndex);
 }
 
+/* PROJEXPL.C F0212:92/F0219:762 stores an EVENT-pool index in C14.
+ * This adapter instead stores a physical compact-queue index. A native C25
+ * birth/continuation must therefore move every affected C14 receipt with
+ * its C48/C49. C25 neither merges nor participates in F0721's same-time
+ * source-type sort, so its insertion is after all equal-time events.
+ * Admission is read-only and precedes C15, damage and RNG publication. */
+static int orch_native_c25_schedule_admissible_compat(
+    const struct GameWorld_Compat* world,
+    uint32_t fireAtTick,
+    int* outInsertIndex)
+{
+    const struct DungeonThings_Compat* things;
+    int insertIndex, i;
+    if (!world || world->timeline.count < 0 ||
+        world->timeline.count >= TIMELINE_QUEUE_CAPACITY) return 0;
+    for (i = 1; i < world->timeline.count; ++i)
+        if (world->timeline.events[i - 1].fireAtTick >
+            world->timeline.events[i].fireAtTick) return 0;
+    insertIndex = world->timeline.count;
+    while (insertIndex > 0 &&
+           world->timeline.events[insertIndex - 1].fireAtTick > fireAtTick)
+        --insertIndex;
+    things = world->things;
+    if (things && things->rawThingData[THING_TYPE_PROJECTILE]) {
+        if (things->projectileCount < 0 || things->projectileCount > 1024 ||
+            things->projectileCount != things->thingCounts[THING_TYPE_PROJECTILE] ||
+            (things->projectileCount && !things->projectiles)) return 0;
+        for (i = 0; i < things->projectileCount; ++i) {
+            const struct DungeonProjectile_Compat* candidate = &things->projectiles[i];
+            const unsigned char* raw = things->rawThingData[THING_TYPE_PROJECTILE] + (size_t)i * 8u;
+            const struct TimelineEvent_Compat* owner;
+            const struct ProjectileInstance_Compat* live;
+            unsigned short rawNext = r_u16(raw), rawIndex = r_u16(raw + 6);
+            int eventIndex = candidate->eventIndex;
+            /* Free source rows retain stale payload, including EventIndex.
+             * Only congruent free Next values establish that exemption. */
+            if (candidate->next == THING_NONE && rawNext == THING_NONE) continue;
+            if (eventIndex == 0xffff && rawIndex == 0xffff) {
+                int queued;
+                /* F0214 retires the just-popped owner before F0213 creates
+                 * its C15. An allocated sentinel row is legitimate only
+                 * when its raw mirror agrees and no C48/C49 still names it.
+                 * FFFF alone must not hide a queued or diverged C14. */
+                if (!orch_validate_raw_projectile_f0219_compat(things, i)) return 0;
+                for (queued = 0; queued < world->timeline.count; ++queued)
+                    if (world->timeline.events[queued].kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
+                        world->timeline.events[queued].aux0 == i) return 0;
+                continue;
+            }
+            if (eventIndex < insertIndex && rawIndex < insertIndex) continue;
+            if (!orch_validate_raw_projectile_f0219_compat(things, i) ||
+                eventIndex < 0 || eventIndex >= world->timeline.count ||
+                i >= PROJECTILE_LIST_CAPACITY) return 0;
+            owner = &world->timeline.events[eventIndex];
+            live = &world->projectiles.entries[i];
+            if (owner->kind != TIMELINE_EVENT_PROJECTILE_MOVE || owner->aux0 != i ||
+                !live->reserved3 || live->slotIndex != i ||
+                live->reserved1 != candidate->slot ||
+                owner->fireAtTick != (uint32_t)live->scheduledAtTick ||
+                owner->mapIndex != live->mapIndex || owner->mapX != live->mapX ||
+                owner->mapY != live->mapY || owner->cell != live->cell) return 0;
+        }
+    }
+    if (outInsertIndex) *outInsertIndex = insertIndex;
+    return 1;
+}
+
+static int orch_schedule_native_c25_compat(
+    struct GameWorld_Compat* world,
+    const struct TimelineEvent_Compat* event)
+{
+    int insertIndex, i;
+    if (!event || event->kind != TIMELINE_EVENT_EXPLOSION_ADVANCE ||
+        !orch_native_c25_schedule_admissible_compat(
+            world, event->fireAtTick, &insertIndex)) return 0;
+    /* No callback or failing raw mutation lies between admission and the
+     * actual non-merge insertion. All following two-byte writes are bounded
+     * by that same admission; no unrelated C14 payload is rewritten. */
+    if (!F0721_TIMELINE_Schedule_Compat(&world->timeline, event)) return 0;
+    if (world->things && world->things->rawThingData[THING_TYPE_PROJECTILE]) {
+        for (i = 0; i < world->things->projectileCount; ++i) {
+            struct DungeonProjectile_Compat* candidate = &world->things->projectiles[i];
+            unsigned char* raw = world->things->rawThingData[THING_TYPE_PROJECTILE] + (size_t)i * 8u;
+            if (candidate->next == THING_NONE || candidate->eventIndex == 0xffff ||
+                candidate->eventIndex < insertIndex) continue;
+            ++candidate->eventIndex;
+            raw[6] = (unsigned char)candidate->eventIndex;
+            raw[7] = (unsigned char)(candidate->eventIndex >> 8);
+        }
+    }
+    return 1;
+}
+
 static int orch_projectile_landing_cell_f0219_compat(
     const struct ProjectileInstance_Compat* projectile)
 {
@@ -9484,6 +9577,8 @@ int F0887_ORCH_CreateSourceExplosion_Compat(
     }
     fireAtTick = world->gameTick +
         (sourceInput->explosionType == C100_EXPLOSION_REBIRTH_STEP1 ? 5u : 1u);
+    if (!orch_native_c25_schedule_admissible_compat(world, fireAtTick, NULL))
+        return 0;
     if (!dm1_v1_c15_pool_reserve_pc34(world->things, &reservation) ||
         !dm1_v1_c15_c25_publish_pc34(
             &reservation, world->dungeon, sourceInput->explosionType,
@@ -9527,7 +9622,7 @@ int F0887_ORCH_CreateSourceExplosion_Compat(
     }
     firstExplosionAdvance.aux3 = (int)publication.c15Fingerprint;
     firstExplosionAdvance.aux4 = world->explosions.entries[explosionSlot].sourceC25Priority;
-    if (!F0721_TIMELINE_Schedule_Compat(&world->timeline, &firstExplosionAdvance)) {
+    if (!orch_schedule_native_c25_compat(world, &firstExplosionAdvance)) {
         world->explosions = explosionsBefore;
         world->timeline = timelineBefore;
         (void)dm1_v1_c15_pool_rollback_pc34(&reservation);
@@ -10716,7 +10811,8 @@ static int orch_handle_explosion_advance_event_compat(
     struct ExplosionInstance_Compat newState;
     struct ExplosionTickResult_Compat tickResult;
     struct CellContentDigest_Compat digest;
-    int explosionSlot;
+    int explosionSlot, nativeC25;
+    struct RngState_Compat stagedRng;
     unsigned short sourceThing = THING_NONE;
 
     if (!world || !event) return 0;
@@ -10739,12 +10835,23 @@ static int orch_handle_explosion_advance_event_compat(
         digest.destSquareType == PROJECTILE_ELEMENT_DOOR &&
         !orch_f0245_f0248_door_source_bound_compat(world,
             explosion->mapIndex, explosion->mapX, explosion->mapY)) return 0;
+    nativeC25 = sourceThing != THING_NONE &&
+        ((uint32_t)event->aux4 & DM1_C25_OWNER_PRESENT_PC34);
+    stagedRng = world->masterRng;
     if (!F0220_EXPLOSION_ProcessEvent25_Compat(
-            explosion, &digest, world->gameTick, &world->masterRng,
+            explosion, &digest, world->gameTick,
+            nativeC25 ? &stagedRng : &world->masterRng,
             &newState, &tickResult)) {
         F0824_EXPLOSION_Despawn_Compat(&world->explosions, explosionSlot);
         return 1;
     }
+    /* PROJEXPL.C F0220:866-872 requeues its native C25. Reject a bad
+     * affected C14 or full queue before publishing Attack/Type, damage or
+     * the mandatory AoE draw. The clone is the one actual draw, not a
+     * second random decision or a repaired world seed. */
+    if (nativeC25 && tickResult.outNextTick.kind == TIMELINE_EVENT_EXPLOSION_ADVANCE &&
+        !orch_native_c25_schedule_admissible_compat(
+            world, tickResult.outNextTick.fireAtTick, NULL)) return 0;
     if (tickResult.outNextTick.kind == TIMELINE_EVENT_EXPLOSION_ADVANCE &&
         world->things && world->things->loaded &&
         !orch_c25_prepare_continuation_owner_compat(world, event, &newState)) {
@@ -10758,6 +10865,8 @@ static int orch_handle_explosion_advance_event_compat(
         tickResult.outNextTick.aux3 = (int)newState.sourceC15Fingerprint;
         tickResult.outNextTick.aux4 = newState.sourceC25Priority;
     }
+
+    if (nativeC25) world->masterRng = stagedRng;
 
     if (sourceThing != THING_NONE &&
         explosion->explosionType == C100_EXPLOSION_REBIRTH_STEP1) {
@@ -10807,8 +10916,13 @@ static int orch_handle_explosion_advance_event_compat(
     if (tickResult.outNextTick.kind != TIMELINE_EVENT_INVALID &&
         tickResult.outNextTick.kind != 0) {
         explosion->scheduledAtTick = (int)tickResult.outNextTick.fireAtTick;
-        (void)F0721_TIMELINE_Schedule_Compat(
-            &world->timeline, &tickResult.outNextTick);
+        if (nativeC25) {
+            if (!orch_schedule_native_c25_compat(world, &tickResult.outNextTick))
+                return 0;
+        } else {
+            (void)F0721_TIMELINE_Schedule_Compat(
+                &world->timeline, &tickResult.outNextTick);
+        }
     }
     return 1;
 }

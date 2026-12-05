@@ -1,3 +1,20 @@
+- 2026-12-05: Native C25 births and continuations now rebase affected
+  live C14 EventIndex owners in the compact host queue. The actual RED
+  sequence uses F0212 launch at T100, PC34 off-party F0219 at T101 to a
+  real C49T104, then C25T102 insertion. The exact raw/typed index now moves
+  0->1 with the unchanged projectile event/runtime/physical owner. Native
+  continuations stage their mandatory RNG draw until affected owners admit;
+  malformed raw/index/owner/sentinel cases reject before C15, damage, RNG
+  or sound publication. Genuine popped/free C14 states and equal/later
+  insertion retain their source behavior. Fourteen focused cases pass,
+  including source-native poison requeue and actual wall-impact retirement.
+  All 87 selected Release cases, 54 ASan/UBSan cases and seven original-media
+  regressions pass without skips. The 25 frozen core files match both host
+  builds; the local campaign uses 53 frozen core/test files and still reaches
+  T26957, HP60/54/34, with Ghost/smoke and five-food lifetimes proven.
+  This is scoped C25 queue ownership, not general F0190/fullqueue atomicity,
+  C13 ordering/adoption, original-executable or full-ending parity.
+
 - 2026-12-05: Restored the permanent continuous original-PC34 campaign
   on the corrected native C25 runtime. Actual wall512/Door163 access and
   the genuine Falchion open Door21 for four finite Screamer deaths; the

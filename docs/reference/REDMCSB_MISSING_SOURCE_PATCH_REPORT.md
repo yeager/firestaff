@@ -144,13 +144,30 @@ to index1, but raw/typed C14.EventIndex stays0. Both physical owners and
 RNG remain unchanged. The exact owner assertion is RED; generic snapshot
 serialization still passes and therefore cannot establish C14 congruence.
 
-The Firestaff correction must admit affected raw/typed owners before
-publication and rebase their physical queue indices when the C25 inserts.
-The existing F0219 scheduler already demonstrates the relevant mechanism.
-A source-only proposal is being prepared; production is unchanged. This
-is source-shaped runtime evidence, not an original-media reproduction or
-missing ReDMCSB source. C13 altar adoption, same-time C25/C13 ordering,
-creation sound and overdue-event timing remain separate integration work.
+Firestaff now admits affected raw/typed owners before publication and
+rebases their physical queue indices when a native C25 inserts. Native
+continuation stages the actual AoE RNG until admission, before changing
+C15 Attack/Type or applying damage. Malformed owners and allocated FFFF
+sentinels with a remaining C49 reject before publication; congruent freed
+or actually popped source rows remain valid. Equal-time and later insertions
+preserve the existing owner. The existing F0219 scheduler demonstrates the
+same adapter requirement; no original ReDMCSB EVENT pool is rewritten.
+
+Fourteen focused cases pass, including the original RED, poison requeue,
+malformed Fireball before initial-burst RNG, full/equal/later controls and
+actual wall-impact retirement. Review exposed a missing sentinel guard;
+the two added controls are RED on that draft and GREEN with the final guard.
+The integrated revision passes 87 Release, 54 ASan/UBSan and seven selected
+original-media tests without skips. All 25 core hashes match both host
+builds; the permanent original-media campaign matches 53 core/test hashes
+and retains its T26957/HP60/54/34 endpoint. This does not claim that the
+original-media route itself reproduced the off-party insertion failure.
+
+F0190/smoke may create further timers after admission, so the scoped fix
+is not generally atomic damage/fullqueue handling. C13 altar adoption,
+same-time C25/C13 ordering, creation sound and overdue-event timing remain
+separate integration work. This integrates available source ownership;
+no missing ReDMCSB routine or external source patch is claimed.
 
 ### Rebirth explosion phases already mutate and retire their source C15
 

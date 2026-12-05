@@ -16,10 +16,11 @@ input. Five Rounds is observed birth provenance, not an independent proof
 of the optional-drop RNG sequence.
 
 This revision includes exact C25 ownership, source-native door admission,
-C24 snapshot ownership and the C100/C101 lifecycle correction. The frozen
-core passes 40 selected Release and 40 ASan/UBSan checks without skips.
-Seven selected original-media CTest regressions also pass without skips,
-including the permanent campaign on 52 frozen core/test files.
+C24 snapshot ownership, the C100/C101 lifecycle correction and native C25
+insertion rebasing for live C14 owners. The frozen core passes 87 selected
+Release and 54 ASan/UBSan checks without skips on 25 core files. Seven
+selected original-media CTest regressions also pass without skips,
+including the permanent campaign on 53 frozen core/test files.
 Historical endpoints and validation counts below belong to their recorded
 snapshots. The permanent campaign headers reuse existing formation,
 inventory and path helpers with scoped policies; no pose/stat/AI/RNG writes
@@ -86,16 +87,21 @@ handler supplies world gameTick to the continuation transform. Exact-tick
 lifecycle cases do not establish that catch-up behavior.
 The altar migration must preserve F0255 phase-2 progress even when F0213's
 C15 pool is exhausted. Audit native C25-before-C13 same-time ordering and
-C14 EventIndex rebasing when F0887 or a C13 successor inserts an earlier
-timer. A later genuinely live C49 is required as a control; checking only
-the altar's own events cannot establish projectile-owner safety. DM1's
+retain the native C25/C14 insertion correction when adding C13 successor
+publication. C13 still needs its own admission/rebase integration. A later
+genuinely live C49 is required as a control; checking only the altar's own
+events cannot establish projectile-owner safety. DM1's
 ordinary off-party F0219 +3 branch (PROJEXPL.C:755-759) provides such a
 producer: launch at T100, dispatch at T101 to C49T104, then create C25T102.
 An actual standalone native runtime probe now reproduces the failure:
 the real queue owner moves to index1 while raw/typed C14.EventIndex stays0.
 Both physical owners and RNG remain unchanged. Generic snapshot serialization
-still succeeds, so it is not a C14-owner oracle. The correction is pending;
-this is source-shaped evidence, not an original-media reproduction.
+still succeeds, so it is not a C14-owner oracle. Native C25 birth and requeue
+now admit affected owners and rebase their exact raw/typed indices, with
+fourteen passing focused controls. The reproduction is source-shaped runtime
+evidence; the original-media campaign separately passes on the correction.
+F0190/smoke may still fill the queue after admission, so this does not prove
+a generally atomic damage/fullqueue transaction.
 
 Audit the remaining native Des Ew C25 consumers against PROJEXPL.C
 F0220:832-846. Ghost damage belongs to the delayed C25, not the zero-damage

@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `DM1 projectile timers`: preserve live projectile ownership when a new
+  native explosion or continuing cloud inserts an earlier timer. Reject
+  inconsistent source owners before publishing the new effect or damage.
+
 - `DM1 campaign verification`: the permanent original-PC34 replay again
   reaches western map3 food after the native explosion corrections, with
   all three champions alive. It now proves a paid Des Ew Ghost kill,
