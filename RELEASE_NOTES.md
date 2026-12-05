@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `DM1 native event timing`: continuing clouds, rebirth effects and
+  projectile flight retain their original event deadlines when processing
+  older queued events. New ZO door commands still use current game time.
+  Focused catch-up controls and the original-data campaign pass; a naturally
+  overdue original save/replay has not yet been verified.
+
 - `DM1 resident teleporters`: preserve each transported monster's active
   state so map3 prisoners continue moving after release. Keep projectile
   timers attached to their native owners when group reactions change,

@@ -1,3 +1,16 @@
+- 2026-12-05: Native C25 and continued C49 now retain consumed EVENT
+  time during an overdue due-drain. New F0217 ZO commands and impact
+  creations keep current GameTime; legacy unbound APIs keep caller time.
+  Ten C25 controls and a genuine C25/C49 interleave plus late-ZO contrast
+  pass, including exact independent RNG and raw/typed/runtime/physical/
+  timeline retirement. The coupled baseline consumed only five of six due
+  steps; corrected flight consumes both real C49 advances104/107 and leaves
+  exactly C49T110. All 112 selected Release, 79 ASan/UBSan and seven selected
+  original-media tests pass without skips; 31 host and 69 media source
+  hashes match. The full campaign still reaches T28462, map4(1,8,W),
+  HP70/71/42 with no poison/wounds. A naturally overdue original-media
+  producer remains unverified; this does not establish C13/ending parity.
+
 - 2026-12-05: Extended the permanent original-PC34 public-input campaign
   through Door55 and the prisoner puzzle to actual map4(1,8,W), T28462,
   HP70/71/42 with no wounds or poison. Real sight contact and a bounded

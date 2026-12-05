@@ -27,12 +27,14 @@ save installation are used.
 This revision includes exact C25 ownership, source-native door admission,
 C24 snapshot ownership, the C100/C101 lifecycle correction and native C25
 insertion rebasing for live C14 owners, plus resident teleporter and group
-reaction index corrections. The current core passes 100 selected Release
-and 67 ASan/UBSan checks without skips. The existing 87-check selection
-uses 25 frozen files; the 13 new checks and sanitizer run use 29. The
-preceding seven selected original-media CTests passed without skips.
-The extended permanent campaign separately passes on 56 frozen core/test
-files in 86.20 seconds, with all source/media hashes unchanged.
+reaction index corrections. Native C25/C49 continuations now retain the
+consumed event clock while newly created impact effects retain GameTime.
+The current core passes 112 selected Release and 79 ASan/UBSan checks
+without skips on 31 frozen source files. Seven selected original-media
+CTests pass on 69 frozen relevant files, including the complete permanent
+campaign to map4 in 87.55 seconds with source/media hashes unchanged.
+The deliberately overdue controls are synthetic; no natural overdue
+original-media producer is claimed. See docs/dm1/dm1_native_event_clock.md.
 Historical endpoints and validation counts below belong to their recorded
 snapshots. The permanent campaign headers reuse existing formation,
 inventory and path helpers with scoped policies; no pose/stat/AI/RNG writes

@@ -10085,6 +10085,15 @@ static int orch_handle_projectile_move_event_compat(
         F0813_PROJECTILE_Despawn_Compat(&world->projectiles, projectileIndex);
         return 1;
     }
+    /* PROJEXPL.C F0219:755-762 advances the consumed EVENT.Map_Time.
+     * Only continued flight uses that clock. F0217's new C10 and F0213's
+     * impact effects still use current GameTime, supplied to the solver. */
+    if (sourceBound && !tickResult.despawn &&
+        tickResult.resultKind == PROJECTILE_RESULT_FLEW &&
+        tickResult.outNextTick.kind == TIMELINE_EVENT_PROJECTILE_MOVE) {
+        uint32_t stepTicks = tickResult.outNextTick.fireAtTick - world->gameTick;
+        tickResult.outNextTick.fireAtTick = event->fireAtTick + stepTicks;
+    }
     impactProjectile = sourceImpact.impactValid ? &sourceImpact.impact : projectile;
     if (!tickResult.despawn &&
         !orch_projectile_move_schedule_admissible_f0219_compat(
@@ -10927,8 +10936,11 @@ static int orch_handle_explosion_advance_event_compat(
     nativeC25 = sourceThing != THING_NONE &&
         ((uint32_t)event->aux4 & DM1_C25_OWNER_PRESENT_PC34);
     stagedRng = world->masterRng;
+    /* PROJEXPL.C F0220:870-872 copies the popped EVENT and increments
+     * its Map_Time. An overdue native effect catches up in this same
+     * F0261 due-drain; legacy unbound receipts retain caller-tick timing. */
     if (!F0220_EXPLOSION_ProcessEvent25_Compat(
-            explosion, &digest, world->gameTick,
+            explosion, &digest, nativeC25 ? event->fireAtTick : world->gameTick,
             nativeC25 ? &stagedRng : &world->masterRng,
             &newState, &tickResult)) {
         F0824_EXPLOSION_Despawn_Compat(&world->explosions, explosionSlot);

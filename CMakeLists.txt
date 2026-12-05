@@ -18073,6 +18073,30 @@ if(BUILD_TESTING)
             COMMAND test_dm1_v1_c25_native_rebirth_runtime_pc34_compat ${c25_rebirth_case})
     endforeach()
 
+    add_executable(test_dm1_v1_native_event_time_interleave_pc34_compat
+        tests/test_dm1_v1_native_event_time_interleave_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_native_event_time_interleave_pc34_compat PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_native_event_time_interleave_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    foreach(native_event_time_case interleave late-zo)
+        add_test(NAME dm1_v1_native_event_time_${native_event_time_case}_pc34_compat
+            COMMAND test_dm1_v1_native_event_time_interleave_pc34_compat ${native_event_time_case})
+    endforeach()
+
+    # Native copied EVENT.Map_Time must catch up without extending effects.
+    add_executable(test_dm1_v1_c25_overdue_runtime_pc34_compat
+        tests/test_dm1_v1_c25_overdue_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_c25_overdue_runtime_pc34_compat PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_c25_overdue_runtime_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    foreach(c25_overdue_case rebirth rebirth-centered rebirth-ontime smoke smoke-full
+            poison poison-full legacy-rebirth legacy-smoke legacy-poison)
+        add_test(NAME dm1_v1_c25_overdue_${c25_overdue_case}_pc34_compat
+            COMMAND test_dm1_v1_c25_overdue_runtime_pc34_compat ${c25_overdue_case})
+    endforeach()
+
     add_executable(test_dm1_v1_c25_c14_queue_insertion_pc34_compat
         tests/test_dm1_v1_c25_c14_queue_insertion_pc34_compat.c)
     target_link_libraries(test_dm1_v1_c25_c14_queue_insertion_pc34_compat PRIVATE firestaff_m10)
