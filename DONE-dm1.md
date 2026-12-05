@@ -1,3 +1,33 @@
+- 2026-12-05: Native F0267 unlink/movement and F0266/F0218 projectile
+  contact now traverse the bounded representable Thing chain instead of
+  imposing four independent 64-node limits. A real F0212-created C14 is
+  advanced through actual F0219 before contact behind 64 text records;
+  the old kernel fails both contact and authentication. Fixing unlink,
+  the preliminary scan and authentication still leaves the separate
+  actual-impact loop failing. The full correction gives byte-identical
+  short/long damage, RNG, raw/typed/runtime owners, AI and queue receipts.
+  Cycle rejection and typed-only/raw unlink controls pass independently.
+  All 143 selected Release and 112 ASan/UBSan checks pass without skips on
+  842 frozen relevant source files, with source/executable hashes unchanged.
+  Complete early-impact and original-binary parity remain open. See
+  docs/dm1/dm1_long_floor_chain_collisions.md.
+
+- 2026-12-05: Permanent original-PC34 replay continues through the southern
+  grave to map5(21,21,N), T30117, HP63/55/42, no wounds or poison. Current
+  Skeleton44 retirement is observed independently of its earlier live sample;
+  raw/typed Count and all health slots agree without inventing a requirement
+  that unused source slots be cleared. Actual Door73 return, a zero-tick
+  backpack transfer preserving Armour62 payload and two paid LoVi casts
+  precede the real Door72 entry. Correct wall Thing cells activate distinct
+  AND166 bits; raw/typed 3->2->0 and the precise C07SET20,21 output pass.
+  Third Iron282E/icon176/payload0089 has a real floor/cursor/inventory
+  lifetime. All three Iron keys and previous carried owners remain unique;
+  Eye43 is still alive. The initial 86-second run passes on the unchanged
+  published kernel with 83 source and executable hashes unchanged. A final
+  98-second replay on the long-chain-corrected kernel gives the identical
+  endpoint and owner receipts, with all 84 source and executable hashes
+  unchanged. Later branches, levels and the ending remain open.
+
 - 2026-12-05: CSB timed C005/C006 wall effects now remain silent, matching
   TIMELINE.C F0248 and MOVESENS.C F0272. Switch requests belong to the
   separate F0275/F0276 input/movement paths. The previous nearby-listener

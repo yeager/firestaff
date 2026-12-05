@@ -4169,6 +4169,11 @@ static int orch_unlink_thing_from_square_with_receipt_compat(
     unsigned short thing;
     unsigned short previous = THING_NONE;
     unsigned short target = (unsigned short)(thingToUnlink & 0x3FFFu);
+    /* ReDMCSB DUNGEON.C F0164:1909-1917 searches the actual list.
+     * Four type bits plus ten index bits identify each physical Thing.
+     * Cells do not create another row. This derived finite bound also
+     * supports legacy typed-only pools whose raw counts are absent. */
+    enum { BARE_THING_CAPACITY = 1 << 14 };
     int safety = 0;
 
     if (outReceipt) memset(outReceipt, 0, sizeof(*outReceipt));
@@ -4181,7 +4186,7 @@ static int orch_unlink_thing_from_square_with_receipt_compat(
     if (sftIndex < 0 || sftIndex >= world->things->squareFirstThingCount) return 0;
 
     thing = world->things->squareFirstThings[sftIndex];
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < BARE_THING_CAPACITY) {
         unsigned short nextThing = orch_next_thing_compat(world->things, thing);
         if ((unsigned short)(thing & 0x3FFFu) == target) {
             if (previous == THING_NONE) {
@@ -8635,16 +8640,20 @@ static int orch_process_group_projectile_impacts_on_square_compat(
     {
         int cell;
         unsigned short thing = world->things->squareFirstThings[sftIndex];
+        /* ReDMCSB MOVESENS.C F0266:292-303 traverses through END.
+         * F0161/F0159 may traverse every representable physical row;
+         * type4bits + index10bits, excluding reference cell bits. */
+        enum { BARE_THING_CAPACITY = 1 << 14 };
         int safety = 0;
 
-        while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+        while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < BARE_THING_CAPACITY) {
             if (THING_GET_TYPE(thing) == THING_TYPE_PROJECTILE) {
                 hasProjectileOnSquare = 1;
                 break;
             }
             thing = orch_next_thing_compat(world->things, thing);
         }
-        if (safety >= 64) return 0;
+        if (safety > BARE_THING_CAPACITY) return 0;
         if (!hasProjectileOnSquare) goto authenticated_projectile_scan_complete;
         for (cell = 0; cell < 4; ++cell) {
             int count;
@@ -8659,9 +8668,12 @@ authenticated_projectile_scan_complete:
 
     do {
         unsigned short thing = world->things->squareFirstThings[sftIndex];
+        /* MOVESENS.C F0266:286-305 scans through END, including every
+         * physical row: 4 type bits + 10 index bits, no cell-bit aliases. */
+        enum { IMPACT_BARE_THING_CAPACITY = 1 << 14 };
         int safety = 0;
         restart = 0;
-        while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+        while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < IMPACT_BARE_THING_CAPACITY) {
             int type = THING_GET_TYPE(thing);
             int index = THING_GET_INDEX(thing);
             int cell = THING_GET_CELL(thing);

@@ -39,6 +39,9 @@ int dm1_v1_f0218_count_authenticated_c14_at_cell_pc34(
 {
     unsigned short thing;
     int count = 0;
+    /* PROJEXPL.C F0218:630-640 traverses through END. A physical Thing
+     * row has 4 type bits and 10 index bits; cells are reference aliases. */
+    enum { IMPACT_BARE_THING_CAPACITY = 1 << 14 };
     int safety = 0;
 
     if (outCount) *outCount = 0;
@@ -50,7 +53,7 @@ int dm1_v1_f0218_count_authenticated_c14_at_cell_pc34(
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
         dungeon, things, mapIndex, mapX, mapY);
     if (thing == THING_ENDOFLIST) return 0;
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < IMPACT_BARE_THING_CAPACITY) {
         int type = THING_GET_TYPE(thing);
         int index = THING_GET_INDEX(thing);
         if (type == THING_TYPE_PROJECTILE) {
@@ -77,7 +80,7 @@ int dm1_v1_f0218_count_authenticated_c14_at_cell_pc34(
         }
         thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
     }
-    if (safety >= 64) return 0;
+    if (safety > IMPACT_BARE_THING_CAPACITY) return 0;
     *outCount = count;
     return 1;
 }

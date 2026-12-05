@@ -18258,6 +18258,23 @@ if(BUILD_TESTING)
         COMMAND test_csb_v1_runtime_tick_accumulator
     )
 
+    # Test-only TU includes the actual core to reach its existing static boundary.
+    # firestaff_m10 is a STATIC archive: this TU supplies its M10 definitions, so
+    # that archive member is not extracted; the remaining dependencies are reused.
+    add_executable(test_dm1_v1_f0267_long_floor_chain_pc34_compat
+        tests/test_dm1_v1_f0267_long_floor_chain_pc34_compat.c)
+    target_include_directories(test_dm1_v1_f0267_long_floor_chain_pc34_compat PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_link_libraries(test_dm1_v1_f0267_long_floor_chain_pc34_compat PRIVATE firestaff_m10)
+    # Inherit the actual port's flags; do not impose a new warning policy on a
+    # frozen M10 TU merely because its entry point is in a fixture.
+    target_compile_options(test_dm1_v1_f0267_long_floor_chain_pc34_compat PRIVATE
+        $<TARGET_PROPERTY:firestaff_m10,COMPILE_OPTIONS>)
+    foreach(chain_case group typed-only raw-unlink cycle short long auth-short auth-long cycle-long compare)
+        add_test(NAME dm1_v1_f0267_long_floor_chain_${chain_case}_pc34_compat
+            COMMAND test_dm1_v1_f0267_long_floor_chain_pc34_compat ${chain_case})
+    endforeach()
+
     add_executable(test_dm1_v1_f0248_remote_c14_transaction_pc34_compat
         tests/test_dm1_v1_f0248_remote_c14_transaction_pc34_compat.c)
     target_include_directories(test_dm1_v1_f0248_remote_c14_transaction_pc34_compat PRIVATE

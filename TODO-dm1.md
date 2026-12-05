@@ -1,6 +1,6 @@
 Current verified PC34 campaign (2026-12-05): the permanent continuous
-CHANI/IAIDO/WUUF public-input replay reaches map5(21,16,N), T29975,
-HP62/55/32, with no wounds or pending poison. Original Bow9424/icon49,
+CHANI/IAIDO/WUUF public-input replay reaches map5(21,21,N), T30117,
+HP63/55/42, with no wounds or pending poison. Original Bow9424/icon49,
 BlueGem6830/icon129, Mirror2895/icon134 and GoldCoin682d/icon127 are genuinely
 carried across the native stairs. All 26 inventory lifetimes present at
 map4 entry retain unique owners. The four Riddle Room alcoves are solved
@@ -15,10 +15,20 @@ The northern grave branch then consumes original Coin282D in Once164,
 proving raw/typed retirement and the exact C07SET20,16 deadline. The original
 second Iron282F is picked and stowed; Iron2911 and all other prior carried
 owners remain unique. Bounded actual Door73/Skeleton interaction opens a
-free route; no Skeleton death or drop is asserted.
-The strengthened permanent replay passes in 110 seconds, with all 79 frozen
-source files, the separate CSB dependency hash and executable hashes
-unchanged before/after execution.
+free route; no Skeleton death or drop is asserted at that northern checkpoint.
+The following southern branch observes complete current C04/physical/AI/timer
+retirement, returns through the real Door73 button and frees an actual full
+backpack slot through ordinary inventory UI. Two paid LoVi casts use the
+carried flask and produce a genuine Healer level-up. Actual wall Thing cells
+select the two southern buttons; their separate C06TOGGLE target bits change
+AND166 raw/typed 3->2->0 and publish its own C07SET20,21 deadline. Original
+third Iron282E/icon176/payload0089 moves floor->cursor->inventory. All three
+Iron keys and earlier carried owners remain unique; Eye43 remains alive.
+The strengthened permanent replay passes in 98 seconds on the integrated
+long-chain-corrected kernel, with all 84 frozen relevant source files
+(including the CSB dependency and F0218 authenticator) and executable hashes
+unchanged before/after execution. Its endpoint and owner receipts match the
+preceding 86-second run on the unchanged published kernel.
 
 This continuation uses the real upper-stair Bow shortcut and live Worm
 lure, native Mirror teleporters with one BUZZ14 per hop, five accepted paid
@@ -59,7 +69,7 @@ consumed event clock while newly created impact effects retain GameTime.
 The current wall/countdown revision also synchronizes C006 raw data,
 resolves native remote destinations, preserves C14 indices through C005/C006
 publication and commits each sensor only after queue/owner admission.
-The current combined snapshot passes 133 selected Release and 102 ASan/UBSan
+The preceding wall-event snapshot passed 133 selected Release and 102 ASan/UBSan
 checks without skips on 840 frozen source files. This also covers CSB's
 source-silent timed C005/C006 events and a still-audible F0276 movement
 control; the earlier CSB sound expectation was incorrect. The separate
@@ -99,10 +109,10 @@ or changing facing during ordinary movement. A manual crossout-followup
 probe remains failing; the positive crossout-transfer check proves only
 owner removal, physical relocation and initial C37 publication.
 
-Continue from the verified map5(21,16,N) northern-grave checkpoint with two
+Continue from the verified map5(21,21,N) southern-grave checkpoint with three
 actual Iron keys, the recovered coin legitimately spent and live current
-creature owners. Verify the return, genuine recovery/nutrition and remaining
-branch doors before the later dungeon. Inactive/off-party Des Ew, Materializer
+creature owners. Verify remaining branch doors, finite recovery/nutrition
+and later stairs before the rest of the dungeon. Inactive/off-party Des Ew, Materializer
 aspects and broader native bite/poison combat still need their own coverage.
 Read actual physical NPC owners and allow legitimate source-pool reuse
 after a proven retirement; never install initial positions or infer species
@@ -134,6 +144,17 @@ C75 event and byte42 equal to the real byte-sized chain count; do not
 normalize orphan compatibility doses into invented native events. These
 are Firestaff integration gaps in available ReDMCSB source, not missing
 upstream routines.
+
+The long-floor-chain correction removes four
+independent 64-node limits affecting F0267 movement/unlink and F0266/F0218
+projectile contact. Real F0212/F0219 creation precedes the synthetic contact
+controls; short/long collision receipts agree and a cyclic chain is rejected.
+The integrated snapshot passes 143 selected Release and 112 ASan/UBSan
+checks without skips on 842 frozen relevant source files, with source and
+executable hashes unchanged. This synthetic long-chain evidence does not
+establish every early-impact producer or a naturally long original-media
+collision. See
+docs/dm1/dm1_long_floor_chain_collisions.md for the source and evidence scope.
 
 Native C25 now retains the exact original packed C15 Thing independently
 of its runtime slot and mutable Next link. Focused source-shaped tests

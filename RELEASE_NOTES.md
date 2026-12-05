@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `DM1 long floor chains`: creature movement and projectile contact scan the
+  complete bounded object chain instead of stopping after 64 entries. Real
+  projectile contact retains damage, RNG, timer retirement and unique object
+  ownership behind long piles. Traversal remains bounded, with focused
+  controls for malformed-chain rejection before impact mutation.
+
 - `CSB switch sounds`: timed wall countdown and AND/OR effects follow the
   original silent event path. Actual input and movement triggers retain
   their switch sounds.
@@ -37,8 +43,10 @@
   verifying both countdown destinations and their final zero latch. It then
   retrieves the original Iron key and passes the legitimately opened Door68.
   The northern grave branch then consumes the original coin and recovers
-  its second Iron key through the real lock and door route. Further branches,
-  levels and the ending remain open.
+  its second Iron key through the real lock and door route. The southern
+  grave then verifies genuine inventory space/recovery, both wall buttons,
+  the AND-controlled passage and a third distinct Iron key, with all three
+  champions alive. Further branches, levels and the ending remain open.
 
 - `DM1 native rebirth effects`: keep the source object and its displayed
   phase synchronized, use the one-tick final phase, request its explosion
