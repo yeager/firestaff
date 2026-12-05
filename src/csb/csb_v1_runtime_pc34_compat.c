@@ -16629,6 +16629,10 @@ int csb_v1_runtime_f0252_group_move_receipt_pc34(
     if (!group_record || group_type != THING_TYPE_GROUP || group_size < 16) {
         return 0;
     }
+    /* TIMELINE.C F0252:1534 and MOVESENS.C F0267:831-843 allow
+     * allocated detached groups. DUNGEON.C F0166:2115 instead marks a
+     * pool slot with Next=NONE unused; a stale event cannot own that slot. */
+    if (csb_v1_runtime_read_u16(group_record) == THING_NONE) return 0;
     group_offset = (int)(group_record - profile->dungeon_handle->raw_data);
     local_receipt.source_map_index = source_level;
     local_receipt.source_map_x = source_x;

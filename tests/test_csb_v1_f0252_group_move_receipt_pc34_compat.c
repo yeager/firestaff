@@ -48,6 +48,7 @@ int main(void)
     put_le16(raw, 80, THING_ENDOFLIST);
     put_le16(raw, 82, THING_ENDOFLIST);
     raw[84] = 3u;
+    put_le16(raw, 86, 25u); /* One allocated living creature. */
     put_le16(raw, 94, 0u);
     profile.dungeon_handle = &dungeon;
 
@@ -59,7 +60,7 @@ int main(void)
     record.effect = group >> 8;
     CHECK(csb_v1_runtime_f0252_group_move_receipt_pc34(
               &profile, &record, &receipt) == 1,
-          "F0252 admits C61 only from the linked raw C04 owner");
+          "F0252 admits C61 from its linked raw C04 owner");
     CHECK(receipt.valid && receipt.group_thing == group &&
               receipt.source_map_x == 0 && receipt.target_map_x == 1 &&
               receipt.target_square_type == 5 && receipt.audible == 1 &&
@@ -67,8 +68,18 @@ int main(void)
           "F0252 receipt preserves C04 identity and C08 destination state");
 
     put_le16(raw, 64, THING_ENDOFLIST);
+    /* TIMELINE.C F0252:1534 inserts from CM1; MOVESENS.C F0267:
+     * 831-843 deliberately leaves an allocated detached C04 for C60/C61. */
     CHECK(csb_v1_runtime_f0252_group_move_receipt_pc34(
-              &profile, &record, &receipt) == 0,
+              &profile, &record, &receipt) == 1 && receipt.valid &&
+              receipt.source_map_index == -1 && receipt.source_map_x == -1 &&
+              receipt.group_thing == group,
+          "allocated detached C04 remains owned by its C60/C61 receipt");
+    /* A freed pool record is different from that legitimate detached owner. */
+    put_le16(raw, 80, THING_NONE);
+    CHECK(csb_v1_runtime_f0252_group_move_receipt_pc34(
+              &profile, &record, &receipt) == 0 && !receipt.valid &&
+              receipt.group_thing == THING_NONE,
           "a stale C60/C61 Thing owner fails closed before movement");
 
     printf("csb F0252 group-move receipt: %s\n", failed ? "FAIL" : "PASS");

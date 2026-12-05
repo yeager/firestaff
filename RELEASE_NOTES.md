@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `CSB creature retries`: reject movement events referring to freed creature records while preserving valid groups waiting for insertion.
+
 - `DM1 floor sensors`: keep switch sounds when timed teleporters move objects, using the sensor’s original square for the sound.
 
 - `DM1 thrown weapons`: preserve floor ownership when a moving creature hits a projectile before its next scheduled movement.

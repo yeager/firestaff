@@ -1,3 +1,11 @@
+- 2026-12-05: F0252 C60/C61 receipt validation distinguishes an allocated
+  detached C04 from a freed pool slot. Original MOVESENS.C:831-843 leaves
+  allocated detached groups for retry; DUNGEON.C F0166:2115 uses Next=NONE
+  for free records. The regression retains linked admission, adds explicit
+  detached admission, and rejects a freed record with an invalid receipt.
+  Three focused retry/transaction source fixtures pass Release on trv2.
+  This is source/invariant evidence, not a new original-media CSB replay.
+
 - 2026-12-04: Corrected canonical SENSOR.Local.Multiple reads to source
   bits15:4 across CSB local effects, launchers and generators. F0185 receipts
   retain the complete raw word for provenance; health multiplier and ticks
