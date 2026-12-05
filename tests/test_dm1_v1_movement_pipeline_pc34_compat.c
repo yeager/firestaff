@@ -1072,12 +1072,15 @@ static void test_post_move_environment_side_effects(void)
     /* ReDMCSB MOVESENS.C F0267 lines 538-606 resolves the open pit
      * before MOVESENS.C F0276 lines 799-818 publishes party leave/enter
      * sensors.  The pit square is an intermediate transition square: the
-     * fall damage, final map tuple, and lower-map destination sensor are the
-     * small consequence bundle this gate locks down. */
+     * fall damage and final map tuple precede the lower-map destination
+     * sensor. MOVESENS.C:817-822 defers that addition to GAMELOOP.C:60-61
+     * after F0003. The 31/62 values below are synthetic adapter trace tags,
+     * not claims about native raw local-effect operands. */
     {
         struct DungeonThings_Compat things;
         unsigned short firstThings[2];
         struct DungeonSensor_Compat sensors[2];
+        struct SensorEffectList_Compat deferredEnter;
 
         setup_two_level_stairs_dungeon(&dungeon, maps, tiles, level0, level1);
         set_sq(level0, 5, 2, 1,
@@ -1117,11 +1120,20 @@ static void test_post_move_environment_side_effects(void)
         EXPECT_INT("post_pit_sensor_gate_y", party.mapY, 1);
         EXPECT_INT("post_pit_sensor_gate_damage", result.postMove.championFallDamage[0], 20);
         EXPECT_INT("post_pit_sensor_gate_hp", party.champions[0].hp.current, 80);
-        EXPECT_INT("post_pit_sensor_gate_enter_count", result.core.enterEffects.count, 1);
+        EXPECT_INT("post_pit_sensor_gate_enter_deferred_before_f0003", result.core.enterEffects.count, 0);
+        /* Independently exercise the deferred source adapter at the final
+         * tuple. Live F0003/C08 entry ownership is covered by M10/M11 tests;
+         * this pure pipeline fixture does not execute a map handoff. */
+        memset(&deferredEnter, 0, sizeof(deferredEnter));
+        EXPECT("post_pit_sensor_gate_deferred_adapter",
+            F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
+                &dungeon, &things, party.mapIndex, party.mapX, party.mapY,
+                SENSOR_EVENT_WALK_ON, 0, &party, THING_NONE, &deferredEnter));
+        EXPECT_INT("post_pit_sensor_gate_deferred_enter_count", deferredEnter.count, 1);
         EXPECT_INT("post_pit_sensor_gate_landing_text",
-            result.core.enterEffects.effects[0].textIndex, 62);
+            deferredEnter.effects[0].textIndex, 62);
         EXPECT_INT("post_pit_sensor_gate_not_intermediate",
-            result.core.enterEffects.effects[0].textIndex == 31, 0);
+            deferredEnter.effects[0].textIndex == 31, 0);
     }
 
     setup_two_level_stairs_dungeon(&dungeon, maps, tiles, level0, level1);

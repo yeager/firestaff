@@ -333,19 +333,24 @@ int DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
              */
             memset(&outResult->core.leaveEffects, 0, sizeof(outResult->core.leaveEffects));
             memset(&outResult->core.enterEffects, 0, sizeof(outResult->core.enterEffects));
-            (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
-                dungeon, things, outResult->core.sourceMapIndex,
-                outResult->core.sourceMapX, outResult->core.sourceMapY,
-                SENSOR_EVENT_WALK_OFF, 0, party, leaderHandThing,
-                &outResult->core.leaveEffects);
+            if (!outResult->core.sourceStairsWalkOffSkipped)
+                (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
+                    dungeon, things, outResult->core.sourceMapIndex,
+                    outResult->core.sourceMapX, outResult->core.sourceMapY,
+                    SENSOR_EVENT_WALK_OFF, 0, party, leaderHandThing,
+                    &outResult->core.leaveEffects);
             outResult->postMoveDestinationGroupDeleted =
                 pipeline_delete_group_on_square_before_enter_sensors(
                     dungeon, things, party->mapIndex, party->mapX, party->mapY,
                     &outResult->postMoveDeletedGroupThing);
-            (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
-                dungeon, things, party->mapIndex, party->mapX, party->mapY,
-                SENSOR_EVENT_WALK_ON, 0, party, leaderHandThing,
-                &outResult->core.enterEffects);
+            /* MOVESENS.C:810-822 deletes the destination group now, but
+             * cross-map party addition belongs to GAMELOOP.C:60-61 after
+             * F0003, not to this old-map command's F0276 pass. */
+            if (party->mapIndex == outResult->core.sourceMapIndex)
+                (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
+                    dungeon, things, party->mapIndex, party->mapX, party->mapY,
+                    SENSOR_EVENT_WALK_ON, 0, party, leaderHandThing,
+                    &outResult->core.enterEffects);
         } else {
             /* Source lock: MOVESENS.C:810-818 deletes a group already on
              * the final party destination before firing destination enter

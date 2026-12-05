@@ -1,3 +1,16 @@
+Current runtime verification (2026-12-05): F0249/F0267 party floor transport,
+held-hand context, synchronous scent publication and per-hop immediate audio
+pass 19 relevant Release regressions and eight ASan/UBSan fixtures. Replay
+of the continuous original-media campaign on this runtime is still pending:
+actual scent following changes earlier encounters and finite resource tactics.
+Do not treat the historical endpoint receipts below as current-source proof.
+Remaining transport scope includes party text, C05/C06 actuator targets,
+map-entry environment re-resolution and complete F0321 fall damage parity
+(the existing fixed fall amount is not proof of that parity). Full off-party-
+map AI and the complete dungeon/ending also remain open. These behaviors are
+present in ReDMCSB; this is a Firestaff implementation gap, not an upstream
+missing-source claim or a patch to the external reference archive.
+
 2026-12-05 the current-source original PC34 campaign completes Time Is Of
 The Essence and the fourth Gold gate, then reaches map3 (30,31,N), tick19572,
 HP71/68/40. Ra190 remains uniquely carried; Star1462 remains on its real

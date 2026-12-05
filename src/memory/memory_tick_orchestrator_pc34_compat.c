@@ -173,6 +173,13 @@ static void orch_f0267_consume_slot_sensor_receipts_compat(
     struct GameWorld_Compat* world,
     const struct F0267ThingMoveResultPc34Compat* moveResult,
     struct TickResult_Compat* result);
+static int orch_f0267_party_floor_pass_compat(
+    struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY,
+    int isAddition, int partySquare, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context);
+static int orch_f0267_party_clear_destination_group_compat(
+    struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY,
+    struct TickResult_Compat* result);
 
 static int orch_f0249_move_non_group_square_things_compat(
     struct GameWorld_Compat* world,
@@ -4406,6 +4413,15 @@ int F0890d_ORCH_PublishPartyScentReceipt_Compat(
     return 1;
 }
 
+int F0890d_ORCH_PublishCurrentPartyScents_Compat(
+    struct GameWorld_Compat* world,
+    const DM1_V1_NeedsScentListPc34Compat* sourceScents)
+{
+    if (!sourceScents) return 0;
+    return F0890d_ORCH_PublishPartyScentReceipt_Compat(world, sourceScents,
+        orch_party_scent_fingerprint_compat(sourceScents));
+}
+
 int F0890e_ORCH_BuildGroupSmellDirectionPlan_Compat(
     struct GameWorld_Compat* world,
     const struct DM1GroupBehaviorContext_Compat* context,
@@ -4832,7 +4848,8 @@ static int orch_f0249_move_group_first_square_thing_compat(
 static int orch_dispatch_square_state_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context)
 {
     const struct DungeonMapDesc_Compat* map;
     struct DungeonMapTiles_Compat* tiles;
@@ -4938,6 +4955,7 @@ static int orch_dispatch_square_state_event_compat(
                 world->party.mapX == ev->mapX &&
                 world->party.mapY == ev->mapY) {
                 struct PostMoveResolution_Compat postMove;
+                int sourceDirection = world->party.direction;
 
                 memset(&postMove, 0, sizeof(postMove));
                 if (F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
@@ -4948,7 +4966,46 @@ static int orch_dispatch_square_state_event_compat(
                     world->party.mapY = postMove.finalMapY;
                     (void)F0284_CHAMPION_SetPartyDirection_Compat(
                         &world->party, postMove.finalDirection);
-                    world->partyMapIndex = postMove.finalMapIndex;
+                    for (int hop = 0; hop < postMove.teleporterAudibleCount; ++hop)
+                        emit(result, EMIT_SOUND_REQUEST_IMMEDIATE, DM1_SND_BUZZ,
+                            postMove.teleporterAudibleHops[hop].mapX,
+                            postMove.teleporterAudibleHops[hop].mapY,
+                            postMove.teleporterAudibleHops[hop].mapIndex);
+                    /* F0267:752-760 suppresses a genuine unchanged
+                     * same-square result (including scope rejection). */
+                    if (postMove.finalMapIndex != ev->mapIndex ||
+                        postMove.finalMapX != ev->mapX ||
+                         postMove.finalMapY != ev->mapY ||
+                         postMove.finalDirection != sourceDirection) {
+                        int sameSquare = postMove.finalMapIndex == ev->mapIndex &&
+                            postMove.finalMapX == ev->mapX &&
+                            postMove.finalMapY == ev->mapY;
+                        if (!sameSquare && context && context->partyMoveCommitted) {
+                            DM1PartyMoveReceipt_Compat receipt;
+                            receipt.sourceMapIndex = ev->mapIndex;
+                            receipt.sourceX = ev->mapX; receipt.sourceY = ev->mapY;
+                            receipt.destinationMapIndex = postMove.finalMapIndex;
+                            receipt.destinationX = postMove.finalMapX;
+                            receipt.destinationY = postMove.finalMapY;
+                            receipt.gameTick = world->gameTick;
+                            context->partyMoveCommitted(context->user, world, &receipt);
+                        }
+                        if (!orch_f0267_party_floor_pass_compat(world,
+                                ev->mapIndex, ev->mapX, ev->mapY,
+                                0, sameSquare, result, context)) return 0;
+                        if (!orch_f0267_party_clear_destination_group_compat(world,
+                                postMove.finalMapIndex, postMove.finalMapX,
+                                postMove.finalMapY, result)) return 0;
+                        if (postMove.finalMapIndex == ev->mapIndex) {
+                            if (!orch_f0267_party_floor_pass_compat(world,
+                                postMove.finalMapIndex, postMove.finalMapX,
+                                postMove.finalMapY, 1, sameSquare, result, context)) return 0;
+                        } else {
+                            /* F0267:818-822 defers destination addition
+                             * until GAMELOOP's F0003/PARTY(-1) handoff. */
+                            world->newPartyMapIndex = postMove.finalMapIndex;
+                        }
+                    }
                     for (championIndex = 0;
                          championIndex < CHAMPION_MAX_PARTY;
                          ++championIndex) {
@@ -9491,11 +9548,10 @@ static int orch_handle_projectile_move_event_compat(
                     &world->projectiles.entries[otherIndex];
                 struct CellContentDigest_Compat peerDigest = digest;
                 struct ProjectileTickResult_Compat peerImpact;
-                /* Firestaff Phase17 v1 intentionally makes projectile-vs-
-                 * projectile collision order-independent: both projectiles
-                 * despawn. ReDMCSB F0218/F0217 is the source-locked impact
-                 * delete model for projectile interactions and explicitly
-                 * deletes the impacted projectile event after F0217. */
+                /* Legacy Phase17 synthetic peer collision, not native
+                 * F0218/F0219 behavior. The peer finder above rejects
+                 * loaded raw C14 worlds; preserve this host-only paired
+                 * despawn without claiming source projectile parity. */
                 peerDigest.destMapIndex = other->mapIndex;
                 peerDigest.destMapX = other->mapX;
                 peerDigest.destMapY = other->mapY;
@@ -11176,6 +11232,86 @@ dispatch_object_results:
     return results.count;
 }
 
+static int orch_f0267_party_floor_pass_compat(
+    struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY,
+    int isAddition, int partySquare, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context)
+{
+    struct SensorEffectList_Compat effects;
+    struct SensorTriggerResultList_Compat triggers;
+    struct F0267ThingMoveResultPc34Compat receipts;
+    const struct SensorEffect_Compat* rotation = NULL;
+    int i, eventsNeeded = 0;
+    memset(&effects, 0, sizeof(effects));
+    memset(&triggers, 0, sizeof(triggers));
+    memset(&receipts, 0, sizeof(receipts));
+    if (!world || !F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
+            world->dungeon, world->things, mapIndex, mapX, mapY,
+            isAddition ? SENSOR_EVENT_WALK_ON : SENSOR_EVENT_WALK_OFF,
+            partySquare, &world->party,
+            context ? context->leaderHandThing : THING_NONE, &effects)) return 0;
+    for (i = 0; i < effects.count; ++i) {
+        const struct SensorEffect_Compat* effect = &effects.effects[i];
+        struct SensorTriggerResult_Compat* trigger;
+        const struct DungeonSensor_Compat* sensor;
+        if (effect->sourceSensorIndex < 0 ||
+            effect->sourceSensorIndex >= world->things->sensorCount) return 0;
+        sensor = &world->things->sensors[effect->sourceSensorIndex];
+        if (effect->kind != SENSOR_EFFECT_TOGGLE_REMOTE &&
+            effect->kind != SENSOR_EFFECT_LOCAL_STEAL_XP &&
+            effect->kind != SENSOR_EFFECT_LOCAL_DEFERRED) {
+            emit(result, EMIT_SENSOR_EFFECT, effect->kind, effect->sensorType,
+                isAddition ? SENSOR_EVENT_WALK_ON : SENSOR_EVENT_WALK_OFF,
+                effect->textIndex);
+            continue;
+        }
+        trigger = &triggers.results[triggers.count++];
+        trigger->triggered = 1;
+        trigger->sensorIndex = effect->sourceSensorIndex;
+        trigger->sensorDisabled = effect->sourceOnceOnly;
+        trigger->audible = effect->sourceAudible;
+        trigger->isLocal = sensor->localEffect;
+        trigger->effectKind = effect->kind == SENSOR_EFFECT_LOCAL_STEAL_XP
+            ? SENSOR_EFFECT_ADD_XP : effect->kind;
+        trigger->localEffectValue = effect->textIndex;
+        trigger->resolvedEffect = effect->textIndex;
+        trigger->delayTicks = effect->delayTicks;
+        trigger->targetMapX = effect->destMapX;
+        trigger->targetMapY = effect->destMapY;
+        trigger->targetCell = effect->destCell;
+        if (effect->kind == SENSOR_EFFECT_LOCAL_DEFERRED) rotation = effect;
+    }
+    /* The pendingSensorEffects array is a presentation ledger, not the
+     * native timeline. Exhausting it must not suppress resident movement.
+     * Preflight the actual supported F0268 queue rows separately. */
+    for (i = 0; i < triggers.count; ++i) {
+        const struct SensorTriggerResult_Compat* trigger = &triggers.results[i];
+        struct SensorTriggerResult_Compat resolved;
+        const struct DungeonMapDesc_Compat* map = &world->dungeon->maps[mapIndex];
+        int squareType;
+        if (trigger->isLocal) continue;
+        if (trigger->targetMapX < 0 || trigger->targetMapX >= map->width ||
+            trigger->targetMapY < 0 || trigger->targetMapY >= map->height) return 0;
+        squareType = world->dungeon->tiles[mapIndex].squareData[
+            trigger->targetMapX * map->height + trigger->targetMapY] >> 5;
+        memset(&resolved, 0, sizeof(resolved));
+        if (!F0724_SENSOR_ResolveEffectDispatch_Compat(
+                &world->things->sensors[trigger->sensorIndex],
+                trigger->resolvedEffect, squareType, mapX, mapY, &resolved)) return 0;
+        if (resolved.targetEventType >= DM1_EVENT_FAKEWALL &&
+            resolved.targetEventType <= DM1_EVENT_DOOR) ++eventsNeeded;
+    }
+    if (world->timeline.count > TIMELINE_QUEUE_CAPACITY - eventsNeeded) return 0;
+    orch_f0267_dispatch_sensor_results_compat(world, &triggers,
+        mapIndex, mapX, mapY, &receipts);
+    if (rotation && (rotation->textIndex == DM1_EFFECT_CLEAR ||
+                     rotation->textIndex == DM1_EFFECT_TOGGLE))
+        (void)F0271_SENSOR_ProcessRotation_Compat(world,
+            mapIndex, mapX, mapY, rotation->destCell, rotation->textIndex);
+    orch_f0267_consume_slot_sensor_receipts_compat(world, &receipts, result);
+    return 1;
+}
+
 static int orch_f0267_stairs_exit_direction_compat(
     const struct DungeonDatState_Compat* dungeon,
     int mapIndex,
@@ -12004,6 +12140,68 @@ static int orch_drop_group_slot_possessions_compat(
     }
     if (outSoundId) *outSoundId = plan.soundId;
     return 1;
+}
+
+static int orch_f0267_party_clear_destination_group_compat(
+    struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY,
+    struct TickResult_Compat* result)
+{
+    unsigned short thing = dm1_v1_group_get_thing_f0175_pc34(
+        world->dungeon, world->things, mapIndex, mapX, mapY);
+    struct DungeonGroup_Compat* group;
+    const unsigned char* raw;
+    const struct CreatureBehaviorProfile_Compat* profile;
+    struct F0267ThingMoveResultPc34Compat removal;
+    unsigned int cells;
+    int index, sound = -1;
+    if (thing == THING_ENDOFLIST) return 1;
+    index = THING_GET_INDEX(thing);
+    if (THING_GET_TYPE(thing) != THING_TYPE_GROUP || !world->things->groups ||
+        index >= world->things->groupCount ||
+        index >= world->things->thingCounts[THING_TYPE_GROUP] ||
+        !world->things->rawThingData[THING_TYPE_GROUP]) return 0;
+    group = &world->things->groups[index];
+    raw = world->things->rawThingData[THING_TYPE_GROUP] + index * 16;
+    /* The F0175 identity above is a genuine square-list owner. Admit its
+     * native allocated C04 only when immutable/link payload agrees with
+     * the decoded record, as in the other native group adapters. */
+    if (group->next == THING_NONE || r_u16(raw) != group->next ||
+        r_u16(raw + 2) != group->slot || raw[4] != group->creatureType)
+        return 0;
+    if (group->count > 3) return 0;
+    profile = F0890e_ORCH_GetCreatureProfileForWorld_Compat(world, group->creatureType);
+    if (!profile) return 0;
+    /* GROUP.C F0188:718-727 drops every creature's fixed possessions
+     * before the carried Slot chain, descending original creature order. */
+    if (profile->attributes & CREATURE_ATTR_MASK_DROP_FIXED) {
+        if (!dm1_v1_dungeon_get_group_cells_f0145_pc34(world->things,
+                world->creatureAI, world->creatureAICount,
+                world->partyMapIndex, mapIndex, index, &cells)) return 0;
+        for (int creature = group->count; creature >= 0; --creature) {
+            int cell = cells == 0xffu ? 0xff : (cells >> (creature * 2)) & 3;
+            /* F0186 is void: exhausted native item slots do not cancel
+             * F0188/F0189; its sound still follows the source request. */
+            (void)orch_drop_creature_fixed_possessions_compat(world,
+                group->creatureType, cell, mapIndex, mapX, mapY, &sound);
+            if (sound >= 0) emit(result, EMIT_SOUND_REQUEST, sound, mapX, mapY, mapIndex);
+        }
+    }
+    sound = -1;
+    if (!orch_drop_group_slot_possessions_compat(world, group,
+            mapIndex, mapX, mapY, &sound, result)) return 0;
+    if (sound >= 0) emit(result, EMIT_SOUND_REQUEST, sound, mapX, mapY, mapIndex);
+    /* GROUP.C F0189:759-766: health zero, physical removal/F0276,
+     * raw Next NONE, current-map ACTIVE_GROUP retirement and F0181 cleanup. */
+    memset(group->health, 0, sizeof(group->health));
+    if (!orch_unlink_thing_from_square_compat(world, mapIndex, mapX, mapY, thing)) return 0;
+    memset(&removal, 0, sizeof(removal));
+    (void)orch_f0267_sensor_pass_dispatch_compat(world,
+        mapIndex, mapX, mapY, thing, 0, &removal);
+    orch_f0267_consume_slot_sensor_receipts_compat(world, &removal, result);
+    group->next = THING_NONE;
+    orch_write_raw_group_compat(world->things, index);
+    if (mapIndex == world->partyMapIndex) orch_remove_active_group_state_compat(world, index);
+    return orch_delete_group_reaction_events_f0181_compat(world, mapIndex, mapX, mapY);
 }
 
 static void orch_cmd_attack_apply_f0190_possession_drop_plan_compat(
@@ -13348,8 +13546,7 @@ static int orch_f0249_move_group_first_square_thing_compat(
     int killedByProjectile = 0;
     struct TimelineEvent_Compat groupMove;
 
-    if (!world || !world->dungeon || !world->things ||
-        !world->things->groups || !result) {
+    if (!world || !world->dungeon || !world->things || !result) {
         return 0;
     }
     sftIndex = orch_square_first_thing_list_index_compat(
@@ -13361,10 +13558,13 @@ static int orch_f0249_move_group_first_square_thing_compat(
     while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
         if (THING_GET_TYPE(thing) == THING_TYPE_GROUP) {
             int index = THING_GET_INDEX(thing);
-            if (index >= 0 && index < world->things->groupCount) {
-                groupIndex = index;
-                break;
-            }
+            /* A native dungeon may have no C04 pool at all. Only an
+             * actual C04 square owner requires a decoded group record;
+             * an empty pool must not suppress later ordinary Things. */
+            if (!world->things->groups || index >= world->things->groupCount)
+                return 0;
+            groupIndex = index;
+            break;
         }
         thing = orch_next_thing_compat(world->things, thing);
     }
@@ -15399,11 +15599,11 @@ int F0888_ORCH_ApplyPlayerInput_Compat(
                          world->party.mapIndex, world->party.mapX,
                          world->party.mapY, postMove.teleporterCount);
                 }
-                if (postMove.teleporterAudibleCount > 0) {
-                    emit(result, EMIT_SOUND_REQUEST, DM1_SND_BUZZ,
-                         world->party.mapX, world->party.mapY,
-                         world->party.mapIndex);
-                }
+                for (int hop = 0; hop < postMove.teleporterAudibleCount; ++hop)
+                    emit(result, EMIT_SOUND_REQUEST_IMMEDIATE, DM1_SND_BUZZ,
+                        postMove.teleporterAudibleHops[hop].mapX,
+                        postMove.teleporterAudibleHops[hop].mapY,
+                        postMove.teleporterAudibleHops[hop].mapIndex);
                 world->disabledMovementTicks =
                     DM1_V1_MovementTiming_ComputePartyStepTicksPc34Compat(
                         &world->party, NULL);
@@ -16254,9 +16454,10 @@ cmd_attack_legacy_marker:
     }
 }
 
-int F0887_ORCH_DispatchTimelineEvents_Compat(
+int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
     struct GameWorld_Compat* world,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context)
 {
     int dispatched = 0;
     struct TimelineEvent_Compat peek, ev;
@@ -16799,7 +17000,7 @@ int F0887_ORCH_DispatchTimelineEvents_Compat(
                 world, &ev, result, 0);
             break;
         case TIMELINE_EVENT_SQUARE_STATE:
-            (void)orch_dispatch_square_state_event_compat(world, &ev, result);
+            (void)orch_dispatch_square_state_event_compat(world, &ev, result, context);
             break;
         case TIMELINE_EVENT_MOVE_TIMER:
             break;
@@ -16819,7 +17020,7 @@ int F0887_ORCH_DispatchTimelineEvents_Compat(
                 }
             } else {
                 (void)orch_dispatch_square_state_event_compat(
-                    world, &ev, result);
+                    world, &ev, result, context);
             }
             break;
         case TIMELINE_EVENT_CREATURE_TICK:
@@ -16885,9 +17086,19 @@ int F0887_ORCH_DispatchTimelineEvents_Compat(
              * RNG/hidden state is touched. */
             break;
         }
+        /* TIMELINE F0261 returns to GAMELOOP when party transport needs
+         * F0003. Do not process another old-map event before that owner. */
+        if (world->newPartyMapIndex >= 0 &&
+            world->newPartyMapIndex != world->partyMapIndex) break;
         if (dispatched > TIMELINE_QUEUE_CAPACITY * 2) break; /* safety */
     }
     return dispatched;
+}
+
+int F0887_ORCH_DispatchTimelineEvents_Compat(
+    struct GameWorld_Compat* world, struct TickResult_Compat* result)
+{
+    return F0887_ORCH_DispatchTimelineEventsWithContext_Compat(world, result, NULL);
 }
 
 void F0889_ORCH_ApplyPendingDamage_Compat(
@@ -17025,11 +17236,36 @@ void F0890_ORCH_ApplyPeriodicEffects_Compat(
     world->lifecycle.gameTime = world->gameTick;
 }
 
-int F0884_ORCH_EndSourceInputPhaseWithPrelude_Compat(
+int F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
+    struct GameWorld_Compat* world, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context)
+{
+    if (!world || !result || world->partyMapIndex != world->party.mapIndex)
+        return 0;
+    /* GAMELOOP:61 invokes F0267(PARTY,-1,0,finalXY) after F0003.
+     * This adapter commits its frontend-owned scent and F0276 addition;
+     * it does not re-resolve destination teleporters/pits. */
+    if (context && context->partyMoveCommitted) {
+        DM1PartyMoveReceipt_Compat receipt;
+        receipt.sourceMapIndex = world->party.mapIndex;
+        receipt.sourceX = -1; receipt.sourceY = 0;
+        receipt.destinationMapIndex = world->party.mapIndex;
+        receipt.destinationX = world->party.mapX;
+        receipt.destinationY = world->party.mapY;
+        receipt.gameTick = world->gameTick;
+        context->partyMoveCommitted(context->user, world, &receipt);
+    }
+    return orch_f0267_party_floor_pass_compat(world,
+        world->party.mapIndex, world->party.mapX, world->party.mapY,
+        1, 0, result, context);
+}
+
+int F0884_ORCH_EndSourceInputPhaseWithContext_Compat(
     struct GameWorld_Compat* world,
     struct TickResult_Compat* outResult,
     void (*timelinePrelude)(void*),
-    void (*afterPendingDamage)(void*), void* phaseContext)
+    void (*afterPendingDamage)(void*), void* phaseContext,
+    const DM1RuntimeContext_Compat* context)
 {
     int mapTransitions;
 
@@ -17051,11 +17287,15 @@ int F0884_ORCH_EndSourceInputPhaseWithPrelude_Compat(
             } else if (!F0003_WORLD_TransitionPartyMapWithResult_Compat(
                            world, world->newPartyMapIndex, outResult)) {
                 return ORCH_FAIL;
+            } else {
+                if (!F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
+                        world, outResult, context))
+                    return ORCH_FAIL;
             }
             mapTransitions++;
         }
         if (timelinePrelude) timelinePrelude(phaseContext);
-        F0887_ORCH_DispatchTimelineEvents_Compat(world, outResult);
+        F0887_ORCH_DispatchTimelineEventsWithContext_Compat(world, outResult, context);
     } while (world->newPartyMapIndex != -1 &&
              mapTransitions < ORCH_MAX_MAP_TRANSITIONS_PER_TICK);
 
@@ -17091,6 +17331,14 @@ int F0884_ORCH_EndSourceInputPhaseWithPrelude_Compat(
     F0891_ORCH_WorldHash_Compat(world, &outResult->worldHashPost);
 
     return ORCH_OK;
+}
+
+int F0884_ORCH_EndSourceInputPhaseWithPrelude_Compat(
+    struct GameWorld_Compat* world, struct TickResult_Compat* outResult,
+    void (*timelinePrelude)(void*), void (*afterPendingDamage)(void*), void* phaseContext)
+{
+    return F0884_ORCH_EndSourceInputPhaseWithContext_Compat(world, outResult,
+        timelinePrelude, afterPendingDamage, phaseContext, NULL);
 }
 
 int F0884_ORCH_EndSourceInputPhase_Compat(

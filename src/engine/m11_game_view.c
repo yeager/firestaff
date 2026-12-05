@@ -18667,6 +18667,45 @@ static void m11_audio_emit_for_emission(M11_GameViewState* state,
     }
 }
 
+/* MOVESENS.C F0267:492-497 calls F0064(C00) at each hop destination,
+ * with the party already there. A later hop/event may change the live pose
+ * before this consumer runs: use the receipt's colocated listener/source,
+ * bypassing C01 pending arbitration and final-map distance rejection. */
+static void m11_audio_emit_immediate_source(M11_GameViewState* state,
+    int soundIndex, int mapX, int mapY, int mapIndex)
+{
+    if (soundIndex < 0 || soundIndex >= DM1_SND_COUNT) return;
+    if (state->dm1IigsActive) {
+        DM1_V1_IigsSoundVolume volume;
+        int nativeIndex = dm1_v1_iigs_audio_sound_index_from_pc34(soundIndex);
+        if (nativeIndex >= 0 && nativeIndex < 34 &&
+            dm1_v1_iigs_audio_volume(&state->dm1IigsAudioMetadata,
+                mapX, mapY,
+                (unsigned)state->world.party.direction,
+                mapX, mapY, &volume))
+            m11_iigs_play_pending((unsigned)nativeIndex, volume, state);
+    } else if (state->assetLoader.dm1Amiga36) {
+        DM1_SoundSystem listener;
+        DM1_SoundVolume volume;
+        DM1_Sound_Init(&listener);
+        DM1_Sound_SetPartyPosition(&listener,
+            (int16_t)mapX, (int16_t)mapY,
+            (int16_t)state->world.party.direction,
+            (int16_t)mapIndex);
+        if (DM1_Sound_GetVolume(&listener, (int16_t)mapX,
+                (int16_t)mapY, &volume))
+            (void)M11_Audio_PlayDm1Amiga36Sound(&state->audioState,
+                state->assetLoader.ownedBuffer, state->assetLoader.ownedBufferSize,
+                soundIndex, volume.left, volume.right);
+    } else {
+        /* Scalar/local editions use their native local gain (Towns127,
+         * PC/ST3), independent of the now-current world's coordinates. */
+        m11_audio_emit_source_sound(state, soundIndex,
+            M11_Audio_FallbackMarkerForSoundIndex(soundIndex));
+    }
+    ++state->audioEventCount;
+}
+
 typedef struct M11Dm1AmigaQueuedSound {
     int soundIndex;
     int priority;
@@ -21191,6 +21230,12 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
                                              int actingChampionIndex,
                                              int deferPhaseEnd);
 static int m11_end_source_input_phase(M11_GameViewState* state);
+static void m11_publish_current_party_scents(M11_GameViewState* state);
+static void m11_source_runtime_context(M11_GameViewState* state,
+    struct DM1RuntimeContext_Compat* context);
+static void m11_source_party_move_committed(void* context,
+    struct GameWorld_Compat* world,
+    const struct DM1PartyMoveReceipt_Compat* move);
 static void m11_clear_v1_mouth_visual(M11_GameViewState* state);
 static int m11_start_v1_mouth_animation(M11_GameViewState* state,
                                         const DM1ConsumableResultPc34* result);
@@ -25707,6 +25752,7 @@ static void m11_apply_champion_time_effects_pass(
     infiniteStamina = m11_gameplay_cheat_enabled(
         state, M11_GAMEPLAY_CHEAT_INFINITE_STAMINA);
     DM1_V1_Needs_DecayScentsPc34Compat(&state->championScents);
+    m11_publish_current_party_scents(state);
     for (i = 0; i < state->world.party.championCount; ++i) {
         struct ChampionState_Compat* champ = &state->world.party.champions[i];
         if (!champ->present) {
@@ -25851,8 +25897,8 @@ static void m11_apply_champion_time_effects_pass(
 }
 
 /* GAMELOOP.C:124-143 owns one live cadence decision after GameTime++.
- * Do not hook F0884 globally: the direct ByIndex action probe intentionally
- * isolates F0407 costs, and CSB owns a different native runtime. */
+ * Accepted direct ByIndex actions also close their source input phase;
+ * rejected actions do not. CSB owns a different native runtime. */
 static void m11_apply_champion_time_effects(M11_GameViewState* state)
 {
     DM1_NeedsEditionPolicy policy = DM1_NEEDS_EDITION_LATER;
@@ -28271,7 +28317,10 @@ void M11_GameView_ProcessTickEmissions(M11_GameViewState* state) {
     amigaPending[1].soundIndex = -1;
     for (i = 0; i < state->lastTickResult.emissionCount; ++i) {
         const struct TickEmission_Compat* e = &state->lastTickResult.emissions[i];
-        if (state->dm1FmtownsStartupReceiptValid) {
+        if (e->kind == EMIT_SOUND_REQUEST_IMMEDIATE) {
+            m11_audio_emit_immediate_source(state, e->payload[0],
+                e->payload[1], e->payload[2], e->payload[3]);
+        } else if (state->dm1FmtownsStartupReceiptValid) {
             DM1_V1_AudioEmissionPlanPc34 plan;
             if (DM1_V1_BuildAudioEmissionPlanPc34(e, &plan) &&
                 plan.route == DM1_V1_AUDIO_EMISSION_ROUTE_SOURCE_SOUND) {
@@ -37040,14 +37089,41 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         return 0;
     }
 
+    if (!state->lastDm1V1MovementPipelineResult.core.stairTransitionApplied &&
+        (beforeParty.mapIndex != state->world.party.mapIndex ||
+        beforeParty.mapX != state->world.party.mapX ||
+        beforeParty.mapY != state->world.party.mapY)) {
+        struct DM1PartyMoveReceipt_Compat move;
+        move.sourceMapIndex = beforeParty.mapIndex;
+        move.sourceX = beforeParty.mapX; move.sourceY = beforeParty.mapY;
+        /* CLIKMENU.C:325-326 steps off stairs from PARTY(-1,0).
+         * F0364's removal-only path instead waits for F0003 entry below. */
+        if (state->lastDm1V1MovementPipelineResult.core.sourceStairsWalkOffSkipped) {
+            move.sourceX = -1; move.sourceY = 0;
+        }
+        move.destinationMapIndex = state->world.party.mapIndex;
+        move.destinationX = state->world.party.mapX;
+        move.destinationY = state->world.party.mapY;
+        move.gameTick = state->world.gameTick;
+        m11_source_party_move_committed(state, &state->world, &move);
+    }
+    /* F0267:492-497 requests C00 at every actual hop, before floor
+     * sounds. These are native pipeline receipts, not timeline emissions. */
+    if (state->lastDm1V1MovementPipelineResult.postMoveResolved) {
+        const struct PostMoveResolution_Compat* postMove =
+            &state->lastDm1V1MovementPipelineResult.postMove;
+        for (int hop = 0; hop < postMove->teleporterAudibleCount; ++hop)
+            m11_audio_emit_immediate_source(state, DM1_SND_BUZZ,
+                postMove->teleporterAudibleHops[hop].mapX,
+                postMove->teleporterAudibleHops[hop].mapY,
+                postMove->teleporterAudibleHops[hop].mapIndex);
+    }
     /* F0276/F0272 run inside F0380 at the OPEN input clock T.
      * Source leave precedes destination enter before the shared End(T). */
     m11_apply_sensor_effects_with_listener(state,
         &state->lastDm1V1MovementPipelineResult.core.leaveEffects, &beforeParty);
     m11_apply_sensor_effects(state,
         &state->lastDm1V1MovementPipelineResult.core.enterEffects);
-    if (state->lastDm1V1MovementPipelineResult.anyMovementOccurred)
-        state->lastPartyMovementTick = state->world.gameTick;
 
     if (state->dm1IigsActive) {
         /* Preserve the source loop's pending-sound flush in TickAnimation.
@@ -37124,6 +37200,18 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
             state->dm1V1MovementPipeline = beforePipeline;
             m11_set_status(state,actionLabel,"DM1 MAP HANDOFF REJECTED");
             return 0;
+        }
+        {
+            struct DM1RuntimeContext_Compat runtimeContext;
+            m11_source_runtime_context(state, &runtimeContext);
+            /* GAMELOOP.C:60-61 re-enters F0267 with PARTY(-1,0).
+             * It owns a new scent even after a cross-map TP's first one,
+             * and the deferred destination floor pass follows F0003. */
+            if (!F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
+                    &state->world, &state->lastTickResult, &runtimeContext)) {
+                m11_set_status(state, actionLabel, "DM1 MAP ENTRY REJECTED");
+                return 0;
+            }
         }
         /* Preserve F0195/F0183 arrival receipts for the shared End below.
          * Its single consumer must not replay arrival sounds once here and
@@ -37292,15 +37380,76 @@ static void m11_source_frame_after_pending_damage(void* context)
     m11_check_party_death((M11_GameViewState*)context);
 }
 
+static void m11_publish_current_party_scents(M11_GameViewState* state)
+{
+    /* A prior fingerprint must not keep an older list alive after F0331
+     * decay, or after an empty/invalid frontend source snapshot. */
+    if (!F0890d_ORCH_PublishCurrentPartyScents_Compat(
+            &state->world, &state->championScents))
+        state->world.pc34PartyScentReceiptValid = 0;
+}
+
+/* MOVESENS.C F0267:764-783 commits G0407/G0362 after the final spatial
+ * destination is known, before F0276 and before the next C37 in F0261.
+ * F0317 uses the current (already destination) map even for source XY.
+ * This synchronous owner must not be replaced by a post-dispatch receipt. */
+static void m11_source_party_move_committed(void* context,
+    struct GameWorld_Compat* world,
+    const struct DM1PartyMoveReceipt_Compat* move)
+{
+    M11_GameViewState* state = (M11_GameViewState*)context;
+    DM1_V1_NeedsScentListPc34Compat* scents;
+    DM1_V1_NeedsScentPc34Compat* destination;
+    if (!state || world != &state->world || !move ||
+        !world->party.championCount) return;
+    scents = &state->championScents;
+    if (scents->count > DM1_V1_NEEDS_SCENT_CAPACITY ||
+        scents->firstScentIndex > scents->count ||
+        scents->lastScentIndex > scents->count) return;
+    if (scents->count == DM1_V1_NEEDS_SCENT_CAPACITY &&
+        !DM1_V1_Needs_DeleteScentPc34Compat(scents, 0)) return;
+    if (scents->count)
+        (void)DM1_V1_Needs_AddScentStrengthPc34Compat(scents,
+            (uint16_t)move->destinationMapIndex,
+            (uint16_t)move->sourceX, (uint16_t)move->sourceY,
+            (uint16_t)(move->gameTick - state->lastPartyMovementTick));
+    state->lastPartyMovementTick = move->gameTick;
+    destination = &scents->entries[scents->count++];
+    destination->mapIndex = (uint16_t)move->destinationMapIndex;
+    destination->mapX = (uint16_t)move->destinationX;
+    destination->mapY = (uint16_t)move->destinationY;
+    destination->strength = 0;
+    if (world->lifecycle.status.footprintsCount)
+        scents->lastScentIndex = scents->count;
+    (void)DM1_V1_Needs_AddScentStrengthPc34Compat(scents,
+        (uint16_t)move->destinationMapIndex,
+        (uint16_t)move->destinationX, (uint16_t)move->destinationY,
+        DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34 | 24u);
+    m11_publish_current_party_scents(state);
+}
+
+static void m11_source_runtime_context(M11_GameViewState* state,
+    struct DM1RuntimeContext_Compat* context)
+{
+    memset(context, 0, sizeof(*context));
+    context->leaderHandThing = state->leaderHandObjectPresent
+        ? state->leaderHandThing : THING_NONE;
+    context->user = state;
+    context->partyMoveCommitted = m11_source_party_move_committed;
+}
+
 static int m11_end_source_input_phase(M11_GameViewState* state)
 {
+    struct DM1RuntimeContext_Compat runtimeContext;
     int rc;
     if (!state || !state->active) return 0;
+    m11_source_runtime_context(state, &runtimeContext);
+    m11_publish_current_party_scents(state);
     /* C13 remains M11-owned. The shared cyclic boundary sees the final
      * command coordinates at T, then exposes open input phase T+1. */
-    rc = F0884_ORCH_EndSourceInputPhaseWithPrelude_Compat(&state->world,
+    rc = F0884_ORCH_EndSourceInputPhaseWithContext_Compat(&state->world,
         &state->lastTickResult, m11_source_frame_timeline_prelude,
-        m11_source_frame_after_pending_damage, state);
+        m11_source_frame_after_pending_damage, state, &runtimeContext);
     M11_GameView_ProcessTickEmissions(state);
     m11_check_party_death(state);
     state->lastWorldHash = state->lastTickResult.worldHashPost;

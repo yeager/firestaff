@@ -1,3 +1,14 @@
+- 2026-12-05: Restored source F0249/F0267 party departure/arrival floor
+  sensors for timed movement, including held-hand context, occupied landing
+  retirement and deferred cross-map floor entry. Native ordinary and timed
+  movement publish bounded champion scent records synchronously before later
+  creature events. Audible teleporter hops use immediate destination audio;
+  pressure switches retain their source square. Nineteen relevant Release
+  regressions and eight ASan/UBSan fixtures pass. The original-media campaign
+  is being replayed with genuine scent-following tactics; previous campaign
+  endpoints below describe their recorded source snapshots, not proof on
+  this new runtime. Full dungeon/ending parity remains open.
+
 - 2026-12-05: The continuous original PC34 campaign now reaches the first
   map3 supply floor (24,31,W), tick19648, HP71/68/40. Rockpile29 genuinely
   wanders clear; its original HP132, raw/typed count, cells, possessions and

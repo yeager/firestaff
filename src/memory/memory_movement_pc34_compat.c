@@ -885,6 +885,7 @@ int F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
             int targetMapIndex;
             int targetX;
             int targetY;
+            int selfTarget;
 
             if (!(squareByte & 0x08) || !things || !things->teleporters ||
                 !movement_find_teleporter_on_square(dungeon, things,
@@ -903,6 +904,8 @@ int F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
             if (targetY >= targetMap->height) targetY = targetMap->height - 1;
             if (targetX < 0) targetX = 0;
             if (targetY < 0) targetY = 0;
+            selfTarget = targetMapIndex == cursor.mapIndex &&
+                targetX == cursor.mapX && targetY == cursor.mapY;
             cursor.mapIndex = targetMapIndex;
             cursor.mapX = targetX;
             cursor.mapY = targetY;
@@ -915,11 +918,17 @@ int F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
              * teleporter's Audible flag is latched at the hop and only then
              * requests M560_SOUND_BUZZ at the party's teleported target. */
             if (tp.audible) {
+                int hop = outResolution->teleporterAudibleCount;
+                outResolution->teleporterAudibleHops[hop].mapIndex = cursor.mapIndex;
+                outResolution->teleporterAudibleHops[hop].mapX = cursor.mapX;
+                outResolution->teleporterAudibleHops[hop].mapY = cursor.mapY;
                 outResolution->teleporterAudibleCount += 1;
             }
             outResolution->transitioned = 1;
             outResolution->chainCount += 1;
             outResolution->teleporterCount += 1;
+            /* F0267:489/535: self-target rotation and sound run once. */
+            if (selfTarget) break;
             continue;
         }
 

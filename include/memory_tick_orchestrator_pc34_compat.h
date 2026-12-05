@@ -179,6 +179,7 @@ struct DM1GroupSmellDirectionPlan_Compat;
 #define EMIT_ACTION_ENABLED   0x13
 #define EMIT_CREATURE_MOVED   0x14  /* payload: groupIndex, creatureType, newMapX, newMapY */
 #define EMIT_LEVEL_UP         0x15  /* champion, base skill, previous level, new level */
+#define EMIT_SOUND_REQUEST_IMMEDIATE 0x16 /* F0064 C00: sound, sourceX, sourceY, sourceMap */
 
 /* EMIT_SPELL_EFFECT payload[3] keeps the F0412 power ordinal in the
  * low byte, ReDMCSB G0487 Spell.SkillIndex in the next byte, and the
@@ -586,6 +587,21 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
  *  Group B — Tick Orchestrator (F0884-F0886)
  * ================================================================ */
 
+typedef struct DM1PartyMoveReceipt_Compat {
+    int sourceMapIndex, sourceX, sourceY;
+    int destinationMapIndex, destinationX, destinationY;
+    uint32_t gameTick;
+} DM1PartyMoveReceipt_Compat;
+
+/* Ephemeral live frontend ownership, never serialized or retained in World.
+ * NULL contexts preserve the explicit headless/no-cursor contract. */
+typedef struct DM1RuntimeContext_Compat {
+    unsigned short leaderHandThing;
+    void* user;
+    void (*partyMoveCommitted)(void* user, struct GameWorld_Compat* world,
+                              const DM1PartyMoveReceipt_Compat* receipt);
+} DM1RuntimeContext_Compat;
+
 /* Public world.gameTick=T denotes an OPEN F0380 input phase. A command
  * mutates at T; StopWaiting closes that phase through F0003/F0261/F0320,
  * then GameTime++ and periodic effects expose the next input phase T+1.
@@ -601,6 +617,10 @@ int F0884_ORCH_EndSourceInputPhaseWithPrelude_Compat(
     struct TickResult_Compat* outResult,
     void (*timelinePrelude)(void*),
     void (*afterPendingDamage)(void*), void* phaseContext);
+int F0884_ORCH_EndSourceInputPhaseWithContext_Compat(
+    struct GameWorld_Compat* world, struct TickResult_Compat* outResult,
+    void (*timelinePrelude)(void*), void (*afterPendingDamage)(void*),
+    void* phaseContext, const DM1RuntimeContext_Compat* context);
 int F0884_ORCH_ApplySourceFrameCommand_Compat(
     struct GameWorld_Compat* world,
     const struct TickInput_Compat* input,
@@ -776,6 +796,14 @@ int F0886_ORCH_RunUntilCondition_Compat(
 int F0887_ORCH_DispatchTimelineEvents_Compat(
     struct GameWorld_Compat* world,
     struct TickResult_Compat* result);
+int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
+    struct GameWorld_Compat* world, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context);
+/* After a genuine F0003 handoff: source(-1,0) scent callback then F0276
+ * destination addition. Does not resolve destination environment again. */
+int F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
+    struct GameWorld_Compat* world, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context);
 
 /* PROJEXPL.C F0212:55-92: strict native C14/SFT/runtime/C48-C49
  * publication, with the caller's source firstMoveGraceFlag preserved.
@@ -933,6 +961,9 @@ int F0890d_ORCH_PublishPartyScentReceipt_Compat(
     struct GameWorld_Compat* world,
     const DM1_V1_NeedsScentListPc34Compat* sourceScents,
     uint32_t sourceFingerprint);
+int F0890d_ORCH_PublishCurrentPartyScents_Compat(
+    struct GameWorld_Compat* world,
+    const DM1_V1_NeedsScentListPc34Compat* sourceScents);
 
 /* ReDMCSB GROUP.C F0201 over M10's loaded DUNGEON and a still-authenticated
  * G0407 receipt. Direct party smell remains available without a receipt;

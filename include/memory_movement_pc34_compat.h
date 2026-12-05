@@ -51,6 +51,11 @@ struct PostMoveResolution_Compat {
     int pitCount;
     int teleporterCount;
     int teleporterAudibleCount;
+    /* F0267 requests each audible hop at that hop's actual target,
+     * before another teleporter/pit can change the final destination. */
+    struct {
+        int mapIndex, mapX, mapY;
+    } teleporterAudibleHops[MOVEMENT_POST_MOVE_CHAIN_LIMIT];
     int finalMapX;
     int finalMapY;
     int finalDirection;

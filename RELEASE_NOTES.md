@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 party transport`: restore departure and arrival pressure sensors, held-object context, occupied landing cleanup and deferred floor entry across maps. Publish real movement scents before subsequent creature events and play each audible teleporter hop at its destination. Focused Release and sanitizer regressions pass; the continuous original-media campaign replay on this runtime remains pending.
+
 - `DM1 input and timers`: resolve commands at the current input time, run due timers before advancing the clock, and preserve native zero-delay wall effects and occupancy retries. Blocked movement and failed spells/actions retain their original input-phase behavior.
 - `DM1 champion deaths`: drop equipment and bones through native floor sensors before advancing time, including when other champions survive.
 
