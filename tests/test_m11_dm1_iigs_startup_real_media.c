@@ -6,6 +6,8 @@
 #include "memory_movement_pc34_compat.h"
 #include "dm1_v1_dungeon_light_admission_f0337_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include "dm1_v1_iigs_audio.h"
+#include "dm1_v1_sound_pc34_compat.h"
 #include "render_sdl_m11.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -637,10 +639,18 @@ static int check_iigs_creature_combat(M11_GameViewState *view) {
     uint32_t attackBefore;
     uint32_t attackAfterFirst;
     unsigned hpBefore=0u;
+    unsigned short championHpBefore[CHAMPION_MAX_PARTY]={0};
+    DM1_V1_IigsDocSnapshot soundBefore, soundAfter;
     int firstAttackSeen=0;
     int repeatedAttacks=0;
     if (!view || view->world.party.mapIndex!=1 ||
         !view->world.dungeon || !view->world.things) return 0;
+    if (!M11_Audio_GetDm1IigsSnapshot(&view->audioState,&soundBefore)) {
+        fprintf(stderr,"FAIL: authentic IIGS DOC snapshot before creature combat\n");
+        return 0;
+    }
+    for (unsigned c=0u;c<view->world.party.championCount;++c)
+        championHpBefore[c]=view->world.party.champions[c].hp.current;
     map=&view->world.dungeon->maps[1]; width=map->width; height=map->height;
     if (width>32 || height>32 || width<=0 || height<=0) return 0;
     /* The authentic stair arrival (3,1) is behind the first-level door.
@@ -808,6 +818,39 @@ static int check_iigs_creature_combat(M11_GameViewState *view) {
                     attackAfterFirst && repeatedAttacks>0 &&
                 check_iigs_group_health(view,targetGroup)!=0u) {
                 if (!check_iigs_player_attack(view,targetGroup)) return 0;
+                if (!M11_Audio_GetDm1IigsSnapshot(&view->audioState,&soundAfter) ||
+                    soundAfter.triggers<=soundBefore.triggers) {
+                    fprintf(stderr,"FAIL: authentic IIGS combat produced no accepted DOC audio after the baseline\n");
+                    return 0;
+                }
+                {
+                    int hurtSoundIndex=-1;
+                    int hurtChampion=-1;
+                    for (unsigned c=0u;c<view->world.party.championCount;++c) {
+                        int nativeIndex=dm1_v1_iigs_audio_sound_index_from_pc34(
+                            DM1_SND_CHAMPION_0_DAMAGED+(int)c);
+                        int pair=nativeIndex>=0 && nativeIndex<34
+                            ? soundAfter.latest_pair[nativeIndex] : -1;
+                        if (nativeIndex>=0 && nativeIndex<34 &&
+                            view->world.party.champions[c].hp.current<championHpBefore[c] &&
+                            soundAfter.last_use[nativeIndex]>soundBefore.last_use[nativeIndex] &&
+                            pair>=0 && pair<(int)DM1_V1_IIGS_DOC_PAIR_COUNT &&
+                            soundAfter.sound_index[pair]==nativeIndex) {
+                            hurtSoundIndex=nativeIndex;
+                            hurtChampion=(int)c;
+                            break;
+                        }
+                    }
+                    if (hurtSoundIndex<0) {
+                        fprintf(stderr,"FAIL: authentic IIGS monster damage did not trigger its matching champion hurt sound (triggers=%llu->%llu)\n",
+                            (unsigned long long)soundBefore.triggers,
+                            (unsigned long long)soundAfter.triggers);
+                        return 0;
+                    }
+                    printf("PASS: authentic IIGS C20 champion %d hurt sound %d reached native DOC pair %d\n",
+                        hurtChampion,hurtSoundIndex,
+                        soundAfter.latest_pair[hurtSoundIndex]);
+                }
                 return 1;
             }
         }

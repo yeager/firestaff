@@ -277,12 +277,14 @@ emission silent to avoid early duplicate playback. The PC34 original-media
 combat test verifies the champion sample, and the M10 source test verifies
 the exact C20 payload and due tick. The original-media HoC combat route now
 also verifies the queued C20 and accepted champion sample against Amiga v2.0,
-Amiga 3.6, Atari ST v1.2 and FM Towns media. Amiga 3.6 now records the accepted
-source sound index consistently with the other DM1 backends. These headless
-tests prove source decoding and backend acceptance, not audible output or
-physical-device timing; verify those separately. Repeat C20 validation against
-IIGS and remaining supported editions. Projectile and NORMAL poison damage
-remain silent.
+Amiga 3.6, Atari ST v1.2 and FM Towns media. The IIGS original-media combat
+route verifies that natural monster damage triggers the matching champion
+sound in the native DOC mixer. Amiga 3.6 now records the accepted source sound
+index consistently with the other DM1 backends. These headless tests prove
+source decoding and handoff into the native mixer/PCM path, not successful
+host-device queueing, audible output or physical-device timing; verify those
+separately. Repeat C20 validation against remaining supported editions.
+Projectile and NORMAL poison damage remain silent.
 
 Remaining transport scope includes party-entry C02 message printing and
 complete native F0324 fall injuries. The current fixed fall amount does not
