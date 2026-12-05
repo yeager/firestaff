@@ -8050,6 +8050,11 @@ static int orch_projectile_associated_weapon_type_compat(
     return (int)world->things->weapons[weaponIndex].type;
 }
 
+static void orch_f0267_consume_slot_sensor_receipts_compat(
+    struct GameWorld_Compat* world,
+    const struct F0267ThingMoveResultPc34Compat* moveResult,
+    struct TickResult_Compat* result);
+
 static int orch_process_group_projectile_impacts_on_square_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
@@ -8118,6 +8123,7 @@ authenticated_projectile_scan_complete:
                 DM1_MeleeF0190MutationDispatchPlanPc34 dispatchPlan;
                 struct CombatAction_Compat reactionAction;
                 int creatureIndex = (int)ordinalInCell[cell] - 1;
+                int associatedWeaponMovedToGroup = 0;
                 int outcome;
                 int combatOutcome;
                 int creatureAttributes = 0;
@@ -8207,7 +8213,8 @@ authenticated_projectile_scan_complete:
                      * GROUP.Slot to F0215 so F0266 source/destination
                      * projectile prechecks preserve thrown sharp weapons as
                      * group possessions when no creature is killed. */
-                    (void)orch_maybe_attach_projectile_weapon_to_group_slot_compat(
+                    associatedWeaponMovedToGroup =
+                        orch_maybe_attach_projectile_weapon_to_group_slot_compat(
                         world, group, &compatProjectile, combatOutcome);
                 }
                 if (outcome == 1 || outcome == 2) {
@@ -8253,6 +8260,29 @@ authenticated_projectile_scan_complete:
                     orch_schedule_group_reaction_compat(
                         world, (int)(group - world->things->groups), group,
                         &reactionAction, DM1_CM2_REACTION_HIT_BY_PROJECTILE);
+                }
+                /* PROJEXPL.C F0217:607-608 -> F0215:248-260 moves an
+                 * ordinary weapon to the impact square unless GROUP.Slot
+                 * retained it. The early F0266/F0218 path must perform the
+                 * same CM2 move as the timed C49 path, including real floor
+                 * sensors. This is the projectile square, not the moving
+                 * creature's destination. Potion/explosion effects retain
+                 * their separate impact handling. */
+                if (associatedWeaponType >= 0 && !associatedWeaponMovedToGroup) {
+                    struct F0267ThingMoveRequestPc34Compat request;
+                    struct F0267ThingMoveResultPc34Compat moved;
+                    memset(&request, 0, sizeof(request));
+                    request.thing = (unsigned short)(
+                        ((unsigned short)compatProjectile.reserved1 & 0x3fffu) |
+                        ((unsigned short)cell << 14));
+                    request.sourceMapIndex = mapIndex;
+                    request.sourceMapX = -2;
+                    request.destinationMapIndex = mapIndex;
+                    request.destinationMapX = mapX;
+                    request.destinationMapY = mapY;
+                    if (!F0267_MOVE_DropProjectileSlotThingOnLoadedChain_Compat(
+                            world, &request, &moved) || !moved.moved) return 0;
+                    orch_f0267_consume_slot_sensor_receipts_compat(world, &moved, result);
                 }
                 orch_write_raw_group_compat(
                     world->things, (int)(group - world->things->groups));

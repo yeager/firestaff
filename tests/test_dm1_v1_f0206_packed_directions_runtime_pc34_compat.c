@@ -145,8 +145,7 @@ fail:
 /* F0266 consumes a pending C14 before its C49 dispatch when a group
  * moves out of the projectile square. F0215 must free the native pool too,
  * so the next F0212 allocation can reuse the same runtime/source index.
- * This scope does not prove F0215 materialization of the associated Rock;
- * that separate ownership gap remains open in TODO-dm1.md. */
+ * The associated Rock must retain its actual impact-square floor owner. */
 static int test_f0266_retires_raw_c14_before_same_slot_reuse(void)
 {
     struct GameWorld_Compat world;
@@ -196,6 +195,7 @@ static int test_f0266_retires_raw_c14_before_same_slot_reuse(void)
     world.dungeon->maps[0].allowedCreatureTypes[0] = CREATURE_TYPE_WIZARD_EYE;
     world.things->groups[0].creatureType = CREATURE_TYPE_WIZARD_EYE;
     world.things->groups[0].count = 0;
+    world.things->groups[0].slot = THING_ENDOFLIST;
     for (i = 1; i < 4; ++i) world.things->groups[0].health[i] = 0;
     world.things->groups[0].cells = 0xff;
     world.things->groups[0].behavior = DM1_BEHAVIOR_ATTACK;
@@ -230,7 +230,7 @@ static int test_f0266_retires_raw_c14_before_same_slot_reuse(void)
     input.ownerKind = PROJECTILE_OWNER_CHAMPION;
     input.ownerIndex = 0;
     input.mapIndex = 0;
-    input.mapX = 1; input.mapY = 1; input.cell = 0;
+    input.mapX = 1; input.mapY = 1; input.cell = 2;
     input.direction = 0;
     input.kineticEnergy = 12; input.attack = 1; input.stepEnergy = 4;
     input.currentTick = (int)world.gameTick;
@@ -280,6 +280,19 @@ static int test_f0266_retires_raw_c14_before_same_slot_reuse(void)
         }
         if (!expect(remaining > 0, "physical square chains remain finite after F0266")) goto done;
     }
+    /* PROJEXPL.C F0217:607-608 -> F0215:248-260 moves the ordinary
+     * associated Rock onto the impact square, not the group's destination. */
+    if (!expect(F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    world.dungeon, world.things, 0, 1, 1) ==
+                    ((2u << 14) | (THING_TYPE_WEAPON << 10)) &&
+                world.things->weapons[0].next == THING_ENDOFLIST &&
+                world.things->rawThingData[THING_TYPE_WEAPON][0] == 0xfe &&
+                world.things->rawThingData[THING_TYPE_WEAPON][1] == 0xff &&
+                world.things->groups[0].slot == THING_ENDOFLIST &&
+                F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    world.dungeon, world.things, 0, 1, 0) ==
+                    (THING_TYPE_GROUP << 10),
+                "F0215 preserves Rock floor ownership on the actual impact square")) goto done;
     input.associatedThing = (THING_TYPE_WEAPON << 10) | 1;
     input.mapX = 1; input.mapY = 1;
     slot = -1;

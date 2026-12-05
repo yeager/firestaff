@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM1 thrown weapons`: preserve floor ownership when a moving creature hits a projectile before its next scheduled movement.
+
 - `DM1 formation`: drag champion icons to rearrange the PC34 party, with correct cell positions and held champion cursor.
 - `DM1 projectiles`: release native projectile records after early impacts so later casts can reuse them.
 - `DM1 creature movement`: correctly recognize empty destinations in compact dungeon object lists.

@@ -1,3 +1,11 @@
+- 2026-12-05: F0266/F0218 early impacts now restore ordinary thrown
+  weapons to the real impact square through F0215's CM2 move, unless
+  GROUP.Slot retained a sharp weapon. A native C29/F0212 regression proves
+  Rock cell2 remains on floor (1,1) while the group moves to (1,0), raw and
+  decoded C14 retire, and the same slot is reused. Packed-runtime and C38
+  aftermath fixtures pass Release and ASan/UBSan. This establishes weapon
+  floor ownership, not complete potion/explosion impact parity.
+
 - 2026-12-05: Early F0266/F0218 impact retirement synchronizes raw C14
   before native F0212 slot reuse. Empty compact-SFT destinations now use
   canonical F0511 occupancy, allowing authentic creature movement.

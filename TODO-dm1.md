@@ -11,10 +11,12 @@ two generated Trolin groups, delayed generator reenable and Gold281c
 consumption are verified. Third lock13/Door31 remain closed controls.
 Continue Room Of The Gem, the remaining branches, third lock and ending.
 
-Early-impact associated-object materialization remains a separate F0215
-scope: the C14 reuse fixture's Rock payload checks do not prove a final
-floor/group owner for the associated Rock. Retain the source requirement
-and add a dedicated ownership regression before claiming full F0215 parity.
+Early-impact F0215 weapon floor ownership now has a focused source
+regression: the thrown Rock retains its cell on the actual impact square,
+while the group moves to a different square, and C14 remains reusable.
+Release and ASan/UBSan checks pass. Potion/explosion effects
+and broader early-impact parity remain separate; this weapon fix alone must
+not be described as complete F0217 parity.
 Successful F0401 fear also needs separate native handoff coverage: F0182/
 F0180 when leaving ATTACK, raw C04 behavior, and persistence/predecrement
 of ACTIVE_GROUP.DelayFleeingFromTarget. Failed low-Influence WAR CRY against
