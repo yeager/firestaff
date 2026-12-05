@@ -1,3 +1,14 @@
+- 2026-12-05: Extended the permanent original-PC34 replay through actual
+  Iron2911/JUNK273/icon176 pickup and Door68 passage to map5(14,20,E),
+  T29872, HP70/90/42 with no poison or wounds. Rendered alcove input follows
+  the exact raw/typed549/550 rotation; floor-to-cursor-to-inventory preserves
+  the key's payload0089 and unique owner. Native Door68 is genuinely open,
+  buttonless and nondestructible, retaining raw0020 across ordinary passage.
+  All earlier carried lifetimes and recovered riddle items remain owned.
+  The 103-second replay preserves all 78 source and executable hashes.
+  This is a test-only continuation on the unchanged countdown-corrected core;
+  the remaining branch doors, later dungeon and ending remain open.
+
 - 2026-12-05: Native C006 wall countdowns now synchronize decoded and raw
   Type_Data, resolve the actual remote event/cell and retain the zero latch.
   C005/C006 remote publication plans the real F0721 queue permutation and

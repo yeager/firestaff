@@ -65,5 +65,8 @@ tick29863, with HP70/90/42 and no poison or wounds. Countdown135 emits
 C10SET(13,20,cell0) at dispatch29798 + 1; countdown616 emits
 C06CLEAR(13,19,cell3) at dispatch29816 + 1. Both raw Type_Data words remain
 0006 after all four genuine item pickups. The 77 replay source hashes and
-executable hash match before and after execution. The next Iron key and
-Door68 passage are separate, still-open checkpoints.
+executable hash match before and after execution. A later test-only
+continuation also verifies the original Iron-key pickup and Door68 passage,
+reaching map5(14,20,E), tick29872 in 103 seconds with the same health and no
+poison/wounds; its 78 source hashes and executable hash match. Remaining
+dungeon branches and the ending are still open.

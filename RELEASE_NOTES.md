@@ -30,8 +30,9 @@
   lures, Mirror teleporters, paid Poison Bolts through a closed grate, delayed
   pit controls, genuine pickups and native stairs/map activation. It also
   solves all four Riddle Room alcoves and recovers the same original items,
-  verifying both countdown destinations and their final zero latch. The next
-  Iron key, Door68 passage, later levels and the ending remain open.
+  verifying both countdown destinations and their final zero latch. It then
+  retrieves the original Iron key and passes the legitimately opened Door68.
+  Later dungeon branches, levels and the ending remain open.
 
 - `DM1 native rebirth effects`: keep the source object and its displayed
   phase synchronized, use the one-tick final phase, request its explosion

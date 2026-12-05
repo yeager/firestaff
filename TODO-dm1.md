@@ -1,5 +1,5 @@
 Current verified PC34 campaign (2026-12-05): the permanent continuous
-CHANI/IAIDO/WUUF public-input replay reaches map5(12,18,N), T29863,
+CHANI/IAIDO/WUUF public-input replay reaches map5(14,20,E), T29872,
 HP70/90/42, with no wounds or pending poison. Original Bow9424/icon49,
 BlueGem6830/icon129, Mirror2895/icon134 and GoldCoin682d/icon127 are genuinely
 carried across the native stairs. All 26 inventory lifetimes present at
@@ -7,8 +7,11 @@ map4 entry retain unique owners. The four Riddle Room alcoves are solved
 with genuine placement and retrieval of those same objects. Countdown135
 produces C10SET(13,20,cell0) at sourceT29798+1; countdown616 produces
 C06CLEAR(13,19,cell3) at sourceT29816+1. Both raw/typed counters stay zero
-after all pickups. Original Iron-key pickup and Door68 passage remain open.
-The strengthened permanent replay passes in 102 seconds, with all 77 frozen
+after all pickups. Original Iron2911/icon176 is then picked through the
+rendered alcove, preserving payload0089 and unique ownership after the
+actual raw/typed549/550 local rotation. Ordinary input crosses the genuinely
+open, buttonless, nondestructible Door68 while its raw0020 stays unchanged.
+The strengthened permanent replay passes in 103 seconds, with all 78 frozen
 source files and executable hashes unchanged before/after execution.
 
 This continuation uses the real upper-stair Bow shortcut and live Worm
@@ -87,8 +90,8 @@ or changing facing during ordinary movement. A manual crossout-followup
 probe remains failing; the positive crossout-transfer check proves only
 owner removal, physical relocation and initial C37 publication.
 
-Continue from the verified map5(12,18,N) solved-alcove checkpoint through
-the actual Iron-key pickup, Door68 passage and later dungeon. Inactive/off-party Des Ew, Materializer
+Continue from the verified map5(14,20,E) Iron-key/Door68 checkpoint through
+the remaining branch doors and later dungeon. Inactive/off-party Des Ew, Materializer
 aspects and broader native bite/poison combat still need their own coverage.
 Read actual physical NPC owners and allow legitimate source-pool reuse
 after a proven retirement; never install initial positions or infer species
