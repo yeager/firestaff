@@ -17,14 +17,41 @@ of the optional-drop RNG sequence.
 
 This revision includes exact C25 ownership, source-native door admission,
 C24 snapshot ownership, the C100/C101 lifecycle correction and native C25
-insertion rebasing for live C14 owners. The frozen core passes 87 selected
-Release and 54 ASan/UBSan checks without skips on 25 core files. Seven
+insertion rebasing for live C14 owners, plus resident teleporter and group
+reaction index corrections. The current core passes 100 selected Release
+and 67 ASan/UBSan checks without skips. The existing 87-check selection
+uses 25 frozen files; the 13 new checks and sanitizer run use 29. Seven
 selected original-media CTest regressions also pass without skips,
 including the permanent campaign on 53 frozen core/test files.
 Historical endpoints and validation counts below belong to their recorded
 snapshots. The permanent campaign headers reuse existing formation,
 inventory and path helpers with scoped policies; no pose/stat/AI/RNG writes
 or weaker death/food ownership oracles were added.
+
+Resident teleporter follow-up (2026-12-05, correction verified): an
+original-media scratch replay solves the map3 prisoner puzzle, but its C08
+transfers expose duplicate ACTIVE_GROUP owners for groups33/34/36/37.
+Old source-square and new destination timers eventually drain, leaving the
+Worms stationary. ReDMCSB TIMELINE.C F0249:1387-1401 and MOVESENS.C
+F0267:857-885 preserve same-party-map active state, start F0180 and then
+cancel old-square reactions with F0181. The proposed correction also stages
+compact C14 index changes across F0180/F0181, F0401 and F0003. The fresh original-media scratch replay now proves a single active owner
+and preserved full source history for all four groups; by T27760 groups33,
+36 and37 have actually moved. The old route then correctly encounters
+living Worm33/34 at T27783, rather than stationary prisoners. The 87 existing
+Release checks and all 13 new permanent controls pass on the corrected
+core; 67 selected ASan/UBSan controls also pass without skips. This is not a permanent
+campaign extension or complete off-map AI proof.
+
+Separate remaining gap: a group correctly transported off the party map
+loses active state, but the current F0209 consumer requires that state and
+can consume its C37 without continuation. GROUP.C F0209:1923-1944 uses an
+early off-party branch: one RANDOM4 direction, F0202 admission and F0267
+movement, followed by C37 at the source distance/movement interval. Port
+that branch without inventing ACTIVE_GROUP, consuming party-map aspect RNG
+or changing facing during ordinary movement. A manual crossout-followup
+probe remains failing; the positive crossout-transfer check proves only
+owner removal, physical relocation and initial C37 publication.
 
 Continue from the west-food checkpoint toward Door55/prisoner and the rest
 of map3, then the later dungeon. Inactive/off-party Des Ew, Materializer

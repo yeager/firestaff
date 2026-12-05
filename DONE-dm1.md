@@ -1,3 +1,17 @@
+- 2026-12-05: Resident F0249 teleportation now uses the real F0267 source
+  path instead of detached insertion. Same-party-map transport preserves
+  the active owner and source history; actual arrivals/departures update
+  ownership appropriately. F0180/F0181 queue changes rebase authenticated
+  C14 indices, F0401 commits its final replacement queue once, and F0003
+  privately stages raw/typed C14 pools for late-failure rollback. All 13
+  new permanent source-shaped controls and 87 existing Release checks pass;
+  67 ASan/UBSan checks and all seven selected permanent original-media
+  CTests pass without skips. A separate original-media map3
+  prisoner replay proves unique owners and genuine subsequent movement.
+  The former stationary-prisoner route is correctly blocked by live Worms;
+  this does not extend the permanent campaign or fix off-party F0209.
+  See docs/dm1/dm1_resident_teleporter_ownership.md for source scope and limits.
+
 - 2026-12-05: Native C25 births and continuations now rebase affected
   live C14 EventIndex owners in the compact host queue. The actual RED
   sequence uses F0212 launch at T100, PC34 off-party F0219 at T101 to a

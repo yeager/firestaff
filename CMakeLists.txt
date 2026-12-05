@@ -39006,6 +39006,29 @@ foreach(projectile_runtime_case f0217_champion_damage_runtime f0217_door_runtime
     endif()
 endforeach()
 
+# Resident F0249/F0267 ownership and staged group-timer C14 indices.
+foreach(group_transaction_case resident_group_tp_runtime group_timeline_c14_runtime f0003_c14_transaction)
+    set(group_transaction_target test_dm1_v1_${group_transaction_case}_pc34_compat)
+    add_executable(${group_transaction_target} tests/${group_transaction_target}.c)
+    target_link_libraries(${group_transaction_target} PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(${group_transaction_target} PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+endforeach()
+foreach(resident_case same attack crossin blocked crossout-transfer)
+    add_test(NAME dm1_v1_resident_group_tp_${resident_case}_source_lock
+        COMMAND test_dm1_v1_resident_group_tp_runtime_pc34_compat ${resident_case})
+endforeach()
+foreach(group_queue_case coherent-transport remove bad-raw bad-runtime priority f0401)
+    add_test(NAME dm1_v1_group_timeline_c14_${group_queue_case}_source_lock
+        COMMAND test_dm1_v1_group_timeline_c14_runtime_pc34_compat ${group_queue_case})
+endforeach()
+foreach(map_transaction_case rollback success)
+    add_test(NAME dm1_v1_f0003_c14_${map_transaction_case}_source_lock
+        COMMAND test_dm1_v1_f0003_c14_transaction_pc34_compat ${map_transaction_case})
+endforeach()
+# crossout-followup remains a manual known failure: off-party F0209 is open.
+
 # Native object-chain lifetimes and structural prefixes survive live updates.
 foreach(native_chain_case c24_fluxcage_chain_runtime c04_native_append_chain_runtime)
     set(native_chain_target test_m11_dm1_${native_chain_case}_pc34_compat)

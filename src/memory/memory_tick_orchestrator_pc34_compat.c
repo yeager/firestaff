@@ -3815,6 +3815,10 @@ static void orch_cmd_attack_apply_f0231_side_effects_compat(
     }
 }
 
+static int orch_commit_group_timeline_c14_indices_compat(
+    struct GameWorld_Compat* world,
+    const struct TimelineQueue_Compat* staged);
+
 /* ReDMCSB GROUP.C F0181: only C29..C41 reactions on the exact current-map
  * square are deleted.  F0182 and F0195 share this primitive. */
 static int orch_delete_group_reaction_queue_f0181_compat(
@@ -3857,8 +3861,21 @@ static int orch_delete_group_reaction_queue_f0181_compat(
 static int orch_delete_group_reaction_events_f0181_compat(
     struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY)
 {
-    return world && orch_delete_group_reaction_queue_f0181_compat(
-        &world->timeline, mapIndex, mapX, mapY);
+    struct TimelineQueue_Compat staged;
+    if (!world) return 0;
+    staged = world->timeline;
+    if (!orch_delete_group_reaction_queue_f0181_compat(
+            &staged, mapIndex, mapX, mapY)) return 0;
+    return orch_commit_group_timeline_c14_indices_compat(world, &staged);
+}
+
+/* GROUP.C F0182:374-381 aspect half, reusable by a staged queue
+ * transaction without publishing its intermediate F0181 queue twice. */
+static void orch_clear_attack_aspects_f0182_compat(
+    struct DM1ActiveGroup_Compat* activeGroup)
+{
+    int i;
+    for (i = 0; i < 4; ++i) activeGroup->aspect[i] &= ~0x80;
 }
 
 int F0182_DM1_GROUP_StopAttacking_Compat(
@@ -3868,14 +3885,11 @@ int F0182_DM1_GROUP_StopAttacking_Compat(
     int mapX,
     int mapY)
 {
-    int aspectIndex;
     if (!world || !activeGroup) return 0;
 
     /* GROUP.C F0182:374-381 clears only MASK0x0080 in all four Aspect
      * bytes, then delegates the square-local C29..C41 removal to F0181. */
-    for (aspectIndex = 0; aspectIndex < 4; ++aspectIndex) {
-        activeGroup->aspect[aspectIndex] &= ~0x80;
-    }
+    orch_clear_attack_aspects_f0182_compat(activeGroup);
     return orch_delete_group_reaction_events_f0181_compat(
         world, mapIndex, mapX, mapY);
 }
@@ -8016,6 +8030,81 @@ static int orch_projectile_instance_active_compat(
     const struct ProjectileInstance_Compat* projectile)
 {
     return projectile && projectile->slotIndex >= 0 && projectile->reserved3 != 0;
+}
+
+/* The native EVENT pool keeps stable indices, whereas this adapter compacts
+ * its queue. Scope this transaction to F0180 insertion/F0181 deletion. Run
+ * the existing F0721 comparator first on a clone (including same-time source
+ * type/priority), then authenticate each C48/C49 whose physical index moves.
+ * Do not infer the result from a time-only insertion position. */
+static int orch_commit_group_timeline_c14_indices_compat(
+    struct GameWorld_Compat* world,
+    const struct TimelineQueue_Compat* staged)
+{
+    int oldIndex, planned[1024];
+    struct DungeonThings_Compat* things;
+    if (!world || !staged || world->timeline.count < 0 ||
+        world->timeline.count > TIMELINE_QUEUE_CAPACITY || staged->count < 0 ||
+        staged->count > TIMELINE_QUEUE_CAPACITY) return 0;
+    things = world->things;
+    if (!things || !things->rawThingData[THING_TYPE_PROJECTILE]) {
+        world->timeline = *staged;
+        return 1;
+    }
+    for (oldIndex = 0; oldIndex < 1024; ++oldIndex) planned[oldIndex] = -1;
+    for (oldIndex = 0; oldIndex < world->timeline.count; ++oldIndex) {
+        const struct TimelineEvent_Compat* old = &world->timeline.events[oldIndex];
+        const struct ProjectileInstance_Compat* live;
+        int newIndex = -1, matches = 0, j, slot;
+        if (old->kind != TIMELINE_EVENT_PROJECTILE_MOVE) continue;
+        for (j = 0; j < staged->count; ++j)
+            if (staged->events[j].kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
+                staged->events[j].aux0 == old->aux0) {
+                ++matches;
+                if (!memcmp(old, &staged->events[j], sizeof(*old))) newIndex = j;
+            }
+        /* F0180/F0181 never remove or mutate a C48/C49 event. */
+        if (matches != 1 || newIndex < 0) return 0;
+        if (newIndex == oldIndex) continue;
+        slot = old->aux0;
+        if (slot < 0 || slot >= 1024 || slot >= PROJECTILE_LIST_CAPACITY ||
+            !things->projectiles || things->projectileCount < 0 ||
+            things->projectileCount > 1024 ||
+            things->thingCounts[THING_TYPE_PROJECTILE] != things->projectileCount ||
+            slot >= things->projectileCount || planned[slot] >= 0 ||
+            !orch_validate_raw_projectile_f0219_compat(things, slot) ||
+            things->projectiles[slot].next == THING_NONE ||
+            things->projectiles[slot].eventIndex != oldIndex) return 0;
+        live = &world->projectiles.entries[slot];
+        if (!live->reserved3 || live->slotIndex != slot ||
+            live->reserved1 != things->projectiles[slot].slot ||
+            old->fireAtTick != (uint32_t)live->scheduledAtTick ||
+            old->mapIndex != live->mapIndex || old->mapX != live->mapX ||
+            old->mapY != live->mapY || old->cell != live->cell) return 0;
+        planned[slot] = newIndex;
+    }
+    world->timeline = *staged;
+    /* Only the index bytes change; all payload and allocation bytes were
+     * admitted above. No fallible operation follows queue publication. */
+    for (oldIndex = 0; oldIndex < 1024; ++oldIndex)
+        if (planned[oldIndex] >= 0) {
+            unsigned char* raw = things->rawThingData[THING_TYPE_PROJECTILE] +
+                (size_t)oldIndex * 8u;
+            things->projectiles[oldIndex].eventIndex = (unsigned short)planned[oldIndex];
+            raw[6] = (unsigned char)planned[oldIndex];
+            raw[7] = (unsigned char)(planned[oldIndex] >> 8);
+        }
+    return 1;
+}
+
+static int orch_schedule_group_wander_with_c14_indices_compat(
+    struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event)
+{
+    struct TimelineQueue_Compat staged;
+    if (!world || !event) return 0;
+    staged = world->timeline;
+    return F0721_TIMELINE_Schedule_Compat(&staged, event) &&
+        orch_commit_group_timeline_c14_indices_compat(world, &staged);
 }
 
 static int orch_find_projectile_collision_peer_compat(
@@ -13457,7 +13546,7 @@ static void orch_schedule_generated_group_wandering_event_compat(
         wander.aux4 |= TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
                        (255 - creatureInfo.movementTicks);
     }
-    if (F0721_TIMELINE_Schedule_Compat(&world->timeline, &wander) &&
+    if (orch_schedule_group_wander_with_c14_indices_compat(world, &wander) &&
         group->behavior >= DM1_BEHAVIOR_USELESS4) {
         /* GROUP.C F0180:328-330 resets only nonpersistent behaviors. */
         int activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
@@ -13613,6 +13702,8 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
     struct GameWorld_Compat staged;
     struct DungeonThings_Compat stagedThings;
     struct DungeonGroup_Compat* stagedGroups = NULL;
+    struct DungeonProjectile_Compat* stagedProjectiles = NULL;
+    unsigned char* stagedRawProjectiles = NULL;
     struct DM1ActiveGroup_Compat activeGroups[DM1_PC34_ACTIVE_GROUP_CAPACITY];
     struct TickResult_Compat stagedResult;
     int activeCount;
@@ -13642,10 +13733,41 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
                (size_t)world->things->groupCount * sizeof(*stagedGroups));
     }
 
+    /* F0195 now maintains compact C14 EventIndex while changing its
+     * staged queue. Those pointed-to pools must share the same transaction
+     * boundary as World/C04; never leak indices from an abandoned map. */
+    if (world->things->rawThingData[THING_TYPE_PROJECTILE]) {
+        int count = world->things->projectileCount;
+        if (count < 0 || count > 1024 ||
+            count != world->things->thingCounts[THING_TYPE_PROJECTILE] ||
+            (count && !world->things->projectiles)) {
+            free(stagedGroups);
+            return 0;
+        }
+        if (count) {
+            stagedProjectiles = malloc((size_t)count * sizeof(*stagedProjectiles));
+            stagedRawProjectiles = malloc((size_t)count * 8u);
+            if (!stagedProjectiles || !stagedRawProjectiles) {
+                free(stagedProjectiles); free(stagedRawProjectiles);
+                free(stagedGroups);
+                return 0;
+            }
+            memcpy(stagedProjectiles, world->things->projectiles,
+                   (size_t)count * sizeof(*stagedProjectiles));
+            memcpy(stagedRawProjectiles,
+                   world->things->rawThingData[THING_TYPE_PROJECTILE],
+                   (size_t)count * 8u);
+        }
+    }
+
     staged = *world;
     if (result) memset(&stagedResult, 0, sizeof(stagedResult));
     stagedThings = *world->things;
     stagedThings.groups = stagedGroups;
+    if (stagedRawProjectiles) {
+        stagedThings.projectiles = stagedProjectiles;
+        stagedThings.rawThingData[THING_TYPE_PROJECTILE] = stagedRawProjectiles;
+    }
     /* F0194/F0180 may change decoded C04 fields. Defer raw publication
      * until the entire destination admission succeeds; raw storage is shared. */
     stagedThings.rawThingData[THING_TYPE_GROUP] = NULL;
@@ -13660,6 +13782,7 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
     for (i = 0; i < activeCount; ++i) {
         const struct CreatureAIState_Compat* ai = &world->creatureAI[i];
         if (ai->reserved0 < 0 || ai->reserved0 >= world->things->groupCount) {
+            free(stagedProjectiles); free(stagedRawProjectiles);
             free(stagedGroups);
             return 0;
         }
@@ -13685,10 +13808,12 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
         !F0817c_DM1_GROUP_RemoveAllActiveGroups_Compat(
             activeGroups, DM1_PC34_ACTIVE_GROUP_CAPACITY, &activeCount,
             stagedThings.groups, stagedThings.groupCount)) {
+        free(stagedProjectiles); free(stagedRawProjectiles);
         free(stagedGroups);
         return 0;
     }
     if (activeCount != 0) {
+        free(stagedProjectiles); free(stagedRawProjectiles);
         free(stagedGroups);
         return 0;
     }
@@ -13715,6 +13840,7 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
     staged.newPartyMapIndex = -1;
     if (orch_f0195_add_all_active_groups_with_result_compat(
             &staged, result ? &stagedResult : NULL) < 0) {
+        free(stagedProjectiles); free(stagedRawProjectiles);
         free(stagedGroups);
         return 0;
     }
@@ -13725,6 +13851,13 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
         for (i = 0; i < world->things->groupCount; ++i)
             orch_write_raw_group_compat(world->things, i);
     }
+    if (stagedRawProjectiles) {
+        memcpy(world->things->projectiles, stagedProjectiles,
+               (size_t)world->things->projectileCount * sizeof(*stagedProjectiles));
+        memcpy(world->things->rawThingData[THING_TYPE_PROJECTILE],
+               stagedRawProjectiles, (size_t)world->things->projectileCount * 8u);
+    }
+    free(stagedProjectiles); free(stagedRawProjectiles);
     free(stagedGroups);
     world->partyMapIndex = staged.partyMapIndex;
     world->party.mapIndex = staged.party.mapIndex;
@@ -14134,6 +14267,11 @@ static int orch_handle_deferred_group_move_event_compat(
 }
 
 
+static int orch_reaction_group_special_destination_f0267_compat(
+    struct GameWorld_Compat* world, const struct TimelineEvent_Compat* ev,
+    int groupIndex, int mapX, int mapY,
+    const struct DM1CreatureInfo_Compat* info, struct TickResult_Compat* result);
+
 /* ReDMCSB TIMELINE.C F0249:1387-1401 locates the C04 group before every
  * ordinary Thing, then re-enters MOVESENS.C F0267 from its real source
  * square.  That distinction matters: F0267 invokes F0266 on a group moving
@@ -14191,20 +14329,24 @@ static int orch_f0249_move_group_first_square_thing_compat(
         return 1;
     }
 
-    if (!orch_unlink_thing_from_square_compat(
-            world, mapIndex, mapX, mapY,
-            orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex))) {
-        return 0;
+    /* TIMELINE.C F0249:1387-1401 passes a real square source to F0267.
+     * MOVESENS.C:857-885 preserves the existing ACTIVE_GROUP on same-map
+     * transport, starts its new C37, then deletes old-square reactions.
+     * Do not turn this resident move into a detached F0183 insertion. */
+    {
+        struct DM1CreatureInfo_Compat info;
+        int outcome;
+        memset(&groupMove, 0, sizeof(groupMove));
+        groupMove.mapIndex = mapIndex;
+        groupMove.mapX = mapX;
+        groupMove.mapY = mapY;
+        groupMove.aux0 = groupIndex;
+        if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(world,
+                world->things->groups[groupIndex].creatureType, &info)) return 0;
+        outcome = orch_reaction_group_special_destination_f0267_compat(
+            world, &groupMove, groupIndex, mapX, mapY, &info, result);
+        return outcome != 0;
     }
-    memset(&groupMove, 0, sizeof(groupMove));
-    groupMove.kind = TIMELINE_EVENT_MOVE_GROUP_SILENT;
-    groupMove.fireAtTick = world->gameTick;
-    groupMove.mapIndex = mapIndex;
-    groupMove.mapX = mapX;
-    groupMove.mapY = mapY;
-    groupMove.aux0 = groupIndex;
-    return orch_handle_deferred_group_move_event_compat(
-        world, &groupMove, result, 1);
 }
 
 /* ReDMCSB TIMELINE.C F0249 moves the resident C04 before C05..C15 when a
@@ -14468,6 +14610,14 @@ static int orch_reaction_group_special_destination_f0267_compat(
         orch_remove_active_group_state_compat(world, groupIndex);
     } else {
         activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
+        if (activeIndex < 0 && ev->mapIndex != world->partyMapIndex) {
+            /* MOVESENS.C:861-864: only a true arrival from off-party-map
+             * creates F0183 state. Detached C60/C61 insertion stays separate. */
+            if (!orch_add_generated_group_active_state_compat(world, groupIndex,
+                    group, mapIndex, mapX, mapY, GAMEWORLD_CREATURE_AI_CAPACITY,
+                    result)) return ORCH_REACTION_MOVE_REJECTED;
+            activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
+        }
         if (activeIndex < 0) return ORCH_REACTION_MOVE_REJECTED;
         world->creatureAI[activeIndex].groupMapIndex = mapIndex;
         world->creatureAI[activeIndex].groupMapX = mapX;
@@ -15403,11 +15553,15 @@ int F0401_DM1_GROUP_CommitFrightened_Compat(
             !F0721_TIMELINE_Schedule_Compat(&stagedTimeline, &wander)) return 0;
         memset(&active, 0, sizeof(active));
         orch_read_group_aspects_compat(&active, ai);
-        if (!F0182_DM1_GROUP_StopAttacking_Compat(world, &active, mapIndex, mapX, mapY))
+        /* F0182's aspect half belongs to the same admitted transaction.
+         * Commit the final delete+F0180 queue against its ORIGINAL C14
+         * indices once; do not first publish deletion and then overwrite it
+         * with a clone whose EventIndex rebasing was never committed. */
+        orch_clear_attack_aspects_f0182_compat(&active);
+        if (!orch_commit_group_timeline_c14_indices_compat(world, &stagedTimeline))
             return 0;
         orch_write_group_aspects_compat(ai, &active);
         group->behavior = DM1_BEHAVIOR_WANDER;
-        world->timeline = stagedTimeline;
     }
     group->behavior = DM1_BEHAVIOR_FLEE;
     ai->stateKind = AI_STATE_FLEE;

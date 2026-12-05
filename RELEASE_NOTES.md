@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `DM1 resident teleporters`: preserve each transported monster's active
+  state so map3 prisoners continue moving after release. Keep projectile
+  timers attached to their native owners when group reactions change,
+  including frightened-group replacement and party-map transitions.
+  Off-party-map AI and the complete campaign remain under development.
+
 - `DM1 projectile timers`: preserve live projectile ownership when a new
   native explosion or continuing cloud inserts an earlier timer. Reject
   inconsistent source owners before publishing the new effect or damage.
