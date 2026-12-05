@@ -118,15 +118,13 @@ Release checks and all 13 new permanent controls pass on the corrected
 core; 67 selected ASan/UBSan controls also pass without skips. The route is now a permanent campaign extension; it is not complete
 off-map AI or full-game proof.
 
-Separate remaining gap: a group correctly transported off the party map
-loses active state, but the current F0209 consumer requires that state and
-can consume its C37 without continuation. GROUP.C F0209:1923-1944 uses an
-early off-party branch: one RANDOM4 direction, F0202 admission and F0267
-movement, followed by C37 at the source distance/movement interval. Port
-that branch without inventing ACTIVE_GROUP, consuming party-map aspect RNG
-or changing facing during ordinary movement. A manual crossout-followup
-probe remains failing; the positive crossout-transfer check proves only
-owner removal, physical relocation and initial C37 publication.
+Off-party F0209 continuation is now covered by the permanent
+`crossout-followup` source-shaped regression. The runtime takes the early
+GROUP.C F0209:1923-1944 path before ACTIVE_GROUP access: one RANDOM4 choice,
+F0202 admission, F0267 movement when admitted, and a C37 continuation using
+the PC34 distance/movement interval. The regression proves that the group
+continues without synthesizing ACTIVE_GROUP. This is a focused synthetic
+control; original-media replay and broader off-party AI parity remain open.
 
 Continue from the verified map5(17,6,N) Corn checkpoint with the three Iron
 keys and Solid key legitimately spent, finite nutrition recovered and live

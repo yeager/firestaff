@@ -39087,7 +39087,7 @@ foreach(group_transaction_case resident_group_tp_runtime group_timeline_c14_runt
         target_compile_options(${group_transaction_target} PRIVATE -Wall -Wextra -Werror -O2)
     endif()
 endforeach()
-foreach(resident_case same attack crossin blocked crossout-transfer)
+foreach(resident_case same attack crossin blocked crossout-transfer crossout-followup)
     add_test(NAME dm1_v1_resident_group_tp_${resident_case}_source_lock
         COMMAND test_dm1_v1_resident_group_tp_runtime_pc34_compat ${resident_case})
 endforeach()
@@ -39099,8 +39099,6 @@ foreach(map_transaction_case rollback success)
     add_test(NAME dm1_v1_f0003_c14_${map_transaction_case}_source_lock
         COMMAND test_dm1_v1_f0003_c14_transaction_pc34_compat ${map_transaction_case})
 endforeach()
-# crossout-followup remains a manual known failure: off-party F0209 is open.
-
 # Native object-chain lifetimes and structural prefixes survive live updates.
 foreach(native_chain_case c24_fluxcage_chain_runtime c04_native_append_chain_runtime)
     set(native_chain_target test_m11_dm1_${native_chain_case}_pc34_compat)

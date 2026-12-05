@@ -54,10 +54,14 @@ static int run(const char *mode)
         const struct TimelineEvent_Compat *e=f.world.timeline.events+i;
         if(e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->aux0==0&&e->fireAtTick>(unsigned)due){
             next++;if(!crossout)RT_CHECK(e->mapIndex==dest&&e->mapX==nextX&&e->mapY==nextY&&e->aux1==f.groups[0].creatureType&&e->aux2==37);
+            if(crossout){
+                RT_CHECK(e->mapIndex==dest&&e->aux2==DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+                RT_CHECK(rt_group_owners(&f,dest,e->mapX,e->mapY)==1);
+                RT_CHECK(rt_ai_owners(&f)==0);
+                RT_CHECK(e->fireAtTick-due>=16);
+            }
         }
     }
-    /* crossout-followup is an unregistered manual known-RED probe, never a
-     * WILL_FAIL test or a claim that off-party F0209 already has parity. */
     RT_CHECK(next>0);return 1;
 }
 int main(int argc,char **argv){return run(argc>1?argv[1]:"same")?0:1;}

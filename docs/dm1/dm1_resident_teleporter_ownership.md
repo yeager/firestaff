@@ -62,10 +62,9 @@ seconds on 56 frozen source files. It checks full destination raw/typed
 floor chains, unique active/source/timer owners, Star retirement and raw
 Once184 synchronization. This extends the campaign, not off-map AI parity.
 
-A separate manual `crossout-followup` control still fails. GROUP.C
-F0209:1923-1944 processes off-party groups before ACTIVE_GROUP access and
-Freeze Life; the current consumer lacks that early branch. The positive
-`crossout-transfer` test proves departure ownership and initial C37
-publication only. The failing follow-up is not registered as WILL_FAIL or
-used to imply complete off-map AI. Broad terrain, platform and complete
-campaign/ending parity remain open.
+The permanent `crossout-followup` regression now exercises the off-party
+F0209 branch from GROUP.C:1923-1944. It proves that one RANDOM4/F0202 attempt
+can move a group through F0267 and that C37 continues at the PC34
+distance/movement interval without synthesizing ACTIVE_GROUP. This is a
+synthetic source-shaped control, not original-media proof. Broad terrain,
+platform, off-party AI and complete campaign/ending parity remain open.

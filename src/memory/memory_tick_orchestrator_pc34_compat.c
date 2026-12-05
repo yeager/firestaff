@@ -14778,12 +14778,15 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
     groupIndex = ev->aux0;
     if (groupIndex < 0 || groupIndex >= world->things->groupCount || !world->things->groups) return 0;
     activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
-    if (activeIndex < 0) return ORCH_REACTION_MOVE_SOURCE_RETURN;
+    if (activeIndex < 0 && ev->mapIndex == world->partyMapIndex)
+        return ORCH_REACTION_MOVE_SOURCE_RETURN;
     group = &world->things->groups[groupIndex];
     /* GROUP.C F0209:2162-2176 moves along the selected candidate, not
      * the packed creature facing subsequently published by F0206. */
     direction = selectedMoveDirection >= 0 && selectedMoveDirection < 4
-        ? selectedMoveDirection : (world->creatureAI[activeIndex].groupDirection & 3);
+        ? selectedMoveDirection : (activeIndex >= 0
+            ? (world->creatureAI[activeIndex].groupDirection & 3)
+            : (group->direction & 3));
     memset(&movePlan, 0, sizeof(movePlan));
     if (!DM1_V1_PlanOrdinaryGroupMoveF0267Pc34Compat(
             ev->mapX, ev->mapY, direction, 1, 0, 0,
@@ -14911,10 +14914,12 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
     orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result);
     group->direction = (unsigned char)applyPlan.groupDirection;
 
-    world->creatureAI[activeIndex].groupMapIndex = applyPlan.activeMapIndex;
-    world->creatureAI[activeIndex].groupMapX = applyPlan.activeMapX;
-    world->creatureAI[activeIndex].groupMapY = applyPlan.activeMapY;
-    world->creatureAI[activeIndex].groupCells = applyPlan.activeCells;
+    if (activeIndex >= 0) {
+        world->creatureAI[activeIndex].groupMapIndex = applyPlan.activeMapIndex;
+        world->creatureAI[activeIndex].groupMapX = applyPlan.activeMapX;
+        world->creatureAI[activeIndex].groupMapY = applyPlan.activeMapY;
+        world->creatureAI[activeIndex].groupCells = applyPlan.activeCells;
+    }
 
     if (applyPlan.shouldLinkDestination &&
         applyPlan.activeMapIndex == ev->mapIndex &&
@@ -15676,6 +15681,84 @@ int F0401_DM1_GROUP_CommitFrightened_Compat(
     return 1;
 }
 
+/* ReDMCSB GROUP.C F0209:1919-1944 runs this branch before reading
+ * ACTIVE_GROUP. Off-party groups get one random F0202 attempt, then a C37
+ * continuation even when movement is blocked. Freeze Life does not apply. */
+static int orch_handle_off_party_group_reaction_f0209_compat(
+    struct GameWorld_Compat* world,
+    const struct TimelineEvent_Compat* ev,
+    struct TickResult_Compat* result)
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    struct DungeonGroup_Compat* group;
+    struct DM1CreatureInfo_Compat info;
+    struct DM1GroupBehaviorContext_Compat ctx;
+    struct TimelineEvent_Compat next;
+    int direction, movementTicks, delay, outcome = ORCH_REACTION_MOVE_LOCAL_RETRY;
+    unsigned short thing;
+    int safety = 0, found = 0;
+
+    if (!world || !ev || !world->things || !world->dungeon ||
+        ev->mapIndex == world->partyMapIndex || ev->aux0 < 0 ||
+        ev->aux0 >= world->things->groupCount || !world->things->groups) return 0;
+    group = &world->things->groups[ev->aux0];
+    if (group->next == THING_NONE) return 1;
+    thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        world->dungeon, world->things, ev->mapIndex, ev->mapX, ev->mapY);
+    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+        if (thing == orch_make_thing_ref_compat(THING_TYPE_GROUP, ev->aux0)) {
+            found = 1;
+            break;
+        }
+        thing = orch_next_thing_compat(world->things, thing);
+    }
+    if (!found) return 1;
+    memset(&info, 0, sizeof(info));
+    if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(world,
+            group->creatureType, &info)) return 0;
+
+    direction = (int)F0732_COMBAT_RngRandom_Compat(&world->masterRng, 4);
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.currentGroupMapX = ev->mapX;
+    ctx.currentGroupMapY = ev->mapY;
+    ctx.currentMapIndex = ev->mapIndex;
+    ctx.creatureType = group->creatureType;
+    ctx.creatureInfo = info;
+    ctx.creatureSize = info.attributes & DM1_ATTR_SIZE_MASK;
+    if (!orch_build_group_movement_facts_compat(world, ev->mapIndex,
+            ev->mapX + dx[direction], ev->mapY + dy[direction],
+            &ctx.groupMovementFacts[direction])) return 0;
+
+    if (F0811_DM1_GROUP_IsMovementPossible_Compat(
+            &ctx, direction, 0, NULL, NULL, NULL, NULL)) {
+        /* F0267 owns the physical move, sensors and special destinations.
+         * F0209 owns the ordinary off-party C37 deadline. */
+        outcome = orch_apply_creature_tick_group_move_f0267_compat(
+            world, ev, result, direction, 1);
+        if (outcome == ORCH_REACTION_MOVE_REJECTED) return 0;
+        if (outcome == ORCH_REACTION_MOVE_SOURCE_RETURN) return 1;
+    }
+
+    movementTicks = info.movementTicks;
+    delay = ev->mapIndex > world->partyMapIndex
+        ? (ev->mapIndex - world->partyMapIndex) << 4
+        : (world->partyMapIndex - ev->mapIndex) << 4;
+    if (delay < (movementTicks << 1)) delay = movementTicks << 1;
+    next = *ev;
+    next.kind = TIMELINE_EVENT_CREATURE_REACTION;
+    if (outcome == ORCH_REACTION_MOVE_LOCAL) {
+        next.mapX += dx[direction];
+        next.mapY += dy[direction];
+    }
+    next.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    next.aux3 = 0;
+    next.aux4 = 0x100 | TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
+        (255 - info.movementTicks);
+    next.fireAtTick = world->gameTick + (uint32_t)delay;
+    return F0721_TIMELINE_Schedule_Compat(&world->timeline, &next);
+}
+
 static int orch_handle_creature_reaction_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -15704,6 +15787,10 @@ static int orch_handle_creature_reaction_event_compat(
         /* Source-order fence: do not consume RNG or inspect a C04 receipt
          * for an event ReDMCSB ignores before group lookup. */
         return 1;
+    }
+    if (ev->mapIndex != world->partyMapIndex) {
+        return orch_handle_off_party_group_reaction_f0209_compat(
+            world, ev, result);
     }
     groupIndex = ev->aux0;
     if (groupIndex < 0 || groupIndex >= world->things->groupCount) return 0;
