@@ -38920,6 +38920,34 @@ if(NOT TARGET test_dm1_v1_action_f0407_tail_pc34_compat)
     )
 endif()
 
+# CHAMPION.C F0322 and TIMELINE.C C75 native poison ownership and timing.
+if(NOT TARGET test_dm1_v1_f0322_poison_runtime_pc34_compat)
+    add_executable(test_dm1_v1_f0322_poison_runtime_pc34_compat
+        tests/test_dm1_v1_f0322_poison_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0322_poison_runtime_pc34_compat
+        PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_f0322_poison_runtime_pc34_compat
+            PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm1_v1_f0322_poison_runtime_source_lock
+        COMMAND test_dm1_v1_f0322_poison_runtime_pc34_compat)
+endif()
+
+# Native final-group death must preserve remaining pressure-plate weight.
+if(NOT TARGET test_dm1_v1_f0190_floor_weight_runtime_pc34_compat)
+    add_executable(test_dm1_v1_f0190_floor_weight_runtime_pc34_compat
+        tests/test_dm1_v1_f0190_floor_weight_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0190_floor_weight_runtime_pc34_compat
+        PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_f0190_floor_weight_runtime_pc34_compat
+            PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm1_v1_f0190_floor_weight_runtime_source_lock
+        COMMAND test_dm1_v1_f0190_floor_weight_runtime_pc34_compat)
+endif()
+
 # Native F0407 branch ownership must survive sorted timer insertion and a
 # full presentation emission ledger without becoming persistent game data.
 if(NOT TARGET test_dm1_v1_f0407_closed_door_receipt_pc34_compat)

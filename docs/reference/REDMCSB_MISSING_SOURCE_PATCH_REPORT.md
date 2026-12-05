@@ -171,7 +171,7 @@ Gold287c, returning to map3(23,30,E), tick20129, HP54/32/40. This is a
 Firestaff integration correction; the upstream source already contains the
 performed branch. It does not establish full dungeon/ending parity.
 
-### Native Worm poisoning remains source-present but incomplete in Firestaff
+### Native Worm poisoning: source-present Firestaff integration correction
 
 `PROJEXPL.C F0230:1403-1407` follows positive melee damage with the poison
 coin draw, F0307 Vitality adjustment and F0322. `CHAMPION.C F0322:1945-1962`
@@ -180,18 +180,66 @@ schedules C75 at current GameTime+36 with the champion priority and counter.
 `TIMELINE.C:1991-1994` decrements that counter before re-entering F0322;
 HP commits through F0320 after the timeline, not during the C75 handler.
 
-The current creature melee bridge instead retains an unadjusted generic
-poison dose and does not create that initial native C75 chain. The existing
-C75 handler applies HP directly and computes its next time from the expired
-event rather than actual current GameTime in overdue cases. These are
-concrete Firestaff integration gaps, not missing upstream logic. A correction
-must preserve native bite RNG order, pending damage, separate sting chains,
-counts, current-map migration and actual-time requeueing. Native unsigned
-zero-attack behavior also needs an explicit source policy rather than an
-invented skip. The existing real Vi Bro mouth path clears the recipient's
-poison events; a complete poisoned-Worm gameplay claim still requires
-native bite, tick and antidote transaction evidence. No such new claim is
-made by the first-Gold campaign replay.
+The earlier creature bridge retained an unadjusted generic dose without
+creating the native C75 chain; its C75 handler wrote HP directly and used
+the expired event's time. The corrected native path resolves Parry and the
+complete F0321 defense/wound RNG before the poison coin, stages initial
+and recurring NORMAL damage, and owns separate byte-counted sting chains.
+Byte42 mirrors PoisonEventCount; each remaining attack belongs to its C75.
+Accepted attack zero wraps to 65535 after its initial one-point hit.
+Overdue events requeue at actual GameTime+36 on the current party map.
+NORMAL poison neither wakes a resting party nor invents a champion-hit sound.
+The source F0217 projectile path must pass its raw poison attack after
+F0321, without the creature bite's Vitality adjustment (PROJEXPL.C:557-558).
+That requirement is not yet a complete live Firestaff implementation:
+a new native source-lock regression is RED because the live boundary never
+calls source F0216 and uses cached attack/poison values. Destination-impact
+timing, duplicate door-pass handling and wall-impact energy also remain
+source-present integration work. Existing projectile examples and the C75
+kernel do not prove full F0216/F0217 parity.
+
+The positive F0230 body hit also retains a separate audio integration gap:
+`PROJEXPL.C:1404-1407` requests its C09+champion sound one tick later before
+the poison coin. `SOUND.C:1523-1544` queues C20 with SOUND_DATA priority
+(80/82/84/86). Firestaff's aggregate damage emission still plays that body
+cue immediately. A future real C20 owner must suppress the implicit cue
+without changing the HUD or inventing projectile/poison hit sounds.
+
+Focused raw-owner tests cover an authenticated Worm C38 transaction, exact
+RNG, deferred damage, independent chains, overdue/current-map requeueing
+and zero attack. M11 tests cover silent surviving C75 damage, candidate
+rejection and real mouth-controller antivenin cancellation for one recipient.
+These are source-lock fixtures, not a completed original-media Worm route.
+The no-raw-C14 legacy projectile fallback remains separate. The public PC34
+campaign now passes through the previous First Gold endpoint on this native
+runtime, ending at map3(23,30,E), tick21434, HP28/68/40. Genuine underpractice
+is handled as a paid failed cast with exact partial XP and no input-phase
+closure. If navigation bypassed Screamer153, the resource trip finds and
+kills its actual four living creatures before recovering their six finite
+source-proven Slices. The campaign, five additional original-media tests
+and original GS startup pass without skips. Twenty-six relevant Release
+fixtures and two ASan/UBSan fixtures for native poison and final-group floor
+weight also pass, with matching motor source identities. Full dungeon, native projectile,
+original-media Worm/Teowand, other-edition and binary parity are not claimed.
+
+### Final creature removal must retain existing floor pressure
+
+`MOVESENS.C F0276:1615-1641` scans the remaining floor objects and groups;
+its C001 guard at `1665-1668` suppresses a removal effect while another
+qualifying owner remains. This source behavior was absent from Firestaff's
+generic C04-removal context used by F0190 and occupied-group deletion.
+
+The original PC34 replay isolated the first divergence: real Katana input
+at T18278 kills the last Mummy23 on map2(20,14). Raw HOLD96 still links the
+actual Star1462, but the incomplete context queues SET for pit20,13 at
+T18279. The following ordinary movement dispatches it and incorrectly opens
+the pit. The correction shares the already existing rich group-removal
+census across these native paths. The retained-Star final-death regression
+is RED before the correction and GREEN afterward; an empty-floor control
+still queues the authentic opening event. The corrected original-media
+campaign passes without deleting the weight or altering the pit oracle.
+This is a Firestaff integration correction, not a missing ReDMCSB routine
+or a proposed change to the user's original dungeon data.
 
 ### Input-phase closure and zero-delay remote effects are present in ReDMCSB
 

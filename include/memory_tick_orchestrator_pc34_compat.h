@@ -180,6 +180,7 @@ struct DM1GroupSmellDirectionPlan_Compat;
 #define EMIT_CREATURE_MOVED   0x14  /* payload: groupIndex, creatureType, newMapX, newMapY */
 #define EMIT_LEVEL_UP         0x15  /* champion, base skill, previous level, new level */
 #define EMIT_SOUND_REQUEST_IMMEDIATE 0x16 /* F0064 C00: sound, sourceX, sourceY, sourceMap */
+#define EMIT_CHAMPION_DAMAGED_SILENT 0x17 /* NORMAL poison: HUD damage, no invented C09 sound */
 
 /* EMIT_SPELL_EFFECT payload[3] keeps the F0412 power ordinal in the
  * low byte, ReDMCSB G0487 Spell.SkillIndex in the next byte, and the
@@ -608,7 +609,17 @@ typedef struct DM1RuntimeContext_Compat {
     void* user;
     void (*partyMoveCommitted)(void* user, struct GameWorld_Compat* world,
                               const DM1PartyMoveReceipt_Compat* receipt);
+    /* G0299 candidate ordinal: zero means none. Bound synchronously by
+     * the frontend, never stored in World/native save/hash state. */
+    int candidateChampionOrdinal;
 } DM1RuntimeContext_Compat;
+
+/* CHAMPION.C F0322: stage NORMAL damage, then own one native C75 chain.
+ * Returns zero only for invalid input or bounded queue admission failure;
+ * source candidate/NONE guards are successful no-ops. No HP commits here. */
+int F0322_ORCH_PoisonChampionWithContext_Compat(
+    struct GameWorld_Compat* world, int championIndex, uint16_t attack,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context);
 
 /* Public world.gameTick=T denotes an OPEN F0380 input phase. A command
  * mutates at T; StopWaiting closes that phase through F0003/F0261/F0320,

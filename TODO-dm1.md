@@ -1,27 +1,40 @@
-The opt-in native F0230/F0321 continuation and empty-mask wound RNG helper
-are available as preparation. Adopting them in the native runtime still
-requires a passing continuous campaign, including genuine failed casts and
-finite food recovery under the changed RNG stream. Compatibility callers
-retain their previous behavior until that integration is verified.
-
 Current verified PC34 campaign (2026-12-05): the same CHANI/IAIDO/WUUF
 party completes Cavern, Gem and Time, descends to map3, obtains the real
-first Gold287c and returns to (23,30,E), tick20129, HP54/32/40. All six
-original-media fixtures pass without skips. The corrected F0407 door
-receipt also passes twenty-one Release and nine ASan/UBSan fixtures, preserving
-source costs/RNG, TRUE/END and six-tick cooldown for weak door strikes.
-Completed route and source evidence is recorded in DONE-dm1.md and the
-ReDMCSB source-gap report; older campaign endpoints are historical snapshots.
+first Gold287c and returns to (23,30,E), tick21434, HP28/68/40. Native
+F0230/F0321 damage and F0322 poison integration, real paid Fireball practice
+failure, four actual Screamer153 deaths/six finite rations and retained-Star
+HOLD96 behavior are part of this continuous public-input replay. It and five
+additional original-media regressions plus original GS startup pass without
+skips. Focused native poison/candidate/antivenin and final-group-removal
+checks pass. Twenty-six relevant Release fixtures and two ASan/UBSan
+fixtures (native poison and final-group floor weight) pass on this runtime.
+Previous endpoint and validation counts are historical snapshots.
 
 Continue from the actual first-Gold endpoint through the native Worm/poison
 frontier, real button doors49/50 and Teowand543d. Read current physical NPC
 owners rather than installing initial map positions. Ghost32 needs a genuine
 non-material attack or source-proven living disengagement; ordinary Fireball
-must not be treated as an automatic ghost kill. Native Worm bite poisoning
-remains source-incomplete: Vitality adjustment, initial pending damage and
-C75 chains must be verified rather than relying on the generic poison dose.
-Shortcut's later Gold slot
-is optional and must preserve real key consumption and timed event order.
+must not be treated as an automatic ghost kill. Native bite/F0322 source-lock
+fixtures are verified, but a completed original-media Worm/Teowand route and
+its actual poison consequences have not yet been replayed. Shortcut's later
+Gold slot is optional and must preserve real key consumption and event order.
+
+Prioritize the source-present F0216/F0217 live projectile boundary next.
+A new native source-lock regression is RED: the source F0216 attack helper
+is not called from the live path, which instead uses cached attack/poison
+values. Audit and connect the actual F0217 damage/poison order, destination
+impact timing, door-pass double handling and wall-impact energy. Existing
+projectile/C75 examples do not establish complete native projectile parity.
+Keep remaining poison attack in each C75 event and byte42 equal to the real
+byte-sized chain count; do not normalize orphan compatibility doses into
+invented native events. These are Firestaff integration gaps in available
+ReDMCSB source, not missing upstream routines.
+
+Native F0230 champion-hurt audio still needs its own C20 at T+1 before
+the poison draw (PROJEXPL.C:1404-1407, SOUND.C:1523-1544), with priority
+80/82/84/86. Its current aggregate damage emission plays too early. Keep
+the HUD update silent once that real queued sound owns playback; projectile
+and NORMAL poison damage must not acquire an invented hurt sound.
 
 Remaining transport scope includes party-entry C02 message printing and
 complete native F0324 fall injuries. The current fixed fall amount does not

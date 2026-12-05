@@ -1,3 +1,43 @@
+- 2026-12-05: Adopted the native F0230/F0321 continuation for actual DM1
+  creature melee and connected F0307-adjusted poisoning to source F0322.
+  The authenticated native Worm fixture resolves melee26 plus initial
+  poison1 as pending27, then creates its independent C75 chain. NORMAL
+  poison stages HP until F0320, adds no wounds, consumes no defense RNG,
+  does not wake a resting survivor and emits a silent HUD receipt instead
+  of inventing a hurt sound. The native byte42 projection is the byte-sized
+  PoisonEventCount, not an attack sum; remaining attacks belong to separate
+  C75 events. Focused source fixtures verify accepted attack0 wrap, actual
+  dispatch-time/current-map requeueing, candidate exclusion and real
+  inventory-mouth antivenin clearing only the recipient's two chains while
+  preserving another champion, unrelated timers and already staged damage.
+  These checks do not prove the unplayed map3 Worm/Teowand continuation or
+  complete native projectile impact parity.
+
+- 2026-12-05: Corrected the generic C04 removal sensor context used by
+  F0190 final creature death and occupied-group deletion. Original-media
+  tracing caught Mummy23 dying on map2(20,14), scheduling a false pit SET
+  despite the real Star1462 remaining on HOLD96. Both removal paths now
+  share the existing rich F0276 census, preserving remaining objects and
+  other groups (MOVESENS.C:1615-1641/1665-1668). The source-shaped retained
+  weight regression reproduces the failure before the fix and passes after
+  it; its empty-floor control still schedules the genuine opening event.
+
+- 2026-12-05: Reverified the public continuous PC34 campaign on the native
+  damage/poison and retained-weight runtime: First Gold287c escape now ends
+  at map3(23,30,E), tick21434, HP28/68/40. A genuinely failed Fireball attempt
+  pays13 mana, grants exact source partial XP, clears runes, creates no C14
+  and leaves the input phase open. When Copper navigation genuinely bypasses
+  Screamer153, the later resource trip follows its actual physical owner
+  and kills all four original creatures through ordinary input. Six finite
+  source-proven Slices are recovered from those deaths, without assuming
+  earlier kills or renewable food. The campaign, five additional original
+  media regressions and original GS startup pass without skips; the latter
+  also exercises the corrected integer-width F0312 wall-bump path. Focused
+  native poison and retained-weight checks pass, as do twenty-six relevant
+  Release fixtures and two ASan/UBSan fixtures for native poison and final
+  group floor weight. Motor source hashes agree across those checks;
+  earlier validation counts below belong to historical source snapshots.
+
 - 2026-12-05: Added an opt-in F0230 damage continuation that completes its
   supplied F0321 owner before the poison coin and Vitality adjustment,
   preserving accepted zero poison separately from an absent poison result.

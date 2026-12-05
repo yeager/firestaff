@@ -28405,7 +28405,8 @@ void M11_GameView_ProcessTickEmissions(M11_GameViewState* state) {
                               "T%u: EXPERIENCE GAINED",
                               (unsigned int)state->world.gameTick);
                 break;
-            case EMIT_CHAMPION_DAMAGED: {
+            case EMIT_CHAMPION_DAMAGED:
+            case EMIT_CHAMPION_DAMAGED_SILENT: {
                 int champIdx = (int)e->payload[0];
                 int damage = (int)e->payload[2];
                 if (damage > 0) {
@@ -37434,6 +37435,14 @@ static void m11_source_runtime_context(M11_GameViewState* state,
     memset(context, 0, sizeof(*context));
     context->leaderHandThing = state->leaderHandObjectPresent
         ? state->leaderHandThing : THING_NONE;
+    /* CHAMPION.C F0321/F0322 reject G0299's displayed candidate.
+     * This is frontend command context, never persistent party data. */
+    if (state->candidateMirrorPanelActive &&
+        state->candidateMirrorPartyIndex >= 0 &&
+        state->candidateMirrorPartyIndex < CHAMPION_MAX_PARTY &&
+        state->candidateMirrorPartyIndex < state->world.party.championCount &&
+        state->world.party.champions[state->candidateMirrorPartyIndex].present)
+        context->candidateChampionOrdinal = state->candidateMirrorPartyIndex + 1;
     context->user = state;
     context->partyMoveCommitted = m11_source_party_move_committed;
 }

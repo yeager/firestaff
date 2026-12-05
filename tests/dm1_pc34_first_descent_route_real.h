@@ -47,11 +47,32 @@ static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb)
     int xpDraw=F0732_COMBAT_RngRandom_Compat(&validationRng,8);
     int accepted=F0754_MAGIC_ValidatePaidCastRequest_Compat(&request,&spell,1,&validationRng,&failure);
     fprintf(stderr,"source F0412 cloned validation Fire%d wisdom%d XPdraw%d accepted%d failure%d actualTick%u\n",request.skillLevelForSpell,request.statisticWisdom,xpDraw,accepted,failure,s->world.gameTick);
-    STAIR_REQUIRE(accepted,"this authentic after-Draw F0412 clone accepts the real cast; practice failure is not inferred from level");
+    struct ChampionLifecycleState_Compat predictedLife=s->world.lifecycle.champions[caster];
+    if(!accepted) {
+        int beforeLevel,afterLevel;
+        STAIR_REQUIRE(failure==SPELL_FAILURE_NEEDS_MORE_PRACTICE&&request.skillLevelForSpell<4,
+            "a genuine rejected tactical cast is exactly the source underpractice branch, not a bypassed cast precondition");
+        /* MENU.C F0412:1826-1846: the already-paid failed attempt still
+         * grants source partial Fire XP. No seed or validation result is
+         * installed; this clone predicts the following real GUI cast. */
+        int xp=(xpDraw+80)>>(4-request.skillLevelForSpell);
+        (void)F0849_LIFECYCLE_AddSkillExperienceWithPolicy_Compat(&predictedLife,16,xp,
+            s->world.dungeon->maps[s->world.party.mapIndex].difficulty,s->world.gameTick,
+            s->world.lifecycle.lastCreatureAttackTime,&beforeLevel,&afterLevel,s->world.skillAccumulatorPolicy);
+    }
     castBefore=s->world.gameTick;
     STAIR_REQUIRE(M11_GameView_HandlePointerButton(s,250,68,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED,
         "dispatch CAST immediately after the validated Draw without another RNG-consuming redraw");
     (void)M11_GameView_HandlePointerButtonRelease(s,250,68,M11_DM1_MOUSE_MASK_LEFT);
+    if(!accepted) {
+        int activeAfter=0;for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)activeAfter+=s->world.projectiles.entries[i].reserved3!=0;
+        STAIR_REQUIRE(s->world.party.champions[caster].mana.current==mana-13&&s->world.gameTick==castBefore&&
+            memcmp(s->world.lifecycle.champions[caster].skills20,predictedLife.skills20,sizeof(predictedLife.skills20))==0&&
+            !s->spellBuffer.runeCount&&activeAfter==beforeActive,
+            "actual source underpractice consumes the paid13 mana and exact partial Fire XP, clears runes, creates no projectile and leaves the input phase open");
+        fprintf(stderr,"actual first-descent paid Fireball practice Fire%d mana%u->%u XPdraw%d GT%u unchanged noC14\n",level,mana,s->world.party.champions[caster].mana.current,xpDraw,s->world.gameTick);
+        idle(s,5);return 1;
+    }
     int active=0,magic=0;
     for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)if(s->world.projectiles.entries[i].reserved3) {
         active++;

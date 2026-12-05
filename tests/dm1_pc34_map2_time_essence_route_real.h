@@ -161,9 +161,22 @@ static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
   TIME_REQUIRE(stored&&dm1heal_close_inventory(s,fb,2),"actual original empty flask returns to a genuine WUUF backpack slot");
   fprintf(stderr,"actual Time fountain hero%d water%d->%d flask%04x owners1 tick%u\n",hero,water[hero],expected,flask,s->world.gameTick);
  }
+ if(!dm1time_screamer153_rations_recovered&&s->world.things->groups[153].health[0]) {
+  int x,y;unsigned cells;struct DungeonGroup_Compat *g=&s->world.things->groups[153];
+  TIME_REQUIRE(g->creatureType==6&&g->count==3&&locate_group(s,153,&x,&y,&cells)==1&&dm1cavern_owners(s,0x1099)==1,
+   "a genuinely bypassed original four-Screamer153 group still has its actual native map1 owner before finite ration hunting");
+  fprintf(stderr,"actual finite ration hunt Screamer153 live at%d,%d cells%02x count%d HP%u/%u/%u/%u tick%u\n",x,y,cells,g->count+1,g->health[0],g->health[1],g->health[2],g->health[3],s->world.gameTick);
+  TIME_REQUIRE(dm1gem_formation(s,fb),"actual source F0070 formation protects the hurt caster before following the genuinely living rations group");
+  int hurt=-1;for(int h=0;h<3;h++)if(s->world.party.champions[h].hp.current<s->world.party.champions[h].hp.maximum*3/4&&
+   (hurt<0||s->world.party.champions[h].hp.current*s->world.party.champions[hurt].hp.maximum<s->world.party.champions[hurt].hp.current*s->world.party.champions[h].hp.maximum))hurt=h;
+  if(hurt>=0)TIME_REQUIRE(dm1cavern_brew_ready_vi(s,fb)&&s->world.things->potions[21].type==14&&dm1cavern_drink_ready_vi(s,fb,hurt),
+   "genuine paid Vi and actual mouth recipient treat observed missing HP before ordinary Screamer melee");
+  TIME_REQUIRE(dm1iron_fight_screamer_count(s,fb,153,s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND],4),
+   "follow the actual living Screamer153 frontier and prove all four real native deaths and source food births before claiming finite rations");
+ }
  TIME_REQUIRE(s->world.things->groups[153].creatureType==6&&s->world.things->groups[153].health[0]==0&&
   s->world.things->groups[153].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+153*16)==THING_NONE&&dm1cavern_owners(s,0x1099)==0,
-  "earlier source-proven four-Screamer153 deaths retain their actual raw/typed retirement before recovering remaining rations");
+  "source-proven four-Screamer153 deaths retain their actual raw/typed retirement before recovering remaining finite rations");
  int recoveredFood=0;
  TIME_REQUIRE(dm1iron_153_food_floor_count>=1&&dm1iron_153_food_floor_count<=4,"only actual source-proven Screamer153 food-birth floors authorize finite ration recovery");
  for(int floor=0;!dm1time_screamer153_rations_recovered&&floor<dm1iron_153_food_floor_count;floor++) {

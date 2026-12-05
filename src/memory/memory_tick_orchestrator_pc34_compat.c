@@ -619,6 +619,7 @@ int F0897d_GameConfig_Deserialize_Compat(
                                          creatureAICount, pending target receipt */
 
 #define ORCH_PENDING_DAMAGE_RECEIPT_VALID_PC34 0x100
+#define ORCH_PENDING_DAMAGE_NO_SOUND_PC34 0x200
 #define ORCH_PENDING_DAMAGE_RECEIPT_CHAMPION_MASK_PC34 0x003
 
 #define ORCH_PC34_EXPORT_RECEIPT_PAYLOAD_SIZE \
@@ -673,6 +674,23 @@ static void orch_stage_champion_combat_compat(
     pending->outcome = combat->outcome;
     world->pendingChampionCombatTargetReceipt[championIndex] =
         orch_make_pending_damage_receipt_compat(championIndex, targetCell);
+}
+
+/* F0322 NORMAL and F0217 projectile damage do not request F0230's
+ * champion hurt sound. Preserve an earlier physical hit's real cue. */
+static void orch_stage_champion_combat_silent_compat(
+    struct GameWorld_Compat* world, int championIndex, int targetCell,
+    const struct CombatResult_Compat* combat)
+{
+    int hadPending, oldTarget;
+    if (!world || !combat || championIndex < 0 ||
+        championIndex >= CHAMPION_MAX_PARTY || combat->damageApplied <= 0) return;
+    hadPending = world->pendingChampionCombat[championIndex].damageApplied > 0;
+    oldTarget = world->pendingChampionCombatTargetReceipt[championIndex];
+    orch_stage_champion_combat_compat(world, championIndex, targetCell, combat);
+    world->pendingChampionCombatTargetReceipt[championIndex] = hadPending
+        ? oldTarget : world->pendingChampionCombatTargetReceipt[championIndex] |
+            ORCH_PENDING_DAMAGE_NO_SOUND_PC34;
 }
 
 /* F0230 calls F0304 for Parry before its damage roll.  Keep that award on
@@ -737,7 +755,7 @@ static uint32_t orch_f0230_parry_source_identity_compat(
     return hash;
 }
 
-int F0890a_ORCH_ConsumeF0230F0304Parry_Compat(
+static int orch_consume_f0230_parry_source_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     const struct DungeonGroup_Compat* group,
@@ -753,12 +771,13 @@ int F0890a_ORCH_ConsumeF0230F0304Parry_Compat(
     int experience;
     int baseSkillIndex;
 
-    if (!world || !ev || !group || !attacker || !combat || !world->things ||
+    if (!world || !ev || !group || !attacker || !world->things ||
         championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY ||
         creatureIndex < 0 || creatureIndex >= 4 ||
         ev->kind != TIMELINE_EVENT_CREATURE_REACTION ||
-        (ev->aux2 != DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 &&
-         ev->aux2 != DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1) ||
+        (ev->aux2 < DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 ||
+         ev->aux2 > DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) ||
+        creatureIndex != ev->aux2 - DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 ||
         ev->aux0 < 0 || ev->aux0 >= world->things->groupCount ||
         ev->aux1 != group->creatureType ||
         !world->things->rawThingData[THING_TYPE_GROUP] ||
@@ -785,7 +804,7 @@ int F0890a_ORCH_ConsumeF0230F0304Parry_Compat(
     receipt.championWounds = champion->wounds;
     receipt.sourceIdentity = orch_f0230_parry_source_identity_compat(
         ev, rawGroup, champion, championIndex, creatureIndex, combat);
-    receipt.valid = receipt.sourceIdentity != 0u;
+    receipt.valid = 1; /* A valid source owner may legitimately hash to zero. */
 
     /* Revalidate immediately at the F0230/F0304 boundary.  This is
      * intentionally fail-closed: no action/menu fallback can award XP when
@@ -808,6 +827,18 @@ int F0890a_ORCH_ConsumeF0230F0304Parry_Compat(
     emit(result, EMIT_XP_AWARD, championIndex, DM1_SKILL_IDX_PARRY,
          receipt.experience, (int)(receipt.sourceIdentity & 0x7fffffffu));
     return 1;
+}
+
+int F0890a_ORCH_ConsumeF0230F0304Parry_Compat(
+    struct GameWorld_Compat* world, const struct TimelineEvent_Compat* ev,
+    const struct DungeonGroup_Compat* group,
+    const struct CombatantCreatureSnapshot_Compat* attacker,
+    int championIndex, int creatureIndex,
+    const struct CombatResult_Compat* combat, struct TickResult_Compat* result)
+{
+    if (!combat) return 0;
+    return orch_consume_f0230_parry_source_compat(world, ev, group, attacker,
+        championIndex, creatureIndex, combat, result);
 }
 
 /* Subsystem serialised sizes (predicted). */
@@ -2990,11 +3021,12 @@ static int orch_defender_armour_defense_for_thing_compat(
         world, thing, useSharpDefense, outDefense, outIsShield, outWeight);
 }
 
-int F0312_CHAMPION_HandStrengthBaseline_Compat(
+static int orch_f0312_hand_strength_from_raw_compat(
     const struct GameWorld_Compat* world,
     const struct ChampionState_Compat* champion,
     int handWoundIndex,
-    int objectWeight)
+    int objectWeight,
+    int rawStrength)
 {
     int strength;
     int maxLoad;
@@ -3005,9 +3037,11 @@ int F0312_CHAMPION_HandStrengthBaseline_Compat(
 
     /* ReDMCSB CHAMPION.C F0312 lines 1264-1306 starts with RANDOM(16)
      * plus current strength, adjusts for held-object weight, stamina, and
-     * hand wounds, then returns bounded strength >> 1.  M10 snapshots are
-     * deterministic, so this caches the same non-random baseline only. */
-    strength = (int)champion->attributes[CHAMPION_ATTR_STRENGTH];
+     * hand wounds, then returns bounded strength >> 1. The public baseline
+     * supplies plain STR; source F0313 supplies STR plus its real draw. */
+    /* F0312 adds RANDOM16 in an int16 temporary, not in the stored
+     * byte statistic. F0309 below must still observe the original STR. */
+    strength = rawStrength;
     /* CHAMPION.C F0312 calls F0309 for every shield contribution. The
      * cached maxLoad can be stale after stamina, wounds, strength or feet
      * equipment changes, so derive it from the current source state here. */
@@ -3024,7 +3058,7 @@ int F0312_CHAMPION_HandStrengthBaseline_Compat(
          * which to resolve footwear. Preserve their established fallback;
          * actual DM1 worlds always take the authentic F0309 path above. */
         maxLoad = (int)champion->maxLoad;
-        if (maxLoad <= 0) maxLoad = (strength << 3) + 100;
+        if (maxLoad <= 0) maxLoad = ((int)champion->attributes[CHAMPION_ATTR_STRENGTH] << 3) + 100;
     }
     oneSixteenthMaximumLoad = maxLoad >> 4;
     if (objectWeight <= oneSixteenthMaximumLoad) {
@@ -3047,6 +3081,17 @@ int F0312_CHAMPION_HandStrengthBaseline_Compat(
     if (strength < 0) return 0;
     if (strength > 100) return 100;
     return strength;
+}
+
+int F0312_CHAMPION_HandStrengthBaseline_Compat(
+    const struct GameWorld_Compat* world,
+    const struct ChampionState_Compat* champion,
+    int handWoundIndex, int objectWeight)
+{
+    if (!champion) return 0;
+    return orch_f0312_hand_strength_from_raw_compat(world, champion,
+        handWoundIndex, objectWeight,
+        (int)champion->attributes[CHAMPION_ATTR_STRENGTH]);
 }
 
 static void orch_fill_defender_wound_defense_baseline_compat(
@@ -3244,6 +3289,8 @@ static int orch_build_defender_champion_snapshot_compat(
     outChampion->championIndex = championIndex;
     outChampion->currentHealth = champion->hp.current;
     outChampion->dexterity = champion->attributes[CHAMPION_ATTR_DEXTERITY];
+    outChampion->skillLevelParry = F0888_ORCH_GetChampionF0303SkillLevel_Compat(
+        world, championIndex, DM1_SKILL_IDX_PARRY);
     outChampion->statisticVitality = champion->attributes[CHAMPION_ATTR_VITALITY];
     outChampion->statisticAntifire = champion->attributes[CHAMPION_ATTR_ANTIFIRE];
     outChampion->statisticAntimagic = champion->attributes[CHAMPION_ATTR_ANTIMAGIC];
@@ -3280,6 +3327,136 @@ static int orch_build_defender_champion_snapshot_compat(
     return 1;
 }
 
+/* MOVESENS/CHAMPION's native six wound slots are ready/action/head/torso/
+ * legs/feet. Keep the older generic snapshot ordering above on its legacy
+ * callers; F0321 below evaluates each actual slot in original RNG order. */
+static int orch_f0313_wound_defense_source_compat(
+    const struct GameWorld_Compat* world, int championIndex, int slot,
+    int sharp, struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng, int* rngCalls, int* outDefense)
+{
+    static const int nativeSlots[6] = {
+        CHAMPION_SLOT_HAND_LEFT, CHAMPION_SLOT_ACTION_HAND, CHAMPION_SLOT_HEAD,
+        CHAMPION_SLOT_TORSO, CHAMPION_SLOT_LEGS, CHAMPION_SLOT_FEET
+    };
+    static const int factors[6] = {5,5,4,6,3,1};
+    const struct ChampionState_Compat* champion = &world->party.champions[championIndex];
+    int baseline = 0, calls = 0;
+    if (slot < 0 || slot > 5) return 0;
+    for (int hand = 0; hand < 2; ++hand) {
+        int defense = 0, shield = 0, weight = 0;
+        unsigned short thing = champion->inventory[nativeSlots[hand]];
+        if (thing == THING_NONE || THING_GET_TYPE(thing) != THING_TYPE_ARMOUR) continue;
+        if (!orch_defender_armour_defense_for_thing_compat(world, thing, sharp,
+                &defense, &shield, &weight)) return 0;
+        if (shield) {
+            int rawStrength = (int)champion->attributes[CHAMPION_ATTR_STRENGTH] +
+                F0732_COMBAT_RngRandom_Compat(rng, 16);
+            int strength;
+            ++*rngCalls;
+            strength = orch_f0312_hand_strength_from_raw_compat(world,
+                champion, hand, weight, rawStrength);
+            baseline += ((strength + defense) * factors[slot]) >>
+                (hand == slot ? 4 : 5);
+        }
+    }
+    if (slot > 1) {
+        unsigned short thing = champion->inventory[nativeSlots[slot]];
+        if (thing != THING_NONE && THING_GET_TYPE(thing) == THING_TYPE_ARMOUR) {
+            int defense = 0;
+            if (!orch_defender_armour_defense_for_thing_compat(world, thing,
+                    sharp, &defense, NULL, NULL)) return 0;
+            baseline += defense;
+        }
+    }
+    defender->woundDefense[slot] = baseline;
+    /* F0733b owns this slot's VIT random, sharp half, body shields,
+     * existing-wound RANDOM4, rest half and final bounded half. It follows
+     * BOTH F0312 shield draws, rather than a precomputed random snapshot. */
+    if (!F0733b_COMBAT_GetChampionWoundDefenseRng_Compat(defender, slot,
+            sharp, rng, outDefense, &calls)) return 0;
+    *rngCalls += calls;
+    return 1;
+}
+
+/* CHAMPION.C F0321:1826-1926, resolve-only. The caller owns staging,
+ * wake-up and F0322 after this complete native damage/wound sequence.
+ * PC_FIX_CODE_SIZE-only padding increments are not a gameplay policy. */
+static int orch_resolve_champion_damage_f0321_source_compat(
+    const struct GameWorld_Compat* world, int championIndex, int rawAttack,
+    int allowedWounds, int attackType, int candidateOrdinal,
+    struct RngState_Compat* rng, DM1ChampionDamageResult_Compat* out)
+{
+    struct CombatantChampionSnapshot_Compat defender;
+    const struct ChampionState_Compat* champion;
+    int defense = 0, count = 0, attack = rawAttack, calls = 0;
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!world || !rng) return 0;
+    /* Source guard paths consume no RNG and do not wake a resting party. */
+    if (championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY ||
+        championIndex + 1 == candidateOrdinal || world->gameWon || attack <= 0)
+        return 1;
+    champion = &world->party.champions[championIndex];
+    if (!champion->present || champion->hp.current <= 0) return 1;
+    if (attackType < COMBAT_ATTACK_NORMAL || attackType > COMBAT_ATTACK_LIGHTNING)
+        return 0;
+    if (attackType == COMBAT_ATTACK_NORMAL) {
+        out->damage = attack;
+        return 1;
+    }
+    if (!orch_build_defender_champion_snapshot_compat(world, championIndex,
+            attackType, &defender)) return 0;
+    for (int slot = 0; slot < 6; ++slot) if (allowedWounds & (1 << slot)) {
+        int slotDefense;
+        if (!orch_f0313_wound_defense_source_compat(world, championIndex,
+                slot, attackType == COMBAT_ATTACK_SHARP, &defender,
+                rng, &out->rngCallCount, &slotDefense)) return 0;
+        defense += slotDefense;
+        ++count;
+    }
+    if (count) defense /= count;
+    switch (attackType) {
+    case COMBAT_ATTACK_PSYCHIC: {
+        int factor = 115 - (int)champion->attributes[CHAMPION_ATTR_WISDOM];
+        attack = factor <= 0 ? 0 : (attack * factor) >> 6;
+        break;
+    }
+    case COMBAT_ATTACK_MAGIC:
+        if (!F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
+                champion->attributes[CHAMPION_ATTR_ANTIMAGIC],
+                champion->attributes[CHAMPION_ATTR_ANTIMAGIC], attack,
+                world->pc34PreserveMegamaxF0307Bug, &attack)) return 0;
+        attack -= world->magic.spellShieldDefense;
+        break;
+    default:
+        if (attackType == COMBAT_ATTACK_FIRE) {
+            if (!F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
+                    champion->attributes[CHAMPION_ATTR_ANTIFIRE],
+                    champion->attributes[CHAMPION_ATTR_ANTIFIRE], attack,
+                    world->pc34PreserveMegamaxF0307Bug, &attack)) return 0;
+            attack -= world->magic.fireShieldDefense;
+        } else if (attackType == COMBAT_ATTACK_SELF) {
+            defense >>= 1;
+            /* MEDIA720 includes PC34 and the later Amiga packages but
+             * excludes the separately bound Apple IIGS source profile. */
+            if (!world->iigsCreatureProfileBound)
+                defense += F0888_ORCH_GetChampionF0303SkillLevel_Compat(
+                    world, championIndex, DM1_SKILL_IDX_NINJA);
+        }
+        if (attack <= 0) return 1;
+        attack = (attack * (130 - defense)) >> 6;
+        break;
+    }
+    if (attack <= 0) return 1;
+    if (!F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
+            attack, allowedWounds, &defender, rng, &out->wounds, &calls)) return 0;
+    out->rngCallCount += calls;
+    out->damage = attack;
+    out->wakeFromRest = defender.isResting;
+    return 1;
+}
+
 /* GS F0313 uses the original inventory wound indexes, unlike the older
  * generic combat snapshot's reordered hand/head/torso labels. Build only
  * the two native wall-bump slots here; do not alter other media policies. */
@@ -3296,21 +3473,15 @@ static int orch_iigs_bump_wound_defense_compat(
         int defense = 0, weight = 0;
         if (orch_defender_armour_defense_for_thing_compat(world,
                 champion->inventory[hands[hand]], 0, &defense, &isShield, &weight) && isShield) {
-            struct ChampionState_Compat strengthChampion = *champion;
             int strength;
             /* F0313:1345 calls F0312 once per shield per wound slot,
              * BEFORE that slot's random vitality and old-wound penalty.
              * A shield is armour, so F0312's weapon-skill branch is absent. */
-            strengthChampion.maxLoad = F0309_CHAMPION_GetMaximumLoadForSource_Compat(
-                champion,
-                dm1_v1_dungeon_get_object_icon_index_pc34(world->things,
-                    champion->inventory[CHAMPION_SLOT_FEET],world->party.direction),
-                world->pc34F0306FirstOperandFirst);
-            strengthChampion.attributes[CHAMPION_ATTR_STRENGTH] +=
+            int rawStrength = (int)champion->attributes[CHAMPION_ATTR_STRENGTH] +
                 F0732_COMBAT_RngRandom_Compat(rng,16);
             ++*rngCalls;
-            strength = F0312_CHAMPION_HandStrengthBaseline_Compat(world,
-                &strengthChampion,hand,weight);
+            strength = orch_f0312_hand_strength_from_raw_compat(world,
+                champion,hand,weight,rawStrength);
             baseline += ((strength+defense)*factors[slot]) >> (hand == slot ? 4 : 5);
         }
     }
@@ -3830,6 +4001,16 @@ static int orch_cmd_attack_schedule_f0231_reaction_compat(
 static void orch_cmd_attack_apply_group_kill_side_effects_plan_f0190_compat(
     struct GameWorld_Compat* world,
     const DM1_MeleeF0190KilledAllStatePlanPc34* plan);
+static int orch_group_floor_weight_context_f0276_compat(
+    const struct GameWorld_Compat* world,
+    int mapIndex, int mapX, int mapY, int groupIndex,
+    struct FloorSensorContext_Compat* context);
+
+static int orch_reaction_group_floor_sensor_pass_f0276_compat(
+    struct GameWorld_Compat* world,
+    int mapIndex, int mapX, int mapY, int groupIndex, int isAddition,
+    struct F0267ThingMoveResultPc34Compat* move);
+
 static int orch_f0267_sensor_pass_dispatch_compat(
     struct GameWorld_Compat* world,
     int mapIndex,
@@ -8714,7 +8895,8 @@ static int orch_apply_projectile_champion_action_compat(
     struct GameWorld_Compat* world,
     const struct CombatAction_Compat* action,
     const struct ProjectileInstance_Compat* projectile,
-    struct TickResult_Compat* result);
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext);
 static int orch_apply_projectile_group_action_compat(
     struct GameWorld_Compat* world,
     const struct CombatAction_Compat* action,
@@ -9460,7 +9642,8 @@ static int orch_schedule_projectile_door_impact_followup_compat(
 static int orch_handle_projectile_move_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* event,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     struct ProjectileInstance_Compat* projectile;
     struct ProjectileInstance_Compat projectileForAdvance;
@@ -9522,7 +9705,7 @@ static int orch_handle_projectile_move_event_compat(
         if (tickResult.emittedCombatAction &&
             tickResult.outAction.kind == COMBAT_ACTION_APPLY_DAMAGE_CHAMPION) {
             (void)orch_apply_projectile_champion_action_compat(
-                world, &tickResult.outAction, projectile, result);
+                world, &tickResult.outAction, projectile, result, runtimeContext);
         }
         if (tickResult.emittedCombatAction &&
             tickResult.outAction.kind == COMBAT_ACTION_APPLY_DAMAGE_GROUP) {
@@ -9661,7 +9844,8 @@ static int orch_apply_projectile_champion_action_compat(
     struct GameWorld_Compat* world,
     const struct CombatAction_Compat* action,
     const struct ProjectileInstance_Compat* projectile,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     struct CombatantChampionSnapshot_Compat defender;
     struct ChampionState_Compat* champion;
@@ -9697,6 +9881,37 @@ static int orch_apply_projectile_champion_action_compat(
     if (championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY) return 0;
     champion = &world->party.champions[championIndex];
     if (!champion->present || champion->hp.current == 0) return 0;
+
+    if (projectile && world->things && world->things->loaded &&
+        world->things->rawThingData[THING_TYPE_PROJECTILE]) {
+        DM1ChampionDamageResult_Compat damage;
+        struct CombatResult_Compat staged;
+        int candidate = runtimeContext ? runtimeContext->candidateChampionOrdinal : 0;
+        /* PROJEXPL.C F0217:557-558 uses native HEAD|TORSO, calls F0321
+         * before the poison coin, and passes the raw projectile poison
+         * attack to F0322 (unlike F0230's Vitality-adjusted creature bite). */
+        if (!orch_resolve_champion_damage_f0321_source_compat(world,
+                championIndex, impactPlan.rawAttackValue, 0x000c,
+                impactPlan.attackTypeCode, candidate, &world->masterRng,
+                &damage)) return 0;
+        if (damage.damage <= 0) return 1;
+        memset(&staged, 0, sizeof(staged));
+        staged.outcome = COMBAT_OUTCOME_HIT_DAMAGE;
+        staged.damageApplied = damage.damage;
+        staged.woundMaskAdded = damage.wounds;
+        orch_stage_champion_combat_silent_compat(world, championIndex,
+            impactPlan.impactCell, &staged);
+        if (damage.wakeFromRest) {
+            world->partyIsResting = 0;
+            world->lifecycle.rest.isResting = 0;
+        }
+        if (projectile->poisonAttack &&
+            F0732_COMBAT_RngRandom_Compat(&world->masterRng, 2))
+            return F0322_ORCH_PoisonChampionWithContext_Compat(world,
+                championIndex, (uint16_t)projectile->poisonAttack, result,
+                runtimeContext);
+        return 1;
+    }
 
     if (!orch_build_defender_champion_snapshot_compat(
             world, championIndex, impactPlan.attackTypeCode, &defender) ||
@@ -11028,6 +11243,9 @@ static int orch_f0267_sensor_pass_count_compat(
     context.floorC005PartyTypeFix = world->dungeon->dm1SensorFloorC005PartyTypeFix;
     context.floorC009Supported = world->dungeon->dm1SensorFloorC009Supported;
     context.floorC009VersionLimit = world->dungeon->dm1SensorFloorC009VersionLimit;
+    if (type == THING_TYPE_GROUP &&
+        !orch_group_floor_weight_context_f0276_compat(world,
+            mapIndex, mapX, mapY, index, &context)) return 0;
     sensorCount = F0717_SENSOR_EnumerateOnSquare_Compat(
         world->dungeon, world->things, mapIndex, mapX, mapY, sensors);
     if (sensorCount <= 0) return 0;
@@ -11196,6 +11414,15 @@ static int orch_f0267_sensor_pass_dispatch_compat(
     index = THING_GET_INDEX(movingThing);
     triggerSource = orch_f0276_trigger_source_for_thing_type_compat(type);
     if (triggerSource < 0) return 0;
+    if (type == THING_TYPE_GROUP) {
+        /* MOVESENS.C F0276:1615-1641 unlinks the departing C04 before
+         * counting remaining floor weight. F0190 death and occupied
+         * landing cleanup need the same census as ordinary group moves;
+         * a retained object must suppress C001's release at 1665-1668. */
+        if (index >= world->things->groupCount) return 0;
+        return orch_reaction_group_floor_sensor_pass_f0276_compat(world,
+            mapIndex, mapX, mapY, index, isAddition, moveResult);
+    }
     if (type > THING_TYPE_GROUP && type < THING_TYPE_PROJECTILE &&
         index >= 0 && index < world->things->thingCounts[type] &&
         world->things->rawThingData[type] &&
@@ -13624,7 +13851,8 @@ static int orch_f0249_move_group_first_square_thing_compat(
 static int orch_handle_creature_reaction_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
-    struct TickResult_Compat* result);
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext);
 
 /* ReDMCSB GROUP.C F0209 rejects off-party-map C29-C41 entries before it
  * reads C04. Only C32, C33, C37 and C38 reach the native off-map path. */
@@ -13658,6 +13886,31 @@ enum OrchReactionPhysicalMoveOutcome {
 /* F0276:1608-1653 excludes the moving Thing while counting existing
  * floor weight. A second object, group, or party must suppress a false
  * release/press; merely passing CREATURE to a zeroed context is insufficient. */
+static int orch_group_floor_weight_context_f0276_compat(
+    const struct GameWorld_Compat* world,
+    int mapIndex, int mapX, int mapY, int groupIndex,
+    struct FloorSensorContext_Compat* context)
+{
+    unsigned short thing;
+    unsigned char square;
+    int safety = 0;
+    if (!world || !world->dungeon || !world->things || !context ||
+        !orch_read_square_byte_compat(world->dungeon, mapIndex, mapX, mapY, &square)) return 0;
+    context->squareType = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+    context->squareHasGroup = context->squareHasObject = 0;
+    thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        world->dungeon, world->things, mapIndex, mapX, mapY);
+    while (thing != THING_ENDOFLIST && thing != THING_NONE && safety++ < 64) {
+        int type = THING_GET_TYPE(thing);
+        if (type == THING_TYPE_GROUP && THING_GET_INDEX(thing) != groupIndex)
+            context->squareHasGroup = 1;
+        else if (type > THING_TYPE_GROUP && type < THING_TYPE_PROJECTILE)
+            context->squareHasObject = 1;
+        thing = orch_next_thing_compat(world->things, thing);
+    }
+    return safety < 64 && thing == THING_ENDOFLIST;
+}
+
 static int orch_reaction_group_floor_sensor_pass_f0276_compat(
     struct GameWorld_Compat* world,
     int mapIndex, int mapX, int mapY, int groupIndex, int isAddition,
@@ -13666,9 +13919,7 @@ static int orch_reaction_group_floor_sensor_pass_f0276_compat(
     struct FloorSensorContext_Compat context;
     struct SensorOnSquare_Compat sensors[SENSOR_ENUM_CAPACITY];
     struct SensorTriggerResultList_Compat triggers;
-    unsigned short thing;
-    unsigned char square;
-    int count, safety = 0;
+    int count;
     if (!world || !world->dungeon || !world->things || !move) return 0;
     memset(&context, 0, sizeof(context));
     context.mapX = mapX; context.mapY = mapY;
@@ -13682,22 +13933,8 @@ static int orch_reaction_group_floor_sensor_pass_f0276_compat(
     context.floorC005PartyTypeFix = world->dungeon->dm1SensorFloorC005PartyTypeFix;
     context.floorC009Supported = world->dungeon->dm1SensorFloorC009Supported;
     context.floorC009VersionLimit = world->dungeon->dm1SensorFloorC009VersionLimit;
-    if (!orch_read_square_byte_compat(world->dungeon, mapIndex, mapX, mapY, &square)) {
-        move->sensorDispatchOverflow = 1;
-        return 0;
-    }
-    context.squareType = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
-    thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
-        world->dungeon, world->things, mapIndex, mapX, mapY);
-    while (thing != THING_ENDOFLIST && thing != THING_NONE && safety++ < 64) {
-        int type = THING_GET_TYPE(thing);
-        if (type == THING_TYPE_GROUP && THING_GET_INDEX(thing) != groupIndex)
-            context.squareHasGroup = 1;
-        else if (type > THING_TYPE_GROUP && type < THING_TYPE_PROJECTILE)
-            context.squareHasObject = 1;
-        thing = orch_next_thing_compat(world->things, thing);
-    }
-    if (safety >= 64 || thing == THING_NONE) {
+    if (!orch_group_floor_weight_context_f0276_compat(world,
+            mapIndex, mapX, mapY, groupIndex, &context)) {
         move->sensorDispatchOverflow = 1;
         return 0;
     }
@@ -13714,8 +13951,13 @@ static int orch_reaction_group_floor_sensor_pass_f0276_compat(
     if (triggers.rotationPending &&
         (triggers.rotationEffect == DM1_EFFECT_CLEAR || triggers.rotationEffect == DM1_EFFECT_TOGGLE) &&
         F0271_SENSOR_ProcessRotation_Compat(world, mapIndex, triggers.rotationMapX,
-            triggers.rotationMapY, triggers.rotationCell, triggers.rotationEffect))
+            triggers.rotationMapY, triggers.rotationCell, triggers.rotationEffect)) {
         ++move->localSensorRotations;
+        move->lastLocalSensorRotation.effect = triggers.rotationEffect;
+        move->lastLocalSensorRotation.mapX = triggers.rotationMapX;
+        move->lastLocalSensorRotation.mapY = triggers.rotationMapY;
+        move->lastLocalSensorRotation.cell = triggers.rotationCell;
+    }
     return triggers.count;
 }
 
@@ -14099,14 +14341,15 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
 static int orch_handle_creature_tick_group_move_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     /* C37 is the F0180 wander event as well as a F0209 behavior update.
      * ReDMCSB GROUP.C F0209 owns the decision first; only its selected move
      * enters MOVESENS.C F0267. */
     if (ev && ev->aux2 >= DM1_EVENT_REACTION_DANGER_ON_SQUARE &&
         ev->aux2 <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
-        return orch_handle_creature_reaction_event_compat(world, ev, result);
+        return orch_handle_creature_reaction_event_compat(world, ev, result, runtimeContext);
     }
     return orch_apply_creature_tick_group_move_f0267_compat(world, ev, result, -1, 0);
 }
@@ -14496,6 +14739,23 @@ static void orch_emit_f0207_attack_sound_compat(
              ev->mapX, ev->mapY, ev->mapIndex);
 }
 
+struct OrchSourceChampionDamageContext_Compat {
+    const struct GameWorld_Compat* world;
+    int championIndex;
+    int candidateOrdinal;
+};
+
+static int orch_resolve_f0230_champion_damage_source_compat(
+    void* opaque, int rawAttack, int allowedWounds, int attackType,
+    struct RngState_Compat* rng, DM1ChampionDamageResult_Compat* damage)
+{
+    const struct OrchSourceChampionDamageContext_Compat* context = opaque;
+    if (!context) return 0;
+    return orch_resolve_champion_damage_f0321_source_compat(
+        context->world, context->championIndex, rawAttack, allowedWounds,
+        attackType, context->candidateOrdinal, rng, damage);
+}
+
 static int orch_apply_f0207_creature_attack_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -14503,7 +14763,8 @@ static int orch_apply_f0207_creature_attack_compat(
     const struct DM1GroupBehaviorContext_Compat* ctx,
     const struct DM1ActiveGroup_Compat* activeGroup,
     const struct DM1BehaviorResult_Compat* behavior,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     int creatureIndex;
 
@@ -14610,6 +14871,8 @@ static int orch_apply_f0207_creature_attack_compat(
         struct CombatantCreatureSnapshot_Compat attacker;
         struct CombatantChampionSnapshot_Compat defender;
         struct CombatResult_Compat combat;
+        struct OrchSourceChampionDamageContext_Compat sourceDamage;
+        DM1CreatureMeleePostlude_Compat postlude;
 
         /* F0229 orders party cells before F0230 begins its damage work.
          * The admission previews that source selection, but deliberately
@@ -14662,13 +14925,26 @@ static int orch_apply_f0207_creature_attack_compat(
         memset(&attacker, 0, sizeof(attacker));
         memset(&defender, 0, sizeof(defender));
         memset(&combat, 0, sizeof(combat));
-        if (!F0888_ORCH_GetCreatureSnapshot_Compat(
-                world, ev->aux0, creatureIndex,
-                orch_cmd_attack_doubled_map_difficulty_compat(world), &attacker) ||
-            !orch_build_defender_champion_snapshot_compat(
+        if (!F0888_ORCH_GetCreatureSnapshot_Compat(world, ev->aux0, creatureIndex,
+                orch_cmd_attack_doubled_map_difficulty_compat(world), &attacker)) {
+            return 0;
+        }
+        sourceDamage.world = world;
+        sourceDamage.championIndex = targetChampion;
+        sourceDamage.candidateOrdinal = runtimeContext
+            ? runtimeContext->candidateChampionOrdinal : 0;
+        /* PROJEXPL.C F0230 awards PARRY before its hit/damage work. A
+         * real level-up affects this attack; F0304 excludes the candidate. */
+        if (targetChampion + 1 != sourceDamage.candidateOrdinal &&
+            !orch_consume_f0230_parry_source_compat(world, ev, group, &attacker,
+                targetChampion, creatureIndex, NULL, result)) return 0;
+        memset(&postlude, 0, sizeof(postlude));
+        if (!orch_build_defender_champion_snapshot_compat(
                 world, targetChampion, attacker.attackType, &defender) ||
-            !F0736_COMBAT_ResolveCreatureMelee_Compat(
-                &attacker, &defender, &world->masterRng, &combat)) {
+            !F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
+                &attacker, &defender, &world->masterRng, &combat,
+                orch_resolve_f0230_champion_damage_source_compat,
+                &sourceDamage, &postlude)) {
             return 0;
         }
         orch_writeback_cmd_attack_luck_compat(world, targetChampion, &defender);
@@ -14676,15 +14952,6 @@ static int orch_apply_f0207_creature_attack_compat(
             world->partyIsResting = 0;
             world->lifecycle.rest.isResting = 0;
         }
-        /* ReDMCSB PROJEXPL.C F0230 calls F0304(PARRY,
-         * CREATURE_INFO.Properties experience) for every authenticated
-         * living champion target, before the damage branch.  We consume the
-         * bound receipt after the resolver has produced its real action
-         * result so the event/champion/result identity is observable, while
-         * retaining the source's hit-or-miss XP semantics. */
-        (void)F0890a_ORCH_ConsumeF0230F0304Parry_Compat(
-            world, ev, group, &attacker, targetChampion, creatureIndex,
-            &combat, result);
         /* GROUP.C F0207:1793-1797 records F0230's actual return +1,
          * even on a miss. The source primary direction is already owned
          * by this attack context: recomputing F0228 would spend extra RNG. */
@@ -14700,6 +14967,10 @@ static int orch_apply_f0207_creature_attack_compat(
              * onto PartyState.activeChampionIndex. */
             orch_stage_champion_combat_compat(world, targetChampion,
                                               targetCell, &combat);
+            if (postlude.poisonTriggered &&
+                !F0322_ORCH_PoisonChampionWithContext_Compat(world,
+                    targetChampion, (uint16_t)postlude.adjustedPoisonAttack,
+                    result, runtimeContext)) return 0;
         }
         {
             DM1RuntimeEventReceipt_Compat receipt;
@@ -14785,7 +15056,8 @@ int F0401_DM1_GROUP_CommitFrightened_Compat(
 static int orch_handle_creature_reaction_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     int groupIndex;
     int activeIndex;
@@ -15267,7 +15539,7 @@ static int orch_handle_creature_reaction_event_compat(
     }
 
     if (!orch_apply_f0207_creature_attack_compat(
-            world, ev, group, &ctx, &activeGroup, &behavior, result)) {
+            world, ev, group, &ctx, &activeGroup, &behavior, result, runtimeContext)) {
         return 0;
     }
 
@@ -16474,6 +16746,58 @@ cmd_attack_legacy_marker:
     }
 }
 
+static void orch_refresh_native_poison_marker_compat(
+    struct GameWorld_Compat* world, int championIndex)
+{
+    /* The legacy name is misleading: native CHAMPION byte42 and the save
+     * exporter use PoisonEventCount, not a sum/max of the C75 attacks. */
+    world->party.champions[championIndex].poisonDose =
+        world->lifecycle.champions[championIndex].poisonEventCount;
+}
+
+int F0322_ORCH_PoisonChampionWithContext_Compat(
+    struct GameWorld_Compat* world, int championIndex, uint16_t attack,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
+{
+    DM1ChampionDamageResult_Compat damage;
+    struct CombatResult_Compat staged;
+    uint16_t remaining = (uint16_t)(attack - 1u);
+    int candidateOrdinal = context ? context->candidateChampionOrdinal : 0;
+    (void)result;
+    if (!world || championIndex < -1 || championIndex >= CHAMPION_MAX_PARTY)
+        return 0;
+    /* CHAMPION.C:1945-1946 rejects NONE/candidate before even dirtying stats. */
+    if (championIndex == -1 || championIndex + 1 == candidateOrdinal) return 1;
+    if (remaining && world->timeline.count >= TIMELINE_QUEUE_CAPACITY) return 0;
+    memset(&damage, 0, sizeof(damage));
+    if (!orch_resolve_champion_damage_f0321_source_compat(world, championIndex,
+            attack >> 6 ? attack >> 6 : 1, 0, COMBAT_ATTACK_NORMAL,
+            candidateOrdinal, &world->masterRng, &damage)) return 0;
+    if (damage.damage > 0) {
+        memset(&staged, 0, sizeof(staged));
+        staged.outcome = COMBAT_OUTCOME_HIT_DAMAGE;
+        staged.damageApplied = damage.damage;
+        orch_stage_champion_combat_silent_compat(world, championIndex,
+            world->party.champions[championIndex].cell, &staged);
+    }
+    /* CHAMPION.C:1953 uses unsigned16 predecrement, including 0 -> 65535.
+     * F0321 may ignore a dead/won target; F0322 still owns its source chain. */
+    if (remaining) {
+        struct TimelineEvent_Compat event;
+        memset(&event, 0, sizeof(event));
+        event.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        event.fireAtTick = world->gameTick + 36u;
+        event.mapIndex = world->partyMapIndex;
+        event.aux0 = event.aux2 = DM1_EVENT_POISON_CHAMPION;
+        event.aux1 = remaining;
+        event.aux4 = championIndex;
+        if (!F0721_TIMELINE_Schedule_Compat(&world->timeline, &event)) return 0;
+        world->lifecycle.champions[championIndex].poisonEventCount++;
+    }
+    orch_refresh_native_poison_marker_compat(world, championIndex);
+    return 1;
+}
+
 int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
     struct GameWorld_Compat* world,
     struct TickResult_Compat* result,
@@ -16876,6 +17200,19 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             statusEvent.aux0 = statusKind;
             statusEvent.aux1 = statusDefense;
             if (statusKind == LIFECYCLE_STATUS_POISON) {
+                if (ev.aux0 == DM1_EVENT_POISON_CHAMPION &&
+                    ev.aux2 == DM1_EVENT_POISON_CHAMPION) {
+                    int target = ev.aux4;
+                    if (target >= 0 && target < CHAMPION_MAX_PARTY) {
+                        /* TIMELINE.C:1991-1994 predecrements before F0322;
+                         * each sting remains its own native byte-counted chain. */
+                        world->lifecycle.champions[target].poisonEventCount--;
+                        (void)F0322_ORCH_PoisonChampionWithContext_Compat(
+                            world, target, (uint16_t)ev.aux1, result, context);
+                        orch_refresh_native_poison_marker_compat(world, target);
+                    }
+                    break;
+                }
                 int championIndex = statusEvent.aux4;
                 if (championIndex >= 0 && championIndex < CHAMPION_MAX_PARTY) {
                     if (F0835_LIFECYCLE_HandleStatusExpiry_Compat(
@@ -17044,7 +17381,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             }
             break;
         case TIMELINE_EVENT_CREATURE_TICK:
-            (void)orch_handle_creature_tick_group_move_compat(world, &ev, result);
+            (void)orch_handle_creature_tick_group_move_compat(world, &ev, result, context);
             break;
         case TIMELINE_EVENT_CREATURE_REACTION:
             {
@@ -17060,7 +17397,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                 if (ev.aux2 < DM1_EVENT_REACTION_DANGER_ON_SQUARE ||
                     ev.aux2 >= DM1_EVENT_UPDATE_ASPECT_GROUP) {
                     (void)orch_handle_creature_reaction_event_compat(
-                        world, &ev, result);
+                        world, &ev, result, context);
                     break;
                 }
                 memset(&losInput, 0, sizeof(losInput));
@@ -17082,7 +17419,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                 if (dm1_v1_group_los_direction_admit_f0227_f0228_pc34(
                         &losInput, &losReceipt) && losReceipt.valid) {
                     (void)orch_handle_creature_reaction_event_compat(
-                        world, &ev, result);
+                        world, &ev, result, context);
                 }
             }
             break;
@@ -17092,7 +17429,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
              * next move if it still exists.  Full impact side effects remain
              * in the dedicated projectile/M11 paths; this dispatcher closes
              * the old no-op gap for live flight/reschedule. */
-            (void)orch_handle_projectile_move_event_compat(world, &ev, result);
+            (void)orch_handle_projectile_move_event_compat(world, &ev, result, context);
             break;
         case TIMELINE_EVENT_EXPLOSION_ADVANCE:
             /* ReDMCSB PROJEXPL.C F0220: event 25 advances or removes one
@@ -17146,7 +17483,10 @@ void F0889_ORCH_ApplyPendingDamage_Compat(
                 world->party.champions[i].poisonDose +=
                     (unsigned short)pending->poisonAttackPending;
             }
-            emit(result, EMIT_CHAMPION_DAMAGED, i, targetCell,
+            emit(result,
+                 world->pendingChampionCombatTargetReceipt[i] & ORCH_PENDING_DAMAGE_NO_SOUND_PC34
+                     ? EMIT_CHAMPION_DAMAGED_SILENT : EMIT_CHAMPION_DAMAGED,
+                 i, targetCell,
                  pending->damageApplied, pending->woundMaskAdded);
             if (killed) emit(result, EMIT_CHAMPION_DOWN, i, 0, 0, 0);
             {

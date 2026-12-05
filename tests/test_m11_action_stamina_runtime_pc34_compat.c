@@ -4913,6 +4913,11 @@ static void test_projectile_champion_hit_applies_poison_dose(void) {
     struct TickResult_Compat tickResult;
     int i;
 
+    /* No raw DungeonThings/C14 owner is bound in this older M11 fixture.
+     * It deliberately exercises the legacy scalar poison-dose and audible
+     * status-timeout contract, not native F0217/F0322 byte42 transactions.
+     * Native raw-C14 poison/count/silent-HUD proof lives in the dedicated
+     * F0322 runtime gate; do not infer that contract from this fallback. */
     seed_state(&state, 100, 100);
     memset(&dungeon, 0, sizeof(dungeon));
     memset(maps, 0, sizeof(maps));
@@ -4992,7 +4997,7 @@ static void test_projectile_champion_hit_applies_poison_dose(void) {
     ASSERT_EQ(state.world.explosions.entries[0].explosionType == C007_EXPLOSION_POISON_CLOUD, 0,
               "source poison bolt is not silently converted to C007 cloud");
     ASSERT_EQ(state.world.party.champions[1].poisonDose, 12,
-              "poison projectile champion impact applies poison dose after RNG gate");
+              "legacy projectile fallback retains scalar poison dose12");
     /* PROJEXPL.C F0217:563-585 MEDIA720 keeps C006 POISON_BOLT,
      * quarters KE80 to20 and preserves the struck cell (only C007 centers).
      * F0220:817-875 has no C006 damage/repeat case, so C25 merely removes
@@ -5039,7 +5044,7 @@ static void test_projectile_champion_hit_applies_poison_dose(void) {
     ASSERT_EQ(state.world.party.champions[1].hp.current, 66,
               "source C75 subtracts one from HP67 after non-damaging C006 visual");
     ASSERT_EQ(state.world.party.champions[1].poisonDose, 10,
-              "poison projectile C75 dispatch carries remaining attack");
+              "legacy status-timeout fallback retains decremented scalar dose10");
     ASSERT_EQ(state.world.timeline.count, 1,
               "poison projectile C75 dispatch reschedules next poison event");
     ASSERT_EQ(state.world.timeline.events[0].kind, TIMELINE_EVENT_STATUS_TIMEOUT,
@@ -5054,6 +5059,21 @@ static void test_projectile_champion_hit_applies_poison_dose(void) {
               "poison projectile C75 dispatch preserves champion index");
     ASSERT_EQ(state.world.lifecycle.champions[1].poisonEventCount, 1,
               "poison projectile C75 dispatch keeps one active poison event");
+    {
+        int silent=0,audible=0;
+        for(int e=0;e<tickResult.emissionCount;e++) {
+            const struct TickEmission_Compat *receipt=&tickResult.emissions[e];
+            audible+=receipt->kind==EMIT_CHAMPION_DAMAGED;
+            silent+=receipt->kind==EMIT_CHAMPION_DAMAGED_SILENT;
+            if(receipt->kind!=EMIT_CHAMPION_DAMAGED)continue;
+            ASSERT_EQ(receipt->payload[0],1,"legacy poison damage receipt preserves the struck champion");
+            ASSERT_EQ(receipt->payload[2],1,"legacy poison damage receipt preserves its exact one HP damage");
+            DM1_V1_AudioEmissionPlanPc34 plan;
+            ASSERT_EQ(DM1_V1_BuildAudioEmissionPlanPc34(receipt,&plan),1,"legacy poison damage retains its existing audible emission plan");
+        }
+        ASSERT_EQ(silent,0,"legacy poison fallback does not claim a native silent-HUD transaction");
+        ASSERT_EQ(audible,1,"legacy poison fallback retains exactly one audible damage receipt");
+    }
 }
 
 static void test_poison_timeline_death_preserves_surviving_party_after_map_change(void) {
@@ -5068,7 +5088,7 @@ static void test_poison_timeline_death_preserves_surviving_party_after_map_chang
     state.world.party.champions[1].present = 1;
     state.world.party.champions[1].hp.current = 1;
     state.world.party.champions[1].hp.maximum = 1;
-    state.world.party.champions[1].poisonDose = 64;
+    state.world.party.champions[1].poisonDose = 1;
     state.world.lifecycle.champions[1].poisonEventCount = 1;
     state.world.party.mapIndex = 0;
     state.world.partyMapIndex = 0;
@@ -5101,6 +5121,145 @@ static void test_poison_timeline_death_preserves_surviving_party_after_map_chang
               "C75 mirrors the surviving-party state into M10");
     ASSERT_EQ(state.world.timeline.count, 0,
               "F0319 removes the dead champion's rescheduled poison chain");
+}
+
+/* CHAMPION.C F0322:1948-1961 stages NORMAL damage without waking a
+ * sleeping survivor. C75 consumes its own count before repeating F0322;
+ * the current frontend candidate remains excluded by G0299 context. */
+static void seed_native_poison_view(M11_GameViewState *state)
+{
+    seed_state(state,100,100);
+    state->sourceKind=M11_GAME_SOURCE_DIRECT_DUNGEON;
+    strcpy(state->sourceId,"dm1");
+    state->world.party.championCount=2;
+    for(int h=0;h<2;h++) {
+        state->world.party.champions[h].present=1;
+        state->world.party.champions[h].hp.current=100;
+        state->world.party.champions[h].hp.maximum=100;
+        state->world.party.champions[h].stamina.current=100;
+        state->world.party.champions[h].stamina.maximum=100;
+        state->world.party.champions[h].cell=(unsigned char)h;
+        for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++)state->world.party.champions[h].inventory[slot]=THING_NONE;
+    }
+    F0720_TIMELINE_Init_Compat(&state->world.timeline,100);
+}
+static struct TimelineEvent_Compat native_poison_event(int hero,int attack,unsigned due)
+{
+    struct TimelineEvent_Compat e;memset(&e,0,sizeof(e));
+    e.kind=TIMELINE_EVENT_STATUS_TIMEOUT;e.mapIndex=3;e.fireAtTick=due;
+    e.aux0=e.aux2=DM1_EVENT_POISON_CHAMPION;e.aux1=attack;e.aux4=hero;
+    return e;
+}
+static void test_native_c75_survivor_normal_damage_and_candidate_context(void)
+{
+    static M11_GameViewState state;
+    for(int candidate=0;candidate<3;candidate++) {
+        struct TimelineEvent_Compat poison=native_poison_event(1,128,101);
+        seed_native_poison_view(&state);
+        state.resting=state.world.partyIsResting=state.world.lifecycle.rest.isResting=1;
+        state.candidateMirrorPanelActive=candidate!=0;
+        state.candidateMirrorPartyIndex=candidate==2?CHAMPION_MAX_PARTY:1;
+        state.world.lifecycle.champions[1].poisonEventCount=1;
+        state.world.party.champions[1].poisonDose=1;
+        ASSERT_EQ(F0721_TIMELINE_Schedule_Compat(&state.world.timeline,&poison),1,"native C75 survivor event is admitted before actual frontend END");
+        struct RngState_Compat rng=state.world.masterRng;
+        int audioBefore=state.audioEventCount;
+        ASSERT_EQ(state.world.party.champions[1].hp.current,100,"native C75 does not mutate HP before its actual source deadline");
+        (void)M11_GameView_AdvanceIdleTick(&state);
+        ASSERT_EQ(state.world.party.champions[1].hp.current,100,"END100 does not dispatch the future native C75 due101");
+        (void)M11_GameView_AdvanceIdleTick(&state);
+        ASSERT_EQ(state.world.party.champions[1].hp.current,candidate==1?100:98,"actual native C75 stages and consumes NORMAL damage unless the displayed bounded party candidate is excluded");
+        ASSERT_EQ(state.world.party.champions[0].hp.current,100,"native C75 damage remains owned by its one recipient");
+        ASSERT_EQ(state.world.lifecycle.champions[1].poisonEventCount,candidate==1?0:1,"native C75 decrements the dispatched chain and creates only its genuine accepted continuation");
+        ASSERT_EQ(state.world.party.champions[1].poisonDose,candidate==1?0:1,"native byte42 equals the actual surviving C75 chain count, never its attack127");
+        ASSERT_EQ(state.resting,1,"native NORMAL poison does not wake the frontend sleeping survivor");
+        ASSERT_EQ(state.world.partyIsResting,1,"native NORMAL poison does not clear the world REST flag");
+        ASSERT_EQ(state.world.lifecycle.rest.isResting,1,"native NORMAL poison preserves the source lifecycle REST state");
+        ASSERT_EQ(memcmp(&rng,&state.world.masterRng,sizeof(rng)),0,"native NORMAL poison and candidate rejection consume no attack/wound RNG");
+        int silent=0,hurt=0;
+        for(int i=0;i<state.lastTickResult.emissionCount;i++) {
+            const struct TickEmission_Compat *e=&state.lastTickResult.emissions[i];
+            hurt+=e->kind==EMIT_CHAMPION_DAMAGED;
+            if(e->kind!=EMIT_CHAMPION_DAMAGED_SILENT)continue;
+            ++silent;
+            ASSERT_EQ(e->payload[0],1,"native poison silent damage receipt retains its actual champion owner");
+            ASSERT_EQ(e->payload[2],2,"native poison silent damage receipt retains the exact NORMAL HP damage");
+            DM1_V1_AudioEmissionPlanPc34 plan;
+            ASSERT_EQ(DM1_V1_BuildAudioEmissionPlanPc34(e,&plan),0,"source F0322 silent HUD receipt has no invented hurt-sound plan");
+        }
+        ASSERT_EQ(silent,candidate==1?0:1,"accepted native C75 emits exactly one authoritative silent damage HUD receipt");
+        ASSERT_EQ(hurt,0,"native C75 never aliases an ordinary audible body-hit receipt");
+        ASSERT_EQ(state.audioEventCount,audioBefore,"native F0322 causes no frontend audio-event increment");
+        if(candidate!=1)ASSERT_EQ(state.championDamageAmount[1],2,"frontend consumes silent native poison into the same actual damage overlay");
+        if(candidate!=1) {
+            int chains=0;
+            for(int i=0;i<state.world.timeline.count;i++) {
+                const struct TimelineEvent_Compat *e=&state.world.timeline.events[i];
+                if(e->kind!=TIMELINE_EVENT_STATUS_TIMEOUT||e->aux0!=DM1_EVENT_POISON_CHAMPION)continue;
+                ++chains;ASSERT_EQ(e->fireAtTick,137,"native C75 repeats F0322 at actual dispatch101 plus36");
+                ASSERT_EQ(e->aux1,127,"native C75 continuation has the original attack minus one");
+                ASSERT_EQ(e->mapIndex,state.world.party.mapIndex,"native C75 continuation uses the party current map, not the event old map");
+            }
+            ASSERT_EQ(chains,1,"one native poison bite remains one independent native chain");
+        }
+    }
+}
+static void test_native_antivenin_mouth_clears_only_recipient_chains(void)
+{
+    static M11_GameViewState state;
+    struct DungeonThings_Compat things;
+    struct DungeonPotion_Compat potion;
+    struct TickResult_Compat staged;
+    struct DM1RuntimeContext_Compat context;
+    unsigned char rawPotion[4]={0xfe,0xff,80,10};
+    unsigned short flask=make_thing(THING_TYPE_POTION,0);
+    seed_native_poison_view(&state);
+    memset(&things,0,sizeof(things));memset(&potion,0,sizeof(potion));
+    things.loaded=1;things.potions=&potion;things.potionCount=1;
+    things.thingCounts[THING_TYPE_POTION]=1;things.rawThingData[THING_TYPE_POTION]=rawPotion;
+    potion.next=THING_ENDOFLIST;potion.power=80;potion.type=10;
+    state.world.things=&things;state.inventoryPanelActive=1;
+    state.dm1InventoryChampionOrdinal=2;state.world.party.activeChampionIndex=0;
+    memset(&staged,0,sizeof(staged));memset(&context,0,sizeof(context));
+    /* Two real F0322 calls create separate recipient chains and stage
+     * 2+1 damage; they do not subtract HP or wake before F0320. */
+    ASSERT_EQ(F0322_ORCH_PoisonChampionWithContext_Compat(&state.world,1,128,&staged,&context),1,"first actual native poison admission succeeds");
+    ASSERT_EQ(F0322_ORCH_PoisonChampionWithContext_Compat(&state.world,1,64,&staged,&context),1,"second actual native poison admission creates an independent chain");
+    ASSERT_EQ(F0322_ORCH_PoisonChampionWithContext_Compat(&state.world,0,32,&staged,&context),1,"other champion native poison admission succeeds independently");
+    ASSERT_EQ(state.world.party.champions[1].hp.current,100,"actual native F0322 defers recipient HP until pending damage application");
+    ASSERT_EQ(state.world.pendingChampionCombat[1].damageApplied,3,"two native poison bites stage their additive2+1 pending NORMAL damage");
+    ASSERT_EQ(state.world.pendingChampionCombat[1].woundMaskAdded,0,"native NORMAL poison adds no wound mask");
+    ASSERT_EQ(state.world.pendingChampionCombat[1].wakeFromRest,0,"native NORMAL poison staging has no source wake request");
+    ASSERT_EQ(state.world.lifecycle.champions[1].poisonEventCount,2,"two actual native poison bites own two recipient C75 chains");
+    ASSERT_EQ(state.world.party.champions[1].poisonDose,2,"native byte42 stores two independent recipient chains, not their summed attacks");
+    ASSERT_EQ(state.world.lifecycle.champions[0].poisonEventCount,1,"another recipient retains its independent native poison chain");
+    ASSERT_EQ(state.world.party.champions[0].poisonDose,1,"other recipient native byte42 stores its one real poison chain");
+    struct TimelineEvent_Compat unrelated;memset(&unrelated,0,sizeof(unrelated));
+    unrelated.kind=TIMELINE_EVENT_PLAY_SOUND;unrelated.fireAtTick=155;unrelated.aux0=DM1_SND_SWITCH;unrelated.mapIndex=0;
+    ASSERT_EQ(F0721_TIMELINE_Schedule_Compat(&state.world.timeline,&unrelated),1,"unrelated original timeline payload is present before antivenin");
+    ASSERT_EQ(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&state,flask),1,"authentic C08 antivenin enters the real leader-hand controller");
+    struct RngState_Compat rng=state.world.masterRng;unsigned tick=state.world.gameTick;
+    ASSERT_EQ(M11_GameView_HandlePointer(&state,64,54,1),M11_GAME_INPUT_REDRAW,"actual nonleader inventory mouth consumes the original type10 antivenin");
+    ASSERT_EQ(state.world.lifecycle.champions[1].poisonEventCount,0,"F0323 cancels both selected inventory-recipient poison chains");
+    ASSERT_EQ(state.world.party.champions[1].poisonDose,0,"actual antivenin clears only its recipient poison projection");
+    ASSERT_EQ(state.world.lifecycle.champions[0].poisonEventCount,1,"nonrecipient native poison count is preserved");
+    ASSERT_EQ(state.world.pendingChampionCombat[1].damageApplied,3,"F0323 does not erase poison damage already staged by source F0321");
+    ASSERT_EQ(state.world.party.champions[1].hp.current,100,"the mouth transaction does not prematurely apply or reverse staged damage");
+    ASSERT_EQ(rawPotion[3],20,"actual raw C08 antivenin becomes the retained empty flask");
+    ASSERT_EQ(potion.type,20,"decoded source potion matches its committed raw empty-flask type");
+    ASSERT_EQ(rawPotion[2],80,"actual antivenin retains the original potion power byte");
+    ASSERT_EQ(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state),flask,"the real empty-flask owner stays in the leader hand");
+    ASSERT_EQ(state.world.gameTick,tick,"source antivenin mouth consumes no gameplay tick");
+    ASSERT_EQ(memcmp(&rng,&state.world.masterRng,sizeof(rng)),0,"source antivenin mouth consumes no RNG");
+    int recipient=0,other=0,retained=0;
+    for(int i=0;i<state.world.timeline.count;i++) {
+        const struct TimelineEvent_Compat *e=&state.world.timeline.events[i];
+        if(e->kind==TIMELINE_EVENT_STATUS_TIMEOUT&&e->aux0==DM1_EVENT_POISON_CHAMPION){recipient+=e->aux4==1;other+=e->aux4==0;}
+        retained+=memcmp(e,&unrelated,sizeof(unrelated))==0;
+    }
+    ASSERT_EQ(recipient,0,"all selected recipient native C75 records are removed");
+    ASSERT_EQ(other,1,"the other champion native C75 record remains");
+    ASSERT_EQ(retained,1,"unrelated original timeline payload remains byte-exact");
 }
 
 static void test_projectile_champion_hit_uses_f0321_defense_scale(int individualShield) {
@@ -10411,6 +10570,12 @@ static void test_dm1_f0070_native_formation_pointer(void) {
 }
 
 int main(void) {
+    if (getenv("FIRESTAFF_M11_NATIVE_POISON_FOCUS")) {
+        test_native_c75_survivor_normal_damage_and_candidate_context();
+        test_native_antivenin_mouth_clears_only_recipient_chains();
+        printf("%d passed, %d failed\n", g_pass, g_fail);
+        return g_fail ? 1 : 0;
+    }
     if (getenv("FIRESTAFF_M11_POISON_SURVIVOR_FOCUS")) {
         test_poison_timeline_death_preserves_surviving_party_after_map_change();
         printf("%d passed, %d failed\n", g_pass, g_fail);
@@ -10446,6 +10611,8 @@ int main(void) {
     test_projectile_door_hit_schedules_and_dispatches_destruction();
     test_projectile_magical_door_zero_adjusted_skips_sound();
     test_projectile_champion_hit_applies_poison_dose();
+    test_native_c75_survivor_normal_damage_and_candidate_context();
+    test_native_antivenin_mouth_clears_only_recipient_chains();
     test_poison_timeline_death_preserves_surviving_party_after_map_change();
     test_projectile_champion_hit_uses_f0321_defense_scale(0);
     test_projectile_champion_hit_uses_f0321_defense_scale(1);

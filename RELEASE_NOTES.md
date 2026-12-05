@@ -2,7 +2,8 @@
 
 ## User-facing changes
 
-- `DM1 combat groundwork`: add an explicit native damage continuation before the creature poison draw and a source wound-RNG helper for empty wound masks. Existing runtime callers retain their compatibility path; native poison integration and its campaign replay remain in progress.
+- `DM1 native damage and poisoning`: apply the original creature damage/wound RNG before the poison draw, preserve separate native poison chains and defer their HP damage to the source pending-damage phase. Poison does not invent a hurt sound or wake a resting survivor. Real antivenin clears only its recipient's chains; full native projectile-impact parity remains open.
+- `DM1 retained floor weights`: preserve pressure from a real object when the last creature sharing its plate dies. The corrected original PC34 campaign reaches map3's first Gold again, with genuine failed spell practice and finite food recovered from four actual Screamer deaths. Seven original-media regressions, twenty-six relevant Release fixtures and two focused ASan/UBSan fixtures pass without skips.
 
 - `DM1 door attacks`: recognize an actual closed-door strike independently of sorted timer insertion and sound queues. Weak strikes now retain their original performed result, input-time advance, stamina cost and six-tick cooldown.
 - `DM1 campaign verification`: the continuous original PC34 replay now recovers finite supplies, clears the Cavern/Gem/Time prefix under native scent following and obtains map3's first Gold through genuine Axe destruction, timed party transport and the return gate. Later levels and the full ending remain open.

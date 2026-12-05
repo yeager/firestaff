@@ -376,6 +376,7 @@ int DM1_V1_BuildAudioEmissionPlanPc34(const struct TickEmission_Compat* emission
         case EMIT_KILL_NOTIFY:
         case EMIT_CHAMPION_DOWN:
         case EMIT_SPELL_EFFECT:
+        case EMIT_CHAMPION_DAMAGED_SILENT:
             /* These host tick emissions do not carry a ReDMCSB
              * F0064_SOUND_RequestPlay sound index.  A generic footstep,
              * door, combat or spell marker would invent an unrelated SFX;
