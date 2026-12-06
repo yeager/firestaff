@@ -316,11 +316,12 @@ coordinates are checked against the live hitbox records. The hitbox scan runs
 only when the runtime hit-test pointer at `0x06035158` is nonzero; only then can
 a matching record queue its own event and argument. Thus an event-44 action can
 be downstream of the guarded event-46 hit test without event 44 being a second
-mouse-poll event. The selected descriptor table depends on runtime state, and
-the available retail captures do not expose a populated live table or a
-scheduled ShuttleMouse report. The report therefore proves the static path but
-does not identify the physical `0x0400` trigger, the live row selected for a
-click, or a visible gameplay action. See the [static trace and preserved
+mouse-poll event. The selected descriptor table depends on runtime state. A separate
+259-row Ymir `--debug` SMPC trace records generated relative X/Y and all three
+ShuttleMouse button fields, confirming report transport. It does not join a
+specific report to calibrated guest cursor coordinates, a populated live
+hitbox table, event-46 dispatch, or a visible gameplay action. The physical
+`0x0400` trigger and live row selected for a click therefore remain unknown. See the [static trace and preserved
 Ghidra logs](../../parity-evidence/verification/nexus-shuttle-mouse-event-path-20261029/README.md).
 
 For a controlled Ymir run, save a baseline and post-action high-WRAM dump from
