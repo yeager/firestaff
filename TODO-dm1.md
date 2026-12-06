@@ -1,14 +1,20 @@
-2026-12-06 DM1 PC pixel-grid overlay leak: the October screenshots show
-uniform fine dark lines across the HUD, viewport, and objects. This matches
-the optional DM1 V2 pixel-grid post-process. `m11_apply_pixel_grid_overlay`
-previously checked only the setting and scale, even though the main loop marks
-V2 presentation separately. It now also requires active V2 presentation. A new
-SDL 4x regression reads presented pixels and verifies that the same enabled
-grid leaves V1 white-pixel boundaries untouched while drawing its boundary
-only for V2. Current host settings have the grid disabled, so this is a
-source-backed correction for a plausible overlay leak, not proof it caused the
-historical screenshot. The incorrect wall textures and object appearance stay
-open for matched-pose original-media comparison.
+2026-12-06 DM1 PC pixel-grid and viewport triage: the October 19:06:27 screenshot
+shows uniform fine dark lines across the HUD, viewport, and objects, matching
+the optional DM1 V2 pixel-grid post-process. The screenshot does not record
+whether V1 or V2 presentation was active, so it proves the grid was visible,
+not that it leaked into V1. `m11_apply_pixel_grid_overlay` now requires active
+V2 presentation; its SDL 4x regression verifies that the enabled grid leaves
+V1 pixel boundaries untouched and draws only for V2. Current host settings
+have the grid disabled. Separate screenshots at 19:06:42, 19:06:54, and
+19:07:15 show coarse grayscale/noisy walls, doors, and ornaments that the
+regular grid does not explain; keep those viewport defects open. ReDMCSB
+`DUNVIEW.C:F0107`, `F0115`, and `F0128` (lines 3502, 4547, and 8318; traversal
+8468-8542) remain the source references for alcove classification, object
+composition, and viewport traversal. A 2026-12-06 DOSBox-X 2026.07.02 C407
+capture attempt posted its route and click but produced 0/2 PNGs, so it did
+not establish the original runtime pose or permit a matched-pose pixel diff.
+Use a working original-frame capture channel before attributing or changing
+wall, inscription, alcove, or object rendering.
 
 2026-12-06 DM1 PC34 first-frame investigation: an authenticated direct CLI
 `--boot-probe --boot-probe-frames 1` capture with original PC 3.4 media records
@@ -17,9 +23,9 @@ presented screenshot is useful as a reproducible direct-start diagnostic, but
 the receipt also reports `dm1StartupHandoffExecuted=0`,
 `dm1CompleteEntranceToHoC=0`, and `dm1HoCRenderCommandCount=0`; it is not the
 source C407 handoff or a complete HoC first-view capture. The DOSBox-X original
-route reached its capture stage, but neither the documented `F12+P` nor
-`Ctrl+F5` shortcut produced raw screenshots in this macOS session. No original
-pixel comparison was made. Keep the reported first-view wall/inscription,
+route reached its input stage, but the documented `F12+P` shortcut produced no
+raw screenshots in this macOS session. No original pixel comparison was made.
+Keep the reported first-view wall/inscription,
 alcove, and door artifacts open until an original C407 frame and Firestaff
 frame are captured at the same source pose and compared across the complete
 224x136 viewport with their palettes.
