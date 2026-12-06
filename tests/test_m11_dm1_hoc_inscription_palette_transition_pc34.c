@@ -13,6 +13,9 @@
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "m11_game_view.h"
 #include "memory_dungeon_dat_pc34_compat.h"
+#include "memory_movement_pc34_compat.h"
+#include "screenshot_m11.h"
+#include "vga_palette_pc34_compat.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -185,6 +188,139 @@ static uint32_t hash_pixels(const unsigned char *pixels, int byteCount)
         hash *= 16777619u;
     }
     return hash;
+}
+
+static int capture_pose_if_requested(const HocPosePc34 *pose,
+                                     const unsigned char *framebuffer)
+{
+    const char *directory = getenv("FIRESTAFF_DM1_HOC_POSE_CAPTURE_DIR");
+    unsigned char palette[256 * 3];
+    char temporaryPath[1024];
+    char targetPath[1024];
+    int written;
+    int i;
+
+    if (!directory || !directory[0]) return 1;
+    for (i = 0; i < 256; ++i) {
+        const unsigned char *color = G9010_auc_VgaPaletteAll_Compat[0][i & 15];
+        palette[i * 3] = color[0];
+        palette[i * 3 + 1] = color[1];
+        palette[i * 3 + 2] = color[2];
+    }
+    if (!M11_Screenshot_Capture(framebuffer, kFramebufferWidth,
+                                kFramebufferHeight, palette, directory,
+                                temporaryPath, (int)sizeof(temporaryPath))) {
+        fprintf(stderr, "could not capture PC34 HoC pose (%d,%d,d%d) text=%d\n",
+                pose->x, pose->y, pose->direction, pose->textStringIndex);
+        return 0;
+    }
+    written = snprintf(targetPath, sizeof(targetPath),
+                       "%s/dm1-hoc-map0-x%02d-y%02d-d%d-text%03d.bmp",
+                       directory, pose->x, pose->y, pose->direction,
+                       pose->textStringIndex);
+    if (written < 0 || (size_t)written >= sizeof(targetPath)) {
+        fprintf(stderr, "could not name PC34 HoC pose capture (%d,%d,d%d)\n",
+                pose->x, pose->y, pose->direction);
+        remove(temporaryPath);
+        return 0;
+    }
+    (void)remove(targetPath);
+    if (rename(temporaryPath, targetPath) != 0) {
+        fprintf(stderr, "could not save PC34 HoC pose capture (%d,%d,d%d): %s\n",
+                pose->x, pose->y, pose->direction, targetPath);
+        remove(temporaryPath);
+        return 0;
+    }
+    return 1;
+}
+
+static void print_route_if_requested(const M11_GameViewState *state)
+{
+    static const int actions[] = {
+        MOVE_FORWARD, MOVE_TURN_RIGHT, MOVE_BACKWARD, MOVE_TURN_LEFT
+    };
+    static const char *const actionNames[] = {
+        "forward", "turn_right", "backward", "turn_left"
+    };
+    const char *spec = getenv("FIRESTAFF_DM1_HOC_PRINT_ROUTE");
+    int queue[32 * 32 * 4];
+    int previous[32 * 32 * 4];
+    int previousAction[32 * 32 * 4];
+    int route[32 * 32 * 4];
+    const struct DungeonMapDesc_Compat *map;
+    int targetX, targetY, targetDirection;
+    int head = 0, tail = 0, goal = -1, start, routeCount = 0, i;
+    int width, height;
+
+    if (!spec || !spec[0] || !state || !state->world.dungeon ||
+        !state->world.dungeon->maps ||
+        sscanf(spec, "%d,%d,%d", &targetX, &targetY,
+               &targetDirection) != 3) return;
+    map = &state->world.dungeon->maps[0];
+    width = (int)map->width;
+    height = (int)map->height;
+    if (width <= 0 || height <= 0 || width > 32 || height > 32 ||
+        state->world.party.mapIndex != 0 || targetX < 0 || targetX >= width ||
+        targetY < 0 || targetY >= height) {
+        puts("source_route_error=invalid_map_or_target");
+        return;
+    }
+#define HOC_ROUTE_ID(x, y, d) ((((y) * width + (x)) * 4) + ((d) & 3))
+    for (i = 0; i < width * height * 4; ++i) previous[i] = -2;
+    start = HOC_ROUTE_ID(state->world.party.mapX, state->world.party.mapY,
+                         state->world.party.direction);
+    previous[start] = -1;
+    queue[tail++] = start;
+    while (head < tail) {
+        const int node = queue[head++];
+        const int direction = node & 3;
+        const int tile = node >> 2;
+        const int x = tile % width;
+        const int y = tile / width;
+        struct PartyState_Compat party = state->world.party;
+        if (x == targetX && y == targetY && direction == (targetDirection & 3)) {
+            goal = node;
+            break;
+        }
+        party.mapIndex = 0;
+        party.mapX = x;
+        party.mapY = y;
+        party.direction = direction;
+        for (i = 0; i < (int)(sizeof(actions) / sizeof(actions[0])); ++i) {
+            struct MovementResult_Compat result;
+            int next;
+            if (!F0702_MOVEMENT_TryMove_Compat(state->world.dungeon, &party,
+                                                actions[i], &result)) continue;
+            if (result.newMapIndex != 0 || result.newMapX < 0 ||
+                result.newMapX >= width || result.newMapY < 0 ||
+                result.newMapY >= height) continue;
+            next = HOC_ROUTE_ID(result.newMapX, result.newMapY,
+                                result.newDirection);
+            if (previous[next] != -2) continue;
+            previous[next] = node;
+            previousAction[next] = i;
+            queue[tail++] = next;
+        }
+    }
+    if (goal < 0) {
+        printf("source_route_error=no_path target=(%d,%d,d%d) start=(%d,%d,d%d)\n",
+               targetX, targetY, targetDirection, state->world.party.mapX,
+               state->world.party.mapY, state->world.party.direction);
+        return;
+    }
+    while (previous[goal] >= 0) {
+        route[routeCount++] = previousAction[goal];
+        goal = previous[goal];
+    }
+    printf("source_route_map0_start=(%d,%d,d%d) target=(%d,%d,d%d) actions=",
+           state->world.party.mapX, state->world.party.mapY,
+           state->world.party.direction, targetX, targetY, targetDirection);
+    for (i = routeCount - 1; i >= 0; --i) {
+        printf("%s%s", i == routeCount - 1 ? "" : " ",
+               actionNames[route[i]]);
+    }
+    putchar('\n');
+#undef HOC_ROUTE_ID
 }
 
 static int glyph_is_opaque_at(
@@ -427,6 +563,7 @@ int main(void)
     }
     state.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
     state.world.party.championCount = 0;
+    print_route_if_requested(&state);
     font = M11_AssetLoader_Load(&state.assetLoader,
                                 DM1_V1_INSCRIPTION_FONT_GRAPHIC_INDEX_PC34);
     if (!font || !font->loaded || !font->pixels ||
@@ -459,6 +596,24 @@ int main(void)
         return 1;
     }
 
+    /* Optional external-media diagnostic: capture every legal map-0 corridor
+     * view with the real PC34 renderer so a user screenshot can be matched to
+     * its exact source pose before changing wall or object composition. Keep
+     * captures outside the repository; original game imagery is not source. */
+    if (getenv("FIRESTAFF_DM1_HOC_CAPTURE_ALL_CORRIDORS")) {
+        for (i = 0; i < corridorCount; ++i) {
+            HocPosePc34 pose = corridors[i];
+            M11_Dm1InscriptionHostPresentationReceipt receipt;
+            draw_pose(&state, &pose, before);
+            M11_GameView_GetDm1InscriptionHostPresentationReceipt(&receipt);
+            pose.textStringIndex = receipt.valid ? receipt.textStringIndex : -1;
+            if (!capture_pose_if_requested(&pose, before)) {
+                M11_GameView_Shutdown(&state);
+                return 1;
+            }
+        }
+    }
+
     for (i = 0; i < inscriptionCount; ++i) {
         const int textIndex = inscriptions[i].textStringIndex;
         const unsigned char originalVisible = state.world.things->textStrings[textIndex].visible;
@@ -486,6 +641,10 @@ int main(void)
             }
             draw_pose(&state, &inscriptions[i], withText);
             M11_GameView_GetDm1InscriptionHostPresentationReceipt(&receipt);
+            if (!capture_pose_if_requested(&inscriptions[i], withText)) {
+                M11_GameView_Shutdown(&state);
+                return 1;
+            }
             {
                 const int sourceMatches = receipt_has_authenticated_source_span(
                     &state, &receipt, font);
