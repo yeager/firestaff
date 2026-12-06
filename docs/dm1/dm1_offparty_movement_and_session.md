@@ -74,5 +74,5 @@ establish every admitted edition's complete game or presentation parity.
 The T22157 boundary above belongs to the original integration controller.
 The later [Time route and food continuation](dm1_pc34_public_time_and_worm_food.md)
 uses the same public engine with genuine luring and source-validated food
-lifetimes. It reaches the prisoner release and stops at T25762 while waiting
-for live Worm contact. Full campaign and ending remain open.
+lifetimes. It reaches the prisoner release, establishes real Worm sight contact and
+completes the northern lure. The later route stops at T26492 behind resident36. Full campaign and ending remain open.

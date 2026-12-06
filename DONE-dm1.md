@@ -1,3 +1,9 @@
+- 2026-12-06: Establish real prisoner-Worm sight contact through ordinary
+  empty-floor movement to `(0,6,E)`, keeping the ATTACK/APPROACH predicate.
+  Group33 enters ATTACK at T25739 and follows the northern loop. Release and
+  strict ASan/UBSan match all 3,875 log lines without diagnostics. Full replay
+  still exits1 at T26492, map3(4,6,E), behind other living Worms; no map4 or
+  complete campaign claim. See [evidence](docs/dm1/dm1_pc34_public_time_and_worm_food.md).
 - 2026-12-06: Verify the public-engine real-input G68 lure, fourth Gold,
   map3 descent/Teowand/western food, prisoner death and four resident releases.
   Independently clone current F0191/F0186 predeath RNG for both two-Worm food

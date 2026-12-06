@@ -89,7 +89,7 @@ The public and experimental routes have different verification boundaries:
 
 | Route | Last verified result | Limitation |
 |---|---|---|
-| Public integrated PC34 campaign | Uses real input to lure the Trolins, recover the fourth Gold, enter map 3, reach Teowand and western food, and release the prisoner with source-owned food and monster lifetimes. | Stops at tick 25762 at `(0,4,S)` while trying to establish live Worm contact. Full campaign and ending remain unverified. |
+| Public integrated PC34 campaign | Uses real input to lure the Trolins, recover the fourth Gold, enter map 3, reach Teowand and western food, and release the prisoner with source-owned food and monster lifetimes. | Makes actual Worm contact and completes the northern lure, then stops at tick 26492 at `(4,6,E)` behind other living Worms. Full campaign and ending remain unverified. |
 | Private native-runtime experiment | Defeats the real map-4 Swamp Slime, solves the Riddle Room and recovers the northern grave’s second Iron key. A later source floor-row fix allows the actual paid Fireball that previously failed to link. | Latest v21 stops at tick 31555 at `(19,20,W)`, HP53/93/49, with a live Eye blocking the southern-grave approach. Native-runtime changes remain unpublished. |
 | Historical public-input replay (`893516026`) | Reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route. | This older result does not verify the current runtime. |
 

@@ -4,9 +4,11 @@ The real-input public-engine continuation passes the G68 lure, fourth Gold,
 map3 first Gold, Teowand, western food and the prisoner release. Actual
 F0191/F0186 predeath observations independently prove both two-Worm food
 lifetimes; exact material, cell, physical owner and retirement guards remain.
-The current route stops at T25762, map3 `(0,4,S)`, while waiting for live Worm
-contact. Continue genuine sight/smell contact and bounded collision-aware
-luring without changing monster state or declaring a blocked edge passage.
+The current route establishes actual ATTACK contact at T25739 from `(0,6,E)`
+and completes the northern lure. It stops at T26492, map3 `(4,6,E)`, with
+resident36 at `(5,6)` blocking the eastern escape and party HP53/50/15. Handle
+that real blocker through genuine bounded tactics and healing, retaining
+exact source ownership and retirement proof for every outcome.
 Full campaign, native ownership and FUSE/ending remain required. See
 [evidence](docs/dm1/dm1_pc34_public_time_and_worm_food.md).
 

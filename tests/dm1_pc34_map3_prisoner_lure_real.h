@@ -8,6 +8,15 @@ static int dm1prisoner_contact(M11_GameViewState *s,unsigned char *fb)
 {
  if(!pose(s,3,0,3,2))return 0;
  if(dm1m3_group(s,0,4)<0&&!dm1p_walk(s,fb,0,4,2))return 0;
+ /* The destroyed-door square has a wall to its east. Take the next real
+  * empty floor before waiting for contact; do not install a target or scent. */
+ if(dm1m3_group(s,0,5)<0&&(!dm1cavern_wait_step_gate(s)||
+    !dm1p_walk(s,fb,0,5,2)||!dm1wt_poison(s)))return 0;
+ /* A second currently empty corridor floor permits a genuine adjacent
+  * sight contact. Keep the original ATTACK/APPROACH predicate unchanged. */
+ if(dm1m3_group(s,0,6)<0&&(!dm1cavern_wait_step_gate(s)||
+    !dm1p_walk(s,fb,0,6,1)||!dm1wt_poison(s)))return 0;
+ fprintf(stderr,"PRISONER actual contact floor%d,%d,d%d GT%u\n",s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);
  for(int wait=0;wait<64;wait++){
   if(!dm1wt_poison(s))return 0;
   for(int gi=33;gi<=37;gi++){if(gi==35)continue;int x,y;unsigned c;

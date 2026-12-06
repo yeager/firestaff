@@ -210,6 +210,11 @@
 
 ## Developer changes
 
+- `DM1 prisoner-route verification`: obtain actual Worm sight contact by
+  moving to the currently empty adjacent corridor, retaining the original
+  behavior predicate and source movement gates. Matching Release/sanitizer
+  runs pass the northern lure and stop at the later resident36 blocker.
+
 - `DM1 campaign verification`: extend the public-engine original-data replay
   with genuine Trolin luring, fourth Gold and map3 progression through the
   prisoner release. Independently validate the current Worm food counts and

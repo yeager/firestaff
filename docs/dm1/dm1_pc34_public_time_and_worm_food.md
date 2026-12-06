@@ -76,3 +76,24 @@ Local receipts are retained under `.codex-scratch/public-map2-trolin-v1`
 and `-v2`/`-v3`, including `PUBLIC_PREDEATH_SOURCE_RNG_PROOF.json`, independent
 verifiers, exact executable/source manifests and complete replay logs.
 Original game media and unpacked binaries remain local.
+
+## Actual sight-contact continuation
+
+A read-only v5 diagnostic leaves all 3,808 ordinary v3 log lines unchanged.
+It shows real WANDER movement, ACTIVE owners and continuing C37 deadlines;
+there is no observed event starvation. DEFS.H WANDER may follow smell without
+becoming APPROACH, so the state alone does not establish a sight contact.
+The ordinary move to `(0,5,S)` still fails this contact at T25764.
+
+The v6 controller continues to `(0,6,E)` only while that floor is actually
+empty and source-passable. It retains the original ATTACK/APPROACH predicate.
+Group33 at `(1,6)` genuinely enters ATTACK at T25739; actual input then leads
+it around the northern loop. The later eastern path stops at T26492,
+`(4,6,E)`, HP53/50/15, with resident36 at `(5,6)`. All four released groups
+remain source-live; map4 and the full campaign are still unverified.
+
+Release and strict ASan/UBSan produce identical 3,875-line logs without
+diagnostics, with unchanged hashed inputs. Local receipts are retained in
+`.codex-scratch/public-map2-contact-diagnostic-v5` and
+`.codex-scratch/public-map2-contact-v6`. The former is observation only;
+the latter is a real-input controller change over the same public engine.
