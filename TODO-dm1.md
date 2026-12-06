@@ -44,6 +44,23 @@ was not the macOS frontmost process (`loginwindow` was), so no input route was
 proven. There is still no matched C407 HoC frame or source-vs-Firestaff viewport
 comparison, and no renderer change is justified by this capture.
 
+2026-12-06 DOSBox-X AUTOTYPE focus-independent input: the installed
+DOSBox-X 2026.07.02 help documents `AUTOTYPE` as scripted keyboard input to a
+running DOS program. An isolated PC34 run queued `AUTOTYPE -w 25 -p 0.1 enter`
+before launching `DM -vv -sn -pm`; `loginwindow` (PID 192) remained the
+frontmost app before and after the key was delivered. At the comparable 28s
+control point with no AUTOTYPE, the original remained in `SELECTOR`; with
+AUTOTYPE it reached the first dungeon screen. The opt-in
+`DM1_DOSBOX_AUTOTYPE_SEQUENCE`, `_WAIT`, and `_PACE` settings are now supported
+by `scripts/dosbox_dm1_original_viewport_reference_capture.sh`. A one-frame
+run through that capture path passed raw PNG health and the pass80
+`dungeon_gameplay` classifier (320x200 raw SHA-256
+`0770845c73ad8a263fdc295f11064efe3f655d2c8ac71df3b09c789d658da323`; the
+224x136 crop is kept under user data, outside Git). This establishes a
+focus-independent keyboard route and a classified original dungeon frame; it
+does not identify the exact C407 position, validate mouse input, or compare
+the frame with Firestaff. Keep the matching-pose viewport defects open.
+
 2026-12-06 DM1 PC34 first-frame investigation: an authenticated direct CLI
 `--boot-probe --boot-probe-frames 1` capture with original PC 3.4 media records
 map 0, party `(1,3)`, direction 2, tick 1, and zero champions. The 864x540

@@ -47,6 +47,9 @@ case "${DOSBOX_MOUSE_EMULATION}" in
 esac
 SKIP_STARTUP_SELECTOR="${DM1_ROUTE_SKIP_STARTUP_SELECTOR:-0}"
 ORIGINAL_PROGRAM="${DM1_ORIGINAL_PROGRAM:-DM VGA}"
+AUTOTYPE_SEQUENCE="${DM1_DOSBOX_AUTOTYPE_SEQUENCE:-}"
+AUTOTYPE_WAIT="${DM1_DOSBOX_AUTOTYPE_WAIT:-2}"
+AUTOTYPE_PACE="${DM1_DOSBOX_AUTOTYPE_PACE:-0.5}"
 CONF="${OUT_DIR}/dosbox-original-viewports.conf"
 LOG="${OUT_DIR}/dosbox-original-viewports.log"
 PID_FILE="${OUT_DIR}/dosbox.pid"
@@ -148,6 +151,17 @@ Optional environment:
                     Keep the default window mode for held C071 Eye/C070 Mouth
                     captures: the original panel redraw is tied to the SDL
                     window's pressed-button state on the verified PC 3.4 path.
+  DM1_DOSBOX_AUTOTYPE_SEQUENCE='enter'
+                    optionally queue DOSBox-X AUTOTYPE input immediately before
+                    launching the original DOS program. DOSBox-X delivers the
+                    keyboard sequence to the running DOS program independently
+                    of macOS window focus. Keyboard-only; mouse route tokens
+                    still use the normal host injector.
+  DM1_DOSBOX_AUTOTYPE_WAIT=25
+                    seconds before AUTOTYPE starts (0..30; default 2). Use
+                    comma pauses in the sequence for longer routes.
+  DM1_DOSBOX_AUTOTYPE_PACE=0.1
+                    seconds between AUTOTYPE keys (0..10; default 0.5).
   DM1_DOSBOX_MOUSE_HOLD_MS=60
                     duration of each injected mouse press. The dungeon loop
                     samples button state asynchronously, so an XTest click
@@ -501,6 +515,28 @@ preflight_route() {
 
 write_helpers() {
     mkdir -p "${OUT_DIR}" "${CROP_DIR}"
+    local autotype_command=""
+    if [[ -n "${AUTOTYPE_SEQUENCE}" ]]; then
+        if [[ "$(basename "${DOSBOX}")" != "dosbox-x" ]]; then
+            echo "ERROR: DM1_DOSBOX_AUTOTYPE_SEQUENCE requires DOSBox-X" >&2
+            exit 2
+        fi
+        if [[ ! "${AUTOTYPE_SEQUENCE}" =~ ^[a-zA-Z0-9_,.[:space:]-]+$ ]]; then
+            echo "ERROR: DM1_DOSBOX_AUTOTYPE_SEQUENCE may contain only key names, spaces, commas, periods, and hyphens" >&2
+            exit 2
+        fi
+        if [[ ! "${AUTOTYPE_WAIT}" =~ ^[0-9]+([.][0-9]+)?$ ]] ||
+           ! awk -v n="${AUTOTYPE_WAIT}" 'BEGIN { exit !(n >= 0 && n <= 30) }'; then
+            echo "ERROR: DM1_DOSBOX_AUTOTYPE_WAIT must be between 0 and 30 seconds" >&2
+            exit 2
+        fi
+        if [[ ! "${AUTOTYPE_PACE}" =~ ^[0-9]+([.][0-9]+)?$ ]] ||
+           ! awk -v n="${AUTOTYPE_PACE}" 'BEGIN { exit !(n >= 0 && n <= 10) }'; then
+            echo "ERROR: DM1_DOSBOX_AUTOTYPE_PACE must be between 0 and 10 seconds" >&2
+            exit 2
+        fi
+        autotype_command="AUTOTYPE -w ${AUTOTYPE_WAIT} -p ${AUTOTYPE_PACE} ${AUTOTYPE_SEQUENCE}"
+    fi
     cat > "${CONF}" <<EOF
 [sdl]
 fullscreen=false
@@ -548,6 +584,7 @@ default_image_capture_formats=raw
 [autoexec]
 mount c "${SRC_STAGE}"
 c:
+${autotype_command}
 ${ORIGINAL_PROGRAM}
 EOF
 
