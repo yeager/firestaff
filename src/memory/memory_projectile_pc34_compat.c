@@ -1084,10 +1084,12 @@ static int projectile_advance_policy(
     int blocker = PROJECTILE_BLOCKER_OPEN;
     int dispatch = -1;
     int decrementedBeforeImpact = 0;
+    int sourceMapIndex;
 
     if (in == NULL || digest == NULL || outNewState == NULL || outResult == NULL) {
         return 0;
     }
+    sourceMapIndex = in->mapIndex;
     memset(outResult, 0, sizeof(*outResult));
     *outNewState = *in;
 
@@ -1336,11 +1338,17 @@ SCHEDULE_MOVE:
     outResult->resultKind = PROJECTILE_RESULT_FLEW;
     F0825_PROJECTILE_ScheduleNextMove_Compat(
         outNewState,
-        resolveImpact ? (outNewState->mapIndex == partyMapIndex) :
+        resolveImpact ? (sourceMapIndex == partyMapIndex) :
             ((digest->destMapIndex == digest->sourceMapIndex) ? 1 : 0),
         currentTick,
         &outResult->outNextTick);
     if (resolveImpact) {
+        /* ReDMCSB PROJEXPL.C F0219:755-760 (MEDIA183 DM1) uses the
+         * source CurrentMap for +1/+3. MOVESENS.C F0267:892-898 links
+         * on the destination map, then restores the source map. The
+         * legacy CSB comparison switch must not override this DM1 route. */
+        outResult->outNextTick.fireAtTick = currentTick +
+            (sourceMapIndex == partyMapIndex ? 1u : 3u);
         /* F0219:675/761 stores the actual C14 Thing in EVENT.B.Slot;
          * every requeue is C49, even when the consumed event was C48.
          * aux3 remains the adapter's ephemeral subtype mirror (F0435),

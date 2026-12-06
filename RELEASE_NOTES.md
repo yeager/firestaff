@@ -1,5 +1,12 @@
 # Unreleased
 
+## User-facing changes
+
+- Use the source map for authenticated DM1 projectile requeue timing across
+  maps, as in ReDMCSB F0219/F0267. Destination event ownership is preserved.
+  The source-helper regression passes in Release and ASan/UBSan; original
+  campaign and complete map-crossing verification remain open.
+
 ## Developer changes
 
 - Correct excess-mana decay in the unused F0845 compatibility helper to

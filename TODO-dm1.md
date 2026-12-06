@@ -1,11 +1,10 @@
 ## ReDMCSB projectile timing follow-up (2026-12-06)
 
-Verify authenticated F0219 movement timing against the source map restored
-by MOVESENS.C F0267, including map crossings and the legacy normalization
-flag. The candidate and its source-map matrix still require executable
-baseline/fixed evidence before integration. Keep full campaign and native
-ownership work open; the unused F0845 mana-helper correction does not close
-either requirement.
+The authenticated F0219 source-map helper correction passes its 108-case
+baseline/fixed matrix in Release and ASan/UBSan. Continue real-media map-crossing
+and full dispatcher/campaign verification; the helper matrix alone does not
+establish those. Full campaign and native ownership remain open. See
+[evidence](docs/dm1/dm1_projectile_source_map_cadence.md).
 
 ## Public campaign frontier (2026-12-06)
 

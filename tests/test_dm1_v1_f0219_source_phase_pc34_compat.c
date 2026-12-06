@@ -111,8 +111,8 @@ static int scheduling_and_legacy(void)
  CHECK(!F0811_PROJECTILE_AdvanceForSource_Compat(&p,&d,100,0,1,&rng,&next,&r,NULL,&c),"native advance requires explicit callback");
  CHECK(!F0820_PROJECTILE_ResolveCollisionForSource_Compat(&p,&d,PROJECTILE_RESULT_HIT_WALL,100,1,&rng,&r,NULL,&c),"native collision requires explicit callback");
  d.destMapIndex=2;d.destMapX=7;d.destTeleporterNewDirection=PROJECTILE_TELEPORTER_DIRECTION_CELL(2,3);
- CHECK(step(&p,&d,100,2,&rng,&next,&r,&c)&&next.mapIndex==2&&next.cell==3&&next.direction==2&&r.outNextTick.fireAtTick==101,"TP onto actual party map schedules +1");
- CHECK(step(&p,&d,100,0,&rng,&next,&r,&c)&&r.outNextTick.fireAtTick==103,"TP onto off-party map schedules +3");
+ CHECK(step(&p,&d,100,2,&rng,&next,&r,&c)&&next.mapIndex==2&&next.cell==3&&next.direction==2&&r.outNextTick.fireAtTick==103,"TP from off-party source schedules +3");
+ CHECK(step(&p,&d,100,0,&rng,&next,&r,&c)&&r.outNextTick.fireAtTick==101,"TP from party source schedules +1");
  setup(&p,&d,&c);d.sourceHasOtherProjectile=d.destHasOtherProjectile=1;d.sourceHasFluxcage=d.destHasFluxcage=1;
  CHECK(step(&p,&d,100,0,&rng,&next,&r,&c)&&!c.calls&&!r.despawn&&next.mapX==1,"native ignores invented source/destination peer and fluxcage collisions");
  CHECK(F0811_PROJECTILE_Advance_Compat(&p,&d,100,&rng,&next,&r)&&r.resultKind==PROJECTILE_RESULT_HIT_OTHER_PROJECTILE,"legacy API retains its old current-peer collision policy");

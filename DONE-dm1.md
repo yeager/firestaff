@@ -1,3 +1,11 @@
+- 2026-12-06: Correct authenticated F0219 projectile requeue timing to use
+  the source map restored by F0267, preserving destination event ownership
+  and direct legacy scheduling. The old helper fails 60 of 108 source-matrix
+  cases; the fix passes all 108 in Release and strict ASan/UBSan. These are
+  helper checks; existing source-phase, off-party runtime and legacy advance
+  checks also pass both modes. Complete dispatcher and campaign parity remain
+  open. See
+  [evidence](docs/dm1/dm1_projectile_source_map_cadence.md).
 - 2026-12-06: Correct the unused F0845 compatibility helper to decrement
   excess mana by exactly one, matching CHAMPION.C F0331. The corrected
   source oracle fails eight checks against the old helper and passes all
