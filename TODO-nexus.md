@@ -1013,9 +1013,11 @@ capture-gated Nexus title; this change does not make the game playable.
   its generic `bad event data` diagnostic. Static disassembly now verifies
   relative cursor updates, both mouse descriptor-table alternatives, and the
   event-46 hit-test dispatch; matching live hitbox rows enqueue their own
-  event/argument pairs afterward. No retained capture supplies a populated
-  runtime table or scheduled ShuttleMouse report, so the physical `0x0400`
-  trigger and live click-to-action binding remain unknown. First calibrate the host-to-Saturn coordinate transform. The 2026-10-25
+  event/argument pairs afterward. A separate 259-row Ymir `--debug` SMPC capture verifies ShuttleMouse
+  report generation for relative X/Y and all three button fields. It does not
+  join a scheduled report to calibrated guest cursor coordinates, a populated
+  live hitbox table, or an event-46 dispatch. The physical `0x0400` trigger and
+  live click-to-action binding remain unknown. First calibrate the host-to-Saturn coordinate transform. The 2026-10-25
   host click at `(974,435)` used an assumed viewport transform; a matched
   no-click/click trial showed no visible pointer movement and no attributable
   WRAM delta. Reproduce from the same authentic retail savestate and Ymir
