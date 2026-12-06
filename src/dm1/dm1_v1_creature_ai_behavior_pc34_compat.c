@@ -57,9 +57,15 @@ static int bounded_val(int min, int value, int max) {
     return value;
 }
 
+static int dm1_group_double_movement_observer(
+    const struct DM1GroupBehaviorContext_Compat*,int,int,
+    const struct DM1GroupMovementFacts_Compat*,int*,int*,int*,int*,
+    const DM1GroupMovementObserver_Compat*);
+
 static void apply_archenemy_double_move_f0204(
     const struct DM1GroupBehaviorContext_Compat* ctx,
-    struct DM1BehaviorResult_Compat* result)
+    struct DM1BehaviorResult_Compat* result,
+    const DM1GroupMovementObserver_Compat* movementObserver)
 {
     int direction;
     int blockedByWall;
@@ -73,11 +79,11 @@ static void apply_archenemy_double_move_f0204(
     }
 
     direction = result->moveDirection & 3;
-    if (!F0812b_DM1_GROUP_IsArchenemyDoubleMovementPossible_Compat(
+    if (!dm1_group_double_movement_observer(
             ctx, direction, ctx->groupMovementFacts[direction].hasFluxcage,
             &ctx->archenemySecondStepMovementFacts[direction],
             &blockedByWall, &blockedByDoor, &blockedByParty,
-            &blockedByGroup)) {
+            &blockedByGroup, movementObserver)) {
         return;
     }
     result->archenemyDoubleMove = 1;
@@ -763,14 +769,15 @@ int F0824_DM1_GROUP_MaterializeFixedPossessionDrops_Compat(
  *  actual map tile data isn't accessible in this pure-function layer.
  * ========================================================================= */
 
-int F0811_DM1_GROUP_IsMovementPossible_Compat(
+static int dm1_group_movement_possible_observer(
     const struct DM1GroupBehaviorContext_Compat* ctx,
     int direction,
     int allowImaginaryPitsAndFakeWalls,
     int* outBlockedByWall,
     int* outBlockedByDoor,
     int* outBlockedByParty,
-    int* outBlockedByGroup)
+    int* outBlockedByGroup,
+    const DM1GroupMovementObserver_Compat* movementObserver)
 {
     const struct DM1GroupMovementFacts_Compat* facts;
 
@@ -795,13 +802,23 @@ int F0811_DM1_GROUP_IsMovementPossible_Compat(
      * owner supplies the decoded raw DUNGEON bits; this pure layer never
      * promotes an absent or unsupported square into a clear one. */
     if (!facts->inBounds || facts->isWall || facts->isStairs ||
-        facts->teleporterBlocksCreature ||
-        (facts->isOpenPit &&
-         !(allowImaginaryPitsAndFakeWalls && facts->isImaginaryPit)) ||
+        (facts->isOpenPit && !(allowImaginaryPitsAndFakeWalls && facts->isImaginaryPit)) ||
         (facts->isFakeWall && !facts->isOpenFakeWall &&
-         !(allowImaginaryPitsAndFakeWalls && facts->isImaginaryFakeWall)) ||
-        (facts->hasFluxcage &&
-         (ctx->creatureInfo.attributes & DM1_ATTR_ARCHENEMY))) {
+         !(allowImaginaryPitsAndFakeWalls && facts->isImaginaryFakeWall))) {
+        if (outBlockedByWall) *outBlockedByWall = 1;
+        return 0;
+    }
+    /* GROUP.C F0202:1504-1523: Fluxcage is tested after basic terrain,
+     * before teleporter/party/door/group. G0385 is sticky and G0386 counts
+     * EVERY hit, including an already marked direction. No RNG here. */
+    if (facts->hasFluxcage && (ctx->creatureInfo.attributes & DM1_ATTR_ARCHENEMY)) {
+        if (movementObserver && movementObserver->fluxcageHit)
+            movementObserver->fluxcageHit(movementObserver->user,ctx->currentMapIndex,
+                ctx->currentGroupMapX+g_dx[direction],ctx->currentGroupMapY+g_dy[direction],direction);
+        if (outBlockedByWall) *outBlockedByWall = 1;
+        return 0;
+    }
+    if (facts->teleporterBlocksCreature) {
         if (outBlockedByWall) *outBlockedByWall = 1;
         return 0;
     }
@@ -821,6 +838,18 @@ int F0811_DM1_GROUP_IsMovementPossible_Compat(
     }
 
     return 1;
+}
+
+int F0811_DM1_GROUP_IsMovementPossible_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    int direction,
+    int allowImaginaryPitsAndFakeWalls,
+    int* outBlockedByWall,
+    int* outBlockedByDoor,
+    int* outBlockedByParty,
+    int* outBlockedByGroup)
+{
+    return dm1_group_movement_possible_observer(ctx, direction, allowImaginaryPitsAndFakeWalls, outBlockedByWall, outBlockedByDoor, outBlockedByParty, outBlockedByGroup, NULL);
 }
 
 /* =========================================================================
@@ -856,11 +885,12 @@ int F0812_DM1_GROUP_GetFirstPossibleMovementDir_Compat(
 /* ReDMCSB GROUP.C F0203 delegates to F0202 for each untested cardinal
  * direction. F0202 writes G0384 before testing, so a blocked direction is
  * still consumed for the current behavior event. */
-int F0812a_DM1_GROUP_GetFirstPossibleMovementDirWithTestState_Compat(
+static int dm1_group_first_movement_observer(
     const struct DM1GroupBehaviorContext_Compat* ctx,
     int testedDirections[4],
     int allowImaginaryPitsAndFakeWalls,
-    int* outDirection)
+    int* outDirection,
+    const DM1GroupMovementObserver_Compat* movementObserver)
 {
     int direction;
     int blockedByWall;
@@ -873,10 +903,10 @@ int F0812a_DM1_GROUP_GetFirstPossibleMovementDirWithTestState_Compat(
     for (direction = 0; direction < 4; ++direction) {
         if (testedDirections[direction]) continue;
         testedDirections[direction] = 1;
-        if (F0811_DM1_GROUP_IsMovementPossible_Compat(
+        if (dm1_group_movement_possible_observer(
                 ctx, direction, allowImaginaryPitsAndFakeWalls,
                 &blockedByWall, &blockedByDoor, &blockedByParty,
-                &blockedByGroup)) {
+                &blockedByGroup, movementObserver)) {
             *outDirection = direction;
             return 1;
         }
@@ -884,10 +914,19 @@ int F0812a_DM1_GROUP_GetFirstPossibleMovementDirWithTestState_Compat(
     return 0;
 }
 
+int F0812a_DM1_GROUP_GetFirstPossibleMovementDirWithTestState_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    int testedDirections[4],
+    int allowImaginaryPitsAndFakeWalls,
+    int* outDirection)
+{
+    return dm1_group_first_movement_observer(ctx, testedDirections, allowImaginaryPitsAndFakeWalls, outDirection, NULL);
+}
+
 /* ReDMCSB GROUP.C F0204. G0385 already records a first-step Fluxcage from
  * F0202; only then does the source advance once and invoke F0202 again for
  * the second square. */
-int F0812b_DM1_GROUP_IsArchenemyDoubleMovementPossible_Compat(
+static int dm1_group_double_movement_observer(
     const struct DM1GroupBehaviorContext_Compat* ctx,
     int direction,
     int firstStepHasFluxcage,
@@ -895,7 +934,8 @@ int F0812b_DM1_GROUP_IsArchenemyDoubleMovementPossible_Compat(
     int* outBlockedByWall,
     int* outBlockedByDoor,
     int* outBlockedByParty,
-    int* outBlockedByGroup)
+    int* outBlockedByGroup,
+    const DM1GroupMovementObserver_Compat* movementObserver)
 {
     struct DM1GroupBehaviorContext_Compat secondStepContext;
 
@@ -908,10 +948,25 @@ int F0812b_DM1_GROUP_IsArchenemyDoubleMovementPossible_Compat(
         return 0;
     }
     secondStepContext = *ctx;
+    secondStepContext.currentGroupMapX += g_dx[direction];
+    secondStepContext.currentGroupMapY += g_dy[direction];
     secondStepContext.groupMovementFacts[direction] = *secondStepFacts;
-    return F0811_DM1_GROUP_IsMovementPossible_Compat(
+    return dm1_group_movement_possible_observer(
         &secondStepContext, direction, 0, outBlockedByWall, outBlockedByDoor,
-        outBlockedByParty, outBlockedByGroup);
+        outBlockedByParty, outBlockedByGroup, movementObserver);
+}
+
+int F0812b_DM1_GROUP_IsArchenemyDoubleMovementPossible_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    int direction,
+    int firstStepHasFluxcage,
+    const struct DM1GroupMovementFacts_Compat* secondStepFacts,
+    int* outBlockedByWall,
+    int* outBlockedByDoor,
+    int* outBlockedByParty,
+    int* outBlockedByGroup)
+{
+    return dm1_group_double_movement_observer(ctx, direction, firstStepHasFluxcage, secondStepFacts, outBlockedByWall, outBlockedByDoor, outBlockedByParty, outBlockedByGroup, NULL);
 }
 
 /* =========================================================================
@@ -921,13 +976,14 @@ int F0812b_DM1_GROUP_IsArchenemyDoubleMovementPossible_Compat(
  *  Order: primary → secondary (50% gated) → opposite → 25% random
  * ========================================================================= */
 
-int F0813_DM1_GROUP_PickSingleSquareMove_Compat(
+static int dm1_group_pick_movement_observer(
     const struct DM1GroupBehaviorContext_Compat* ctx,
     int primaryDir,
     int secondaryDir,
     int allowFakeWalls,
     struct RngState_Compat* rng,
-    int* outDirection)
+    int* outDirection,
+    const DM1GroupMovementObserver_Compat* movementObserver)
 {
     int bw, bd, bp, bg;
     int opp;
@@ -937,8 +993,8 @@ int F0813_DM1_GROUP_PickSingleSquareMove_Compat(
     *outDirection = -1;
 
     /* Primary direction (source: F0209 first IsMovementPossible call) */
-    if (F0811_DM1_GROUP_IsMovementPossible_Compat(
-            ctx, primaryDir, allowFakeWalls, &bw, &bd, &bp, &bg)) {
+    if (dm1_group_movement_possible_observer(
+            ctx, primaryDir, allowFakeWalls, &bw, &bd, &bp, &bg, movementObserver)) {
         *outDirection = primaryDir;
         return 1;
     }
@@ -947,9 +1003,9 @@ int F0813_DM1_GROUP_PickSingleSquareMove_Compat(
      * (source: F0209 second IsMovementPossible with M005_RANDOM(2)) */
     if (secondaryDir >= 0 && secondaryDir <= 3) {
         roll = F0732_COMBAT_RngRandom_Compat(rng, 2);
-        if (F0811_DM1_GROUP_IsMovementPossible_Compat(
+        if (dm1_group_movement_possible_observer(
                 ctx, secondaryDir, allowFakeWalls && (roll != 0),
-                &bw, &bd, &bp, &bg)) {
+                &bw, &bd, &bp, &bg, movementObserver)) {
             *outDirection = secondaryDir;
             return 1;
         }
@@ -958,8 +1014,8 @@ int F0813_DM1_GROUP_PickSingleSquareMove_Compat(
     /* Opposite of secondary (source: F0209 M018_OPPOSITE(AL0446_i_Direction)) */
     if (secondaryDir >= 0 && secondaryDir <= 3) {
         opp = opposite_dir(secondaryDir);
-        if (F0811_DM1_GROUP_IsMovementPossible_Compat(
-                ctx, opp, 0, &bw, &bd, &bp, &bg)) {
+        if (dm1_group_movement_possible_observer(
+                ctx, opp, 0, &bw, &bd, &bp, &bg, movementObserver)) {
             *outDirection = opp;
             return 1;
         }
@@ -970,14 +1026,25 @@ int F0813_DM1_GROUP_PickSingleSquareMove_Compat(
     roll = F0732_COMBAT_RngRandom_Compat(rng, 4);
     if (roll == 0) {
         opp = opposite_dir(primaryDir);
-        if (F0811_DM1_GROUP_IsMovementPossible_Compat(
-                ctx, opp, 0, &bw, &bd, &bp, &bg)) {
+        if (dm1_group_movement_possible_observer(
+                ctx, opp, 0, &bw, &bd, &bp, &bg, movementObserver)) {
             *outDirection = opp;
             return 1;
         }
     }
 
     return 0;
+}
+
+int F0813_DM1_GROUP_PickSingleSquareMove_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    int primaryDir,
+    int secondaryDir,
+    int allowFakeWalls,
+    struct RngState_Compat* rng,
+    int* outDirection)
+{
+    return dm1_group_pick_movement_observer(ctx, primaryDir, secondaryDir, allowFakeWalls, rng, outDirection, NULL);
 }
 
 /* =========================================================================
@@ -1702,7 +1769,8 @@ int F0821_DM1_GROUP_ShouldFrighten_Compat(
 static int plan_flee_f0209(
     const struct DM1GroupBehaviorContext_Compat* ctx,
     struct DM1ActiveGroup_Compat* active,
-    struct RngState_Compat* rng, struct DM1BehaviorResult_Compat* result)
+    struct RngState_Compat* rng, struct DM1BehaviorResult_Compat* result,
+    const DM1GroupMovementObserver_Compat* movementObserver)
 {
     int movementTicks = ctx->movementTicks == 255 ? 100 : ctx->movementTicks;
     int targetX = active->targetMapX, targetY = active->targetMapY;
@@ -1723,8 +1791,8 @@ static int plan_flee_f0209(
         if (!active->delayFleeingFromTarget) goto wander;
         if (F0732_COMBAT_RngRandom_Compat(rng, 2)) {
             memcpy(tested, ctx->groupMovementTestedDirs, sizeof(tested));
-            if (!F0812a_DM1_GROUP_GetFirstPossibleMovementDirWithTestState_Compat(
-                    ctx, tested, 0, &possible) && ctx->currentGroupDistanceToParty <= 1)
+            if (!dm1_group_first_movement_observer(
+                    ctx, tested, 0, &possible, movementObserver) && ctx->currentGroupDistanceToParty <= 1)
                 goto wander;
             targetX = active->homeMapX;
             targetY = active->homeMapY;
@@ -1740,8 +1808,8 @@ static int plan_flee_f0209(
         movementTicks -= movementTicks >> 2;
     }
     result->continuationMovementTicks = movementTicks;
-    F0813_DM1_GROUP_PickSingleSquareMove_Compat(
-        ctx, primary, secondary, 1, rng, &direction);
+    dm1_group_pick_movement_observer(
+        ctx, primary, secondary, 1, rng, &direction, movementObserver);
     if (direction >= 0) {
         int remaining = (movementTicks >> 1) - ctx->ticksSinceLastMove;
         if (remaining > 0) {
@@ -1769,11 +1837,12 @@ wander:
     return 1;
 }
 
-int F0810_DM1_GROUP_DispatchBehavior_Compat(
+int F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
     const struct DM1GroupBehaviorContext_Compat* ctx,
     struct DM1ActiveGroup_Compat* activeGroup,
     struct RngState_Compat* rng,
-    struct DM1BehaviorResult_Compat* result)
+    struct DM1BehaviorResult_Compat* result,
+    const DM1GroupMovementObserver_Compat* movementObserver)
 {
     int behavior;
     int eventType;
@@ -1904,8 +1973,8 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
                     if ((x != activeGroup->priorMapX ||
                          y != activeGroup->priorMapY ||
                          F0732_COMBAT_RngRandom_Compat(rng, 4) == 0) &&
-                        F0811_DM1_GROUP_IsMovementPossible_Compat(
-                            ctx, startDir, 0, &bw, &bd, &bp, &bg)) {
+                        dm1_group_movement_possible_observer(
+                            ctx, startDir, 0, &bw, &bd, &bp, &bg, movementObserver)) {
                         int movementTicks = ctx->movementTicks == 255
                             ? 100 : ctx->movementTicks;
                         if ((movementTicks >> 1) - ctx->ticksSinceLastMove <= 0) {
@@ -1952,13 +2021,13 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
                     if ((destX != activeGroup->priorMapX ||
                          destY != activeGroup->priorMapY ||
                          F0732_COMBAT_RngRandom_Compat(rng, 4) == 0) &&
-                        F0811_DM1_GROUP_IsMovementPossible_Compat(
-                            ctx, startDir, 0, &bw, &bd, &bp, &bg)) {
+                        dm1_group_movement_possible_observer(
+                            ctx, startDir, 0, &bw, &bd, &bp, &bg, movementObserver)) {
                         result->actionKind = DM1_ACTION_MOVE;
                         result->moveDirection = startDir;
                         result->moveDestMapX = destX;
                         result->moveDestMapY = destY;
-                        apply_archenemy_double_move_f0204(ctx, result);
+                        apply_archenemy_double_move_f0204(ctx, result, movementObserver);
                         found = 1;
                         break;
                     }
@@ -2036,7 +2105,7 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
     if (behavior == DM1_BEHAVIOR_FLEE && !ctx->isArchenemy &&
         eventType >= DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
         eventType <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3)
-        return plan_flee_f0209(ctx, activeGroup, rng, result);
+        return plan_flee_f0209(ctx, activeGroup, rng, result, movementObserver);
 
     if (eventType == DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
 
@@ -2084,12 +2153,12 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
             if (smellDirOrd > 0) {
                 /* Follow scent */
                 int primaryDir = smellDirOrd - 1; /* ordinal to index */
-                F0813_DM1_GROUP_PickSingleSquareMove_Compat(
+                dm1_group_pick_movement_observer(
                     ctx, primaryDir,
                     ctx->smelledPartyDirectionOrdinal > 0
                         ? ctx->smelledPartySecondaryDirection
                         : ctx->currentGroupSecondaryDirToParty,
-                    0, rng, &dir);
+                    0, rng, &dir, movementObserver);
                 if (dir >= 0) {
                     int halfMove = ctx->movementTicks >> 1;
                     int delay = halfMove - ctx->ticksSinceLastMove;
@@ -2101,7 +2170,7 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
                             ctx->currentGroupMapX + g_dx[dir];
                         result->moveDestMapY =
                             ctx->currentGroupMapY + g_dy[dir];
-                        apply_archenemy_double_move_f0204(ctx, result);
+                        apply_archenemy_double_move_f0204(ctx, result, movementObserver);
                     } else {
                         /* Delay the move */
                         result->actionKind = DM1_ACTION_NONE;
@@ -2128,8 +2197,8 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
                     if ((destX != activeGroup->priorMapX ||
                          destY != activeGroup->priorMapY ||
                          F0732_COMBAT_RngRandom_Compat(rng, 4) == 0) &&
-                        F0811_DM1_GROUP_IsMovementPossible_Compat(
-                            ctx, startDir, 0, &bw, &bd, &bp, &bg)) {
+                        dm1_group_movement_possible_observer(
+                            ctx, startDir, 0, &bw, &bd, &bp, &bg, movementObserver)) {
                         int halfMove = ctx->movementTicks >> 1;
                         int delay = halfMove - ctx->ticksSinceLastMove;
                         if (delay <= 0) {
@@ -2137,7 +2206,7 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
                             result->moveDirection = startDir;
                             result->moveDestMapX = destX;
                             result->moveDestMapY = destY;
-                            apply_archenemy_double_move_f0204(ctx, result);
+                            apply_archenemy_double_move_f0204(ctx, result, movementObserver);
                         } else {
                             result->actionKind = DM1_ACTION_NONE;
                         }
@@ -2195,10 +2264,10 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
                 activeGroup->targetMapY = ctx->partyMapY;
                 int runTicks = (ctx->movementTicks + 1) >> 1;
 
-                F0813_DM1_GROUP_PickSingleSquareMove_Compat(
+                dm1_group_pick_movement_observer(
                     ctx, ctx->currentGroupPrimaryDirToParty,
                     ctx->currentGroupSecondaryDirToParty,
-                    1, rng, &dir);
+                    1, rng, &dir, movementObserver);
                 if (dir >= 0) {
                     int halfMove = runTicks >> 1;
                     int delay = halfMove - ctx->ticksSinceLastMove;
@@ -2209,7 +2278,7 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
                             ctx->currentGroupMapX + g_dx[dir];
                         result->moveDestMapY =
                             ctx->currentGroupMapY + g_dy[dir];
-                        apply_archenemy_double_move_f0204(ctx, result);
+                        apply_archenemy_double_move_f0204(ctx, result, movementObserver);
                     }
                 }
             } else {
@@ -2238,8 +2307,8 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
                         tgtDir = (dy < 0) ? 0 : 2; /* N or S */
                         tgtSec = (dx > 0) ? 1 : 3; /* E or W */
                     }
-                    F0813_DM1_GROUP_PickSingleSquareMove_Compat(
-                        ctx, tgtDir, tgtSec, 1, rng, &dir);
+                    dm1_group_pick_movement_observer(
+                        ctx, tgtDir, tgtSec, 1, rng, &dir, movementObserver);
                     if (dir >= 0) {
                         int halfMove = ctx->movementTicks >> 1;
                         int delay = halfMove - ctx->ticksSinceLastMove;
@@ -2250,7 +2319,7 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
                                 ctx->currentGroupMapX + g_dx[dir];
                             result->moveDestMapY =
                                 ctx->currentGroupMapY + g_dy[dir];
-                            apply_archenemy_double_move_f0204(ctx, result);
+                            apply_archenemy_double_move_f0204(ctx, result, movementObserver);
                         }
                     }
                 }
@@ -2292,14 +2361,14 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
             }
 
             /* Flee: move opposite direction */
-            F0813_DM1_GROUP_PickSingleSquareMove_Compat(
-                ctx, fleeP, fleeS, 1, rng, &dir);
+            dm1_group_pick_movement_observer(
+                ctx, fleeP, fleeS, 1, rng, &dir, movementObserver);
             if (dir >= 0) {
                 result->actionKind = DM1_ACTION_FLEE_MOVE;
                 result->moveDirection = dir;
                 result->moveDestMapX = ctx->currentGroupMapX + g_dx[dir];
                 result->moveDestMapY = ctx->currentGroupMapY + g_dy[dir];
-                apply_archenemy_double_move_f0204(ctx, result);
+                apply_archenemy_double_move_f0204(ctx, result, movementObserver);
             }
 
             result->newBehavior = DM1_BEHAVIOR_FLEE;
@@ -2333,14 +2402,14 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
             }
             /* Process as flee */
             F0820_DM1_GROUP_GetFleeDirection_Compat(ctx, &fleeP, &fleeS);
-            F0813_DM1_GROUP_PickSingleSquareMove_Compat(
-                ctx, fleeP, fleeS, 1, rng, &dir);
+            dm1_group_pick_movement_observer(
+                ctx, fleeP, fleeS, 1, rng, &dir, movementObserver);
             if (dir >= 0) {
                 result->actionKind = DM1_ACTION_FLEE_MOVE;
                 result->moveDirection = dir;
                 result->moveDestMapX = ctx->currentGroupMapX + g_dx[dir];
                 result->moveDestMapY = ctx->currentGroupMapY + g_dy[dir];
-                apply_archenemy_double_move_f0204(ctx, result);
+                apply_archenemy_double_move_f0204(ctx, result, movementObserver);
             }
             result->newBehavior = DM1_BEHAVIOR_FLEE;
             int fleeTicks = ctx->movementTicks - (ctx->movementTicks >> 2);
@@ -2482,6 +2551,15 @@ int F0810_DM1_GROUP_DispatchBehavior_Compat(
     result->nextEventType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
     result->nextEventDelayTicks = max_val(1, ctx->movementTicks);
     return 1;
+}
+
+int F0810_DM1_GROUP_DispatchBehavior_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    struct DM1ActiveGroup_Compat* activeGroup,
+    struct RngState_Compat* rng,
+    struct DM1BehaviorResult_Compat* result)
+{
+    return F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(ctx, activeGroup, rng, result, NULL);
 }
 
 int F0810b_DM1_GROUP_PlanReactionApply_Compat(

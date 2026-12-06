@@ -1,6 +1,7 @@
 /* Native resident transport: source-shaped synthetic checks, not media parity.
  * MOVESENS.C F0267:857-885 preserves same-map ACTIVE_GROUP and event order. */
 #include "dm1_v1_resident_tp_fixture.h"
+#include "dm1_v1_offparty_edition_policy.h"
 static ResidentTpFixture f;
 static int run(const char *mode)
 {
@@ -9,6 +10,10 @@ static int run(const char *mode)
     int blocked=!strcmp(mode,"blocked"),dest=crossin||crossout?1:0,due=101;
     struct TickResult_Compat result;struct RngState_Compat rng;
     RT_CHECK(rt_init(&f,0));
+    /* Explicit source-edition fixture admission; raw tables alone are not policy. */
+    RT_CHECK(dm1_v1_offparty_policy_bind_admitted_graphics(1,
+        "fa6b1aa29e191418713bf2cda93d962e",
+        &f.dungeon.dm1OffPartyEditionPolicyBound,&f.dungeon.dm1OffPartyEditionPolicy));
     f.tp.targetMapIndex=dest;rt_word(f.rawTp+4,dest<<8);
     if(attack){f.groups[0].behavior=DM1_BEHAVIOR_ATTACK;rt_group_raw(&f,0);f.world.creatureAI[0].stateKind=AI_STATE_ATTACK;f.world.creatureAI[0].aspect[0]=0x92;}
     if(crossin){f.world.partyMapIndex=f.world.party.mapIndex=1;f.world.creatureAICount=f.world.pc34ActiveGroupSourceCount=0;f.world.pc34ActiveGroupSourceSlotValid[0]=0;}

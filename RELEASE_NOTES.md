@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `DM1 off-party creatures`: use the selected edition's movement timing and
+  original movement/teleporter checks. Preserve current-group and fluxcage
+  process state through actual gameplay and same-process pool replacement.
+  The verified natural campaign prefix now reaches the Ra key; a later
+  Trolin encounter still stops the full replay.
+
 - `DM1 moving explosions`: preserve the original destination sensor rule,
   including levitating explosions, existing floor weight and wall-cell checks.
   Projectile exclusion and edition-specific departure/pit rules remain distinct.

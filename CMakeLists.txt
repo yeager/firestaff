@@ -7536,6 +7536,9 @@ add_library(firestaff_m10 STATIC
     src/dm1/dm1_v1_original_save_pc34_handoff.c
     src/dm1/dm1_v1_movement_edition_policy_pc34_compat.c
     src/dm1/dm1_v1_melee_action_f0402_pc34_compat.c
+    src/dm1/dm1_v1_offparty_edition_policy.c
+    src/dm1/dm1_g0380_bounded_reader.c
+    src/dm1/dm1_g0380_program_session.c
     src/dm1/dm1_v1_actuator_execution_pc34_compat.c
     src/dm1/dm1_v1_throw_shoot_pc34_compat.c
     src/dm2/dm2_v1_creature.c
@@ -66115,3 +66118,276 @@ target_include_directories(test_dm1_v1_movement_edition_policy_pc34_compat
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_test(NAME dm1_v1_movement_edition_policy_pc34_compat
     COMMAND test_dm1_v1_movement_edition_policy_pc34_compat)
+
+if(BUILD_TESTING)
+    # Source-shaped synthetic C7/G0385 controls; no original-media parity claim.
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/dm1-g0380-test-runtime")
+    add_executable(test_dm1_v1_offparty_edition_policy_pc34_compat tests/test_dm1_v1_offparty_edition_policy_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_offparty_edition_policy_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_offparty_edition_policy_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_offparty_edition_policy_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_offparty_edition_policy_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_g0380_phase_pc34_compat tests/test_dm1_v1_g0380_phase_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_g0380_phase_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_g0380_phase_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_g0380_phase_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_g0380_phase_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_g0380_high_wariness_pc34_compat tests/test_dm1_v1_g0380_high_wariness_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_g0380_high_wariness_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_g0380_high_wariness_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_g0380_high_wariness_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_g0380_high_wariness_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_g0380_program_session_pc34_compat tests/test_dm1_v1_g0380_program_session_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_g0380_program_session_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_g0380_program_session_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_g0380_program_session_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_g0380_program_session_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_f0209_offparty_runtime_pc34_compat tests/test_dm1_v1_f0209_offparty_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0209_offparty_runtime_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_f0209_offparty_runtime_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_f0209_offparty_runtime_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_f0209_offparty_runtime_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_f0219_offparty_runtime_pc34_compat tests/test_dm1_v1_f0219_offparty_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0219_offparty_runtime_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_f0219_offparty_runtime_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_f0219_offparty_runtime_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_f0219_offparty_runtime_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_f0209_sensor_transaction_pc34_compat tests/test_dm1_v1_f0209_sensor_transaction_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0209_sensor_transaction_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_f0209_sensor_transaction_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_f0209_sensor_transaction_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_f0209_sensor_transaction_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_f0209_edition_runtime_pc34_compat tests/test_dm1_v1_f0209_edition_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0209_edition_runtime_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_f0209_edition_runtime_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_f0209_edition_runtime_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_f0209_edition_runtime_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_f0209_terrain_runtime_pc34_compat tests/test_dm1_v1_f0209_terrain_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0209_terrain_runtime_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_f0209_terrain_runtime_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_f0209_terrain_runtime_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_f0209_terrain_runtime_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_f0276_global_object_c14_pc34_compat tests/test_dm1_v1_f0276_global_object_c14_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0276_global_object_c14_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_f0276_global_object_c14_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_f0276_global_object_c14_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_f0276_global_object_c14_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_f0202_flux_receipts_pc34_compat tests/test_dm1_v1_f0202_flux_receipts_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0202_flux_receipts_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_f0202_flux_receipts_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_f0202_flux_receipts_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_f0202_flux_receipts_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_m11_g0380_same_pool_pc34_compat tests/test_dm1_v1_m11_g0380_same_pool_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_m11_g0380_same_pool_pc34_compat PRIVATE firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m10 SDL3::SDL3)
+    target_compile_features(test_dm1_v1_m11_g0380_same_pool_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_m11_g0380_same_pool_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_m11_g0380_same_pool_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_m11_g0380_original_pool_pc34_compat tests/test_dm1_v1_m11_g0380_original_pool_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_m11_g0380_original_pool_pc34_compat PRIVATE firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m10 SDL3::SDL3)
+    target_compile_features(test_dm1_v1_m11_g0380_original_pool_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_m11_g0380_original_pool_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_m11_g0380_original_pool_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_f0209_long_floor_runtime_pc34_compat tests/test_dm1_v1_f0209_long_floor_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0209_long_floor_runtime_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_f0209_long_floor_runtime_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_f0209_long_floor_runtime_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_f0209_long_floor_runtime_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_executable(test_dm1_v1_g0385_party_c29_cold_c37_pc34_compat tests/test_dm1_v1_g0385_party_c29_cold_c37_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_g0385_party_c29_cold_c37_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_g0385_party_c29_cold_c37_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_g0385_party_c29_cold_c37_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_g0385_party_c29_cold_c37_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
+    add_test(NAME dm1_v1_offparty_edition_policy_pc34_compat_main
+        COMMAND test_dm1_v1_offparty_edition_policy_pc34_compat )
+    add_test(NAME dm1_v1_g0380_phase_pc34_compat_boot
+        COMMAND test_dm1_v1_g0380_phase_pc34_compat boot)
+    add_test(NAME dm1_v1_g0380_phase_pc34_compat_party
+        COMMAND test_dm1_v1_g0380_phase_pc34_compat party)
+    add_test(NAME dm1_v1_g0380_phase_pc34_compat_freeze
+        COMMAND test_dm1_v1_g0380_phase_pc34_compat freeze)
+    add_test(NAME dm1_v1_g0380_phase_pc34_compat_gamewon
+        COMMAND test_dm1_v1_g0380_phase_pc34_compat gamewon)
+    add_test(NAME dm1_v1_g0380_phase_pc34_compat_offparty
+        COMMAND test_dm1_v1_g0380_phase_pc34_compat offparty)
+    add_test(NAME dm1_v1_g0380_phase_pc34_compat_missing_receipt
+        COMMAND test_dm1_v1_g0380_phase_pc34_compat missing-receipt)
+    add_test(NAME dm1_v1_g0380_phase_pc34_compat_freeze_after_party
+        COMMAND test_dm1_v1_g0380_phase_pc34_compat freeze-after-party)
+    add_test(NAME dm1_v1_g0380_phase_pc34_compat_party_to_offparty
+        COMMAND test_dm1_v1_g0380_phase_pc34_compat party-to-offparty)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_boot_le_allow
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat boot-le-allow)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_boot_be_allow
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat boot-be-allow)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_boot_le_deny
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat boot-le-deny)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_boot_be_deny
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat boot-be-deny)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_boot_false254
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat boot-false254)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_boot_be_false255
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat boot-be-false255)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_boot_count1
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat boot-count1)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_missing_program_metadata
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat missing-program-metadata)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_boot_st10_index
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat boot-st10-index)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_boot_st11_typed
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat boot-st11-typed)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_tp_party_scope_count1
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat tp-party-scope-count1)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_party_stale_allow
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat party-stale-allow)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_party_be_allow
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat party-be-allow)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_party_stale_deny
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat party-stale-deny)
+    add_test(NAME dm1_v1_g0380_high_wariness_pc34_compat_party_slot_reuse
+        COMMAND test_dm1_v1_g0380_high_wariness_pc34_compat party-slot-reuse)
+    add_test(NAME dm1_v1_g0380_program_session_pc34_compat_main
+        COMMAND test_dm1_v1_g0380_program_session_pc34_compat )
+    add_test(NAME dm1_v1_f0209_offparty_runtime_pc34_compat_corridor
+        COMMAND test_dm1_v1_f0209_offparty_runtime_pc34_compat corridor)
+    add_test(NAME dm1_v1_f0209_offparty_runtime_pc34_compat_blocked
+        COMMAND test_dm1_v1_f0209_offparty_runtime_pc34_compat blocked)
+    add_test(NAME dm1_v1_f0209_offparty_runtime_pc34_compat_freeze
+        COMMAND test_dm1_v1_f0209_offparty_runtime_pc34_compat freeze)
+    add_test(NAME dm1_v1_f0209_offparty_runtime_pc34_compat_late
+        COMMAND test_dm1_v1_f0209_offparty_runtime_pc34_compat late)
+    add_test(NAME dm1_v1_f0209_offparty_runtime_pc34_compat_c32
+        COMMAND test_dm1_v1_f0209_offparty_runtime_pc34_compat c32)
+    add_test(NAME dm1_v1_f0209_offparty_runtime_pc34_compat_c33
+        COMMAND test_dm1_v1_f0209_offparty_runtime_pc34_compat c33)
+    add_test(NAME dm1_v1_f0209_offparty_runtime_pc34_compat_c38
+        COMMAND test_dm1_v1_f0209_offparty_runtime_pc34_compat c38)
+    add_test(NAME dm1_v1_f0209_offparty_runtime_pc34_compat_disallowed
+        COMMAND test_dm1_v1_f0209_offparty_runtime_pc34_compat disallowed)
+    add_test(NAME dm1_v1_f0219_offparty_runtime_pc34_compat_later
+        COMMAND test_dm1_v1_f0219_offparty_runtime_pc34_compat later)
+    add_test(NAME dm1_v1_f0219_offparty_runtime_pc34_compat_same_drain
+        COMMAND test_dm1_v1_f0219_offparty_runtime_pc34_compat same-drain)
+    add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_sensor_positive
+        COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat sensor-positive)
+    add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_full_positive
+        COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat full-positive)
+    add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_full_reject
+        COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat full-reject)
+    add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_c14_positive
+        COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat c14-positive)
+    add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_c14_bad_runtime
+        COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat c14-bad-runtime)
+    add_test(NAME dm1_v1_f0209_edition_runtime_pc34_compat_main
+        COMMAND test_dm1_v1_f0209_edition_runtime_pc34_compat )
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_pit_levitating
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat pit-levitating)
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_pit_grounded
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat pit-grounded)
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_fake_imaginary
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat fake-imaginary)
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_fake_open
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat fake-open)
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_fake_closed
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat fake-closed)
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_door_vertical
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat door-vertical)
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_door_horizontal
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat door-horizontal)
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_door_nonmaterial
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat door-nonmaterial)
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_door_destroyed
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat door-destroyed)
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_fluxcage_blocked
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat fluxcage-blocked)
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_fluxcage_control
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat fluxcage-control)
+    add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_tp_crossin
+        COMMAND test_dm1_v1_f0209_terrain_runtime_pc34_compat tp-crossin)
+    add_test(NAME dm1_v1_f0276_global_object_c14_pc34_compat_main
+        COMMAND test_dm1_v1_f0276_global_object_c14_pc34_compat )
+    add_test(NAME dm1_v1_f0202_flux_receipts_pc34_compat_fluxcage_blocked
+        COMMAND test_dm1_v1_f0202_flux_receipts_pc34_compat fluxcage-blocked)
+    add_test(NAME dm1_v1_f0202_flux_receipts_pc34_compat_fluxcage_control
+        COMMAND test_dm1_v1_f0202_flux_receipts_pc34_compat fluxcage-control)
+    add_test(NAME dm1_v1_f0202_flux_receipts_pc34_compat_fluxcage_rehit
+        COMMAND test_dm1_v1_f0202_flux_receipts_pc34_compat fluxcage-rehit)
+    add_test(NAME dm1_v1_f0202_flux_receipts_pc34_compat_fluxcage_wrap
+        COMMAND test_dm1_v1_f0202_flux_receipts_pc34_compat fluxcage-wrap)
+    add_test(NAME dm1_v1_f0202_flux_receipts_pc34_compat_fluxcage_wall
+        COMMAND test_dm1_v1_f0202_flux_receipts_pc34_compat fluxcage-wall)
+    add_test(NAME dm1_v1_f0202_flux_receipts_pc34_compat_fluxcage_malformed
+        COMMAND test_dm1_v1_f0202_flux_receipts_pc34_compat fluxcage-malformed)
+    add_test(NAME dm1_v1_f0202_flux_receipts_pc34_compat_fluxcage_bad_next
+        COMMAND test_dm1_v1_f0202_flux_receipts_pc34_compat fluxcage-bad-next)
+    add_test(NAME dm1_v1_f0202_flux_receipts_pc34_compat_onparty_reset
+        COMMAND test_dm1_v1_f0202_flux_receipts_pc34_compat onparty-reset)
+    add_test(NAME dm1_v1_f0202_flux_receipts_pc34_compat_onparty_gamewon_preserve
+        COMMAND test_dm1_v1_f0202_flux_receipts_pc34_compat onparty-gamewon-preserve)
+    add_test(NAME dm1_v1_f0202_flux_receipts_pc34_compat_onparty_nonarch_preserve
+        COMMAND test_dm1_v1_f0202_flux_receipts_pc34_compat onparty-nonarch-preserve)
+    add_test(NAME dm1_v1_f0209_offparty_runtime_pc34_compat_bounds
+        COMMAND test_dm1_v1_f0209_offparty_runtime_pc34_compat bounds)
+    add_test(NAME dm1_v1_f0209_offparty_runtime_pc34_compat_raw_free
+        COMMAND test_dm1_v1_f0209_offparty_runtime_pc34_compat raw-free)
+    add_test(NAME dm1_v1_f0209_long_floor_runtime_pc34_compat_group65
+        COMMAND test_dm1_v1_f0209_long_floor_runtime_pc34_compat group65)
+    add_test(NAME dm1_v1_f0209_long_floor_runtime_pc34_compat_flux65
+        COMMAND test_dm1_v1_f0209_long_floor_runtime_pc34_compat flux65)
+    add_test(NAME dm1_v1_f0209_long_floor_runtime_pc34_compat_group_bad
+        COMMAND test_dm1_v1_f0209_long_floor_runtime_pc34_compat group-bad)
+    add_test(NAME dm1_v1_f0209_long_floor_runtime_pc34_compat_group_cycle
+        COMMAND test_dm1_v1_f0209_long_floor_runtime_pc34_compat group-cycle)
+    add_test(NAME dm1_v1_f0209_long_floor_runtime_pc34_compat_flux_bad
+        COMMAND test_dm1_v1_f0209_long_floor_runtime_pc34_compat flux-bad)
+    add_test(NAME dm1_v1_f0209_long_floor_runtime_pc34_compat_flux_cycle
+        COMMAND test_dm1_v1_f0209_long_floor_runtime_pc34_compat flux-cycle)
+    add_test(NAME dm1_v1_m11_g0380_same_pool_pc34_compat_main
+        COMMAND test_dm1_v1_m11_g0380_same_pool_pc34_compat "${CMAKE_CURRENT_BINARY_DIR}/dm1-g0380-test-runtime/adoption.sav")
+    add_test(NAME dm1_v1_g0385_party_c29_cold_c37_pc34_compat_main
+        COMMAND test_dm1_v1_g0385_party_c29_cold_c37_pc34_compat )
+endif()

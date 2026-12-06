@@ -52,12 +52,19 @@ are not full-campaign or cross-edition parity claims. See the
 [Fluxcage evidence](docs/dm1/dm1_fluxcage_birth_and_chain_ownership.md) and
 [verified DM1 results](DONE-dm1.md).
 
-The current natural PC34 replay passes the Copper gate, fountain, central
-chest and map2 Matrix Gold prefix, then fails during a map1 resource-trip
-fight at tick 7990 when CHANI dies. The historical map-5 receipt above does
-not establish that the current campaign passes. The next priorities are
-campaign survival, off-party creature AI, native event-queue integration and
-the complete FUSE-to-ending handoff; see [DM1 TODO](TODO-dm1.md).
+Source-backed off-party movement now uses edition-specific timing, bounded
+teleporter checks and the original current-group/fluxcage process state. The
+combined snapshot passes 265 selected registered tests against both Release
+and sanitizer library cohorts. Four optional original-save media branches
+remain unexecuted on the build host. Public test registrations also pass;
+see [off-party movement evidence](docs/dm1/dm1_offparty_movement_and_session.md).
+
+The current natural PC34 replay reaches Creature Cavern Gold, Room Of The
+Gem Gold and the Ra key, then loses IAIDO in a later Trolin fight at tick
+22157. The historical map-5 receipt above does not establish that the current
+campaign passes. Campaign survival, remaining creature AI, native event-queue
+integration and the complete FUSE-to-ending handoff remain priorities; see
+[DM1 TODO](TODO-dm1.md).
 
 The five-game launcher has authentic-media keyboard/mouse selection and
 handoff checks. Headless SDL/CLI checks establish only their stated scope;

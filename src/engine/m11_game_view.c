@@ -22,6 +22,7 @@
 #include "firestaff/dm1/v1/G0208_pc34_compat.h"
 #include "dm1_v1_f0444_f0445_f0446_endgame_material_pc34_compat.h"
 #include "dm1_v1_original_save_pc34_handoff.h"
+#include "dm1_g0380_program_session.h"
 #include "dm1_v1_original_save_amiga_handoff.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_iso_reader.h"
@@ -204,6 +205,7 @@
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include "memory_creature_ai_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
+#include "dm1_v1_offparty_edition_policy.h"
 #include "dm1_v1_actuator_execution_pc34_compat.h"
 #include "dm1_v1_collision_door_pc34_compat.h"
 #include "dm1_v1_combat_pc34_compat.h"
@@ -10773,6 +10775,29 @@ static int m11_is_dm1_source_kind(M11_GameSourceKind kind)
            kind == M11_GAME_SOURCE_DIRECT_DUNGEON;
 }
 
+/* G0380 belongs to this verified program session, not the adopted save.
+ * Capture before the existing owner-transfer helper can free the old World.
+ * Full startup uses Shutdown/Init/F0881 and deliberately does not call this
+ * handoff: the new executable session begins with BOOT_ZERO/Thing0. */
+static int m11_capture_dm1_g0380_program_session(
+    const M11_GameViewState* state, DM1G0380ProgramSessionReceipt* out)
+{
+    return state && dm1_g0380_program_session_capture(&state->world,
+        state->active && m11_is_dm1_source_kind(state->sourceKind),
+        state->sourceId, out);
+}
+
+static int m11_adopt_dm1_world_keep_g0380_program_session(
+    M11_GameViewState* state, struct GameWorld_Compat* loaded)
+{
+    DM1G0380ProgramSessionReceipt session;
+    if (!m11_capture_dm1_g0380_program_session(state, &session)) return 0;
+    if (dm1_v1_original_save_pc34_handoff_adopt_runtime_world(
+            &state->world, loaded) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) return 0;
+    dm1_g0380_program_session_apply(&state->world, &session);
+    return 1;
+}
+
 static int m11_is_stock_dm1_hall_map0(const M11_GameViewState* state)
 {
     return state &&
@@ -10811,6 +10836,23 @@ static void m11_bind_dm1_rebirth_bones_policy(M11_GameViewState *state,
         state->world.dm1RebirthBonesPolicy = policy;
 }
 
+/* All independent GROUP.C/F0139 properties come from ONE admitted
+ * source registry. Unknown and non-DM1 clear every property explicitly. */
+static void m11_bind_dm1_offparty_source_policy(
+    M11_GameViewState* state, const char* graphicsMd5, int isDm1)
+{
+    DM1OffPartySourcePolicy policy;
+    struct DungeonDatState_Compat* dungeon;
+    int bound;
+    if (!state || !(dungeon = state->world.dungeon)) return;
+    (void)dm1_v1_offparty_source_policy_bind_admitted_graphics(
+        isDm1, graphicsMd5, &bound, &policy);
+    dungeon->dm1OffPartyEditionPolicyBound = bound;
+    dungeon->dm1OffPartyEditionPolicy = policy.timing;
+    dungeon->dm1G0380AddressMode = policy.addressMode;
+    dungeon->dm1G0380NativeEndian = policy.nativeEndian;
+}
+
 /* Independent F0264 admission, never inferred from another policy. */
 static void m11_bind_dm1_movement_edition_policy(
     M11_GameViewState *state,const char *graphicsMd5,int isDm1)
@@ -10829,6 +10871,8 @@ static void m11_bind_dm1_sensor_edition_policy(
 
     if (!state || !state->world.dungeon) return;
     m11_bind_dm1_rebirth_bones_policy(state, graphicsMd5);
+    /* Authenticated DM1 startup owner, including IIGS, before sourceKind. */
+    m11_bind_dm1_offparty_source_policy(state, graphicsMd5, 1);
     m11_bind_dm1_movement_edition_policy(state, graphicsMd5, 1);
     dungeon = state->world.dungeon;
     memset(&policy, 0, sizeof(policy));
@@ -11136,6 +11180,11 @@ static int m11_apply_dm1_save_resume_receipt(
     if (!state || !receipt || !receipt->allowed || !receipt->loadSucceeded) {
         return 0;
     }
+    /* Rebind PROGRAM metadata after native pool adoption. This does NOT
+     * implement same-program G0380 numericThing/phase preservation yet. */
+    m11_bind_dm1_offparty_source_policy(state, state->bootAssetMd5,
+        m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0);
     /* Pool replacement must rebind the same independent movement policy. */
     {
         char movementMd5[33] = {0};
@@ -19327,8 +19376,7 @@ int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
         return 0;
     }
 
-    if (dm1_v1_original_save_pc34_handoff_adopt_runtime_world(
-            &state->world, &loadedWorld) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+    if (!m11_adopt_dm1_world_keep_g0380_program_session(state, &loadedWorld)) {
         F0883_WORLD_Free_Compat(&loadedWorld);
         return 0;
     }
@@ -19404,8 +19452,7 @@ int M11_GameView_LoadDm1OriginalPc34SaveBytes(M11_GameViewState* state,
         return 0;
     }
 
-    if (dm1_v1_original_save_pc34_handoff_adopt_runtime_world(
-            &state->world, &loadedWorld) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+    if (!m11_adopt_dm1_world_keep_g0380_program_session(state, &loadedWorld)) {
         F0883_WORLD_Free_Compat(&loadedWorld);
         return 0;
     }
@@ -19517,9 +19564,15 @@ int M11_GameView_LoadDm1OriginalAtariSaveBytes(M11_GameViewState* state,
 
     /* All source components, M11 sidecars and the resume receipt are staged
      * before replacing the visible session. */
+    DM1G0380ProgramSessionReceipt session;
+    if (!m11_capture_dm1_g0380_program_session(state, &session)) {
+        F0883_WORLD_Free_Compat(&loadedWorld);
+        return 0;
+    }
     F0883_WORLD_Free_Compat(&state->world);
     state->world = loadedWorld;
     memset(&loadedWorld, 0, sizeof(loadedWorld));
+    dm1_g0380_program_session_apply(&state->world, &session);
     state->dm1V1MovementPipeline = loadedMovement;
     state->dm1SpellCasting = loadedSpellCasting;
     state->leaderHandThing = saveReceipt.leader_hand_thing;
@@ -19580,9 +19633,15 @@ int M11_GameView_LoadDm1OriginalAmigaSaveBytes(M11_GameViewState* state,
     /* The verified A20 candidate owns a distinct F0434 dungeon allocation.
      * M11 does not borrow the PC34 launch dungeon and never reopens the
      * source path, so a later archive mutation cannot affect this resume. */
+    DM1G0380ProgramSessionReceipt session;
+    if (!m11_capture_dm1_g0380_program_session(state, &session)) {
+        F0883_WORLD_Free_Compat(&loadedWorld);
+        return 0;
+    }
     F0883_WORLD_Free_Compat(&state->world);
     state->world = loadedWorld;
     memset(&loadedWorld, 0, sizeof(loadedWorld));
+    dm1_g0380_program_session_apply(&state->world, &session);
     state->dm1ViewportRuntimeOrigin =
         DM1_V1_VIEWPORT_RUNTIME_ORIGIN_ORIGINAL_SAVE_AMIGA;
     m11_dm1_c13_visible_runtime_handoff_clear(state);
@@ -35827,8 +35886,7 @@ static int m11_game_view_load_quicksave_path(M11_GameViewState* state,
     }
     free(blob);
 
-    if (dm1_v1_original_save_pc34_handoff_adopt_runtime_world(
-            &state->world, &loadedWorld) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+    if (!m11_adopt_dm1_world_keep_g0380_program_session(state, &loadedWorld)) {
         F0883_WORLD_Free_Compat(&loadedWorld);
         m11_set_status(state, "LOAD", "SAVE ADOPTION FAILED");
         return 0;

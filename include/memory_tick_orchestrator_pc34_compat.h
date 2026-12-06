@@ -321,6 +321,11 @@ struct GameConfig_Compat {
  * GameWorld_Compat — THE aggregate. See header comment above for
  * documented deviations from PHASE20_PLAN.md §2.1.
  */
+enum DM1G0380RuntimePhase {
+    DM1_G0380_PHASE_UNBOUND = 0,
+    DM1_G0380_PHASE_BOOT_ZERO = 1,
+    DM1_G0380_PHASE_PARTY_1997 = 2
+};
 struct GameWorld_Compat {
     /* ---- Orchestrator scalars (mirror GAMELOOP.C globals) ---- */
     /* Public boundary: GameTime of the OPEN F0380 input phase. */
@@ -440,6 +445,15 @@ struct GameWorld_Compat {
 
     /* Phase 19 state is tracked via timeline chains, explosion slots
        and sensor toggling (see D5). */
+    /* GROUP.C G0385/G0386: transient source movement-test state.
+     * F0202 cold hits preserve/increment stale values; only F0209's
+     * admitted party-map archenemy phase resets them. Not wire/hash data. */
+    uint8_t pc34F0202FluxCages[4];
+    uint16_t pc34F0202FluxCageCount;
+    /* GROUP.C:15/1997 numeric process-global identity, never an old raw
+     * pointer/type snapshot. Transient only; native wire/hash unchanged. */
+    uint16_t pc34F0209CurrentGroupThing;
+    uint8_t pc34F0209CurrentGroupPhase;
 };
 
 size_t DM1_RuntimeEventReceiptsSince_Compat(

@@ -1,3 +1,19 @@
+- 2026-12-06: Integrated source off-party F0209/F0202/F0267 movement,
+  independent 20-hash timing/address/endian policy, bounded stale G0380 reads,
+  M11 same-process numeric identity retention and actual party/cold G0385
+  producer history. No cold ACTIVE allocation, Freeze Life/aspect/facing
+  substitution or arbitrary remembered creature Type. The merged explosion
+  sensor/runtime snapshot passes 265 registered cases against Release and
+  ASan/UBSan cohorts; four optional original-save media branches internally
+  skip, so no complete save/corpus evidence. Public renamed registrations
+  plus the explosion test pass 75 cases; 16 targets compile, including a
+  manual-only original-pool media executable. The combined original PC34
+  replay passes Ra but remains RED at T22157, map2(16,0,E), IAIDO0/group68.
+  Optional full-HP Vi preparation is a verified no-op; weak-remnant attacks
+  use real source SLASH input and retain physical death/drop guards. See
+  docs/dm1/dm1_offparty_movement_and_session.md. Native provider, full AI,
+  campaign, presentation and ending completion remain open.
+
 - 2026-12-06: Preserve MOVESENS.C F0267:893 BUG0_29: moved C15 reaches
   destination F0276 even when levitating; source departure still follows its
   authenticated edition policy. The bounded pure C15 evaluator retains floor

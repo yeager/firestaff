@@ -1,5 +1,6 @@
 #include "dm1_v1_movement_edition_policy_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
+#include "dm1_v1_offparty_edition_policy.h"
 /*
  * Phase 20 — Tick orchestrator & deterministic harness.
  *
@@ -1597,6 +1598,11 @@ static int world_init_default_with_seed_policy_compat(
     world->gameTick = 0;
     world->partyDead = 0;
     world->gameWon = 0;
+    /* GROUP.C:15 static-storage initialization. F0881 and native zero-seed
+     * construction share this boot phase; same-process save adoption needs
+     * a separate explicit receipt carry, not another constructor reset. */
+    world->pc34F0209CurrentGroupThing = 0;
+    world->pc34F0209CurrentGroupPhase = DM1_G0380_PHASE_BOOT_ZERO;
     world->partyMapIndex = 0;
     world->newPartyMapIndex = -1;
     world->partyIsResting = 0;
@@ -12057,7 +12063,7 @@ static void orch_f0267_dispatch_sensor_results_compat(
             event.aux0 = resolved.targetEventType;
             event.aux1 = resolved.resolvedEffect;
             event.aux4 = priority;
-            if (!F0721_TIMELINE_Schedule_Compat(&world->timeline, &event)) {
+            if (!orch_schedule_group_wander_with_c14_indices_compat(world, &event)) {
                 moveResult->sensorDispatchOverflow = 1;
             }
         }
@@ -14674,6 +14680,24 @@ static int orch_f0249_move_group_first_square_thing_compat(
  * C08/C09 square opens. This narrow runtime owner consumes only an admitted
  * loaded C04 and the existing F0267 teleporter resolver; blocked or
  * disallowed destinations remain untouched for their C60/C61 owner. */
+/* GROUP.C F0202:1517-1521 genuine tested C050 receipt. Not a scan-time
+ * count: callback runs only when the party behavior actually calls F0202. */
+static int orch_f0202_find_floor_fluxcage_compat(
+    const struct GameWorld_Compat*,int,int,int,int*);
+struct OrchF0202FluxObserver_Compat {struct GameWorld_Compat *world;int failed;};
+static void orch_f0202_party_flux_hit_compat(void *user,int map,int x,int y,int direction)
+{
+    struct OrchF0202FluxObserver_Compat *state=user;
+    int found=0;
+    if (!state || direction<0 || direction>3 ||
+        !orch_f0202_find_floor_fluxcage_compat(state->world,map,x,y,&found) || !found) {
+        if (state) state->failed=1;
+        return;
+    }
+    state->world->pc34F0202FluxCages[direction]=1;
+    state->world->pc34F0202FluxCageCount=(uint16_t)(state->world->pc34F0202FluxCageCount+1u);
+}
+
 static int orch_handle_creature_reaction_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -14993,7 +15017,10 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
     groupIndex = ev->aux0;
     if (groupIndex < 0 || groupIndex >= world->things->groupCount || !world->things->groups) return 0;
     activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
-    if (activeIndex < 0 && ev->mapIndex == world->partyMapIndex)
+    /* GROUP.C F0209:1923-1931 has no ACTIVE_GROUP off the party map.
+     * Only the authenticated early branch supplies an explicit direction. */
+    if (activeIndex < 0 && (ev->mapIndex == world->partyMapIndex ||
+            selectedMoveDirection < 0 || selectedMoveDirection > 3))
         return ORCH_REACTION_MOVE_SOURCE_RETURN;
     group = &world->things->groups[groupIndex];
     /* GROUP.C F0209:2162-2176 moves along the selected candidate, not
@@ -15127,9 +15154,10 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
         return ORCH_REACTION_MOVE_REJECTED;
     }
     orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result);
-    group->direction = (unsigned char)applyPlan.groupDirection;
-
+    /* F0209:1923-1931 translates an off-map group without F0206: its
+     * raw packed facing/cells remain unchanged on an ordinary move. */
     if (activeIndex >= 0) {
+        group->direction = (unsigned char)applyPlan.groupDirection;
         world->creatureAI[activeIndex].groupMapIndex = applyPlan.activeMapIndex;
         world->creatureAI[activeIndex].groupMapX = applyPlan.activeMapX;
         world->creatureAI[activeIndex].groupMapY = applyPlan.activeMapY;
@@ -15139,8 +15167,9 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
     if (applyPlan.shouldLinkDestination &&
         applyPlan.activeMapIndex == ev->mapIndex &&
         (applyPlan.activeMapX != ev->mapX || applyPlan.activeMapY != ev->mapY)) {
-        (void)F0209_DM1_GROUP_CommitMoveHistory_Compat(
-            world, groupIndex, ev->mapX, ev->mapY);
+        if (activeIndex >= 0)
+            (void)F0209_DM1_GROUP_CommitMoveHistory_Compat(
+                world, groupIndex, ev->mapX, ev->mapY);
         {
             DM1RuntimeEventReceipt_Compat receipt;
             memset(&receipt, 0, sizeof(receipt));
@@ -15341,14 +15370,16 @@ static int orch_f0209_authenticate_reaction_source_compat(
     const struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     int groupIndex,
-    int activeIndex)
+    int activeIndex,
+    unsigned short* outActualThing)
 {
     const struct DungeonGroup_Compat* group;
     const unsigned char* raw;
-    unsigned short thing;
+    unsigned short thing, actualThing = THING_NONE;
     int groupMatches = 0;
     int safety = 0;
 
+    if (outActualThing) *outActualThing = THING_NONE;
     if (!world || !ev || !world->dungeon || !world->things ||
         !world->dungeon->loaded || !world->things->loaded ||
         !world->things->groups || activeIndex < 0 ||
@@ -15383,10 +15414,13 @@ static int orch_f0209_authenticate_reaction_source_compat(
         if (THING_GET_TYPE(thing) == THING_TYPE_GROUP &&
             THING_GET_INDEX(thing) == groupIndex) {
             ++groupMatches;
+            actualThing = thing;
         }
         thing = orch_next_thing_compat(world->things, thing);
     }
-    return groupMatches == 1 && safety < 64;
+    if (groupMatches != 1 || safety >= 64) return 0;
+    if (outActualThing) *outActualThing = actualThing;
+    return 1;
 }
 
 /* ReDMCSB GROUP.C F0208 prepares EVENT.Map_Time/C.Ticks and TIMELINE.C
@@ -15901,82 +15935,380 @@ int F0401_DM1_GROUP_CommitFrightened_Compat(
     return 1;
 }
 
-/* ReDMCSB GROUP.C F0209:1919-1944 runs this branch before reading
- * ACTIVE_GROUP. Off-party groups get one random F0202 attempt, then a C37
- * continuation even when movement is blocked. Freeze Life does not apply. */
-static int orch_handle_off_party_group_reaction_f0209_compat(
-    struct GameWorld_Compat* world,
-    const struct TimelineEvent_Compat* ev,
+/* Scratch PC34-only early branch. ReDMCSB GROUP.C F0209:1908-1943.
+ * No ACTIVE_GROUP, FreezeLife, F0179 or F0206 belongs to this branch.
+ * Unsupported high-wariness TP/archenemy evidence is not a blocked move. */
+/* Private bounded ownership view for GROUP.C F0209:1923-1944 and
+ * MOVESENS.C F0267/F0276. Nothing pointed to by the original world is
+ * published until physical/sensor work and the FINAL C14 plan both admit.
+ * Dispatch's preceding event pop is outside this transaction boundary. */
+struct OrchOffpartyStage_Compat {
+    struct GameWorld_Compat world;
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonThings_Compat things;
+    struct TickResult_Compat result;
+    struct { void* original; void* copy; size_t bytes; int publish; } pools[320];
+    int poolCount;
+};
+
+static void* orch_offparty_clone_pool_compat(struct OrchOffpartyStage_Compat* stage,
+    void* original, size_t bytes, int publish)
+{
+    void* copy;
+    int i;
+    if (!original || stage->poolCount >= 320) return NULL;
+    copy = malloc(bytes ? bytes : 1u);
+    if (!copy) return NULL;
+    if (bytes) memcpy(copy, original, bytes);
+    i = stage->poolCount++;
+    stage->pools[i].original = original;
+    stage->pools[i].copy = copy;
+    stage->pools[i].bytes = bytes;
+    stage->pools[i].publish = publish;
+    return copy;
+}
+
+static void orch_offparty_free_stage_compat(struct OrchOffpartyStage_Compat* stage)
+{
+    if (!stage) return;
+    for (int i = 0; i < stage->poolCount; ++i) free(stage->pools[i].copy);
+    free(stage);
+}
+
+static int orch_offparty_init_stage_compat(struct OrchOffpartyStage_Compat* stage,
+    struct GameWorld_Compat* world, const struct TickResult_Compat* result)
+{
+    int count;
+    if (!world || !world->dungeon || !world->things) return 0;
+    stage->world = *world;
+    stage->dungeon = *world->dungeon;
+    stage->things = *world->things;
+    stage->world.dungeon = &stage->dungeon;
+    stage->world.things = &stage->things;
+    stage->world.ownsDungeon = 0;
+    if (result) stage->result = *result;
+#define ORCH_CLONE_FIELD(owner, field, bytes, publish) do { \
+    if ((owner)->field) { \
+        (owner)->field = orch_offparty_clone_pool_compat(stage, \
+            (owner)->field, (bytes), (publish)); \
+        if (!(owner)->field) return 0; \
+    } else if (bytes) return 0; \
+} while (0)
+    count = stage->dungeon.header.mapCount;
+    if (count < 1 || count > 256) return 0;
+    ORCH_CLONE_FIELD(&stage->dungeon, maps,
+        (size_t)count * sizeof(*stage->dungeon.maps), 1);
+    /* The descriptor copy contains private tile pointers: never copy those
+     * descriptors back into caller-owned pointer tables. */
+    ORCH_CLONE_FIELD(&stage->dungeon, tiles,
+        (size_t)count * sizeof(*stage->dungeon.tiles), 0);
+    for (int i = 0; i < count; ++i) {
+        int squares = stage->dungeon.tiles[i].squareCount;
+        int width = stage->dungeon.maps[i].width, height = stage->dungeon.maps[i].height;
+        if (width < 1 || width > 32 || height < 1 || height > 32 ||
+            squares != width * height) return 0;
+        ORCH_CLONE_FIELD(&stage->dungeon.tiles[i], squareData, (size_t)squares, 1);
+    }
+    count = stage->dungeon.dungeonColumnCount;
+    if (count < 1 || count > 8192) return 0;
+    ORCH_CLONE_FIELD(&stage->dungeon, columnsCumulativeSquareFirstThingCount,
+        (size_t)count * sizeof(unsigned short), 1);
+    count = stage->things.squareFirstThingCount;
+    if (count < 0 || count > 65535) return 0;
+    ORCH_CLONE_FIELD(&stage->things, squareFirstThings,
+        (size_t)count * sizeof(unsigned short), 1);
+    for (int i = 0; i < 16; ++i) {
+        count = stage->things.thingCounts[i];
+        if (count < 0 || count > 1024) return 0;
+        size_t bytes = (size_t)count * s_thingDataByteCount[i];
+        ORCH_CLONE_FIELD(&stage->things, rawThingData[i], bytes, 1);
+    }
+#define ORCH_CLONE_TYPED(field, counter, type) do { \
+    count = stage->things.counter; \
+    if (count < 0 || count > 1024 || count != stage->things.thingCounts[type]) return 0; \
+    ORCH_CLONE_FIELD(&stage->things, field, (size_t)count * sizeof(*stage->things.field), 1); \
+} while (0)
+    ORCH_CLONE_TYPED(doors, doorCount, THING_TYPE_DOOR);
+    ORCH_CLONE_TYPED(teleporters, teleporterCount, THING_TYPE_TELEPORTER);
+    ORCH_CLONE_TYPED(textStrings, textStringCount, THING_TYPE_TEXTSTRING);
+    ORCH_CLONE_TYPED(sensors, sensorCount, THING_TYPE_SENSOR);
+    ORCH_CLONE_TYPED(groups, groupCount, THING_TYPE_GROUP);
+    ORCH_CLONE_TYPED(weapons, weaponCount, THING_TYPE_WEAPON);
+    ORCH_CLONE_TYPED(armours, armourCount, THING_TYPE_ARMOUR);
+    ORCH_CLONE_TYPED(scrolls, scrollCount, THING_TYPE_SCROLL);
+    ORCH_CLONE_TYPED(potions, potionCount, THING_TYPE_POTION);
+    ORCH_CLONE_TYPED(containers, containerCount, THING_TYPE_CONTAINER);
+    ORCH_CLONE_TYPED(junks, junkCount, THING_TYPE_JUNK);
+    ORCH_CLONE_TYPED(projectiles, projectileCount, THING_TYPE_PROJECTILE);
+    ORCH_CLONE_TYPED(explosions, explosionCount, THING_TYPE_EXPLOSION);
+#undef ORCH_CLONE_TYPED
+    count = stage->things.textDataWordCount;
+    if (count < 0 || count > 65535) return 0;
+    ORCH_CLONE_FIELD(&stage->things, textData, (size_t)count * sizeof(unsigned short), 1);
+#undef ORCH_CLONE_FIELD
+    return 1;
+}
+
+/* F0161/F0159 floor walks are bounded by the authenticated allocated
+ * pool capacity, not an arbitrary number of objects on one square.
+ * No valid acyclic chain can contain more than this many records. */
+static int orch_offparty_floor_chain_capacity_compat(
+    const struct DungeonThings_Compat* things, int* capacity)
+{
+    int total = 0;
+    if (!things || !capacity) return 0;
+    for (int i = 0; i < 16; ++i) {
+        if (things->thingCounts[i] < 0 || things->thingCounts[i] > 1024) return 0;
+        total += things->thingCounts[i];
+    }
+    *capacity = total;
+    return 1;
+}
+
+/* GROUP.C F0202:1504-1523 scans real floor C15 records, not runtime
+ * explosion slots or C24 receipts. Preserve that narrow owner contract.
+ * Loaded raw/typed divergence is unsupported, never a clear square. */
+static int orch_f0202_find_floor_fluxcage_compat(
+    const struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY,
+    int* found)
+{
+    unsigned short thing;
+    int guard = 0, capacity;
+    if (!world || !world->dungeon || !world->things || !found) return 0;
+    if (!orch_offparty_floor_chain_capacity_compat(world->things, &capacity)) return 0;
+    *found = 0;
+    thing = F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon,
+        world->things, mapIndex, mapX, mapY);
+    while (thing != THING_NONE && thing != THING_ENDOFLIST && guard++ < capacity) {
+        const unsigned char* raw = dm1_v1_dungeon_get_thing_data_pc34(
+            world->things, thing);
+        int type = THING_GET_TYPE(thing);
+        if (!raw || s_orch_thing_data_byte_count[type] < 2 ||
+            r_u16(raw) == THING_NONE) return 0;
+        if (type == THING_TYPE_EXPLOSION) {
+            int index = THING_GET_INDEX(thing);
+            if (!orch_f0267_validate_raw_live_thing_owner_compat(
+                    world->things, thing)) return 0;
+            if (world->things->explosions[index].type == C050_EXPLOSION_FLUXCAGE) {
+                *found = 1;
+                return 1; /* Source returns at the FIRST matching C050. */
+            }
+        }
+        thing = r_u16(raw);
+    }
+    return thing == THING_ENDOFLIST && guard <= capacity;
+}
+
+/* DUNGEON.C F0139:1050-1080/BUG0_67: retain exact numeric G0380.
+ * Do not weaken the separate strict-C04 F0139 API or substitute this group.
+ * A known byte not in the map allowlist is a successful false answer. */
+static int orch_g0380_allows_map_compat(const struct GameWorld_Compat* world,
+    int mapIndex, int* allowed)
+{
+    DM1G0380RawPool pools[16];
+    DM1G0380ReadReceipt receipt;
+    const struct DungeonMapDesc_Compat* map;
+    int phase;
+    if (allowed) *allowed = 0;
+    if (!world || !world->dungeon || !world->things || !allowed ||
+        !world->dungeon->loaded || !world->things->loaded ||
+        !world->dungeon->maps || mapIndex < 0 ||
+        mapIndex >= world->dungeon->header.mapCount) return 0;
+    phase = world->pc34F0209CurrentGroupPhase;
+    if ((phase != DM1_G0380_PHASE_BOOT_ZERO &&
+         phase != DM1_G0380_PHASE_PARTY_1997) ||
+        (phase == DM1_G0380_PHASE_BOOT_ZERO && world->pc34F0209CurrentGroupThing != 0) ||
+        (phase == DM1_G0380_PHASE_PARTY_1997 &&
+         THING_GET_TYPE(world->pc34F0209CurrentGroupThing) != THING_TYPE_GROUP)) return 0;
+    for (int i = 0; i < 16; ++i) {
+        int count = world->things->thingCounts[i];
+        if (count < 0 || count > 1024) return 0;
+        pools[i].bytes = world->things->rawThingData[i];
+        pools[i].recordCount = count;
+        pools[i].stride = s_orch_thing_data_byte_count[i];
+        pools[i].byteCount = (size_t)count * (size_t)pools[i].stride;
+    }
+    map = &world->dungeon->maps[mapIndex];
+    if (!dm1_g0380_read_allowed(pools, world->pc34F0209CurrentGroupThing,
+            world->dungeon->dm1G0380AddressMode,
+            world->dungeon->dm1G0380NativeEndian,
+            map->allowedCreatureTypes, map->creatureTypeCount, &receipt)) return 0;
+    *allowed = receipt.allowed;
+    return 1;
+}
+
+static int orch_f0209_offparty_apply_pc34_compat(
+    struct GameWorld_Compat* world, const struct TimelineEvent_Compat* ev,
     struct TickResult_Compat* result)
 {
-    static const int dx[4] = { 0, 1, 0, -1 };
-    static const int dy[4] = { -1, 0, 1, 0 };
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    const struct DungeonMapDesc_Compat* map;
     struct DungeonGroup_Compat* group;
     struct DM1CreatureInfo_Compat info;
-    struct DM1GroupBehaviorContext_Compat ctx;
+    struct RngState_Compat rng;
     struct TimelineEvent_Compat next;
-    int direction, movementTicks, delay, outcome = ORCH_REACTION_MOVE_LOCAL_RETRY;
+    const unsigned char* raw;
     unsigned short thing;
-    int safety = 0, found = 0;
-
-    if (!world || !ev || !world->things || !world->dungeon ||
-        ev->mapIndex == world->partyMapIndex || ev->aux0 < 0 ||
-        ev->aux0 >= world->things->groupCount || !world->things->groups) return 0;
-    group = &world->things->groups[ev->aux0];
-    if (group->next == THING_NONE) return 1;
-    thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
-        world->dungeon, world->things, ev->mapIndex, ev->mapX, ev->mapY);
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
-        if (thing == orch_make_thing_ref_compat(THING_TYPE_GROUP, ev->aux0)) {
-            found = 1;
-            break;
-        }
-        thing = orch_next_thing_compat(world->things, thing);
+    int groupIndex = ev->aux0, matches = 0, guard = 0, capacity;
+    int direction, x, y, canMove = 0;
+    uint32_t delay;
+    if (!world->dungeon || !world->dungeon->loaded ||
+        !world->dungeon->tilesLoaded || !world->dungeon->maps ||
+        !world->dungeon->tiles || !world->things->loaded ||
+        !world->things->rawThingData[THING_TYPE_GROUP] ||
+        ev->kind != TIMELINE_EVENT_CREATURE_REACTION ||
+        ev->mapIndex < 0 || ev->mapIndex >= world->dungeon->header.mapCount ||
+        groupIndex < 0 || groupIndex >= world->things->groupCount ||
+        groupIndex >= world->things->thingCounts[THING_TYPE_GROUP]) return 1;
+    map = &world->dungeon->maps[ev->mapIndex];
+    if (ev->mapX < 0 || ev->mapX >= map->width ||
+        ev->mapY < 0 || ev->mapY >= map->height ||
+        !world->dungeon->tiles[ev->mapIndex].squareData) return 1;
+    /* A lingering ACTIVE_GROUP is inconsistent residency, not permission
+     * to use the party-map behavior machine or rebuild an owner. */
+    if (orch_find_active_group_state_index_compat(world, groupIndex) >= 0) return 0;
+    group = &world->things->groups[groupIndex];
+    raw = world->things->rawThingData[THING_TYPE_GROUP] + (size_t)groupIndex * 16u;
+    if (group->next == THING_NONE || r_u16(raw) != group->next ||
+        r_u16(raw + 2) != group->slot || raw[4] != group->creatureType ||
+        ev->aux1 != group->creatureType) return 1;
+    if (!orch_offparty_floor_chain_capacity_compat(world->things, &capacity)) return 0;
+    thing = F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon,
+        world->things, ev->mapIndex, ev->mapX, ev->mapY);
+    while (thing != THING_NONE && thing != THING_ENDOFLIST && guard++ < capacity) {
+        if (THING_GET_TYPE(thing) == THING_TYPE_GROUP &&
+            THING_GET_INDEX(thing) == groupIndex) ++matches;
+        const unsigned char* node = dm1_v1_dungeon_get_thing_data_pc34(world->things, thing);
+        if (!node || s_orch_thing_data_byte_count[THING_GET_TYPE(thing)] < 2 ||
+            r_u16(node) == THING_NONE) return 0;
+        thing = r_u16(node);
     }
-    if (!found) return 1;
-    memset(&info, 0, sizeof(info));
-    if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(world,
-            group->creatureType, &info)) return 0;
-
-    direction = (int)F0732_COMBAT_RngRandom_Compat(&world->masterRng, 4);
-    memset(&ctx, 0, sizeof(ctx));
-    ctx.currentGroupMapX = ev->mapX;
-    ctx.currentGroupMapY = ev->mapY;
-    ctx.currentMapIndex = ev->mapIndex;
-    ctx.creatureType = group->creatureType;
-    ctx.creatureInfo = info;
-    ctx.creatureSize = info.attributes & DM1_ATTR_SIZE_MASK;
-    if (!orch_build_group_movement_facts_compat(world, ev->mapIndex,
-            ev->mapX + dx[direction], ev->mapY + dy[direction],
-            &ctx.groupMovementFacts[direction])) return 0;
-
-    if (F0811_DM1_GROUP_IsMovementPossible_Compat(
-            &ctx, direction, 0, NULL, NULL, NULL, NULL)) {
-        /* F0267 owns the physical move, sensors and special destinations.
-         * F0209 owns the ordinary off-party C37 deadline. */
-        outcome = orch_apply_creature_tick_group_move_f0267_compat(
+    if (thing != THING_ENDOFLIST || guard > capacity) return 0;
+    if (matches != 1) return 1;
+    if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(world, group->creatureType, &info) ||
+        info.movementTicks < 0 || info.movementTicks > 255) return 0;
+    if (!dm1_v1_offparty_policy_delay(
+            world->dungeon->dm1OffPartyEditionPolicy, info.movementTicks,
+            ev->mapIndex, world->partyMapIndex, &delay)) return 0;
+    rng = world->masterRng;
+    direction = F0732_COMBAT_RngRandom_Compat(&rng, 4);
+    x = ev->mapX + dx[direction]; y = ev->mapY + dy[direction];
+    if (info.movementTicks != 255 && x >= 0 && x < map->width &&
+        y >= 0 && y < map->height) {
+        unsigned char square = world->dungeon->tiles[ev->mapIndex].squareData[x * map->height + y];
+        int type = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+        int doorVertical = 0;
+        /* F0202:1495-1502 rejects basic terrain BEFORE fluxcage,
+         * teleporter, door and group tests. Offparty passes FALSE for
+         * imaginary pits/fakewalls. No predicate below draws RNG. */
+        int basicTerrain = type != DUNGEON_ELEMENT_WALL &&
+            type != DUNGEON_ELEMENT_STAIRS &&
+            (type != DUNGEON_ELEMENT_PIT || !(square & 8) ||
+                (info.attributes & DM1_ATTR_LEVITATION)) &&
+            (type != DUNGEON_ELEMENT_FAKEWALL || (square & 4));
+        int fluxcage = 0;
+        if (basicTerrain && (info.attributes & DM1_ATTR_ARCHENEMY)) {
+            if (!orch_f0202_find_floor_fluxcage_compat(world,
+                    ev->mapIndex, x, y, &fluxcage)) return 0;
+            if (fluxcage) {
+                /* F0202:1517-1521 sets even an already true direction
+                 * and increments the unsigned16 count on EVERY hit.
+                 * Offparty returns before F0209's party-only reset. */
+                world->pc34F0202FluxCages[direction] = 1;
+                world->pc34F0202FluxCageCount = (uint16_t)(
+                    world->pc34F0202FluxCageCount + 1u);
+            }
+        }
+        if (basicTerrain && !fluxcage) {
+            int teleporterBlocks = 0;
+            /* F0202:1524-1533 uses stale G0380 ONLY for creature-scope
+             * TPs. The later real F0267 checks the MOVING group's type. */
+            if (type == DUNGEON_ELEMENT_TELEPORTER && (square & 8) &&
+                ((info.properties >> 12) & 15) >= 10) {
+                struct DungeonTeleporter_Compat tp;
+                int allowed;
+                if (!orch_find_teleporter_on_square_compat(world,
+                        ev->mapIndex, x, y, &tp)) return 0;
+                if (tp.scope & 1) {
+                    if (!orch_g0380_allows_map_compat(world,
+                            tp.targetMapIndex, &allowed)) return 0;
+                    teleporterBlocks = !allowed;
+                }
+            }
+            if (!teleporterBlocks && type == DUNGEON_ELEMENT_DOOR) {
+                thing = F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon,
+                    world->things, ev->mapIndex, x, y);
+                if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+                    THING_GET_TYPE(thing) != THING_TYPE_DOOR ||
+                    !world->things->doors ||
+                    THING_GET_INDEX(thing) >= world->things->doorCount) return 0;
+                doorVertical = world->things->doors[THING_GET_INDEX(thing)].vertical;
+            }
+            canMove = !teleporterBlocks && F0708_MOVEMENT_IsSquarePassableForCreature_Compat(
+                world->dungeon, ev->mapIndex, x, y, info.attributes,
+                doorVertical, 0) && !orch_square_has_group_or_party_compat(
+                    world, ev->mapIndex, x, y);
+        }
+    }
+    /* Native RANDOM4 is exactly one draw, including blocked/immobile.
+     * This is not a whole-F0267 atomicity claim: real sensors/special
+     * destinations can perform effects before a later bounded failure. */
+    world->masterRng = rng;
+    if (canMove) {
+        int outcome = orch_apply_creature_tick_group_move_f0267_compat(
             world, ev, result, direction, 1);
         if (outcome == ORCH_REACTION_MOVE_REJECTED) return 0;
         if (outcome == ORCH_REACTION_MOVE_SOURCE_RETURN) return 1;
-    }
-
-    movementTicks = info.movementTicks;
-    delay = ev->mapIndex > world->partyMapIndex
-        ? (ev->mapIndex - world->partyMapIndex) << 4
-        : (world->partyMapIndex - ev->mapIndex) << 4;
-    if (delay < (movementTicks << 1)) delay = movementTicks << 1;
-    next = *ev;
+        if (outcome == ORCH_REACTION_MOVE_LOCAL_RETRY) return 0;
+    } else { x = ev->mapX; y = ev->mapY; }
+    memset(&next, 0, sizeof(next));
     next.kind = TIMELINE_EVENT_CREATURE_REACTION;
-    if (outcome == ORCH_REACTION_MOVE_LOCAL) {
-        next.mapX += dx[direction];
-        next.mapY += dy[direction];
-    }
+    next.fireAtTick = world->gameTick + (uint32_t)delay;
+    next.mapIndex = ev->mapIndex; next.mapX = x; next.mapY = y;
+    next.aux0 = groupIndex; next.aux1 = group->creatureType;
     next.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    /* BUG0_68 has uninitialized source C.Ticks. Retain the engine's
+     * explicit zero convention; do not claim stack-byte parity. */
     next.aux3 = 0;
     next.aux4 = 0x100 | TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
-        (255 - info.movementTicks);
-    next.fireAtTick = world->gameTick + (uint32_t)delay;
-    return F0721_TIMELINE_Schedule_Compat(&world->timeline, &next);
+                (255 - info.movementTicks);
+    return orch_schedule_group_wander_with_c14_indices_compat(world, &next);
+}
+
+static int orch_f0209_offparty_pc34_compat(
+    struct GameWorld_Compat* world, const struct TimelineEvent_Compat* ev,
+    struct TickResult_Compat* result)
+{
+    struct OrchOffpartyStage_Compat* stage = calloc(1, sizeof(*stage));
+    int planned[1024], admitted = 0;
+    if (!stage) return 0;
+    if (!orch_offparty_init_stage_compat(stage, world, result)) goto done;
+    if (!orch_f0209_offparty_apply_pc34_compat(&stage->world, ev,
+            result ? &stage->result : NULL)) goto done;
+    /* Plan against ORIGINAL entry C14 owners. Private F0276 may already
+     * have inserted earlier timers and updated its own compact indices. */
+    if (!orch_plan_group_timeline_c14_indices_compat(world,
+            &stage->world.timeline, planned)) goto done;
+    for (int i = 0; i < 1024; ++i) if (planned[i] >= 0) {
+        stage->things.projectiles[i].eventIndex = (unsigned short)planned[i];
+        unsigned char* raw = stage->things.rawThingData[THING_TYPE_PROJECTILE] + (size_t)i * 8u;
+        raw[6] = (unsigned char)planned[i]; raw[7] = (unsigned char)(planned[i] >> 8);
+    }
+    /* Every remaining action is non-fallible; retain all caller-owned pool
+     * pointers and original World ownership while publishing private bytes. */
+    for (int i = 0; i < stage->poolCount; ++i)
+        if (stage->pools[i].publish && stage->pools[i].bytes)
+            memcpy(stage->pools[i].original, stage->pools[i].copy, stage->pools[i].bytes);
+    stage->world.dungeon = world->dungeon;
+    stage->world.things = world->things;
+    stage->world.ownsDungeon = world->ownsDungeon;
+    *world = stage->world;
+    if (result) *result = stage->result;
+    admitted = 1;
+done:
+    orch_offparty_free_stage_compat(stage);
+    return admitted;
 }
 
 static int orch_handle_creature_reaction_event_compat(
@@ -15987,6 +16319,7 @@ static int orch_handle_creature_reaction_event_compat(
 {
     int groupIndex;
     int activeIndex;
+    unsigned short sourceThing = THING_NONE;
     struct DungeonGroup_Compat* group;
     struct CreatureAIState_Compat* ai;
     struct DM1GroupBehaviorContext_Compat ctx;
@@ -16008,9 +16341,16 @@ static int orch_handle_creature_reaction_event_compat(
          * for an event ReDMCSB ignores before group lookup. */
         return 1;
     }
-    if (ev->mapIndex != world->partyMapIndex) {
-        return orch_handle_off_party_group_reaction_f0209_compat(
-            world, ev, result);
+    /* GROUP.C MEDIA002/MEDIA240 timing belongs to the authenticated
+     * dungeon edition, never a projectile profile or optional context.
+     * Bound unknown DM1 identities fail closed; unbound/CSB retain the
+     * pre-existing legacy path instead of raw-pool auto-enablement. */
+    if (ev->mapIndex != world->partyMapIndex && world->dungeon &&
+        world->dungeon->dm1OffPartyEditionPolicyBound) {
+        if (!dm1_v1_offparty_policy_enabled(
+                world->dungeon->dm1OffPartyEditionPolicyBound,
+                world->dungeon->dm1OffPartyEditionPolicy)) return 0;
+        return orch_f0209_offparty_pc34_compat(world, ev, result);
     }
     groupIndex = ev->aux0;
     if (groupIndex < 0 || groupIndex >= world->things->groupCount) return 0;
@@ -16022,7 +16362,7 @@ static int orch_handle_creature_reaction_event_compat(
     activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
     if (activeIndex < 0 ||
         !orch_f0209_authenticate_reaction_source_compat(
-            world, ev, groupIndex, activeIndex)) {
+            world, ev, groupIndex, activeIndex, &sourceThing)) {
         /* A stale C29-C41 record is consumed without side effects.  F0209
          * may not synthesize ACTIVE_GROUP from a decoded C04 mirror. */
         return 1;
@@ -16062,7 +16402,13 @@ static int orch_handle_creature_reaction_event_compat(
     ctx.isArchenemy = (ctx.creatureInfo.attributes & DM1_ATTR_ARCHENEMY) != 0;
     /* GROUP.C F0209:1946-1949: after victory Lord Chaos events are
      * consumed without animation, RNG or continuation publication. */
-    if (ctx.isArchenemy && world->gameWon) return 1;
+    if (ctx.isArchenemy) {
+        if (world->gameWon) return 1;
+        /* GROUP.C F0209:1946-1952: ONLY the party-map archenemy
+         * branch clears G0385/G0386, after GameWon's early return. */
+        memset(world->pc34F0202FluxCages, 0, sizeof(world->pc34F0202FluxCages));
+        world->pc34F0202FluxCageCount = 0;
+    }
     ctx.freezeLifeTicks = world->freezeLifeTicks;
     /* GROUP.C F0209:1962-1968 (PC34) defers timed events before F0179
      * or visibility RNG. Preserve the original C.Ticks payload verbatim. */
@@ -16072,6 +16418,11 @@ static int orch_handle_creature_reaction_event_compat(
         return F0721_TIMELINE_Schedule_Compat(&world->timeline, &retry);
     }
     ctx.movementTicks = ctx.creatureInfo.movementTicks;
+    /* GROUP.C F0209:1997 runs only after the actual source C04 and
+     * party-map GameWon/FreezeLife guards admitted this phase. Preserve
+     * the EXACT floor Thing, including cell bits; never forge it from aux0. */
+    world->pc34F0209CurrentGroupThing = sourceThing;
+    world->pc34F0209CurrentGroupPhase = DM1_G0380_PHASE_PARTY_1997;
     ctx.currentGroupDistanceToParty =
         F0226_DM1_GROUP_GetDistanceBetweenSquares_Compat(
             ctx.currentGroupMapX, ctx.currentGroupMapY,
@@ -16216,9 +16567,22 @@ static int orch_handle_creature_reaction_event_compat(
      * fanout must leave the input event retryable as if its decision had not
      * started. */
     rngBeforeBehavior = world->masterRng;
-    if (!F0810_DM1_GROUP_DispatchBehavior_Compat(
-            &ctx, &activeGroup, &world->masterRng, &behavior)) {
-        return 0;
+    {
+        struct OrchF0202FluxObserver_Compat state={world,0};
+        DM1GroupMovementObserver_Compat observer={&state,orch_f0202_party_flux_hit_compat};
+        uint8_t priorFlags[4];uint16_t priorCount=world->pc34F0202FluxCageCount;
+        int sourcePolicy=world->dungeon && dm1_v1_offparty_policy_enabled(
+            world->dungeon->dm1OffPartyEditionPolicyBound,world->dungeon->dm1OffPartyEditionPolicy);
+        memcpy(priorFlags,world->pc34F0202FluxCages,4);
+        int resolved=F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
+            &ctx,&activeGroup,&world->masterRng,&behavior,sourcePolicy?&observer:NULL);
+        if(state.failed) {
+            memcpy(world->pc34F0202FluxCages,priorFlags,4);
+            world->pc34F0202FluxCageCount=priorCount;
+            world->masterRng=rngBeforeBehavior;
+            return 0;
+        }
+        if(!resolved)return 0;
     }
     if (behavior.deferFleeContinuation) {
         DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;

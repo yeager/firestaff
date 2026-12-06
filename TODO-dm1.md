@@ -1,3 +1,12 @@
+## Current off-party integration boundary (2026-12-06)
+
+Source off-party movement/session history is integrated and verified; see
+[the evidence and limits](docs/dm1/dm1_offparty_movement_and_session.md).
+The combined original-data replay reaches Ra but loses IAIDO against group68
+at T22157. Continue legitimate campaign survival and complete remaining AI,
+native C4/ACTIVE/C15 consumer ownership and FUSE/ending integration. Original
+uninitialized-storage behavior and full save/presentation parity remain open.
+
 ## Explosion movement follow-up (2026-12-06)
 
 The bounded F0267 destination C15/BUG0_29 sensor path is implemented; see

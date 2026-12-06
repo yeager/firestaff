@@ -259,6 +259,22 @@ static int dm1cavern_regain_casting_distance(M11_GameViewState *s,int gi)
         "ordinary wake returns control as a real creature approaches casting distance");
     return dm1iron_party_alive(s);
 }
+/* Player decision only: a ready Katana attack may finish one genuinely
+ * adjacent weak remnant before a retreat motivated solely by spell mana.
+ * No damage, success, source cell, clock or RNG is installed. */
+static int dm1cavern_weak_adjacent(M11_GameViewState *s,int gi)
+{
+ if(gi<0||gi>=s->world.things->groupCount||!dm1iron_party_alive(s)||s->actionDisabledTicks[1])return 0;
+ const struct DungeonGroup_Compat *g=s->world.things->groups+gi;
+ const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+16*gi;
+ if(g->count!=0||g->health[0]<1||g->health[0]>4||g->next==THING_NONE||
+    dm1topaz_word(raw)!=g->next||dm1topaz_word(raw+6)!=g->health[0]||
+    ((dm1topaz_word(raw+14)>>5)&3)!=0||key_owner_count(s,(unsigned short)(0x1000|gi))!=1)return 0;
+ for(int hero=0;hero<3;hero++)if(s->world.party.champions[hero].hp.current<
+    s->world.party.champions[hero].hp.maximum*3/4)return 0;
+ int x=-1,y=-1;unsigned cells;
+ return locate_group(s,gi,&x,&y,&cells)==2&&abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)==1;
+}
 static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,int goalY,int goalDirection)
 {
     struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
@@ -269,13 +285,24 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
     for(int turn=0;turn<512&&g->health[0];turn++) {
         CAVERN_REQUIRE(dm1iron_party_alive(s),"all original champions survive genuine branch combat");
         CAVERN_REQUIRE(dm1cavern_watch_c14(s,"combat loop"),"native and typed projectile Next retain one actual lifetime");
+        int weakFinish=0;
+        if(dm1cavern_weak_adjacent(s,gi)) {
+            CAVERN_REQUIRE(dm1cavern_wait_step_gate(s),"real gate expires before the weak-remnant census");
+            weakFinish=dm1cavern_weak_adjacent(s,gi);
+        }
+        /* Only the script's optional mana-recovery decision is deferred.
+         * try_recover still executes its exact raw0060/not-destroyed guard.
+         * Restore test configuration even if the helper rejects. */
+        int priorShelterPolicy=dm1cavern_automatic_shelter_enabled;
+        if(weakFinish)dm1cavern_automatic_shelter_enabled=0;
         int recovered=dm1cavern_try_recover(s,fb);
+        dm1cavern_automatic_shelter_enabled=priorShelterPolicy;
         CAVERN_REQUIRE(recovered,"ordinary doorway retreat and resource recovery remain authentic");
         if(recovered==2) {
             if(!g->health[0]){deaths=initialCount;break;}
             return dm1cavern_preserve_live_group(s,gi);
         }
-        if(turn>0&&dm1central_walk_one(s,goalX,goalY,goalDirection,0))
+        if(!weakFinish&&turn>0&&dm1central_walk_one(s,goalX,goalY,goalDirection,0))
             return dm1cavern_disengage(s,gi,goalX,goalY,goalDirection);
         int threatened=-1;
         for(int hero=0;hero<3;hero++) {
@@ -296,8 +323,8 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
             }
         }
         if(!g->health[0]){deaths=initialCount;break;}
-        CAVERN_REQUIRE(dm1cavern_regain_casting_distance(s,gi),"real hit-and-retreat recovers casting resources without waiting beside enemies");
-        if(dm1central_walk_one(s,goalX,goalY,goalDirection,0))
+        CAVERN_REQUIRE(weakFinish||dm1cavern_regain_casting_distance(s,gi),"real hit-and-retreat recovers casting resources without waiting beside enemies");
+        if(!weakFinish&&dm1central_walk_one(s,goalX,goalY,goalDirection,0))
             return dm1cavern_disengage(s,gi,goalX,goalY,goalDirection);
         int gx=-1,gy=-1;unsigned cells=0;
         CAVERN_REQUIRE(locate_group(s,gi,&gx,&gy,&cells)==2,"the genuine target remains physically on the active dungeon level");
@@ -336,8 +363,19 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         CAVERN_REQUIRE(dm1cavern_face(s,direction),"face the genuine adjacent creature through ordinary turns");
         if(dm1cavern_tactical_formation)CAVERN_REQUIRE(dm1cavern_tactical_formation(s,fb),
             "later-route tactical formation uses ordinary native F0070 pointer input before the real attack");
+        if(weakFinish) {
+            CAVERN_REQUIRE(dm1cavern_wait_step_gate(s),"ordinary weak-target turn is followed by actual gate expiry");
+            /* Turns/gate phases can move the target; never swing at its old
+             * position or count an ignored command as a real attack. */
+            if(!dm1cavern_weak_adjacent(s,gi))continue;
+            int nowX=-1,nowY=-1;unsigned nowCells;
+            CAVERN_REQUIRE(locate_group(s,gi,&nowX,&nowY,&nowCells)==2,"weak target still has its genuine physical owner");
+            int nowDir=nowX>s->world.party.mapX?1:nowX<s->world.party.mapX?3:nowY>s->world.party.mapY?2:0;
+            if(s->world.party.direction!=nowDir)continue;
+            fprintf(stderr,"actual weak-remnant Katana candidate group%d HP%u party%d,%d,d%d target%d,%d tick%u\n",gi,g->health[0],s->world.party.mapX,s->world.party.mapY,s->world.party.direction,nowX,nowY,s->world.gameTick);
+        }
         int beforeCount=g->count+1;
-        int caster=s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
+        int caster=weakFinish?-1:s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
             s->world.party.champions[2].mana.current>=13&&!s->actionDisabledTicks[2]?2:-1;
         /* Reserve area damage for Rockpiles/Trolins and larger Mummy groups. */
         if(caster>=0&&(!dm1cavern_reserve_small_mummy_spells||g->creatureType!=10||g->count>=2)) {
@@ -381,11 +419,36 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
             }
             CAVERN_REQUIRE(dm1iron_actor_can_reach(s)&&s->world.party.champions[1].direction==s->world.party.direction,
                 "source-unblocked real IAIDO faces the actual melee target");
+            uint64_t weakCursor=s->world.dm1RuntimeEventSequence;
+            uint32_t weakTick=s->world.gameTick,weakRng=s->world.masterRng.seed;
+            int weakPartyX=s->world.party.mapX,weakPartyY=s->world.party.mapY;
             int x,y,w,h;unsigned char actions[3];
             CAVERN_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,y+h/2)&&
                 M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions)&&actions[0]==DM1_ACTION_SLASH&&
                 M11_GameView_GetV1ActionMenuRowZone(0,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,y+h/2)&&s->actionDisabledTicks[1]>0,
                 "ordinary Katana action icon and source SLASH row attack the actual group");
+            if(weakFinish) {
+                DM1RuntimeEventReceipt_Compat receipts[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];
+                uint64_t since=weakCursor,dropped=0;int actual=0;
+                size_t count=DM1_RuntimeEventReceiptsSince_Compat(&s->world,&since,receipts,DM1_RUNTIME_EVENT_RECEIPT_CAPACITY,&dropped);
+                for(size_t ri=0;ri<count;ri++) {
+                    const DM1RuntimeEventReceipt_Compat *rr=receipts+ri;
+                    if(rr->kind==DM1_RUNTIME_EVENT_PLAYER_ATTACK&&rr->sequence>weakCursor) {
+                        CAVERN_REQUIRE(rr->championIndex==1&&rr->groupIndex==gi&&rr->mapIndex==2&&
+                            rr->gameTick==weakTick&&rr->fromX==weakPartyX&&rr->fromY==weakPartyY&&
+                            rr->toX==weakPartyX&&rr->toY==weakPartyY,
+                            "weak-remnant SLASH has its own new actual actor/group/source-clock and exact melee-receipt party coordinates");
+                        /* M10's existing melee receipt deliberately stores
+                         * partyXY in BOTH from/to (unlike projectile hits).
+                         * TargetXY was independently physically censused. */
+                        fprintf(stderr,"actual weak SLASH receipt seq%llu group%d damage%d HP%d->%d outcome%d T%u->%u RNG%08x->%08x\n",
+                            (unsigned long long)rr->sequence,rr->groupIndex,rr->damage,rr->hpBefore,rr->hpAfter,rr->outcome,
+                            weakTick,s->world.gameTick,weakRng,s->world.masterRng.seed);++actual;
+                    }
+                }
+                CAVERN_REQUIRE(!dropped&&actual==1&&s->world.gameTick==weakTick+1,
+                    "one genuine source SLASH input ends exactly one phase without dropped attack evidence");
+            }
             if(g->health[0]&&dm1iron_party_alive(s))CAVERN_REQUIRE(dm1cavern_retreat(s,gi),
                 "real hit-and-retreat replaces waiting beside a live group during Katana cooldown");
         }

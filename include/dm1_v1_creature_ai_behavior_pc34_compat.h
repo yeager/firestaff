@@ -871,4 +871,17 @@ int F0824_DM1_GROUP_MaterializeFixedPossessionDrops_Compat(
     void (*publish)(void*, const struct DM1FixedPossessionDrop_Compat*),
     void* context, int* outWeaponDropped);
 
+/* Ephemeral F0202 observation; existing Context/Result/World layouts and
+ * legacy API behavior are unchanged. Called only AFTER basic terrain admits
+ * a real Fluxcage test, once per call including repeated directions. */
+typedef struct DM1GroupMovementObserver_Compat {
+    void *user;
+    void (*fluxcageHit)(void *user,int mapIndex,int mapX,int mapY,int direction);
+} DM1GroupMovementObserver_Compat;
+int F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
+    const struct DM1GroupBehaviorContext_Compat *ctx,
+    struct DM1ActiveGroup_Compat *activeGroup,struct RngState_Compat *rng,
+    struct DM1BehaviorResult_Compat *result,
+    const DM1GroupMovementObserver_Compat *movementObserver);
+
 #endif /* DM1_V1_CREATURE_AI_BEHAVIOR_PC34_COMPAT_H */

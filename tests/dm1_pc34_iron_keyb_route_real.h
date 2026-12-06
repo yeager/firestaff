@@ -95,12 +95,55 @@ static int dm1_pc34_iron_keyb_route_real(M11_GameViewState *s,unsigned char *fb)
         chain_has(s,1,31,6,0x2815)&&chain_has(s,1,31,10,0x2816)&&
         s->world.things->groups[4].creatureType==6&&s->world.things->groups[4].count==0&&s->world.things->groups[4].health[0]>0,
         "resume the real HOLD endpoint with original empty flask, gear, keys and single living Screamer4");
+    for(int ci=0;ci<3;ci++) {
+        const struct ChampionState_Compat *c=&s->world.party.champions[ci];
+        fprintf(stderr,"KEYB_CENSUS T%u hero%d HP%u/%u mana%u/%u stamina%u/%u food%d water%d wounds%u cell%u dir%u action%04x ready%04x\n",
+            s->world.gameTick,ci,c->hp.current,c->hp.maximum,c->mana.current,c->mana.maximum,
+            c->stamina.current,c->stamina.maximum,c->food,c->water,c->wounds,c->cell,c->direction,
+            c->inventory[CHAMPION_SLOT_ACTION_HAND],c->inventory[CHAMPION_SLOT_HAND_LEFT]);
+    }
+    fprintf(stderr,"KEYB_CENSUS flask%04x slot%d owner%d typedSubtype%d rawNext%04x/rawProps%04x Katana%04x owner%d cursor%04x RNG%08x\n",
+        flask,flaskSlot,key_owner_count(s,flask),s->world.things->potions[THING_GET_INDEX(flask)].type,
+        dm1topaz_word(s->world.things->rawThingData[8]+4*THING_GET_INDEX(flask)),
+        dm1topaz_word(s->world.things->rawThingData[8]+4*THING_GET_INDEX(flask)+2),
+        katana,key_owner_count(s,katana),DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),s->world.masterRng.seed);
     unsigned short beforeHeal=s->world.party.champions[0].hp.current;
-    KEYB_REQUIRE(beforeHeal>0&&beforeHeal<s->world.party.champions[0].hp.maximum&&
-        s->world.party.champions[1].mana.current>=4&&dm1heal_vi_resource_loop(s,fb,0)&&
-        pose(s,1,24,6,2)&&s->world.party.champions[0].hp.current>beforeHeal&&dm1iron_party_alive(s)&&
-        s->world.party.champions[2].inventory[flaskSlot]==flask&&s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==katana,
-        "a real local Lo Vi dose heals naturally hurt CHANI and returns the same WUUF flask/Katana without recruitment or movement");
+    if(beforeHeal<s->world.party.champions[0].hp.maximum) {
+        KEYB_REQUIRE(beforeHeal>0&&beforeHeal<s->world.party.champions[0].hp.maximum&&
+            s->world.party.champions[1].mana.current>=4&&dm1heal_vi_resource_loop(s,fb,0)&&
+            pose(s,1,24,6,2)&&s->world.party.champions[0].hp.current>beforeHeal&&dm1iron_party_alive(s)&&
+            s->world.party.champions[2].inventory[flaskSlot]==flask&&s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==katana,
+            "a real local Lo Vi dose heals naturally hurt CHANI and returns the same WUUF flask/Katana without recruitment or movement");
+    } else {
+        /* Healthy CHANI needs no optional preparation. This is NOT a
+         * positive-healing receipt; do not manufacture a wound or spend
+         * mana merely to satisfy the old fixed-RNG route precondition. */
+        const unsigned char *flaskRaw=dm1_v1_dungeon_get_thing_data_pc34(s->world.things,flask);
+        const unsigned char *katanaRaw=dm1_v1_dungeon_get_thing_data_pc34(s->world.things,katana);
+        unsigned char partyBefore[sizeof(s->world.party)],timelineBefore[sizeof(s->world.timeline)];
+        unsigned char flaskBefore[4],katanaBefore[4];
+        uint32_t tickBefore=s->world.gameTick,rngBefore=s->world.masterRng.seed;
+        KEYB_REQUIRE(beforeHeal>0&&beforeHeal==s->world.party.champions[0].hp.maximum&&flaskRaw&&katanaRaw,
+            "optional Vi prep is unnecessary only for the actually full living recipient with genuine gear");
+        memcpy(partyBefore,&s->world.party,sizeof(partyBefore));
+        memcpy(timelineBefore,&s->world.timeline,sizeof(timelineBefore));
+        memcpy(flaskBefore,flaskRaw,4);memcpy(katanaBefore,katanaRaw,4);
+        KEYB_REQUIRE(pose(s,1,24,6,2)&&dm1iron_party_alive(s)&&
+            !memcmp(partyBefore,&s->world.party,sizeof(partyBefore))&&
+            !memcmp(timelineBefore,&s->world.timeline,sizeof(timelineBefore))&&
+            s->world.gameTick==tickBefore&&s->world.masterRng.seed==rngBefore&&
+            !memcmp(flaskBefore,flaskRaw,4)&&!memcmp(katanaBefore,katanaRaw,4)&&
+            s->world.party.champions[2].inventory[flaskSlot]==flask&&
+            s->world.things->potions[THING_GET_INDEX(flask)].type==20&&
+            s->world.things->potions[THING_GET_INDEX(flask)].next==dm1topaz_word(flaskRaw)&&
+            s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==katana&&
+            s->world.things->weapons[THING_GET_INDEX(katana)].next==dm1topaz_word(katanaRaw)&&
+            key_owner_count(s,flask)==1&&key_owner_count(s,katana)==1&&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
+            "full-HP optional prep consumes no input, time, RNG, mana, vitals or gear; raw/typed owners remain exact");
+        fprintf(stderr,"optional Vi prep not needed: actual CHANI HP%u/%u, unchangedT%u RNG%08x flask%04x/Katana%04x owners1/1; no positive-healing claim\n",
+            beforeHeal,s->world.party.champions[0].hp.maximum,tickBefore,rngBefore,flask,katana);
+    }
     KEYB_REQUIRE(dm1heal_walk(s,1,31,7,0)&&dm1keyb_pick(s,fb,31,6,0x2815,176)&&
         dm1heal_walk(s,1,30,7,2)&&dm1keyb_reusable_lock(s,fb,0x2815,176,49,30,8,31,8),
         "walk the original winding corridor, obtain Iron and open its reusable source49 door");

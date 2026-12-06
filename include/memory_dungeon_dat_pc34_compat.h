@@ -125,6 +125,15 @@ struct DungeonDatState_Compat {
     int                           originalSaveTailByteCount;
     int                           originalSaveTailPristine;
     char                          decompressedPath[512]; /* temp path if decompressed */
+    /* Transient authenticated DM1 GROUP.C MEDIA002/MEDIA240 policy.
+     * Not serialized source/save bytes. Appended to preserve prior member
+     * offsets; all runtime allocation still requires a full-header rebuild. */
+    int                           dm1OffPartyEditionPolicyBound;
+    int                           dm1OffPartyEditionPolicy;
+    /* Independent DUNGEON.C F0139 MEDIA001/MEDIA227 addressing and
+     * native CPU word order, rebound from admitted graphics; never wire. */
+    int                           dm1G0380AddressMode;
+    int                           dm1G0380NativeEndian;
     /* Transient F0264 graphics-MD5 policy:0 legacy PC34,1 early falls,
      *2 later levitates,3 admitted-unknown reject. Never wire/hash data. */
     int                           dm1MoveExplosionLevitationPolicy;
