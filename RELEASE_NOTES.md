@@ -2,6 +2,15 @@
 
 ## User-facing changes
 
+- `DM1 English DOS 3.4 combat`: use source accuracy, carried load, current
+  gear, wounds and ordered damage/experience/stamina calculations. Automatic
+  targeting preserves the actual monster behind long structural lists and
+  cannot attack a neighbouring square through an empty compact list entry.
+- `DM1 effect ownership`: preserve projectiles when delayed hurt sounds enter
+  the timer queue; keep moved explosions bound to their physical object and
+  runtime timer. Select explosion pit behavior from the authenticated edition.
+  Complete campaign and ending verification remain open.
+
 - `CSB reincarnation`: remove signed overflow from the legacy seeded
   compatibility generator while preserving its intended 16-bit sequence.
 
@@ -173,6 +182,14 @@
 - `DM1 group-entry sounds`: carry creature movement and attack sound requests through map and group arrivals, preserving audible teleporter, creature and group-generation request order.
 
 ## Developer changes
+
+- Add bounded PC34 END control and sound-resource components with original
+  900-frame/43-command checks. FUSE, rendering, audio output and final handoff
+  are separate integration requirements.
+- The integrated combat/effect batch passes 181 selected Release and 159
+  ASan/UBSan cases without skips. Original first-monster and END component
+  checks pass; the full replay remains RED on a later resource-trip Mummy
+  encounter after Matrix Gold. Earlier map-5 receipts are historical snapshots.
 
 - Correct the CSB corridor-generator regression's native timer packing and audible listener position while retaining its exact ownership, sound and re-enable timing checks.
 

@@ -323,6 +323,7 @@ static int dm1iron_fight_screamer_count(M11_GameViewState *s, unsigned char *fb,
         }
         if(groupIndex==170&&!restWakeChecked) {
             uint32_t lastAttack=s->world.lifecycle.lastCreatureAttackTime;
+            uint64_t wakeCursor=s->world.dm1RuntimeEventSequence;
             IRON_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&
                 s->resting&&s->world.partyIsResting&&s->world.lifecycle.rest.isResting,
                 "ordinary REST enters the actual adjacent living Screamer encounter");
@@ -332,7 +333,31 @@ static int dm1iron_fight_screamer_count(M11_GameViewState *s, unsigned char *fb,
                 s->world.gameTick,lastAttack,s->world.lifecycle.lastCreatureAttackTime,
                 s->resting,s->world.partyIsResting,s->world.lifecycle.rest.isResting,
                 s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
-            IRON_REQUIRE(dm1iron_party_alive(s)&&s->world.lifecycle.lastCreatureAttackTime>lastAttack&&
+            /* A boot lastAttack is uint32(-200), so unsigned '>' is not
+             * a source clock oracle. Require a NEW actual F0207 receipt
+             * from this native group at the phase that just ended. */
+            DM1RuntimeEventReceipt_Compat wakeReceipts[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];
+            uint64_t wakeDropped=0,wakeSince=wakeCursor;
+            size_t wakeCount=DM1_RuntimeEventReceiptsSince_Compat(&s->world,&wakeSince,
+                wakeReceipts,DM1_RUNTIME_EVENT_RECEIPT_CAPACITY,&wakeDropped);
+            int actualWakeAttack=0;
+            for(size_t wi=0;wi<wakeCount;wi++) {
+                const DM1RuntimeEventReceipt_Compat *wr=&wakeReceipts[wi];
+                if(wr->sequence>wakeCursor&&wr->kind==DM1_RUNTIME_EVENT_CREATURE_ATTACK&&
+                   wr->groupIndex==groupIndex&&wr->creatureType==group->creatureType&&
+                   wr->mapIndex==s->world.party.mapIndex&&
+                   wr->toX==s->world.party.mapX&&wr->toY==s->world.party.mapY&&
+                   wr->championIndex>=0&&wr->championIndex<s->world.party.championCount&&
+                   wr->gameTick==s->world.lifecycle.lastCreatureAttackTime&&
+                   wr->gameTick+1u==s->world.gameTick) {
+                    actualWakeAttack=1;
+                    fprintf(stderr,"actual REST attack receipt seq%llu>cursor%llu C04%d sourceT%u postT%u from%d,%d to%d,%d outcome%d damage%d\n",
+                        (unsigned long long)wr->sequence,(unsigned long long)wakeCursor,
+                        wr->groupIndex,wr->gameTick,s->world.gameTick,wr->fromX,wr->fromY,
+                        wr->toX,wr->toY,wr->outcome,wr->damage);
+                }
+            }
+            IRON_REQUIRE(dm1iron_party_alive(s)&&!wakeDropped&&actualWakeAttack&&
                 !s->world.partyIsResting&&!s->world.lifecycle.rest.isResting,
                 "actual M10 F0207 combat wakes the real resting party through ordinary idle");
             IRON_REQUIRE(!s->resting,"the same actual creature wake clears M11 rest along with both world owners");

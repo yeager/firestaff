@@ -111,6 +111,35 @@ int main(int argc,char** argv)
     CHECK(slot==0&&f.world.timeline.count==1&&f.world.timeline.events[0].fireAtTick==101);
     CHECK(f.c14.eventIndex==0&&word(f.rawC14+6)==0);
     context.projectileSourceProfileBound=1;context.projectileSourceProfile=DM1_F0216_SOURCE_PC34;
+    if(!strcmp(mode,"hurt-c20")||!strcmp(mode,"hurt-c20-bad-raw")) {
+        f.world.party.mapX=f.world.party.mapY=0;
+        f.world.gameTick=101;memset(&result,0,sizeof(result));
+        CHECK(F0887_ORCH_DispatchTimelineEventsWithContext_Compat(&f.world,&result,&context));
+        CHECK(f.world.timeline.count==1&&f.world.timeline.events[0].fireAtTick==104&&
+              f.c14.eventIndex==0&&word(f.rawC14+6)==0);
+        seed=f.world.masterRng.seed;
+        if(!strcmp(mode,"hurt-c20-bad-raw")) {
+            f.rawC14[6]=1;memcpy(beforeWhole,&f,sizeof(f));
+            CHECK(!DM1_V1_F0230_ScheduleChampionHurtC20Pc34Compat(&f.world,0));
+            CHECK(!memcmp(beforeWhole,&f,sizeof(f)));
+            puts("PASS malformed affected C14 rejects C20 before queue/raw/RNG mutation");return 0;
+        }
+        memcpy(beforeRaw,f.rawC14,8);
+        CHECK(DM1_V1_F0230_ScheduleChampionHurtC20Pc34Compat(&f.world,0));
+        fprintf(stderr,"actual F0230 C20T102 before C14T104 rawIndex%u typedIndex%u expected1\n",word(f.rawC14+6),f.c14.eventIndex);
+        CHECK(f.world.timeline.count==2&&f.world.timeline.events[0].kind==TIMELINE_EVENT_PLAY_SOUND&&
+              f.world.timeline.events[0].fireAtTick==102&&f.c14.eventIndex==1&&word(f.rawC14+6)==1);
+        CHECK(!memcmp(beforeRaw,f.rawC14,6)&&f.world.masterRng.seed==seed);
+        f.world.gameTick=102;memset(&result,0,sizeof(result));
+        CHECK(F0887_ORCH_DispatchTimelineEventsWithContext_Compat(&f.world,&result,&context));
+        CHECK(f.world.timeline.count==1&&f.c14.eventIndex==0&&word(f.rawC14+6)==0&&
+              f.world.projectiles.entries[0].scheduledAtTick==104);
+        f.world.gameTick=104;memset(&result,0,sizeof(result));
+        CHECK(F0887_ORCH_DispatchTimelineEventsWithContext_Compat(&f.world,&result,&context));
+        CHECK(f.world.timeline.count==1&&f.world.timeline.events[0].fireAtTick==107&&
+              f.c14.eventIndex==0&&word(f.rawC14+6)==0&&f.world.projectiles.entries[0].reserved3);
+        puts("PASS genuine C20 insertion/pop preserves raw/typed/runtime C14 through next flight");return 0;
+    }
     if(retiredSentinel) {
         struct TimelineEvent_Compat impactC25;
         struct ExplosionInstance_Compat* effect;

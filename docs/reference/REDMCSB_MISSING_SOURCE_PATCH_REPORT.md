@@ -69,8 +69,28 @@ ReDMCSB is not missing this code. Firestaff must bind an explicit movement
 policy to the authenticated selected edition, rather than infer it from
 unrelated projectile, bones or floor-sensor flags. A global C15 exemption
 would fix the PC34 path while silently changing early-edition behavior.
-The source-bound policy integration and its cross-edition controls remain
-open until their coherent build and original-data boundaries are recorded.
+The source-bound policy is now integrated with 20 DM1 and eight CSB graphics
+identities, independent of other policy flags. The coherent combat/effect
+batch passes 181 Release and 159 ASan/UBSan cases without skips, including
+actual early/later C15 pit movement and complete retirement. The CSB addition
+binds the shared legacy route; native CSB_BOOT resident C15 transport remains
+separate. Destination-sensor BUG0_29 is not closed by this pit correction.
+See [integration evidence](../dm1/dm1_pc34_native_melee.md).
+
+### Host C20 insertion must preserve source C14 ownership
+
+`SOUND.C F0064` creates a delayed C20 through `TIMELINE.C F0238`. The
+original physical EVENT pool leaves an existing projectile's EventIndex
+stable. Firestaff's compact compatibility queue shifts indices instead.
+The prior bare F0230 hurt-sound insertion shifted C14 without repairing its
+raw/decoded owner. An actual F0212/F0219 projectile due at T104 reproduces
+that drift when a genuine C20 at T102 is inserted.
+
+The Firestaff patch shares C25's validated non-merge insertion boundary with
+C20. Its positive flight and malformed-owner controls are RED before and
+GREEN after correction; the next real C14 flight remains due at T107. This
+repair does not replace the required literal native C4 heap/slot history,
+and it did not resolve the separately observed natural Mummy survival failure.
 
 
 ### Fluxcage expiry and native append order are present in ReDMCSB

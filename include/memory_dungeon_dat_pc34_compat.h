@@ -125,6 +125,9 @@ struct DungeonDatState_Compat {
     int                           originalSaveTailByteCount;
     int                           originalSaveTailPristine;
     char                          decompressedPath[512]; /* temp path if decompressed */
+    /* Transient F0264 graphics-MD5 policy:0 legacy PC34,1 early falls,
+     *2 later levitates,3 admitted-unknown reject. Never wire/hash data. */
+    int                           dm1MoveExplosionLevitationPolicy;
 };
 
 /*

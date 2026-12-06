@@ -12,7 +12,19 @@ alcove, and door artifacts open until an original C407 frame and Firestaff
 frame are captured at the same source pose and compared across the complete
 224x136 viewport with their palettes.
 
-Current verified PC34 campaign (2026-12-05): the permanent continuous
+Current development boundary (2026-12-06): EN PC34 source melee, movement
+edition policy, AUTO target ownership and delayed-hurt C14 timer preservation
+pass 181 selected Release and 159 ASan/UBSan cases without skips. Original
+first-monster combat and the bounded END component pass separately. The
+permanent natural replay reaches map2 Matrix Gold, then CHANI dies during the
+map1 fountain resource trip at T7990 (5,30,W). Complete that surviving-Mummy
+encounter and the remaining natural campaign without state/seed injection.
+The current C04 Cells pool is a host/wire facade; explicit native C04/ACTIVE
+adoption, literal native EVENT/C4 history, full C15 ownership beyond runtime32,
+all producer/query/serialization lifetimes and actual FUSE/Draw/Sound/PIT/END
+handoff remain required. See docs/dm1/dm1_pc34_native_melee.md.
+
+Historical verified PC34 campaign (`893516026`, 2026-12-05): the permanent continuous
 CHANI/IAIDO/WUUF public-input replay reaches map5(17,6,N), T30269,
 HP64/56/42, with no wounds or pending poison. Original Bow9424/icon49,
 BlueGem6830/icon129, Mirror2895/icon134 and GoldCoin682d/icon127 are genuinely
@@ -169,16 +181,18 @@ F0445 resets the input-wait flags, processes timeline/draw/pending sound,
 waits for the PC34 PIT flag and only then increments GameTime. There is no
 generic Delay3. I34E/I34M bypass the older map(0,0) text/780/600/F0444 block
 and hand off through F0666/F0750 to native ANIM END. The owned END stream
-has record types the current TITLE decoder does not yet support. Native
+now has a separate bounded control/resource component; its 900 decoded frames
+and 43 sound commands do not establish actual presentation or audio output. Native
 EVENT slot/tie history and per-event live C13 dispatch also remain open;
 private cleanup/GameWon controls do not establish this full pipeline.
 
-Native melee also has a separately confirmed F0231 integration gap: raw DEX
-is used instead of source F0311 load/rest/clamp/RNG behavior, PC34 palette
-and hand-icon/weight inputs are incomplete, and F0312/F0190/XP/stamina/C31
-ordering needs correction. Local PC34 binary inspection resolves the source
-expression-order ambiguities; the new kernel and real M11 opt-in binding
-remain private until integration and regression verification are complete.
+EN PC34 F0231 is now opt-in at the actual M11 source-command boundary and
+uses F0311, palette, actual hand weight/icon, F0312 and ordered F0190/XP/
+stamina/C31. Extend source-specific coverage beyond this admitted English
+edition and the focused combat routes. BUG0_81 zero-strength behavior retains
+an explicit defined-zero compatibility policy; arbitrary original stack
+contents are not reproduced. Complete the natural campaign and native ending
+integration rather than treating passing arithmetic fixtures as full parity.
 
 Continue the source-present F0216/F0217 boundary through F0266 early impacts
 when the party or a creature crosses a projectile. Regular C48/C49 dispatch

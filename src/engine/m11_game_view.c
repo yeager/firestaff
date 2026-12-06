@@ -1,3 +1,4 @@
+#include "dm1_v1_movement_edition_policy_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
@@ -10810,6 +10811,16 @@ static void m11_bind_dm1_rebirth_bones_policy(M11_GameViewState *state,
         state->world.dm1RebirthBonesPolicy = policy;
 }
 
+/* Independent F0264 admission, never inferred from another policy. */
+static void m11_bind_dm1_movement_edition_policy(
+    M11_GameViewState *state,const char *graphicsMd5,int isDm1)
+{
+    if (!state || !state->world.dungeon) return;
+    state->world.dungeon->dm1MoveExplosionLevitationPolicy = isDm1
+        ? DM1_V1_MoveExplosionLevitationPolicyFromGraphicsMd5_Compat(graphicsMd5)
+        : DM1_MOVE_EXPLOSION_PC34_DEFAULT;
+}
+
 static void m11_bind_dm1_sensor_edition_policy(
     M11_GameViewState* state,
     const char* graphicsMd5) {
@@ -10818,6 +10829,7 @@ static void m11_bind_dm1_sensor_edition_policy(
 
     if (!state || !state->world.dungeon) return;
     m11_bind_dm1_rebirth_bones_policy(state, graphicsMd5);
+    m11_bind_dm1_movement_edition_policy(state, graphicsMd5, 1);
     dungeon = state->world.dungeon;
     memset(&policy, 0, sizeof(policy));
     dungeon->dm1SensorEditionPolicyBound = 0;
@@ -11123,6 +11135,20 @@ static int m11_apply_dm1_save_resume_receipt(
     const struct DM1SaveResumeReceipt* receipt) {
     if (!state || !receipt || !receipt->allowed || !receipt->loadSucceeded) {
         return 0;
+    }
+    /* Pool replacement must rebind the same independent movement policy. */
+    {
+        char movementMd5[33] = {0};
+        /* CSB_BOOT owns a separate runtime; the shared legacy World can
+         * still carry sourceId=csb. Bind its ACTUAL hash, never PC34 by id. */
+        int isDm1 = m11_is_dm1_source_kind(state->sourceKind) ||
+                    state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ||
+                    strcmp(state->sourceId, "csb") == 0;
+        if (isDm1) snprintf(movementMd5, sizeof(movementMd5), "%s", state->bootAssetMd5);
+        if (isDm1 && !movementMd5[0] && state->assetLoader.initialized &&
+            state->assetLoader.graphicsDatPath[0])
+            (void)asset_file_md5_hex(state->assetLoader.graphicsDatPath, movementMd5);
+        m11_bind_dm1_movement_edition_policy(state, movementMd5, isDm1);
     }
     state->loadGameTick = receipt->loadGameTick;
     state->lastSaveTick = receipt->lastSaveTick;
@@ -37632,8 +37658,12 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
     memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
     {
         /* Execute F0380 at the already open input clock, then close it. */
-        int orchResult = F0884_ORCH_ApplySourceFrameCommand_Compat(
-            &state->world, &input, &state->lastTickResult);
+        /* Explicit program-bound, additive context; other editions keep legacy. */
+        DM1SourceMeleeCommandContextPc34 sourceContext;
+        sourceContext.pc34ProgramAdmitted =
+            dm1_v1_melee_source_program_admitted_pc34(state->bootAssetMd5);
+        int orchResult = F0884_ORCH_ApplySourceFrameCommandWithSourceMeleePc34_Compat(
+            &state->world, &input, &state->lastTickResult, &sourceContext);
         if (command == CMD_ATTACK) {
             m11_restore_candidate_attack_marker_after_tick(
                 state,

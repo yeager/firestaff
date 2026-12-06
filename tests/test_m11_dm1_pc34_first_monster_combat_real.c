@@ -1,6 +1,7 @@
 /* Original PC 3.4 HoC-to-first-monster action regression. */
 #include "m11_game_view.h"
 #include "memory_dungeon_dat_pc34_compat.h"
+#include "dm1_pc34_physical_group_census_real.h"
 #include "memory_champion_state_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -446,7 +447,6 @@ int main(void)
     size_t i;
     int tick;
     unsigned char actions[3];
-    unsigned short first;
     int clickX, clickY, clickW, clickH;
     uint32_t attackBeforeDoor;
     uint32_t attackAfterFirstEncounter;
@@ -820,7 +820,6 @@ int main(void)
     state.world.magic.partyShieldDefense = 100u;
     {
         int group169Active = 0;
-        int group169OnSquare = 0;
         int group169StateKind = -1;
         int group169X = -1;
         int group169Y = -1;
@@ -842,26 +841,10 @@ int main(void)
             M11_GameView_Shutdown(&state);
             return 1;
         }
-        first = F0511_DUNGEON_GetSquareFirstThing_Compat(state.world.dungeon,
-            state.world.things, 1, group169X, group169Y);
-        {
-            int squareThingSafety = 0;
-            while (first != THING_ENDOFLIST && first != THING_NONE &&
-                   squareThingSafety++ < 64) {
-                if (first == 0x10a9u) {
-                    group169OnSquare = 1;
-                    break;
-                }
-                first = F0512_DUNGEON_GetThingNext_Compat(
-                    state.world.things, first);
-            }
-        }
-        if (!group169OnSquare) {
-            fprintf(stderr,
-                    "FAIL: active original group #169 is missing from its map-square thing chain (at %d,%d party=%d,%d map=%d tick=%u)\n",
-                    group169X, group169Y, state.world.party.mapX,
-                    state.world.party.mapY, state.world.partyMapIndex,
-                    state.world.gameTick);
+        if (!dm1_real_group_owner_census(state.world.dungeon, state.world.things,
+                169, 1, group169X, group169Y)) {
+            fputs("FAIL: original group #169 physical/raw/typed owner disagrees with active coordinates\n",
+                  stderr);
             M11_GameView_Shutdown(&state);
             return 1;
         }

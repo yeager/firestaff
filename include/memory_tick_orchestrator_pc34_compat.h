@@ -856,6 +856,16 @@ int F0887_ORCH_CreateSourceExplosion_Compat(
 int DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(
     struct GameWorld_Compat* world);
 
+/* New additive type: existing RuntimeContext ABI remains unchanged. */
+typedef struct { int pc34ProgramAdmitted; } DM1SourceMeleeCommandContextPc34;
+
+int F0888_ORCH_ApplyPlayerInputForSourceMeleePc34_Compat(
+    struct GameWorld_Compat* world, const struct TickInput_Compat* input,
+    struct TickResult_Compat* result);
+int F0884_ORCH_ApplySourceFrameCommandWithSourceMeleePc34_Compat(
+    struct GameWorld_Compat* world, const struct TickInput_Compat* input,
+    struct TickResult_Compat* result, const DM1SourceMeleeCommandContextPc34* context);
+
 int F0888_ORCH_ApplyPlayerInput_Compat(
     struct GameWorld_Compat* world,
     const struct TickInput_Compat* input,

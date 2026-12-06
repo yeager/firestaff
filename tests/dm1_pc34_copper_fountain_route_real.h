@@ -224,6 +224,33 @@ static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
     return 1;
 }
 
+/* A path admitted before the first step can gain a real resident blocker
+ * during later input ticks. Replan each edge and fight only the observed
+ * original four-Screamer gate owner; no state, position or seed injection. */
+static int dm1copper_cross_gate(M11_GameViewState *s,unsigned char *fb,unsigned short katana)
+{
+ for(int guard=0;guard<1024;++guard) {
+  if(pose(s,1,16,26,3))return dm1iron_party_alive(s);
+  if(dm1stairs_walk_one(s,16,26,3,0)) {
+   COP_REQUIRE(dm1stairs_walk_one(s,16,26,3,1),"the next currently admitted Copper-gate edge executes through ordinary input");
+   continue;
+  }
+  unsigned short blocker=dm1_v1_group_get_thing_f0175_pc34(
+      s->world.dungeon,s->world.things,1,16,26);
+  COP_REQUIRE(!dm1stairs_screamer7_precleared&&blocker!=THING_ENDOFLIST&&
+      blocker!=THING_NONE&&THING_GET_TYPE(blocker)==THING_TYPE_GROUP&&
+      THING_GET_INDEX(blocker)==7&&s->world.things->groups[7].creatureType==6&&
+      s->world.things->groups[7].count==3,
+      "an actually floor-owned original four-Screamer group blocks the replanned gate route");
+  COP_REQUIRE(dm1iron_fight_screamer_count(s,fb,7,katana,4)&&
+      dm1stairs_collect_verified_food(s,fb,7),
+      "actual gate-blocking four Screamers die with exact source loot and ordinary food pickup");
+  dm1stairs_screamer7_precleared=1;
+ }
+ COP_REQUIRE(0,"bounded real Copper-gate traversal reaches its original endpoint");
+ return 0;
+}
+
 static int dm1_pc34_copper_fountain_route_real(M11_GameViewState *s,unsigned char *fb)
 {
     unsigned short katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
@@ -292,13 +319,8 @@ static int dm1_pc34_copper_fountain_route_real(M11_GameViewState *s,unsigned cha
         "same empty flask/raw/load/cursor returns to WUUF while original stored Copper is retrieved normally");
     COP_REQUIRE(dm1keyb_reusable_lock(s,fb,0x280a,125,10,18,25,17,26),
         "actual original Copper opens its reusable gate");
-    if(!dm1stairs_walk_one(s,16,26,3,0)) {
-        COP_REQUIRE(dm1iron_fight_screamer_count(s,fb,7,katana,4)&&
-            dm1stairs_collect_verified_food(s,fb,7),
-            "actual gate-blocking four Screamers die with exact source loot and ordinary food pickup");
-        dm1stairs_screamer7_precleared=1;
-    }
-    COP_REQUIRE(dm1stairs_walk(s,16,26,3),"cross the actual unoccupied Copper gate after genuine combat");
+    COP_REQUIRE(dm1copper_cross_gate(s,fb,katana),
+        "cross the actual Copper gate while replanning against live original creature occupancy");
     COP_REQUIRE(pose(s,1,16,26,3)&&
         dm1iron_party_alive(s)&&
         (key_owner_count(s,0x280a)==0||

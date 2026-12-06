@@ -7534,6 +7534,7 @@ add_library(firestaff_m10 STATIC
     src/dm1/dm1_v1_original_save_atari_handoff.c
     src/dm1/dm1_v1_original_save_amiga_handoff.c
     src/dm1/dm1_v1_original_save_pc34_handoff.c
+    src/dm1/dm1_v1_movement_edition_policy_pc34_compat.c
     src/dm1/dm1_v1_melee_action_f0402_pc34_compat.c
     src/dm1/dm1_v1_actuator_execution_pc34_compat.c
     src/dm1/dm1_v1_throw_shoot_pc34_compat.c
@@ -8207,6 +8208,7 @@ set(M11_SOURCES
     src/dm1/dm1_v1_amiga_swsh.c
     src/dm1/dm1_v1_amiga_title_f0437.c
     src/dm1/dm1_v1_i34e_title_anim_pc34.c
+    src/dm1/dm1_v1_i34e_end_anim_pc34.c
     src/dm1/dm1_v1_amiga_entrance_f0441.c
     src/csb/csb_v1_amiga_swsh_ftl.c
     src/shared/firestaff_ftl_decode.c
@@ -18104,7 +18106,7 @@ if(BUILD_TESTING)
     if(NOT MSVC)
         target_compile_options(test_dm1_v1_c25_c14_queue_insertion_pc34_compat PRIVATE -Wall -Wextra -O2)
     endif()
-    foreach(c25_c14_case birth continuation bad-raw bad-raw-fire bad-index bad-owner full equal late unaffected-bad bad-continuation-owner sentinel-queued sentinel-mixed-next retired-sentinel)
+    foreach(c25_c14_case hurt-c20 hurt-c20-bad-raw birth continuation bad-raw bad-raw-fire bad-index bad-owner full equal late unaffected-bad bad-continuation-owner sentinel-queued sentinel-mixed-next retired-sentinel)
         add_test(NAME dm1_v1_c25_c14_queue_${c25_c14_case}_pc34_compat
             COMMAND test_dm1_v1_c25_c14_queue_insertion_pc34_compat ${c25_c14_case})
     endforeach()
@@ -34216,6 +34218,35 @@ endif()
         NAME dm1_v1_melee_target_admission_pc34_compat
         COMMAND test_dm1_v1_melee_target_admission_pc34_compat
     )
+    foreach(_native_melee_test IN ITEMS
+        dm1_v1_native_melee_kernel_pc34
+        dm1_v1_native_melee_fear_pc34
+        dm1_v1_native_melee_owners_pc34
+        dm1_v1_native_melee_auto_target_pc34
+        dm1_v1_native_melee_weapon_bridge_pc34
+        m11_native_melee_source_binding_pc34)
+        add_executable(test_${_native_melee_test}
+            tests/test_${_native_melee_test}.c)
+        target_link_libraries(test_${_native_melee_test} PRIVATE
+            firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11
+            firestaff_v2 firestaff_m10 SDL3::SDL3)
+        if(NOT MSVC)
+            target_compile_options(test_${_native_melee_test} PRIVATE
+                -Wall -Wextra)
+            if(_native_melee_test MATCHES "owners|auto_target|weapon_bridge|source_binding")
+                # These fixtures include M10 to expose detached oracle helpers.
+                # Keep their repeated copies cheap; runtime libraries retain
+                # their normal optimization and sanitizer flags.
+                target_compile_options(test_${_native_melee_test} PRIVATE -O0)
+            else()
+                target_compile_options(test_${_native_melee_test} PRIVATE -O2)
+            endif()
+        endif()
+        add_test(NAME ${_native_melee_test} COMMAND test_${_native_melee_test})
+        set_tests_properties(${_native_melee_test} PROPERTIES
+            TIMEOUT 60 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+            LABELS "dm1;pc34;melee;native-source")
+    endforeach()
     add_executable(test_dm1_v1_leader_hand_throw_admission_f0329_pc34_compat
         tests/test_dm1_v1_leader_hand_throw_admission_f0329_pc34_compat.c
     )
@@ -39017,6 +39048,7 @@ if(NOT TARGET test_dm1_v1_action_f0407_tail_pc34_compat)
         src/dm1/dm1_v1_action_xp_graphic560_pc34_compat.c
         src/dm1/dm1_v1_creature_ai_behavior_pc34_compat.c
         src/dm1/dm1_v1_melee_action_f0402_pc34_compat.c
+        src/memory/memory_champion_stamina_adjusted_pc34_compat.c
         src/dm1/dm1_v1_champion_needs_pc34_compat.c
         src/dm1/dm1_v1_graphic560_action_skill_index_pc34_compat.c
         src/dm1/dm1_v1_g0497_pc34_compat.c
@@ -39191,6 +39223,7 @@ if(NOT TARGET test_dm1_v1_group_drop_delete_receipts_pc34_compat)
         src/dm1/dm1_v1_action_xp_graphic560_pc34_compat.c
         src/dm1/dm1_v1_creature_ai_behavior_pc34_compat.c
         src/dm1/dm1_v1_melee_action_f0402_pc34_compat.c
+        src/memory/memory_champion_stamina_adjusted_pc34_compat.c
         src/dm1/dm1_v1_champion_needs_pc34_compat.c
         src/dm1/dm1_v1_graphic560_action_skill_index_pc34_compat.c
         src/dm1/dm1_v1_g0497_pc34_compat.c
@@ -60024,6 +60057,40 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_v1_i34e_title_anim_pc34.c"
     endif()
 endif()
 
+if(BUILD_TESTING)
+    add_executable(test_dm1_v1_i34e_end_anim_pc34
+        tests/test_dm1_v1_i34e_end_anim_pc34.c
+        src/dm1/dm1_v1_i34e_end_anim_pc34.c)
+    target_include_directories(test_dm1_v1_i34e_end_anim_pc34 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_executable(test_dm1_v1_i34e_end_anim_original_pc34
+        tests/test_dm1_v1_i34e_end_anim_original_pc34.c
+        src/dm1/dm1_v1_i34e_end_anim_pc34.c
+        src/csb/csb_v1_fmtowns_anm.c)
+    target_include_directories(test_dm1_v1_i34e_end_anim_original_pc34 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm1_v1_i34e_end_anim_original_pc34 PRIVATE
+        firestaff_m10)
+    foreach(_end_anim_test IN ITEMS
+        dm1_v1_i34e_end_anim_pc34 dm1_v1_i34e_end_anim_original_pc34)
+        if(NOT MSVC)
+            target_compile_options(test_${_end_anim_test} PRIVATE
+                -std=c11 -Wall -Wextra -Werror -pedantic)
+        endif()
+        add_test(NAME ${_end_anim_test} COMMAND test_${_end_anim_test})
+        set_tests_properties(${_end_anim_test} PROPERTIES TIMEOUT 60
+            LABELS "dm1;pc34;animation")
+    endforeach()
+    set_tests_properties(dm1_v1_i34e_end_anim_original_pc34 PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "dm1;pc34;animation;real-media")
+    set(_dm1_i34e_end_archive
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_DOS_EN_Version-34.zip")
+    if(EXISTS "${_dm1_i34e_end_archive}")
+        set_tests_properties(dm1_v1_i34e_end_anim_original_pc34 PROPERTIES
+            ENVIRONMENT "FIRESTAFF_DM1_I34E_END=${_dm1_i34e_end_archive}::END;FIRESTAFF_DM1_I34E_GRAPHICS=${_dm1_i34e_end_archive}::DATA/GRAPHICS.DAT")
+    endif()
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_switch.c")
     add_executable(test_csb_v1_fmtowns_switch
         tests/test_csb_v1_fmtowns_switch.c
@@ -66014,3 +66081,12 @@ foreach(_firestaff_target IN LISTS _firestaff_targets)
         endif()
     endif()
 endforeach()
+
+# F0264 C15 levitation is selected directly from authenticated edition data.
+add_executable(test_dm1_v1_movement_edition_policy_pc34_compat
+    tests/test_dm1_v1_movement_edition_policy_pc34_compat.c
+    src/dm1/dm1_v1_movement_edition_policy_pc34_compat.c)
+target_include_directories(test_dm1_v1_movement_edition_policy_pc34_compat
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME dm1_v1_movement_edition_policy_pc34_compat
+    COMMAND test_dm1_v1_movement_edition_policy_pc34_compat)

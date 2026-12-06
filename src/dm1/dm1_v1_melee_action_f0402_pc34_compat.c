@@ -5,10 +5,40 @@
 
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_champion_needs_pc34_compat.h"
+#include "memory_champion_stamina_adjusted_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_skill_experience_pc34_compat.h"
 #include "firestaff/dm1/v1/G0492_pc34_compat.h"
 #include "firestaff/dm1/v1/G0493_pc34_compat.h"
+
+/* Exact EN PC34 graphics/program pairing. No broader F0216 policy bucket:
+ * that bucket also contains Amiga3.6, whose compiler order is not this proof. */
+int dm1_v1_melee_source_program_admitted_pc34(const char* graphicsMd5)
+{
+    return graphicsMd5 && strcmp(graphicsMd5,
+        "fa6b1aa29e191418713bf2cda93d962e") == 0;
+}
+
+int dm1_v1_melee_f0190_fear_for_source_pc34(
+    const struct DM1GroupBehaviorContext_Compat* context, int rawCountMinusOne,
+    struct RngState_Compat* rng, int* shouldFlee, int* fleeDelay)
+{
+    int fear, adjusted;
+    if (!context || !rng || !shouldFlee || !fleeDelay ||
+        rawCountMinusOne < 1 || rawCountMinusOne > 3) return 0;
+    *shouldFlee = *fleeDelay = 0;
+    fear = DM1_FEAR_RESISTANCE(context->creatureInfo.properties);
+    if (fear == DM1_IMMUNE_TO_FEAR) return 1;
+    /* GROUP.C F0190:883-889: the compound assignment updates the same
+     * local later used by the delay modulus, not just the gate threshold. */
+    adjusted = fear + rawCountMinusOne - 1;
+    if (adjusted < F0732_COMBAT_RngRandom_Compat(rng, 16)) {
+        *shouldFlee = 1;
+        *fleeDelay = F0732_COMBAT_RngRandom_Compat(rng,
+            100 - (adjusted << 2)) + 20;
+    }
+    return 1;
+}
 
 enum {
     DM1_MELEE_CREATURE_ATTR_NON_MATERIAL_PC34 = 0x0040
@@ -1736,6 +1766,34 @@ static int dm1_v1_melee_champion_is_lucky_f0308_pc34(
     return isLucky;
 }
 
+/* CHAMPION.C F0308 MEDIA722; inspected PC34 FIRES imageDFBC..E062.
+ * DFF6 signed JG and E029/E02E/E047 CBW bind all three Luck bytes to
+ * signed char. Keep encoded bytes in the snapshot for normal raw writeback.
+ * The old local helper above remains the compatibility contract. */
+static int melee_lucky_for_source_pc34(
+    struct CombatantChampionSnapshot_Compat* champion,
+    struct RngState_Compat* rng, int percentage, int* calls)
+{
+    int lucky=0, current, minimum, maximum, next;
+    *calls=1;
+    if (F0732_COMBAT_RngRandom_Compat(rng,2)) {
+        ++*calls;
+        if (F0732_COMBAT_RngRandom_Compat(rng,100)>percentage) return 1;
+    }
+    current=(int8_t)(uint8_t)champion->statisticLuck;
+    minimum=(int8_t)(uint8_t)champion->statisticLuckMin;
+    maximum=(int8_t)(uint8_t)champion->statisticLuckMax;
+    if (current>0) {
+        ++*calls;
+        lucky=F0732_COMBAT_RngRandom_Compat(rng,((unsigned)current)<<1)>percentage;
+    }
+    next=current+(lucky?-2:2);
+    /* Original F0026 tests the lower bound first, then the upper bound. */
+    next=next<minimum?minimum:next>maximum?maximum:next;
+    champion->statisticLuck=(uint8_t)next;
+    return lucky;
+}
+
 int dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(
     const DM1_MeleeF0190TimelineCleanupInputPc34* in,
     DM1_MeleeF0190TimelineCleanupPlanPc34* out) {
@@ -2081,12 +2139,13 @@ int dm1_v1_melee_mutation_dispatch_fear_apply_plan_f0190_pc34(
         &dispatchPlan->killedSomeStatePlan, shouldFlee, fleeDelay, out);
 }
 
-int dm1_v1_melee_resolve_damage_f0231_pc34(
+static int melee_resolve_damage_internal(
     struct CombatantChampionSnapshot_Compat* attacker,
     const struct WeaponProfile_Compat* weapon,
     const struct CombatantCreatureSnapshot_Compat* defender,
     struct RngState_Compat* rng,
-    struct CombatResult_Compat* out) {
+    struct CombatResult_Compat* out,
+    const DM1_MeleeNativeSourceInputPc34* source) {
     DM1_MeleeF0231DamageGateInputPc34 gateIn;
     DM1_MeleeF0231DamageGatePlanPc34 gatePlan;
     int doubledMapDifficulty;
@@ -2133,10 +2192,36 @@ int dm1_v1_melee_resolve_damage_f0231_pc34(
     nonMaterial =
         (defender->attributes & DM1_MELEE_CREATURE_ATTR_NON_MATERIAL_PC34) != 0;
 
-    rand1 = F0732_COMBAT_RngRandom_Compat(rng, 32);
-    out->rngCallCount++;
-    dexThreshold = rand1 + defender->dexterity + doubledMapDifficulty - 16;
-    dexOk = attacker->dexterity > dexThreshold;
+    /* PROJEXPL.C F0231:1488 and actual PC34 image29C4..29EE:
+     * F0311(base8, F0309, upper8, lower8) precedes threshold RANDOM32.
+     * Legacy snapshots intentionally keep their previous no-F0311 contract. */
+    {
+        int dexterity = attacker->dexterity;
+        if (source) {
+            int high, low;
+            if (source->maximumLoad <= 0) return 0;
+            dexterity = source->currentDexterity +
+                F0732_COMBAT_RngRandom_Compat(rng, 8);
+            dexterity -= (int)(((long)(dexterity >> 1) * source->load) /
+                               source->maximumLoad);
+            if (dexterity < 2) dexterity = 2;
+            if (source->resting) dexterity >>= 1;
+            high = 100 - F0732_COMBAT_RngRandom_Compat(rng, 8);
+            low = 1 + F0732_COMBAT_RngRandom_Compat(rng, 8);
+            dexterity >>= 1;
+            if (dexterity < low) dexterity = low;
+            if (dexterity > high) dexterity = high;
+            out->rngCallCount += 3;
+        }
+        rand1 = F0732_COMBAT_RngRandom_Compat(rng, 32);
+        out->rngCallCount++;
+        dexThreshold = rand1 + defender->dexterity + doubledMapDifficulty - 16;
+        if (source) dexThreshold += source->paletteIndex << 1;
+        /* PC34 FIRES image29EE CMP/29F0 JA: unsigned WORD comparison.
+         * A negative threshold wraps; legacy int snapshots keep old policy. */
+        dexOk = source ? ((uint16_t)dexterity > (uint16_t)dexThreshold)
+                       : dexterity > dexThreshold;
+    }
 
     rand2 = 1;
     rand2IsZero = 0;
@@ -2148,9 +2233,10 @@ int dm1_v1_melee_resolve_damage_f0231_pc34(
     luckyHit = 0;
     if (!dexOk && !rand2IsZero) {
         int luckyRngCalls = 0;
-        int lucky = dm1_v1_melee_champion_is_lucky_f0308_pc34(
-            attacker, rng, 75 - gatePlan.normalizedHitProbability,
-            &luckyRngCalls);
+        int lucky = source ? melee_lucky_for_source_pc34(
+            attacker, rng, 75-gatePlan.normalizedHitProbability, &luckyRngCalls)
+            : dm1_v1_melee_champion_is_lucky_f0308_pc34(
+                attacker, rng, 75-gatePlan.normalizedHitProbability, &luckyRngCalls);
         out->rngCallCount += luckyRngCalls;
         if (lucky) {
             luckyHit = 1;
@@ -2165,6 +2251,32 @@ int dm1_v1_melee_resolve_damage_f0231_pc34(
     out->hitLanded = 1;
     out->rawAttackRoll = rand1;
     baseDamage = attacker->strengthActionHand;
+    if (source) {
+        DM1_MeleeF0312StrengthInputPc34 strength = source->strength;
+        DM1_MeleeF0312StrengthPlanPc34 plan;
+        int value;
+        /* F0312 only after successful hit gate (actual image2A1E). */
+        strength.random16 = F0732_COMBAT_RngRandom_Compat(rng, 16);
+        out->rngCallCount++;
+        strength.maximumLoad = source->maximumLoad;
+        /* F0140 weight applies to every held object, not just C05 weapons.
+         * The existing arithmetic plan gates weight with this legacy flag;
+         * zero only the weapon additions for a genuine non-weapon. */
+        if (!strength.hasActionHandWeapon) {
+            strength.weaponStrength = 0;
+            strength.weaponSkillBonus = 0;
+        }
+        strength.hasActionHandWeapon = 1;
+        if (!dm1_v1_melee_strength_plan_f0312_pc34(&strength, &plan)) return 0;
+        value = F0306_CHAMPION_GetStaminaAdjustedValueForSource_Compat(
+            strength.currentStamina, strength.maximumStamina >> 1,
+            plan.strengthBeforeStamina, source->firstOperandFirst);
+        if (strength.actionHandWounded) value >>= 1;
+        value >>= 1;
+        if (value < 0) value = 0;
+        if (value > 100) value = 100;
+        baseDamage = value;
+    }
     if (baseDamage == 0) {
         damage0 = 0;
         goto weak_branch;
@@ -2203,8 +2315,16 @@ weak_branch:
         delta = F0732_COMBAT_RngRandom_Compat(rng, 16);
         out->rngCallCount++;
         damage0 += delta;
-        if (damage0 > 0 || F0732_COMBAT_RngRandom_Compat(rng, 2) != 0) {
-            if (damage0 <= 0) {
+        /* Legacy counted this conditional sample only when it was true.
+         * Native diagnostic counts every actual draw, including false; RNG
+         * state and legacy API behavior are unchanged. */
+        int recovered = damage0 > 0;
+        if (!recovered) {
+            recovered = F0732_COMBAT_RngRandom_Compat(rng, 2) != 0;
+            if (source) out->rngCallCount++;
+        }
+        if (recovered) {
+            if (!source && damage0 <= 0) {
                 out->rngCallCount++;
             }
             baseDamage += F0732_COMBAT_RngRandom_Compat(rng, 4);
@@ -2267,19 +2387,28 @@ done:
     return 1;
 }
 
-int dm1_v1_melee_resolve_runtime_f0231_pc34(
+int dm1_v1_melee_resolve_damage_f0231_pc34(
+    struct CombatantChampionSnapshot_Compat* attacker,
+    const struct WeaponProfile_Compat* weapon,
+    const struct CombatantCreatureSnapshot_Compat* defender,
+    struct RngState_Compat* rng, struct CombatResult_Compat* out) {
+    return melee_resolve_damage_internal(attacker, weapon, defender, rng, out, 0);
+}
+
+static int melee_resolve_runtime_internal(
     struct CombatantChampionSnapshot_Compat* attacker,
     const struct WeaponProfile_Compat* weapon,
     const struct CombatantCreatureSnapshot_Compat* defender,
     struct RngState_Compat* rng,
     const DM1_MeleeF0231ResolveRuntimeInputPc34* in,
-    DM1_MeleeF0231ResolveRuntimePlanPc34* out) {
+    DM1_MeleeF0231ResolveRuntimePlanPc34* out,
+    const DM1_MeleeNativeSourceInputPc34* source) {
     DM1_MeleeF0231RuntimeResultInputPc34 runtimeIn;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
     if (!in) return 0;
-    if (!dm1_v1_melee_resolve_damage_f0231_pc34(
-            attacker, weapon, defender, rng, &out->combatResult)) {
+    if (!melee_resolve_damage_internal(
+            attacker, weapon, defender, rng, &out->combatResult, source)) {
         return 0;
     }
 
@@ -2302,6 +2431,28 @@ int dm1_v1_melee_resolve_runtime_f0231_pc34(
      * live mutations. */
     out->valid = 1;
     return 1;
+}
+
+int dm1_v1_melee_resolve_runtime_f0231_pc34(
+    struct CombatantChampionSnapshot_Compat* attacker,
+    const struct WeaponProfile_Compat* weapon,
+    const struct CombatantCreatureSnapshot_Compat* defender,
+    struct RngState_Compat* rng,
+    const DM1_MeleeF0231ResolveRuntimeInputPc34* in,
+    DM1_MeleeF0231ResolveRuntimePlanPc34* out) {
+    return melee_resolve_runtime_internal(attacker, weapon, defender, rng, in, out, 0);
+}
+int dm1_v1_melee_resolve_runtime_f0231_for_source_pc34(
+    struct CombatantChampionSnapshot_Compat* attacker,
+    const struct WeaponProfile_Compat* weapon,
+    const struct CombatantCreatureSnapshot_Compat* defender,
+    struct RngState_Compat* rng,
+    const DM1_MeleeF0231ResolveRuntimeInputPc34* in,
+    const DM1_MeleeNativeSourceInputPc34* source,
+    DM1_MeleeF0231ResolveRuntimePlanPc34* out) {
+    if (!source || source->maximumLoad <= 0 || source->paletteIndex < 0 ||
+        source->paletteIndex > 5) return 0;
+    return melee_resolve_runtime_internal(attacker, weapon, defender, rng, in, out, source);
 }
 
 int dm1_v1_melee_apply_group_damage_f0190_pc34(

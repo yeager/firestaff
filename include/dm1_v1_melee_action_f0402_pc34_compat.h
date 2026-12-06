@@ -1066,6 +1066,32 @@ int dm1_v1_melee_apply_group_damage_f0190_pc34(
     int creatureIndex,
     int* outOutcome);
 
+
+int dm1_v1_melee_source_program_admitted_pc34(const char* graphicsMd5);
+/* F0190 partial kill: rawCountMinusOne is the ORIGINAL GROUP.Count,
+ * before compaction: 1..3 means two..four original active creatures. */
+int dm1_v1_melee_f0190_fear_for_source_pc34(
+    const struct DM1GroupBehaviorContext_Compat* context, int rawCountMinusOne,
+    struct RngState_Compat* rng, int* shouldFlee, int* fleeDelay);
+
+
+/* Explicit ephemeral source inputs, never serialized snapshot members. PC34 FIRES MD5 389051e0d53398ef7dbc109d49f8e3ac:
+ * F0311 image E170, F0231 292D, F0312 E1F9. No other edition is implied. */
+typedef struct {
+    int currentDexterity, load, maximumLoad, resting;
+    int paletteIndex;
+    DM1_MeleeF0312StrengthInputPc34 strength;
+    int firstOperandFirst;
+} DM1_MeleeNativeSourceInputPc34;
+int dm1_v1_melee_resolve_runtime_f0231_for_source_pc34(
+    struct CombatantChampionSnapshot_Compat* attacker,
+    const struct WeaponProfile_Compat* weapon,
+    const struct CombatantCreatureSnapshot_Compat* defender,
+    struct RngState_Compat* rng,
+    const DM1_MeleeF0231ResolveRuntimeInputPc34* in,
+    const DM1_MeleeNativeSourceInputPc34* source,
+    DM1_MeleeF0231ResolveRuntimePlanPc34* out);
+
 #ifdef __cplusplus
 }
 #endif

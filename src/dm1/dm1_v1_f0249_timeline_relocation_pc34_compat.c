@@ -1,4 +1,5 @@
 #include "dm1_v1_f0249_timeline_relocation_pc34_compat.h"
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 
 int DM1_V1_F0249_RelocateTimelineForMovedThingPc34Compat(
     struct TimelineEvent_Compat *events,
@@ -32,8 +33,25 @@ int DM1_V1_F0249_RelocateTimelineForMovedThingPc34Compat(
          * the moved C15 thing. C24 REMOVE_FLUXCAGE is intentionally not
          * repaired here, matching the documented original PC behavior. */
         } else if (thingType == DM1_F0249_THING_EXPLOSION_PC34) {
-            matches = event->kind == TIMELINE_EVENT_EXPLOSION_ADVANCE &&
-                      event->aux0 == thingIndex;
+            if (event->kind == TIMELINE_EVENT_EXPLOSION_ADVANCE) {
+                unsigned short sourceThing;
+                unsigned char priority;
+                if ((uint32_t)event->aux4 & DM1_C25_OWNER_PRESENT_PC34) {
+                    /* C.Slot is the physical C15, not the independent M10
+                     * runtime projection index retained in aux0. */
+                    matches = dm1_v1_c25_owner_receipt_unpack_pc34(
+                        event->aux4, &sourceThing, &priority) &&
+                        (int)THING_GET_INDEX(sourceThing) == thingIndex;
+                    if (matches) {
+                        sourceThing = (unsigned short)((sourceThing & 0x3fffu) |
+                            ((unsigned)destinationCell << 14));
+                        (void)dm1_v1_c25_owner_receipt_pack_pc34(
+                            sourceThing, priority, &event->aux4);
+                    }
+                } else {
+                    matches = event->aux0 == thingIndex;
+                }
+            }
         } else {
             return 0;
         }

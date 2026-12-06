@@ -1,3 +1,27 @@
+- 2026-12-06: Integrated EN PC34 source melee at the actual M11 command
+  boundary: F0311 load/rest/RNG, unsigned gate, real hand weight/icon and
+  native wound bit2, then F0190 death/drop/fear before XP and stamina/C31.
+  Other editions retain their compatibility path. AUTO group lookup and C31
+  ownership now accept complete bounded chains and reject empty compact
+  squares instead of borrowing their insertion neighbour. Actual source
+  short/65-text command receipts agree in damage, RNG, stamina and C31.
+  Movement binds an independent graphics-hash policy (20 DM1 +8 CSB),
+  preserving early C15 falls/later levitation; native CSB_BOOT resident C15
+  remains a separate gap. C25 movement retains independent physical/runtime
+  identity, packed cell and lifetime through expiry. Delayed hurt C20
+  insertion preserves live C14 raw/decoded EventIndex; real creation/flight
+  precedes both positive and malformed-owner RED-to-GREEN controls.
+  Added separate bounded END control/resource APIs and permanent tests.
+  The combined snapshot passes 181 Release and 159 ASan/UBSan cases with
+  no skips, preserving all 9207 code/test input and executable hashes.
+  Original EN PC34 first-monster combat passes in 1.63s; END decoding passes
+  in 0.05s (900 frames/43 sound commands). Full natural replay is still RED:
+  the dynamic Copper blocker is genuinely defeated and the prefix reaches
+  map2 Matrix Gold, but CHANI dies on the map1 resource trip at T7990.
+  This is no complete campaign, native ACTIVE/C4 or rendered/audible ending
+  claim. See docs/dm1/dm1_pc34_native_melee.md and
+  docs/dm1/dm1_i34e_end_animation_component.md.
+
 - 2026-12-05: Fresh native F0224 Fluxcages retain source Attack0/Centered0/
   cell0, following F0166 clear and F0224 Type-only initialization. Actual
   prior-constructor legacy export/import preserves old payloads; fresh

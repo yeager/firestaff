@@ -1,3 +1,4 @@
+#include "dm1_v1_movement_edition_policy_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 /*
  * Phase 20 — Tick orchestrator & deterministic harness.
@@ -699,6 +700,9 @@ static void orch_stage_champion_combat_silent_compat(
             ORCH_PENDING_DAMAGE_NO_SOUND_PC34;
 }
 
+static int orch_schedule_native_c20_compat(
+    struct GameWorld_Compat *world, const struct TimelineEvent_Compat *event);
+
 int DM1_V1_F0230_ScheduleChampionHurtC20Pc34Compat(
     struct GameWorld_Compat* world, int championIndex)
 {
@@ -723,7 +727,7 @@ int DM1_V1_F0230_ScheduleChampionHurtC20Pc34Compat(
     event.aux2 = DM1_EVENT_PLAY_SOUND;
     event.aux3 = DM1_ATARI_C20_RECEIPT;
     event.aux4 = priority;
-    return F0721_TIMELINE_Schedule_Compat(&world->timeline, &event);
+    return orch_schedule_native_c20_compat(world, &event);
 }
 
 /* F0230 calls F0304 for Parry before its damage roll.  Keep that award on
@@ -3228,6 +3232,7 @@ static int orch_build_cmd_attack_champion_snapshot_compat(
     int weaponType,
     int hasActionHandWeapon,
     int actionSkillIndex,
+    int nativeMeleePc34,
     struct CombatantChampionSnapshot_Compat* outChampion)
 {
     const struct ChampionState_Compat* champion;
@@ -3253,7 +3258,7 @@ static int orch_build_cmd_attack_champion_snapshot_compat(
     normalizedActionSkillIndex = plan.normalizedActionSkillIndex;
 
     in.dexterity = champion->attributes[CHAMPION_ATTR_DEXTERITY];
-    in.strengthActionHand =
+    in.strengthActionHand = nativeMeleePc34 ? 0 :
         orch_cmd_attack_f0312_strength_action_hand_compat(
             world, champion, championIndex, weaponInfo, hasActionHandWeapon);
     in.skillLevelParry = F0888_ORCH_GetChampionF0303SkillLevel_Compat(
@@ -3792,6 +3797,7 @@ static void orch_cmd_attack_apply_f0231_side_effects_compat(
     int actionSkillIndex,
     const struct CombatantCreatureSnapshot_Compat* creature,
     int damageApplied,
+    int nativeMeleePc34,
     struct TickResult_Compat* result)
 {
     struct ChampionState_Compat* champion;
@@ -3819,13 +3825,25 @@ static void orch_cmd_attack_apply_f0231_side_effects_compat(
         !plan.valid) {
         return;
     }
+    /* Source PROJEXPL.C F0231:1534-1540 and PC34 image2B85..2BD2:
+     * F0190 already committed; XP may level up real maxima before stamina RNG.
+     * Keep legacy snapshot/timing unchanged for old callers. */
+    if (nativeMeleePc34) {
+        if (plan.shouldAwardXp) {
+            orch_award_skill_experience_compat(world, plan.xpChampionIndex,
+                plan.skillIndex, plan.experienceGain, plan.xpMapDifficulty, result);
+        }
+        in.currentStamina = champion->stamina.current;
+        in.maximumStamina = champion->stamina.maximum;
+        in.currentHealth = champion->hp.current;
+    }
     in.staminaRandomValue = (int)F0732_COMBAT_RngRandom_Compat(
         &world->masterRng, plan.staminaRandomModulus);
     if (!dm1_v1_melee_side_effect_plan_f0231_pc34(&in, &plan) ||
         !plan.valid) {
         return;
     }
-    if (plan.shouldAwardXp) {
+    if (!nativeMeleePc34 && plan.shouldAwardXp) {
         orch_award_skill_experience_compat(
             world, plan.xpChampionIndex,
             plan.skillIndex,
@@ -3970,6 +3988,10 @@ int F0890b_ORCH_AdmitF0231ReactionSource_Compat(
     unsigned short thing;
     int matches = 0;
     int guard = 0;
+    /* GROUP.C F0175:63-66 scans through structural rows until the group.
+     * Four type bits and ten index bits bound the complete physical chain;
+     * a valid C31 owner must not disappear behind an arbitrary 64-row cap. */
+    enum { BARE_THING_CAPACITY = 1 << 14 };
 
     if (!world || !world->dungeon || !world->things ||
         !world->dungeon->loaded || !world->dungeon->tilesLoaded ||
@@ -3989,14 +4011,14 @@ int F0890b_ORCH_AdmitF0231ReactionSource_Compat(
     }
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
         world->dungeon, world->things, mapIndex, mapX, mapY);
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && guard++ < 64) {
+    while (thing != THING_NONE && thing != THING_ENDOFLIST && guard++ < BARE_THING_CAPACITY) {
         if (THING_GET_TYPE(thing) == THING_TYPE_GROUP &&
             THING_GET_INDEX(thing) == groupIndex) {
             ++matches;
         }
         thing = orch_next_thing_compat(world->things, thing);
     }
-    return matches == 1 && guard < 64;
+    return matches == 1 && thing == THING_ENDOFLIST;
 }
 
 static int orch_cmd_attack_schedule_f0231_reaction_compat(
@@ -4148,16 +4170,25 @@ static int orch_cmd_attack_find_group_on_square_compat(
         return 0;
     }
 
-    sftIndex = orch_square_first_thing_list_index_compat(
-        world->dungeon, mapIndex, mapX, mapY);
-    if (sftIndex < 0 || sftIndex >= world->things->squareFirstThingCount) {
-        return 0;
+    /* GROUP.C F0177:123-147 -> F0175 -> DUNGEON.C F0161: a native
+     * unflagged square owns END, never its compact insertion neighbour.
+     * Preserve the explicit dense-table adapter for legacy unit worlds. */
+    if (world->dungeon->columnsCumulativeSquareFirstThingCount &&
+        world->dungeon->dungeonColumnCount > 0) {
+        thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+            world->dungeon, world->things, mapIndex, mapX, mapY);
+    } else {
+        sftIndex = orch_square_first_thing_list_index_compat(
+            world->dungeon, mapIndex, mapX, mapY);
+        if (sftIndex < 0 || sftIndex >= world->things->squareFirstThingCount)
+            return 0;
+        thing = world->things->squareFirstThings[sftIndex];
     }
-
-    /* ReDMCSB: GROUP.C F0177 lines 123-147 starts from the group thing
-     * on the target map square before selecting the creature ordinal. */
-    thing = world->things->squareFirstThings[sftIndex];
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+    /* Four type bits and ten row-index bits bound all distinct physical
+     * identities. A legitimate structural prefix may exceed64 records;
+     * malformed loops terminate without inventing a target. */
+    while (thing != THING_NONE && thing != THING_ENDOFLIST &&
+           safety++ < (1 << 14)) {
         int type = THING_GET_TYPE(thing);
         int index = THING_GET_INDEX(thing);
         if (type == THING_TYPE_GROUP &&
@@ -4380,6 +4411,7 @@ static int orch_cmd_attack_resolve_target_compat(
     struct GameWorld_Compat* world,
     const struct TickInput_Compat* input,
     const DM1_MeleeF0402CommandDecodePlanPc34* decodePlan,
+    int nativeMeleePc34,
     int* outGroupIndex,
     int* outCreatureIndex)
 {
@@ -4403,6 +4435,18 @@ static int orch_cmd_attack_resolve_target_compat(
     if (groupIndex < 0 || groupIndex >= world->things->groupCount ||
         !world->things->groups) {
         return 0;
+    }
+    if (nativeMeleePc34) {
+        /* Admit the same genuine raw C04/SFT/current-map active owner used
+         * by its later C31, before F0177/F0229 consumes source RNG. Raw cell5
+         * can encode an active slot, so never compare it with decoded cells. */
+        if (!F0890b_ORCH_AdmitF0231ReactionSource_Compat(world,groupIndex,
+                decodePlan->targetMapIndex,decodePlan->targetMapX,decodePlan->targetMapY)) return 0;
+        const struct DungeonGroup_Compat* group=&world->things->groups[groupIndex];
+        const unsigned char* raw=world->things->rawThingData[THING_TYPE_GROUP]+groupIndex*16;
+        if (group->count>3 || ((r_u16(raw+14)>>5)&3)!=group->count) return 0;
+        for (int creature=0;creature<=group->count;++creature)
+            if (r_u16(raw+6+creature*2)!=group->health[creature]) return 0;
     }
     if (decodePlan->requestedAutoCreature) {
         creatureIndex = orch_cmd_attack_f0177_creature_slot_compat(
@@ -8088,12 +8132,13 @@ static int orch_native_c25_schedule_admissible_compat(
     return 1;
 }
 
-static int orch_schedule_native_c25_compat(
+static int orch_schedule_native_nonmerge_with_c14_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* event)
 {
     int insertIndex, i;
-    if (!event || event->kind != TIMELINE_EVENT_EXPLOSION_ADVANCE ||
+    if (!event || (event->kind != TIMELINE_EVENT_EXPLOSION_ADVANCE &&
+                   event->kind != TIMELINE_EVENT_PLAY_SOUND) ||
         !orch_native_c25_schedule_admissible_compat(
             world, event->fireAtTick, &insertIndex)) return 0;
     /* No callback or failing raw mutation lies between admission and the
@@ -8112,6 +8157,22 @@ static int orch_schedule_native_c25_compat(
         }
     }
     return 1;
+}
+
+static int orch_schedule_native_c25_compat(
+    struct GameWorld_Compat *world, const struct TimelineEvent_Compat *event)
+{
+    return event && event->kind == TIMELINE_EVENT_EXPLOSION_ADVANCE &&
+        orch_schedule_native_nonmerge_with_c14_compat(world, event);
+}
+
+static int orch_schedule_native_c20_compat(
+    struct GameWorld_Compat *world, const struct TimelineEvent_Compat *event)
+{
+    /* SOUND.C F0064's C20 and PROJEXPL.C F0213's C25 do not merge.
+     * Both must preserve the exact live C14 owner across host insertion. */
+    return event && event->kind == TIMELINE_EVENT_PLAY_SOUND &&
+        orch_schedule_native_nonmerge_with_c14_compat(world, event);
 }
 
 static int orch_projectile_landing_cell_f0219_compat(
@@ -9358,7 +9419,7 @@ static void orch_cmd_attack_cleanup_f0190_creature_events_compat(
 static int orch_cmd_attack_apply_f0190_fear_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
-    const DM1_MeleeF0190MutationDispatchPlanPc34* dispatchPlan);
+    const DM1_MeleeF0190MutationDispatchPlanPc34* dispatchPlan, int nativeMeleePc34);
 static int orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
@@ -12278,7 +12339,9 @@ static int orch_f0267_resolve_non_group_chain_compat(
             if (selfTarget) break;
             continue;
         }
-        if (squareType == DUNGEON_ELEMENT_PIT && type != THING_TYPE_PROJECTILE &&
+        /* MOVESENS.C F0267:538 uses F0264's levitation result. In PC34
+         * MEDIA593 this includes C15, so death smoke stays above a pit. */
+        if (squareType == DUNGEON_ELEMENT_PIT && !result->levitates &&
             (square & 0x08) && !(square & 0x01)) {
             int target = orch_group_level_change_location_compat(
                 world->dungeon, *inOutMapIndex, 1, inOutMapX, inOutMapY);
@@ -12323,6 +12386,7 @@ static int orch_f0267_move_owned_thing_compat(
     struct F0267ThingMoveRequestPc34Compat resolvedRequest;
     int type;
     int thingIndex;
+    int movedC25RuntimeIndex = -1;
 
     memset(&result, 0, sizeof(result));
     if (!world || !world->dungeon || !world->things || !request ||
@@ -12384,8 +12448,35 @@ static int orch_f0267_move_owned_thing_compat(
         return 0;
     }
 
-    result.valid = 1;
     result.levitates = F0264_DM1_MOVE_IsLevitating_Compat(type, 0);
+    /* MOVESENS.C F0264:151-157: C15 levitation is edition-sensitive.
+     * Resolve before physical/sensor/RNG work; unknown is not PC34. */
+    if (type == THING_TYPE_EXPLOSION &&
+        !DM1_V1_MoveExplosionLevitatesForPolicy_Compat(
+            world->dungeon->dm1MoveExplosionLevitationPolicy,
+            &result.levitates)) {
+        if (outResult) *outResult = result;
+        return 0;
+    }
+    /* F0249:1434-1452 relocates C25.C.Slot. Authenticate the matching
+     * compact runtime projection before unlinking, while its source square
+     * still owns that exact C15. Projection slots need not equal C15 slots. */
+    if (type == THING_TYPE_EXPLOSION && sourceKind == ORCH_F0267_SOURCE_SQUARE) {
+        for (int i = 0; i < world->timeline.count; ++i) {
+            unsigned short sourceThing;
+            const struct TimelineEvent_Compat *event = &world->timeline.events[i];
+            if (event->kind == TIMELINE_EVENT_EXPLOSION_ADVANCE &&
+                orch_c25_find_source_thing_compat(world, event, &sourceThing) &&
+                sourceThing == request->thing) {
+                if (movedC25RuntimeIndex >= 0) {
+                    if (outResult) *outResult = result;
+                    return 0;
+                }
+                movedC25RuntimeIndex = event->aux0;
+            }
+        }
+    }
+    result.valid = 1;
     if (!orch_f0267_resolve_non_group_chain_compat(
             world, &resolvedRequest.thing, request->sourceMapX,
             &resolvedRequest.destinationMapIndex,
@@ -12499,6 +12590,28 @@ static int orch_f0267_move_owned_thing_compat(
             result.timelineRelocationCount = 0;
         }
     }
+    if (movedC25RuntimeIndex >= 0) {
+        struct ExplosionInstance_Compat *live =
+            &world->explosions.entries[movedC25RuntimeIndex];
+        live->mapIndex = result.finalMapIndex;
+        live->mapX = result.finalMapX;
+        live->mapY = result.finalMapY;
+        live->cell = THING_GET_CELL(result.finalThing);
+        for (int i = 0; i < world->timeline.count; ++i) {
+            struct TimelineEvent_Compat *event = &world->timeline.events[i];
+            if (event->kind != TIMELINE_EVENT_EXPLOSION_ADVANCE ||
+                event->aux0 != movedC25RuntimeIndex) continue;
+            live->sourceC25Priority = event->aux4;
+            if (!((uint32_t)event->aux4 & DM1_C25_OWNER_PRESENT_PC34)) {
+                const unsigned char *raw = dm1_v1_dungeon_get_thing_data_pc34(
+                    world->things, result.finalThing);
+                /* A legacy full-record receipt includes mutable Next. Only
+                 * this authenticated move may publish its new layout. */
+                live->sourceC15Fingerprint = dm1_v1_c15_layout_fingerprint_pc34(raw, 4u);
+                event->aux3 = (int)live->sourceC15Fingerprint;
+            }
+        }
+    }
     if (type == THING_TYPE_PROJECTILE) {
         int projectileIndex = THING_GET_INDEX(result.finalThing);
         if (projectileIndex >= 0 && projectileIndex < PROJECTILE_LIST_CAPACITY) {
@@ -12593,11 +12706,18 @@ static int orch_f0249_move_non_group_square_things_compat(
     int snapshotCount = 0;
     int safety = 0;
     int i;
+    unsigned char square;
 
     if (!world || !world->dungeon || !world->things ||
         !world->things->loaded || !world->things->squareFirstThings) {
         return 0;
     }
+    /* TIMELINE.C F0249:1390-1401 re-reads F0162 after the group move.
+     * F0164 can remove the last source owner and compact SFT. The insertion
+     * index then belongs to a later square, not to this now-empty source. */
+    if (!orch_read_square_byte_compat(world->dungeon, mapIndex, mapX, mapY,
+                                      &square)) return 0;
+    if (!(square & DUNGEON_SQUARE_MASK_THING_LIST)) return 1;
     squareFirstThingIndex = orch_square_first_thing_list_index_compat(
         world->dungeon, mapIndex, mapX, mapY);
     if (squareFirstThingIndex < 0 ||
@@ -13242,7 +13362,7 @@ static void orch_cmd_attack_cleanup_f0190_killed_all_events_compat(
 static int orch_cmd_attack_apply_f0190_fear_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
-    const DM1_MeleeF0190MutationDispatchPlanPc34* dispatchPlan)
+    const DM1_MeleeF0190MutationDispatchPlanPc34* dispatchPlan, int nativeMeleePc34)
 {
     DM1_MeleeF0190FearRollPlanPc34 rollPlan;
     DM1_MeleeF0190KilledSomeStatePlanPc34 applyPlan;
@@ -13260,7 +13380,11 @@ static int orch_cmd_attack_apply_f0190_fear_compat(
         return 0;
     }
 
-    if (!F0821_DM1_GROUP_ShouldFrighten_Compat(
+    if (nativeMeleePc34) {
+        if (!dm1_v1_melee_f0190_fear_for_source_pc34(
+                &rollPlan.fearContext, rollPlan.originalGroupCount,
+                &world->masterRng, &shouldFlee, &fleeDelay)) return 0;
+    } else if (!F0821_DM1_GROUP_ShouldFrighten_Compat(
             &rollPlan.fearContext, rollPlan.originalGroupCount,
             &world->masterRng,
             &shouldFlee, &fleeDelay)) {
@@ -13329,11 +13453,11 @@ static int orch_cmd_attack_apply_killed_some_receipt_compat(
     return receipt.shouldApplyFear;
 }
 
-static int orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
+static int orch_cmd_attack_apply_f0190_mutation_dispatch_policy_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
     const DM1_MeleeF0190MutationDispatchPlanPc34* plan,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result, int nativeMeleePc34)
 {
     DM1_MeleeF0190MutationDispatchApplyPlanPc34 applyPlan;
     int fearTriggered = 0;
@@ -13356,7 +13480,7 @@ static int orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
         if (applyPlan.shouldEvaluateFear) {
             fearTriggered =
                 orch_cmd_attack_apply_f0190_fear_compat(
-                    world, group, plan);
+                    world, group, plan, nativeMeleePc34);
         }
     }
     if (applyPlan.shouldApplyKilledAllSideEffects) {
@@ -13365,6 +13489,12 @@ static int orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
     }
     return fearTriggered;
 }
+
+static int orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
+    struct GameWorld_Compat* world, struct DungeonGroup_Compat* group,
+    const DM1_MeleeF0190MutationDispatchPlanPc34* plan,
+    struct TickResult_Compat* result)
+{ return orch_cmd_attack_apply_f0190_mutation_dispatch_policy_compat(world,group,plan,result,0); }
 
 static int orch_resolve_group_f0267_pit_destination_compat(
     struct GameWorld_Compat* world,
@@ -14451,10 +14581,16 @@ static int orch_f0249_move_group_first_square_thing_compat(
     int groupIndex = -1;
     int killedByProjectile = 0;
     struct TimelineEvent_Compat groupMove;
+    unsigned char square;
 
     if (!world || !world->dungeon || !world->things || !result) {
         return 0;
     }
+    /* F0175/F0161 observe the square's list-present bit; an empty square
+     * has no group even when its insertion offset names a later SFT row. */
+    if (!orch_read_square_byte_compat(world->dungeon, mapIndex, mapX, mapY,
+                                      &square)) return 0;
+    if (!(square & DUNGEON_SQUARE_MASK_THING_LIST)) return 1;
     sftIndex = orch_square_first_thing_list_index_compat(
         world->dungeon, mapIndex, mapX, mapY);
     if (sftIndex < 0 || sftIndex >= world->things->squareFirstThingCount) {
@@ -16551,10 +16687,59 @@ static int movement_command_disabled_redmcsb_compat(
     return 0;
 }
 
-int F0888_ORCH_ApplyPlayerInput_Compat(
+static int orch_resolve_cmd_melee_runtime_compat(
+    struct GameWorld_Compat* world, int nativeMeleePc34, int championIndex,
+    const DM1_WeaponInfo* weapon, int hasWeapon,
+    struct CombatantChampionSnapshot_Compat* attacker,
+    const struct WeaponProfile_Compat* profile,
+    const struct CombatantCreatureSnapshot_Compat* defender,
+    const DM1_MeleeF0231ResolveRuntimeInputPc34* in,
+    DM1_MeleeF0231ResolveRuntimePlanPc34* out)
+{
+    DM1_MeleeNativeSourceInputPc34 source;
+    struct DungeonViewLight_Compat light;
+    const struct ChampionState_Compat* champion;
+    if (!nativeMeleePc34) return dm1_v1_melee_resolve_runtime_f0231_pc34(
+        attacker, profile, defender, &world->masterRng, in, out);
+    if (!world->things || !world->things->loaded || !world->dungeon ||
+        !F0890b_ORCH_ComputeDungeonViewLight_Compat(world, &light)) return 0;
+    champion = &world->party.champions[championIndex];
+    memset(&source, 0, sizeof(source));
+    source.currentDexterity = champion->attributes[CHAMPION_ATTR_DEXTERITY];
+    source.load = champion->load;
+    source.maximumLoad = F0309_CHAMPION_GetMaximumLoadForSource_Compat(
+        champion, dm1_v1_dungeon_get_object_icon_index_pc34(world->things,
+            champion->inventory[CHAMPION_SLOT_FEET], world->party.direction),
+        world->pc34F0306FirstOperandFirst);
+    source.resting = world->partyIsResting || world->lifecycle.rest.isResting;
+    source.paletteIndex = light.paletteIndex;
+    source.firstOperandFirst = world->pc34F0306FirstOperandFirst;
+    source.strength.championStrength = champion->attributes[CHAMPION_ATTR_STRENGTH];
+    source.strength.currentStamina = champion->stamina.current;
+    source.strength.maximumStamina = champion->stamina.maximum;
+    source.strength.maximumLoad = source.maximumLoad;
+    source.strength.hasActionHandWeapon = hasWeapon;
+    if (!dm1_v1_dungeon_get_object_weight_f0140_pc34(world->things,
+            champion->inventory[CHAMPION_SLOT_ACTION_HAND],
+            &source.strength.objectWeight)) return 0;
+    /* Source F0033 icon is not the raw WEAPON.Type. */
+    attacker->actionHandIcon = dm1_v1_dungeon_get_object_icon_index_pc34(
+        world->things, champion->inventory[CHAMPION_SLOT_ACTION_HAND], world->party.direction);
+    source.strength.weaponStrength = weapon->strength;
+    source.strength.weaponSkillBonus = F0888_ORCH_GetChampionF0312SkillBonus_Compat(
+        world, championIndex, weapon->weaponClass);
+    /* CHAMPION.C F0312:1301 uses native bit1 (0x0002), not the legacy
+     * CombatSnapshot action-hand label (0x0008). F0309 independently owns
+     * the any-wound penalty and native legs bit0x0010. */
+    source.strength.actionHandWounded = (champion->wounds & 0x0002u) != 0;
+    return dm1_v1_melee_resolve_runtime_f0231_for_source_pc34(
+        attacker, profile, defender, &world->masterRng, in, &source, out);
+}
+
+static int orch_apply_player_input_internal(
     struct GameWorld_Compat* world,
     const struct TickInput_Compat* input,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result, int nativeMeleePc34)
 {
     if (result) memset(&result->closedDoorMelee, 0, sizeof(result->closedDoorMelee));
     if (!world || !input) return 0;
@@ -16839,7 +17024,7 @@ int F0888_ORCH_ApplyPlayerInput_Compat(
                 return 1;
             }
             targetResolved = orch_cmd_attack_resolve_target_compat(
-                world, input, &decodePlan, &groupIndex, &creatureIndex);
+                world, input, &decodePlan, nativeMeleePc34, &groupIndex, &creatureIndex);
             if (targetResolved) {
                 reachBlocked =
                     orch_cmd_attack_champion_reach_blocked_f0407_compat(
@@ -16894,7 +17079,7 @@ int F0888_ORCH_ApplyPlayerInput_Compat(
                 championSnapshotReady =
                     orch_build_cmd_attack_champion_snapshot_compat(
                         world, (int)input->commandArg1, &weaponInfo, weaponType,
-                        hasWeaponInfo, actionSkillIndex, &championSnapshot);
+                        hasWeaponInfo, actionSkillIndex, nativeMeleePc34, &championSnapshot);
             }
             {
                 DM1_MeleeF0402PreflightInputPc34 preflightIn;
@@ -16924,8 +17109,12 @@ int F0888_ORCH_ApplyPlayerInput_Compat(
             }
             {
                 if (orch_build_cmd_attack_weapon_profile_compat(
-                        &weaponInfo, weaponType, actionIndex, actionSkillIndex,
-                        &weaponProfile) &&
+                        &weaponInfo, nativeMeleePc34 ?
+                            dm1_v1_dungeon_get_object_icon_index_pc34(world->things,
+                                world->party.champions[input->commandArg1]
+                                    .inventory[CHAMPION_SLOT_ACTION_HAND],
+                                world->party.direction) : weaponType,
+                        actionIndex, actionSkillIndex, &weaponProfile) &&
                     (memset(&resolveRuntimeIn, 0, sizeof(resolveRuntimeIn)),
                      memset(&resolveRuntimePlan, 0, sizeof(resolveRuntimePlan)),
                      resolveRuntimeIn.championIndex = (int)input->commandArg1,
@@ -16933,10 +17122,10 @@ int F0888_ORCH_ApplyPlayerInput_Compat(
                      resolveRuntimeIn.creatureIndex = creatureIndex,
                      resolveRuntimeIn.groupCount =
                          world && world->things ? world->things->groupCount : 0,
-                     dm1_v1_melee_resolve_runtime_f0231_pc34(
+                     orch_resolve_cmd_melee_runtime_compat(
+                        world, nativeMeleePc34, input->commandArg1, &weaponInfo, hasWeaponInfo,
                         &championSnapshot, &weaponProfile, &creatureSnapshot,
-                        &world->masterRng, &resolveRuntimeIn,
-                        &resolveRuntimePlan))) {
+                        &resolveRuntimeIn, &resolveRuntimePlan))) {
                     combatResult = resolveRuntimePlan.combatResult;
                     if (!resolveRuntimePlan.valid ||
                         !resolveRuntimePlan.runtimeResultPlan.valid) {
@@ -16962,10 +17151,10 @@ int F0888_ORCH_ApplyPlayerInput_Compat(
                         orch_writeback_cmd_attack_luck_compat(
                             world, (int)input->commandArg1, &championSnapshot);
                     }
-                    if (runtimeApplyPlan.shouldApplySideEffects) {
+                    if (!nativeMeleePc34 && runtimeApplyPlan.shouldApplySideEffects) {
                         orch_cmd_attack_apply_f0231_side_effects_compat(
                             world, (int)input->commandArg1, actionSkillIndex,
-                            &creatureSnapshot, combatResult.damageApplied,
+                            &creatureSnapshot, combatResult.damageApplied, 0,
                             result);
                     }
                     /* ReDMCSB: PROJEXPL.C F0231 line 1534 obtains F0190's
@@ -17021,10 +17210,10 @@ int F0888_ORCH_ApplyPlayerInput_Compat(
                             &aftermathApplyPlan, &killedAllAfterplay);
                         if (aftermathApplyPlan.shouldApplyMutationDispatch) {
                             fearTriggered =
-                                orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
+                                orch_cmd_attack_apply_f0190_mutation_dispatch_policy_compat(
                                     world, &world->things->groups[groupIndex],
                                     &aftermathApplyPlan
-                                        .mutationDispatchPlan, result);
+                                        .mutationDispatchPlan, result, nativeMeleePc34);
                         }
                         if (killedAllAfterplay.shouldPresentSourceSmoke) {
                             (void)orch_create_explosion_with_fallback_compat(
@@ -17060,12 +17249,26 @@ int F0888_ORCH_ApplyPlayerInput_Compat(
                              aftermathApplyPlan.killNotifyOutcome,
                              aftermathApplyPlan.killNotifyCreatureType);
                     }
-                    if (aftermathApplyPlan.shouldScheduleReaction) {
+                    if (nativeMeleePc34 && runtimeApplyPlan.shouldApplySideEffects) {
+                        orch_cmd_attack_apply_f0231_side_effects_compat(
+                            world, (int)input->commandArg1, actionSkillIndex,
+                            &creatureSnapshot, combatResult.damageApplied, 1, result);
+                    }
+                    /* F0231:1548 calls negative F0209 C31 even after fear.
+                     * GROUP.C:1960-1980 queues it before testing FLEE/ATTACK;
+                     * only frozen non-Archenemy negative requests are ignored.
+                     * Preserve the legacy pure-plan suppression contract. */
+                    int sourceScheduleReaction =
+                        aftermathPlan.outcome != COMBAT_OUTCOME_KILLED_ALL_CREATURES &&
+                        (!world->freezeLifeTicks ||
+                         (creatureSnapshot.attributes & DM1_ATTR_ARCHENEMY));
+                    if (nativeMeleePc34 ? sourceScheduleReaction :
+                        aftermathApplyPlan.shouldScheduleReaction) {
                         /* F0231 -> F0209 C31 is the source recoil bridge.
                          * Its later C38/C39 events must originate from an
                          * authenticated PC34 C04/SFT active-group owner. */
                         (void)orch_cmd_attack_schedule_f0231_reaction_compat(
-                            world, aftermathApplyPlan.reactionGroupIndex,
+                            world, nativeMeleePc34 ? groupIndex : aftermathApplyPlan.reactionGroupIndex,
                             &creatureSnapshot, targetDirection,
                             aftermathPlan.outcome);
                     }
@@ -18471,10 +18674,24 @@ int F0884_ORCH_EndSourceInputPhase_Compat(
         world, outResult, NULL, NULL, NULL);
 }
 
+int F0888_ORCH_ApplyPlayerInput_Compat(struct GameWorld_Compat* world,
+    const struct TickInput_Compat* input, struct TickResult_Compat* result)
+{ return orch_apply_player_input_internal(world, input, result, 0); }
+int F0888_ORCH_ApplyPlayerInputForSourceMeleePc34_Compat(
+    struct GameWorld_Compat* world, const struct TickInput_Compat* input,
+    struct TickResult_Compat* result)
+{ return orch_apply_player_input_internal(world, input, result, 1); }
+
 int F0884_ORCH_ApplySourceFrameCommand_Compat(
+    struct GameWorld_Compat* world, const struct TickInput_Compat* input,
+    struct TickResult_Compat* result)
+{ return F0884_ORCH_ApplySourceFrameCommandWithSourceMeleePc34_Compat(world, input, result, 0); }
+
+int F0884_ORCH_ApplySourceFrameCommandWithSourceMeleePc34_Compat(
     struct GameWorld_Compat* world,
     const struct TickInput_Compat* input,
-    struct TickResult_Compat* outResult)
+    struct TickResult_Compat* outResult,
+    const DM1SourceMeleeCommandContextPc34* context)
 {
     if (outResult) memset(&outResult->closedDoorMelee, 0, sizeof(outResult->closedDoorMelee));
     if (!world || !input || !outResult) return ORCH_FAIL;
@@ -18483,7 +18700,8 @@ int F0884_ORCH_ApplySourceFrameCommand_Compat(
     if (world->partyDead) return ORCH_PARTY_DEAD;
     if (world->gameWon) return ORCH_GAME_WON;
     if (input->command != CMD_NONE) {
-        F0888_ORCH_ApplyPlayerInput_Compat(world, input, outResult);
+        orch_apply_player_input_internal(world, input, outResult,
+            context && context->pc34ProgramAdmitted);
         orch_f0330_schedule_action_disabled_emissions_compat(world, outResult);
     }
     /* F0272 only queues; the StopWaiting owner decides when F0261 runs. */

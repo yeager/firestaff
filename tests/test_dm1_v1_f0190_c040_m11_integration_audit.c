@@ -86,8 +86,8 @@ static int audit_m11_uses_source_creature_attributes(void)
                          DM1_SIZE_FULL_SQUARE &&
                      (profile->attributes & DM1_ATTR_DROP_FIXED_POSS) != 0,
                  "PC34 creature profile exposes source size and fixed-drop bits");
-    ok &= expect(strstr(text, "profile = CREATURE_GetProfile_Compat") != NULL,
-                 "M11 resolves the immutable PC34 creature profile");
+    ok &= expect(strstr(text, "profile = F0890e_ORCH_GetCreatureProfileForWorld_Compat(&state->world,") != NULL,
+                 "M11 resolves the admitted World's source creature profile");
     ok &= expect(strstr(text, "dropIn.creatureAttributes = profile->attributes;") != NULL,
                  "F0190 drop route receives source creature attributes");
     ok &= expect(strstr(text, "dropIn.creatureAttributes = 0;") == NULL,
