@@ -10,7 +10,7 @@
 #define REQUIRE(expr) do { \
     if (!(expr)) { \
         fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr); \
-        return 1; \
+        goto done; \
     } \
 } while (0)
 
@@ -64,6 +64,7 @@ int main(void)
     unsigned int c11Tick;
     unsigned int localLockExpiryTick;
     int i;
+    int result = 1;
 
     memset(&state, 0, sizeof(state));
     memset(&dungeon, 0, sizeof(dungeon));
@@ -192,5 +193,11 @@ int main(void)
     REQUIRE(state.actionDisabledIndex[0] == 0xFFu);
     REQUIRE(state.actionEnableSlotOrdinal[0] == 0xFFu);
     REQUIRE(state.dm1LiveActionEffects.count == 0);
-    return 0;
+    result = 0;
+done:
+    /* The world borrows stack-backed fixture records; release M11-owned
+     * audio/presentation resources without freeing those borrowed records. */
+    state.active = 0;
+    M11_GameView_Shutdown(&state);
+    return result;
 }
