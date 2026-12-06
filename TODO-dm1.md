@@ -24,6 +24,17 @@ not establish the original runtime pose or permit a matched-pose pixel diff.
 Use a working original-frame capture channel before attributing or changing
 wall, inscription, alcove, or object rendering.
 
+2026-12-06 macOS original-window capture fallback: the DOSBox-X F12+P and
+DOSBox Staging Cmd+F5 writers both produced no files in this session. The
+`DM1_DOSBOX_CAPTURE_BACKEND=macos-window` path now captures the on-screen
+emulator window with macOS `screencapture`, crops the displayed 4:3 DOS image,
+and normalizes it to 320x200. A single PC34 entrance-menu frame passed the raw
+PNG and frame-health checks. This proves the capture backend only. Repeated
+two-frame click/Enter attempts remained byte-identical; the running emulator
+was not the macOS frontmost process (`loginwindow` was), so no input route was
+proven. There is still no matched C407 HoC frame or source-vs-Firestaff viewport
+comparison, and no renderer change is justified by this capture.
+
 2026-12-06 DM1 PC34 first-frame investigation: an authenticated direct CLI
 `--boot-probe --boot-probe-frames 1` capture with original PC 3.4 media records
 map 0, party `(1,3)`, direction 2, tick 1, and zero champions. The 864x540

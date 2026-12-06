@@ -122,6 +122,11 @@ Optional environment:
                     f12+p for DOSBox-X host-key screenshots. Use
                     ctrl-f5 for CLI DOSBox Staging builds whose mapper does not
                     respond to Cmd+F5. Linux/xdotool uses Ctrl+F5.
+  DM1_DOSBOX_CAPTURE_BACKEND=macos-window
+                    Capture the live DOSBox window directly on macOS when its
+                    screenshot shortcut does not create files. Screen
+                    Recording access may be required; frame-health validation
+                    remains mandatory.
   DM1_DOSBOX_CAPTURE_BACKEND=host
                     Verification-only fallback for an emulator whose own
                     screenshot writer is unstable. Captures the X11 DOSBox
@@ -564,6 +569,9 @@ let route = CommandLine.arguments[2].split(separator: " ").map(String.init)
 let skipStartupSelector = CommandLine.arguments[3] == "1"
 let source = CGEventSource(stateID: .hidSystemState)
 let screenshotHotkey = ProcessInfo.processInfo.environment["DM1_DOSBOX_SCREENSHOT_HOTKEY"]?.lowercased() ?? "cmd-f5"
+let captureBackend = ProcessInfo.processInfo.environment["DM1_DOSBOX_CAPTURE_BACKEND"]?.lowercased() ?? "emulator"
+let captureOutputDirectory = ProcessInfo.processInfo.environment["DM1_DOSBOX_CAPTURE_OUT_DIR"] ?? "."
+var hostCaptureIndex = 0
 
 let keycodes: [String: CGKeyCode] = [
     "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9,
@@ -601,6 +609,34 @@ func ctrlS() {
     usleep(120_000)
 }
 func cmdF5() {
+    if captureBackend == "macos-window" {
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
+              let window = windows.first(where: { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid }),
+              let number = window[kCGWindowNumber as String] as? Int else {
+            fputs("could not find an on-screen DOSBox window for macOS capture\n", stderr)
+            exit(9)
+        }
+        hostCaptureIndex += 1
+        let filename = String(format: "host-window-%04d.png", hostCaptureIndex)
+        let path = URL(fileURLWithPath: captureOutputDirectory).appendingPathComponent(filename)
+        let capture = Process()
+        capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        capture.arguments = ["-x", "-o", "-l", String(number), path.path]
+        do {
+            try capture.run()
+            capture.waitUntilExit()
+        } catch {
+            fputs("could not run macOS window capture: \(error)\n", stderr)
+            exit(9)
+        }
+        guard capture.terminationStatus == 0, FileManager.default.fileExists(atPath: path.path) else {
+            fputs("macOS window capture failed; check Screen Recording access\n", stderr)
+            exit(9)
+        }
+        print("macos-window-capture \(path.path)")
+        usleep(180_000)
+        return
+    }
     if screenshotHotkey == "f12+p" {
         print("screenshot-hotkey \(screenshotHotkey)")
         post(111, true)                   // F12 host key in DOSBox-X
@@ -1592,6 +1628,13 @@ case "$mode" in
                 fi
                 export DM1_DOSBOX_CAPTURE_OUT_DIR="${OUT_DIR}"
                 ;;
+            macos-window)
+                if [[ "$(uname -s 2>/dev/null || true)" != "Darwin" ]] || [[ ! -x /usr/sbin/screencapture ]]; then
+                    echo "ERROR: DM1_DOSBOX_CAPTURE_BACKEND=macos-window requires macOS screencapture" >&2
+                    exit 6
+                fi
+                export DM1_DOSBOX_CAPTURE_OUT_DIR="${OUT_DIR}"
+                ;;
             *)
                 echo "ERROR: unsupported DM1_DOSBOX_CAPTURE_BACKEND=${capture_backend}" >&2
                 exit 6
@@ -1640,6 +1683,7 @@ out = Path(sys.argv[1])
 timeout = int(sys.argv[2]) / 1000.0
 expected_raw = sys.argv[3].strip().lower()
 expected = 1 if expected_raw in {"single", "single-row", "single-transcript-row", "pass625", "pass626"} else int(expected_raw)
+macos_window_backend = __import__("os").environ.get("DM1_DOSBOX_CAPTURE_BACKEND") == "macos-window"
 start = time.monotonic()
 png_iend = b"\x00\x00\x00\x00IEND\xaeB`\x82"
 
@@ -1659,7 +1703,7 @@ def complete_png(path: Path) -> bool:
     return data.find(png_iend) != -1
 
 while time.monotonic() - start < timeout:
-    images = sorted(out.glob("image*.png"))
+    images = sorted(out.glob("host-window-*.png")) if macos_window_backend else sorted(out.glob("image*.png"))
     fallbacks = sorted(p for p in out.glob("*.png")
                        if p.parent == out and not p.name.startswith("image")
                        and not p.name.startswith("host-window-"))
@@ -1667,12 +1711,12 @@ while time.monotonic() - start < timeout:
     if len(candidates) >= expected and all(complete_png(path) for path in candidates):
         break
     time.sleep(0.025)
-image_count = len(list(out.glob("image*.png")))
+image_count = len(list(out.glob("host-window-*.png" if macos_window_backend else "image*.png")))
 fallback_count = len([p for p in out.glob("*.png") if p.parent == out
                       and not p.name.startswith("image")
                       and not p.name.startswith("host-window-")])
 captured = max(image_count, fallback_count)
-images = sorted(out.glob("image*.png"))
+images = sorted(out.glob("host-window-*.png")) if macos_window_backend else sorted(out.glob("image*.png"))
 fallbacks = sorted(p for p in out.glob("*.png")
                    if p.parent == out and not p.name.startswith("image")
                    and not p.name.startswith("host-window-"))
@@ -1687,6 +1731,31 @@ if captured < expected or not all(complete_png(path) for path in candidates):
         "and duplicate-frame validation."
     )
 PY
+        if [[ "${capture_backend}" == "macos-window" ]]; then
+            python3 - "${OUT_DIR}" <<'PY'
+from pathlib import Path
+from PIL import Image
+import sys
+
+out = Path(sys.argv[1])
+frames = sorted(out.glob("host-window-*.png"))
+if not frames:
+    raise SystemExit("ERROR: no macOS DOSBox window captures to normalize")
+for index, path in enumerate(frames, 1):
+    im = Image.open(path).convert("RGB")
+    width, height = im.size
+    content_width = width
+    content_height = round(content_width * 200 / 320)
+    if content_height > height:
+        content_height = height
+        content_width = round(content_height * 320 / 200)
+    left = (width - content_width) // 2
+    top = height - content_height
+    resampling = getattr(getattr(Image, "Resampling", Image), "NEAREST")
+    im.crop((left, top, left + content_width, top + content_height)).resize(
+        (320, 200), resampling).save(out / f"image{index:04d}.png")
+PY
+        fi
         normalize_existing
         ;;
 esac
