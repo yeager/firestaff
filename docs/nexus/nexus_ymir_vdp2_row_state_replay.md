@@ -21,6 +21,13 @@ and `--detail-row ROW` selectors to inspect only selected authentic rows. Repeat
 authentic map, character, or palette ranges. Watch ranges are printed only with
 `--row-details`.
 
+The event CSV must have the exact expected columns and a value for every cell.
+Sequence, frame, row, and write-width fields use ASCII decimal digits; write
+addresses and values use ASCII hexadecimal digits, with an optional `0x`
+prefix. The verifier validates the source CSV once into a disk-backed temporary
+stream, then replays that validated stream so validation and replay use the same
+event sequence without retaining the full trace in memory.
+
 ## Authentic title-menu capture validation (2026-11-02)
 
 The verifier was run on a real Japanese Nexus cold boot captured by the patched

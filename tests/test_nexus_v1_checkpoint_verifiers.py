@@ -5,10 +5,14 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import csv
+import io
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +29,7 @@ def load_script(name: str):
 
 sh2 = load_script("verify_nexus_sh2_decompilation")
 checkpoint = load_script("verify_nexus_ymir_title_state_checkpoint")
+vdp2_row_state = load_script("verify_nexus_ymir_vdp2_row_state")
 
 
 class SH2ExportHeaderTests(unittest.TestCase):
@@ -108,6 +113,147 @@ class YmirCheckpointTests(unittest.TestCase):
 
     def test_unpinned_vdp1_bytes_are_not_claimed_as_checkpoint_evidence(self) -> None:
         self.assertNotIn("vdp1-registers.bin", checkpoint.EXPECTED_SIZES)
+
+
+class YmirVdp2RowStateTests(unittest.TestCase):
+    def write_bundle(self, dumps: Path, *, frame: str = "0", row: str = "0") -> None:
+        dumps.mkdir()
+        start_vram = bytearray(vdp2_row_state.VRAM_SIZE)
+        start_cram = bytearray(vdp2_row_state.CRAM_SIZE)
+        final_vram = bytearray(start_vram)
+        final_vram[0] = 1
+        (dumps / "vdp2-vram-start.bin").write_bytes(start_vram)
+        (dumps / "vdp2-cram-start.bin").write_bytes(start_cram)
+        (dumps / "vdp2-vram.bin").write_bytes(final_vram)
+        (dumps / "vdp2-cram.bin").write_bytes(start_cram)
+        receipt = {
+            "format": "ymir-vdp2-memory-write-bundle-v1",
+            "bundle_complete": "1",
+            "trace_file_complete": "1",
+            "render_event_trace_file_complete": "1",
+            "initial_vram_file_complete": "1",
+            "initial_cram_file_complete": "1",
+            "vdp2_vram_file_complete": "1",
+            "vdp2_cram_file_complete": "1",
+            "row_state_reconstruction_complete": "1",
+            "trace_dropped_total": "0",
+            "trace_vram": "1",
+            "trace_cram": "1",
+            "trace_vdp1_frame_range_enabled": "0",
+            "address_begin": "00000000",
+            "address_end_exclusive": "00080000",
+            "render_event_rows": "2",
+            "trace_rows": "1",
+        }
+        (dumps / "vdp2-memory-write-bundle.txt").write_text(
+            "".join(f"{key}={value}\n" for key, value in receipt.items()),
+            encoding="utf-8",
+        )
+        with (dumps / "vdp2-render-event-trace.csv").open(
+                "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=vdp2_row_state.EVENT_FIELDS)
+            writer.writeheader()
+            writer.writerow({
+                "sequence": "1", "event": "write", "vdp1_frame": "unknown", "row": "",
+                "memory": "VRAM", "address": "00000000", "width": "1", "value": "01",
+            })
+            writer.writerow({
+                "sequence": "2", "event": "scanline", "vdp1_frame": frame, "row": row,
+                "memory": "", "address": "", "width": "", "value": "",
+            })
+
+    def rewrite_events(self, dumps: Path, update) -> None:
+        trace = dumps / "vdp2-render-event-trace.csv"
+        with trace.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        update(rows)
+        with trace.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=vdp2_row_state.EVENT_FIELDS)
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def test_rejects_non_ascii_frame_row_sequence_and_write_numbers(self) -> None:
+        cases = (
+            ("frame", "²", "invalid VDP1 frame"),
+            ("row", "²", "scanline event has no row"),
+            ("sequence", "١", "invalid event sequence"),
+            ("width", "１", "invalid write width"),
+            ("address", "０００00000", "invalid write address"),
+            ("value", "０１", "invalid write value"),
+        )
+        for field, value, message in cases:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as directory:
+                dumps = Path(directory) / "dumps"
+                self.write_bundle(dumps)
+                def update(rows):
+                    rows[1 if field in ("frame", "row") else 0][
+                        {"frame": "vdp1_frame", "row": "row"}.get(field, field)
+                    ] = value
+                self.rewrite_events(dumps, update)
+                with self.assertRaisesRegex(ValueError, message):
+                    vdp2_row_state.validate_bundle(dumps)
+
+    def test_rejects_missing_and_extra_event_columns(self) -> None:
+        for malformed in ("missing", "extra"):
+            with self.subTest(malformed=malformed), tempfile.TemporaryDirectory() as directory:
+                dumps = Path(directory) / "dumps"
+                self.write_bundle(dumps)
+                trace = dumps / "vdp2-render-event-trace.csv"
+                rows = trace.read_text(encoding="utf-8").splitlines()
+                if malformed == "missing":
+                    rows[1] = rows[1].rsplit(",", 1)[0]
+                else:
+                    rows[1] += ",extra"
+                trace.write_text("\n".join(rows) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "missing or extra fields"):
+                    vdp2_row_state.validate_bundle(dumps)
+
+    def test_accepts_prefixed_ascii_hex_write_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            dumps = Path(directory) / "dumps"
+            self.write_bundle(dumps)
+            self.rewrite_events(
+                dumps,
+                lambda rows: rows[0].update(address="0x00000000", value="0x01"),
+            )
+            output = io.StringIO()
+            with patch.object(sys, "argv", ["verify", str(dumps)]), \
+                    redirect_stdout(output):
+                self.assertEqual(vdp2_row_state.main(), 0)
+            self.assertIn("replay_vram_matches_final=1", output.getvalue())
+
+    def test_malformed_watch_range_is_rejected_by_argparse(self) -> None:
+        error_output = io.StringIO()
+        with patch.object(sys, "argv", ["verify", "missing-capture", "--watch-vram", "0x10"]):
+            with redirect_stderr(error_output), self.assertRaises(SystemExit) as exit_info:
+                vdp2_row_state.main()
+        self.assertEqual(exit_info.exception.code, 2)
+        self.assertIn("usage:", error_output.getvalue())
+        self.assertNotIn("Traceback", error_output.getvalue())
+
+    def test_validates_and_replays_the_validated_disk_stream_once(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            dumps = Path(directory) / "dumps"
+            self.write_bundle(dumps)
+            trace = dumps / "vdp2-render-event-trace.csv"
+            original_load_events = vdp2_row_state.load_events
+            source_reads = 0
+
+            def counted_load_events(handle):
+                nonlocal source_reads
+                if isinstance(handle.name, (str, bytes, Path)) and Path(handle.name) == trace:
+                    source_reads += 1
+                yield from original_load_events(handle)
+
+            output = io.StringIO()
+            with patch.object(vdp2_row_state, "load_events", counted_load_events), \
+                    patch.object(sys, "argv", ["verify", str(dumps), "--row-details", "--watch-vram", "0:1"]), \
+                    redirect_stdout(output):
+                self.assertEqual(vdp2_row_state.main(), 0)
+            self.assertEqual(source_reads, 1)
+            self.assertIn("row_state sequence=2 vdp1_frame=0 row=0", output.getvalue())
+            self.assertIn("watch_vram index=0 range=0x0:0x1 bytes=01", output.getvalue())
+            self.assertIn("replay_vram_matches_final=1", output.getvalue())
 
 
 if __name__ == "__main__":
