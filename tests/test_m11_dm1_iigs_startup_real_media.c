@@ -1437,6 +1437,14 @@ static int check_native_hoc_stair_torch(const char *root, int version,
         size_t opaquePixels = 0u, transparentPixels = 0u;
         REQUIRE_TORCH(globalOrnament >= 0 && globalOrnament < 60,
             "native HoC stair sensor resolves to an original wall ornament graphic");
+        /* LOADSAVE.C builds the one-based Map 1 descriptor from the native
+         * raw-map offset; DUNGEON.C F0173 copies wall selectors after the
+         * two creature-type bytes. The authenticated 2.0 and 2.1
+         * GAME bodies both contain ... 26 2e ... at the seventh/eighth local
+         * slots, so reject a plausible but misaligned ornament cache too. */
+        REQUIRE_TORCH(globalOrnament == 38 &&
+            view->wallOrnamentIndices[0][7] == 46,
+            "native HoC wall ornament cache matches original Map 1 metadata bytes");
         coordinates = metadata->wall_frames[
             metadata->wall_coordinate_sets[globalOrnament]][12];
         source = M11_AssetLoader_Load(&view->assetLoader, graphic);

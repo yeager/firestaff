@@ -1,3 +1,9 @@
+- 2026-12-06: The authentic IIGS HoC stair-torch test now pins the live
+  ornament cache to original Map 1 metadata bytes for both software 2.0 and
+  2.1: wall selector slots 7 and 8 resolve to 38 and 46. This prevents a
+  pixel comparison from passing only because its expected graphic was chosen
+  from the same potentially misaligned cache. The full IIGS startup real-media
+  test passes both original versions.
 - 2026-12-06: Added native Apple IIGS D2 wall ornaments for all five G0205
   views. ReDMCSB DUNVIEW.C F0107 selects D1L/D1R/D1C source frames, shrinks
   them with F0129's 1/1024 nearest-lower sampling, applies G0199's D2 palette,
