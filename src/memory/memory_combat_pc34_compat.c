@@ -1262,12 +1262,16 @@ int F0738_COMBAT_ApplyDamageToGroup_Compat(
         group->health[creatureIndex] = (unsigned short)(slotHp - damage);
         *outOutcome = COMBAT_OUTCOME_KILLED_NO_CREATURES;
     } else {
-        group->health[creatureIndex] = 0;
         if (group->count == 0) {
+            group->health[creatureIndex] = 0;
             *outOutcome = COMBAT_OUTCOME_KILLED_ALL_CREATURES;
         } else {
             int i;
             int cells = group->cells;
+            /* GROUP.C F0190:831-905 does not zero the killed HP word
+             * before partial-group compaction. Preserve all physical HP
+             * words outside the copied range, including the old last slot.
+             * Full group deletion/clearing belongs to F0189's caller. */
             /* ReDMCSB: GROUP.C F0190 lines 892-905 compacts Health and
              * group cells after a killed member of a multi-creature group,
              * then masks cells with 0x003F and decrements Count. Direction

@@ -1,5 +1,17 @@
 - 2026-12-06: Correct authenticated F0219 projectile requeue timing to use
 
+## 2026-12-06 — Preserve partial-death HP tail
+
+Corrected F0738 partial compaction to preserve the unused last HP word, as
+required by GROUP.C F0190. The baseline mismatch is captured in an authentic
+UM replay and distinguished by 42-check Release/ASan regressions. Original
+RAM instruction tests cover 72 cases. See
+[evidence and limits](docs/dm1/f0190_partial_hp_compaction.md). Corrected
+authentic Release, ASan/UBSan and read-only debugger replays match all 14,154
+ordinary log lines; the independent source oracle verifies HP and food/RNG.
+Full campaign verification remains open.
+
+
 ## 2026-12-06 — Partial-death event cleanup
 
 Corrected M11 timeline compaction to retain its reduced count after clearing

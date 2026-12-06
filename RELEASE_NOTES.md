@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- Preserve the original unused group HP word during partial deaths, instead
+  of clearing the last slot before compaction. Baseline-distinguishing
+  Release and ASan/UBSan tests pass; complete campaign parity remains open.
+
 - Keep the reduced creature-event queue length after partial group deaths.
   Apply the original English PC34 C37 event repair for the admitted source
   program. Focused runtime tests pass Release and ASan/UBSan; complete

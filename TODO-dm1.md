@@ -1,10 +1,20 @@
 ## ReDMCSB projectile timing follow-up (2026-12-06)
 
+2026-12-06 partial death: the authentic UM replay reaches its first Worm
+member death at T28144. Read-only observation verifies food allocation and
+RNG but exposes a physical HP-tail mismatch, corrected in F0738 with
+baseline-distinguishing tests. The corrected authentic death now passes
+Release/ASan and a read-only source oracle for all four HP words and food/RNG.
+Continue the Bow campaign under an explicit verified partial-death contract;
+stop at the next death for a separate source proof. Full campaign and native
+event ownership remain open.
+
+
 2026-12-06 F0190 follow-up: the count and exact-I34E C37 cleanup regressions
 pass Release and ASan/UBSan. A natural original-media ATTACK/pending-C37
 occurrence remains unproved. Continue the public campaign through the Bow
-route, first creature death and source-exact drops; full native event
-ownership and campaign completion remain open.
+route with source-exact drops; full native event ownership and campaign
+completion remain open.
 
 
 The authenticated F0219 source-map helper correction passes its 108-case
