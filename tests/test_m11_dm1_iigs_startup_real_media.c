@@ -1191,6 +1191,45 @@ static int check_native_hoc_stair_torch(const char *root, int version,
         "native route faces original wall torch from adjacent corridor cell");
     memset(frame, 0, (size_t)M11_FB_WIDTH * M11_FB_HEIGHT);
     M11_GameView_Draw(view, frame, M11_FB_WIDTH, M11_FB_HEIGHT);
+    {
+        /* ReDMCSB DUNVIEW.C F0107 draws the current local HoC wall ornament
+         * after the D1C wall. G0194 selects its native coordinate set; D1C
+         * advances to the second bitmap in the pair, with C10 transparent.
+         * Compare every opaque original GRAPHICS.GAME pixel at the G0205 box. */
+        const int globalOrnament = view->wallOrnamentIndices[0][6];
+        const DM1_V1_IigsMetadata* metadata =
+            &view->dm1IigsInstallation.metadata;
+        const unsigned graphic = 121u + (unsigned)globalOrnament * 2u + 1u;
+        const uint8_t* coordinates;
+        const M11_AssetSlot* source;
+        size_t opaquePixels = 0u;
+        REQUIRE_TORCH(globalOrnament >= 0 && globalOrnament < 60,
+            "native HoC stair sensor resolves to an original wall ornament graphic");
+        coordinates = metadata->wall_frames[
+            metadata->wall_coordinate_sets[globalOrnament]][12];
+        source = M11_AssetLoader_Load(&view->assetLoader, graphic);
+        REQUIRE_TORCH(source && source->pixels &&
+            source->width == (unsigned)coordinates[4] * 2u &&
+            source->height == coordinates[5] &&
+            (int)coordinates[1] - (int)coordinates[0] + 1 == source->width &&
+            (int)coordinates[3] - (int)coordinates[2] + 1 == source->height,
+            "native HoC wall artwork and D1C coordinates use the original unscaled IIGS frame");
+        for (unsigned y = 0u; y < source->height; ++y) {
+            for (unsigned x = 0u; x < source->width; ++x) {
+                const uint8_t pixel = source->pixels[(size_t)y * source->width + x];
+                if (pixel != 10u) {
+                    const size_t destination =
+                        (size_t)(33u + coordinates[2] + y) * M11_FB_WIDTH +
+                        (size_t)coordinates[0] + x;
+                    REQUIRE_TORCH(frame[destination] == (uint8_t)(pixel + 16u),
+                        "authentic IIGS wall ornament pixels match the native source frame");
+                    ++opaquePixels;
+                }
+            }
+        }
+        REQUIRE_TORCH(opaquePixels > 0u,
+            "authentic IIGS wall ornament contributes visible opaque pixels");
+    }
     REQUIRE_TORCH(M11_GameView_HandlePointerButton(view, 112, 82,
             DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
         view->leaderHandObjectPresent && view->leaderHandThing == thing,

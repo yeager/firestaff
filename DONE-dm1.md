@@ -6,6 +6,15 @@
   to pass, so it is not claimed as a reproducer. Existing native owner/death/
   partial-death and auto-target regressions also pass in both cohorts.
   See docs/dm1/dm1_pc34_native_melee.md; campaign completion remains open.
+- 2026-12-06: Added native Apple IIGS D1C front-wall ornament rendering for
+  the authentic HoC view. ReDMCSB DUNVIEW.C F0107 (MEDIA009) selects the
+  edition's second bitmap in each ornament pair, G0194's coordinate set and
+  G0205's 13-view frame; source color C10 remains transparent. The real-media
+  HoC stair route checks every opaque original GRAPHICS.GAME pixel at its
+  native frame, then picks up and equips the wall torch and descends while
+  retaining light. All ten available IIGS real-media CTests pass, including
+  startup, action, rest, audio, assets, dungeon and graphics. This does not
+  establish other view depths, side walls or complete IIGS rendering parity.
 
 - 2026-12-06: Integrated source off-party F0209/F0202/F0267 movement,
   independent 20-hash timing/address/endian policy, bounded stale G0380 reads,

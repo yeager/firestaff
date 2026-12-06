@@ -81929,6 +81929,63 @@ static void m11_iigs_draw_thing_icon(M11_GameViewState* state, unsigned char* na
     m11_iigs_draw_icon_index(state, native, icon, x, y, 0);
 }
 
+/* ReDMCSB DUNVIEW.C F0107 (MEDIA009, G20E/G21E) draws a D1C wall ornament
+ * after its wall bitmap. G0261 selects a global ornament, G0194 selects its
+ * native coordinate set, and DEFS.H M615 starts this edition's ornament
+ * graphics at 121. F0107 advances to the second graphic for D1C; F0132 keeps
+ * source color C10 transparent. */
+static void m11_iigs_draw_d1c_wall_ornament(M11_GameViewState* state,
+    unsigned char* target)
+{
+    enum { IIGS_FIRST_WALL_ORNAMENT_GRAPHIC = 121, IIGS_D1C_VIEW_WALL = 12 };
+    M11_ViewportCell cell;
+    const DM1_V1_IigsMetadata* metadata;
+    const M11_AssetSlot* asset;
+    const uint8_t* frame;
+    int mapIndex, localOrdinal, globalIndex, coordinateSet;
+    int x, y, width, height, sourceWidth, sourceHeight;
+    unsigned graphicIndex;
+
+    if (!state || !target || !state->dm1IigsActive ||
+        !m11_sample_viewport_cell(state, 1, 0, &cell) || !cell.valid ||
+        !DM1_V1_Viewport_SquareIsWallLikePc34Compat(cell.square) ||
+        cell.wallOrnamentOrdinal <= 0 || cell.inscriptionTextIndex >= 0) {
+        return;
+    }
+    mapIndex = state->world.party.mapIndex;
+    if (mapIndex < 0 || mapIndex >= 32 ||
+        mapIndex >= (int)state->world.dungeon->header.mapCount) return;
+
+    m11_ensure_ornament_cache(state, mapIndex);
+    localOrdinal = cell.wallOrnamentOrdinal - 1;
+    if (localOrdinal < 0 ||
+        localOrdinal >= (int)state->world.dungeon->maps[mapIndex].wallOrnamentCount ||
+        !state->ornamentCacheLoaded[mapIndex]) return;
+    globalIndex = state->wallOrnamentIndices[mapIndex][localOrdinal];
+    if (globalIndex < 0 || globalIndex >= 60) return;
+
+    metadata = &state->dm1IigsInstallation.metadata;
+    coordinateSet = metadata->wall_coordinate_sets[globalIndex];
+    if (coordinateSet < 0 || coordinateSet >= 8) return;
+    frame = metadata->wall_frames[coordinateSet][IIGS_D1C_VIEW_WALL];
+    x = frame[0];
+    y = frame[2] + 33;
+    width = (int)frame[1] - (int)frame[0] + 1;
+    height = (int)frame[3] - (int)frame[2] + 1;
+    sourceWidth = (int)frame[4] * 2;
+    sourceHeight = frame[5];
+    graphicIndex = IIGS_FIRST_WALL_ORNAMENT_GRAPHIC +
+        (unsigned)globalIndex * 2U + 1U;
+    if (graphicIndex >= 575U || width <= 0 || height <= 0 ||
+        width != sourceWidth || height != sourceHeight) return;
+    asset = M11_AssetLoader_Load(&state->assetLoader, graphicIndex);
+    if (!asset || !asset->pixels || asset->width != sourceWidth ||
+        asset->height != sourceHeight) return;
+
+    m11_iigs_blit_transparent(state, target, graphicIndex, x, y, width, height,
+        0, 0, 0, 1, 10U);
+}
+
 /* ACTIDRAW.C F0386/F0387 MEDIA351 uses native packed-pixel assets and
  * TEXT.C M653 (C557), not the PC87-pixel panel or PC font. Geometry and
  * colors below are ReDMCSB source constants, not extracted program tables. */
@@ -82059,6 +82116,8 @@ static void m11_iigs_draw_first_world(M11_GameViewState* state,
             f = frames[(3-depth)*3 + (side < 0 ? 1 : side > 0 ? 2 : 0)];
             m11_iigs_blit(state,native,wallBase+8U+(unsigned)depth,
                 f[0],33+f[2],f[1]-f[0]+1,f[3]-f[2]+1,f[6],f[7],flip,1);
+            if (depth == 1 && side == 0)
+                m11_iigs_draw_d1c_wall_ornament(state, native);
         }
     }
     for (side = -1; side <= 1; side += 2)
