@@ -63,8 +63,9 @@ against original PC34 media with no party shield. Both produce identical
 2,546-line logs without diagnostics or changed hashed inputs. They reach the
 Ra key and still exit 1 at
 tick 22157, map 2 `(16,0,E)`, HP 53/0/40, when IAIDO dies in the Trolin fight.
-The candidate therefore retains the documented public campaign boundary;
-it does not turn the private experiment into public progression.
+This establishes the boundary for the controller used when this engine fix
+was published. A later [real-input public controller continuation](dm1_pc34_public_time_and_worm_food.md)
+extends that prefix independently of the private native engine.
 
 In the separate private v21 native-runtime experiment, the identical helper
 delta leaves capacity 1979, flagged 1270, empty 0 and free 709 at the original

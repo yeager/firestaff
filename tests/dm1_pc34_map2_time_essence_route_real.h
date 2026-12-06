@@ -338,6 +338,64 @@ static int dm1time_safe_shelter_recover(M11_GameViewState *s,unsigned char *fb)
  fprintf(stderr,"actual Time-door shelter recovery tick%u HP%u/%u/%u mana%u/%u/%u Door24closed Door26%u\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,dm1central_square(s,18,16)&7);
  return 1;
 }
+static int dm1g68_distance(M11_GameViewState*s,int*x,int*y)
+{
+ unsigned cells;return locate_group(s,68,x,y,&cells)==2?abs(*x-s->world.party.mapX)+abs(*y-s->world.party.mapY):-1;
+}
+static int dm1g68_idle(M11_GameViewState*s,int*budget)
+{
+ if((*budget)--<=0||!dm1iron_party_alive(s))return 0;
+ unsigned t=s->world.gameTick;
+ return M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&s->world.gameTick==t+1&&dm1iron_party_alive(s);
+}
+static int dm1g68_go(M11_GameViewState*s,unsigned char*fb,int x,int y,int d,int follow,int*budget)
+{
+ while(!pose(s,2,x,y,d)&&*budget>0) {
+  int gx=-1,gy=-1,dist=dm1g68_distance(s,&gx,&gy);
+  if(dist<0||!dm1iron_party_alive(s))return 0;
+  /* Native I34 Trolin Ranges0x1343: sight3/smell3. Follow waits at2,
+   * so one ordinary step does not deliberately outrun source smell. */
+  if(follow&&dist>2){if(!dm1g68_idle(s,budget))return 0;continue;}
+  --*budget;
+  if(!dm1cavern_frontier_one(s,fb,x,y,d)) {
+   /* A blocked/ignored edge is never called passage. Wait/replan from
+    * the actual unchanged pose while every source creature keeps moving. */
+   if(!dm1g68_idle(s,budget))return 0;
+  }
+ }
+ return pose(s,2,x,y,d)&&dm1iron_party_alive(s);
+}
+static int dm1g68_lure_worker(M11_GameViewState*s,unsigned char*fb)
+{
+ int budget=512,gx=-1,gy=-1;
+ /* Source-proven Star weight and CLEAR-on-addition sensor90: NOT HOLD. */
+ if(!dm1g68_party_safe_pad(s,16,4)||dm1cavern_owners(s,0x1462)!=1||
+    !chain_has(s,2,17,4,0x1462)||(dm1central_square(s,16,5)&8))return 0;
+ if(!dm1g68_go(s,fb,18,1,2,0,&budget))return 0;
+ while(dm1g68_distance(s,&gx,&gy)>2&&budget>0)if(!dm1g68_idle(s,&budget))return 0;
+ fprintf(stderr,"actual G68 lure bait T%u party%d,%d target%d,%d budget%d\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,gx,gy,budget);
+ static const int inbound[][3]={{13,0,2},{13,3,1},{16,3,2},{16,4,1},{17,4,2},{17,5,0}};
+ for(unsigned i=0;i<sizeof(inbound)/sizeof(inbound[0]);i++)if(!dm1g68_go(s,fb,inbound[i][0],inbound[i][1],inbound[i][2],1,&budget))return 0;
+ for(;;) {
+  if(dm1g68_distance(s,&gx,&gy)<0||budget<=0)return 0;
+  if((gx==17&&gy==4)||(gx==16&&gy==5))break;
+  if(!dm1g68_idle(s,&budget))return 0;
+ }
+ fprintf(stderr,"actual G68 loop commitment T%u target%d,%d party%d,%d budget%d\n",s->world.gameTick,gx,gy,s->world.party.mapX,s->world.party.mapY,budget);
+ if(gx==17){if(!dm1g68_go(s,fb,16,5,0,0,&budget))return 0;}
+ else if(!dm1g68_go(s,fb,17,4,3,0,&budget))return 0;
+ if(!dm1g68_go(s,fb,16,4,0,0,&budget)||!dm1g68_go(s,fb,16,3,3,0,&budget))return 0;
+ static const int out[][3]={{13,3,0},{13,0,1},{18,0,2},{18,2,1},{20,2,2},{20,4,1},{21,4,2},{21,5,1}};
+ for(unsigned i=0;i<sizeof(out)/sizeof(out[0]);i++)if(!dm1g68_go(s,fb,out[i][0],out[i][1],out[i][2],0,&budget))return 0;
+ return dm1cavern_preserve_live_group(s,68)&&dm1cavern_owners(s,0x1462)==1&&chain_has(s,2,17,4,0x1462)&&!(dm1central_square(s,16,5)&8);
+}
+static int dm1g68_lure_northern(M11_GameViewState*s,unsigned char*fb)
+{
+ int prior=dm1g68_navigation;dm1g68_navigation=1;
+ int ok=dm1g68_lure_worker(s,fb);dm1g68_navigation=prior;
+ fprintf(stderr,"actual G68 lure result%d T%u party%d,%d HP%u/%u/%u\n",ok,s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+ return ok;
+}
 static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned char *fb)
 {
  TIME_REQUIRE(pose(s,2,27,30,1)&&dm1iron_party_alive(s)&&dm1cavern_owners(s,0x28fe)==1&&
@@ -519,8 +577,7 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+29*4)==THING_ENDOFLIST&&
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+29*4+2)==0x0091,
   "original singleton fourth Gold681d has exact subtype17 canonical184 rather than a coin or the preserved Ra key");
- static const int northern[][3]={{13,0,1},{18,0,2},{18,2,1},{20,2,2},{20,4,1},{21,4,2},{21,5,1}};
- TIME_REQUIRE(dm1cavern_path(s,fb,northern,7)&&dm1iron_party_alive(s),
+ TIME_REQUIRE(dm1g68_lure_northern(s,fb)&&dm1iron_party_alive(s),
   "every original northern corridor edge follows live Trolin movement, genuine combat or uniquely owned disengagement");
  for(int attempt=0;attempt<8;attempt++) {
   unsigned short members[16],t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,22,5);int count=0;

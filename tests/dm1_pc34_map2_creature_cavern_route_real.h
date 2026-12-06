@@ -467,8 +467,22 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
 }
 /* Geometry may identify a guard frontier, but every executed step still
  * checks live ownership before ordinary input. No group is walked through. */
+/* Scoped real-input navigation policy, enabled only for the G68 lure. */
+static int dm1g68_navigation;
+static int dm1g68_party_safe_pad(M11_GameViewState *s,int x,int y)
+{
+ if(x!=16||y!=4||s->world.things->teleporterCount<=30||
+    s->world.things->thingCounts[THING_TYPE_TELEPORTER]<=30||
+    !s->world.things->teleporters||!s->world.things->rawThingData[THING_TYPE_TELEPORTER]||
+    !chain_has(s,2,x,y,0x041e))return 0;
+ const struct DungeonTeleporter_Compat*tp=s->world.things->teleporters+30;
+ const unsigned char*raw=s->world.things->rawThingData[1]+30*6;
+ return tp->scope==0&&tp->targetMapIndex==2&&tp->targetMapX==17&&tp->targetMapY==4&&
+   dm1topaz_word(raw+2)==0x0091&&dm1topaz_word(raw+4)==0x0200&&dm1topaz_word(raw)==tp->next;
+}
 static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,int gy,int gd)
 {
+    if(dm1g68_navigation)CAVERN_REQUIRE(dm1cavern_wait_step_gate(s),"lure waits actual movement gate before live path census");
     enum { SIDE = 32, N = SIDE * SIDE * 4 };
     static const int moves[6] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
                                 MOVE_LEFT, MOVE_TURN_RIGHT, MOVE_TURN_LEFT};
@@ -503,9 +517,12 @@ static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,
             if (k < 4) {
                 unsigned char square = dm1central_square(s, r.newMapX, r.newMapY);
                 int element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+                if(dm1g68_navigation&&(r.newMapX<13||r.newMapX>21||r.newMapY<0||r.newMapY>6||
+                    dm1cavern_group(s,r.newMapX,r.newMapY)>=0))continue;
                 if (element == DUNGEON_ELEMENT_STAIRS ||
                     (element == DUNGEON_ELEMENT_PIT && (square & 8) && !(square & 1)) ||
-                    (element == DUNGEON_ELEMENT_TELEPORTER && (square & 8))) continue;
+                    (element == DUNGEON_ELEMENT_TELEPORTER && (square & 8)&&
+                     (!dm1g68_navigation||!dm1g68_party_safe_pad(s,r.newMapX,r.newMapY)))) continue;
             }
             int next = CAVERN_FRONTIER_NODE(r.newMapX, r.newMapY, r.newDirection);
             if (previous[next] == -2) {
@@ -527,7 +544,7 @@ static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,
                  "the chosen route edge is still source-passable");
     if(k<4) {
         int blocker=dm1cavern_group(s,expected.newMapX,expected.newMapY);
-        if(blocker>=0)return dm1cavern_fight(s,fb,blocker,gx,gy,gd);
+        if(blocker>=0)return dm1g68_navigation?0:dm1cavern_fight(s,fb,blocker,gx,gy,gd);
     }
     if(k<4&&expected.newMapX==20&&expected.newMapY==17&&s->world.party.mapX==20&&
         (s->world.party.mapY==16||s->world.party.mapY==18)) {

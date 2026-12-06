@@ -68,3 +68,11 @@ Still open: complete campaign survival, all source AI/Chaos paths, native
 C4/ACTIVE/C15 integration, original uninitialized-storage byte parity and the
 full Firestaff/FUSE-to-rendered-and-audible-ending route. These controls do not
 establish every admitted edition's complete game or presentation parity.
+
+## Later public controller continuation (2026-12-06)
+
+The T22157 boundary above belongs to the original integration controller.
+The later [Time route and food continuation](dm1_pc34_public_time_and_worm_food.md)
+uses the same public engine with genuine luring and source-validated food
+lifetimes. It reaches the prisoner release and stops at T25762 while waiting
+for live Worm contact. Full campaign and ending remain open.

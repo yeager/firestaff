@@ -474,7 +474,7 @@ int main(void)
             "natural map3 Teowand through original doors, source-live Worm bypass and native Ghost C25 death");
     puts("PASS natural PC34 campaign to original map3 Teowand with living original Worms and native Ghost C25 death");
     REQUIRE(dm1_pc34_map3_west_food_route_real(&state, frame),
-            "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, five Rounds and original ration");
+            "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, source-verified Rounds and original ration");
     puts("PASS natural PC34 campaign through original map3 west food and source-owned Worm retirement");
     REQUIRE(dm1_pc34_map3_prisoner_route_real(&state, frame),
             "natural prisoner release, live Worm lure, preserved owners and native map4 stairs handoff");

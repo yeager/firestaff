@@ -1,0 +1,78 @@
+# Public PC34 Time route and Worm food provenance
+
+Reviewed 2026-12-06. These original-media Firestaff checks exercise the
+public M10/M11 engine with actual player commands. Native event/provider
+experiments are not linked into these binaries. Full campaign and ending
+verification remain open.
+
+## Real-input continuation
+
+The earlier public controller attacks Trolin group68 after the Ra key and
+loses IAIDO at tick 22157. The revised player tactic makes actual sight/smell
+contact at `(18,1)`, keeps observed distance close enough for following, leads
+the living group through the northern corridor and the original TP30 loop,
+then returns around the group to the Gold route. A bounded 512-decision policy
+waits the real movement gate before each fresh path census, rejects current
+monster owners and verifies TP30's raw/typed fields before using its tile.
+It neither places monsters nor changes health, random state or event time.
+
+Actual contact occurs at tick 22030; group68 commits to `(17,4)` at tick 22332.
+The northern passage succeeds at tick 22385 with party HP 53/60/40. Existing
+Star1462, pit, source mechanism and living-group ownership checks remain.
+The fourth Gold and actual map3 descent then pass, followed by the first
+supply floor, first Gold, Teowand and the real western food route.
+
+## Captured source drop order
+
+The new command sequence changes later legitimate RNG history. Older
+baseline-specific food assertions must therefore be revalidated against their
+actual creature lifetimes, rather than treated as universal loot rules.
+
+Read-only GDB observations capture current public F0191 entry RNG, count,
+health and attack; each descending F0190 damage draw; and the actual F0186
+materialization source cell, pre/post-RNG and published count. An independent
+clone follows ReDMCSB `GROUP.C` F0191:961–966, F0190:838–850 and F0186:605–643,
+with the original Worm table in `DUNGEON.C`:543–546. It does not call the
+engine's RNG or drop kernel. Each Worm has one mandatory and two optional
+Rounds; each accepted allocation retains the source cell-choice draw order.
+
+| Lifetime | F0191 tick | Entry RNG | F0186 pre-RNG | F0186 post-RNG | Expected cells |
+|---|---|---|---|---|---|
+| West Door57 | 24752 | `e4208207` | `e0d87159` | `79fd116d` | 1,1 |
+| West Door57 | 24778 | `83ff9fee` | `b31ef0e1` | `8e23fb52` | 3 |
+| Prisoner Door55 | 25259 | `4dc30067` | `7f4c96b9` | `f5a2ae14` | 1,1 |
+| Prisoner Door55 | 25267 | `9ddecb61` | `9e22e618` | `ed655bf5` | 3 |
+
+Both two-Worm lifetimes therefore produce exactly 2 then 1 Rounds, cells 1,1,3,
+under this continuous route. The west lifetime's actual packed Things are
+`6821`, `6874`, `e876`; its free-record, native JUNK34 material, unique
+floor-owner and complete C04/AI/event retirement checks pass. The permanent
+route adds per-birth cell assertions alongside these guards. The second
+lifetime uses a reused C04 slot; it is independently observed and validated.
+The three actual prisoner Rounds are consumed through ordinary pickup/mouth
+input, retaining original food 350 and native owner retirement checks.
+
+The observed west replay retains all 3,488 nondiagnostic log lines exactly;
+the prisoner observation likewise retains its complete prior replay trace.
+Executable, media and controller hashes are unchanged by observation. The
+current layout is checked before reading debugger fields; effective drop
+cells come from the actual source-cell argument, not an assumed raw C04
+ACTIVE/cell interpretation.
+
+## Evidence boundary
+
+The v2 Release and strict ASan/UBSan cohorts produce identical 3,663-line logs
+without diagnostics. They complete the western food checkpoint and reach the
+later Door55 loot assertion at tick 25268. The complete replay still exits 1.
+The v3 Release and strict ASan/UBSan continuations produce identical 3,808-line
+logs without diagnostics. They consume the three actual prisoner Rounds,
+verifies the prisoner death and seven departure effects, and observes all four
+resident C04/ACTIVE/C37 releases. Both stop later at tick 25762, map 3 `(0,4,S)`,
+while waiting for live Worm contact. These results establish the covered Firestaff route and source
+steps; original-executable lockstep, complete native ownership, further
+campaign, save and ending parity remain unverified.
+
+Local receipts are retained under `.codex-scratch/public-map2-trolin-v1`
+and `-v2`/`-v3`, including `PUBLIC_PREDEATH_SOURCE_RNG_PROOF.json`, independent
+verifiers, exact executable/source manifests and complete replay logs.
+Original game media and unpacked binaries remain local.

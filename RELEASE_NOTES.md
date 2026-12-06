@@ -210,6 +210,13 @@
 
 ## Developer changes
 
+- `DM1 campaign verification`: extend the public-engine original-data replay
+  with genuine Trolin luring, fourth Gold and map3 progression through the
+  prisoner release. Independently validate the current Worm food counts and
+  packed cells against captured source RNG while retaining ownership/retirement
+  guards. Matching Release/sanitizer runs still stop at the later Worm-contact
+  frontier; full campaign and ending remain unverified.
+
 - Document the private PC34 native-runtime campaign experiment through map5,
   the authentic Riddle Room, Door68 and northern grave. Keep its later live Eye frontier
   separate from the current public replay and full-campaign requirements.

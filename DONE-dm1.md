@@ -1,3 +1,11 @@
+- 2026-12-06: Verify the public-engine real-input G68 lure, fourth Gold,
+  map3 descent/Teowand/western food, prisoner death and four resident releases.
+  Independently clone current F0191/F0186 predeath RNG for both two-Worm food
+  lifetimes; keep exact material/cell/unique-owner and cleanup checks and eat
+  the three genuine prisoner Rounds through ordinary input. Release and strict
+  ASan/UBSan match all 3,808 log lines without diagnostics. Overall replay
+  remains RED at T25762, map3(0,4,S), awaiting live Worm contact. No private
+  native engine is promoted. See [evidence](docs/dm1/dm1_pc34_public_time_and_worm_food.md).
 - 2026-12-06: Fix transactional sole-owner floor unlinking to compact the
   source row and restore rejected movement by coordinates with full cell bits.
   Structural Release/strict ASan/UBSan controls distinguish fixed and unfixed

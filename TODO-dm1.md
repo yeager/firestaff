@@ -1,3 +1,15 @@
+## Public campaign frontier (2026-12-06)
+
+The real-input public-engine continuation passes the G68 lure, fourth Gold,
+map3 first Gold, Teowand, western food and the prisoner release. Actual
+F0191/F0186 predeath observations independently prove both two-Worm food
+lifetimes; exact material, cell, physical owner and retirement guards remain.
+The current route stops at T25762, map3 `(0,4,S)`, while waiting for live Worm
+contact. Continue genuine sight/smell contact and bounded collision-aware
+luring without changing monster state or declaring a blocked edge passage.
+Full campaign, native ownership and FUSE/ending remain required. See
+[evidence](docs/dm1/dm1_pc34_public_time_and_worm_food.md).
+
 ## Floor-row compaction follow-up (2026-12-06)
 
 Transactional empty-row leakage is fixed; keep the fixed source capacity.
@@ -36,8 +48,9 @@ raw/decoded ownership evidence or establish campaign completion.
 
 Source off-party movement/session history is integrated and verified; see
 [the evidence and limits](docs/dm1/dm1_offparty_movement_and_session.md).
-The combined original-data replay reaches Ra but loses IAIDO against group68
-at T22157. Continue legitimate campaign survival and complete remaining AI,
+The integration's earlier combined replay lost IAIDO against group68 at
+T22157; the later public controller boundary is recorded above. Continue
+legitimate campaign survival and complete remaining AI,
 native C4/ACTIVE/C15 consumer ownership and FUSE/ending integration. Original
 uninitialized-storage behavior and full save/presentation parity remain open.
 
@@ -154,7 +167,7 @@ the ReDMCSB F0702 cursor contract; they do not establish native pixel parity
 against the original executable or resolve whether the user's screenshot was
 captured in this same cursor state.
 
-Current development boundary (2026-12-06): EN PC34 source melee, movement
+Earlier development boundary (2026-12-06, before the public continuation above): EN PC34 source melee, movement
 edition policy, AUTO target ownership and delayed-hurt C14 timer preservation
 pass 181 selected Release and 159 ASan/UBSan cases without skips. Original
 first-monster combat and the bounded END component pass separately. The

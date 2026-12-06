@@ -68,25 +68,30 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
     unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,3,5,24);int found=0;
     for(int guard=0;t!=THING_ENDOFLIST&&t!=THING_NONE&&guard<128;guard++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t))if((t&0x3fff)==(0x2800|j)){found=1;break;}
     if(!found||roundCount>=6||dm1cavern_owners(s,t)!=1||dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+j*4)!=s->world.things->junks[j].next||dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+j*4+2)!=34)return 0;
+    static const unsigned expectedCells[3]={1,1,3};
+    if(roundCount>=3||THING_GET_CELL(t)!=expectedCells[roundCount])return 0;
     rounds[roundCount++]=t;dropCounts[deaths]++;
+    fprintf(stderr,"PRISONER Round death%d ordinal%d Thing%04x cell%d rawPayload%04x owners%d GT%u\n",deaths+1,dropCounts[deaths],t,THING_GET_CELL(t),dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+j*4+2),dm1cavern_owners(s,t),s->world.gameTick);
    }
    deaths++;fprintf(stderr,"PRISONER Door55 native death%d GT%u active%d->%d rawCount%u HP%u/%u\n",deaths,s->world.gameTick,before,after,(dm1topaz_word(r+14)>>5)&3,g->health[0],g->health[1]);}
   if(turn%16==0)fprintf(stderr,"PRISONER Door55 actual crush GT%u group%d pose%d,%d HP%u/%u state%d\n",s->world.gameTick,gi,x,y,g->health[0],g->health[1],dm1m3_square(s,5,24)&7);
   if(dm1topaz_word(s->world.things->rawThingData[0]+55*4+2)!=0x0063||!dm1wt_poison(s))return 0;
  }
  if(!dm1wt_dead(s,gi))return 0;
- /* Observed native allocation provenance, not an optional-drop RNG-parity claim. */
- if(deaths!=2||dropCounts[0]!=1||dropCounts[1]!=1||roundCount!=2)return 0;
+ /* Current public F0191/F0186 predeath clone proves 2/1 births and
+  * cells 1/1/3 for this exact lifetime; no universal fixed-loot claim. */
+ if(deaths!=2||dropCounts[0]!=2||dropCounts[1]!=1||roundCount!=3)return 0;
  for(int t=0;t<64&&((dm1m3_square(s,5,24)&7)||dm1p_timers(s,5,24,UINT32_MAX));t++){
   if((dm1m3_square(s,5,24)&7)==4){if(!dm1heal_click(s,fb,167,81))return 0;}
   else if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
   if(!dm1wt_poison(s))return 0;
  }
  if((dm1m3_square(s,5,24)&7)!=0||dm1p_timers(s,5,24,UINT32_MAX)||!dm1p_chain(s,5,24,0x0037)||!dm1p_walk(s,fb,5,24,0))return 0;
- for(int h=1;h<=2;h++){
+ static const int recipients[3]={1,2,1};
+ for(int meal=0;meal<3;meal++){int h=recipients[meal];
   if(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)==M11_GAME_INPUT_IGNORED)return 0;
   unsigned short t=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
-  if(((t&0x3fff)!=(rounds[0]&0x3fff)&&(t&0x3fff)!=(rounds[1]&0x3fff))||THING_GET_TYPE(t)!=THING_TYPE_JUNK||s->world.things->junks[THING_GET_INDEX(t)].type!=34||dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))!=350||!dm1west_eat_cursor(s,fb,t,h))return 0;
+  if(((t&0x3fff)!=(rounds[0]&0x3fff)&&(t&0x3fff)!=(rounds[1]&0x3fff)&&(t&0x3fff)!=(rounds[2]&0x3fff))||THING_GET_TYPE(t)!=THING_TYPE_JUNK||s->world.things->junks[THING_GET_INDEX(t)].type!=34||dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))!=350||!dm1west_eat_cursor(s,fb,t,h))return 0;
  }
  return dm1wt_poison(s);
 }

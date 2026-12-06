@@ -3,7 +3,8 @@
  * PROJEXPL F0232 owns Axe/C02 Door59 destruction; TIMELINE F0244 owns
  * actual Door57 crushing; GROUP F0186/F0190 owns each Worm death/food
  * birth and captured C04 retirement. PANEL F0349 owns exact food990.
- * Five Rounds (three then two) are observed native birth provenance on
+ * Three Rounds (two then one), cells 1,1,3, follow the captured public
+ * predeath RNG and independent GROUP F0191/F0186 clone on
  * this baseline, not an independent optional-drop RNG-parity claim.
  * No Door55/prisoner or later-stairs progression is claimed here. */
 #ifndef DM1_PC34_MAP3_WEST_FOOD_ROUTE_REAL_H
@@ -170,6 +171,11 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
     unsigned short actual=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,3,11,18);int found=0;
     for(int guard=0;actual!=THING_NONE&&actual!=THING_ENDOFLIST&&guard<128;guard++,actual=F0512_DUNGEON_GetThingNext_Compat(s->world.things,actual))if((actual&0x3fff)==(0x2800|j)){found=1;break;}
     WEST_FOOD_REQUIRE(found&&dm1cavern_owners(s,actual)==1,"each observed fixed/optional birth has its actual packed native Thing and exactly one real death-floor owner");
+    /* Current public F0191/F0186 predeath clone: counts 2/1, cells 1/1/3.
+     * Keep each actual packed floor owner, rather than only counting births. */
+    static const unsigned expectedCells[3]={1,1,3};
+    WEST_FOOD_REQUIRE(dm1west_round_count<=3&&THING_GET_CELL(actual)==expectedCells[dm1west_round_count-1],
+     "actual packed Worm Round cells match the independent public predeath source RNG proof");
     const unsigned char *r=s->world.things->rawThingData[THING_TYPE_JUNK]+j*4;
     fprintf(stderr,"WESTROUND death%d ordinal%d Thing%04x cell%d rawNext%04x typedNext%04x rawPayload%04x typedType%d owners%d GT%u\n",deaths,dm1west_round_count-priorRounds,actual,THING_GET_CELL(actual),dm1topaz_word(r),s->world.things->junks[j].next,dm1topaz_word(r+2),s->world.things->junks[j].type,dm1cavern_owners(s,actual),s->world.gameTick);
    }
@@ -185,8 +191,9 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
  fprintf(stderr,"WESTCLEANUP nativeC04%d rawNext%04x typedNext%04x rawHP0%u typedHP0%u owners%d deaths%d drops%d/%d total%d GT%u\n",gi,dm1topaz_word(groupRaw),g->next,dm1topaz_word(groupRaw+6),g->health[0],dm1cavern_owners(s,(unsigned short)(0x1000|gi)),deaths,deathDrops[0],deathDrops[1],dm1west_round_count,s->world.gameTick);
  /* DUNGEON.C543-546 / GROUP.C605-643: one mandatory JUNK34 and
   * two independent optional entries per death. Current actual baseline
-  * produces three then two; retain this exact receipt, not just 2..6. */
- WEST_FOOD_REQUIRE(deaths==2&&deathDrops[0]==3&&deathDrops[1]==2&&dm1west_round_count==5,"the exact observed source baseline produces three then two distinct native Worm Rounds with all five material/ownership receipts");
+  * produces two then one after the G68 lure. The captured F0191 damage
+  * draws and F0186 cells/post-RNG prove this lifetime, not a 2..6 range. */
+ WEST_FOOD_REQUIRE(deaths==2&&deathDrops[0]==2&&deathDrops[1]==1&&dm1west_round_count==3,"captured public predeath source RNG produces two then one distinct native Worm Rounds with all three material/ownership receipts");
  dm1west_worm_death_tick=s->world.gameTick;
  /* This is a captured retirement boundary. Later native F0185 may reuse
   * the freed C04 slot; it must not be required to stay dead at the endpoint. */
@@ -275,7 +282,7 @@ static int dm1_pc34_map3_west_food_route_real(M11_GameViewState *s,unsigned char
  }
  WEST_FOOD_REQUIRE(dm1m3_live(s,30)&&dm1m3_live(s,31)&&dm1wt_ghost_c25_death_valid(s)&&dm1cavern_owners(s,0x143d)==1&&dm1cavern_owners(s,0x28fe)==1&&dm1cavern_owners(s,0x2016)==1&&chain_has(s,2,17,4,0x1462),"original Worm30/31 remain native-live and Ghost32 retains its observed native C25 death receipt and current raw/typed death, while Teowand, Ra and the original Time weight stay genuinely owned");
  dm1west_snapshot(s,"original food eaten");
- fprintf(stderr,"actual map3 west-food checkpoint6,18N GT%u HP%u/%u/%u food2828consumed990recipient0 WormRawCount1TwoDeaths5Rounds deathTick%u (C04 slot reuse allowed)\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,dm1west_worm_death_tick);
+ fprintf(stderr,"actual map3 west-food checkpoint6,18N GT%u HP%u/%u/%u food2828consumed990recipient0 WormRawCount1TwoDeaths3Rounds deathTick%u (C04 slot reuse allowed)\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,dm1west_worm_death_tick);
  return dm1iron_party_alive(s)&&pose(s,3,6,18,0)&&chain_has(s,3,18,14,59)&&dm1cavern_owners(s,0x287c)==1;
 }
 

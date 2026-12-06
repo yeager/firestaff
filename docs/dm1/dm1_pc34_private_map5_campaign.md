@@ -3,7 +3,8 @@
 Reviewed 2026-12-06. These results belong to a frozen, unpublished native
 runtime and real-input controller experiment. They do not prove that the
 current public runtime completes this route or the full campaign. The public
-integrated replay still loses IAIDO after the Ra key at tick 22157.
+integrated replay previously lost IAIDO after the Ra key at tick 22157; later
+public-controller progress is documented in the [Time/food evidence](dm1_pc34_public_time_and_worm_food.md).
 
 ## Method and checkpoints
 
