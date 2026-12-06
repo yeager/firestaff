@@ -100,6 +100,9 @@ typedef struct CSB_V1_DungeonData {
     /* DSA scripts */
     int dsa_count;
     uint16_t *dsa_offsets;
+    /* Lifetime state, never serialized: LOADSAVE.C F0434:1991-2029 adds
+     * the 300 SFT rows only once for a fresh original dungeon. */
+    int new_game_sft_reserved;
 } CSB_V1_DungeonData;
 
 /* ── Loader API ─────────────────────────────────────────────────────── */
@@ -121,6 +124,15 @@ int csb_v1_dungeon_load(CSB_V1_DungeonData *out, const uint8_t *dat, int dat_siz
  * ReDMCSB DUNGEON.C F0237 and LOADSAVE.C F0435. */
 int csb_v1_dungeon_load_source_bytes(CSB_V1_DungeonData *out,
                                      const uint8_t *dat, int dat_size);
+
+/* Original fresh-game initialization, not a save/parser policy. Adds the
+ * LOADSAVE.C F0434:1985-2029 300-row THING_NONE reserve transactionally.
+ * Call after parsing and before publishing a fresh original dungeon.
+ * Repeated calls on the same live struct are no-ops. Original byte-map
+ * layouts only; CSBWin DSA extensions require a separate initializer.
+ * Returns 0 on success, -1 on invalid state, -2 on bounds/count error,
+ * -3 on allocation failure. Failure preserves the entire input state. */
+int csb_v1_dungeon_initialize_new_game_sft_pc34(CSB_V1_DungeonData *d);
 
 /* Load dungeon from a file path.
  * Reads the entire file into memory, then delegates to csb_v1_dungeon_load().

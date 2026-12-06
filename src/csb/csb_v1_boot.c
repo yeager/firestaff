@@ -10156,6 +10156,7 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
               csb_v1_dungeon_load_from_file(dungeon,
                                             profile->dungeon_path) == 0)) &&
             dungeon->square_bytes == 1 &&
+            csb_v1_dungeon_initialize_new_game_sft_pc34(dungeon) == 0 &&
             csb_v1_dungeon_initial_party_pose_pc34(
                 dungeon, &profile->runtime.current_level,
                 &profile->runtime.party_x,

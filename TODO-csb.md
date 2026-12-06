@@ -1,10 +1,10 @@
 ## Source ownership follow-up (2026-12-06)
 
-- Restore the original new-game 300-row SquareFirstThing reserve. The current
-  loader retains only the on-disk count; authenticated F31 dungeon metadata
-  has no free rows. New-square placement without a preceding sole-owner
-  unlink can fail. The candidate must preserve original bytes/records and
-  apply only at the new-game lifetime boundary. No fix is published yet.
+- Extend original-media new-game and bonus startup/drop coverage beyond the
+  source fixtures and three original-payload reserve probes. The original
+  300-row reserve is fixed and its bounded checks pass in both build modes;
+  full original gameplay remains unverified. See
+  [evidence](docs/csb/csb_newgame_square_first_thing_reserve.md).
 - Define and repair borrowed-handle movement fallback semantics: without the
   production singleton, the old fallback retains an empty flagged source
   row and consumes finite capacity. The native boot path compacts correctly.

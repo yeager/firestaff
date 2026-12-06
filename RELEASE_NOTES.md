@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- Restore the original spare object-list capacity when starting normal or
+  bonus CSB dungeons. New floor placements can use the 300 reserved entries
+  even when the on-disk list is full. Allocation failure preserves the
+  current world. Complete original campaigns remain unverified.
+
 - Use edition-specific CSB projectile timing in actual C49 dispatch: Atari
   S20/S21 moves at full speed on every map; Amiga/F31 compares the source
   map with the party map. Synthetic runtime gates pass Release and
@@ -13,6 +18,10 @@
   campaign and complete map-crossing verification remain open.
 
 ## Developer changes
+
+- Keep generated CSB startup/resume fixtures in the task scratch directory
+  or test working directory. Rebuild consumers of the enlarged dungeon
+  structure and preserve source/save parser behavior.
 
 - Correct inactive raw CSB group-cell access to interpret byte 4 as
   CreatureType. Remove the unused teleporter whitelist and its unsupported

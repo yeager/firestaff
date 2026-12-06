@@ -1,3 +1,12 @@
+- 2026-12-06: Restore F0434's 300 free SquareFirstThing rows for normal and
+  bonus new-game lifetimes before publication. Preserve the old world on
+  allocation failure and keep generic source/save parsing unchanged. The
+  final candidate passes 359 checks in Release and strict ASan/UBSan;
+  local F31 English/Japanese and Amiga33 payload probes match both modes.
+  Rebuilt frontend source-fixture handoff and actual projectile-frame gates
+  also pass. Original-media handoff branches and legacy reference resume
+  remain skipped, not verified. See
+  [bounded evidence](docs/csb/csb_newgame_square_first_thing_reserve.md).
 - 2026-12-06: Correct live C49 requeue timing from the admitted CSB edition
   and pre-move map: Atari S20/S21 uses +1 everywhere; Amiga/F31 uses +1 on
   the source party map, +3 elsewhere. All 64 dispatch cases pass Release

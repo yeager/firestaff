@@ -500,6 +500,98 @@ int csb_v1_dungeon_load(CSB_V1_DungeonData *out, const uint8_t *dat, int dat_siz
     return 0;
 }
 
+int csb_v1_dungeon_initialize_new_game_sft_pc34(CSB_V1_DungeonData *d)
+{
+    enum { RESERVE_ROWS = 300, RESERVE_BYTES = RESERVE_ROWS * 2,
+           MAX_RAW_SIZE = 16 * 1024 * 1024 };
+    CSB_V1_DungeonData next;
+    uint8_t *expanded;
+    int columns = 0;
+    int insertion;
+    int expected;
+    int i;
+
+    if (!d || !d->raw_data || d->square_bytes != 1 ||
+        d->new_game_sft_reserved < 0 || d->new_game_sft_reserved > 1)
+        return -1;
+    if (d->new_game_sft_reserved) return 0;
+    /* The original-source branch creates no DSA table. Its uint16_t
+     * script offsets belong to CSBWin/legacy fixtures, not F0434. */
+    if (d->dsa_count != 0 || d->dsa_offsets != NULL) return -1;
+    if (d->level_count < 1 || d->level_count > CSB_V1_MAX_LEVELS ||
+        d->raw_size < CSB_DUNGEON_HEADER_SIZE ||
+        d->raw_size > MAX_RAW_SIZE - RESERVE_BYTES ||
+        d->raw_data[4] != d->level_count ||
+        d->square_first_thing_count < 0 ||
+        d->square_first_thing_count > 0xFFFF - RESERVE_ROWS ||
+        rd16(d->raw_data + 10) != d->square_first_thing_count ||
+        d->text_word_count < 0 ||
+        rd16(d->raw_data + 6) != d->text_word_count)
+        return -2;
+    for (i = 0; i < d->level_count; ++i) {
+        if (d->level_widths[i] < 1 || d->level_widths[i] > 32 ||
+            d->level_heights[i] < 1 || d->level_heights[i] > 32)
+            return -2;
+        columns += d->level_widths[i];
+    }
+    expected = CSB_DUNGEON_HEADER_SIZE +
+               d->level_count * CSB_DUNGEON_MAP_DESC_SIZE + columns * 2;
+    if (d->square_first_thing_base != expected ||
+        expected > d->raw_size ||
+        d->square_first_thing_count > (d->raw_size - expected) / 2)
+        return -2;
+    insertion = expected + d->square_first_thing_count * 2;
+    if (d->text_data_base != insertion ||
+        d->text_word_count > (d->raw_size - insertion) / 2)
+        return -2;
+    expected = insertion + d->text_word_count * 2;
+    for (i = 0; i < CSB_THING_TYPE_COUNT; ++i) {
+        int record_size = csb_thing_data_record_byte_count(i);
+        if (d->thing_data_bases[i] != expected ||
+            d->thing_type_counts[i] < 0 ||
+            rd16(d->raw_data + 12 + i * 2) != d->thing_type_counts[i] ||
+            (record_size && d->thing_type_counts[i] >
+                (d->raw_size - expected) / record_size))
+            return -2;
+        expected += d->thing_type_counts[i] * record_size;
+    }
+    if (d->raw_map_data_base != expected || expected >= d->raw_size)
+        return -2;
+    for (i = 0; i < d->level_count; ++i) {
+        int bytes = d->level_widths[i] * d->level_heights[i];
+        if (d->level_offsets[i] < expected ||
+            d->level_offsets[i] > d->raw_size - bytes)
+            return -2;
+    }
+
+    /* ReDMCSB LOADSAVE.C F0434:1985-2029 retains the disk count for
+     * reading, expands the live count by 300 and fills the reserve FFFF.
+     * Our packed RAM representation relocates its suffix by 600 bytes;
+     * relative map descriptors and all original payload bytes stay intact. */
+    expanded = (uint8_t *)malloc((size_t)d->raw_size + RESERVE_BYTES);
+    if (!expanded) return -3;
+    memcpy(expanded, d->raw_data, (size_t)insertion);
+    memset(expanded + insertion, 0xFF, RESERVE_BYTES);
+    memcpy(expanded + insertion + RESERVE_BYTES, d->raw_data + insertion,
+           (size_t)(d->raw_size - insertion));
+    next = *d;
+    next.raw_data = expanded;
+    next.raw_size += RESERVE_BYTES;
+    next.square_first_thing_count += RESERVE_ROWS;
+    expanded[10] = (uint8_t)(next.square_first_thing_count & 0xFF);
+    expanded[11] = (uint8_t)(next.square_first_thing_count >> 8);
+    next.text_data_base += RESERVE_BYTES;
+    next.raw_map_data_base += RESERVE_BYTES;
+    for (i = 0; i < CSB_THING_TYPE_COUNT; ++i)
+        next.thing_data_bases[i] += RESERVE_BYTES;
+    for (i = 0; i < next.level_count; ++i)
+        next.level_offsets[i] += RESERVE_BYTES;
+    next.new_game_sft_reserved = 1;
+    free(d->raw_data);
+    *d = next;
+    return 0;
+}
+
 int csb_v1_dungeon_load_source_bytes(CSB_V1_DungeonData *out,
                                      const uint8_t *dat, int dat_size)
 {

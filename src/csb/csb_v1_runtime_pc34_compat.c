@@ -21323,8 +21323,14 @@ static int csb_v1_runtime_replace_dungeon_handle(CSB_V1_RuntimeProfile *profile,
     if (!profile || !path || path[0] == '\0') return 0;
     dungeon = (CSB_V1_DungeonData *)calloc(1, sizeof(*dungeon));
     if (!dungeon) return 0;
+    /* COMMAND.C F0380:2443-2451 marks C201 as NewGame, unlike Resume.
+     * LOADSAVE.C F0435:2308-2334 selects the bonus file inside that branch;
+     * its common F0434 load (2826) therefore receives the same 300-row
+     * reserve (1988-1992,2019-2029). Finish private initialization before
+     * unloading the current world, so failure preserves its live owner. */
     if (csb_v1_dungeon_load_from_file(dungeon, path) != 0 ||
-        dungeon->square_bytes != 1) {
+        dungeon->square_bytes != 1 ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(dungeon) != 0) {
         /* ReDMCSB DUNGEON.C F0148-F0151 consumes the byte-map layout after
          * DECOMPDU.C F0455. The older 16-bit fixture parser is test-only and
          * must never replace a live CSB dungeon. */
@@ -33150,6 +33156,7 @@ int csb_v1_runtime_boot(CSB_V1_RuntimeProfile *profile,
         if (dungeon &&
             csb_v1_dungeon_load_from_file(dungeon, dun_path) == 0 &&
             dungeon->square_bytes == 1 &&
+            csb_v1_dungeon_initialize_new_game_sft_pc34(dungeon) == 0 &&
             csb_v1_dungeon_initial_party_pose_pc34(
                 dungeon, &profile->current_level, &profile->party_x,
                 &profile->party_y, &profile->party_dir)) {

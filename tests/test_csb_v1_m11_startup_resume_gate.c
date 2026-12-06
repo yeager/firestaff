@@ -65,6 +65,17 @@ typedef struct {
     int code_bits;
 } TestLZW;
 
+#ifndef _WIN32
+/* Keep generated saves/fixtures in the task scratch directory or CTest cwd.
+ * Absolute scratch roots remain absolute, preserving asset-path semantics. */
+static int test_temp_template(char *out, size_t capacity, const char *stem) {
+    const char *base = getenv("FIRESTAFF_TEST_SCRATCH");
+    if (!base || !base[0]) base = ".";
+    int n = snprintf(out, capacity, "%s/%s_XXXXXX", base, stem);
+    return n > 0 && (size_t)n < capacity;
+}
+#endif
+
 static int test_setenv(const char* name, const char* value) {
 #ifdef _WIN32
     return _putenv_s(name, value);
@@ -786,7 +797,9 @@ static int make_temp_csb_root(char root[512], char csb_dir[512]) {
         return 0;
     }
 #else
-    char tmpl[] = "/tmp/firestaff_csb_m11_resume_gate_XXXXXX";
+    char tmpl[512];
+    if (!test_temp_template(tmpl, sizeof(tmpl),
+                            "firestaff_csb_m11_resume_gate")) return 0;
     char* made = mkdtemp(tmpl);
     if (!made) {
         return 0;
@@ -1135,11 +1148,13 @@ static int write_raw_csbgame_roster_save(const char* path) {
 
 int main(void) {
     char fallback[512];
-    char save_tmpl[] = "/tmp/firestaff_csb_m11_resume_XXXXXX";
-    char quick_save_tmpl[] = "/tmp/firestaff_csb_m11_quicksave_XXXXXX";
-    char roster_save_tmpl[] = "/tmp/firestaff_csb_m11_roster_XXXXXX";
-    char csbwin_save_tmpl[] = "/tmp/firestaff_csb_m11_csbwin_XXXXXX";
-    char dm1_import_tmpl[] = "/tmp/firestaff_csb_m11_dm1import_XXXXXX";
+#ifndef _WIN32
+    char save_tmpl[512];
+    char quick_save_tmpl[512];
+    char roster_save_tmpl[512];
+    char csbwin_save_tmpl[512];
+    char dm1_import_tmpl[512];
+#endif
     char save_path[560];
     char quick_save_path[560];
     char roster_save_path[560];
@@ -1156,6 +1171,22 @@ int main(void) {
     int startup_party_x = CSB_V1_START_PARTY_X;
     int startup_party_y = CSB_V1_START_PARTY_Y;
     int startup_party_dir = CSB_V1_START_PARTY_DIR;
+
+#ifndef _WIN32
+    if (!test_temp_template(save_tmpl, sizeof(save_tmpl),
+                            "firestaff_csb_m11_resume") ||
+        !test_temp_template(quick_save_tmpl, sizeof(quick_save_tmpl),
+                            "firestaff_csb_m11_quicksave") ||
+        !test_temp_template(roster_save_tmpl, sizeof(roster_save_tmpl),
+                            "firestaff_csb_m11_roster") ||
+        !test_temp_template(csbwin_save_tmpl, sizeof(csbwin_save_tmpl),
+                            "firestaff_csb_m11_csbwin") ||
+        !test_temp_template(dm1_import_tmpl, sizeof(dm1_import_tmpl),
+                            "firestaff_csb_m11_dm1import")) {
+        fprintf(stderr, "FAIL: temporary test path exceeds its bound\n");
+        return 1;
+    }
+#endif
 
     expect_true(csb_v1_startup_sequence_source_order_valid_pc34(),
                 "CSB startup source-order contract is valid");
