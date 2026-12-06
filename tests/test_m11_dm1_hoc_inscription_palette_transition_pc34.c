@@ -172,6 +172,17 @@ static void draw_pose(M11_GameViewState *state, const HocPosePc34 *pose,
     M11_GameView_Draw(state, framebuffer, kFramebufferWidth, kFramebufferHeight);
 }
 
+static void draw_pose_reusing_frame(M11_GameViewState *state,
+                                    const HocPosePc34 *pose,
+                                    unsigned char *framebuffer)
+{
+    state->world.party.mapIndex = 0;
+    state->world.party.mapX = pose->x;
+    state->world.party.mapY = pose->y;
+    state->world.party.direction = pose->direction;
+    M11_GameView_Draw(state, framebuffer, kFramebufferWidth, kFramebufferHeight);
+}
+
 static int is_clear_receipt(const M11_Dm1InscriptionHostPresentationReceipt *receipt)
 {
     return receipt && !receipt->valid && receipt->fontGraphicIndex == 0 &&
@@ -545,6 +556,7 @@ int main(void)
     unsigned char before[kFramebufferWidth * kFramebufferHeight];
     unsigned char baseline[kFramebufferWidth * kFramebufferHeight];
     unsigned char withText[kFramebufferWidth * kFramebufferHeight];
+    unsigned char retained[kFramebufferWidth * kFramebufferHeight];
     uint32_t fontHash;
     int inscriptionCount;
     int corridorCount;
@@ -659,6 +671,43 @@ int main(void)
                             "receipt=%d expected=%d source=%d c10=%d wall-patch=%d\n",
                             i, transition, receipt.textStringIndex, textIndex,
                             sourceMatches, c10Preserves, wallPatchMatches);
+                    M11_GameView_Shutdown(&state);
+                    return 1;
+                }
+            }
+            if (transition == 0) {
+                memcpy(retained, baseline, sizeof(retained));
+                draw_pose_reusing_frame(&state, &inscriptions[i], retained);
+                if (memcmp(retained, withText, sizeof(retained)) != 0) {
+                    fprintf(stderr,
+                            "reused framebuffer differs from clean HoC inscription frame "
+                            "inscription=%d transition=%d\n", i, transition);
+                    M11_GameView_Shutdown(&state);
+                    return 1;
+                }
+                state.world.things->textStrings[textIndex].visible = 0;
+                draw_pose_reusing_frame(&state, &inscriptions[i], retained);
+                M11_GameView_GetDm1InscriptionHostPresentationReceipt(&cleared);
+                state.world.things->textStrings[textIndex].visible = originalVisible;
+                if (memcmp(retained, baseline, sizeof(retained)) != 0 ||
+                    !is_clear_receipt(&cleared)) {
+                    fprintf(stderr,
+                            "reused framebuffer retained HoC inscription pixels "
+                            "after text removal inscription=%d transition=%d\n",
+                            i, transition);
+                    M11_GameView_Shutdown(&state);
+                    return 1;
+                }
+                memcpy(retained, withText, sizeof(retained));
+                draw_pose_reusing_frame(&state, &clearCorridors[transition],
+                                        retained);
+                M11_GameView_GetDm1InscriptionHostPresentationReceipt(&cleared);
+                if (memcmp(retained, before, sizeof(retained)) != 0 ||
+                    !is_clear_receipt(&cleared)) {
+                    fprintf(stderr,
+                            "reused framebuffer retained HoC inscription pixels "
+                            "after moving to a clear corridor inscription=%d "
+                            "transition=%d\n", i, transition);
                     M11_GameView_Shutdown(&state);
                     return 1;
                 }

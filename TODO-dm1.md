@@ -680,6 +680,18 @@ renderer defect is established; capture a matched original PC34 HoC frame and
 compare the complete source-ordered viewport, including background, glyph
 transparency, and the no-text transition.
 
+Follow-up, 2026-12-06: the separate real-media
+`m11_dm1_hoc_inscription_palette_transition_pc34` gate now also reuses one
+framebuffer for a hidden->visible->hidden transition at each original HoC
+inscription pose. It confirms the reused visible frame equals its clean-frame
+render and that redrawing after hiding the text restores the clean baseline.
+It also redraws from the text frame into a no-text corridor pose in the same
+framebuffer and compares that result to the clean corridor frame. All 546
+existing corridor transitions and both original inscription poses pass against
+the PC34 ZIP. This rules out retained glyph pixels in these tested draws; it
+does not identify the noisy wall/viewport discrepancy in the October screenshots
+or establish a matched full-frame original-runtime diff.
+
 2026-12-04 PC34 mixed loose-tree dungeon selection: M11 previously rejected
 the launch when the selected PC34 `GRAPHICS.DAT` had a same-directory
 `DUNGEON.DAT` from another edition, even if the install tree contained one

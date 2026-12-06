@@ -27,7 +27,8 @@
   and descends while retaining light. Eleven available IIGS-tagged CTests
   pass, including startup, action, rest, audio, assets, dungeon and graphics;
   the optional alcove route is skipped by its test gate. D2 verification is
-  recorded above; D3 views and full IIGS rendering parity remain unverified.
+  recorded above, and all five D3 views now pass the original-media pixel
+  check recorded below. Full IIGS rendering parity remains unverified.
 
 - 2026-12-06: Integrated source off-party F0209/F0202/F0267 movement,
   independent 20-hash timing/address/endian policy, bounded stale G0380 reads,
