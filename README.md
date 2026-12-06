@@ -70,18 +70,25 @@ by its test gate. Full IIGS rendering parity remains open. See
 The documented public integrated natural PC34 campaign replay reaches
 Creature Cavern Gold, Room Of The Gem Gold and the Ra key, then loses IAIDO
 in a later Trolin fight at tick 22157. A separate unpublished native-runtime
-experiment now survives the map-3 prisoner fight and reaches map 4 through
-the actual stairs at tick 28585. Its Release and strict ASan/UBSan replays
-produce identical logs after the map-edge ornament arithmetic fix, but both
-still fail a later portal-audio assertion at tick 28791. This is a private
-experimental route, not a passing public campaign or a full-game result.
-See [map-edge regression evidence](docs/dm1/dm1_ornament_coordinate_ub.md).
+experiment now survives the map-3 prisoner fight, reaches map 4 through the
+actual stairs and passes seven source-checked portal sound assertions. It
+collects the original Bow, Mirror, Blue Gem and Gold Coin and completes the
+store's pit return, then stops at a live Swamp Slime blocking the approach
+before Door60 at tick 29515, position `(9,17,N)`. Map 5 is not reached.
+Release and strict ASan/UBSan produce byte-identical 4,883-line logs with no
+sanitizer diagnostics. This remains a private experimental route, not a
+passing public campaign or a full-game result. The preceding arithmetic
+regression is documented in
+[map-edge evidence](docs/dm1/dm1_ornament_coordinate_ub.md).
 
-The portal investigation identifies creature movement audio that can overwrite
-the portal sound without the original source-map and distance checks. A private
-source-sound ownership and phase-boundary prototype has focused Release and
-sanitizer coverage; integration with movement producers and the live audio
-owner remains in progress. This fix is not yet part of the public runtime.
+The portal investigation traces the earlier wrong sound to generic creature
+movement cues bypassing the original source-map and distance checks. A private
+integration now binds movement requests to the actual M11 pending-sound owner,
+preserves immediate-versus-pending order and applies source Sound Blaster byte
+attenuation before host resampling. Local original-data checks cover all 35
+sound events at five source volumes; separate SDL dummy and owner/phase tests
+pass in Release and ASan/UBSan. These changes are not yet integrated into the
+public runtime, and do not establish physical audio or all-PC-device parity.
 Campaign survival, remaining creature AI, native event-queue integration and
 the complete FUSE-to-ending handoff remain priorities; see
 [DM1 TODO](TODO-dm1.md). The historical map-5 receipt above does not establish
