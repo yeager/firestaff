@@ -12,7 +12,7 @@
  *   F0844_LIFECYCLE_ApplyHealthRegen_Compat — the per-tick health
  *      regen gate that runs every tick F0331 visits a champion with
  *      CurrentHealth < MaximumHealth and CurrentStamina >= MaxStamina/4.
- *      ReDMCSB CHAMPION.C F0331 lines 2432-2445 (PC 3.4 MEDIA240 path):
+ *      ReDMCSB CHAMPION.C F0331 lines 2419-2438 (PC 3.4 MEDIA240 path):
  *        AL1013_i_HealthGain = (MaximumHealth >> 7) + 1;
  *        if (PartyIsResting) AL1013_i_HealthGain <<= 1;
  *        if (neckSlotIcon == C121_ICON_EKKHARD_CROSS)
@@ -24,7 +24,7 @@
  *   F0845_LIFECYCLE_ApplyManaRegen_Compat — the per-tick mana regen
  *      gate that runs every tick F0331 visits a champion with
  *      CurrentMana < MaximumMana.  ReDMCSB CHAMPION.C F0331 lines
- *      2370-2382 (PC 3.4 MEDIA240 path):
+ *      2344-2357 (PC 3.4 MEDIA240 path):
  *        AL1007_ManaGain = MaximumMana / 40;
  *        if (PartyIsResting) AL1007_ManaGain <<= 1;
  *        AL1007_ManaGain++;
@@ -43,9 +43,9 @@
  *   - Pin F0844's Ekkhard Cross +1.5x-1 bonus on the gain.
  *   - Pin F0844's maxHealth clamp: never exceed maxHealth.
  *   - Pin F0845's NULL-pointer guards (champ / currentMana / currentStamina).
- *   - Pin F0845's "currentMana >= maxMana" no-op (returns 0).
- *   - Pin F0845's excess-mana decay branch (returns 2): step is
- *     max(1, currentMana/maxMana) but never more than the excess.
+ *   - Pin F0845's "currentMana == maxMana" no-op (returns 0).
+ *   - Pin F0845's excess-mana decay branch (returns 2): source --,
+ *     independent of maximum mana, rest and time criteria.
  *   - Pin F0845's time-criteria < wisdom + wizPriest gate.
  *   - Pin F0845's resting-2x multiplier on the (maxMana/40) gain.
  *   - Pin F0845's stamina-cost formula:
@@ -128,7 +128,7 @@ static uint32_t kGameTime_Criteria32 = 0x00000080u;
 
 static void test_f0844_null_safety(void)
 {
-    uint16_t currentHealth = 100;
+    int16_t currentHealth = 100;
     CHECK_EQ(F0844_LIFECYCLE_ApplyHealthRegen_Compat(
                  0, &currentHealth, 100, kGameTime_ZeroCriteria, 0,
                  LIFECYCLE_ICON_NONE),
@@ -153,7 +153,7 @@ static void test_f0844_already_at_max(void)
      * time-criteria low, vitality high). */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 0);
-    uint16_t currentHealth = 200;
+    int16_t currentHealth = 200;
     CHECK_EQ(F0844_LIFECYCLE_ApplyHealthRegen_Compat(
                  &champ, &currentHealth, 100,
                  kGameTime_ZeroCriteria, 1,
@@ -171,7 +171,7 @@ static void test_f0844_stamina_quarter_gate(void)
      * F0331 skips the regen entirely. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 0);
-    uint16_t currentHealth = 100;
+    int16_t currentHealth = 100;
     uint16_t currentStamina;
     /* currentStamina = maxStamina/4 - 1 = 99 should fail. */
     currentStamina = (uint16_t)(champ.maxStamina / 4 - 1);
@@ -201,7 +201,7 @@ static void test_f0844_time_criteria_gate(void)
      * must fire. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 0);
-    uint16_t currentHealth;
+    int16_t currentHealth;
 
     /* gate closed: timeCriteria = vitality + 12 = 32 */
     currentHealth = 100;
@@ -226,7 +226,7 @@ static void test_f0844_base_gain_formula(void)
      * For maxHealth=200: gain = (200>>7)+1 = 1+1 = 2. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 0);
-    uint16_t currentHealth = 100;
+    int16_t currentHealth = 100;
     CHECK_EQ(F0844_LIFECYCLE_ApplyHealthRegen_Compat(
                  &champ, &currentHealth, 100,
                  kGameTime_ZeroCriteria, 0, LIFECYCLE_ICON_NONE),
@@ -243,7 +243,7 @@ static void test_f0844_resting_doubles_gain(void)
      * gain=4. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 0);
-    uint16_t currentHealth = 100;
+    int16_t currentHealth = 100;
 
     /* not resting: +2 */
     (void)F0844_LIFECYCLE_ApplyHealthRegen_Compat(
@@ -268,7 +268,7 @@ static void test_f0844_ekkhard_cross_bonus(void)
      * base=2, bonus=(2>>1)+1=2, total=4. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 0);
-    uint16_t currentHealth = 100;
+    int16_t currentHealth = 100;
     (void)F0844_LIFECYCLE_ApplyHealthRegen_Compat(
         &champ, &currentHealth, 100,
         kGameTime_ZeroCriteria, 0, LIFECYCLE_ICON_EKKHARD_CROSS);
@@ -290,7 +290,7 @@ static void test_f0844_max_health_clamp(void)
      * A single tick must not push currentHealth past maxHealth. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 0);
-    uint16_t currentHealth = 199;  /* only 1 HP below max */
+    int16_t currentHealth = 199;  /* only 1 HP below max */
 
     (void)F0844_LIFECYCLE_ApplyHealthRegen_Compat(
         &champ, &currentHealth, 100,
@@ -312,7 +312,7 @@ static void test_f0844_max_health_clamp(void)
 static void test_f0845_null_safety(void)
 {
     int16_t currentStamina = 100;
-    uint16_t currentMana = 50;
+    int16_t currentMana = 50;
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 100);
 
@@ -342,12 +342,11 @@ static void test_f0845_null_safety(void)
 
 static void test_f0845_already_at_max(void)
 {
-    /* F0845 short-circuits when currentMana >= maxMana.  Note: this
-     * is *>=*, not >, so exactly-at-max is a no-op (and the
-     * excess-decay branch below does not run). */
+    /* Exact maximum is unchanged; strictly greater values take the
+     * source decrement branch below. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 100);
-    uint16_t currentMana = 100;
+    int16_t currentMana = 100;
     int16_t currentStamina = 100;
 
     CHECK_EQ(F0845_LIFECYCLE_ApplyManaRegen_Compat(
@@ -358,8 +357,7 @@ static void test_f0845_already_at_max(void)
 
     /* currentMana strictly greater than maxMana must run the
      * excess-decay branch (return 2).  For maxMana=100,
-     * currentMana=150, excess=50, step = max(1, 150/100)=1, so
-     * currentMana drops to 149. */
+     * currentMana=150, so source CurrentMana-- produces 149. */
     currentMana = 150;
     currentStamina = 100;
     CHECK_EQ(F0845_LIFECYCLE_ApplyManaRegen_Compat(
@@ -368,40 +366,40 @@ static void test_f0845_already_at_max(void)
              2,
              "F0845: currentMana > maxMana -> 2 (excess-decay branch)");
     CHECK_EQ(currentMana, 149,
-             "F0845: excess-decay step = max(1, currentMana/maxMana) = 1");
+             "F0845: source excess mana decrements by exactly one");
     CHECK_EQ(currentStamina, 100,
              "F0845: excess-decay branch does not touch stamina");
 }
 
-static void test_f0845_excess_decay_step_clamped(void)
+/* Independent source oracle: CHAMPION.C F0331:2354-2357 is a
+ * literal decrement outside all edition, rest and clock conditionals.
+ * Include excess >= maximum so the previous ratio-based decay fails. */
+static void test_f0845_excess_decay_source_decrement(void)
 {
-    /* When step > excess (i.e. currentMana < 2*maxMana so the
-     * integer-divided step exceeds the excess), clamp to excess. */
-    struct ChampionLifecycleState_Compat champ =
-        make_blank_champ(200, 400, 100);
-    uint16_t currentMana = 102;  /* excess = 2 */
-    int16_t currentStamina = 100;
-    /* step = max(1, 102/100) = 1, but excess = 2, so step=1 < excess;
-     * currentMana drops to 101. */
-    CHECK_EQ(F0845_LIFECYCLE_ApplyManaRegen_Compat(
-                 &champ, &currentMana, &currentStamina, 0, 0,
-                 kGameTime_ZeroCriteria, 0),
-             2,
-             "F0845: small excess -> excess-decay branch");
-    CHECK_EQ(currentMana, 101,
-             "F0845: small excess decays by 1 (step clamped below excess)");
-
-    /* Larger excess: currentMana = 500, excess = 400, step = 500/100 = 5;
-     * step > excess? 5 vs 400 -> no, step=5; currentMana drops to 495. */
-    currentMana = 500;
-    currentStamina = 100;
-    CHECK_EQ(F0845_LIFECYCLE_ApplyManaRegen_Compat(
-                 &champ, &currentMana, &currentStamina, 0, 0,
-                 kGameTime_ZeroCriteria, 0),
-             2,
-             "F0845: large excess -> excess-decay branch");
-    CHECK_EQ(currentMana, 495,
-             "F0845: large excess decays by step=currentMana/maxMana=5");
+    static const int16_t cases[][2] = {
+        {100, 102}, {100, 500}, {0, 1}, {0, 32767},
+        {1, 32767}, {32766, 32767}
+    };
+    for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        for (int resting = 0; resting < 2; ++resting) {
+            for (int clock = 0; clock < 2; ++clock) {
+                struct ChampionLifecycleState_Compat champ =
+                    make_blank_champ(200, 400, cases[i][0]);
+                struct ChampionLifecycleState_Compat before = champ;
+                int16_t mana = cases[i][1], stamina = 123;
+                int result = F0845_LIFECYCLE_ApplyManaRegen_Compat(
+                    &champ, &mana, &stamina, 0, 0,
+                    clock ? 0x1c0u : 0u, resting);
+                CHECK_EQ(result, 2, "F0845: actual source excess branch");
+                CHECK_EQ(mana, cases[i][1] - 1,
+                         "F0845: source CurrentMana-- for every excess");
+                CHECK_EQ(stamina, 123,
+                         "F0845: excess decay preserves stamina");
+                CHECK(memcmp(&champ, &before, sizeof(champ)) == 0,
+                      "F0845: excess decay preserves lifecycle owner");
+            }
+        }
+    }
 }
 
 static void test_f0845_time_criteria_gate(void)
@@ -411,7 +409,7 @@ static void test_f0845_time_criteria_gate(void)
      * timeCriteria=32, regen must not fire. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 100);
-    uint16_t currentMana = 50;
+    int16_t currentMana = 50;
     int16_t currentStamina = 100;
 
     /* gate closed: timeCriteria = 32 > 20 */
@@ -439,7 +437,7 @@ static void test_f0845_base_gain_formula(void)
      * currentMana += min(3, 50) = 3, currentStamina -= 48. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 100);
-    uint16_t currentMana = 50;
+    int16_t currentMana = 50;
     int16_t currentStamina = 100;
 
     CHECK_EQ(F0845_LIFECYCLE_ApplyManaRegen_Compat(
@@ -462,7 +460,7 @@ static void test_f0845_resting_doubles_gain(void)
         make_blank_champ(200, 400, 100);
 
     /* not resting */
-    uint16_t currentMana = 50;
+    int16_t currentMana = 50;
     int16_t currentStamina = 100;
     (void)F0845_LIFECYCLE_ApplyManaRegen_Compat(
         &champ, &currentMana, &currentStamina, 0, 0,
@@ -493,7 +491,7 @@ static void test_f0845_wizpriest_modifier(void)
      * multiplier = max(7, 8) = 8, cost = 3*8 = 24. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 100);
-    uint16_t currentMana = 50;
+    int16_t currentMana = 50;
     int16_t currentStamina = 100;
     (void)F0845_LIFECYCLE_ApplyManaRegen_Compat(
         &champ, &currentMana, &currentStamina, 5, 3,
@@ -528,7 +526,7 @@ static void test_f0845_max_mana_clamp(void)
      * A single tick must not push currentMana past maxMana. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 100);
-    uint16_t currentMana = 98;  /* only 2 below max */
+    int16_t currentMana = 98;  /* only 2 below max */
     int16_t currentStamina = 100;
 
     (void)F0845_LIFECYCLE_ApplyManaRegen_Compat(
@@ -552,7 +550,7 @@ static void test_f0845_stamina_floor(void)
     /* F0331:2380 — stamina cost must not drive currentStamina below 0. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 100);
-    uint16_t currentMana = 50;
+    int16_t currentMana = 50;
     int16_t currentStamina = 10;  /* only 10, but cost is 48 */
     (void)F0845_LIFECYCLE_ApplyManaRegen_Compat(
         &champ, &currentMana, &currentStamina, 0, 0,
@@ -571,7 +569,7 @@ static void test_f0845_independent_per_call(void)
      * result, and champ fields outside the inputs must be byte-stable. */
     struct ChampionLifecycleState_Compat champ =
         make_blank_champ(200, 400, 100);
-    uint16_t currentMana = 50;
+    int16_t currentMana = 50;
     int16_t currentStamina = 100;
 
     /* Snapshot every input field that F0845 must NOT mutate. */
@@ -628,7 +626,7 @@ int main(void)
     /* F0845 mana regen */
     test_f0845_null_safety();
     test_f0845_already_at_max();
-    test_f0845_excess_decay_step_clamped();
+    test_f0845_excess_decay_source_decrement();
     test_f0845_time_criteria_gate();
     test_f0845_base_gain_formula();
     test_f0845_resting_doubles_gain();
@@ -638,7 +636,7 @@ int main(void)
     test_f0845_independent_per_call();
 
     printf("=== DM1 V1 Sleep/Wakeup/Clock Regen Gate ===\n");
-    printf("ReDMCSB: CHAMPION.C F0331 health/mana regen (lines 2370-2382, 2432-2445)\n");
+    printf("ReDMCSB: CHAMPION.C F0331 health/mana regen (lines 2344-2357, 2419-2438)\n");
     printf("M10:     F0844_LIFECYCLE_ApplyHealthRegen_Compat + "
            "F0845_LIFECYCLE_ApplyManaRegen_Compat\n");
     printf("\n%d passed, %d failed\n", g_pass, g_fail);

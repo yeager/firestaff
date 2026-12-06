@@ -1,3 +1,9 @@
+- 2026-12-06: Correct the unused F0845 compatibility helper to decrement
+  excess mana by exactly one, matching CHAMPION.C F0331. The corrected
+  source oracle fails eight checks against the old helper and passes all
+  150 against the fix in Release and strict ASan/UBSan. Needs kernel and
+  composition checks also pass; M11 already had the correct behavior.
+  See [scope and evidence](docs/dm1/dm1_f0845_excess_mana.md).
 - 2026-12-06: Verify actual public-engine map4 arrival at T26573 with all
   four released two-Worm groups alive and 26 retained original inventory
   lifetimes. Ordinary paid Fireballs, ready-Vi healing, retreat and fresh

@@ -583,17 +583,10 @@ int F0845_LIFECYCLE_ApplyManaRegen_Compat(
     if (champ == 0 || currentMana == 0 || currentStamina == 0) return 0;
 
     if (*currentMana > champ->maxMana) {
-        int excess = (int)(*currentMana) - (int)champ->maxMana;
-        int step;
-        /* PC 3.4: faster decay for excess. */
-        if (champ->maxMana > 0) {
-            step = (int)(*currentMana) / (int)champ->maxMana;
-            if (step < 1) step = 1;
-        } else {
-            step = 1;
-        }
-        if (step > excess) step = excess;
-        *currentMana = (int16_t)((int)(*currentMana) - step);
+        /* ReDMCSB CHAMPION.C F0331:2354-2357, outside edition
+         * conditionals: excess CurrentMana decreases by exactly one.
+         * Rest, maximum mana and time criteria do not scale this branch. */
+        --*currentMana;
         return 2;
     }
 

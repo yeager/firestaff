@@ -1,3 +1,12 @@
+# Unreleased
+
+## Developer changes
+
+- Correct excess-mana decay in the unused F0845 compatibility helper to
+  match ReDMCSB's one-point decrement. The active M11 path already applies
+  that rule. Release and ASan/UBSan source tests distinguish the old helper
+  from the correction; full campaign verification remains open.
+
 # Firestaff v3.0.427
 
 ## User-facing changes

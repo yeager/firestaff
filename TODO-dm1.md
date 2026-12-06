@@ -1,3 +1,12 @@
+## ReDMCSB projectile timing follow-up (2026-12-06)
+
+Verify authenticated F0219 movement timing against the source map restored
+by MOVESENS.C F0267, including map crossings and the legacy normalization
+flag. The candidate and its source-map matrix still require executable
+baseline/fixed evidence before integration. Keep full campaign and native
+ownership work open; the unused F0845 mana-helper correction does not close
+either requirement.
+
 ## Public campaign frontier (2026-12-06)
 
 The real-input public-engine continuation passes the G68 lure, fourth Gold,
