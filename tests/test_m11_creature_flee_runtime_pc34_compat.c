@@ -128,6 +128,7 @@ static void seed_flee_state(M11_GameViewState* state,
     state->active = 1;
     state->world.dungeon = dungeon;
     state->world.things = things;
+    state->world.ownsDungeon = 0; /* Stack/static fixture storage is borrowed. */
     state->world.gameTick = 8;
     state->world.masterRng.seed = 1;
     state->world.partyMapIndex = 0;
@@ -197,6 +198,7 @@ static void test_flee_step_moves_away_from_party(void) {
      * that reused the approach route would land on x=1. */
     ASSERT_EQ(newX, 3, "flee moves away from the party, not toward it");
     ASSERT_EQ(newX > 2, 1, "flee never decreases distance to the party");
+    M11_GameView_Shutdown(&state);
 }
 
 /* A sealed retreat square must leave the group in place, not fall back to
@@ -223,6 +225,7 @@ static void test_flee_blocked_leaves_group_in_place(void) {
     ASSERT_EQ(moved, 0, "blocked retreat does not move the group");
     ASSERT_EQ(newX, 2, "blocked retreat preserves the origin x");
     ASSERT_EQ(newY, 0, "blocked retreat preserves the origin y");
+    M11_GameView_Shutdown(&state);
 }
 
 /* Null-state gate. */

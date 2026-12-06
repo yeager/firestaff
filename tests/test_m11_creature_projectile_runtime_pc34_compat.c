@@ -105,6 +105,7 @@ static void seed_projectile_runtime_state(M11_GameViewState* state,
     state->active = 1;
     state->world.dungeon = dungeon;
     state->world.things = things;
+    state->world.ownsDungeon = 0; /* Stack/static fixture storage is borrowed. */
     state->world.gameTick = 28; /* Red dragon source attack cadence boundary. */
     state->world.masterRng.seed = 2; /* First RANDOM(16) permits attack-range gate. */
     state->world.partyMapIndex = 1;
@@ -193,6 +194,7 @@ static void test_probe_inserts_creature_projectile_slot(void) {
     ASSERT_EQ(p->stepEnergy, 8, "source step energy retained");
     ASSERT_EQ(p->firstMoveGraceFlag, 1, "first move ignores current-cell impact");
     ASSERT_EQ(p->scheduledAtTick, 29, "first move scheduled at current tick plus one");
+    M11_GameView_Shutdown(&state);
 }
 
 static void test_live_idle_tick_inserts_creature_projectile(void) {
@@ -221,6 +223,7 @@ static void test_live_idle_tick_inserts_creature_projectile(void) {
               "live creature tick inserted projectile");
     ASSERT_EQ(state.world.projectiles.entries[0].firstMoveGraceFlag, 1,
               "live creature tick projectile has first-move grace");
+    M11_GameView_Shutdown(&state);
 }
 
 static void test_live_melee_attack_updates_xp_time(void) {
@@ -241,6 +244,7 @@ static void test_live_melee_attack_updates_xp_time(void) {
               "live melee cadence tick advances");
     ASSERT_EQ(state.world.lifecycle.lastCreatureAttackTime, 28,
               "F0207 melee attack records tick before damage resolution");
+    M11_GameView_Shutdown(&state);
 }
 
 static void test_live_giggler_attack_updates_xp_time(void) {
@@ -264,6 +268,7 @@ static void test_live_giggler_attack_updates_xp_time(void) {
         (void)M11_GameView_AdvanceIdleTick(&state);
     ASSERT_EQ(state.world.lifecycle.lastCreatureAttackTime != 0, 1,
               "Giggler empty-inventory attack still updates F0207 XP clock");
+    M11_GameView_Shutdown(&state);
 }
 
 static void test_live_tick_rejects_c04_position_and_route_drift(void) {
@@ -314,6 +319,7 @@ static void test_live_tick_rejects_c04_position_and_route_drift(void) {
               "blocked route leaves raw group chain in its source square");
     ASSERT_EQ(state.world.lifecycle.lastCreatureAttackTime, 0,
               "rejected C04/position/sight routes never enter F0207 attack");
+    M11_GameView_Shutdown(&state);
 }
 
 static void test_live_tick_moves_authenticated_group_and_ai_position(void) {
@@ -360,6 +366,7 @@ static void test_live_tick_moves_authenticated_group_and_ai_position(void) {
               "live active-group position follows the raw C04 movement");
     ASSERT_EQ(state.world.creatureAI[0].groupMapY, 0,
               "live active-group Y remains source-consistent after movement");
+    M11_GameView_Shutdown(&state);
 }
 
 static void test_live_tick_uses_f0201_direct_smell_route(void) {
@@ -431,6 +438,7 @@ static void test_live_tick_uses_f0201_direct_smell_route(void) {
     }
 
     /* The direct route remains bound to raw C04 identity. */
+    M11_GameView_Shutdown(&state);
     seed_projectile_runtime_state(&state, &dungeon, maps, tiles, map0Tiles,
                                   map1Tiles, &things, groups, squareFirstThings);
     maps[1].width = 4;
@@ -459,6 +467,7 @@ static void test_live_tick_uses_f0201_direct_smell_route(void) {
 
     /* A raw wall rejects the F0198/F0199 route before mutation; no decoded
      * scent entry is consulted as a fallback. */
+    M11_GameView_Shutdown(&state);
     seed_projectile_runtime_state(&state, &dungeon, maps, tiles, map0Tiles,
                                   map1Tiles, &things, groups, squareFirstThings);
     maps[1].width = 4;
@@ -483,6 +492,7 @@ static void test_live_tick_uses_f0201_direct_smell_route(void) {
     ASSERT_EQ(F0511_DUNGEON_GetSquareFirstThing_Compat(&dungeon, &things, 1, 3, 0),
               (THING_TYPE_GROUP << 10),
               "F0198 raw wall rejects F0201 movement without a scent fallback");
+    M11_GameView_Shutdown(&state);
 }
 
 static void test_m10_f0201_stored_scent_receipt(void) {
@@ -586,6 +596,7 @@ static void test_m10_f0201_stored_scent_receipt(void) {
     ASSERT_EQ(F0890d_ORCH_PublishPartyScentReceipt_Compat(
                   &state.world, &scents, fingerprint), 0,
               "out-of-map source scent is rejected before publication");
+    M11_GameView_Shutdown(&state);
 }
 
 static void test_live_tick_uses_authenticated_door_info_for_sight(void) {
@@ -634,6 +645,7 @@ static void test_live_tick_uses_authenticated_door_info_for_sight(void) {
     ASSERT_EQ(M11_GameView_GetProjectileCount(&state), 1,
               "authenticated C00 portcullis admits F0200 sight and launch");
 
+    M11_GameView_Shutdown(&state);
     seed_projectile_runtime_state(&state, &dungeon, maps, tiles, map0Tiles, map1Tiles,
                                   &things, groups, squareFirstThings);
     s_cumColCounts[0] = 0;
@@ -665,6 +677,7 @@ static void test_live_tick_uses_authenticated_door_info_for_sight(void) {
               "drifted C00 LoS tick is handled");
     ASSERT_EQ(M11_GameView_GetProjectileCount(&state), 0,
               "drifted C00 owner remains fail-closed for F0200 sight");
+    M11_GameView_Shutdown(&state);
 }
 
 static void test_probe_rejects_unscheduled_creature_projectile(void) {
@@ -693,6 +706,7 @@ static void test_probe_rejects_unscheduled_creature_projectile(void) {
               "F0813 clears the rejected projectile slot identity");
     ASSERT_EQ(state.world.timeline.count, TIMELINE_QUEUE_CAPACITY,
               "F0212 queue rejection does not alter authenticated pending events");
+    M11_GameView_Shutdown(&state);
 }
 
 
