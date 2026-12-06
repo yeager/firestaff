@@ -7201,6 +7201,59 @@ static int m11_csb_atari_st_draw_fluxcage_for_square(
     return pixels;
 }
 
+static unsigned m11_csb_atari_st_count_viewport_pixel_changes(
+    const uint8_t before[224u * 136u], const uint8_t *framebuffer,
+    unsigned framebuffer_width, unsigned origin_x, unsigned origin_y,
+    unsigned *min_x, unsigned *min_y, unsigned *max_x, unsigned *max_y)
+{
+    unsigned changed = 0u;
+    unsigned x, y;
+
+    *min_x = origin_x + 224u;
+    *min_y = origin_y + 136u;
+    *max_x = *max_y = 0u;
+    for (y = 0u; y < 136u; ++y) {
+        for (x = 0u; x < 224u; ++x) {
+            const unsigned frame_x = origin_x + x;
+            const unsigned frame_y = origin_y + y;
+            if (before[(size_t)y * 224u + x] == framebuffer[
+                    (size_t)frame_y * framebuffer_width + frame_x]) continue;
+            ++changed;
+            if (frame_x < *min_x) *min_x = frame_x;
+            if (frame_x > *max_x) *max_x = frame_x;
+            if (frame_y < *min_y) *min_y = frame_y;
+            if (frame_y > *max_y) *max_y = frame_y;
+        }
+    }
+    return changed;
+}
+
+static unsigned m11_csb_atari_st_count_viewport_rect_changes(
+    const uint8_t before[224u * 136u], const uint8_t *viewport,
+    unsigned x1, unsigned y1, unsigned x2, unsigned y2,
+    unsigned *min_x, unsigned *min_y, unsigned *max_x, unsigned *max_y)
+{
+    unsigned changed = 0u;
+    unsigned x, y;
+
+    *min_x = x2 + 1u;
+    *min_y = y2 + 1u;
+    *max_x = *max_y = 0u;
+    if (x1 > x2 || y1 > y2 || x2 >= 224u || y2 >= 136u) return 0u;
+    for (y = y1; y <= y2; ++y) {
+        for (x = x1; x <= x2; ++x) {
+            const size_t pixel = (size_t)y * 224u + x;
+            if (before[pixel] == viewport[pixel]) continue;
+            ++changed;
+            if (x < *min_x) *min_x = x;
+            if (x > *max_x) *max_x = x;
+            if (y < *min_y) *min_y = y;
+            if (y > *max_y) *max_y = y;
+        }
+    }
+    return changed;
+}
+
 static int m11_csb_atari_st_draw_f0115_pass(
     M11_GameViewState *state, const CSB_V1_DungeonData *dungeon,
     const CSB_V1_RuntimeProfile *runtime, uint8_t *framebuffer,
@@ -7268,10 +7321,10 @@ static int m11_csb_atari_st_draw_f0115_pass(
             continue;
         }
         if (trace_d3c) {
-            unsigned changed = 0u;
-            unsigned min_x = FRAME_WIDTH, min_y = FRAME_HEIGHT;
-            unsigned max_x = 0u, max_y = 0u;
-            unsigned y, x;
+            unsigned min_x, min_y, max_x, max_y;
+            unsigned changed = m11_csb_atari_st_count_viewport_pixel_changes(
+                before_d3c, framebuffer, FRAME_WIDTH, VIEWPORT_X, VIEWPORT_Y,
+                &min_x, &min_y, &max_x, &max_y);
             const char *layer = event->layer == CSB_V1_ATARI_F0115_OBJECT_LAYER
                 ? "object" :
                 event->layer == CSB_V1_ATARI_F0115_CREATURE_LAYER
@@ -7280,20 +7333,6 @@ static int m11_csb_atari_st_draw_f0115_pass(
                 ? "projectile" :
                 event->layer == CSB_V1_ATARI_F0115_EXPLOSION_LAYER
                 ? "explosion" : "fluxcage";
-            for (y = 0u; y < VIEWPORT_HEIGHT; ++y) {
-                for (x = 0u; x < VIEWPORT_WIDTH; ++x) {
-                    const size_t pixel = (size_t)y * VIEWPORT_WIDTH + x;
-                    const unsigned frame_x = VIEWPORT_X + x;
-                    const unsigned frame_y = VIEWPORT_Y + y;
-                    if (before_d3c[pixel] == framebuffer[
-                            (size_t)frame_y * FRAME_WIDTH + frame_x]) continue;
-                    ++changed;
-                    if (frame_x < min_x) min_x = frame_x;
-                    if (frame_x > max_x) max_x = frame_x;
-                    if (frame_y < min_y) min_y = frame_y;
-                    if (frame_y > max_y) max_y = frame_y;
-                }
-            }
             if (changed) {
                 ++changed_layer_count;
                 fprintf(stderr,
@@ -7815,6 +7854,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
     const CSB_V1_DungeonData *dungeon;
     CSB_V1_CSBWinViewportLayout022e layout;
     CSB_V1_CSBWinViewportMaterialPlan material_plan;
+    CSB_V1_CSBWinViewportProjectionRectangle d3c_projection;
     const M11_AssetSlot *ceiling;
     const M11_AssetSlot *floor;
     unsigned char viewport[VIEWPORT_WIDTH * VIEWPORT_HEIGHT];
@@ -7824,6 +7864,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
     int wall_set;
     int y;
     size_t draw_index;
+    uint8_t d3c_rectangle_index;
 
     /* G0291 is cleared at the start of each source F0128 frame. */
     csb_v1_atari_f0115_click_bounds_clear(
@@ -7925,6 +7966,10 @@ static int m11_csb_present_atari_st_runtime_viewport(
         }
         return 0;
     }
+    if (!csb_v1_csbwin_viewport_wall_projection_rectangle(
+            CSB_V1_CSBWIN_VIEWPORT_WALL_F3, &d3c_rectangle_index) ||
+        d3c_rectangle_index >= CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT) return 0;
+    d3c_projection = layout.rectangles[d3c_rectangle_index];
     /* ReDMCSB/CSBWin Viewport.cpp::FloorAndCeilingOnly and TAG0088b2 own
      * this complete Atari page.  It never crosses the PC3.4 F0128 V2.2
      * command compositor, so retire any earlier PC-frame accounting before
@@ -8007,6 +8052,13 @@ static int m11_csb_present_atari_st_runtime_viewport(
             square_type == 5 ||
             (square_type == 4 && !csb_v1_csbwin_viewport_door_is_facing(
                 (uint8_t)raw_square, profile->runtime.party_dir))) {
+            uint8_t before_d3c[VIEWPORT_WIDTH * VIEWPORT_HEIGHT];
+            int trace_d3c_ceiling_pit = draw->wall ==
+                    CSB_V1_CSBWIN_VIEWPORT_WALL_F3 &&
+                state->debugMovementTraceEnabled;
+            if (trace_d3c_ceiling_pit) {
+                memcpy(before_d3c, viewport, sizeof(before_d3c));
+            }
             if (!m11_csb_atari_st_draw_ceiling_pit(
                     state, dungeon, profile->runtime.current_level,
                     profile->runtime.party_dir, profile->runtime.party_x,
@@ -8014,6 +8066,38 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     wall_locations[draw->wall].forward,
                     wall_locations[draw->wall].right, &layout, viewport,
                     VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
+            if (trace_d3c_ceiling_pit) {
+                unsigned min_x, min_y, max_x, max_y;
+                const unsigned changed =
+                    m11_csb_atari_st_count_viewport_pixel_changes(
+                        before_d3c, viewport, VIEWPORT_WIDTH, 0u, 0u,
+                        &min_x, &min_y, &max_x, &max_y);
+                if (changed) {
+                    fprintf(stderr,
+                        "firestaff: viewport game=csb platform=atari "
+                        "pass=f0128-d3c stage=ceiling-pit map=%d:%d,%d "
+                        "square=%d raw=0x%02x changed=%u "
+                        "bbox=%u,%u-%u,%u status=ok\n",
+                        profile->runtime.current_level,
+                        profile->runtime.party_x +
+                            (int[]){0,1,0,-1}[profile->runtime.party_dir & 3] * 3,
+                        profile->runtime.party_y +
+                            (int[]){-1,0,1,0}[profile->runtime.party_dir & 3] * 3,
+                        square_type, raw_square, changed,
+                        min_x, min_y, max_x, max_y);
+                } else {
+                    fprintf(stderr,
+                        "firestaff: viewport game=csb platform=atari "
+                        "pass=f0128-d3c stage=ceiling-pit map=%d:%d,%d "
+                        "square=%d raw=0x%02x changed=0 bbox=none status=ok\n",
+                        profile->runtime.current_level,
+                        profile->runtime.party_x +
+                            (int[]){0,1,0,-1}[profile->runtime.party_dir & 3] * 3,
+                        profile->runtime.party_y +
+                            (int[]){-1,0,1,0}[profile->runtime.party_dir & 3] * 3,
+                        square_type, raw_square);
+                }
+            }
         }
         if (square_type == 2) { /* roomPIT */
             uint16_t graphic;
@@ -8177,6 +8261,10 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     source_function, 0u) < 0) return 0;
             continue;
         }
+        uint8_t before_d3c_wall[VIEWPORT_WIDTH * VIEWPORT_HEIGHT];
+        int trace_d3c_wall = state->debugMovementTraceEnabled;
+        if (trace_d3c_wall) memcpy(before_d3c_wall, viewport,
+                                   sizeof(before_d3c_wall));
         wall = M11_AssetLoader_Load(&state->assetLoader, wall_graphic_index);
         if (!wall || !wall->loaded || !wall->pixels ||
             wall->width == 0u || wall->height == 0u ||
@@ -8278,6 +8366,35 @@ static int m11_csb_present_atari_st_runtime_viewport(
                 break;
             default:
                 break;
+        }
+        if (trace_d3c_wall) {
+            unsigned min_x, min_y, max_x, max_y;
+            const unsigned changed = m11_csb_atari_st_count_viewport_rect_changes(
+                before_d3c_wall, viewport,
+                d3c_projection.x1, d3c_projection.y1,
+                d3c_projection.x2, d3c_projection.y2,
+                &min_x, &min_y, &max_x, &max_y);
+            if (changed) {
+                fprintf(stderr,
+                    "firestaff: viewport game=csb platform=atari "
+                    "pass=f0128-d3c stage=wall-material wall=%d function=%u "
+                    "map=%d:%d,%d square=%d raw=0x%02x graphic=%u "
+                    "changed=%u bbox=%u,%u-%u,%u status=ok\n",
+                    (int)draw->wall, source_function,
+                    profile->runtime.current_level,
+                    profile->runtime.party_x +
+                        (int[]){0,1,0,-1}[profile->runtime.party_dir & 3] *
+                            wall_locations[draw->wall].forward +
+                        (int[]){1,0,-1,0}[profile->runtime.party_dir & 3] *
+                            wall_locations[draw->wall].right,
+                    profile->runtime.party_y +
+                        (int[]){-1,0,1,0}[profile->runtime.party_dir & 3] *
+                            wall_locations[draw->wall].forward +
+                        (int[]){0,1,0,-1}[profile->runtime.party_dir & 3] *
+                            wall_locations[draw->wall].right,
+                    square_type, raw_square, wall_graphic_index, changed,
+                    min_x, min_y, max_x, max_y);
+            }
         }
         /* Stone walls enter F0115 only through the conditional alcove pass
          * dispatched immediately by draw_wall_ornament(). */

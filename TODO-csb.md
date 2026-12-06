@@ -1,13 +1,18 @@
-2026-12-06 Atari ST D3C writer trace: `--debug` now reports the changed
-pixel count and bounding box for each F0115 layer that writes inside the
-viewport during the F0128 D3C pass; a no-write pass emits one compact receipt.
-The authentic Atari ST v2.1 campaign boot-probe reached map 0 `(9,0)`, facing
-south, and ran 180 runtime frames. All 183 D3C receipts identified map `(9,3)`,
-raw square `0x20`, and `changed=0`. This excludes F0115 object, creature,
-projectile, explosion, and Fluxcage drawing as the source of the striped D3C
-patch at that pose. It does not identify which earlier base or wall pass owns
-the pixels, nor establish visual parity against an original-emulator frame.
-Next: trace the D3C projection through base composition and F0128 wall order.
+2026-12-06 Atari ST D3C writer trace: `--debug` reports changed pixel counts
+and bounding boxes for writes inside the viewport from F0128's D3C ceiling/pit
+and F0115 layers. The authentic Atari ST v2.1 campaign boot-probe reached map 0
+`(9,0)`, facing south, and ran 180 runtime frames. All 364 D3C receipts
+identified map `(9,3)`, raw square `0x20`, and `changed=0`; this excludes the
+ceiling/pit helper and F0115 object, creature, projectile, explosion, and
+Fluxcage drawing as owners of the patch at that pose. A D3C-projection diff
+then identified adjacent stone-wall writes at the left edge: F3L1/F0116 from
+map `(10,3)`, raw square `0x00`, graphic 88 changed 493 pixels in `x=74..83`,
+`y=25..75`; F2L1/F0119 from map `(10,2)`, raw square `0x00`, graphic 87 changed
+31 pixels at `x=74`, `y=25..75`. These writes are consistent with their
+projections overlapping the D3C rectangle boundary; the original-emulator
+frame is still needed to decide whether their pixels or the base composition
+are visually wrong. Do not change the source order or clipping without that
+oracle. Full CSB Atari viewport parity remains unverified.
 
 2026-12-05 source-only F0252 admission now preserves legitimate detached
 C60/C61 ownership and rejects freed C04 slots. Three focused retry/transaction
