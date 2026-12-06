@@ -1,5 +1,12 @@
 # Final Gaps — CSB V1 (v2.7.16 snapshot)
 
+> Source-review correction (2026-12-06): this is a historical inventory,
+> not proof of complete runtime parity. The unused Lord-only teleporter
+> whitelist was not a ReDMCSB rule and is withdrawn. Grey-Lord presence
+> helper tests do not prove a live consumer. F0219 cadence must be checked
+> separately for Atari S20/S21 and Amiga/F31. The bounded Release and
+> ASan/UBSan results are recorded in [the source verification](csb/csb_source_timing_and_admission.md).
+
 Inventory of CSB V1 implementation deltas as of 2026-06-14,
 after this session's work.  Each gap classified:
 - **FIXED** — implementation exists, source-locked
@@ -30,8 +37,8 @@ cross-reference.
 
 | # | Title | Status | Source |
 |---|-------|--------|--------|
-| 1 | Projectile Speed Normalization (CHANGE7_20) | **FIXED** — `6967b4f94` (7/7 PASS) | PROJEXPL.C CHANGE7_20 |
-| 2 | Grey Lord combat behavior (0x1a) | **FIXED** — `ac5b59638` (8/8 PASS) | DEFS.H:1679, Attack.cpp:2423, BUG0_69 |
+| 1 | Projectile Speed Normalization (CHANGE7_20) | **BOUNDED RUNTIME VERIFIED** — C49 runtime now derives S20/S21 all-map +1 versus A31/A35/F31 source-map/party-map +1/+3 from its admitted profile. The global helper switch alone was not runtime evidence. | PROJEXPL.C F0219:755-760; `csb_v1_f0219_runtime_projectile_cadence_pc34_compat` |
+| 2 | Grey Lord combat behavior (0x1a) | **HELPER ONLY / RUNTIME OPEN** — the Boolean proximity helper has no production caller. Its eight checks do not prove native Grey-Lord combat. | PROJEXPL.C F0222:912-934; GROUP.C F0209 |
 | 3 | Group AI + teleporter fix (BUG0_69) | **FIXED** — `csb_bugfix_lord_chaos_teleport_dir()` is wired in `csb_v1_dungeon_world_pc34_compat.c`; LCG fallback removed this session; remaining 19-of-20 branches are amalgam-handled.  Test `csb_v1_grey_lord_combat_pc34_compat` covers the direction source contract. | GROUP.C:2208-2215, BUG0_69 |
 | 4 | Dungeon square event fixes (BUG0_09, BUG0_10) | **ALREADY-DONE** — `csb_endgame_trigger` already executes the C018 END_GAME sequence (closes BUG0_10 of the series); BUG0_09 specific path is amalgam-handled | DUNGEON.C CHANGE7_17/18 |
 | 5 | Save game combat state (CHANGE7_29, CHANGE8_12) | **FIXED** — `pendingCombat` is round-tripped via the save-section writer (SEC_TAG_COMBAT_RESULT) | CEDTINC8.C, BugsAndChanges.htm |
@@ -45,7 +52,7 @@ cross-reference.
 | 3 | Version checker sensor | **FIXED** — `c3bf76b11` (16/16 PASS) | MOVESENS.C, CHANGE8_06 |
 | 4 | Compressed dungeon support (DECOMPDU.C) | **FIXED** — `csb-v1-broad-scope-batch-2026-06-16` source-faithful F0455 bit-packed decompressor (`csb_v1_decompdu_f0455`, 4-most/16-less/literal prefix codes), matching encoder, and bounded grid wrapper (`csb_v1_decompdu_decompress_grid`, up to 24 levels of 64x64) with `CSB_DECOMPDU_ERR_*` codes.  Test `csb_v1_decompdu_pc34_compat` (32/32 PASS). | DECOMPDU.C F0455 MEDIA481 |
 | 5 | Projectile speed (dungeon) | **ALREADY-DONE** — covered by Combat GAP 1 | PROJEXPL.C |
-| 6 | Teleporter connection + Grey Lord | **FIXED** — `csb_v1_teleporter_access_set()` and `csb_v1_can_creature_use_teleporter()` in `csb_v1_teleporter_access_pc34_compat.c` implement the CSB-only access expansion (Lord Chaos 22, Lord Order 24, Grey Lord 26, Materializer 27 all can teleport when CSB-mode access is enabled).  Test `csb_v1_graphics_extras_pc34_compat` covers all 4 creature types. | DUNGEON.C / GROUP.C |
+| 6 | Teleporter connection + Grey Lord | **FALSE CONTRACT WITHDRAWN** — retired the unused creature-type whitelist and its invented CSB-only expansion. Live C37 already uses wariness, C05 scope and F0139 target-map admission; targeted runtime coverage must pass independently. | GROUP.C F0202:1524-1533; DUNGEON.C F0139:1050-1079; `csb_v1_f0202_runtime_teleporter_target_pc34_compat` |
 
 ## Group 4 — Mechanics
 
@@ -54,7 +61,7 @@ cross-reference.
 | 1 | Level count (24 vs 14) | **ALREADY-DONE** — see Dungeon GAP 1 | DUNGEON.C |
 | 2 | Teleporter changes (BUG0_69) | **PARTIAL** — see Combat GAP 3 | DUNGEON.C / GROUP.C |
 | 3 | ZOKATHRA spell power variant | **FIXED** — `ac5b59638` (7/7 PASS) | M13_PLAN.md:337,346, DEFS.H:1774 |
-| 4 | Grey Lord creature roster (0x1a) | **ALREADY-DONE** — creature type 26 (`CREATURE_TYPE_GREY_LORD`) in `g_dm1CreatureProfiles[]`; `csb_v1_is_lord_chaos_or_grey_lord_here()` (this session) drives the proximity check | DEFS.H |
+| 4 | Grey Lord creature roster (0x1a) | **PARTIAL** — native type26 exists in the creature profile table. The unused proximity helper does not drive a runtime branch; full behavior and original-media encounter evidence remain open. | DEFS.H:1365; PROJEXPL.C F0222:912-934 |
 | 5 | Champion reincarnation penalty (CHANGE7_24) | **ALREADY-DONE** — see Champions GAP 2 | Character.cpp:14 |
 
 ## Group 5 — Graphics

@@ -1,9 +1,6 @@
-/*
- * csb_v1_projectile_speed_pc34_compat.c
- *
- * Source-locked per PROJEXPL.C CHANGE7_20_IMPROVEMENT.  Single
- * process-wide flag toggled by csb_v1_save_load on save load.
- */
+/* Explicit standalone F0825 comparison control; not save/runtime policy.
+ * PROJEXPL.C F0219:755-760 limits all-map +1 to S20E/S21E.
+ * The actual CSB C49 owner selects its own per-variant source cadence. */
 #include "csb_v1_projectile_speed_pc34_compat.h"
 
 static int g_csb_v1_proj_speed_norm = 0;

@@ -2,12 +2,21 @@
 
 ## User-facing changes
 
+- Use edition-specific CSB projectile timing in actual C49 dispatch: Atari
+  S20/S21 moves at full speed on every map; Amiga/F31 compares the source
+  map with the party map. Synthetic runtime gates pass Release and
+  ASan/UBSan; complete original campaigns remain unverified.
+
 - Use the source map for authenticated DM1 projectile requeue timing across
   maps, as in ReDMCSB F0219/F0267. Destination event ownership is preserved.
   The source-helper regression passes in Release and ASan/UBSan; original
   campaign and complete map-crossing verification remain open.
 
 ## Developer changes
+
+- Correct inactive raw CSB group-cell access to interpret byte 4 as
+  CreatureType. Remove the unused teleporter whitelist and its unsupported
+  parity claims; retain source-based runtime admission checks.
 
 - Correct excess-mana decay in the unused F0845 compatibility helper to
   match ReDMCSB's one-point decrement. The active M11 path already applies

@@ -1,21 +1,12 @@
-/*
- * csb_v1_projectile_speed_pc34_compat.h
+/* Legacy explicit comparison control for the shared F0825 helper.
+ * ReDMCSB PROJEXPL.C F0219:755-760 selects all-map +1 only for
+ * MEDIA265 S20E/S21E. CSB Amiga A31/A35 and FM Towns F31 retain
+ * MEDIA183's party-map +1 / other-map +3 rule.
  *
- * CSB V1 Projectile Speed Normalization (Champions / Combat
- * GAP 1, CHANGE7_20).  Source-locked per PROJEXPL.C
- * CHANGE7_20_IMPROVEMENT: "Projectiles moved slower on maps
- * other than the party map; CSB fix: Projectiles now move at
- * full speed on ALL maps."
- *
- * v1 (2026-06-14): single process-wide flag.  When set, F0825
- * uses delay=1 on every map (party map or otherwise).  When
- * unset, the DM1 behaviour is preserved (delay=1 on party
- * map, delay=3 on other maps).  Default is 0 (DM1 behaviour).
- *
- * csb_v1_save_load.c should call
- * csb_v1_projectile_speed_normalization_set(1) on save load
- * for CSB games.  (Per-save persistence is a follow-up gap.)
- */
+ * This process-wide flag is not an authenticated game-edition owner and
+ * has no production setter. Actual CSB runtime requeueing derives cadence
+ * from its admitted variant and restored source map versus party map, independently of this
+ * comparison flag. Do not enable it for every CSB save. */
 #ifndef REDMCSB_CSB_V1_PROJECTILE_SPEED_PC34_COMPAT_H
 #define REDMCSB_CSB_V1_PROJECTILE_SPEED_PC34_COMPAT_H
 

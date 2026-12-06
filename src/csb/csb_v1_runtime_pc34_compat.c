@@ -19480,6 +19480,22 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
         (void)F0813_PROJECTILE_Despawn_Compat(&profile->projectiles, slot);
         return;
     }
+    if (tick_result.resultKind == PROJECTILE_RESULT_FLEW) {
+        /* ReDMCSB PROJEXPL.C F0219:755-760: only MEDIA265 S20E/S21E
+         * increments by one on every map. MEDIA183 A31/A35/F31 compares
+         * CurrentMapIndex with PartyMapIndex. F0267 saves CurrentMapIndex
+         * at MOVESENS.C:439, links on the destination at892 and restores
+         * the SOURCE map at898 before F0219 reschedules. Compare this
+         * still-unmodified C14's source map, never new_state's destination.
+         * The legacy F0811 source==destination proxy and a process-wide
+         * comparison-test flag are not the admitted edition's owner. */
+        int all_maps_full_speed =
+            profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN;
+        uint32_t delay = all_maps_full_speed ||
+            projectile->mapIndex == profile->current_level ? 1u : 3u;
+        tick_result.outNextTick.fireAtTick = profile->game_time + delay;
+    }
     *projectile = new_state;
     if (tick_result.resultKind == PROJECTILE_RESULT_FLEW) {
         projectile->scheduledAtTick = (int)tick_result.outNextTick.fireAtTick;

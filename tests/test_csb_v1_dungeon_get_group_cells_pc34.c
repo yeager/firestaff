@@ -20,7 +20,7 @@ int main(void)
     int ok = 1;
 
     memset(group, 0, sizeof(group));
-    group[4] = CSB_THING_TYPE_GROUP;
+    group[4] = 15u; /* native Worm CreatureType, not C04 tag */
     group[5] = 0xe4u;
     ok &= check(csb_v1_dungeon_get_group_cells_pc34(
                     group, (int)sizeof(group), &cells) == 1,
@@ -38,12 +38,16 @@ int main(void)
     ok &= check(csb_v1_dungeon_get_group_cells_pc34(group, 15, &cells) == 0 &&
                 cells == 0x5au,
                 "short C04 record rejects without changing output");
-    group[4] = CSB_THING_TYPE_WEAPON;
-    ok &= check(csb_v1_dungeon_get_group_cells_pc34(
-                    group, (int)sizeof(group), &cells) == 0 &&
-                cells == 0x5au,
-                "non-C04 record rejects without changing output");
-    group[4] = CSB_THING_TYPE_GROUP;
+    /* DEFS.H:1339-1365 enumerates native creatures 0..26. Every one
+     * can own a C04; its CreatureType must not masquerade as a DB tag. */
+    for (unsigned creature_type = 0; creature_type <= 26; ++creature_type) {
+        group[4] = (uint8_t)creature_type;
+        group[5] = (uint8_t)(creature_type ^ 0xe4u);
+        ok &= check(csb_v1_dungeon_get_group_cells_pc34(
+                        group, (int)sizeof(group), &cells) == 1 &&
+                    cells == group[5],
+                    "every native CreatureType preserves its C04 Cells byte");
+    }
     ok &= check(csb_v1_dungeon_get_group_cells_pc34(
                     NULL, (int)sizeof(group), &cells) == 0,
                 "null record rejects");

@@ -3,12 +3,10 @@
  *
  * CSB V1 Graphics GAP 2 (engine version display CHANGE7_36,
  * CHANGE8_13) + Champions GAP 4 (left-click inventory
- * CHANGE7_28) + Dungeon GAP 6 (teleporter access + Grey
- * Lord).  Bounded-fix regression gate.
+ * CHANGE7_28). Bounded helper regression gate; no runtime claim.
  */
 #include "csb_v1_engine_version_display_pc34_compat.h"
 #include "csb_v1_left_click_inventory_pc34_compat.h"
-#include "csb_v1_teleporter_access_pc34_compat.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -22,7 +20,7 @@ static int g_fail = 0;
 } while (0)
 
 int main(void) {
-    printf("=== CSB V1 Graphics GAP 2 + Champions GAP 4 + Dungeon GAP 6 ===\n");
+    printf("=== CSB V1 Graphics GAP 2 + Champions GAP 4 ===\n");
 
     /* ── GAP 2: engine version display ── */
     csb_v1_engine_version_display_set_csb(0);
@@ -66,36 +64,10 @@ int main(void) {
     CHECK(csb_v1_champion_icon_left_click_command(0) == 0,
           "left-click inventory: can be reset to disabled");
 
-    /* ── GAP 6: teleporter access + Grey Lord ── */
-    CHECK(csb_v1_teleporter_access_get() == 1,
-          "teleporter access defaults to CSB");
-    CHECK(csb_v1_can_creature_use_teleporter(26) == 1,
-          "teleporter: Grey Lord (26) -> can teleport by default in CSB");
-    CHECK(csb_v1_can_creature_use_teleporter(27) == 1,
-          "teleporter: Materializer (27) -> can teleport by default in CSB");
-    csb_v1_teleporter_access_set(0);
-    CHECK(csb_v1_teleporter_access_get() == 0,
-          "teleporter access: explicit DM1 comparison mode");
-    CHECK(csb_v1_can_creature_use_teleporter(22) == 1,
-          "teleporter: Lord Chaos (22) -> can teleport (DM1+CSB)");
-    CHECK(csb_v1_can_creature_use_teleporter(24) == 1,
-          "teleporter: Lord Order (24) -> can teleport (DM1+CSB)");
-    CHECK(csb_v1_can_creature_use_teleporter(26) == 0,
-          "teleporter: Grey Lord (26) -> cannot (DM1 baseline)");
-    CHECK(csb_v1_can_creature_use_teleporter(27) == 0,
-          "teleporter: Materializer (27) -> cannot (DM1 baseline)");
-    CHECK(csb_v1_can_creature_use_teleporter(0) == 0,
-          "teleporter: Screamer (0) -> cannot");
-    csb_v1_teleporter_access_set(1);
-    CHECK(csb_v1_can_creature_use_teleporter(26) == 1,
-          "teleporter: Grey Lord (26) -> can teleport (CSB)");
-    CHECK(csb_v1_can_creature_use_teleporter(27) == 1,
-          "teleporter: Materializer (27) -> can teleport (CSB)");
-    CHECK(csb_v1_can_creature_use_teleporter(22) == 1,
-          "teleporter: Lord Chaos (22) -> can teleport (CSB unchanged)");
-    csb_v1_teleporter_access_set(1);
-    CHECK(csb_v1_can_creature_use_teleporter(26) == 1,
-          "teleporter: reset to CSB, Grey Lord -> can teleport");
+    /* The former Lord-only teleporter whitelist was not a ReDMCSB
+     * rule and had no production caller. Actual C37 movement admission
+     * remains in csb_v1_runtime_f0202_destination_is_blocked, including
+     * wariness, C05 scope and F0139's destination-map creature list. */
 
     printf("\n=== Summary: %d passed, %d failed ===\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;

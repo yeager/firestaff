@@ -1,3 +1,18 @@
+## Source ownership follow-up (2026-12-06)
+
+- Restore the original new-game 300-row SquareFirstThing reserve. The current
+  loader retains only the on-disk count; authenticated F31 dungeon metadata
+  has no free rows. New-square placement without a preceding sole-owner
+  unlink can fail. The candidate must preserve original bytes/records and
+  apply only at the new-game lifetime boundary. No fix is published yet.
+- Define and repair borrowed-handle movement fallback semantics: without the
+  production singleton, the old fallback retains an empty flagged source
+  row and consumes finite capacity. The native boot path compacts correctly.
+- Verify original-media campaign, complete RNG/lifetime and ending parity;
+  the source-shaped timing/admission gates do not establish these.
+
+See [verified scope](docs/csb/csb_source_timing_and_admission.md).
+
 2026-12-06 Atari ST D3C writer trace: `--debug` reports changed pixel counts
 and bounding boxes for writes inside the viewport from F0128's D3C ceiling/pit
 and F0115 layers. The authentic Atari ST v2.1 campaign boot-probe reached map 0

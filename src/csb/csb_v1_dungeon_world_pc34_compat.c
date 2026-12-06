@@ -29,11 +29,12 @@ int csb_v1_dungeon_get_group_cells_pc34(
     int record_size,
     uint8_t *out_cells)
 {
-    /* ReDMCSB DEFS.H GROUP is a 16-byte C04 record: Type at byte 4 and
-     * Cells at byte 5. DUNGEON.C F0145 returns that packed byte; it does
-     * not normalize the 0xff centered-group sentinel. */
-    if (!group_record || !out_cells || record_size < 16 ||
-        group_record[4] != CSB_THING_TYPE_GROUP) {
+    /* ReDMCSB DEFS.H:1311-1337 GROUP is a 16-byte C04 record; byte 4
+     * is CreatureType, not a Thing-type tag. The caller owns the C04
+     * identity. DUNGEON.C F0145:1264-1279 returns byte 5 unchanged for
+     * an inactive group, including the 0xff centered-group sentinel.
+     * Active-group indirection belongs to the separate runtime owner. */
+    if (!group_record || !out_cells || record_size < 16) {
         return 0;
     }
     *out_cells = group_record[5];

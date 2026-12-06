@@ -1,3 +1,11 @@
+- 2026-12-06: Correct live C49 requeue timing from the admitted CSB edition
+  and pre-move map: Atari S20/S21 uses +1 everywhere; Amiga/F31 uses +1 on
+  the source party map, +3 elsewhere. All 64 dispatch cases pass Release
+  and strict ASan/UBSan; baseline has 56 clock assertion failures. Correct
+  the uncalled inactive F0145 accessor's CreatureType interpretation and
+  retire the unused invented teleporter whitelist. The real C37 admission
+  path passes a tight two-slot physical-ownership test in both versions.
+  See [scope and remaining gaps](docs/csb/csb_source_timing_and_admission.md).
 - 2026-12-05: Removed signed intermediate overflow from the legacy seeded
   16-bit reincarnation compatibility generator. Unsigned multiplication keeps
   the intended low-word stream without undefined behavior. The existing

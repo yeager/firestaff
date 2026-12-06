@@ -1,5 +1,16 @@
 # ReDMCSB DM1/CSB Native Parity Audit
 
+Source-review correction (2026-12-06): the historical CSB teleporter-eligibility
+row below is withdrawn. The unused helper used incorrect native creature IDs
+and invented a Lord-only access expansion. ReDMCSB GROUP.C F0202:1524-1533
+instead uses wariness, C05 scope and DUNGEON.C F0139 target-map allowance;
+that actual predicate already exists in the CSB C37 runtime. Also, only Atari
+S20E/S21E has F0219 all-map +1 cadence: A31/A35/F31 retains source-map/party-map
++1 / other-map +3 (PROJEXPL.C:755-760). Existing standalone global-switch
+checks did not prove the live caller. The replacement runtime cadence and
+teleporter regressions pass in Release and ASan/UBSan; see the
+[bounded evidence](../csb/csb_source_timing_and_admission.md).
+
 Audit date: 2026-08-31
 Reference: local ReDMCSB WIP20210206, `Toolchains/Common/Source/`
 Scope: Firestaff's native DM1 and CSB V1 routes. ReDMCSB establishes control

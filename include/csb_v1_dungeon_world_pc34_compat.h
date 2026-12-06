@@ -211,11 +211,11 @@ typedef struct {
     int newMapY;
 } CSB_TeleporterPitResult;
 
-/* ReDMCSB DUNGEON.C F0145_DUNGEON_GetGroupCells reads the compact C04
- * GROUP.Cells byte. The byte packs up to four two-bit creature cells; 0xff
- * is the source centered-group sentinel. This boundary intentionally accepts
- * only a complete, already admitted C04 record and does not infer a cell from
- * group count, position, or host-side state. */
+/* ReDMCSB DUNGEON.C F0145:1264-1279 reads C04 byte 5 for an
+ * inactive group whose Thing identity the caller already validated. Byte 4
+ * is CreatureType. This bounded raw helper preserves packed cells and 0xff;
+ * it does not resolve F0145's on-party-map ACTIVE_GROUP indirection. Use
+ * the runtime effective-group owner for that complete operation. */
 int csb_v1_dungeon_get_group_cells_pc34(
     const uint8_t *group_record,
     int record_size,
