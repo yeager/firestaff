@@ -30,19 +30,20 @@ regular grid does not explain; keep those viewport defects open. ReDMCSB
 composition, and viewport traversal. A 2026-12-06 DOSBox-X 2026.07.02 C407
 capture attempt posted its route and click but produced 0/2 PNGs, so it did
 not establish the original runtime pose or permit a matched-pose pixel diff.
-Use a working original-frame capture channel before attributing or changing
-wall, inscription, alcove, or object rendering.
+The later one-frame follow-up below verifies the initial no-party view, but
+not the reported later wall, inscription, alcove, or object states; capture
+those with source coordinates before attributing or changing their rendering.
 
 2026-12-06 macOS original-window capture fallback: the DOSBox-X F12+P and
 DOSBox Staging Cmd+F5 writers both produced no files in this session. The
 `DM1_DOSBOX_CAPTURE_BACKEND=macos-window` path now captures the on-screen
 emulator window with macOS `screencapture`, crops the displayed 4:3 DOS image,
-and normalizes it to 320x200. A single PC34 entrance-menu frame passed the raw
-PNG and frame-health checks. This proves the capture backend only. Repeated
-two-frame click/Enter attempts remained byte-identical; the running emulator
-was not the macOS frontmost process (`loginwindow` was), so no input route was
-proven. There is still no matched C407 HoC frame or source-vs-Firestaff viewport
-comparison, and no renderer change is justified by this capture.
+and normalizes it to 320x200. A single PC34 entrance-menu frame passed the raw PNG and frame-health
+checks. At that point this proved the capture backend only. Repeated two-frame
+click/Enter attempts remained byte-identical; the running emulator was not
+the macOS frontmost process (`loginwindow` was), so no mouse/Enter input route
+was proven. A later AUTOTYPE capture and initial-frame pixel comparison are
+recorded below; this failed click attempt did not provide them.
 
 2026-12-06 DOSBox-X AUTOTYPE focus-independent input: the installed
 DOSBox-X 2026.07.02 help documents `AUTOTYPE` as scripted keyboard input to a
@@ -58,8 +59,9 @@ run through that capture path passed raw PNG health and the pass80
 `0770845c73ad8a263fdc295f11064efe3f655d2c8ac71df3b09c789d658da323`; the
 224x136 crop is kept under user data, outside Git). This establishes a
 focus-independent keyboard route and a classified original dungeon frame; it
-does not identify the exact C407 position, validate mouse input, or compare
-the frame with Firestaff. Keep the matching-pose viewport defects open.
+does not identify the exact C407 position or validate mouse input. The
+initial-frame Firestaff comparison is documented below; later-state viewport
+defects remain open.
 
 2026-12-06 DM1 PC34 first-frame investigation: an authenticated direct CLI
 `--boot-probe --boot-probe-frames 1` capture with original PC 3.4 media records
@@ -67,13 +69,25 @@ map 0, party `(1,3)`, direction 2, tick 1, and zero champions. The 864x540
 presented screenshot is useful as a reproducible direct-start diagnostic, but
 the receipt also reports `dm1StartupHandoffExecuted=0`,
 `dm1CompleteEntranceToHoC=0`, and `dm1HoCRenderCommandCount=0`; it is not the
-source C407 handoff or a complete HoC first-view capture. The DOSBox-X original
-route reached its input stage, but the documented `F12+P` shortcut produced no
-raw screenshots in this macOS session. No original pixel comparison was made.
-Keep the reported first-view wall/inscription,
-alcove, and door artifacts open until an original C407 frame and Firestaff
-frame are captured at the same source pose and compared across the complete
-224x136 viewport with their palettes.
+source C407 handoff or a complete HoC first-view capture. The DOSBox-X
+`F12+P` attempt produced no raw screenshots at this point; the later one-frame
+AUTOTYPE capture and comparison are documented below. Keep the reported
+later-state wall/inscription, alcove, and door artifacts open until their
+source coordinates are pinned and the complete 224x136 viewport is compared.
+
+Follow-up, 2026-12-06 PC34 initial HoC frame comparison: a one-frame DOSBox-X
+macOS-window capture using `AUTOTYPE` is classified as `dungeon_gameplay` and
+passes the raw-frame health gate. Firestaff's authentic PC34 boot-probe frame
+is 320x200 and reports map 0, party `(1,3)`, direction 2, no champions, and
+tick 1. Its presented screenshot compares RGB-identically to the captured
+original outside the host cursor: all 54 differing pixels lie inside the
+cursor's `(251,53)-(259,67)` bounding box, and there are zero differences
+outside it. The original frame SHA-256 is
+`0770845c73ad8a263fdc295f11064efe3f655d2c8ac71df3b09c789d658da323`.
+This verifies the visible initial no-party dungeon frame only. The original
+capture has no source-coordinate receipt, and this one-shot route is not the
+two-frame C407 handoff gate. It does not cover later HoC movement, the user's
+reported alcove/door/inscription/trapdoor state, held items, or other editions.
 
 2026-12-06 PC34 HoC apple/alcove triage: the authentic PC 3.4 F0115 real-media
 capture test passes for the original apple Thing `0x6892` at map 0 `(2,11)`,
