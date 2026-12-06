@@ -57580,6 +57580,22 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_v2_filter_chain_clamp_pc34
     )
 endif()
 
+# The V2 pixel-grid effect must never alter a V1 source frame, even when
+# its persisted preference is enabled. Exercise the actual SDL presentation
+# at 4x so the regression checks pixels on both sides of a logical boundary.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_pixel_grid_v2_gate.c")
+    add_executable(test_m11_pixel_grid_v2_gate
+        tests/test_m11_pixel_grid_v2_gate.c)
+    target_link_libraries(test_m11_pixel_grid_v2_gate PRIVATE firestaff_m11)
+    if(NOT MSVC)
+        target_compile_options(test_m11_pixel_grid_v2_gate PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME m11_pixel_grid_v2_gate COMMAND test_m11_pixel_grid_v2_gate)
+    set_tests_properties(m11_pixel_grid_v2_gate PROPERTIES
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software"
+        LABELS "renderer;v1;v2;pixel-grid;skip-safe")
+endif()
+
 # M12 save browser export/import: file-copy backup and restore path for
 # firestaff-*.sav entries without overwriting existing imported saves.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_save_browser_export_import_m12.c"

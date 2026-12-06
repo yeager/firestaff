@@ -1,3 +1,15 @@
+2026-12-06 DM1 PC pixel-grid overlay leak: the October screenshots show
+uniform fine dark lines across the HUD, viewport, and objects. This matches
+the optional DM1 V2 pixel-grid post-process. `m11_apply_pixel_grid_overlay`
+previously checked only the setting and scale, even though the main loop marks
+V2 presentation separately. It now also requires active V2 presentation. A new
+SDL 4x regression reads presented pixels and verifies that the same enabled
+grid leaves V1 white-pixel boundaries untouched while drawing its boundary
+only for V2. Current host settings have the grid disabled, so this is a
+source-backed correction for a plausible overlay leak, not proof it caused the
+historical screenshot. The incorrect wall textures and object appearance stay
+open for matched-pose original-media comparison.
+
 2026-12-06 DM1 PC34 first-frame investigation: an authenticated direct CLI
 `--boot-probe --boot-probe-frames 1` capture with original PC 3.4 media records
 map 0, party `(1,3)`, direction 2, tick 1, and zero champions. The 864x540

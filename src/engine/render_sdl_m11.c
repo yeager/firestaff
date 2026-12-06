@@ -1163,7 +1163,9 @@ static void m11_apply_pixel_grid_overlay(int destX, int destY,
     int i;
     float scaleX;
     float scaleY;
-    if (!g_state.v2_pixel_grid_enabled || g_state.v2_pixel_grid_intensity <= 0) {
+    if (!g_state.v2_presentation_active ||
+        !g_state.v2_pixel_grid_enabled ||
+        g_state.v2_pixel_grid_intensity <= 0) {
         return;
     }
     if (logicalW <= 0 || logicalH <= 0 || destW <= 0 || destH <= 0) {
