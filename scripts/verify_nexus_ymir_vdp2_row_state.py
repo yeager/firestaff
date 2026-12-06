@@ -48,10 +48,21 @@ def sha256(data: bytes | bytearray) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def is_ascii_hex_literal(value: str) -> bool:
+    if value.startswith(("0x", "0X")):
+        value = value[2:]
+    return bool(value) and value.isascii() and all(
+        character in "0123456789abcdefABCDEF" for character in value
+    )
+
+
 def load_events(handle: TextIO) -> Iterator[dict[str, str]]:
     reader = csv.DictReader(handle)
     require(reader.fieldnames == EVENT_FIELDS, "render event CSV has an unexpected schema")
-    yield from reader
+    for row_number, row in enumerate(reader, 2):
+        require(None not in row and all(row.get(field) is not None for field in EVENT_FIELDS),
+                f"render event CSV row {row_number} has missing or extra fields")
+        yield row
 
 
 def validate_bundle(
@@ -105,6 +116,8 @@ def validate_bundle(
         with event_path.open(newline="", encoding="utf-8") as source_events:
             for index, row in enumerate(load_events(source_events)):
                 event_count += 1
+                require(row["sequence"].isascii() and row["sequence"].isdigit(),
+                        f"invalid event sequence at row {index + 2}")
                 sequence = int(row["sequence"])
                 require(sequence > previous_sequence,
                         f"event sequence is not strictly increasing at row {index + 2}")
@@ -124,6 +137,12 @@ def validate_bundle(
                     require(not row["row"], f"write event unexpectedly has a row at event row {index + 2}")
                     require(row["memory"] in ("VRAM", "CRAM"),
                             f"unknown memory type at event row {index + 2}")
+                    require(row["width"].isascii() and row["width"].isdigit(),
+                            f"invalid write width at event row {index + 2}")
+                    require(is_ascii_hex_literal(row["address"]),
+                            f"invalid write address at event row {index + 2}")
+                    require(is_ascii_hex_literal(row["value"]),
+                            f"invalid write value at event row {index + 2}")
                     width = int(row["width"])
                     require(width in (1, 2), f"unsupported write width at event row {index + 2}")
                     address = int(row["address"], 16)
