@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- Complete shield HIT as in the original English PC34 game: retain its
+  defense, stamina, XP and cooldown work without routing it through melee.
+  The actual shield-menu regression passes Release and ASan/UBSan.
+
 - Preserve the original unused group HP word during partial deaths, instead
   of clearing the last slot before compaction. Baseline-distinguishing
   Release and ASan/UBSan tests pass; complete campaign parity remains open.

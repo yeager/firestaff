@@ -66532,3 +66532,22 @@ if(BUILD_TESTING AND TARGET firestaff_m10
     set_tests_properties(dm1_f0190_partial_hp_tail_pc34 PROPERTIES
         TIMEOUT 30 LABELS "dm1;pc34;combat;synthetic;source-helper")
 endif()
+
+if(BUILD_TESTING AND TARGET firestaff_m12 AND TARGET firestaff_m11
+   AND TARGET firestaff_v2 AND TARGET firestaff_m10 AND TARGET SDL3::SDL3
+   AND NOT TARGET test_m11_f0407_hit_common_tail_pc34)
+    add_executable(test_m11_f0407_hit_common_tail_pc34
+        tests/test_m11_f0407_hit_common_tail_pc34.c)
+    target_link_libraries(test_m11_f0407_hit_common_tail_pc34 PRIVATE
+        firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11
+        firestaff_v2 firestaff_m10 SDL3::SDL3)
+    if(NOT MSVC)
+        target_compile_options(test_m11_f0407_hit_common_tail_pc34 PRIVATE
+            -Wall -Wextra -O0)
+    endif()
+    add_test(NAME m11_f0407_hit_common_tail_pc34
+        COMMAND test_m11_f0407_hit_common_tail_pc34)
+    set_tests_properties(m11_f0407_hit_common_tail_pc34 PROPERTIES
+        TIMEOUT 60 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;action;source-helper;synthetic")
+endif()

@@ -1,5 +1,12 @@
 ## ReDMCSB projectile timing follow-up (2026-12-06)
 
+2026-12-07 action dispatch: original I34E shield HIT completion is corrected
+and verified. The 44-action routing audit finds active paths for all 39
+actions with explicit source cases; this is routing evidence, not proof of every
+effect or complete gameplay. Continue the authentic Bow campaign and verify
+the next death independently. Full native event ownership remains open.
+
+
 2026-12-06 partial death: the authentic UM replay reaches its first Worm
 member death at T28144. Read-only observation verifies food allocation and
 RNG but exposes a physical HP-tail mismatch, corrected in F0738 with

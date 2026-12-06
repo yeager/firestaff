@@ -67423,6 +67423,11 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                           champName);
             return 1;
         }
+        case 12: /* HIT */
+            /* MENU.C F0407:1275,1619-1629; original I34E dispatch sends
+             * HIT to the common tail, without F0402. Begin/completion own
+             * defense, cooldown, stamina, XP and the TRUE input-phase result. */
+            return 1;
         case 17: { /* PARRY */
             /* ReDMCSB MENU.C F0407 lines 1319-1337 routes PARRY through
              * F0402.  The direct helper has no concrete melee target, so keep

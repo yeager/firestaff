@@ -108,14 +108,21 @@ int dm1_v1_action_xp_route(int actionIndex, DM1_ActionXpRoute* out) {
 }
 
 int dm1_v1_action_is_melee_contact_f0407_pc34(int actionIndex) {
-    int damageFactor;
-    if (actionIndex < 0 || actionIndex >= DM1_GRAPHIC560_ACTION_COUNT) return 0;
-    if (actionIndex == DM1_ACTION_BLOCK) return 0;
-    /* ReDMCSB: MENU.C G0492 lines 202-245 plus F0407 lines 1308-1342.
-     * BLOCK has a damage factor but does not enter the F0402/F0231 melee
-     * contact case; PARRY does. */
-    damageFactor = dm1_v1_graphic560_action_damage_factor_get_pc34(actionIndex);
-    return damageFactor > 0;
+    /* MENU.C F0407:1306-1345; original I34E FIRES c264/c88a dispatch:
+     * these17 cases reach F0402. G0492 is a lower-level damage table,
+     * not F0407 admission: HIT12 has factor20 but takes the common tail. */
+    switch (actionIndex) {
+        case DM1_ACTION_CHOP: case DM1_ACTION_PUNCH: case DM1_ACTION_KICK:
+        case DM1_ACTION_STAB_NINJA: case DM1_ACTION_SWING:
+        case DM1_ACTION_STAB_FIGHTER: case DM1_ACTION_THRUST:
+        case DM1_ACTION_JAB: case DM1_ACTION_PARRY: case DM1_ACTION_HACK:
+        case DM1_ACTION_BERZERK: case DM1_ACTION_DISRUPT: case DM1_ACTION_MELEE:
+        case DM1_ACTION_SLASH: case DM1_ACTION_CLEAVE: case DM1_ACTION_BASH:
+        case DM1_ACTION_STUN:
+            return 1;
+        default:
+            return 0;
+    }
 }
 
 int dm1_v1_action_is_party_shield_f0407_pc34(int actionIndex) {

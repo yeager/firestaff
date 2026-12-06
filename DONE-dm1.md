@@ -1,5 +1,15 @@
 - 2026-12-06: Correct authenticated F0219 projectile requeue timing to use
 
+## 2026-12-07 — Preserve original shield HIT completion
+
+Replaced damage-factor-based F0407 admission with the original 17 melee
+cases. Shield HIT now performs its common defense, stamina, XP and cooldown
+work without a melee attempt. Original dispatch proof and the public shield
+menu regression distinguish this behavior from the old routing. Release and
+ASan/UBSan pass the new case and existing action/stamina regressions. See
+[evidence and limits](docs/dm1/f0407_hit_common_completion.md).
+
+
 ## 2026-12-06 — Preserve partial-death HP tail
 
 Corrected F0738 partial compaction to preserve the unused last HP word, as
