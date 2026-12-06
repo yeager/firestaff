@@ -14,14 +14,14 @@ import os
 import pathlib
 import re
 import sys
+from redmcsb_source import find_source_root
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-REDMCSB = pathlib.Path(os.environ.get(
-    "REDMCSB_SOURCE_DIR",
-    str(pathlib.Path.home() / ".firestaff/data/firestaff-redmcsb-source/"
-        "ReDMCSB_WIP20210206/Toolchains/Common/Source"),
-))
+configured = os.environ.get("REDMCSB_SOURCE_DIR")
+REDMCSB = (pathlib.Path(configured) if configured else
+           find_source_root(("SOUND.C", "GAMELOOP.C", "DATA.C", "DEFS.H")))
+
 
 
 def read(path: pathlib.Path) -> str:
@@ -49,8 +49,8 @@ def all_line_hits(text: str, pattern: str) -> list[int]:
 
 def main() -> int:
     failures: list[str] = []
-    if not REDMCSB.is_dir():
-        print(f"FAIL REDMCSB_SOURCE_DIR missing: {REDMCSB}")
+    if REDMCSB is None or not REDMCSB.is_dir():
+        print("FAIL ReDMCSB source unavailable; set FIRESTAFF_REDMCSB_SOURCE or REDMCSB_SOURCE_DIR")
         return 1
 
     red = {name: read(REDMCSB / name) for name in [

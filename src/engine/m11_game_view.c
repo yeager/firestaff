@@ -9371,6 +9371,7 @@ static void m11_apply_csb_runtime_startup_session_state_receipt(
              receipt->import_utility_prompt);
 }
 
+static void m11_pc34_source_sound_reset(M11_GameViewState* state);
 static void m11_audio_emit_source_sound_with_volume(
     M11_GameViewState* state,
     int soundIndex,
@@ -16981,6 +16982,7 @@ static int m11_csb_bind_verified_dungeon_world_snapshot(
         F0883_WORLD_Free_Compat(&world);
         return 0;
     }
+    m11_pc34_source_sound_reset(state);
     state->world = world;
     state->mirrorCatalog = catalogue;
     state->mirrorCatalogAvailable = 1;
@@ -18725,6 +18727,12 @@ static void m11_audio_emit_source_sound_with_volume(
         /* DM1 SOUND.C F0060 owns the event's SND3 sample.  A missing or
          * malformed source record is silent; a generated marker would make
          * an unverified effect sound plausible while being wrong. */
+        if (!strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e")) {
+            (void)M11_Audio_PlayDm1Pc34SoundBlaster(&state->audioState,
+                state->assetLoader.ownedBuffer, state->assetLoader.ownedBufferSize,
+                soundIndex, sourceVolume);
+            return;
+        }
         (void)M11_Audio_EmitSourceSoundIndex(&state->audioState, soundIndex);
         return;
     }
@@ -18872,6 +18880,80 @@ static void m11_audio_emit_creature_attack_sound(M11_GameViewState* state,
                                                  int mapX,
                                                  int mapY) {
     m11_audio_emit_creature_attack_sound_ex(state, creatureType, mapX, mapY, 0);
+}
+
+/* I34E SOUND.C F0064:1524-1578,1634-1640. The request snapshots the
+ * listener when issued, not after a later map transition. */
+static void m11_pc34_source_sound_reset(M11_GameViewState* state)
+{
+    state->dm1Pc34PendingSound.pendingSoundIndex = -1;
+    state->dm1Pc34PendingSound.pendingSoundVolume = 0;
+    state->dm1Pc34SourceSoundBound = 0;
+    memset(&state->dm1Pc34SourceSoundRuntime, 0, sizeof(state->dm1Pc34SourceSoundRuntime));
+}
+static int m11_pc34_source_sound_admitted(const M11_GameViewState* state)
+{
+    return state && state->active && m11_is_dm1_source_kind(state->sourceKind) &&
+        !strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e");
+}
+static int m11_pc34_source_sound_request(void* user, struct GameWorld_Compat* world,
+    const DM1SourceSoundRequest_Compat* request)
+{
+    M11_GameViewState* state = user;
+    const DM1_SoundData* rows = DM1_Sound_GetDefaultSoundData(0);
+    DM1_Pc34SoundRequest input;
+    DM1_Pc34SoundPlan plan;
+    DM1_PendingSound immediate = {-1, 0};
+    if (!m11_pc34_source_sound_admitted(state) || !state->dm1Pc34SourceSoundBound ||
+        world != &state->world || !request || request->gameTick != world->gameTick ||
+        request->mode < 0 || request->mode > 1) return 0;
+    input.index = request->soundIndex;
+    input.map = request->mode ? request->sourceMapIndex : request->partyMapIndex;
+    input.x = request->sourceX; input.y = request->sourceY;
+    input.party_map = request->partyMapIndex;
+    input.party_x = request->partyX; input.party_y = request->partyY;
+    if (request->mode)
+        return DM1_Sound_PlanPrioritizedPc34(&input, rows, 35,
+            &state->dm1Pc34PendingSound, &plan) &&
+            DM1_Sound_CommitPrioritizedPc34(&input, rows, 35,
+                &state->dm1Pc34PendingSound, &plan);
+    /* C00 bypasses the map guard but retains source distance/volume;
+     * it never clears or replaces G0583's pending C01 owner. */
+    if (!DM1_Sound_PlanPrioritizedPc34(&input, rows, 35, &immediate, &plan)) return 0;
+    if (plan.decision == DM1_PC34_SOUND_REPLACED) {
+        m11_audio_emit_source_sound_with_volume(state, plan.index, plan.volume,
+            M11_AUDIO_MARKER_NONE);
+        ++state->audioEventCount;
+    }
+    return 1;
+}
+static int m11_pc34_source_sound_flush(void* user, struct GameWorld_Compat* world)
+{
+    M11_GameViewState* state = user;
+    if (!m11_pc34_source_sound_admitted(state) || !state->dm1Pc34SourceSoundBound ||
+        world != &state->world) return 0;
+    /* SOUND.C F0065: G0583 is cleared only after pending playback. */
+    if (state->dm1Pc34PendingSound.pendingSoundIndex != -1) {
+        m11_audio_emit_source_sound_with_volume(state,
+            state->dm1Pc34PendingSound.pendingSoundIndex,
+            state->dm1Pc34PendingSound.pendingSoundVolume, M11_AUDIO_MARKER_NONE);
+        ++state->audioEventCount;
+        state->dm1Pc34PendingSound.pendingSoundIndex = -1;
+    }
+    return 1;
+}
+static void m11_pc34_source_sound_bind(M11_GameViewState* state,
+    DM1RuntimeContext_Compat* context)
+{
+    if (!m11_pc34_source_sound_admitted(state)) return;
+    if (!state->dm1Pc34SourceSoundBound) {
+        m11_pc34_source_sound_reset(state);
+        state->dm1Pc34SourceSoundBound = 1;
+        state->dm1Pc34SourceSoundRuntime.user = state;
+        state->dm1Pc34SourceSoundRuntime.request = m11_pc34_source_sound_request;
+        state->dm1Pc34SourceSoundRuntime.flushPending = m11_pc34_source_sound_flush;
+    }
+    context->sourceSoundRuntime = &state->dm1Pc34SourceSoundRuntime;
 }
 
 static void m11_audio_emit_creature_movement_sound(M11_GameViewState* state,
@@ -19758,6 +19840,7 @@ int M11_GameView_LoadDm1OriginalAtariSaveBytes(M11_GameViewState* state,
         return 0;
     }
     F0883_WORLD_Free_Compat(&state->world);
+    m11_pc34_source_sound_reset(state);
     state->world = loadedWorld;
     memset(&loadedWorld, 0, sizeof(loadedWorld));
     dm1_g0380_program_session_apply(&state->world, &session);
@@ -19827,6 +19910,7 @@ int M11_GameView_LoadDm1OriginalAmigaSaveBytes(M11_GameViewState* state,
         return 0;
     }
     F0883_WORLD_Free_Compat(&state->world);
+    m11_pc34_source_sound_reset(state);
     state->world = loadedWorld;
     memset(&loadedWorld, 0, sizeof(loadedWorld));
     dm1_g0380_program_session_apply(&state->world, &session);
@@ -28873,7 +28957,8 @@ void M11_GameView_ProcessTickEmissions(M11_GameViewState* state) {
                 /* F20 plays only movement requests issued by source logic
                  * such as F0179. A second generic cue here would bypass
                  * F0064's distance gate and F0065's per-sample queue. */
-                if (!state->dm1FmtownsStartupReceiptValid)
+                if (!(e->reserved & DM1_MOVE_EMISSION_SOUND_OWNED) &&
+                    !state->dm1FmtownsStartupReceiptValid)
                     m11_audio_emit_creature_movement_sound(
                         state, (int)e->payload[1],
                         (int)e->payload[2], (int)e->payload[3]);
@@ -28942,6 +29027,7 @@ void M11_GameView_Init(M11_GameViewState* state) {
     }
     m11_dm1_c13_visible_runtime_handoff_clear(state);
     memset(state, 0, sizeof(*state));
+    m11_pc34_source_sound_reset(state);
     /* Nexus Configuration starts from the retail hardware defaults, even
      * before a title frame opens its menu. */
     nexus_v1_retail_title_menu_init(&state->nexusState.retail_title_menu);
@@ -29075,6 +29161,7 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
     if (!state) {
         return;
     }
+    m11_pc34_source_sound_reset(state);
     if (state->sessionTimerForcedPauseDialogActive)
         M11_GameView_ClearSessionTimerForcedPause(state);
     M11_GameView_SetPauseReason(state,
@@ -29207,6 +29294,7 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
     }
     M11_Audio_Shutdown(&state->audioState);
     memset(state, 0, sizeof(*state));
+    m11_pc34_source_sound_reset(state);
 }
 
 static void m11_nexus_release_title(M11_GameViewState* state) {
@@ -37735,6 +37823,7 @@ static void m11_source_runtime_context(M11_GameViewState* state,
     }
     context->user = state;
     context->partyMoveCommitted = m11_source_party_move_committed;
+    m11_pc34_source_sound_bind(state, context);
 }
 
 static int m11_end_source_input_phase(M11_GameViewState* state)

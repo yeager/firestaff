@@ -226,6 +226,10 @@ int M11_Audio_EmitSoundIndex(M11_AudioState* state,
 /* Source-owned DM1 SND3 events never substitute a generated marker. Missing
  * or unplayable source material is silent and returns 0. */
 int M11_Audio_EmitSourceSoundIndex(M11_AudioState* state, int soundIndex);
+/* Admitted resident I34E bank; IBMIO F8120 Sound Blaster attenuation,
+ * quantized before SDL resampling. Does not emulate other PC devices. */
+int M11_Audio_PlayDm1Pc34SoundBlaster(M11_AudioState* state,
+    const unsigned char* bank, size_t bankBytes, int soundIndex, int sourceVolume);
 /* Flush the host SFX stream and report when queued samples have played. */
 int M11_Audio_SfxDrained(M11_AudioState* state);
 /* Atari ST SWSH.C V0901005: emulate the immutable original PSG program. */

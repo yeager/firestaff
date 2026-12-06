@@ -65017,6 +65017,40 @@ target_include_directories(test_dm1_v1_champion_needs_pc34_compat PRIVATE ${CMAK
 target_link_libraries(test_dm1_v1_champion_needs_pc34_compat PRIVATE firestaff_m10)
 add_test(NAME test_dm1_v1_champion_needs_pc34_compat COMMAND test_dm1_v1_champion_needs_pc34_compat)
 
+add_executable(test_dm1_v1_source_sound_long_chain_pc34_compat tests/test_dm1_v1_source_sound_long_chain_pc34_compat.c)
+target_link_libraries(test_dm1_v1_source_sound_long_chain_pc34_compat PRIVATE firestaff_m10)
+add_test(NAME dm1_v1_source_sound_long_chain_pc34_compat COMMAND test_dm1_v1_source_sound_long_chain_pc34_compat)
+set_tests_properties(dm1_v1_source_sound_long_chain_pc34_compat PROPERTIES LABELS "dm1;audio;source-lock;synthetic")
+
+add_executable(test_dm1_v1_source_sound_context_pc34_compat tests/test_dm1_v1_source_sound_context_pc34_compat.c)
+target_link_libraries(test_dm1_v1_source_sound_context_pc34_compat PRIVATE firestaff_m10)
+add_test(NAME dm1_v1_source_sound_context_pc34_compat COMMAND test_dm1_v1_source_sound_context_pc34_compat)
+set_tests_properties(dm1_v1_source_sound_context_pc34_compat PROPERTIES LABELS "dm1;audio;source-lock;synthetic")
+
+add_executable(test_dm1_v1_prioritized_sound_pc34_compat tests/test_dm1_v1_prioritized_sound_pc34_compat.c)
+target_link_libraries(test_dm1_v1_prioritized_sound_pc34_compat PRIVATE firestaff_m10)
+add_test(NAME dm1_v1_prioritized_sound_pc34_compat COMMAND test_dm1_v1_prioritized_sound_pc34_compat)
+set_tests_properties(dm1_v1_prioritized_sound_pc34_compat PROPERTIES LABELS "dm1;audio;source-lock;synthetic")
+
+add_executable(test_graphics_snd3_sound_blaster_pcm tests/test_graphics_snd3_sound_blaster_pcm.c)
+target_link_libraries(test_graphics_snd3_sound_blaster_pcm PRIVATE firestaff_m10)
+add_test(NAME graphics_snd3_sound_blaster_pcm COMMAND test_graphics_snd3_sound_blaster_pcm)
+set_tests_properties(graphics_snd3_sound_blaster_pcm PROPERTIES LABELS "dm1;audio;source-lock;synthetic")
+
+add_executable(test_m11_dm1_pc34_source_sound_owner tests/test_m11_dm1_pc34_source_sound_owner.c)
+target_link_libraries(test_m11_dm1_pc34_source_sound_owner PRIVATE firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11 firestaff_v2 firestaff_m10 SDL3::SDL3)
+add_test(NAME m11_dm1_pc34_source_sound_owner COMMAND test_m11_dm1_pc34_source_sound_owner)
+set_tests_properties(m11_dm1_pc34_source_sound_owner PROPERTIES
+    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SND3=1;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SONG=1;FIRESTAFF_AUDIO_DISABLE_SOUND_PACK=1;FIRESTAFF_AUDIO_ENABLE_SDL=1"
+    LABELS "dm1;audio;source-lock;synthetic")
+
+add_executable(test_audio_dm1_pc34_sound_blaster tests/test_audio_dm1_pc34_sound_blaster.c)
+target_link_libraries(test_audio_dm1_pc34_sound_blaster PRIVATE firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11 firestaff_v2 firestaff_m10 SDL3::SDL3)
+add_test(NAME audio_dm1_pc34_sound_blaster COMMAND test_audio_dm1_pc34_sound_blaster)
+set_tests_properties(audio_dm1_pc34_sound_blaster PROPERTIES
+    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SND3=1;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SONG=1;FIRESTAFF_AUDIO_DISABLE_SOUND_PACK=1;FIRESTAFF_AUDIO_ENABLE_SDL=1"
+    LABELS "dm1;audio;source-lock;synthetic")
+
 add_executable(test_dm1_v1_sound_pc34_compat tests/test_dm1_v1_sound_pc34_compat.c)
 target_include_directories(test_dm1_v1_sound_pc34_compat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm1_v1_sound_pc34_compat PRIVATE firestaff_m10)
@@ -65034,6 +65068,7 @@ target_compile_definitions(test_dm1_v1_audio_source_closure_real_pc34 PRIVATE
 add_test(NAME dm1_v1_audio_source_closure_real_pc34
     COMMAND test_dm1_v1_audio_source_closure_real_pc34)
 set_tests_properties(dm1_v1_audio_source_closure_real_pc34 PROPERTIES
+    SKIP_REGULAR_EXPRESSION "SKIP:"
     ENVIRONMENT "FIRESTAFF_DM1_DOS_PC34_ARCHIVE=$ENV{HOME}/.firestaff/data/dm1/Dungeon-Master_DOS_EN_Version-34.zip"
     LABELS "dm1;pc34;real-data;audio;source-lock;packed-archive")
 
@@ -66323,6 +66358,18 @@ if(BUILD_TESTING)
         COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat c14-positive)
     add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_c14_bad_runtime
         COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat c14-bad-runtime)
+    add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_source_invalid_owner
+        COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat source-invalid-owner)
+    add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_source_sensor_positive
+        COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat source-sensor-positive)
+    add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_source_full_positive
+        COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat source-full-positive)
+    add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_source_full_reject
+        COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat source-full-reject)
+    add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_source_c14_positive
+        COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat source-c14-positive)
+    add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_source_c14_bad_runtime
+        COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat source-c14-bad-runtime)
     add_test(NAME dm1_v1_f0209_edition_runtime_pc34_compat_main
         COMMAND test_dm1_v1_f0209_edition_runtime_pc34_compat )
     add_test(NAME dm1_v1_f0209_terrain_runtime_pc34_compat_pit_levitating

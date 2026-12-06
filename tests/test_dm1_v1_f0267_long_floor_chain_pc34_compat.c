@@ -89,7 +89,7 @@ static int impact_run(int textCount,int auth,int cycle)
  }
  if(auth){int ok=dm1_v1_f0218_count_authenticated_c14_at_cell_pc34(&f.dungeon,&f.things,&f.world.projectiles,0,1,1,1,&count);fprintf(stderr,"AUTH ok%d count%d\n",ok,count);RT_CHECK(ok&&count==1);return 1;}
  memset(&ev,0,sizeof(ev));memset(&r,0,sizeof(r));ev.kind=TIMELINE_EVENT_CREATURE_REACTION;ev.mapIndex=0;ev.mapX=ev.mapY=1;ev.aux0=0;ev.aux1=f.groups[0].creatureType;ev.aux2=37;ev.fireAtTick=101;
- int outcome=orch_apply_creature_tick_group_move_f0267_compat(&f.world,&ev,&r,DIR_EAST,1);
+ int outcome=orch_apply_creature_tick_group_move_f0267_compat(&f.world,&ev,&r,DIR_EAST,1,NULL);
  fprintf(stderr,"IMPACT texts%d outcome%d HP%d RNG%08x C14next%04x event%04x live%d physical%d queue%d\n",textCount,outcome,f.groups[0].health[0],f.world.masterRng.seed,f.c14.next,f.c14.eventIndex,f.world.projectiles.entries[0].reserved3,physicalC14(),f.world.timeline.count);
  RT_CHECK(f.groups[0].health[0]>0&&f.groups[0].health[0]<100);
  RT_CHECK(f.c14.next==THING_NONE&&rt_read(f.rawC14)==THING_NONE&&f.c14.eventIndex==THING_NONE&&rt_read(f.rawC14+6)==THING_NONE);
@@ -125,7 +125,7 @@ static int unlink_run(const char *mode)
   if(cycle){RT_CHECK(!ok&&!memcmp(before,texts,sizeof(texts))&&texts[63].next==0x0800&&!memcmp(beforeRaw,rawTexts,sizeof(rawTexts))&&!memcmp(beforeHeads,f.heads,sizeof(f.heads))&&!memcmp(beforeColumns,f.columns,sizeof(f.columns)));}
   else {RT_CHECK(ok&&receipt.valid&&receipt.previousThing==0x083f&&receipt.nextThing==THING_ENDOFLIST&&census(0,0,!typed));RT_CHECK(texts[63].next==THING_ENDOFLIST);if(rawUnlink)RT_CHECK(rt_read(rawTexts+252)==THING_ENDOFLIST&&f.groups[0].next==THING_ENDOFLIST&&rt_read(f.rawGroups)==THING_ENDOFLIST);}
  }else{
-  int outcome=orch_apply_creature_tick_group_move_f0267_compat(&f.world,&ev,&result,DIR_EAST,1);
+  int outcome=orch_apply_creature_tick_group_move_f0267_compat(&f.world,&ev,&result,DIR_EAST,1,NULL);
   fprintf(stderr,"directF0267 outcome%d expectedLOCAL%d emissions%d\n",outcome,ORCH_REACTION_MOVE_LOCAL,result.emissionCount);
   RT_CHECK(outcome==ORCH_REACTION_MOVE_LOCAL&&census(0,1,1));
   RT_CHECK(texts[63].next==THING_ENDOFLIST&&rt_read(rawTexts+252)==THING_ENDOFLIST);

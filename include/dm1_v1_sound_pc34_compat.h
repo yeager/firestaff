@@ -177,6 +177,22 @@ const char* DM1_Sound_Name(int16_t soundIndex);
 int DM1_V1_BuildAudioEmissionPlanPc34(const struct TickEmission_Compat* emission,
                                       DM1_V1_AudioEmissionPlanPc34* outPlan);
 
+typedef enum { DM1_PC34_SOUND_NO_REQUEST, DM1_PC34_SOUND_OFF_MAP, DM1_PC34_SOUND_DISABLED, DM1_PC34_SOUND_TOO_FAR,
+ DM1_PC34_SOUND_KEPT, DM1_PC34_SOUND_REPLACED } DM1_Pc34SoundDecision;
+typedef struct {
+ int index,map,x,y,party_map,party_x,party_y;
+} DM1_Pc34SoundRequest;
+typedef struct {
+ int valid,decision,index,volume,distance;
+ DM1_PendingSound before,after;
+} DM1_Pc34SoundPlan;
+/* I34E SOUND.C F0064 mode1 only: no playback, event allocation or owner
+ * installation. The caller supplies its actual pending state and source rows. */
+int DM1_Sound_PlanPrioritizedPc34(const DM1_Pc34SoundRequest *r,const DM1_SoundData *rows,
+ int row_count,const DM1_PendingSound *pending,DM1_Pc34SoundPlan *out);
+int DM1_Sound_CommitPrioritizedPc34(const DM1_Pc34SoundRequest *r,const DM1_SoundData *rows,
+ int row_count,DM1_PendingSound *pending,const DM1_Pc34SoundPlan *plan);
+
 #ifdef __cplusplus
 }
 #endif

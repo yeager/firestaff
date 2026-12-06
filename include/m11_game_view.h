@@ -17,6 +17,7 @@
 #include <stdint.h>
 #include "menu_startup_m12.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
+#include "dm1_v1_sound_pc34_compat.h"
 #include "session_timer_runtime.h"
 #include "memory_magic_pc34_compat.h"
 #include "asset_loader_m11.h"
@@ -2112,6 +2113,11 @@ typedef struct {
 
     /* RetroAchievements in-game notification overlay. */
     Firestaff_RA_Overlay retroAchievementsOverlay;
+    /* English PC34 source audio belongs to the live frontend session,
+     * never to World/save data or a copied movement transaction. */
+    DM1_PendingSound dm1Pc34PendingSound;
+    int dm1Pc34SourceSoundBound;
+    DM1SourceSoundRuntime_Compat dm1Pc34SourceSoundRuntime;
 } M11_GameViewState;
 
 #ifdef __cplusplus

@@ -1668,6 +1668,56 @@ int M11_Audio_EmitSourceSoundIndex(M11_AudioState* state, int soundIndex) {
     return emitted;
 }
 
+int M11_Audio_PlayDm1Pc34SoundBlaster(M11_AudioState* state,
+    const unsigned char* bank, size_t bankBytes, int soundIndex, int sourceVolume)
+{
+    V1_GraphicsSnd3View view;
+    const V1_SoundEventSnd3MapEntry* entry = V1_SoundEventSnd3_Find(soundIndex);
+    float* samples;
+    size_t count = 0, capacity;
+    int accepted = 1;
+    if (!state || !state->initialized || !entry ||
+        sourceVolume < -1 || sourceVolume > 3) return 0;
+    if (state->soundPackAvailable) {
+        /* An explicit partial pack owns the existing mixed cache: replaced
+         * WAV events and its original fallback events must stay available.
+         * These normalized host samples have no original byte-domain parity
+         * claim. Apply the source gain without quantizing a user's WAV. */
+        const M11_SoundBuffer* replacement = &state->originalSounds[soundIndex];
+        float gain = 1.0f / (float)(1u << (3 - sourceVolume));
+        if (!replacement->samples || replacement->sampleCount <= 0 ||
+            replacement->sampleCount >
+                (65535 * M11_AUDIO_SAMPLE_RATE + 5999) / 6000) return 0;
+        count = (size_t)replacement->sampleCount;
+        samples = (float*)malloc(count * sizeof(*samples));
+        if (!samples) return 0;
+        for (size_t i = 0; i < count; ++i)
+            samples[i] = replacement->samples[i] * gain;
+    } else {
+        if (!V1_GraphicsSnd3_BorrowItemFromMemory(bank, bankBytes,
+                entry->snd3ItemIndex, &view)) return 0;
+        capacity = ((size_t)view.count * M11_AUDIO_SAMPLE_RATE + 5999) / 6000;
+        samples = (float*)malloc(capacity * sizeof(*samples));
+        if (!samples) return 0;
+        if (!V1_GraphicsSnd3_RenderSoundBlasterPcm(&view, sourceVolume,
+                samples, capacity, &count)) {
+            free(samples);
+            return 0;
+        }
+    }
+    state->lastSoundIndex = soundIndex;
+#if M11_HAVE_SDL_AUDIO
+    if (state->backend == M11_AUDIO_BACKEND_SDL3 && state->sdlStream) {
+        accepted = m11_sdl_queue_samples(state, samples, (int)count, state->sfxVolume);
+        if (accepted) ++state->playedMarkerCount;
+    }
+#endif
+    /* SDL copies queued samples. The borrowed bank remains caller-owned;
+     * neither source data nor its attenuation is cached to disk. */
+    free(samples);
+    return accepted;
+}
+
 int M11_Audio_SfxDrained(M11_AudioState* state) {
 #if M11_HAVE_SDL_AUDIO
     if (state && state->initialized &&

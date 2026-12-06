@@ -81,14 +81,15 @@ passing public campaign or a full-game result. The preceding arithmetic
 regression is documented in
 [map-edge evidence](docs/dm1/dm1_ornament_coordinate_ub.md).
 
-The portal investigation traces the earlier wrong sound to generic creature
-movement cues bypassing the original source-map and distance checks. A private
-integration now binds movement requests to the actual M11 pending-sound owner,
-preserves immediate-versus-pending order and applies source Sound Blaster byte
-attenuation before host resampling. Local original-data checks cover all 35
-sound events at five source volumes; separate SDL dummy and owner/phase tests
-pass in Release and ASan/UBSan. These changes are not yet integrated into the
-public runtime, and do not establish physical audio or all-PC-device parity.
+The earlier wrong portal sound came from generic creature movement cues
+bypassing the original source-map and distance checks. English DOS PC34
+movement requests now use the actual M11 pending-sound owner, preserving
+immediate-versus-pending order and source Sound Blaster byte attenuation
+before host resampling. Focused Release and ASan/UBSan tests cover ownership,
+phase ordering, long teleporter chains and SDL dummy transport. Local
+original-data checks cover all 35 sound events at five source volumes.
+This does not establish physical audio or all-PC-device parity; see
+[source movement audio evidence](docs/dm1/dm1_pc34_source_movement_audio.md).
 Campaign survival, remaining creature AI, native event-queue integration and
 the complete FUSE-to-ending handoff remain priorities; see
 [DM1 TODO](TODO-dm1.md). The historical map-5 receipt above does not establish

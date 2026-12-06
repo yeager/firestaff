@@ -180,7 +180,7 @@ static int orch_cmd_attack_find_door_on_square_compat(
 static void orch_f0267_consume_slot_sensor_receipts_compat(
     struct GameWorld_Compat* world,
     const struct F0267ThingMoveResultPc34Compat* moveResult,
-    struct TickResult_Compat* result);
+    struct TickResult_Compat* result, int sourceAudioConsumed);
 static int orch_f0267_party_floor_pass_compat(
     struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY,
     int isAddition, int partySquare, struct TickResult_Compat* result,
@@ -5116,12 +5116,51 @@ static int orch_f0245_f0248_door_source_bound_compat(
            ((bits >> 8) & 1u) == door->meleeDestructible;
 }
 
+/* Deliver only newly produced F0276 sound receipts in source order.
+ * Existing local XP handling stays at its established owner boundary. */
+static int orch_group_sensor_sounds_compat(struct GameWorld_Compat* world,
+    const struct F0267ThingMoveResultPc34Compat* effects, int* cursor,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
+{
+    if (!context || !context->sourceSoundRuntime) return 1;
+    if (!cursor || *cursor < 0 || effects->sensorReceiptCount < *cursor ||
+        effects->sensorReceiptCount > F0267_SENSOR_RECEIPT_CAPACITY) return 0;
+    for (; *cursor < effects->sensorReceiptCount; ++*cursor) {
+        const struct F0267SensorReceiptPc34Compat* r = &effects->sensorReceipts[*cursor];
+        if (r->kind == F0267_SENSOR_RECEIPT_SOUND &&
+            !F0064_ORCH_RequestSourceSoundWithContext_Compat(world, r->value,
+                1, r->mapIndex, r->mapX, r->mapY, result, context)) return 0;
+    }
+    return 1;
+}
+
+/* MOVESENS.C F0267:847-853: C01 at the actual destination before floor aftermath. */
+static int orch_group_move_sound_compat(struct GameWorld_Compat* world,
+    const struct DM1CreatureInfo_Compat* info, int map, int x, int y,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
+{
+    int sound;
+    if (!context || !context->sourceSoundRuntime) return 1;
+    sound = world->partyIsResting ? -1 :
+        DM1_CreatureSound_MovementIndexForOrdinal(info->attackSoundOrdinal);
+    return F0064_ORCH_RequestSourceSoundWithContext_Compat(
+        world, sound, 1, map, x, y, result, context);
+}
+static void orch_group_move_observation_compat(struct TickResult_Compat* result,
+    int index, int type, int x, int y, const DM1RuntimeContext_Compat* context)
+{
+    int before = result ? result->emissionCount : 0;
+    emit(result, EMIT_CREATURE_MOVED, index, type, x, y);
+    if (result && result->emissionCount > before && context && context->sourceSoundRuntime)
+        result->emissions[before].reserved |= DM1_MOVE_EMISSION_SOUND_OWNED;
+}
+
 static int orch_f0249_move_group_first_square_thing_compat(
     struct GameWorld_Compat* world,
     int mapIndex,
     int mapX,
     int mapY,
-    struct TickResult_Compat* result);
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* runtimeContext);
 
 /* Shared party F0267 kernel: F0249 submits its physical source square;
  * GAMELOOP submits source(-1,0) after F0003. Both resolve the environment
@@ -5316,7 +5355,7 @@ static int orch_dispatch_square_state_event_compat(
              * F0266's projectile-impact preflight; the C60/C61 insertion
              * owner handles only the later blocked-destination retry. */
             if (!orch_f0249_move_group_first_square_thing_compat(
-                    world, ev->mapIndex, ev->mapX, ev->mapY, result)) {
+                    world, ev->mapIndex, ev->mapX, ev->mapY, result, context)) {
                 return 0;
             }
             return orch_f0249_move_non_group_square_things_compat(
@@ -8970,7 +9009,7 @@ authenticated_projectile_scan_complete:
                     request.destinationMapY = mapY;
                     if (!F0267_MOVE_DropProjectileSlotThingOnLoadedChain_Compat(
                             world, &request, &moved) || !moved.moved) return 0;
-                    orch_f0267_consume_slot_sensor_receipts_compat(world, &moved, result);
+                    orch_f0267_consume_slot_sensor_receipts_compat(world, &moved, result, 0);
                 }
                 orch_write_raw_group_compat(
                     world->things, (int)(group - world->things->groups));
@@ -9438,7 +9477,7 @@ static int orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
 static void orch_f0267_consume_slot_sensor_receipts_compat(
     struct GameWorld_Compat* world,
     const struct F0267ThingMoveResultPc34Compat* moveResult,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result, int sourceAudioConsumed)
 {
     int i, champion, championCount, amount;
     if (!world || !moveResult) return;
@@ -9449,8 +9488,9 @@ static void orch_f0267_consume_slot_sensor_receipts_compat(
                 i < F0267_SENSOR_RECEIPT_CAPACITY; ++i) {
         const struct F0267SensorReceiptPc34Compat* receipt = &moveResult->sensorReceipts[i];
         if (receipt->kind == F0267_SENSOR_RECEIPT_SOUND) {
-            emit(result, EMIT_SOUND_REQUEST, receipt->value,
-                 receipt->mapX, receipt->mapY, receipt->mapIndex);
+            if (!sourceAudioConsumed)
+                emit(result, EMIT_SOUND_REQUEST, receipt->value,
+                     receipt->mapX, receipt->mapY, receipt->mapIndex);
         } else if (receipt->kind == F0267_SENSOR_RECEIPT_LOCAL_STEAL_XP &&
                    receipt->value == DM1_EFFECT_ADD_300XP_STEAL_SKILL && amount > 0) {
             for (champion = 0; champion < championCount; ++champion) {
@@ -9551,7 +9591,7 @@ static int orch_materialize_projectile_associated_thing_compat(
             request.destinationMapY = receipt.mapY;
             if (!F0267_MOVE_DropProjectileSlotThingOnLoadedChain_Compat(
                     world, &request, &moved) || !moved.moved) return 0;
-            orch_f0267_consume_slot_sensor_receipts_compat(world, &moved, result);
+            orch_f0267_consume_slot_sensor_receipts_compat(world, &moved, result, 0);
             return 1;
         }
         return 1;
@@ -12238,7 +12278,7 @@ static int orch_f0267_party_floor_pass_compat(
                      rotation->textIndex == DM1_EFFECT_TOGGLE))
         (void)F0271_SENSOR_ProcessRotation_Compat(world,
             mapIndex, mapX, mapY, rotation->destCell, rotation->textIndex);
-    orch_f0267_consume_slot_sensor_receipts_compat(world, &receipts, result);
+    orch_f0267_consume_slot_sensor_receipts_compat(world, &receipts, result, 0);
     return 1;
 }
 
@@ -12792,7 +12832,7 @@ static int orch_f0249_move_non_group_square_things_compat(
                 world, &request, &moveResult) || !moveResult.moved) continue;
         /* MOVESENS.C F0276:1782 emits the audible move receipt even for
          * ordinary C05..C10 Things moved by TIMELINE.C F0249. */
-        orch_f0267_consume_slot_sensor_receipts_compat(world, &moveResult, result);
+        orch_f0267_consume_slot_sensor_receipts_compat(world, &moveResult, result, 0);
         if (thingType == DM1_F0249_THING_PROJECTILE_PC34 ||
             thingType == DM1_F0249_THING_EXPLOSION_PC34) {
             /* ReDMCSB TIMELINE.C F0249:1420-1452 repairs runtime event
@@ -13141,7 +13181,7 @@ static int orch_drop_group_slot_possessions_compat(
             group->slot = plan.steps[i].sourceThing;
             return 0;
         }
-        orch_f0267_consume_slot_sensor_receipts_compat(world, &moveResult, result);
+        orch_f0267_consume_slot_sensor_receipts_compat(world, &moveResult, result, 0);
     }
     if (outSoundId) *outSoundId = plan.soundId;
     return 1;
@@ -13202,7 +13242,7 @@ static int orch_f0267_party_clear_destination_group_compat(
     memset(&removal, 0, sizeof(removal));
     (void)orch_f0267_sensor_pass_dispatch_compat(world,
         mapIndex, mapX, mapY, thing, 0, &removal);
-    orch_f0267_consume_slot_sensor_receipts_compat(world, &removal, result);
+    orch_f0267_consume_slot_sensor_receipts_compat(world, &removal, result, 0);
     group->next = THING_NONE;
     orch_write_raw_group_compat(world->things, index);
     if (mapIndex == world->partyMapIndex) orch_remove_active_group_state_compat(world, index);
@@ -14591,7 +14631,7 @@ static int orch_handle_deferred_group_move_event_compat(
 static int orch_reaction_group_special_destination_f0267_compat(
     struct GameWorld_Compat* world, const struct TimelineEvent_Compat* ev,
     int groupIndex, int mapX, int mapY,
-    const struct DM1CreatureInfo_Compat* info, struct TickResult_Compat* result);
+    const struct DM1CreatureInfo_Compat* info, struct TickResult_Compat* result, const DM1RuntimeContext_Compat* runtimeContext);
 
 /* ReDMCSB TIMELINE.C F0249:1387-1401 locates the C04 group before every
  * ordinary Thing, then re-enters MOVESENS.C F0267 from its real source
@@ -14605,7 +14645,7 @@ static int orch_f0249_move_group_first_square_thing_compat(
     int mapIndex,
     int mapX,
     int mapY,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* runtimeContext)
 {
     int sftIndex;
     unsigned short thing;
@@ -14671,7 +14711,7 @@ static int orch_f0249_move_group_first_square_thing_compat(
         if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(world,
                 world->things->groups[groupIndex].creatureType, &info)) return 0;
         outcome = orch_reaction_group_special_destination_f0267_compat(
-            world, &groupMove, groupIndex, mapX, mapY, &info, result);
+            world, &groupMove, groupIndex, mapX, mapY, &info, result, runtimeContext);
         return outcome != 0;
     }
 }
@@ -14818,8 +14858,9 @@ static int orch_reaction_group_special_destination_f0267_compat(
     int mapX,
     int mapY,
     const struct DM1CreatureInfo_Compat* info,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* runtimeContext)
 {
+    int soundCursor = 0;
     struct DungeonGroup_Compat* group = &world->things->groups[groupIndex];
     struct F0267ThingMoveResultPc34Compat sensors;
     struct OrchThingUnlinkReceipt_Compat unlinkReceipt;
@@ -14879,7 +14920,9 @@ static int orch_reaction_group_special_destination_f0267_compat(
             selfTarget = mapIndex == tp.targetMapIndex && mapX == tp.targetMapX && mapY == tp.targetMapY;
             mapIndex = tp.targetMapIndex; mapX = tp.targetMapX; mapY = tp.targetMapY;
             teleported = 1; lastAudible = tp.audible;
-            if (tp.audible) emit(result, EMIT_SOUND_REQUEST, DM1_SND_BUZZ, mapX, mapY, mapIndex);
+            if (tp.audible && !F0064_ORCH_RequestSourceSoundWithContext_Compat(
+                world, DM1_SND_BUZZ, 1, mapIndex, mapX, mapY, result, runtimeContext))
+                return ORCH_REACTION_MOVE_REJECTED;
             if (selfTarget) break;
             continue;
         }
@@ -14926,6 +14969,8 @@ static int orch_reaction_group_special_destination_f0267_compat(
     if (!levitates)
         (void)orch_reaction_group_floor_sensor_pass_f0276_compat(world, ev->mapIndex,
             ev->mapX, ev->mapY, groupIndex, 0, &sensors);
+    if (!orch_group_sensor_sounds_compat(world, &sensors, &soundCursor, result, runtimeContext))
+        return ORCH_REACTION_MOVE_REJECTED;
     if (sensors.sensorDispatchOverflow ||
         !orch_unlink_thing_from_square_with_receipt_compat(world, ev->mapIndex,
             ev->mapX, ev->mapY, orch_make_thing_ref_compat(THING_TYPE_GROUP, groupIndex),
@@ -14938,19 +14983,25 @@ static int orch_reaction_group_special_destination_f0267_compat(
         orch_remove_active_group_state_compat(world, groupIndex);
         group->next = THING_ENDOFLIST;
         orch_write_raw_group_compat(world->things, groupIndex);
-        orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result);
+        orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result, runtimeContext && runtimeContext->sourceSoundRuntime);
         return ORCH_REACTION_MOVE_SOURCE_RETURN;
+    }
+    if (!orch_group_move_sound_compat(world, info, mapIndex, mapX, mapY, result, runtimeContext)) {
+        (void)orch_restore_unlinked_thing_receipt_compat(world, &unlinkReceipt);
+        return ORCH_REACTION_MOVE_REJECTED;
     }
     if (!levitates)
         (void)orch_reaction_group_floor_sensor_pass_f0276_compat(world, mapIndex, mapX, mapY,
             groupIndex, 1, &sensors);
+    if (!orch_group_sensor_sounds_compat(world, &sensors, &soundCursor, result, runtimeContext))
+        return ORCH_REACTION_MOVE_REJECTED;
     if (sensors.sensorDispatchOverflow ||
         !orch_link_existing_group_to_square_list_only_compat(world, groupIndex, mapIndex, mapX, mapY)) {
         (void)orch_restore_unlinked_thing_receipt_compat(world, &unlinkReceipt);
         return ORCH_REACTION_MOVE_REJECTED;
     }
-    orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result);
-    emit(result, EMIT_CREATURE_MOVED, groupIndex, group->creatureType, mapX, mapY);
+    orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result, runtimeContext && runtimeContext->sourceSoundRuntime);
+    orch_group_move_observation_compat(result, groupIndex, group->creatureType, mapX, mapY, runtimeContext);
     if (mapIndex != world->partyMapIndex) {
         orch_remove_active_group_state_compat(world, groupIndex);
     } else {
@@ -14994,8 +15045,9 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
     const struct TimelineEvent_Compat* ev,
     struct TickResult_Compat* result,
     int selectedMoveDirection,
-    int sourceOwnsContinuation)
+    int sourceOwnsContinuation, const DM1RuntimeContext_Compat* runtimeContext)
 {
+    int soundCursor = 0;
     int groupIndex;
     int activeIndex;
     int direction;
@@ -15087,7 +15139,7 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
         if (killedByProjectile) return ORCH_REACTION_MOVE_SOURCE_RETURN;
         {
             int special = orch_reaction_group_special_destination_f0267_compat(
-                world, ev, groupIndex, destMapX, destMapY, &creatureInfo, result);
+                world, ev, groupIndex, destMapX, destMapY, &creatureInfo, result, runtimeContext);
             if (special != ORCH_REACTION_MOVE_LOCAL) return special;
         }
     }
@@ -15125,6 +15177,8 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
         (void)orch_reaction_group_floor_sensor_pass_f0276_compat(world,
             applyPlan.sourceMapIndex, applyPlan.sourceMapX, applyPlan.sourceMapY,
             groupIndex, 0, &sensors);
+    if (!orch_group_sensor_sounds_compat(world, &sensors, &soundCursor, result, runtimeContext))
+        return ORCH_REACTION_MOVE_REJECTED;
     if (sensors.sensorDispatchOverflow) return ORCH_REACTION_MOVE_REJECTED;
     if (applyPlan.shouldUnlinkSource &&
         !orch_unlink_thing_from_square_with_receipt_compat(
@@ -15134,10 +15188,19 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
                 &unlinkReceipt)) {
         return 0;
     }
+    if (applyPlan.shouldLinkDestination && !orch_group_move_sound_compat(world,
+            &creatureInfo, applyPlan.activeMapIndex, applyPlan.activeMapX,
+            applyPlan.activeMapY, result, runtimeContext)) {
+        if (applyPlan.shouldUnlinkSource)
+            (void)orch_restore_unlinked_thing_receipt_compat(world, &unlinkReceipt);
+        return ORCH_REACTION_MOVE_REJECTED;
+    }
     if (!(creatureInfo.attributes & DM1_ATTR_LEVITATION) && applyPlan.shouldLinkDestination)
         (void)orch_reaction_group_floor_sensor_pass_f0276_compat(world,
             applyPlan.activeMapIndex, applyPlan.activeMapX, applyPlan.activeMapY,
             groupIndex, 1, &sensors);
+    if (!orch_group_sensor_sounds_compat(world, &sensors, &soundCursor, result, runtimeContext))
+        return ORCH_REACTION_MOVE_REJECTED;
     if (sensors.sensorDispatchOverflow) {
         if (applyPlan.shouldUnlinkSource)
             (void)orch_restore_unlinked_thing_receipt_compat(world, &unlinkReceipt);
@@ -15153,7 +15216,7 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
         }
         return ORCH_REACTION_MOVE_REJECTED;
     }
-    orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result);
+    orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result, runtimeContext && runtimeContext->sourceSoundRuntime);
     /* F0209:1923-1931 translates an off-map group without F0206: its
      * raw packed facing/cells remain unchanged on an ordinary move. */
     if (activeIndex >= 0) {
@@ -15187,9 +15250,9 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
         }
     }
 
-    emit(result, EMIT_CREATURE_MOVED,
+    orch_group_move_observation_compat(result,
          groupIndex, (int32_t)group->creatureType,
-         applyPlan.activeMapX, applyPlan.activeMapY);
+         applyPlan.activeMapX, applyPlan.activeMapY, runtimeContext);
 
     /* GROUP.C F0209:2173-2185 only commits F0267's destination here;
      * its common tail at 2463 schedules the single F0208 continuation.
@@ -15219,7 +15282,7 @@ static int orch_handle_creature_tick_group_move_compat(
         ev->aux2 <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
         return orch_handle_creature_reaction_event_compat(world, ev, result, runtimeContext);
     }
-    return orch_apply_creature_tick_group_move_f0267_compat(world, ev, result, -1, 0);
+    return orch_apply_creature_tick_group_move_f0267_compat(world, ev, result, -1, 0, runtimeContext);
 }
 
 static int orch_ai_state_to_dm1_behavior_compat(int stateKind)
@@ -15336,7 +15399,7 @@ static int orch_apply_f0209_reaction_move_f0267_compat(
     const struct DM1BehaviorResult_Compat* behavior,
     struct TickResult_Compat* result,
     int* outReactionMoveHandled,
-    int* outSourceMustReturn)
+    int* outSourceMustReturn, const DM1RuntimeContext_Compat* runtimeContext)
 {
     if (outReactionMoveHandled) *outReactionMoveHandled = 0;
     if (outSourceMustReturn) *outSourceMustReturn = 0;
@@ -15353,7 +15416,7 @@ static int orch_apply_f0209_reaction_move_f0267_compat(
             world, ev, result, behavior->moveDirection,
             ev->aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP ||
                 behavior->deferDangerMoveContinuation ||
-                behavior->deferFleeContinuation);
+                behavior->deferFleeContinuation, runtimeContext);
     if (outcome == ORCH_REACTION_MOVE_REJECTED) return 0;
     if (outReactionMoveHandled)
         *outReactionMoveHandled = outcome == ORCH_REACTION_MOVE_LOCAL;
@@ -16139,7 +16202,7 @@ static int orch_g0380_allows_map_compat(const struct GameWorld_Compat* world,
 
 static int orch_f0209_offparty_apply_pc34_compat(
     struct GameWorld_Compat* world, const struct TimelineEvent_Compat* ev,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* runtimeContext)
 {
     static const int dx[4] = {0, 1, 0, -1};
     static const int dy[4] = {-1, 0, 1, 0};
@@ -16257,7 +16320,7 @@ static int orch_f0209_offparty_apply_pc34_compat(
     world->masterRng = rng;
     if (canMove) {
         int outcome = orch_apply_creature_tick_group_move_f0267_compat(
-            world, ev, result, direction, 1);
+            world, ev, result, direction, 1, runtimeContext);
         if (outcome == ORCH_REACTION_MOVE_REJECTED) return 0;
         if (outcome == ORCH_REACTION_MOVE_SOURCE_RETURN) return 1;
         if (outcome == ORCH_REACTION_MOVE_LOCAL_RETRY) return 0;
@@ -16276,16 +16339,56 @@ static int orch_f0209_offparty_apply_pc34_compat(
     return orch_schedule_group_wander_with_c14_indices_compat(world, &next);
 }
 
+/* One admitted F0267 can visit the bounded teleporter chain and append
+ * bounded floor receipts plus one movement request. This is transaction-local
+ * capture, independent of the smaller observation-emission capacity. */
+enum { ORCH_SOURCE_SOUND_STAGE_CAPACITY =
+    MOVEMENT_POST_MOVE_CHAIN_LIMIT + F0267_SENSOR_RECEIPT_CAPACITY + 1 };
+struct OrchSourceSoundStage_Compat {
+    struct GameWorld_Compat* world;
+    int count;
+    DM1SourceSoundRequest_Compat requests[ORCH_SOURCE_SOUND_STAGE_CAPACITY];
+};
+static int orch_source_sound_stage_capture_compat(void* user,
+    struct GameWorld_Compat* world, const DM1SourceSoundRequest_Compat* request)
+{
+    struct OrchSourceSoundStage_Compat* stage = user;
+    if (!stage || world != stage->world || !request ||
+        request->gameTick != world->gameTick || stage->count >= ORCH_SOURCE_SOUND_STAGE_CAPACITY)
+        return 0;
+    stage->requests[stage->count++] = *request;
+    return 1;
+}
+
 static int orch_f0209_offparty_pc34_compat(
     struct GameWorld_Compat* world, const struct TimelineEvent_Compat* ev,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* runtimeContext)
 {
     struct OrchOffpartyStage_Compat* stage = calloc(1, sizeof(*stage));
     int planned[1024], admitted = 0;
+    struct OrchSourceSoundStage_Compat sounds;
+    DM1SourceSoundRuntime_Compat soundRuntime;
+    DM1RuntimeContext_Compat stageContext;
+    const DM1RuntimeContext_Compat* stageRuntime = NULL;
+    memset(&sounds, 0, sizeof(sounds));
+    memset(&soundRuntime, 0, sizeof(soundRuntime));
+    memset(&stageContext, 0, sizeof(stageContext));
     if (!stage) return 0;
+    if (runtimeContext && runtimeContext->sourceSoundRuntime &&
+        !runtimeContext->sourceSoundRuntime->request) {
+        free(stage);
+        return 0;
+    }
+    if (runtimeContext && runtimeContext->sourceSoundRuntime) {
+        sounds.world = &stage->world;
+        soundRuntime.user = &sounds;
+        soundRuntime.request = orch_source_sound_stage_capture_compat;
+        stageContext.sourceSoundRuntime = &soundRuntime;
+        stageRuntime = &stageContext;
+    }
     if (!orch_offparty_init_stage_compat(stage, world, result)) goto done;
     if (!orch_f0209_offparty_apply_pc34_compat(&stage->world, ev,
-            result ? &stage->result : NULL)) goto done;
+            result ? &stage->result : NULL, stageRuntime)) goto done;
     /* Plan against ORIGINAL entry C14 owners. Private F0276 may already
      * have inserted earlier timers and updated its own compact indices. */
     if (!orch_plan_group_timeline_c14_indices_compat(world,
@@ -16305,6 +16408,12 @@ static int orch_f0209_offparty_pc34_compat(
     stage->world.ownsDungeon = world->ownsDungeon;
     *world = stage->world;
     if (result) *result = stage->result;
+    if (runtimeContext && runtimeContext->sourceSoundRuntime) {
+        const DM1SourceSoundRuntime_Compat* owner = runtimeContext->sourceSoundRuntime;
+        for (int i = 0; i < sounds.count; ++i)
+            if (!owner->request || !owner->request(owner->user, world, &sounds.requests[i]))
+                goto done;
+    }
     admitted = 1;
 done:
     orch_offparty_free_stage_compat(stage);
@@ -16350,7 +16459,7 @@ static int orch_handle_creature_reaction_event_compat(
         if (!dm1_v1_offparty_policy_enabled(
                 world->dungeon->dm1OffPartyEditionPolicyBound,
                 world->dungeon->dm1OffPartyEditionPolicy)) return 0;
-        return orch_f0209_offparty_pc34_compat(world, ev, result);
+        return orch_f0209_offparty_pc34_compat(world, ev, result, runtimeContext);
     }
     groupIndex = ev->aux0;
     if (groupIndex < 0 || groupIndex >= world->things->groupCount) return 0;
@@ -16601,7 +16710,7 @@ static int orch_handle_creature_reaction_event_compat(
         if (behavior.actionKind == DM1_ACTION_FLEE_MOVE) {
             if (!orch_apply_f0209_reaction_move_f0267_compat(
                     world, ev, groupIndex, &behavior, result, &reactionMoveHandled,
-                    &sourceMustReturn)) return 0;
+                    &sourceMustReturn, runtimeContext)) return 0;
             activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
             if (sourceMustReturn || activeIndex < 0 ||
                 world->things->groups[groupIndex].next == THING_NONE) return 1;
@@ -16648,7 +16757,7 @@ static int orch_handle_creature_reaction_event_compat(
         if (ev->aux2 != DM1_EVENT_REACTION_DANGER_ON_SQUARE ||
             !orch_apply_f0209_reaction_move_f0267_compat(
                 world, ev, groupIndex, &behavior, result, &reactionMoveHandled,
-                &sourceMustReturn)) return 0;
+                &sourceMustReturn, runtimeContext)) return 0;
         activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
         if (sourceMustReturn || activeIndex < 0 ||
             world->things->groups[groupIndex].next == THING_NONE) return 1;
@@ -16778,7 +16887,7 @@ static int orch_handle_creature_reaction_event_compat(
 
         if (!orch_apply_f0209_reaction_move_f0267_compat(
                 world, ev, groupIndex, &behavior, result, &reactionMoveHandled,
-                &sourceMustReturn)) {
+                &sourceMustReturn, runtimeContext)) {
             return 0;
         }
         if (sourceMustReturn) return 1;
@@ -16902,7 +17011,7 @@ apply_behavior:
         group->direction = (unsigned char)(ai->groupDirection & 0x03);
         {
             int outcome = orch_apply_creature_tick_group_move_f0267_compat(
-                world, ev, result, behavior.moveDirection, 0);
+                world, ev, result, behavior.moveDirection, 0, runtimeContext);
             if (outcome == ORCH_REACTION_MOVE_LOCAL) {
                 orch_emit_f0179_sounds_compat(world, ev, result,
                                                &f0179Sounds);
@@ -19015,6 +19124,12 @@ int F0884_ORCH_EndSourceInputPhaseWithContext_Compat(
     } while (world->newPartyMapIndex != -1 &&
              mapTransitions < ORCH_MAX_MAP_TRANSITIONS_PER_TICK);
 
+    /* GAMELOOP.C:114-115: source pending audio precedes F0320 and time. */
+    if (context && context->sourceSoundRuntime &&
+        context->sourceSoundRuntime->flushPending &&
+        !context->sourceSoundRuntime->flushPending(context->sourceSoundRuntime->user, world))
+        return ORCH_FAIL;
+
     /* Step 4: apply pending damage */
     F0889_ORCH_ApplyPendingDamage_Compat(world, outResult);
     /* F0320 calls F0319 before GameTime++. Its inventory/bones drops
@@ -19268,4 +19383,39 @@ void F0896_DRIVER_WriteSummary_Compat(
     fprintf(outFile, "game_won: %d\n", (int)world->gameWon);
     fprintf(outFile, "rng_seed: 0x%08X\n", (unsigned)world->masterRng.seed);
     fprintf(outFile, "dungeon_fingerprint: 0x%08X\n", (unsigned)world->dungeonFingerprint);
+}
+
+int F0064_ORCH_RequestSourceSoundWithContext_Compat(
+    struct GameWorld_Compat* world, int soundIndex, int mode,
+    int sourceMapIndex, int sourceX, int sourceY,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
+{
+    DM1SourceSoundRequest_Compat request;
+    if (!world || soundIndex < -1 || soundIndex >= DM1_SND_COUNT ||
+        (mode != 0 && mode != 1)) return 0;
+    if (soundIndex == -1) return 1;
+    /* DEFS.H M029/M033 uses an eight-bit map index; only X/Y are
+     * five-bit coordinates. Do not narrow valid map metadata to32 maps. */
+    if (sourceMapIndex < 0 || sourceMapIndex > 255 ||
+        sourceX < 0 || sourceX > 31 || sourceY < 0 || sourceY > 31)
+        return 0;
+    memset(&request, 0, sizeof(request));
+    request.gameTick = world->gameTick;
+    request.soundIndex = soundIndex; request.mode = mode;
+    request.sourceMapIndex = sourceMapIndex;
+    request.sourceX = sourceX; request.sourceY = sourceY;
+    request.partyMapIndex = world->partyMapIndex;
+    request.partyX = world->party.mapX; request.partyY = world->party.mapY;
+    if (context && context->sourceSoundRuntime) {
+        if (!context->sourceSoundRuntime->request ||
+            !context->sourceSoundRuntime->request(context->sourceSoundRuntime->user, world, &request))
+            return 0;
+        return 1;
+    }
+    /* Unbound engine controls retain observable source requests. No caller
+     * may consume a synchronous request again through a generic audio cue. */
+    if (soundIndex != -1)
+        emit(result, mode ? EMIT_SOUND_REQUEST : EMIT_SOUND_REQUEST_IMMEDIATE,
+             soundIndex, sourceX, sourceY, sourceMapIndex);
+    return 1;
 }

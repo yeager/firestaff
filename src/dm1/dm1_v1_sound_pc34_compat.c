@@ -431,3 +431,41 @@ int DM1_V1_BuildAudioEmissionPlanPc34(const struct TickEmission_Compat* emission
  *   SOUND.C:949 F2202_CPSX
  *   SOUND.C:945 F2207_CPSX
  * ══════════════════════════════════════════════════════════════════════ */
+
+int DM1_Sound_PlanPrioritizedPc34(const DM1_Pc34SoundRequest *r,const DM1_SoundData *rows,
+ int row_count,const DM1_PendingSound *pending,DM1_Pc34SoundPlan *out)
+{
+ if(!out)return 0;
+ memset(out,0,sizeof(*out));out->index=-1;
+ if(!r||!pending||r->index < -1||r->index>=35)return 0;
+ out->before=out->after=*pending;out->index=r->index;
+ /* SOUND.C:1524-1526 returns before reading a row or pending index. */
+ if(r->index==-1){out->valid=1;out->decision=DM1_PC34_SOUND_NO_REQUEST;return 1;}
+ if(r->map!=r->party_map){out->valid=1;out->decision=DM1_PC34_SOUND_OFF_MAP;return 1;}
+ if(!rows||row_count!=35||r->x<0||r->x>31||r->y<0||r->y>31||
+  r->party_x<0||r->party_x>31||r->party_y<0||r->party_y>31)return 0;
+ const DM1_SoundData *row=rows+r->index;
+ if(row->graphicIndex<0){out->valid=1;out->decision=DM1_PC34_SOUND_DISABLED;return 1;}
+ int dx=r->x-r->party_x,dy=r->y-r->party_y;
+ out->distance=(dx<0?-dx:dx)+(dy<0?-dy:dy);
+ /* SOUND.C:1564..1578 MEDIA480: inclusive SoftDistance, no volume clamp. */
+ if(out->distance>row->softDistance){out->valid=1;out->decision=DM1_PC34_SOUND_TOO_FAR;return 1;}
+ out->volume=out->distance<row->loudDistance?3:3-(out->distance-row->loudDistance);
+ if(pending->pendingSoundIndex < -1||pending->pendingSoundIndex>=35)return 0;
+ out->decision=DM1_PC34_SOUND_KEPT;
+ /* SOUND.C:1634..1640 preserves the earlier request on an exact tie. */
+ if(pending->pendingSoundIndex==-1||out->volume>pending->pendingSoundVolume||
+  (out->volume==pending->pendingSoundVolume&&row->priority>rows[pending->pendingSoundIndex].priority)){
+  out->decision=DM1_PC34_SOUND_REPLACED;out->after.pendingSoundIndex=(int16_t)r->index;
+  out->after.pendingSoundVolume=(int16_t)out->volume;
+ }
+ out->valid=1;return 1;
+}
+int DM1_Sound_CommitPrioritizedPc34(const DM1_Pc34SoundRequest *r,const DM1_SoundData *rows,
+ int row_count,DM1_PendingSound *pending,const DM1_Pc34SoundPlan *plan)
+{
+ DM1_Pc34SoundPlan fresh;
+ if(!plan||!DM1_Sound_PlanPrioritizedPc34(r,rows,row_count,pending,&fresh)||
+  memcmp(&fresh,plan,sizeof(fresh)))return 0;
+ *pending=plan->after;return 1;
+}

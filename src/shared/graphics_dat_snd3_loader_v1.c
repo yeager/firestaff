@@ -263,3 +263,59 @@ void V1_GraphicsSnd3_FreeBuffer(V1_GraphicsSnd3Buffer* buffer) {
     buffer->declaredSampleCount = 0;
     buffer->decodedSampleCount = 0;
 }
+
+int V1_GraphicsSnd3_BorrowItemFromMemory(const unsigned char* bank, size_t bytes, unsigned int itemIndex, V1_GraphicsSnd3View* out)
+{
+    size_t cursor=5708, selected=0; unsigned length=0;
+    if (!out) return 0;
+    memset(out,0,sizeof(*out));
+    if (!bank || bytes<5708 || le16(bank)!=0x8001 || le16(bank+2)!=713 ||
+        !V1_GraphicsSnd3_IsItemIndex(itemIndex)) return 0;
+    for (unsigned i=0;i<713;i++) {
+        unsigned n=le16(bank+4+2*i);
+        if (cursor>bytes || n>bytes-cursor) return 0;
+        if (i==itemIndex) { selected=cursor; length=n; }
+        cursor+=n;
+    }
+    if (cursor!=bytes || !selected || length<4) return 0;
+    unsigned n=((unsigned)bank[selected]<<8)|bank[selected+1];
+    if (!n || n>length-2 || length-2-n>3) return 0;
+    out->samples=bank+selected+2;out->count=n;return 1;
+}
+int V1_GraphicsSnd3_SoundBlasterByte(unsigned char sample, int source_volume, unsigned char* out)
+{
+    /* IO.C F0709/F0060:3832-3842,3787-3812 sends unsigned PCM at6000 Hz.
+     * IBMIO.C F8122:2055 dispatches Sound Blaster to F8120. F8120:1970-1976
+     * converts to signed eight-bit, arithmetic-shifts by3-volume, then adds
+     *128. Express the negative floor division without signed-shift UB or
+     * implementation-defined signed-char conversion. I34E source rows admit
+     * volumes -1..3, including the inclusive SoftDistance endpoint. */
+    if (!out || source_volume < -1 || source_volume > 3) return 0;
+    int v=(int)sample-128, divisor=1<<(3-source_volume);
+    int attenuated=v>=0 ? v/divisor : -((-v+divisor-1)/divisor);
+    *out=(unsigned char)(attenuated+128);return 1;
+}
+int V1_GraphicsSnd3_RenderSoundBlasterPcm(const V1_GraphicsSnd3View* source, int source_volume,
+    float* samples, size_t capacity, size_t* count)
+{
+    if (!count) return 0;
+    *count=0;
+    if (!source || !source->samples || !source->count || source->count>65535 ||
+        source_volume < -1 || source_volume > 3) return 0;
+    size_t n=((size_t)source->count*22050+5999)/6000;
+    if (!samples || capacity<n) return 0;
+    for(size_t i=0;i<n;i++) {
+        /* Quantize BEFORE host interpolation, not a gain on resampled PCM. */
+        double position=(double)i*6000.0/22050.0;
+        size_t base=(size_t)position, next=base+1;
+        double fraction=position-(double)base;
+        if(base>=source->count)base=source->count-1;
+        if(next>=source->count)next=source->count-1;
+        unsigned char a,b;
+        if(!V1_GraphicsSnd3_SoundBlasterByte(source->samples[base],source_volume,&a)||
+           !V1_GraphicsSnd3_SoundBlasterByte(source->samples[next],source_volume,&b))return 0;
+        double va=((int)a-128)/128.0,vb=((int)b-128)/128.0;
+        samples[i]=(float)(va+(vb-va)*fraction);
+    }
+    *count=n;return 1;
+}

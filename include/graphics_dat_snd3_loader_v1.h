@@ -74,6 +74,14 @@ int V1_GraphicsSnd3_DecodeItem(const char* graphicsDatPath,
 
 void V1_GraphicsSnd3_FreeBuffer(V1_GraphicsSnd3Buffer* buffer);
 
+typedef struct { const unsigned char* samples; unsigned int count; } V1_GraphicsSnd3View;
+/* Borrow only a bounded raw SND3 item from the admitted resident PC34 bank. */
+int V1_GraphicsSnd3_BorrowItemFromMemory(const unsigned char* bank, size_t bytes, unsigned int itemIndex, V1_GraphicsSnd3View* out);
+/* IBMIO F8120 Sound Blaster/FTL/Disney byte-domain attenuation. */
+int V1_GraphicsSnd3_SoundBlasterByte(unsigned char sample, int source_volume, unsigned char* out);
+int V1_GraphicsSnd3_RenderSoundBlasterPcm(const V1_GraphicsSnd3View* source, int source_volume,
+    float* samples, size_t capacity, size_t* count);
+
 #ifdef __cplusplus
 }
 #endif

@@ -11,11 +11,8 @@ from __future__ import annotations
 import argparse
 import re
 from pathlib import Path
+from redmcsb_source import source_root
 
-DEFAULT_REDMCSB_SOURCE = Path(
-    "<local-home>/.firestaff/data/firestaff-redmcsb-source/"
-    "ReDMCSB_WIP20210206/Toolchains/Common/Source"
-)
 AUDITED_FILES = [
     "COMMAND.C",
     "MOVESENS.C",
@@ -301,8 +298,10 @@ def verify(source: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--redmcsb-source", type=Path, default=DEFAULT_REDMCSB_SOURCE)
+    parser.add_argument("--redmcsb-source", type=Path, default=None)
     args = parser.parse_args()
+    if args.redmcsb_source is None:
+        args.redmcsb_source = source_root(AUDITED_FILES)
     verify(args.redmcsb_source)
 
 

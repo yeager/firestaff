@@ -177,6 +177,7 @@ struct DM1GroupSmellDirectionPlan_Compat;
 #define EMIT_CHAMPION_DAMAGE_HIDDEN 0x11
 #define EMIT_TEXT_MESSAGE     0x12
 #define EMIT_ACTION_ENABLED   0x13
+#define DM1_MOVE_EMISSION_SOUND_OWNED 0x01u
 #define EMIT_CREATURE_MOVED   0x14  /* payload: groupIndex, creatureType, newMapX, newMapY */
 #define EMIT_LEVEL_UP         0x15  /* champion, base skill, previous level, new level */
 #define EMIT_SOUND_REQUEST_IMMEDIATE 0x16 /* F0064 C00: sound, sourceX, sourceY, sourceMap */
@@ -618,6 +619,24 @@ typedef struct DM1PartyMoveReceipt_Compat {
 
 /* Ephemeral live frontend ownership, never serialized or retained in World.
  * NULL contexts preserve the explicit headless/no-cursor contract. */
+/* Borrowed source sound owner, bound for one synchronous runtime call.
+ * GAMELOOP.C:114-115 flushes C01 before F0320 damage and GameTime++. */
+typedef struct DM1SourceSoundRequest_Compat {
+    uint32_t gameTick;
+    int soundIndex, mode, sourceMapIndex, sourceX, sourceY;
+    int partyMapIndex, partyX, partyY;
+} DM1SourceSoundRequest_Compat;
+/* An admitted owner accepts valid requests even when host playback is silent
+ * or unavailable. Off-party transactions publish captured requests after their
+ * World commit; callback failure is an invalid-owner/request error, not an
+ * audio-device error or a rollback guarantee. */
+typedef struct DM1SourceSoundRuntime_Compat {
+    void* user;
+    int (*request)(void* user, struct GameWorld_Compat* world,
+                   const DM1SourceSoundRequest_Compat* request);
+    int (*flushPending)(void* user, struct GameWorld_Compat* world);
+} DM1SourceSoundRuntime_Compat;
+
 typedef struct DM1RuntimeContext_Compat {
     unsigned short leaderHandThing;
     void* user;
@@ -630,7 +649,16 @@ typedef struct DM1RuntimeContext_Compat {
      * the legacy projectile API. This is not World/save/hash state. */
     int projectileSourceProfileBound;
     int projectileSourceProfile;
+    const DM1SourceSoundRuntime_Compat* sourceSoundRuntime;
 } DM1RuntimeContext_Compat;
+
+/* Mode0/1 request only. Delayed C20 allocation remains with its original
+ * owner; a dispatched C20 may subsequently request mode1 here. */
+int F0064_ORCH_RequestSourceSoundWithContext_Compat(
+    struct GameWorld_Compat* world, int soundIndex, int mode,
+    int sourceMapIndex, int sourceX, int sourceY,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context);
+
 
 /* CHAMPION.C F0322: stage NORMAL damage, then own one native C75 chain.
  * Returns zero only for invalid input or bounded queue admission failure;

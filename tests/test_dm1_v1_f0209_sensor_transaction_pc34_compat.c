@@ -3,7 +3,40 @@
  * GROUP.C F0209:1923-1943; MOVESENS.C F0276/F0272/F0268. */
 #include "dm1_v1_resident_tp_fixture.h"
 #include "dm1_v1_offparty_edition_policy.h"
+#include "dm1_v1_creature_sound_pc34_compat.h"
+#include "dm1_v1_sound_pc34_compat.h"
 static ResidentTpFixture f;
+static int source_sound_mode,source_invalid_owner;
+static int sound_requests, sound_bad;
+static DM1SourceSoundRequest_Compat sound_log[16];
+static int source_request(void *user, struct GameWorld_Compat *world,
+    const DM1SourceSoundRequest_Compat *request)
+{
+    ResidentTpFixture *owner = user;
+    if (!owner || world != &owner->world || request->gameTick != world->gameTick ||
+        request->partyMapIndex != world->partyMapIndex ||
+        request->partyX != world->party.mapX || request->partyY != world->party.mapY ||
+        sound_requests >= 16) { sound_bad = 1; return 0; }
+    /* The off-party transaction must already have committed its destination. */
+    if (world->gameTick == 102 &&
+        F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon, world->things, 1, 0, 0) !=
+        (THING_TYPE_SENSOR << 10 | 2)) { sound_bad = 1; return 0; }
+    sound_log[sound_requests++] = *request;
+    return 1;
+}
+static int dispatch_with_source_sound(ResidentTpFixture *owner,int tick,struct TickResult_Compat *result)
+{
+    DM1RuntimeContext_Compat context;
+    DM1SourceSoundRuntime_Compat audio={owner,source_invalid_owner?NULL:source_request,NULL};
+    if (!source_sound_mode) return rt_dispatch(owner,tick,result);
+    memset(&context,0,sizeof(context));
+    context.projectileSourceProfileBound=1;context.projectileSourceProfile=DM1_F0216_SOURCE_PC34;
+    context.sourceSoundRuntime=&audio;
+    owner->world.gameTick=owner->world.timeline.nowTick=tick;
+    memset(result,0,sizeof(*result));
+    return F0887_ORCH_DispatchTimelineEventsWithContext_Compat(&owner->world,result,&context);
+}
+
 static int source_capacity_retired(void)
 {
     const unsigned char zero[sizeof(f.world.pc34ActiveGroupHistory[0])] = {0};
@@ -121,7 +154,7 @@ static int setup(int projectile)
     if(projectile)RT_CHECK(launch_away());
     RT_CHECK(object_move(1,0,0,0));
     RT_CHECK(remote_count(101,0,1,1,DM1_EVENT_TELEPORTER)==1&&sensors[0].sensorType==DM1_SENSOR_DISABLED&&(rt_read(rawSensors+2)&127)==0);
-    RT_CHECK(rt_dispatch(&f,101,&result)==(projectile?2:1));
+    RT_CHECK(dispatch_with_source_sound(&f,101,&result)==(projectile?2:1));
     RT_CHECK(!rt_ai_owners(&f)&&source_capacity_retired()&&rt_group_owners(&f,1,1,0)==1);
     RT_CHECK(f.world.timeline.count==(projectile?2:1)&&f.world.timeline.events[0].aux2==37&&f.world.timeline.events[0].fireAtTick==102);
     if(projectile)RT_CHECK(rt_c49_index(&f)==1&&f.world.timeline.events[1].fireAtTick==104&&f.c14.eventIndex==1&&rt_read(f.rawC14+6)==1&&c14_owner()==1);
@@ -132,11 +165,12 @@ static int run(const char *mode)
 {
     int c14=!strcmp(mode,"c14-positive")||!strcmp(mode,"c14-bad-runtime");
     int fullPositive=!strcmp(mode,"full-positive"),fullReject=!strcmp(mode,"full-reject");
-    int malformed=!strcmp(mode,"c14-bad-runtime"),reject=fullReject||malformed;
+    int malformed=!strcmp(mode,"c14-bad-runtime"),invalidOwner=!strcmp(mode,"invalid-owner");
+    int reject=fullReject||malformed||invalidOwner;
     int fill=fullPositive||fullReject,index=-1;
     struct TickResult_Compat result;struct TimelineEvent_Compat popped;
     struct DM1CreatureInfo_Compat info;
-    RT_CHECK(setup(c14));
+    RT_CHECK(setup(c14)); source_invalid_owner=invalidOwner; sound_requests=0;sound_bad=0;memset(sound_log,0,sizeof(sound_log));
     if(fill){
         int goal=fullReject?TIMELINE_QUEUE_CAPACITY:TIMELINE_QUEUE_CAPACITY-1;
         int y=0,produced=0;
@@ -161,11 +195,13 @@ static int run(const char *mode)
     struct DungeonGroup_Compat *groupPointer=f.things.groups;struct DungeonSensor_Compat *sensorPointer=f.things.sensors;
     unsigned char *rawPointer=f.things.rawThingData[THING_TYPE_SENSOR];struct DungeonProjectile_Compat *c14Pointer=f.things.projectiles;
     RT_CHECK(F0890d_ORCH_GetCreatureInfoForWorld_Compat(&f.world,CREATURE_TYPE_TROLIN,&info)&&!(info.attributes&DM1_ATTR_LEVITATION)&&info.movementTicks==13);
-    RT_CHECK(rt_dispatch(&f,102,&result)==1);
+    RT_CHECK(dispatch_with_source_sound(&f,102,&result)==1);
     RT_CHECK(f.things.groups==groupPointer&&f.things.sensors==sensorPointer&&f.things.rawThingData[THING_TYPE_SENSOR]==rawPointer&&f.things.projectiles==c14Pointer);
     RT_CHECK(!rt_ai_owners(&f)&&f.world.creatureAICount==0&&source_capacity_retired());
     fprintf(stderr,"observed %s queue%d->%d rng%08x->%08x physicalOld%d/new%d sensorType%d C05T103:%d c49Index%d rawIndex%u\n",mode,beforeQueue.count,f.world.timeline.count,(unsigned)beforeRng.seed,(unsigned)f.world.masterRng.seed,rt_group_owners(&f,1,1,0),rt_group_owners(&f,1,0,0),sensors[2].sensorType,remote_count(103,1,2,1,DM1_EVENT_CORRIDOR),rt_c49_index(&f),rt_read(f.rawC14+6));
+    RT_CHECK(!sound_bad);
     if(reject){
+        RT_CHECK(sound_requests==0);
         /* Entry rollback excludes the already-consumed C37 and ordinary
          * pop-index rebasing. It includes every actual sensor/physical/RNG
          * effect of the cold branch. No WILL_FAIL expectations. */
@@ -186,6 +222,10 @@ static int run(const char *mode)
         RT_CHECK(sensors[2].sensorType==DM1_SENSOR_DISABLED&&(rt_read(rawSensors+18)&127)==0&&sensors[2].onceOnly==1);
         RT_CHECK(sensors[2].next==(THING_TYPE_GROUP<<10)&&rt_read(rawSensors+16)==(THING_TYPE_GROUP<<10));
         RT_CHECK(remote_count(103,1,2,1,DM1_EVENT_CORRIDOR)==1&&f.world.pendingSensorEffects.count==beforeEffects.count+1);
+        if(source_sound_mode){
+            RT_CHECK(sound_requests==2&&sound_log[0].soundIndex==DM1_CreatureSound_MovementIndexForOrdinal(info.attackSoundOrdinal)&&sound_log[1].soundIndex==DM1_SND_SWITCH);
+            for(int i=0;i<2;i++)RT_CHECK(sound_log[i].mode==1&&sound_log[i].sourceMapIndex==1&&sound_log[i].sourceX==0&&sound_log[i].sourceY==0);
+        }
         int slow=0,moved=0,sound=0;
         for(int i=0;i<f.world.timeline.count;i++){
             const struct TimelineEvent_Compat *e=f.world.timeline.events+i;
@@ -193,9 +233,10 @@ static int run(const char *mode)
         }
         for(int i=0;i<result.emissionCount;i++){
             const struct TickEmission_Compat *e=result.emissions+i;
+            if(source_sound_mode&&e->kind==EMIT_CREATURE_MOVED)RT_CHECK(e->reserved&DM1_MOVE_EMISSION_SOUND_OWNED);
             moved+=e->kind==EMIT_CREATURE_MOVED&&e->payload[0]==0&&e->payload[1]==CREATURE_TYPE_TROLIN&&e->payload[2]==0&&e->payload[3]==0;
             sound+=e->kind==EMIT_SOUND_REQUEST&&e->payload[1]==0&&e->payload[2]==0&&e->payload[3]==1;
-        }RT_CHECK(slow==1&&moved==1&&sound==1);
+        }RT_CHECK(slow==1&&moved==1&&sound==(source_sound_mode?0:1));
         RT_CHECK(f.world.timeline.count==beforeQueue.count+1);
         if(fullPositive)RT_CHECK(f.world.timeline.count==TIMELINE_QUEUE_CAPACITY);
     }
@@ -209,4 +250,9 @@ static int run(const char *mode)
     }
     return 1;
 }
-int main(int argc,char **argv){return run(argc>1?argv[1]:"sensor-positive")?0:1;}
+int main(int argc,char **argv)
+{
+    const char* mode=argc>1?argv[1]:"sensor-positive";
+    if(!strncmp(mode,"source-",7)){source_sound_mode=1;mode+=7;}
+    return run(mode)?0:1;
+}

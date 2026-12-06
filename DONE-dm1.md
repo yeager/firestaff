@@ -1,3 +1,14 @@
+- 2026-12-06: Integrate English DOS PC34 source movement audio with the
+  actual M11 World/pending owner. Preserve source map/listener snapshots,
+  C00 versus C01 ordering, F0065 before damage/time, and post-commit off-party
+  delivery without generic movement replay. Implement bounded resident SND3
+  borrowing and pre-resample Sound Blaster byte attenuation, including volume
+  -1, with explicit pack compatibility. Release and strict ASan/UBSan each
+  pass 19 focused checks (one media skip) and 79 wider checks (one viewport-data
+  skip), with overlap. Local original PC34 checks verify 35 payloads and 175
+  independent source-byte hashes. A 65-hop transaction delivers 66 ordered
+  requests; the old 64-entry control fails without publication. See
+  [scoped evidence and remaining gaps](docs/dm1/dm1_pc34_source_movement_audio.md).
 - 2026-12-06: Remove undefined signed left shifts from M11 random floor/
   wall ornament coordinate arithmetic when a viewport sample has negative X.
   Preserve coordinate values and existing random-stream policy by multiplying by 32.

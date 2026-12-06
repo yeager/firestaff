@@ -1,14 +1,16 @@
 ## Private campaign frontier (2026-12-06)
 
-A frozen original-PC34 overlay/controller experiment now reaches map4
-`(1,8,W)` with all three champions alive, using real Worm combat, antivenin,
-stamina potions, recovery and movement. It remains unpublished and stops at
-T28791 on the portal's exact immediate BUZZ14 audio assertion. Attribute the
-actual sound count/emissions before changing that guard; retain original
-sound semantics. Integrate and verify the controller against current public
-sources before replacing the public campaign boundary below. The fixed
-ornament-coordinate run is documented in
-[its scoped evidence](docs/dm1/dm1_ornament_coordinate_ub.md).
+A frozen original-PC34 overlay/controller experiment now reaches map4,
+passes seven exact portal BUZZ14 checks, collects the four original riddle
+items and completes the store's pit return. Release and strict ASan/UBSan
+logs match byte-for-byte, with no sanitizer diagnostics. It remains unpublished
+and stops at T29515, `(9,17,N)`, HP53/93/49: live Swamp Slime41 at `(10,16)`
+blocks the approach before Door60. Extend this with genuine source-aware
+lure/combat/navigation; do not install a free route or relax ownership guards.
+Door60/map5 and full campaign/ending are still unproven. See
+[source movement audio evidence](docs/dm1/dm1_pc34_source_movement_audio.md).
+Integrate and verify the controller against current public sources before
+replacing the public campaign boundary below.
 
 ## Campaign verification follow-up (2026-12-06)
 

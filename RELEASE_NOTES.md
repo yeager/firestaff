@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `DM1 English DOS PC34 audio`: keep off-map or distant creature movement
+  from replacing nearby portal sounds. Native movement requests now follow
+  source range, priority and pending-sound ordering. Preserve weak signed
+  volumes through the Sound Blaster PCM path and keep explicit sound packs.
+  Full campaign, other PC devices and physical audio parity remain open.
+
 - `DM1 viewport`: avoid an undefined signed shift when sampling random
   ornaments beyond a map edge. Preserve the existing coordinate calculation.
 
