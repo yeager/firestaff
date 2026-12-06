@@ -18,6 +18,22 @@ verified native handoff. Full campaign, save and visual parity remain active wor
   <img src="assets/branding/firestaff-logo.png" alt="Firestaff logo" width="360">
 </p>
 
+## Quick start
+
+1. Install CMake, a C11 compiler and SDL3, then follow [Running Firestaff](#running-firestaff).
+2. Put matching original game files under `~/.firestaff/data/`, or select
+   another directory with `--data-dir`. See [Your game data](#your-game-data).
+3. Scan the data, then open the launcher:
+
+   ```bash
+   ./build/firestaff --scan-data --data-dir "$HOME/.firestaff/data"
+   ./build/firestaff --menu --data-dir "$HOME/.firestaff/data"
+   ```
+
+Start with the edition-specific status below before choosing a campaign.
+Current builds support bounded native routes; no complete campaign is yet
+verified. Original game files are required; a BIOS or emulator is not.
+
 ## Current status
 
 Reviewed 2026-12-06. DM1 playability is the current priority. Firestaff is under
@@ -67,18 +83,20 @@ Eleven available IIGS-tagged checks pass; one optional alcove route is skipped
 by its test gate. Full IIGS rendering parity remains open. See
 [verified DM1 results](DONE-dm1.md).
 
-The documented public integrated natural PC34 campaign replay reaches
-Creature Cavern Gold, Room Of The Gem Gold and the Ra key, then loses IAIDO
-in a later Trolin fight at tick 22157. A separate unpublished native-runtime
-experiment now survives the map-3 prisoner fight, reaches map 4 through the
-actual stairs and passes seven source-checked portal sound assertions. It
-collects the original Bow, Mirror, Blue Gem and Gold Coin and completes the
-store's pit return, then stops at a live Swamp Slime blocking the approach
-before Door60 at tick 29515, position `(9,17,N)`. Map 5 is not reached.
-Release and strict ASan/UBSan produce byte-identical 4,883-line logs with no
-sanitizer diagnostics. This remains a private experimental route, not a
-passing public campaign or a full-game result. The preceding arithmetic
-regression is documented in
+### DM1 campaign evidence
+
+The public and experimental routes have different verification boundaries:
+
+| Route | Last verified result | Limitation |
+|---|---|---|
+| Public integrated PC34 campaign | Creature Cavern Gold, Room Of The Gem Gold and the Ra key; IAIDO then dies in a Trolin fight at tick 22157. | The current public campaign does not pass. |
+| Private native-runtime experiment | Survives the map-3 prisoner fight, takes the real stairs to map 4, passes seven portal sound assertions, collects Bow, Mirror, Blue Gem and Gold Coin, and completes the store's pit return. | Stops at tick 29515 at `(9,17,N)`, with a live Swamp Slime blocking the approach before Door60. Map 5 is not reached. |
+| Historical public-input replay (`893516026`) | Reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route. | This older result does not verify the current runtime. |
+
+The private experiment produces byte-identical 4,883-line logs in Release and
+strict ASan/UBSan, with no sanitizer diagnostics. Its native-runtime changes
+remain unpublished; the result does not establish a passing public campaign
+or a full game. The preceding arithmetic regression is documented in
 [map-edge evidence](docs/dm1/dm1_ornament_coordinate_ub.md).
 
 The earlier wrong portal sound came from generic creature movement cues
