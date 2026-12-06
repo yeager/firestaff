@@ -5,8 +5,10 @@ and **Greatstone's Swoosh Construction Kit** site at
 <http://greatstone.free.fr/dm/> are important community references for
 Dungeon Master family data. DMWeb also publishes Nexus-specific Saturn file
 format notes. Greatstone documents SCK extraction for many DM, CSB, and DM2
-versions and custom dungeons; its catalog is not a Saturn Nexus extraction
-corpus or a PC Engine Theron's Quest game-data corpus. This document indexes
+versions and custom dungeons. Its catalog includes a Sega Saturn JP Nexus
+entry, but that listing alone does not establish a verified retail extraction
+corpus or document Nexus runtime and VDP behavior. Its Theron's Quest material
+is a custom dungeon, not PC Engine retail game data. This document indexes
 the pages reviewed so far and states the scope each supports.
 
 ## Why these two sites matter
@@ -146,10 +148,13 @@ The overview also states why mapfiles matter: a file description must be indepen
 | **Other** | Black Crypt (Amiga), R-Type III (GBA) — both for fun, not DM/CSB |
 
 The SCK product page's aggregate count includes tested games and custom
-dungeons; it does not mean every platform version or every game's retail media
-has been extracted. In particular, a Greatstone "Theron's Quest" custom-dungeon
-entry is not the PC Engine game, and SCK does not list the Saturn Nexus retail
-release. Use DMWeb's Nexus pages and hash-verified Saturn media for Nexus work.
+dungeons; it does not mean every platform version or game's retail media has
+been extracted. The table above lists "DM Nexus | Sega Saturn JP", but the
+listing alone does not verify extraction of the Saturn retail disc, specify
+Nexus file formats, or establish Saturn runtime/VDP behavior. Greatstone's
+"Theron's Quest" entry is a custom dungeon, not the PC Engine game. Use DMWeb's
+Nexus format pages and hash-verified Saturn media, disassembly, and captures for
+Nexus work.
 
 ### File format specs
 
