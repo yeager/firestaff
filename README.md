@@ -67,15 +67,25 @@ Eleven available IIGS-tagged checks pass; one optional alcove route is skipped
 by its test gate. Full IIGS rendering parity remains open. See
 [verified DM1 results](DONE-dm1.md).
 
-The latest documented integrated natural PC34 campaign replay reaches
+The documented public integrated natural PC34 campaign replay reaches
 Creature Cavern Gold, Room Of The Gem Gold and the Ra key, then loses IAIDO
-in a later Trolin fight at tick 22157. Separate unpublished local route
-experiments reach map 3 and the prisoner area, but their latest combat attempt
-still loses CHANI at tick 26645. These experiments do not establish a passing
-public campaign route. The historical map-5 receipt above does not establish
-that the current campaign passes. Campaign survival, remaining creature AI, native event-queue
-integration and the complete FUSE-to-ending handoff remain priorities; see
-[DM1 TODO](TODO-dm1.md).
+in a later Trolin fight at tick 22157. A separate unpublished native-runtime
+experiment now survives the map-3 prisoner fight and reaches map 4 through
+the actual stairs at tick 28585. Its Release and strict ASan/UBSan replays
+produce identical logs after the map-edge ornament arithmetic fix, but both
+still fail a later portal-audio assertion at tick 28791. This is a private
+experimental route, not a passing public campaign or a full-game result.
+See [map-edge regression evidence](docs/dm1/dm1_ornament_coordinate_ub.md).
+
+The portal investigation identifies creature movement audio that can overwrite
+the portal sound without the original source-map and distance checks. A private
+source-sound ownership and phase-boundary prototype has focused Release and
+sanitizer coverage; integration with movement producers and the live audio
+owner remains in progress. This fix is not yet part of the public runtime.
+Campaign survival, remaining creature AI, native event-queue integration and
+the complete FUSE-to-ending handoff remain priorities; see
+[DM1 TODO](TODO-dm1.md). The historical map-5 receipt above does not establish
+that the current campaign passes.
 
 The five-game launcher has authentic-media keyboard/mouse selection and
 handoff checks. Headless SDL/CLI checks establish only their stated scope;
