@@ -20,7 +20,7 @@ verified native handoff. Full campaign, save and visual parity remain active wor
 
 ## Current status
 
-Reviewed 2026-12-05. DM1 playability is the current priority. Firestaff is under
+Reviewed 2026-12-06. DM1 playability is the current priority. Firestaff is under
 active development; no game has verified complete campaign, presentation and
 save parity across all its editions. Recognising media or reaching a runtime
 is a narrower result than completing the original game.
@@ -33,19 +33,31 @@ is a narrower result than completing the original game.
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
 | Theron's Quest | Original US/JP dungeon sources load; selected native US Continue, movement-command and item routes. JP CUE audio/name-bank admission has focused original-media coverage. | Source-bound fresh-start pose, state-driven dungeon presentation, combat and broader campaign parity. JP emulator observations do not establish a native playable fresh start. [Theron work](TODO-theron.md), [verified results](DONE-theron.md). |
 
-Recent verified DM1 changes correct fresh Fluxcage records and preserve their
-visibility, snapshot ownership and expiry behind long object chains. Native
-creature movement and projectile contact also traverse complete bounded floor
-chains. These fixes do not close the FUSE/ending integration gap; see the
-[Fluxcage evidence](docs/dm1/dm1_fluxcage_birth_and_chain_ownership.md).
+Recent verified DM1 work includes:
 
-English PC34 source melee is integrated at the live command boundary. Focused
-original-media checks verify first-monster combat and bounded END-animation
-decoding. The current natural replay passes the map2 Matrix Gold prefix but
-fails during a later resource-trip fight; the historical map-5 receipt does
-not establish that the changed campaign passes. The END component is not yet
-a rendered, audible ending reached through FUSE. Off-party AI and native
-event-queue integration remain active work; see [DM1 TODO](TODO-dm1.md).
+- English DOS PC34 source melee at the live command boundary, including
+  strength, stamina, luck, weapon identity and creature death/fear ordering.
+- Physical projectile and explosion ownership through movement and expiry,
+  plus delayed hurt-sound event insertion that preserves projectile owners.
+- Edition-specific explosion levitation policies and bounded creature-target
+  lookup through long floor-object chains.
+- A separate bounded PC34 END-animation control/resource decoder. This is
+  not yet a rendered, audible ending reached through FUSE.
+
+The integrated snapshot at `c25ece781` passed 181 selected Release checks and
+159 ASan/UBSan checks without skips. Separate original-media checks passed
+English PC34 first-monster combat and END decoding. These focused results
+are not full-campaign or cross-edition parity claims. See the
+[melee evidence](docs/dm1/dm1_pc34_native_melee.md),
+[Fluxcage evidence](docs/dm1/dm1_fluxcage_birth_and_chain_ownership.md) and
+[verified DM1 results](DONE-dm1.md).
+
+The current natural PC34 replay passes the Copper gate, fountain, central
+chest and map2 Matrix Gold prefix, then fails during a map1 resource-trip
+fight at tick 7990 when CHANI dies. The historical map-5 receipt above does
+not establish that the current campaign passes. The next priorities are
+campaign survival, off-party creature AI, native event-queue integration and
+the complete FUSE-to-ending handoff; see [DM1 TODO](TODO-dm1.md).
 
 The five-game launcher has authentic-media keyboard/mouse selection and
 handoff checks. Headless SDL/CLI checks establish only their stated scope;
