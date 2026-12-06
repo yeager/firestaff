@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- `DM1 viewport`: avoid an undefined signed shift when sampling random
+  ornaments beyond a map edge. Preserve the existing coordinate calculation.
+
 - `DM1 attack journal`: report surviving creature health correctly after a
   melee miss. Actual damage and random-number order are unchanged.
 

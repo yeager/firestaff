@@ -20948,7 +20948,7 @@ static int m11_compute_floor_ornament_ordinal(
          * Ref: ReDMCSB F0170 call from F0172 */
         value2 = (unsigned int)(3000 + (mapIndex << 6) +
                                 (int)map->width + (int)map->height);
-        idx = (int)((((((unsigned int)(2000 + (mapX << 5) + mapY)) * 31417u) >> 1) +
+        idx = (int)((((((unsigned int)(2000 + (mapX * 32) + mapY)) * 31417u) >> 1) +
                      (value2 * 11u) + ornSeed) >> 2) % 30;
         if (idx < randomFloorOrnCount) {
             ordinal = idx + 1; /* 1-based */
@@ -49164,7 +49164,9 @@ static int m11_sample_viewport_cell_for_wall_face(
                 int modDir = ((ornDir + 2) & 3) + 1; /* normalize(++dir twice) + 1 */
                 int ornY = ornMapY * modDir;
 
-                unsigned int v1 = (unsigned int)(2000 + (mapX << 5) + ornY);
+                /* F0170 also receives off-map viewport coordinates. Multiply
+                 * instead of shifting a possibly negative signed value. */
+                unsigned int v1 = (unsigned int)(2000 + (mapX * 32) + ornY);
                 unsigned int v2 = (unsigned int)(3000 +
                     (state->world.party.mapIndex << 6) +
                     (int)ornMap->width + (int)ornMap->height);

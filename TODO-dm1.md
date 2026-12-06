@@ -1,3 +1,15 @@
+## Private campaign frontier (2026-12-06)
+
+A frozen original-PC34 overlay/controller experiment now reaches map4
+`(1,8,W)` with all three champions alive, using real Worm combat, antivenin,
+stamina potions, recovery and movement. It remains unpublished and stops at
+T28791 on the portal's exact immediate BUZZ14 audio assertion. Attribute the
+actual sound count/emissions before changing that guard; retain original
+sound semantics. Integrate and verify the controller against current public
+sources before replacing the public campaign boundary below. The fixed
+ornament-coordinate run is documented in
+[its scoped evidence](docs/dm1/dm1_ornament_coordinate_ub.md).
+
 ## Campaign verification follow-up (2026-12-06)
 
 Continue northern/prisoner route survival with genuine player input. Validate

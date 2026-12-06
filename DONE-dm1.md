@@ -1,3 +1,11 @@
+- 2026-12-06: Remove undefined signed left shifts from M11 random floor/
+  wall ornament coordinate arithmetic when a viewport sample has negative X.
+  Preserve coordinate values and existing random-stream policy by multiplying by 32.
+  Original PC34 baseline reports UBSan X=-1; isolated fixed M11 Release and
+  strict ASan/UBSan runs retain all 4,748 baseline log lines without sanitizer
+  diagnostics. Both still stop at the later map4 portal audio guard; no full
+  campaign or public-controller promotion claimed. See
+  [arithmetic evidence](docs/dm1/dm1_ornament_coordinate_ub.md).
 - 2026-12-06: The authentic IIGS HoC stair-torch test now pins the live
   ornament cache to original Map 1 metadata bytes for both software 2.0 and
   2.1: wall selector slots 7 and 8 resolve to 38 and 46. This prevents a
