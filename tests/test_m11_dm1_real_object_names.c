@@ -48,11 +48,12 @@ static int rect_is_color(const unsigned char *framebuffer,
     return 1;
 }
 
-static int verify_all_original_hand_cursors(M11_GameViewState *state,
-                                            unsigned short appleThing,
-                                            unsigned char *framebuffer,
-                                            size_t *outApplePixels,
-                                            int *outAppleTop)
+static int verify_original_hand_cursor_frames(M11_GameViewState *state,
+                                              unsigned short appleThing,
+                                              unsigned short onlyThing,
+                                              unsigned char *framebuffer,
+                                              size_t *outApplePixels,
+                                              int *outAppleTop)
 {
     static const int itemTypes[] = {
         THING_TYPE_WEAPON, THING_TYPE_ARMOUR, THING_TYPE_SCROLL,
@@ -60,15 +61,18 @@ static int verify_all_original_hand_cursors(M11_GameViewState *state,
     };
     size_t checked = 0u;
     int sawApple = 0;
+    int oldPointerKnown;
+    int oldPointerX;
+    int oldPointerY;
     size_t t;
 
     if (!state || !state->world.things || !framebuffer ||
         !outApplePixels || !outAppleTop) return 0;
     *outApplePixels = 0u;
     *outAppleTop = 200;
-    state->pointerPositionKnown = 1;
-    state->pointerX = 120;
-    state->pointerY = 80;
+    oldPointerKnown = state->pointerPositionKnown;
+    oldPointerX = state->pointerX;
+    oldPointerY = state->pointerY;
 
     for (t = 0; t < sizeof(itemTypes) / sizeof(itemTypes[0]); ++t) {
         const int type = itemTypes[t];
@@ -79,16 +83,19 @@ static int verify_all_original_hand_cursors(M11_GameViewState *state,
                                                           thing);
             DM1_V1_ObjectIconSourceZonePc34 zone;
             const M11_AssetSlot *atlas;
-            const int icon = (raw && !(raw[0] == 0xffu && raw[1] == 0xffu))
-                ? (DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, thing)
-                       ? DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(state)
-                       : -1)
-                : -1;
+            unsigned char baseline[320 * 200];
+            int icon;
             int minY = 200;
             size_t changedPixels = 0u;
             int row;
 
             if (!raw || (raw[0] == 0xffu && raw[1] == 0xffu)) continue;
+            if (onlyThing != THING_NONE && thing != onlyThing) continue;
+            icon = onlyThing == THING_NONE
+                ? (DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, thing)
+                       ? DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(state)
+                       : -1)
+                : M11_GameView_GetObjectIconIndexForThing(state, thing);
             if (icon < 0 || !dm1_v1_object_icon_source_zone_pc34(icon, &zone) ||
                 !(atlas = M11_AssetLoader_Load(&state->assetLoader,
                                                (unsigned int)zone.graphic_index)) ||
@@ -99,14 +106,20 @@ static int verify_all_original_hand_cursors(M11_GameViewState *state,
                 return 0;
             }
 
-            memset(framebuffer, 1, 320u * 200u);
+            state->pointerPositionKnown = 0;
+            M11_GameView_Draw(state, framebuffer, 320, 200);
+            memcpy(baseline, framebuffer, sizeof(baseline));
+            state->pointerPositionKnown = 1;
+            state->pointerX = 120;
+            state->pointerY = 80;
+            M11_GameView_Draw(state, framebuffer, 320, 200);
             M11_GameView_DrawLeaderHandCursor(state, framebuffer, 320, 200);
             for (row = 0; row < REDMCSB_F0702_POINTER_HEIGHT_PC34; ++row) {
                 int col;
                 for (col = 0; col < REDMCSB_F0702_POINTER_WIDTH_PC34; ++col) {
-                    unsigned char expected = 1u;
                     const int dstX = state->pointerX - 8 + col;
                     const int dstY = state->pointerY - 8 + row;
+                    unsigned char expected = baseline[dstY * 320 + dstX];
                     if (col >= 2 && row >= 2) {
                         const int shadowX = col - 2;
                         const int shadowY = row - 2;
@@ -129,7 +142,7 @@ static int verify_all_original_hand_cursors(M11_GameViewState *state,
                                 (unsigned int)framebuffer[dstY * 320 + dstX]);
                         return 0;
                     }
-                    if (expected != 1u) {
+                    if (expected != baseline[dstY * 320 + dstX]) {
                         ++changedPixels;
                         if (dstY < minY) minY = dstY;
                     }
@@ -153,9 +166,13 @@ static int verify_all_original_hand_cursors(M11_GameViewState *state,
                 checked, sawApple);
         return 0;
     }
-    if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, appleThing))
+    if (onlyThing == THING_NONE &&
+        !DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, appleThing))
         return 0;
-    printf("real PC34 held-object cursor atlas: checked %zu original Things including apple\n",
+    state->pointerPositionKnown = oldPointerKnown;
+    state->pointerX = oldPointerX;
+    state->pointerY = oldPointerY;
+    printf("real PC34 held-object cursor: checked %zu original Things including apple over full game frames\n",
            checked);
     return 1;
 }
@@ -324,10 +341,11 @@ int main(void)
     state.originalFontAvailable = 1;
 
     /* ReDMCSB IO.C F0702 replaces the host arrow with the held source
-     * object. Check every authentic original item icon on a contrasting
-     * framebuffer, including transparent pixels and the F0702 shadow. */
-    if (!verify_all_original_hand_cursors(&state, thing, framebuffer,
-                                          &cursorPixels, &cursorMinY)) {
+     * object. Check every authentic original item icon, including the HoC
+     * apple, over a rendered game frame with transparency and shadow intact. */
+    if (!verify_original_hand_cursor_frames(&state, thing, THING_NONE,
+                                            framebuffer, &cursorPixels,
+                                            &cursorMinY)) {
         M11_GameView_Shutdown(&state);
         return 1;
     }
@@ -349,6 +367,14 @@ int main(void)
         !M11_GameView_PickupItem(&state) ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) != thing) {
         fprintf(stderr, "real leader-hand DropItem route failed detail=%s\n",
+                state.inspectDetail);
+        M11_GameView_Shutdown(&state);
+        return 1;
+    }
+    if (!verify_original_hand_cursor_frames(&state, thing, thing, framebuffer,
+                                            &cursorPixels, &cursorMinY)) {
+        fprintf(stderr,
+                "real PC34 HoC apple cursor changed after DropItem/PickupItem detail=%s\n",
                 state.inspectDetail);
         M11_GameView_Shutdown(&state);
         return 1;

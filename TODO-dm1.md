@@ -95,9 +95,16 @@ TORCH with C080, renders the complete game frame, applies the same
 `M11_GameView_DrawLeaderHandCursor` overlay used by the main loop, and checks
 all 18x18 cursor pixels against the original GRAPHICS.DAT icon and shadow over
 the underlying frame. The test passes, covering this real wall-item pickup
-through the full presentation overlay. It does not replace the 605-item icon
-matrix, prove an apple pickup through ordinary gameplay, or establish native
-pixel parity against the original executable.
+through the full presentation overlay. The companion
+`m11_dm1_real_object_names` gate now checks all 605 valid PC34 object Things,
+including the HoC apple, over a rendered full game frame. After the original
+apple Thing `0x6892` is dropped and reacquired through the M11 floor-item
+route, the gate repeats the full-frame cursor pixel comparison without
+replacing the held Thing. All focused authentic-media checks pass. These
+checks validate Firestaff's source runtime against original GRAPHICS.DAT and
+the ReDMCSB F0702 cursor contract; they do not establish native pixel parity
+against the original executable or resolve whether the user's screenshot was
+captured in this same cursor state.
 
 Current development boundary (2026-12-06): EN PC34 source melee, movement
 edition policy, AUTO target ownership and delayed-hurt C14 timer preservation
@@ -1779,7 +1786,8 @@ columns. Transparent color C therefore became 0xCC and was written to the
 framebuffer as vertical stripes. The cursor now masks the low nibble, and
 `m11_dm1_real_object_names` checks every F0702 cursor pixel for all 605 valid
 original item Things in the installed PC34 DUNGEON.DAT against their real icon
-atlas on a contrasting framebuffer, including the HoC apple. The real-media
+atlas over a rendered full game frame, including the HoC apple. It also checks
+the apple again after the source floor-item drop/pickup route. The real-media
 test passes and the captured apple cursor is clean. The shared packed-cursor
 route is fixed; independent original-media checks on other editions remain
 outstanding.
