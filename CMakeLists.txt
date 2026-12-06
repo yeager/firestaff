@@ -18290,6 +18290,16 @@ if(BUILD_TESTING)
             COMMAND test_dm1_v1_f0267_long_floor_chain_pc34_compat ${chain_case})
     endforeach()
 
+    add_executable(test_dm1_v1_f0164_group_unlink_compaction_pc34_compat
+        tests/test_dm1_v1_f0164_group_unlink_compaction_pc34_compat.c)
+    target_include_directories(test_dm1_v1_f0164_group_unlink_compaction_pc34_compat PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_link_libraries(test_dm1_v1_f0164_group_unlink_compaction_pc34_compat PRIVATE firestaff_m10)
+    target_compile_options(test_dm1_v1_f0164_group_unlink_compaction_pc34_compat PRIVATE
+        $<TARGET_PROPERTY:firestaff_m10,COMPILE_OPTIONS>)
+    add_test(NAME dm1_v1_f0164_group_unlink_compaction_pc34_compat
+        COMMAND test_dm1_v1_f0164_group_unlink_compaction_pc34_compat)
+
     add_executable(test_dm1_v1_f0248_remote_c14_transaction_pc34_compat
         tests/test_dm1_v1_f0248_remote_c14_transaction_pc34_compat.c)
     target_include_directories(test_dm1_v1_f0248_remote_c14_transaction_pc34_compat PRIVATE

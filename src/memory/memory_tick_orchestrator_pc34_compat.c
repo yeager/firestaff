@@ -4216,6 +4216,8 @@ static int orch_cmd_attack_find_group_on_square_compat(
 struct OrchThingUnlinkReceipt_Compat {
     int valid;
     int sourceFirstThingIndex;
+    int sourceMapIndex, sourceMapX, sourceMapY;
+    int sourceRowRemoved;
     unsigned short thing;
     unsigned short previousThing;
     unsigned short nextThing;
@@ -4253,7 +4255,19 @@ static int orch_unlink_thing_from_square_with_receipt_compat(
     while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < BARE_THING_CAPACITY) {
         unsigned short nextThing = orch_next_thing_compat(world->things, thing);
         if ((unsigned short)(thing & 0x3FFFu) == target) {
-            if (previous == THING_NONE) {
+            /* DUNGEON.C F0164:1888-1903 removes a sole owner's compact
+             * row, clears THING_LIST_PRESENT and decrements later columns.
+             * Keeping an empty flagged row here exhausts the fixed table
+             * during normal creature movement. Retain coordinates so a
+             * rejected destination can reinsert that exact source row. */
+            if (previous == THING_NONE && nextThing == THING_ENDOFLIST &&
+                world->dungeon->columnsCumulativeSquareFirstThingCount &&
+                world->dungeon->dungeonColumnCount > 0) {
+                if (!F0515_DUNGEON_UnlinkThingFromList_Compat(
+                        world->dungeon, world->things, thing, THING_ENDOFLIST,
+                        mapIndex, mapX, mapY)) return 0;
+                outReceipt->sourceRowRemoved = 1;
+            } else if (previous == THING_NONE) {
                 world->things->squareFirstThings[sftIndex] = nextThing;
             } else if (!orch_set_next_thing_compat(world->things, previous, nextThing)) {
                 return 0;
@@ -4264,7 +4278,11 @@ static int orch_unlink_thing_from_square_with_receipt_compat(
             }
             outReceipt->valid = 1;
             outReceipt->sourceFirstThingIndex = sftIndex;
-            outReceipt->thing = thingToUnlink;
+            outReceipt->sourceMapIndex = mapIndex;
+            outReceipt->sourceMapX = mapX;
+            outReceipt->sourceMapY = mapY;
+            /* Preserve the physical Thing's cell bits as well as identity. */
+            outReceipt->thing = thing;
             outReceipt->previousThing = previous;
             outReceipt->nextThing = nextThing;
             return 1;
@@ -4279,8 +4297,15 @@ static int orch_restore_unlinked_thing_receipt_compat(
     struct GameWorld_Compat* world,
     const struct OrchThingUnlinkReceipt_Compat* receipt)
 {
-    if (!world || !world->things || !receipt || !receipt->valid ||
-        receipt->sourceFirstThingIndex < 0 ||
+    if (!world || !world->things || !receipt || !receipt->valid) return 0;
+    if (receipt->sourceRowRemoved) {
+        /* F0163:1801-1833 restores sorted compact placement and subsequent
+         * column offsets; no stale pre-compaction SFT index is reused. */
+        return F0514_DUNGEON_LinkThingToList_Compat(
+            world->dungeon, world->things, receipt->thing, THING_ENDOFLIST,
+            receipt->sourceMapIndex, receipt->sourceMapX, receipt->sourceMapY);
+    }
+    if (receipt->sourceFirstThingIndex < 0 ||
         receipt->sourceFirstThingIndex >= world->things->squareFirstThingCount) {
         return 0;
     }

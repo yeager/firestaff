@@ -1,3 +1,10 @@
+- 2026-12-06: Fix transactional sole-owner floor unlinking to compact the
+  source row and restore rejected movement by coordinates with full cell bits.
+  Structural Release/strict ASan/UBSan controls distinguish fixed and unfixed
+  source; 243 broader public-source cases pass in both build modes without
+  skips or diagnostics. A separate original
+  PC34 private replay verifies the formerly rejected paid Fireball, without
+  claiming a complete campaign. See [evidence](docs/dm1/dm1_pc34_floor_row_compaction.md).
 - 2026-12-06: Verify a private frozen PC34 native-runtime/controller route
   through actual map4 Slime41 death, Door60 and stairs to map5 at T29995.
   Original Bow49/BlueGem129/Mirror134/GoldCoin127 retain unique carried owners.

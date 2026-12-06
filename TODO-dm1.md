@@ -1,4 +1,13 @@
-## Private campaign frontier (2026-12-06)
+## Floor-row compaction follow-up (2026-12-06)
+
+Transactional empty-row leakage is fixed; keep the fixed source capacity.
+Verify the candidate public campaign independently of the private v21 proof.
+The latter passes the actual paid Fireball but remains incomplete at T31555,
+map5 `(19,20,W)`, with a live Eye obstructing the southern-grave approach.
+Continue real-input survival/replanning and native-provider integration.
+See [evidence](docs/dm1/dm1_pc34_floor_row_compaction.md).
+
+## Earlier private v13 campaign frontier (2026-12-06)
 
 A frozen original-PC34 native-runtime/controller experiment passes map4,
 the actual Riddle Room, Door68 and the northern grave. Real backward input

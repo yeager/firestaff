@@ -67,3 +67,19 @@ retained in `.codex-scratch/campaign-map4-return-v9`, `-v10` and `-v11`, plus
 manifests and full campaign logs. These are local evidence paths, not bundled
 game media. A failed experiment is retained as a failed route, not counted as
 a passing campaign. Other original editions require their own verification.
+
+## Later floor-row regression
+
+The v13 frontier above is retained as historical evidence. Later experiments
+use actual carried food and closed-door resting, with source hunger, poison,
+AI and timers active. At tick31533, the v19 diagnostic identifies709 leaked
+empty flagged rows in the fixed1979-row table. The reviewed public F0164
+receipt fix is then applied as the sole helper-region delta to a copy of the
+private engine; the earlier frozen engine is preserved.
+
+In v21 the real paid Fireball at map5 `(15,22,E)` creates its native C14 and
+correct event/floor owner, passing the regression at tick31539. Both cohorts
+produce identical5661-line logs without diagnostics. Overall exit remains1
+at tick31555, map5 `(19,20,W)`, HP53/93/49, with a live Eye blocking the
+southern-grave approach. This does not prove the southern key, complete
+campaign or ending. See [the separate source fix and evidence](dm1_pc34_floor_row_compaction.md).

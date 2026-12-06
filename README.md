@@ -90,8 +90,13 @@ The public and experimental routes have different verification boundaries:
 | Route | Last verified result | Limitation |
 |---|---|---|
 | Public integrated PC34 campaign | Creature Cavern Gold, Room Of The Gem Gold and the Ra key; IAIDO then dies in a Trolin fight at tick 22157. | The current public campaign does not pass. |
-| Private native-runtime experiment | Defeats the real map-4 Swamp Slime, opens Door60 and reaches map 5 with all four original riddle items. Solves the Riddle Room, passes Door68 and uses the original coin to recover the northern grave’s second Iron key. | Stops at tick 30356 at `(20,23,N)` after the southern AND mechanism; the live Eye blocks the return path. Native-runtime changes remain unpublished. |
+| Private native-runtime experiment | Defeats the real map-4 Swamp Slime, solves the Riddle Room and recovers the northern grave’s second Iron key. A later source floor-row fix allows the actual paid Fireball that previously failed to link. | Latest v21 stops at tick 31555 at `(19,20,W)`, HP53/93/49, with a live Eye blocking the southern-grave approach. Native-runtime changes remain unpublished. |
 | Historical public-input replay (`893516026`) | Reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route. | This older result does not verify the current runtime. |
+
+The PC34 transactional floor-row fix reclaims emptied creature squares instead
+of exhausting the fixed object table; rejected moves retain their original
+owner and cell bits. See the [verification scope](docs/dm1/dm1_pc34_floor_row_compaction.md).
+This does not promote the private campaign experiment to public campaign parity.
 
 The private experiment produces byte-identical 5,615-line logs in Release and
 strict ASan/UBSan, with no sanitizer diagnostics. Its native-runtime changes

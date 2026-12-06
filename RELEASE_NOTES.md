@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `DM1 floor objects`: reclaim a compact floor row when its final creature
+  leaves, preventing normal movement from exhausting the fixed table and
+  rejecting later projectile placement. Preserve exact source ownership when
+  a destination is rejected. Complete campaign verification remains open.
+
 - `DM1 English DOS PC34 audio`: keep off-map or distant creature movement
   from replacing nearby portal sounds. Native movement requests now follow
   source range, priority and pending-sound ordering. Preserve weak signed

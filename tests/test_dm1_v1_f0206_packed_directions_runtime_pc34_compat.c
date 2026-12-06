@@ -893,9 +893,16 @@ static int test_m10_c29_reaction_moves_group_through_f0267(int useAdmission)
                   "successful F0209 move commits its source square and time") &&
            expect(groups[0].behavior == DM1_BEHAVIOR_APPROACH,
                   "C29 keeps the source-selected approach behavior") &&
+           /* DUNGEON.C F0164:1888-1903 removes the now-empty source row.
+            * The pre-existing empty north row is reused by F0163. */
            expect(squareFirstThings[0] == (unsigned short)(THING_TYPE_GROUP << 10) &&
-                  squareFirstThings[1] == THING_ENDOFLIST,
-                  "C29 relinks source and destination square chains"))) return 1;
+                  squareFirstThings[1] == THING_NONE &&
+                  !(squareData[4] & DUNGEON_SQUARE_MASK_THING_LIST) &&
+                  (squareData[3] & DUNGEON_SQUARE_MASK_THING_LIST) &&
+                  columnsCumulativeSquareFirstThingCount[2] == 1 &&
+                  F0511_DUNGEON_GetSquareFirstThing_Compat(&dungeon, &things, 0, 1, 1) == THING_ENDOFLIST &&
+                  F0511_DUNGEON_GetSquareFirstThing_Compat(&dungeon, &things, 0, 1, 0) == (THING_TYPE_GROUP << 10),
+                  "C29 compacts the empty source row and relinks the actual destination"))) return 1;
 
     if (multi) return 0;
 
