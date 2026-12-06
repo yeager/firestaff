@@ -11,6 +11,7 @@
 #include "m11_game_view.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "asset_find_by_hash.h"
+#include "redmcsb_f0702_build_object_mouse_pointer_icon_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +21,89 @@ enum { kFramebufferWidth = 320, kFramebufferHeight = 200 };
 
 static int dx(int direction) { return (direction & 3) == 1 ? 1 : ((direction & 3) == 3 ? -1 : 0); }
 static int dy(int direction) { return (direction & 3) == 2 ? 1 : ((direction & 3) == 0 ? -1 : 0); }
+
+static int verify_live_held_cursor_pixels(
+    M11_GameViewState *state, unsigned short thing,
+    unsigned char *framebuffer)
+{
+    unsigned char baseline[kFramebufferWidth * kFramebufferHeight];
+    DM1_V1_ObjectIconSourceZonePc34 zone;
+    const M11_AssetSlot *atlas;
+    int icon;
+    int old_pointer_known;
+    int old_pointer_x;
+    int old_pointer_y;
+    int row;
+
+    if (!state || !framebuffer) return 0;
+    icon = M11_GameView_GetObjectIconIndexForThing(state, thing);
+    old_pointer_known = state->pointerPositionKnown;
+    old_pointer_x = state->pointerX;
+    old_pointer_y = state->pointerY;
+    if (icon < 0 ||
+        !dm1_v1_object_icon_source_zone_pc34(icon, &zone) ||
+        !(atlas = M11_AssetLoader_Load(&state->assetLoader,
+                                       (unsigned int)zone.graphic_index)) ||
+        !atlas->loaded || !atlas->pixels) return 0;
+
+    /* Compare the real full-screen draw before and after the live pointer is
+     * enabled. This covers the actual C080 wall pickup through F0702 rather
+     * than calling the cursor helper in isolation. */
+    state->pointerPositionKnown = 0;
+    memset(framebuffer, 0, sizeof(baseline));
+    M11_GameView_Draw(state, framebuffer, kFramebufferWidth,
+                      kFramebufferHeight);
+    memcpy(baseline, framebuffer, sizeof(baseline));
+    state->pointerPositionKnown = 1;
+    state->pointerX = 120;
+    state->pointerY = 80;
+    M11_GameView_Draw(state, framebuffer, kFramebufferWidth,
+                      kFramebufferHeight);
+    M11_GameView_DrawLeaderHandCursor(state, framebuffer,
+                                      kFramebufferWidth,
+                                      kFramebufferHeight);
+
+    for (row = 0; row < REDMCSB_F0702_POINTER_HEIGHT_PC34; ++row) {
+        int col;
+        for (col = 0; col < REDMCSB_F0702_POINTER_WIDTH_PC34; ++col) {
+            unsigned char expected = baseline[
+                (state->pointerY - 8 + row) * kFramebufferWidth +
+                state->pointerX - 8 + col];
+            if (col >= 2 && row >= 2) {
+                const int shadow_x = col - 2;
+                const int shadow_y = row - 2;
+                if (shadow_x < 16 && shadow_y < 16 &&
+                    (atlas->pixels[(zone.y + shadow_y) * atlas->width +
+                                   zone.x + shadow_x] & 0x0fu) != 12u) {
+                    expected = 0u;
+                }
+            }
+            if (col < 16 && row < 16) {
+                const unsigned char source = (unsigned char)(
+                    atlas->pixels[(zone.y + row) * atlas->width +
+                                  zone.x + col] & 0x0fu);
+                if (source != 12u) expected = source;
+            }
+            if (framebuffer[(state->pointerY - 8 + row) * kFramebufferWidth +
+                            state->pointerX - 8 + col] != expected) {
+                fprintf(stderr,
+                        "C080 live F0702 cursor mismatch thing=%04x icon=%d at %d,%d expected=%u actual=%u\n",
+                        thing, icon, col, row, (unsigned int)expected,
+                        (unsigned int)framebuffer[
+                            (state->pointerY - 8 + row) * kFramebufferWidth +
+                            state->pointerX - 8 + col]);
+                state->pointerPositionKnown = old_pointer_known;
+                state->pointerX = old_pointer_x;
+                state->pointerY = old_pointer_y;
+                return 0;
+            }
+        }
+    }
+    state->pointerPositionKnown = old_pointer_known;
+    state->pointerX = old_pointer_x;
+    state->pointerY = old_pointer_y;
+    return 1;
+}
 
 static int find_front_mirror(M11_GameViewState *state,
                              unsigned char *framebuffer,
@@ -677,6 +761,11 @@ static int verify_hoc_stair_torch_pickup(
         fprintf(stderr,
                 "PC34 HoC stair TORCH click did not put original Thing %u in leader hand\n",
                 (unsigned int)torch);
+        return 0;
+    }
+    if (!verify_live_held_cursor_pixels(state, torch, framebuffer)) {
+        fputs("PC34 HoC stair TORCH full-screen held cursor did not match its original icon\n",
+              stderr);
         return 0;
     }
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(

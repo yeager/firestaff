@@ -89,6 +89,16 @@ wall/viewport report as open until a C407 screenshot pose and full-frame
 Firestaff capture can be paired; do not infer a transparency fix from the
 isolated source-pixel test.
 
+2026-12-06 PC34 HoC held-object overlay integration: the real-media
+`m11_dm1_hoc_wall_material_receipt_pc34` route now takes the authentic stair
+TORCH with C080, renders the complete game frame, applies the same
+`M11_GameView_DrawLeaderHandCursor` overlay used by the main loop, and checks
+all 18x18 cursor pixels against the original GRAPHICS.DAT icon and shadow over
+the underlying frame. The test passes, covering this real wall-item pickup
+through the full presentation overlay. It does not replace the 605-item icon
+matrix, prove an apple pickup through ordinary gameplay, or establish native
+pixel parity against the original executable.
+
 Current development boundary (2026-12-06): EN PC34 source melee, movement
 edition policy, AUTO target ownership and delayed-hurt C14 timer preservation
 pass 181 selected Release and 159 ASan/UBSan cases without skips. Original
