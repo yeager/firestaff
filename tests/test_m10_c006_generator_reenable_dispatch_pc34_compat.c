@@ -950,6 +950,35 @@ static int test_lord_chaos_adjacent_random_retry(void) {
 static int prime_generator_sensor(struct GameWorld_Compat* world);
 static int schedule_generator_trigger(struct GameWorld_Compat* world);
 
+/* F0160 addresses the compact table through every preceding map column.
+ * These positive fixtures replace their maps; rebuild the derived columns
+ * from their actual thing-list flags instead of retaining the one-map table.
+ * This runs only during fixture construction, never during a simulated move. */
+static int test_rebuild_compact_columns(struct GameWorld_Compat* world) {
+    unsigned short* columns;
+    int count = 0, column = 0, total = 0, map, x, y;
+    for (map = 0; map < world->dungeon->header.mapCount; ++map)
+        total += world->dungeon->maps[map].width;
+    columns = calloc((size_t)total, sizeof(*columns));
+    if (!columns) return 0;
+    for (map = 0; map < world->dungeon->header.mapCount; ++map) {
+        const struct DungeonMapDesc_Compat* desc = &world->dungeon->maps[map];
+        for (x = 0; x < desc->width; ++x) {
+            columns[column++] = (unsigned short)count;
+            for (y = 0; y < desc->height; ++y)
+                count += (world->dungeon->tiles[map].squareData[x * desc->height + y] &
+                          DUNGEON_SQUARE_MASK_THING_LIST) != 0;
+        }
+    }
+    if (count > world->things->squareFirstThingCount) { free(columns); return 0; }
+    free(world->dungeon->columnsCumulativeSquareFirstThingCount);
+    world->dungeon->columnsCumulativeSquareFirstThingCount = columns;
+    world->dungeon->dungeonColumnCount = total;
+    world->dungeon->header.squareFirstThingCount =
+        (unsigned short)world->things->squareFirstThingCount;
+    return 1;
+}
+
 static int rebuild_as_two_map_teleporter_world(struct GameWorld_Compat* world) {
     struct DungeonMapDesc_Compat* maps;
     struct DungeonMapTiles_Compat* tiles;
@@ -1037,7 +1066,7 @@ static int rebuild_as_two_map_teleporter_world(struct GameWorld_Compat* world) {
     world->party.mapIndex = 0;
     world->party.mapX = 0;
     world->party.mapY = 0;
-    return 1;
+    return test_rebuild_compact_columns(world);
 }
 
 static int test_c006_generated_group_teleports_cross_map_before_link(void) {
@@ -1125,7 +1154,7 @@ static int test_setup_party_map_teleporter(
         (unsigned short)((THING_TYPE_TELEPORTER << 10) | 0);
     world->things->squareFirstThings[1] = THING_ENDOFLIST;
     world->things->sensors[0].next = THING_ENDOFLIST;
-    return 1;
+    return test_rebuild_compact_columns(world);
 }
 
 static int test_c006_fresh_party_map_teleporter_rotates_raw_c04(void) {
@@ -1313,7 +1342,7 @@ static int rebuild_as_three_map_multi_hop_teleporter_world(struct GameWorld_Comp
     world->party.mapIndex = 0;
     world->party.mapX = 0;
     world->party.mapY = 0;
-    return 1;
+    return test_rebuild_compact_columns(world);
 }
 
 static int test_c006_generated_group_multi_hop_teleporter_buzzes_each_audible_hop(void) {
