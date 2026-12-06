@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- Keep the reduced creature-event queue length after partial group deaths.
+  Apply the original English PC34 C37 event repair for the admitted source
+  program. Focused runtime tests pass Release and ASan/UBSan; complete
+  campaign verification remains open.
+
 - Restore the original spare object-list capacity when starting normal or
   bonus CSB dungeons. New floor placements can use the 300 reserved entries
   even when the on-disk list is full. Allocation failure preserves the

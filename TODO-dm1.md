@@ -1,5 +1,12 @@
 ## ReDMCSB projectile timing follow-up (2026-12-06)
 
+2026-12-06 F0190 follow-up: the count and exact-I34E C37 cleanup regressions
+pass Release and ASan/UBSan. A natural original-media ATTACK/pending-C37
+occurrence remains unproved. Continue the public campaign through the Bow
+route, first creature death and source-exact drops; full native event
+ownership and campaign completion remain open.
+
+
 The authenticated F0219 source-map helper correction passes its 108-case
 baseline/fixed matrix in Release and ASan/UBSan. Continue real-media map-crossing
 and full dispatcher/campaign verification; the helper matrix alone does not

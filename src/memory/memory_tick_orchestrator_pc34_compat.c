@@ -9485,7 +9485,7 @@ static void orch_cmd_attack_cleanup_f0190_creature_events_compat(
     int mapIndex,
     int mapX,
     int mapY,
-    int killedCreatureIndex);
+    int killedCreatureIndex, int nativeMeleePc34);
 static int orch_cmd_attack_apply_f0190_fear_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
@@ -13359,7 +13359,7 @@ static void orch_cmd_attack_cleanup_f0190_creature_events_compat(
     int mapIndex,
     int mapX,
     int mapY,
-    int killedCreatureIndex)
+    int killedCreatureIndex, int nativeMeleePc34)
 {
     DM1_MeleeF0190TimelineCleanupBatchInputPc34 cleanupIn;
     DM1_MeleeF0190TimelineCleanupBatchPlanPc34 cleanupPlan;
@@ -13383,8 +13383,9 @@ static void orch_cmd_attack_cleanup_f0190_creature_events_compat(
     cleanupIn.targetMapY = mapY;
     cleanupIn.killedCreatureIndex = killedCreatureIndex;
 
-    if (!dm1_v1_melee_timeline_cleanup_batch_plan_f0190_pc34(
-            &cleanupIn, &cleanupPlan) ||
+    if (!(nativeMeleePc34
+            ? dm1_v1_melee_timeline_cleanup_batch_plan_f0190_source_i34e(&cleanupIn, &cleanupPlan)
+            : dm1_v1_melee_timeline_cleanup_batch_plan_f0190_pc34(&cleanupIn, &cleanupPlan)) ||
         !cleanupPlan.valid) {
         return;
     }
@@ -13518,7 +13519,8 @@ static int orch_cmd_attack_apply_f0190_fear_compat(
 static int orch_cmd_attack_apply_killed_some_receipt_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
-    const DM1_MeleeF0190KilledSomeStatePlanPc34* statePlan)
+    const DM1_MeleeF0190KilledSomeStatePlanPc34* statePlan,
+    int nativeMeleePc34)
 {
     DM1_MeleeF0190KilledSomeStateApplyPlanPc34 receipt;
     int activeIndex;
@@ -13533,7 +13535,7 @@ static int orch_cmd_attack_apply_killed_some_receipt_compat(
     if (receipt.shouldCleanupCreatureEvents) {
         orch_cmd_attack_cleanup_f0190_creature_events_compat(
             world, receipt.mapIndex, receipt.mapX, receipt.mapY,
-            receipt.killedCreatureIndex);
+            receipt.killedCreatureIndex, nativeMeleePc34);
     }
     if (receipt.shouldApplyFear) {
         group->behavior = (unsigned char)receipt.newGroupBehavior;
@@ -13573,7 +13575,7 @@ static int orch_cmd_attack_apply_f0190_mutation_dispatch_policy_compat(
     }
     if (applyPlan.shouldApplyKilledSomeState) {
         (void)orch_cmd_attack_apply_killed_some_receipt_compat(
-            world, group, &applyPlan.killedSomeStatePlan);
+            world, group, &applyPlan.killedSomeStatePlan, nativeMeleePc34);
         if (applyPlan.shouldEvaluateFear) {
             fearTriggered =
                 orch_cmd_attack_apply_f0190_fear_compat(

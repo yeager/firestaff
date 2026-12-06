@@ -1794,9 +1794,9 @@ static int melee_lucky_for_source_pc34(
     return lucky;
 }
 
-int dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(
+static int melee_timeline_cleanup_plan_f0190_policy(
     const DM1_MeleeF0190TimelineCleanupInputPc34* in,
-    DM1_MeleeF0190TimelineCleanupPlanPc34* out) {
+    DM1_MeleeF0190TimelineCleanupPlanPc34* out, int sourceI34E) {
     int eventCreatureIndex;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
@@ -1817,6 +1817,12 @@ int dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(
 
     eventCreatureIndex =
         dm1_v1_melee_event_creature_index_f0190_pc34(in->eventType);
+    /* GROUP.C F0190:852,865-881; I34E FIRES body62f0..633b:
+     * unsigned (37-38) becomes65535, so C37 decrements to C36.
+     * Caller retains partial-death/ATTACK policy; map/location checked above.
+     * Preserve every payload field: original changes Type only. */
+    if (sourceI34E && in->eventType == DM1_EVENT_UPDATE_BEHAVIOR_GROUP)
+        eventCreatureIndex = 65535;
     out->eventCreatureIndex = eventCreatureIndex;
     if (eventCreatureIndex < 0) return 1;
     if (eventCreatureIndex == in->killedCreatureIndex) {
@@ -1833,9 +1839,9 @@ int dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(
     return 1;
 }
 
-int dm1_v1_melee_timeline_cleanup_batch_plan_f0190_pc34(
+static int melee_timeline_cleanup_batch_plan_f0190_policy(
     const DM1_MeleeF0190TimelineCleanupBatchInputPc34* in,
-    DM1_MeleeF0190TimelineCleanupBatchPlanPc34* out) {
+    DM1_MeleeF0190TimelineCleanupBatchPlanPc34* out, int sourceI34E) {
     int readIndex;
     int writeIndex = 0;
 
@@ -1868,8 +1874,8 @@ int dm1_v1_melee_timeline_cleanup_batch_plan_f0190_pc34(
         cleanupIn.targetMapY = in->targetMapY;
         cleanupIn.killedCreatureIndex = in->killedCreatureIndex;
 
-        if (dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(
-                &cleanupIn, &cleanupPlan) &&
+        if (melee_timeline_cleanup_plan_f0190_policy(
+                &cleanupIn, &cleanupPlan, sourceI34E) &&
             cleanupPlan.valid) {
             if (!cleanupPlan.shouldKeepEvent) {
                 ++out->deletedEventCount;
@@ -1885,6 +1891,30 @@ int dm1_v1_melee_timeline_cleanup_batch_plan_f0190_pc34(
      * deleting/shifting killed-creature aspect/behavior events.  DM1 owns the
      * compacted event list; M10 only copies it back to the queue. */
     return 1;
+}
+
+int dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(
+    const DM1_MeleeF0190TimelineCleanupInputPc34* in,
+    DM1_MeleeF0190TimelineCleanupPlanPc34* out) {
+    return melee_timeline_cleanup_plan_f0190_policy(in, out, 0);
+}
+
+int dm1_v1_melee_timeline_cleanup_plan_f0190_source_i34e(
+    const DM1_MeleeF0190TimelineCleanupInputPc34* in,
+    DM1_MeleeF0190TimelineCleanupPlanPc34* out) {
+    return melee_timeline_cleanup_plan_f0190_policy(in, out, 1);
+}
+
+int dm1_v1_melee_timeline_cleanup_batch_plan_f0190_pc34(
+    const DM1_MeleeF0190TimelineCleanupBatchInputPc34* in,
+    DM1_MeleeF0190TimelineCleanupBatchPlanPc34* out) {
+    return melee_timeline_cleanup_batch_plan_f0190_policy(in, out, 0);
+}
+
+int dm1_v1_melee_timeline_cleanup_batch_plan_f0190_source_i34e(
+    const DM1_MeleeF0190TimelineCleanupBatchInputPc34* in,
+    DM1_MeleeF0190TimelineCleanupBatchPlanPc34* out) {
+    return melee_timeline_cleanup_batch_plan_f0190_policy(in, out, 1);
 }
 
 int dm1_v1_melee_mutation_dispatch_plan_f0190_pc34(

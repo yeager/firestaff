@@ -3675,6 +3675,7 @@ static void test_projectile_creature_killed_some_drops_fixed_possessions(void) {
     unsigned char junkRaw[4][4];
     struct ProjectileInstance_Compat* projectile;
     unsigned short firstDrop;
+    struct TimelineEvent_Compat unrelated, expectedAspect, expectedBehavior;
     int sawWeaponDrop = 0;
     int sawArmourDrop = 0;
     int sawShiftedAspect = 0;
@@ -3825,7 +3826,39 @@ static void test_projectile_creature_killed_some_drops_fixed_possessions(void) {
     state.world.timeline.events[3] = state.world.timeline.events[0];
     state.world.timeline.events[3].aux2 = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 + 1;
 
+    /* Unrelated payload must survive real projectile partial-death cleanup.
+     * This public route also adds C30 and C040 events after deleting two. */
+    memset(&unrelated, 0, sizeof(unrelated));
+    unrelated.kind = TIMELINE_EVENT_ENABLE_CHAMPION_ACTION;
+    unrelated.fireAtTick = 177;
+    unrelated.mapIndex = 0;
+    unrelated.mapX = 1;
+    unrelated.mapY = 2;
+    unrelated.aux0 = 11;
+    unrelated.aux2 = 11;
+    unrelated.aux3 = 0x1234;
+    unrelated.aux4 = 0x5678;
+    state.world.timeline.events[state.world.timeline.count++] = unrelated;
+    expectedAspect = state.world.timeline.events[1];
+    --expectedAspect.aux2;
+    expectedBehavior = state.world.timeline.events[3];
+    --expectedBehavior.aux2;
+
     M11_GameView_AdvanceProjectilesOnce(&state);
+
+    ASSERT_EQ(state.world.timeline.count, 5,
+              "partial cleanup publishes three survivors plus C30 and smoke");
+    int unrelatedCount = 0, exactAspect = 0, exactBehavior = 0;
+    for (i = 0; i < state.world.timeline.count; ++i) {
+        const struct TimelineEvent_Compat* ev = &state.world.timeline.events[i];
+        ASSERT_EQ(ev->kind != 0, 1, "no cleared row remains in counted timeline");
+        if (!memcmp(ev, &unrelated, sizeof(*ev))) ++unrelatedCount;
+        if (!memcmp(ev, &expectedAspect, sizeof(*ev))) ++exactAspect;
+        if (!memcmp(ev, &expectedBehavior, sizeof(*ev))) ++exactBehavior;
+    }
+    ASSERT_EQ(unrelatedCount, 1, "unrelated event survives byte-for-byte");
+    ASSERT_EQ(exactAspect, 1, "surviving aspect changes only Type");
+    ASSERT_EQ(exactBehavior, 1, "surviving behavior changes only Type");
 
     ASSERT_EQ(M11_GameView_GetProjectileCount(&state), 0,
               "killed-some projectile despawns projectile");

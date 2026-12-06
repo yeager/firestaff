@@ -34266,6 +34266,7 @@ endif()
         dm1_v1_native_melee_kernel_pc34
         dm1_v1_native_melee_fear_pc34
         dm1_v1_native_melee_owners_pc34
+        dm1_f0190_c37_runtime
         dm1_v1_native_melee_miss_receipt_pc34
         dm1_v1_native_melee_auto_target_pc34
         dm1_v1_native_melee_weapon_bridge_pc34
@@ -34278,7 +34279,7 @@ endif()
         if(NOT MSVC)
             target_compile_options(test_${_native_melee_test} PRIVATE
                 -Wall -Wextra)
-            if(_native_melee_test MATCHES "owners|miss_receipt|auto_target|weapon_bridge|source_binding")
+            if(_native_melee_test MATCHES "owners|miss_receipt|auto_target|weapon_bridge|source_binding|c37_runtime")
                 # These fixtures include M10 to expose detached oracle helpers.
                 # Keep their repeated copies cheap; runtime libraries retain
                 # their normal optimization and sanitizer flags.
@@ -66496,4 +66497,23 @@ if(BUILD_TESTING)
         COMMAND test_dm1_v1_m11_g0380_same_pool_pc34_compat "${CMAKE_CURRENT_BINARY_DIR}/dm1-g0380-test-runtime/adoption.sav")
     add_test(NAME dm1_v1_g0385_party_c29_cold_c37_pc34_compat_main
         COMMAND test_dm1_v1_g0385_party_c29_cold_c37_pc34_compat )
+endif()
+
+if(BUILD_TESTING AND TARGET firestaff_m12 AND TARGET firestaff_m11
+   AND TARGET firestaff_v2 AND TARGET firestaff_m10 AND TARGET SDL3::SDL3
+   AND NOT TARGET test_m11_f0190_cleanup_count_runtime_pc34)
+    add_executable(test_m11_f0190_cleanup_count_runtime_pc34
+        tests/test_m11_f0190_cleanup_count_runtime_pc34.c)
+    target_link_libraries(test_m11_f0190_cleanup_count_runtime_pc34 PRIVATE
+        firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11
+        firestaff_v2 firestaff_m10 SDL3::SDL3)
+    if(NOT MSVC)
+        target_compile_options(test_m11_f0190_cleanup_count_runtime_pc34
+            PRIVATE -Wall -Wextra -O0)
+    endif()
+    add_test(NAME m11_f0190_cleanup_count_runtime_pc34
+        COMMAND test_m11_f0190_cleanup_count_runtime_pc34)
+    set_tests_properties(m11_f0190_cleanup_count_runtime_pc34 PROPERTIES
+        TIMEOUT 60 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;projectile;synthetic")
 endif()

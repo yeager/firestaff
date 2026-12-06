@@ -1,4 +1,14 @@
 - 2026-12-06: Correct authenticated F0219 projectile requeue timing to use
+
+## 2026-12-06 — Partial-death event cleanup
+
+Corrected M11 timeline compaction to retain its reduced count after clearing
+the tail. Added exact I34E C37-to-C36 partial-death repair while preserving
+legacy policy and unrelated event bytes. Release and strict ASan/UBSan pass
+the baseline-distinguishing count regression, public C37 controls, the full
+1,851-check M11 action/stamina suite and F0247 frame gate, without skips.
+See [evidence and limits](docs/dm1/f0190_partial_death_event_cleanup.md).
+
   the source map restored by F0267, preserving destination event ownership
   and direct legacy scheduling. The old helper fails 60 of 108 source-matrix
   cases; the fix passes all 108 in Release and strict ASan/UBSan. These are

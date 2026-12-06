@@ -63758,20 +63758,23 @@ static void m11_cleanup_f0190_creature_events(
         cleanupIn.targetMapX = mapX;
         cleanupIn.targetMapY = mapY;
         cleanupIn.killedCreatureIndex = killedCreatureIndex;
-        if (dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(
-                &cleanupIn, &cleanupPlan) &&
+        if ((dm1_v1_melee_source_program_admitted_pc34(state->bootAssetMd5)
+                ? dm1_v1_melee_timeline_cleanup_plan_f0190_source_i34e(&cleanupIn, &cleanupPlan)
+                : dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(&cleanupIn, &cleanupPlan)) &&
             cleanupPlan.valid) {
             if (!cleanupPlan.shouldKeepEvent) continue;
             ev.aux2 = cleanupPlan.newEventType;
         }
         state->world.timeline.events[writeIndex++] = ev;
     }
+    /* GROUP.C F0190:865-881 deletes killed-creature events. Preserve the
+     * compacted queue count before using writeIndex to clear unused rows. */
+    state->world.timeline.count = writeIndex;
     while (writeIndex < oldCount) {
         memset(&state->world.timeline.events[writeIndex], 0,
                sizeof(state->world.timeline.events[writeIndex]));
         ++writeIndex;
     }
-    state->world.timeline.count = writeIndex;
 }
 
 static int m11_apply_f0190_fear(

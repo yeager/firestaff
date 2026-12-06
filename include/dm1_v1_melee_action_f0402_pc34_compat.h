@@ -1026,6 +1026,14 @@ int dm1_v1_melee_killed_all_afterplay_receipt_f0190_pc34(
 int dm1_v1_melee_delete_group_receipt_f0189_pc34(
     const DM1_MeleeF0190KilledAllStatePlanPc34* statePlan,
     DM1_MeleeF0189DeleteGroupReceiptPc34* out);
+/* Exact I34E original Type-only C37 repair; caller must select partial
+ * death + ATTACK. Other editions retain the pc34 compatibility entry points. */
+int dm1_v1_melee_timeline_cleanup_plan_f0190_source_i34e(
+    const DM1_MeleeF0190TimelineCleanupInputPc34* in,
+    DM1_MeleeF0190TimelineCleanupPlanPc34* out);
+int dm1_v1_melee_timeline_cleanup_batch_plan_f0190_source_i34e(
+    const DM1_MeleeF0190TimelineCleanupBatchInputPc34* in,
+    DM1_MeleeF0190TimelineCleanupBatchPlanPc34* out);
 int dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(
     const DM1_MeleeF0190TimelineCleanupInputPc34* in,
     DM1_MeleeF0190TimelineCleanupPlanPc34* out);
