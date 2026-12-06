@@ -1,8 +1,17 @@
 #!/usr/bin/env python3
 from pathlib import Path
+from redmcsb_source import find_source_root
 
 ROOT = Path(__file__).resolve().parents[1]
-RED = Path.home() / ".firestaff/data/firestaff-redmcsb-source/ReDMCSB_WIP20210206/Toolchains/Common/Source"
+_REQUIRED = ("DUNGEON.C", "MOVESENS.C", "GROUP.C", "TIMELINE.C")
+RED = find_source_root(_REQUIRED)
+if RED is None:
+    # Preserve the old operator-maintained layout as a legacy fallback.
+    legacy = Path.home() / ".firestaff/data/firestaff-redmcsb-source/ReDMCSB_WIP20210206/Toolchains/Common/Source"
+    if all((legacy / name).is_file() for name in _REQUIRED):
+        RED = legacy
+    else:
+        raise SystemExit("missing ReDMCSB source root; set FIRESTAFF_REDMCSB_SOURCE to Common/Source")
 
 checks = {
     "include/memory_dungeon_dat_pc34_compat.h": [
