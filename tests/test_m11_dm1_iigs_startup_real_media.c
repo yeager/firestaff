@@ -1202,13 +1202,17 @@ static int check_native_hoc_stair_torch(const char *root, int version,
         const unsigned graphic = 121u + (unsigned)globalOrnament * 2u + 1u;
         const uint8_t* coordinates;
         const M11_AssetSlot* source;
-        size_t opaquePixels = 0u;
+        const M11_AssetSlot* wall;
+        size_t opaquePixels = 0u, transparentPixels = 0u;
         REQUIRE_TORCH(globalOrnament >= 0 && globalOrnament < 60,
             "native HoC stair sensor resolves to an original wall ornament graphic");
         coordinates = metadata->wall_frames[
             metadata->wall_coordinate_sets[globalOrnament]][12];
         source = M11_AssetLoader_Load(&view->assetLoader, graphic);
+        wall = M11_AssetLoader_Load(&view->assetLoader,
+            77u + 13u * view->world.dungeon->maps[0].wallSet + 9u);
         REQUIRE_TORCH(source && source->pixels &&
+            wall && wall->pixels &&
             source->width == (unsigned)coordinates[4] * 2u &&
             source->height == coordinates[5] &&
             (int)coordinates[1] - (int)coordinates[0] + 1 == source->width &&
@@ -1224,11 +1228,29 @@ static int check_native_hoc_stair_torch(const char *root, int version,
                     REQUIRE_TORCH(frame[destination] == (uint8_t)(pixel + 16u),
                         "authentic IIGS wall ornament pixels match the native source frame");
                     ++opaquePixels;
+                } else {
+                    const size_t destination =
+                        (size_t)(33u + coordinates[2] + y) * M11_FB_WIDTH +
+                        (size_t)coordinates[0] + x;
+                    size_t wallSourceX =
+                        (size_t)(coordinates[0] + x - 32u + 48u);
+                    if ((view->world.party.mapX + view->world.party.mapY +
+                         view->world.party.direction) & 1)
+                        wallSourceX = wall->width - 1u - wallSourceX;
+                    const size_t baseWallPixel =
+                        (size_t)(coordinates[2] + y - 9u) * wall->width +
+                        wallSourceX;
+                    REQUIRE_TORCH(baseWallPixel <
+                            (size_t)wall->width * wall->height &&
+                        frame[destination] ==
+                            (uint8_t)(wall->pixels[baseWallPixel] + 16u),
+                        "transparent IIGS ornament pixels preserve the original D1C wall");
+                    ++transparentPixels;
                 }
             }
         }
-        REQUIRE_TORCH(opaquePixels > 0u,
-            "authentic IIGS wall ornament contributes visible opaque pixels");
+        REQUIRE_TORCH(opaquePixels > 0u && transparentPixels > 0u,
+            "authentic IIGS wall ornament contains both visible and transparent pixels");
     }
     REQUIRE_TORCH(M11_GameView_HandlePointerButton(view, 112, 82,
             DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&

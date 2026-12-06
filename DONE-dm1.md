@@ -11,7 +11,8 @@
   edition's second bitmap in each ornament pair, G0194's coordinate set and
   G0205's 13-view frame; source color C10 remains transparent. The real-media
   HoC stair route checks every opaque original GRAPHICS.GAME pixel at its
-  native frame, then picks up and equips the wall torch and descends while
+  native frame and verifies C10 leaves the direction-mirrored D1C base wall
+  untouched, then picks up and equips the wall torch and descends while
   retaining light. All ten available IIGS real-media CTests pass, including
   startup, action, rest, audio, assets, dungeon and graphics. This does not
   establish other view depths, side walls or complete IIGS rendering parity.
