@@ -59,17 +59,21 @@ error in the Release baseline and passes with the fix in both Release and
 ASan/UBSan; actual damage and RNG order are unchanged. See
 [melee evidence](docs/dm1/dm1_pc34_native_melee.md).
 
-Apple IIGS now renders authentic Hall of Champions D1 and D2 wall ornaments.
-Original-media checks compare the visible pixels for D1 center and side faces,
-and all five D2 side/front views, including source shrink sampling, D2 palette
-mapping and transparent pixels. Eleven available IIGS-tagged checks pass; one
-optional alcove route is skipped by its test gate. D3 and full IIGS rendering
-parity remain open. See [verified DM1 results](DONE-dm1.md).
+Apple IIGS now renders authentic Hall of Champions D1, D2 and D3 wall
+ornaments. Original-media checks compare the visible pixels for D1 center
+and side faces and all five D2 and D3 side/front views, including source
+shrink sampling, depth-specific palette mapping and transparent pixels.
+Eleven available IIGS-tagged checks pass; one optional alcove route is skipped
+by its test gate. Full IIGS rendering parity remains open. See
+[verified DM1 results](DONE-dm1.md).
 
 The latest documented integrated natural PC34 campaign replay reaches
 Creature Cavern Gold, Room Of The Gem Gold and the Ra key, then loses IAIDO
-in a later Trolin fight at tick 22157. The historical map-5 receipt above does not establish that the current
-campaign passes. Campaign survival, remaining creature AI, native event-queue
+in a later Trolin fight at tick 22157. Separate unpublished local route
+experiments reach map 3 and the prisoner area, but their latest combat attempt
+still loses CHANI at tick 26645. These experiments do not establish a passing
+public campaign route. The historical map-5 receipt above does not establish
+that the current campaign passes. Campaign survival, remaining creature AI, native event-queue
 integration and the complete FUSE-to-ending handoff remain priorities; see
 [DM1 TODO](TODO-dm1.md).
 

@@ -1,5 +1,13 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-06 — Update README campaign and IIGS status
+
+Refreshed the README with verified IIGS D3 ornament coverage and separated
+unpublished map-3 campaign experiments from the public replay. The latest
+local combat attempt still ends in a party death; no campaign completion is
+claimed. Checked README local links and whitespace. Documentation only.
+
+
 ## 2026-12-06 — Refresh README verification boundaries
 
 Updated the README to distinguish the integrated off-party/explosion test
