@@ -99,7 +99,7 @@ not a substitute for the original physical EVENT pool and non-strict C4 heap.
 
 The permanent Copper route replans each input edge. A genuinely floor-owned
 four-Screamer blocker that arrives after initial planning is defeated through
-normal combat and exact death/food ownership checks. The current replay passes
+normal combat and exact death/food ownership checks. The integration snapshot `c25ece781` passes
 Copper/fountain, descent, the central chest and Matrix Gold/first exit lock.
 It then fails at T7990, map 1 (5,30,W), when CHANI dies during the fountain
 resource trip's surviving Mummy encounter. The separate C20 correction does
@@ -108,3 +108,22 @@ stay open; no statistics, positions or random seeds are patched to pass.
 
 The map-5 result at `893516026` belongs to that historical source/executable
 snapshot and must not be reused as evidence that the changed campaign passes.
+
+
+## Miss receipt initialization (2026-12-06)
+
+F0231 misses do not populate the F0190 damage-apply plan, but the attack
+journal still consulted that local plan. Reused stack contents could therefore
+report HP2→0 for a real miss while both raw and decoded health remained2.
+Initialize the plan before either path. This changes the diagnostic receipt,
+not the hit, damage, source RNG or actual creature health.
+
+A hit fixture followed by two independent miss fixtures reproduces the bad
+receipt on the prior Release build and passes after initialization. The
+sanitizer baseline happened to pass with its different stack storage; the
+fixed ASan/UBSan build also passes. Exact source RNG and raw/decoded health
+are asserted, and existing native death/partial-death ownership and auto-target
+regressions pass in both cohorts. These are source-shaped engine controls;
+full campaign and presentation parity remain separate. The later off-party
+integration's Ra-key boundary is documented in
+[its evidence](dm1_offparty_movement_and_session.md).

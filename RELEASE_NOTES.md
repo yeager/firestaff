@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- `DM1 attack journal`: report surviving creature health correctly after a
+  melee miss. Actual damage and random-number order are unchanged.
+
 - `DM1 off-party creatures`: use the selected edition's movement timing and
   original movement/teleporter checks. Preserve current-group and fluxcage
   process state through actual gameplay and same-process pool replacement.

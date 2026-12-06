@@ -1,3 +1,11 @@
+## Campaign verification follow-up (2026-12-06)
+
+Continue northern/prisoner route survival with genuine player input. Validate
+changed loot expectations against each creature lifetime's actual pre-death
+RNG and source drop order, retaining exact physical owner/death checks.
+Diagnostic attack health now describes misses correctly; it does not replace
+raw/decoded ownership evidence or establish campaign completion.
+
 ## Current off-party integration boundary (2026-12-06)
 
 Source off-party movement/session history is integrated and verified; see

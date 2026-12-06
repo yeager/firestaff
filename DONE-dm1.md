@@ -1,3 +1,12 @@
+- 2026-12-06: Initialize the F0190 local damage plan before publishing
+  melee miss receipts. A real hit followed by independent miss fixtures
+  reproduced HP2->0 in the journal while raw/decoded HP stayed2. Fixed
+  receipts retain HP2, exact source RNG and real damage. Release baseline
+  fails; fixed Release and ASan/UBSan pass. The sanitizer baseline happened
+  to pass, so it is not claimed as a reproducer. Existing native owner/death/
+  partial-death and auto-target regressions also pass in both cohorts.
+  See docs/dm1/dm1_pc34_native_melee.md; campaign completion remains open.
+
 - 2026-12-06: Integrated source off-party F0209/F0202/F0267 movement,
   independent 20-hash timing/address/endian policy, bounded stale G0380 reads,
   M11 same-process numeric identity retention and actual party/cold G0385

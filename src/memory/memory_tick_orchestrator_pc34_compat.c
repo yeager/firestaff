@@ -17386,7 +17386,8 @@ static int orch_apply_player_input_internal(
             int killedCell = EXPLOSION_CELL_CENTERED;
             int originalGroupCount = -1;
             int fearTriggered = 0;
-            DM1_MeleeF0190GroupDamageApplyPlanPc34 damageApplyPlan;
+            /* Miss receipts also read this plan, without entering F0190. */
+            DM1_MeleeF0190GroupDamageApplyPlanPc34 damageApplyPlan = {0};
             DM1_MeleeF0231AftermathInputPc34 aftermathIn;
             DM1_MeleeF0231AftermathPlanPc34 aftermathPlan;
             DM1_MeleeF0231AftermathApplyPlanPc34 aftermathApplyPlan;

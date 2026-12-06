@@ -34234,6 +34234,7 @@ endif()
         dm1_v1_native_melee_kernel_pc34
         dm1_v1_native_melee_fear_pc34
         dm1_v1_native_melee_owners_pc34
+        dm1_v1_native_melee_miss_receipt_pc34
         dm1_v1_native_melee_auto_target_pc34
         dm1_v1_native_melee_weapon_bridge_pc34
         m11_native_melee_source_binding_pc34)
@@ -34245,7 +34246,7 @@ endif()
         if(NOT MSVC)
             target_compile_options(test_${_native_melee_test} PRIVATE
                 -Wall -Wextra)
-            if(_native_melee_test MATCHES "owners|auto_target|weapon_bridge|source_binding")
+            if(_native_melee_test MATCHES "owners|miss_receipt|auto_target|weapon_bridge|source_binding")
                 # These fixtures include M10 to expose detached oracle helpers.
                 # Keep their repeated copies cheap; runtime libraries retain
                 # their normal optimization and sanitizer flags.
