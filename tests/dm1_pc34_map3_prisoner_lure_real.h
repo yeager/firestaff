@@ -4,6 +4,91 @@
 #ifndef DM1_PC34_MAP3_PRISONER_LURE_REAL_H
 #define DM1_PC34_MAP3_PRISONER_LURE_REAL_H
 static int dm1prisoner_lured_group=-1;
+
+/* Verified candidate decisions retain all four released two-Worm groups.
+ * These read-only source-owner guards reject any actual death; this route
+ * does not claim or accept fixed-drop/retirement combat outcomes. */
+static int dm1prisoner_all_live(M11_GameViewState *s)
+{
+ static const int residents[4]={33,34,36,37};
+ for(int n=0;n<4;n++){
+  int gi=residents[n];
+  if(gi>=s->world.things->groupCount||!dm1m3_live(s,gi))return 0;
+  const struct DungeonGroup_Compat *g=s->world.things->groups+gi;
+  const unsigned char *raw=s->world.things->rawThingData[4]+gi*16;
+  if(g->creatureType!=15||g->count!=1||((dm1topaz_word(raw+14)>>5)&3)!=1||
+     !g->health[0]||!g->health[1])return 0;
+ }
+ return 1;
+}
+static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int gi)
+{
+ if(gi!=36||gi>=s->world.things->groupCount||!dm1prisoner_all_live(s))return 0;
+ struct DungeonGroup_Compat *g=s->world.things->groups+gi;
+ if(g->creatureType!=15||g->count!=1||g->slot!=THING_ENDOFLIST||
+    dm1topaz_word(s->world.things->rawThingData[4]+gi*16+2)!=THING_ENDOFLIST)return 0;
+ if((s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fff)!=(dm1g3_original_katana&0x3fff)||
+    dm1cavern_owners(s,dm1g3_original_katana)!=1||dm1cavern_owners(s,0x141e)!=1)return 0;
+ for(int turn=0;turn<512&&g->health[0];turn++){
+  if(!dm1wt_poison(s)||!dm1prisoner_all_live(s))return 0;
+  /* A living escape is sufficient; do not pursue a displaced blocker. */
+  if(turn&&dm1m3_walk_one(s,6,6,1,0))return dm1prisoner_all_live(s);
+  int before=g->count+1,gx=-1,gy=-1;unsigned cells;
+  if(locate_group(s,gi,&gx,&gy,&cells)!=3)return 0;
+  int distance=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY);
+  if(distance!=1){
+   /* Real gate ticks can move the group. Re-read its actual owner before
+    * choosing one ordinary edge toward an empty adjacent target pose. */
+   if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s)||!dm1prisoner_all_live(s))return 0;
+   if(g->health[0]){
+    if(!dm1m3_live(s,gi)||locate_group(s,gi,&gx,&gy,&cells)!=3)return 0;
+    int freshDistance=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY);
+    if(freshDistance>1&&!dm1m3_walk_one(s,6,6,1,0)){
+     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+     int approached=0;
+     for(int d=0;d<4&&!approached;d++){
+      int ax=gx-dx[d],ay=gy-dy[d];
+      if(ax<0||ay<0||ax>=s->world.dungeon->maps[3].width||ay>=s->world.dungeon->maps[3].height||
+         dm1m3_group(s,ax,ay)>=0)continue;
+      if(dm1m3_walk_one(s,ax,ay,d,0))approached=dm1m3_walk_one(s,ax,ay,d,1);
+     }
+     /* A genuinely blocked approach remains a real idle/replan decision,
+      * never an installed party position or an asserted successful move. */
+     if(!approached&&M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+    }
+   }
+  }else{
+   int d=gx>s->world.party.mapX?1:gx<s->world.party.mapX?3:gy>s->world.party.mapY?2:0;
+   if(!dm1cavern_face(s,d)||!dm1gem_formation(s,fb)||!dm1wt_poison(s)||!dm1prisoner_all_live(s))return 0;
+   for(int hero=0;hero<3;hero++)if(s->world.party.champions[hero].hp.current<s->world.party.champions[hero].hp.maximum/2&&
+     s->world.things->potions[21].type==14)if(!dm1cavern_drink_ready_vi(s,fb,hero))return 0;
+   int caster=dm1m3_last_spell<0&&s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
+    dm1m3_last_spell<0&&s->world.party.champions[2].mana.current>=13&&!s->actionDisabledTicks[2]?2:-1;
+   if(caster>=0){
+    int native=-1,runtime=-1;
+    for(int j=0;j<s->world.things->projectileCount&&native<0;j++)if(dm1topaz_word(s->world.things->rawThingData[14]+8*j)==THING_NONE)native=j;
+    for(int j=0;j<PROJECTILE_LIST_CAPACITY&&runtime<0;j++)if(!s->world.projectiles.entries[j].reserved3)runtime=j;
+    if(native<0||native!=runtime||!dm1copper_fireball_for_caster(s,fb,caster))return 0;
+    if(dm1copper_last_cast_created){if(dm1copper_last_cast_projectile!=native)return 0;dm1m3_last_spell=native;}
+   }else if(!s->actionDisabledTicks[1]){
+    int x,y,w,h;unsigned char actions[3];
+    if(!dm1iron_actor_can_reach(s)||!M11_GameView_GetV1ActionIconCellZone(1,&x,&y,&w,&h)||
+       !dm1heal_click(s,fb,x+w/2,y+h/2)||M11_GameView_GetActingChampionOrdinal(s)!=2||
+       !M11_GameView_GetActingActionIndices(s,actions)||actions[0]!=DM1_ACTION_SLASH||
+       !M11_GameView_GetV1ActionMenuRowZone(0,&x,&y,&w,&h)||!dm1heal_click(s,fb,x+w/2,y+h/2)||!s->actionDisabledTicks[1])return 0;
+   }else if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+   if(!dm1prisoner_all_live(s)||!dm1wt_retreat(s))return 0;
+  }
+  if(!dm1wt_poison(s)||!dm1prisoner_all_live(s))return 0;
+  int after=g->health[0]?g->count+1:0;
+  if(after!=2||before!=2)return 0;
+  int observedX=-1,observedY=-1;unsigned observedCells=0;
+  int observedMap=locate_group(s,gi,&observedX,&observedY,&observedCells);
+  fprintf(stderr,"PRISONER BLOCKER actual C04%d turn%d count%d->%d allFourLive1 party%d,%d HP%u/%u/%u targetMap%d xy%d,%d behavior%d targetHP%u/%u/%u/%u T%u\n",gi,turn,before,after,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,observedMap,observedX,observedY,g->behavior,g->health[0],g->health[1],g->health[2],g->health[3],s->world.gameTick);
+ }
+ return 0; /* The unchanged 512-decision budget never asserts passage. */
+}
+
 static int dm1prisoner_contact(M11_GameViewState *s,unsigned char *fb)
 {
  if(!pose(s,3,0,3,2))return 0;
@@ -70,7 +155,15 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
  if(!dm1p_walk(s,fb,0,5,2)||!dm1p_walk(s,fb,0,6,1))return 0;
  for(int step=0;step<64&&s->world.party.mapX<6;step++){
   if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
-  int nx=s->world.party.mapX+1;if(dm1m3_group(s,nx,6)>=0){dm1p_frontier(s,6,6,1);return 0;}
+  int nx=s->world.party.mapX+1;int blocker=dm1m3_group(s,nx,6);
+  if(blocker>=0){
+   dm1p_frontier(s,6,6,1);
+   /* Only the observed eastern resident36 is eligible, never all prisoners. */
+   if(blocker!=36||!dm1prisoner_clear_blocker(s,fb,blocker))return 0;
+   /* Combat/retreat can change the real party pose; replan from it. */
+   if(!dm1p_walk(s,fb,0,5,2)||!dm1p_walk(s,fb,0,6,1))return 0;
+   continue;
+  }
   if(!dm1m3_walk_one(s,nx,6,1,1))return 0;
  }
  return pose(s,3,6,6,1);

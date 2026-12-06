@@ -1,3 +1,11 @@
+- 2026-12-06: Verify actual public-engine map4 arrival at T26573 with all
+  four released two-Worm groups alive and 26 retained original inventory
+  lifetimes. Ordinary paid Fireballs, ready-Vi healing, retreat and fresh
+  one-edge approaches open a living bypass of resident36. Release and strict
+  ASan/UBSan match all 3,972 lines without diagnostics or changed inputs.
+  Overall replay still exits1 at T26633 on the upstairs Bow route, blocked
+  by living resident34. No engine change or complete-campaign claim. See
+  [evidence](docs/dm1/dm1_pc34_public_time_and_worm_food.md).
 - 2026-12-06: Establish real prisoner-Worm sight contact through ordinary
   empty-floor movement to `(0,6,E)`, keeping the ATTACK/APPROACH predicate.
   Group33 enters ATTACK at T25739 and follows the northern loop. Release and

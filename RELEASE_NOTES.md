@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `DM1 campaign verification`: the current public-engine original-PC34 replay
+  reaches map4 through genuine player input with all four released Worm
+  groups alive and original inventory owners retained. A later living
+  blocker on the upstairs Bow route still stops the complete replay;
+  full campaign, native ownership and ending verification remain open.
+
 - `DM1 floor objects`: reclaim a compact floor row when its final creature
   leaves, preventing normal movement from exhausting the fixed table and
   rejecting later projectile placement. Preserve exact source ownership when

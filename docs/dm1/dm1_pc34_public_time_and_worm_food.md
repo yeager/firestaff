@@ -97,3 +97,36 @@ diagnostics, with unchanged hashed inputs. Local receipts are retained in
 `.codex-scratch/public-map2-contact-diagnostic-v5` and
 `.codex-scratch/public-map2-contact-v6`. The former is observation only;
 the latter is a real-input controller change over the same public engine.
+
+## Living bypass and actual map4 arrival
+
+The v9 continuation handles only the observed eastern resident36. It prefers
+an already open living escape; otherwise ordinary UI input uses the carried
+ready Vi potion, paid Fireballs, Katana action and retreat. Each new approach
+reads the actual group owner and movement gate before selecting one real
+edge. A 512-decision bound never asserts passage. All four original released
+groups must retain two positive-health creatures, unique map3 physical owners
+and exact raw/typed count, cells, possessions and all health words before and
+after decisions. An actual death rejects this route; no death/drop fallback
+or repaired creature state is accepted.
+
+The actual replay uses two successful Fireballs and opens a living bypass
+when resident36 moves to `(6,5)` at T26548, with live health96/111. The native
+stairs handoff arrives at map4 `(1,8,W)`, command T26572/post T26573,
+HP53/50/22, retaining 26 original inventory lifetimes and unique Gold, Ra,
+Teowand, flask and Stars owners. The original all-four-live final contract
+remains unchanged. There are no new resident deaths or food births.
+
+The full replay still exits1 at T26633, map3 `(5,10,E)`, HP53/51/23, after
+legitimately returning upstairs for the original Bow. Living resident34 at
+`(6,10)` blocks the next corridor. This is a verified map4 checkpoint over
+the public engine, not a complete campaign or native-ending proof.
+
+Release and strict ASan/UBSan have identical 3,972-line logs, SHA256
+`e49fa3b5eccc26cacef153b6964edb82138c5c0e7de4ff1f9d2cbabaffd4c132`,
+without diagnostics, timeout or changed hashed inputs. The frozen v8 trace
+also matches after normalizing only its unused death-ledger diagnostic label;
+the published v9 accepts living outcomes exclusively. Local receipts are in
+`.codex-scratch/public-map3-living-bypass-v9`. Only the test controller and
+documentation change; public engine libraries, source capacity and ABI remain
+unchanged. Original media never leave the local machine.
