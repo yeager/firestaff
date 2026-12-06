@@ -17,7 +17,7 @@ static const char* const g_changelogLines[] = {
     "====================",
     "",
     "V" FIRESTAFF_VERSION_NUMBER "  (2026-12-06)",
-    "  - DM1 original PC34 campaign evidence covers the timed Solid-key puzzle, finite food recovery, map6 approach and a public-engine prisoner route through the northern Worm lure; the latter stops at resident36 on map3, with later levels and ending open.",
+    "  - DM1 original PC34 campaign evidence covers the timed Solid-key puzzle, finite food recovery, map6 approach and public-engine map4 arrival with all four released Worm groups alive; the replay later stops at living resident34 on the upstairs Bow route, with later levels and ending open.",
     "  - DM1 restores source ownership and timing across floor rows, projectiles, explosions, off-party creatures, teleporters, damage, doors and timed events, with remaining campaign gaps documented.",
     "  - DM1 combat, audio, recruitment, inventory and puzzle paths add source-derived fixes and authentic-media coverage across DOS, Atari ST, Amiga, FM Towns and Apple IIGS; full edition parity remains open.",
     "  - CSB fixes selected creature, switch-sound and reincarnation behavior with authentic-media regressions; complete campaign parity remains open.",
