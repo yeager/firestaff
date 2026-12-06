@@ -24,10 +24,10 @@
   both D1 side faces. Map0 party (13,3) facing east and (15,3) facing west
   see wall (14,2) on the left and right respectively, local ordinal 10/global
   ornament 16. The HoC stair route still picks up and equips the wall torch
-  and descends while retaining light. All ten available IIGS real-media
-  Eleven available IIGS-tagged CTests pass, including startup, action, rest,
-  audio, assets, dungeon and graphics. D2 verification is recorded above; D3
-  views and full IIGS rendering parity remain unverified.
+  and descends while retaining light. Eleven available IIGS-tagged CTests
+  pass, including startup, action, rest, audio, assets, dungeon and graphics;
+  the optional alcove route is skipped by its test gate. D2 verification is
+  recorded above; D3 views and full IIGS rendering parity remain unverified.
 
 - 2026-12-06: Integrated source off-party F0209/F0202/F0267 movement,
   independent 20-hash timing/address/endian policy, bounded stale G0380 reads,
