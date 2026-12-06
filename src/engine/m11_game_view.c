@@ -81929,25 +81929,32 @@ static void m11_iigs_draw_thing_icon(M11_GameViewState* state, unsigned char* na
     m11_iigs_draw_icon_index(state, native, icon, x, y, 0);
 }
 
-/* ReDMCSB DUNVIEW.C F0107 (MEDIA009, G20E/G21E) draws a D1C wall ornament
- * after its wall bitmap. G0261 selects a global ornament, G0194 selects its
- * native coordinate set, and DEFS.H M615 starts this edition's ornament
- * graphics at 121. F0107 advances to the second graphic for D1C; F0132 keeps
- * source color C10 transparent. */
-static void m11_iigs_draw_d1c_wall_ornament(M11_GameViewState* state,
-    unsigned char* target)
+/* ReDMCSB DUNVIEW.C F0107 (MEDIA009, G20E/G21E) draws D1 ornaments after
+ * their wall bitmap. G0261 selects a global ornament, G0194 its coordinate
+ * set, and DEFS.H M615 starts the edition's pairs at 121. G0190 selects the
+ * first pair member on D1 sides; D1C advances to the second. F0107 flips the
+ * D1R side bitmap and F0132 keeps source color C10 transparent. */
+static void m11_iigs_draw_d1_wall_ornament(M11_GameViewState* state,
+    unsigned char* target, int side)
 {
-    enum { IIGS_FIRST_WALL_ORNAMENT_GRAPHIC = 121, IIGS_D1C_VIEW_WALL = 12 };
+    enum { IIGS_FIRST_WALL_ORNAMENT_GRAPHIC = 121 };
     M11_ViewportCell cell;
     const DM1_V1_IigsMetadata* metadata;
     const M11_AssetSlot* asset;
     const uint8_t* frame;
     int mapIndex, localOrdinal, globalIndex, coordinateSet;
     int x, y, width, height, sourceWidth, sourceHeight;
+    int viewWallIndex, graphicOffset, flip;
     unsigned graphicIndex;
 
+    if (side < -1 || side > 1) return;
+    viewWallIndex = side < 0 ? 10 : side > 0 ? 11 : 12;
+    graphicOffset = side == 0 ? 1 : 0;
+    flip = side > 0;
+
     if (!state || !target || !state->dm1IigsActive ||
-        !m11_sample_viewport_cell(state, 1, 0, &cell) || !cell.valid ||
+        !state->world.dungeon || !state->world.dungeon->maps ||
+        !m11_sample_viewport_cell(state, 1, side, &cell) || !cell.valid ||
         !DM1_V1_Viewport_SquareIsWallLikePc34Compat(cell.square) ||
         cell.wallOrnamentOrdinal <= 0 || cell.inscriptionTextIndex >= 0) {
         return;
@@ -81967,7 +81974,7 @@ static void m11_iigs_draw_d1c_wall_ornament(M11_GameViewState* state,
     metadata = &state->dm1IigsInstallation.metadata;
     coordinateSet = metadata->wall_coordinate_sets[globalIndex];
     if (coordinateSet < 0 || coordinateSet >= 8) return;
-    frame = metadata->wall_frames[coordinateSet][IIGS_D1C_VIEW_WALL];
+    frame = metadata->wall_frames[coordinateSet][viewWallIndex];
     x = frame[0];
     y = frame[2] + 33;
     width = (int)frame[1] - (int)frame[0] + 1;
@@ -81975,7 +81982,7 @@ static void m11_iigs_draw_d1c_wall_ornament(M11_GameViewState* state,
     sourceWidth = (int)frame[4] * 2;
     sourceHeight = frame[5];
     graphicIndex = IIGS_FIRST_WALL_ORNAMENT_GRAPHIC +
-        (unsigned)globalIndex * 2U + 1U;
+        (unsigned)globalIndex * 2U + (unsigned)graphicOffset;
     if (graphicIndex >= 575U || width <= 0 || height <= 0 ||
         width != sourceWidth || height != sourceHeight) return;
     asset = M11_AssetLoader_Load(&state->assetLoader, graphicIndex);
@@ -81983,7 +81990,7 @@ static void m11_iigs_draw_d1c_wall_ornament(M11_GameViewState* state,
         asset->height != sourceHeight) return;
 
     m11_iigs_blit_transparent(state, target, graphicIndex, x, y, width, height,
-        0, 0, 0, 1, 10U);
+        0, 0, flip, 1, 10U);
 }
 
 /* ACTIDRAW.C F0386/F0387 MEDIA351 uses native packed-pixel assets and
@@ -82061,8 +82068,8 @@ static void m11_iigs_draw_first_world(M11_GameViewState* state,
 {
     /* Native GS base-wall frames, ReDMCSB DUNVIEW.C:581-594 G0163.
      * This bounded first-world renderer deliberately does not call PC C696
-     * or the incompatible Amiga M558 parser. Door/ornament/creature and
-     * inventory presentation remain unimplemented here, not peer fallbacks. */
+     * or the incompatible Amiga M558 parser. D1 wall ornaments use F0107;
+     * doors, other ornament depths, and creatures still need native paths. */
     static const unsigned char frames[9][8] = {
         {74,149,25,75,64,51,18,0}, {0,83,25,75,64,51,32,0},
         {139,223,25,75,64,51,0,0}, {60,163,20,90,72,71,16,0},
@@ -82116,8 +82123,8 @@ static void m11_iigs_draw_first_world(M11_GameViewState* state,
             f = frames[(3-depth)*3 + (side < 0 ? 1 : side > 0 ? 2 : 0)];
             m11_iigs_blit(state,native,wallBase+8U+(unsigned)depth,
                 f[0],33+f[2],f[1]-f[0]+1,f[3]-f[2]+1,f[6],f[7],flip,1);
-            if (depth == 1 && side == 0)
-                m11_iigs_draw_d1c_wall_ornament(state, native);
+            if (depth == 1)
+                m11_iigs_draw_d1_wall_ornament(state, native, side);
         }
     }
     for (side = -1; side <= 1; side += 2)

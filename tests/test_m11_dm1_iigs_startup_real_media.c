@@ -8,6 +8,7 @@
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_iigs_audio.h"
 #include "dm1_v1_sound_pc34_compat.h"
+#include "dm1_v1_viewport_fakewall_pc34_compat.h"
 #include "render_sdl_m11.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -1251,6 +1252,163 @@ static int check_native_hoc_stair_torch(const char *root, int version,
         }
         REQUIRE_TORCH(opaquePixels > 0u && transparentPixels > 0u,
             "authentic IIGS wall ornament contains both visible and transparent pixels");
+    }
+    {
+        /* Find an authentic map0 wall ornament on a D1 side face. The party
+         * pose is selected from real corridor squares and real sensor chains;
+         * only the camera position is varied to exercise the side view. */
+        static const int forwardX[4] = {0,1,0,-1};
+        static const int forwardY[4] = {-1,0,1,0};
+        static const int rightX[4] = {1,0,-1,0};
+        static const int rightY[4] = {0,1,0,-1};
+        static const uint8_t d1WallFrames[2][8] = {
+            {0,63,9,119,128,111,192,0},
+            {160,223,9,119,128,111,0,0}
+        };
+        const struct DungeonMapDesc_Compat* map =
+            &view->world.dungeon->maps[0];
+        const struct DungeonMapTiles_Compat* tiles =
+            &view->world.dungeon->tiles[0];
+        unsigned sideFoundMask = 0u;
+        for (int py = 0; py < (int)map->height && sideFoundMask != 3u; ++py) {
+            for (int px = 0; px < (int)map->width && sideFoundMask != 3u; ++px) {
+                const int partySquare = tiles->squareData[px * map->height + py];
+                if (((partySquare & DUNGEON_SQUARE_MASK_TYPE) >> 5) !=
+                    DUNGEON_ELEMENT_CORRIDOR) continue;
+                for (int direction = 0; direction < 4 && sideFoundMask != 3u; ++direction) {
+                    for (int side = -1; side <= 1; side += 2) {
+                        const unsigned sideBit = side < 0 ? 1u : 2u;
+                        const int wx = px + forwardX[direction] +
+                            side * rightX[direction];
+                        const int wy = py + forwardY[direction] +
+                            side * rightY[direction];
+                        const int viewDirection = (direction +
+                            (side < 0 ? 3 : 1)) & 3;
+                        const int visibleCell = (viewDirection + 2) & 3;
+                        unsigned short sensorThing;
+                        int safety = 0;
+                        if (sideFoundMask & sideBit) continue;
+                        if (wx < 0 || wx >= (int)map->width || wy < 0 ||
+                            wy >= (int)map->height) continue;
+                        if (!DM1_V1_Viewport_SquareIsWallLikePc34Compat(
+                                tiles->squareData[wx * map->height + wy])) continue;
+                        sensorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                            view->world.dungeon, view->world.things, 0, wx, wy);
+                        while (sensorThing != THING_NONE &&
+                               sensorThing != THING_ENDOFLIST && safety++ < 64) {
+                            if (THING_GET_TYPE(sensorThing) == THING_TYPE_SENSOR) {
+                                const int sensorIndex = THING_GET_INDEX(sensorThing);
+                                if (sensorIndex >= 0 &&
+                                    sensorIndex < view->world.things->sensorCount &&
+                                    (int)THING_GET_CELL(sensorThing) == visibleCell) {
+                                    const int localOrdinal = (int)view->world.things->
+                                        sensors[sensorIndex].ornamentOrdinal - 1;
+                                    int globalIndex;
+                                    if (localOrdinal < 0 || localOrdinal >=
+                                        (int)map->wallOrnamentCount ||
+                                        localOrdinal >= 16) {
+                                        sensorThing = F0512_DUNGEON_GetThingNext_Compat(
+                                            view->world.things, sensorThing);
+                                        continue;
+                                    }
+                                    globalIndex = view->wallOrnamentIndices[0][localOrdinal];
+                                    if (globalIndex < 0 || globalIndex >= 60) {
+                                        sensorThing = F0512_DUNGEON_GetThingNext_Compat(
+                                            view->world.things, sensorThing);
+                                        continue;
+                                    }
+                                    view->world.party.mapX = px;
+                                    view->world.party.mapY = py;
+                                    view->world.party.direction = direction;
+                                    memset(frame, 0,
+                                        (size_t)M11_FB_WIDTH * M11_FB_HEIGHT);
+                                    M11_GameView_Draw(view, frame,
+                                        M11_FB_WIDTH, M11_FB_HEIGHT);
+                                    {
+                                        const DM1_V1_IigsMetadata* metadata =
+                                            &view->dm1IigsInstallation.metadata;
+                                        const int viewIndex = side < 0 ? 10 : 11;
+                                        const int coordinateSet =
+                                            metadata->wall_coordinate_sets[globalIndex];
+                                        const uint8_t* coordinates;
+                                        const unsigned graphic =
+                                            121u + (unsigned)globalIndex * 2u;
+                                        const M11_AssetSlot* ornament =
+                                            M11_AssetLoader_Load(&view->assetLoader, graphic);
+                                        const M11_AssetSlot* wall = M11_AssetLoader_Load(
+                                            &view->assetLoader, 77u + 13u * map->wallSet + 9u);
+                                        const uint8_t* wallFrame = d1WallFrames[side > 0];
+                                        size_t opaque = 0u, transparent = 0u;
+                                        REQUIRE_TORCH(coordinateSet >= 0 && coordinateSet < 8,
+                                            "authentic HoC D1 side ornament maps to a valid native coordinate set");
+                                        coordinates = metadata->wall_frames[coordinateSet][viewIndex];
+                                        REQUIRE_TORCH(ornament && ornament->pixels &&
+                                            wall && wall->pixels &&
+                                            ornament->width == (unsigned)coordinates[4] * 2u &&
+                                            ornament->height == coordinates[5] &&
+                                            (int)coordinates[1] - (int)coordinates[0] + 1 ==
+                                                ornament->width &&
+                                            (int)coordinates[3] - (int)coordinates[2] + 1 ==
+                                                ornament->height,
+                                            "authentic HoC D1 side ornament uses its native G0205 frame");
+                                        for (unsigned oy = 0; oy < ornament->height; ++oy) {
+                                            for (unsigned ox = 0; ox < ornament->width; ++ox) {
+                                                const unsigned sx = side > 0 ?
+                                                    ornament->width - 1u - ox : ox;
+                                                const uint8_t pixel = ornament->pixels[
+                                                    (size_t)oy * ornament->width + sx];
+                                                const size_t destination =
+                                                    (size_t)(33u + coordinates[2] + oy) *
+                                                        M11_FB_WIDTH + coordinates[0] + ox;
+                                                size_t wallSourceX = (size_t)wallFrame[6] +
+                                                    coordinates[0] + ox - wallFrame[0];
+                                                const size_t wallSourceY = (size_t)wallFrame[7] +
+                                                    coordinates[2] + oy - wallFrame[2];
+                                                if ((px + py + direction) & 1)
+                                                    wallSourceX = wall->width - 1u - wallSourceX;
+                                                if (pixel != 10u) {
+                                                    REQUIRE_TORCH(frame[destination] ==
+                                                        (uint8_t)(pixel + 16u),
+                                                        "authentic D1 side ornament pixels match the native IIGS source");
+                                                    ++opaque;
+                                                } else {
+                                                    const size_t wallPixel = wallSourceY *
+                                                        wall->width + wallSourceX;
+                                                    REQUIRE_TORCH(wallPixel <
+                                                        (size_t)wall->width * wall->height &&
+                                                        frame[destination] == (uint8_t)(
+                                                            wall->pixels[wallPixel] + 16u),
+                                                        "transparent D1 side ornament pixels preserve the mirrored wall");
+                                                    ++transparent;
+                                                }
+                                            }
+                                        }
+                                        REQUIRE_TORCH(opaque && transparent,
+                                            "authentic HoC D1 side ornament has opaque and transparent pixels");
+                                        fprintf(stderr,
+                                            "PASS: authentic IIGS D1 side ornament pose=(%d,%d) dir=%d side=%+d wall=(%d,%d) ordinal=%d global=%d\n",
+                                            px, py, direction, side, wx, wy,
+                                            localOrdinal + 1, globalIndex);
+                                    }
+                                    sideFoundMask |= sideBit;
+                                    break;
+                                }
+                            }
+                            sensorThing = F0512_DUNGEON_GetThingNext_Compat(
+                                view->world.things, sensorThing);
+                        }
+                        if (sideFoundMask == 3u) break;
+                    }
+                }
+            }
+        }
+        REQUIRE_TORCH(sideFoundMask == 3u,
+            "original HoC map provides pixel-verified ornaments on both D1 side walls");
+        view->world.party.mapX = 4;
+        view->world.party.mapY = 14;
+        view->world.party.direction = 3;
+        memset(frame, 0, (size_t)M11_FB_WIDTH * M11_FB_HEIGHT);
+        M11_GameView_Draw(view, frame, M11_FB_WIDTH, M11_FB_HEIGHT);
     }
     REQUIRE_TORCH(M11_GameView_HandlePointerButton(view, 112, 82,
             DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
