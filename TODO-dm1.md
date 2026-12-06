@@ -1002,8 +1002,10 @@ wrapping, no-game M12 selection of both editions, the title and entrance
 handoff, and first-runtime receipts. See
 `tests/test_firestaff_iigs_cli_real_media.sh`,
 `tests/test_m12_main_menu_game_selection_real_media.sh`, and the 2026-10-30
-and 2026-11-01 entries below. The old startup checklist is superseded; these
-tests do not establish complete IIGS campaign, audio-device, or visual parity.
+and 2026-11-01 entries below. The old startup checklist is superseded. The
+2026-12-06 original-media test now pixel-checks all five D3 wall-ornament views
+for IIGS 2.0 and 2.1, but complete IIGS campaign, audio-device, and visual
+parity remain open.
 
 2026-12-01 source-mouse direct CLI follow-up: authentic Atari ST English v1.2,
 German v1.2 and French v1.3, plus Amiga 2.0 English, German and French, now

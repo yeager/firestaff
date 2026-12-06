@@ -6203,3 +6203,13 @@ not used as its final verification.
   owner, the original key's pool slot and the fully opened/passable door;
   torch and Vi-altar regressions pass. Later locks, C011/C017 natural routes
   and the complete campaign remain unverified.
+
+- 2026-12-06: Added native Apple IIGS D3 wall ornaments using ReDMCSB
+  `DUNVIEW.C:F0107/F0129` frame selection, palette, padded-row alignment and
+  painter order. Fixed the lazy ornament-cache reader to recognize the IIGS
+  `04 81` 8104 wrapper and its little-endian expanded size; metadata bytes
+  then match both original dungeon maps and ReDMCSB's ornament ordinals. The
+  authentic-media test compares visible pixels for all five D3 views on both
+  IIGS 2.0 and 2.1 from original PO and ZIP sources. The focused real-media
+  CTest passes. This proves these D3 ornaments only, not complete IIGS visual
+  parity.

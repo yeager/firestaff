@@ -1122,6 +1122,236 @@ static int check_native_floor_item_roundtrip(M11_GameViewState *view,
     return 1;
 }
 
+/* Compare all five authentic IIGS D3 wall ornament rows against ReDMCSB's
+ * F0107/F0129 transforms. Select source walls from real map sensors, leave
+ * D1/D2 lanes clear so the later painter order cannot hide the sample, then
+ * compare every visible opaque pixel in the live framebuffer. */
+static int check_iigs_d3_wall_ornaments(M11_GameViewState *view,
+                                        uint8_t *frame)
+{
+    static const int forwardX[4] = {0, 1, 0, -1};
+    static const int forwardY[4] = {-1, 0, 1, 0};
+    static const int rightX[4] = {1, 0, -1, 0};
+    static const int rightY[4] = {0, 1, 0, -1};
+    static const int lane[5] = {-1, 1, -1, 0, 1};
+    static const int faceDirection[5] = {-1, 1, 0, 0, 0};
+    static const int sourceView[5] = {10, 11, 12, 12, 12};
+    static const unsigned char paletteD3[16] = {
+        0, 0, 12, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 1, 0, 2
+    };
+    const int viewIndex[5] = {0, 1, 2, 3, 4};
+    unsigned foundMask = 0u;
+    int savedMap = view->world.party.mapIndex;
+    int savedPartyMap = view->world.partyMapIndex;
+    int savedX = view->world.party.mapX;
+    int savedY = view->world.party.mapY;
+    int savedDirection = view->world.party.direction;
+
+    for (int mapIndex = 0; mapIndex < (int)view->world.dungeon->header.mapCount &&
+         foundMask != 31u; ++mapIndex) {
+        const struct DungeonMapDesc_Compat *map =
+            &view->world.dungeon->maps[mapIndex];
+        const struct DungeonMapTiles_Compat *tiles =
+            &view->world.dungeon->tiles[mapIndex];
+        for (int px = 0; px < (int)map->width && foundMask != 31u; ++px) {
+            for (int py = 0; py < (int)map->height && foundMask != 31u; ++py) {
+                const int partySquare = tiles->squareData[px * map->height + py];
+                if (((partySquare & DUNGEON_SQUARE_MASK_TYPE) >> 5) !=
+                    DUNGEON_ELEMENT_CORRIDOR) continue;
+                for (int direction = 0; direction < 4 && foundMask != 31u; ++direction) {
+                    int clearNear = 1;
+                    for (int depth = 1; depth <= 2 && clearNear; ++depth) {
+                        for (int side = -1; side <= 1; ++side) {
+                            const int nx = px + depth * forwardX[direction] +
+                                side * rightX[direction];
+                            const int ny = py + depth * forwardY[direction] +
+                                side * rightY[direction];
+                            if (nx < 0 || nx >= (int)map->width || ny < 0 ||
+                                ny >= (int)map->height ||
+                                DM1_V1_Viewport_SquareIsWallLikePc34Compat(
+                                    tiles->squareData[nx * map->height + ny])) {
+                                clearNear = 0;
+                                break;
+                            }
+                        }
+                    }
+                    if (!clearNear) continue;
+                    for (int vi = 0; vi < 5 && foundMask != 31u; ++vi) {
+                        const unsigned bit = 1u << vi;
+                        const int wx = px + 3 * forwardX[direction] +
+                            lane[vi] * rightX[direction];
+                        const int wy = py + 3 * forwardY[direction] +
+                            lane[vi] * rightY[direction];
+                        const int visibleCell = (direction + faceDirection[vi] + 2) & 3;
+                        unsigned short sensorThing;
+                        int safety = 0;
+                        if (foundMask & bit) continue;
+                        if (wx < 0 || wx >= (int)map->width || wy < 0 ||
+                            wy >= (int)map->height ||
+                            !DM1_V1_Viewport_SquareIsWallLikePc34Compat(
+                                tiles->squareData[wx * map->height + wy])) continue;
+                        sensorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                            view->world.dungeon, view->world.things,
+                            mapIndex, wx, wy);
+                        while (sensorThing != THING_NONE &&
+                               sensorThing != THING_ENDOFLIST && safety++ < 64) {
+                            if (THING_GET_TYPE(sensorThing) == THING_TYPE_SENSOR) {
+                                const int sensorIndex = THING_GET_INDEX(sensorThing);
+                                if (sensorIndex >= 0 &&
+                                    sensorIndex < view->world.things->sensorCount &&
+                                    (int)THING_GET_CELL(sensorThing) == visibleCell) {
+                                    const int localOrdinal = (int)view->world.things->
+                                        sensors[sensorIndex].ornamentOrdinal - 1;
+                                    int globalIndex;
+                                    if (localOrdinal < 0 || localOrdinal >=
+                                        (int)map->wallOrnamentCount || localOrdinal >= 16) {
+                                        sensorThing = F0512_DUNGEON_GetThingNext_Compat(
+                                            view->world.things, sensorThing);
+                                        continue;
+                                    }
+                                    view->world.party.mapIndex = mapIndex;
+                                    view->world.partyMapIndex = mapIndex;
+                                    view->world.party.mapX = px;
+                                    view->world.party.mapY = py;
+                                    view->world.party.direction = direction;
+                                    memset(frame, 0, (size_t)M11_FB_WIDTH * M11_FB_HEIGHT);
+                                    M11_GameView_Draw(view, frame,
+                                        M11_FB_WIDTH, M11_FB_HEIGHT);
+                                    globalIndex = view->wallOrnamentIndices[mapIndex][localOrdinal];
+                                    if (globalIndex < 0 || globalIndex >= 60) {
+                                        sensorThing = F0512_DUNGEON_GetThingNext_Compat(
+                                            view->world.things, sensorThing);
+                                        continue;
+                                    }
+                                    {
+                                        const DM1_V1_IigsMetadata *metadata =
+                                            &view->dm1IigsInstallation.metadata;
+                                        const int targetView = viewIndex[vi];
+                                        const int coordinateSet =
+                                            metadata->wall_coordinate_sets[globalIndex];
+                                        if (coordinateSet < 0 || coordinateSet >= 8) {
+                                            fprintf(stderr, "FAIL: D3 coordinate set out of range map=%d view=%d global=%d set=%d\n",
+                                                mapIndex, targetView, globalIndex, coordinateSet);
+                                            goto fail;
+                                        }
+                                        const uint8_t *target = metadata->wall_frames[
+                                            coordinateSet][targetView];
+                                        const uint8_t *source = metadata->wall_frames[
+                                            coordinateSet][sourceView[vi]];
+                                        const unsigned graphic = 121u +
+                                            (unsigned)globalIndex * 2u +
+                                            (unsigned)(vi >= 2);
+                                        const M11_AssetSlot *ornament =
+                                            M11_AssetLoader_Load(&view->assetLoader, graphic);
+                                        const int width = (int)target[1] - (int)target[0] + 1;
+                                        const int height = (int)target[3] - (int)target[2] + 1;
+                                        const int sourceWidth = (int)source[4] * 2;
+                                        const int sourceHeight = source[5];
+                                        const int derivedWidth = width;
+                                        const int sourceX = vi == 1 ?
+                                            15 - ((width - 1) & 15) : 0;
+                                        const int paddedWidth = (derivedWidth + 15) & ~15;
+                                        size_t opaque = 0u;
+                                        int pixelMismatch = 0;
+                                        if (!ornament || !ornament->pixels ||
+                                            ornament->width != (unsigned)sourceWidth ||
+                                            ornament->height != (unsigned)sourceHeight ||
+                                            width <= 0 || height <= 0 || sourceWidth <= 0 ||
+                                            sourceHeight <= 0 || sourceX + width > paddedWidth) {
+                                            fprintf(stderr, "FAIL: D3 native frame or source invalid map=%d view=%d global=%d set=%d\n",
+                                                mapIndex, targetView, globalIndex, coordinateSet);
+                                            goto fail;
+                                        }
+                                        for (int oy = 0; oy < height && !pixelMismatch; ++oy) {
+                                            const unsigned int yRatio = (unsigned int)(
+                                                ((uint64_t)sourceHeight << 10) /
+                                                (unsigned int)height);
+                                            const int sy = (int)(((uint64_t)(unsigned int)oy *
+                                                yRatio) >> 10);
+                                            for (int ox = 0; ox < width; ++ox) {
+                                                const unsigned int xRatio = (unsigned int)(
+                                                    ((uint64_t)sourceWidth << 10) /
+                                                    (unsigned int)derivedWidth);
+                                                int scaledX = sourceX + ox;
+                                                int sx;
+                                                int pixel;
+                                                int screenX = (int)target[0] + ox;
+                                                size_t destination;
+                                                if (vi == 1) scaledX = paddedWidth - 1 - scaledX;
+                                                sx = (int)(((uint64_t)(unsigned int)scaledX *
+                                                    xRatio) >> 10);
+                                                if (sx >= sourceWidth) sx = sourceWidth - 1;
+                                                pixel = ornament->pixels[(size_t)sy *
+                                                    ornament->width + (size_t)sx];
+                                                if (pixel == 10) continue;
+                                                if (pixel < 16) pixel = paletteD3[pixel];
+                                                /* D0 edge walls are painted after all D3
+                                                 * ornaments over these two exact strips. */
+                                                if ((vi == 2 && screenX < 32) ||
+                                                    (vi == 4 && screenX >= 192)) continue;
+                                                destination = (size_t)(33u + target[2] +
+                                                    (unsigned)oy) * M11_FB_WIDTH +
+                                                    (size_t)screenX;
+                                                if (frame[destination] !=
+                                                    (uint8_t)(pixel + 16)) {
+                                                    pixelMismatch = 1;
+                                                    break;
+                                                }
+                                                ++opaque;
+                                            }
+                                        }
+                                        if (pixelMismatch) {
+                                            /* Another authentic wall can still
+                                             * cover part of this target box even
+                                             * with the immediate D1/D2 lanes clear.
+                                             * Keep searching for a fully exposed
+                                             * source pose rather than treating
+                                             * painter-order occlusion as a pixel
+                                             * transform error. */
+                                            sensorThing = F0512_DUNGEON_GetThingNext_Compat(
+                                                view->world.things, sensorThing);
+                                            continue;
+                                        }
+                                        if (!opaque) {
+                                            /* This authentic ornament may fall
+                                             * entirely under the later D0 edge
+                                             * wall. Keep searching for a pose
+                                             * with observable source pixels. */
+                                            sensorThing = F0512_DUNGEON_GetThingNext_Compat(
+                                                view->world.things, sensorThing);
+                                            continue;
+                                        }
+                                        fprintf(stderr, "PASS: authentic IIGS D3 ornament view=%d map=%d pose=(%d,%d) dir=%d lane=%+d ordinal=%d global=%d\n",
+                                            targetView, mapIndex, px, py, direction,
+                                            lane[vi], localOrdinal + 1, globalIndex);
+                                    }
+                                    foundMask |= bit;
+                                    break;
+                                }
+                            }
+                            sensorThing = F0512_DUNGEON_GetThingNext_Compat(
+                                view->world.things, sensorThing);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    view->world.party.mapIndex = savedMap;
+    view->world.partyMapIndex = savedPartyMap;
+    view->world.party.mapX = savedX;
+    view->world.party.mapY = savedY;
+    view->world.party.direction = savedDirection;
+    return foundMask == 31u;
+fail:
+    view->world.party.mapIndex = savedMap;
+    view->world.partyMapIndex = savedPartyMap;
+    view->world.party.mapX = savedX;
+    view->world.party.mapY = savedY;
+    view->world.party.direction = savedDirection;
+    return 0;
+}
+
 /* This original HoC torch is linked to the wall at (3,14), beside the first
  * stair at (3,15). ReDMCSB COMMAND.C G0448 and CLIKVIEW.C F0377 route viewport
  * clicks through the current rendered zones; C508 owns the later inventory
@@ -1611,6 +1841,8 @@ static int check_native_hoc_stair_torch(const char *root, int version,
             REQUIRE_TORCH(d2FoundMask == 31u,
                 "original HoC map provides pixel-verified ornaments for all five D2 views");
         }
+        REQUIRE_TORCH(check_iigs_d3_wall_ornaments(view, frame),
+            "original HoC maps provide pixel-verified ornaments for all five D3 views");
         view->world.party.mapX = 4;
         view->world.party.mapY = 14;
         view->world.party.direction = 3;

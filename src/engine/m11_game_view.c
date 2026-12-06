@@ -48383,11 +48383,16 @@ static void m11_ensure_ornament_cache(M11_GameViewState* state, int mapIndex) {
      * into that compressed stream are unrelated data, not ornament IDs.
      * Bound expansion by the already loaded owner's body plus its optional
      * two-byte parser trailer. Metadata bytes themselves need no word swap. */
-    if (dungeonByteCount >= 8u && dungeonBytes[0] == 0x81u &&
-        dungeonBytes[1] == 0x04u) {
-        const size_t expandedSize = ((size_t)dungeonBytes[2]<<24) |
-            ((size_t)dungeonBytes[3]<<16) | ((size_t)dungeonBytes[4]<<8) |
-            (size_t)dungeonBytes[5];
+    if (dungeonByteCount >= 8u &&
+        ((dungeonBytes[0] == 0x81u && dungeonBytes[1] == 0x04u) ||
+         (state->dm1IigsActive && dungeonBytes[0] == 0x04u &&
+          dungeonBytes[1] == 0x81u))) {
+        const int littleEndian = dungeonBytes[0] == 0x04u;
+        const size_t expandedSize = littleEndian ?
+            ((size_t)dungeonBytes[5]<<24) | ((size_t)dungeonBytes[4]<<16) |
+            ((size_t)dungeonBytes[3]<<8) | (size_t)dungeonBytes[2] :
+            ((size_t)dungeonBytes[2]<<24) | ((size_t)dungeonBytes[3]<<16) |
+            ((size_t)dungeonBytes[4]<<8) | (size_t)dungeonBytes[5];
         unsigned char* expanded = NULL;
         if (dun->fileSize > 0 && expandedSize >= DUNGEON_HEADER_SIZE &&
             (unsigned long long)expandedSize <= (unsigned long long)dun->fileSize+2u)
@@ -81944,8 +81949,8 @@ static void m11_iigs_draw_thing_icon(M11_GameViewState* state, unsigned char* na
 
 /* ReDMCSB DUNVIEW.C F0107 (MEDIA009, G20E/G21E) selects G0261 and G0194,
  * with DEFS.H M615's IIGS graphics pairs starting at 121. D1 uses native
- * frames; D2 uses F0129 shrink/palette mapping, padded-row crops and the
- * source's side/front flips. F0132 keeps source color C10 transparent. */
+ * frames; D2/D3 use F0129 shrink/palette mapping, padded-row alignment and
+ * the source's side/front flips. F0132 keeps source color C10 transparent. */
 static void m11_iigs_draw_wall_ornament(M11_GameViewState* state,
     unsigned char* target, int depth, int lane, int viewWallIndex,
     int wallFaceRelativeDirection)
@@ -81953,6 +81958,9 @@ static void m11_iigs_draw_wall_ornament(M11_GameViewState* state,
     enum { IIGS_FIRST_WALL_ORNAMENT_GRAPHIC = 121 };
     static const unsigned char paletteD2[16] = {
         0, 12, 1, 3, 4, 3, 6, 7, 5, 9, 10, 11, 0, 2, 14, 13
+    };
+    static const unsigned char paletteD3[16] = {
+        0, 0, 12, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 1, 0, 2
     };
     M11_ViewportCell cell;
     const DM1_V1_IigsMetadata* metadata;
@@ -81964,13 +81972,13 @@ static void m11_iigs_draw_wall_ornament(M11_GameViewState* state,
     int sourceX, derivedWidth, derivedHeight, paddedWidth;
     unsigned graphicIndex;
 
-    if (depth < 1 || depth > 2 || lane < -1 || lane > 1) return;
+    if (depth < 1 || depth > 3 || lane < -1 || lane > 1) return;
     if (depth == 1) {
         if (viewWallIndex != (lane < 0 ? 10 : lane > 0 ? 11 : 12)) return;
         sourceViewWallIndex = viewWallIndex;
         graphicOffset = lane == 0 ? 1 : 0;
         flip = lane > 0;
-    } else {
+    } else if (depth == 2) {
         /* ReDMCSB DUNVIEW.C:3770-3804 reuses the unscaled D1-side source
          * frames for D2 side views and the D1C frame for all D2 fronts. */
         if (viewWallIndex == 5) {
@@ -81982,6 +81990,24 @@ static void m11_iigs_draw_wall_ornament(M11_GameViewState* state,
             graphicOffset = 0;
             flip = 1;
         } else if (viewWallIndex >= 7 && viewWallIndex <= 9) {
+            sourceViewWallIndex = 12;
+            graphicOffset = 1;
+            flip = 0;
+        } else {
+            return;
+        }
+    } else {
+        /* ReDMCSB DUNVIEW.C:3769-3792 maps the five IIGS D3 views to the
+         * same D1 source frames. Only D3R's side frame is mirrored. */
+        if (viewWallIndex == 0) {
+            sourceViewWallIndex = 10;
+            graphicOffset = 0;
+            flip = 0;
+        } else if (viewWallIndex == 1) {
+            sourceViewWallIndex = 11;
+            graphicOffset = 0;
+            flip = 1;
+        } else if (viewWallIndex >= 2 && viewWallIndex <= 4) {
             sourceViewWallIndex = 12;
             graphicOffset = 1;
             flip = 0;
@@ -82029,8 +82055,9 @@ static void m11_iigs_draw_wall_ornament(M11_GameViewState* state,
         const uint8_t* centerFrame = metadata->wall_frames[coordinateSet][8];
         derivedWidth = (int)centerFrame[1] - (int)centerFrame[0] + 1;
         if (viewWallIndex == 7) sourceX = derivedWidth - width;
-    } else if (depth == 2 && viewWallIndex == 6) {
-        /* F0107's D2R side flip aligns the view in its 16-pixel padded row. */
+    } else if ((depth == 2 && viewWallIndex == 6) ||
+               (depth == 3 && viewWallIndex == 1)) {
+        /* F0107's right-side flip aligns the view in its 16-pixel padded row. */
         sourceX = 15 - ((width - 1) & 15);
     }
     paddedWidth = (derivedWidth + 15) & ~15;
@@ -82071,7 +82098,9 @@ static void m11_iigs_draw_wall_ornament(M11_GameViewState* state,
             pixel = asset->pixels[(size_t)sourceY * asset->width +
                                   (size_t)derivedX];
             if (pixel == 10U) continue;
-            if (pixel < 16U) pixel = paletteD2[pixel];
+            if (pixel < 16U) {
+                pixel = depth == 3 ? paletteD3[pixel] : paletteD2[pixel];
+            }
             target[(size_t)(y + row) * 320U + (size_t)(x + col)] =
                 (unsigned char)(pixel + 16U);
         }
@@ -82223,6 +82252,18 @@ static void m11_iigs_draw_first_world(M11_GameViewState* state,
                     m11_iigs_draw_wall_ornament(state, native, depth, side, 9, 0);
                 } else {
                     m11_iigs_draw_wall_ornament(state, native, depth, side, 8, 0);
+                }
+            } else if (depth == 3) {
+                /* ReDMCSB DUNVIEW.C F0107 handles D3L/D3R side faces and
+                 * their front faces, plus the centered D3C front. */
+                if (side < 0) {
+                    m11_iigs_draw_wall_ornament(state, native, depth, side, 0, -1);
+                    m11_iigs_draw_wall_ornament(state, native, depth, side, 2, 0);
+                } else if (side > 0) {
+                    m11_iigs_draw_wall_ornament(state, native, depth, side, 1, 1);
+                    m11_iigs_draw_wall_ornament(state, native, depth, side, 4, 0);
+                } else {
+                    m11_iigs_draw_wall_ornament(state, native, depth, side, 3, 0);
                 }
             }
         }
