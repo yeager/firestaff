@@ -78,10 +78,11 @@ int main(void)
     put_le16(raw, 66, (unsigned short)(3u << 10));
     put_le16(raw, 72, 0xfffeu);
     put_le16(raw, 74,
-             (unsigned short)((27u << 7) | DM1_SENSOR_FLOOR_OBJECT));
+             (unsigned short)((51u << 7) | DM1_SENSOR_FLOOR_OBJECT));
     put_le16(raw, 76, (unsigned short)((DM1_EFFECT_SET << 3) | (3u << 7)));
     put_le16(raw, 78, sensor_target(0, 0, 0));
     put_le16(raw, 80, 0xfffeu);
+    /* G0237[23+27=50]: Arrow subtype27 has F0032 object Type51. */
     put_le16(raw, 82, 27u);
 
     csb_v1_runtime_init(&profile, NULL);

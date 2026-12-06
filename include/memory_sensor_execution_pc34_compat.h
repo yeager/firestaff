@@ -226,6 +226,15 @@ int F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
     unsigned short thing, int isAddition, int partyOnSquare,
     struct SensorTriggerResultList_Compat* outList);
 
+/* MOVESENS.C F0267:893 BUG0_29: moved C15 reaches F0276 despite later
+ * levitation. Pure bounded census, including wall cells and existing weight;
+ * no physical link, event dispatch or original-data mutation. Old object API
+ * still excludes C15. False rejects malformed ownership/receipt overflow. */
+int F0276_SENSOR_EvaluateExplosionChangeWithParty_Compat(
+    const struct DungeonDatState_Compat*, const struct DungeonThings_Compat*,
+    int mapIndex, int mapX, int mapY, unsigned short thing, int isAddition,
+    int partyOnSquare, struct SensorTriggerResultList_Compat*);
+
 int F0276_SENSOR_ProcessObjectFloorChange_Compat(
     const struct DungeonDatState_Compat* dungeon,
     const struct DungeonThings_Compat* things,

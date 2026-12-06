@@ -80,6 +80,7 @@ static void make_loaded_chain(CSB_V1_DungeonData *dungeon,
     put_le16(raw, 76, (unsigned short)(DM1_EFFECT_SET << 3));
     put_le16(raw, 78, sensor_target(0, 0, 3));
     put_le16(raw, 80, 0xfffeu);
+    /* G0237[23+27=50] maps Arrow subtype27 to F0032 object Type51. */
     put_le16(raw, 82, 27u);
 }
 
@@ -139,7 +140,7 @@ int main(void)
     CHECK(profile.timeline_queue.eventCount == 0,
           "non-wall object arrival cannot borrow C003 wall sensor semantics");
 
-    make_loaded_chain(&dungeon, raw, 1, 3, 27);
+    make_loaded_chain(&dungeon, raw, 1, 3, 51);
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
@@ -190,7 +191,7 @@ int main(void)
               profile.timeline_queue.events[0].c_effect == DM1_EFFECT_CLEAR,
           "C001 AddThing xor Revert maps HOLD arrival to F0268 CLEAR");
 
-    make_loaded_chain(&dungeon, raw, 1, 2, 27);
+    make_loaded_chain(&dungeon, raw, 1, 2, 51);
     put_le16(raw, 76, (unsigned short)((DM1_EFFECT_SET << 3) | (1u << 2)));
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -198,7 +199,7 @@ int main(void)
     run_object_move(&profile);
     CHECK(profile.timeline_queue.eventCount == 1 &&
               profile.timeline_queue.events[0].type == DM1_EVENT_FAKEWALL &&
-              get_le16(raw, 74) == (unsigned short)(27u << 7),
+              get_le16(raw, 74) == (unsigned short)(51u << 7),
           "C002 OnceOnly clears its type before publishing F0272/F0268");
 
     make_loaded_chain(&dungeon, raw, 1, 0, 0);

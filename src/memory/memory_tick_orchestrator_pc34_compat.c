@@ -11914,6 +11914,11 @@ static int orch_f0267_sensor_pass_count_compat(
     if (type == THING_TYPE_GROUP &&
         !orch_group_floor_weight_context_f0276_compat(world,
             mapIndex, mapX, mapY, index, &context)) return 0;
+    if (type == THING_TYPE_EXPLOSION) {
+        if (!F0276_SENSOR_EvaluateExplosionChangeWithParty_Compat(world->dungeon,
+            world->things,mapIndex,mapX,mapY,movingThing,isAddition,context.partyOnSquare,&results)) return -1;
+        return results.count;
+    }
     sensorCount = F0717_SENSOR_EnumerateOnSquare_Compat(
         world->dungeon, world->things, mapIndex, mapX, mapY, sensors);
     if (sensorCount <= 0) return 0;
@@ -12117,6 +12122,11 @@ static int orch_f0267_sensor_pass_dispatch_compat(
         if (!F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
                 world->dungeon, world->things, mapIndex, mapX, mapY,
                 movingThing, isAddition, context.partyOnSquare, &results)) return 0;
+        goto dispatch_object_results;
+    }
+    if (type == THING_TYPE_EXPLOSION) {
+        if (!F0276_SENSOR_EvaluateExplosionChangeWithParty_Compat(world->dungeon,
+            world->things,mapIndex,mapX,mapY,movingThing,isAddition,context.partyOnSquare,&results)) return 0;
         goto dispatch_object_results;
     }
     sensorCount = F0717_SENSOR_EnumerateOnSquare_Compat(
@@ -12531,9 +12541,24 @@ static int orch_f0267_move_owned_thing_compat(
             if (cursor != THING_ENDOFLIST) return 0;
         }
     }
+    if (type == THING_TYPE_EXPLOSION) {
+        struct SensorTriggerResultList_Compat admitted;
+        if ((!result.levitates && sourceKind == ORCH_F0267_SOURCE_SQUARE &&
+             !F0276_SENSOR_EvaluateExplosionChangeWithParty_Compat(world->dungeon,
+                world->things,request->sourceMapIndex,request->sourceMapX,request->sourceMapY,
+                request->thing,0,world->partyMapIndex==request->sourceMapIndex &&
+                world->party.mapX==request->sourceMapX && world->party.mapY==request->sourceMapY,&admitted)) ||
+            !F0276_SENSOR_EvaluateExplosionChangeWithParty_Compat(world->dungeon,
+                world->things,result.finalMapIndex,result.finalMapX,result.finalMapY,
+                result.finalThing,1,world->partyMapIndex==result.finalMapIndex &&
+                world->party.mapX==result.finalMapX && world->party.mapY==result.finalMapY,&admitted)) {
+            if (outResult) *outResult=result;
+            return 0;
+        }
+    }
     /* ReDMCSB MOVESENS.C:F0267 lines 799-807 runs F0276 before the
-     * source unlink for ordinary things. C14 projectiles and C15 explosions
-     * levitate under F0264 and therefore use F0164 directly. */
+     * source unlink for ordinary things. C14 always levitates; C15 follows
+     * its independently bound F0264 edition policy at departure. */
     if (sourceKind == ORCH_F0267_SOURCE_SQUARE && !result.levitates) {
         result.sourceSensorPasses = orch_f0267_sensor_pass_dispatch_compat(
             world, resolvedRequest.sourceMapIndex, resolvedRequest.sourceMapX,
@@ -12548,9 +12573,10 @@ static int orch_f0267_move_owned_thing_compat(
     }
     result.sourceUnlinked = sourceKind == ORCH_F0267_SOURCE_SQUARE;
 
-    /* MOVESENS.C:F0267 lines 892-897 runs the destination F0276 pass
-     * before linking ordinary things; F0264 keeps C14/C15 levitating. */
-    if (!result.levitates) {
+    /* MOVESENS.C F0267:893 excludes C14 only at the destination.
+     * Preserve BUG0_29: even a levitating C15 can trigger a floor/wall sensor.
+     * Source departure still uses the separate F0264 levitation rule. */
+    if (type != THING_TYPE_PROJECTILE) {
         result.destinationSensorPasses = orch_f0267_sensor_pass_dispatch_compat(
             world, resolvedRequest.destinationMapIndex, resolvedRequest.destinationMapX,
             resolvedRequest.destinationMapY, resolvedRequest.thing, 1, &result);

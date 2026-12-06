@@ -1,3 +1,17 @@
+- 2026-12-06: Preserve MOVESENS.C F0267:893 BUG0_29: moved C15 reaches
+  destination F0276 even when levitating; source departure still follows its
+  authenticated edition policy. The bounded pure C15 evaluator retains floor
+  weight and wall-cell distinctions, C14 exclusion and physical/C25 expiry.
+  Actual constructors/movement pass 16 source-shaped controls in Release and
+  ASan/UBSan, including a 65-text prefix, empty compact square and cycle
+  rejection without mutation. All 39 additional registered movement/owner/
+  object-sensor regressions pass in both builds without skips. Three old CSB
+  fixture sensors now compare F0032 Arrow object Type51 rather than raw
+  subtype27; runtime CSB rules are unchanged. Frozen source and archive audits
+  pass. These are bounded engine controls, not original-media campaign or
+  native C4/ACTIVE/C15 provider completion. See
+  docs/dm1/dm1_pc34_explosion_sensor_movement.md.
+
 - 2026-12-06: Integrated EN PC34 source melee at the actual M11 command
   boundary: F0311 load/rest/RNG, unsigned gate, real hand weight/icon and
   native wound bit2, then F0190 death/drop/fear before XP and stamina/C31.

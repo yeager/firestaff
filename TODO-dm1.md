@@ -1,3 +1,11 @@
+## Explosion movement follow-up (2026-12-06)
+
+The bounded F0267 destination C15/BUG0_29 sensor path is implemented; see
+[its source and test boundary](docs/dm1/dm1_pc34_explosion_sensor_movement.md).
+Still verify complete event-capacity transactions, long source-owner admission,
+native C4/C15 provider adoption and actual campaign/ending integration.
+The source departure levitation policy remains separate from arrival.
+
 2026-12-06 DM1 PC pixel-grid and viewport triage: the October 19:06:27 screenshot
 shows uniform fine dark lines across the HUD, viewport, and objects, matching
 the optional DM1 V2 pixel-grid post-process. The screenshot does not record

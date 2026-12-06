@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `DM1 moving explosions`: preserve the original destination sensor rule,
+  including levitating explosions, existing floor weight and wall-cell checks.
+  Projectile exclusion and edition-specific departure/pit rules remain distinct.
+
 - `DM1 English DOS 3.4 combat`: use source accuracy, carried load, current
   gear, wounds and ordered damage/experience/stamina calculations. Automatic
   targeting preserves the actual monster behind long structural lists and

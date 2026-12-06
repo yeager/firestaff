@@ -276,43 +276,43 @@ static unsigned short sensor_step_thing(
 
     switch (type) {
         case THING_TYPE_DOOR:
-            if (index < things->doorCount) nextThing = things->doors[index].next;
+            if (things->doors && index < things->doorCount) nextThing = things->doors[index].next;
             break;
         case THING_TYPE_TELEPORTER:
-            if (index < things->teleporterCount) nextThing = things->teleporters[index].next;
+            if (things->teleporters && index < things->teleporterCount) nextThing = things->teleporters[index].next;
             break;
         case THING_TYPE_TEXTSTRING:
-            if (index < things->textStringCount) nextThing = things->textStrings[index].next;
+            if (things->textStrings && index < things->textStringCount) nextThing = things->textStrings[index].next;
             break;
         case THING_TYPE_SENSOR:
-            if (index < things->sensorCount) nextThing = things->sensors[index].next;
+            if (things->sensors && index < things->sensorCount) nextThing = things->sensors[index].next;
             break;
         case THING_TYPE_GROUP:
-            if (index < things->groupCount) nextThing = things->groups[index].next;
+            if (things->groups && index < things->groupCount) nextThing = things->groups[index].next;
             break;
         case THING_TYPE_WEAPON:
-            if (index < things->weaponCount) nextThing = things->weapons[index].next;
+            if (things->weapons && index < things->weaponCount) nextThing = things->weapons[index].next;
             break;
         case THING_TYPE_ARMOUR:
-            if (index < things->armourCount) nextThing = things->armours[index].next;
+            if (things->armours && index < things->armourCount) nextThing = things->armours[index].next;
             break;
         case THING_TYPE_SCROLL:
-            if (index < things->scrollCount) nextThing = things->scrolls[index].next;
+            if (things->scrolls && index < things->scrollCount) nextThing = things->scrolls[index].next;
             break;
         case THING_TYPE_POTION:
-            if (index < things->potionCount) nextThing = things->potions[index].next;
+            if (things->potions && index < things->potionCount) nextThing = things->potions[index].next;
             break;
         case THING_TYPE_CONTAINER:
-            if (index < things->containerCount) nextThing = things->containers[index].next;
+            if (things->containers && index < things->containerCount) nextThing = things->containers[index].next;
             break;
         case THING_TYPE_JUNK:
-            if (index < things->junkCount) nextThing = things->junks[index].next;
+            if (things->junks && index < things->junkCount) nextThing = things->junks[index].next;
             break;
         case THING_TYPE_PROJECTILE:
-            if (index < things->projectileCount) nextThing = things->projectiles[index].next;
+            if (things->projectiles && index < things->projectileCount) nextThing = things->projectiles[index].next;
             break;
         case THING_TYPE_EXPLOSION:
-            if (index < things->explosionCount) nextThing = things->explosions[index].next;
+            if (things->explosions && index < things->explosionCount) nextThing = things->explosions[index].next;
             break;
         default:
             nextThing = THING_NONE;
@@ -458,19 +458,22 @@ static int sensor_floor_object_class(int thingType)
         thingType <= THING_TYPE_JUNK;
 }
 
-int F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+static int sensor_evaluate_object_or_explosion_change(
     const struct DungeonDatState_Compat* dungeon,
     const struct DungeonThings_Compat* things,
     int mapIndex, int mapX, int mapY,
     unsigned short changedThing,
     int isAddition,
     int partyOnSquare,
-    struct SensorTriggerResultList_Compat* outList)
+    int explosionPass, struct SensorTriggerResultList_Compat* outList)
 {
     struct SensorOnSquare_Compat sensors[SENSOR_ENUM_CAPACITY];
     int changedType;
     int changedObjectType;
     int sensorCount;
+    unsigned short firstThing = THING_ENDOFLIST;
+    unsigned char seen[2048] = {0};
+    const int chainLimit = explosionPass ? (1 << 14) : 64;
     int triggerCell = -1;
     int existingObject = 0;
     int existingGroup = 0;
@@ -504,21 +507,49 @@ int F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
         triggerCell = (int)THING_GET_CELL(changedThing);
     changedType = THING_GET_TYPE(changedThing);
     changedObjectType = sensor_floor_object_type(things, changedThing);
-    if (changedType != THING_TYPE_GROUP &&
-        !sensor_floor_object_class(changedType)) return 1;
-    if (changedType != THING_TYPE_GROUP && changedObjectType < 0) return 0;
+    if (explosionPass) {
+        const unsigned char *raw = dm1_v1_dungeon_get_thing_data_pc34(things, changedThing);
+        int index = THING_GET_INDEX(changedThing);
+        if (changedType != THING_TYPE_EXPLOSION || !raw || !things->explosions ||
+            index >= things->explosionCount) return 0;
+        const struct DungeonExplosion_Compat *live = &things->explosions[index];
+        if (live->next == THING_NONE || live->next != (unsigned short)(raw[0] | ((unsigned)raw[1] << 8)) ||
+            live->type != (raw[2] & 127) || live->centered != (raw[2] >> 7) || live->attack != raw[3]) return 0;
+        /* F0032 has no pickup-object Type for C15. It still reaches F0276
+         * through MOVESENS.C F0267:893 (BUG0_29), including wall cells. */
+        changedObjectType = -1;
+    } else {
+        if (changedType != THING_TYPE_GROUP && !sensor_floor_object_class(changedType)) return 1;
+        if (changedType != THING_TYPE_GROUP && changedObjectType < 0) return 0;
+    }
 
     /* ReDMCSB MOVESENS.C F0276: additions count the old chain before linking;
      * removals unlink before census. Exclude the changed record when a caller
      * has already applied the corresponding mutation. */
     sftIdx = sensor_find_sft_index(dungeon, mapIndex, mapX, mapY);
+    if (explosionPass && dungeon->columnsCumulativeSquareFirstThingCount && dungeon->dungeonColumnCount > 0) {
+        firstThing = F0511_DUNGEON_GetSquareFirstThing_Compat(dungeon, things, mapIndex, mapX, mapY);
+    } else if (sftIdx >= 0 && sftIdx < things->squareFirstThingCount) {
+        if (!things->squareFirstThings) return 0;
+        firstThing = things->squareFirstThings[sftIdx];
+    }
     if (sftIdx >= 0 && sftIdx < things->squareFirstThingCount) {
         if (!things->squareFirstThings) return 0;
-        unsigned short ref = things->squareFirstThings[sftIdx];
-        while (ref != THING_NONE && ref != THING_ENDOFLIST && safety < 64) {
+        unsigned short ref = firstThing;
+        while (ref != THING_NONE && ref != THING_ENDOFLIST && safety < chainLimit) {
             int type;
             int index;
+            if (explosionPass) {
+                unsigned bare = ref & 0x3fffu;
+                if (!dm1_v1_dungeon_get_thing_data_pc34(things, ref) ||
+                    (seen[bare >> 3] & (1u << (bare & 7)))) return 0;
+                seen[bare >> 3] |= (unsigned char)(1u << (bare & 7));
+            }
             unsigned short next = sensor_step_thing(things, ref, &type, &index);
+            if (explosionPass) {
+                const unsigned char *raw = dm1_v1_dungeon_get_thing_data_pc34(things, ref);
+                if (next == THING_NONE || next != (unsigned short)(raw[0] | ((unsigned)raw[1] << 8))) return 0;
+            }
             if (triggerCell >= 0 && THING_GET_CELL(ref) != (unsigned int)triggerCell) {
                 ref = next; ++safety; continue;
             }
@@ -544,19 +575,20 @@ int F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
             ref = next;
             ++safety;
         }
-        if (ref != THING_NONE && ref != THING_ENDOFLIST) return 1;
+        if (ref != THING_NONE && ref != THING_ENDOFLIST) return explosionPass ? 0 : 1;
     }
 
     /* F0276:1791 stops its sensor run at the first GROUP/object. The
      * preceding census still sees the complete list for existing weight. */
     sensorCount = 0;
     if (sftIdx >= 0 && sftIdx < things->squareFirstThingCount) {
-        unsigned short ref = things->squareFirstThings[sftIdx];
+        unsigned short ref = firstThing;
         int steps = 0;
-        while (ref != THING_NONE && ref != THING_ENDOFLIST && steps++ < 64) {
+        while (ref != THING_NONE && ref != THING_ENDOFLIST && steps++ < chainLimit) {
             int type, index;
             unsigned short next = sensor_step_thing(things, ref, &type, &index);
             if (type >= THING_TYPE_GROUP) break;
+            if (explosionPass && type == THING_TYPE_SENSOR && sensorCount >= SENSOR_ENUM_CAPACITY) return 0;
             if (type == THING_TYPE_SENSOR && things->sensors && index >= 0 && index < things->sensorCount &&
                 sensorCount < SENSOR_ENUM_CAPACITY) {
                 struct SensorOnSquare_Compat* onSquare = &sensors[sensorCount++];
@@ -588,7 +620,7 @@ int F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
 
         if (changedType == THING_TYPE_GROUP) {
             triggerType = DM1_TRIGGER_SOURCE_CREATURE;
-        } else if (changedType == THING_TYPE_PROJECTILE) {
+        } else if (changedType == THING_TYPE_PROJECTILE || changedType == THING_TYPE_EXPLOSION) {
             triggerType = DM1_TRIGGER_SOURCE_PROJECTILE;
         } else {
             triggerType = DM1_TRIGGER_SOURCE_OBJECT;
@@ -641,6 +673,7 @@ int F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
         result.sensorIndex = onSquare->sensorIndex;
         if (outList->count < SENSOR_TRIGGER_RESULT_MAX)
             outList->results[outList->count++] = result;
+        else if (explosionPass) return 0;
         if (result.isLocal && result.localEffectValue != DM1_EFFECT_ADD_300XP_STEAL_SKILL) {
             outList->rotationPending = 1;
             outList->rotationEffect = result.localEffectValue;
@@ -651,6 +684,23 @@ int F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
         }
     }
     return 1;
+}
+int F0276_SENSOR_EvaluateObjectChangeWithParty_Compat(
+    const struct DungeonDatState_Compat *dungeon, const struct DungeonThings_Compat *things,
+    int mapIndex, int mapX, int mapY, unsigned short thing, int isAddition,
+    int partyOnSquare, struct SensorTriggerResultList_Compat *out)
+{
+    return sensor_evaluate_object_or_explosion_change(dungeon,things,mapIndex,mapX,mapY,
+        thing,isAddition,partyOnSquare,0,out);
+}
+
+int F0276_SENSOR_EvaluateExplosionChangeWithParty_Compat(
+    const struct DungeonDatState_Compat *dungeon, const struct DungeonThings_Compat *things,
+    int mapIndex, int mapX, int mapY, unsigned short thing, int isAddition,
+    int partyOnSquare, struct SensorTriggerResultList_Compat *out)
+{
+    return sensor_evaluate_object_or_explosion_change(dungeon,things,mapIndex,mapX,mapY,
+        thing,isAddition,partyOnSquare,1,out);
 }
 
 int F0276_SENSOR_ProcessObjectFloorChangeWithParty_Compat(
