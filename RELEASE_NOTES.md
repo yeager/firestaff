@@ -205,6 +205,10 @@
 
 ## Developer changes
 
+- Document the private PC34 native-runtime campaign experiment through map5,
+  the authentic Riddle Room, Door68 and northern grave. Keep its later live Eye frontier
+  separate from the current public replay and full-campaign requirements.
+
 - Add bounded PC34 END control and sound-resource components with original
   900-frame/43-command checks. FUSE, rendering, audio output and final handoff
   are separate integration requirements.

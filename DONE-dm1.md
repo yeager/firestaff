@@ -1,3 +1,12 @@
+- 2026-12-06: Verify a private frozen PC34 native-runtime/controller route
+  through actual map4 Slime41 death, Door60 and stairs to map5 at T29995.
+  Original Bow49/BlueGem129/Mirror134/GoldCoin127 retain unique carried owners.
+  Actual riddle placements, native countdown zero latch, item recovery and
+  Iron68 passage also pass. A subsequent real backward-input/door tactic passes
+  the northern grave, consumes the original coin and recovers Iron282F at
+  T30220. Release/strict ASan/UBSan match all 5,615 log lines without
+  diagnostics; the replay exits1 at the later southern-grave Eye frontier. This is an unpublished experiment, not public
+  campaign parity. See [evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 - 2026-12-06: Integrate English DOS PC34 source movement audio with the
   actual M11 World/pending owner. Preserve source map/listener snapshots,
   C00 versus C01 ordering, F0065 before damage/time, and post-commit off-party

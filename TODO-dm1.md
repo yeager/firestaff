@@ -1,16 +1,19 @@
 ## Private campaign frontier (2026-12-06)
 
-A frozen original-PC34 overlay/controller experiment now reaches map4,
-passes seven exact portal BUZZ14 checks, collects the four original riddle
-items and completes the store's pit return. Release and strict ASan/UBSan
-logs match byte-for-byte, with no sanitizer diagnostics. It remains unpublished
-and stops at T29515, `(9,17,N)`, HP53/93/49: live Swamp Slime41 at `(10,16)`
-blocks the approach before Door60. Extend this with genuine source-aware
-lure/combat/navigation; do not install a free route or relax ownership guards.
-Door60/map5 and full campaign/ending are still unproven. See
-[source movement audio evidence](docs/dm1/dm1_pc34_source_movement_audio.md).
-Integrate and verify the controller against current public sources before
-replacing the public campaign boundary below.
+A frozen original-PC34 native-runtime/controller experiment passes map4,
+the actual Riddle Room, Door68 and the northern grave. Real backward input
+vacates Door73 so the existing source door/button mechanism can affect the
+actual Skeleton occupants; the unique original coin is consumed and the
+second Iron282F/key176 is picked and stowed at T30220. Release and strict
+ASan/UBSan produce identical 5,615-line logs without sanitizer diagnostics.
+Overall exit remains 1 at T30356, map5 `(20,23,N)`, HP24/40/49: the southern
+AND166 output has opened the fakewall, but live Eye43 at `(19,23)` blocks the
+return from the button alcove. Extend genuine bounded replanning/lure from
+this actual alcove while retaining source poison and owner guards. The
+runtime/controller changes remain unpublished; integrate and verify against
+current public sources before replacing the public campaign boundary below.
+Full campaign and ending remain open. See
+[scoped evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 
 ## Campaign verification follow-up (2026-12-06)
 

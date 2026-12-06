@@ -1,0 +1,69 @@
+# Private PC34 campaign experiment through map 5
+
+Reviewed 2026-12-06. These results belong to a frozen, unpublished native
+runtime and real-input controller experiment. They do not prove that the
+current public runtime completes this route or the full campaign. The public
+integrated replay still loses IAIDO after the Ra key at tick 22157.
+
+## Method and checkpoints
+
+Original English DOS PC34 data remains local. The build host receives own
+code only. No party/creature position, health, statistics, AI, random state or
+timer is installed by these controller experiments. All progression uses real
+M11 commands or pointer input; collision, poison and source phases remain live.
+
+The retained native engine objects and archives are unchanged across the
+following experiments. Only the relevant private controller header changes.
+
+| Experiment | Actual result | Release / strict ASan/UBSan |
+|---|---|---|
+| v9, bounded wait | 128 real idle phases leave Slime41 blocking the return neck at map4 `(9,17,N)`, tick29642, party HP47/85/49. | Both exit1; identical 5,075-line logs. |
+| v10, Katana SLASH | The real menu reduces Slime41 from238 to36 HP; CHANI dies at tick29754. | Both exit1; identical 5,081-line logs. |
+| v11, Katana and paid Fireball | Actual Lo Ful Ir rune input retains mana costs, practice/failure outcomes and first-free native C14 ownership. Slime41 dies at tick29806, party HP41/77/49. | Both reach the same later frontier; identical 5,413-line logs. |
+
+For v11, actual death assertions check the Slime's raw/typed C04, possessions,
+physical ownership, active AI and pending map4 creature events. Door60 opens
+through its real button/animation. Real stairs reach map5 `(6,20,E)` at
+T29995. Each original Bow49, BlueGem129, Mirror134 and GoldCoin127 still has
+exactly one carried owner.
+
+The actual Riddle Room then accepts the four original items in its four
+alcoves. Source countdowns616/135 reach their latched zero states; emitted
+events retain their original target and due tick. Real rendered pickup
+returns each item without increasing either countdown. This passes at
+T30097. The original Iron2911/icon176 and buttonless Door68 passage pass at
+T30106, map5 `(14,20,E)`.
+
+## Northern-grave continuation
+
+The v11 route above stops at Skeleton44, T30120. Experiment v12 changes the
+private grave controller to advance one fresh edge per decision; waiting in
+Door73 then loses IAIDO at T30138. Both cohorts exit1 with identical
+5,414-line logs and no sanitizer diagnostics.
+
+Experiment v13 additionally uses real backward movement to vacate Door73
+when blocked, so the existing actual button/animation mechanism can act on a
+genuine door-square occupant. It does not place the Skeletons or guarantee
+damage. The actual northern route passes at T30220: original GoldCoin282D
+is consumed by lock164, the native once-only sensor changes its type, the
+coin's raw/typed/physical owner is retired with its payload preserved, and
+one correctly timed C07 opens fakewall20,16. Real pickup and inventory input
+recover original Iron282F/icon176 while the earlier Iron2911 stays unique.
+
+## Remaining frontier and limits
+
+The complete v13 replay still exits1 at T30356, map5 `(20,23,N)`, party
+HP24/40/49. The southern AND166 has reached its matching state and its real
+C07 has opened the key passage, but live Eye43 at `(19,23)` blocks the
+return from the button alcove. The southern grave's third Iron key does not
+pass. Both cohorts produce identical 5,615-line logs. Further grave keys,
+complete campaign, FUSE/ending, save and presentation parity remain unverified.
+
+Neither cohort reports sanitizer diagnostics, and each replay's hashed media,
+executable and controller inputs remain unchanged. The private receipts are
+retained in `.codex-scratch/campaign-map4-return-v9`, `-v10` and `-v11`, plus
+`.codex-scratch/campaign-map5-grave-v12` and `-v13`:
+`FINAL-RECEIPTS.json`, per-cohort `RESULT.json`, input/dependency/protected
+manifests and full campaign logs. These are local evidence paths, not bundled
+game media. A failed experiment is retained as a failed route, not counted as
+a passing campaign. Other original editions require their own verification.

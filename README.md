@@ -90,13 +90,15 @@ The public and experimental routes have different verification boundaries:
 | Route | Last verified result | Limitation |
 |---|---|---|
 | Public integrated PC34 campaign | Creature Cavern Gold, Room Of The Gem Gold and the Ra key; IAIDO then dies in a Trolin fight at tick 22157. | The current public campaign does not pass. |
-| Private native-runtime experiment | Survives the map-3 prisoner fight, takes the real stairs to map 4, passes seven portal sound assertions, collects Bow, Mirror, Blue Gem and Gold Coin, and completes the store's pit return. | Stops at tick 29515 at `(9,17,N)`, with a live Swamp Slime blocking the approach before Door60. Map 5 is not reached. |
+| Private native-runtime experiment | Defeats the real map-4 Swamp Slime, opens Door60 and reaches map 5 with all four original riddle items. Solves the Riddle Room, passes Door68 and uses the original coin to recover the northern grave’s second Iron key. | Stops at tick 30356 at `(20,23,N)` after the southern AND mechanism; the live Eye blocks the return path. Native-runtime changes remain unpublished. |
 | Historical public-input replay (`893516026`) | Reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route. | This older result does not verify the current runtime. |
 
-The private experiment produces byte-identical 4,883-line logs in Release and
+The private experiment produces byte-identical 5,615-line logs in Release and
 strict ASan/UBSan, with no sanitizer diagnostics. Its native-runtime changes
 remain unpublished; the result does not establish a passing public campaign
-or a full game. The preceding arithmetic regression is documented in
+or a full game. See
+[campaign experiment evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
+The preceding arithmetic regression is documented in
 [map-edge evidence](docs/dm1/dm1_ornament_coordinate_ub.md).
 
 The earlier wrong portal sound came from generic creature movement cues
