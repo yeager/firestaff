@@ -7204,13 +7204,23 @@ static int m11_csb_atari_st_draw_fluxcage_for_square(
 static int m11_csb_atari_st_draw_f0115_pass(
     M11_GameViewState *state, const CSB_V1_DungeonData *dungeon,
     const CSB_V1_RuntimeProfile *runtime, uint8_t *framebuffer,
-    int forward, int side, int view_square, uint16_t cell_order)
+    int forward, int side, int view_square, uint16_t cell_order,
+    uint8_t source_function, int map_x, int map_y, int square_type,
+    int raw_square)
 {
+    enum {
+        FRAME_WIDTH = 320, FRAME_HEIGHT = 200,
+        VIEWPORT_X = 48, VIEWPORT_Y = 33,
+        VIEWPORT_WIDTH = 224, VIEWPORT_HEIGHT = 136
+    };
     /* Four view cells each emit object/creature/projectile, followed by the
      * source-owned explosion scan and deferred Fluxcage field pass. */
     CSB_V1_AtariF0115PassEvent events[14];
     int event_count;
     int event_index;
+    int trace_d3c = source_function == 118u &&
+                    state->debugMovementTraceEnabled;
+    unsigned changed_layer_count = 0u;
 
     event_count = csb_v1_atari_f0115_plan_pass_events(
         cell_order, events, sizeof(events) / sizeof(events[0]));
@@ -7220,6 +7230,19 @@ static int m11_csb_atari_st_draw_f0115_pass(
         const CSB_V1_AtariF0115PassEvent *event = &events[event_index];
         const int view_cell = (int)event->view_cell;
         int result;
+        uint8_t before_d3c[VIEWPORT_WIDTH * VIEWPORT_HEIGHT];
+        /* ReDMCSB DUNVIEW.C F0128 traverses F3C through F0115 at :8490-8542.
+         * In debug mode, record which F0115 layer actually changes its Atari
+         * viewport pixels so visual anomalies can be traced to a writer. */
+        if (trace_d3c) {
+            unsigned y;
+            for (y = 0u; y < VIEWPORT_HEIGHT; ++y) {
+                memcpy(before_d3c + (size_t)y * VIEWPORT_WIDTH,
+                       framebuffer + (size_t)(VIEWPORT_Y + y) * FRAME_WIDTH +
+                           VIEWPORT_X,
+                       VIEWPORT_WIDTH);
+            }
+        }
         if (event->layer == CSB_V1_ATARI_F0115_OBJECT_LAYER) {
             result = m11_csb_atari_st_draw_objects_for_square(
                 state, dungeon, runtime, framebuffer, 320, 200,
@@ -7244,7 +7267,53 @@ static int m11_csb_atari_st_draw_f0115_pass(
         } else {
             continue;
         }
+        if (trace_d3c) {
+            unsigned changed = 0u;
+            unsigned min_x = FRAME_WIDTH, min_y = FRAME_HEIGHT;
+            unsigned max_x = 0u, max_y = 0u;
+            unsigned y, x;
+            const char *layer = event->layer == CSB_V1_ATARI_F0115_OBJECT_LAYER
+                ? "object" :
+                event->layer == CSB_V1_ATARI_F0115_CREATURE_LAYER
+                ? "creature" :
+                event->layer == CSB_V1_ATARI_F0115_PROJECTILE_LAYER
+                ? "projectile" :
+                event->layer == CSB_V1_ATARI_F0115_EXPLOSION_LAYER
+                ? "explosion" : "fluxcage";
+            for (y = 0u; y < VIEWPORT_HEIGHT; ++y) {
+                for (x = 0u; x < VIEWPORT_WIDTH; ++x) {
+                    const size_t pixel = (size_t)y * VIEWPORT_WIDTH + x;
+                    const unsigned frame_x = VIEWPORT_X + x;
+                    const unsigned frame_y = VIEWPORT_Y + y;
+                    if (before_d3c[pixel] == framebuffer[
+                            (size_t)frame_y * FRAME_WIDTH + frame_x]) continue;
+                    ++changed;
+                    if (frame_x < min_x) min_x = frame_x;
+                    if (frame_x > max_x) max_x = frame_x;
+                    if (frame_y < min_y) min_y = frame_y;
+                    if (frame_y > max_y) max_y = frame_y;
+                }
+            }
+            if (changed) {
+                ++changed_layer_count;
+                fprintf(stderr,
+                    "firestaff: viewport game=csb platform=atari "
+                    "pass=f0128-d3c-f0115 source-function=118 layer=%s "
+                    "cell=%d map=%d:%d,%d square=%d raw=0x%02x "
+                    "changed=%u bbox=%u,%u-%u,%u status=%s\n",
+                    layer, view_cell, runtime->current_level, map_x, map_y,
+                    square_type, raw_square, changed, min_x, min_y,
+                    max_x, max_y, result < 0 ? "error" : "ok");
+            }
+        }
         if (result < 0) return result;
+    }
+    if (trace_d3c && changed_layer_count == 0u) {
+        fprintf(stderr,
+            "firestaff: viewport game=csb platform=atari "
+            "pass=f0128-d3c-f0115 source-function=118 map=%d:%d,%d "
+            "square=%d raw=0x%02x changed=0 bbox=none status=ok\n",
+            runtime->current_level, map_x, map_y, square_type, raw_square);
     }
     return 0;
 }
@@ -7678,7 +7747,8 @@ static int m11_csb_atari_st_draw_scheduled_cell(
                 ? entry->door_pass1_order : entry->door_pass2_order;
             result = m11_csb_atari_st_draw_f0115_pass(
                 state, dungeon, runtime, frame, entry->forward,
-                entry->right, entry->view_square, order);
+                entry->right, entry->view_square, order, source_function,
+                map_x, map_y, square_type, raw_square);
         } else {
             /* A wall returns after F0107; its conditional alcove F0115 pass
              * is dispatched immediately by draw_wall_ornament(). */
@@ -7692,7 +7762,8 @@ static int m11_csb_atari_st_draw_scheduled_cell(
             }
             result = m11_csb_atari_st_draw_f0115_pass(
                 state, dungeon, runtime, frame, entry->forward,
-                entry->right, entry->view_square, order);
+                entry->right, entry->view_square, order, source_function,
+                map_x, map_y, square_type, raw_square);
         }
         if (result < 0) return result;
         break;

@@ -1,3 +1,14 @@
+2026-12-06 Atari ST D3C writer trace: `--debug` now reports the changed
+pixel count and bounding box for each F0115 layer that writes inside the
+viewport during the F0128 D3C pass; a no-write pass emits one compact receipt.
+The authentic Atari ST v2.1 campaign boot-probe reached map 0 `(9,0)`, facing
+south, and ran 180 runtime frames. All 183 D3C receipts identified map `(9,3)`,
+raw square `0x20`, and `changed=0`. This excludes F0115 object, creature,
+projectile, explosion, and Fluxcage drawing as the source of the striped D3C
+patch at that pose. It does not identify which earlier base or wall pass owns
+the pixels, nor establish visual parity against an original-emulator frame.
+Next: trace the D3C projection through base composition and F0128 wall order.
+
 2026-12-05 source-only F0252 admission now preserves legitimate detached
 C60/C61 ownership and rejects freed C04 slots. Three focused retry/transaction
 fixtures pass Release and ASan/UBSan; original-media CSB retry gameplay and full campaign parity
