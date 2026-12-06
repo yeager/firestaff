@@ -1,3 +1,12 @@
+- 2026-12-06: Added native Apple IIGS D2 wall ornaments for all five G0205
+  views. ReDMCSB DUNVIEW.C F0107 selects D1L/D1R/D1C source frames, shrinks
+  them with F0129's 1/1024 nearest-lower sampling, applies G0199's D2 palette,
+  preserves 16-pixel packed-row alignment, and crops/flips with the source
+  offsets before transparent F0132 composition. The original HoC real-media
+  test locates authentic wall sensors for D2L/D2R side and D2L/D2C/D2R front
+  views, avoids closer-wall occlusion, and compares every visible opaque pixel
+  against the original IIGS graphics. D3 views and other renderer layers
+  remain open.
 - 2026-12-06: Initialize the F0190 local damage plan before publishing
   melee miss receipts. A real hit followed by independent miss fixtures
   reproduced HP2->0 in the journal while raw/decoded HP stayed2. Fixed
@@ -16,9 +25,9 @@
   see wall (14,2) on the left and right respectively, local ordinal 10/global
   ornament 16. The HoC stair route still picks up and equips the wall torch
   and descends while retaining light. All ten available IIGS real-media
-  CTests pass, including startup, action, rest,
-  audio, assets, dungeon and graphics. Other view depths and full IIGS
-  rendering parity remain unverified.
+  Eleven available IIGS-tagged CTests pass, including startup, action, rest,
+  audio, assets, dungeon and graphics. D2 verification is recorded above; D3
+  views and full IIGS rendering parity remain unverified.
 
 - 2026-12-06: Integrated source off-party F0209/F0202/F0267 movement,
   independent 20-hash timing/address/endian policy, bounded stale G0380 reads,

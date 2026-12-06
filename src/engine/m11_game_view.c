@@ -46949,6 +46949,9 @@ static int m11_sample_viewport_cell(const M11_GameViewState* state,
                                     int relForward,
                                     int relSide,
                                     M11_ViewportCell* outCell);
+static int m11_sample_viewport_cell_for_wall_face(
+    const M11_GameViewState* state, int relForward, int relSide,
+    int wallFaceRelativeDirection, M11_ViewportCell* outCell);
 static int m11_build_dm1_front_champion_portrait_receipt(
     const M11_ViewportCell* cell,
     DM1_V1_ChampionMirrorRenderReceiptPc34* outReceipt);
@@ -48830,10 +48833,9 @@ static int m11_projectile_aspect_to_graphic_index(int aspectIndex, int relativeD
     return dm1_v1_projectile_graphic_index(aspectIndex, relativeDir);
 }
 
-static int m11_sample_viewport_cell(const M11_GameViewState* state,
-                                    int relForward,
-                                    int relSide,
-                                    M11_ViewportCell* outCell) {
+static int m11_sample_viewport_cell_for_wall_face(
+    const M11_GameViewState* state, int relForward, int relSide,
+    int wallFaceRelativeDirection, M11_ViewportCell* outCell) {
     int fx;
     int fy;
     int rx;
@@ -48889,7 +48891,10 @@ static int m11_sample_viewport_cell(const M11_GameViewState* state,
     m11_direction_vectors(state->world.party.direction, &fx, &fy, &rx, &ry);
     {
         int viewDir = state->world.party.direction;
-        if (relSide < 0) {
+        if (wallFaceRelativeDirection >= -1 &&
+            wallFaceRelativeDirection <= 1) {
+            viewDir = (viewDir + wallFaceRelativeDirection) & 3;
+        } else if (relSide < 0) {
             viewDir = (viewDir + 3) & 3;
         } else if (relSide > 0) {
             viewDir = (viewDir + 1) & 3;
@@ -49332,6 +49337,14 @@ static int m11_sample_viewport_cell(const M11_GameViewState* state,
         *outCell = cell;
     }
     return 1;
+}
+
+static int m11_sample_viewport_cell(const M11_GameViewState* state,
+                                    int relForward,
+                                    int relSide,
+                                    M11_ViewportCell* outCell) {
+    return m11_sample_viewport_cell_for_wall_face(
+        state, relForward, relSide, 99, outCell);
 }
 
 int M11_GameView_ProbeViewportFloorItemCounts(
@@ -81929,34 +81942,61 @@ static void m11_iigs_draw_thing_icon(M11_GameViewState* state, unsigned char* na
     m11_iigs_draw_icon_index(state, native, icon, x, y, 0);
 }
 
-/* ReDMCSB DUNVIEW.C F0107 (MEDIA009, G20E/G21E) draws D1 ornaments after
- * their wall bitmap. G0261 selects a global ornament, G0194 its coordinate
- * set, and DEFS.H M615 starts the edition's pairs at 121. G0190 selects the
- * first pair member on D1 sides; D1C advances to the second. F0107 flips the
- * D1R side bitmap and F0132 keeps source color C10 transparent. */
-static void m11_iigs_draw_d1_wall_ornament(M11_GameViewState* state,
-    unsigned char* target, int side)
+/* ReDMCSB DUNVIEW.C F0107 (MEDIA009, G20E/G21E) selects G0261 and G0194,
+ * with DEFS.H M615's IIGS graphics pairs starting at 121. D1 uses native
+ * frames; D2 uses F0129 shrink/palette mapping, padded-row crops and the
+ * source's side/front flips. F0132 keeps source color C10 transparent. */
+static void m11_iigs_draw_wall_ornament(M11_GameViewState* state,
+    unsigned char* target, int depth, int lane, int viewWallIndex,
+    int wallFaceRelativeDirection)
 {
     enum { IIGS_FIRST_WALL_ORNAMENT_GRAPHIC = 121 };
+    static const unsigned char paletteD2[16] = {
+        0, 12, 1, 3, 4, 3, 6, 7, 5, 9, 10, 11, 0, 2, 14, 13
+    };
     M11_ViewportCell cell;
     const DM1_V1_IigsMetadata* metadata;
     const M11_AssetSlot* asset;
     const uint8_t* frame;
     int mapIndex, localOrdinal, globalIndex, coordinateSet;
     int x, y, width, height, sourceWidth, sourceHeight;
-    int viewWallIndex, graphicOffset, flip;
+    int sourceViewWallIndex, graphicOffset, flip;
+    int sourceX, derivedWidth, derivedHeight, paddedWidth;
     unsigned graphicIndex;
 
-    if (side < -1 || side > 1) return;
-    viewWallIndex = side < 0 ? 10 : side > 0 ? 11 : 12;
-    graphicOffset = side == 0 ? 1 : 0;
-    flip = side > 0;
+    if (depth < 1 || depth > 2 || lane < -1 || lane > 1) return;
+    if (depth == 1) {
+        if (viewWallIndex != (lane < 0 ? 10 : lane > 0 ? 11 : 12)) return;
+        sourceViewWallIndex = viewWallIndex;
+        graphicOffset = lane == 0 ? 1 : 0;
+        flip = lane > 0;
+    } else {
+        /* ReDMCSB DUNVIEW.C:3770-3804 reuses the unscaled D1-side source
+         * frames for D2 side views and the D1C frame for all D2 fronts. */
+        if (viewWallIndex == 5) {
+            sourceViewWallIndex = 10;
+            graphicOffset = 0;
+            flip = 0;
+        } else if (viewWallIndex == 6) {
+            sourceViewWallIndex = 11;
+            graphicOffset = 0;
+            flip = 1;
+        } else if (viewWallIndex >= 7 && viewWallIndex <= 9) {
+            sourceViewWallIndex = 12;
+            graphicOffset = 1;
+            flip = 0;
+        } else {
+            return;
+        }
+    }
 
     if (!state || !target || !state->dm1IigsActive ||
-        !state->world.dungeon || !state->world.dungeon->maps ||
-        !m11_sample_viewport_cell(state, 1, side, &cell) || !cell.valid ||
+        !state->world.dungeon || !state->world.dungeon->maps) return;
+    if (!m11_sample_viewport_cell_for_wall_face(
+            state, depth, lane, wallFaceRelativeDirection, &cell) || !cell.valid ||
         !DM1_V1_Viewport_SquareIsWallLikePc34Compat(cell.square) ||
-        cell.wallOrnamentOrdinal <= 0 || cell.inscriptionTextIndex >= 0) {
+        cell.wallOrnamentOrdinal <= 0 ||
+        (depth == 1 && viewWallIndex == 12 && cell.inscriptionTextIndex >= 0)) {
         return;
     }
     mapIndex = state->world.party.mapIndex;
@@ -81979,18 +82019,63 @@ static void m11_iigs_draw_d1_wall_ornament(M11_GameViewState* state,
     y = frame[2] + 33;
     width = (int)frame[1] - (int)frame[0] + 1;
     height = (int)frame[3] - (int)frame[2] + 1;
-    sourceWidth = (int)frame[4] * 2;
-    sourceHeight = frame[5];
+    sourceWidth = (int)metadata->wall_frames[coordinateSet][sourceViewWallIndex][4] * 2;
+    sourceHeight = metadata->wall_frames[coordinateSet][sourceViewWallIndex][5];
+    derivedWidth = width;
+    sourceX = 0;
+    if (depth == 2 && viewWallIndex >= 7 && viewWallIndex <= 9) {
+        /* F0107 selects the center D2 width for each front, then the left
+         * view starts at the right-aligned crop of that derived bitmap. */
+        const uint8_t* centerFrame = metadata->wall_frames[coordinateSet][8];
+        derivedWidth = (int)centerFrame[1] - (int)centerFrame[0] + 1;
+        if (viewWallIndex == 7) sourceX = derivedWidth - width;
+    } else if (depth == 2 && viewWallIndex == 6) {
+        /* F0107's D2R side flip aligns the view in its 16-pixel padded row. */
+        sourceX = 15 - ((width - 1) & 15);
+    }
+    paddedWidth = (derivedWidth + 15) & ~15;
     graphicIndex = IIGS_FIRST_WALL_ORNAMENT_GRAPHIC +
         (unsigned)globalIndex * 2U + (unsigned)graphicOffset;
     if (graphicIndex >= 575U || width <= 0 || height <= 0 ||
-        width != sourceWidth || height != sourceHeight) return;
+        derivedWidth <= 0 || paddedWidth <= 0 || sourceWidth <= 0 ||
+        sourceHeight <= 0 || (depth == 1 &&
+        (width != sourceWidth || height != sourceHeight))) return;
     asset = M11_AssetLoader_Load(&state->assetLoader, graphicIndex);
     if (!asset || !asset->pixels || asset->width != sourceWidth ||
         asset->height != sourceHeight) return;
 
-    m11_iigs_blit_transparent(state, target, graphicIndex, x, y, width, height,
-        0, 0, flip, 1, 10U);
+    if (depth == 1) {
+        m11_iigs_blit_transparent(state, target, graphicIndex, x, y, width, height,
+            0, 0, flip, 1, 10U);
+        return;
+    }
+
+    /* BLTSHRNK.C F0129 uses 1/1024-quantized ratios and advances from the
+     * source origin (nearest lower pixel). Its packed destination rows are
+     * padded to 16 pixels; F0132 then crops through the G0205 target box. */
+    derivedHeight = height;
+    if (sourceX < 0 || sourceX + width > paddedWidth || x < 0 ||
+        x + width > 224 || y < 33 || y + height > 169) return;
+    for (int row = 0; row < height; ++row) {
+        const unsigned int yRatio = (unsigned int)(((uint64_t)sourceHeight << 10) /
+                                                   (unsigned int)derivedHeight);
+        const int sourceY = (int)(((uint64_t)(unsigned int)row * yRatio) >> 10);
+        for (int col = 0; col < width; ++col) {
+            const unsigned int xRatio = (unsigned int)(((uint64_t)sourceWidth << 10) /
+                                                       (unsigned int)derivedWidth);
+            int derivedX = sourceX + col;
+            unsigned char pixel;
+            if (flip) derivedX = paddedWidth - 1 - derivedX;
+            derivedX = (int)(((uint64_t)(unsigned int)derivedX * xRatio) >> 10);
+            if (derivedX >= sourceWidth) derivedX = sourceWidth - 1;
+            pixel = asset->pixels[(size_t)sourceY * asset->width +
+                                  (size_t)derivedX];
+            if (pixel == 10U) continue;
+            if (pixel < 16U) pixel = paletteD2[pixel];
+            target[(size_t)(y + row) * 320U + (size_t)(x + col)] =
+                (unsigned char)(pixel + 16U);
+        }
+    }
 }
 
 /* ACTIDRAW.C F0386/F0387 MEDIA351 uses native packed-pixel assets and
@@ -82123,8 +82208,23 @@ static void m11_iigs_draw_first_world(M11_GameViewState* state,
             f = frames[(3-depth)*3 + (side < 0 ? 1 : side > 0 ? 2 : 0)];
             m11_iigs_blit(state,native,wallBase+8U+(unsigned)depth,
                 f[0],33+f[2],f[1]-f[0]+1,f[3]-f[2]+1,f[6],f[7],flip,1);
-            if (depth == 1)
-                m11_iigs_draw_d1_wall_ornament(state, native, side);
+            if (depth == 1) {
+                m11_iigs_draw_wall_ornament(state, native, depth, side,
+                    side < 0 ? 10 : side > 0 ? 11 : 12,
+                    side < 0 ? -1 : side > 0 ? 1 : 0);
+            } else if (depth == 2) {
+                /* F0107 draws both exposed faces of D2 side squares: the
+                 * lateral G0205 side view and its G0205 front view. */
+                if (side < 0) {
+                    m11_iigs_draw_wall_ornament(state, native, depth, side, 5, -1);
+                    m11_iigs_draw_wall_ornament(state, native, depth, side, 7, 0);
+                } else if (side > 0) {
+                    m11_iigs_draw_wall_ornament(state, native, depth, side, 6, 1);
+                    m11_iigs_draw_wall_ornament(state, native, depth, side, 9, 0);
+                } else {
+                    m11_iigs_draw_wall_ornament(state, native, depth, side, 8, 0);
+                }
+            }
         }
     }
     for (side = -1; side <= 1; side += 2)

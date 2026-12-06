@@ -1404,6 +1404,213 @@ static int check_native_hoc_stair_torch(const char *root, int version,
         }
         REQUIRE_TORCH(sideFoundMask == 3u,
             "original HoC map provides pixel-verified ornaments on both D1 side walls");
+        {
+            /* ReDMCSB DUNVIEW.C:3770-3804 derives D2 side and front
+             * ornaments from the authentic D1 source frames. Exercise every
+             * G0205 D2 view with a real HoC sensor and check the scaled,
+             * palette-mapped pixels after the live renderer draws them. */
+            static const int d2ViewIndex[5] = {5, 6, 7, 8, 9};
+            static const int d2Lane[5] = {-1, 1, -1, 0, 1};
+            static const int d2FaceDirection[5] = {-1, 1, 0, 0, 0};
+            static const int d2SourceView[5] = {10, 11, 12, 12, 12};
+            static const unsigned char paletteD2[16] = {
+                0, 12, 1, 3, 4, 3, 6, 7, 5, 9, 10, 11, 0, 2, 14, 13
+            };
+            unsigned d2FoundMask = 0u;
+            for (int px = 0; px < (int)map->width && d2FoundMask != 31u; ++px) {
+                for (int py = 0; py < (int)map->height && d2FoundMask != 31u; ++py) {
+                    const int partySquare = tiles->squareData[px * map->height + py];
+                    if (((partySquare & DUNGEON_SQUARE_MASK_TYPE) >> 5) !=
+                        DUNGEON_ELEMENT_CORRIDOR) continue;
+                    for (int direction = 0; direction < 4 && d2FoundMask != 31u; ++direction) {
+                        for (int vi = 0; vi < 5 && d2FoundMask != 31u; ++vi) {
+                            const int lane = d2Lane[vi];
+                            const int faceDir = d2FaceDirection[vi];
+                            const int wx = px + 2 * forwardX[direction] + lane * rightX[direction];
+                            const int wy = py + 2 * forwardY[direction] + lane * rightY[direction];
+                            const int visibleCell = (direction + faceDir + 2) & 3;
+                            const unsigned viewBit = 1u << vi;
+                            unsigned short sensorThing;
+                            int safety = 0;
+                            if (d2FoundMask & viewBit) continue;
+                            {
+                                const int nearX = px + forwardX[direction];
+                                const int nearY = py + forwardY[direction];
+                                if (nearX < 0 || nearX >= (int)map->width ||
+                                    nearY < 0 || nearY >= (int)map->height ||
+                                    DM1_V1_Viewport_SquareIsWallLikePc34Compat(
+                                        tiles->squareData[nearX * map->height + nearY]))
+                                    continue;
+                                if (vi == 2 || vi == 4) {
+                                    const int nearSideX = nearX + lane * rightX[direction];
+                                    const int nearSideY = nearY + lane * rightY[direction];
+                                    if (nearSideX < 0 || nearSideX >= (int)map->width ||
+                                        nearSideY < 0 || nearSideY >= (int)map->height ||
+                                        DM1_V1_Viewport_SquareIsWallLikePc34Compat(
+                                            tiles->squareData[nearSideX * map->height + nearSideY]))
+                                        continue;
+                                }
+                            }
+                            /* D2 side-view ornaments occupy strips covered by
+                             * the later-painted center D2 wall. Test only a
+                             * source pose where that wall does not occlude the
+                             * side strip in F0128 order. */
+                            if (vi < 2) {
+                                const int cx = px + 2 * forwardX[direction];
+                                const int cy = py + 2 * forwardY[direction];
+                                if (cx < 0 || cx >= (int)map->width || cy < 0 ||
+                                    cy >= (int)map->height ||
+                                    DM1_V1_Viewport_SquareIsWallLikePc34Compat(
+                                        tiles->squareData[cx * map->height + cy])) continue;
+                            }
+                            if (wx < 0 || wx >= (int)map->width || wy < 0 ||
+                                wy >= (int)map->height ||
+                                !DM1_V1_Viewport_SquareIsWallLikePc34Compat(
+                                    tiles->squareData[wx * map->height + wy])) continue;
+                            sensorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                                view->world.dungeon, view->world.things, 0, wx, wy);
+                            while (sensorThing != THING_NONE &&
+                                   sensorThing != THING_ENDOFLIST && safety++ < 64) {
+                                if (THING_GET_TYPE(sensorThing) == THING_TYPE_SENSOR) {
+                                    const int sensorIndex = THING_GET_INDEX(sensorThing);
+                                    if (sensorIndex >= 0 &&
+                                        sensorIndex < view->world.things->sensorCount &&
+                                        (int)THING_GET_CELL(sensorThing) == visibleCell) {
+                                        const int localOrdinal = (int)view->world.things->
+                                            sensors[sensorIndex].ornamentOrdinal - 1;
+                                        int globalIndex;
+                                        if (localOrdinal < 0 || localOrdinal >=
+                                            (int)map->wallOrnamentCount || localOrdinal >= 16) {
+                                            sensorThing = F0512_DUNGEON_GetThingNext_Compat(
+                                                view->world.things, sensorThing);
+                                            continue;
+                                        }
+                                        globalIndex = view->wallOrnamentIndices[0][localOrdinal];
+                                        if (globalIndex < 0 || globalIndex >= 60) {
+                                            sensorThing = F0512_DUNGEON_GetThingNext_Compat(
+                                                view->world.things, sensorThing);
+                                            continue;
+                                        }
+                                        view->world.party.mapX = px;
+                                        view->world.party.mapY = py;
+                                        view->world.party.direction = direction;
+                                        memset(frame, 0,
+                                            (size_t)M11_FB_WIDTH * M11_FB_HEIGHT);
+                                        M11_GameView_Draw(view, frame,
+                                            M11_FB_WIDTH, M11_FB_HEIGHT);
+                                        {
+                                            const DM1_V1_IigsMetadata* metadata =
+                                                &view->dm1IigsInstallation.metadata;
+                                            const int viewIndex = d2ViewIndex[vi];
+                                            const int sourceViewIndex = d2SourceView[vi];
+                                            const int coordinateSet =
+                                                metadata->wall_coordinate_sets[globalIndex];
+                                            const uint8_t* targetCoordinates;
+                                            const uint8_t* sourceCoordinates;
+                                            const M11_AssetSlot* ornament;
+                                            const unsigned graphic = 121u +
+                                                (unsigned)globalIndex * 2u +
+                                                (viewIndex >= 7 ? 1u : 0u);
+                                            int width, height, derivedWidth, sourceX;
+                                            int paddedWidth, sourceWidth, sourceHeight;
+                                            size_t opaque = 0u;
+                                            REQUIRE_TORCH(coordinateSet >= 0 && coordinateSet < 8,
+                                                "authentic HoC D2 ornament maps to a valid native coordinate set");
+                                            targetCoordinates = metadata->wall_frames[
+                                                coordinateSet][viewIndex];
+                                            sourceCoordinates = metadata->wall_frames[
+                                                coordinateSet][sourceViewIndex];
+                                            ornament = M11_AssetLoader_Load(
+                                                &view->assetLoader, graphic);
+                                            width = (int)targetCoordinates[1] -
+                                                (int)targetCoordinates[0] + 1;
+                                            height = (int)targetCoordinates[3] -
+                                                (int)targetCoordinates[2] + 1;
+                                            sourceWidth = (int)sourceCoordinates[4] * 2;
+                                            sourceHeight = sourceCoordinates[5];
+                                            derivedWidth = width;
+                                            sourceX = 0;
+                                            if (viewIndex >= 7) {
+                                                const uint8_t* centerCoordinates =
+                                                    metadata->wall_frames[coordinateSet][8];
+                                                derivedWidth = (int)centerCoordinates[1] -
+                                                    (int)centerCoordinates[0] + 1;
+                                                if (viewIndex == 7)
+                                                    sourceX = derivedWidth - width;
+                                            } else if (viewIndex == 6) {
+                                                sourceX = 15 - ((width - 1) & 15);
+                                            }
+                                            paddedWidth = (derivedWidth + 15) & ~15;
+                                            REQUIRE_TORCH(ornament && ornament->pixels &&
+                                                ornament->width == (unsigned)sourceWidth &&
+                                                ornament->height == (unsigned)sourceHeight &&
+                                                width > 0 && height > 0 && derivedWidth > 0 &&
+                                                sourceX + width <= paddedWidth,
+                                                "authentic D2 ornament uses ReDMCSB source frame and padded G0205 target");
+                                            for (int oy = 0; oy < height; ++oy) {
+                                                const unsigned int yRatio = (unsigned int)(
+                                                    ((uint64_t)sourceHeight << 10) /
+                                                    (unsigned int)height);
+                                                const int sy = (int)(((uint64_t)(unsigned int)oy *
+                                                    yRatio) >> 10);
+                                                for (int ox = 0; ox < width; ++ox) {
+                                                    const unsigned int xRatio = (unsigned int)(
+                                                        ((uint64_t)sourceWidth << 10) /
+                                                        (unsigned int)derivedWidth);
+                                                    int scaledX = sourceX + ox;
+                                                    int sx;
+                                                    uint8_t pixel;
+                                                    size_t destination;
+                                                    if (viewIndex == 6)
+                                                        scaledX = paddedWidth - 1 - scaledX;
+                                                    sx = (int)(((uint64_t)(unsigned int)scaledX *
+                                                        xRatio) >> 10);
+                                                    if (sx >= sourceWidth) sx = sourceWidth - 1;
+                                                    pixel = ornament->pixels[(size_t)sy *
+                                                        ornament->width + (size_t)sx];
+                                                    if (pixel == 10u) continue;
+                                                    if (pixel < 16u) pixel = paletteD2[pixel];
+                                                    destination = (size_t)(33u +
+                                                        targetCoordinates[2] + (unsigned)oy) *
+                                                        M11_FB_WIDTH + targetCoordinates[0] +
+                                                        (unsigned)ox;
+                                                    if (frame[destination] !=
+                                                        (uint8_t)(pixel + 16u))
+                                                        fprintf(stderr,
+                                                            "D2 mismatch view=%d pose=(%d,%d) dir=%d lane=%d xy=(%d,%d) crop=%d derived=%d padded=%d src=(%d,%d) color=%u got=%u exp=%u\n",
+                                                            viewIndex, px, py, direction, lane,
+                                                            ox, oy, sourceX, derivedWidth,
+                                                            paddedWidth, sx, sy,
+                                                            (unsigned)pixel,
+                                                            (unsigned)frame[destination],
+                                                            (unsigned)(pixel + 16u));
+                                                    REQUIRE_TORCH(frame[destination] ==
+                                                        (uint8_t)(pixel + 16u),
+                                                        "authentic D2 ornament pixels match F0129 shrink, G0199 palette and F0132 transparency");
+                                                    ++opaque;
+                                                }
+                                            }
+                                            REQUIRE_TORCH(opaque > 0u,
+                                                "authentic HoC D2 ornament contains visible source pixels");
+                                            fprintf(stderr,
+                                                "PASS: authentic IIGS D2 ornament view=%d pose=(%d,%d) dir=%d lane=%+d wall=(%d,%d) ordinal=%d global=%d\n",
+                                                viewIndex, px, py, direction, lane, wx, wy,
+                                                localOrdinal + 1, globalIndex);
+                                        }
+                                        d2FoundMask |= viewBit;
+                                        break;
+                                    }
+                                }
+                                sensorThing = F0512_DUNGEON_GetThingNext_Compat(
+                                    view->world.things, sensorThing);
+                            }
+                        }
+                    }
+                }
+            }
+            REQUIRE_TORCH(d2FoundMask == 31u,
+                "original HoC map provides pixel-verified ornaments for all five D2 views");
+        }
         view->world.party.mapX = 4;
         view->world.party.mapY = 14;
         view->world.party.direction = 3;

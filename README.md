@@ -59,11 +59,12 @@ error in the Release baseline and passes with the fix in both Release and
 ASan/UBSan; actual damage and RNG order are unchanged. See
 [melee evidence](docs/dm1/dm1_pc34_native_melee.md).
 
-Apple IIGS now renders authentic Hall of Champions front-wall ornaments with
-the original transparent color preserved. Ten available IIGS original-media
-checks pass, including the wall-torch pickup/equipment and stair route. This
-does not establish other view depths, side walls or complete IIGS rendering
-parity. See [verified DM1 results](DONE-dm1.md).
+Apple IIGS now renders authentic Hall of Champions D1 and D2 wall ornaments.
+Original-media checks compare the visible pixels for D1 center and side faces,
+and all five D2 side/front views, including source shrink sampling, D2 palette
+mapping and transparent pixels. Eleven available IIGS-tagged checks pass; one
+optional alcove route is skipped by its test gate. D3 and full IIGS rendering
+parity remain open. See [verified DM1 results](DONE-dm1.md).
 
 The latest documented integrated natural PC34 campaign replay reaches
 Creature Cavern Gold, Room Of The Gem Gold and the Ra key, then loses IAIDO
