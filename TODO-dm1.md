@@ -12,6 +12,20 @@ alcove, and door artifacts open until an original C407 frame and Firestaff
 frame are captured at the same source pose and compared across the complete
 224x136 viewport with their palettes.
 
+2026-12-06 PC34 HoC apple/alcove triage: the authentic PC 3.4 F0115 real-media
+capture test passes for the original apple Thing `0x6892` at map 0 `(2,11)`,
+graphic 526. A local diagnostic render found the floor apple from adjacent
+party poses `(1,11,E)`, `(2,10,S)`, and `(3,11,W)`, with source rectangles
+`(76,116,19x13)`, `(69,124,19x13)`, and `(143,124,19x13)`. These are runtime
+material receipts, not an original-executable pixel comparison or a match to
+the user's screenshot pose. A complete authentic PC34 wall-alcove scan counted
+35 source alcove-item squares, 76 alcove receipts, and 33 front-wall receipts;
+it found no graphic-526 apple in the wall-alcove lane. Thus the screenshot's
+striped apple is not yet tied to this floor-apple route. Preserve the broad
+wall/viewport report as open until a C407 screenshot pose and full-frame
+Firestaff capture can be paired; do not infer a transparency fix from the
+isolated source-pixel test.
+
 Current verified PC34 campaign (2026-12-05): the permanent continuous
 CHANI/IAIDO/WUUF public-input replay reaches map5(17,6,N), T30269,
 HP64/56/42, with no wounds or pending poison. Original Bow9424/icon49,
