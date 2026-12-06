@@ -44,24 +44,30 @@ Recent verified DM1 work includes:
 - A separate bounded PC34 END-animation control/resource decoder. This is
   not yet a rendered, audible ending reached through FUSE.
 
-The integrated snapshot at `c25ece781` passed 181 selected Release checks and
-159 ASan/UBSan checks without skips. Separate original-media checks passed
-English PC34 first-monster combat and END decoding. These focused results
-are not full-campaign or cross-edition parity claims. See the
-[melee evidence](docs/dm1/dm1_pc34_native_melee.md),
-[Fluxcage evidence](docs/dm1/dm1_fluxcage_birth_and_chain_ownership.md) and
-[verified DM1 results](DONE-dm1.md).
+Source-backed off-party movement uses edition-specific timing, bounded
+teleporter checks and the original current-group/fluxcage process state.
+The combined off-party/moving-explosion snapshot passes 265 selected
+registered tests against both Release and sanitizer library cohorts. These
+are focused snapshot results, not a full-suite result for every later commit.
+Four optional original-save media branches remain unexecuted on the build
+host; savegame work is currently deferred. Public test registrations also
+pass; see [off-party movement evidence](docs/dm1/dm1_offparty_movement_and_session.md).
 
-Source-backed off-party movement now uses edition-specific timing, bounded
-teleporter checks and the original current-group/fluxcage process state. The
-combined snapshot passes 265 selected registered tests against both Release
-and sanitizer library cohorts. Four optional original-save media branches
-remain unexecuted on the build host. Public test registrations also pass;
-see [off-party movement evidence](docs/dm1/dm1_offparty_movement_and_session.md).
+The subsequent melee-journal fix keeps reported health consistent with actual
+raw and decoded creature health after a miss. Its regression reproduces the
+error in the Release baseline and passes with the fix in both Release and
+ASan/UBSan; actual damage and RNG order are unchanged. See
+[melee evidence](docs/dm1/dm1_pc34_native_melee.md).
 
-The current natural PC34 replay reaches Creature Cavern Gold, Room Of The
-Gem Gold and the Ra key, then loses IAIDO in a later Trolin fight at tick
-22157. The historical map-5 receipt above does not establish that the current
+Apple IIGS now renders authentic Hall of Champions front-wall ornaments with
+the original transparent color preserved. Ten available IIGS original-media
+checks pass, including the wall-torch pickup/equipment and stair route. This
+does not establish other view depths, side walls or complete IIGS rendering
+parity. See [verified DM1 results](DONE-dm1.md).
+
+The latest documented integrated natural PC34 campaign replay reaches
+Creature Cavern Gold, Room Of The Gem Gold and the Ra key, then loses IAIDO
+in a later Trolin fight at tick 22157. The historical map-5 receipt above does not establish that the current
 campaign passes. Campaign survival, remaining creature AI, native event-queue
 integration and the complete FUSE-to-ending handoff remain priorities; see
 [DM1 TODO](TODO-dm1.md).

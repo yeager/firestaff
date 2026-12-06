@@ -1,5 +1,15 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-06 — Refresh README verification boundaries
+
+Updated the README to distinguish the integrated off-party/explosion test
+snapshot from subsequent melee-journal and IIGS ornament checks. Removed the
+superseded combat snapshot summary, retained the failed natural campaign
+boundary and historical map-5 qualification, and made deferred savegame work
+explicit. Checked local documentation links and whitespace; no runtime code
+or game media changed.
+
+
 ## 2026-11-01 — Resolve modern-art paths with external game-data storage
 
 Added a shared resolver for per-game V2.2 modern-art manifests, material
