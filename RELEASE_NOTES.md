@@ -1,4 +1,4 @@
-# Unreleased
+# Firestaff v3.0.427
 
 ## User-facing changes
 
@@ -19,8 +19,8 @@
   volumes through the Sound Blaster PCM path and keep explicit sound packs.
   Full campaign, other PC devices and physical audio parity remain open.
 
-- `DM1 viewport`: avoid an undefined signed shift when sampling random
-  ornaments beyond a map edge. Preserve the existing coordinate calculation.
+- `DM1 viewport`: replace signed `mapX << 5` in the floor and wall ornament
+  samplers with `mapX * 32`, preserving coordinates for negative edge samples.
 
 - `DM1 attack journal`: report surviving creature health correctly after a
   melee miss. Actual damage and random-number order are unchanged.
@@ -31,9 +31,7 @@
   The verified natural campaign prefix now reaches the Ra key; a later
   Trolin encounter still stops the full replay.
 
-- `DM1 moving explosions`: preserve the original destination sensor rule,
-  including levitating explosions, existing floor weight and wall-cell checks.
-  Projectile exclusion and edition-specific departure/pit rules remain distinct.
+- `DM1 moving explosions`: use the source destination-sensor decision for moving explosions, checking levitation, floor weight and wall-cell state. Keep projectile exclusion and edition-specific departure/pit rules distinct.
 
 - `DM1 English DOS 3.4 combat`: use source accuracy, carried load, current
   gear, wounds and ordered damage/experience/stamina calculations. Automatic
@@ -106,27 +104,19 @@
   sound and reclaim the finished effect. This covers explicitly owned
   native effects; the altar's older creation path still needs integration.
 
-- `DM1 spell impacts on doors`: preserve doors that the original dungeon
-  marks as indestructible. Native explosions now respect whether magic can destroy a door,
-  its state and the affected map's door defense; a successful destruction
-  occurs immediately in its source phase.
+- `DM1 spell impacts on doors`: use source door-destruction fields before applying explosion damage; reject indestructible doors and use map-specific door defense and source-phase timing.
 
-- `DM1 explosion ownership`: keep each native explosion timer attached to
-  its exact original object after ordinary list updates, including identical
-  effects created on successive ticks. Preserve source priority, centered
-  effects and continuing cloud damage without changing raw capture hashes
-  or old unbound API behavior. Focused synthetic regressions pass; full
-  original-media explosion and ending parity remain open.
+- `DM1 explosion ownership`: keep each native explosion timer attached to its exact original object through ordinary object-list mutations, including identical effects created on successive ticks. Preserve source priority, centered effects and continuing cloud damage without changing raw capture hashes or old unbound API behavior. Focused synthetic regressions pass; full original-media explosion and ending parity remain open.
 
-- `DM1 Fluxcage`: expire the correct cage after ordinary object-list updates and keep later cages visible when an earlier runtime slot becomes empty.
+- `DM1 Fluxcage`: expire the correct cage after ordinary object-list mutations and keep later cages visible when an earlier runtime slot becomes empty.
 - `DM1 creature movement and doors`: preserve native door/sensor prefixes when creatures enter occupied squares, keeping buttons and door timers usable. On the preceding runtime revision, the continuous original PC34 replay reached western map3 food at tick25850 with all three champions alive, after a real door-assisted Worm fight and four genuine Worm Rounds. That historical endpoint is superseded by the verified map4 arrival above; complete campaign parity remains open.
 
 - `DM1 projectiles`: restore native impact calculations and encounter timing, preserve the original magical object identity, and prevent frontend flight from stranding a projectile's floor owner. The continuous original PC34 campaign reaches map3's first Gold and continues to Teowand at tick25308 with all three champions alive, bypassing living Worms and Ghost through actual paths. Later dungeon routes and complete early-impact parity remain open.
 
-- `DM1 native damage and poisoning`: apply the original creature damage/wound RNG before the poison draw, preserve separate native poison chains and defer their HP damage to the source pending-damage phase. Poison does not invent a hurt sound or wake a resting survivor. Real antivenin clears only its recipient's chains; full native projectile-impact parity remains open.
+- `DM1 native damage and poisoning`: change the damage pipeline to draw creature wound RNG before poison, retain separate source poison chains and defer their HP damage to pending-damage. Antivenin clears only its recipient's chains; full native projectile-impact parity remains open.
 - `DM1 retained floor weights`: preserve pressure from a real object when the last creature sharing its plate dies. The corrected original PC34 campaign reaches map3's first Gold again, with genuine failed spell practice and finite food recovered from four actual Screamer deaths. Seven original-media regressions, twenty-six relevant Release fixtures and two focused ASan/UBSan fixtures pass without skips.
 
-- `DM1 door attacks`: recognize an actual closed-door strike independently of sorted timer insertion and sound queues. Weak strikes now retain their original performed result, input-time advance, stamina cost and six-tick cooldown.
+- `DM1 door attacks`: bind closed-door strike recognition to the source action outcome independently of timer sorting and sound queues. Weak strikes retain the performed result, input-time advance, stamina cost and six-tick cooldown.
 - `DM1 campaign verification`: the continuous original PC34 replay now recovers finite supplies, clears the Cavern/Gem/Time prefix under native scent following and obtains map3's first Gold through genuine Axe destruction, timed party transport and the return gate. Later levels and the full ending remain open.
 
 - `DM1 floor effects`: queue native corridor and wall targets from party floor sensors with correct deadlines, priority and wall-cell selection. Keep raw wall-text visibility synchronized with the decoded state.
@@ -153,11 +143,11 @@
 - `DM1 original supplies`: the continuous map3 replay now verifies real Axe/Waterskin/Cheese pickup, exactly three finite drinks, food animation and subsequent native hunger processing.
 
 - `DM1 creature reactions`: preserve the original movement, direction and timing order when ordinary creatures react to danger.
-- `DM1 torches`: consume charge from held torches using the original rules, including those marked unlit.
+- `DM1 torches`: use original charge rules for held torches, including those marked unlit.
 
 - `DM1 creature timing`: schedule one continuation per ordinary group update, avoiding duplicate AI events that can exhaust the timeline and prevent doors from opening. Preserve the independent animation deadline when an aspect event hands off to behavior.
 
-- `DM1 stairs`: rotate every champion's formation cell and facing with the original exit direction; the original campaign now passes its first descent to the next dungeon level.
+- `DM1 stairs`: change stair transitions to rotate each champion's formation cell and facing with the original exit direction; the authentic campaign now passes its first descent to the next level.
 
 - `DM1 object puzzles`: resolve dropped objects and landed projectiles through original teleporters and floor sensors, preserving ownership and pressure-plate behavior.
 - `DM1 AND gates`: preserve raw input bits and original zero-delay effects so both switches open their door correctly.
@@ -165,7 +155,7 @@
 - `DM1 actions`: use the original RNG draw for stamina cost before resolving an action, preserving the original order of effects.
 - `DM1 magical projectiles`: preserve dungeon ownership while crossing empty squares so subsequent casts can reuse retired projectile slots.
 
-- `DM1 teleporters`: rotate each champion's formation cell and facing with the party, including direct environment transitions.
+- `DM1 teleporters`: change party and direct environment transitions to rotate every champion's formation cell and facing with the party.
 - `DM1 pressure plates`: preserve the party's existing weight when an object is added or removed beneath it, avoiding extra HOLD events.
 
 - `DM1 IIGS`: restore native action icons, menu labels and pointer input using original graphics and palette tables.
@@ -174,7 +164,7 @@
 
 - `DM1 combat`: restore source damage-facing and quiet-time direction recovery, preserve their state across existing imports/exports, and leave the visible resting mode when a real creature attack wakes the party.
 
-- `DM1 recovery`: restore mana recovery and food/water updates on ordinary idle and resting ticks, preserving original edition timing and avoiding duplicate IIGS tick processing.
+- `DM1 recovery`: restore mana recovery and food/water state changes on ordinary idle and resting ticks, preserving original edition timing and avoiding duplicate IIGS tick processing.
 
 - `DM1 action menus`: enforce original skill and charge requirements, compact available actions and keep their labels and clicks aligned. Rest cancels the open menu; Atari uses its selected original action tables.
 
@@ -188,7 +178,7 @@
 
 - `DM1 Firestaff puzzles`: recognize the original Firestaff in the mouse hand and champion inventory; restore possession-sensor activation and consume one-shot sensors exactly once.
 
-- `DM1 FM Towns`: preserve the selected dungeon metadata after CD-backed startup so gameplay wall ornaments, including fountains, remain available.
+- `DM1 FM Towns`: restore selected dungeon metadata after CD-backed startup so gameplay wall ornaments, including fountains, remain available.
 
 - `DM1 Amiga 2.0 French/German`: admit explicitly selected flat ZIP/ADF packages and restore original-program wall, floor and object rendering tables, including visible chest pickup.
 
@@ -198,20 +188,20 @@
 
 - `DM1 Amiga and FM Towns recruitment`: restore source starting skills, equipment, food/water and edition-specific statistics; preserve zero mana and original vitals during reincarnation, without applying early Atari's Rabbit's Foot chest bonus.
 
-- `DM1 drinks`: refresh the held object's cursor icon after drinking, so an emptied potion flask or waterskin shows its current source icon immediately.
+- `DM1 drinks`: update the held object's cursor icon after drinking so an emptied potion flask or waterskin shows its current source icon immediately.
 
 - `DM1 Atari recruitment`: restore original starting skills, equipment, food/water and edition-specific statistics; preserve zero mana and original vitals during reincarnation, including early Atari's Rabbit's Foot chest modifier.
 
 - `DM1 DOS PC34 recruitment`: restore original starting skills, statistics, equipment and food/water; preserve zero-mana champions and original vitals during reincarnation.
 - `DM1 DOS PC34 equipment`: remove item bonuses when unequipping or dying, and restore them exactly once when equipping again.
 
-- `DM1 key locks`: reclaim object slots after consuming keys at wall locks.
+- `DM1 key locks`: remove consumed keys from their object slots after using wall locks.
 - `DM1 wall storage`: return stored and exchanged objects to the clicked wall face, and keep C013 pickup on that face instead of selecting a matching object from another side.
 - `DM1 Atari saved sessions`: restore authenticated party state and supported pending gameplay events, including projectile motion, wall impacts and dropped items. One authentic save resumes and accepts play commands; unsupported event families and complete original-runtime parity remain open.
 - `DM1 Vi altars`: process pending rebirth while waiting, casting spells or taking actions, so revival no longer depends on movement.
 - `DM1 repeated deaths`: rearm death handling after revival and ignore consumed orphan bones when deciding whether to create a new set; retain bones already held or stored in a chest.
 - `DM1 rebirth object pools`: reclaim consumed PC34 bones while preserving early Atari's original orphan behavior; bind this executable-specific rule again after loading a save.
-- `DM2 native Quit`: complete the original Amiga and FM Towns end stream before returning to the launcher and rescanning installed games.
+- `DM2 native Quit`: change the Amiga and FM Towns launcher route to complete the original end stream before returning and rescanning installed games.
 - `DM1 group-entry sounds`: carry creature movement and attack sound requests through map and group arrivals, preserving audible teleporter, creature and group-generation request order.
 
 ## Developer changes
@@ -228,19 +218,12 @@
   guards. Matching Release/sanitizer runs still stop at the later Worm-contact
   frontier; full campaign and ending remain unverified.
 
-- Document the private PC34 native-runtime campaign experiment through map5,
-  the authentic Riddle Room, Door68 and northern grave. Keep its later live Eye frontier
-  separate from the current public replay and full-campaign requirements.
+- `DM1 native-runtime campaign`: add documentation for the private PC34 campaign experiment through map5, the authentic Riddle Room, Door68 and northern grave. Keep its later live Eye frontier separate from the current public replay and full-campaign requirements.
 
-- Add bounded PC34 END control and sound-resource components with original
-  900-frame/43-command checks. FUSE, rendering, audio output and final handoff
-  are separate integration requirements.
-- The integrated combat/effect batch passes 181 selected Release and 159
-  ASan/UBSan cases without skips. Original first-monster and END component
-  checks pass; the full replay remains RED on a later resource-trip Mummy
-  encounter after Matrix Gold. Earlier map-5 receipts are historical snapshots.
+- `DM1 END verification`: add bounded PC34 END control and sound-resource components with original 900-frame/43-command checks. FUSE, rendering, audio output and final handoff are separate integration requirements.
+- `DM1 combat/effect regression`: verify 181 selected Release and 159 ASan/UBSan cases without skips. The first-monster and END component checks pass; the full replay still stops at a later resource-trip Mummy encounter after Matrix Gold.
 
-- Correct the CSB corridor-generator regression's native timer packing and audible listener position while retaining its exact ownership, sound and re-enable timing checks.
+- `CSB corridor generator`: correct native timer packing and audible listener position while retaining exact ownership, sound and re-enable timing checks.
 
 - `DM1 natural campaign`: continue the original PC34 replay through Topaz, both levers, the closed pit, Gold, paired pressure pads, the Emerald lock and original Solid/Iron keys, using ordinary movement and pointer input with exact source-state checks.
 
@@ -250,10 +233,25 @@
 
 - `DM1 DOS PC34 recruitment checks`: verify authentic HALK/BORIS edge cases, candidate cancellation and acceptance, real RNG consumption and balanced Rabbit's Foot bonuses. Extend the natural-input campaign prefix to two recruits and retain the Vi-altar route with authentic equipment death piles.
 
-- `DM1 campaign regression`: play the authentic PC34 HoC, torch, stair descent, first mummy kill, Gold Key and locked-door passage through ordinary inputs without changing stats or dungeon data.
+- `DM1 campaign regression`: verify the authentic PC34 HoC, torch, stair descent, first mummy kill, Gold Key and locked-door passage through ordinary inputs without changing stats or dungeon data.
 - `DM1 Vi-altar input regression`: follow original PC34 recruitment and walking, then verify production bones pickup, altar interaction and exact rebirth health after a controlled death.
 - `DM1 hidden-pit regression`: verify the authentic PC34 level-11 plate, hidden-pit activation, destination-map offsets and 20 HP fall damage through ordinary movement from a controlled start pose.
 - `DM2 native Quit regression coverage`: exercise authentic Amiga and FM Towns startup-menu Quit actions through the launcher loop and verify the return scan begins only after the source end stream.
+
+## Known limitations
+
+- `DM1`: separate authentic PC34 replays cover the map6 approach and a public-engine prisoner route through the northern Worm lure; the latter still stops at resident36 on map3. The full campaign, ending, other editions and physical display/audio parity remain unverified.
+- `CSB`: source-backed fixes and authentic-media tests cover selected routes; full campaign and platform parity remain open.
+- `DM2`: selected DOS, Amiga, FM Towns and Macintosh paths have separate evidence, but complete viewport/HUD, spell progression and cross-platform gameplay parity remain open.
+- `Nexus`: authentic Saturn media selection and capture tooling do not establish full-screen composition or live gameplay; the title compositor gate remains in force.
+- `Theron's Quest`: startup, selected input and capture paths do not establish full campaign or presentation parity.
+- Original game media, saves and firmware are not included in release packages.
+
+## Release assets
+
+Expected packages: macOS arm64 and x86_64, Windows x86_64, Linux x86_64 and arm64, Steam Deck x86_64 (pacman and AppImage), iOS arm64 (.ipa for AltStore Classic sideload), and Android arm64 (.apk). The versioned SPDX source SBOM will be attached. Original game media is not included.
+
+Full changelog: https://github.com/yeager/firestaff/compare/v3.0.426...v3.0.427
 
 # Firestaff v3.0.426
 
