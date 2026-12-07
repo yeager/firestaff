@@ -287,7 +287,7 @@ static int check_original_native_cast(const M11_GameLaunchSpec* spec, const char
     M11_Dm1ProjectileHostPresentationReceipt receipt = {0};
     unsigned char framebuffer[64000];
     const M11_AssetSlot* water;
-    int ok = 0, opaque = 0;
+    int ok = 0, opaque = 0, projectileClick, tickBeforeThrow;
     if (!state) return 0;
     M11_GameView_Init(state);
     if (!M11_GameView_Start(state, spec) || state->world.party.championCount ||
@@ -303,8 +303,28 @@ static int check_original_native_cast(const M11_GameLaunchSpec* spec, const char
         state->world.party.mapY != 15 || state->world.party.direction != 0) goto done;
     M11_GameView_Draw(state, framebuffer, 320, 200);
     if (M11_GameView_HandlePointerButton(state, 66, 160, M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_IGNORED ||
-        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != 0x280bu ||
-        M11_GameView_HandlePointerButton(state, 80, 80, M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_IGNORED ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != 0x280bu) goto done;
+    tickBeforeThrow = (int)state->world.gameTick;
+    projectileClick = M11_GameView_HandlePointerButton(
+        state, 80, 80, M11_DM1_MOUSE_MASK_LEFT);
+    if (state->assetLoader.atariStDm1 &&
+        state->world.things->projectileCount == 0) {
+        if (projectileClick != M11_GAME_INPUT_REDRAW ||
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE ||
+            state->world.things->thingCounts[THING_TYPE_PROJECTILE] != 0 ||
+            state->world.things->projectiles ||
+            state->world.things->rawThingData[THING_TYPE_PROJECTILE] ||
+            state->world.projectiles.count != 0 ||
+            state->world.projectileDisabledMovementTicks != 4 ||
+            state->world.lastProjectileDisabledMovementDirection !=
+                state->world.party.direction ||
+            state->world.gameTick != (unsigned int)tickBeforeThrow) goto done;
+        printf("PASS: original %s F0328 accepts leader-hand WATER0x280b; S12E zero G0236/base C14 makes F0212 silently omit projectile, publish G0311/G0312, and not tick\n",
+            edition);
+        ok = 1;
+        goto done;
+    }
+    if (projectileClick == M11_GAME_INPUT_IGNORED ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE ||
         state->world.projectiles.count != 1) goto done;
     {
@@ -1682,7 +1702,15 @@ int main(void)
             "st12-en", "9ce2eaf7a9e78620e3f17594437caffa", 1)) return 1;
     if (!graphicsPath) {
         puts("SKIP: FIRESTAFF_DM1_DATA_DIR is not selected");
-        return 0;
+        return 77;
+    }
+    {
+        FILE* graphicsFile = fopen(graphicsPath, "rb");
+        if (!graphicsFile) {
+            puts("SKIP: authentic PC34 GRAPHICS.DAT is unavailable");
+            return 77;
+        }
+        fclose(graphicsFile);
     }
     if (!asset_file_matches_md5(graphicsPath, "fa6b1aa29e191418713bf2cda93d962e")) {
         fprintf(stderr, "original I34E graphics identity mismatch\n");

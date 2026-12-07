@@ -14165,6 +14165,17 @@ if(BUILD_TESTING)
             COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         )
+        set(_dm1_side_wall_test_environment
+            "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA")
+        if(EXISTS "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip")
+            list(APPEND _dm1_side_wall_test_environment
+                "FIRESTAFF_DM1_ATARI_ARROWS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip")
+        endif()
+        set_tests_properties(m11_dm1_side_wall_ornament_host_presentation_receipt PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "${_dm1_side_wall_test_environment}"
+            LABELS "dm1;pc34;atari-st;real-media;graphics;skip-safe")
+        unset(_dm1_side_wall_test_environment)
     endif()
 
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_v1_legacy_graphics_real_corpus.c")

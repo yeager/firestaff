@@ -28677,14 +28677,16 @@ static int m11_spawn_action_projectile_ex(M11_GameViewState* state,
                                           int stepEnergy,
                                           int launcherStrength,
                                           unsigned short carriedThing,
-                                          int potionPower);
+                                          int potionPower,
+                                          int* outDm1C14PoolUnavailable);
 static int m11_dm1_throw_skill_level(const M11_GameViewState* state,
                                      int championIndex);
 static int m11_dm1_f0328_spawn_thrown_thing(M11_GameViewState* state,
                                             int championIndex,
                                             struct ChampionState_Compat* champ,
                                             unsigned short thrownThing,
-                                            int throwSide);
+                                            int throwSide,
+                                            int* outDm1C14PoolUnavailable);
 
 /* Present one already-produced receipt batch. Unlike the public tick
  * wrapper below, this does not advance projectile/explosion frames. */
@@ -50464,6 +50466,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         struct ChampionState_Compat* champ;
         unsigned short actionHandThing;
         int spawned;
+        int dm1C14PoolUnavailable = 0;
         DM1_LeaderHandThrowAdmissionInputF0329Pc34 throwAdmission;
         DM1_LeaderHandThrowAdmissionReceiptF0329Pc34 throwReceipt;
 
@@ -50496,9 +50499,26 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         champ->inventory[CHAMPION_SLOT_ACTION_HAND] = throwThing;
         spawned = m11_dm1_f0328_spawn_thrown_thing(state, championIndex,
                                                    champ, throwThing,
-                                                   throwSide);
+                                                   throwSide,
+                                                   &dm1C14PoolUnavailable);
         champ->inventory[CHAMPION_SLOT_ACTION_HAND] = actionHandThing;
         if (!spawned) {
+            /* ReDMCSB CHAMPION.C F0328 returns TRUE after calling F0212,
+             * which has no success result. On S12E the zero-entry C14 table
+             * gives F0165 no projectile to reclaim, so F0212 silently fails
+             * to create one (PROJEXPL.C F0166/F0212, BUG0_16). Match that
+             * source path: consume the leader-hand object, publish G0311/
+             * G0312, but do not claim a projectile or advance a tick. */
+            if (dm1C14PoolUnavailable && state->assetLoader.atariStDm1) {
+                /* CHAMPION.C F0328 always publishes G0311/G0312 after
+                 * F0212 returns, even when the C14 pool is exhausted. */
+                state->world.projectileDisabledMovementTicks = 4;
+                state->world.lastProjectileDisabledMovementDirection =
+                    state->world.party.direction;
+                DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
+                m11_refresh_hash(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
             return M11_GAME_INPUT_IGNORED;
         }
 
@@ -63368,7 +63388,8 @@ static int m11_dm1_f0328_spawn_thrown_thing(M11_GameViewState* state,
                                             int championIndex,
                                             struct ChampionState_Compat* champ,
                                             unsigned short thrownThing,
-                                            int throwSide) {
+                                            int throwSide,
+                                            int* outDm1C14PoolUnavailable) {
     DM1_WeaponInfo weaponInfo;
     DM1_ThrowF0328ProjectileInputPc34 throwIn;
     DM1_ThrowF0328ProjectilePlanPc34 throwPlan;
@@ -63382,6 +63403,7 @@ static int m11_dm1_f0328_spawn_thrown_thing(M11_GameViewState* state,
     int rngAttack32;
     int thingType;
 
+    if (outDm1C14PoolUnavailable) *outDm1C14PoolUnavailable = 0;
     if (!state || !champ) return 0;
     if (championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY) return 0;
     if (thrownThing == THING_NONE || thrownThing == THING_ENDOFLIST) return 0;
@@ -63460,7 +63482,8 @@ static int m11_dm1_f0328_spawn_thrown_thing(M11_GameViewState* state,
         throwPlan.stepEnergy,
         throwPlan.attack,
         thrownThing,
-        throwPlan.projectilePotionPower);
+        throwPlan.projectilePotionPower,
+        outDm1C14PoolUnavailable);
     if (!spawned) {
         /* A rejected native C14/link/timeline publication retains the real
          * carried Thing in its hand. Never discard it as a runtime-only
@@ -63543,11 +63566,13 @@ static int m11_spawn_action_projectile_ex(M11_GameViewState* state,
                                           int stepEnergy,
                                           int launcherStrength,
                                           unsigned short carriedThing,
-                                          int potionPower) {
+                                          int potionPower,
+                                          int* outDm1C14PoolUnavailable) {
     struct ProjectileCreateInput_Compat input;
     DM1_ProjectileCreateRequestPc34 req;
     struct TimelineEvent_Compat firstMove;
     int slot = -1;
+    if (outDm1C14PoolUnavailable) *outDm1C14PoolUnavailable = 0;
     if (!state) return 0;
     if (championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY) return 0;
     if (championIndex >= state->world.party.championCount) return 0;
@@ -63595,6 +63620,21 @@ static int m11_spawn_action_projectile_ex(M11_GameViewState* state,
             }
             if (!dm1_v1_build_projectile_create_input_pc34(&req, &input)) return 0;
             input.associatedThing = sourceThing;
+        }
+        /* ReDMCSB PROJEXPL.C F0212 first asks F0166 for a free C14 Thing.
+         * Mark only the authentic zero-entry S12E case, after the carried
+         * Thing has passed Firestaff's source-bound input checks. A full
+         * table may be reclaimed by F0165 and needs separate parity logic. */
+        if (outDm1C14PoolUnavailable && state->world.dungeon &&
+            state->world.things && state->world.things->loaded &&
+            input.associatedThing >= 0 && input.associatedThing <= 0xffff &&
+            input.associatedThing != THING_NONE &&
+            input.associatedThing != THING_ENDOFLIST &&
+            state->world.things->projectileCount == 0 &&
+            state->world.things->thingCounts[THING_TYPE_PROJECTILE] == 0 &&
+            !state->world.things->projectiles &&
+            !state->world.things->rawThingData[THING_TYPE_PROJECTILE]) {
+            *outDm1C14PoolUnavailable = 1;
         }
         return F0212_ORCH_CreateSourceProjectile_Compat(&state->world,
                                                        &input, &slot);
@@ -67776,7 +67816,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                 shootPlan.attack, COMBAT_ATTACK_NORMAL,
                 shootPlan.projectileCell, shootPlan.projectileDirection,
                 shootPlan.stepEnergy, shootPlan.attack,
-                readyThing, 0);
+                readyThing, 0, NULL);
             if (spawned) {
                 champ->inventory[CHAMPION_SLOT_HAND_LEFT] = THING_NONE;
                 state->pendingShootReadyHandRefill[championIndex] = 1u;
@@ -67854,7 +67894,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                     spellPlan.actualKineticEnergy, spellPlan.impactAttack,
                     spellPlan.attackTypeCode, -1, -1, spellPlan.stepEnergy,
                     spellPlan.launcherStrength,
-                    THING_NONE, 0);
+                    THING_NONE, 0, NULL);
             }
             if (spellPlan.decrementsActionHandCharges) {
                 m11_decrement_action_hand_charges_f0405(state, championIndex);
@@ -67992,7 +68032,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                     spellPlan.actualKineticEnergy, spellPlan.impactAttack,
                     spellPlan.attackTypeCode, -1, -1, spellPlan.stepEnergy,
                     spellPlan.launcherStrength,
-                    THING_NONE, 0);
+                    THING_NONE, 0, NULL);
             }
             if (spellPlan.decrementsActionHandCharges) {
                 m11_decrement_action_hand_charges_f0405(state, championIndex);
@@ -68044,7 +68084,8 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                 return 0;
             }
             spawned = m11_dm1_f0328_spawn_thrown_thing(
-                state, championIndex, champ, handThing, throwPlan.throwSide);
+                state, championIndex, champ, handThing, throwPlan.throwSide,
+                NULL);
             throwIn.projectileSpawned = spawned;
             if (!dm1_v1_action_throw_plan_f0407_pc34(
                     &throwIn, &throwPlan) || !throwPlan.valid) {
