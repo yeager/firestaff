@@ -2,7 +2,13 @@
 
 ## User-facing changes
 
-- `DM1 PC34 FUSE Chaos preparation`: Synchronize raw C04, decoded and active group Type/Health fields; call F0146/F0148 once before later Order/Grey Lord morphs. Focused I34E/I34M controls pass; timed ending playback remains unverified.
+- `DM1 PC34 FUSE ending`: Sequence the native trapped-FUSE operations through
+  timeline, drawing, sound and PIT waits, then play authenticated END frames,
+  palettes and source PCM from the selected installation. Focused Release,
+  sanitizer and local original-media SDL checks pass; natural full-campaign
+  handoff and original-binary presentation remain unverified.
+
+- `DM1 PC34 FUSE Chaos preparation`: Synchronize raw C04, decoded and active group Type/Health fields; call F0146/F0148 once before later Order/Grey Lord morphs. Focused I34E/I34M controls pass; natural campaign ending remains unverified.
 - `DM1 PC34 FUSE group retirement`: Use native F0189 semantics to retire other active groups' physical owners, raw Next, active-group state and C29–41 events without dropping possessions or loot. Full ending playback remains open.
 - `DM1 PC34 FUSE event ownership`: Restore native HNM creation, Chaos escape RNG, physical movement and continuation-event owners while preserving C14 event indices. Natural campaign and ending verification remain incomplete.
 - `DM1 explosion publication`: Follow complete physical object chains beyond 64 entries and reject malformed owners before mutation.
@@ -19,26 +25,29 @@
 - `DM1 creature event queue`: Restore the reduced event-queue length after partial deaths and repair the English PC34 C37 event using the admitted source program.
 - `CSB dungeon object capacity`: Restore the 300 spare floor-object entries for normal and bonus dungeon startup, preserving the world if allocation fails.
 - `CSB projectile dispatch`: Use edition-specific source timing for Atari S20/S21 and Amiga/F31 projectile movement.
+- `CSB Atari ST viewport rendering`: Flip the floor horizontally for odd poses and the ceiling for even poses, matching source F0128 while keeping the central black band and wall geometry unchanged.
 - `DM1 projectile requeue timing`: Use the source map for authenticated cross-map projectile requeue decisions while preserving destination event ownership.
 - `DM1 native projectile impacts`: Apply source F0216 attack rules when creatures move into projectiles, preserving direct damage on the creature's source square and explosions/drops on the projectile square. Prevent HNM direct damage to material creatures and spurious party damage; remaining campaign and platform verification stay open.
 - `DM2 creature view geometry`: Accept all 23 viewport cell indexes in the debug trace query, validate the 5x5 anchor and direction, and compute the blit rectangle from the source formula instead of rejecting valid non-near cells.
 
 ## Developer changes
 
-- `DM1 PC34 campaign replay`: verify original Lo Vi Bro through the carried
-  flask and real mouth input, canceling only the selected champion's native poison chains.
-  The campaign reaches the northern living-Worm ring; map4 remains open.
+- `DM1 PC34 campaign replay`: update the authentic route evidence through
+  the northern ring and Door58 using live inputs. The latest controller reaches
+  `(2,3,E)` at T26933 but loses group37's contact beyond its two-square leash;
+  map4 census, stairs and retained-item checks remain open.
 
 - `DM1 Door55 prisoner release`: extend the original English PC34 campaign
   test through Door55 using real formation and Vi inputs. Verify simultaneous
   Worm deaths and four exact source-predicted food owners. The return route
   remains blocked by a living Worm; map4 and full campaign remain unverified.
 
-- `DM1 I34 trapped-FUSE policy`: document the I34E/I34M public-dispatch
-  reproduction where the legacy final-delay/F0444 route remains active; the
-  edition-specific F0666/ANIM END continuation and authentic ending playback
-  remain unimplemented or unverified. Atari, Amiga, FM Towns and IIGS parity
-  has not been established.
+- `DM1 PC34 FUSE to END runtime`: sequence 43 source-ordered F0445 operations
+  through timeline, draw, pending sound and modeled PIT waits, then connect
+  the F0666 boundary to authenticated native END playback. Local SDL dummy
+  checks complete 900 RGBA-verified frames and queue 43 PCM cues. Natural
+  campaign handoff, original-binary presentation timing, and Atari, Amiga,
+  FM Towns and IIGS parity remain unverified.
 - `DM1 native projectile impacts`: use source F0216 attacks for native
   moving-creature projectile impacts,
   preventing HNM direct damage to material creatures. Preserve C48's
