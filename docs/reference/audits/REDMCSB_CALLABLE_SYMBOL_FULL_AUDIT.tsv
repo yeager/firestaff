@@ -2074,22 +2074,22 @@ F9019_CloseINT1	F	CloseINT1	INT1STUB.C:49	-	MISSING	No exact numbered token foun
 F9021_VDEO_16_PaletteControl	F	VDEO	VDEO1.C:48	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F9022_SetNormalColorPalette	F	SetNormalColorPalette	VDEO1.C:16	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F9023_VDEO_14_SetNormalColorPalette	F	VDEO	VDEO1.C:80	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F9024_VDEO_15_ApplyNormalColorPalette	F	VDEO	VDEO1.C:119	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F9024_VDEO_15_ApplyNormalColorPalette	F	VDEO	VDEO1.C:119	-	PARTIAL	M11 DM1 Amiga startup palette fade/application routes in src/engine/main_loop_m11.c provide bounded palette-transition behavior; the VDEO source also stages platform normal colors and applies source color components across Amiga/X68000 semantics, which is not established end-to-end.
 F9025_VDEO_17_GetColorPalette	F	VDEO	VDEO1.C:147	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F9026_SetColorPalette	F	SetColorPalette	VDEO1.C:17	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F9027_VDEO_18_SetColorPalette	F	VDEO	VDEO1.C:199	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F9030_VDEO_05_ExpandGraphicToBitmap	F	VDEO	VDEO1.C:329	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F9032_VDEO_08_FillScreenBox	F	VDEO	VDEO1.C:667	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F9033_VDEO_09_HatchScreenBox	F	VDEO	VDEO1.C:750	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F9034_VDEO_10_InvertScreenBox	F	VDEO	VDEO1.C:839	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F9026_SetColorPalette	F	SetColorPalette	VDEO1.C:17	-	PARTIAL	M11_Render_SetIndexedPaletteRgb6 in src/engine/render_sdl_m11.c sets the host indexed display palette; the ReDMCSB VDEO setter writes platform 16/32-color hardware palettes and its source-format conversions are not fully equivalent.
+F9027_VDEO_18_SetColorPalette	F	VDEO	VDEO1.C:199	-	PARTIAL	The exported wrapper delegates to the platform palette setter; M11_Render_SetIndexedPaletteRgb6 in src/engine/render_sdl_m11.c provides the bounded host palette-set counterpart, without the VDEO 16/32-color hardware contract.
+F9030_VDEO_05_ExpandGraphicToBitmap	F	VDEO	VDEO1.C:329	-	PARTIAL	Firestaff decodes source graphics through game-specific media/asset loaders and renders them into its indexed framebuffer; ReDMCSB expands an FTL graphic directly into a selected VDEO bitmap screen, whose ordinal, target ownership, and source format contract are not matched.
+F9032_VDEO_08_FillScreenBox	F	VDEO	VDEO1.C:667	-	PARTIAL	src/engine/m11_game_view.c:m11_fill_rect supplies bounded indexed-framebuffer rectangle filling used by DM1/CSB views; it does not implement VDEO screen ordinals, native screen planes, or all source coordinate/color semantics.
+F9033_VDEO_09_HatchScreenBox	F	VDEO	VDEO1.C:750	-	PARTIAL	src/engine/m11_game_view.c:m11_hatch_rect provides bounded checker/pattern fills in selected DM1/CSB UI routes; ReDMCSB dispatches VDEO screen ordinals to platform-specific GRF1/X68000 hatch algorithms, whose pattern origin and color semantics are not fully reproduced.
+F9034_VDEO_10_InvertScreenBox	F	VDEO	VDEO1.C:839	-	PARTIAL	src/engine/m11_game_view.c:m11_invert_dm1_pc34_indexed_box toggles index bit 2 for bounded PC34 UI boxes; ReDMCSB VDEO calls GRF1 invert on Amiga/Atari and is a no-op on X68000, so the platform-specific full-screen-box contract is not reproduced.
 F9035_VDEO_11_BlitFromScreenNoTransparency	F	VDEO	VDEO1.C:877	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F9036_VDEO_12_BlitToScreenNoTransparency	F	VDEO	VDEO1.C:902	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F9041_VDEO_06_BlitToScreen	F	VDEO	VDEO1.C:936	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F9036_VDEO_12_BlitToScreenNoTransparency	F	VDEO	VDEO1.C:902	-	PARTIAL	Firestaff has opaque media/asset blitters into the indexed framebuffer, but no verified general VDEO bitmap-to-selected-screen operation with the source box, dimensions, and per-platform stride contract.
+F9041_VDEO_06_BlitToScreen	F	VDEO	VDEO1.C:936	-	PARTIAL	Firestaff game-specific indexed-asset blitters cover bounded transparent source-to-framebuffer drawing; the VDEO generic bitmap/box/transparent-color/screen-ordinal contract and all platform clipping semantics remain unverified.
 F9042_VDEO_07_Empty	F	VDEO	VDEO1.C:1120	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F9043_VDEO_04_GetBitmapByteCount	F	VDEO	VDEO1.C:1128	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F9044_VDEO_13_WaitVerticalBlank	F	VDEO	VDEO1.C:1294	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F9044_VDEO_13_WaitVerticalBlank	F	VDEO	VDEO1.C:1294	-	PARTIAL	Firestaff has source-gated frame delays and VBlank-timed startup/runtime paths in src/engine/main_loop_m11.c; the Amiga WaitTOF and X68000 interrupt-counter waits are not established as frame-exact on every supported DM1/CSB lane.
 F9045_VDEO_19_Operation	F	VDEO	VDEO2.C:88	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F9047_VDEO_03_Expunge	F	VDEO	VDEO2.C:244	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F9047_VDEO_03_Expunge	F	VDEO	VDEO2.C:244	-	PARTIAL	M11_Render_Shutdown and game-view teardown provide bounded host renderer/resource cleanup; they do not implement ReDMCSB VDEO FTL expunge ordering and platform library/interrupt cleanup.
 F9057_CopySpriteDataToChipMemory	F	CopySpriteDataToChipMemory	VDEOAMIG.C:169	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F9058_CopperList0	F	CopperList0	VDEOAMIG.C:185	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F9059_CopperList1	F	CopperList1	VDEOAMIG.C:202	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
