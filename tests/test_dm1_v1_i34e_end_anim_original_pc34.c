@@ -29,6 +29,8 @@ static int known_end(const uint8_t *bytes, size_t size) {
 int main(void) {
     const char *end_path = getenv("FIRESTAFF_DM1_I34E_END");
     const char *graphics_path = getenv("FIRESTAFF_DM1_I34E_GRAPHICS");
+    const int has_end = end_path && end_path[0];
+    const int has_graphics = graphics_path && graphics_path[0];
     uint8_t *script = NULL, *graphics = NULL;
     size_t script_size = 0, graphics_size = 0;
     DM1_V1I34EEndAnimPc34 state;
@@ -47,10 +49,15 @@ int main(void) {
     size_t trace_size = 1u;
     int result;
 
-    if (!end_path || !end_path[0] || !graphics_path || !graphics_path[0]) {
+    if (!has_end && !has_graphics) {
         puts("SKIP: set FIRESTAFF_DM1_I34E_END and FIRESTAFF_DM1_I34E_GRAPHICS"
              " to original loose files or archive::member paths");
         return 77;
+    }
+    if (!has_end || !has_graphics) {
+        fputs("FAIL: configure both FIRESTAFF_DM1_I34E_END and "
+              "FIRESTAFF_DM1_I34E_GRAPHICS\n", stderr);
+        return 1;
     }
     /* Existing bounded virtual-member reader: no extraction or disk cache.
      * Authenticate the exact retained bytes, never a later reopened path. */
