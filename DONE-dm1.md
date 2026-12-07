@@ -1,3 +1,15 @@
+## 2026-12-07 — Continue the native-order campaign through Creature Cavern
+
+The permanent original-PC34 controller now completes Creature Cavern's
+second Gold exit at T12069, HP47/64/40, then Room Of The Gem and the Ra key
+alcove. It counts deaths during recovery/retreat, plans retreat after the
+real movement gate, and handles the actual creature on the Gold cell before
+pickup. Original ownership, key/lock, resource and survival checks remain.
+The current permanent caller reproduces the candidate trace exactly.
+The full test still fails on IAIDO's later death in the northern Time Is Of
+The Essence lure; this is not full campaign or ending completion.
+See [evidence and remaining boundary](docs/dm1/cavern_event_order_campaign.md).
+
 ## 2026-12-07 — Restore native PC34 FUSE and mixed-event ownership
 
 Admitted English and multilingual PC34 FUSE now creates native HNM C15/C25,

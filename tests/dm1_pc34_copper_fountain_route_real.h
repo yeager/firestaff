@@ -12,8 +12,9 @@ static int dm1stairs_collect_verified_food(M11_GameViewState *s,unsigned char *f
 #define COP_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Copper/fountain route: %s at %d:(%d,%d,d%d) tick%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);return 0;}}while(0)
 static int dm1copper_last_cast_created;
 static int dm1copper_last_cast_projectile=-1;
-static int dm1copper_fireball_for_caster(M11_GameViewState *s,unsigned char *fb,int caster)
+static int dm1copper_fireball_for_caster_after_ticks(M11_GameViewState *s,unsigned char *fb,int caster,int postTicks)
 {
+    COP_REQUIRE(postTicks==0||postTicks==5,"player policy selects immediate control or the existing five-tick observation");
     dm1copper_last_cast_created=0;dm1copper_last_cast_projectile=-1;
     COP_REQUIRE(caster>=0&&caster<3&&s->world.party.champions[caster].present,"real Fireball caster is an actual present party champion");
     if(s->world.party.champions[caster].mana.current<13||s->actionDisabledTicks[caster])return 1;
@@ -72,7 +73,7 @@ static int dm1copper_fireball_for_caster(M11_GameViewState *s,unsigned char *fb,
             memcmp(s->world.lifecycle.champions[caster].skills20,predictedLife.skills20,sizeof(predictedLife.skills20))==0&&
             s->spellBuffer.runeCount==0&&activeAfter==beforeActive,
             "source-predicted real practice failure keeps paid mana, exact F0412 XP and no new Fireball");
-        idle(s,5);
+        if(postTicks)idle(s,postTicks);
         return 1;
     }
     int active=0,magic=0;
@@ -99,8 +100,14 @@ static int dm1copper_fireball_for_caster(M11_GameViewState *s,unsigned char *fb,
         magic==1&&active==beforeActive+1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
         "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one native FF80 projectile");
     dm1copper_last_cast_created=1;
-    idle(s,5);
+    if(postTicks)idle(s,postTicks);
     return 1;
+}
+
+/* Earlier route callers retain their existing five post-cast idle ticks. */
+static int dm1copper_fireball_for_caster(M11_GameViewState *s,unsigned char *fb,int caster)
+{
+    return dm1copper_fireball_for_caster_after_ticks(s,fb,caster,5);
 }
 
 /* Preserve the dedicated CHANI callers while tactical play may select

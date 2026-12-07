@@ -58,6 +58,12 @@
 
 ## Developer changes
 
+- Update the original-PC34 campaign controller to count combat deaths during
+  retreat/recovery, plan from post-gate creature positions and handle the
+  actual guard on the Gold cell. The permanent replay passes Creature Cavern,
+  Room Of The Gem and the Ra alcove; a later northern Time Is Of The Essence
+  champion death still fails the full campaign test.
+
 - Replace stale menu-dimension source-string checks with original-PC34
   Draw tests for malformed cached C010 dimensions and valid-material
   recovery. The source check and existing IAIDO/Wand integration pass;

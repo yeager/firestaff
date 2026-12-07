@@ -201,9 +201,13 @@ static int dm1cavern_retreat(M11_GameViewState *s,int gi)
     static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
     static const M12_MenuInput commands[4]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT};
     for(int step=0;step<4;step++) {
+        /* G0310/G0311 expiry runs real AI/projectile phases. Plan from the
+         * resulting live owners, never from their pre-wait positions. */
+        CAVERN_REQUIRE(dm1cavern_wait_step_gate(s),"real movement gate expires before the retreat's live owner census");
         int gx=-1,gy=-1;unsigned cells=0;
         if(locate_group(s,gi,&gx,&gy,&cells)!=2)return 1;
         int best=-1,distance=dm1cavern_nearest_group_distance(s,s->world.party.mapX,s->world.party.mapY);
+        int targetDistance=abs(s->world.party.mapX-gx)+abs(s->world.party.mapY-gy);
         struct MovementResult_Compat chosen;
         for(int k=0;k<4;k++) {
             struct MovementResult_Compat r;
@@ -213,7 +217,13 @@ static int dm1cavern_retreat(M11_GameViewState *s,int gi)
                 dm1central_group_on_square(s,r.newMapX,r.newMapY)||
                 (r.newMapX==20&&r.newMapY==17))continue;
             int away=dm1cavern_nearest_group_distance(s,r.newMapX,r.newMapY);
-            if(away>distance){best=k;distance=away;chosen=r;}
+            /* A lateral square may retain the distance to another enemy
+             * while increasing separation from this actual combat target.
+             * Do not wait beside it merely because the minimum is equal. */
+            int targetAway=abs(r.newMapX-gx)+abs(r.newMapY-gy);
+            if(away>distance||(away==distance&&targetAway>targetDistance)){
+                best=k;distance=away;targetDistance=targetAway;chosen=r;
+            }
         }
         if(best<0)break;
         CAVERN_REQUIRE(dm1cavern_command(s,commands[best])&&pose(s,2,chosen.newMapX,chosen.newMapY,chosen.newDirection)&&dm1iron_party_alive(s),
@@ -275,14 +285,33 @@ static int dm1cavern_weak_adjacent(M11_GameViewState *s,int gi)
  int x=-1,y=-1;unsigned cells;
  return locate_group(s,gi,&x,&y,&cells)==2&&abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)==1;
 }
+/* The native projectile/AI owners also run during recovery and retreat.
+ * Account observed population decreases across every loop boundary, rather
+ * than counting only the smaller interval around the player's attack. */
+static int dm1cavern_count_observed_deaths(M11_GameViewState *s,int gi,int *previousCount,int *deaths)
+{
+    const struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
+    const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+gi*16;
+    int count=g->health[0]?g->count+1:0;
+    CAVERN_REQUIRE(count<=*previousCount,"observed native population never increases within one actual group combat");
+    CAVERN_REQUIRE(((dm1topaz_word(raw+14)>>5)&3)==g->count,
+        "observed native raw and typed population fields agree during death accounting");
+    for(int creature=0;creature<4;creature++)CAVERN_REQUIRE(dm1topaz_word(raw+6+creature*2)==g->health[creature],
+        "observed native raw and typed creature health agree during death accounting");
+    if(count<*previousCount)fprintf(stderr,"actual Cavern death census group%d count%d->%d tick%u\n",gi,*previousCount,count,s->world.gameTick);
+    *deaths+=*previousCount-count;
+    *previousCount=count;
+    return 1;
+}
 static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,int goalY,int goalDirection)
 {
     struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
-    int initialCount=g->count+1,deaths=0;
+    int initialCount=g->count+1,deaths=0,observedCount=initialCount;
     CAVERN_REQUIRE(g->health[0]>0&&key_owner_count(s,(unsigned short)(0x1000|gi))==1,
         "combat follows one genuinely owned living original or generated group");
     /* Count real retreat, replan and approach inputs as well as attacks. */
     for(int turn=0;turn<512&&g->health[0];turn++) {
+        CAVERN_REQUIRE(dm1cavern_count_observed_deaths(s,gi,&observedCount,&deaths),"account real deaths since the previous combat observation");
         CAVERN_REQUIRE(dm1iron_party_alive(s),"all original champions survive genuine branch combat");
         CAVERN_REQUIRE(dm1cavern_watch_c14(s,"combat loop"),"native and typed projectile Next retain one actual lifetime");
         int weakFinish=0;
@@ -299,7 +328,7 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         dm1cavern_automatic_shelter_enabled=priorShelterPolicy;
         CAVERN_REQUIRE(recovered,"ordinary doorway retreat and resource recovery remain authentic");
         if(recovered==2) {
-            if(!g->health[0]){deaths=initialCount;break;}
+            if(!g->health[0])break;
             return dm1cavern_preserve_live_group(s,gi);
         }
         if(!weakFinish&&turn>0&&dm1central_walk_one(s,goalX,goalY,goalDirection,0))
@@ -322,7 +351,7 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
                         "slow real Lo Vi is allowed only after actual separation from all current enemies");
             }
         }
-        if(!g->health[0]){deaths=initialCount;break;}
+        if(!g->health[0])break;
         CAVERN_REQUIRE(weakFinish||dm1cavern_regain_casting_distance(s,gi),"real hit-and-retreat recovers casting resources without waiting beside enemies");
         if(!weakFinish&&dm1central_walk_one(s,goalX,goalY,goalDirection,0))
             return dm1cavern_disengage(s,gi,goalX,goalY,goalDirection);
@@ -386,7 +415,10 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
             CAVERN_REQUIRE(nativeFree>=0&&nativeFree==runtimeFree,
                 "F0166 native allocation and F0810 runtime allocation agree on the same actually free C14 index");
             int priorRetired=dm1cavern_retired_spell_index;
-            int cast=dm1copper_fireball_for_caster(s,fb,caster);
+            /* A paid cast is one real input phase. Do not spend the old
+             * optional five-tick impact wait beside a living adjacent group;
+             * the actual projectile continues during legal retreat inputs. */
+            int cast=dm1copper_fireball_for_caster_after_ticks(s,fb,caster,0);
             if(!cast) {
                 fprintf(stderr,"Cavern failed cast nativeC14count%d queue%d resultTick%u->%u emissions%d\n",s->world.things->projectileCount,
                     s->world.timeline.count,s->lastTickResult.preTick,s->lastTickResult.postTick,s->lastTickResult.emissionCount);
@@ -410,6 +442,8 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
                     if(dm1cavern_reused_spell_count==1)fprintf(stderr,"actual Cavern C14 reused slot%d after source raw/typed/runtime retirement tick%u\n",nativeFree,s->world.gameTick);
                 }
             }
+            if(g->health[0]&&dm1iron_party_alive(s))CAVERN_REQUIRE(dm1cavern_retreat(s,gi),
+                "real paid cast is followed by ordinary collision-aware retreat while native projectile/timer owners continue");
         } else {
             if(s->actionDisabledTicks[1]) {
                 uint32_t before=s->world.gameTick;
@@ -457,9 +491,10 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         CAVERN_REQUIRE(afterCount<=beforeCount,"genuine combat does not fabricate additional creatures");
         if(dm1cavern_tactical_loot)CAVERN_REQUIRE(dm1cavern_tactical_loot(s,gi,beforeCount,afterCount),
             "later-route actual fixed-possession lifetimes match source death and native allocation receipts");
-        deaths+=beforeCount-afterCount;
+        CAVERN_REQUIRE(dm1cavern_count_observed_deaths(s,gi,&observedCount,&deaths),"account real deaths across attack and retreat inputs");
         fprintf(stderr,"actual Cavern fight group%d type%u count%d->%d HP%u party%u/%u/%u tick%u\n",gi,g->creatureType,beforeCount,afterCount,g->health[0],s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
     }
+    CAVERN_REQUIRE(dm1cavern_count_observed_deaths(s,gi,&observedCount,&deaths),"account real deaths before the unchanged final retirement guard");
     CAVERN_REQUIRE(deaths==initialCount&&g->health[0]==0&&g->next==THING_NONE&&
         dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+gi*16)==THING_NONE&&key_owner_count(s,(unsigned short)(0x1000|gi))==0,
         "real killed group loses raw/typed physical ownership after all original active creatures die");
@@ -1039,7 +1074,17 @@ static int dm1_pc34_map2_creature_cavern_route_real(M11_GameViewState *s,unsigne
     CAVERN_REQUIRE(dm1cavern_path(s,fb,outward,11)&&dm1cavern_button(s,fb,20,23,128,0x65),
         "genuine live Cavern corridors reach the second original Type1/Ornament2/Vertical1/Button1 door");
     static const int toKey[][3]={{19,23,2},{19,24,3},{18,24,2},{18,26,1},{20,26,2},{20,28,3},{18,28,3}};
-    CAVERN_REQUIRE(dm1cavern_path(s,fb,toKey,7)&&chain_has(s,2,17,28,0x281c)&&dm1cavern_owners(s,0x281c)==1&&
+    CAVERN_REQUIRE(dm1cavern_path(s,fb,toKey,7),"ordinary collision-aware inputs reach the actual Gold approach");
+    /* ReDMCSB CLIKVIEW.C F0373:99-114 refuses a front-square pickup
+     * occupied in that cell by a non-levitating creature. The route can
+     * reach the approach while the original guard still stands on Gold.
+     * Use real combat/retreat until its square becomes source-passable,
+     * then return through ordinary input to the original pickup pose. */
+    int keyGuard=dm1cavern_group(s,17,28);
+    if(keyGuard>=0)CAVERN_REQUIRE(dm1cavern_fight(s,fb,keyGuard,17,28,3)&&
+        dm1cavern_walk(s,fb,18,28,3),
+        "ordinary combat and live collision-aware return resolve the creature actually guarding the original Gold cell");
+    CAVERN_REQUIRE(chain_has(s,2,17,28,0x281c)&&dm1cavern_owners(s,0x281c)==1&&
         s->world.things->junks[28].type==17&&dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x281c)==184&&
         dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+28*4)==THING_ENDOFLIST&&
         dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+28*4+2)==0x0091&&
