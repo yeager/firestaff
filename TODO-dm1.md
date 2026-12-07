@@ -5487,3 +5487,11 @@ workstation lifecycle APIs (`F1535`, `F1536`, `F1577` via `F1525/F1526`) and
 `SWITCH`, `HINTSCR`, `CEDTINCI`, and `IO.C` callsites need explicit host-route
 and supported-edition dispositions. This does not close VDI rendering or the
 Atari hint/switch/animation feature paths.
+
+2026-12-07 ReDMCSB VDI caller audit: 19 UTSTVDI2/UTSTVDI3 wrappers have no
+caller anywhere else in the refreshed ReDMCSB Toolchains tree and are now
+recorded as source-nonapplicable to DM1/CSB runtime. Keep F1608/F1610/F1611
+workstation lifecycle and F1617 hint-text mode active: they have source
+callers, but Firestaff's host display/input route and the Atari hint/animation
+entry paths still need direct mapping and platform evidence. F1628-F1632
+remain separate unreviewed IO cursor/mouse source boundaries.
