@@ -1,81 +1,26 @@
-# Unreleased
+# Firestaff v3.0.429
 
 ## User-facing changes
 
-- Sequence PC34 trapped FUSE through native timeline, drawing, sound and
-  PIT waits, then play authenticated END frames, palettes and source PCM.
-  Required END stays within the selected installation. Focused Release and
-  sanitizer checks and local original-media SDL playback pass; the natural
-  full-campaign ending and original-binary presentation remain unverified.
-
-- Keep raw C04 and active creature types synchronized during PC34 FUSE.
-  Prepare Chaos health and active position/direction once, preserving native
-  storage fields through subsequent Order/Grey Lord morphs. Focused controls
-  pass Release and leak-enabled ASan/UBSan; natural campaign ending verification remains open.
-
-- Retire other creature groups through native PC34 F0189 during trapped
-  FUSE, synchronizing raw health, floor links, active groups and reaction
-  events without creating combat loot. Shared movement cleanup passes
-  Release and ASan/UBSan regression checks. Natural campaign ending verification remains open.
-
-- Restore PC34 FUSE's native HNM creation, Chaos escape RNG, physical
-  movement and continuation owners for English and multilingual editions.
-  Order authenticated projectile, creature and explosion events by source
-  type/priority while preserving C14 event indices. Natural campaign and
-  ending verification remain incomplete.
-
-- Allow native explosion publication after more than 64 objects on a square.
-  Receipt validation now follows the complete physical list and rejects
-  invalid cycles instead of truncating a valid long list.
-
-- Remove native fluxcage records from the party and Chaos squares during
-  PC34 FUSE, preserving queued removal events and projectile event owners.
-  Focused cleanup and existing action/clock/expiry controls pass Release and
-  leak-enabled ASan/UBSan. The complete original campaign and final
-  presentation remain unverified.
-
-- Keep creature movement and updates running when the host sensor-diagnostic
-  list is full. Real sensor events continue to use the native timeline;
-  diagnostic truncation no longer strands a living group. Release,
-  leak-enabled ASan/UBSan and a controlled original-media comparison pass.
-
-- Resolve equipment skill bonuses from object icons instead of pool
-  subtypes. Firestaff, Sceptre and bonus necklaces receive their original
-  modifiers; ordinary weapon subtypes 27/28 lose incorrect Firestaff bonuses.
-  Focused M11/orchestrator regressions pass Release and ASan/UBSan.
-
-- Complete shield HIT as in the original English PC34 game: retain its
-  defense, stamina, XP and cooldown work without routing it through melee.
-  The actual shield-menu regression passes Release and ASan/UBSan.
-
-- Preserve the original unused group HP word during partial deaths, instead
-  of clearing the last slot before compaction. Baseline-distinguishing
-  Release and ASan/UBSan tests pass; complete campaign parity remains open.
-
-- Keep the reduced creature-event queue length after partial group deaths.
-  Apply the original English PC34 C37 event repair for the admitted source
-  program. Focused runtime tests pass Release and ASan/UBSan; complete
-  campaign verification remains open.
-
-- Restore the original spare object-list capacity when starting normal or
-  bonus CSB dungeons. New floor placements can use the 300 reserved entries
-  even when the on-disk list is full. Allocation failure preserves the
-  current world. Complete original campaigns remain unverified.
-
-- Restore the CSB M11 query-world snapshot after fresh-game startup expands
-  the verified dungeon's spare object list. Atari ST, Amiga 3.1/3.3 and FM
-  Towns English/Japanese real-media handoffs pass; ordinary media and save
-  parsing keep strict checksum validation.
-
-- Use edition-specific CSB projectile timing in actual C49 dispatch: Atari
-  S20/S21 moves at full speed on every map; Amiga/F31 compares the source
-  map with the party map. Synthetic runtime gates pass Release and
-  ASan/UBSan; complete original campaigns remain unverified.
-
-- Use the source map for authenticated DM1 projectile requeue timing across
-  maps, as in ReDMCSB F0219/F0267. Destination event ownership is preserved.
-  The source-helper regression passes in Release and ASan/UBSan; original
-  campaign and complete map-crossing verification remain open.
+- `DM1 PC34 FUSE Chaos preparation`: Synchronize raw C04, decoded and active group Type/Health fields; call F0146/F0148 once before later Order/Grey Lord morphs. Focused I34E/I34M controls pass; timed ending playback remains unverified.
+- `DM1 PC34 FUSE group retirement`: Use native F0189 semantics to retire other active groups' physical owners, raw Next, active-group state and C29–41 events without dropping possessions or loot. Full ending playback remains open.
+- `DM1 PC34 FUSE event ownership`: Restore native HNM creation, Chaos escape RNG, physical movement and continuation-event owners while preserving C14 event indices. Natural campaign and ending verification remain incomplete.
+- `DM1 explosion publication`: Follow complete physical object chains beyond 64 entries and reject malformed owners before mutation.
+- `DM1 fluxcage cleanup`: Remove native fluxcage records from the party and Chaos squares while preserving queued removals and projectile ownership. Complete original campaign and presentation verification remain open.
+- `DM1 creature event scheduling`: Prevent diagnostic receipt truncation from stopping creature movement and native actions; real sensor events stay on the native timeline.
+- `DM1 equipment skill bonuses`: Resolve skill bonuses from object icons instead of pool subtypes, preserving Firestaff, Sceptre and bonus-necklace modifiers while removing false bonuses from ordinary weapons.
+- `DM1 shield HIT`: Restore the English PC34 shield path's defense, stamina, experience and cooldown handling without routing it through melee.
+- `DM1 partial group death state`: Prevent partial-group compaction from clearing the original unused HP word.
+- `DM1 PC34 item scaling`: Fix indexed floor/ceiling item blits to use source F0129 truncated Q6 sampling, palette mapping, horizontal flip and clipping; full scene and platform presentation parity remain open.
+- `DM1 PC34 F0115 scaling`: Update the depth/cell scaler to use authenticated G2030 values `27,21,18,14,12` and the G2031 palette/shift group. Full scene composition and platform presentation parity remain open.
+- `DM1 FM Towns F20 alcove items`: Use the F20 C2540 zone and scaling tables for alcove objects instead of the later I34 tables. Authentic English and Japanese F20 libraries cover all 180 object rows, three depths, and both pile parities; executable pixel comparison and other F20 scenery remain open. The authentic IIGS route has no alcove fixture, so that platform remains unverified.
+- `DM2 map chip base layers`: Add bounded base-layer rendering from authenticated data. The production M11 magic-map panel is still not wired to this helper, so full map rendering remains partial.
+- `DM1 creature event queue`: Restore the reduced event-queue length after partial deaths and repair the English PC34 C37 event using the admitted source program.
+- `CSB dungeon object capacity`: Restore the 300 spare floor-object entries for normal and bonus dungeon startup, preserving the world if allocation fails.
+- `CSB projectile dispatch`: Use edition-specific source timing for Atari S20/S21 and Amiga/F31 projectile movement.
+- `DM1 projectile requeue timing`: Use the source map for authenticated cross-map projectile requeue decisions while preserving destination event ownership.
+- `DM1 native projectile impacts`: Apply source F0216 attack rules when creatures move into projectiles, preserving direct damage on the creature's source square and explosions/drops on the projectile square. Prevent HNM direct damage to material creatures and spurious party damage; remaining campaign and platform verification stay open.
+- `DM2 creature view geometry`: Accept all 23 viewport cell indexes in the debug trace query, validate the 5x5 anchor and direction, and compute the blit rectangle from the source formula instead of rejecting valid non-near cells.
 
 ## Developer changes
 
@@ -97,36 +42,23 @@
   square while C15/C25 remains at the projectile square, preventing spurious
   initial party damage during these collisions.
 
-- Continue the English PC34 original-data campaign through Time's fourth Gold
-  and map3's first Gold using a live eastern lure and collision-aware route.
-  After native projectile fixes, use ordinary War Cry to clear the northern
-  choke and follow a guard ahead instead of waiting behind it.
-  The existing attempt budget and puzzle/ownership/survival checks remain.
-  A later southern Worm-path stop still fails the full campaign test.
+- `CSB disk detection`: update the source audit to distinguish boot-serial classification from missing Amiga disk-change and volume-label routes.
 
-- Update the original-PC34 campaign controller to count combat deaths during
-  retreat/recovery, plan from post-gate creature positions and handle the
-  actual guard on the Gold cell. The permanent replay passes Creature Cavern,
-  Room Of The Gem and the Ra alcove; a later northern Time Is Of The Essence
-  champion death still fails the full campaign test.
+- `DM1 callable audit`: update the source inventory to separate unreferenced functions from invoked-callable evidence.
 
-- Replace stale menu-dimension source-string checks with original-PC34
-  Draw tests for malformed cached C010 dimensions and valid-material
-  recovery. The source check and existing IAIDO/Wand integration pass;
-  renderer behavior is unchanged.
+- `VDEO graphics service audit`: map bounded palette, bitmap expansion, blit, rectangle, timing, and teardown counterparts as partial; 8 source operations remain unmapped and native screen ownership/pixel semantics remain open.
 
-- Keep generated CSB startup/resume fixtures in the task scratch directory
-  or test working directory. Rebuild consumers of the enlarged dungeon
-  structure and preserve source/save parser behavior.
+- `DM2 save-dialog audit`: clarify that the native ten-row save-name painter is missing, the current panel is not production-bound, and DOS save-table handling does not establish Macintosh, Amiga, or FM Towns save/load parity.
 
-- Correct inactive raw CSB group-cell access to interpret byte 4 as
-  CreatureType. Remove the unused teleporter whitelist and its unsupported
-  parity claims; retain source-based runtime admission checks.
+- `AES host lifecycle`: update the source route audit and add Atari default pointer argument forms.
 
-- Correct excess-mana decay in the unused F0845 compatibility helper to
-  match ReDMCSB's one-point decrement. The active M11 path already applies
-  that rule. Release and ASan/UBSan source tests distinguish the old helper
-  from the correction; full campaign verification remains open.
+- `DM1 PC34 campaign replay`: the continuous original-data route completes Creature Cavern, Gem and Ra, clears Time with ordinary War Cry, passes the fourth Gold lock, reaches map3 and obtains its first Gold. It currently stops at the southern Worm approach around T23888; later levels, full campaign and ending verification remain open.
+- `DM1 action-menu dimension tests`: Replace stale source-string assertions with original-PC34 Draw tests for malformed cached C010 dimensions and valid-material recovery.
+- `CSB startup fixture handling`: Move generated startup and resume fixtures to task scratch or test working directories and rebuild consumers of the enlarged dungeon structure.
+- `CSB group-cell source access`: Read inactive group-cell CreatureType from source byte 4 and remove unsupported teleporter whitelist claims.
+- `DM1 F0845 excess-mana helper`: Correct the unused helper to the source one-point decrement; the active M11 path already applies that rule.
+- `DM1, CSB, DM2, Nexus and Theron parity evidence`: Update source-path records, cursor ownership coverage, Atari wrapper audits and callable-symbol totals; all remaining gameplay gaps stay documented, including the Nexus composition and live-gameplay gate.
+- `Release metadata`: Update the project version, embedded changelog and reproducible SPDX source SBOM for v3.0.429.
 
 # Firestaff v3.0.427
 

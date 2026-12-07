@@ -15875,7 +15875,7 @@ static int orch_f0267_loaded_group_owner_compat(
        !world->things->loaded||!world->dungeon->tilesLoaded||THING_GET_TYPE(requested)!=THING_TYPE_GROUP||
        !world->things->groups||!world->things->rawThingData[4]||
        index>=world->things->groupCount||index>=world->things->thingCounts[4]||
-       map<0||world->dungeon->header.mapCount>256||map>=world->dungeon->header.mapCount||!world->dungeon->maps||
+       map<0||map>=world->dungeon->header.mapCount||!world->dungeon->maps||
        !world->dungeon->tiles||x<0||y<0||x>=world->dungeon->maps[map].width||
        y>=world->dungeon->maps[map].height)return 0;
     /* Admit compact source layout explicitly; never F0511's dense fallback. */
