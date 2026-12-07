@@ -3,7 +3,7 @@ set -eu
 
 firestaff_cli=${1:?Firestaff executable is required}
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-mac_archive=${FIRESTAFF_DM2_MAC_ARCHIVE:-"$HOME/.firestaff/data/dm2/Dungeon-Master-II-Skullkeep_Mac_EN (1).zip"}
+mac_archive=${FIRESTAFF_DM2_MAC_ARCHIVE:-"$HOME/.firestaff/data/dm2/mac-en/Dungeon Master II/DMFiles"}
 mac_diagnostics_source=$mac_archive
 towns_archive=${FIRESTAFF_DM2_FMTOWNS_ARCHIVE:-"$HOME/.firestaff/data/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip"}
 dos_archive=${FIRESTAFF_DM2_DOS_ARCHIVE:-"$HOME/.firestaff/data/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"}
@@ -24,10 +24,8 @@ is_media_source() {
     [ -f "$1" ] || [ -d "$1" ]
 }
 
-# A retail Macintosh installation can be present as the original StuffIt
-# archive plus its already extracted, authentic DMFiles tree.  The archive
-# reader does not accept .sit directly, so use the extracted originals for
-# this source-selection diagnostic when the optional ZIP is absent.
+# Use the already extracted original Macintosh DMFiles tree by default. The
+# source .sit archive is authentic but is not a supported runtime input.
 if [ "${FIRESTAFF_DM2_MAC_ARCHIVE+x}" != x ] &&
    ! is_media_source "$mac_diagnostics_source"; then
     extracted_mac="$HOME/.firestaff/data/dm2/mac-en/Dungeon Master II/DMFiles"
@@ -570,18 +568,23 @@ if [ -f "$dm1_towns_archive" ] && [ -f "$csb_towns_archive" ] &&
             "${single_file_status:-0}" "$single_file_output" >&2
         exit 1
     fi
-    printf '%s\n' "$single_file_output" | grep -Fq 'startup game=none mode=menu' || {
+    case "$single_file_output" in
+        *'startup game=none mode=menu'*) ;;
+        *)
         printf 'FAIL: persisted single-file startup did not stay in the launcher\n%s\n' \
             "$single_file_output" >&2
         exit 1
-    }
+        ;;
+    esac
     for game_id in dm1 csb dm2; do
-        printf '%s\n' "$single_file_output" | \
-            grep -Fq "firestaff: $game_id available=yes" || {
+        case "$single_file_output" in
+            *"firestaff: $game_id available=yes"*) ;;
+            *)
             printf 'FAIL: persisted single-file startup did not discover authentic %s media\n%s\n' \
                 "$game_id" "$single_file_output" >&2
             exit 1
-        }
+            ;;
+        esac
     done
     printf '%s\n' "$single_file_output" | \
         grep -Fq 'result=completed games=' || {
