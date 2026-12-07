@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- Resolve equipment skill bonuses from object icons instead of pool
+  subtypes. Firestaff, Sceptre and bonus necklaces receive their original
+  modifiers; ordinary weapon subtypes 27/28 lose incorrect Firestaff bonuses.
+  Focused M11/orchestrator regressions pass Release and ASan/UBSan.
+
 - Complete shield HIT as in the original English PC34 game: retain its
   defense, stamina, XP and cooldown work without routing it through melee.
   The actual shield-menu regression passes Release and ASan/UBSan.

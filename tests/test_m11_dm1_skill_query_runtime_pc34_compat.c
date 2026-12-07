@@ -23,7 +23,10 @@ static void init_state(M11_GameViewState* state,
                        struct DungeonThings_Compat* things,
                        struct DungeonWeapon_Compat* weapons,
                        struct DungeonJunk_Compat* junks) {
+    static unsigned char rawWeapons[8], rawJunks[8];
     struct ChampionState_Compat* champ;
+    memset(rawWeapons, 0, sizeof(rawWeapons));
+    memset(rawJunks, 0, sizeof(rawJunks));
     memset(state, 0, sizeof(*state));
     memset(things, 0, sizeof(*things));
     memset(weapons, 0, sizeof(struct DungeonWeapon_Compat) * 2);
@@ -39,15 +42,54 @@ static void init_state(M11_GameViewState* state,
         champ->inventory[i] = THING_NONE;
     }
 
-    weapons[0].type = DM1_SKILL_ICON_WEAPON_THE_FIRESTAFF_COMPLETE;
-    weapons[1].type = DM1_SKILL_ICON_WEAPON_SCEPTRE_OF_LYF;
-    junks[0].type = DM1_SKILL_ICON_JUNK_PENDANT_FERAL;
-    junks[1].type = DM1_SKILL_ICON_JUNK_GEM_OF_AGES;
+    weapons[0].type = rawWeapons[2] = 45;
+    weapons[1].type = rawWeapons[6] = 42;
+    junks[0].type = rawJunks[2] = 41;
+    junks[1].type = rawJunks[6] = 37;
 
     things->weapons = weapons;
     things->weaponCount = 2;
     things->junks = junks;
     things->junkCount = 2;
+    things->loaded = 1;
+    things->thingCounts[THING_TYPE_WEAPON] = 2;
+    things->thingCounts[THING_TYPE_JUNK] = 2;
+    things->rawThingData[THING_TYPE_WEAPON] = rawWeapons;
+    things->rawThingData[THING_TYPE_JUNK] = rawJunks;
+}
+
+static void test_m11_equipment_subtype_matrix(void) {
+    static const struct { int type, subtype, skill, expected; } cases[] = {
+        {THING_TYPE_WEAPON, 7, 0, 2},
+        {THING_TYPE_WEAPON, 45, 0, 3},
+        {THING_TYPE_WEAPON, 42, DM1_SKILL_IDX_HEAL, 2},
+        {THING_TYPE_JUNK, 37, DM1_SKILL_IDX_HEAL, 2},
+        {THING_TYPE_JUNK, 38, DM1_SKILL_IDX_DEFEND, 2},
+        {THING_TYPE_JUNK, 39, DM1_SKILL_IDX_INFLUENCE, 2},
+        {THING_TYPE_JUNK, 41, DM1_SKILL_IDX_WIZARD, 2},
+        {THING_TYPE_WEAPON, 27, 0, 1},
+        {THING_TYPE_WEAPON, 28, 0, 1}
+    };
+    static M11_GameViewState state;
+    struct DungeonThings_Compat things;
+    struct DungeonWeapon_Compat weapons[2];
+    struct DungeonJunk_Compat junks[2];
+    unsigned i;
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        int slot = cases[i].type == THING_TYPE_WEAPON
+            ? CHAMPION_SLOT_ACTION_HAND : CHAMPION_SLOT_NECK;
+        init_state(&state, &things, weapons, junks);
+        state.world.party.champions[0].inventory[slot] =
+            make_thing(cases[i].type, 0);
+        if (cases[i].type == THING_TYPE_WEAPON)
+            weapons[0].type = (unsigned char)cases[i].subtype;
+        else
+            junks[0].type = (unsigned char)cases[i].subtype;
+        things.rawThingData[cases[i].type][2] = (unsigned char)cases[i].subtype;
+        /* Original icon51/52 arrow/slayer records must give no Firestaff bonus. */
+        assert(M11_GameView_GetSkillLevel(&state, 0, cases[i].skill) ==
+               cases[i].expected);
+    }
 }
 
 static void test_m11_skill_query_uses_inventory_modifiers(void) {
@@ -678,6 +720,7 @@ int main(void) {
     test_f0304_temporary_xp_destination_and_threshold();
     test_f0304_xp_scaling_boundaries();
     test_f0304_unsigned_startup_times();
+    test_m11_equipment_subtype_matrix();
     test_m11_skill_query_uses_inventory_modifiers();
     test_m11_skill_query_uses_hidden_skill_average_and_heal_items();
     test_m11_skill_query_resting_returns_neophyte();

@@ -3,6 +3,59 @@
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include <stdio.h>
 
+/* Authentic-format subtype records, not icon values in decoded Type.
+ * DUNGEON.C ObjectInfo rows30/65/68 and164-168; CHAMPION.C F0303. */
+static int test_equipment_subtype_modifiers(void)
+{
+    static const struct { int type, subtype, skill, expected; } cases[] = {
+        {THING_TYPE_WEAPON, 7, 0, 2},
+        {THING_TYPE_WEAPON, 45, 0, 3},
+        {THING_TYPE_WEAPON, 42, DM1_SKILL_IDX_HEAL, 2},
+        {THING_TYPE_JUNK, 37, DM1_SKILL_IDX_HEAL, 2},
+        {THING_TYPE_JUNK, 38, DM1_SKILL_IDX_DEFEND, 2},
+        {THING_TYPE_JUNK, 39, DM1_SKILL_IDX_INFLUENCE, 2},
+        {THING_TYPE_JUNK, 41, DM1_SKILL_IDX_WIZARD, 2},
+        {THING_TYPE_WEAPON, 27, 0, 1}, /* Original icon51, not Firestaff27. */
+        {THING_TYPE_WEAPON, 28, 0, 1}  /* Original icon52, not complete28. */
+    };
+    static struct GameWorld_Compat world;
+    struct DungeonThings_Compat things = {0};
+    struct DungeonWeapon_Compat weapon = {0};
+    struct DungeonJunk_Compat junk = {0};
+    unsigned char rawWeapon[4] = {0}, rawJunk[4] = {0};
+    unsigned i;
+    int slot;
+    world.things = &things;
+    world.party.champions[0].present = 1;
+    things.loaded = 1;
+    things.weapons = &weapon; things.weaponCount = 1;
+    things.junks = &junk; things.junkCount = 1;
+    things.thingCounts[THING_TYPE_WEAPON] = 1;
+    things.thingCounts[THING_TYPE_JUNK] = 1;
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeapon;
+    things.rawThingData[THING_TYPE_JUNK] = rawJunk;
+    for (i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
+        DM1_SkillLevelQuery query;
+        for (slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot)
+            world.party.champions[0].inventory[slot] = THING_NONE;
+        slot = cases[i].type == THING_TYPE_WEAPON
+            ? CHAMPION_SLOT_ACTION_HAND : CHAMPION_SLOT_NECK;
+        world.party.champions[0].inventory[slot] =
+            (unsigned short)(cases[i].type << 10);
+        weapon.type = rawWeapon[2] = (unsigned char)cases[i].subtype;
+        junk.type = rawJunk[2] = (unsigned char)cases[i].subtype;
+        if (!dm1_skill_build_query_from_champion_inventory(
+                &world.party.champions[0], &things, 0, &query) ||
+            F0888_ORCH_GetChampionF0303SkillLevel_Compat(
+                &world, 0, cases[i].skill) != cases[i].expected) {
+            fprintf(stderr, "F0303 subtype modifier mismatch case %u\n", i);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+
 int main(void)
 {
     static const struct {
@@ -19,6 +72,7 @@ int main(void)
     };
     unsigned i;
     int p;
+    if (test_equipment_subtype_modifiers()) return 1;
     for (i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) for (p = 0; p < 2; ++p) {
         DM1_ChampionSkillState skill = {0};
         struct ChampionLifecycleState_Compat life = {0};

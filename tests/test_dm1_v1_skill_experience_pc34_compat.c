@@ -362,6 +362,8 @@ static int test_live_skill_query_from_inventory(void) {
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[2];
     struct DungeonJunk_Compat junks[2];
+    unsigned char rawWeapons[8] = {0};
+    unsigned char rawJunks[8] = {0};
     DM1_ChampionSkillState state;
     DM1_SkillLevelQuery query;
 
@@ -375,14 +377,19 @@ static int test_live_skill_query_from_inventory(void) {
         champion.inventory[i] = THING_NONE;
     }
 
-    weapons[0].type = DM1_SKILL_ICON_WEAPON_THE_FIRESTAFF_COMPLETE;
-    weapons[1].type = DM1_SKILL_ICON_WEAPON_SCEPTRE_OF_LYF;
-    junks[0].type = DM1_SKILL_ICON_JUNK_PENDANT_FERAL;
-    junks[1].type = DM1_SKILL_ICON_JUNK_GEM_OF_AGES;
+    weapons[0].type = rawWeapons[2] = 45; /* Complete Firestaff subtype. */
+    weapons[1].type = rawWeapons[6] = 42;
+    junks[0].type = rawJunks[2] = 41;
+    junks[1].type = rawJunks[6] = 37;
     things.weapons = weapons;
     things.weaponCount = 2;
     things.junks = junks;
     things.junkCount = 2;
+    things.loaded = 1;
+    things.thingCounts[THING_TYPE_WEAPON] = 2;
+    things.thingCounts[THING_TYPE_JUNK] = 2;
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeapons;
+    things.rawThingData[THING_TYPE_JUNK] = rawJunks;
 
     champion.inventory[CHAMPION_SLOT_ACTION_HAND] =
         test_make_thing(THING_TYPE_WEAPON, 0);
@@ -425,6 +432,7 @@ static int test_live_skill_query_inventory_bounds(void) {
     struct ChampionState_Compat champion;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[1];
+    unsigned char rawWeapons[4] = {0};
     DM1_SkillLevelQuery query;
 
     memset(&champion, 0, sizeof(champion));
@@ -436,9 +444,12 @@ static int test_live_skill_query_inventory_bounds(void) {
         champion.inventory[i] = THING_NONE;
     }
 
-    weapons[0].type = DM1_SKILL_ICON_WEAPON_THE_FIRESTAFF;
+    weapons[0].type = rawWeapons[2] = 7;
     things.weapons = weapons;
     things.weaponCount = 1;
+    things.loaded = 1;
+    things.thingCounts[THING_TYPE_WEAPON] = 1;
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeapons;
 
     ASSERT_EQ(dm1_skill_icon_index_for_thing(&things, THING_NONE),
               DM1_SKILL_ICON_NONE);

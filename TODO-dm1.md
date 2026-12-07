@@ -1,3 +1,10 @@
+## F0303 equipment follow-up (2026-12-07)
+
+The shared active skill adapter now resolves raw object subtypes through
+F0033 instead of treating them as icons. The focused integration
+checks pass Release and ASan/UBSan. Authentic acquisition/XP provenance and
+full campaign parity remain open; see [scope](docs/dm1/f0303_equipment_icons.md).
+
 ## ReDMCSB projectile timing follow-up (2026-12-06)
 
 2026-12-07 action dispatch: original I34E shield HIT completion is corrected

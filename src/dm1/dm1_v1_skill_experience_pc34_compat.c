@@ -7,6 +7,7 @@
 #include "dm1_v1_skill_experience_pc34_compat.h"
 #include "memory_champion_state_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include <string.h>
 
 /* ── Skill level names (PANEL.C lines 25-40) ───────────────────────── */
@@ -123,13 +124,16 @@ int dm1_skill_icon_index_for_thing(const struct DungeonThings_Compat* things,
         if (!things->weapons || index >= things->weaponCount) {
             return DM1_SKILL_ICON_NONE;
         }
-        return (int)things->weapons[index].type;
+        /* OBJECT.C F0033:147-215 -> F0032:121-145 and DUNGEON.C
+         * F0141:1136-1163 translate the pool subtype through ObjectInfo.
+         * Decoded WEAPON.Type is not an icon (Firestaff subtype7 ->27). */
+        return dm1_v1_dungeon_get_object_icon_index_pc34(things, thing, 0);
     }
     if (type == THING_TYPE_JUNK) {
         if (!things->junks || index >= things->junkCount) {
             return DM1_SKILL_ICON_NONE;
         }
-        return (int)things->junks[index].type;
+        return dm1_v1_dungeon_get_object_icon_index_pc34(things, thing, 0);
     }
 
     return DM1_SKILL_ICON_NONE;

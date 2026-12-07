@@ -53,10 +53,10 @@ static void init_world(struct GameWorld_Compat* world,
         champion->inventory[i] = THING_NONE;
     }
 
-    weapons[0].type = DM1_SKILL_ICON_WEAPON_THE_FIRESTAFF_COMPLETE;
-    weapons[1].type = DM1_SKILL_ICON_WEAPON_SCEPTRE_OF_LYF;
-    junks[0].type = DM1_SKILL_ICON_JUNK_PENDANT_FERAL;
-    junks[1].type = DM1_SKILL_ICON_JUNK_GEM_OF_AGES;
+    weapons[0].type = 45; /* Complete Firestaff pool subtype, not icon28. */
+    weapons[1].type = 42;
+    junks[0].type = 41;
+    junks[1].type = 37;
 
     things->weapons = weapons;
     things->weaponCount = 2;
@@ -87,6 +87,32 @@ static void bind_native_action_weapon_for_test(struct DungeonThings_Compat* thin
     things->rawThingData[THING_TYPE_WEAPON] = rawWeapons;
 }
 
+/* Bind only tests that require native F0303 equipment modifiers. Other
+ * init_world callers retain their loaded=0 early-rejection preconditions. */
+static void bind_f0303_modifier_equipment_for_test(
+    struct DungeonThings_Compat* things,
+    unsigned char rawWeapons[8], unsigned char rawJunks[8]) {
+    static const unsigned char weaponTypes[2] = {45, 42};
+    static const unsigned char junkTypes[2] = {41, 37};
+    int i;
+    memset(rawWeapons, 0, 8);
+    memset(rawJunks, 0, 8);
+    for (i = 0; i < 2; ++i) {
+        things->weapons[i].type = weaponTypes[i];
+        things->junks[i].type = junkTypes[i];
+        things->weapons[i].next = things->junks[i].next = THING_ENDOFLIST;
+        write_u16_le_for_test(rawWeapons + i * 4, THING_ENDOFLIST);
+        write_u16_le_for_test(rawJunks + i * 4, THING_ENDOFLIST);
+        rawWeapons[i * 4 + 2] = weaponTypes[i];
+        rawJunks[i * 4 + 2] = junkTypes[i];
+    }
+    things->loaded = 1;
+    things->thingCounts[THING_TYPE_WEAPON] = 2;
+    things->thingCounts[THING_TYPE_JUNK] = 2;
+    things->rawThingData[THING_TYPE_WEAPON] = rawWeapons;
+    things->rawThingData[THING_TYPE_JUNK] = rawJunks;
+}
+
 static void make_spell_caster(struct GameWorld_Compat* world, int skillIndex) {
     int baseSkillIndex;
     if (!world) return;
@@ -109,6 +135,7 @@ static void make_spell_caster(struct GameWorld_Compat* world, int skillIndex) {
 }
 
 static void test_orch_f0303_inventory_and_rest_query(void) {
+    unsigned char rawWeapons[8] = {0}, rawJunks[8] = {0};
     struct GameWorld_Compat world;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[2];
@@ -116,6 +143,7 @@ static void test_orch_f0303_inventory_and_rest_query(void) {
     struct ChampionState_Compat* champion;
 
     init_world(&world, &things, weapons, junks);
+    bind_f0303_modifier_equipment_for_test(&things, rawWeapons, rawJunks);
     champion = &world.party.champions[0];
     champion->inventory[CHAMPION_SLOT_ACTION_HAND] =
         make_thing(THING_TYPE_WEAPON, 0);
@@ -137,6 +165,7 @@ static void test_orch_f0303_inventory_and_rest_query(void) {
 }
 
 static void test_orch_f0303_hidden_heal_query(void) {
+    unsigned char rawWeapons[8], rawJunks[8];
     struct GameWorld_Compat world;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[2];
@@ -144,6 +173,7 @@ static void test_orch_f0303_hidden_heal_query(void) {
     struct ChampionState_Compat* champion;
 
     init_world(&world, &things, weapons, junks);
+    bind_f0303_modifier_equipment_for_test(&things, rawWeapons, rawJunks);
     champion = &world.party.champions[0];
     champion->inventory[CHAMPION_SLOT_ACTION_HAND] =
         make_thing(THING_TYPE_WEAPON, 1);
@@ -188,8 +218,12 @@ static void test_orch_projectile_spell_uses_hidden_skill_query_value(void) {
     world.party.mapX = 3;
     world.party.mapY = 4;
     world.party.direction = 1;
-    champion->inventory[CHAMPION_SLOT_ACTION_HAND] =
-        make_thing(THING_TYPE_WEAPON, 0);
+    /* This legacy unloaded spell scenario tests lifecycle hidden-skill
+     * provenance and projectile effects, with no equipped modifiers. Loaded
+     * getter tests above and the M11 matrix own equipment-bonus coverage;
+     * native C14 allocation requires its separate provisioned-pool fixtures. */
+    assert(things.loaded == 0);
+    assert(champion->inventory[CHAMPION_SLOT_ACTION_HAND] == THING_NONE);
     world.lifecycle.champions[0]
         .skills20[DM1_SKILL_IDX_WIZARD].experience = 500;
     world.lifecycle.champions[0]
@@ -200,14 +234,14 @@ static void test_orch_projectile_spell_uses_hidden_skill_query_value(void) {
 
     skillLevel = F0888_ORCH_GetChampionF0303SkillLevel_Compat(
         &world, 0, spell.skillIndex);
-    assert(skillLevel == 4);
+    assert(skillLevel == 2);
 
     memset(&effect, 0, sizeof(effect));
     assert(F0756_MAGIC_ProduceProjectileEffect_Compat(
         &spell, 1, skillLevel, &world.masterRng, &effect) == 1);
     /* Open Door doubles the Air skill in F0756:
-     * (powerOrdinal+2) * (4 + ((skill*2) << 1)) = 3 * 20 = 60. */
-    assert(effect.impactAttack == 60);
+     * (powerOrdinal+2) * (4 + ((skill*2) << 1)) = 3 * 12 = 36. */
+    assert(effect.impactAttack == 36);
 
     memset(&input, 0, sizeof(input));
     memset(&result, 0, sizeof(result));
@@ -320,11 +354,11 @@ static void test_orch_source_spell_projectile_publishes_c14_c49_atomically(void)
     assert(F0888_ORCH_ApplyPlayerInput_Compat(&world, &input, &result) == 1);
     assert(world.projectiles.count == 1 && world.timeline.count == 1);
     assert(projectile.next == THING_ENDOFLIST);
-    /* ReDMCSB PROJEXPL.C:F0212 stores the spell's explosion Thing in
-     * C14.Slot. The host projection's reserved1 instead records a carried
-     * object, which spell projectiles do not have. */
+    /* PROJEXPL.C F0212:76 stores the encoded magical Thing in C14.Slot.
+     * dm1_v1_build_spell_projectile_create_input_f0327_pc34 supplies that
+     * same owner to F0810; reserved1 mirrors Slot for native impact receipts. */
     assert(THING_GET_TYPE(projectile.slot) == THING_TYPE_EXPLOSION);
-    assert((unsigned short)world.projectiles.entries[0].reserved1 == THING_NONE);
+    assert((unsigned short)world.projectiles.entries[0].reserved1 == projectile.slot);
     assert(read_u16_le_for_test(rawProjectile + 2) == projectile.slot);
     assert(projectile.kineticEnergy == world.projectiles.entries[0].kineticEnergy);
     assert(projectile.attack == world.projectiles.entries[0].attack);
@@ -8112,7 +8146,7 @@ static void test_orch_closing_door_creature_hazard_killed_all_runs_f0190_afterma
     groups[0].health[0] = 1;
     junks[0].next = THING_ENDOFLIST;
     /* DUNGEON.C G0237 row168 is C124 Pendant Feral: native Junk.Type41,
-     * rather than the icon ordinal used by init_world's query-only setup. */
+     * matching init_world's decoded subtype setup. */
     junks[0].type = 41;
     junks[1].next = THING_NONE;
     write_u16_le_for_test(rawGroupData, groups[0].next);

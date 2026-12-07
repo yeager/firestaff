@@ -1,3 +1,13 @@
+## 2026-12-07 — Resolve equipment icons in skill queries
+
+The shared F0303 query resolves raw object subtypes through the existing
+F0033/F0141 resolver. Seven bonus items receive their intended modifiers;
+ordinary weapon subtypes 27/28 no longer receive false Firestaff bonuses.
+Coherent raw/decoded fixtures exercise M11 and F0888. Six focused suites
+pass Release and ASan/UBSan; the new regression fails with the unchanged
+helper in both modes. Full campaign and authentic XP/item provenance remain
+open. See [evidence and scope](docs/dm1/f0303_equipment_icons.md).
+
 - 2026-12-06: Correct authenticated F0219 projectile requeue timing to use
 
 ## 2026-12-07 — Preserve original shield HIT completion
