@@ -9050,15 +9050,18 @@ static void dm2_v1_skproject_format_3digit(int16_t value, char out[4])
     out[3] = '\0';
 }
 
-int dm2_v1_skproject_draw_cur_max_hms(
+int dm2_v1_skproject_draw_cur_max_hms_mode(
     uint16_t rect_no,
     int16_t current_value,
     int16_t max_value,
+    int extended_mode,
     DM2_V1_SkprojectDrawCurMaxHmsReceipt *out_receipt)
 {
     DM2_V1_SkprojectDrawCurMaxHmsReceipt receipt;
-    char cur[4];
-    char max[4];
+    char cur[5];
+    char max[5];
+    const int digit_width = extended_mode ? 4 : 3;
+    const int maximum = extended_mode ? 9999 : 999;
 
     if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
     memset(&receipt, 0, sizeof(receipt));
@@ -9067,25 +9070,42 @@ int dm2_v1_skproject_draw_cur_max_hms(
     receipt.max_value = max_value;
     receipt.foreground_color = 13u;
     receipt.background_color = 0x4001u;
-    if (current_value < 0 || current_value > 999 ||
-        max_value < 0 || max_value > 999) {
+    receipt.digit_width = (uint8_t)digit_width;
+    if (current_value < 0 || current_value > maximum ||
+        max_value < 0 || max_value > maximum) {
         receipt.blocked_invalid_range = 1;
         if (out_receipt) *out_receipt = receipt;
         return 0;
     }
-    dm2_v1_skproject_format_3digit(current_value, cur);
-    dm2_v1_skproject_format_3digit(max_value, max);
-    memcpy(receipt.text, cur, 3u);
-    receipt.text[3] = '/';
-    memcpy(&receipt.text[4], max, 3u);
-    receipt.text[7] = '\0';
+    if (!extended_mode) {
+        dm2_v1_skproject_format_3digit(current_value, cur);
+        dm2_v1_skproject_format_3digit(max_value, max);
+    } else {
+        (void)snprintf(cur, sizeof(cur), "%04d", current_value);
+        (void)snprintf(max, sizeof(max), "%04d", max_value);
+    }
+    memcpy(receipt.text, cur, (size_t)digit_width);
+    receipt.text[digit_width] = '/';
+    memcpy(&receipt.text[digit_width + 1], max, (size_t)digit_width);
+    receipt.text[digit_width * 2 + 1] = '\0';
     receipt.valid = 1;
     if (out_receipt) *out_receipt = receipt;
     return 1;
 }
 
-int dm2_v1_skproject_draw_player_3stat_text(
+int dm2_v1_skproject_draw_cur_max_hms(
+    uint16_t rect_no,
+    int16_t current_value,
+    int16_t max_value,
+    DM2_V1_SkprojectDrawCurMaxHmsReceipt *out_receipt)
+{
+    return dm2_v1_skproject_draw_cur_max_hms_mode(
+        rect_no, current_value, max_value, 0, out_receipt);
+}
+
+int dm2_v1_skproject_draw_player_3stat_text_mode(
     const DM2_V1_SkprojectChampion3StatValues *stats,
+    int extended_mode,
     DM2_V1_SkprojectDrawPlayer3StatTextReceipt *out_receipt)
 {
     DM2_V1_SkprojectDrawPlayer3StatTextReceipt receipt;
@@ -9098,16 +9118,26 @@ int dm2_v1_skproject_draw_player_3stat_text(
         if (out_receipt) *out_receipt = receipt;
         return 0;
     }
-    ok = dm2_v1_skproject_draw_cur_max_hms(
-             0x226u, stats->cur_hp, stats->max_hp, &receipt.hp) &&
-         dm2_v1_skproject_draw_cur_max_hms(
+    ok = dm2_v1_skproject_draw_cur_max_hms_mode(
+             0x226u, stats->cur_hp, stats->max_hp, extended_mode,
+             &receipt.hp) &&
+         dm2_v1_skproject_draw_cur_max_hms_mode(
              0x227u, (int16_t)(stats->cur_stamina / 10),
-             (int16_t)(stats->max_stamina / 10), &receipt.stamina) &&
-         dm2_v1_skproject_draw_cur_max_hms(
-             0x228u, stats->cur_mana, stats->max_mana, &receipt.mana);
+             (int16_t)(stats->max_stamina / 10), extended_mode,
+             &receipt.stamina) &&
+         dm2_v1_skproject_draw_cur_max_hms_mode(
+             0x228u, stats->cur_mana, stats->max_mana, extended_mode,
+             &receipt.mana);
     receipt.valid = ok ? 1 : 0;
     if (out_receipt) *out_receipt = receipt;
     return ok ? 1 : 0;
+}
+
+int dm2_v1_skproject_draw_player_3stat_text(
+    const DM2_V1_SkprojectChampion3StatValues *stats,
+    DM2_V1_SkprojectDrawPlayer3StatTextReceipt *out_receipt)
+{
+    return dm2_v1_skproject_draw_player_3stat_text_mode(stats, 0, out_receipt);
 }
 
 int dm2_v1_skproject_draw_player_3stat_pane(
