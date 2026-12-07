@@ -421,12 +421,36 @@ int main(void)
                             ++renderedAlcoveItemsOnWalls;
                         }
                     }
-                    /* PC34 uses F0791/C2500 zones; Atari and Amiga source
-                     * renderers report the final native F0132 rectangle. */
+                    /* PC34/I34 use C2548 for alcoves; F20 uses C2540.
+                     * Atari and Amiga report native F0132 rectangles. */
                     {
                         const int sourceBlitMatches = receipt.usesF0791Blit
+#if defined(M11_DM1_REAL_MEDIA_PLATFORM_FMTOWNS)
+                            ? (receipt.sourceZone >= 2540 &&
+                               receipt.sourceZone <= 2560)
+#else
                             ? receipt.sourceZone >= 2548
+#endif
                             : receipt.sourceZone == -1;
+#if defined(M11_DM1_REAL_MEDIA_PLATFORM_FMTOWNS)
+                        if (receipt.valid && !receipt.floorItemLane &&
+                            ((receipt.sourceZone - 2540) % 7 !=
+                                receipt.sourceZoneRow ||
+                             (receipt.sourceZoneRow != 0 &&
+                              receipt.sourceZoneRow != 3 &&
+                              receipt.sourceZoneRow != 6) ||
+                             receipt.sourceScaleIndex !=
+                                (receipt.sourceZoneRow == 6 ? 0 :
+                                 receipt.sourceZoneRow == 3 ? 1 : 2))) {
+                            fprintf(stderr,
+                                "F20 alcove receipt violates C2540 scale/row: "
+                                "zone=%d row=%d scale=%d\n",
+                                receipt.sourceZone, receipt.sourceZoneRow,
+                                receipt.sourceScaleIndex);
+                            M11_GameView_Shutdown(&state);
+                            return 1;
+                        }
+#endif
                     if (receipt.valid && !receipt.floorItemLane &&
                         sourceBlitMatches && receipt.transparentColor == 10 &&
                         receipt.destinationW > 0 &&

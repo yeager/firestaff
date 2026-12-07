@@ -30,6 +30,16 @@ static const unsigned char k_f20_object_aspect[180] = {
     77,78,74,41
 };
 
+/* ReDMCSB DUNVIEW.C MEDIA508 G0209 CoordinateSet, entries 0..84. */
+static const unsigned char k_f20_coordinate_set[85] = {
+    0,1,1,1,1,1,0,0,0,1,0,1,1,0,2,1,
+    1,0,1,2,2,1,2,0,0,1,1,1,1,0,1,1,
+    1,0,1,1,0,0,1,1,0,0,1,1,0,2,1,1,
+    1,1,1,0,0,1,0,0,0,0,1,1,1,1,1,1,
+    1,0,1,1,1,0,0,0,0,1,1,1,0,1,1,1,
+    1,0,1,1,0
+};
+
 /* ReDMCSB DUNVIEW.C G0209 FirstNativeBitmapRelativeIndex, entries 0..84. */
 static const unsigned char k_f20_first_native_relative[85] = {
     0,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,
@@ -420,4 +430,152 @@ int dm1_v1_fmtowns_f0115_d3c_apple_item_blit(
     return plan && plan->object_info_index == 156u &&
         dm1_v1_fmtowns_f0115_d3c_item_blit(plan, source_pixels, source_width,
             source_height, framebuffer, framebuffer_width, framebuffer_height);
+}
+
+int dm1_v1_fmtowns_f0115_alcove_item_plan(
+    unsigned int object_info_index,
+    int view_square_index,
+    unsigned int object_shift_index,
+    int source_width,
+    int source_height,
+    DM1_V1_FmtownsF0115D0cItemPlan *out_plan)
+{
+    DM1_V1_FmtownsF0115D0cItemPlan plan;
+    unsigned int aspect_index, graphic_index, graphic_info;
+    unsigned int coordinate_set, scale;
+    const signed char *shift_set;
+    int shift_x, shift_y, anchor_y, scaled_width, scaled_height;
+    int left, top, right, bottom;
+    if (!out_plan || (view_square_index != 0 && view_square_index != 3 &&
+            view_square_index != 6) || object_shift_index >= 16u ||
+        source_width <= 0 || source_height <= 0 ||
+        !dm1_v1_fmtowns_f0115_d0c_item_mapping(object_info_index,
+            &aspect_index, &graphic_index, &graphic_info) ||
+        aspect_index >= 85u) {
+        return 0;
+    }
+    coordinate_set = k_f20_coordinate_set[aspect_index];
+    if (coordinate_set > 2u) return 0;
+
+    /* F20 MEDIA508: alcove pass uses viewCell=4. D1C therefore takes the
+     * native path, D2C uses M078 scale 20/G0214, and D3C scale 16/G0213. */
+    scale = view_square_index == 6 ? 32u :
+            view_square_index == 3 ? 20u : 16u;
+    shift_set = scale == 32u ? k_f20_d0_shift_set :
+                scale == 20u ? k_f20_d2_shift_set : k_f20_d3_shift_set;
+    shift_x = shift_set[
+        k_f20_object_pile_shift_indices[object_shift_index][0]];
+    shift_y = shift_set[
+        k_f20_object_pile_shift_indices[object_shift_index][1]];
+    scaled_width = (source_width * (int)scale + (int)(scale >> 1)) >> 5;
+    scaled_height = (source_height * (int)scale + (int)(scale >> 1)) >> 5;
+    if (scaled_width <= 0 || scaled_height <= 0) return 0;
+
+    /* COORD.C G3024_s_LayoutData09 C2540..C2560: each of the three
+     * coordinate sets has seven view-square zones. Center-lane anchors are
+     * C2540/C2543/C2546, C2547/C2550/C2553, and C2554/C2557/C2560. */
+    static const short k_f20_alcove_y[3][3] = {
+        {64, 74, 94}, {63, 73, 89}, {65, 76, 98}
+    };
+    anchor_y = k_f20_alcove_y[coordinate_set][view_square_index / 3];
+    memset(&plan, 0, sizeof(plan));
+    plan.object_info_index = object_info_index;
+    plan.relative_forward = view_square_index == 0 ? 3 :
+                            view_square_index == 3 ? 2 : 1;
+    plan.relative_cell = 4; /* ReDMCSB C04_VIEW_CELL_ALCOVE. */
+    plan.view_square_index = view_square_index;
+    plan.aspect_index = aspect_index;
+    plan.coordinate_set = coordinate_set;
+    plan.graphic_index = graphic_index +
+        ((graphic_info & 0x0010u) ? 1u : 0u);
+    plan.zone_index = 2540u + coordinate_set * 7u +
+                      (unsigned int)view_square_index;
+    plan.transparent_color = F20_C10_TRANSPARENT;
+    plan.scale_ratio = (int)scale;
+    plan.scale_percent = (int)(scale * 100u / 32u);
+    plan.scaled_width = scaled_width;
+    plan.scaled_height = scaled_height;
+    plan.palette_map_applied = scale != 32u;
+    plan.derived_bitmap_index = scale == 32u ? 0u :
+        F20_FIRST_DERIVED_OBJECT_BITMAP +
+        k_f20_first_derived_relative[aspect_index] +
+        (scale == 20u ? 1u : 0u) +
+        ((graphic_info & 0x0010u) ? 4u : 0u);
+    plan.flip_horizontal = 0;
+    plan.destination_x = 112 + shift_x - ((scaled_width + 1) >> 1);
+    plan.destination_y = anchor_y + shift_y - (scaled_height - 1);
+    left = plan.destination_x;
+    top = plan.destination_y;
+    right = left + scaled_width - 1;
+    bottom = top + scaled_height - 1;
+    if (left < 0) { plan.source_x = -left; left = 0; }
+    if (top < 0) { plan.source_y = -top; top = 0; }
+    if (right >= F20_VIEWPORT_WIDTH) right = F20_VIEWPORT_WIDTH - 1;
+    if (bottom >= F20_VIEWPORT_HEIGHT) bottom = F20_VIEWPORT_HEIGHT - 1;
+    if (left > right || top > bottom) return 0;
+    plan.destination_x = left;
+    plan.destination_y = top;
+    plan.destination_width = right - left + 1;
+    plan.destination_height = bottom - top + 1;
+    plan.valid = 1;
+    *out_plan = plan;
+    return 1;
+}
+
+int dm1_v1_fmtowns_f0115_alcove_item_blit(
+    const DM1_V1_FmtownsF0115D0cItemPlan *plan,
+    const uint8_t *source_pixels,
+    int source_width,
+    int source_height,
+    uint8_t *framebuffer,
+    int framebuffer_width,
+    int framebuffer_height)
+{
+    const uint8_t *palette;
+    uint64_t step_x, step_y;
+    int changed = 0;
+    if (!plan || !plan->valid || !source_pixels || !framebuffer ||
+        (plan->scale_ratio != 16 && plan->scale_ratio != 20 &&
+         plan->scale_ratio != 32) || source_width <= 0 || source_height <= 0 ||
+        framebuffer_width <= 0 || framebuffer_height <= 0 ||
+        plan->source_x < 0 || plan->source_y < 0 ||
+        plan->destination_width <= 0 || plan->destination_height <= 0 ||
+        plan->destination_x < 0 || plan->destination_y < 0 ||
+        plan->destination_x + plan->destination_width > framebuffer_width ||
+        plan->destination_y + plan->destination_height > framebuffer_height ||
+        plan->source_x + plan->destination_width > plan->scaled_width ||
+        plan->source_y + plan->destination_height > plan->scaled_height ||
+        plan->transparent_color != F20_C10_TRANSPARENT ||
+        plan->flip_horizontal || plan->aspect_index >= 85u ||
+        plan->coordinate_set != k_f20_coordinate_set[plan->aspect_index] ||
+        plan->zone_index != 2540u + plan->coordinate_set * 7u +
+                            (unsigned int)plan->view_square_index) {
+        return 0;
+    }
+    palette = plan->scale_ratio == 20 ? k_f20_g0214_d2_palette :
+              k_f20_g0213_d3_palette;
+    step_x = ((uint64_t)(unsigned int)source_width << 6) /
+             (unsigned int)plan->scaled_width;
+    step_y = ((uint64_t)(unsigned int)source_height << 6) /
+             (unsigned int)plan->scaled_height;
+    for (int y = 0; y < plan->destination_height; ++y) {
+        const unsigned int sy = (unsigned int)(step_y / 2u +
+            (uint64_t)(unsigned int)(plan->source_y + y) * step_y) >> 6;
+        if (sy >= (unsigned int)source_height) return 0;
+        for (int x = 0; x < plan->destination_width; ++x) {
+            const unsigned int sx = (unsigned int)(step_x / 2u +
+                (uint64_t)(unsigned int)(plan->source_x + x) * step_x) >> 6;
+            if (sx >= (unsigned int)source_width) return 0;
+            const uint8_t source = source_pixels[(size_t)sy *
+                (size_t)source_width + sx];
+            const uint8_t color = plan->scale_ratio == 32
+                ? source : palette[source & 15u];
+            if (color == F20_C10_TRANSPARENT) continue;
+            framebuffer[(size_t)(plan->destination_y + y) *
+                (size_t)framebuffer_width +
+                (size_t)(plan->destination_x + x)] = color;
+            changed = 1;
+        }
+    }
+    return changed;
 }

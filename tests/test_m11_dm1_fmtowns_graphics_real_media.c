@@ -657,6 +657,169 @@ static int audit_f20_f0115_center_object_pixels(M11_AssetLoader *loader,
     return 1;
 }
 
+static int audit_f20_f0115_alcove_object_pixels(M11_AssetLoader *loader,
+                                                const char *edition)
+{
+    enum { VIEW_W = 224, VIEW_H = 136, BACKGROUND = 7 };
+    static const uint8_t g0213[16] = {
+        0,12,1,3,4,3,0,6,3,9,10,11,0,2,14,13
+    };
+    static const uint8_t g0214[16] = {
+        0,1,2,3,4,3,6,7,5,9,10,11,12,13,14,15
+    };
+    static const unsigned char firstDerived[85] = {
+        0,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,
+        36,38,40,42,44,46,48,50,52,54,56,58,60,62,64,66,
+        68,70,72,74,76,78,80,82,84,86,88,90,92,94,96,98,
+        100,102,104,106,108,110,112,114,116,118,120,122,124,126,128,130,
+        134,136,138,140,142,144,146,148,150,152,154,156,158,160,162,164,
+        168,170,172,174,176
+    };
+    static const unsigned char coordinateSet[85] = {
+        0,1,1,1,1,1,0,0,0,1,0,1,1,0,2,1,
+        1,0,1,2,2,1,2,0,0,1,1,1,1,0,1,1,
+        1,0,1,1,0,0,1,1,0,0,1,1,0,2,1,1,
+        1,1,1,0,0,1,0,0,0,0,1,1,1,1,1,1,
+        1,0,1,1,1,0,0,0,0,1,1,1,0,1,1,1,
+        1,0,1,1,0
+    };
+    static const unsigned char pileShift[16][2] = {
+        {2,5},{0,6},{5,7},{3,0},{7,1},{1,2},{6,3},{3,3},
+        {5,5},{2,6},{7,7},{1,0},{3,1},{6,2},{1,3},{5,3}
+    };
+    static const signed char scale16Shift[8] = {0,1,1,1,0,-1,-1,-1};
+    static const signed char scale20Shift[8] = {0,1,1,2,0,-2,-1,-1};
+    static const signed char scale32Shift[8] = {0,1,2,3,0,-3,-2,-1};
+    static const int viewSquares[3] = {0,3,6};
+    static const int anchorY[3][3] = {
+        {64,74,94}, {63,73,89}, {65,76,98}
+    };
+    uint8_t framebuffer[VIEW_W * VIEW_H];
+    unsigned int renders = 0u;
+    for (unsigned int objectInfo = 0; objectInfo < 180u; ++objectInfo) {
+        int thingType, subtype;
+        unsigned int aspect, graphic, graphicInfo;
+        const M11_AssetSlot *source;
+        if (objectInfo == 0u) { thingType = THING_TYPE_SCROLL; subtype = 0; }
+        else if (objectInfo == 1u) { thingType = THING_TYPE_CONTAINER; subtype = 0; }
+        else if (objectInfo < 23u) { thingType = THING_TYPE_POTION; subtype = (int)objectInfo - 2; }
+        else if (objectInfo < 69u) { thingType = THING_TYPE_WEAPON; subtype = (int)objectInfo - 23; }
+        else if (objectInfo < 127u) { thingType = THING_TYPE_ARMOUR; subtype = (int)objectInfo - 69; }
+        else { thingType = THING_TYPE_JUNK; subtype = (int)objectInfo - 127; }
+        if (!dm1_v1_fmtowns_f0115_d0c_item_mapping(objectInfo, &aspect,
+                &graphic, &graphicInfo) || aspect >= 85u ||
+            dm1_item_aspect_index(thingType, subtype) != (int)aspect ||
+            coordinateSet[aspect] > 2u) {
+            fprintf(stderr, "F20 alcove mapping failed info=%u aspect=%u\n",
+                    objectInfo, aspect);
+            return 0;
+        }
+        if (graphicInfo & 0x0010u) ++graphic;
+        source = M11_AssetLoader_Load(loader, graphic);
+        if (!source || !source->loaded || !source->pixels || !source->width ||
+            !source->height || source->width > 224u || source->height > 136u) {
+            fprintf(stderr, "F20 alcove source failed info=%u graphic=%u\n",
+                    objectInfo, graphic);
+            return 0;
+        }
+        for (int view = 0; view < 3; ++view) {
+            const int square = viewSquares[view];
+            const int scale = square == 6 ? 32 : square == 3 ? 20 : 16;
+            const signed char *shifts = scale == 32 ? scale32Shift :
+                scale == 20 ? scale20Shift : scale16Shift;
+            const uint8_t *palette = scale == 20 ? g0214 : g0213;
+            const int width = ((int)source->width * scale + (scale >> 1)) >> 5;
+            const int height = ((int)source->height * scale + (scale >> 1)) >> 5;
+            const unsigned int expectedGraphic = graphic;
+            for (int parity = 0; parity < 2; ++parity) {
+                const unsigned int shiftIndex = parity ? 10u : 2u;
+                const int shiftX = shifts[pileShift[shiftIndex][0]];
+                const int shiftY = shifts[pileShift[shiftIndex][1]];
+                const int left = 112 + shiftX - ((width + 1) >> 1);
+                const int top = anchorY[coordinateSet[aspect]][view] +
+                                shiftY - (height - 1);
+                const unsigned int expectedZone = 2540u +
+                    coordinateSet[aspect] * 7u + (unsigned int)square;
+                const unsigned int expectedDerived = scale == 32 ? 0u :
+                    104u + firstDerived[aspect] + (scale == 20 ? 1u : 0u) +
+                    ((graphicInfo & 0x0010u) ? 4u : 0u);
+                DM1_V1_FmtownsF0115D0cItemPlan plan;
+                memset(framebuffer, BACKGROUND, sizeof(framebuffer));
+                if (!dm1_v1_fmtowns_f0115_alcove_item_plan(objectInfo, square,
+                        shiftIndex, (int)source->width, (int)source->height,
+                        &plan)) {
+                    fprintf(stderr,
+                        "F20 alcove plan rejected info=%u square=%d\n",
+                        objectInfo, square);
+                    return 0;
+                }
+                if (!plan.valid || plan.aspect_index != aspect ||
+                    plan.coordinate_set != coordinateSet[aspect] ||
+                    plan.graphic_index != expectedGraphic ||
+                    plan.zone_index != expectedZone ||
+                    plan.derived_bitmap_index != expectedDerived ||
+                    plan.scale_ratio != scale || plan.scaled_width != width ||
+                    plan.scaled_height != height || plan.flip_horizontal ||
+                    plan.destination_x != left || plan.destination_y != top ||
+                    plan.transparent_color != 10 ||
+                    plan.palette_map_applied != (scale != 32)) {
+                    fprintf(stderr,
+                        "F20 F0115 %s alcove plan mismatch info=%u square=%d\n",
+                        edition, objectInfo, square);
+                    return 0;
+                }
+                if (!plan.valid) {
+                    fprintf(stderr, "F20 alcove blit rejected info=%u square=%d\n",
+                            objectInfo, square);
+                    return 0;
+                }
+                (void)dm1_v1_fmtowns_f0115_alcove_item_blit(&plan,
+                    source->pixels, (int)source->width,
+                    (int)source->height, framebuffer, VIEW_W, VIEW_H);
+                {
+                    const uint64_t stepX = ((uint64_t)source->width << 6) /
+                                           (unsigned int)width;
+                    const uint64_t stepY = ((uint64_t)source->height << 6) /
+                                           (unsigned int)height;
+                    for (int y = 0; y < VIEW_H; ++y) {
+                        for (int x = 0; x < VIEW_W; ++x) {
+                            uint8_t expected = BACKGROUND;
+                            const int dx = x - left + plan.source_x;
+                            const int dy = y - top + plan.source_y;
+                            if (dx >= 0 && dx < plan.destination_width &&
+                                dy >= 0 && dy < plan.destination_height) {
+                                const unsigned int sx = (unsigned int)(stepX/2u+
+                                    (uint64_t)(unsigned int)dx*stepX) >> 6;
+                                const unsigned int sy = (unsigned int)(stepY/2u+
+                                    (uint64_t)(unsigned int)dy*stepY) >> 6;
+                                const uint8_t input = source->pixels[
+                                    (size_t)sy * source->width + sx];
+                                const uint8_t color = scale == 32 ? input :
+                                    palette[input & 15u];
+                                if (color != 10u) expected = color;
+                            }
+                            if (framebuffer[(size_t)y * VIEW_W + (size_t)x] !=
+                                expected) {
+                                fprintf(stderr,
+                                    "F20 F0115 %s alcove pixel mismatch info=%u "
+                                    "square=%d at=%d,%d\n", edition,
+                                    objectInfo, square, x, y);
+                                return 0;
+                            }
+                        }
+                    }
+                }
+                ++renders;
+            }
+        }
+    }
+    fprintf(stderr,
+        "F20 F0115 %s alcove matched source-pixel oracle for all 180 "
+        "G0237 rows, D3C/D2C/D1C and both pile parities (%u renders)\n",
+        edition, renders);
+    return 1;
+}
+
 int main(void) {
     const char *archive = getenv("FIRESTAFF_DM1_FMTOWNS_ARCHIVE");
     uint8_t *cue = NULL, *bin = NULL;
@@ -728,6 +891,8 @@ int main(void) {
         "all 180 F20E G0237 objects match G0209-selected D0C source pixels");
     REQUIRE(audit_f20_f0115_center_object_pixels(&loader, "F20E"),
         "all 180 F20E G0237 objects match D2C/D3C F0129/C2500 source pixels");
+    REQUIRE(audit_f20_f0115_alcove_object_pixels(&loader, "F20E"),
+        "all 180 F20E G0237 objects match F20 C2540 alcove source pixels");
     REQUIRE(M11_AssetLoader_QuerySize(&loader, 1u, &width, &height) &&
             width == 320u && height == 200u,
         "EDM.EXP title raster preserves source dimensions");
@@ -836,6 +1001,8 @@ int main(void) {
         "all 180 F20J G0237 objects match G0209-selected D0C source pixels");
     REQUIRE(audit_f20_f0115_center_object_pixels(&japaneseLoader, "F20J"),
         "all 180 F20J G0237 objects match D2C/D3C F0129/C2500 source pixels");
+    REQUIRE(audit_f20_f0115_alcove_object_pixels(&japaneseLoader, "F20J"),
+        "all 180 F20J G0237 objects match F20 C2540 alcove source pixels");
     for (int global = 0; global < 60; ++global) {
         for (int view = 0; view < 13; ++view) {
             DM1_V1_FmtownsWallOrnament ornament;

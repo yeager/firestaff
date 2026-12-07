@@ -11,6 +11,7 @@ typedef struct DM1_V1_FmtownsF0115D0cItemPlan {
     int relative_cell;
     int view_square_index;
     unsigned int aspect_index;
+    unsigned int coordinate_set;
     unsigned int graphic_index;
     unsigned int zone_index;
     int viewport_y;
@@ -91,6 +92,25 @@ int dm1_v1_fmtowns_f0115_d3c_item_blit(
     int framebuffer_height);
 
 int dm1_v1_fmtowns_f0115_center_item_blit(
+    const DM1_V1_FmtownsF0115D0cItemPlan *plan,
+    const uint8_t *source_pixels,
+    int source_width,
+    int source_height,
+    uint8_t *framebuffer,
+    int framebuffer_width,
+    int framebuffer_height);
+
+/* F20 F0115 alcove objects use the MEDIA508 C2540 zone family. The raw
+ * view-square index is 0 (D3C), 3 (D2C), or 6 (D1C). */
+int dm1_v1_fmtowns_f0115_alcove_item_plan(
+    unsigned int object_info_index,
+    int view_square_index,
+    unsigned int object_shift_index,
+    int source_width,
+    int source_height,
+    DM1_V1_FmtownsF0115D0cItemPlan *out_plan);
+
+int dm1_v1_fmtowns_f0115_alcove_item_blit(
     const DM1_V1_FmtownsF0115D0cItemPlan *plan,
     const uint8_t *source_pixels,
     int source_width,

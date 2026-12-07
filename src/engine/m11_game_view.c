@@ -54396,6 +54396,73 @@ static void m11_debug_dm1_f0115_item_presentation(
         presentation->destinationPixelsChanged);
 }
 
+static int m11_draw_dm1_fmtowns_alcove_item_from_loader(
+    M11_AssetLoader *loader,
+    unsigned char *framebuffer,
+    int framebufferWidth,
+    int framebufferHeight,
+    unsigned int objectInfoIndex,
+    int viewSquareIndex,
+    unsigned int objectShiftIndex,
+    DM1_V1_FmtownsF0115D0cItemPlan *outPlan)
+{
+    DM1_V1_FmtownsF0115D0cItemPlan plan, screenPlan;
+    unsigned int aspectIndex, graphicIndex, graphicInfo;
+    const M11_AssetSlot *slot;
+    M11_Dm1FloorItemHostPresentationReceipt *receipt =
+        &s_m11_dm1_alcove_item_host_presentation_receipt;
+    if (!loader || !framebuffer || framebufferWidth < M11_VIEWPORT_X + 224 ||
+        framebufferHeight < M11_VIEWPORT_Y + 136 ||
+        !dm1_v1_fmtowns_f0115_d0c_item_mapping(objectInfoIndex,
+            &aspectIndex, &graphicIndex, &graphicInfo)) return 0;
+    (void)aspectIndex;
+    if (graphicInfo & 0x0010u) ++graphicIndex;
+    slot = M11_AssetLoader_Load(loader, graphicIndex);
+    if (!slot || !slot->loaded || !slot->pixels || !slot->width ||
+        !slot->height || slot->width > 224u || slot->height > 136u ||
+        !dm1_v1_fmtowns_f0115_alcove_item_plan(objectInfoIndex,
+            viewSquareIndex, objectShiftIndex, (int)slot->width,
+            (int)slot->height, &plan)) return 0;
+    memset(receipt, 0, sizeof(*receipt));
+    receipt->valid = 1;
+    receipt->floorItemLane = 0;
+    receipt->graphicsId = (int)plan.graphic_index;
+    receipt->transparentColor = plan.transparent_color;
+    receipt->usesF0791Blit = 1;
+    receipt->sourceZone = (int)plan.zone_index;
+    receipt->sourceZoneRow = viewSquareIndex;
+    receipt->sourceScaleIndex = plan.scale_ratio == 32 ? 0 :
+        plan.scale_ratio == 20 ? 1 : 2;
+    receipt->sourceMirrored = 0;
+    screenPlan = plan;
+    screenPlan.destination_x += M11_VIEWPORT_X;
+    screenPlan.destination_y += M11_VIEWPORT_Y;
+    receipt->destinationX = screenPlan.destination_x;
+    receipt->destinationY = screenPlan.destination_y;
+    receipt->destinationW = plan.destination_width;
+    receipt->destinationH = plan.destination_height;
+    receipt->assetWidth = slot->width;
+    receipt->assetHeight = slot->height;
+    receipt->destinationBeforeFNV1a = m11_framebuffer_rect_fnv1a(
+        framebuffer, framebufferWidth, framebufferHeight,
+        screenPlan.destination_x, screenPlan.destination_y,
+        plan.destination_width, plan.destination_height);
+    if (!dm1_v1_fmtowns_f0115_alcove_item_blit(&screenPlan,
+            slot->pixels, slot->width, slot->height, framebuffer,
+            framebufferWidth, framebufferHeight)) {
+        memset(receipt, 0, sizeof(*receipt));
+        return 0;
+    }
+    receipt->destinationAfterFNV1a = m11_framebuffer_rect_fnv1a(
+        framebuffer, framebufferWidth, framebufferHeight,
+        screenPlan.destination_x, screenPlan.destination_y,
+        plan.destination_width, plan.destination_height);
+    receipt->destinationPixelsChanged =
+        receipt->destinationBeforeFNV1a != receipt->destinationAfterFNV1a;
+    if (outPlan) *outPlan = plan;
+    return receipt->destinationPixelsChanged;
+}
+
 static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
                                            unsigned char* framebuffer,
                                            int fbW,
@@ -54458,6 +54525,53 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
             (void)m11_draw_dm1_media009_object(state, framebuffer, fbW, fbH,
                 cell->floorItemTypes[ii], sourceSubtype, alcoveCellRelativeToParty,
                 pile, cell->relForward, cell->relSide, 1, -1, -1);
+            continue;
+        }
+        if (m11_is_dm1_fmtowns(state)) {
+            const unsigned short thing = cell->floorItemThings[ii];
+            const int absoluteCell = (alcoveCellRelativeToParty +
+                state->world.party.direction) & 3;
+            int objectInfoIndex, viewSquareIndex, preceding = 0;
+            unsigned short cursor;
+            unsigned int shiftIndex;
+            if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+                !state->world.things ||
+                THING_GET_TYPE(thing) != (unsigned int)cell->floorItemTypes[ii] ||
+                THING_GET_CELL(thing) != (unsigned int)absoluteCell ||
+                (objectInfoIndex = dm1_v1_dungeon_get_object_info_index_pc34(
+                    state->world.things, thing)) < 0 ||
+                cell->relSide != 0) continue;
+            /* MEDIA508 F20 uses the original M600..M609 numbering:
+             * D3C=0, D2C=3, D1C=6. The MEDIA720 host helper renumbers these
+             * squares and must not be used by the FM Towns route. */
+            viewSquareIndex = cell->relForward == 3 ? 0 :
+                cell->relForward == 2 ? 3 :
+                cell->relForward == 1 ? 6 : -1;
+            if (viewSquareIndex < 0) continue;
+            cursor = m11_get_flagged_square_first_thing(&state->world,
+                state->world.party.mapIndex, cell->mapX, cell->mapY);
+            while (cursor != thing && cursor != THING_NONE &&
+                   cursor != THING_ENDOFLIST) {
+                const int cursorType = THING_GET_TYPE(cursor);
+                if (THING_GET_CELL(cursor) == (unsigned int)absoluteCell &&
+                    cursorType >= THING_TYPE_WEAPON &&
+                    cursorType <= THING_TYPE_JUNK) ++preceding;
+                cursor = m11_raw_next_thing(state->world.things, cursor);
+            }
+            if (cursor != thing) continue;
+            shiftIndex = 2u + (unsigned int)((absoluteCell & 1) << 3) +
+                         (unsigned int)preceding;
+            if (shiftIndex >= 14u) shiftIndex = 2u;
+            if (m11_draw_dm1_fmtowns_alcove_item_from_loader(
+                    (M11_AssetLoader *)&state->assetLoader, framebuffer,
+                    fbW, fbH, (unsigned int)objectInfoIndex, viewSquareIndex,
+                    shiftIndex, NULL)) {
+                m11_debug_dm1_f0115_item_presentation(state, "alcove", thing,
+                    cell->floorItemTypes[ii], sourceSubtype, cell->mapX,
+                    cell->mapY, cell->floorItemCells[ii], ii,
+                    cell->relForward - 1,
+                    &s_m11_dm1_alcove_item_host_presentation_receipt);
+            }
             continue;
         }
         if (!dm1_v1_f0115_alcove_item_material_plan_pc34(

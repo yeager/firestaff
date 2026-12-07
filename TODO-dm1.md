@@ -5566,3 +5566,17 @@ the real-media F0115 capture, and the `firestaff` target build pass. This does
 not yet reproduce the user's exact screenshot item and pose or verify scaled
 items on every DM1 platform; keep those reported artifacts open pending
 platform-specific runtime captures.
+
+2026-12-07 FM Towns F0115 alcove objects: the F20 renderer now uses its own
+MEDIA508 route instead of the later I34 C2548/G2029 tables. ReDMCSB
+`DUNVIEW.C:4824-4837, 4920-4990` selects C2540 plus `CoordinateSet * 7` and
+the raw D3C/D2C/D1C view-square offsets 0/3/6. `COORD.C G3024_s_LayoutData09`
+supplies the center/bottom anchors. F20 scales D3C at 16 with G0213, D2C at 20
+with G0214, and draws D1C at native scale; the chest alcove image uses the
+adjacent native graphic and derived cache offset +4. The FMTowns runtime path
+resolves the live Thing and preserves the F20 pile-shift order. Original-media
+pixel checks cover all 180 G0237 rows, both F20E/F20J libraries, all three
+alcove depths, and both pile parities (2,160 renders); the live HoC alcove
+pickup/place test passes for map 0 at (4,17), graphic 362, zone 2553. This
+closes the F20/I34 source-table mismatch for alcove objects; executable-level
+pixel comparison and all other F20 scenery remain open.
