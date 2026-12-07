@@ -22,6 +22,12 @@ the complete campaign and
 remaining verification are listed in TODO-dm1.md.
 See [baseline, correction and limits](docs/dm1/f0266_source_impact_gap.md).
 
+The merged Q6 item sampler and fresh M11 also pass 25 synthetic executable
+runs in each of Release and leak-enabled ASan/UBSan. A fresh local
+original-data replay has exactly the same complete gameplay log and Time
+failure as the preceding burst-target implementation. This preserves the
+verified prefix; it does not close the campaign or ending gap.
+
 ## 2026-12-07 — Recover Time's fourth Gold with a live eastern lure
 
 The permanent English PC34 controller uses the observed eastern corridor

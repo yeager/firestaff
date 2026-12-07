@@ -191,3 +191,29 @@ and the Time death at T22226, HP53/8/0. Log SHA-256 remains
 The synthetic party-damage finding does not establish the cause of that
 specific campaign death. Full campaign/ending and remaining parity work stay
 open in TODO-dm1.md.
+
+## Combined verification with F0129 item scaling
+
+The merged PC34 Q6 item sampler and M11 caller were compiled afresh with
+the corrected native projectile objects. Twenty-five synthetic executable
+runs pass in Release and another 25 pass with leak-enabled ASan/UBSan,
+including the new sampler, native impacts, FUSE, sound, action stamina and
+endgame event ordering. There are no skips or sanitizer diagnostics; input
+and archive hashes remain stable. Receipt SHA-256 values are
+`e1f873813b0ee0652d30eeb424b38af72956a25582b8e098b02ee25ada515d44`
+and `91b6388aa2dfe0fc19b2179eda9a7f778a50b17b3f3faa31e9b509507646d0c6`.
+
+A fresh local original-data campaign using the combined engine exits 1 in
+85.84 seconds, with unchanged inputs and no timeout or diagnostics. Its
+entire gameplay log is identical to the preceding burst-target run
+(`1b9b1638319ee55ec258b7ae1553397337c2df292a726268725730407f8530bc`).
+It reaches Ra at T21122, HP53/64/40, then stops at T22226, HP53/8/0.
+This verifies the unchanged campaign prefix, not a complete campaign or
+pixel parity across editions.
+
+A separate read-only diagnostic records the lure entry at T22155: party
+(18,1,S), all three heroes alive, and G68 occupying (18,2), the requested
+next waypoint. The controller's bounded northern route has no alternate
+path around that occupied square. After removing its eight diagnostic lines, the entire log
+equals the combined-engine baseline. The controller must create a real
+escape opportunity instead of repeatedly waiting next to the attacker.

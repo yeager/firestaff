@@ -24,6 +24,9 @@ map2 (18,1,S), HP53/8/0: WUUF dies while the current controller repeatedly
 finds no unoccupied path to (18,2). The fresh run with corrected burst targets
 has the exact same logged gameplay trace. Continue real-input lure/combat
 from the actual source positions and timers.
+The merged Q6 item sampler and M11 have also been rebuilt and tested; the
+original-data replay has the same complete log. A read-only census confirms
+G68 already occupies the requested (18,2) waypoint at lure entry T22155.
 Keep survival, original Star/Ra/Gold ownership, pit/portal/reset and actual
 lock checks. No full campaign or ending pass is established.
 
