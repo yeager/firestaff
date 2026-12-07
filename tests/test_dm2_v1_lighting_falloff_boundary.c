@@ -978,6 +978,27 @@ static void test_sprite_asset_provider(void)
                   dm2_v1_viewport_rotate_5x5_pos(7, 3) == 13);
         CHECK("DM2 viewport builds skproject creature blit rect ids",
               dm2_v1_viewport_creature_blit_rect_id(2, 7, 1) == 5061);
+        {
+            int exact = 1;
+            for (int cell = 0; cell <= 22; ++cell) {
+                for (int anchor = 0; anchor <= 24; ++anchor) {
+                    for (int rotation = 0; rotation <= 3; ++rotation) {
+                        int rotated = dm2_v1_viewport_rotate_5x5_pos(
+                            anchor, rotation);
+                        int expected_rect = rotated < 0 ? -1 :
+                            5000 + 25 * cell + rotated;
+                        if (dm2_v1_viewport_creature_blit_rect_id(
+                                cell, anchor, rotation) != expected_rect) {
+                            exact = 0;
+                        }
+                    }
+                }
+            }
+            CHECK("DM2 creature clip ids match SKProject for every cell, anchor and rotation",
+                  exact &&
+                      dm2_v1_viewport_creature_blit_rect_id(22, 24, 3) >= 5000 &&
+                      dm2_v1_viewport_creature_blit_rect_id(23, 12, 0) == -1);
+        }
         CHECK("DM2 viewport consumes rect14 row placement semantics",
               dm2_v1_viewport_interface_rect14_placement(
                   rect14, 2, 52, &rect_plan) == 1 &&

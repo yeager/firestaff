@@ -71980,6 +71980,45 @@ static void m11_debug_trace_dm2_runtime_frame(
         pixel_top.hash, pixel_bottom.non_black, pixel_bottom.width,
         pixel_bottom.height, m11_dm2_debug_pixel_region_colors(&pixel_bottom),
         pixel_bottom.hash, (unsigned int)M11_COLOR_BLACK);
+    {
+        DM2_V1_RuntimeCreatureRenderReceipt creature;
+        static const int8_t source_depth_band[23] = {
+            0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 3,
+            3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4
+        };
+        if (dm2_v1_runtime_last_creature_render_receipt(&creature)) {
+            int source_cell = -1;
+            int source_pass = -1;
+            int source_depth = -1;
+            if (dm2_v1_viewport_static_object_cell_for_map(
+                    creature.map_x, creature.map_y,
+                    creature.party_direction,
+                    state->dm2State.party_x, state->dm2State.party_y,
+                    &source_cell, &source_pass) &&
+                source_cell >= 0 && source_cell < 23) {
+                source_depth = source_depth_band[source_cell];
+            }
+            fprintf(stderr,
+                "firestaff: dm2-render-creature game=%s platform=%s source=%s object=%04x type=%d map=%d,%d cell=%d depth-band=%d pass=%d pose=%d,%d dir=%d relative-dir=%d screen-center=%d,%d depth=%d frame=%d/%d atlas=%d@%d,%d+%dx%d gdat=%08x asset=%dx%d destination=%d,%d,%d,%d\n",
+                state->sourceId[0] ? state->sourceId : "dm2",
+                m11_dm2_debug_platform_label(platform),
+                creature.source_kind == 1 ? "CCM" : "DB4",
+                (unsigned int)creature.thing_handle, creature.creature_type,
+                creature.map_x, creature.map_y,
+                source_cell, source_depth, source_pass,
+                state->dm2State.party_x, state->dm2State.party_y,
+                creature.party_direction, creature.relative_direction,
+                creature.screen_x, creature.screen_y, creature.depth,
+                creature.requested_frame_index, creature.asset_frame_count,
+                creature.atlas_frame_index, creature.atlas_frame_x,
+                creature.atlas_frame_y, creature.atlas_frame_w,
+                creature.atlas_frame_h,
+                (unsigned int)creature.gdat_index,
+                creature.asset_src_w, creature.asset_src_h,
+                creature.asset_dst_rect.x, creature.asset_dst_rect.y,
+                creature.asset_dst_rect.w, creature.asset_dst_rect.h);
+        }
+    }
     for (item_trace_index = 0; item_trace_index < item_trace_count;
          ++item_trace_index) {
         if (!dm2_v1_runtime_last_item_material_trace(

@@ -459,7 +459,12 @@ int dm2_v1_viewport_creature_blit_rect_id(int cell_pos,
 {
     int rotated = dm2_v1_viewport_rotate_5x5_pos(pos5x5, dir);
 
-    if (cell_pos < 0 || cell_pos > 3 || rotated < 0) {
+    /* SKProject DM2_DRAW_DUNGEON_TILES passes the actual visible-cell index
+     * (table1d7029 values 0..20) to QUERY_CREATURE_BLIT_RECTI. The earlier
+     * 0..3 restriction only covered the near Rect14 item subset and silently
+     * rejected valid creature clip rectangles at the other view cells. */
+    if (cell_pos < 0 || cell_pos > 22 || pos5x5 < 0 || pos5x5 > 24 ||
+        dir < 0 || dir > 3 || rotated < 0) {
         return -1;
     }
     /* skproject/SKWIN/SkWinCore.cpp QUERY_CREATURE_BLIT_RECTI returns
