@@ -138,13 +138,11 @@ static int compose(int grace,int ownerKind)
         RT_CHECK(!(next->kind==TIMELINE_EVENT_EXPLOSION_ADVANCE&&next->fireAtTick==101));
         if(next->kind==TIMELINE_EVENT_CREATURE_REACTION&&next->aux0==0){RT_CHECK(next->fireAtTick>101);++continuations;}
     }
-    /* PROJEXPL.C F0217:532-536 permits HNM direct impact on material
-     * creatures too; only the later HNM explosion requires NON_MATERIAL.
-     * A projectile launched on the group's square may hit during genuine
-     * F0266 departure. Do not invent immunity or a particular damage draw.
-     * This test checks ownership/queue composition, not damage parity. */
-    RT_CHECK(continuations>0&&f.groups[0].health[0]>0&&f.groups[0].health[0]<=100&&
-             rt_read(f.rawGroups+6)==f.groups[0].health[0]);
+    /* PROJEXPL.C F0216:311-323 returns zero for FF83 before the common
+     * attack/RNG postlude. F0266 departure must preserve material HP100,
+     * just like timed flight; the later F0220 HNM burst also ignores it. */
+    RT_CHECK(continuations>0&&f.groups[0].health[0]==100&&
+             rt_read(f.rawGroups+6)==100);
     if(f.world.projectiles.entries[0].reserved3)RT_CHECK(c14_coherent());
     int retired=0;
     /* PROJEXPL.C F0219:699-707 consumes StepEnergy per non-grace

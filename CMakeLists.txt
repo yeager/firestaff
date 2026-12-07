@@ -40291,6 +40291,7 @@ if(BUILD_TESTING)
                  dm1_f0213_fuse_hnm_pc34_compat
                  dm1_f0225_c14_order_closure_pc34_compat
                  dm1_f0225_native_producer_composition_pc34_compat
+                 dm1_f0266_native_move_pc34_compat
                  dm1_native_c25_timeline_order_pc34_compat)
         add_executable(test_${stem} tests/test_${stem}.c)
         target_link_libraries(test_${stem} PRIVATE firestaff_m10)

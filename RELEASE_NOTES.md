@@ -58,6 +58,15 @@
 
 ## Developer changes
 
+- Use source F0216 attacks for native moving-creature projectile impacts,
+  preventing HNM direct damage to material creatures. Preserve C48's
+  movement exemption, source-square direct damage/death effects, projectile-square
+  explosions/drops and weapon retention. Add strict HP100 and focused PC34
+  movement regressions. Campaign and remaining platform verification stay open.
+  Keep initial Fireball/Lightning damage on the moving creature's source
+  square while C15/C25 remains at the projectile square, preventing spurious
+  initial party damage during these collisions.
+
 - Continue the English PC34 original-data campaign through Time's fourth Gold
   and map3's first Gold using a live eastern lure and collision-aware route.
   The existing attempt budget and puzzle/ownership/survival checks remain.

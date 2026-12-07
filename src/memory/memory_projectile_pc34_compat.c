@@ -788,6 +788,13 @@ static int projectile_resolve_collision_policy(
                         && Phase17_SubtypeCreatesExplosion[in->projectileSubtype & 0xFF])
                        || ((in->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT) != 0);
 
+    /* PROJEXPL.C F0217:459 includes FF84 in CreateExplosionOnImpact.
+     * Its door-specific branch returns earlier; creature impacts still
+     * create C004. Keep the historical host-only solver contract separate. */
+    if (resolveImpact && in->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
+        in->projectileSubtype == PROJECTILE_SUBTYPE_OPEN_DOOR)
+        createsExplosion = 1;
+
     switch (impactTarget) {
     case PROJECTILE_RESULT_HIT_CHAMPION: {
         int championIndex = champion_index_from_cell(digest, in->cell);

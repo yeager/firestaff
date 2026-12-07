@@ -13,8 +13,9 @@ mode 1, links the explosion and publishes C25 at T+1. The pre-link callback
 preserves that order. A centered effect uses native Thing cell 0. Valid
 C15 exhaustion returns without sound and does not prevent the subsequent
 F0225 query; malformed state or a failed publication remains an error.
-HNM has no invented initial explosion damage. Direct HNM projectile impact
-at F0217:532–536 is a different damage phase from F0220's explosion effect.
+HNM has no initial explosion damage. F0216:311–323 also returns zero for
+FF83 direct impact. The moving-group source path now uses that calculation;
+see the [F0266 correction and remaining verification](f0266_source_impact_gap.md).
 
 F0225:1080–1119 reads actual F0221 cage owners in W/E/N/S order and draws
 RANDOM4 again for each next untried direction. Four cages consume no escape

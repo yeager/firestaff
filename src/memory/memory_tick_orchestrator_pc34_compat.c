@@ -8632,6 +8632,22 @@ static void orch_build_group_projectile_impact_cells_compat(
     }
 }
 
+/* MOVESENS.C F0266:268-270 stores the occupied SOURCE CELL ordinal,
+ * not F0176's current creature ordinal. F0217:524 re-reads the occupant
+ * after each earlier impact may have compacted the group through F0190. */
+static void orch_build_source_group_projectile_impact_cells_compat(
+    const struct DungeonGroup_Compat* group,
+    unsigned char ordinalInCell[4])
+{
+    int cell;
+    if (!ordinalInCell) return;
+    memset(ordinalInCell, 0, 4);
+    if (!group) return;
+    for (cell = 0; cell < 4; ++cell)
+        if (dm1_v1_group_creature_index_for_cell_pc34(group, cell) >= 0)
+            ordinalInCell[cell] = (unsigned char)(cell + 1);
+}
+
 /* ReDMCSB GROUP.C:F0190 lines 892-917 compacts the packed direction and
  * ACTIVE_GROUP aspect entries alongside Health/Cells after a single creature
  * dies.  The projectile precheck owns the raw Health/Count/Cells mutation;
@@ -8767,6 +8783,12 @@ static int orch_projectile_associated_weapon_type_compat(
     return (int)world->things->weapons[weaponIndex].type;
 }
 
+static int orch_process_native_f0266_impact_compat(
+    struct GameWorld_Compat* world, struct DungeonGroup_Compat* group,
+    int projectileIndex, int groupMapX, int groupMapY, int sourceCell, int skipFirstFlight,
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext);
+
 static int orch_process_group_projectile_impacts_on_square_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
@@ -8774,8 +8796,10 @@ static int orch_process_group_projectile_impacts_on_square_compat(
     int mapX,
     int mapY,
     const unsigned char ordinalInCell[4],
+    int groupMapX, int groupMapY, int skipFirstFlight,
     int* outKilledGroup,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     int sftIndex;
     int restart;
@@ -8862,6 +8886,21 @@ authenticated_projectile_scan_complete:
                 int creatureHpBefore = creatureIndex <= 3
                     ? group->health[creatureIndex] : 0;
 
+                if (runtimeContext && runtimeContext->projectileSourceProfileBound &&
+                    world->things->loaded &&
+                    world->things->rawThingData[THING_TYPE_PROJECTILE]) {
+                    int native = orch_process_native_f0266_impact_compat(
+                        world, group, index, groupMapX, groupMapY,
+                        (int)ordinalInCell[cell] - 1, skipFirstFlight, result, runtimeContext);
+                    if (native < 0) return 0;
+                    if (native == 2) {
+                        if (outKilledGroup) *outKilledGroup = 1;
+                        return 1;
+                    }
+                    if (native == 1) { restart = 1; break; }
+                    thing = orch_next_thing_compat(world->things, thing);
+                    continue;
+                }
                 orch_build_precheck_projectile_instance_compat(
                     projectile, index, &compatProjectile);
                 profile = F0890e_ORCH_GetCreatureProfileForWorld_Compat(world, (int)group->creatureType);
@@ -9037,7 +9076,8 @@ static int orch_apply_f0266_group_projectile_precheck_compat(
     int destinationMapX,
     int destinationMapY,
     int* outKilledGroup,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     struct DungeonGroup_Compat* group;
     unsigned char sourceOrdinalInCell[4];
@@ -9055,20 +9095,26 @@ static int orch_apply_f0266_group_projectile_precheck_compat(
      * groups moving on the party map from a real source square.  Non-square
      * C006/F0185/event60 insertion remains the no-impact preservation path. */
     group = &world->things->groups[groupIndex];
-    orch_build_group_projectile_impact_cells_compat(group, sourceOrdinalInCell);
+    if (runtimeContext && runtimeContext->projectileSourceProfileBound &&
+        world->things->loaded && world->things->rawThingData[THING_TYPE_PROJECTILE])
+        orch_build_source_group_projectile_impact_cells_compat(group, sourceOrdinalInCell);
+    else
+        orch_build_group_projectile_impact_cells_compat(group, sourceOrdinalInCell);
     checkDestination = F0709_MOVEMENT_BuildIntermediaryProjectileImpactCells_Compat(
         sourceMapX, sourceMapY, destinationMapX, destinationMapY,
         sourceOrdinalInCell, destinationOrdinalInCell, intermediaryOrdinalInCell);
     if (!orch_process_group_projectile_impacts_on_square_compat(
             world, group, sourceMapIndex, sourceMapX, sourceMapY,
-            sourceOrdinalInCell, outKilledGroup, result)) {
+            sourceOrdinalInCell, sourceMapX, sourceMapY, 1,
+            outKilledGroup, result, runtimeContext)) {
         return 0;
     }
     if (outKilledGroup && *outKilledGroup) return 1;
     if (checkDestination) {
         if (!orch_process_group_projectile_impacts_on_square_compat(
                 world, group, sourceMapIndex, destinationMapX, destinationMapY,
-                intermediaryOrdinalInCell, outKilledGroup, result)) {
+                intermediaryOrdinalInCell, sourceMapX, sourceMapY, 1,
+                outKilledGroup, result, runtimeContext)) {
             return 0;
         }
     }
@@ -9867,14 +9913,23 @@ static int orch_validate_f0217_thrown_potion_receipt_compat(
     return 0;
 }
 
+/* PROJEXPL.C F0213:133-143/165-190: C15/C25 placement and the
+ * initial burst's target are distinct for F0266 destination impacts. */
+struct OrchExplosionBurstTarget_Compat {
+    int mapX;
+    int mapY;
+};
+
 static int orch_apply_initial_explosion_burst_compat(
     struct GameWorld_Compat* world,
-    const struct ExplosionInstance_Compat* explosion);
+    const struct ExplosionInstance_Compat* explosion,
+    const struct OrchExplosionBurstTarget_Compat* target);
 
 static int orch_create_source_explosion_prelink_compat(
     struct GameWorld_Compat* world,
     const struct ExplosionCreateInput_Compat* sourceInput,
-    int c15Cell,DM1_C15PrelinkCallbackPc34 beforeLink,void* user)
+    int c15Cell,DM1_C15PrelinkCallbackPc34 beforeLink,void* user,
+    const struct OrchExplosionBurstTarget_Compat* burstTarget)
 {
     struct TimelineEvent_Compat firstExplosionAdvance;
     struct ExplosionList_Compat explosionsBefore;
@@ -9893,6 +9948,12 @@ static int orch_create_source_explosion_prelink_compat(
         sourceInput->mapY < 0 || c15Cell < 0 || c15Cell > 3 ||
         world->gameTick >= 0x00ffffffu) {
         return 0;
+    }
+    if (burstTarget) {
+        unsigned char square;
+        if (!orch_read_square_byte_compat(world->dungeon,
+                sourceInput->mapIndex, burstTarget->mapX, burstTarget->mapY,
+                &square)) return 0;
     }
     fireAtTick = world->gameTick +
         (sourceInput->explosionType == C100_EXPLOSION_REBIRTH_STEP1 ? 5u : 1u);
@@ -9950,7 +10011,7 @@ static int orch_create_source_explosion_prelink_compat(
     /* PROJEXPL.C F0213:165-192 applies the burst only after publication;
      * failed allocation must not consume damage RNG or hurt any target. */
     (void)orch_apply_initial_explosion_burst_compat(
-        world, &world->explosions.entries[explosionSlot]);
+        world, &world->explosions.entries[explosionSlot], burstTarget);
     return 1;
 }
 
@@ -9959,7 +10020,7 @@ int F0887_ORCH_CreateSourceExplosion_Compat(
     const struct ExplosionCreateInput_Compat* sourceInput,
     int c15Cell)
 {
-    return orch_create_source_explosion_prelink_compat(world,sourceInput,c15Cell,NULL,NULL);
+    return orch_create_source_explosion_prelink_compat(world,sourceInput,c15Cell,NULL,NULL,NULL);
 }
 
 struct OrchFuseHnmSoundPc34 {
@@ -10017,7 +10078,7 @@ int F0213_ORCH_CreateFuseHnmWithContext_Compat(
     /* A fresh centered Thing has cell bits0. Runtime centered sentinel FF
      * remains a distinct input field, not native packed Thing cell bits. */
     if(!orch_create_source_explosion_prelink_compat(world,&input,0,
-            orch_fuse_hnm_prelink_sound_pc34,&sound))return 0;
+            orch_fuse_hnm_prelink_sound_pc34,&sound,NULL))return 0;
     *outCreated=1;return 1;
 }
 
@@ -10060,11 +10121,12 @@ static int orch_create_explosion_with_fallback_compat(
     return 0;
 }
 
-static int orch_materialize_projectile_tick_explosion_compat(
+static int orch_materialize_projectile_tick_explosion_with_target_compat(
     struct GameWorld_Compat* world,
     const struct ProjectileInstance_Compat* projectile,
     int projectileIndex,
-    const struct ProjectileTickResult_Compat* tickResult)
+    const struct ProjectileTickResult_Compat* tickResult,
+    const struct OrchExplosionBurstTarget_Compat* burstTarget)
 {
     struct ExplosionCreateInput_Compat explosionIn;
     int c15Cell;
@@ -10092,8 +10154,8 @@ static int orch_materialize_projectile_tick_explosion_compat(
     }
 
     if (world->things && world->things->loaded) {
-        return F0887_ORCH_CreateSourceExplosion_Compat(
-            world, &explosionIn, c15Cell);
+        return orch_create_source_explosion_prelink_compat(
+            world, &explosionIn, c15Cell, NULL, NULL, burstTarget);
     }
     {
         struct TimelineEvent_Compat advanceEvent;
@@ -10106,6 +10168,16 @@ static int orch_materialize_projectile_tick_explosion_compat(
         return F0721_TIMELINE_Schedule_Compat(
             &world->timeline, &advanceEvent);
     }
+}
+
+static int orch_materialize_projectile_tick_explosion_compat(
+    struct GameWorld_Compat* world,
+    const struct ProjectileInstance_Compat* projectile,
+    int projectileIndex,
+    const struct ProjectileTickResult_Compat* tickResult)
+{
+    return orch_materialize_projectile_tick_explosion_with_target_compat(
+        world, projectile, projectileIndex, tickResult, NULL);
 }
 
 static void orch_sync_live_projectile_c14_f0219_compat(
@@ -10234,6 +10306,7 @@ struct OrchProjectileSourceImpactContext {
     struct ProjectileInstance_Compat impact;
     DM1_F0216SourceProfilePc34 profile;
     int impactValid;
+    int allowFirstMoveGrace;
 };
 
 /* PROJEXPL.C F0219:692-744 resolves current hits before decay, solid
@@ -10276,7 +10349,7 @@ static int orch_projectile_source_impact_f0216_compat(
     expectedEnergy = before->kineticEnergy;
     expectedAttack = before->attack;
     if (currentHit) {
-        if (before->firstMoveGraceFlag) return 0;
+        if (before->firstMoveGraceFlag && !context->allowFirstMoveGrace) return 0;
     } else if (target == PROJECTILE_RESULT_HIT_DOOR ||
                target == PROJECTILE_RESULT_HIT_WALL) {
         int crosses = before->cell == before->direction ||
@@ -10320,6 +10393,107 @@ static int orch_projectile_source_impact_f0216_compat(
     context->impact.attackTypeCode = attack.attackTypeCode;
     context->impactValid = 1;
     return 1;
+}
+
+/* MOVESENS.C F0266:294-307 calls F0217 before deleting the live
+ * C14's event. Group coordinates remain the source square; only the
+ * projectile/explosion coordinates change for a destination-square hit.
+ * Return -1 on invalid ownership, 0 on passage/C48, 1 on consumption,
+ * and 2 when F0190 removed the moving group. */
+static int orch_process_native_f0266_impact_compat(
+    struct GameWorld_Compat* world, struct DungeonGroup_Compat* group,
+    int projectileIndex, int groupMapX, int groupMapY, int sourceCell, int skipFirstFlight,
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
+{
+    struct OrchProjectileSourceImpactContext source;
+    struct ProjectileInstance_Compat projectile;
+    struct ProjectileTickResult_Compat impact;
+    struct CellContentDigest_Compat digest;
+    const struct CreatureBehaviorProfile_Compat* profile;
+    const struct DungeonProjectile_Compat* c14;
+    int retained = 0;
+    int creatureIndex;
+    if (!world || !group || !runtimeContext || projectileIndex < 0 ||
+        projectileIndex >= PROJECTILE_LIST_CAPACITY || sourceCell < 0 || sourceCell > 3 ||
+        !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, projectileIndex)) return -1;
+    creatureIndex = dm1_v1_group_creature_index_for_cell_pc34(group, sourceCell);
+    if (creatureIndex < 0) return 0; /* F0217:524: this cell is now empty. */
+    c14 = &world->things->projectiles[projectileIndex];
+    if (c14->eventIndex >= world->timeline.count ||
+        world->timeline.events[c14->eventIndex].kind != TIMELINE_EVENT_PROJECTILE_MOVE ||
+        world->timeline.events[c14->eventIndex].aux0 != projectileIndex) return -1;
+    if (skipFirstFlight && world->timeline.events[c14->eventIndex].aux2 == 48) return 0;
+    projectile = world->projectiles.entries[projectileIndex];
+    if (!orch_projectile_instance_active_compat(&projectile) ||
+        projectile.slotIndex != projectileIndex || (skipFirstFlight && projectile.firstMoveGraceFlag))
+        return -1;
+    projectile.reserved0 = orch_projectile_associated_icon_index_compat(
+        world->things, (unsigned short)projectile.reserved1);
+    projectile.reserved2 = orch_projectile_associated_allowed_slots_compat(
+        world->things, (unsigned short)projectile.reserved1);
+    profile = F0890e_ORCH_GetCreatureProfileForWorld_Compat(world, group->creatureType);
+    if (!profile) return -1;
+    memset(&digest, 0, sizeof(digest));
+    digest.sourceMapIndex = digest.destMapIndex = projectile.mapIndex;
+    digest.sourceMapX = digest.destMapX = projectile.mapX;
+    digest.sourceMapY = digest.destMapY = projectile.mapY;
+    digest.destHasCreatureGroup = 1;
+    digest.destCreatureType = group->creatureType;
+    digest.destCreatureIsNonMaterial = !!(profile->attributes & CREATURE_ATTR_MASK_NON_MATERIAL);
+    digest.destCreatureCellMask = 1 << (projectile.cell & 3);
+    memset(&source, 0, sizeof(source));
+    source.world = world;
+    source.before = projectile;
+    source.allowFirstMoveGrace = !skipFirstFlight;
+    source.profile = (DM1_F0216SourceProfilePc34)runtimeContext->projectileSourceProfile;
+    memset(&impact, 0, sizeof(impact));
+    if (!F0820_PROJECTILE_ResolveCollisionForSource_Compat(
+            &projectile, &digest, PROJECTILE_RESULT_HIT_CREATURE,
+            world->gameTick, source.profile == DM1_F0216_SOURCE_PC34,
+            &world->masterRng, &impact,
+            orch_projectile_source_impact_f0216_compat, &source)) return -1;
+    if (!impact.despawn) return 0;
+    if (!source.impactValid) return -1;
+    world->pc34M10ProjectileDispatchMask |= UINT64_C(1) << projectileIndex;
+    world->pc34M10ProjectileDispatchTick = world->gameTick;
+    if (impact.emittedCombatAction && impact.outAction.rawAttackValue > 0) {
+        /* F0266's intermediary ordinal names a source cell. F0217's
+         * current F0176 occupant owns the damage, not its old group slot. */
+        impact.outAction.targetMapX = groupMapX;
+        impact.outAction.targetMapY = groupMapY;
+        impact.outAction.targetCell = sourceCell;
+        int applied = orch_apply_projectile_group_action_compat(
+            world, &impact.outAction, &source.impact, result);
+        if (!applied) return -1;
+        retained = applied == 2;
+    }
+    if (impact.emittedExplosion) {
+        const struct OrchExplosionBurstTarget_Compat target = {groupMapX, groupMapY};
+        (void)orch_materialize_projectile_tick_explosion_with_target_compat(
+            world, &source.impact, projectileIndex, &impact, &target);
+    }
+    /* PROJEXPL.C F0217:559-600: physical/Slime impacts request a thud;
+     * Black Flame's Fireball branch jumps past both explosion and sound.
+     * Poison Bolt has its own PC34 explosion branch even at zero strength. */
+    if (!(projectile.projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
+          projectile.projectileSubtype != PROJECTILE_SUBTYPE_SLIME) &&
+        !(projectile.flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)) {
+        int sound = THING_GET_TYPE((unsigned short)projectile.reserved1) ==
+            THING_TYPE_WEAPON ? DM1_SND_METALLIC_THUD : DM1_SND_WOODEN_THUD;
+        if (!F0064_ORCH_RequestSourceSoundWithContext_Compat(
+                world, sound, 1, projectile.mapIndex, projectile.mapX,
+                projectile.mapY, result, runtimeContext)) return -1;
+    }
+    /* F0213/C25 and F0190 reactions may have reindexed the live C14 owner. */
+    if (!F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, projectileIndex) ||
+        !orch_delete_projectile_event_f0214_compat(world, projectileIndex)) return -1;
+    world->things->projectiles[projectileIndex].eventIndex = 0xffffu;
+    if (!orch_write_raw_projectile_f0219_compat(world->things, projectileIndex) ||
+        !orch_materialize_projectile_associated_thing_compat(
+            world, &source.impact, &impact, retained, result)) return -1;
+    F0813_PROJECTILE_Despawn_Compat(&world->projectiles, projectileIndex);
+    return group->next == THING_NONE ? 2 : 1;
 }
 
 static int orch_handle_projectile_move_event_compat(
@@ -11192,8 +11366,10 @@ static int orch_apply_explosion_party_action_compat(
 
 static int orch_apply_initial_explosion_burst_compat(
     struct GameWorld_Compat* world,
-    const struct ExplosionInstance_Compat* explosion)
+    const struct ExplosionInstance_Compat* explosion,
+    const struct OrchExplosionBurstTarget_Compat* target)
 {
+    struct ExplosionInstance_Compat burstExplosion;
     struct CellContentDigest_Compat digest;
     struct ExplosionTickResult_Compat burst;
     struct DM1CreatureInfo_Compat info;
@@ -11201,8 +11377,16 @@ static int orch_apply_initial_explosion_burst_compat(
     int resistance = 0;
     if (explosion->explosionType != C000_EXPLOSION_FIREBALL &&
         explosion->explosionType != C002_EXPLOSION_LIGHTNING_BOLT) return 1;
+    /* Select damage coordinates on a local projection only. The published
+     * C15, its fingerprint and C25 retain the real projectile square. */
+    if (target) {
+        burstExplosion = *explosion;
+        burstExplosion.mapX = target->mapX;
+        burstExplosion.mapY = target->mapY;
+        explosion = &burstExplosion;
+    }
     if (!orch_build_explosion_digest_compat(world, explosion, &digest)) return 0;
-    /* F0175 reads the source square's GROUP, including inactive groups;
+    /* F0175 reads the burst target's GROUP, including inactive groups;
      * the active AI list is not an authoritative inventory of occupants. */
     digest.destHasCreatureGroup = orch_cmd_attack_find_group_on_square_compat(
         world, explosion->mapIndex, explosion->mapX, explosion->mapY,
@@ -14778,7 +14962,7 @@ static int orch_f0249_move_group_first_square_thing_compat(
 
     if (!orch_apply_f0266_group_projectile_precheck_compat(
             world, groupIndex, mapIndex, mapX, mapY, mapX, mapY,
-            &killedByProjectile, result)) {
+            &killedByProjectile, result, runtimeContext)) {
         return 0;
     }
     if (killedByProjectile) {
@@ -15279,7 +15463,7 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
     if (movePlan.route != DM1_V1_GROUP_MOVE_ROUTE_RETRY_PC34) {
         if (!orch_apply_f0266_group_projectile_precheck_compat(
                 world, groupIndex, ev->mapIndex, ev->mapX, ev->mapY,
-                destMapX, destMapY, &killedByProjectile, result)) {
+                destMapX, destMapY, &killedByProjectile, result, runtimeContext)) {
             return 0;
         }
         if (!DM1_V1_PlanOrdinaryGroupMoveF0267Pc34Compat(
@@ -15689,7 +15873,7 @@ int F0267_DM1_GROUP_MovePhysicalWithContext_Compat(
     memset(&info,0,sizeof(info));
     if(!F0890d_ORCH_GetCreatureInfoForWorld_Compat(world,world->things->groups[index].creatureType,&info))return 0;
     if(!orch_apply_f0266_group_projectile_precheck_compat(world,index,move->sourceMapIndex,
-        move->sourceMapX,move->sourceMapY,move->destinationMapX,move->destinationMapY,&killed,result))return 0;
+        move->sourceMapX,move->sourceMapY,move->destinationMapX,move->destinationMapY,&killed,result,context))return 0;
     if(killed){*outSourceReturnNonzero=1;return 1;}
     outcome=orch_group_destination_physical_f0267_compat(world,move,index,
         move->destinationMapX,move->destinationMapY,0,&info,result,context);
@@ -17150,11 +17334,15 @@ static int orch_handle_creature_reaction_event_compat(
 
         if (behavior.adjustedCreatureCell >= 0) {
             group->cells = (unsigned char)(cellsBeforeBehavior & 0xff);
-            orch_build_group_projectile_impact_cells_compat(
-                group, ordinalInCell);
+            if (runtimeContext && runtimeContext->projectileSourceProfileBound &&
+                world->things->loaded && world->things->rawThingData[THING_TYPE_PROJECTILE])
+                orch_build_source_group_projectile_impact_cells_compat(group, ordinalInCell);
+            else
+                orch_build_group_projectile_impact_cells_compat(group, ordinalInCell);
             if (!orch_process_group_projectile_impacts_on_square_compat(
                     world, group, ev->mapIndex, ev->mapX, ev->mapY,
-                    ordinalInCell, &killedAllByPendingProjectile, result)) {
+                    ordinalInCell, ev->mapX, ev->mapY, 0,
+                    &killedAllByPendingProjectile, result, runtimeContext)) {
                 return 0;
             }
             cellsChangedByPendingProjectile =

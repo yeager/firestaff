@@ -1,13 +1,37 @@
-## PC34 campaign after native event ordering (2026-12-07)
+## Native F0266 projectile verification (2026-12-07)
 
-The current permanent English controller completes Creature Cavern, Gem,
-Ra, Time's fourth Gold, map3 arrival, first supplies and first Gold/gate.
-Its full original-media test still exits 1 at T24650, map3 (9,28,N),
-HP53/64/40: the southern Worm approach has no current unoccupied path.
-Continue real-input navigation/combat from the actual monster positions;
-keep survival, item and native ownership checks. Finish the remaining
-campaign, native EVENT/address-tie ownership and ending.
-See [latest route evidence](docs/dm1/time_eastern_lure_campaign.md).
+The native source-impact bridge and strict material-HP100 regression are
+implemented. Focused PC34 movement cases cover C48 exclusion, non-material
+passage, source/destination impacts, partial/full deaths, weapon retention
+and floor drops, source smoke, impact explosions and pre-retirement thuds.
+The source-cell follow-up also passes sequential impacts after compaction;
+the broader 74-run selection and original campaign have been repeated.
+Initial Fireball/Lightning burst targets are now separate from C15/C25
+placement, including a party on the projectile square. Before closing the
+complete parity item, verify the C38/F0218 C48 path, poison/RNG and event-index
+mutation boundaries, non-PC34 source policies and the complete campaign. See [source and verification](docs/dm1/f0266_source_impact_gap.md).
+
+## PC34 campaign after native projectile impacts (2026-12-07)
+
+The corrected controller completes Creature Cavern's original Gold pickup
+and second lock, Gem's third lock and Ra. Genuine dropped possessions can
+follow the Gold in its floor chain; validate raw/typed links and exact key
+payload/ownership instead of singleton Next. Walk onto the actually cleared
+key square and use the rendered pile pickup/store routine through real UI.
+
+The fresh original-data run stops at Time's northern Trolin lure at T22226,
+map2 (18,1,S), HP53/8/0: WUUF dies while the current controller repeatedly
+finds no unoccupied path to (18,2). The fresh run with corrected burst targets
+has the exact same logged gameplay trace. Continue real-input lure/combat
+from the actual source positions and timers.
+Keep survival, original Star/Ra/Gold ownership, pit/portal/reset and actual
+lock checks. No full campaign or ending pass is established.
+
+The earlier native event-order snapshot 9cfbb81ce reached map3's first
+Gold/gate and stopped at T24650 behind a living Worm. That result predates
+the current source-impact correction.
+See [impact evidence](docs/dm1/f0266_source_impact_gap.md) and
+[earlier route evidence](docs/dm1/time_eastern_lure_campaign.md).
 
 ## ReDMCSB F0489 graphics-cache runtime binding (2026-12-07)
 

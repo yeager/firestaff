@@ -145,12 +145,12 @@ static int dm1gold_store_hand(M11_GameViewState *s, unsigned char *fb)
  * the UI actually exposes, preserve other original pile objects through
  * normal inventory input, and keep trying until the required key appears.
  * No host target is installed and no Thing/pile record is edited. */
-static int dm1gold_pick_key(M11_GameViewState *s, unsigned char *fb,
-                            int x, int y, unsigned short wanted, int sourceType)
+static int dm1gold_pick_key_on_map(M11_GameViewState *s, unsigned char *fb,
+                            int map, int x, int y, unsigned short wanted, int sourceType)
 {
     for (int attempt = 0; attempt < 8; ++attempt) {
         unsigned short members[16], first = F0511_DUNGEON_GetSquareFirstThing_Compat(
-            s->world.dungeon, s->world.things, 1, x, y);
+            s->world.dungeon, s->world.things, map, x, y);
         int count = 0;
         for (int guard = 0; first != THING_NONE && first != THING_ENDOFLIST && guard < 64; ++guard) {
             int type = THING_GET_TYPE(first);
@@ -171,7 +171,7 @@ static int dm1gold_pick_key(M11_GameViewState *s, unsigned char *fb,
         int fromOriginalSquare = 0;
         for (int i = 0; i < count; ++i)
             fromOriginalSquare |= picked != THING_NONE && (picked & 0x3fffu) == members[i];
-        GOLD_REQUIRE(fromOriginalSquare && !chain_has(s, 1, x, y, picked) &&
+        GOLD_REQUIRE(fromOriginalSquare && !chain_has(s, map, x, y, picked) &&
                          key_owner_count(s, picked) == 1,
                      "actual pickup transfers one object from the original target pile");
         if ((picked & 0x3fffu) == wanted) {
@@ -183,6 +183,12 @@ static int dm1gold_pick_key(M11_GameViewState *s, unsigned char *fb,
     }
     fprintf(stderr, "Gold/Emerald route: ordinary pile pickup never exposed the required key\n");
     return 0;
+}
+
+static int dm1gold_pick_key(M11_GameViewState *s, unsigned char *fb,
+                            int x, int y, unsigned short wanted, int sourceType)
+{
+    return dm1gold_pick_key_on_map(s,fb,1,x,y,wanted,sourceType);
 }
 
 static int dm1_pc34_gold_emerald_route_real(M11_GameViewState *s, unsigned char *fb)

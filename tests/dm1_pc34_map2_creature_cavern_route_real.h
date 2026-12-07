@@ -1086,12 +1086,21 @@ static int dm1_pc34_map2_creature_cavern_route_real(M11_GameViewState *s,unsigne
         "ordinary combat and live collision-aware return resolve the creature actually guarding the original Gold cell");
     CAVERN_REQUIRE(chain_has(s,2,17,28,0x281c)&&dm1cavern_owners(s,0x281c)==1&&
         s->world.things->junks[28].type==17&&dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x281c)==184&&
-        dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+28*4)==THING_ENDOFLIST&&
-        dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+28*4+2)==0x0091&&
-        F0512_DUNGEON_GetThingNext_Compat(s->world.things,0x281c)==THING_ENDOFLIST,
-        "reach the original guarded Gold Key281c on its authentic singleton floor chain");
-    M11_Dm1FloorItemHostPresentationReceipt r;M11_GameView_Draw(s,fb,320,200);M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
-    CAVERN_REQUIRE(r.valid&&r.floorItemLane&&dm1heal_click(s,fb,r.destinationX+r.destinationW/2,r.destinationY+r.destinationH/2)&&
+        /* DUNGEON.C F0163:1832-1837 appends genuine dropped possessions
+         * after an existing floor item. Next is mutable chain structure;
+         * the original Gold payload/identity/one-owner proof stays exact. */
+        dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+28*4)==
+            F0512_DUNGEON_GetThingNext_Compat(s->world.things,0x281c)&&
+        dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+28*4+2)==0x0091,
+        "reach the original guarded Gold Key281c with congruent floor links and unchanged payload");
+    /* CLIKVIEW.C F0373:96-100 distinguishes the party and front square.
+     * Walk onto the genuinely cleared key square before its real pickup;
+     * the final floor blit at the old approach can name a different pile. */
+    CAVERN_REQUIRE(dm1cavern_walk(s,fb,17,28,3),
+        "ordinary input reaches the cleared original key square before picking its local pile");
+    /* CLIKVIEW.C F0373:116 picks the actual visible pile top. Preserve
+     * genuine other drops through ordinary UI storage before the Gold. */
+    CAVERN_REQUIRE(dm1gold_pick_key_on_map(s,fb,2,17,28,0x281c,184)&&
         (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x281c&&!chain_has(s,2,17,28,0x281c)&&
         dm1cavern_owners(s,0x281c)==1&&dm1gold_store_hand(s,fb),
         "actual rendered Gold pickup and inventory stow preserve one owner while freeing the real cursor for return combat");

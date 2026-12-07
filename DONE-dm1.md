@@ -1,3 +1,27 @@
+## Native projectile movement impacts (2026-12-07)
+
+The original-data controller also completes Cavern's original Gold pickup
+and lock, Gem and Ra after handling genuine linked floor loot through real
+pickup/storage inputs. It now stops on WUUF's death in the northern Time
+lure at T22226, HP53/8/0. Full campaign/ending verification remains open.
+
+The moving-group source path now uses authenticated F0216/F0217 impact
+handling before C14/event retirement. The strict F0225 producer-composition
+HP100 assertion is restored. Twenty-two focused source scenarios pass in Release
+and leak-enabled ASan/UBSan: source/intermediary HNM and Open Door impacts,
+C48 preservation, non-material Fireball passage, last/partial creature
+kills, retained sharp weapons and floor drops. Checks include raw HP,
+preserved unused HP words, cells/directions/aspects, source-square smoke,
+projectile-square C15/C25 and synchronous thuds after damage but before
+retirement. Two sequential source/destination impacts also re-resolve the
+surviving creature after F0190 compaction. Fireball/Lightning pairs have
+identical initial damage and RNG at source/destination impacts while their
+C15/C25 placement remains distinct. A party at the projectile square retains
+HP1000 in both families; damage belongs to the moving group's source square. These are synthetic PC34 checks;
+the complete campaign and
+remaining verification are listed in TODO-dm1.md.
+See [baseline, correction and limits](docs/dm1/f0266_source_impact_gap.md).
+
 ## 2026-12-07 — Recover Time's fourth Gold with a live eastern lure
 
 The permanent English PC34 controller uses the observed eastern corridor
@@ -30,9 +54,13 @@ in source type/priority ordering; sorted queue insertion preserves reciprocal
 C14 indices. Shared E/M sound binding and pending-volume reset follow the
 original source. Baseline-distinguishing and existing regressions pass
 Release and leak-enabled ASan/UBSan, including actual M11 next-tick drains.
-The real-media throw/material test also passes locally. An unchanged natural
-campaign now stops on a Creature Cavern champion death after the corrected
-source-order fork; route and complete ending verification remain open.
+The real-media throw/material test also passes locally. These controls
+originally proved ownership/order rather than native F0266 damage. The
+[source-impact correction](docs/dm1/f0266_source_impact_gap.md) and restored
+strict HP100 regression are recorded above. At that revision the natural
+campaign stopped on a Creature Cavern champion death after the corrected
+source-order fork; current campaign progress is recorded in TODO-dm1.md.
+Complete ending verification remains open.
 See [contracts, evidence and limits](docs/dm1/f0225_native_escape.md).
 
 ## 2026-12-07 — Publish C15 after long physical object lists
