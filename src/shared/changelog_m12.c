@@ -27,6 +27,7 @@ static const char* const g_changelogLines[] = {
     "  - CSB restores its 300-entry startup reserve and uses edition-specific Atari S20/S21 and Amiga/F31 projectile timing; DM1 projectile requeue timing follows the source map.",
     "  - Original PC34 campaign evidence completes Creature Cavern, Gem and Ra, clears Time with ordinary War Cry, passes the fourth Gold lock, reaches map3 and obtains its first Gold; it stops at the southern Worm approach around T23888, with later levels and ending still open.",
     "  - Source-derived regressions and parity records clarify remaining DM1, CSB, DM2, Nexus and Theron's Quest platform gaps; Nexus composition and live gameplay remain gated.",
+    "  - Nexus startup documentation reconciles the authentic CLI/title gate and ShuttleMouse report capture with the still-unverified coordinate calibration, live hitbox, event dispatch and full-screen composition requirements.",
     "  - ReDMCSB VDEO review maps bounded shared graphics-service routes and keeps native screen ownership, platform pixel semantics, and eight unmapped operations open.",
     "  - DM2 save-dialog source audit confirms that native ten-row save-name rendering and Macintosh, Amiga, and FM Towns save/load routes remain incomplete.",
     "  - DM2 SKProject stat text adds a tested four-digit extended-mode model while preserving the legacy three-digit wrapper; production UI binding remains open.",

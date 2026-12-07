@@ -1,7 +1,8 @@
 # Dungeon Master Nexus — startup status
 
 This is an evidence report for startup, not a specification for a completed
-Nexus startup screen. Updated 2026-10-29: an authentic Japanese retail cold
+Nexus startup screen. Historical Ymir reference-flow evidence from 2026-10-29:
+an authentic Japanese retail cold
 boot reaches the native `PRESS START BUTTON` title prompt and, with scheduled
 retail controller input, the native three-choice title menu in Ymir. The menu
 was navigated into its Configuration page from a saved diagnostic state.
@@ -2229,6 +2230,24 @@ Load-panel renderer. The analyzer output
 and Ghidra decompilation are retained in the external trace bundle's
 `nbg0-menu-source-trace.txt` and
 `nbg0-writers-ghidra-decompilation.log` files.
+
+## Current launch gate (reviewed 2026-12-07)
+
+The authentic Japanese CUE is accepted by direct CLI and start-menu routes,
+but the boot probe still reports `title=1 levelLoaded=0 menu=0` with
+`title-vdp-owner-compositor-capture-required`. The real-media startup matrix
+also verifies that a requested V2.2 presentation falls back to the admitted
+V2.1 path. These checks establish media selection, diagnostics, and fallback;
+they do not establish a composed title/menu frame or playable Nexus session.
+
+A separate 259-row authentic Ymir `--debug` SMPC capture verifies relative
+ShuttleMouse X/Y reports and all three button fields. It does not join a
+scheduled report to calibrated guest cursor coordinates, a populated live
+hitbox table, event-46 dispatch, or a visible menu action. Keep pointer-driven
+menu activation and the title renderer gated until those links are captured
+in one run. See the [current compositor gap](../../TODO-nexus.md#2026-11-02--capture-vdp2-output-for-the-authentic-frame-1605-vdp1-replay),
+[pointer parity status](../../TODO-nexus.md#input-parity), and the
+[ShuttleMouse evidence receipt](../../parity-evidence/verification/nexus-shuttle-mouse-event-path-20261029/README.md).
 
 ### Additional unique MENU.BPK row joins (2026-12-01)
 
