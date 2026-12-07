@@ -425,6 +425,11 @@ establish every early-impact producer or a naturally long original-media
 collision. See
 docs/dm1/dm1_long_floor_chain_collisions.md for the source and evidence scope.
 
+C15 publication receipts now traverse complete native lists, including more
+than 64 links, with physical cycle/alias rejection. This closes the bounded
+producer failure; it does not establish full EVENT/C15 lifetime or ending
+parity, nor remove every other compatibility-list limit.
+
 Native C25 now retains the exact original packed C15 Thing independently
 of its runtime slot and mutable Next link. Focused source-shaped tests
 cover append/staggered owners, requeue, cells, malformed metadata, legacy

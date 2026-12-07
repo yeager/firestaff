@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- Allow native explosion publication after more than 64 objects on a square.
+  Receipt validation now follows the complete physical list and rejects
+  invalid cycles instead of truncating a valid long list.
+
 - Remove native fluxcage records from the party and Chaos squares during
   PC34 FUSE, preserving queued removal events and projectile event owners.
   Focused cleanup and existing action/clock/expiry controls pass Release and

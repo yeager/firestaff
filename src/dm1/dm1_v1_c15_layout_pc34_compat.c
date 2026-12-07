@@ -1,4 +1,5 @@
 #include "dm1_v1_c15_layout_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 
 #include <string.h>
 
@@ -242,7 +243,7 @@ int dm1_v1_c15_c25_receipt_is_live_pc34(
     const unsigned char* raw;
     int index;
     int matches = 0;
-    int safety = 0;
+    unsigned char seen[1 << 14] = {0};
 
     if (!receipt || !receipt->active || !dungeon || !things ||
         !things->loaded || !dungeon->maps || !dungeon->tiles ||
@@ -265,9 +266,20 @@ int dm1_v1_c15_c25_receipt_is_live_pc34(
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
         dungeon, things, (int)(receipt->mapTime >> 24), receipt->mapX,
         receipt->mapY);
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+    /* DUNGEON.C F0159:1664 and F0163:1769-1836 traverse through END.
+     * Four type bits plus ten index bits bound the allocation namespace;
+     * cell aliases cannot justify repeated ownership of the same record.
+     * A 64-link cap rejected valid C15 publication after a longer list. */
+    while (thing != THING_ENDOFLIST) {
+        unsigned bare;
+        const unsigned char* node;
+        if (thing == THING_NONE) return 0;
+        bare = thing & 0x3fffu;
+        node = dm1_v1_dungeon_get_thing_data_pc34(things, thing);
+        if (!node || seen[bare]) return 0;
+        seen[bare] = 1;
         if (thing == receipt->slot) ++matches;
-        thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+        thing = (unsigned short)(node[0] | ((unsigned short)node[1] << 8));
     }
     return matches == 1;
 }

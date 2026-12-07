@@ -1,3 +1,14 @@
+## 2026-12-07 — Publish C15 after long physical object lists
+
+C15 publication receipt validation now scans through the native END marker
+instead of stopping at 64 links. The real producer can allocate and publish
+an explosion after 70 existing objects; repeated physical records, cycles
+and NONE terminators reject. The focused permanent producer regression
+fails on the unchanged receipt in Release and ASan/UBSan; the fixed producer
+and existing C15 layout control pass with leak checking. The public M10
+link closure and CMake target are verified. Full native event/ending and
+original-media lifetime verification remain open. See [source and scope](docs/dm1/c15_long_publication_chain.md).
+
 ## 2026-12-07 — Remove native fluxcage owners during PC34 FUSE
 
 The admitted I34E/I34M FUSE path now unlinks and frees native C050 records

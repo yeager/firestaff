@@ -2404,6 +2404,11 @@ firestaff_add_optional_dm_test(test_dm1_v1_c15_layout_pc34_compat dm1_v1_c15_lay
     NON_MSVC_OPTIONS -Wall -Wextra -O2
 )
 
+firestaff_add_optional_dm_test(test_dm1_v1_c15_publication_long_chain_pc34_compat dm1_v1_c15_publication_long_chain_pc34_compat
+    LINK_M10
+    NON_MSVC_OPTIONS -Wall -Wextra -O2
+)
+
 firestaff_add_optional_dm_test(test_dm1_v1_champion_unpoison_pc34_compat dm1_v1_champion_unpoison_pc34_compat
     SOURCES src/dm1/dm1_v1_champion_unpoison_pc34_compat.c
     NON_MSVC_OPTIONS -Wall -Wextra -Werror -pedantic
