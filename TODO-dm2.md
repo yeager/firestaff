@@ -762,11 +762,25 @@ field 3 through `QUERY_GDAT_FOOD_VALUE_FROM_RECORD`. A nonzero value raises
 the selected hero's food to at most `0x800`, processes item bonus mode 2,
 deallocates the consumed record, and clears its hand/inventory owner. Firestaff
 has the source field query helpers but no production DM2 hand-use transaction
-that performs this food path; AI food-value callers are separate. Implement
-the consuming-item mutation and UI/runtime owner for each supported edition,
-then retain `PARTIAL` until platform routes are covered. References:
-SKWINDOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`; SPX v4 `skitem.cpp:420-423`,
-`skchamp.cpp:1359+`; SPX v5 `skgdtqdb.cpp:1040-1044`, `skhero.cpp:3064+`.
+that performs this food path; AI food-value callers are separate. The source UI
+reaches the cursor-held item through DOS `dm2byh.cpp:4232+`, SPX v4 mouth event
+`0x46` in `skuievnt.cpp:855`, and SPX v5 event `70` in `uiinput.cpp:407`.
+Firestaff's source-save loader does retain this cursor-hand object: the direct
+root parser takes the final root after the hero inventory roots, publishes it as
+`leader_hand_record`, and `GAME_LOAD` transfers it to `leader_hand_object`; the
+M11 inventory swap uses that same owner. This matches the SKProject v5
+`savegamewpc.w_00` root (`SKULLWIN/c_savegame.cpp:1185-1200`) and the SPX v4
+`glbLeaderHandPossession.object` root (`skcore.cpp:9223-9242`). This proves the
+field mapping in the bounded private SKSAVE candidate, not a complete Resume
+runtime; source-complete Resume remains open. Firestaff's M11 DM2 event switch
+does not dispatch the mouth event (v5 event 70, v4 event
+`0x46`), and the source mouse-capture transition (`vcapture2` in v5) has no
+corresponding runtime state/route. Implement the edition-specific mouth and
+capture transaction, then retain `PARTIAL` until all supported platform routes
+are covered. References: SKWINDOS
+`dm2byb.cpp:136-138`, `dm2byh.cpp:2512+,4232+`; SPX v4 `skitem.cpp:420-423`,
+`skchamp.cpp:1359+`, `skuievnt.cpp:855`; SPX v5 `skgdtqdb.cpp:1040-1044`,
+`skhero.cpp:3064+`, `uiinput.cpp:407`.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
 `dm2_v1_boot_query_temp_picst_rect` path for SKProject's
