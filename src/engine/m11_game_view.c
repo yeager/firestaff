@@ -54360,8 +54360,8 @@ static void m11_debug_dm1_f0115_item_presentation(
     } else if (presentation->sourceZoneRow >= 0) {
         sourcePath = "C2500";
     }
-    if (presentation->sourceScaleIndex == 1) paletteName = "D2";
-    else if (presentation->sourceScaleIndex == 2) paletteName = "D3";
+    if (presentation->sourcePaletteIndex == 1) paletteName = "D2";
+    else if (presentation->sourcePaletteIndex == 2) paletteName = "D3";
     slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
                                (unsigned int)presentation->graphicsId);
     if (slot && slot->loaded && slot->pixels && slot->width && slot->height) {
@@ -54377,7 +54377,7 @@ static void m11_debug_dm1_f0115_item_presentation(
         "party=%d,%d dir=%d cell=%d pile=%d depth=%d "
         "graphic=%d source-zone=%d source-row=%d asset=%dx%d "
         "asset-fnv1a=%08x transparent=%d transparent-pixels=%u "
-        "palette=%s scale-index=%d mirror=%d rect=%d,%d,%dx%d "
+        "palette=%s scale-index=%d scale-units=%d mirror=%d rect=%d,%d,%dx%d "
         "before=%08x after=%08x changed=%d\n",
         state->world.gameTick, lane ? lane : "unknown", sourcePath,
         state->world.party.mapIndex, (unsigned)thing, thingType, subtype,
@@ -54387,7 +54387,8 @@ static void m11_debug_dm1_f0115_item_presentation(
         presentation->sourceZoneRow, presentation->assetWidth,
         presentation->assetHeight, sourceHash,
         presentation->transparentColor, transparentPixels, paletteName,
-        presentation->sourceScaleIndex, presentation->sourceMirrored,
+        presentation->sourceScaleIndex, presentation->sourceScaleUnits,
+        presentation->sourceMirrored,
         presentation->destinationX, presentation->destinationY,
         presentation->destinationW, presentation->destinationH,
         presentation->destinationBeforeFNV1a,
@@ -58299,6 +58300,8 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         presentation->sourceZoneRow =
             effectiveSourceZoneRow;
         presentation->sourceScaleIndex = plan.scale_index;
+        presentation->sourcePaletteIndex = plan.palette_index;
+        presentation->sourceScaleUnits = plan.scale_units;
         presentation->sourceMirrored = plan.use_mirror;
         presentation->destinationX = plan.draw_x;
         presentation->destinationY = plan.draw_y;
@@ -58312,10 +58315,10 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         presentation->destinationBeforeFNV1a = destinationBeforeFNV1a;
     }
     {
-        const unsigned char *palette = plan.scale_index == 1
+        const unsigned char *palette = plan.palette_index == 1
             ? DM1_FloorOrnPalette_D2
-            : plan.scale_index == 2 ? DM1_FloorOrnPalette_D3 : NULL;
-        const int scaled = plan.scale_index != 0;
+            : plan.palette_index == 2 ? DM1_FloorOrnPalette_D3 : NULL;
+        const int scaled = plan.scale_units != 32;
         int dy;
 
         if (scaled) {

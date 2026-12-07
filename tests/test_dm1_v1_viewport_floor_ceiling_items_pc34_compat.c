@@ -423,43 +423,51 @@ static void test_item_sprite_metadata_ownership(void)
     expect_int("item.blit_plan.source.transparent", plan.transparent_color, 10,
                "DUNVIEW.C F0115 item blit uses C10 transparency");
     expect_int("item.blit_plan.source.scale", plan.scale_index, 0,
-               "MEDIA508 DUNVIEW.C:4868-4872 D1 back cell uses native bitmap");
+               "MEDIA721 DUNVIEW.C:5030-5038 D1 back cell uses G2030 index 0");
+    expect_int("item.blit_plan.source.palette", plan.palette_index, 0,
+               "G2031 palette group for G2030 index 0");
+    expect_int("item.blit_plan.source.scale_units", plan.scale_units, 27,
+               "DUNVIEW.C G2030 scale units");
     expect_int("item.blit_plan.source.shift_set", plan.shift_set, 0,
-               "MEDIA508 DUNVIEW.C:4870 native path uses C0 shift set");
+               "MEDIA721 DUNVIEW.C:5030-5039 G2031 shift group");
     expect_int("item.blit_plan.source.shift_x", plan.shift_x_index, 2,
                "G0217 pile x shift index");
     expect_int("item.blit_plan.source.shift_y", plan.shift_y_index, 5,
                "G0217 pile y shift index");
-    expect_int("item.blit_plan.source.x", plan.draw_x, 136,
+    expect_int("item.blit_plan.source.x", plan.draw_x, 139,
                "C2500 row 8 cell 2 plus pile shift");
-    expect_int("item.blit_plan.source.y", plan.draw_y, 113,
+    expect_int("item.blit_plan.source.y", plan.draw_y, 118,
                "C2500 row 8 cell 2 plus pile shift");
-    expect_int("item.blit_plan.source.w", plan.draw_w, 32,
-               "MEDIA508 DUNVIEW.C:4868-4872 native pixel width");
-    expect_int("item.blit_plan.source.h", plan.draw_h, 32,
-               "MEDIA508 DUNVIEW.C:4868-4872 native source height");
+    expect_int("item.blit_plan.source.w", plan.draw_w, 27,
+               "F0675/M078 derived pixel width");
+    expect_int("item.blit_plan.source.h", plan.draw_h, 27,
+               "F0675/M078 derived pixel height");
 
     expect_int("item.blit_plan.fallback.ok",
-               dm1_item_sprite_blit_plan(&plan, 5, 0, 0, 3, 3, -1,
+               dm1_item_sprite_blit_plan(&plan, 5, 0, 2, 3, 3, -1,
                                          0, 33, 100, 50, 60, 30,
                                          32, 16), 1,
                "fallback pane placement remains DM1-owned");
-    expect_int("item.blit_plan.fallback.scale", plan.scale_index, 2,
-               "MEDIA508 DUNVIEW.C D3 objects use 16/32 scale");
+    expect_int("item.blit_plan.fallback.scale", plan.scale_index, 4,
+               "MEDIA721 DUNVIEW.C G2030 scale index for D3 front cell");
+    expect_int("item.blit_plan.fallback.palette", plan.palette_index, 2,
+               "G2031 palette group for G2030 index 4");
+    expect_int("item.blit_plan.fallback.scale_units", plan.scale_units, 12,
+               "DUNVIEW.C G2030 far-object scale units");
     expect_int("item.blit_plan.fallback.shift_set", plan.shift_set, 2,
                "D3 object pile shift set");
     expect_int("item.blit_plan.fallback.shift_x", plan.shift_x_index, 3,
                "G0217 pile x shift index");
     expect_int("item.blit_plan.fallback.shift_y", plan.shift_y_index, 0,
                "G0217 pile y shift index");
-    expect_int("item.blit_plan.fallback.x", plan.draw_x, 113,
+    expect_int("item.blit_plan.fallback.x", plan.draw_x, 148,
                "fallback pane x plus relative-cell/pile shift");
-    expect_int("item.blit_plan.fallback.y", plan.draw_y, 68,
+    expect_int("item.blit_plan.fallback.y", plan.draw_y, 74,
                "fallback pane y plus relative-cell/pile shift");
-    expect_int("item.blit_plan.fallback.w", plan.draw_w, 16,
-               "MEDIA508 DUNVIEW.C F0129 byte-rounded D3 width");
-    expect_int("item.blit_plan.fallback.h", plan.draw_h, 8,
-               "MEDIA508 DUNVIEW.C F0129 independently rounded D3 height");
+    expect_int("item.blit_plan.fallback.w", plan.draw_w, 12,
+               "F0675/M078 rounds width from native pixels");
+    expect_int("item.blit_plan.fallback.h", plan.draw_h, 6,
+               "F0675/M078 rounds height from native pixels");
 
     expect_int("item.blit_plan.mirror.ok",
                dm1_item_sprite_blit_plan(&plan, 10, 39, 3, 0, 1, 8,
@@ -500,21 +508,25 @@ static void test_item_sprite_blit_plan_ownership(void)
     expect_int("item.blit.fallback.transparent", plan.transparent_color, 10,
                "DUNVIEW.C F0791 C10 transparent blit");
     expect_int("item.blit.fallback.scale", plan.scale_index, 1,
-               "MEDIA508 DUNVIEW.C F0115 D1 front uses D2 scale");
+               "MEDIA721 DUNVIEW.C F0115 D1 back cell uses G2030 index 1");
+    expect_int("item.blit.fallback.palette", plan.palette_index, 1,
+               "G2031 D2 palette group");
+    expect_int("item.blit.fallback.scale_units", plan.scale_units, 21,
+               "DUNVIEW.C G2030 scale units");
     expect_int("item.blit.fallback.shift_set", plan.shift_set, 1,
                "DUNVIEW.C G0223 shift set from source scale");
     expect_int("item.blit.fallback.shift_x_index", plan.shift_x_index, 2,
                "DUNVIEW.C G0217 pile shift X index");
     expect_int("item.blit.fallback.shift_y_index", plan.shift_y_index, 5,
                "DUNVIEW.C G0217 pile shift Y index");
-    expect_int("item.blit.fallback.x", plan.draw_x, 35,
+    expect_int("item.blit.fallback.x", plan.draw_x, 34,
                "DUNVIEW.C F0115 fallback pane X with G0223 shift");
     expect_int("item.blit.fallback.y", plan.draw_y, 74,
                "DUNVIEW.C F0115 fallback pane Y with G0223 shift");
-    expect_int("item.blit.fallback.w", plan.draw_w, 20,
-               "MEDIA508 DUNVIEW.C F0129 rounds byte width at 20/32");
+    expect_int("item.blit.fallback.w", plan.draw_w, 21,
+               "F0675/M078 rounds width from native pixels at G2030 index 1");
     expect_int("item.blit.fallback.h", plan.draw_h, 10,
-               "MEDIA508 DUNVIEW.C F0129 rounds height at 20/32");
+               "F0675/M078 rounds height from native pixels at G2030 index 1");
 
     memset(&plan, 0, sizeof(plan));
     expect_int("item.blit.c2500.ok",
@@ -536,21 +548,23 @@ static void test_item_sprite_blit_plan_ownership(void)
     expect_int("item.blit.c2500.transparent", plan.transparent_color, 10,
                "DUNVIEW.C F0791 C10 transparent blit");
     expect_int("item.blit.c2500.scale", plan.scale_index, 0,
-               "MEDIA508 DUNVIEW.C D1 back cell uses native bitmap");
+               "MEDIA721 DUNVIEW.C D1 front cell uses G2030 index 0");
+    expect_int("item.blit.c2500.scale_units", plan.scale_units, 27,
+               "DUNVIEW.C G2030 scale units");
     expect_int("item.blit.c2500.shift_set", plan.shift_set, 0,
                "DUNVIEW.C G0223 shift set from source scale");
     expect_int("item.blit.c2500.shift_x_index", plan.shift_x_index, 0,
                "DUNVIEW.C G0217 pile shift X index");
     expect_int("item.blit.c2500.shift_y_index", plan.shift_y_index, 6,
                "DUNVIEW.C G0217 pile shift Y index");
-    expect_int("item.blit.c2500.x", plan.draw_x, 60,
+    expect_int("item.blit.c2500.x", plan.draw_x, 63,
                "DUNVIEW.C F0115 C2500 row 8 cell 3 X plus G0223 shift");
-    expect_int("item.blit.c2500.y", plan.draw_y, 97,
+    expect_int("item.blit.c2500.y", plan.draw_y, 100,
                "DUNVIEW.C F0115 C2500 row 8 cell 3 Y plus G0223 shift");
-    expect_int("item.blit.c2500.w", plan.draw_w, 32,
-               "MEDIA508 DUNVIEW.C F0115 native pixel width");
-    expect_int("item.blit.c2500.h", plan.draw_h, 16,
-               "MEDIA508 DUNVIEW.C F0115 native pixel height");
+    expect_int("item.blit.c2500.w", plan.draw_w, 27,
+               "F0675/M078 derives width from native pixels");
+    expect_int("item.blit.c2500.h", plan.draw_h, 13,
+               "F0675/M078 derives height from native pixels");
 
     expect_int("item.blit.invalid_null",
                dm1_item_sprite_blit_plan(NULL, 7, 0, 0, 0, 1, -1,
@@ -578,45 +592,84 @@ static void test_item_sprite_pc34_source_scale_matrix(void)
                                          0, 33, 0, 33, 224, 136, 32, 32),
                1, "ReDMCSB PC34 D1 front object plan");
     expect_int("item.pc34.d1.front.scale", plan.scale_index, 1,
-               "DUNVIEW.C:4881-4886 PC34 D1 front uses D2 20/32");
+               "DUNVIEW.C:5030-5038 PC34 D1 front uses G2030 index 1");
+    expect_int("item.pc34.d1.front.palette", plan.palette_index, 1,
+               "G2031 group selected by source (index+1)>>1");
+    expect_int("item.pc34.d1.front.units", plan.scale_units, 21,
+               "DUNVIEW.C G2030 scale table");
     expect_int("item.pc34.d1.front.size", plan.draw_w * 100 + plan.draw_h,
-               2020, "F0129 rounds 16-byte width and height independently");
+               2121, "F0675/M078 derives dimensions from native pixels");
 
     expect_int("item.pc34.d1.back.plan",
                dm1_item_sprite_blit_plan(&plan, 5, 0, 2, 0, 1, 8,
                                          0, 33, 0, 33, 224, 136, 32, 32),
                1, "ReDMCSB PC34 D1 back object plan");
     expect_int("item.pc34.d1.back.scale", plan.scale_index, 0,
-               "DUNVIEW.C:4868-4872 D1 back uses native bitmap");
+               "DUNVIEW.C:5030-5038 D1 back uses G2030 index 0");
+    expect_int("item.pc34.d1.back.palette", plan.palette_index, 0,
+               "G2031 index zero has no palette remap");
+    expect_int("item.pc34.d1.back.units", plan.scale_units, 27,
+               "DUNVIEW.C G2030 scale table");
     expect_int("item.pc34.d1.back.size", plan.draw_w * 100 + plan.draw_h,
-               3232, "native bitmap dimensions stay unchanged");
+               2727, "F0675/M078 derives dimensions from native pixels");
 
     expect_int("item.pc34.d2.front.plan",
                dm1_item_sprite_blit_plan(&plan, 5, 0, 0, 0, 2, 5,
                                          0, 33, 0, 33, 224, 136, 32, 32),
                1, "ReDMCSB PC34 D2 front object plan");
-    expect_int("item.pc34.d2.front.scale", plan.scale_index, 2,
-               "DUNVIEW.C:4887-4891 PC34 D2 front uses D3 16/32");
+    expect_int("item.pc34.d2.front.scale", plan.scale_index, 3,
+               "DUNVIEW.C:5030-5038 PC34 D2 front uses G2030 index 3");
+    expect_int("item.pc34.d2.front.palette", plan.palette_index, 2,
+               "G2031 group selected by source (index+1)>>1");
+    expect_int("item.pc34.d2.front.units", plan.scale_units, 14,
+               "DUNVIEW.C G2030 scale table");
     expect_int("item.pc34.d2.front.size", plan.draw_w * 100 + plan.draw_h,
-               1616, "F0129 produces byte-aligned 16x16 D3 bitmap");
+               1414, "F0675/M078 derives dimensions from native pixels");
 
     expect_int("item.pc34.d2.back.plan",
                dm1_item_sprite_blit_plan(&plan, 5, 0, 2, 0, 2, 5,
                                          0, 33, 0, 33, 224, 136, 32, 32),
                1, "ReDMCSB PC34 D2 back object plan");
-    expect_int("item.pc34.d2.back.scale", plan.scale_index, 1,
-               "DUNVIEW.C:4881-4886 PC34 D2 back uses D2 20/32");
+    expect_int("item.pc34.d2.back.scale", plan.scale_index, 2,
+               "DUNVIEW.C:5030-5038 PC34 D2 back uses G2030 index 2");
+    expect_int("item.pc34.d2.back.palette", plan.palette_index, 1,
+               "G2031 group selected by source (index+1)>>1");
+    expect_int("item.pc34.d2.back.units", plan.scale_units, 18,
+               "DUNVIEW.C G2030 scale table");
     expect_int("item.pc34.d2.back.size", plan.draw_w * 100 + plan.draw_h,
-               2020, "F0129 produces byte-aligned 20x20 D2 bitmap");
+               1818, "F0675/M078 derives dimensions from native pixels");
 
     expect_int("item.pc34.alcove.plan",
                dm1_item_sprite_blit_plan(&plan, 9, 0, 1, 0, 1, 2548,
                                          0, 33, 0, 33, 224, 136, 32, 32),
                1, "ReDMCSB PC34 C2548 alcove object plan");
     expect_int("item.pc34.alcove.scale", plan.scale_index, 0,
-               "DUNVIEW.C:4808-4824 alcove invokes F0115 with C04");
+               "DUNVIEW.C:5030-5034 alcove uses G2030 index 0 at depth 1");
+    expect_int("item.pc34.alcove.palette", plan.palette_index, 0,
+               "G2031 index zero has no palette remap");
+    expect_int("item.pc34.alcove.units", plan.scale_units, 27,
+               "DUNVIEW.C G2030 scale table");
+    expect_int("item.pc34.alcove.size", plan.draw_w * 100 + plan.draw_h,
+               2727, "F0675/M078 derives alcove dimensions from native pixels");
     expect_int("item.pc34.alcove.mirror", plan.use_mirror, 0,
                "DUNVIEW.C:4863-4865 alcove object image is never flipped");
+
+    expect_int("item.pc34.d3.front.plan",
+               dm1_item_sprite_blit_plan(&plan, 5, 0, 2, 0, 3, 5,
+                                         0, 33, 0, 33, 224, 136, 32, 32),
+               1, "ReDMCSB PC34 D3 front object plan");
+    expect_int("item.pc34.d3.front.scale", plan.scale_index, 4,
+               "DUNVIEW.C:5030-5038 D3 front uses G2030 index 4");
+    expect_int("item.pc34.d3.front.palette", plan.palette_index, 2,
+               "G2031 group selected by source (index+1)>>1");
+    expect_int("item.pc34.d3.front.units", plan.scale_units, 12,
+               "DUNVIEW.C G2030 scale table");
+    expect_int("item.pc34.d3.front.size", plan.draw_w * 100 + plan.draw_h,
+               1212, "F0675/M078 derives dimensions from native pixels");
+    expect_int("item.pc34.d3.invisible.back.plan",
+               dm1_item_sprite_blit_plan(&plan, 5, 0, 0, 0, 3, 5,
+                                         0, 33, 0, 33, 224, 136, 32, 32),
+               0, "DUNVIEW.C:4923 excludes D3 front-left/right cell items");
 }
 
 static void test_source_evidence_mentions_required_anchors(void)

@@ -289,6 +289,16 @@ the ReDMCSB F0702 cursor contract; they do not establish native pixel parity
 against the original executable or resolve whether the user's screenshot was
 captured in this same cursor state.
 
+2026-12-07 PC34 F0115 source-scale correction: ReDMCSB's I34E/PC34 build uses
+the MEDIA721 branch in `DUNVIEW.C`, not the MEDIA508 three-size branch. The
+floor-item planner now follows the five G2030 scale factors, M078 dimensions,
+and matching G2031 palette/shift groups, while preserving the original C2500
+and C2548 bitmap origins. Four focused PC34 tests pass, including the authentic
+HoC apple graphic at its D2 and D3 sightlines and original-media first-monster
+combat. These source and asset checks do not constitute an original-executable
+frame comparison; the reported striped items and broader viewport parity stay
+open pending a matched in-game capture.
+
 Earlier development boundary (2026-12-06, before the public continuation above): EN PC34 source melee, movement
 edition policy, AUTO target ownership and delayed-hurt C14 timer preservation
 pass 181 selected Release and 159 ASan/UBSan cases without skips. Original

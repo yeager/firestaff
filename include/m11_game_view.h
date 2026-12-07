@@ -3459,6 +3459,8 @@ typedef struct M11_Dm1FloorItemHostPresentationReceipt {
     int sourceZoneRow;
     /* PC34 F0115 material decisions used for F0129 derived item bitmaps. */
     int sourceScaleIndex;
+    int sourcePaletteIndex;
+    int sourceScaleUnits;
     int sourceMirrored;
     int destinationX;
     int destinationY;

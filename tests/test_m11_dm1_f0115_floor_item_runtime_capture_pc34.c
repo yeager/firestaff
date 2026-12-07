@@ -98,41 +98,48 @@ static uint32_t real_asset_fnv1a(const unsigned char* pixels, size_t count)
     return hash;
 }
 
-static int verify_real_apple_f0129_d2(const M11_AssetSlot* apple)
+static int verify_real_apple_f0129_scale(
+    const M11_AssetSlot* apple,
+    const DM1_ItemSpriteBlitPlan* plan,
+    const unsigned char* palette,
+    const unsigned char* expectedSourceX,
+    const unsigned char* expectedSourceY,
+    const char* label)
 {
-    static const unsigned char expectedSourceX[11] = {
-        0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18
-    };
-    static const unsigned char expectedSourceY[8] = {
-        0, 2, 4, 5, 7, 8, 10, 12
-    };
-    unsigned char rendered[11 * 8];
+    unsigned char rendered[19 * 13];
     int transparentPixels = 0;
     int paintedPixels = 0;
     int y;
 
-    if (!apple || apple->width != 19u || apple->height != 13u) return 0;
+    if (!apple || !plan || !palette || !expectedSourceX ||
+        !expectedSourceY || !label || apple->width != 19u ||
+        apple->height != 13u || plan->draw_w <= 0 || plan->draw_h <= 0 ||
+        plan->draw_w > 19 || plan->draw_h > 13) return 0;
     memset(rendered, 0xa5, sizeof(rendered));
     if (!dm1_v1_f0129_blit_indexed_pc34(
             apple->pixels, apple->width, apple->height,
-            rendered, 11, 8, 0, 0, 11, 8,
-            DM1_FloorOrnPalette_D2, 0, 10)) {
+            rendered, plan->draw_w, plan->draw_h, 0, 0,
+            plan->draw_w, plan->draw_h, palette,
+            plan->use_mirror, 10)) {
         return 0;
     }
-    for (y = 0; y < 8; ++y) {
+    for (y = 0; y < plan->draw_h; ++y) {
         int x;
-        for (x = 0; x < 11; ++x) {
+        for (x = 0; x < plan->draw_w; ++x) {
+            const int sampleX = plan->use_mirror
+                ? plan->draw_w - 1 - x : x;
             const unsigned char source = apple->pixels[
                 (size_t)expectedSourceY[y] * apple->width +
-                expectedSourceX[x]];
+                expectedSourceX[sampleX]];
             const unsigned char mapped =
-                DM1_FloorOrnPalette_D2[source & 0x0fu];
+                palette[source & 0x0fu];
             const unsigned char expected = mapped == 10u ? 0xa5u : mapped;
-            if (rendered[y * 11 + x] != expected) {
+            if (rendered[y * plan->draw_w + x] != expected) {
                 fprintf(stderr,
-                        "real PC34 apple F0129 D2 pixel mismatch at %d,%d: "
+                        "real PC34 apple F0129 %s pixel mismatch at %d,%d: "
                         "source=%u expected=%u actual=%u\n",
-                        x, y, source, expected, rendered[y * 11 + x]);
+                        label, x, y, source, expected,
+                        rendered[y * plan->draw_w + x]);
                 return 0;
             }
             if (mapped == 10u) ++transparentPixels;
@@ -140,9 +147,52 @@ static int verify_real_apple_f0129_d2(const M11_AssetSlot* apple)
         }
     }
     if (!transparentPixels || !paintedPixels) return 0;
-    printf("real PC34 graphic 526 F0129 D2 raster: 19x13 -> 11x8 "
-           "Q6 samples; C10 holes=%d painted=%d\n",
+    printf("real PC34 graphic 526 F0129 %s raster: 19x13 -> %dx%d "
+           "scale-index=%d units=%d palette-index=%d Q6; "
+           "C10 holes=%d painted=%d\n",
+           label, plan->draw_w, plan->draw_h, plan->scale_index,
+           plan->scale_units, plan->palette_index,
            transparentPixels, paintedPixels);
+    return 1;
+}
+
+static int verify_real_apple_f0129_d2(const M11_AssetSlot* apple)
+{
+    static const unsigned char expectedSourceX14[8] = {
+        1, 3, 5, 8, 10, 13, 15, 17
+    };
+    static const unsigned char expectedSourceY14[5] = { 1, 3, 6, 9, 11 };
+    static const unsigned char expectedSourceX18[10] = {
+        0, 2, 4, 6, 8, 10, 12, 14, 16, 17
+    };
+    static const unsigned char expectedSourceY18[7] = {
+        0, 2, 4, 6, 8, 10, 11
+    };
+    DM1_ItemSpriteBlitPlan plan;
+
+    if (!apple || apple->width != 19u || apple->height != 13u) return 0;
+    if (!dm1_item_sprite_blit_plan(
+            &plan, 10, 29, 2, 0, 2, 11,
+            0, 33, 0, 33, 224, 136,
+            (int)apple->width, (int)apple->height) ||
+        plan.scale_index != 2 || plan.palette_index != 1 ||
+        plan.scale_units != 18 || plan.draw_w != 10 || plan.draw_h != 7 ||
+        !verify_real_apple_f0129_scale(
+            apple, &plan, DM1_FloorOrnPalette_D2,
+            expectedSourceX18, expectedSourceY18, "D2-cell-2")) {
+        return 0;
+    }
+    if (!dm1_item_sprite_blit_plan(
+            &plan, 10, 29, 0, 0, 2, 11,
+            0, 33, 0, 33, 224, 136,
+            (int)apple->width, (int)apple->height) ||
+        plan.scale_index != 3 || plan.palette_index != 2 ||
+        plan.scale_units != 14 || plan.draw_w != 8 || plan.draw_h != 5 ||
+        !verify_real_apple_f0129_scale(
+            apple, &plan, DM1_FloorOrnPalette_D3,
+            expectedSourceX14, expectedSourceY14, "D2-cell-0")) {
+        return 0;
+    }
     return 1;
 }
 

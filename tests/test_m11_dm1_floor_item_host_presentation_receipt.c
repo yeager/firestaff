@@ -14,43 +14,34 @@ static int verify_pc34_d2_pixels(const unsigned char *framebuffer,
     int x;
     int y;
     if (!framebuffer || !source || !r || r->sourceScaleIndex != 1 ||
+        r->sourcePaletteIndex != 1 || r->sourceScaleUnits != 21 ||
         r->assetWidth != (int)source->width ||
         r->assetHeight != (int)source->height) return 0;
-    expectedW = (int)source->width * 20 / 32;
-    if ((source->width & 1u) == 0u) {
-        expectedW = ((((int)(source->width / 2u) * 20 + 10) >> 5) << 1);
-    }
-    expectedH = ((int)source->height * 20 + 10) >> 5;
-    if (expectedH > 20) {
-        expectedH = 20;
-        expectedW = (expectedH * (int)source->width) / (int)source->height;
-    }
-    if (expectedW > 32) {
-        expectedW = 32;
-        expectedH = (expectedW * (int)source->height) / (int)source->width;
-    }
+    expectedW = ((int)source->width * 21 + 10) >> 5;
+    expectedH = ((int)source->height * 21 + 10) >> 5;
     if (r->destinationW != expectedW || r->destinationH != expectedH) return 0;
     for (y = 0; y < r->destinationH; ++y) {
-        uint64_t stepY = ((uint64_t)source->height << 16) /
+        uint64_t stepY = ((uint64_t)source->height << 6) /
                          (unsigned)r->destinationH;
-        unsigned sy = (unsigned)((stepY / 2u + 32767u +
-                                  (uint64_t)y * stepY) >> 16);
+        unsigned sy = (unsigned)((stepY / 2u +
+                                  (uint64_t)y * stepY) >> 6);
         for (x = 0; x < r->destinationW; ++x) {
-            uint64_t stepX = ((uint64_t)source->width << 16) /
+            uint64_t stepX = ((uint64_t)source->width << 6) /
                              (unsigned)r->destinationW;
             int sampleX = r->sourceMirrored ? r->destinationW - 1 - x : x;
-            unsigned sx = (unsigned)((stepX / 2u + 32767u +
-                                      (uint64_t)sampleX * stepX) >> 16);
+            unsigned sx = (unsigned)((stepX / 2u +
+                                      (uint64_t)sampleX * stepX) >> 6);
             unsigned char pixel = source->pixels[sy * source->width + sx];
             unsigned char expected = DM1_FloorOrnPalette_D2[pixel & 0x0fu];
             unsigned char actual = framebuffer[(r->destinationY + y) * 320 +
                                                 r->destinationX + x];
             if (expected == r->transparentColor) expected = 0xfeu;
             if (actual != expected) {
-                fprintf(stderr, "pixel mismatch %d,%d src=%u expected=%u actual=%u plan=%d,%d %dx%d mirror=%d\n",
+                fprintf(stderr, "pixel mismatch %d,%d src=%u expected=%u actual=%u plan=%d,%d %dx%d scale=%d/%d palette=%d mirror=%d\n",
                         x, y, pixel, expected, actual, r->destinationX,
                         r->destinationY, r->destinationW, r->destinationH,
-                        r->sourceMirrored);
+                        r->sourceScaleIndex, r->sourceScaleUnits,
+                        r->sourcePaletteIndex, r->sourceMirrored);
                 return 0;
             }
         }

@@ -137,10 +137,12 @@ typedef struct DM1_ItemSpriteBlitPlan {
     int aspect_index;
     int use_mirror;
     int transparent_color;
-    /* PC34 F0115 bitmap route: 0=native, 1=D2 (20/32), 2=D3 (16/32).
-     * This is distinct from the five G2030 scale buckets used by native
-     * MEDIA721 renderers. */
+    /* PC34 MEDIA721 F0115 source scale: -1 means native at D0; 0..4 index
+     * G2030 {27,21,18,14,12}. */
     int scale_index;
+    /* (scale_index + 1) >> 1 selects G2031 palette and pile-shift groups. */
+    int palette_index;
+    int scale_units;
     int shift_set;
     int shift_x_index;
     int shift_y_index;

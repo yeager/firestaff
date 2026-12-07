@@ -333,7 +333,8 @@ int dm1_item_sprite_blit_plan(DM1_ItemSpriteBlitPlan *out_plan,
     int is_alcove;
     int view_cell;
     int depth;
-    int scale_units;
+    int source_scale_index;
+    int palette_index;
     int coordinate_scale_index;
 
     if (!out_plan || thingType < 0 || paneW <= 0 || paneH <= 0 ||
@@ -358,50 +359,51 @@ int dm1_item_sprite_blit_plan(DM1_ItemSpriteBlitPlan *out_plan,
     /* ReDMCSB DUNVIEW.C F0115 lines 4820-5075 resolves object aspect,
      * optional right-cell mirroring, G2030 scale bucket, G0217 pile shift,
      * and C2500 source row before the F0791 C10-transparent blit. */
-    /* ReDMCSB DUNVIEW.C F0115 MEDIA508 PC34 branch (4868-4905) has
-     * three object sizes: native at D0 and D1 back cells, D2=20/32 at D1
-     * front and D2 back cells, and D3=16/32 elsewhere. Its five-entry
-     * G2030 table belongs to the MEDIA721 native-platform branch, not PC34.
-     * Alcoves pass C04_VIEW_CELL_ALCOVE (4) to F0115 regardless of the
-     * Thing's absolute cell, which is also relevant to the scale selection. */
+    /* ReDMCSB DUNVIEW.C F0115 MEDIA721 PC34 branch (DUNVIEW.C:5001-5064)
+     * draws native pixels only at view depth 0. Derived objects use
+     * AL0150=(depth*2)-1, subtracting one for C04_VIEW_CELL_ALCOVE or
+     * viewCell>>1 otherwise; G2030 supplies the five scale units and
+     * (AL0150+1)>>1 selects the palette and pile-shift group. */
     depth = depthIndex;
     if (depth < 0) depth = 0;
-    if (depth > 3) depth = 3;
-    if (depth == 0 || (depth == 1 && view_cell >= 2)) {
-        plan.scale_index = 0; /* native, C0 shift set */
-        scale_units = 32;
-    } else if (depth == 1 || (depth == 2 && view_cell >= 2)) {
-        plan.scale_index = 1; /* D2 derived bitmap, C1 shift set */
-        scale_units = 20;
+    if (depth > 3 || (!is_alcove && (view_cell < 0 || view_cell > 3)) ||
+        (depth == 3 && !is_alcove && view_cell <= 1)) {
+        return 0;
+    }
+    if (depth == 0) {
+        plan.scale_index = -1;
+        plan.palette_index = 0;
+        plan.scale_units = 32;
     } else {
-        plan.scale_index = 2; /* D3 derived bitmap, C2 shift set */
-        scale_units = 16;
+        static const unsigned char sourceScaleUnits[5] = {27, 21, 18, 14, 12};
+        source_scale_index = depth * 2 - 1;
+        if (view_cell == 4) {
+            --source_scale_index;
+        } else {
+            source_scale_index -= view_cell >> 1;
+        }
+        if (source_scale_index < 0 || source_scale_index >= 5) {
+            return 0;
+        }
+        plan.scale_index = source_scale_index;
+        plan.palette_index = (source_scale_index + 1) >> 1;
+        plan.scale_units = (int)sourceScaleUnits[source_scale_index];
     }
     coordinate_scale_index = dm1_viewport_3d_object_source_scale_index(
         depth, view_cell);
-    plan.draw_w = spriteW *
-        scale_units / 32;
-    if (scale_units != 32 && (spriteW & 1) == 0) {
-        /* F0129 derives pixel width from rounded byte width. Keeping the
-         * result even is essential: an odd width shifts packed 4bpp rows. */
-        plan.draw_w = ((((spriteW / 2) * scale_units +
-                        (scale_units >> 1)) >> 5) << 1);
+    plan.draw_w = (spriteW * plan.scale_units +
+                   (plan.scale_units >> 1)) >> 5;
+    plan.draw_h = (spriteH * plan.scale_units +
+                   (plan.scale_units >> 1)) >> 5;
+    if (depth == 0) {
+        plan.draw_w = spriteW;
+        plan.draw_h = spriteH;
     }
-    plan.draw_h = scale_units == 32 ? spriteH :
-        ((spriteH * scale_units + (scale_units >> 1)) >> 5);
-    if (plan.draw_h > paneH) {
-        plan.draw_h = paneH;
-        plan.draw_w = (plan.draw_h * spriteW) / spriteH;
-    }
-    if (plan.draw_w > paneW) {
-        plan.draw_w = paneW;
-        plan.draw_h = (plan.draw_w * spriteH) / spriteW;
-    }
-    if (plan.draw_w < 3 || plan.draw_h < 3) {
+    if (plan.draw_w <= 0 || plan.draw_h <= 0) {
         return 0;
     }
 
-    plan.shift_set = plan.scale_index;
+    plan.shift_set = plan.palette_index;
     dm1_viewport_3d_object_pile_shift_indices(pileIndex,
                                               &plan.shift_x_index,
                                               &plan.shift_y_index);
@@ -440,13 +442,18 @@ int dm1_item_sprite_blit_plan(DM1_ItemSpriteBlitPlan *out_plan,
                                                       plan.shift_y_index);
     }
 
-    if (plan.draw_x < paneX) plan.draw_x = paneX;
-    if (plan.draw_y < paneY) plan.draw_y = paneY;
-    if (plan.draw_x + plan.draw_w > paneX + paneW) {
-        plan.draw_x = paneX + paneW - plan.draw_w;
-    }
-    if (plan.draw_y + plan.draw_h > paneY + paneH) {
-        plan.draw_y = paneY + paneH - plan.draw_h;
+    if (sourceZoneRow < 0) {
+        /* Synthetic fallback placement has no F0791 zone box. Keep only
+         * that test fallback inside its supplied pane; authentic C2500 and
+         * C2548 rows retain their source bitmap origin and size. */
+        if (plan.draw_x < paneX) plan.draw_x = paneX;
+        if (plan.draw_y < paneY) plan.draw_y = paneY;
+        if (plan.draw_x + plan.draw_w > paneX + paneW) {
+            plan.draw_x = paneX + paneW - plan.draw_w;
+        }
+        if (plan.draw_y + plan.draw_h > paneY + paneH) {
+            plan.draw_y = paneY + paneH - plan.draw_h;
+        }
     }
 
     *out_plan = plan;
