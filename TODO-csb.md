@@ -2046,3 +2046,19 @@ alcove encounter and its runtime draw path; it is not a stock-executable paired
 pixel comparison, a natural campaign route, or parity evidence for other Atari
 alcoves/platforms. Those comparisons and the still-open C14 projectile and
 ordinary-explosion encounters remain outstanding.
+
+2026-12-07 CSB Atari selected wall-ornament failure handling: the F0107
+presenter now rejects a candidate F0128 frame when its selected native
+GRAPHICS.DAT ornament is missing, unloaded, has no pixels, or has an empty
+source extent. Previously those selected-material failures were reported as
+successful no-ops, allowing a wall to commit without its selected torch,
+alcove, or inscription bitmap. ReDMCSB `DUNVIEW.C:3575-3589` selects the
+native bitmap and platform coordinate set; `DUNVIEW.C:3922` draws the selected
+bitmap into the candidate viewport. Debug output identifies the rejected
+graphic, ornament ordinal, and view. The authentic Utility D1C alcove test
+remains the positive original-media control; the Atari handoff, F0115
+cell-order, and F0128 cell-schedule tests pass. The original-media D1C
+integration test also forces the selected ornament-3 graphic through the
+rejected-material gate and confirms the candidate frame is discarded. No
+paired stock-executable pixel comparison was added, and this result covers
+the selected-ornament failure contract, not all CSB ornament parity.

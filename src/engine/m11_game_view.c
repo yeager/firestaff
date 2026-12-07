@@ -7673,14 +7673,33 @@ static int m11_csb_atari_st_draw_wall_ornament(
     if (!m11_csb_install_runtime_source_graphic(state, graphic)) return 0;
     asset = M11_AssetLoader_Load(&state->assetLoader, graphic);
     if (!asset || !asset->loaded || !asset->pixels ||
-        asset->width == 0u || asset->height == 0u) return 1;
+        asset->width == 0u || asset->height == 0u) {
+        if (state->debugMovementTraceEnabled) {
+            fprintf(stderr,
+                "firestaff: viewport game=csb platform=atari "
+                "pass=f0107 stage=missing-ornament-material "
+                "graphic=%u ordinal=%u view=%u status=rejected\n",
+                (unsigned)graphic, global_ordinal, view_index);
+        }
+        return 0;
+    }
     /* G0205's byte width is F0129's logical source span. Some accepted Atari
      * archive decoders expose a narrower pixel surface for the same packed
      * source. Consume the available source rectangle rather than aborting the
      * entire F0128 viewport because a decorative overlay has different pitch. */
     sample_width = source_width < asset->width ? source_width : asset->width;
     sample_height = source_height < asset->height ? source_height : asset->height;
-    if (sample_width == 0u || sample_height == 0u) return 1;
+    if (sample_width == 0u || sample_height == 0u) {
+        if (state->debugMovementTraceEnabled) {
+            fprintf(stderr,
+                "firestaff: viewport game=csb platform=atari "
+                "pass=f0107 stage=empty-ornament-source "
+                "graphic=%u ordinal=%u view=%u source=%ux%u status=rejected\n",
+                (unsigned)graphic, global_ordinal, view_index,
+                sample_width, sample_height);
+        }
+        return 0;
+    }
     for (y = 0u; y < target_height; ++y) {
         const unsigned sy = y * sample_height / target_height;
         for (x = 0u; x < visible_span.pixel_count; ++x) {

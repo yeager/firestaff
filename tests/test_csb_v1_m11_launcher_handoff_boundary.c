@@ -3080,6 +3080,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
         M11_Dm1FloorItemHostPresentationReceipt alcove_receipt;
         unsigned char alcove_with[320 * 200];
         unsigned char alcove_without[320 * 200];
+        unsigned char alcove_missing_ornament[320 * 200];
         int expected_graphics[sizeof(alcove_items) / sizeof(alcove_items[0])];
         int expected_widths[sizeof(alcove_items) / sizeof(alcove_items[0])];
         int expected_heights[sizeof(alcove_items) / sizeof(alcove_items[0])];
@@ -3167,6 +3168,32 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                             alcove_receipt.sourceZone == -1 && source_graphic &&
                             alcove_receipt.destinationPixelsChanged,
                         "Atari original MINI D1C alcove selects its G0192/G0209 graphic and changes the live frame");
+        }
+        /* ReDMCSB DUNVIEW.C F0107 selects G0192 ornament 3 at the D1C
+         * front wall, then draws its native bitmap before the F0115 alcove
+         * contents. For MEDIA009's view index 12, G0194/G0205 select graphic
+         * 266 (259 + 3*2 + one bitmap increment). Force that exact source
+         * graphic down the rejected-material path and require M11 to discard
+         * the candidate frame instead of committing a bare wall. */
+        {
+            const unsigned graphic = 266u;
+            const unsigned word = graphic / 64u;
+            const uint64_t mask = UINT64_C(1) << (graphic % 64u);
+            const uint64_t saved_bound =
+                view->csbRuntimeSourceGraphicsBound[word];
+            const uint64_t saved_rejected =
+                view->csbRuntimeSourceGraphicsRejected[word];
+            view->csbRuntimeSourceGraphicsBound[word] &= ~mask;
+            view->csbRuntimeSourceGraphicsRejected[word] |= mask;
+            memset(alcove_missing_ornament, 0xff,
+                   sizeof(alcove_missing_ornament));
+            M11_GameView_Draw(view, alcove_missing_ornament, 320, 200);
+            view->csbRuntimeSourceGraphicsBound[word] = saved_bound;
+            view->csbRuntimeSourceGraphicsRejected[word] = saved_rejected;
+            expect_true(found_ornament &&
+                            count_nonzero_pixels(alcove_missing_ornament,
+                                sizeof(alcove_missing_ornament)) == 0,
+                        "Atari F0107 rejects an incomplete candidate when its selected original ornament is unavailable");
         }
         if (alcove_receipt.valid && alcove_receipt.destinationW > 0 &&
             alcove_receipt.destinationH > 0 &&
