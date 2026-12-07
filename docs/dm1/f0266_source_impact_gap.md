@@ -223,3 +223,18 @@ follows the guard when it is ahead. It now completes Time's fourth Gold and
 map3's first Gold/gate with these same native engine objects. The current
 southern Worm stop and evidence are recorded in
 [the route report](time_eastern_lure_campaign.md).
+
+## Pending first-flight impact coverage
+
+PROJEXPL.C F0218:630-640 checks the square, thing type and cell before
+calling F0217. It does not exclude C48. MOVESENS.C F0266:294-296 explicitly
+excludes C48 during group movement. The campaign-independent F0267 fixture
+checks the latter by setting first-flight grace and requiring the queued
+C48 and its raw C14 owner to survive the move.
+
+The native movement regression dispatches a real C38 melee cell adjustment
+while a C48 is still queued for a later tick on the old creature cell.
+It checks that the cell changes, the raw and runtime C14 owners and queued
+C48 are retired, and the material creature retains HP100 after HNM.
+The complete native movement selection passes in Release and ASan/UBSan.
+The wall/door retirement fixture separately covers a due projectile move.

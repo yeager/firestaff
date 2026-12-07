@@ -356,8 +356,57 @@ static int burst_party_case(int lightning)
     printf("PASS native burst party protection lightning%d\n",lightning);
     return 1;
 }
+/* A pending first-flight event can be hit by a melee cell shuffle,
+ * even though it is exempt from the separate whole-square move scan. */
+static int pending_first_flight_case(void)
+{
+    struct ProjectileCreateInput_Compat input = {0};
+    struct TickResult_Compat result;
+    int slot = -1;
+
+    RT_CHECK(prepare_aftermath(1));
+    f.groups[0].creatureType = CREATURE_TYPE_TROLIN;
+    f.groups[0].behavior = DM1_BEHAVIOR_ATTACK;
+    f.groups[0].cells = 2 | (3 << 2);
+    f.groups[0].health[0] = 100;
+    rt_group_raw(&f, 0);
+    f.maps[0].allowedCreatureTypes[0] = CREATURE_TYPE_TROLIN;
+    f.world.party.mapX = 1;
+    f.world.party.mapY = 0;
+    f.world.creatureAI[0].creatureType = CREATURE_TYPE_TROLIN;
+    f.world.creatureAI[0].stateKind = AI_STATE_ATTACK;
+    f.world.creatureAI[0].groupCells = f.groups[0].cells;
+    f.world.creatureAI[0].groupDirection = 0;
+    f.world.pc34ActiveGroupDirections[0] = 0;
+
+    input.category = PROJECTILE_CATEGORY_MAGICAL;
+    input.subtype = PROJECTILE_SUBTYPE_HARM_NON_MATERIAL;
+    input.associatedThing = 0xff83;
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION;
+    input.mapX = input.mapY = 1;
+    input.cell = 2;
+    input.firstMoveGraceFlag = 1;
+    input.kineticEnergy = 80;
+    input.attack = 40;
+    input.stepEnergy = 10;
+    input.currentTick = 100;
+    RT_CHECK(F0212_ORCH_CreateSourceProjectile_Compat(&f.world, &input, &slot));
+    RT_CHECK(slot == 0 && rt_c49_index(&f) >= 0);
+    RT_CHECK(f.world.timeline.events[rt_c49_index(&f)].aux2 == 48);
+    RT_CHECK(f.world.timeline.events[rt_c49_index(&f)].fireAtTick > 100);
+    RT_CHECK(rt_reaction(&f, 100, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0, 1, 1, 0x100));
+    RT_CHECK(rt_dispatch(&f, 100, &result));
+    RT_CHECK(f.groups[0].cells != (2 | (3 << 2)));
+    RT_CHECK(f.groups[0].health[0] == 100 && rt_read(f.rawGroups + 6) == 100);
+    RT_CHECK(f.c14.next == THING_NONE && rt_read(f.rawC14) == THING_NONE);
+    RT_CHECK(f.c14.eventIndex == THING_NONE && rt_read(f.rawC14 + 6) == THING_NONE);
+    RT_CHECK(!f.world.projectiles.entries[0].reserved3 && rt_c49_index(&f) == -1);
+    puts("PASS pending C48 retires on a melee cell shuffle");
+    return 1;
+}
 int main(int argc,char **argv)
 {
+    if(argc==2&&!strcmp(argv[1],"pending-first-flight"))return pending_first_flight_case()?0:1;
     if(argc==2&&!strcmp(argv[1],"burst-party-fire"))return burst_party_case(0)?0:1;
     if(argc==2&&!strcmp(argv[1],"burst-party-lightning"))return burst_party_case(1)?0:1;
     if(argc==2&&!strcmp(argv[1],"burst-fire"))return burst_pair_case(0)?0:1;
@@ -369,5 +418,5 @@ int main(int argc,char **argv)
            !weapon_case(destination,0)||!weapon_case(destination,1))return 1;
     }
     return multi_projectile_case(0)&&multi_projectile_case(1)&&burst_pair_case(0)&&burst_pair_case(1)&&
-        burst_party_case(0)&&burst_party_case(1)?0:1;
+        burst_party_case(0)&&burst_party_case(1)&&pending_first_flight_case()?0:1;
 }

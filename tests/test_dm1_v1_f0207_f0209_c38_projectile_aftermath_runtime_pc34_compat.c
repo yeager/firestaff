@@ -106,8 +106,8 @@ static int test_m10_c38_c14_c49_impact_retirement(int doorImpact)
     world.projectiles.entries[0].projectileSubtype =
         doorImpact ? PROJECTILE_SUBTYPE_KINETIC_ARROW : 0;
     world.projectiles.entries[0].reserved1 = THING_NONE;
-    /* Place the C48 at the exact C14 EventIndex. F0887 compacts the first
-     * nine due records, then dispatches this source-owned C49 at index zero. */
+    /* Place the projectile move at the exact C14 EventIndex. F0887
+     * compacts the first nine due records before dispatching it. */
     for (i = 0; i < 9; ++i) {
         event.kind = TIMELINE_EVENT_MOVE_TIMER;
         event.fireAtTick = world.gameTick;

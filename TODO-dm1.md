@@ -8,7 +8,7 @@ The source-cell follow-up also passes sequential impacts after compaction;
 the broader 74-run selection and original campaign have been repeated.
 Initial Fireball/Lightning burst targets are now separate from C15/C25
 placement, including a party on the projectile square. Before closing the
-complete parity item, verify the C38/F0218 C48 path, poison/RNG and event-index
+complete parity item, verify poison/RNG and event-index
 mutation boundaries, non-PC34 source policies and the complete campaign. See [source and verification](docs/dm1/f0266_source_impact_gap.md).
 
 ## PC34 campaign after native projectile impacts (2026-12-07)
