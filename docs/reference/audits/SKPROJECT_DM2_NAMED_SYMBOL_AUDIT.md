@@ -672,7 +672,7 @@ Compared DOS `SKW_QUERY_PLAYER_SKILL_LV`, SPX v4 `QUERY_PLAYER_SKILL_LV`, SPX v5
 
 DOS `SKW_PUSH_PULL_RIGID_BODY`, SPX v4 `PUSH_PULL_RIGID_BODY` and SPX v5 `DM2_PUSH_PULL_RIGID_BODY` are compared against their SKProject bodies and Firestaff's `dm2_v1_push_pull_rigid_body` helper. All six click-zone direction and turn-mode choices match. The source first admits the target with `IS_CREATURE_MOVABLE_THERE`, checks the edition's rigid-body weight predicate, and uses the full `PERFORM_MOVE` transaction; when that predicate fails it emits variant-specific noise for live heroes/champions. Firestaff instead directly moves any record returned by its callback, checks only destination blocking, and queues unconditional generic noise. Its helper has no production caller. All three definitions remain `PARTIAL`; movement admission, object class, transaction, source feedback, and supported-platform routes remain open.
 
-With active-source review overrides applied, the inventory currently maps 2,695 as `UNREVIEWED`, 1,151 as `PARTIAL`, 0 as `MISSING`, 106 as `IMPLEMENTED_PARITY`, 12 as `NOT_APPLICABLE_ARCH`, and 2 as `NOT_APPLICABLE_GAME` (3,966 rows; 3,963 generated backlog tasks exclude three supplemental/manual entries).
+With active-source review overrides applied, the inventory currently maps 2,694 as `UNREVIEWED`, 1,152 as `PARTIAL`, 0 as `MISSING`, and 106 as `IMPLEMENTED_PARITY`.
 
 ## Latest source review: PERFORM_TURN_SQUAD (2026-11-02)
 
@@ -682,13 +682,13 @@ With active-source review overrides applied, the inventory currently maps 2,695 
 
 Compared DOS `SKW_PERFORM_TURN_SQUAD`, SPX v4 `PERFORM_TURN_SQUAD`, SPX v5 `DM2_PERFORM_TURN_SQUAD`, and the SKULLWIN callback helper. Firestaff now binds turning to the live DM2 runtime: zero input is a no-op, champion facing directions reset, stair tiles resolve the other level and destination facing, and an active DB1 teleporter transitions before an ordinary turn. The source also removes and reinserts the party record around rotation; v4 has a turn Lua hook; its extra stair-direction argument is unused in the retail DM2 body, and v5 uses `map_3BF83`. Those source state effects and complete DOS/SPX runtime and platform routes remain open, so all four source rows remain `PARTIAL`.
 
-With active-source review overrides applied, the inventory currently maps 2,695 as `UNREVIEWED`, 1,151 as `PARTIAL`, 0 as `MISSING`, 106 as `IMPLEMENTED_PARITY`, 12 as `NOT_APPLICABLE_ARCH`, and 2 as `NOT_APPLICABLE_GAME` (3,966 rows; 3,963 generated backlog tasks exclude three supplemental/manual entries).
+With active-source review overrides applied, the inventory currently maps 2,694 as `UNREVIEWED`, 1,152 as `PARTIAL`, 0 as `MISSING`, and 106 as `IMPLEMENTED_PARITY`.
 
 ## Latest source review: STAIRS TRANSITION (2026-11-02)
 
 Compared DOS `SKW_12b4_00af`, SPX v4 `_12b4_00af`, SPX v5 `DM2_move_12b4_00af`, and SKULLWIN `DM2_move_12b4_00af`. All resolve the destination map from the stair lead bit, rotate the party using the destination tile direction, and restore their source map owner. Firestaff now binds its destination and direction queries to the live movement and turn paths; source party-record relocation and source map-switch/global side effects remain incomplete. SPX v4's extra stair-direction parameter is unused in the retail DM2 body; its Bloodwych-only special-direction branch is outside scope. All four source rows remain `PARTIAL`.
 
-With active-source review overrides applied, the inventory currently maps 2,695 as `UNREVIEWED`, 1,151 as `PARTIAL`, 0 as `MISSING`, 106 as `IMPLEMENTED_PARITY`, 12 as `NOT_APPLICABLE_ARCH`, and 2 as `NOT_APPLICABLE_GAME` (3,966 rows; 3,963 generated backlog tasks exclude three supplemental/manual entries).
+With active-source review overrides applied, the inventory currently maps 2,694 as `UNREVIEWED`, 1,152 as `PARTIAL`, 0 as `MISSING`, and 106 as `IMPLEMENTED_PARITY`.
 
 ## Latest source review: REMOVE_OBJECT_FROM_HAND (2026-11-02)
 
@@ -785,4 +785,4 @@ Compared DOS `SKW_QUERY_CLS1_FROM_RECORD` (`SKWINDOS/dm2byc.cpp:1136`), SPX v4 `
 
 Compared DOS `SKW_GET_ITEMTYPE_OF_ITEMSPEC_ACTUATOR` (`SKWINDOS/dm2byc.cpp:1101`), SPX v4 `GET_ITEMTYPE_OF_ITEMSPEC_ACTUATOR` (`SKWINSPX/src/v4/skdungn.cpp:1564`), SPX v5 `DM2_GET_ITEMTYPE_OF_ITEMSPEC_ACTUATOR` (`SKWINSPX/src/v5/skrecord.cpp:406`), and SKULLWIN (`SKULLWIN/c_record.cpp:403`). All mask the low nine bits, subtract the same quadrant bases at `0x80`, `0x100`, `0x180`, `0x1b0`, and `0x1e0`, and map quadrant-3 values at/above `0x1fc` to zero. Firestaff’s helper matches and is used in item allocation/runtime routes. All four definitions are `IMPLEMENTED_PARITY` at function-body level.
 
-With active-source review overrides applied, the inventory currently maps 2,700 as `UNREVIEWED`, 1,146 as `PARTIAL`, 0 as `MISSING`, and 106 as `IMPLEMENTED_PARITY`.
+With active-source review overrides applied, the inventory currently maps 2,694 as `UNREVIEWED`, 1,152 as `PARTIAL`, 0 as `MISSING`, and 106 as `IMPLEMENTED_PARITY`.
