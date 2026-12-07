@@ -144,3 +144,19 @@ Requires SDL3. On macOS: `brew install sdl3`
 
 These counts and localization claims are historical, unverified snapshots.
 Use the current tree, CMake test registration and po/README.md instead.
+
+## Gameplay references
+
+- [MoCAGH FTL collection](https://mocagh.org/loadpage.php?getcompany=ftl):
+  edition-specific packaging, manuals and hint-book listings across the series.
+- [Dungeon Master Adventurer's Handbook, first-release scan](https://mocagh.org/ftl/dm-hintbook1-alt.pdf):
+  printed page10 covers combat/door/rest tactics; pages16-17 cover Level3 and
+  its map (PDF pages12,18-19). Check the printed level numbering and map
+  alignment against the engine's map index before using a route.
+- [Ian Clark's Dungeon Master walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/):
+  its introduction specifies PC Dungeon Master. Use the Level3 room/key
+  sequence and later-level routes as gameplay references.
+
+Keep edition-specific combat and timer assertions tied to ReDMCSB source
+and original-media runtime evidence. Keep downloaded scans and rendered maps
+in ignored local reference storage; repository documentation links to sources.

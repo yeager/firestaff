@@ -7,6 +7,10 @@ The current original-data run loses champion0 during Creature Cavern combat
 against group19 at map2 `(17,28,E)`, T9877, HP0/22/5. Improve real resource,
 retreat and combat decisions there; no later-map or natural ending pass is
 established for this engine.
+A private earlier-primary-recovery pilot also fails, later at `(16,16,E)`,
+T12404 during the shelter approach. Review real entrance-door isolation and
+retreat admission using the handbook Level3 map and Ian Clark PC route
+linked in the project guide before promoting a new recovery policy.
 
 The hidden-only intermediate engine's `(22,21)` trap remains useful earlier
 evidence, but neither it nor the preceding map4 receipt proves the current

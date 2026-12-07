@@ -103,3 +103,23 @@ without timeout or changed hashed inputs. This is the current frontier; map3,
 map4, the complete campaign and natural ending require revalidation. The
 controller installs no health, actor pose, RNG or timer state. This Release
 campaign run is separate from the instrumented behavior-helper test suite.
+
+## Unpromoted earlier-recovery pilot and gameplay references
+
+A private caller enables the existing primary-caster recovery policy before
+Creature Cavern. Its genuine closed-door rests restore the party repeatedly,
+but champion0 later dies during the central-room shelter approach at map2
+`(16,16,E)`, T12404, HP0/68/40. The full run exits1 after60.70 seconds with
+unchanged hashed inputs. This policy has not been promoted; the public
+campaign frontier remains T9877 as documented above.
+
+The [Adventurer's Handbook scan](https://mocagh.org/ftl/dm-hintbook1-alt.pdf),
+printed pages10 and16-17 (PDF pages12 and18-19), supplies door/rest tactics,
+the Level3 overview and its map. The overview recommends keeping the main
+area doors closed to confine roaming creatures. Ian Clark's
+[PC walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
+supplies room/key progression and explicitly identifies the PC edition.
+Use these to review actual entrance-door isolation and the shelter approach,
+then reverify them through ordinary inputs with live native owner/event
+checks. Guide maps and strategies do not establish executable timing parity.
+Only reference URLs are tracked; the scanned book stays local.
