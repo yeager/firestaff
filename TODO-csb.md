@@ -50,6 +50,21 @@ rendering or complete-campaign parity. Those original-media gates remain open.
 
 # Firestaff TODO — CSB
 
+## ReDMCSB F0349 mouth-route platform coverage (2026-12-07)
+
+CSB's F0349 live M11 path is bound for the authenticated PC3.4 compatibility
+runtime. Its runtime mutates supported potion C06-C14 effects, C15 water,
+charged waterskins, and C168-C175 food; the verified input hitboxes cover
+Atari ST, and the M11 handler is also reachable from shared CSB inventory
+pointer routes. The callable audit still records only PC3.4 gameplay evidence:
+Atari ST, Amiga 3.1/3.5, and FM Towns English/Japanese need original-media
+mouth-route checks for champion selection, hand/slot ownership, potion RNG and
+timers, food/water caps, potion emptying, sound and presentation ordering.
+Do not treat PC34 fixtures or a shared M11 handler as proof of the distinct
+platform runtime/event paths. Keep F0349 `PARTIAL` until each supported
+edition/platform route is compared. ReDMCSB `PANEL.C:1743-1949`,
+`ATARIST.H:192`.
+
 2026-12-04 Atari ST opening viewport stripe trace: the authentic STX M11 frame
 at map 0 `(9,0)`, facing south, reports central D3C as map `(9,3)`, raw square
 `0x20` (open corridor). ReDMCSB F0128 sends this corridor through F0108 and
