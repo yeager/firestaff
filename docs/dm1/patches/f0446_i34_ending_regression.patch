@@ -1,0 +1,18 @@
+--- a/tests/test_m11_dm1_f0225_native_owner_pc34_compat.c
++++ b/tests/test_m11_dm1_f0225_native_owner_pc34_compat.c
+@@ -120,6 +120,15 @@
+ static int actual_fuse(const char* mode,const char* graphicsMd5)
+ {
+     CHECK(setup(graphicsMd5),"setup");CHECK(reaction_count()==0,"no fixture-installed C37");
++    if(!strcmp(mode,"trap")){
++        CHECK(cage(3,3,1),"fourth native cage closes the sole allowed escape");
++        CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE),"actual admitted trapped FUSE");
++        printf("ACTUAL TRAPPED FUSE tick%u won%d/%d replayRemaining%d finalDelay%d fuseDelay%d textDelay%d calledF0444True%d handoffReady%d\n",f.view.world.gameTick,f.view.gameWon,f.view.world.gameWon,f.view.endgameFuseSequenceFrameReplayRemainingTicks,f.view.endgameFinalDelayTicks,f.view.endgameFuseSequenceDelayRemainingTicks,f.view.endgameTextMessageDelayTicks,f.view.endgameCalledWithTrue,f.view.endgameFinalHandoffReady);
++        CHECK(f.view.gameWon&&f.view.world.gameWon,"native trapped action reaches F0446 victory");
++        CHECK(f.view.endgameFinalDelayTicks==0&&!f.view.endgameCalledWithTrue&&!f.view.endgameTextMessageDelayTicks,
++              "ENDGAME.C MEDIA707 I34E/I34M bypasses MEDIA130 text780/final600/F0444 and uses F0666 native ANIM END handoff");
++        return 1;
++    }
+     CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE),"actual public M11 F0407 FUSE");
+     CHECK(!f.view.gameWon&&!f.view.world.gameWon,"incomplete cage must escape, not fuse");
+     CHECK(f.group.health[0]>0&&f.group.count==0,"actual living Chaos");

@@ -1,0 +1,56 @@
+# I34 trapped-FUSE runtime policy gap
+
+A protected PC34-compatible M11 build reproduces the wrong ending policy
+through the public FUSE dispatcher for both admitted graphics revisions,
+I34E and I34M. The current source uses the same legacy policy in
+`m11_perform_fuse_action_at` / `DM1_Endgame_BuildFuseMutationPlan` /
+`m11_apply_fuse_final_endgame_params_f0446`.
+
+## Reproduction
+
+The synthetic compact-owner fixture from
+`test_m11_dm1_f0225_native_owner_pc34_compat.c` starts with three authentic-shaped
+C15 cages and a sole east escape. Add a fourth cage at `(3,1)` to close it,
+then invoke the same public FUSE dispatcher. No game media is used.
+The [regression patch](patches/f0446_i34_ending_regression.patch) adds mode
+`trap`; it is deliberately not applied to the passing test until the runtime
+is corrected.
+
+| Mode | I34E | I34M |
+|---|---|---|
+| `both` (existing HNM/escape control) | exit0 | exit0 |
+| `trap` (native ending policy requirement) | exit1 | exit1 |
+
+Both trapped cases reach `gameWon=1`, world `gameWon=1`, at tick41. They
+record43 pending replay updates, final delay600, remaining fuse delay600,
+`endgameCalledWithTrue=1` and final handoff not ready. These are actual
+runtime fields, not just a comparison of the standalone plan builder.
+
+ReDMCSB ENDGAME.C:925-961 places the text/780-tick waits, final600 delay and
+F0444 under MEDIA130, which excludes I34E/I34M. Lines962-965 instead set
+GameWon and call F0666 under MEDIA707_I34E_I34M, continuing through F0750 to
+native ANIM END. Firestaff's unconditional `kEndingParams` and its M11
+consumer currently retain the older final600/F0444 policy.
+
+## Required runtime work
+
+Correct the edition-owned F0446 continuation, including the actual F0445
+sequence: timeline processing, drawing, pending sound, PC34 PIT wait and
+GameTime increment in source order. Then connect the authenticated END
+stream's frame, palette, timing and PCM operations to runtime presentation.
+Simply changing delay600 to zero or hiding F0444 controls would leave the
+native continuation and END playback missing.
+
+The END control/resource decoder still has test callers only. Its successful
+900-frame/43-sound decoding is not runtime playback or completed ending
+proof. Natural campaign verification remains separate and incomplete.
+ReDMCSB contains the relevant functions and edition guards; this finding
+requires a Firestaff correction, not a missing-function patch to ReDMCSB.
+
+## Evidence scope
+
+Local receipt `.codex-scratch/native-f0446-admission-v128/PROBE_RESULT.json`
+records the four cases, fixed executable hash and unchanged protected input
+hashes. The build reuses the bounded current-PC34 engine binding; this is a
+synthetic runtime probe, not original-media full-ending evidence or a new
+sanitizer run. Both positive controls pass in the same executable.

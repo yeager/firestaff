@@ -1,3 +1,12 @@
+## PC34 trapped-FUSE runtime policy (2026-12-07)
+
+The actual public FUSE dispatcher reproduces finalDelay600 and
+endgameCalledWithTrue1 for both admitted I34E and I34M after four native
+cages trap Chaos. The same executable passes the existing HNM/escape
+controls. Correct the edition-owned F0446/F0445 continuation and native
+F0666/F0750 -> ANIM END playback; zeroing the legacy flags alone is insufficient.
+See [reproduction and regression patch](docs/dm1/f0446_runtime_ending_gap.md).
+
 ## PC34 northern ring frontier (2026-12-07)
 
 Continue from T26689, map3 `(10,8,S)`, HP53/37/40, no poison. Worm33 at
