@@ -1,3 +1,10 @@
+## PC34 Door55 and prisoner release (2026-12-07)
+
+The original-data controller now passes simultaneous native Door55 Worm
+deaths, four source-predicted meals and the prisoner release. Real transport
+checks preserve all four resident groups and native owners. See
+[evidence and limits](docs/dm1/door55_prisoner_native_campaign.md).
+
 ## PC34 western food continuation (2026-12-07)
 
 The original-data controller completes the western food route and validates

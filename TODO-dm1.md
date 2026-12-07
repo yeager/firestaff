@@ -1,3 +1,11 @@
+## PC34 prisoner return frontier (2026-12-07)
+
+Continue from T26099, map3 `(0,4,S)`, HP53/11/40. Living Worm33
+occupies `(0,5)` after Door58 destruction; the navigation helper rejects it.
+Use real contact/lure or bounded replanning while preserving all four
+released two-Worm groups and native poison. Map4 and complete campaign
+remain open. See [current evidence](docs/dm1/door55_prisoner_native_campaign.md).
+
 ## PC34 western food continuation (2026-12-07)
 
 The original-data controller completes the western food route and validates

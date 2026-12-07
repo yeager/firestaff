@@ -58,6 +58,11 @@
 
 ## Developer changes
 
+- Extend the original English PC34 campaign test through Door55 and the
+  prisoner release using real formation and Vi inputs. Verify simultaneous
+  Worm deaths and four exact source-predicted food owners. The return route
+  remains blocked by a living Worm; map4 and full campaign remain unverified.
+
 - Use source F0216 attacks for native moving-creature projectile impacts,
   preventing HNM direct damage to material creatures. Preserve C48's
   movement exemption, source-square direct damage/death effects, projectile-square
