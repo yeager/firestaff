@@ -36,7 +36,7 @@ verified. Original game files are required; a BIOS or emulator is not.
 
 ## Current status
 
-Reviewed 2026-12-06. DM1 playability is the current priority. Firestaff is under
+DM1 status reviewed 2026-12-07. DM1 playability is the current priority. Firestaff is under
 active development; no game has verified complete campaign, presentation and
 save parity across all its editions. Recognising media or reaching a runtime
 is a narrower result than completing the original game.
@@ -51,6 +51,11 @@ is a narrower result than completing the original game.
 
 Recent verified DM1 work includes:
 
+- Native PC34 FUSE HNM creation, Chaos escape and physical continuation,
+  plus authenticated projectile/creature/explosion type ordering with reciprocal
+  C14 event indices. Focused Release and sanitizer controls pass for both
+  admitted PC34 editions; the natural ending remains unverified. See
+  [native FUSE scope](docs/dm1/f0225_native_escape.md).
 - English DOS PC34 source melee at the live command boundary, including
   strength, stamina, luck, weapon identity and creature death/fear ordering.
 - Physical projectile and explosion ownership through movement and expiry,
@@ -89,7 +94,8 @@ The public and experimental routes have different verification boundaries:
 
 | Route | Last verified result | Limitation |
 |---|---|---|
-| Public integrated PC34 campaign | Uses real input to lure the Trolins, recover the fourth Gold, enter map 3, reach Teowand and western food, and release the prisoner with source-owned food and monster lifetimes. | Makes actual Worm contact and completes the northern lure, then stops at tick 26492 at `(4,6,E)` behind other living Worms. Full campaign and ending remain unverified. |
+| Current English PC34 permanent campaign | Completes Creature Cavern's second Gold exit at T12069, HP47/64/40, then Room Of The Gem and the Ra key alcove with native event ordering. | The full test fails on IAIDO's death in the northern Time Is Of The Essence lure at T21787, map2 `(18,0,S)`, HP53/0/40. See [current checkpoint evidence](docs/dm1/cavern_event_order_campaign.md). |
+| Earlier public integrated PC34 snapshot | Uses real input to lure the Trolins, recover the fourth Gold, enter map 3, reach Teowand and western food, and release the prisoner with source-owned food and monster lifetimes. | Predates the native event-order correction. Made actual Worm contact and completed the northern lure, then stopped at tick 26492 at `(4,6,E)` behind other living Worms. This does not verify the current runtime. |
 | Private native-runtime experiment | Defeats the real map-4 Swamp Slime, solves the Riddle Room and recovers the northern grave’s second Iron key. A later source floor-row fix allows the actual paid Fireball that previously failed to link. | Latest v21 stops at tick 31555 at `(19,20,W)`, HP53/93/49, with a live Eye blocking the southern-grave approach. Native-runtime changes remain unpublished. |
 | Historical public-input replay (`893516026`) | Reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route. | This older result does not verify the current runtime. |
 
