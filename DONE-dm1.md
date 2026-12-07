@@ -1,3 +1,13 @@
+## PC34 live Copper corridor (2026-12-07)
+
+Replan the original Copper maze before every public-input movement edge.
+A Screamer entering the corridor after the initial check is handled through
+the existing native combat/death/loot proof. The original-data Release run
+verifies four Screamer153 deaths, source food drops, the fountain/gate, map2
+descent, central chest and Matrix Gold/first exit. The whole campaign remains
+under verification: Creature Cavern loses champion0 at T9877. See
+[evidence](docs/dm1/approach_target_rng.md).
+
 ## PC34 APPROACH direction (2026-12-07)
 
 Restore the source F0228 call for a creature walking toward its last seen

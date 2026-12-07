@@ -87,6 +87,10 @@
 
 ## Developer changes
 
+- Recheck native creature occupancy throughout the DM1 Copper campaign
+  corridor and verify real blocker deaths and food before continuing. The
+  current original-data campaign reaches Creature Cavern but remains failing.
+
 - Extend the original-data PC34 campaign through native map4 arrival with
   all four released Worm groups alive and full group/event/item entry
   checks. The next Bow-approach frontier and complete campaign remain open.

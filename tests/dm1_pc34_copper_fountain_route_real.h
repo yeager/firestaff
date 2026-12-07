@@ -271,17 +271,21 @@ static int dm1_pc34_copper_fountain_route_real(M11_GameViewState *s,unsigned cha
         "follow three real Mummies and pick/stow the exact original Copper through floor/inventory UI");
     COP_REQUIRE(input(s,M12_MENU_INPUT_STRAFE_RIGHT)&&pose(s,1,31,20,0),
         "ordinary strafe leaves the genuine Copper floor approach");
-    if(!dm1stairs_walk_one(s,18,26,0,0)) {
-        /* The original southern Screamer group may now physically occupy
-         * the only maze corridor. Defeat it through ordinary source actions;
-         * the shared helper proves every real F0190 death and food birth. */
-        COP_REQUIRE(s->world.things->groups[153].creatureType==6&&
-            dm1iron_fight_screamer_count(s,fb,153,
-                s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND],4),
-            "clear the actual four-Screamer southern corridor blocker with exact native death/loot receipts");
+    /* A living original group can enter the sole corridor after the
+     * initial path check. Re-read native owners before every real edge. */
+    for(int step=0;step<256&&!pose(s,1,18,26,0);step++) {
+        if(!dm1stairs_walk_one(s,18,26,0,0)) {
+            COP_REQUIRE(s->world.things->groups[153].creatureType==6&&
+                dm1iron_fight_screamer_count(s,fb,153,
+                    s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND],4),
+                "clear the currently blocking original four-Screamer group through exact native death and loot receipts");
+            fprintf(stderr,"Copper actual live corridor cleared C04153 T%u party%d,%d\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY);
+        }
+        COP_REQUIRE(dm1iron_party_alive(s)&&dm1stairs_walk_one(s,18,26,0,1),
+            "one ordinary maze edge follows freshly observed native occupancy");
     }
-    COP_REQUIRE(dm1stairs_walk(s,18,26,0),
-        "party crosses creatures-only TP17 and walks the actual lower maze to the fountain");
+    COP_REQUIRE(pose(s,1,18,26,0),
+        "party crosses creatures-only TP17 and actually reaches the fountain through live corridor replanning");
     COP_REQUIRE(dm1stairs_recover(s,fb),"recover actual HP/stamina behind the still-closed Copper door before the next original encounter");
     int copperSlot=-1,flaskSlot=-1;unsigned short flask=THING_NONE;
     for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++) {

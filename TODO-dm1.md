@@ -1,16 +1,16 @@
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 
 Both visible and hidden APPROACH branches now make the source F0228 call.
-The current original-data campaign stops during the Copper/fountain maze on
-map1 `(25,25,N)`, T4457, after the object portal and Gold57 gate. Census the
-actual blocker and handle live occupancy throughout the walk, rather than
-only before it. Reverify map2, later maps and the natural ending after that.
+Live Copper corridor replanning passes the real Screamer153 deaths and food,
+fountain/gate, actual map2 descent, central chest and Matrix Gold/first exit.
+The current original-data run loses champion0 during Creature Cavern combat
+against group19 at map2 `(17,28,E)`, T9877, HP0/22/5. Improve real resource,
+retreat and combat decisions there; no later-map or natural ending pass is
+established for this engine.
 
-The hidden-only intermediate engine reached Creature Cavern but became
-trapped by walls north/east and living groups50/18 west/south at `(22,21)`.
-Keep that resource/pocket-avoidance evidence for later revalidation; neither
-it nor the preceding map4 receipt proves the current engine's route.
-See [evidence](docs/dm1/approach_target_rng.md).
+The hidden-only intermediate engine's `(22,21)` trap remains useful earlier
+evidence, but neither it nor the preceding map4 receipt proves the current
+route. See [evidence](docs/dm1/approach_target_rng.md).
 
 ## PC34 natural ending verification (2026-12-07)
 

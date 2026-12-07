@@ -68,14 +68,14 @@ invalidate the campaign proof. The visible APPROACH direction call is now also r
 focused tests. Reverify the actual-input route with both corrections before
 carrying forward any previous campaign receipt.
 
-## Current engine with both direction calls restored
+## Both direction calls, before live corridor replanning
 
 A new engine links the corrected behavior object explicitly; the old behavior
 archive member is absent. Its local original-data campaign reaches the
 original object portal and Gold57 gate, then stops during the Copper/fountain
 maze on map1 `(25,25,N)`, T4457, HP47 for champion0. The whole test exits1
 after17.73 seconds without a timeout; all hashed source and media inputs are
-unchanged. This is the current campaign frontier, superseding the hidden-only
+unchanged. This was the frontier before the controller fix below, superseding the hidden-only
 Creature Cavern receipt above. No map2/map4 result applies to this engine.
 
 The Copper controller checks for its southern Screamer blocker before starting
@@ -83,3 +83,23 @@ the entire fountain walk. A creature can move into the corridor during that
 walk. Obtain the actual current blocker census and make combat/replanning
 respond to the newly observed owner; do not assume the initial path check
 remains true. The full campaign and natural ending remain unverified.
+
+## Current campaign after live Copper corridor replanning
+
+The initial Copper path was clear, but original Screamer153 later occupied
+`(22,29)`. The controller now checks the current route before each real edge
+and uses the existing public-input combat helper if the corridor closes.
+That helper retains exact native death, ownership and food-allocation guards.
+
+The local original-data run verifies all four Screamer153 deaths at `(22,29)`
+with 2/2/1/2 source food drops. The controller clears the corridor at T4631,
+party `(23,29)`, then passes the original Copper fountain/gate, actual map2
+descent, central chest and Matrix Gold/first exit lock. The public driver and
+all included campaign headers match the tested caller byte for byte.
+
+The whole campaign still exits1: champion0 dies during Creature Cavern combat
+against group19 at map2 `(17,28,E)`, T9877, HP0/22/5. Runtime was41.21 seconds,
+without timeout or changed hashed inputs. This is the current frontier; map3,
+map4, the complete campaign and natural ending require revalidation. The
+controller installs no health, actor pose, RNG or timer state. This Release
+campaign run is separate from the instrumented behavior-helper test suite.
