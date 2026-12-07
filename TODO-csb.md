@@ -1,10 +1,20 @@
-2026-12-07 ReDMCSB F0489 source-route gap: the D3L2/D3R2 F0111 door trace
-sets `native_bitmap_fetches_via_f0489` to present but only records the expected
-source call; it does not fetch or copy a bitmap. The GRAPHICS.DAT loader/cache
-helpers are PC34 helper modules without a production caller. Replace the trace
-claim with an actual selected-item/cache fetch in the live CSB render route,
-then prove edition/platform cache ownership. ReDMCSB `DUNVIEW.C:4218-4334`,
-`MEMORY.C:2505-2582`.
+## ReDMCSB F0489 production cache parity (2026-12-07)
+
+The earlier statement that the live CSB renderer has no F0108/F0111 source
+fetch was too broad. The production viewport binds its graphics callback in
+`src/engine/m11_game_view.c:8636-8639`; the active provider loads floor
+ornaments and door materials with `M11_AssetLoader_Load` before the viewport
+blits those pixels in `src/csb/csb_v1_viewport_pc34_compat.c`. The separate
+`native_bitmap_fetches_via_f0489` trace field remains only a source-call
+receipt; it does not prove that the production pixels match ReDMCSB.
+
+Compare the production provider against ReDMCSB `DUNVIEW.C:4218-4334,
+6270-6286, 6337-6355` and `MEMORY.C:2505-2582`. Add authentic-media tests
+that assert the selected wall-set graphic, decoded dimensions, cache reuse,
+and final viewport pixels for a real F0111 door pose, using an independent
+source-order/material oracle. Repeat against Atari, FM Towns, and Amiga media
+through each edition's decoder before claiming platform parity. Existing
+source-call receipts and loader calls alone do not prove final raster parity.
 
 ## Source ownership follow-up (2026-12-06)
 
