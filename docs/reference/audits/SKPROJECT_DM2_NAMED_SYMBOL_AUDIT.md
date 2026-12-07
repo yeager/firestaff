@@ -50,7 +50,7 @@ the game runtime.
 | Source set | Definitions | Result |
 |---|---:|---|
 | Project-owned `.cpp` in `SKWIN/` and `SKULLWIN/`, plus selected `DM2_ARRANGE_DUNGEON` | 1,762 | Callable-definition rows in the disposition ledger |
-| `SKWINSPX/src`, `SKWIN/`, `SKWINDOS/src`, legacy top-level `SKWINDOS/`, and `SKULLWIN/` definitions | 3,966 inventory rows (2,735 SPX, 1,205 DOS, 24 SKWIN, 2 SKULLWIN) | active-source overrides: 2,692 `UNREVIEWED`; 1,154 `PARTIAL`; 106 `IMPLEMENTED_PARITY`; 12 `NOT_APPLICABLE_ARCH`; 2 `NOT_APPLICABLE_GAME`. Backlog tool: 4,011 open tasks (2,692 unreviewed, 1,317 partial incl. older-ledger rows, 2 partial source owners). |
+| `SKWINSPX/src`, `SKWIN/`, `SKWINDOS/src`, legacy top-level `SKWINDOS/`, and `SKULLWIN/` definitions | 3,966 inventory rows (2,735 SPX, 1,205 DOS, 24 SKWIN, 2 SKULLWIN) | active-source overrides: 2,692 `UNREVIEWED`; 1,154 `PARTIAL`; 106 `IMPLEMENTED_PARITY`; 12 `NOT_APPLICABLE_ARCH`; 2 `NOT_APPLICABLE_GAME`. Backlog tool: 4,012 open tasks (2,692 unreviewed, 1,318 partial incl. older-ledger rows, 2 partial source owners). |
 
 The active-source definitions are tracked per location and source variant,
 not deduplicated by symbol name. The status split above keeps SPX v4 and SPX v5
@@ -658,7 +658,7 @@ Compared DOS `SKW_QUERY_ITEM_VALUE`, SPX v4 `QUERY_ITEM_VALUE`, and SPX v5 `DM2_
 
 ## Latest source review: PLAYER_CONSUME_OBJECT (2026-12-07)
 
-Compared legacy DOS `SKW_PLAYER_CONSUME_OBJECT` (`dm2byf.cpp:7045`), SPX v4 `PLAYER_CONSUME_OBJECT` (`skchamp.cpp:1323`) and SPX v5 `DM2_PLAYER_CONSUME_OBJECT` (`skhero.cpp:3000`). All route food, water, potions, scrolls and other item behaviors; their argument and hand ownership differ, and DOS/v5 have distinct empty-hand mouse-capture transitions. Food increases the selected hero's food up to 0x800, applies item-bonus mode 2, deallocates the record and clears its owner. Firestaff's narrow callback only forwards a supplied item category and does not implement these effects or bind M11's DM2 event 70. All three source definitions remain `PARTIAL`. The older SKULLWIN named-symbol row was also downgraded: it describes the narrow generic callback, not source-function parity. Current active-source counts: 2,695 unreviewed, 1,151 partial, 0 missing, 106 implemented-parity, 12 architecture-specific, and 2 outside-game (3,966 rows); the generated backlog is 4,011 open rows (2,694 unreviewed, 1,315 partial, 2 partial source owners).
+Compared legacy DOS `SKW_PLAYER_CONSUME_OBJECT` (`dm2byf.cpp:7045`), SPX v4 `PLAYER_CONSUME_OBJECT` (`skchamp.cpp:1323`) and SPX v5 `DM2_PLAYER_CONSUME_OBJECT` (`skhero.cpp:3000`). All route food, water, potions, scrolls and other item behaviors; their argument and hand ownership differ, and DOS/v5 have distinct empty-hand mouse-capture transitions. Food increases the selected hero's food up to 0x800, applies item-bonus mode 2, deallocates the record and clears its owner. Firestaff's narrow callback only forwards a supplied item category and does not implement these effects or bind M11's DM2 event 70. All three source definitions remain `PARTIAL`. The older SKULLWIN named-symbol row was also downgraded: it describes the narrow generic callback, not source-function parity. At the PLAYER_CONSUME_OBJECT review point, active-source counts were 2,695 unreviewed, 1,151 partial, 0 missing, 106 implemented-parity, 12 architecture-specific, and 2 outside-game (3,966 rows); the generated backlog then had 4,011 open rows (2,694 unreviewed, 1,315 partial, 2 partial source owners).
 
 ## Latest source review: DM2 UI input owners (2026-12-07)
 
@@ -669,7 +669,13 @@ Compared SPX v5 `DM2_HANDLE_UI_EVENT` (`uiinput.cpp:290`), `DM2_EXEC_EVENT` (`ui
 
 Compared both duplicate SPX v5 `DM2_DRAW_PLAYER_3STAT_TEXT` definitions (`skguidr5.cpp:261`, `skguidrw.cpp:261`) with SPX v4 `DRAW_PLAYER_3STAT_TEXT` and its extended-mode `DRAW_CUR_MAX_HMS` (`skguidrw.cpp:2050`). Firestaff now models stamina division by ten and standard three-digit or extended four-digit current/max text in source-core receipts. Existing three-digit APIs remain compatible. The production M11 pane renderer does not call these receipts or receive `SkCodeParam::bUseDM2ExtendedMode`; local-text/GDAT drawing and all other supported platform routes remain unbound. Both duplicate source rows are `PARTIAL`.
 
-Applying the active-source review overrides gives 2,692 unreviewed, 1,154 partial, 0 missing, and 106 implemented-parity definitions; the generated DM2 backlog remains 4,011 open rows (2,692 unreviewed, 1,317 partial, 2 partial source owners).
+Applying the active-source review overrides gives 2,692 unreviewed, 1,154 partial, 0 missing, and 106 implemented-parity definitions; the generated DM2 backlog at that review point had 4,011 open rows (2,692 unreviewed, 1,317 partial, 2 partial source owners).
+
+## Latest source review: DRAW_MAP_CHIP (2026-12-07)
+
+Compared DOS `SKW_DRAW_MAP_CHIP`, SPX v4 `DRAW_MAP_CHIP`, both duplicate SPX v5 `DM2_DRAW_MAP_CHIP` definitions, SKULLWIN and SKWIN. Firestaff now summarizes a tile, resolves its graphics-set bitmap/palette and draws bounded base chips for walls/map exits, floor/pit/teleporter, pitfall and door states. Source wall/floor ornaments, level-specific pit graphics, animated trick walls/teleporters, stairs, record overlays, flags and production M11/platform binding remain missing. All six source locations are `PARTIAL`.
+
+Applying the active-source review overrides gives 2,692 unreviewed, 1,154 partial, 0 missing, and 106 implemented-parity definitions; the generated DM2 backlog has 4,012 open rows (2,692 unreviewed, 1,318 partial source or older-ledger rows, 2 partial source owners).
 
 ## Latest source review: QUERY_PLAYER_SKILL_LV (2026-11-02)
 

@@ -7,6 +7,7 @@
  * from the entry points. */
 
 #include "dm2_v1_gui_draw_pc34_compat.h"
+#include "dm2_v1_gui_vp_pc34_compat.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -1903,35 +1904,72 @@ void dm2_v1_draw_map_chip(
     int16_t chip_x, int16_t chip_y, int8_t style, int32_t flags,
     const DM2_V1_GuiDrawCallbacks *cb, void *ctx)
 {
-    if (!cb) return;
+    DM2_V1_StoneRoomSummary room;
+    void *base_pixels = NULL;
+    uint8_t base_palette[16] = {0};
+    int frame = -1;
 
-    /* SKULLWIN c_gui_draw.cpp:3919 forwards
-     * (record, tile X, tile Y, heading, pixel X, pixel Y, style, flags).
-     * The source helper changes the active map before this call; it is not
-     * an argument to DRAW_MAP_CHIP. */
+    if (!cb || !cb->summarize_stone_room ||
+        !cb->query_4bpp_pict_buff) return;
+
+    /* SUMMARIZE_STONE_ROOM returns the extended tile kind and its source
+     * tile/door state. This is the same summary shared with the viewport
+     * adapter; the map-chip call receives a tile coordinate, not a record
+     * pointer to the current map. */
+    memset(&room, 0, sizeof(room));
+    room.record_link = 0xffu;
+    room.ornament_word6 = 0xffu;
+    room.ornament_word8 = 0xffu;
+    room.ornament_wordA = 0xffu;
+    room.ornament_wordC = 0xffu;
+    room.ornament_wordE = 0xffu;
+    cb->summarize_stone_room(ctx, &room, heading, tile_x, tile_y);
+
+    /* SKProject first resolves the map's graphics-set chip and palette.
+     * Draw the base layer for the tile families whose selection is wholly
+     * represented in ExtendedTileInfo. Directional ornaments, animated
+     * edges, tile exits, and record overlays follow this layer in source. */
+    cb->query_4bpp_pict_buff(ctx, 8, (uint8_t)style,
+                             &base_pixels, base_palette);
+    if (!base_pixels) return;
+
+    switch (room.tile_type) {
+    case 0:   /* wall/corridor base */
+    case 7:   /* map exit base */
+        frame = 0;
+        break;
+    case 1:   /* floor/pit base */
+    case 5:   /* teleporter base */
+        frame = 2;
+        break;
+    case 2:   /* pitfall base; animated/state frame is an overlay */
+        frame = 3;
+        break;
+    case 16:  /* door with button/door-bit state supplied by the summary */
+    case 17:
+        frame = (room.tile_type == 16) ? 11 : 10;
+        if (room.ornament_word6 == 0 || room.ornament_word6 == 5)
+            frame += 4;
+        break;
+    default:
+        break;
+    }
+
+    if (frame >= 0 && cb->get_bmp_width && cb->get_v1d274a) {
+        int16_t image_width = cb->get_bmp_width(ctx, base_pixels);
+        int16_t chip_width = cb->get_v1d274a(ctx);
+        int frame_count = chip_width > 0 && image_width > 0
+            ? image_width / chip_width : 0;
+        if (frame < frame_count)
+            dm2_v1_draw_chip_of_magic_map(
+                base_pixels, frame, chip_x, chip_y, flags,
+                base_palette, cb, ctx);
+    }
+
+    /* The source's remaining layers need edition-owned ornament frames,
+     * stairs/tile direction, actor/item records, and animated game-tick
+     * state. Keep those unsupported layers out of this bounded base pass. */
     (void)record;
-    (void)tile_x;
-    (void)tile_y;
-    (void)heading;
-    (void)chip_x;
-    (void)chip_y;
-    (void)style;
-    (void)flags;
-    (void)ctx;
-
-    /* SUMMARIZE_STONE_ROOM for the tile */
-    if (cb->summarize_stone_room) {
-        /* Stone room summary determines wall/floor/door types */
-    }
-
-    /* Query 4bpp tile graphics */
-    if (cb->query_4bpp_pict_buff) {
-        /* Gets chip graphic and palette */
-    }
-
-    /* The complex tile rendering logic (walls, doors, pits, stairs,
-     * teleporters, etc.) is dispatched through the chip drawing
-     * callback dm2_v1_draw_chip_of_magic_map. */
 }
 
 /* ================================================================
