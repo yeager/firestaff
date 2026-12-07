@@ -89,7 +89,10 @@
 
 - Recover the trained primary caster before Creature Cavern fights and use
   live unoccupied retreat routes while retaining native event/owner checks.
-  Original-data verification reaches Gem and Ra; Time's food proof remains open.
+  Original-data verification reaches Gem and Ra; Time's northern Trolin lure remains open.
+- Validate the original resource-trip Apple as consumed or uniquely carried
+  when feeding chooses another genuine ration, retaining native payload,
+  owner, raw/typed lifetime and mouth-nutrition checks.
 
 - Recheck native creature occupancy throughout the DM1 Copper campaign
   corridor and verify real blocker deaths and food before continuing. The

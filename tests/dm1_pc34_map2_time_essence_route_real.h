@@ -218,8 +218,24 @@ static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
  }
  TIME_REQUIRE((dm1time_screamer153_rations_recovered||recoveredFood>0)&&dm1cavern_feed(s,fb)&&dm1time_map1_frontier_walk(s,fb,6,27,0)&&dm1time_stair_step(s,6,26,2)&&
   dm1cavern_walk(s,fb,14,17,0),"real recovered food and actual stairs return the fed living party to the original central room");
- if(extraApple)TIME_REQUIRE(dm1cavern_consumed_food[234]&&dm1cavern_owners(s,0x28ea)==0&&s->world.things->junks[234].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+234*4)==THING_NONE&&memcmp(extraApplePayload,s->world.things->rawThingData[THING_TYPE_JUNK]+234*4+2,2)==0,
-  "existing exact source mouth nutrition proof consumes the recovered finite Apple with raw/typed retirement, preserved payload and zero remaining owners");
+ if(extraApple) {
+  const unsigned char *appleRaw=s->world.things->rawThingData[THING_TYPE_JUNK]+234*4;
+  int carried=0;for(int hero=0;hero<s->world.party.championCount;hero++)for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++)
+   carried+=(s->world.party.champions[hero].inventory[slot]!=THING_NONE&&
+    (s->world.party.champions[hero].inventory[slot]&0x3fff)==0x28ea);
+  TIME_REQUIRE(memcmp(extraApplePayload,appleRaw+2,2)==0,
+   "the exact recovered original Apple retains its native payload through feeding and return movement");
+  if(dm1cavern_consumed_food[234]) {
+   TIME_REQUIRE(carried==0&&dm1cavern_owners(s,0x28ea)==0&&s->world.things->junks[234].next==THING_NONE&&dm1topaz_word(appleRaw)==THING_NONE,
+    "an actually eaten Apple has exact source mouth retirement and no inventory, floor, cursor or group owner");
+  } else {
+   TIME_REQUIRE(carried==1&&dm1cavern_owners(s,0x28ea)==1&&s->world.things->junks[234].type==29&&
+    s->world.things->junks[234].next!=THING_NONE&&dm1topaz_word(appleRaw)==s->world.things->junks[234].next&&
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
+    "feeding another genuine ration leaves this uneaten original Apple in exactly one real inventory with congruent raw and typed state");
+  }
+  fprintf(stderr,"actual Time original Apple28ea consumed%d carried%d owners%d rawNext%04x typedNext%04x GT%u\n",dm1cavern_consumed_food[234],carried,dm1cavern_owners(s,0x28ea),dm1topaz_word(appleRaw),s->world.things->junks[234].next,s->world.gameTick);
+ }
  if(recoveredFood>0)dm1time_screamer153_rations_recovered=1;
  TIME_REQUIRE(dm1cavern_owners(s,0x28fe)==1&&memcmp(raPayload,s->world.things->rawThingData[THING_TYPE_JUNK]+254*4+2,2)==0&&
   (!raOnAlcove||(chain_has(s,2,28,30,0x28fe)&&memcmp(raAlcoveRaw,s->world.things->rawThingData[THING_TYPE_SENSOR]+619*8,8)==0)),

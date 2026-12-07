@@ -1,3 +1,12 @@
+## PC34 Time resource-trip Apple lifetime (2026-12-07)
+
+Validate the actual finite Apple as consumed or uniquely carried after
+feeding, preserving its payload and exact raw/typed ownership contract.
+The original-data caller proves another source ration was eaten and the
+Apple remains in one inventory; the resource trip completes. The full
+campaign still fails G68's Trolin lure at T24275, HP53/0/40. See
+[evidence](docs/dm1/approach_target_rng.md).
+
 ## PC34 Creature Cavern recovery route (2026-12-07)
 
 Use the existing trained-primary-caster recovery policy earlier and prefer

@@ -5,11 +5,12 @@ Ra190 pickup at T17448/23083/23085, HP53/68/40. Earlier primary-caster recovery
 and live collision-aware retreat remove the previous controller cycle while
 retaining native generator, C14, combat/death/drop and item-owner guards.
 
-The next stop is Time's resource trip at map2 `(14,17,N)`, T23983, HP53/68/40:
-the existing finite-Apple nutrition/retirement/ownership proof fails. Inspect
-the real item's carried/consumed lifetime and source mouth input; keep the
-strict guard. Fourth Gold, later maps and the natural ending remain unverified
-on this engine. See [evidence](docs/dm1/approach_target_rng.md).
+Time's resource trip now proves that the original Apple is either genuinely
+consumed or uniquely carried when another real ration is eaten. The next
+stop is the northern G68 Trolin lure at map2 `(18,2,E)`, T24275, HP53/0/40.
+Improve real lure, formation and combat decisions while preserving the strict
+survival, owner and event checks. Fourth Gold, later maps and the natural
+ending remain unverified. See [evidence](docs/dm1/approach_target_rng.md).
 
 ## PC34 natural ending verification (2026-12-07)
 

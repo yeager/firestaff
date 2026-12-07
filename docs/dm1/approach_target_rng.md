@@ -46,13 +46,11 @@ and gate, actual map2 descent, central chest and Matrix Gold/first exit, then:
 | Room Of The Gem third Gold | map2 `(26,30,E)` | 23083 | 53/68/40 |
 | Ra190 pickup, one actual owner | map2 `(27,30,E)` | 23085 | 53/68/40 |
 
-The whole campaign still exits with status 1. At map2 `(14,17,N)`, T23983, HP53/68/40,
-the Time resource trip fails its existing finite-Apple mouth nutrition and
-raw/typed retirement/ownership proof before the timed puzzles. Investigate
-that actual item lifetime without removing the guard. Runtime was 106.41 seconds,
-without timeout or changed hashed inputs. This Release run is separate from
-the instrumented behavior suite. The fourth Gold, map3/map4, full campaign
-and natural gameplay-to-END handoff require revalidation on this engine.
+The recovery-only caller still exited with status 1 at Time's finite-Apple
+proof, map2 `(14,17,N)`, T23983, HP53/68/40 (106.41 seconds). The corrected
+item-lifetime check below advances beyond it. These Release campaigns are
+separate from the instrumented behavior suite. Fourth Gold, map3/map4, the
+full campaign and natural gameplay-to-END handoff require revalidation.
 
 The earlier map4 and failed recovery prototypes belong to preceding callers;
 they do not supersede this current result. Local receipts are under task
@@ -72,6 +70,30 @@ viewport, driver and included campaign headers match the tested copies.
 Task `current-palette-campaign-v160/CAMPAIGN_COMPARISON.json` records this
 integration result. This checks gameplay interaction with the new palette;
 it does not establish physical display parity or a completed campaign.
+
+## Time resource-trip Apple lifetime
+
+The feed helper actually gives CHANI another original ration, Thing68da,
+for sourceGain990 (food274 -> 1264). The newly recovered Apple28ea therefore
+remains carried. The old check incorrectly required that particular Apple
+to have been eaten, although the feeding policy had made another legal choice.
+
+The corrected check retains both source-valid lifetimes. An actually eaten
+Apple must have zero owners, no inventory occurrence, raw/typed Next=NONE
+and its preserved payload. An uneaten Apple must occur in exactly one real
+inventory, have one total owner, retain edible type29 and congruent live
+raw/typed Next, preserve its payload and leave the cursor empty. Existing
+mouth nutrition and retirement proofs still validate the ration actually eaten.
+
+The local current-palette caller records `consumed0 carried1 owners1`, both
+Next fields fffe, at T23983. The complete trace before this check is identical
+to the failing baseline. The Time resource trip then completes with real food
+and water. The full campaign exits with status 1 later: G68's northern Trolin lure loses
+IAIDO at map2 `(18,2,E)`, T24275, HP53/0/40. Runtime was 104.70 seconds, without
+timeout or changed hashed inputs. The public driver and included headers
+match this caller byte for byte. Task
+`current-palette-campaign-v160/APPLE_LIFETIME_PUBLIC_BINDING.json` records
+this evidence. Improve the real lure/combat decisions; keep the survival guard.
 
 ## Gameplay references and scope
 
