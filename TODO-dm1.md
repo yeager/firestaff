@@ -1812,6 +1812,19 @@ rounding. Geometry and bar-pixel tests cover both F20E and F20J, including the
 positive, and full/over-maximum values. Action-hand icons and original-frame
 comparison remain open, so this does not establish full HUD or visual parity.
 
+2026-12-07 ReDMCSB CHAMDRAW.C F0287/F0289/F0290 platform audit: F0287 has a
+live M11 PC34 receipt/render path and a separate F20 Towns zone renderer.
+Those do not cover the MEDIA009 planar 10.10 ceil-height implementation
+(CHAMDRAW.C:141-154), nor source-specific Atari ST, Amiga, or IIGS bar drawing
+and caller integration. F0289/F0290 currently format and draw the PC34
+inventory champion's health/stamina/mana values through the source M653 font;
+ReDMCSB also has a distinct MEDIA009 direct F0052 route at x=55 and
+y=116/124/132, selected under the statistics attribute. Implement and verify
+the corresponding route per supported edition/platform, including the
+source-specific stamina conversion and zone order, before marking these
+functions complete. Original runtime captures and authentic-media checks are
+still needed for visual parity.
+
 2026-10-26 FM Towns F20 wall ornaments: replaced the PC C696 ornament path
 for authenticated Towns gameplay with the original ReDMCSB F20 data model.
 The runtime now resolves G0194 coordinate sets, native bitmap pairs from base
