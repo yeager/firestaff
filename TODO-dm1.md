@@ -5507,3 +5507,9 @@ events; VDI query and callback-registration semantics remain open.
 `Unreferenced` have no caller outside their definitions/conditional variants in
 the refreshed Toolchains tree. They are marked `SOURCE_NONAPPLICABLE` to DM1/CSB
 runtime behavior; no feature-equivalence claim follows.
+
+2026-12-07 FIO1 utility-disk cross-check: ReDMCSB F1327 checks Amiga
+floppy insertion/change state and the volume label `FTL_CSB_Utility`; Firestaff
+`csb_v1_save_disk_type` recognizes CSB utility/game/save types from the boot
+serial. Keep F1327 `PARTIAL` until removable-drive and volume-label behavior
+is mapped.
