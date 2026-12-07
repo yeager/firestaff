@@ -397,6 +397,90 @@ static int verify_real_apple_transparency(M11_GameViewState* state,
     return 0;
 }
 
+/* Compare the captured, native D0C F0115 object against the exact final
+ * framebuffer. The source slot is decoded from the original PC34 archive;
+ * this check catches wrong asset selection, clipped/misaligned blits, and
+ * pixel corruption without using the renderer's own raster helper as oracle. */
+static int verify_native_f0115_frame_pixels(
+    M11_GameViewState* state,
+    const unsigned char* framebuffer,
+    const M11_Dm1F0115FloorItemRuntimeCaptureReceipt* capture)
+{
+    M11_Dm1FloorItemHostPresentationReceipt live;
+    const M11_Dm1FloorItemHostPresentationReceipt* p;
+    const M11_AssetSlot* source;
+    int opaque = 0;
+    int transparent = 0;
+    int y;
+
+    if (!state || !framebuffer || !capture || !capture->valid ||
+        capture->runtimeTick != state->world.gameTick ||
+        capture->sourceTick != capture->runtimeTick ||
+        capture->materialFNV1a == 0u) return 0;
+    p = &capture->presentation;
+    memset(&live, 0, sizeof(live));
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&live);
+    if (!p->valid || !p->floorItemLane || !p->usesF0791Blit ||
+        p->transparentColor != 10 || p->sourceScaleUnits != 32 ||
+        live.valid != p->valid || live.floorItemLane != p->floorItemLane ||
+        live.graphicsId != p->graphicsId || live.sourceZone != p->sourceZone ||
+        live.destinationX != p->destinationX ||
+        live.destinationY != p->destinationY ||
+        live.destinationW != p->destinationW ||
+        live.destinationH != p->destinationH ||
+        live.destinationPixelsChanged != p->destinationPixelsChanged) {
+        fputs("PC34 D0C capture does not match the final F0115 presentation receipt\n",
+              stderr);
+        return 0;
+    }
+    source = M11_AssetLoader_Load(&state->assetLoader,
+                                 (unsigned int)p->graphicsId);
+    if (!source || !source->loaded || !source->pixels ||
+        source->width != p->assetWidth || source->height != p->assetHeight ||
+        p->destinationW != (int)source->width ||
+        p->destinationH != (int)source->height || p->sourceMirrored ||
+        p->destinationX < 0 || p->destinationY < 0 ||
+        p->destinationX + p->destinationW > 320 ||
+        p->destinationY + p->destinationH > 200) {
+        fputs("PC34 D0C F0115 native source/receipt dimensions disagree\n",
+              stderr);
+        return 0;
+    }
+    for (y = 0; y < (int)source->height; ++y) {
+        int x;
+        for (x = 0; x < (int)source->width; ++x) {
+            const unsigned char pixel = source->pixels[
+                (size_t)y * source->width + (size_t)x];
+            const size_t destination =
+                (size_t)(p->destinationY + y) * 320u +
+                (size_t)(p->destinationX + x);
+            if (pixel == 10u) {
+                ++transparent;
+                continue;
+            }
+            /* F0132 writes the source color into the dungeon palette bank,
+             * which maps indexed colors 0..15 to 16..31 in this capture. */
+            {
+                const unsigned char expected =
+                    (unsigned char)(0x10u | (pixel & 0x0fu));
+                if (framebuffer[destination] != expected) {
+                    fprintf(stderr,
+                            "PC34 graphic %d final F0115 native pixel mismatch at %d,%d: source=%u framebuffer=%u\n",
+                            p->graphicsId, x, y, pixel,
+                            framebuffer[destination]);
+                    return 0;
+                }
+            }
+            ++opaque;
+        }
+    }
+    if (!opaque) return 0;
+    printf("real PC34 final F0115 graphic %d native pixels: %dx%d opaque=%d C10=%d; frame receipt matched tick=%u\n",
+           p->graphicsId, p->destinationW, p->destinationH, opaque,
+           transparent, capture->runtimeTick);
+    return 1;
+}
+
 int main(void)
 {
     const char* dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
@@ -458,6 +542,12 @@ int main(void)
         receipt.presentation.assetWidth <= 0 || receipt.presentation.assetHeight <= 0) {
         fprintf(stderr, "real D0C F0115 material did not reach final M11 capture\n");
         M11_GameView_Shutdown(&state);
+        return 1;
+    }
+    if (!verify_native_f0115_frame_pixels(&state, framebuffer, &receipt)) {
+        M11_GameView_Shutdown(&state);
+        fputs("real PC34 F0115 source pixels do not match the final captured frame\n",
+              stderr);
         return 1;
     }
 
