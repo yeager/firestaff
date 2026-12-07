@@ -27,9 +27,11 @@ enum { kFramebufferWidth = 320, kFramebufferHeight = 200 };
  * archive is available.  Exercise the same M12 -> M11 handoff for a regular
  * archive file; retain the direct helper for an explicitly supplied loose
  * corpus used by older local test setups. */
-static int start_real_dm1_corpus(M11_GameViewState *state, const char *path)
+static int start_real_dm1_corpus(M11_GameViewState *state, const char *path,
+                                 int fmtowns_japanese)
 {
     struct stat st;
+    (void)fmtowns_japanese;
 
     if (!state || !path || !path[0]) return 0;
     if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) {
@@ -51,7 +53,8 @@ static int start_real_dm1_corpus(M11_GameViewState *state, const char *path)
             menu.gameOptions[0].architectureIndex = M12_ARCH_AMIGA;
         }
 #elif defined(M11_DM1_REAL_MEDIA_PLATFORM_FMTOWNS)
-        version = M12_AssetStatus_FindVersionIndex("dm1", "fmtowns-en");
+        version = M12_AssetStatus_FindVersionIndex(
+            "dm1", fmtowns_japanese ? "fmtowns-ja" : "fmtowns-en");
         if (version >= 0 && M12_AssetStatus_GetVersion(
                 &menu.assetStatus, "dm1", (size_t)version)->matched) {
             menu.gameOptions[0].architectureIndex = M12_ARCH_FM_TOWNS;
@@ -90,6 +93,148 @@ static int start_real_dm1_corpus(M11_GameViewState *state, const char *path)
     }
     return M11_GameView_StartDm1(state, path);
 }
+
+#if defined(M11_DM1_REAL_MEDIA_PLATFORM_FMTOWNS)
+/* Independent live pixel oracle for the first authentic F0107 HoC wall
+ * ornament encountered by the map sweep. The fixture is global ornament 4,
+ * view wall 4: ReDMCSB DUNVIEW.C F0107 selects native graphic 130, D3
+ * palette, scale 16, and COORD.C G3026 zone 1008 record {0,4,194,45}.
+ * ReDMCSB DEFS.H M078 rounds scaled dimensions; type 0 centers the bitmap
+ * on that anchor. F0129 uses Q6 center sampling, then F0132 skips C10. */
+static int check_fmtowns_f0107_framebuffer_oracle(
+    const M11_GameViewState *state, const unsigned char *framebuffer,
+    int japanese, const M11_Dm1WallOrnamentHostPresentationReceipt *receipt)
+{
+    static const unsigned char palette_d3[16] = {
+        0, 0, 12, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 1, 0, 2
+    };
+    enum { fixture_global = 4, fixture_view = 4, fixture_graphic = 130,
+           fixture_scale = 16, anchor_x = 194, anchor_y = 45,
+           viewport_x = 0, viewport_y = 33 };
+    const M11_AssetSlot *source;
+    unsigned char isolated[kFramebufferWidth * kFramebufferHeight];
+    M11_Dm1WallOrnamentHostPresentationReceipt isolated_receipt;
+    int width, height, x0, y0, transparent = 0, opaque = 0;
+    int live_frame_differences = 0;
+    if (!state || !framebuffer || !receipt || !receipt->valid ||
+        receipt->globalOrnamentIndex != fixture_global ||
+        receipt->viewWallIndex != fixture_view ||
+        receipt->graphicIndex != fixture_graphic ||
+        receipt->sourceScaleX32 != fixture_scale ||
+        receipt->sourceScaleY32 != fixture_scale ||
+        receipt->transparentColor != 10 || receipt->flipHorizontal != 0 ||
+        !receipt->paletteMapValid ||
+        memcmp(receipt->paletteMap, palette_d3, sizeof(palette_d3)) != 0) {
+        fprintf(stderr,
+            "F20%s F0107 oracle identity mismatch: global=%d view=%d graphic=%d scale=%d,%d flip=%d C%d\n",
+            japanese ? "J" : "E", receipt ? receipt->globalOrnamentIndex : -1,
+            receipt ? receipt->viewWallIndex : -1,
+            receipt ? receipt->graphicIndex : -1,
+            receipt ? receipt->sourceScaleX32 : -1,
+            receipt ? receipt->sourceScaleY32 : -1,
+            receipt ? receipt->flipHorizontal : -1,
+            receipt ? receipt->transparentColor : -1);
+        return 0;
+    }
+    source = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
+                                  fixture_graphic);
+    if (!source || !source->loaded || !source->pixels ||
+        source->width != 28 || source->height != 28) {
+        fprintf(stderr, "F20%s F0107 graphic 130 must be authentic 28x28 media\n",
+                japanese ? "J" : "E");
+        return 0;
+    }
+    /* M078_SCALED_DIMENSION; COORD.C type-0 anchor uses rounded half size. */
+    width = ((int)source->width * fixture_scale + (fixture_scale >> 1)) >> 5;
+    height = ((int)source->height * fixture_scale + (fixture_scale >> 1)) >> 5;
+    x0 = anchor_x - ((width + 1) >> 1);
+    y0 = anchor_y - ((height + 1) >> 1);
+    if (receipt->destinationX != viewport_x + x0 ||
+        receipt->destinationY != viewport_y + y0 ||
+        receipt->width != width || receipt->height != height ||
+        receipt->sampledSourceX != 0 || receipt->sampledSourceY != 0) {
+        fprintf(stderr,
+            "F20%s F0107 rect mismatch: got=(%d,%d %dx%d source=%d,%d) expected=(%d,%d %dx%d)\n",
+            japanese ? "J" : "E", receipt->destinationX,
+            receipt->destinationY, receipt->width, receipt->height,
+            receipt->sampledSourceX, receipt->sampledSourceY,
+            viewport_x + x0, viewport_y + y0, width, height);
+        return 0;
+    }
+    /* A later F0107 inscription or adjacent wall layer may legitimately
+     * overpaint a live scene pixel. Re-run the same source-selected F0107
+     * route into a sentinel surface, retaining the live HoC pose/edition and
+     * requiring the probe's receipt to identify the identical fixture. */
+    memset(isolated, 0xfe, sizeof(isolated));
+    if (!M11_GameView_ProbeDrawDm1WallOrnamentAt(
+            (M11_GameViewState *)state, isolated, kFramebufferWidth,
+            kFramebufferHeight, fixture_global, fixture_view)) {
+        fprintf(stderr, "F20%s F0107 isolated framebuffer draw failed\n",
+                japanese ? "J" : "E");
+        return 0;
+    }
+    memset(&isolated_receipt, 0, sizeof(isolated_receipt));
+    M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&isolated_receipt);
+    if (!isolated_receipt.valid ||
+        isolated_receipt.destinationX != receipt->destinationX ||
+        isolated_receipt.destinationY != receipt->destinationY ||
+        isolated_receipt.width != receipt->width ||
+        isolated_receipt.height != receipt->height ||
+        isolated_receipt.sampledSourceX != receipt->sampledSourceX ||
+        isolated_receipt.sampledSourceY != receipt->sampledSourceY) {
+        fprintf(stderr, "F20%s isolated F0107 receipt differs from live draw\n",
+                japanese ? "J" : "E");
+        return 0;
+    }
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            /* F0129_VIDEO_BlitShrinkWithPaletteChanges samples Q6 pixel
+             * centres: for 28->14 this selects source coordinates 1,3,...27. */
+            const int sx = (64 + x * 128) >> 6;
+            const int sy = (64 + y * 128) >> 6;
+            const unsigned char index = source->pixels[sy * source->width + sx] & 15u;
+            const unsigned char expected = palette_d3[index];
+            if (expected == 10) {
+                ++transparent;
+                if (isolated[(viewport_y + y0 + y) * kFramebufferWidth +
+                             viewport_x + x0 + x] != 0xfe) {
+                    fprintf(stderr,
+                        "F20%s F0107 C10 hole was not transparent at (%d,%d)\n",
+                        japanese ? "J" : "E", viewport_x + x0 + x,
+                        viewport_y + y0 + y);
+                    return 0;
+                }
+                continue; /* F0132 leaves the already-rendered wall pixel. */
+            }
+            ++opaque;
+            if (framebuffer[(viewport_y + y0 + y) * kFramebufferWidth +
+                            viewport_x + x0 + x] != expected) {
+                ++live_frame_differences;
+            }
+            if (isolated[(viewport_y + y0 + y) * kFramebufferWidth +
+                         viewport_x + x0 + x] != expected) {
+                fprintf(stderr,
+                    "F20%s F0107 pixel mismatch at (%d,%d): got=%u expected=%u source=(%d,%d)\n",
+                    japanese ? "J" : "E", viewport_x + x0 + x,
+                    viewport_y + y0 + y,
+                    isolated[(viewport_y + y0 + y) * kFramebufferWidth +
+                             viewport_x + x0 + x], expected, sx, sy);
+                return 0;
+            }
+        }
+    }
+    if (opaque == 0 || transparent == 0) {
+        fprintf(stderr, "F20%s F0107 pixel oracle lacked opaque pixels or C10 holes\n",
+                japanese ? "J" : "E");
+        return 0;
+    }
+    fprintf(stderr,
+        "ok: F20%s ReDMCSB F0107/F0129/C10 pixel oracle global=4 view=4 graphic=130 rect=(%d,%d %dx%d) opaque=%d C10=%d live-layer-differences=%d\n",
+        japanese ? "J" : "E", viewport_x + x0, viewport_y + y0,
+        width, height, opaque, transparent, live_frame_differences);
+    return 1;
+}
+#endif
 
 static int square_is_walkable(const M11_GameViewState *state,
                               int mapIndex, int x, int y)
@@ -316,6 +461,7 @@ static int count_real_alcove_item_squares(M11_GameViewState *state, int mapIndex
 int main(void)
 {
     const char *dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
+    int fmtownsJapanese = 0;
     M11_GameViewState state;
     unsigned char framebuffer[kFramebufferWidth * kFramebufferHeight];
     int mapIndex;
@@ -323,6 +469,11 @@ int main(void)
     int renderedAlcoveItemsOnWalls = 0;
 #if defined(M11_DM1_REAL_MEDIA_PLATFORM_FMTOWNS)
     int renderedFmtownsWallOrnaments = 0;
+    int verifiedFmtownsWallOracle = 0;
+    {
+        const char *language = getenv("FIRESTAFF_DM1_FMTOWNS_JAPANESE");
+        fmtownsJapanese = language && strcmp(language, "1") == 0;
+    }
 #endif
     int sourceAlcoveItemSquares = 0;
     unsigned char sourceMapAudited[32] = {0};
@@ -341,7 +492,7 @@ int main(void)
         return 77;
     }
     M11_GameView_Init(&state);
-    if (!start_real_dm1_corpus(&state, dataDir)) {
+    if (!start_real_dm1_corpus(&state, dataDir, fmtownsJapanese)) {
         M11_GameView_Shutdown(&state);
         fputs("configured DM1 corpus is unavailable\n", stderr);
         return 1;
@@ -391,6 +542,15 @@ int main(void)
                         M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(
                             &wall);
                         if (wall.valid) {
+                            if (!verifiedFmtownsWallOracle) {
+                                if (!check_fmtowns_f0107_framebuffer_oracle(
+                                        &state, framebuffer, fmtownsJapanese,
+                                        &wall)) {
+                                    M11_GameView_Shutdown(&state);
+                                    return 1;
+                                }
+                                verifiedFmtownsWallOracle = 1;
+                            }
                             if (wall.graphicIndex < 121 ||
                                 wall.graphicIndex > 240 ||
                                 wall.transparentColor != 10 ||
@@ -663,8 +823,8 @@ int main(void)
         return 77;
     }
 #if defined(M11_DM1_REAL_MEDIA_PLATFORM_FMTOWNS)
-    if (renderedFmtownsWallOrnaments == 0) {
-        fprintf(stderr, "no F20-native wall ornament was presented from HoC media\n");
+    if (renderedFmtownsWallOrnaments == 0 || !verifiedFmtownsWallOracle) {
+        fprintf(stderr, "no F20-native F0107 framebuffer oracle was presented from HoC media\n");
         M11_GameView_Shutdown(&state);
         return 1;
     }
