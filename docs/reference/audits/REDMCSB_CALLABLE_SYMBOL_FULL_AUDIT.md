@@ -36,7 +36,8 @@ compiler/linker BSS initialization rather than a callable symbol.
   by itself prove all caller or platform behavior.
 - `PARTIAL`: source behavior has a bounded Firestaff counterpart, with material
   behavior or supported-platform coverage still open.
-- `SOURCE_NONAPPLICABLE`: source review found no applicable PC 3.4 route.
+- `SOURCE_NONAPPLICABLE`: source review found no applicable DM1/CSB runtime
+  behavior; this is a source disposition, not a Firestaff implementation claim.
 - `PC34_SOURCE_IMPLEMENTED`: the source implements the behavior on PC 3.4;
   confirm the Firestaff runtime route separately.
 
@@ -44,13 +45,13 @@ compiler/linker BSS initialization rather than a callable symbol.
 
 | Status | Count |
 |---|---:|
-| `MISSING` | 763 |
-| `UNCERTAIN_NUMBERED_EVIDENCE` | 505 |
-| `IMPLEMENTED_NARROW` | 533 |
-| `VERIFIED_SOURCE_MAPPING` | 95 |
-| `SOURCE_NONAPPLICABLE` | 70 |
+| `MISSING` | 629 |
+| `UNCERTAIN_NUMBERED_EVIDENCE` | 498 |
+| `IMPLEMENTED_NARROW` | 534 |
+| `VERIFIED_SOURCE_MAPPING` | 92 |
+| `SOURCE_NONAPPLICABLE` | 186 |
 | `PC34_SOURCE_IMPLEMENTED` | 5 |
-| `PARTIAL` | 162 |
+| `PARTIAL` | 189 |
 | **Total** | **2,133** |
 
 The open rows include platform service routines, ABI aliases, unreferenced

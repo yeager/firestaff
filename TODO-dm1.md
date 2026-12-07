@@ -5502,3 +5502,38 @@ and hidden-pit fall now pass ordinary-input coverage from a controlled start
 pose, including the F0154 map12 (5,16) landing and exactly 20 HP damage.
 The natural campaign route to that pose, FM Towns natural invisible-pit routes,
 and animation/camera-transition captures remain unverified.
+
+2026-12-07 ReDMCSB Atari AES caller audit: 64 UTSTAES.C AES wrappers have
+no caller anywhere else in the refreshed ReDMCSB Toolchains tree and are now
+recorded as source-nonapplicable to DM1/CSB gameplay. F1535/F1536/F1577 via
+F1525/F1526 map partially to SDL video init/shutdown and host-window metrics;
+AES ids, VDI handles, and source-call timing remain open. F1578 selects arrow
+mode 0; Firestaff's default desktop pointer maps the shape partially, without
+an explicit cursor reset. Android/iOS pointer behavior
+is not established. Atari `ANIM`, `SWITCH`, `HINTSCR`, `CEDTINCI`, and `IO.C`
+callers still need source-specific host-route dispositions. This does not close
+VDI rendering or the Atari hint/switch/animation feature paths.
+
+2026-12-07 ReDMCSB VDI caller audit: 20 UTSTVDI2/UTSTVDI3 wrappers have no
+caller anywhere else in the refreshed ReDMCSB Toolchains tree and are now
+recorded as source-nonapplicable to DM1/CSB runtime. F1608/F1610/F1611 have
+partial SDL host window/renderer initialization and shutdown counterparts;
+VDI handles, device attributes, and Atari source-call lifecycle remain open.
+F1617 has no caller outside its definition; HINTTEXT.C:8 is a segment comment,
+so it is source-nonapplicable to DM1/CSB runtime. Atari hint/animation coverage
+still needs direct mapping. F1578 maps partially to the default desktop arrow, and F1628/F1629 map
+partially to M11 SDL cursor visibility; F1630-F1632 map partially to desktop SDL pointer
+events; VDI query and callback-registration semantics remain open.
+
+2026-12-07 cursor mapping follow-up: Firestaff M11 `m11_sync_source_object_cursor` maps desktop SDL cursor visibility to formation and held-item state, so ReDMCSB F1628/F1629 are now `PARTIAL`. F1578 is also `PARTIAL` because its source call selects the arrow while Firestaff relies on the desktop default pointer. Android/iOS pointer behavior is not established. ReDMCSB also uses the wrappers around screen updates (including a nesting counter), which has no Firestaff counterpart. F1630-F1632 map partially to desktop SDL pointer event dispatch; Firestaff does not establish VDI callback registration/current-state semantics, and Android/iOS touch is separate.
+
+2026-12-07 ReDMCSB callable reachability audit: 32 rows explicitly labeled
+`Unreferenced` have no caller outside their definitions/conditional variants in
+the refreshed Toolchains tree. They are marked `SOURCE_NONAPPLICABLE` to DM1/CSB
+runtime behavior; no feature-equivalence claim follows.
+
+2026-12-07 FIO1 utility-disk cross-check: ReDMCSB F1327 checks Amiga
+floppy insertion/change state and the volume label `FTL_CSB_Utility`; Firestaff
+`csb_v1_save_disk_type` recognizes CSB utility/game/save types from the boot
+serial. Keep F1327 `PARTIAL` until removable-drive and volume-label behavior
+is mapped.

@@ -41,6 +41,27 @@ captures.
 | CSB launcher-gate regression fixture | M12's current interaction is game card -> platform card -> presentation card -> launch; it must not silently reinterpret a platform-selection action as a launch | Marked the fixture as already past the platform-card step before it sends `ACCEPT` to the canonical launch gate. The test again verifies the intended invariant: hash-shaped launcher metadata can form an intent but cannot manufacture the absent original files needed by the native CSB boot profile | `csb_v1_required_complete_launches` |
 | DM1 FM Towns picture-library loader test | The shipped Towns runtime owns `DATA/GRAPHICS.DAT`; ReDMCSB's FM Towns source maps this through `INIT_PIC_LIB` / `READ_ASSET` rather than a generated cache | Removed the test-only `/tmp` fixtures. Fixtures now stay in CTest's build working directory and are removed after each assertion, matching Firestaff's no-extraction storage rule | Rebuilt `test_dm1_v1_fmtowns_pic_library_loader`; direct CTest pass |
 
+## VDEO graphics service review
+
+The refreshed ReDMCSB `Toolchains/Common/Source/VDEO1.C`, `VDEO2.C`, and
+`VDEOMAIN.C` expose 19 VDEO operations used by shared animation, palette,
+configuration, screen-fill, and drawing callers. The callable ledger now marks
+11 `PARTIAL`: Firestaff has bounded counterparts for applying/setting the host
+indexed palette, expanding media graphics into its framebuffer, opaque and
+transparent asset blits, filled/patterned/inverted UI rectangles, frame timing,
+and renderer teardown. These paths do not implement the source VDEO selected
+screen ordinal, native bitmap/stride ownership, Amiga/Atari/X68000 pixel
+algorithms, or identical timing and lifecycle contracts across Firestaff's
+DM1 and CSB platform lanes.
+
+Eight routines remain unmapped: normal-color palette staging and readback,
+screen-to-bitmap copy, bitmap-byte sizing, operation control, and the empty
+VDEO ABI slot. The `m11_hatch_rect` and PC34 inversion helpers are only bounded
+UI routes; their presence does not establish a general VDEO implementation.
+See `REDMCSB_CALLABLE_SYMBOL_FULL_AUDIT.tsv` rows F9021-F9047 for per-symbol
+evidence. This is a source review update, not a claim that the corresponding
+features are complete on any supported platform.
+
 ## Validated boundaries
 
 - DM1 supplied DOS, Atari ST, Amiga and FM Towns media boot through the native
