@@ -1,64 +1,22 @@
-# Unreleased
+# Firestaff v3.0.428
 
 ## User-facing changes
 
-- Keep creature movement and updates running when the host sensor-diagnostic
-  list is full. Real sensor events continue to use the native timeline;
-  diagnostic truncation no longer strands a living group. Release,
-  leak-enabled ASan/UBSan and a controlled original-media comparison pass.
+- `DM1 creature event ownership`: keep creature movement live when the diagnostic receipt list fills, retain the original group HP tail and event-queue length through partial deaths, and schedule projectile requeues from the source map. Complete campaign parity remains open.
 
-- Resolve equipment skill bonuses from object icons instead of pool
-  subtypes. Firestaff, Sceptre and bonus necklaces receive their original
-  modifiers; ordinary weapon subtypes 27/28 lose incorrect Firestaff bonuses.
-  Focused M11/orchestrator regressions pass Release and ASan/UBSan.
+- `DM1 combat and skills`: resolve skill bonuses from equipment icons, preserve the original shield HIT completion, and match the PC34 F0845 excess-mana decrement. Full edition parity remains open.
 
-- Complete shield HIT as in the original English PC34 game: retain its
-  defense, stamina, XP and cooldown work without routing it through melee.
-  The actual shield-menu regression passes Release and ASan/UBSan.
+- `CSB dungeon startup`: reserve the original 300 floor-object slots for normal and bonus dungeons, preserve the world on allocation failure, and read inactive group-cell CreatureType from its source byte. Remove the unused teleporter whitelist and retain source-based runtime admission. Complete campaign parity remains open.
 
-- Preserve the original unused group HP word during partial deaths, instead
-  of clearing the last slot before compaction. Baseline-distinguishing
-  Release and ASan/UBSan tests pass; complete campaign parity remains open.
-
-- Keep the reduced creature-event queue length after partial group deaths.
-  Apply the original English PC34 C37 event repair for the admitted source
-  program. Focused runtime tests pass Release and ASan/UBSan; complete
-  campaign verification remains open.
-
-- Restore the original spare object-list capacity when starting normal or
-  bonus CSB dungeons. New floor placements can use the 300 reserved entries
-  even when the on-disk list is full. Allocation failure preserves the
-  current world. Complete original campaigns remain unverified.
-
-- Use edition-specific CSB projectile timing in actual C49 dispatch: Atari
-  S20/S21 moves at full speed on every map; Amiga/F31 compares the source
-  map with the party map. Synthetic runtime gates pass Release and
-  ASan/UBSan; complete original campaigns remain unverified.
-
-- Use the source map for authenticated DM1 projectile requeue timing across
-  maps, as in ReDMCSB F0219/F0267. Destination event ownership is preserved.
-  The source-helper regression passes in Release and ASan/UBSan; original
-  campaign and complete map-crossing verification remain open.
+- `CSB projectile dispatch`: apply edition-specific source timing for Atari S20/S21 and Amiga/F31 projectiles. Runtime regression coverage passes; complete original campaigns remain unverified.
 
 ## Developer changes
 
-- Replace stale menu-dimension source-string checks with original-PC34
-  Draw tests for malformed cached C010 dimensions and valid-material
-  recovery. The source check and existing IAIDO/Wand integration pass;
-  renderer behavior is unchanged.
+- `Nexus Ymir row-state verifier`: reject malformed and non-ASCII event fields, accept prefixed hexadecimal trace values, validate and replay the same event stream, and reject invalid watch ranges through argparse. The authentic capture replays 2,195,061 writes with matching VRAM and CRAM snapshots; full-screen composition and live gameplay remain gated.
 
-- Keep generated CSB startup/resume fixtures in the task scratch directory
-  or test working directory. Rebuild consumers of the enlarged dungeon
-  structure and preserve source/save parser behavior.
+- `DM1 action-menu dimensions`: replace stale source-string assertions with original-PC34 Draw tests for malformed cached dimensions and valid-material recovery; renderer behavior is unchanged.
 
-- Correct inactive raw CSB group-cell access to interpret byte 4 as
-  CreatureType. Remove the unused teleporter whitelist and its unsupported
-  parity claims; retain source-based runtime admission checks.
-
-- Correct excess-mana decay in the unused F0845 compatibility helper to
-  match ReDMCSB's one-point decrement. The active M11 path already applies
-  that rule. Release and ASan/UBSan source tests distinguish the old helper
-  from the correction; full campaign verification remains open.
+- `Release metadata`: update the project version, embedded changelog and reproducible SPDX source SBOM for v3.0.428.
 
 # Firestaff v3.0.427
 
