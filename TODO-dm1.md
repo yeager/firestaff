@@ -5537,3 +5537,17 @@ floppy insertion/change state and the volume label `FTL_CSB_Utility`; Firestaff
 `csb_v1_save_disk_type` recognizes CSB utility/game/save types from the boot
 serial. Keep F1327 `PARTIAL` until removable-drive and volume-label behavior
 is mapped.
+2026-12-07 PC34 F0115 floor-object resampling: scaled object pixels now follow
+ReDMCSB `BLTSHRNK.C:F0129`'s truncated Q6 step and half-step accumulator,
+apply the depth palette while deriving the bitmap, then mirror the derived
+pixels as in `DUNVIEW.C:F0130`; C10 transparency remains at the destination
+blit. The previous Q16 half-pixel bias selected different source columns and
+rows for non-integer ratios. A pixel-level regression checks the exact 32-to-20
+Q6 sample vector, the 32-to-16 control, post-scale flip, palette remapping,
+clipping, and C10 preservation. The authentic PC34 media test also decodes
+graphic 526 (19x13) and verifies its 11x8 D2 pixels against explicit F0129
+sample positions and the original D2 palette. The focused compatibility test,
+the real-media F0115 capture, and the `firestaff` target build pass. This does
+not yet reproduce the user's exact screenshot item and pose or verify scaled
+items on every DM1 platform; keep those reported artifacts open pending
+platform-specific runtime captures.

@@ -60,6 +60,123 @@ static void expect_contains(const char *id, const char *text,
     }
 }
 
+static void test_f0129_pc34_pixel_sampling(void)
+{
+    static const unsigned char expected_32_to_20[20] = {
+        0, 2, 3, 5, 7, 8, 10, 11, 13, 15,
+        16, 18, 19, 21, 23, 24, 26, 27, 29, 31
+    };
+    unsigned char source[32 * 32];
+    unsigned char normal[32 * 32];
+    unsigned char flipped[32 * 32];
+    unsigned char keyed[32 * 32];
+    unsigned char expected_pixels[32 * 32];
+    unsigned char palette[16];
+    int x, y;
+
+    for (y = 0; y < 32; ++y) {
+        for (x = 0; x < 32; ++x) {
+            source[y * 32 + x] = (unsigned char)(y * 32 + x);
+        }
+    }
+    memset(normal, 0xee, sizeof(normal));
+    memset(expected_pixels, 0xee, sizeof(expected_pixels));
+    expect_int("f0129.32_to_20.valid",
+               dm1_v1_f0129_blit_indexed_pc34(
+                   source, 32, 32, normal, 32, 32, 3, 4, 20, 20,
+                   NULL, 0, -1),
+               1, "BLTSHRNK.C:1136-1145 truncated Q6 sampler");
+    for (y = 0; y < 20; ++y) {
+        for (x = 0; x < 20; ++x) {
+            expected_pixels[(y + 4) * 32 + x + 3] = (unsigned char)(
+                expected_32_to_20[y] * 32 + expected_32_to_20[x]);
+        }
+    }
+    expect_int("f0129.32_to_20.exact_pixels",
+               memcmp(normal, expected_pixels, sizeof(normal)) == 0,
+               1, "BLTSHRNK.C:1136-1145 F0129/F0721");
+    expect_int("f0129.32_to_20.clip_preserves_destination",
+               normal[4 * 32 + 2], 0xee,
+               "F0791 clipped destination remains untouched");
+
+    for (y = 0; y < 32; ++y) {
+        memset(&source[y * 32], y, 32);
+    }
+    memset(normal, 0xee, sizeof(normal));
+    memset(expected_pixels, 0xee, sizeof(expected_pixels));
+    expect_int("f0129.32_to_20.vertical.valid",
+               dm1_v1_f0129_blit_indexed_pc34(
+                   source, 32, 32, normal, 32, 32, 0, 0, 20, 20,
+                   NULL, 0, -1),
+               1, "BLTSHRNK.C:1136-1145 vertical Q6 accumulator");
+    for (y = 0; y < 20; ++y) {
+        memset(&expected_pixels[y * 32], expected_32_to_20[y], 20);
+    }
+    expect_int("f0129.32_to_20.exact_vertical_samples",
+               memcmp(normal, expected_pixels, sizeof(normal)) == 0,
+               1, "BLTSHRNK.C:1136-1145 vertical Q6 sample vector");
+
+    for (y = 0; y < 32; ++y) {
+        for (x = 0; x < 32; ++x) {
+            source[y * 32 + x] = (unsigned char)(y * 32 + x);
+        }
+    }
+
+    memset(flipped, 0xee, sizeof(flipped));
+    memset(expected_pixels, 0xee, sizeof(expected_pixels));
+    expect_int("f0129.flip.valid",
+               dm1_v1_f0129_blit_indexed_pc34(
+                   source, 32, 32, flipped, 32, 32, 3, 4, 20, 20,
+                   NULL, 1, -1),
+               1, "DUNVIEW.C:3363-3385 flips the derived bitmap");
+    for (y = 0; y < 20; ++y) {
+        for (x = 0; x < 20; ++x) {
+            expected_pixels[(y + 4) * 32 + 3 + (19 - x)] = (unsigned char)(
+                expected_32_to_20[y] * 32 + expected_32_to_20[x]);
+        }
+    }
+    expect_int("f0129.flip_after_shrink.exact_pixels",
+               memcmp(flipped, expected_pixels, sizeof(flipped)) == 0,
+               1, "DUNVIEW.C F0130 after F0129");
+
+    memset(normal, 0xee, sizeof(normal));
+    memset(expected_pixels, 0xee, sizeof(expected_pixels));
+    expect_int("f0129.32_to_16.valid",
+               dm1_v1_f0129_blit_indexed_pc34(
+                   source, 32, 32, normal, 32, 32, 0, 0, 16, 16,
+                   NULL, 0, -1),
+               1, "BLTSHRNK.C:1136-1145 Q6 integer-ratio control");
+    for (y = 0; y < 16; ++y) {
+        for (x = 0; x < 16; ++x) {
+            expected_pixels[y * 32 + x] =
+                (unsigned char)((2 * y + 1) * 32 + 2 * x + 1);
+        }
+    }
+    expect_int("f0129.32_to_16.exact_pixels",
+               memcmp(normal, expected_pixels, sizeof(normal)) == 0,
+               1, "BLTSHRNK.C:1136-1145 Q6 control");
+
+    for (x = 0; x < 16; ++x) palette[x] = (unsigned char)x;
+    palette[3] = 10;
+    memset(keyed, 0xa5, sizeof(keyed));
+    expect_int("f0129.palette_and_c10.valid",
+               dm1_v1_f0129_blit_indexed_pc34(
+                   source, 32, 32, keyed, 32, 32, 0, 0, 20, 20,
+                   palette, 0, 10),
+               1, "BLTSHRNK.C F0721 palette then DUNVIEW.C F0791 C10");
+    expect_int("f0129.c10_preserves_destination",
+               keyed[2], 0xa5,
+               "DUNVIEW.C F0791 transparent C10");
+    expect_int("f0129.palette_maps_color",
+               keyed[3], 5,
+               "BLTSHRNK.C F0721 palette mapping");
+    expect_int("f0129.invalid_zero_destination",
+               dm1_v1_f0129_blit_indexed_pc34(
+                   source, 32, 32, keyed, 32, 32, 0, 0, 0, 20,
+                   NULL, 0, -1),
+               0, "F0129 requires positive output dimensions");
+}
+
 static void test_floor_set_and_floor_ceiling_ownership(void)
 {
     expect_int("floor_set.first_graphic", DM1_GRAPHIC_FIRST_FLOOR_SET, 78,
@@ -546,6 +663,7 @@ static void test_source_evidence_mentions_required_anchors(void)
 
 int main(void)
 {
+    test_f0129_pc34_pixel_sampling();
     test_floor_set_and_floor_ceiling_ownership();
     test_floor_ornament_variants_and_palettes();
     test_item_pile_zone_flip_and_transparency_contract();

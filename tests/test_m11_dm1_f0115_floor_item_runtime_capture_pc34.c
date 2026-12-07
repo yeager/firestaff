@@ -98,6 +98,54 @@ static uint32_t real_asset_fnv1a(const unsigned char* pixels, size_t count)
     return hash;
 }
 
+static int verify_real_apple_f0129_d2(const M11_AssetSlot* apple)
+{
+    static const unsigned char expectedSourceX[11] = {
+        0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18
+    };
+    static const unsigned char expectedSourceY[8] = {
+        0, 2, 4, 5, 7, 8, 10, 12
+    };
+    unsigned char rendered[11 * 8];
+    int transparentPixels = 0;
+    int paintedPixels = 0;
+    int y;
+
+    if (!apple || apple->width != 19u || apple->height != 13u) return 0;
+    memset(rendered, 0xa5, sizeof(rendered));
+    if (!dm1_v1_f0129_blit_indexed_pc34(
+            apple->pixels, apple->width, apple->height,
+            rendered, 11, 8, 0, 0, 11, 8,
+            DM1_FloorOrnPalette_D2, 0, 10)) {
+        return 0;
+    }
+    for (y = 0; y < 8; ++y) {
+        int x;
+        for (x = 0; x < 11; ++x) {
+            const unsigned char source = apple->pixels[
+                (size_t)expectedSourceY[y] * apple->width +
+                expectedSourceX[x]];
+            const unsigned char mapped =
+                DM1_FloorOrnPalette_D2[source & 0x0fu];
+            const unsigned char expected = mapped == 10u ? 0xa5u : mapped;
+            if (rendered[y * 11 + x] != expected) {
+                fprintf(stderr,
+                        "real PC34 apple F0129 D2 pixel mismatch at %d,%d: "
+                        "source=%u expected=%u actual=%u\n",
+                        x, y, source, expected, rendered[y * 11 + x]);
+                return 0;
+            }
+            if (mapped == 10u) ++transparentPixels;
+            else ++paintedPixels;
+        }
+    }
+    if (!transparentPixels || !paintedPixels) return 0;
+    printf("real PC34 graphic 526 F0129 D2 raster: 19x13 -> 11x8 "
+           "Q6 samples; C10 holes=%d painted=%d\n",
+           transparentPixels, paintedPixels);
+    return 1;
+}
+
 static int verify_real_apple_transparency(M11_GameViewState* state,
                                           unsigned char* framebuffer)
 {
@@ -198,6 +246,7 @@ static int verify_real_apple_transparency(M11_GameViewState* state,
                             return 0;
                         }
                     }
+                    if (!verify_real_apple_f0129_d2(apple)) return 0;
                     printf("real PC34 graphic 526 IMG3 oracle: 19x13 "
                            "FNV1a=3c8c016d independent-python=MEDIA707\n");
                     memcpy(withApple, framebuffer, sizeof(withApple));

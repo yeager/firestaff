@@ -222,6 +222,25 @@ int dm1_item_sprite_blit_plan(DM1_ItemSpriteBlitPlan *out_plan,
                               int spriteW,
                               int spriteH);
 
+/* ReDMCSB BLTSHRNK.C MEDIA712 F0129 followed by DUNVIEW.C F0130:
+ * shrink indexed source pixels with the original 6-bit accumulator, map
+ * palette entries, flip the derived image, then apply optional C10 keying.
+ * Transparent pixels preserve the destination. Returns 1 for valid inputs. */
+int dm1_v1_f0129_blit_indexed_pc34(
+    const unsigned char *source,
+    int source_width,
+    int source_height,
+    unsigned char *destination,
+    int destination_width,
+    int destination_height,
+    int destination_x,
+    int destination_y,
+    int output_width,
+    int output_height,
+    const unsigned char *palette_changes,
+    int flip_horizontal,
+    int transparent_color);
+
 #ifdef __cplusplus
 }
 #endif
