@@ -1,3 +1,12 @@
+## ReDMCSB F0489 graphics-cache runtime binding (2026-12-07)
+
+PC34 GRAPHICS.DAT selection, decode, bitmap preparation, and allocator helpers
+exist, but the composed F0489 route has no production caller. The shared
+front-end still names an older unsuffixed symbol with no implementation in
+`src/` or `include/`. Bind the source-ordered cache lifecycle to the DM1 render
+path and trace the equivalent calls on each supported edition/platform before
+claiming bitmap-cache parity. ReDMCSB `MEMORY.C:2505-2582`.
+
 2026-12-07 PC34 selector-door cadence recheck: reran the complete
 `dm1_v1_pc34_native_cli_boot` real-media CTest against the installed DOS 3.4
 archive. Its authentic I34E selector entrance presented 32 door frames at
