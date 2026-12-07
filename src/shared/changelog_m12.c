@@ -21,6 +21,7 @@ static const char* const g_changelogLines[] = {
     "  - DM1 explosion publication follows complete physical object chains beyond 64 entries and rejects malformed owners before mutation; FUSE cleanup preserves queued removals and projectile ownership.",
     "  - DM1 PC34 floor and ceiling item blits follow source F0129 Q6 scaling, palette mapping, flip, and clipping; complete scene presentation parity remains open.",
     "  - DM1 PC34 F0115 matches the authenticated G2030 depth/cell scaler values 27,21,18,14,12 and G2031 palette/shift group; full scene composition remains open.",
+    "  - DM1 PC34 --debug receipts bind authentic HoC wall/ornament and readable-inscription blits to source records and pose/cell hashes; original-frame pixel parity remains open.",
     "  - DM2 renders bounded map-chip base layers from authentic data; the production M11 magic-map panel is not yet wired to the helper, so map rendering remains partial.",
     "  - DM1 F0216 projectile impacts preserve creature source-square damage and projectile-square explosions/drops; HNM and initial party-damage collisions follow the native path.",
     "  - DM1 creature movement survives diagnostic receipt truncation; source-derived equipment bonuses, shield HIT, partial-death state and C37 event-queue behavior are preserved.",
