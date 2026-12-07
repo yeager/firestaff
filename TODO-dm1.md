@@ -87,12 +87,24 @@ See [impact evidence](docs/dm1/f0266_source_impact_gap.md) and
 
 ## ReDMCSB F0489 graphics-cache runtime binding (2026-12-07)
 
-PC34 GRAPHICS.DAT selection, decode, bitmap preparation, and allocator helpers
-exist, but the composed F0489 route has no production caller. The shared
-front-end still names an older unsuffixed symbol with no implementation in
-`src/` or `include/`. Bind the source-ordered cache lifecycle to the DM1 render
-path and trace the equivalent calls on each supported edition/platform before
-claiming bitmap-cache parity. ReDMCSB `MEMORY.C:2505-2582`.
+The earlier statement that the composed F0489 route has no production caller
+was too broad. Production DM1 floor ornaments already load the remapped source
+graphic through `M11_AssetLoader_Load` in `m11_draw_dm1_zone_blit` and
+`m11_draw_dm1_floor_ornaments` (`src/engine/m11_game_view.c:53348-53377,
+54441+`). The D3L2/D3R2 F0111 door-front transaction also loads its source
+panel and ornaments through the active loader (`:57716+`, `:57845+`). The
+provider in `m11_draw_viewport_background` is only the F0098 floor/ceiling
+provider and is not the F0108/F0111 production seam.
+
+Remaining work is to compare the loader/cache contract and emitted native
+pixels against ReDMCSB, not to add a duplicate provider. ReDMCSB
+`MEMORY.C:2505-2582` distinguishes unexpanded graphics, per-tick cache usage
+reset, cache hits, source dimensions, used-list insertion, and edition-specific
+bitmap expansion. Verify cache identity/reuse, dimensions, stride, transparency,
+palette, and composition with authentic PC34 HoC floor-ornament and D3 door
+frames first; then trace each other supported edition's own loader and viewport
+path before claiming cross-platform cache parity. Existing loader calls alone
+do not establish pixel parity.
 
 ## ReDMCSB F0349 mouth-route platform coverage (2026-12-07)
 
