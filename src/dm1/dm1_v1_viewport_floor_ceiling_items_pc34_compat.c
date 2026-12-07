@@ -452,3 +452,86 @@ int dm1_item_sprite_blit_plan(DM1_ItemSpriteBlitPlan *out_plan,
     *out_plan = plan;
     return 1;
 }
+
+int dm1_v1_f0129_blit_indexed_pc34(
+    const unsigned char *source,
+    int source_width,
+    int source_height,
+    unsigned char *destination,
+    int destination_width,
+    int destination_height,
+    int destination_x,
+    int destination_y,
+    int output_width,
+    int output_height,
+    const unsigned char *palette_changes,
+    int flip_horizontal,
+    int transparent_color)
+{
+    uint64_t x_step;
+    uint64_t y_step;
+    uint64_t y_accumulator;
+    int dy;
+
+    if (!source || !destination || source_width <= 0 || source_height <= 0 ||
+        destination_width <= 0 || destination_height <= 0 ||
+        output_width <= 0 || output_height <= 0 ||
+        transparent_color < -1 || transparent_color > 255 ||
+        (size_t)source_width > SIZE_MAX / (size_t)source_height ||
+        (size_t)destination_width > SIZE_MAX / (size_t)destination_height) {
+        return 0;
+    }
+
+    /* ReDMCSB BLTSHRNK.C F0129:1136-1145 uses a truncated Q6 ratio and
+     * begins each axis at half one ratio step. F0721_Sub2 applies the same
+     * horizontal accumulator while mapping each source color. */
+    x_step = ((uint64_t)(unsigned int)source_width << 6) /
+        (unsigned int)output_width;
+    y_step = ((uint64_t)(unsigned int)source_height << 6) /
+        (unsigned int)output_height;
+    y_accumulator = y_step >> 1;
+
+    for (dy = 0; dy < output_height; ++dy) {
+        const uint64_t source_y = y_accumulator >> 6;
+        const int64_t destination_y64 = (int64_t)destination_y + dy;
+        uint64_t x_accumulator = x_step >> 1;
+        int dx;
+
+        y_accumulator += y_step;
+        if (source_y >= (uint64_t)(unsigned int)source_height ||
+            destination_y64 < 0 || destination_y64 >= destination_height) {
+            continue;
+        }
+
+        for (dx = 0; dx < output_width; ++dx) {
+            const uint64_t source_x = x_accumulator >> 6;
+            const int64_t destination_x64 = (int64_t)destination_x +
+                (flip_horizontal ? output_width - 1 - dx : dx);
+
+            x_accumulator += x_step;
+            if (source_x >= (uint64_t)(unsigned int)source_width ||
+                destination_x64 < 0 ||
+                destination_x64 >= destination_width) {
+                continue;
+            }
+            {
+                unsigned char pixel = source[
+                    (size_t)source_y * (size_t)source_width +
+                    (size_t)source_x];
+                size_t destination_index;
+
+                if (palette_changes) {
+                    pixel = palette_changes[pixel & 0x0fu];
+                }
+                if (transparent_color >= 0 &&
+                    pixel == (unsigned char)transparent_color) {
+                    continue;
+                }
+                destination_index = (size_t)destination_y64 *
+                    (size_t)destination_width + (size_t)destination_x64;
+                destination[destination_index] = pixel;
+            }
+        }
+    }
+    return 1;
+}
