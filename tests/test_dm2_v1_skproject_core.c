@@ -3850,6 +3850,24 @@ static void test_adjust_ui_event(void)
               0x226u, -1, 123, &hms) == 0 &&
               hms.blocked_invalid_range,
           "DRAW_CUR_MAX_HMS fails closed outside original 0..999 range");
+    CHECK(dm2_v1_skproject_draw_cur_max_hms_mode(
+              0x226u, 1234, 9999, 1, &hms) == 1 &&
+              hms.valid && hms.digit_width == 4u &&
+              strcmp(hms.text, "1234/9999") == 0,
+          "extended DRAW_CUR_MAX_HMS formats four-digit values without changing the legacy wrapper");
+    CHECK(dm2_v1_skproject_draw_cur_max_hms_mode(
+              0x226u, 10000, 1234, 1, &hms) == 0 &&
+              hms.blocked_invalid_range,
+          "extended DRAW_CUR_MAX_HMS fails closed above the four-digit range");
+    CHECK(dm2_v1_skproject_draw_cur_max_hms_mode(
+              0x226u, 1234, 9999, 1, &hms) == 1 &&
+              hms.valid && hms.digit_width == 4u &&
+              strcmp(hms.text, "1234/9999") == 0,
+          "extended DRAW_CUR_MAX_HMS formats four-digit values without changing the legacy wrapper");
+    CHECK(dm2_v1_skproject_draw_cur_max_hms_mode(
+              0x226u, 10000, 1234, 1, &hms) == 0 &&
+              hms.blocked_invalid_range,
+          "extended DRAW_CUR_MAX_HMS fails closed above the four-digit range");
 
     stat_values = (DM2_V1_SkprojectChampion3StatValues){
         40, 88, 1234, 2345, 6, 78
@@ -3864,6 +3882,20 @@ static void test_adjust_ui_event(void)
               stat_text.mana.rect_no == 0x228u &&
               strcmp(stat_text.mana.text, "006/078") == 0,
           "DRAW_PLAYER_3STAT_TEXT routes HP, stamina/10, and mana through DRAW_CUR_MAX_HMS");
+    CHECK(dm2_v1_skproject_draw_player_3stat_text_mode(
+              &stat_values, 1, &stat_text) == 1 &&
+              stat_text.valid &&
+              strcmp(stat_text.hp.text, "0040/0088") == 0 &&
+              strcmp(stat_text.stamina.text, "0123/0234") == 0 &&
+              strcmp(stat_text.mana.text, "0006/0078") == 0,
+          "extended DRAW_PLAYER_3STAT_TEXT applies four-digit formatting to all three stat rows");
+    CHECK(dm2_v1_skproject_draw_player_3stat_text_mode(
+              &stat_values, 1, &stat_text) == 1 &&
+              stat_text.valid &&
+              strcmp(stat_text.hp.text, "0040/0088") == 0 &&
+              strcmp(stat_text.stamina.text, "0123/0234") == 0 &&
+              strcmp(stat_text.mana.text, "0006/0078") == 0,
+          "extended DRAW_PLAYER_3STAT_TEXT applies four-digit formatting to all three stat rows");
     CHECK(dm2_v1_skproject_draw_player_3stat_text(
               0, &stat_text) == 0 &&
               stat_text.blocked_missing_stats,

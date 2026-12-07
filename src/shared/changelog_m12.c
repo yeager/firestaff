@@ -27,6 +27,7 @@ static const char* const g_changelogLines[] = {
     "  - Source-derived regressions and parity records clarify remaining DM1, CSB, DM2, Nexus and Theron's Quest platform gaps; Nexus composition and live gameplay remain gated.",
     "  - ReDMCSB VDEO review maps bounded shared graphics-service routes and keeps native screen ownership, platform pixel semantics, and eight unmapped operations open.",
     "  - DM2 save-dialog source audit confirms that native ten-row save-name rendering and Macintosh, Amiga, and FM Towns save/load routes remain incomplete.",
+    "  - DM2 SKProject stat text adds a tested four-digit extended-mode model while preserving the legacy three-digit wrapper; production UI binding remains open.",
     "  - The project version and reproducible SPDX source SBOM are updated for v3.0.429.",
     "",
     "V3.0.425  (2026-11-02)",

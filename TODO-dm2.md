@@ -754,6 +754,13 @@ the viewport renderer and the complete actuator animation cases remain open.
 
 # Firestaff TODO — DM2
 
+2026-12-07 SKProject extended stat text model is not runtime-bound: the source
+core now models the four-digit `extended_mode` layout and retains the legacy
+three-digit wrapper, but no production caller supplies the edition/runtime
+mode and the M11 UI still paints through the PC34 compatibility route. Keep
+the feature at `PARTIAL` until the native mode owner and supported platform
+callers are traced, wired and verified with authentic game data.
+
 2026-12-07 SKProject item-consumption and input-dispatch gap: DOS
 `SKW_PLAYER_CONSUME_OBJECT` (`SKWINDOS/dm2byf.cpp:7045`), SPX v4
 `PLAYER_CONSUME_OBJECT` (`SKWINSPX/src/v4/skchamp.cpp:1323`), and SPX v5
