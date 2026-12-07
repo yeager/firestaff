@@ -5643,3 +5643,10 @@ alcove depths, and both pile parities (2,160 renders); the live HoC alcove
 pickup/place test passes for map 0 at (4,17), graphic 362, zone 2553. This
 closes the F20/I34 source-table mismatch for alcove objects; executable-level
 pixel comparison and all other F20 scenery remain open.
+
+Cross-platform runtime check: authentic PC34, Atari ST, Amiga 2.0, and FM Towns
+alcove media tests pass. The authentic Apple IIGS Software.7z loads and starts
+at map 0 `(1,3)`, but the selected original route contains no alcove-object or
+drawable floor-item fixture, so its alcove test correctly skips. This is not
+IIGS alcove-rendering evidence; keep that platform unverified without
+introducing synthetic game objects.
