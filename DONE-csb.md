@@ -1415,6 +1415,8 @@ the available source extent and still requires positive decoded dimensions.
 
 The F31 EN/JA Prison spawn integration test verifies that MAP.D/DB0 selects
 IMG2 item 248, that the live renderer loads it, and that cached pixels and
-dimensions match an independent decode of the original GRAPHICS.DAT. Three
-DM1 D1C frame and door regressions also pass. Other F31 poses/platforms and
-final visual comparison against an original-game capture remain unverified.
+dimensions match an independent decode of the original GRAPHICS.DAT. It also
+compares every visible F0111 panel pixel in the final viewport framebuffer
+against that original decoded image; both language editions pass. Three DM1
+D1C frame and door regressions also pass. Other F31 poses/platforms and
+comparison against an original-game capture remain unverified.

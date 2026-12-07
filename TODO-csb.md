@@ -9,12 +9,13 @@ blits those pixels in `src/csb/csb_v1_viewport_pc34_compat.c`. The separate
 receipt; it does not prove that the production pixels match ReDMCSB.
 
 Compare the production provider against ReDMCSB `DUNVIEW.C:4218-4334,
-6270-6286, 6337-6355` and `MEMORY.C:2505-2582`. Add authentic-media tests
-that assert the selected wall-set graphic, decoded dimensions, cache reuse,
-and final viewport pixels for a real F0111 door pose, using an independent
-source-order/material oracle. Repeat against Atari, FM Towns, and Amiga media
-through each edition's decoder before claiming platform parity. Existing
-source-call receipts and loader calls alone do not prove final raster parity.
+6270-6286, 6337-6355` and `MEMORY.C:2505-2582`. The F31 EN/JA Prison spawn
+now checks selected wall-set graphic, decoded dimensions, cache reuse, and
+every visible F0111 panel pixel in the final framebuffer against independently
+decoded original IMG2 pixels. Repeat the final-raster oracle against Atari and
+Amiga media through each edition's decoder before claiming platform parity.
+Existing source-call receipts and loader calls alone do not prove final raster
+parity.
 
 ReDMCSB `DUNVIEW.C:3394-3472` is the F0791/F0132 bitmap-sized zone blit.
 
