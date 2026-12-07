@@ -457,9 +457,11 @@ owners (PROJEXPL.C:1083-1119). Synthetic baseline-distinguishing controls
 pass; full original-media escape and ending verification remain open.
 Native C48/C49/C37/C25 type ordering and C14 index relocation have focused
 coverage, while EVENT pool/address-tie and broader producer closure do not.
-The unchanged campaign currently stops on a Creature Cavern champion death
-after the source-order correction; audit its causal queue/RNG sequence and
-restore legitimate playability without reintroducing incorrect event order.
+The current original-data campaign passes Creature Cavern and Time, then
+stops on the southern Teowand approach at map3 (9,25,N), T23888, with all
+three champions alive. The same stop was reproduced with the updated
+F0115 renderer. Continue from the actual occupied route and preserve native
+event order.
 F0446 native C050/raw C15 cleanup on both squares is implemented for the
 admitted PC34 graphics identities, with runtime mirror retirement and
 queued C24/C14 owner preservation controls (ENDGAME.C:853-875). Complete
@@ -474,8 +476,10 @@ F0445 resets the input-wait flags, processes timeline/draw/pending sound,
 waits for the PC34 PIT flag and only then increments GameTime. There is no
 generic Delay3. I34E/I34M bypass the older map(0,0) text/780/600/F0444 block
 and hand off through F0666/F0750 to native ANIM END. The owned END stream
-now has a separate bounded control/resource component; its 900 decoded frames
-and 43 sound commands do not establish actual presentation or audio output. Native
+has a bounded control/resource decoder. Its init and next functions have
+test callers only. The runtime still needs the handoff, frame presentation,
+and sound scheduling for that stream. Its 900 decoded frames and 43 sound
+commands currently verify decoding only. Native
 EVENT slot/tie history and per-event live C13 dispatch also remain open;
 private cleanup/GameWon controls do not establish this full pipeline.
 
