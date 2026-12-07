@@ -5478,3 +5478,12 @@ and hidden-pit fall now pass ordinary-input coverage from a controlled start
 pose, including the F0154 map12 (5,16) landing and exactly 20 HP damage.
 The natural campaign route to that pose, FM Towns natural invisible-pit routes,
 and animation/camera-transition captures remain unverified.
+
+2026-12-07 ReDMCSB Atari AES caller audit: 64 UTSTAES.C AES wrappers have
+no caller anywhere else in the refreshed ReDMCSB Toolchains tree and are now
+recorded as source-nonapplicable to DM1/CSB gameplay. Keep the three called
+workstation lifecycle APIs (`F1535`, `F1536`, `F1577` via `F1525/F1526`) and
+`F1578` mouse-cursor selection in the active audit: their Atari `ANIM`,
+`SWITCH`, `HINTSCR`, `CEDTINCI`, and `IO.C` callsites need explicit host-route
+and supported-edition dispositions. This does not close VDI rendering or the
+Atari hint/switch/animation feature paths.
