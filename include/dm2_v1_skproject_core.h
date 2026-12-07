@@ -2476,6 +2476,7 @@ typedef struct {
     char text[10];
     uint16_t foreground_color;
     uint16_t background_color;
+    uint8_t digit_width;
     int blocked_invalid_range;
 } DM2_V1_SkprojectDrawCurMaxHmsReceipt;
 
@@ -4088,8 +4089,18 @@ int dm2_v1_skproject_draw_cur_max_hms(
     int16_t current_value,
     int16_t max_value,
     DM2_V1_SkprojectDrawCurMaxHmsReceipt *out_receipt);
+int dm2_v1_skproject_draw_cur_max_hms_mode(
+    uint16_t rect_no,
+    int16_t current_value,
+    int16_t max_value,
+    int extended_mode,
+    DM2_V1_SkprojectDrawCurMaxHmsReceipt *out_receipt);
 int dm2_v1_skproject_draw_player_3stat_text(
     const DM2_V1_SkprojectChampion3StatValues *stats,
+    DM2_V1_SkprojectDrawPlayer3StatTextReceipt *out_receipt);
+int dm2_v1_skproject_draw_player_3stat_text_mode(
+    const DM2_V1_SkprojectChampion3StatValues *stats,
+    int extended_mode,
     DM2_V1_SkprojectDrawPlayer3StatTextReceipt *out_receipt);
 int dm2_v1_skproject_draw_player_3stat_pane(
     uint16_t player,
