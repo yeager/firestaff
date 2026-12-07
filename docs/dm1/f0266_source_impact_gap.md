@@ -217,3 +217,9 @@ next waypoint. The controller's bounded northern route has no alternate
 path around that occupied square. After removing its eight diagnostic lines, the entire log
 equals the combined-engine baseline. The controller must create a real
 escape opportunity instead of repeatedly waiting next to the attacker.
+
+The subsequent real-input controller update uses ordinary War Cry and
+follows the guard when it is ahead. It now completes Time's fourth Gold and
+map3's first Gold/gate with these same native engine objects. The current
+southern Worm stop and evidence are recorded in
+[the route report](time_eastern_lure_campaign.md).

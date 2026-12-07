@@ -2,8 +2,10 @@
 
 The original-data controller also completes Cavern's original Gold pickup
 and lock, Gem and Ra after handling genuine linked floor loot through real
-pickup/storage inputs. It now stops on WUUF's death in the northern Time
-lure at T22226, HP53/8/0. Full campaign/ending verification remains open.
+pickup/storage inputs. Ordinary War Cry and following the guard ahead now
+continue through Time's fourth Gold and map3's first Gold/gate. The current
+stop is a blocked southern Worm approach at T23888, HP53/64/40.
+Full campaign/ending verification remains open.
 
 The moving-group source path now uses authenticated F0216/F0217 impact
 handling before C14/event retirement. The strict F0225 producer-composition
@@ -23,14 +25,14 @@ remaining verification are listed in TODO-dm1.md.
 See [baseline, correction and limits](docs/dm1/f0266_source_impact_gap.md).
 
 The merged Q6 item sampler and fresh M11 also pass 25 synthetic executable
-runs in each of Release and leak-enabled ASan/UBSan. A fresh local
-original-data replay has exactly the same complete gameplay log and Time
-failure as the preceding burst-target implementation. This preserves the
-verified prefix; it does not close the campaign or ending gap.
+runs in each of Release and leak-enabled ASan/UBSan. Before the later
+War Cry controller update, a fresh local original-data replay had exactly
+the same complete log and Time failure as the preceding burst-target
+implementation. See the current route evidence below.
 
 ## 2026-12-07 — Recover Time's fourth Gold with a live eastern lure
 
-The permanent English PC34 controller uses the observed eastern corridor
+The earlier native event-order snapshot `9cfbb81ce` uses the eastern corridor
 loop and live-owner path search to reach the original Gold pickup pose.
 It retains the 512 attempt budget and every subsequent Time puzzle,
 resource, ownership and survival check. The real-data Release replay

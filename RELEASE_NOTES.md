@@ -69,6 +69,8 @@
 
 - Continue the English PC34 original-data campaign through Time's fourth Gold
   and map3's first Gold using a live eastern lure and collision-aware route.
+  After native projectile fixes, use ordinary War Cry to clear the northern
+  choke and follow a guard ahead instead of waiting behind it.
   The existing attempt budget and puzzle/ownership/survival checks remain.
   A later southern Worm-path stop still fails the full campaign test.
 

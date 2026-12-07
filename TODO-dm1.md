@@ -19,14 +19,12 @@ follow the Gold in its floor chain; validate raw/typed links and exact key
 payload/ownership instead of singleton Next. Walk onto the actually cleared
 key square and use the rendered pile pickup/store routine through real UI.
 
-The fresh original-data run stops at Time's northern Trolin lure at T22226,
-map2 (18,1,S), HP53/8/0: WUUF dies while the current controller repeatedly
-finds no unoccupied path to (18,2). The fresh run with corrected burst targets
-has the exact same logged gameplay trace. Continue real-input lure/combat
-from the actual source positions and timers.
-The merged Q6 item sampler and M11 have also been rebuilt and tested; the
-original-data replay has the same complete log. A read-only census confirms
-G68 already occupies the requested (18,2) waypoint at lure entry T22155.
+Ordinary War Cry now frees the occupied northern waypoint. Follow the guard
+when it is ahead instead of waiting behind it outside source smell range.
+The original-data replay completes Time's fourth Gold, map3 arrival, first
+supplies and first Gold/gate. The permanent rebuild produces the identical
+executable. The current stop is a blocked southern Worm approach at T23888,
+map3 (9,25,N), HP53/64/40. Continue from those actual owners and timers.
 Keep survival, original Star/Ra/Gold ownership, pit/portal/reset and actual
 lock checks. No full campaign or ending pass is established.
 
@@ -34,7 +32,7 @@ The earlier native event-order snapshot 9cfbb81ce reached map3's first
 Gold/gate and stopped at T24650 behind a living Worm. That result predates
 the current source-impact correction.
 See [impact evidence](docs/dm1/f0266_source_impact_gap.md) and
-[earlier route evidence](docs/dm1/time_eastern_lure_campaign.md).
+[current and earlier route evidence](docs/dm1/time_eastern_lure_campaign.md).
 
 ## ReDMCSB F0489 graphics-cache runtime binding (2026-12-07)
 

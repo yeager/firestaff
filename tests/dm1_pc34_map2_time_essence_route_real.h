@@ -353,9 +353,13 @@ static int dm1g68_go(M11_GameViewState*s,unsigned char*fb,int x,int y,int d,int 
  while(!pose(s,2,x,y,d)&&*budget>0) {
   int gx=-1,gy=-1,dist=dm1g68_distance(s,&gx,&gy);
   if(dist<0||!dm1iron_party_alive(s))return 0;
-  /* Native I34 Trolin Ranges0x1343: sight3/smell3. Follow waits at2,
-   * so one ordinary step does not deliberately outrun source smell. */
-  if(follow&&dist>2){if(!dm1g68_idle(s,budget))return 0;continue;}
+  /* Native I34 Trolin Ranges0x1343: sight3/smell3. Wait at2 for a
+   * trailing guard, but follow one already closer to this waypoint.
+   * Waiting behind a fleeing guard can lose all contact. */
+  if(follow&&dist>2&&s->world.things->groups[68].behavior!=DM1_BEHAVIOR_FLEE&&
+     abs(gx-x)+abs(gy-y)>=abs(s->world.party.mapX-x)+abs(s->world.party.mapY-y)){
+   if(!dm1g68_idle(s,budget))return 0;continue;
+  }
   --*budget;
   if(!dm1cavern_frontier_one(s,fb,x,y,d)) {
    /* A blocked/ignored edge is never called passage. Wait/replan from
@@ -364,6 +368,28 @@ static int dm1g68_go(M11_GameViewState*s,unsigned char*fb,int x,int y,int d,int 
   }
  }
  return pose(s,2,x,y,d)&&dm1iron_party_alive(s);
+}
+/* ReDMCSB MENU.C F0401:947-987: real empty-hand War Cry may
+ * frighten the living group. No pose, HP, RNG or behavior is installed. */
+static int dm1g68_warcry_frontier(M11_GameViewState*s,unsigned char*fb,int*budget)
+{
+ int actor=-1;
+ for(int h=0;h<3;h++)if(s->world.party.champions[h].inventory[CHAMPION_SLOT_ACTION_HAND]==THING_NONE&&s->world.party.champions[h].direction==s->world.party.direction){actor=h;break;}
+ fprintf(stderr,"actual G68 warcry actor%d T%u hands%04x/%04x/%04x\n",actor,s->world.gameTick,s->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND],s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND],s->world.party.champions[2].inventory[CHAMPION_SLOT_ACTION_HAND]);
+ if(actor<0)return 0;
+ for(int attempt=0;attempt<12&&*budget>0;attempt++){
+  int gx=-1,gy=-1;unsigned cells=0;
+  if(locate_group(s,68,&gx,&gy,&cells)!=2||!dm1iron_party_alive(s))return 0;
+  if(gx!=18||gy!=2)return 1;
+  while(s->actionDisabledTicks[actor]>0)if(!dm1g68_idle(s,budget))return 0;
+  int x,y,w,h,row=-1;unsigned char actions[3];
+  if(!M11_GameView_GetV1ActionIconCellZone(actor,&x,&y,&w,&h)||!dm1heal_click(s,fb,x+w/2,y+h/2)||M11_GameView_GetActingChampionOrdinal(s)!=actor+1||!M11_GameView_GetActingActionIndices(s,actions))return 0;
+  for(int k=0;k<3;k++)if(actions[k]==DM1_ACTION_WAR_CRY)row=k;
+  if(row<0||!M11_GameView_GetV1ActionMenuRowZone(row,&x,&y,&w,&h)||!dm1heal_click(s,fb,x+w/2,y+h/2)||M11_GameView_GetActingChampionOrdinal(s)!=0)return 0;
+  fprintf(stderr,"actual G68 warcry attempt%d T%u behavior%d HP%u/%u/%u\n",attempt,s->world.gameTick,s->world.things->groups[68].behavior,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+  if(!dm1g68_idle(s,budget))return 0;
+ }
+ return 0;
 }
 static int dm1g68_lure_worker(M11_GameViewState*s,unsigned char*fb)
 {
@@ -374,6 +400,7 @@ static int dm1g68_lure_worker(M11_GameViewState*s,unsigned char*fb)
  if(!dm1g68_go(s,fb,18,1,2,0,&budget))return 0;
  while(dm1g68_distance(s,&gx,&gy)>2&&budget>0)if(!dm1g68_idle(s,&budget))return 0;
  fprintf(stderr,"actual G68 lure bait T%u party%d,%d target%d,%d budget%d\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,gx,gy,budget);
+ if(gx==18&&gy==2&&!dm1g68_warcry_frontier(s,fb,&budget))return 0;
  /* The live guard can still cut the northern passage at16,0 while
   * Manhattan distance is only two. First lead it into the observed eastern
   * corridor loop, then leave by the currently unoccupied side. */

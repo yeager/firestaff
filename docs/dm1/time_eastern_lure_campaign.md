@@ -1,11 +1,46 @@
 # English PC34 Time route after native event ordering
 
-The permanent campaign controller now completes Time Is Of The Essence and
-recovers its fourth original Gold key. It also passes the actual map3 arrival,
-first supply floor and first Gold/gate escape. The full campaign still fails
-later at a blocked southern Worm approach.
+The current native-impact controller completes Time Is Of The Essence,
+its fourth original Gold key, map3 arrival, first supplies and first
+Gold/gate escape. The full campaign still fails at a southern Worm approach.
 
-## Real-input route
+## Current route after native projectile corrections
+
+The corrected native-impact engine initially stopped at T22226, HP53/8/0,
+with WUUF dead. G68 occupied the controller's requested (18,2) waypoint.
+Ordinary War Cry through an actually empty-hand champion's action icon and
+menu row frees that choke. ReDMCSB MENU.C F0401:947-987 owns the fright,
+RNG, Influence XP and FLEE transition; the controller writes none of them.
+In the original-data run, WUUF's second real attempt succeeds at T22160.
+
+A separate read-only observation found another controller wait: G68 moved
+to (20,1), but the party waited on (18,2) whenever distance exceeded two.
+The source event chain continued normally. The controller now follows a
+fleeing guard or one closer to the next waypoint, and waits for a trailing
+guard. Live-owner collision checks still decide every executed edge.
+
+The lure completes at T22256, (21,5,E), HP53/64/40. The actual fourth Gold
+endpoint is T22349, map2 (14,17,N), HP53/64/40, with unique Gold281d and
+Ra28fe owners and the original Star still on (17,4). Map3 arrival follows
+at T22456. First supplies complete at T22784 and first Gold/gate escape at
+T23130, HP53/64/40. The unchanged subsequent controller stops at T23888,
+map3 (9,25,N), HP53/64/40, before a blocked southern Worm loop.
+No complete campaign or ending is established.
+
+The original-data Release run exits 1 after 71.62 seconds, without timeout
+or diagnostics and with unchanged inputs. Its full log SHA-256 is
+`c1ce8319e17f4191c7681f2c758df098442b1f06917ede5191b4a09d6d99f9b9`.
+The permanent driver and all 48 headers match a fresh build snapshot. That
+build produces the exact same executable bytes as the tested candidate:
+`9feccd0187c2842aca5931e45e6e7650eb0cd6f632fa67623064aeeeff48207f`.
+The equivalence receipt SHA-256 is
+`c88eaf949495db62e0cbfedcfa29f1f1ee4e3c5e8fb06fab6d4e081157a48075`.
+This is a targeted Release link against the verified native engine objects,
+not a fresh full build or sanitizer campaign. Original media stays local.
+The 512-attempt limit, live G68 owner, Star, pit, portal, reset, original
+key/lock, retained possessions and party survival checks remain in place.
+
+## Earlier event-order snapshot: real-input route
 
 The old initial lure could leave G68 between the party and the northern
 return. Read-only observations found one valid live owner throughout;
@@ -26,7 +61,7 @@ subsequent Time routine is unchanged: visible Gold pickup/stow, return-path
 combat, Gold/Ra/Star ownership, retained gear/food lifetimes and group
 live-or-retired checks still run.
 
-## Observed boundary
+## Earlier event-order snapshot: observed boundary
 
 The real-data Release replay uses the permanent driver and all 48 included
 headers, with hash-verified native engine objects and frozen dependencies.
