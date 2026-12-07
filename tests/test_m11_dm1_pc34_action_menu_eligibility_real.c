@@ -2,6 +2,7 @@
  * F0391 pointer dispatch. Controlled genuine mirror approach, no XP, stats
  * or item records installed. MENU.C:635-671; ACTIDRAW.C F0387:361-377. */
 #include "m11_game_view.h"
+#include "asset_loader_m11.h"
 #include "dm1_v1_action_list_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_v1_mouse_routes_pc34_compat.h"
@@ -40,6 +41,67 @@ static int label(const M11_GameViewState *s,int row,const char *name)
         }
     }
     return !name[0]||ink>0;
+}
+/* ACTIDRAW.C F0387:319-355 clears the whole action area before it can
+ * admit C010. Test only resident cache metadata: the underlying loader is
+ * mutable, although its public Load() result is const. Its non-evicting
+ * cache keeps this slot stable until Shutdown; pixels are never changed.
+ * Restore both fields before any assertion, early return or next input. */
+static int action_area_black(void)
+{
+    for(int y=77;y<122;y++)for(int x=224;x<320;x++)
+        if(frame[y*320+x]!=0)return 0;
+    return 1;
+}
+static int action_menu_material_fixtures(M11_GameViewState *s)
+{
+    const M11_AssetSlot *cached=M11_AssetLoader_Load(
+        &s->assetLoader,DM1_V1_ACTION_AREA_GRAPHIC_ID_PC34);
+    unsigned char actions[3]={255,255,255};
+    if(!s->assetsAvailable||s->actingChampionOrdinal!=1||
+       !M11_GameView_GetActingActionIndices(s,actions)||
+       actions[0]!=28||actions[1]!=17||actions[2]!=255||
+       !label(s,0,"SLASH")||!label(s,1,"PARRY")||
+       !cached||!cached->loaded||!cached->pixels||
+       cached->graphicIndex!=DM1_V1_ACTION_AREA_GRAPHIC_ID_PC34||
+       cached->width!=87||cached->height!=45||
+       M11_AssetLoader_Load(&s->assetLoader,
+           DM1_V1_ACTION_AREA_GRAPHIC_ID_PC34)!=cached)return 0;
+    M11_AssetSlot *slot=(M11_AssetSlot*)cached;
+    const unsigned short width=slot->width,height=slot->height;
+    unsigned char *const pixels=slot->pixels;
+    int ok=1;
+    for(int variant=0;variant<2;variant++) {
+        unsigned int tick=s->world.gameTick;
+        if(variant==0)slot->height=33; /* Selected crop is not full C010. */
+        else slot->width=96; /* Physical clear width is not PC C010. */
+        memset(frame,0x7f,sizeof(frame));
+        M11_GameView_Draw(s,frame,320,200);
+        int black=action_area_black();
+        const M11_AssetSlot *after=M11_AssetLoader_Load(
+            &s->assetLoader,DM1_V1_ACTION_AREA_GRAPHIC_ID_PC34);
+        int resident=after==cached&&slot->loaded&&slot->pixels==pixels&&
+            slot->width==(variant==0?width:96)&&
+            slot->height==(variant==0?33:height);
+        /* Unconditional restoration precedes all checks and redrawing. */
+        slot->width=width;slot->height=height;
+        M11_GameView_Draw(s,frame,320,200);
+        int restored=M11_AssetLoader_Load(&s->assetLoader,
+            DM1_V1_ACTION_AREA_GRAPHIC_ID_PC34)==cached&&
+            slot->width==width&&slot->height==height&&slot->pixels==pixels;
+        int labels=label(s,0,"SLASH")&&label(s,1,"PARRY")&&!label(s,2,"MELEE");
+        int no_tick=s->world.gameTick==tick;
+        fprintf(stderr,"C010 RAM fixture %s black96x45=%d resident=%d restored=%d labels=%d tick=%u->%u\n",
+            variant==0?"crop-height33":"clear-width96",black,resident,restored,labels,tick,s->world.gameTick);
+        CHECK(resident,"normal Load/Draw sees the intentionally malformed resident C010 metadata");
+        CHECK(black,variant==0?"crop-height C010 leaves the whole action area black without text":
+            "clear-width C010 leaves the whole action area black without text");
+        CHECK(restored,"C010 dimensions are restored in the same live cache slot");
+        CHECK(labels,"restored full C010 paints SLASH/PARRY and still excludes MELEE");
+        CHECK(no_tick,"draw-only C010 metadata fixtures spend no game tick");
+        if(!resident||!black||!restored||!labels||!no_tick)ok=0;
+    }
+    return ok;
 }
 static int run_iaido(const char *archive)
 {
@@ -80,6 +142,8 @@ static int run_iaido(const char *archive)
         katana,levels[17],levels[25],actual[0],actual[1],actual[2],slash,parry,rogue);
     CHECK(memcmp(actual,expected.actionIndices,3)==0,"F0383 publishes only skill-eligible original Katana actions");
     CHECK(slash&&parry&&!rogue,"real F0387 paints source SLASH/PARRY without unearned MELEE");
+    REQUIRE(action_menu_material_fixtures(&s),
+        "resident C010 dimension fixtures retain source-owned material admission and recovery");
     REQUIRE(M11_GameView_HandleInput(&s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s.resting,
         "ordinary REST input enters source resting mode");
     CHECK(s.actingChampionOrdinal==0&&!M11_GameView_GetActingActionIndices(&s,actual),

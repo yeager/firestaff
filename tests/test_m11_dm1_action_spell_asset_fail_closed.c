@@ -41,6 +41,9 @@ int main(void) {
     action_menu_end = action_menu
         ? strstr(action_menu, "/* Draw the four DM1 action-hand icon cells")
         : NULL;
+    /* Full C010 shape and rejection of crop-sized/clear-width material
+     * are exercised through native Draw by the IAIDO fixtures in
+     * test_m11_dm1_pc34_action_menu_eligibility_real.c. */
     if (!action_menu || !action_menu_end || action_menu_end <= action_menu ||
         !contains_between(action_menu, action_menu_end,
                           "dm1_v1_box_action_area_x_pc34()") ||
@@ -48,10 +51,6 @@ int main(void) {
                           "dm1_v1_box_action_area_w_pc34()") ||
         !contains_between(action_menu, action_menu_end,
                           "slot && slot->loaded && slot->pixels") ||
-        !contains_between(action_menu, action_menu_end,
-                          "slot->width == renderPlan->graphic_rect.w") ||
-        !contains_between(action_menu, action_menu_end,
-                          "slot->height == renderPlan->graphic_rect.h") ||
         contains_between(action_menu, action_menu_end,
                          "slot->width == renderPlan->clear_rect.w") ||
         !contains_between(action_menu, action_menu_end,

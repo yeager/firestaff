@@ -42,6 +42,11 @@
 
 ## Developer changes
 
+- Replace stale menu-dimension source-string checks with original-PC34
+  Draw tests for malformed cached C010 dimensions and valid-material
+  recovery. The source check and existing IAIDO/Wand integration pass;
+  renderer behavior is unchanged.
+
 - Keep generated CSB startup/resume fixtures in the task scratch directory
   or test working directory. Rebuild consumers of the enlarged dungeon
   structure and preserve source/save parser behavior.

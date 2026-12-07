@@ -68346,22 +68346,18 @@ int M11_GameView_ProbeF0407FuseImmediate(M11_GameViewState* state,
  * rows in CYAN-ON-BLACK.  DM1 selects one of three zones for the
  * graphic blit depending on how many action rows are present:
  *
- *   all three actions      -> C011/G0499 action box    (96×45)
- *   only two actions       -> C077_ZONE_ACTION_AREA_TWO_ACTIONS_MENU
- *   only one action        -> C079_ZONE_ACTION_AREA_ONE_ACTION_MENU
+ *   all three actions      -> C011 (PC 87x45)
+ *   only two actions       -> C077 (PC 87x33)
+ *   only one action        -> C079 (PC 87x21)
  *
- * We do not currently remap the graphic crop for the 1/2-action
- * sub-zones — graphic 10's natural layout already reads correctly
- * with the last one or two rows rendered as blank (NONE) cyan-on-
- * black strips, and mirroring DM1's zone-based crop would require
- * the ZONES graphic 555 table which we have not yet extracted.
- * This stays within the bounded slice while still rendering the
- * authentic header + action-row presentation.
+ * PC I34 loads the full 87x45 C010 source and blits the selected
+ * crop at x=233. The 96x45 black clear at x=224..319 is separate
+ * from that source size. The native ST branch instead uses the
+ * 96-wide C560 boxes in MENU.C G0499/G0500/G0501.
  *
- * The menu background uses ReDMCSB MENU.C G0499/G0500/G0501 boxes
- * at x=224..319.  The action row hit/text zones are narrower:
- * COMMAND.C pins C113..C115 to x=234..318 and F0387 prints text
- * at x=241, while the champion-name text starts at x=235.
+ * The action row hit/text zones are narrower: COMMAND.C pins
+ * C113..C115 to x=234..318 and F0387 prints text at x=241,
+ * while the champion-name text starts at x=235.
  *
  *   Header band (champion name, black-on-cyan): y = 77..85
  *   Action row 0 hit/fill zone:                 y = 86..96

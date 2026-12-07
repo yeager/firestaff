@@ -1,3 +1,13 @@
+## 2026-12-07 — Test full action-menu material admission
+
+Replaced two obsolete source-string dimension checks with original-PC34
+Draw cases. A cached C010 with a height of 33 or width of 96 leaves the
+action area black; restoring its 87x45 metadata restores SLASH/PARRY without
+spending a game tick. Original IAIDO pointer/REST and Wand charge/HEAL
+checks still pass. The repaired source check passes after the unchanged
+baseline fails. Existing menu cropping is unchanged; its old comment is
+corrected. Full campaign and other-edition rendering remain open.
+
 ## 2026-12-07 — Keep sensor diagnostics from blocking group updates
 
 A full eight-entry host diagnostic list no longer rejects a valid F0267
