@@ -82,7 +82,9 @@ truncation and transition budgets. Resource controls distinguish stored and
 expanded lengths, exact PCM pointers/counts and source divisor 238.
 
 `test_dm1_v1_i34e_end_anim_original_pc34` is a separate optional C test.
-Set `FIRESTAFF_DM1_I34E_END` and `FIRESTAFF_DM1_I34E_GRAPHICS` to original
+CTest selects the English PC 3.4 archive from
+`FIRESTAFF_DM1_WORKSPACE_DATA_DIR` when present at configure time. For a direct
+run, set `FIRESTAFF_DM1_I34E_END` and `FIRESTAFF_DM1_I34E_GRAPHICS` to original
 loose-file or `archive::member` paths. It uses the existing bounded in-memory
 asset reader with no extraction, and authenticates the exact retained bytes:
 

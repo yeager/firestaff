@@ -60201,7 +60201,7 @@ if(BUILD_TESTING)
     set_tests_properties(dm1_v1_i34e_end_anim_original_pc34 PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "dm1;pc34;animation;real-media")
     set(_dm1_i34e_end_archive
-        "${FIRESTAFF_WORKSPACE_DATA_DIR}/dm1/Dungeon-Master_DOS_EN_Version-34.zip")
+        "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip")
     if(EXISTS "${_dm1_i34e_end_archive}")
         set_tests_properties(dm1_v1_i34e_end_anim_original_pc34 PROPERTIES
             ENVIRONMENT "FIRESTAFF_DM1_I34E_END=${_dm1_i34e_end_archive}::END;FIRESTAFF_DM1_I34E_GRAPHICS=${_dm1_i34e_end_archive}::DATA/GRAPHICS.DAT")
