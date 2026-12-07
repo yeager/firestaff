@@ -192,6 +192,10 @@
 #include "firestaff_zip_extract.h"
 #include "dm1_v1_endgame_system_pc34_compat.h"
 #include "dm1_v1_f0446_cage_cleanup_pc34_compat.h"
+#include "dm1_v1_f0225_escape_selection_pc34_compat.h"
+#include "dm1_v1_f0225_native_input_pc34_compat.h"
+#include "dm1_v1_f0267_group_physical_pc34_compat.h"
+#include "dm1_v1_f0213_fuse_hnm_pc34_compat.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "dm1_v1_endgame_presentation_pc34_compat.h"
 #include "memory_runtime_dynamics_pc34_compat.h"
@@ -18665,6 +18669,17 @@ static void m11_iigs_request_sensor_sound(M11_GameViewState* state,
         &state->dm1IigsPendingSounds, 1u, volume);
 }
 
+/* SOUND.C MEDIA714/485/161/505/480/167/483 shares I34E/I34M
+ * request/priority/volume/pending-flush and PC sample transport. DATA.C
+ * 1264-1310 MEDIA719+712 supplies the same 35 rows (175 fields).
+ * These are GRAPHICS.DAT identities, not executable/media parity proof. */
+static int m11_pc34_source_sound_graphics_admitted(const M11_GameViewState* state)
+{
+    return state &&
+        (!strcmp(state->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
+         !strcmp(state->bootAssetMd5,"f934d97e43e1ba6e5159839acbcd0611"));
+}
+
 static void m11_audio_emit_source_sound_with_volume(
     M11_GameViewState* state,
     int soundIndex,
@@ -18728,7 +18743,7 @@ static void m11_audio_emit_source_sound_with_volume(
         /* DM1 SOUND.C F0060 owns the event's SND3 sample.  A missing or
          * malformed source record is silent; a generated marker would make
          * an unverified effect sound plausible while being wrong. */
-        if (!strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e")) {
+        if (m11_pc34_source_sound_graphics_admitted(state)) {
             (void)M11_Audio_PlayDm1Pc34SoundBlaster(&state->audioState,
                 state->assetLoader.ownedBuffer, state->assetLoader.ownedBufferSize,
                 soundIndex, sourceVolume);
@@ -18895,7 +18910,7 @@ static void m11_pc34_source_sound_reset(M11_GameViewState* state)
 static int m11_pc34_source_sound_admitted(const M11_GameViewState* state)
 {
     return state && state->active && m11_is_dm1_source_kind(state->sourceKind) &&
-        !strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e");
+        m11_pc34_source_sound_graphics_admitted(state);
 }
 static int m11_pc34_source_sound_request(void* user, struct GameWorld_Compat* world,
     const DM1SourceSoundRequest_Compat* request)
@@ -18940,6 +18955,8 @@ static int m11_pc34_source_sound_flush(void* user, struct GameWorld_Compat* worl
             state->dm1Pc34PendingSound.pendingSoundVolume, M11_AUDIO_MARKER_NONE);
         ++state->audioEventCount;
         state->dm1Pc34PendingSound.pendingSoundIndex = -1;
+        /* SOUND.C:1862-1865 MEDIA167 clears both pending owner fields. */
+        state->dm1Pc34PendingSound.pendingSoundVolume = 0;
     }
     return 1;
 }
@@ -28669,20 +28686,23 @@ static int m11_dm1_f0328_spawn_thrown_thing(M11_GameViewState* state,
                                             unsigned short thrownThing,
                                             int throwSide);
 
-void M11_GameView_ProcessTickEmissions(M11_GameViewState* state) {
+/* Present one already-produced receipt batch. Unlike the public tick
+ * wrapper below, this does not advance projectile/explosion frames. */
+static void m11_process_emissions_only(M11_GameViewState* state,
+                                       const struct TickResult_Compat* result) {
     int i;
     int fmtownsPendingSound[22];
     unsigned char fmtownsPendingVolume[22] = {0};
     M11Dm1AmigaQueuedSound amigaPending[2];
-    if (!state) {
+    if (!state || !result) {
         return;
     }
     for (i = 0; i < 22; ++i) fmtownsPendingSound[i] = DM1_SND_NONE;
     memset(amigaPending, 0, sizeof(amigaPending));
     amigaPending[0].soundIndex = -1;
     amigaPending[1].soundIndex = -1;
-    for (i = 0; i < state->lastTickResult.emissionCount; ++i) {
-        const struct TickEmission_Compat* e = &state->lastTickResult.emissions[i];
+    for (i = 0; i < result->emissionCount; ++i) {
+        const struct TickEmission_Compat* e = &result->emissions[i];
         if (e->kind == EMIT_SOUND_REQUEST_IMMEDIATE) {
             m11_audio_emit_immediate_source(state, e->payload[0],
                 e->payload[1], e->payload[2], e->payload[3]);
@@ -28999,6 +29019,12 @@ void M11_GameView_ProcessTickEmissions(M11_GameViewState* state) {
         m11_dm1_a36_play_sound(state, &amigaPending[0]);
         m11_dm1_a36_play_sound(state, &amigaPending[1]);
     }
+
+}
+
+void M11_GameView_ProcessTickEmissions(M11_GameViewState* state) {
+    if (!state) return;
+    m11_process_emissions_only(state,&state->lastTickResult);
 
     /* V1 projectile cycle: after the M10 orchestrator has advanced
      * one tick and its emissions have been processed, step each live
@@ -64605,42 +64631,112 @@ static int m11_perform_fuse_action_at(M11_GameViewState* state,
                       (unsigned int)state->world.gameTick, champName);
         return 1;
     }
-    (void)m11_spawn_centered_explosion(state, C003_EXPLOSION_HARM_NON_MATERIAL, 255,
-                                       mapIndex, mapX, mapY);
-    creatureType = m11_creature_type_on_square(state, mapIndex, mapX, mapY);
-    (void)m11_count_fluxcages_around_square(state, mapIndex, mapX, mapY, flux);
-    escapeAvailable = 0;
-    if (creatureType == DM1_CREATURE_LORD_CHAOS_ID) {
-        escapeAvailable = m11_find_lord_chaos_escape_square_f0225(
-            state, mapIndex, mapX, mapY, flux, &escapeX, &escapeY);
+    if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5)) {
+        DM1RuntimeContext_Compat hnmContext;
+        struct TickResult_Compat hnmResult;
+        int created;
+        memset(&hnmResult,0,sizeof(hnmResult));
+        m11_source_runtime_context(state,&hnmContext);
+        if (!F0213_ORCH_CreateFuseHnmWithContext_Compat(&state->world,
+                mapIndex,mapX,mapY,&hnmResult,&hnmContext,&created)) {
+            m11_process_emissions_only(state,&hnmResult);
+            return 0;
+        }
+        /* Original F0213 valid pool exhaustion returns void: F0225 still
+         * queries Chaos/cages, without creating an owner or requesting sound. */
+        m11_process_emissions_only(state,&hnmResult);
+    } else {
+        (void)m11_spawn_centered_explosion(state,C003_EXPLOSION_HARM_NON_MATERIAL,
+                                          255,mapIndex,mapX,mapY);
     }
-    memset(&result, 0, sizeof(result));
-    DM1_Endgame_EvaluateFuseAction(mapX, mapY,
-                                   (int32_t)map->width,
-                                   (int32_t)map->height,
-                                   creatureType, flux, escapeAvailable,
-                                   &result);
-    if (!result.lordChaosPresent) {
-        /* ReDMCSB MENU.C F0407 lines 1499-1505 calls F0225 and leaves
-         * AL1245_B_ActionPerformed TRUE.  PROJEXPL.C F0225 lines 1077-1083
-         * has already created the Harm Non Material fuse explosion before it
-         * discovers that Lord Chaos is absent, so the common F0407 tail still
-         * runs and the action reports performed. */
-        m11_log_event(state, M11_COLOR_LIGHT_RED,
-                      "T%u: %s FUSES NOTHING",
-                      (unsigned int)state->world.gameTick, champName);
-        return 1;
-    }
-    if (result.lordChaosEscaped) {
-        /* ReDMCSB PROJEXPL.C F0225 lines 1115-1119 moves Lord Chaos to
-         * the selected allowed gap when the four Fluxcages are incomplete. */
-        chaosThing = m11_find_group_on_square(&state->world, mapIndex, mapX, mapY);
-        (void)m11_move_group_thing_f0225(state, mapIndex, mapX, mapY,
-                                         escapeX, escapeY, chaosThing);
-        m11_log_event(state, M11_COLOR_YELLOW,
-                      "T%u: LORD CHAOS SLIPS THE FLUXCAGE",
-                      (unsigned int)state->world.gameTick);
-        return 1;
+    if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5)) {
+        DM1_F0225NativeInputPc34 native;
+        DM1_F0225EscapeSelectionPc34 selection;
+        /* PROJEXPL.C F0225:1077-1119: HNM255 above precedes the native
+         * Chaos/cage queries. A malformed owner is not a trapped result. */
+        if (!DM1_F0225_ReadNativeInputPc34(state->world.dungeon,
+                state->world.things,mapIndex,mapX,mapY,&native)) return 0;
+        if (native.chaosThing == THING_NONE) {
+            m11_log_event(state,M11_COLOR_LIGHT_RED,
+                "T%u: %s FUSES NOTHING",(unsigned)state->world.gameTick,champName);
+            return 1;
+        }
+        if (!DM1_F0225_SelectEscapePc34(native.nativeCages,native.sourceAllowed,
+                &state->world.masterRng,&selection)) return 0;
+        if (selection.selected) {
+            static const int dx[4]={-1,1,0,0},dy[4]={0,0,-1,1};
+            DM1_F0267GroupPhysicalRequestPc34 move;
+            DM1RuntimeContext_Compat context;
+            struct TickResult_Compat moveResult;
+            int moved;
+            int sourceReturnNonzero=-1;
+            move.groupThing=native.chaosThing;
+            move.sourceMapIndex=mapIndex;move.sourceMapX=mapX;move.sourceMapY=mapY;
+            move.destinationMapX=mapX+dx[selection.slot];
+            move.destinationMapY=mapY+dy[selection.slot];
+            m11_source_runtime_context(state,&context);
+            /* F0267 owns physical transport, sensor/sound effects and any
+             * deferred C60/C61. Keep its receipts in this real input phase.
+             * F0225 calls F0180 only after native zero, then returns even
+             * when native transport reports nonzero; never try a new gap. */
+            memset(&moveResult,0,sizeof(moveResult));
+            moved=F0267_DM1_GROUP_MovePhysicalWithContext_Compat(&state->world,
+                    &move,&moveResult,&context,&sourceReturnNonzero);
+            /* Consume ONLY this direct-action batch, even if a later owner
+             * check rejects. Do not replay old lastTickResult or run the
+             * public per-tick projectile/explosion presentation cycles here.
+             * Native F0064 callbacks already own sound; MOVED carries its
+             * SOUND_OWNED flag and sensor receipts are observation-only. */
+            m11_process_emissions_only(state,&moveResult);
+            if (!moved) return 0;
+            if (!sourceReturnNonzero &&
+                !F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat(&state->world,
+                    move.groupThing,mapIndex,move.destinationMapX,move.destinationMapY)) return 0;
+            m11_log_event(state,M11_COLOR_YELLOW,
+                "T%u: LORD CHAOS SLIPS THE FLUXCAGE",(unsigned)state->world.gameTick);
+            return 1;
+        }
+        memset(&result,0,sizeof(result));
+        result.lordChaosPresent=1;
+        result.fuseSequenceTriggered=1;
+    } else {
+        /* Other editions retain their current route. Native PC34 source
+         * admission does not silently normalize an unverified edition. */
+        creatureType = m11_creature_type_on_square(state, mapIndex, mapX, mapY);
+        (void)m11_count_fluxcages_around_square(state, mapIndex, mapX, mapY, flux);
+        escapeAvailable = 0;
+        if (creatureType == DM1_CREATURE_LORD_CHAOS_ID) {
+            escapeAvailable = m11_find_lord_chaos_escape_square_f0225(
+                state, mapIndex, mapX, mapY, flux, &escapeX, &escapeY);
+        }
+        memset(&result, 0, sizeof(result));
+        DM1_Endgame_EvaluateFuseAction(mapX, mapY,
+                                       (int32_t)map->width,
+                                       (int32_t)map->height,
+                                       creatureType, flux, escapeAvailable,
+                                       &result);
+        if (!result.lordChaosPresent) {
+            /* ReDMCSB MENU.C F0407 lines 1499-1505 calls F0225 and leaves
+             * AL1245_B_ActionPerformed TRUE.  PROJEXPL.C F0225 lines 1077-1083
+             * has already created the Harm Non Material fuse explosion before it
+             * discovers that Lord Chaos is absent, so the common F0407 tail still
+             * runs and the action reports performed. */
+            m11_log_event(state, M11_COLOR_LIGHT_RED,
+                          "T%u: %s FUSES NOTHING",
+                          (unsigned int)state->world.gameTick, champName);
+            return 1;
+        }
+        if (result.lordChaosEscaped) {
+            /* ReDMCSB PROJEXPL.C F0225 lines 1115-1119 moves Lord Chaos to
+             * the selected allowed gap when the four Fluxcages are incomplete. */
+            chaosThing = m11_find_group_on_square(&state->world, mapIndex, mapX, mapY);
+            (void)m11_move_group_thing_f0225(state, mapIndex, mapX, mapY,
+                                             escapeX, escapeY, chaosThing);
+            m11_log_event(state, M11_COLOR_YELLOW,
+                          "T%u: LORD CHAOS SLIPS THE FLUXCAGE",
+                          (unsigned int)state->world.gameTick);
+            return 1;
+        }
     }
     if (!result.fuseSequenceTriggered) return 0;
 

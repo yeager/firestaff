@@ -1,3 +1,17 @@
+## 2026-12-07 — Restore native PC34 FUSE and mixed-event ownership
+
+Admitted English and multilingual PC34 FUSE now creates native HNM C15/C25,
+reads physical cage/Chaos owners, draws per untried source escape and uses
+F0267/F0180 instead of direct relocation. Native C48/C49 and C25 participate
+in source type/priority ordering; sorted queue insertion preserves reciprocal
+C14 indices. Shared E/M sound binding and pending-volume reset follow the
+original source. Baseline-distinguishing and existing regressions pass
+Release and leak-enabled ASan/UBSan, including actual M11 next-tick drains.
+The real-media throw/material test also passes locally. An unchanged natural
+campaign now stops on a Creature Cavern champion death after the corrected
+source-order fork; route and complete ending verification remain open.
+See [contracts, evidence and limits](docs/dm1/f0225_native_escape.md).
+
 ## 2026-12-07 — Publish C15 after long physical object lists
 
 C15 publication receipt validation now scans through the native END marker

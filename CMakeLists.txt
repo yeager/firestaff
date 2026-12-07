@@ -40283,6 +40283,41 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/include/dm1_v1_action_spell_final_hud_pai
     )
 endif()
 
+# PC34 FUSE native input, RNG, movement, creation and actual M11 integration.
+if(BUILD_TESTING)
+    foreach(stem dm1_v1_f0225_escape_selection_pc34_compat
+                 dm1_v1_f0225_native_input_pc34_compat
+                 dm1_v1_f0267_group_owner_pc34_compat
+                 dm1_f0213_fuse_hnm_pc34_compat
+                 dm1_f0225_c14_order_closure_pc34_compat
+                 dm1_f0225_native_producer_composition_pc34_compat
+                 dm1_native_c25_timeline_order_pc34_compat)
+        add_executable(test_${stem} tests/test_${stem}.c)
+        target_link_libraries(test_${stem} PRIVATE firestaff_m10)
+        add_test(NAME ${stem} COMMAND test_${stem})
+    endforeach()
+    add_executable(test_m11_dm1_f0225_native_owner_pc34_compat
+        tests/test_m11_dm1_f0225_native_owner_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_f0225_native_owner_pc34_compat
+        PRIVATE firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_executable(test_m11_dm1_f0225_timeline_order_pc34_compat
+        tests/test_m11_dm1_f0225_timeline_order_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_f0225_timeline_order_pc34_compat
+        PRIVATE firestaff_m11 firestaff_m10 SDL3::SDL3)
+    foreach(edition i34e i34m)
+        add_test(NAME m11_dm1_f0225_native_owner_${edition}
+            COMMAND test_m11_dm1_f0225_native_owner_pc34_compat both ${edition})
+        set_tests_properties(m11_dm1_f0225_native_owner_${edition} PROPERTIES
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SND3=1;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SONG=1;FIRESTAFF_AUDIO_DISABLE_SOUND_PACK=1;FIRESTAFF_AUDIO_ENABLE_SDL=1"
+            LABELS "dm1;engine;audio;source-lock;synthetic")
+        add_test(NAME m11_dm1_f0225_timeline_order_${edition}
+            COMMAND test_m11_dm1_f0225_timeline_order_pc34_compat both ${edition})
+        set_tests_properties(m11_dm1_f0225_timeline_order_${edition} PROPERTIES
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SND3=1;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SONG=1;FIRESTAFF_AUDIO_DISABLE_SOUND_PACK=1;FIRESTAFF_AUDIO_ENABLE_SDL=1"
+            LABELS "dm1;engine;audio;source-lock;synthetic")
+    endforeach()
+endif()
+
 # Native F0446 owner cleanup and actual M11 FUSE regression.
 if(BUILD_TESTING AND NOT TARGET test_dm1_v1_f0446_native_cage_cleanup_pc34_compat)
     add_executable(test_dm1_v1_f0446_native_cage_cleanup_pc34_compat
@@ -65092,7 +65127,8 @@ set_tests_properties(graphics_snd3_sound_blaster_pcm PROPERTIES LABELS "dm1;audi
 add_executable(test_m11_dm1_pc34_source_sound_owner tests/test_m11_dm1_pc34_source_sound_owner.c)
 target_link_libraries(test_m11_dm1_pc34_source_sound_owner PRIVATE firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11 firestaff_v2 firestaff_m10 SDL3::SDL3)
 add_test(NAME m11_dm1_pc34_source_sound_owner COMMAND test_m11_dm1_pc34_source_sound_owner)
-set_tests_properties(m11_dm1_pc34_source_sound_owner PROPERTIES
+add_test(NAME m11_dm1_pc34_source_sound_owner_i34m COMMAND test_m11_dm1_pc34_source_sound_owner i34m)
+set_tests_properties(m11_dm1_pc34_source_sound_owner m11_dm1_pc34_source_sound_owner_i34m PROPERTIES
     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SND3=1;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SONG=1;FIRESTAFF_AUDIO_DISABLE_SOUND_PACK=1;FIRESTAFF_AUDIO_ENABLE_SDL=1"
     LABELS "dm1;audio;source-lock;synthetic")
 

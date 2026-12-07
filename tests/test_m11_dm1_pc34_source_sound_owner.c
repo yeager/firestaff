@@ -6,7 +6,7 @@
 static M11_GameViewState state;
 static unsigned char sourceBank[5726];
 static struct GameWorld_Compat other;
-int main(void)
+int main(int argc,char **argv)
 {
     DM1RuntimeContext_Compat context;
     struct TickResult_Compat result;
@@ -23,7 +23,9 @@ int main(void)
     state.assetLoader.ownedBuffer=sourceBank;state.assetLoader.ownedBufferSize=sizeof(sourceBank);
     state.audioState.initialized=1;state.audioState.lastSoundIndex=-1;
     state.active=1;state.sourceKind=M11_GAME_SOURCE_DIRECT_DUNGEON;
-    strcpy(state.bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e");
+    /* Shared source protocol test uses synthetic PCM, no media identity proof. */
+    strcpy(state.bootAssetMd5,argc>1&&!strcmp(argv[1],"i34m")?
+        "f934d97e43e1ba6e5159839acbcd0611":"fa6b1aa29e191418713bf2cda93d962e");
     state.world.gameTick=17;state.world.partyMapIndex=state.world.party.mapIndex=4;
     state.world.party.mapX=7;state.world.party.mapY=19;state.world.newPartyMapIndex=-1;
     state.world.party.championCount=1;
@@ -53,7 +55,7 @@ int main(void)
     CHECK(context.sourceSoundRuntime->request(context.sourceSoundRuntime->user,&state.world,&snapshot));
     CHECK(state.dm1Pc34PendingSound.pendingSoundIndex==14&&state.dm1Pc34PendingSound.pendingSoundVolume==3);
     CHECK(context.sourceSoundRuntime->flushPending(&state,&state.world));
-    CHECK(state.audioEventCount==2&&state.dm1Pc34PendingSound.pendingSoundIndex==-1);
+    CHECK(state.audioEventCount==2&&state.dm1Pc34PendingSound.pendingSoundIndex==-1&&state.dm1Pc34PendingSound.pendingSoundVolume==0);
     CHECK(context.sourceSoundRuntime->flushPending(&state,&state.world)&&state.audioEventCount==2);
     /* Negative source volume remains a pending, audible source request. */
     snapshot.soundIndex=29;snapshot.sourceX=11;

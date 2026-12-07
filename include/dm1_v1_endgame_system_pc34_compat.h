@@ -173,11 +173,6 @@ int DM1_Endgame_F0224_BuildFluxcageActionPlanPc34Compat(
     const DM1EndgameF0224FluxcageActionInput* input,
     DM1EndgameF0224FluxcageActionPlan* outPlan);
 
-int DM1_Endgame_F0225_MoveLordChaosEscapePc34Compat(
-    struct DungeonDatState_Compat* dungeon, struct DungeonThings_Compat* things,
-    int mapIndex, int mapX, int mapY, struct RngState_Compat* rng,
-    int* outEscaped, int* outFuseSequence);
-
 /* -- Fuse action evaluation -- */
 typedef struct DM1EndgameFuseActionResult {
     int32_t fuseSequenceTriggered;

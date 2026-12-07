@@ -1,0 +1,155 @@
+/* Actual public F0407/FUSE path, synthetic compact native owners.
+ * Baseline moves Chaos directly but does not publish source F0180/C37.
+ * This is not original-media or full-ending parity evidence. */
+#include "m11_game_view.h"
+#include "dm1_v1_endgame_system_pc34_compat.h"
+#include "dm1_v1_c15_layout_pc34_compat.h"
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
+#include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include <stdio.h>
+#include <string.h>
+unsigned short G2157_;
+unsigned char *G2159_puc_Bitmap_Source,*G2160_puc_Bitmap_Destination;
+#define CHECK(c,m) do{if(!(c)){fprintf(stderr,"FAIL %s:%d %s\n",__FILE__,__LINE__,m);return 0;}}while(0)
+static struct Fixture {
+    M11_GameViewState view;
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonThings_Compat things;
+    struct DungeonMapDesc_Compat map;
+    struct DungeonMapTiles_Compat tiles;
+    struct DungeonGroup_Compat group;
+    struct DungeonExplosion_Compat c15[72];
+    unsigned char squares[25],rawGroup[16],rawC15[72*4];
+    unsigned short sft[20],columns[5];
+} f;
+static void word(unsigned char *p,unsigned v){p[0]=(unsigned char)v;p[1]=(unsigned char)(v>>8);}
+static unsigned short thing(int type,int index){return (unsigned short)((type<<10)|index);}
+static int cage(int index,int x,int y)
+{
+    f.c15[index].next=THING_ENDOFLIST;f.c15[index].type=50;f.c15[index].attack=17;f.c15[index].centered=1;
+    word(f.rawC15+4*index,THING_ENDOFLIST);f.rawC15[4*index+2]=50|128;f.rawC15[4*index+3]=17;
+    CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,thing(15,index),THING_ENDOFLIST,0,x,y),"native cage link");
+    struct ExplosionInstance_Compat *live=f.view.world.explosions.entries+index;
+    live->reserved0=1;live->slotIndex=index;live->explosionType=50;live->attack=17;live->centered=1;live->mapX=x;live->mapY=y;
+    live->sourceC15Fingerprint=dm1_v1_c24_fluxcage_owner_fingerprint_pc34(f.rawC15+4*index,4);
+    ++f.view.world.explosions.count;
+    struct TimelineEvent_Compat ev;memset(&ev,0,sizeof(ev));
+    ev.kind=TIMELINE_EVENT_REMOVE_FLUXCAGE;ev.fireAtTick=700u+(unsigned)index;
+    ev.mapX=x;ev.mapY=y;ev.aux0=index;ev.aux1=50;ev.aux2=thing(15,index);ev.aux3=(int)live->sourceC15Fingerprint;
+    CHECK(F0721_TIMELINE_Schedule_Compat(&f.view.world.timeline,&ev),"initial loaded C24 owner");return 1;
+}
+static int setup(const char* graphicsMd5)
+{
+    memset(&f,0,sizeof(f));M11_GameView_Init(&f.view);f.view.active=1;
+    memcpy(f.view.bootAssetMd5,graphicsMd5,33);
+    f.view.sourceKind=M11_GAME_SOURCE_DIRECT_DUNGEON;memcpy(f.view.sourceId,"dm1",4);
+    f.view.vblankTiming.pc34PitInputWait=1;
+    f.view.world.gameTick=f.view.world.timeline.nowTick=41;
+    f.view.world.dungeon=&f.dungeon;f.view.world.things=&f.things;f.view.world.ownsDungeon=0;
+    f.view.world.party.mapIndex=f.view.world.partyMapIndex=0;f.view.world.newPartyMapIndex=-1;
+    f.view.world.party.mapX=f.view.world.party.mapY=2;f.view.world.party.direction=0;
+    f.view.world.party.championCount=1;
+    struct ChampionState_Compat *hero=f.view.world.party.champions;
+    hero->present=1;hero->hp.current=hero->hp.maximum=100;hero->stamina.current=hero->stamina.maximum=100;
+    hero->food=hero->water=-1;hero->actionIndex=255;hero->direction=0;memcpy(hero->name,"HALK",5);
+    for(int i=0;i<CHAMPION_SLOT_COUNT;i++)hero->inventory[i]=THING_NONE;
+    f.dungeon.loaded=f.dungeon.tilesLoaded=f.things.loaded=1;f.dungeon.header.mapCount=1;
+    f.dungeon.maps=&f.map;f.dungeon.tiles=&f.tiles;
+    f.map.width=f.map.height=5;f.map.creatureTypeCount=1;f.map.allowedCreatureTypes[0]=DM1_CREATURE_LORD_CHAOS_ID;
+    f.tiles.squareData=f.squares;f.tiles.squareCount=25;memset(f.squares,DUNGEON_ELEMENT_CORRIDOR<<5,25);
+    f.dungeon.columnsCumulativeSquareFirstThingCount=f.columns;f.dungeon.dungeonColumnCount=5;
+    for(int i=0;i<20;i++)f.sft[i]=THING_NONE;
+    f.things.squareFirstThings=f.sft;f.things.squareFirstThingCount=f.dungeon.header.squareFirstThingCount=20;
+    f.things.groups=&f.group;f.things.groupCount=f.things.thingCounts[4]=f.dungeon.header.thingCounts[4]=1;f.things.rawThingData[4]=f.rawGroup;
+    f.group.next=f.group.slot=THING_ENDOFLIST;f.group.creatureType=DM1_CREATURE_LORD_CHAOS_ID;f.group.health[0]=10000;f.group.cells=0xff;
+    word(f.rawGroup,THING_ENDOFLIST);word(f.rawGroup+2,THING_ENDOFLIST);f.rawGroup[4]=DM1_CREATURE_LORD_CHAOS_ID;f.rawGroup[5]=0xff;word(f.rawGroup+6,10000);
+    CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,thing(4,0),THING_ENDOFLIST,0,2,1),"real native Chaos chain");
+    f.view.world.creatureAICount=f.view.world.pc34ActiveGroupSourceCount=1;
+    struct CreatureAIState_Compat *ai=f.view.world.creatureAI;
+    ai->reserved0=0;ai->creatureType=DM1_CREATURE_LORD_CHAOS_ID;ai->stateKind=AI_STATE_WANDER;
+    ai->groupMapX=2;ai->groupMapY=1;ai->groupCells=0xff;
+    f.view.world.pc34ActiveGroupSourceSlotValid[0]=1;f.view.world.pc34ActiveGroupSourceSlot[0]=3;
+    f.things.explosions=f.c15;f.things.explosionCount=f.things.thingCounts[15]=f.dungeon.header.thingCounts[15]=72;f.things.rawThingData[15]=f.rawC15;
+    for(int i=0;i<72;i++){f.c15[i].next=THING_NONE;word(f.rawC15+4*i,THING_NONE);}
+    /* Both baseline's runtime view and candidate's native view see exactly
+     * W,N,S closed by genuine C050; E is the sole uncaged gap. This removes
+     * selector RNG/scan differences from the owner regression. */
+    CHECK(cage(0,1,1)&&cage(1,2,0)&&cage(2,2,2),"three source-shaped cage owners");return 1;
+}
+static int reaction_count(void)
+{
+    int count=0;
+    for(int i=0;i<f.view.world.timeline.count;i++){
+        const struct TimelineEvent_Compat *e=f.view.world.timeline.events+i;
+        if(e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->aux0==0&&e->aux1==DM1_CREATURE_LORD_CHAOS_ID&&e->aux2==37&&e->fireAtTick==42&&e->mapIndex==0&&e->mapX==3&&e->mapY==1&&e->aux3==0&&(e->aux4&0x100))++count;
+    }
+    return count;
+}
+static int physical_and_projection(void)
+{
+    int count=0,xOwner=-1,yOwner=-1;
+    for(int x=0;x<5;x++)for(int y=0;y<5;y++){
+        unsigned short cursor=F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,0,x,y);int steps=0;
+        while(cursor!=THING_NONE&&cursor!=THING_ENDOFLIST&&steps++<(1<<14)){
+            if(THING_GET_TYPE(cursor)==THING_TYPE_GROUP&&THING_GET_INDEX(cursor)==0){++count;xOwner=x;yOwner=y;}
+            cursor=F0512_DUNGEON_GetThingNext_Compat(&f.things,cursor);
+        }
+        CHECK(cursor==THING_ENDOFLIST&&steps<(1<<14),"valid physical chain");
+    }
+    CHECK(count==1&&f.view.world.creatureAICount==1,"unique physical and ACTIVE owner");
+    CHECK(f.view.world.creatureAI[0].groupMapX==xOwner&&f.view.world.creatureAI[0].groupMapY==yOwner,"actual ACTIVE pose equals physical owner");
+    for(int c=0;c<4;c++)CHECK((f.rawGroup[6+2*c]|((unsigned)f.rawGroup[7+2*c]<<8))==f.group.health[c],"raw/typed actual HP agree");
+    return 1;
+}
+static int native_hnm(void)
+{
+    int count=0;
+    for(int i=0;i<f.view.world.timeline.count;i++){
+        const struct TimelineEvent_Compat *e=f.view.world.timeline.events+i;
+        if(e->kind!=TIMELINE_EVENT_EXPLOSION_ADVANCE||e->aux1!=3)continue;
+        CHECK(e->fireAtTick==42&&e->mapIndex==0&&e->mapX==2&&e->mapY==1&&e->cell==0,"native HNM original C25 T+1/cell0");
+        CHECK(e->aux0>=0&&e->aux0<EXPLOSION_LIST_CAPACITY,"runtime C25 index");
+        const struct ExplosionInstance_Compat *live=f.view.world.explosions.entries+e->aux0;
+        unsigned short nativeThing=THING_NONE;
+        CHECK(live->reserved0&&live->explosionType==3&&live->centered==1&&live->attack==255&&live->sourceC15Fingerprint,"source-owned HNM runtime mirror");
+        CHECK(dm1_v1_c25_owner_resolve_pc34(&f.dungeon,&f.things,e->aux4,0,2,1,0,3,1,255,&nativeThing),"actual packed C15 owner independent of runtime index");
+        CHECK(live->sourceC15Fingerprint==(unsigned)e->aux3,"native C25 fingerprint");++count;
+    }
+    CHECK(count==1,"exactly one native F0213 HNM C15/C25 owner (baseline lacks it)");return 1;
+}
+static int actual_fuse(const char* mode,const char* graphicsMd5)
+{
+    CHECK(setup(graphicsMd5),"setup");CHECK(reaction_count()==0,"no fixture-installed C37");
+    CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE),"actual public M11 F0407 FUSE");
+    CHECK(!f.view.gameWon&&!f.view.world.gameWon,"incomplete cage must escape, not fuse");
+    CHECK(f.group.health[0]>0&&f.group.count==0,"actual living Chaos");
+    CHECK(physical_and_projection(),"source physical ownership");
+    /* F0884 ends OPEN input T41 by dispatching due T41, then increments
+     * to42. Both newly published T42 owners are still pending here. This
+     * asserts that source boundary, not a promise about later AI movement. */
+    CHECK(f.view.world.gameTick==42,"one real F0407 input phase");
+    if(strcmp(mode,"continuation"))CHECK(native_hnm(),"actual native HNM before escape");
+    if(strcmp(mode,"hnm"))CHECK(reaction_count()==1,"actual F0180 C37 T42/zeroTicks at escape destination (baseline lacks it)");
+    CHECK(f.view.dm1Pc34SourceSoundBound==1&&f.view.dm1Pc34SourceSoundRuntime.user==&f.view&&
+          f.view.dm1Pc34SourceSoundRuntime.request&&f.view.dm1Pc34SourceSoundRuntime.flushPending,
+          "actual edition binds native PC34 source sound context");
+    CHECK(f.view.dm1Pc34PendingSound.pendingSoundIndex==-1&&f.view.dm1Pc34PendingSound.pendingSoundVolume==0&&f.view.audioEventCount>0,
+          "actual F0065 source pending sound flushed");
+    CHECK(f.view.world.pc34ActiveGroupSourceSlotValid[0]&&f.view.world.pc34ActiveGroupSourceSlot[0]==3,"source-slot owner survives");
+    return 1;
+}
+int main(int argc,char **argv)
+{
+    static const char* graphics[2]={"fa6b1aa29e191418713bf2cda93d962e","f934d97e43e1ba6e5159839acbcd0611"};
+    const char* mode=argc>1?argv[1]:"both";
+    int first=0,last=2,ok=1;
+    if(argc>2&&!strcmp(argv[2],"i34e"))last=1;
+    else if(argc>2&&!strcmp(argv[2],"i34m"))first=1;
+    else if(argc>2&&strcmp(argv[2],"both")){fprintf(stderr,"unknown edition\n");return 2;}
+    for(int edition=first;edition<last;edition++){
+        ok=actual_fuse(mode,graphics[edition]);M11_Audio_Shutdown(&f.view.audioState);
+        if(!ok)return 1;
+        printf("PASS actual M11 F0225 native HNM/continuation synthetic %s %s\n",edition?"I34M":"I34E",mode);
+    }
+    return 0;
+}

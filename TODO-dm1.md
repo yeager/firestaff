@@ -372,9 +372,15 @@ Ghost kill. Shortcut's later Gold is optional and must preserve real key
 consumption and event order.
 
 Before claiming a complete DM1 ending, restore the actual Chaos/FUSE source
-transactions. F0225 must draw RANDOM4 again for each next untried escape,
-use F0223 admission and move through F0267 then F0180, rather than a generic
-walkability scan and direct list/AI relocation (PROJEXPL.C:1083-1119).
+transactions. Admitted PC34 F0225 now uses native HNM/C15/C25 creation,
+native F0221/F0223 inputs, per-untried RANDOM4 selection and F0267/F0180
+owners (PROJEXPL.C:1083-1119). Synthetic baseline-distinguishing controls
+pass; full original-media escape and ending verification remain open.
+Native C48/C49/C37/C25 type ordering and C14 index relocation have focused
+coverage, while EVENT pool/address-tie and broader producer closure do not.
+The unchanged campaign currently stops on a Creature Cavern champion death
+after the source-order correction; audit its causal queue/RNG sequence and
+restore legitimate playability without reintroducing incorrect event order.
 F0446 native C050/raw C15 cleanup on both squares is implemented for the
 admitted PC34 graphics identities, with runtime mirror retirement and
 queued C24/C14 owner preservation controls (ENDGAME.C:853-875). Complete

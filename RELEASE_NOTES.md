@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- Restore PC34 FUSE's native HNM creation, Chaos escape RNG, physical
+  movement and continuation owners for English and multilingual editions.
+  Order authenticated projectile, creature and explosion events by source
+  type/priority while preserving C14 event indices. Natural campaign and
+  ending verification remain incomplete.
+
 - Allow native explosion publication after more than 64 objects on a square.
   Receipt validation now follows the complete physical list and rejects
   invalid cycles instead of truncating a valid long list.

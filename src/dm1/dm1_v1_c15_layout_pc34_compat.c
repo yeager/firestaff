@@ -119,7 +119,7 @@ int dm1_v1_c15_pool_rollback_pc34(
     return 1;
 }
 
-int dm1_v1_c15_pool_initialize_and_link_pc34(
+int dm1_v1_c15_pool_initialize_and_link_prelink_pc34(
     DM1_C15PoolReservationPc34* reservation,
     struct DungeonDatState_Compat* dungeon,
     int explosion_type,
@@ -128,7 +128,8 @@ int dm1_v1_c15_pool_initialize_and_link_pc34(
     int cell,
     int map_index,
     int map_x,
-    int map_y)
+    int map_y,
+    DM1_C15PrelinkCallbackPc34 before_link,void* user)
 {
     unsigned char* raw;
     unsigned short linked_thing;
@@ -160,6 +161,13 @@ int dm1_v1_c15_pool_initialize_and_link_pc34(
     reservation->things->explosions[index].centered = (unsigned char)centered;
     reservation->things->explosions[index].attack = (unsigned char)attack;
 
+    /* Optional source F0213 sound owner runs after payload initialization
+     * and before any native floor ownership or C25 publication. */
+    if (before_link && !before_link(user)) {
+        (void)dm1_v1_c15_pool_rollback_pc34(reservation);
+        return 0;
+    }
+
     linked_thing = (unsigned short)(reservation->thing | ((unsigned short)cell << 14));
     if (!F0514_DUNGEON_LinkThingToList_Compat(
             dungeon, reservation->things, linked_thing, THING_ENDOFLIST,
@@ -177,7 +185,21 @@ int dm1_v1_c15_pool_initialize_and_link_pc34(
     return 1;
 }
 
-int dm1_v1_c15_c25_publish_pc34(
+int dm1_v1_c15_pool_initialize_and_link_pc34(
+    DM1_C15PoolReservationPc34* reservation,
+    struct DungeonDatState_Compat* dungeon,
+    int explosion_type,
+    int attack,
+    int centered,
+    int cell,
+    int map_index,
+    int map_x,
+    int map_y)
+{
+    return dm1_v1_c15_pool_initialize_and_link_prelink_pc34(reservation,dungeon,explosion_type,attack,centered,cell,map_index,map_x,map_y,NULL,NULL);
+}
+
+int dm1_v1_c15_c25_publish_prelink_pc34(
     DM1_C15PoolReservationPc34* reservation,
     struct DungeonDatState_Compat* dungeon,
     int explosion_type,
@@ -189,7 +211,8 @@ int dm1_v1_c15_c25_publish_pc34(
     int map_y,
     uint32_t fire_at_tick,
     int priority,
-    DM1_C15C25PublicationReceiptPc34* out_receipt)
+    DM1_C15C25PublicationReceiptPc34* out_receipt,
+    DM1_C15PrelinkCallbackPc34 before_link,void* user)
 {
     DM1_C15C25PublicationReceiptPc34 receipt;
     int index;
@@ -203,9 +226,9 @@ int dm1_v1_c15_c25_publish_pc34(
         return 0;
     }
     memset(out_receipt, 0, sizeof(*out_receipt));
-    if (!dm1_v1_c15_pool_initialize_and_link_pc34(
+    if (!dm1_v1_c15_pool_initialize_and_link_prelink_pc34(
             reservation, dungeon, explosion_type, attack, centered, cell,
-            map_index, map_x, map_y)) {
+            map_index, map_x, map_y,before_link,user)) {
         return 0;
     }
     index = THING_GET_INDEX(reservation->thing);
@@ -232,6 +255,23 @@ int dm1_v1_c15_c25_publish_pc34(
     }
     *out_receipt = receipt;
     return 1;
+}
+
+int dm1_v1_c15_c25_publish_pc34(
+    DM1_C15PoolReservationPc34* reservation,
+    struct DungeonDatState_Compat* dungeon,
+    int explosion_type,
+    int attack,
+    int centered,
+    int cell,
+    int map_index,
+    int map_x,
+    int map_y,
+    uint32_t fire_at_tick,
+    int priority,
+    DM1_C15C25PublicationReceiptPc34* out_receipt)
+{
+    return dm1_v1_c15_c25_publish_prelink_pc34(reservation,dungeon,explosion_type,attack,centered,cell,map_index,map_x,map_y,fire_at_tick,priority,out_receipt,NULL,NULL);
 }
 
 int dm1_v1_c15_c25_receipt_is_live_pc34(
@@ -266,7 +306,7 @@ int dm1_v1_c15_c25_receipt_is_live_pc34(
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
         dungeon, things, (int)(receipt->mapTime >> 24), receipt->mapX,
         receipt->mapY);
-    /* DUNGEON.C F0159:1664 and F0163:1769-1836 traverse through END.
+    /* DUNGEON.C F0159:1664ff / F0163:1769-1836 traverse through END.
      * Four type bits plus ten index bits bound the allocation namespace;
      * cell aliases cannot justify repeated ownership of the same record.
      * A 64-link cap rejected valid C15 publication after a longer list. */

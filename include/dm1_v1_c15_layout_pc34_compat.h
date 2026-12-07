@@ -55,6 +55,36 @@ int dm1_v1_c15_pool_rollback_pc34(
 /* ReDMCSB C15 layout: Generic.Next, then Type in low seven bits of byte two,
  * Centered in bit seven, and Attack in byte three.  Linking is delegated to
  * DUNGEON.C F0163 and any failed stage restores the exact reserved pool row. */
+/* Optional owner callback after C15 payload initialization, before link.
+ * Existing APIs pass NULL and preserve their behavior. A callback failure
+ * rolls back this reservation; it does not promise rollback of callback I/O. */
+typedef int (*DM1_C15PrelinkCallbackPc34)(void* user);
+int dm1_v1_c15_pool_initialize_and_link_prelink_pc34(
+    DM1_C15PoolReservationPc34* reservation,
+    struct DungeonDatState_Compat* dungeon,
+    int explosion_type,
+    int attack,
+    int centered,
+    int cell,
+    int map_index,
+    int map_x,
+    int map_y,
+    DM1_C15PrelinkCallbackPc34 before_link,void* user);
+int dm1_v1_c15_c25_publish_prelink_pc34(
+    DM1_C15PoolReservationPc34* reservation,
+    struct DungeonDatState_Compat* dungeon,
+    int explosion_type,
+    int attack,
+    int centered,
+    int cell,
+    int map_index,
+    int map_x,
+    int map_y,
+    uint32_t fire_at_tick,
+    int priority,
+    DM1_C15C25PublicationReceiptPc34* out_receipt,
+    DM1_C15PrelinkCallbackPc34 before_link,void* user);
+
 int dm1_v1_c15_pool_initialize_and_link_pc34(
     DM1_C15PoolReservationPc34* reservation,
     struct DungeonDatState_Compat* dungeon,

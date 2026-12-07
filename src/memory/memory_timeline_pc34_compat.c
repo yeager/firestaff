@@ -5,6 +5,7 @@
 #include <string.h>
 #include "dm1_v1_event_timer_pc34_compat.h"
 #include "memory_timeline_pc34_compat.h"
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 
 static void write_i32_le(unsigned char* p, int value) {
     unsigned int u = (unsigned int)value;
@@ -73,6 +74,34 @@ static int timeline_source_order_fields(
 {
     if (!event || !out_type || !out_priority_valid || !out_priority)
         return 0;
+    if(event->kind==TIMELINE_EVENT_PROJECTILE_MOVE){
+        /* PROJEXPL.C F0212:80-92 / F0219:755-762: only explicit native
+         * B.Slot/type/priority metadata admits C48/C49. Generic host owner
+         * ordinals, old aux4=48 import markers and unknowns stay stable. */
+        unsigned thing=(unsigned)event->aux1;
+        if((event->aux2!=DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS&&
+            event->aux2!=DM1_EVENT_MOVE_PROJECTILE)||
+           thing>0xffffu||((thing>>10)&15)!=14||event->aux0<0||
+           event->aux0>=1024||(thing&1023)!=(unsigned)event->aux0||
+           event->cell<0||event->cell>3||(thing>>14)!=(unsigned)event->cell||
+           event->aux4<0||event->aux4>255)return 0;
+        *out_type=event->aux2;*out_priority_valid=1;*out_priority=event->aux4;
+        return 1;
+    }
+    if (event->kind == TIMELINE_EVENT_EXPLOSION_ADVANCE) {
+        unsigned short nativeThing;
+        unsigned char priority;
+        /* TIMELINE.C F0234:145-151 MEDIA707 I34E/I34M compares type,
+         * then priority at equal time. Only an explicit native C15/C25
+         * receipt supplies C25; a legacy host explosion/priority is unknown.
+         * No original event-pool index is invented for equal keys. */
+        if (!dm1_v1_c25_owner_receipt_unpack_pc34(
+                event->aux4,&nativeThing,&priority)) return 0;
+        *out_type = DM1_EVENT_EXPLOSION;
+        *out_priority_valid = 1;
+        *out_priority = priority;
+        return 1;
+    }
     if (event->kind == TIMELINE_EVENT_CREATURE_REACTION &&
         event->aux2 >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
         event->aux2 <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
@@ -115,7 +144,7 @@ static int timeline_event_precedes_same_tick(
     return 0;
 }
 
-/* Sort only authenticated native reaction events within one time bucket.
+/* Sort only admitted source type/priority events within one time bucket.
  * Other event kinds remain in their original slots, so source comparisons
  * can cross an untyped event without changing the relative order of those
  * untyped events. */
