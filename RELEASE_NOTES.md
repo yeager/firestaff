@@ -24,16 +24,17 @@
 
 ## Developer changes
 
-- Verify original PC34 Lo Vi Bro through the carried flask and real mouth
-  input, canceling only the selected champion's native poison chains.
+- `DM1 PC34 campaign replay`: verify original Lo Vi Bro through the carried
+  flask and real mouth input, canceling only the selected champion's native poison chains.
   The campaign reaches the northern living-Worm ring; map4 remains open.
 
-- Extend the original English PC34 campaign test through Door55 and the
-  prisoner release using real formation and Vi inputs. Verify simultaneous
+- `DM1 Door55 prisoner release`: extend the original English PC34 campaign
+  test through Door55 using real formation and Vi inputs. Verify simultaneous
   Worm deaths and four exact source-predicted food owners. The return route
   remains blocked by a living Worm; map4 and full campaign remain unverified.
 
-- Use source F0216 attacks for native moving-creature projectile impacts,
+- `DM1 native projectile impacts`: use source F0216 attacks for native
+  moving-creature projectile impacts,
   preventing HNM direct damage to material creatures. Preserve C48's
   movement exemption, source-square direct damage/death effects, projectile-square
   explosions/drops and weapon retention. Add strict HP100 and focused PC34
