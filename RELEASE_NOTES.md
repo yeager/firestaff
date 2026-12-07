@@ -24,6 +24,7 @@
 - `DM2 map chip base layers`: Add bounded base-layer rendering from authenticated data. The production M11 magic-map panel is still not wired to this helper, so full map rendering remains partial.
 - `DM1 creature event queue`: Restore the reduced event-queue length after partial deaths and repair the English PC34 C37 event using the admitted source program.
 - `CSB dungeon object capacity`: Restore the 300 spare floor-object entries for normal and bonus dungeon startup, preserving the world if allocation fails.
+- `CSB M11 fresh-game query snapshot`: Preserve the query-world mirror after the authenticated dungeon handle expands its new-game SFT reserve. Authentic Atari ST, Amiga 3.1/3.3 and FM Towns English/Japanese handoffs pass; ordinary media and save parsing remain checksum-strict.
 - `CSB projectile dispatch`: Use edition-specific source timing for Atari S20/S21 and Amiga/F31 projectile movement.
 - `CSB Atari ST viewport rendering`: Flip the floor horizontally for odd poses and the ceiling for even poses, matching source F0128 while keeping the central black band and wall geometry unchanged.
 - `DM1 projectile requeue timing`: Use the source map for authenticated cross-map projectile requeue decisions while preserving destination event ownership.

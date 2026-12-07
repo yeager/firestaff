@@ -26,6 +26,7 @@ static const char* const g_changelogLines[] = {
     "  - DM1 F0216 projectile impacts preserve creature source-square damage and projectile-square explosions/drops; HNM and initial party-damage collisions follow the native path.",
     "  - DM1 creature movement survives diagnostic receipt truncation; source-derived equipment bonuses, shield HIT, partial-death state and C37 event-queue behavior are preserved.",
     "  - CSB restores its 300-entry startup reserve and uses edition-specific Atari S20/S21 and Amiga/F31 projectile timing; DM1 projectile requeue timing follows the source map.",
+    "  - CSB M11 preserves the query-world snapshot after fresh-game SFT expansion using the authenticated runtime handle; Atari, Amiga and FM Towns real-media startup handoffs pass while ordinary media/save checks remain strict.",
     "  - Original PC34 campaign evidence completes Creature Cavern, Gem and Ra, clears Time's fourth Gold lock and enters map3; the latest live route stops at T26933 before map4.",
     "  - Source-derived regressions and parity records clarify remaining DM1, CSB, DM2, Nexus and Theron's Quest platform gaps; Nexus composition and live gameplay remain gated.",
     "  - Nexus startup documentation reconciles the authentic CLI/title gate and ShuttleMouse report capture with the still-unverified coordinate calibration, live hitbox, event dispatch and full-screen composition requirements.",
