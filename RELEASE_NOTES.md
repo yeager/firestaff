@@ -33,6 +33,11 @@
   Worm deaths and four exact source-predicted food owners. The return route
   remains blocked by a living Worm; map4 and full campaign remain unverified.
 
+- `DM1 I34 trapped-FUSE policy`: document the I34E/I34M public-dispatch
+  reproduction where the legacy final-delay/F0444 route remains active; the
+  edition-specific F0666/ANIM END continuation and authentic ending playback
+  remain unimplemented or unverified. Atari, Amiga, FM Towns and IIGS parity
+  has not been established.
 - `DM1 native projectile impacts`: use source F0216 attacks for native
   moving-creature projectile impacts,
   preventing HNM direct damage to material creatures. Preserve C48's
