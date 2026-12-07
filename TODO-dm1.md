@@ -5497,4 +5497,4 @@ entry paths still need direct mapping and platform evidence. F1628/F1629 map
 partially to M11 SDL cursor visibility; F1630-F1632 remain uncertain IO mouse
 query/callback boundaries.
 
-2026-12-07 cursor mapping follow-up: Firestaff M11 `m11_sync_source_object_cursor` maps host SDL cursor visibility to formation and held-item state, so ReDMCSB F1628/F1629 are now `PARTIAL`. ReDMCSB also uses the wrappers around screen updates (including a nesting counter), which has no Firestaff counterpart. F1630-F1632 query and install VDI mouse callbacks; Firestaff SDL event input does not establish those source callback semantics.
+2026-12-07 cursor mapping follow-up: Firestaff M11 `m11_sync_source_object_cursor` maps desktop SDL cursor visibility to formation and held-item state, so ReDMCSB F1628/F1629 are now `PARTIAL`. Android/iOS pointer behavior is not established. ReDMCSB also uses the wrappers around screen updates (including a nesting counter), which has no Firestaff counterpart. F1630-F1632 query and install VDI mouse callbacks; Firestaff SDL event input does not establish those source callback semantics.
