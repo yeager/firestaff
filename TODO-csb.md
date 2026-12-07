@@ -1945,6 +1945,14 @@ edition and source-media provenance that binds its `dungeon.dat`,
   fixed 32-cell row strides. The generic F0104 plan, native Amiga pit record
   mapping and final Amiga pixels still need an original-frame comparison;
   current evidence does not isolate a further pit-specific defect.
+- The A31M source-path probe now exposes a renderer dispatch issue: F0128
+  skipped CSB's D3L2/D3R2 and D2L2/D2R2 element handlers when the legacy PC
+  wall atlas was absent, even though the source-graphic provider was bound.
+  The handlers now run before the atlas-only generic wall fallback. An
+  in-memory open-pit probe confirms that the authentic A31M C049 is requested
+  by F0104, but the 22x10 source record is not rasterized into the current
+  PC34 73x49 wall-frame aperture. Native Amiga pit pixel placement remains
+  unverified pending a same-state original capture.
 2026-10-26 F31 FM Towns spell panel: F31's authenticated C009 panel and
 champion tabs no longer depend on the unrelated DM1 PC34 M653 font receipt.
 When that receipt is unavailable, Firestaff keeps the source C009 background

@@ -211,6 +211,30 @@ static int count_changed_pixels(const unsigned char* a,
     return changed;
 }
 
+typedef struct {
+    M11_GameViewState *view;
+    unsigned int c049_requests;
+} AmigaPitGraphicProbe;
+
+static int provide_original_amiga_viewport_graphic(
+    void *user_data, int graphic_index, const uint8_t **out_pixels,
+    int *out_width, int *out_height)
+{
+    AmigaPitGraphicProbe *probe = (AmigaPitGraphicProbe *)user_data;
+    const M11_AssetSlot *asset;
+    if (!probe || !probe->view || !out_pixels || !out_width || !out_height ||
+        graphic_index < 0) return 0;
+    if (graphic_index == 49) ++probe->c049_requests;
+    asset = M11_AssetLoader_Load(&probe->view->assetLoader,
+                                 (unsigned int)graphic_index);
+    if (!asset || !asset->loaded || !asset->pixels ||
+        asset->width == 0u || asset->height == 0u) return 0;
+    *out_pixels = asset->pixels;
+    *out_width = (int)asset->width;
+    *out_height = (int)asset->height;
+    return 1;
+}
+
 static unsigned int indexed_frame_hash(const unsigned char* pixels,
                                        size_t count) {
     unsigned int hash = 2166136261u;
@@ -635,6 +659,120 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
                     !view->csbState.startup_entrance_active &&
                     view->csbState.startup_entrance_dismissed,
                 "Amiga F0438 completes all native door frames before C03_GAME");
+}
+
+/* A31's supplied Utility dungeon has no open pit cells, so exercise the
+ * original F0104 source-selection path by opening one corridor cell only in
+ * the in-memory test dungeon. This confirms F0128 asks the authenticated
+ * Amiga provider for C049; it does not claim that the source bitmap has been
+ * rasterized into this PC34-sized viewport frame. */
+static void expect_amiga_f0104_original_pit_material(
+    M11_GameViewState *view, const char *label)
+{
+    CSB_V1_BootProfile *profile;
+    CSB_V1_DungeonData *dungeon;
+    const M11_AssetSlot *c049;
+    AmigaPitGraphicProbe graphic_probe;
+    CSB_V1_ViewportRuntimeDrawerBinding binding;
+    CSB_V1_ViewportRuntimeDrawCounts draw_counts;
+    unsigned char framebuffer[320 * 200];
+    int old_level, old_x, old_y, old_direction;
+    int target_level = -1;
+    int party_x = -1, party_y = -1, party_direction = -1;
+    size_t target_offset = 0u;
+    uint8_t original_square = 0u;
+    int corridor_ok = 0;
+    int pit_ok = 0;
+    unsigned int corridor_c049_requests = 0u;
+
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !(dungeon = profile->runtime.dungeon_handle) ||
+        dungeon->square_bytes != 1) {
+        expect_true(0, label);
+        return;
+    }
+    c049 = M11_AssetLoader_Load(&view->assetLoader, 49u);
+    old_level = profile->runtime.current_level;
+    old_x = profile->runtime.party_x;
+    old_y = profile->runtime.party_y;
+    old_direction = profile->runtime.party_dir;
+    for (int level = 0; level < dungeon->level_count && target_level < 0;
+         ++level) {
+        for (int pit_y = 0; pit_y < dungeon->level_heights[level] &&
+                             target_level < 0; ++pit_y) {
+            for (int pit_x = 0; pit_x < dungeon->level_widths[level] &&
+                                 target_level < 0; ++pit_x) {
+                if (csb_v1_dungeon_get_square_type(
+                        dungeon, level, pit_x, pit_y) != 1) continue;
+                for (int direction = 0; direction < 4 && target_level < 0;
+                     ++direction) {
+                    for (int view_y = 0;
+                         view_y < dungeon->level_heights[level] &&
+                             target_level < 0; ++view_y) {
+                        for (int view_x = 0;
+                             view_x < dungeon->level_widths[level]; ++view_x) {
+                            int relative_x, relative_y;
+                            if (csb_v1_dungeon_get_square_type(
+                                    dungeon, level, view_x, view_y) != 1 ||
+                                csb_v1_dungeon_f0150_get_relative_location_pc34(
+                                    direction, 3, -2, view_x, view_y,
+                                    &relative_x, &relative_y) != 0 ||
+                                relative_x != pit_x || relative_y != pit_y) {
+                                continue;
+                            }
+                            target_level = level;
+                            party_x = view_x;
+                            party_y = view_y;
+                            party_direction = direction;
+                            target_offset = (size_t)dungeon->level_offsets[level] +
+                                (size_t)pit_x *
+                                    (size_t)dungeon->level_heights[level] +
+                                (size_t)pit_y;
+                            original_square = dungeon->raw_data[target_offset];
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (target_level >= 0 && c049 && c049->loaded && c049->pixels &&
+        c049->width > 0u && c049->height > 0u) {
+        profile->runtime.current_level = target_level;
+        profile->runtime.party_x = party_x;
+        profile->runtime.party_y = party_y;
+        profile->runtime.party_dir = party_direction;
+        csb_v1_dungeon_set_current(dungeon);
+        csb_v1_dungeon_set_current_level(target_level);
+        memset(&graphic_probe, 0, sizeof(graphic_probe));
+        graphic_probe.view = view;
+        memset(&binding, 0, sizeof(binding));
+        binding.real_graphics_session = 1;
+        binding.graphic_provider_callback =
+            provide_original_amiga_viewport_graphic;
+        binding.graphic_provider_user_data = &graphic_probe;
+        memset(framebuffer, 0, sizeof(framebuffer));
+        memset(&draw_counts, 0, sizeof(draw_counts));
+        corridor_ok = csb_v1_boot_render_viewport_frame_pc34(
+            profile, framebuffer, 320, 200, &binding, &draw_counts);
+        corridor_c049_requests = graphic_probe.c049_requests;
+        dungeon->raw_data[target_offset] = 0x48u; /* open, visible pit */
+        memset(framebuffer, 0, sizeof(framebuffer));
+        memset(&draw_counts, 0, sizeof(draw_counts));
+        pit_ok = csb_v1_boot_render_viewport_frame_pc34(
+            profile, framebuffer, 320, 200, &binding, &draw_counts);
+        dungeon->raw_data[target_offset] = original_square;
+    }
+    profile->runtime.current_level = old_level;
+    profile->runtime.party_x = old_x;
+    profile->runtime.party_y = old_y;
+    profile->runtime.party_dir = old_direction;
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(old_level);
+    expect_true(target_level >= 0 && corridor_ok && pit_ok && c049 &&
+                    c049->loaded && c049->pixels &&
+                    graphic_probe.c049_requests > corridor_c049_requests,
+                label);
 }
 
 /* ReDMCSB PANEL.C F0347 expands C017 into the 224x136 viewport rectangle
@@ -3639,6 +3777,9 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     }
     expect_amiga_prison_entrance_handoff(
         &view, "A31M enters native C004 Prison after KAOS.FTL");
+    expect_amiga_f0104_original_pit_material(
+        &view,
+        "A31M F0128 requests the original C049 material for an open F0104 pit");
     expect_amiga_c013_source_frame(
         &view, "A31M C03 presents original Amiga C013 without a PC34 runtime page");
     expect_amiga_f0115_native_overlay_families(

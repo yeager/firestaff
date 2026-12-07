@@ -2469,8 +2469,6 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
 
         dm1_viewport_3d_notify_pre_square_draw(
             state, step->square, step->rel_depth, step->rel_lateral);
-        if (!bm_base) continue;
-
         /* ── CSB-specific squares (D3L2, D3R2, D2L2, D2R2) ──────────────────
          * These squares use element-specific routing via F0676/F0677/F0678/F0679.
          * The dungeon element is looked up at the computed map position, and
@@ -2527,6 +2525,12 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                 (int)sq_map_x, (int)sq_map_y);
             continue; /* CSB function handles full element routing */
         }
+
+        /* Amiga/other source-backed sessions provide wall and floor material
+         * through graphic_provider_callback; they do not populate the legacy
+         * PC wall atlas. Let the CSB-specific D3/D2 routes above run without
+         * that atlas, then retain the guard for the generic wall fallback. */
+        if (!bm_base) continue;
 
         /* Parity-driven bitmap selection.
          * DUNVIEW.C:6354-6365, 6492-6503, 6625-6636, 6767-6778,
