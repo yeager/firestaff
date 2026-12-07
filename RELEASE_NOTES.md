@@ -60,6 +60,7 @@
 - `DM1, CSB, DM2, Nexus and Theron parity evidence`: Update source-path records, cursor ownership coverage, Atari wrapper audits and callable-symbol totals; all remaining gameplay gaps stay documented, including the Nexus composition and live-gameplay gate.
 - `DM2 extended stat text model`: Add four-digit stat formatting to the SKProject source model while retaining the legacy three-digit wrapper. The extended mode is not bound to a production runtime UI yet.
 - `DM1 ending-animation test inputs`: Honor the configured media directory and reject a partial ending-media configuration, so the authentic real-media gate cannot silently pass when one required input is missing.
+- `DM1 alcove test build hygiene`: Compile the FM Towns-only wall-ornament counter only in its platform test, avoiding unused-variable warnings in the PC34, Atari ST, and Amiga checks.
 - `Release metadata`: Update the project version, embedded changelog and reproducible SPDX source SBOM for v3.0.429.
 
 # Firestaff v3.0.427
