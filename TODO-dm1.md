@@ -1,3 +1,12 @@
+2026-12-07 PC34 selector-door cadence recheck: reran the complete
+`dm1_v1_pc34_native_cli_boot` real-media CTest against the installed DOS 3.4
+archive. Its authentic I34E selector entrance presented 32 door frames at
+16–17 ms intervals (517 ms total), consistent with the source's one-VGA-retrace
+step at 70 Hz. The separate F0438 31-frame entrance path is not exercised by
+this PC34 selector route; do not use its 55 ms host pacing to explain or change
+the PC34 selector animation. This confirms frame cadence only, not a paired
+native DOSBox hardware/display capture or other PC editions.
+
 ## Sensor diagnostic saturation (2026-12-07)
 
 The diagnostic-list capacity fix passes native Release and leak-enabled
