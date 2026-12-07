@@ -668,8 +668,25 @@ static void check_atari_large_heap_wall_flip(void)
         }
         CHECK(csb_v1_csbwin_viewport_atari_f0128_flip_floor_ceiling_pc34(
             page, sizeof(page), 4, 5, 1, 2, 2, 1, 0, 0));
-        CHECK(page[0] == 3 && page[4] == 0 && page[8] == 0 &&
-              page[12] == 33 && page[16] == 43);
+        CHECK(page[0] == 0 && page[1] == 1 && page[2] == 2 && page[3] == 3 &&
+              page[4] == 0 && page[8] == 0 &&
+              page[12] == 33 && page[13] == 32 && page[14] == 31 &&
+              page[15] == 30 && page[16] == 43 && page[17] == 42 &&
+              page[18] == 41 && page[19] == 40);
+
+        for (row = 0; row < 5; ++row) {
+            int column;
+            if (row == 1 || row == 2) continue;
+            for (column = 0; column < 4; ++column)
+                page[row * 4 + column] = (uint8_t)(row * 10 + column);
+        }
+        CHECK(csb_v1_csbwin_viewport_atari_f0128_flip_floor_ceiling_pc34(
+            page, sizeof(page), 4, 5, 1, 2, 2, 0, 0, 0));
+        CHECK(page[0] == 3 && page[1] == 2 && page[2] == 1 && page[3] == 0 &&
+              page[4] == 0 && page[8] == 0 &&
+              page[12] == 30 && page[13] == 31 && page[14] == 32 &&
+              page[15] == 33 && page[16] == 40 && page[17] == 41 &&
+              page[18] == 42 && page[19] == 43);
     }
 }
 

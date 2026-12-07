@@ -212,13 +212,17 @@ int csb_v1_csbwin_viewport_atari_f0128_flip_floor_ceiling_pc34(
         (size_t)width > SIZE_MAX / (size_t)height) return 0;
     required_size = (size_t)width * (size_t)height;
     if (viewport_size < required_size) return 0;
-    if (((party_x + party_y + party_direction) & 1) == 0)
-        return 1;
-
-    for (row = 0; row < ceiling_height; ++row)
-        flip_row_horizontal(viewport + (size_t)row * (size_t)width, width);
-    for (row = ceiling_height + black_height; row < height; ++row)
-        flip_row_horizontal(viewport + (size_t)row * (size_t)width, width);
+    if (((party_x + party_y + party_direction) & 1) != 0) {
+        /* ReDMCSB MEDIA007/F0128 flips only the floor for odd poses. */
+        for (row = ceiling_height + black_height; row < height; ++row)
+            flip_row_horizontal(viewport + (size_t)row * (size_t)width,
+                                width);
+    } else {
+        /* ReDMCSB MEDIA142/F0128 flips only the ceiling for even poses. */
+        for (row = 0; row < ceiling_height; ++row)
+            flip_row_horizontal(viewport + (size_t)row * (size_t)width,
+                                width);
+    }
     return 1;
 }
 

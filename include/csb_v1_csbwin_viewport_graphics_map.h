@@ -322,8 +322,9 @@ int csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
     size_t source_size, int width, int height, uint8_t *destination,
     size_t destination_size);
 
-/* Atari F0128 pose parity. ReDMCSB flips floor/ceiling on odd poses even
- * without G0661; the 37-row black band and wall geometry stay untouched. */
+/* Atari F0128 pose parity. ReDMCSB flips only the floor on odd poses and
+ * only the ceiling on even poses, regardless of G0661; the black band and
+ * wall geometry stay untouched. */
 int csb_v1_csbwin_viewport_atari_f0128_flip_floor_ceiling_pc34(
     uint8_t *viewport, size_t viewport_size, int width, int height,
     int ceiling_height, int black_height, int floor_height,
