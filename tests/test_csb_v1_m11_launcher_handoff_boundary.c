@@ -3069,6 +3069,137 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                         front_changed > 0,
                     "Atari D1C traverses authentic MINI DB3/DB5/DB5 chain in source cell order");
     }
+    /* ReDMCSB DUNVIEW.C: F0107 (3502), F0115 (4547, 7843), and G0192 (834).
+     * Original Utility MINI map 7 (16,13) binds G0192 alcove ornament 3 to
+     * three weapon Things in cell 2. Standing south of that wall facing north
+     * reaches D1C's F0107 -> zero-order F0115 alcove call. Verify the live
+     * original-media graphic receipt, then remove only those real Things and
+     * prove their pixels disappear from the same destination rectangle. */
+    {
+        static const uint16_t alcove_items[] = {0x941au, 0x941du, 0x941fu};
+        M11_Dm1FloorItemHostPresentationReceipt alcove_receipt;
+        unsigned char alcove_with[320 * 200];
+        unsigned char alcove_without[320 * 200];
+        int expected_graphics[sizeof(alcove_items) / sizeof(alcove_items[0])];
+        int expected_widths[sizeof(alcove_items) / sizeof(alcove_items[0])];
+        int expected_heights[sizeof(alcove_items) / sizeof(alcove_items[0])];
+        int found_ornament = 0;
+        int removed = 1;
+        int changed = 0;
+        int y;
+        uint16_t cursor = (uint16_t)csb_v1_dungeon_get_first_thing(
+            candidate, 7, 16, 13);
+        int chain_guard = 0;
+
+        while (cursor != CSB_THING_ENDOFLIST && cursor != CSB_THING_PARTY &&
+               chain_guard++ < 128) {
+            const int type = (cursor >> 10) & 15;
+            int record_size = 0;
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                candidate, cursor, NULL, NULL, &record_size);
+            if (type == CSB_THING_TYPE_SENSOR && record && record_size >= 6 &&
+                ((cursor >> 14) & 3u) == 2u) {
+                const unsigned ordinal =
+                    ((unsigned)record[4] | ((unsigned)record[5] << 8)) >> 12;
+                uint8_t ornament = 0xffu;
+                if (ordinal > 0u && ordinal <=
+                        (unsigned)candidate->map_wall_ornament_count[7] &&
+                    csb_v1_dungeon_get_wall_ornament_index(
+                        candidate, 7, (int)ordinal - 1, &ornament) &&
+                    ornament == 3u) {
+                    found_ornament = 1;
+                }
+            }
+            cursor = csb_v1_dungeon_f0159_get_next_thing_pc34(
+                candidate, cursor);
+        }
+        for (size_t i = 0u; i < sizeof(alcove_items) / sizeof(alcove_items[0]); ++i) {
+            CSB_V1_F0141G0209ObjectInfoReceiptPc34 object_info;
+            const uint8_t *aspect;
+            int record_type = -1;
+            int record_size = 0;
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                candidate, alcove_items[i], &record_type, NULL, &record_size);
+            memset(&object_info, 0, sizeof(object_info));
+            if (!record || record_type != CSB_THING_TYPE_WEAPON || record_size < 4 ||
+                ((alcove_items[i] >> 14) & 3u) != 2u ||
+                !csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
+                    candidate, alcove_items[i], &object_info) ||
+                !object_info.valid || !view->csbAtariStObjectAspectsValid ||
+                object_info.object_info_index < 0 ||
+                object_info.object_info_index >=
+                    (int)sizeof(view->csbAtariStObjectAspects)) {
+                expected_graphics[i] = -1;
+                expected_widths[i] = expected_heights[i] = 0;
+                continue;
+            }
+            aspect = view->dm1NativeObjectAspects +
+                (size_t)view->csbAtariStObjectAspects[
+                    object_info.object_info_index] * 6u;
+            expected_graphics[i] = 360 + aspect[0] +
+                ((aspect[4] & 0x10u) ? 1 : 0);
+            expected_widths[i] = (int)aspect[2] * 2;
+            expected_heights[i] = aspect[3];
+        }
+        profile->runtime.current_level = 7;
+        profile->runtime.party_x = 16;
+        profile->runtime.party_y = 14;
+        profile->runtime.party_dir = 0;
+        csb_v1_dungeon_set_current(candidate);
+        csb_v1_dungeon_set_current_level(7);
+        memset(alcove_with, 0, sizeof(alcove_with));
+        M11_GameView_Draw(view, alcove_with, 320, 200);
+        memset(&alcove_receipt, 0, sizeof(alcove_receipt));
+        M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&alcove_receipt);
+        {
+            int source_graphic = 0;
+            for (size_t i = 0u; i < sizeof(alcove_items) / sizeof(alcove_items[0]); ++i) {
+                if (alcove_receipt.graphicsId == expected_graphics[i] &&
+                    alcove_receipt.assetWidth == expected_widths[i] &&
+                    alcove_receipt.assetHeight == expected_heights[i]) {
+                    source_graphic = 1;
+                    break;
+                }
+            }
+            expect_true(found_ornament &&
+                            alcove_receipt.valid && !alcove_receipt.floorItemLane &&
+                            alcove_receipt.transparentColor == 10 &&
+                            alcove_receipt.sourceZone == -1 && source_graphic &&
+                            alcove_receipt.destinationPixelsChanged,
+                        "Atari original MINI D1C alcove selects its G0192/G0209 graphic and changes the live frame");
+        }
+        if (alcove_receipt.valid && alcove_receipt.destinationW > 0 &&
+            alcove_receipt.destinationH > 0 &&
+            alcove_receipt.destinationX >= 0 && alcove_receipt.destinationY >= 0 &&
+            alcove_receipt.destinationX + alcove_receipt.destinationW <= 224 &&
+            alcove_receipt.destinationY + alcove_receipt.destinationH <= 136 &&
+            alcove_receipt.destinationX + 48 + alcove_receipt.destinationW <= 320 &&
+            alcove_receipt.destinationY + 33 + alcove_receipt.destinationH <= 200) {
+            csb_v1_dungeon_set_current(candidate);
+            csb_v1_dungeon_set_current_level(7);
+            for (size_t i = 0u; i < sizeof(alcove_items) / sizeof(alcove_items[0]); ++i) {
+                const int move_status = csb_dungeon_move_thing_default(
+                    alcove_items[i], 16, 13, -1, -1);
+                if (expected_graphics[i] < 0 ||
+                    move_status != 0) {
+                    removed = 0;
+                }
+            }
+            memset(alcove_without, 0, sizeof(alcove_without));
+            M11_GameView_Draw(view, alcove_without, 320, 200);
+            for (y = 0; y < alcove_receipt.destinationH; ++y) {
+                int x;
+                for (x = 0; x < alcove_receipt.destinationW; ++x) {
+                    const size_t index =
+                        (size_t)(alcove_receipt.destinationY + 33 + y) * 320u +
+                        (size_t)(alcove_receipt.destinationX + 48 + x);
+                    if (alcove_with[index] != alcove_without[index]) ++changed;
+                }
+            }
+        }
+        expect_true(removed && changed > 0,
+                    "Atari original MINI alcove item pixels disappear when its authentic Things leave the map chain");
+    }
     profile->runtime.dungeon_handle = original;
     profile->runtime.current_level = old_level;
     profile->runtime.party_x = old_x;

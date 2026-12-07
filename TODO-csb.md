@@ -2031,3 +2031,18 @@ asserted, and no original-media populated-alcove pixel capture verifies the
 visible results. Keep these gameplay and visual-parity claims partial; update
 older inventory notes with their subsequent dated corrections rather than
 using them as statements of current code state.
+
+2026-12-07 CSB Atari original-media alcove runtime: the real Utility
+`MINI.DAT` contains map 7's D1C wall at (16,13), whose explicit sensor selects
+G0192 ornament 3 and whose source chain contains three cell-2 weapons. The
+original-media M12/M11 handoff test now positions the party at (16,14) facing
+north, runs the live F0107-to-zero-order-F0115 route, and checks the resulting
+G0209-selected GRAPHICS.DAT graphic, C10 transparency, alcove-lane receipt, and
+visible destination change. It then removes those three Things from the
+original candidate map chain and confirms their final-frame pixels disappear.
+The focused test and `csb_v1_atari_st_m12_m11_real_media_handoff` CTest pass
+against the local original Atari package. This verifies one authentic utility
+alcove encounter and its runtime draw path; it is not a stock-executable paired
+pixel comparison, a natural campaign route, or parity evidence for other Atari
+alcoves/platforms. Those comparisons and the still-open C14 projectile and
+ordinary-explosion encounters remain outstanding.
