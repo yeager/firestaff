@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- Find authenticated PC34 END beside EUDATA as well as DATA, preserving the
+  selected installation and rejecting invalid or ambiguous companions.
+  Native intake of the French SFX/RAR package remains incomplete.
+
 - Sequence PC34 trapped FUSE through native timeline, drawing, sound and
   PIT waits, then play authenticated END frames, palettes and source PCM.
   Required END stays within the selected installation. Focused Release and
@@ -78,6 +82,13 @@
   campaign and complete map-crossing verification remain open.
 
 ## Developer changes
+
+- Extend the original-data PC34 campaign through native map4 arrival with
+  all four released Worm groups alive and full group/event/item entry
+  checks. The next Bow-approach frontier and complete campaign remain open.
+- Refresh startup catalog source references after the END main-loop change.
+  Allow 600 seconds for the original-data campaign check under load, keeping
+  its full assertions and remaining-failure outcome.
 
 - Verify original PC34 Lo Vi Bro through the carried flask and real mouth
   input, canceling only the selected champion's native poison chains.

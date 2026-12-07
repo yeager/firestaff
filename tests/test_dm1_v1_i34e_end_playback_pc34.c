@@ -61,6 +61,10 @@ int main(void){
  assert(dm1_v1_pc34_end_virtual_path("a.zip::inner.zip::DATA/GRAPHICS.DAT",path,sizeof(path))&&!strcmp(path,"a.zip::inner.zip::END"));
  assert(dm1_v1_pc34_end_virtual_path("C:\\games\\a.zip::one\\dAtA\\Graphics.dat",path,sizeof(path))&&!strcmp(path,"C:\\games\\a.zip::one/END"));
  assert(dm1_v1_pc34_end_virtual_path("a.zip::one/DATA/renamed.bin",path,sizeof(path))&&!strcmp(path,"a.zip::one/END"));
+ assert(dm1_v1_pc34_end_virtual_path("a.zip::setup.exe::game/EUDATA/GRAPHICS.DAT",path,sizeof(path))&&!strcmp(path,"a.zip::setup.exe::game/END"));
+ assert(dm1_v1_pc34_end_virtual_path("a.zip::game/eUdAtA/graphics.dat",path,sizeof(path))&&!strcmp(path,"a.zip::game/END"));
+ assert(dm1_v1_pc34_end_virtual_path("a.zip::EUDATA/other/GRAPHICS.DAT",path,sizeof(path))&&!strcmp(path,"a.zip::EUDATA/other/END"));
+ assert(dm1_v1_pc34_end_virtual_path("a.zip::game/EUDATA2/GRAPHICS.DAT",path,sizeof(path))&&!strcmp(path,"a.zip::game/EUDATA2/END"));
  assert(!dm1_v1_pc34_end_virtual_path("a.zip::one/DATA/",path,sizeof(path))&&!path[0]);
  assert(!dm1_v1_pc34_end_virtual_path("DATA/GRAPHICS.DAT",path,sizeof(path))&&!path[0]);
  assert(!dm1_v1_pc34_end_virtual_path("a.zip::DATA/GRAPHICS.DAT",path,5)&&!path[0]);

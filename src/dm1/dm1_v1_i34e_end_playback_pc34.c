@@ -40,7 +40,7 @@ int dm1_v1_pc34_end_virtual_path(const char *graphics_path, char *out, size_t ca
         *slash = 0;
         char *directory = strrchr(relative, '/');
         directory = directory ? directory + 1 : relative;
-        if (equal_ascii(directory, "DATA")) *directory = 0;
+        if (equal_ascii(directory, "DATA") || equal_ascii(directory, "EUDATA")) *directory = 0;
         else *slash = '/';
     }
     size = strlen(out);

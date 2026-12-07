@@ -24,7 +24,7 @@ code or missing-function claim against ReDMCSB.
 Source: MENU.C:44-49,72 and F0399/F0411/F0412 own the rune costs and spell;
 PANEL.C F0349:1872-1873 calls CHAMPION.C F0323:1970-1988 for native unpoison.
 
-## Remaining frontier
+## Preceding ring frontier
 
 The living-Worm lure reaches the northern six-cell ring. The run exits1 at
 T26689, map3 `(10,8,S)`, HP53/37/40, with all three poison counts zero.
@@ -100,3 +100,44 @@ Receipts: task `map4-south-live-wait-v145` (112.76 seconds) and
 hashed inputs, finish without timeout and return1 at the remaining route
 requirement. The permanent campaign still requires its full native stair,
 map4 census and retained-item checks; none of those gates is removed.
+
+## Native map4 entry and current Bow frontier (2026-12-07)
+
+A one-square leash for the fresh group37 contact retains the real chaser
+through the first western corner. The next fixed northern waypoint becomes
+blocked by another living Worm at `(11,1)`. Checking the actual destination
+before each lure step finds a valid stair-corridor route at T27110 from
+`(9,1)`, before entering that pocket. Every edge is replanned and executed
+through ordinary input; the controller does not complete an unnecessary
+lure after a real route opens.
+
+The full permanent stair/census gate passes at T27154, map4 `(1,8,W)`,
+HP53/41/40, no poison. It checks all four released living Worms; 12 source
+active groups on map4; complete physical/raw/typed links and original
+source-slot mappings; exact C37 map-change events; and 26 retained original
+items including Gold, Ra, Teowand, flask and Stars. The tested helper is now
+copied byte-for-byte into the permanent campaign header.
+
+The same run traverses the actual upper stair shortcut and activates the
+original wall button, opening fakewall `(5,12)`. It stops at T27214, map3
+`(5,10,E)`, HP53/41/40. Worm33 is physically on `(6,10)` and blocks the next
+Bow approach. Original Bow pickup, Mirror, map5 and full campaign/ending are
+not established by this result. The full test returns1 at the map4-riddle
+requirement; no assertion is removed or skipped.
+
+Task `map4-direct-stair-priority-v151/bundle-release/RESULT.json` records
+114.89 seconds, no timeout and unchanged hashed inputs. This is Release
+original-media evidence, not a sanitizer campaign or original-binary capture.
+
+## Current main integration (2026-12-07)
+
+After integrating the concurrent CSB query-snapshot correction, task
+`dm1-current-main-v155` recompiles M11, the world initializer and dungeon
+parser against the current public headers. All four compact native FUSE
+controls pass. The local original-media campaign produces the exact same
+complete log as v151, SHA256
+`54432bc59979acc078519f39f405369d1188e44098f24c5728b00929e5aaf1ba`.
+Map4 entry passes and the same Bow frontier returns1, with unchanged hashed
+inputs. Wall time was 219.89 seconds under load. The registered campaign
+budget is now 600 seconds, matching the verification wrapper; its assertions
+and failure outcome remain intact. This is not a full campaign pass.

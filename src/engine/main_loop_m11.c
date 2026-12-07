@@ -7467,7 +7467,7 @@ static int m11_dm1_title_candidate_matches_pc34(const uint8_t* bytes, size_t siz
 
 /* IBMIO.C:2411-2418 starts ANIM TITLE and SELECTOR from one installation.
  * Loose DATA layouts may retain the original DOS filename case; resolve only
- * that directory and its DATA parent, never an unrelated neighboring install. */
+ * that directory and its DATA/EUDATA parent, never an unrelated neighboring install. */
 static int m11_dm1_pc34_loose_companion_path(
     const char* graphicsPath, const char* graphicsMd5, const char* wanted,
     char* outPath, size_t outBytes) {
@@ -7485,9 +7485,10 @@ static int m11_dm1_pc34_loose_companion_path(
     backslash = strrchr(root, '\\');
     if (!leaf || (backslash && backslash > leaf)) leaf = backslash;
     leaf = leaf ? leaf + 1 : root;
-    /* A missing companion may belong beside DATA. A present ambiguous or
+    /* A missing companion may belong beside DATA/EUDATA. A present ambiguous or
      * invalid companion must not fall through to another source directory. */
-    if (resolved == 0 && m11_ascii_path_equal_ignore_case(leaf, "DATA") &&
+    if (resolved == 0 && (m11_ascii_path_equal_ignore_case(leaf, "DATA") ||
+                          m11_ascii_path_equal_ignore_case(leaf, "EUDATA")) &&
         FSP_ParentDir(parent, sizeof(parent), root) && strcmp(parent, root) != 0) {
         snprintf(root, sizeof(root), "%s", parent);
         resolved = m11_find_unique_loose_sibling(root, wanted, outPath, outBytes);

@@ -5,49 +5,27 @@ connects native END playback. Release and sanitizer component checks pass;
 the local original END completes through SDL transport with 900 verified
 RGBA frames and 43 queued PCM cues. Complete a natural campaign through the
 actual main-loop handoff, obtain original-binary presentation/timing evidence
-and complete native French SFX/RAR intake plus EUDATA companion resolution.
+and complete native French SFX/RAR intake. EUDATA companion resolution now
+has focused checks of the production helper using original bytes.
 The full local French installer contains authenticated END; diagnostic
 extraction does not establish runtime support. Component playback does not close
 full-game parity. See [runtime evidence](docs/dm1/f0446_native_runtime_updates.md).
 
-## PC34 northern ring frontier (2026-12-07)
+## PC34 map4 Bow frontier (2026-12-07)
 
-Continue from T26689, map3 `(10,8,S)`, HP53/37/40, no poison. Worm33 at
-`(9,8)` and Worm34 at `(10,9)` block both ring choices. The two other
-adjacent cells are walls; a northern retreat after entering this corner
-fails. Reversing the ring also becomes trapped at T26673. Replan before
-entering a corner and account for all nearby chasers, retaining the four
-released two-Worm groups and native owners. Map4, full campaign and ending remain unverified.
-Private current-engine probes now clear the northern ring using the southern
-floors and real idle phases. A repeated group37 lure stops at T26933,
-map3 `(2,3,E)`, HP53/39/40, no poison, with group37 at `(0,5)` beyond the
-selected two-square leash. Preserve actual contact through that corner and
-continue against the fresh group36/37 blockers. The permanent stair/census
-and item-ownership gates still apply.
-See [current evidence](docs/dm1/prisoner_antivenin_native_campaign.md).
+The permanent source-input controller now passes native map4 arrival at
+T27154, `(1,8,W)`, HP53/41/40, no poison, with all four released Worm groups
+alive, 12 new-map active groups and 26 retained-item owners validated.
+Southern-floor waiting, a closer group37 leash and a fresh path check to the
+stair corridor avoid the previous ring and corner traps.
 
-## PC34 prisoner return frontier (2026-12-07)
-
-Continue from T26099, map3 `(0,4,S)`, HP53/11/40. Living Worm33
-occupies `(0,5)` after Door58 destruction; the navigation helper rejects it.
-Use real contact/lure or bounded replanning while preserving all four
-released two-Worm groups and native poison. Map4 and complete campaign
-remain open. See [current evidence](docs/dm1/door55_prisoner_native_campaign.md).
-
-## PC34 western food continuation (2026-12-07)
-
-The original-data controller completes the western food route and validates
-both generated Worm deaths, four source-predicted Rounds and genuine food
-consumption. The current stop is a champion death during the prisoner route
-at T25557. See [evidence](docs/dm1/west_food_native_campaign.md).
-
-## PC34 Teowand continuation (2026-12-07)
-
-The original-data controller now completes Teowand with living Worm30/31,
-native Ghost32 C25 death and complete smoke retirement. It stops at an
-Axe/door action assertion in the western food route, T24818, HP21/44/40.
-Continue from that real action and its native door owner.
-See [route evidence](docs/dm1/teowand_native_ghost_campaign.md).
+The next stop is the real Bow shortcut after returning through the upper
+stairs and opening fakewall5,12: map3 `(5,10,E)`, T27214, HP53/41/40.
+Group33 at `(6,10)` blocks the route to the original Bow floor. Continue
+through real movement, contact or source-owned combat while preserving
+native group/event/drop and item ownership checks. Mirror, map5, the full
+campaign and natural ending remain unverified. See
+[current evidence](docs/dm1/prisoner_antivenin_native_campaign.md).
 
 ## Native F0266 projectile verification (2026-12-07)
 
@@ -61,29 +39,6 @@ Initial Fireball/Lightning burst targets are now separate from C15/C25
 placement, including a party on the projectile square. Before closing the
 complete parity item, verify poison/RNG and event-index
 mutation boundaries, non-PC34 source policies and the complete campaign. See [source and verification](docs/dm1/f0266_source_impact_gap.md).
-
-## PC34 campaign after native projectile impacts (2026-12-07)
-
-The corrected controller completes Creature Cavern's original Gold pickup
-and second lock, Gem's third lock and Ra. Genuine dropped possessions can
-follow the Gold in its floor chain; validate raw/typed links and exact key
-payload/ownership instead of singleton Next. Walk onto the actually cleared
-key square and use the rendered pile pickup/store routine through real UI.
-
-Ordinary War Cry now frees the occupied northern waypoint. Follow the guard
-when it is ahead instead of waiting behind it outside source smell range.
-The original-data replay completes Time's fourth Gold, map3 arrival, first
-supplies and first Gold/gate. The permanent rebuild produces the identical
-executable. The current stop is a blocked southern Worm approach at T23888,
-map3 (9,25,N), HP53/64/40. Continue from those actual owners and timers.
-Keep survival, original Star/Ra/Gold ownership, pit/portal/reset and actual
-lock checks. No full campaign or ending pass is established.
-
-The earlier native event-order snapshot 9cfbb81ce reached map3's first
-Gold/gate and stopped at T24650 behind a living Worm. That result predates
-the current source-impact correction.
-See [impact evidence](docs/dm1/f0266_source_impact_gap.md) and
-[current and earlier route evidence](docs/dm1/time_eastern_lure_campaign.md).
 
 ## ReDMCSB F0489 graphics-cache runtime binding (2026-12-07)
 

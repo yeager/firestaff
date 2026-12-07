@@ -202,13 +202,19 @@ static int dm1prisoner_contact(M11_GameViewState *s,unsigned char *fb)
 }
 static int dm1prisoner_lure_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
 {
+ int leash=dm1prisoner_lured_group>=36?1:2;
  for(int step=0;step<256&&!pose(s,3,x,y,d);step++){
   if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
+  if(dm1m3_walk_one(s,6,6,1,0)){
+   fprintf(stderr,"PRISONER actual stair corridor becomes reachable party%d,%d T%u\n",s->world.party.mapX,s->world.party.mapY,s->world.gameTick);
+   if(!dm1p_walk(s,fb,6,6,1)||!dm1prisoner_all_live(s))return 0;
+   return 2;
+  }
   int near=64;{int gi=dm1prisoner_lured_group;int gx,gy;unsigned c;if(locate_group(s,gi,&gx,&gy,&c)==3){int v=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY);if(v<near)near=v;}}
-  if(near>2){int waited=0;for(;waited<64&&near>2;waited++){
+  if(near>leash){int waited=0;for(;waited<64&&near>leash;waited++){
    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))return 0;
    near=64;{int gi=dm1prisoner_lured_group;int gx,gy;unsigned c;if(locate_group(s,gi,&gx,&gy,&c)==3){int v=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY);if(v<near)near=v;}}
-  }if(near>2){dm1p_frontier(s,x,y,d);return 0;}}
+  }if(near>leash){dm1p_frontier(s,x,y,d);return 0;}}
   for(int h=0;h<3;h++)if(s->world.party.champions[h].hp.current<s->world.party.champions[h].hp.maximum/2&&s->world.things->potions[21].type==14)if(!dm1cavern_drink_ready_vi(s,fb,h))return 0;
   if(!dm1m3_walk_one(s,x,y,d,0)){dm1p_frontier(s,x,y,d);return 0;}
   if(!dm1m3_walk_one(s,x,y,d,1))return 0;
@@ -226,36 +232,71 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
  if(s->world.lifecycle.champions[1].poisonEventCount && !dm1prisoner_prepare_antivenin(s,fb))return 0;
  if(!dm1prisoner_contact(s,fb))return 0;
  if(s->world.things->potions[21].type==10&&!dm1prisoner_drink_antivenin(s,fb,1))return 0;
+ int residentLures=0;
  if(!dm1prisoner_lure_walk(s,fb,0,3,1))return 0;
+ if(pose(s,3,6,6,1))return 1;
+north_again: ;
  static const int north[][3]={{8,3,0},{8,2,1},{9,2,0},{9,1,1},{11,1,2},{11,4,3},{10,4,2},{10,6,3},{9,6,2},{9,8,2}};
- for(unsigned k=0;k<sizeof(north)/sizeof(north[0]);k++)if(!dm1prisoner_lure_walk(s,fb,north[k][0],north[k][1],north[k][2]))return 0;
- static const int ring[6][2]={{9,8},{10,8},{10,9},{9,9},{8,9},{8,8}};int clockwise=1;
- for(int decision=0;decision<256;decision++){
-  if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
-  int contactPassedEastGate=1;{int gi=dm1prisoner_lured_group;int x,y;unsigned c;if(!dm1m3_live(s,gi)||locate_group(s,gi,&x,&y,&c)!=3)return 0;if(x<8||y<6)contactPassedEastGate=0;}
-  if(contactPassedEastGate&&dm1m3_walk_one(s,0,5,2,0))break;
-  int lx,ly;unsigned lc;if(locate_group(s,dm1prisoner_lured_group,&lx,&ly,&lc)!=3)return 0;
-  int distance=abs(lx-s->world.party.mapX)+abs(ly-s->world.party.mapY);
-  if(distance>2){if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))return 0;continue;}
-
-  int at=-1;for(int k=0;k<6;k++)if(s->world.party.mapX==ring[k][0]&&s->world.party.mapY==ring[k][1])at=k;
-  if(at<0)return 0;int next=(at+clockwise+6)%6;
-  if(dm1m3_group(s,ring[next][0],ring[next][1])>=0){clockwise=-clockwise;next=(at+clockwise+6)%6;}
-  if(dm1m3_group(s,ring[next][0],ring[next][1])>=0){dm1p_frontier(s,0,5,2);return 0;}
-  if(!dm1m3_walk_one(s,ring[next][0],ring[next][1],0,1))return 0;
-
+ for(unsigned k=0;k<sizeof(north)/sizeof(north[0]);k++){
+  if(!dm1prisoner_lure_walk(s,fb,north[k][0],north[k][1],north[k][2]))return 0;
+  if(pose(s,3,6,6,1))return 1;
  }
+ /* Use source-passable southern floors as well as the six-cell ring.
+  * The planner is read-only and every accepted edge is a real command. */
+ static const int tail[2][2]={{6,10},{10,8}};int target=0;
+ int westernPath=0;
+ for(int decision=0;decision<256;decision++){
+  if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s)||!dm1prisoner_all_live(s))return 0;
+  if(dm1m3_walk_one(s,0,5,2,0)){westernPath=1;break;}
+  if(s->world.party.mapX==tail[target][0]&&s->world.party.mapY==tail[target][1])target^=1;
+  if(!dm1m3_walk_one(s,tail[target][0],tail[target][1],0,0))target^=1;
+  uint32_t beforeDecision=s->world.gameTick;
+  if(dm1m3_walk_one(s,tail[target][0],tail[target][1],0,0)){
+   if(!dm1m3_walk_one(s,tail[target][0],tail[target][1],0,1))return 0;
+  }
+  if(s->world.gameTick==beforeDecision&&M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+  if(decision==0||(!(decision%32)&&s->world.party.mapX==6&&s->world.party.mapY==10)){
+   dm1p_frontier(s,0,5,2);
+   for(int sx=0;sx<s->world.dungeon->maps[3].width;sx++)for(int sy=0;sy<s->world.dungeon->maps[3].height;sy++)if((dm1m3_square(s,sx,sy)>>5)==DUNGEON_ELEMENT_STAIRS){
+    struct PartyState_Compat projected=s->world.party;struct StairsTransitionResult_Compat stairs;
+    projected.mapX=sx;projected.mapY=sy;
+    if(F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&projected,&stairs)&&stairs.transitioned)
+     fprintf(stderr,"PRISONER native stairs%d,%d up%d toMap%d destination%d,%d,d%d\n",sx,sy,stairs.stairUp,stairs.toMapIndex,stairs.newMapX,stairs.newMapY,stairs.newDirection);
+   }
+   for(int hero=0;hero<3;hero++)for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){
+    unsigned short t=s->world.party.champions[hero].inventory[slot];
+    if(t==THING_NONE||t==THING_ENDOFLIST||THING_GET_TYPE(t)!=THING_TYPE_JUNK)continue;
+    int type=s->world.things->junks[THING_GET_INDEX(t)].type;
+    if(type==42||type==43)fprintf(stderr,"PRISONER actual carried magic-box hero%d slot%d thing%04x junkType%d owners%d\n",hero,slot,t,type,dm1cavern_owners(s,t));
+   }
+  }
+  fprintf(stderr,"PRISONER south-tail decision%d goal%d,%d party%d,%d HP%u/%u/%u T%u\n",decision,tail[target][0],tail[target][1],s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
+ }
+ if(!westernPath){dm1p_frontier(s,0,5,2);return 0;}
  if(!dm1p_walk(s,fb,0,5,2)||!dm1p_walk(s,fb,0,6,1))return 0;
  for(int step=0;step<64&&s->world.party.mapX<6;step++){
   if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
   int nx=s->world.party.mapX+1;int blocker=dm1m3_group(s,nx,6);
   if(blocker>=0){
    dm1p_frontier(s,6,6,1);
-   /* Only the observed eastern resident36 is eligible, never all prisoners. */
-   if(blocker!=36||!dm1prisoner_clear_blocker(s,fb,blocker))return 0;
-   /* Combat/retreat can change the real party pose; replan from it. */
-   if(!dm1p_walk(s,fb,0,5,2)||!dm1p_walk(s,fb,0,6,1))return 0;
-   continue;
+   /* The freshly observed resident remains a real source-owned chaser.
+    * Repeat the actual northern/southern lure rather than move its owner. */
+   if((blocker!=36&&blocker!=37)||residentLures>=4||!dm1prisoner_all_live(s))return 0;
+   int contacted=0;
+   for(int wait=0;wait<64&&!contacted;wait++){
+    int bx,by;unsigned bc;
+    if(!dm1wt_poison(s)||!dm1prisoner_all_live(s)||locate_group(s,blocker,&bx,&by,&bc)!=3)return 0;
+    int behavior=s->world.things->groups[blocker].behavior;
+    contacted=abs(bx-s->world.party.mapX)+abs(by-s->world.party.mapY)<=3&&
+     (behavior==DM1_BEHAVIOR_ATTACK||behavior==DM1_BEHAVIOR_APPROACH);
+    if(!contacted&&M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+   }
+   if(!contacted)return 0;
+   dm1prisoner_lured_group=blocker;++residentLures;
+   fprintf(stderr,"PRISONER fresh resident lure%d actualC04%d party%d,%d behavior%d T%u\n",residentLures,blocker,s->world.party.mapX,s->world.party.mapY,s->world.things->groups[blocker].behavior,s->world.gameTick);
+   if(!dm1prisoner_lure_walk(s,fb,0,3,1))return 0;
+   if(pose(s,3,6,6,1))return 1;
+   goto north_again;
   }
   if(!dm1m3_walk_one(s,nx,6,1,1))return 0;
  }

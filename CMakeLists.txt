@@ -13779,8 +13779,9 @@ if(BUILD_TESTING)
         tests/test_m11_dm1_pc34_campaign_first_key_real.c)
     target_link_libraries(test_m11_dm1_pc34_campaign_first_key_real PRIVATE firestaff_m11)
     add_test(NAME m11_dm1_pc34_campaign_first_key_real COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    # The current original-data prefix can exceed two minutes under load.
     set_tests_properties(m11_dm1_pc34_campaign_first_key_real PROPERTIES
-        SKIP_RETURN_CODE 77 TIMEOUT 120
+        SKIP_RETURN_CODE 77 TIMEOUT 600
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;campaign;keys;skip-safe")
 

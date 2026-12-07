@@ -30,7 +30,7 @@ typedef struct {
 } DM1_V1I34EEndPlaybackReceiptPc34;
 
 /* Derive END only within the virtual installation owning admitted graphics.
- * Strip a DATA directory, preserve nested archive/package prefixes, and
+ * Strip a DATA/EUDATA directory, preserve nested archive/package prefixes, and
  * never fall back to another package at the outer archive root. Loose
  * directory case/ambiguity resolution remains a frontend operation. */
 int dm1_v1_pc34_end_virtual_path(const char *graphics_path, char *out, size_t capacity);

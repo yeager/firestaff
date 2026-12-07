@@ -63,8 +63,7 @@ exact admitted END SHA256, and `dungeon_master/EUDATA/GRAPHICS.DAT` with
 admitted MD5 `f934d97e43e1ba6e5159839acbcd0611`. Neither the installer nor
 its stub is executed, and no original member is written to disk or uploaded.
 This establishes available original media, not native intake or French
-playback. Firestaff still needs bounded native SFX/RAR intake and EUDATA
-companion-root resolution; an external diagnostic decoder is not runtime
+playback. Firestaff still needs bounded native SFX/RAR intake; an external diagnostic decoder is not runtime
 support. Metadata-only receipt: task `french-sfx-intake-v148/RESULT.json`.
 
 
@@ -73,6 +72,44 @@ The float conversion uses exact rational sample boundaries; SO replaces the
 previous voice and WA waits for actual queued-sound completion. There is no
 procedural replacement for missing source PCM. Erasure preserves source pixel
 order, but its presentation rate is modeled rather than measured on hardware.
+
+## EUDATA companion roots
+
+Both virtual and loose authenticated PC34 installations now resolve END
+beside DATA or EUDATA. Nested archive prefixes and installation directories
+remain intact. A child END that is invalid or ambiguous does not fall back
+to the parent, and a neighboring installation is never searched.
+
+The preceding player fails the new EUDATA path control; the corrected
+standalone player passes strict C11 Release and leak-enabled ASan/UBSan.
+The current production main-loop helper is compiled into a dedicated caller
+and linked with the new player object. Five local original-byte controls
+pass: authenticated French EUDATA parent, invalid child, ambiguous child,
+neighboring installation and ambiguous parent. Original END and graphics
+remain in RAM, exposed through temporary symbolic links to inherited memory
+file descriptors; no media payload is written to disk or sent to the build
+host. The enclosing archive is unchanged. This tests the real native
+companion admission helper, not full launch or native SFX/RAR decoding.
+Task receipts: `french-eudata-companion-v150/RESULT.json` and
+`ORIGINAL_LOCAL_RESULT.json`.
+
+The same five original-byte companion controls also pass after integrating
+current main's CSB snapshot APIs and rebuilding M11, the world initializer
+and dungeon parser (`dm1-current-main-v155`).
+
+## Native RAR feasibility
+
+A separate local probe uses [unarr at commit
+834ed49f82a4a4eba5baab033b72e38d0538793c](https://github.com/selmf/unarr/tree/834ed49f82a4a4eba5baab033b72e38d0538793c).
+Its native C memory reader reaches EOF after 20 entries and successfully
+decodes the French RAR v20 GRAPHICS and END with the exact identities above.
+The original archive remains unchanged, the installer is never executed,
+and no member payload is written to disk or uploaded. The library is built
+from source on the build host; original-media execution stays local.
+Task `french-rar-native-probe-v154/ORIGINAL_LOCAL_RESULT.json` records this
+feasibility result. Firestaff's scanner and virtual-container dispatch are
+not connected to this reader yet; the dependency has not been added to the
+application. Native SFX/RAR intake remains open.
 
 ## Verification
 
@@ -111,13 +148,12 @@ Local original-media checks use the installed English PC34 archive only:
 
 These are actual software SDL transport checks, not physical scanout,
 audibility, independent original-binary captures or natural gameplay-to-END
-proof. Original media was not sent to the build host. The full campaign still
-stops at the separately documented northern-ring frontier.
+proof. Original media was not sent to the build host. The current campaign reaches native map4 and stops at the separately
+documented Bow approach; it has not reached the natural END handoff.
 
 ## Remaining work
 
 Verify the complete natural campaign through FUSE and the main-loop handoff,
 compare timing/presentation with original-binary captures, and resolve the
-French SFX/RAR intake and EUDATA root resolution without crossing
-installation identity.
+French SFX/RAR intake without crossing installation identity.
 ReDMCSB already supplies these functions; this is a Firestaff correction.
