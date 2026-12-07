@@ -89,6 +89,17 @@ platform runtime/event paths. Keep F0349 `PARTIAL` until each supported
 edition/platform route is compared. ReDMCSB `PANEL.C:1743-1949`,
 `ATARIST.H:192`.
 
+2026-12-08 source audit: ReDMCSB `PANEL.C:1928-1944` delays the swallow sample
+until after four mouth frames when food is removed from the leader hand. Each
+frame is drawn into C545, presented by F0097, and followed by F0022
+`Delay(8)`. Retained drinks and potions instead refresh their object icons and
+play C08 immediately. The M11 CSB_BOOT mouth route currently returns after its
+runtime helper and mirror sync, so removed-hand food skips the animation and
+its source audio event is transported too early. The helpers share mutation
+and audio scheduling; defer only the consumed-food sound without changing
+retained drink behavior. Implement platform-specific source waits and test on
+real media before claiming F0349 parity.
+
 2026-12-04 Atari ST opening viewport stripe trace: the authentic STX M11 frame
 at map 0 `(9,0)`, facing south, reports central D3C as map `(9,3)`, raw square
 `0x20` (open corridor). ReDMCSB F0128 sends this corridor through F0108 and
