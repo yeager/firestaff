@@ -125,6 +125,14 @@ static int native_hnm(void)
 static int actual_native_cleanup(const char* graphicsMd5)
 {
     CHECK(setup(graphicsMd5),"cleanup setup");
+    /* Party-map raw Cells/direction are C04 storage, not ACTIVE_GROUP
+     * overlay values. Deliberately keep them distinct before F0446 setup. */
+    f.groups[0].cells=f.rawGroup[5]=3;
+    f.groups[0].direction=1;f.groups[0].doNotDiscard=1;word(f.rawGroup+14,0x4d90);
+    f.groups[0].health[0]=321;word(f.rawGroup+6,321);
+    for(int h=1;h<4;h++){f.groups[0].health[h]=(unsigned short)(40+h);word(f.rawGroup+6+h*2,40+h);}
+    f.view.world.creatureAI[0].groupCells=5;
+    f.view.world.creatureAI[0].groupDirection=0xe4;
     struct DungeonGroup_Compat *victim=&f.groups[1];
     unsigned char *raw=f.rawGroup+16;
     f.things.groupCount=f.things.thingCounts[4]=f.dungeon.header.thingCounts[4]=2;
@@ -168,6 +176,20 @@ static int actual_native_cleanup(const char* graphicsMd5)
     CHECK(cage(3,3,1),"fourth native cage traps Chaos");
     CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE),"actual trapped public FUSE");
     CHECK(f.view.gameWon&&f.view.world.gameWon,"actual F0446 continuation reached cleanup");
+    CHECK(f.groups[0].creatureType==DM1_CREATURE_GREY_LORD_ID&&
+          f.rawGroup[4]==DM1_CREATURE_GREY_LORD_ID&&
+          f.view.world.creatureAI[0].creatureType==DM1_CREATURE_GREY_LORD_ID,
+          "F0446 Type writes reach the same raw C04, decoded and active group");
+    CHECK(f.groups[0].health[0]==10000&&f.rawGroup[6]==0x10&&f.rawGroup[7]==0x27,
+          "one F0446 preparation synchronizes native Health[0]");
+    for(int h=1;h<4;h++)CHECK(f.groups[0].health[h]==40+h&&
+          f.rawGroup[6+h*2]==40+h&&f.rawGroup[7+h*2]==0,
+          "Chaos preparation does not clear unrelated health words");
+    CHECK(f.groups[0].cells==3&&f.rawGroup[5]==3&&f.groups[0].direction==1&&
+          f.rawGroup[14]==0x90&&f.rawGroup[15]==0x4d&&
+          f.view.world.creatureAI[0].groupCells==0xff&&
+          f.view.world.creatureAI[0].groupDirection==2,
+          "F0146/F0148 prepare only the current-map overlay and preserve C04 storage bits");
     CHECK(victim->next==THING_NONE&&raw[0]==0xff&&raw[1]==0xff,"F0189 frees both decoded/raw C04 Next, not just the map link");
     CHECK(victim->slot==thing(5,0)&&raw[2]==0&&raw[3]==0x14&&
           f.heldWeapon.next==THING_ENDOFLIST&&f.heldWeapon.type==1&&

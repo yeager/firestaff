@@ -1,3 +1,12 @@
+## PC34 F0446 raw group preparation and morphs (2026-12-07)
+
+Native Chaos preparation synchronizes Health[0] and uses the party-map
+F0146/F0148 active overlay once. Subsequent Type changes synchronize raw
+C04, decoded and active owners while preserving health and storage fields.
+The protected preceding engine fails both new trapped cases; all eight
+fresh Release/ASan/UBSan controls pass. Full timed ending remains open.
+See [evidence and scope](docs/dm1/f0446_native_group_preparation.md).
+
 ## PC34 F0446 native group retirement (2026-12-07)
 
 Admitted I34E/I34M FUSE now uses source F0189 to delete other groups:

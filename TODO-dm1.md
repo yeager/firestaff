@@ -5,6 +5,8 @@ endgameCalledWithTrue1 for both admitted I34E and I34M after four native
 cages trap Chaos. The same executable passes the existing HNM/escape
 controls. Correct the edition-owned F0446/F0445 continuation and native
 F0666/F0750 -> ANIM END playback; zeroing the legacy flags alone is insufficient.
+Suspend the ordinary F0407 completion/C11/stamina/XP tail once the native
+non-returning ending owns the action.
 See [reproduction and regression patch](docs/dm1/f0446_runtime_ending_gap.md).
 
 ## PC34 northern ring frontier (2026-12-07)

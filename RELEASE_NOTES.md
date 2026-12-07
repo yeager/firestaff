@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- Keep raw C04 and active creature types synchronized during PC34 FUSE.
+  Prepare Chaos health and active position/direction once, preserving native
+  storage fields through subsequent Order/Grey Lord morphs. Focused controls
+  pass Release and leak-enabled ASan/UBSan; timed ending playback remains open.
+
 - Retire other creature groups through native PC34 F0189 during trapped
   FUSE, synchronizing raw health, floor links, active groups and reaction
   events without creating combat loot. Shared movement cleanup passes

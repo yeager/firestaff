@@ -1,6 +1,6 @@
 --- a/tests/test_m11_dm1_f0225_native_owner_pc34_compat.c
 +++ b/tests/test_m11_dm1_f0225_native_owner_pc34_compat.c
-@@ -198,6 +198,15 @@
+@@ -220,6 +220,15 @@
  {
      if(!strcmp(mode,"cleanup"))return actual_native_cleanup(graphicsMd5);
      CHECK(setup(graphicsMd5),"setup");CHECK(reaction_count()==0,"no fixture-installed C37");

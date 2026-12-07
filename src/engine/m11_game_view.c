@@ -64297,7 +64297,48 @@ static int m11_creature_type_on_square(const M11_GameViewState* state,
     return (int)state->world.things->groups[gIdx].creatureType;
 }
 
-static void m11_set_group_type_on_square(M11_GameViewState* state,
+/* ENDGAME.C F0446:829-831 prepares Chaos once, before the second
+ * F0445. On the party map F0146/F0148 own the ACTIVE_GROUP overlay;
+ * C04 Cells/direction storage must not be overwritten as that overlay. */
+static int m11_prepare_native_chaos_f0446(M11_GameViewState* state,
+                                        int mapIndex, int mapX, int mapY) {
+    unsigned short thing = dm1_v1_group_get_thing_f0175_pc34(
+        state->world.dungeon, state->world.things, mapIndex, mapX, mapY);
+    const unsigned char* checked = dm1_v1_dungeon_get_thing_data_pc34(
+        state->world.things, thing);
+    unsigned char* raw;
+    struct DungeonGroup_Compat* group;
+    unsigned int cells, directions;
+    int index;
+    if (!checked || THING_GET_TYPE(thing) != THING_TYPE_GROUP) return 0;
+    index = THING_GET_INDEX(thing);
+    if (!state->world.things->groups || index >= state->world.things->groupCount)
+        return 0;
+    group = &state->world.things->groups[index];
+    if (checked[4] != DM1_CREATURE_LORD_CHAOS_ID ||
+        group->creatureType != checked[4] || group->count != 0 ||
+        !dm1_v1_dungeon_get_group_cells_f0145_pc34(state->world.things,
+            state->world.creatureAI, state->world.creatureAICount,
+            state->world.partyMapIndex, mapIndex, index, &cells) ||
+        !dm1_v1_dungeon_get_group_directions_f0147_pc34(state->world.things,
+            state->world.creatureAI, state->world.creatureAICount,
+            state->world.partyMapIndex, mapIndex, index, &directions)) return 0;
+    /* Both writers were admitted above, before changing health or overlay. */
+    if (!dm1_v1_dungeon_set_group_cells_f0146_pc34(state->world.things,
+            state->world.creatureAI, state->world.creatureAICount,
+            state->world.partyMapIndex, mapIndex, index, 0xffu) ||
+        !dm1_v1_dungeon_set_group_directions_f0148_pc34(state->world.things,
+            state->world.creatureAI, state->world.creatureAICount,
+            state->world.partyMapIndex, mapIndex, index,
+            (unsigned int)((state->world.party.direction + 2) & 3))) return 0;
+    raw = state->world.things->rawThingData[THING_TYPE_GROUP] + index * 16;
+    group->health[0] = 10000;
+    raw[6] = (unsigned char)(10000 & 255);
+    raw[7] = (unsigned char)(10000 >> 8);
+    return 1;
+}
+
+static int m11_set_group_type_on_square(M11_GameViewState* state,
                                          int mapIndex,
                                          int mapX,
                                          int mapY,
@@ -64307,8 +64348,25 @@ static void m11_set_group_type_on_square(M11_GameViewState* state,
     int gIdx;
     int aiIdx;
     int groupDirection = (partyDirection + 2) & 3;
-    if (!state || !state->world.things) return;
+    if (!state || !state->world.things) return 0;
     groupThing = m11_find_group_on_square(&state->world, mapIndex, mapX, mapY);
+    if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5)) {
+        const unsigned char* raw = dm1_v1_dungeon_get_thing_data_pc34(
+            state->world.things, groupThing);
+        gIdx = THING_GET_INDEX(groupThing);
+        aiIdx = m11_find_creature_ai_on_square(state, mapIndex, mapX, mapY);
+        if (!raw || THING_GET_TYPE(groupThing) != THING_TYPE_GROUP ||
+            !state->world.things->groups || gIdx >= state->world.things->groupCount ||
+            aiIdx < 0 || state->world.creatureAI[aiIdx].reserved0 != gIdx ||
+            raw[4] != state->world.things->groups[gIdx].creatureType) return 0;
+        /* ENDGAME.C F0446:890,901,910 only writes Type. Do not heal,
+         * recenter or turn at every morph; F0146/F0148 ran once at setup. */
+        state->world.things->rawThingData[THING_TYPE_GROUP][gIdx * 16 + 4] =
+            (unsigned char)creatureType;
+        state->world.things->groups[gIdx].creatureType = (unsigned char)creatureType;
+        state->world.creatureAI[aiIdx].creatureType = creatureType;
+        return 1;
+    }
     if (groupThing != THING_NONE && groupThing != THING_ENDOFLIST) {
         gIdx = THING_GET_INDEX(groupThing);
         if (gIdx >= 0 && gIdx < state->world.things->groupCount) {
@@ -64327,6 +64385,7 @@ static void m11_set_group_type_on_square(M11_GameViewState* state,
         state->world.creatureAI[aiIdx].groupCells = 0xFF;
         state->world.creatureAI[aiIdx].groupDirection = groupDirection;
     }
+    return 1;
 }
 
 static void m11_remove_creature_ai_for_group_f0446(M11_GameViewState* state,
@@ -64595,9 +64654,9 @@ static int m11_apply_fuse_mutation_plan_f0446(
             }
         }
         if (step->setCreatureType) {
-            m11_set_group_type_on_square(state, mapIndex, mapX, mapY,
+            if (!m11_set_group_type_on_square(state, mapIndex, mapX, mapY,
                                          step->creatureType,
-                                         state->world.party.direction);
+                                         state->world.party.direction)) return 0;
         }
         if (step->hideFluxcages) state->endgameDoNotDrawFluxcages = 1;
         if (step->deleteOtherGroups) {
@@ -64918,6 +64977,7 @@ static int m11_perform_fuse_action_at(M11_GameViewState* state,
      * Admitted PC34 always requires valid native compact owners: no missing
      * metadata may fall through to a presentation-only dense fixture. */
     if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5)) {
+        if (!m11_prepare_native_chaos_f0446(state, mapIndex, mapX, mapY)) return 0;
         if (!dm1_v1_f0446_remove_cages_pc34(&state->world, mapIndex,
                 state->world.party.mapX, state->world.party.mapY, mapX, mapY)) {
             return 0;

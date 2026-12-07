@@ -41,6 +41,14 @@ stream's frame, palette, timing and PCM operations to runtime presentation.
 Simply changing delay600 to zero or hiding F0444 controls would leave the
 native continuation and END playback missing.
 
+The action owner must also preserve the native non-returning handoff.
+MENU.C:1504 calls F0225 before its common C11/stamina/XP tail at:1620-1630.
+I34 F0446 -> F0666 -> F0750 leaves that stack through native execution/longjmp
+(ENDGAME.C:984-1021). Both M11 action entry points currently run their common
+completion and XP tail after trapped FUSE returns, even though they skip the
+ordinary input-phase tick when gameWon is set. The native continuation must
+suspend that tail rather than treat victory as an ordinary completed action.
+
 The END control/resource decoder still has test callers only. Its successful
 900-frame/43-sound decoding is not runtime playback or completed ending
 proof. Natural campaign verification remains separate and incomplete.
@@ -80,3 +88,8 @@ unchanged inputs. Its log SHA256 is
 identical to the preceding campaign: the known T26689 northern-ring block
 remains. This is a regression comparison, not a passing full campaign.
 No original media was sent to the build host.
+
+The [native preparation and morph correction](f0446_native_group_preparation.md)
+now synchronizes raw C04 Type/Health and uses F0146/F0148 once. This removes
+another native-owner prerequisite; it leaves the required timed continuation
+and END backend above open.
