@@ -191,6 +191,7 @@
 #include "firestaff_fmtowns_disc.h"
 #include "firestaff_zip_extract.h"
 #include "dm1_v1_endgame_system_pc34_compat.h"
+#include "dm1_v1_f0446_cage_cleanup_pc34_compat.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "dm1_v1_endgame_presentation_pc34_compat.h"
 #include "memory_runtime_dynamics_pc34_compat.h"
@@ -64645,10 +64646,23 @@ static int m11_perform_fuse_action_at(M11_GameViewState* state,
 
     if (!DM1_Endgame_BuildFuseMutationPlan(&mutationPlan)) return 0;
 
-    m11_remove_fluxcages_on_square_f0446(state, mapIndex,
-                                         state->world.party.mapX,
-                                         state->world.party.mapY);
-    m11_remove_fluxcages_on_square_f0446(state, mapIndex, mapX, mapY);
+    /* ENDGAME.C MEDIA233 includes I34E/I34M. S10EA/S10EB's older
+     * MEDIA001/BUG0_59 is a separate source policy, not silently corrected.
+     * Admitted PC34 always requires valid native compact owners: no missing
+     * metadata may fall through to a presentation-only dense fixture. */
+    if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5)) {
+        if (!dm1_v1_f0446_remove_cages_pc34(&state->world, mapIndex,
+                state->world.party.mapX, state->world.party.mapY, mapX, mapY)) {
+            return 0;
+        }
+    } else {
+        /* Existing unadmitted/legacy route is unchanged; this branch does
+         * not establish native F0446 parity for another source edition. */
+        m11_remove_fluxcages_on_square_f0446(state, mapIndex,
+                                             state->world.party.mapX,
+                                             state->world.party.mapY);
+        m11_remove_fluxcages_on_square_f0446(state, mapIndex, mapX, mapY);
+    }
     m11_apply_fuse_mutation_plan_f0446(state, mapIndex, mapX, mapY,
                                         &mutationPlan);
     /* ReDMCSB: ENDGAME.C F0446 lines 805-812 marks the game won, sets

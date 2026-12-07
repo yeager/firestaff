@@ -1,3 +1,14 @@
+## 2026-12-07 — Remove native fluxcage owners during PC34 FUSE
+
+The admitted I34E/I34M FUSE path now unlinks and frees native C050 records
+on both the party and Chaos squares, then retires runtime mirrors without
+assuming matching pool indices. C15 payloads, pending C24 events and C14
+EventIndex owners survive cleanup. Four synthetic controls pass in Release
+and leak-enabled ASan/UBSan, including the public M11 FUSE case that fails
+on the unchanged baseline in both modes. Existing action-stamina, ending
+clock and C24 expiry suites also pass without skips in both modes. Full
+original-media ending and other editions remain open. See [scope and source](docs/dm1/f0446_native_cage_cleanup.md).
+
 ## 2026-12-07 — Test full action-menu material admission
 
 Replaced two obsolete source-string dimension checks with original-PC34

@@ -40278,6 +40278,18 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/include/dm1_v1_action_spell_final_hud_pai
     )
 endif()
 
+# Native F0446 owner cleanup and actual M11 FUSE regression.
+if(BUILD_TESTING AND NOT TARGET test_dm1_v1_f0446_native_cage_cleanup_pc34_compat)
+    add_executable(test_dm1_v1_f0446_native_cage_cleanup_pc34_compat
+        tests/test_dm1_v1_f0446_native_cage_cleanup_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0446_native_cage_cleanup_pc34_compat
+        PRIVATE firestaff_m11 firestaff_m10 SDL3::SDL3)
+    foreach(mode owner empty invalid m11)
+        add_test(NAME dm1_f0446_native_cleanup_${mode}
+            COMMAND test_dm1_v1_f0446_native_cage_cleanup_pc34_compat ${mode})
+    endforeach()
+endif()
+
 # ── DM1 V1 Endgame System source-lock gate ───────────────────────────
 if(NOT TARGET test_dm1_v1_endgame_system_pc34_compat)
     add_executable(test_dm1_v1_endgame_system_pc34_compat

@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- Remove native fluxcage records from the party and Chaos squares during
+  PC34 FUSE, preserving queued removal events and projectile event owners.
+  Focused cleanup and existing action/clock/expiry controls pass Release and
+  leak-enabled ASan/UBSan. The complete original campaign and final
+  presentation remain unverified.
+
 - Keep creature movement and updates running when the host sensor-diagnostic
   list is full. Real sensor events continue to use the native timeline;
   diagnostic truncation no longer strands a living group. Release,

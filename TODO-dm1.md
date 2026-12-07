@@ -375,11 +375,11 @@ Before claiming a complete DM1 ending, restore the actual Chaos/FUSE source
 transactions. F0225 must draw RANDOM4 again for each next untried escape,
 use F0223 admission and move through F0267 then F0180, rather than a generic
 walkability scan and direct list/AI relocation (PROJEXPL.C:1083-1119).
-F0446 must unlink and free the real C050/raw C15 owners on both squares
-and retire runtime mirrors (ENDGAME.C:853-875). Preserve queued C24 events:
-the source GameWon path stops their dispatch instead of deleting them or
-shifting live C14 EventIndex owners. Its current runtime-only cage cleanup
-does not establish native lifetime parity. Verify Chaos's cage/double-step reaction and real timer processing
+F0446 native C050/raw C15 cleanup on both squares is implemented for the
+admitted PC34 graphics identities, with runtime mirror retirement and
+queued C24/C14 owner preservation controls (ENDGAME.C:853-875). Complete
+original-media lifetime verification remains open; other editions retain
+their existing cleanup path. Verify Chaos's cage/double-step reaction and real timer processing
 between F0445/F0446 mutations. The C016 Amalgam exchange exists, but the
 natural RA/Master/Winged/Square/Zo Kath Ra/Firestaff/Chaos route and final
 presentation still need a complete original-media replay.
