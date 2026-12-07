@@ -2264,9 +2264,16 @@ int F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
                 activeGroup->targetMapY = ctx->partyMapY;
                 int runTicks = (ctx->movementTicks + 1) >> 1;
 
+                /* GROUP.C F0209:2243-2262: T0209081 falls through to
+                 * T0209084 and calls F0228 again, even though F0209 already
+                 * computed party directions before dispatch. */
+                int targetDirection, targetSecondary;
+                if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                        ctx->currentGroupMapX, ctx->currentGroupMapY,
+                        activeGroup->targetMapX, activeGroup->targetMapY,
+                        rng, &targetDirection, &targetSecondary)) return 0;
                 dm1_group_pick_movement_observer(
-                    ctx, ctx->currentGroupPrimaryDirToParty,
-                    ctx->currentGroupSecondaryDirToParty,
+                    ctx, targetDirection, targetSecondary,
                     1, rng, &dir, movementObserver);
                 if (dir >= 0) {
                     int halfMove = runTicks >> 1;
@@ -2292,21 +2299,14 @@ int F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
                     result->newDirectionForGroup =
                         F0732_COMBAT_RngRandom_Compat(rng, 4);
                 } else {
-                    /* Walk to target */
-                    /* Compute direction to stored target (not current party pos).
-                     * ReDMCSB F0209 T0209082: uses F0228 on targetMapX/Y. */
-                    int dx = activeGroup->targetMapX - ctx->currentGroupMapX;
-                    int dy = activeGroup->targetMapY - ctx->currentGroupMapY;
+                    /* GROUP.C F0209:2250-2262, T0209082/T0209084:
+                     * F0228 targets the stored position and consumes the
+                     * source cardinal/diagonal direction RNG. */
                     int tgtDir, tgtSec;
-                    /* Primary direction: largest delta axis */
-                    if (dx == 0 && dy == 0) { tgtDir = 0; tgtSec = 1; }
-                    else if (abs(dx) >= abs(dy)) {
-                        tgtDir = (dx > 0) ? 1 : 3; /* E or W */
-                        tgtSec = (dy < 0) ? 0 : 2; /* N or S */
-                    } else {
-                        tgtDir = (dy < 0) ? 0 : 2; /* N or S */
-                        tgtSec = (dx > 0) ? 1 : 3; /* E or W */
-                    }
+                    if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                            ctx->currentGroupMapX, ctx->currentGroupMapY,
+                            activeGroup->targetMapX, activeGroup->targetMapY,
+                            rng, &tgtDir, &tgtSec)) return 0;
                     dm1_group_pick_movement_observer(
                         ctx, tgtDir, tgtSec, 1, rng, &dir, movementObserver);
                     if (dir >= 0) {

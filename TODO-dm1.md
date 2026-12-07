@@ -1,3 +1,17 @@
+## PC34 campaign after APPROACH direction correction (2026-12-07)
+
+Both visible and hidden APPROACH branches now make the source F0228 call.
+The current original-data campaign stops during the Copper/fountain maze on
+map1 `(25,25,N)`, T4457, after the object portal and Gold57 gate. Census the
+actual blocker and handle live occupancy throughout the walk, rather than
+only before it. Reverify map2, later maps and the natural ending after that.
+
+The hidden-only intermediate engine reached Creature Cavern but became
+trapped by walls north/east and living groups50/18 west/south at `(22,21)`.
+Keep that resource/pocket-avoidance evidence for later revalidation; neither
+it nor the preceding map4 receipt proves the current engine's route.
+See [evidence](docs/dm1/approach_target_rng.md).
+
 ## PC34 natural ending verification (2026-12-07)
 
 The working runtime now performs source-ordered F0446/F0445 updates and
@@ -13,7 +27,8 @@ full-game parity. See [runtime evidence](docs/dm1/f0446_native_runtime_updates.m
 
 ## PC34 map4 Bow frontier (2026-12-07)
 
-The permanent source-input controller now passes native map4 arrival at
+Before the hidden APPROACH correction, the source-input controller passed
+native map4 arrival at
 T27154, `(1,8,W)`, HP53/41/40, no poison, with all four released Worm groups
 alive, 12 new-map active groups and 26 retained-item owners validated.
 Southern-floor waiting, a closer group37 leash and a fresh path check to the

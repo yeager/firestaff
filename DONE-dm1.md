@@ -1,3 +1,14 @@
+## PC34 APPROACH direction (2026-12-07)
+
+Restore the source F0228 call for a creature walking toward its last seen
+party position, and restore the second F0228 call when the party remains
+visible. Cardinal direction RNG and diagonal tie selection now precede
+the continuation delay. Focused controls fail against the preceding source
+and pass after correction; the behavior suite passes 2,915 Release assertions; the behavior/helper translation unit also passes
+ASan/UBSan with leak detection (prelinked dependencies remain Release).
+This does not prove the natural Bow route or ending. See
+[evidence](docs/dm1/approach_target_rng.md).
+
 ## PC34 native map4 arrival (2026-12-07)
 
 The original-data public-input campaign passes the northern Worm continuation

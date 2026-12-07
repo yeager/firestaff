@@ -2241,7 +2241,83 @@ static void test_group_path_blockers_f0197_to_f0199(void) {
               "F0199 rejects a non-adjacent route without loaded-map callback");
 }
 
+/* GROUP.C F0209:2250-2262 reuses PROJEXPL.C F0228 for the stored
+ * target, including its direction RNG before the continuation delay. */
+static void test_hidden_approach_target_direction_rng(void) {
+    for (int shape = 0; shape < 2; ++shape) {
+        for (unsigned seed = 1; seed <= 16; ++seed) {
+            struct DM1GroupBehaviorContext_Compat ctx = make_default_ctx();
+            struct DM1ActiveGroup_Compat ag = make_default_ag();
+            struct DM1BehaviorResult_Compat result;
+            struct RngState_Compat rng = make_rng(seed), oracle = make_rng(seed);
+            int primary = -1, secondary = -1;
+            int delay;
+
+            ctx.groupBehavior = DM1_BEHAVIOR_APPROACH;
+            ctx.eventType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+            ctx.distanceToVisibleParty = 0;
+            ag.targetMapX = shape ? 6 : 5;
+            ag.targetMapY = shape ? 4 : 3;
+            F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                ctx.currentGroupMapX, ctx.currentGroupMapY,
+                ag.targetMapX, ag.targetMapY, &oracle, &primary, &secondary);
+            delay = F0732_COMBAT_RngRandom_Compat(&oracle, 4) + ctx.movementTicks - 1;
+            F0810_DM1_GROUP_DispatchBehavior_Compat(&ctx, &ag, &rng, &result);
+            EXPECT_EQ(result.moveDirection, primary,
+                      "hidden approach uses source F0228 target direction");
+            EXPECT_EQ(rng.seed, oracle.seed,
+                      "hidden approach preserves F0228 plus continuation RNG");
+            EXPECT_EQ(result.nextEventDelayTicks, delay,
+                      "hidden approach deadline follows source RNG order");
+        }
+    }
+}
+
+/* GROUP.C F0209:2243-2262: visible APPROACH falls through to a fresh
+ * F0228 call at T0209084 after the earlier party-direction calculation. */
+static void test_visible_approach_target_direction_rng(void) {
+    for (int shape = 0; shape < 2; ++shape) {
+        for (unsigned seed = 1; seed <= 16; ++seed) {
+            struct DM1GroupBehaviorContext_Compat ctx = make_default_ctx();
+            struct DM1ActiveGroup_Compat ag = make_default_ag();
+            struct DM1BehaviorResult_Compat result;
+            struct RngState_Compat rng = make_rng(seed), oracle;
+            int primary = -1, secondary = -1;
+            int delay;
+
+            ctx.groupBehavior = DM1_BEHAVIOR_APPROACH;
+            ctx.eventType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+            ctx.distanceToVisibleParty = 3;
+            ctx.partyMapX = shape ? 7 : 5;
+            ctx.partyMapY = shape ? 3 : 2;
+            F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                ctx.currentGroupMapX, ctx.currentGroupMapY,
+                ctx.partyMapX, ctx.partyMapY, &rng,
+                &ctx.currentGroupPrimaryDirToParty,
+                &ctx.currentGroupSecondaryDirToParty);
+            oracle = rng;
+            F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                ctx.currentGroupMapX, ctx.currentGroupMapY,
+                ctx.partyMapX, ctx.partyMapY, &oracle, &primary, &secondary);
+            delay = F0732_COMBAT_RngRandom_Compat(&oracle, 4) + ctx.movementTicks - 1;
+            F0810_DM1_GROUP_DispatchBehavior_Compat(&ctx, &ag, &rng, &result);
+            EXPECT_EQ(result.moveDirection, primary,
+                      "visible approach makes the second source F0228 direction call");
+            EXPECT_EQ(rng.seed, oracle.seed,
+                      "visible approach preserves both source direction RNG calls");
+            EXPECT_EQ(result.nextEventDelayTicks, delay,
+                      "visible approach continuation follows the second direction RNG");
+            EXPECT_EQ(ag.targetMapX, ctx.partyMapX,
+                      "visible approach records the actual party target X");
+            EXPECT_EQ(ag.targetMapY, ctx.partyMapY,
+                      "visible approach records the actual party target Y");
+        }
+    }
+}
+
 int main(void) {
+    test_visible_approach_target_direction_rng();
+    test_hidden_approach_target_direction_rng();
     test_aspect_behavior_deadline();
     test_attack_ticks_sentinel();
     printf("DM1 V1 Creature AI Behavior CTest Gate\n");

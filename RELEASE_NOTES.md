@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- Restore PC34 creature direction selection and RNG ordering when following
+  the current or last seen party position. Full-campaign verification
+  remains open.
+
 - Find authenticated PC34 END beside EUDATA as well as DATA, preserving the
   selected installation and rejecting invalid or ambiguous companions.
   Native intake of the French SFX/RAR package remains incomplete.
