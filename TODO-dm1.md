@@ -18,6 +18,21 @@ front-end still names an older unsuffixed symbol with no implementation in
 path and trace the equivalent calls on each supported edition/platform before
 claiming bitmap-cache parity. ReDMCSB `MEMORY.C:2505-2582`.
 
+## ReDMCSB F0349 mouth-route platform coverage (2026-12-07)
+
+ReDMCSB `PANEL.C:F0349` has a source-shaped PC3.4 live mouth transaction and
+the IIGS route admits source-valid charged water flasks and potions as well as
+food; authentic IIGS 2.0/2.1 water-flask use has been exercised. The common M11
+mouth handler is also used by Atari ST and FM Towns input mappings, but the
+available original-media mouth evidence does not establish the full
+edition-specific potion, water, food, empty-hand and presentation behavior on
+each supported platform. Add bounded original-media route checks for DOS 3.4
+and Multilanguage, Atari ST, Amiga, and FM Towns, including item ownership,
+vitamin/stat mutation, timers/RNG, swallow sound and frame timing. Keep F0349
+`PARTIAL` until each supported edition route is compared; PC34 or IIGS coverage
+does not establish the other platforms. ReDMCSB `PANEL.C:1743-1949`,
+`ATARIST.H:192`.
+
 2026-12-07 PC34 selector-door cadence recheck: reran the complete
 `dm1_v1_pc34_native_cli_boot` real-media CTest against the installed DOS 3.4
 archive. Its authentic I34E selector entrance presented 32 door frames at
