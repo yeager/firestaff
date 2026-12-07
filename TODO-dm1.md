@@ -5488,13 +5488,14 @@ workstation lifecycle APIs (`F1535`, `F1536`, `F1577` via `F1525/F1526`) and
 and supported-edition dispositions. This does not close VDI rendering or the
 Atari hint/switch/animation feature paths.
 
-2026-12-07 ReDMCSB VDI caller audit: 19 UTSTVDI2/UTSTVDI3 wrappers have no
+2026-12-07 ReDMCSB VDI caller audit: 20 UTSTVDI2/UTSTVDI3 wrappers have no
 caller anywhere else in the refreshed ReDMCSB Toolchains tree and are now
 recorded as source-nonapplicable to DM1/CSB runtime. F1608/F1610/F1611 have
 partial SDL host window/renderer initialization and shutdown counterparts;
 VDI handles, device attributes, and Atari source-call lifecycle remain open.
-F1617 hint-text mode is still missing, and its host display/input route plus
-Atari hint/animation coverage need direct mapping. F1628/F1629 map partially
+F1617 has no caller outside its definition; HINTTEXT.C:8 is a segment comment,
+so it is source-nonapplicable to DM1/CSB runtime. Atari hint/animation coverage
+still needs direct mapping. F1628/F1629 map partially
 to M11 SDL cursor visibility; F1630-F1632 map partially to desktop SDL pointer
 events; VDI query and callback-registration semantics remain open.
 
