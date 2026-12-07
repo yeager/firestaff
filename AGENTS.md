@@ -29,6 +29,13 @@ when its architecture or reference material is relevant to the task.
 - Never create a release, tag or dispatch a release workflow without an
   explicit user release request. Push approval alone is not release approval.
 
+## Current archive scope
+
+RAR archives, including RAR-based self-extracting installers, are outside the
+current task scope. Do not add RAR decoding, dependencies or RAR validation
+work. RAR support is not a DM1 completion or release prerequisite. Continue
+original-media verification through supported containers or loose files.
+
 ## Source fidelity
 
 Consult relevant original/reference code before changing game logic.

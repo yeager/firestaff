@@ -11,6 +11,10 @@ A private earlier-primary-recovery pilot also fails, later at `(16,16,E)`,
 T12404 during the shelter approach. Review real entrance-door isolation and
 retreat admission using the handbook Level3 map and Ian Clark PC route
 linked in the project guide before promoting a new recovery policy.
+The read-only shelter diagnostic finds group50 at `(15,16)` while `(16,15)`
+is free floor and Door26 is closed. Investigate the controller cycle between
+the occupied geometric shortcut and disengagement; prefer a genuinely
+unoccupied route during recovery and verify each resulting input.
 
 The hidden-only intermediate engine's `(22,21)` trap remains useful earlier
 evidence, but neither it nor the preceding map4 receipt proves the current
@@ -23,7 +27,8 @@ connects native END playback. Release and sanitizer component checks pass;
 the local original END completes through SDL transport with 900 verified
 RGBA frames and 43 queued PCM cues. Complete a natural campaign through the
 actual main-loop handoff, obtain original-binary presentation/timing evidence
-and complete native French SFX/RAR intake. EUDATA companion resolution now
+with supported media sources. RAR archives and RAR-based SFX are outside
+scope and are not DM1 completion requirements. EUDATA companion resolution now
 has focused checks of the production helper using original bytes.
 The full local French installer contains authenticated END; diagnostic
 extraction does not establish runtime support. Component playback does not close

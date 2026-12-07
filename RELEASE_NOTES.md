@@ -8,7 +8,7 @@
 
 - Find authenticated PC34 END beside EUDATA as well as DATA, preserving the
   selected installation and rejecting invalid or ambiguous companions.
-  Native intake of the French SFX/RAR package remains incomplete.
+  RAR archives and RAR-based SFX are outside the current scope.
 
 - Sequence PC34 trapped FUSE through native timeline, drawing, sound and
   PIT waits, then play authenticated END frames, palettes and source PCM.

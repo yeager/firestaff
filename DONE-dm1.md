@@ -40,7 +40,8 @@ installation parent. New path controls fail with the preceding player and
 pass strict C11 Release and leak-enabled ASan/UBSan after correction. Five
 local original-byte controls exercise the compiled production admission
 helper, including invalid/ambiguous children and neighboring-install rejection.
-French SFX/RAR intake and full French playback remain open. See
+RAR archives and RAR-based SFX are outside scope. Full French playback with
+supported media sources remains unverified. See
 [evidence](docs/dm1/f0446_native_runtime_updates.md).
 
 ## PC34 timed F0446 and END transport (2026-12-07)
