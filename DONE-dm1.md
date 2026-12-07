@@ -1,3 +1,10 @@
+## PC34 real antivenin and living Worm contact (2026-12-07)
+
+Real original-flask Lo Vi Bro and mouth input cancel IAIDO's two native C75
+chains without HP gain, tick/RNG change or changes to other recipients.
+The living lure reaches the northern ring with HP53/37/40.
+See [evidence and limits](docs/dm1/prisoner_antivenin_native_campaign.md).
+
 ## PC34 Door55 and prisoner release (2026-12-07)
 
 The original-data controller now passes simultaneous native Door55 Worm

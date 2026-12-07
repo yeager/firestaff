@@ -58,6 +58,10 @@
 
 ## Developer changes
 
+- Verify original PC34 Lo Vi Bro through the carried flask and real mouth
+  input, canceling only the selected champion's native poison chains.
+  The campaign reaches the northern living-Worm ring; map4 remains open.
+
 - Extend the original English PC34 campaign test through Door55 and the
   prisoner release using real formation and Vi inputs. Verify simultaneous
   Worm deaths and four exact source-predicted food owners. The return route

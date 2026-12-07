@@ -1,3 +1,11 @@
+## PC34 northern ring frontier (2026-12-07)
+
+Continue from T26689, map3 `(10,8,S)`, HP53/37/40, no poison. Worm33 at
+`(9,8)` and Worm34 at `(10,9)` block both ring choices. Use bounded ordinary
+movement/wait/replanning while retaining all four released two-Worm groups
+and native owners. Map4, full campaign and ending remain unverified.
+See [current evidence](docs/dm1/prisoner_antivenin_native_campaign.md).
+
 ## PC34 prisoner return frontier (2026-12-07)
 
 Continue from T26099, map3 `(0,4,S)`, HP53/11/40. Living Worm33
