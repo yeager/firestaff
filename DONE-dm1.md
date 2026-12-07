@@ -1,3 +1,12 @@
+## PC34 Creature Cavern recovery route (2026-12-07)
+
+Use the existing trained-primary-caster recovery policy earlier and prefer
+live unoccupied recovery routes in the original executing planner. Native
+generator, C14, combat/death/drop and item-ownership guards remain active.
+The original-data Release caller passes Creature Cavern, Gem and Ra pickup
+with HP53/68/40. The full campaign still fails Time's finite-Apple nutrition
+proof at T23983. See [evidence](docs/dm1/approach_target_rng.md).
+
 ## PC34 live Copper corridor (2026-12-07)
 
 Replan the original Copper maze before every public-input movement edge.

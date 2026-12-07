@@ -1,125 +1,85 @@
-# PC34 APPROACH target direction
+# PC34 APPROACH direction and natural campaign verification
 
-ReDMCSB `GROUP.C` F0209:2250-2262 takes the stored ACTIVE_GROUP target
-through `T0209082_WalkTowardTarget` and calls F0228 at T0209084.
-`PROJEXPL.C` F0228:1232-1280 consumes direction RNG for cardinal targets
-and diagonal ties. Firestaff previously chose a dominant axis locally,
-without that RNG call. It now uses the existing F0228 compatibility helper.
-The visible branch also falls through from T0209081 to T0209084: the
-source makes another F0228 call after the earlier party-direction calculation.
-Firestaff previously reused those earlier directions and skipped this call.
-Both branches now call F0228 at the source phase. No creature position,
-health, event owner or RNG seed is installed.
+## Native direction correction
 
-## Focused evidence
+ReDMCSB `GROUP.C` F0209:2243-2262 takes both the visible-party and stored-target
+APPROACH paths through T0209084 and F0228. `PROJEXPL.C` F0228:1232-1280
+consumes direction RNG for cardinal targets and diagonal ties. Firestaff
+previously reused earlier party directions in the visible path and chose a
+local dominant axis in the hidden path. Both now call the existing F0228
+compatibility helper at the source phase.
 
-A caller compiles the actual behavior source against protected current public
-headers and the established engine bundle. With all candidate squares open,
-16 seeds each cover a hidden cardinal target and a hidden diagonal target.
-The preceding source fails 64 of 96 assertions; replacing the local direction
-calculation with F0228 passes all 96. Assertions cover the movement direction,
-RNG state after continuation and resulting continuation deadline. The existing
-behavior suite plus the hidden controls passes 2,755 assertions in Release.
-A second test models the earlier party-direction calculation and then verifies
-the visible branch's fresh F0228 call with 16 seeds for cardinal and diagonal
-targets. It adds 160 assertions, including target writeback. The preceding
-visible implementation fails 64; the corrected complete suite passes 2,915.
-The behavior/helper translation unit also passes all 2,915 assertions with
-ASan/UBSan and leak detection. Its prelinked engine dependencies remain
-Release objects; this is not a fully sanitized engine run.
-This verifies the restored direction call; it does not prove complete F0209
-scheduling or full-campaign parity.
+Sixteen seeds cover cardinal and diagonal targets in each path. The preceding
+hidden implementation fails 64 of 96 assertions. The preceding visible
+implementation fails 64 of 160 new assertions, including target writeback.
+The corrected behavior suite passes 2,915 assertions in Release and with the
+behavior/helper translation unit instrumented by ASan/UBSan and leak detection.
+Its prelinked engine dependencies remain Release objects; this is not a fully
+sanitized engine run or proof of complete F0209 timing parity.
 
-## Separate original-media frontier
+## Recovery controller correction
 
-A read-only diagnostic campaign using the preceding behavior implementation
-still reaches map4 at T27154. Its Bow continuation stops at T27350 with the
-party on map3 `(1,10,E)` and Worm group33 on `(2,9)`, behavior7. The live
-stored target is `(2,9)`, prior square `(3,9)`, home `(8,10)`, last-move byte196.
-A C37 reaction remains queued at T27350 for the exact group/square. The four
-corner squares are floor. There is no evidence here of a vanished event.
+The earlier original-data caller died in Creature Cavern at T9877. Requiring
+the trained primary caster to recover earlier exposed a second controller
+problem: at map2 `(16,16)`, the geometric route repeatedly chose a shortcut
+through group50 on `(15,16)`, although `(16,15)` was free. Combat retreat and
+disengagement then returned the party to the same decision point.
 
-The relation between this frontier and the direction correction is unproven.
-A fresh linked engine containing the hidden-only correction, with the old behavior
-archive member excluded, completes the natural prefix through Matrix Gold.
-The existing controller then loses two champions in Creature Cavern on map2
-`(22,21,W)`, T9401, HP0/11/0; the full run exits1 after 43.56 seconds. All
-hashed source and original-media inputs remain unchanged. The prior map4
-receipt cannot be carried forward to this engine. Rework the actual-input
-combat/resource route without installing health, RNG or actor state. Then
-inspect the Bow visibility/movement/dispatch if that frontier returns. The Bow, map5 and
-natural ending remain open. Original game bytes stayed local; only source and
-synthetic controls were sent to the build host.
+The controller now enables its existing primary-caster recovery policy before
+Creature Cavern. During recovery it ages the actual movement gate, reads live
+occupancy, and prefers a genuinely unoccupied route when one exists. Execution
+stays in the original Cavern planner, retaining the monitored generator entry,
+C14 lifetime, native input, group/death/drop and item-ownership guards. G68's
+special navigation retains its own restrictions. No health, actor pose, RNG
+seed or timer state is installed.
 
-## Creature Cavern trap diagnosis
+## Current original-data result
 
-A separate original-media diagnostic run with the hidden-only correction reaches
-the same T9401 death, with all hashed inputs unchanged. Before death, at
-T9373, the party has HP32/26/40 and mana1/11/4 after two genuine paid Fireball
-practice failures. The helper validates paid mana, source XP and no new C14;
-no failed spell is counted as a projectile or hit.
+A fresh engine links the corrected behavior object explicitly, excluding its
+old archive member. The local English PC3.4 campaign uses the public driver
+and included headers byte for byte. It passes the original Copper fountain
+and gate, actual map2 descent, central chest and Matrix Gold/first exit, then:
 
-At `(22,21,W)`, `(22,20)` and `(23,21)` are walls (raw0a and03).
-The only floor exits are `(21,21)` occupied by living group50 and `(22,22)`
-occupied by living group18. Thus a retreat planner cannot select a free edge
-at the observed trap. Resource recovery and pocket avoidance must occur
-before entry; adding a fabricated escape or ignoring a living owner would
-invalidate the campaign proof. The visible APPROACH direction call is now also restored and verified by
-focused tests. Reverify the actual-input route with both corrections before
-carrying forward any previous campaign receipt.
+| Checkpoint | Actual pose | Tick | HP |
+| --- | --- | --- | --- |
+| Creature Cavern second Gold | map2 `(24,30,E)` | 17448 | 53/68/40 |
+| Room Of The Gem third Gold | map2 `(26,30,E)` | 23083 | 53/68/40 |
+| Ra190 pickup, one actual owner | map2 `(27,30,E)` | 23085 | 53/68/40 |
 
-## Both direction calls, before live corridor replanning
+The whole campaign still exits with status 1. At map2 `(14,17,N)`, T23983, HP53/68/40,
+the Time resource trip fails its existing finite-Apple mouth nutrition and
+raw/typed retirement/ownership proof before the timed puzzles. Investigate
+that actual item lifetime without removing the guard. Runtime was 106.41 seconds,
+without timeout or changed hashed inputs. This Release run is separate from
+the instrumented behavior suite. The fourth Gold, map3/map4, full campaign
+and natural gameplay-to-END handoff require revalidation on this engine.
 
-A new engine links the corrected behavior object explicitly; the old behavior
-archive member is absent. Its local original-data campaign reaches the
-original object portal and Gold57 gate, then stops during the Copper/fountain
-maze on map1 `(25,25,N)`, T4457, HP47 for champion0. The whole test exits1
-after17.73 seconds without a timeout; all hashed source and media inputs are
-unchanged. This was the frontier before the controller fix below, superseding the hidden-only
-Creature Cavern receipt above. No map2/map4 result applies to this engine.
+The earlier map4 and failed recovery prototypes belong to preceding callers;
+they do not supersede this current result. Local receipts are under task
+`approach-current-engine-v158`, including `collision-plan-release/RESULT.json`
+and `COLLISION_PLAN_PUBLIC_BINDING.json`. Original media stayed local.
 
-The Copper controller checks for its southern Screamer blocker before starting
-the entire fountain walk. A creature can move into the corridor during that
-walk. Obtain the actual current blocker census and make combat/replanning
-respond to the newly observed owner; do not assume the initial path check
-remains true. The full campaign and natural ending remain unverified.
+## Concurrent palette integration
 
-## Current campaign after live Copper corridor replanning
+After rebasing onto `00d8f58f2` (map creature palette selection), fresh current
+M11 and viewport objects are linked explicitly, with both old archive members
+excluded. The palette unit passes 29/29 checks. The local original-data
+campaign then reproduces the preceding complete log byte for byte:
+SHA256 `6c6056786e7725e783d7d8a5910ee2c7ba1d5e5eebe93c54fcd12de619351c15`.
+It retains the checkpoints and same T23983 food-proof failure above. Runtime
+was 121.31 seconds; all hashed inputs remain unchanged. Current public M11,
+viewport, driver and included campaign headers match the tested copies.
+Task `current-palette-campaign-v160/CAMPAIGN_COMPARISON.json` records this
+integration result. This checks gameplay interaction with the new palette;
+it does not establish physical display parity or a completed campaign.
 
-The initial Copper path was clear, but original Screamer153 later occupied
-`(22,29)`. The controller now checks the current route before each real edge
-and uses the existing public-input combat helper if the corridor closes.
-That helper retains exact native death, ownership and food-allocation guards.
-
-The local original-data run verifies all four Screamer153 deaths at `(22,29)`
-with 2/2/1/2 source food drops. The controller clears the corridor at T4631,
-party `(23,29)`, then passes the original Copper fountain/gate, actual map2
-descent, central chest and Matrix Gold/first exit lock. The public driver and
-all included campaign headers match the tested caller byte for byte.
-
-The whole campaign still exits1: champion0 dies during Creature Cavern combat
-against group19 at map2 `(17,28,E)`, T9877, HP0/22/5. Runtime was41.21 seconds,
-without timeout or changed hashed inputs. This is the current frontier; map3,
-map4, the complete campaign and natural ending require revalidation. The
-controller installs no health, actor pose, RNG or timer state. This Release
-campaign run is separate from the instrumented behavior-helper test suite.
-
-## Unpromoted earlier-recovery pilot and gameplay references
-
-A private caller enables the existing primary-caster recovery policy before
-Creature Cavern. Its genuine closed-door rests restore the party repeatedly,
-but champion0 later dies during the central-room shelter approach at map2
-`(16,16,E)`, T12404, HP0/68/40. The full run exits1 after60.70 seconds with
-unchanged hashed inputs. This policy has not been promoted; the public
-campaign frontier remains T9877 as documented above.
+## Gameplay references and scope
 
 The [Adventurer's Handbook scan](https://mocagh.org/ftl/dm-hintbook1-alt.pdf),
-printed pages10 and16-17 (PDF pages12 and18-19), supplies door/rest tactics,
-the Level3 overview and its map. The overview recommends keeping the main
-area doors closed to confine roaming creatures. Ian Clark's
+printed pages 10 and 16-17 (PDF pages 12 and 18-19), supplies door/rest tactics,
+the Level3 overview and map. Ian Clark's
 [PC walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
 supplies room/key progression and explicitly identifies the PC edition.
-Use these to review actual entrance-door isolation and the shelter approach,
-then reverify them through ordinary inputs with live native owner/event
-checks. Guide maps and strategies do not establish executable timing parity.
-Only reference URLs are tracked; the scanned book stays local.
+Keep timing assertions tied to original/reference code and runtime evidence.
+Only reference URLs are tracked; downloaded scans stay local. RAR archives
+and RAR-based SFX are outside the current task scope.

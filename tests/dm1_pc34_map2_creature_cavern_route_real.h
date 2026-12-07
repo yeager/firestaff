@@ -517,7 +517,7 @@ static int dm1g68_party_safe_pad(M11_GameViewState *s,int x,int y)
 }
 static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,int gy,int gd)
 {
-    if(dm1g68_navigation)CAVERN_REQUIRE(dm1cavern_wait_step_gate(s),"lure waits actual movement gate before live path census");
+    if(dm1g68_navigation||dm1cavern_recovery_active)CAVERN_REQUIRE(dm1cavern_wait_step_gate(s),"lure or recovery waits the actual movement gate before live path census");
     enum { SIDE = 32, N = SIDE * SIDE * 4 };
     static const int moves[6] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
                                 MOVE_LEFT, MOVE_TURN_RIGHT, MOVE_TURN_LEFT};
@@ -531,6 +531,11 @@ static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,
                      s->world.party.mapY >= 0 && s->world.party.mapX < width &&
                      s->world.party.mapY < height,
                  "path search remains in the actually reached map2");
+    /* A shelter retreat uses a real free path when one exists. Keep the
+     * existing executing planner so generator and input receipts still own
+     * every edge; a blocked geometry-only shortcut must not restart combat. */
+    const int avoidRecoveryGroups=dm1cavern_recovery_active&&!dm1g68_navigation&&
+        dm1central_walk_one(s,gx,gy,gd,0);
 #define CAVERN_FRONTIER_NODE(x, y, d) (((((y) * SIDE) + (x)) << 2) | ((d) & 3))
     int start = CAVERN_FRONTIER_NODE(s->world.party.mapX, s->world.party.mapY, s->world.party.direction);
     for (int i = 0; i < N; ++i) previous[i] = -2;
@@ -552,6 +557,7 @@ static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,
             if (k < 4) {
                 unsigned char square = dm1central_square(s, r.newMapX, r.newMapY);
                 int element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+                if(avoidRecoveryGroups&&dm1cavern_group(s,r.newMapX,r.newMapY)>=0)continue;
                 if(dm1g68_navigation&&(r.newMapX<13||r.newMapX>21||r.newMapY<0||r.newMapY>6||
                     dm1cavern_group(s,r.newMapX,r.newMapY)>=0))continue;
                 if (element == DUNGEON_ELEMENT_STAIRS ||

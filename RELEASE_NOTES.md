@@ -87,6 +87,10 @@
 
 ## Developer changes
 
+- Recover the trained primary caster before Creature Cavern fights and use
+  live unoccupied retreat routes while retaining native event/owner checks.
+  Original-data verification reaches Gem and Ra; Time's food proof remains open.
+
 - Recheck native creature occupancy throughout the DM1 Copper campaign
   corridor and verify real blocker deaths and food before continuing. The
   current original-data campaign reaches Creature Cavern but remains failing.

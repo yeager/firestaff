@@ -148,8 +148,10 @@ Local original-media checks use the installed English PC34 archive only:
 
 These are actual software SDL transport checks, not physical scanout,
 audibility, independent original-binary captures or natural gameplay-to-END
-proof. Original media was not sent to the build host. The current campaign reaches native map4 and stops at the separately
-documented Bow approach; it has not reached the natural END handoff.
+proof. Original media was not sent to the build host. The earlier map4/Bow
+receipt predates the APPROACH correction. The current campaign reaches Gem
+and Ra; see [current evidence](approach_target_rng.md). It has not reached
+the natural END handoff.
 
 ## Remaining work
 

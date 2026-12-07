@@ -431,6 +431,7 @@ int main(void)
     /* Actual F0070 input protects whichever caster is genuinely more hurt. */
     dm1cavern_tactical_formation = dm1gem_formation;
     dm1cavern_reserve_small_mummy_spells = 0;
+    dm1cavern_recover_primary_spell = 1;
     dm1cavern_tactical_fast_commands = 1;
     dm1cavern_tactical_loot = dm1gem_loot;
     dm1cavern_tactical_shelter = dm1time_safe_shelter_recover;

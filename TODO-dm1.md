@@ -1,24 +1,15 @@
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 
-Both visible and hidden APPROACH branches now make the source F0228 call.
-Live Copper corridor replanning passes the real Screamer153 deaths and food,
-fountain/gate, actual map2 descent, central chest and Matrix Gold/first exit.
-The current original-data run loses champion0 during Creature Cavern combat
-against group19 at map2 `(17,28,E)`, T9877, HP0/22/5. Improve real resource,
-retreat and combat decisions there; no later-map or natural ending pass is
-established for this engine.
-A private earlier-primary-recovery pilot also fails, later at `(16,16,E)`,
-T12404 during the shelter approach. Review real entrance-door isolation and
-retreat admission using the handbook Level3 map and Ian Clark PC route
-linked in the project guide before promoting a new recovery policy.
-The read-only shelter diagnostic finds group50 at `(15,16)` while `(16,15)`
-is free floor and Door26 is closed. Investigate the controller cycle between
-the occupied geometric shortcut and disengagement; prefer a genuinely
-unoccupied route during recovery and verify each resulting input.
+The current original-data caller passes Creature Cavern, Room Of The Gem and
+Ra190 pickup at T17448/23083/23085, HP53/68/40. Earlier primary-caster recovery
+and live collision-aware retreat remove the previous controller cycle while
+retaining native generator, C14, combat/death/drop and item-owner guards.
 
-The hidden-only intermediate engine's `(22,21)` trap remains useful earlier
-evidence, but neither it nor the preceding map4 receipt proves the current
-route. See [evidence](docs/dm1/approach_target_rng.md).
+The next stop is Time's resource trip at map2 `(14,17,N)`, T23983, HP53/68/40:
+the existing finite-Apple nutrition/retirement/ownership proof fails. Inspect
+the real item's carried/consumed lifetime and source mouth input; keep the
+strict guard. Fourth Gold, later maps and the natural ending remain unverified
+on this engine. See [evidence](docs/dm1/approach_target_rng.md).
 
 ## PC34 natural ending verification (2026-12-07)
 
