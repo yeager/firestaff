@@ -5481,10 +5481,11 @@ and animation/camera-transition captures remain unverified.
 
 2026-12-07 ReDMCSB Atari AES caller audit: 64 UTSTAES.C AES wrappers have
 no caller anywhere else in the refreshed ReDMCSB Toolchains tree and are now
-recorded as source-nonapplicable to DM1/CSB gameplay. The three called
-workstation lifecycle APIs (`F1535`, `F1536`, `F1577` via `F1525/F1526`) remain
-open. F1578 selects arrow mode 0; Firestaff's default desktop pointer maps the
-shape partially, without an explicit cursor reset. Android/iOS pointer behavior
+recorded as source-nonapplicable to DM1/CSB gameplay. F1535/F1536/F1577 via
+F1525/F1526 map partially to SDL video init/shutdown and host-window metrics;
+AES ids, VDI handles, and source-call timing remain open. F1578 selects arrow
+mode 0; Firestaff's default desktop pointer maps the shape partially, without
+an explicit cursor reset. Android/iOS pointer behavior
 is not established. Atari `ANIM`, `SWITCH`, `HINTSCR`, `CEDTINCI`, and `IO.C`
 callers still need source-specific host-route dispositions. This does not close
 VDI rendering or the Atari hint/switch/animation feature paths.
