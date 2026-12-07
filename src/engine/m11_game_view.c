@@ -515,6 +515,7 @@ static const char* m11_translate_for_state(const M11_GameViewState* state,
 
 #include <ctype.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12100,6 +12101,113 @@ static unsigned int m11_framebuffer_rect_fnv1a(const unsigned char* framebuffer,
         }
     }
     return hash;
+}
+
+static uint64_t m11_dm1_render_receipt_key_add(uint64_t hash, unsigned int value)
+{
+    return (hash ^ (uint64_t)value) * UINT64_C(1099511628211);
+}
+
+static int m11_dm1_render_receipt_claim(
+    const M11_GameViewState* state,
+    uint64_t key)
+{
+    static const M11_GameViewState* owner;
+    static const void* ownerRuntimeState;
+    static uint64_t seen[256];
+    static size_t seenCount;
+    static size_t seenCursor;
+    if (owner != state || ownerRuntimeState != state->assetLoader.runtimeState) {
+        owner = state;
+        ownerRuntimeState = state->assetLoader.runtimeState;
+        seenCount = 0u;
+        seenCursor = 0u;
+    }
+    for (size_t i = 0u; i < seenCount; ++i) {
+        if (seen[i] == key) return 0;
+    }
+    seen[seenCursor] = key;
+    seenCursor = (seenCursor + 1u) % (sizeof(seen) / sizeof(seen[0]));
+    if (seenCount < sizeof(seen) / sizeof(seen[0])) ++seenCount;
+    return 1;
+}
+
+/* ReDMCSB DUNVIEW.C F0128:8318-8561 and F0107:3590-3901 bind selected wall
+ * materials to a source square and its raster operation. This `--debug`
+ * receipt preserves that identity through the indexed-framebuffer blit. Keep
+ * one report per material/pose rather than printing the same static wall at
+ * 70 Hz.
+ */
+static void m11_debug_dm1_pc34_wall_material(
+    const M11_GameViewState* state,
+    const char* lane,
+    int laneId,
+    int square,
+    int mapX,
+    int mapY,
+    int relForward,
+    int relSide,
+    int graphicIndex,
+    const M11_AssetSlot* slot,
+    int destinationX,
+    int destinationY,
+    int width,
+    int height,
+    int transparentColor,
+    int flipHorizontal,
+    unsigned int beforeFNV1a,
+    unsigned int afterFNV1a,
+    int drawn)
+{
+    uint64_t key = UINT64_C(14695981039346656037);
+    unsigned int sourceFNV1a = 0u;
+    unsigned int sourceWidth = 0u;
+    unsigned int sourceHeight = 0u;
+    size_t pixelCount = 0u;
+    if (!state || !state->debugMovementTraceEnabled || !state->active ||
+        !m11_is_dm1_source_kind(state->sourceKind) ||
+        strcmp(state->sourceId, "dm1") != 0 || state->assetLoader.legacyDm1 ||
+        state->assetLoader.atariStDm1 || state->assetLoader.dm1Amiga36 ||
+        state->assetLoader.dm1Fmtowns ||
+        !state->assetLoader.fileState || !lane || width <= 0 || height <= 0) {
+        return;
+    }
+    if (slot && slot->loaded && slot->pixels && slot->width && slot->height &&
+        (size_t)slot->width <= SIZE_MAX / (size_t)slot->height) {
+        sourceWidth = slot->width;
+        sourceHeight = slot->height;
+        pixelCount = (size_t)slot->width * (size_t)slot->height;
+        sourceFNV1a = m11_dm1_runtime_capture_fnv1a(slot->pixels, pixelCount);
+    }
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)laneId);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)square);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)state->world.party.mapIndex);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)state->world.party.mapX);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)state->world.party.mapY);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)state->world.party.direction);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)mapX);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)mapY);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)graphicIndex);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)destinationX);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)destinationY);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)width);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)height);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)transparentColor);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)flipHorizontal);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)drawn);
+    key = m11_dm1_render_receipt_key_add(key, sourceFNV1a);
+    if (!m11_dm1_render_receipt_claim(state, key)) return;
+    fprintf(stderr,
+        "firestaff: dm1-render-wall tick=%u lane=%s map=%d party=%d,%d dir=%d "
+        "cell=%d,%d rel=%d,%d square=%d graphic=%d asset=%ux%u "
+        "asset-fnv1a=%08x source=0,0,%dx%d rect=%d,%d,%dx%d "
+        "transparent=%d flip=%d before=%08x after=%08x drawn=%d\n",
+        state->world.gameTick, lane, state->world.party.mapIndex,
+        state->world.party.mapX, state->world.party.mapY,
+        state->world.party.direction, mapX, mapY, relForward, relSide, square,
+        graphicIndex, sourceWidth, sourceHeight, sourceFNV1a, width, height,
+        destinationX, destinationY, width, height, transparentColor,
+        flipHorizontal, beforeFNV1a, afterFNV1a, drawn);
 }
 
 static int m11_dm1_f0444_endgame_graphic_pc34(
@@ -53873,6 +53981,33 @@ static void m11_draw_dm1_front_walls(const M11_GameViewState* state,
         }
         if (m11_viewport_cell_is_wall_like(&cells[depth][1])) {
             int drawn;
+            int trace = state->debugMovementTraceEnabled &&
+                m11_is_dm1_source_kind(state->sourceKind) &&
+                strcmp(state->sourceId, "dm1") == 0 &&
+                !state->assetLoader.legacyDm1 &&
+                !state->assetLoader.atariStDm1 &&
+                !state->assetLoader.dm1Amiga36 &&
+                !state->assetLoader.dm1Fmtowns &&
+                state->assetLoader.fileState;
+            unsigned int graphicIndex = M11_GFX_UNAVAILABLE;
+            const M11_AssetSlot* slot = NULL;
+            unsigned int beforeFNV1a = 0u;
+            unsigned int afterFNV1a = 0u;
+            int square = depth == 0 ? DM1_VIEW_SQUARE_D1C
+                : depth == 1 ? DM1_VIEW_SQUARE_D2C : DM1_VIEW_SQUARE_D3C;
+            if (trace) {
+                graphicIndex = m11_wallset_graphic_index_for_state(
+                    state, (unsigned int)kFrontBlits[depth].graphicIndex);
+                if (graphicIndex != M11_GFX_UNAVAILABLE) {
+                    slot = M11_AssetLoader_Load(
+                        (M11_AssetLoader*)&state->assetLoader, graphicIndex);
+                }
+                beforeFNV1a = m11_framebuffer_rect_fnv1a(
+                    framebuffer, fbW, fbH,
+                    M11_VIEWPORT_X + kFrontBlits[depth].dstX,
+                    M11_VIEWPORT_Y + kFrontBlits[depth].dstY,
+                    kFrontBlits[depth].width, kFrontBlits[depth].height);
+            }
             if (flipWalls) {
                 /* ReDMCSB DUNVIEW.C F0128: when G0076 is set, the center
                  * wall-set indices are swapped to pre-flipped versions
@@ -53888,6 +54023,23 @@ static void m11_draw_dm1_front_walls(const M11_GameViewState* state,
                 drawn = m11_draw_dm1_front_wall_blit(state, framebuffer,
                                                      fbW, fbH,
                                                      &kFrontBlits[depth]);
+            }
+            if (trace) {
+                afterFNV1a = m11_framebuffer_rect_fnv1a(
+                    framebuffer, fbW, fbH,
+                    M11_VIEWPORT_X + kFrontBlits[depth].dstX,
+                    M11_VIEWPORT_Y + kFrontBlits[depth].dstY,
+                    kFrontBlits[depth].width, kFrontBlits[depth].height);
+                m11_debug_dm1_pc34_wall_material(
+                    state, "front", 0, square, cells[depth][1].mapX,
+                    cells[depth][1].mapY, depth + 1, 0,
+                    graphicIndex == M11_GFX_UNAVAILABLE
+                        ? -1 : (int)graphicIndex,
+                    slot,
+                    M11_VIEWPORT_X + kFrontBlits[depth].dstX,
+                    M11_VIEWPORT_Y + kFrontBlits[depth].dstY,
+                    kFrontBlits[depth].width, kFrontBlits[depth].height,
+                    -1, flipWalls, beforeFNV1a, afterFNV1a, drawn);
             }
             /* A missing GRAPHICS.DAT wall is a source-data failure, not a
              * black bitmap.  ReDMCSB's wall route has no generated fill;
@@ -55722,9 +55874,12 @@ typedef struct M11_PcOrnamentRaster {
     int layoutZoneLast;
     unsigned char* framebuffer;
     const unsigned char* palette;
-    int width, height, fbWidth, fbHeight, drawn;
+    int width, height, fbWidth, fbHeight, drawn, debugCapture;
     int16_t rect[4];
     int16_t sampledSourceX, sampledSourceY;
+    unsigned int destinationBeforeFNV1a;
+    unsigned int destinationAfterFNV1a;
+    unsigned int destinationChangedPixelCount;
 } M11_PcOrnamentRaster;
 
 /* COORD.C F0635:2300-2419, restricted to C696's checked ornament chain.
@@ -55782,6 +55937,12 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
     (void)source; (void)destination; (void)source_width; (void)destination_width;
     if (source_x < 0 || source_y < 0 || source_x+xyz[2] > r->width ||
         source_y+xyz[3] > r->height) return;
+    if (r->debugCapture) {
+        r->destinationBeforeFNV1a = m11_framebuffer_rect_fnv1a(
+            r->framebuffer, r->fbWidth, r->fbHeight,
+            M11_VIEWPORT_X + xyz[0], M11_VIEWPORT_Y + xyz[1], xyz[2], xyz[3]);
+        r->destinationChangedPixelCount = 0u;
+    }
     /* BLTSHRNK.C F0129:1136-1145 samples from Q6 cell centres. Palette
      * changes precede F0132's C10 test. F0791 has already corrected the
      * flipped source origin; reverse only this clipped source span. */
@@ -55792,13 +55953,23 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
             ((dy/2+(unsigned int)sy*dy)>>6)*r->slot->width +
             ((dx/2+(unsigned int)sx*dx)>>6)];
         if (r->palette) pixel = r->palette[pixel & 15];
-        if (pixel != transparent)
-            r->framebuffer[(M11_VIEWPORT_Y+xyz[1]+y)*r->fbWidth +
-                M11_VIEWPORT_X+xyz[0]+x] = pixel;
+        if (pixel != transparent) {
+            unsigned char* destination = r->framebuffer +
+                (M11_VIEWPORT_Y + xyz[1] + y) * r->fbWidth +
+                M11_VIEWPORT_X + xyz[0] + x;
+            if (r->debugCapture && *destination != pixel)
+                ++r->destinationChangedPixelCount;
+            *destination = pixel;
+        }
     }
     memcpy(r->rect, xyz, sizeof(r->rect));
     r->sampledSourceX = source_x;
     r->sampledSourceY = source_y;
+    if (r->debugCapture) {
+        r->destinationAfterFNV1a = m11_framebuffer_rect_fnv1a(
+            r->framebuffer, r->fbWidth, r->fbHeight,
+            M11_VIEWPORT_X + xyz[0], M11_VIEWPORT_Y + xyz[1], xyz[2], xyz[3]);
+    }
     r->drawn = 1;
 }
 
@@ -55860,6 +56031,10 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
     DM1_WallOrnamentRenderPlanPc34 presentedPlan;
     int sampledSourceX = 0;
     int sampledSourceY = 0;
+    unsigned int sourcePixelFNV1a = 0u;
+    unsigned int destinationBeforeFNV1a = 0u;
+    unsigned int destinationAfterFNV1a = 0u;
+    unsigned int destinationChangedPixelCount = 0u;
     memset(&s_m11_dm1_wall_ornament_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_wall_ornament_host_presentation_receipt));
     if (!state || !framebuffer || !material || !material->valid) {
@@ -55925,6 +56100,7 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
             raster.layoutZoneLast = 1138;
         }
         raster.slot = slot; raster.state = (M11_GameViewState*)state;
+        raster.debugCapture = state->debugMovementTraceEnabled ? 1 : 0;
         raster.framebuffer = framebuffer; raster.fbWidth = fbW; raster.fbHeight = fbH;
         raster.palette = plan->paletteMapValid ? plan->paletteMap : NULL;
         /* DEFS.H M078 rounds by scale/2, not by a constant sixteen. */
@@ -55940,6 +56116,13 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
         if (!raster.drawn) return 0;
         sampledSourceX = raster.sampledSourceX;
         sampledSourceY = raster.sampledSourceY;
+        destinationBeforeFNV1a = raster.destinationBeforeFNV1a;
+        destinationAfterFNV1a = raster.destinationAfterFNV1a;
+        destinationChangedPixelCount = raster.destinationChangedPixelCount;
+        if (raster.debugCapture) {
+            sourcePixelFNV1a = m11_dm1_runtime_capture_fnv1a(
+                slot->pixels, (size_t)slot->width * (size_t)slot->height);
+        }
         presentedPlan = *plan;
         presentedPlan.dstX = raster.rect[0]; presentedPlan.dstY = raster.rect[1];
         presentedPlan.width = raster.rect[2]; presentedPlan.height = raster.rect[3];
@@ -56013,7 +56196,135 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
                plan->paletteMap,
                sizeof(s_m11_dm1_wall_ornament_host_presentation_receipt.paletteMap));
     }
+    s_m11_dm1_wall_ornament_host_presentation_receipt.sourcePixelFNV1a =
+        sourcePixelFNV1a;
+    s_m11_dm1_wall_ornament_host_presentation_receipt.destinationBeforeFNV1a =
+        destinationBeforeFNV1a;
+    s_m11_dm1_wall_ornament_host_presentation_receipt.destinationAfterFNV1a =
+        destinationAfterFNV1a;
+    s_m11_dm1_wall_ornament_host_presentation_receipt.destinationChangedPixelCount =
+        destinationChangedPixelCount;
     return 1;
+}
+
+/* ReDMCSB DUNVIEW.C F0107:3590-3901 selects the ornament and routes unreadable
+ * text through the F0791 layout zone; log both the raster identity and the
+ * original text/glyph receipt for source-frame comparisons. */
+static void m11_debug_dm1_pc34_wall_ornament(
+    const M11_GameViewState* state,
+    const M11_ViewportCell* cell,
+    const DM1_WallOrnamentViewSpecPc34* spec,
+    int localOrdinal,
+    int globalOrnamentIndex,
+    int isInscription,
+    int hasMirrorProjection,
+    const DM1_V1_WallInscriptionPresentationReceiptPc34* inscription)
+{
+    const M11_Dm1WallOrnamentHostPresentationReceipt* receipt =
+        &s_m11_dm1_wall_ornament_host_presentation_receipt;
+    const M11_AssetSlot* slot;
+    char paletteText[17];
+    static const char kHex[] = "0123456789abcdef";
+    int coordinateSet;
+    int layoutRow;
+    int layoutZone;
+    unsigned int paletteFNV1a = 0u;
+    uint64_t key = UINT64_C(14695981039346656037);
+    if (!state || !state->debugMovementTraceEnabled || !state->active ||
+        !m11_dm1_pc_wall_ornaments(state) || state->assetLoader.dm1Fmtowns ||
+        !cell || !spec ||
+        !receipt->valid || receipt->globalOrnamentIndex != globalOrnamentIndex) {
+        return;
+    }
+    slot = receipt->graphicIndex >= 0
+        ? M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
+                               (unsigned int)receipt->graphicIndex)
+        : NULL;
+    if (receipt->paletteMapValid) {
+        paletteFNV1a = m11_dm1_runtime_capture_fnv1a(
+            receipt->paletteMap, sizeof(receipt->paletteMap));
+        for (size_t i = 0u; i < sizeof(receipt->paletteMap); ++i) {
+            paletteText[i] = kHex[receipt->paletteMap[i] & 0x0fu];
+        }
+        paletteText[16] = '\0';
+    } else {
+        memcpy(paletteText, "none", sizeof("none"));
+    }
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)state->world.party.mapIndex);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)state->world.party.mapX);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)state->world.party.mapY);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)state->world.party.direction);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)cell->mapX);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)cell->mapY);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)spec->relForward);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)spec->relSide);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)spec->viewWallIndex);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)localOrdinal);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)globalOrnamentIndex);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)receipt->graphicIndex);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)receipt->destinationX);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)receipt->destinationY);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)receipt->width);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)receipt->height);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)receipt->transparentColor);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)receipt->flipHorizontal);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)receipt->sourceScaleX32);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)receipt->sourceScaleY32);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)receipt->sampledSourceX);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)receipt->sampledSourceY);
+    key = m11_dm1_render_receipt_key_add(key, receipt->sourcePixelFNV1a);
+    key = m11_dm1_render_receipt_key_add(key, receipt->destinationBeforeFNV1a);
+    key = m11_dm1_render_receipt_key_add(key, receipt->destinationAfterFNV1a);
+    key = m11_dm1_render_receipt_key_add(key,
+        receipt->destinationChangedPixelCount);
+    key = m11_dm1_render_receipt_key_add(key, paletteFNV1a);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)isInscription);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)hasMirrorProjection);
+    key = m11_dm1_render_receipt_key_add(key, inscription && inscription->valid
+        ? (unsigned int)inscription->textStringIndex : UINT32_MAX);
+    key = m11_dm1_render_receipt_key_add(key, inscription && inscription->valid
+        ? inscription->textDataFNV1a : 0u);
+    key = m11_dm1_render_receipt_key_add(key, inscription && inscription->valid
+        ? inscription->glyphBytesFNV1a : 0u);
+    if (!m11_dm1_render_receipt_claim(state, key)) return;
+    coordinateSet = dm1_v1_wall_ornament_coord_set_index_pc34(
+        globalOrnamentIndex);
+    layoutRow = spec->viewWallIndex >= 13
+        ? spec->viewWallIndex - 13 : spec->viewWallIndex + 2;
+    layoutZone = coordinateSet >= 0 && coordinateSet <= 8 &&
+        layoutRow >= 0 && layoutRow <= 14
+        ? 1004 + coordinateSet * 15 + layoutRow : -1;
+    fprintf(stderr,
+        "firestaff: dm1-render-ornament tick=%u map=%d party=%d,%d dir=%d "
+        "cell=%d,%d rel=%d,%d view=%d ordinal=%d global=%d kind=%s zone=%d "
+        "graphic=%d asset=%ux%u asset-fnv1a=%08x sample=%d,%d "
+        "rect=%d,%d,%dx%d transparent=%d flip=%d scale=%d,%d palette=%s "
+        "before=%08x after=%08x changed-pixels=%u "
+        "text=%d lines=%d text-offset=%u text-words=%u text-fnv1a=%08x glyph-fnv1a=%08x\n",
+        state->world.gameTick, state->world.party.mapIndex,
+        state->world.party.mapX, state->world.party.mapY,
+        state->world.party.direction, cell->mapX, cell->mapY,
+        spec->relForward, spec->relSide, spec->viewWallIndex,
+        localOrdinal, globalOrnamentIndex,
+        hasMirrorProjection ? "mirror" : isInscription ? "inscription" :
+            (receipt->globalOrnamentIndex >= 0 && slot &&
+             dm1_v1_wall_ornament_is_alcove_global_pc34(
+                 receipt->globalOrnamentIndex)) ? "alcove" : "ornament",
+        layoutZone, receipt->graphicIndex,
+        slot ? slot->width : 0u, slot ? slot->height : 0u,
+        receipt->sourcePixelFNV1a, receipt->sampledSourceX,
+        receipt->sampledSourceY, receipt->destinationX,
+        receipt->destinationY, receipt->width, receipt->height,
+        receipt->transparentColor, receipt->flipHorizontal,
+        receipt->sourceScaleX32, receipt->sourceScaleY32, paletteText,
+        receipt->destinationBeforeFNV1a, receipt->destinationAfterFNV1a,
+        receipt->destinationChangedPixelCount,
+        inscription && inscription->valid ? inscription->textStringIndex : -1,
+        inscription && inscription->valid ? inscription->lineCount : 0,
+        inscription && inscription->valid ? inscription->textDataWordOffset : 0u,
+        inscription && inscription->valid ? inscription->textDataWordCount : 0u,
+        inscription && inscription->valid ? inscription->textDataFNV1a : 0u,
+        inscription && inscription->valid ? inscription->glyphBytesFNV1a : 0u);
 }
 
 static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
@@ -56056,6 +56367,7 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
         int mapIdx;
         int maxHeight = 0;
         int ornGlobalIdx = -1;
+        int localOrdinal = -1;
         int isInscription = 0;
         int hasMirrorProjection = 0;
         DM1_V1_ChampionMirrorViewportProjectionReceiptPc34 mirrorProjection;
@@ -56140,7 +56452,6 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
                 continue;
             }
         } else {
-            int localOrdinal;
             int wallOrnamentCount;
             if (cell.wallOrnamentOrdinal <= 0) {
                 continue;
@@ -56207,6 +56518,10 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
             }
             if (m11_draw_dm1_wall_ornament_host_material_receipt(
                     state, framebuffer, fbW, fbH, &material)) {
+                m11_debug_dm1_pc34_wall_ornament(
+                    state, &cell, &spec, localOrdinal,
+                    ornGlobalIdx, isInscription, hasMirrorProjection,
+                    &inscription);
                 if (hasMirrorProjection) {
                     m11_publish_dm1_hoc_mirror_viewport_material(
                         cell.championPortraitOrdinal, spec.relForward,
@@ -56691,8 +57006,48 @@ static void m11_draw_dm1_side_walls(const M11_GameViewState* state,
                       maxVisibleForward, visibility, &receipt)) {
             continue;
         }
-        (void)m11_draw_dm1_side_wall_host_receipt(state, framebuffer, fbW, fbH,
-                                                   &receipt);
+        {
+            int trace = state->debugMovementTraceEnabled &&
+                m11_is_dm1_source_kind(state->sourceKind) &&
+                strcmp(state->sourceId, "dm1") == 0 &&
+                !state->assetLoader.legacyDm1 &&
+                !state->assetLoader.atariStDm1 &&
+                !state->assetLoader.dm1Amiga36 &&
+                !state->assetLoader.dm1Fmtowns &&
+                state->assetLoader.fileState;
+            int graphicIndex = receipt.material.graphic_index;
+            const M11_AssetSlot* slot = NULL;
+            unsigned int beforeFNV1a = 0u;
+            unsigned int afterFNV1a = 0u;
+            int destinationX = M11_VIEWPORT_X + receipt.dst_x;
+            int destinationY = M11_VIEWPORT_Y + receipt.dst_y;
+            int drawn;
+            if (trace) {
+                if (graphicIndex >= 0) {
+                    slot = M11_AssetLoader_Load(
+                        (M11_AssetLoader*)&state->assetLoader,
+                        (unsigned int)graphicIndex);
+                }
+                beforeFNV1a = m11_framebuffer_rect_fnv1a(
+                    framebuffer, fbW, fbH, destinationX, destinationY,
+                    receipt.width, receipt.height);
+            }
+            drawn = m11_draw_dm1_side_wall_host_receipt(
+                state, framebuffer, fbW, fbH, &receipt);
+            if (trace) {
+                afterFNV1a = m11_framebuffer_rect_fnv1a(
+                    framebuffer, fbW, fbH, destinationX, destinationY,
+                    receipt.width, receipt.height);
+                m11_debug_dm1_pc34_wall_material(
+                    state, "side", 1, (int)receipt.square, cell.mapX,
+                    cell.mapY, spec->runtime_rel_forward,
+                    spec->runtime_rel_side, graphicIndex, slot,
+                    destinationX, destinationY, receipt.width,
+                    receipt.height, receipt.material.transparent_color,
+                    receipt.material.flip_horizontally ? 1 : 0,
+                    beforeFNV1a, afterFNV1a, drawn);
+            }
+        }
     }
 }
 
@@ -74274,6 +74629,86 @@ static void m11_apply_viewport_motion_pan(unsigned char *framebuffer,
     }
 }
 
+static void m11_debug_dm1_pc34_front_inscription(
+    const M11_GameViewState* state,
+    const M11_ViewportCell* cell,
+    const DM1_V1_InscriptionHostMaterialReceiptPc34* material,
+    unsigned int beforeFNV1a,
+    unsigned int afterFNV1a)
+{
+    const M11_Dm1InscriptionHostPresentationReceipt* receipt =
+        &s_m11_dm1_inscription_host_presentation_receipt;
+    const M11_AssetSlot* font;
+    uint64_t key = UINT64_C(14695981039346656037);
+    int line;
+
+    if (!state || !state->debugMovementTraceEnabled || !state->active ||
+        !m11_dm1_pc_wall_ornaments(state) || state->assetLoader.dm1Fmtowns ||
+        !cell || !material || !material->valid || !receipt->valid) {
+        return;
+    }
+    font = receipt->fontGraphicIndex >= 0
+        ? M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
+                               (unsigned int)receipt->fontGraphicIndex)
+        : NULL;
+    key = m11_dm1_render_receipt_key_add(key,
+        (unsigned int)state->world.party.mapIndex);
+    key = m11_dm1_render_receipt_key_add(key,
+        (unsigned int)state->world.party.mapX);
+    key = m11_dm1_render_receipt_key_add(key,
+        (unsigned int)state->world.party.mapY);
+    key = m11_dm1_render_receipt_key_add(key,
+        (unsigned int)state->world.party.direction);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)cell->mapX);
+    key = m11_dm1_render_receipt_key_add(key, (unsigned int)cell->mapY);
+    key = m11_dm1_render_receipt_key_add(key,
+        (unsigned int)material->textStringIndex);
+    key = m11_dm1_render_receipt_key_add(key,
+        (unsigned int)material->fontGraphicIndex);
+    key = m11_dm1_render_receipt_key_add(key, material->textDataFNV1a);
+    key = m11_dm1_render_receipt_key_add(key, material->glyphBytesFNV1a);
+    key = m11_dm1_render_receipt_key_add(key, receipt->fontPixelsFNV1a);
+    key = m11_dm1_render_receipt_key_add(key, beforeFNV1a);
+    key = m11_dm1_render_receipt_key_add(key, afterFNV1a);
+    for (line = 0; line < DM1_V1_INSCRIPTION_MAX_LINES; ++line) {
+        key = m11_dm1_render_receipt_key_add(key,
+            (unsigned int)receipt->lineDestinationX[line]);
+        key = m11_dm1_render_receipt_key_add(key,
+            (unsigned int)receipt->lineDestinationY[line]);
+        key = m11_dm1_render_receipt_key_add(key,
+            (unsigned int)receipt->lineGlyphCount[line]);
+    }
+    if (!m11_dm1_render_receipt_claim(state, key)) return;
+
+    fprintf(stderr,
+        "firestaff: dm1-render-front-inscription tick=%u map=%d party=%d,%d dir=%d "
+        "cell=%d,%d text=%d font=%d asset=%ux%u font-fnv1a=%08x "
+        "source-words=%u+%u source-fnv1a=%08x glyph-bytes=%d glyph-fnv1a=%08x "
+        "cells=%d cells-fnv1a=%08x opaque=%d transparent=%d "
+        "rect=%d,%d,160x111 before=%08x after=%08x lines=",
+        state->world.gameTick, state->world.party.mapIndex,
+        state->world.party.mapX, state->world.party.mapY,
+        state->world.party.direction, cell->mapX, cell->mapY,
+        receipt->textStringIndex, receipt->fontGraphicIndex,
+        font ? font->width : 0u, font ? font->height : 0u,
+        receipt->fontPixelsFNV1a, (unsigned int)receipt->textDataWordOffset,
+        (unsigned int)receipt->textDataWordCount, receipt->textDataFNV1a,
+        receipt->glyphByteCount, receipt->glyphBytesFNV1a,
+        receipt->glyphCellCount, receipt->sourceCellsFNV1a,
+        receipt->opaqueGlyphPixelCount,
+        receipt->transparentGlyphPixelCount, M11_VIEWPORT_X + 32,
+        M11_VIEWPORT_Y + 9, beforeFNV1a, afterFNV1a);
+    for (line = 0; line < DM1_V1_INSCRIPTION_MAX_LINES; ++line) {
+        if (receipt->lineGlyphCount[line] > 0) {
+            fprintf(stderr, "%s%d:%d,%d,%d", line == 0 ? "" : ";",
+                line, receipt->lineDestinationX[line],
+                receipt->lineDestinationY[line],
+                receipt->lineGlyphCount[line]);
+        }
+    }
+    fputc('\n', stderr);
+}
+
 static void m11_repaint_dm1_f0128_front_wall_inscription(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -74311,9 +74746,25 @@ static void m11_repaint_dm1_f0128_front_wall_inscription(
      * tuple, then DUNVIEW.C F0107:3592-3706 decodes and draws M648. The
      * receipt is frame-local and is clear-only for C127 or hidden text. */
     if (viewportReceipt.drawFrontMaterial) {
+        int trace = state->debugMovementTraceEnabled &&
+            m11_dm1_pc_wall_ornaments(state) &&
+            !state->assetLoader.dm1Fmtowns;
+        unsigned int beforeFNV1a = trace
+            ? m11_framebuffer_rect_fnv1a(
+                framebuffer, framebufferWidth, framebufferHeight,
+                M11_VIEWPORT_X + 32, M11_VIEWPORT_Y + 9, 160, 111)
+            : 0u;
         m11_draw_dm1_front_wall_inscription_material(
             state, &viewportReceipt.frontMaterial, framebuffer,
             framebufferWidth, framebufferHeight);
+        if (trace && s_m11_dm1_inscription_host_presentation_receipt.valid) {
+            unsigned int afterFNV1a = m11_framebuffer_rect_fnv1a(
+                framebuffer, framebufferWidth, framebufferHeight,
+                M11_VIEWPORT_X + 32, M11_VIEWPORT_Y + 9, 160, 111);
+            m11_debug_dm1_pc34_front_inscription(
+                state, &frontCell, &viewportReceipt.frontMaterial,
+                beforeFNV1a, afterFNV1a);
+        }
     }
 }
 

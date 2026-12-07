@@ -1,3 +1,21 @@
+2026-12-07 DM1 PC34 wall-render debug receipts: `--debug` now records the
+selected wall/ornament material against the party pose and sampled map cell,
+including the original GRAPHICS.DAT record, asset dimensions and hash,
+destination rectangle and indexed-framebuffer hashes. Ornament records also
+include the F0791 layout zone, palette map, Q6 sample offset, inscription
+text/glyph hashes and pixels changed by the blit. Readable D1C inscriptions
+have a separate receipt for the original font/source hashes, line destinations
+and pre/post wall hashes. Repeated static material at the same pose is
+rate-limited; source and destination hashing is debug-only.
+The authentic-media `m11_dm1_hoc_wall_material_receipt_pc34` test passed and
+checked source hashes for every ordinary HoC ornament, a readable front
+inscription receipt, and the captured draw receipt while exercising the HoC
+stair torch. This adds diagnostic evidence; it
+does not establish pixel parity with an original DOSBox frame or Retina/window
+presentation. Next compare a paired original/runtime capture at the same HoC
+map cell and facing, especially wall inscriptions, alcoves and wall-mounted
+torches.
+
 2026-12-03 deferred scan debug-event loss: the authentic
 `firestaff_cli_startup_diagnostics_real_media` test initially failed because
 the background scanner overwrote fast Nexus/Theron progress updates before the

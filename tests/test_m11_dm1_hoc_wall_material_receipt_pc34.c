@@ -22,6 +22,16 @@ enum { kFramebufferWidth = 320, kFramebufferHeight = 200 };
 static int dx(int direction) { return (direction & 3) == 1 ? 1 : ((direction & 3) == 3 ? -1 : 0); }
 static int dy(int direction) { return (direction & 3) == 2 ? 1 : ((direction & 3) == 0 ? -1 : 0); }
 
+static unsigned int test_fnv1a(const unsigned char *bytes, size_t count)
+{
+    unsigned int hash = 2166136261u;
+    for (size_t i = 0u; bytes && i < count; ++i) {
+        hash ^= bytes[i];
+        hash *= 16777619u;
+    }
+    return bytes && count ? hash : 0u;
+}
+
 static int verify_live_held_cursor_pixels(
     M11_GameViewState *state, unsigned short thing,
     unsigned char *framebuffer)
@@ -284,6 +294,17 @@ static int verify_wall_ornament_pixel(
         slot->width == 0 || slot->height == 0) {
         return 0;
     }
+    if (receipt->sourcePixelFNV1a == 0u ||
+        receipt->sourcePixelFNV1a != test_fnv1a(
+            slot->pixels, (size_t)slot->width * (size_t)slot->height) ||
+        receipt->destinationBeforeFNV1a == 0u ||
+        receipt->destinationAfterFNV1a == 0u ||
+        (receipt->destinationChangedPixelCount == 0u &&
+         receipt->destinationBeforeFNV1a != receipt->destinationAfterFNV1a) ||
+        receipt->destinationChangedPixelCount >
+            (unsigned int)(receipt->width * receipt->height)) {
+        return 0;
+    }
     drawWidth = ((int)slot->width * receipt->sourceScaleX32 +
                  (receipt->sourceScaleX32 >> 1)) >> 5;
     drawHeight = ((int)slot->height * receipt->sourceScaleY32 +
@@ -422,8 +443,15 @@ static int verify_all_ordinary_hoc_wall_ornaments(
                             }
                             memset(framebuffer, 0,
                                    kFramebufferWidth * kFramebufferHeight);
-                            M11_GameView_Draw(state, framebuffer,
-                                              kFramebufferWidth, kFramebufferHeight);
+                            {
+                                const int oldDebug =
+                                    state->debugMovementTraceEnabled;
+                                state->debugMovementTraceEnabled = 1;
+                                M11_GameView_Draw(state, framebuffer,
+                                                  kFramebufferWidth,
+                                                  kFramebufferHeight);
+                                state->debugMovementTraceEnabled = oldDebug;
+                            }
                             memset(&receipt, 0, sizeof(receipt));
                             M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(
                                 &receipt);
@@ -455,6 +483,83 @@ static int verify_all_ordinary_hoc_wall_ornaments(
     for (ordinal = 1; ordinal <= DM1_WALL_ORN_MAX; ++ordinal) {
         if (expectedGlobalByOrdinal[ordinal] >= 0) {
             return 1;
+        }
+    }
+    return 0;
+}
+
+static int verify_readable_front_inscription_trace(
+    M11_GameViewState *state,
+    unsigned char *framebuffer)
+{
+    const struct DungeonMapDesc_Compat *map;
+
+    if (!state || !framebuffer || !state->world.dungeon ||
+        state->world.dungeon->header.mapCount <= 0) {
+        return 0;
+    }
+    map = &state->world.dungeon->maps[0];
+    for (int y = 0; y < (int)map->height; ++y) {
+        for (int x = 0; x < (int)map->width; ++x) {
+            for (int direction = 0; direction < 4; ++direction) {
+                int mapX = -1;
+                int mapY = -1;
+                int element = -1;
+                int ornament = -1;
+                int portrait = -1;
+                int inscription = -1;
+                M11_Dm1InscriptionHostPresentationReceipt receipt;
+                int validLine = 0;
+
+                state->world.party.mapIndex = 0;
+                state->world.party.mapX = x;
+                state->world.party.mapY = y;
+                state->world.party.direction = direction;
+                if (!M11_GameView_ProbeViewportRenderMetadata(
+                        state, 1, 0, &mapX, &mapY, &element, &ornament,
+                        &portrait, &inscription, NULL) ||
+                    element != DUNGEON_ELEMENT_WALL || inscription < 0 ||
+                    portrait >= 0) {
+                    continue;
+                }
+
+                memset(framebuffer, 0,
+                       kFramebufferWidth * kFramebufferHeight);
+                {
+                    const int oldDebug = state->debugMovementTraceEnabled;
+                    state->debugMovementTraceEnabled = 1;
+                    M11_GameView_Draw(state, framebuffer,
+                                      kFramebufferWidth, kFramebufferHeight);
+                    state->debugMovementTraceEnabled = oldDebug;
+                }
+                memset(&receipt, 0, sizeof(receipt));
+                M11_GameView_GetDm1InscriptionHostPresentationReceipt(&receipt);
+                if (!receipt.valid || receipt.textStringIndex != inscription ||
+                    receipt.fontGraphicIndex < 0 || receipt.glyphByteCount <= 0 ||
+                    receipt.lineCount <= 0 || receipt.fontPixelsFNV1a == 0u ||
+                    receipt.glyphBytesFNV1a == 0u ||
+                    receipt.sourceCellsFNV1a == 0u) {
+                    continue;
+                }
+                for (int line = 0; line < DM1_V1_INSCRIPTION_MAX_LINES; ++line) {
+                    if (receipt.lineGlyphCount[line] <= 0) continue;
+                    if (receipt.lineDestinationX[line] < 0 ||
+                        receipt.lineDestinationY[line] < 0 ||
+                        receipt.lineDestinationX[line] +
+                            receipt.lineGlyphCount[line] * 8 >
+                            kFramebufferWidth ||
+                        receipt.lineDestinationY[line] + 8 >
+                            kFramebufferHeight) {
+                        return 0;
+                    }
+                    validLine = 1;
+                }
+                if (validLine) {
+                    printf("ok: readable PC34 HoC front inscription trace uses original font and glyph raster (text %d at party=(%d,%d,d%d), cell=(%d,%d))\n",
+                           inscription, x, y, direction, mapX, mapY);
+                    return 1;
+                }
+            }
         }
     }
     return 0;
@@ -682,8 +787,14 @@ static int verify_hoc_stair_torch_wall_asset(
 
                         memset(framebuffer, 0,
                                kFramebufferWidth * kFramebufferHeight);
-                        M11_GameView_Draw(state, framebuffer,
-                                          kFramebufferWidth, kFramebufferHeight);
+                        {
+                            const int oldDebug = state->debugMovementTraceEnabled;
+                            state->debugMovementTraceEnabled = 1;
+                            M11_GameView_Draw(state, framebuffer,
+                                              kFramebufferWidth,
+                                              kFramebufferHeight);
+                            state->debugMovementTraceEnabled = oldDebug;
+                        }
                         memset(&receipt, 0, sizeof(receipt));
                         M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(
                             &receipt);
@@ -954,6 +1065,10 @@ int main(void)
     }
     if (!verify_all_ordinary_hoc_wall_ornaments(&state, framebuffer)) {
         fprintf(stderr, "real PC34 HoC wall ornaments were not all presented by M11\n");
+        goto fail;
+    }
+    if (!verify_readable_front_inscription_trace(&state, framebuffer)) {
+        fprintf(stderr, "real PC34 HoC readable front inscription was not traced\n");
         goto fail;
     }
     printf("ok: real PC34 HoC F0096 wall receipts and exact C346/C026 host route\n");

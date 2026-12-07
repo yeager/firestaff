@@ -3737,6 +3737,10 @@ typedef struct M11_Dm1WallOrnamentHostPresentationReceipt {
     int sourceScaleY32;
     int sampledSourceX;
     int sampledSourceY;
+    unsigned int sourcePixelFNV1a;
+    unsigned int destinationBeforeFNV1a;
+    unsigned int destinationAfterFNV1a;
+    unsigned int destinationChangedPixelCount;
 } M11_Dm1WallOrnamentHostPresentationReceipt;
 
 void M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(
