@@ -119,6 +119,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+struct DungeonMapDesc_Compat;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -1282,6 +1284,13 @@ bool dm1_viewport_3d_present_pc34(const uint8_t *viewport_pixels,
  * dungeon-light colors at 16..31. RGB6 output matches the VGA DAC source. */
 bool dm1_viewport_3d_build_pc34_indexed_palette(
     int dungeon_palette_index,
+    uint8_t out_rgb6[256][3]);
+
+/* Apply ReDMCSB's map-ordered creature palette replacements to the active
+ * dungeon viewport bank. A NULL map keeps the default set 8/set 12 colors. */
+bool dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+    int dungeon_palette_index,
+    const struct DungeonMapDesc_Compat *map,
     uint8_t out_rgb6[256][3]);
 
 /*

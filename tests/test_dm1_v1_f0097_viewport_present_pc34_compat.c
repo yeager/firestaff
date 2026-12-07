@@ -1,5 +1,7 @@
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_v1_creature_render_pc34_compat.h"
 #include "vga_palette_pc34_compat.h"
+#include "memory_dungeon_dat_pc34_compat.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -106,6 +108,57 @@ int main(void)
               rgb6[0xff][1] == (G9010_auc_VgaPaletteAll_Compat[5][15][1] >> 2) &&
               rgb6[0xff][2] == (G9010_auc_VgaPaletteAll_Compat[5][15][2] >> 2),
           "unused host palette metadata remains bounded to the last VGA row");
+
+    {
+        struct DungeonMapDesc_Compat map;
+        static const uint8_t expected_color9[6][3] = {
+            {0x38, 0x28, 0x00}, {0x30, 0x20, 0x00},
+            {0x28, 0x18, 0x00}, {0x20, 0x10, 0x00},
+            {0x18, 0x08, 0x00}, {0x10, 0x00, 0x00}
+        };
+        static const uint8_t expected_color10[6][3] = {
+            {0x30, 0x20, 0x18}, {0x28, 0x18, 0x10},
+            {0x20, 0x10, 0x08}, {0x18, 0x08, 0x00},
+            {0x10, 0x00, 0x00}, {0x08, 0x00, 0x00}
+        };
+        uint8_t base[256][3];
+        int light;
+        memset(&map, 0, sizeof(map));
+        CHECK(dm1_viewport_3d_build_pc34_indexed_palette_for_map(0, NULL, base),
+              "I34E map palette accepts the entrance defaults");
+        CHECK(base[25][0] == 0x38 && base[25][1] == 0x28 && base[25][2] == 0x00 &&
+                  base[26][0] == 0x30 && base[26][1] == 0x20 && base[26][2] == 0x18,
+              "I34E defaults viewport colors 9/10 to creature sets 8/12");
+        for (light = 0; light < 6; ++light) {
+            CHECK(dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                      light, NULL, rgb6) &&
+                      memcmp(rgb6[25], expected_color9[light], 3) == 0 &&
+                      memcmp(rgb6[26], expected_color10[light], 3) == 0,
+                  "I34E selects both default replacement colors at every light row");
+        }
+        CHECK(dm1_viewport_3d_build_pc34_indexed_palette_for_map(0, &map, rgb6) &&
+                  memcmp(rgb6[0], base[0], 16 * sizeof(base[0])) == 0,
+              "I34E map palette preserves the top and HUD color bank");
+        map.creatureTypeCount = 3;
+        map.allowedCreatureTypes[0] = DM1_CREATURE_GIANT_SCORPION;
+        map.allowedCreatureTypes[1] = 4;
+        map.allowedCreatureTypes[2] = DM1_CREATURE_SWAMP_SLIME;
+        CHECK(dm1_viewport_3d_build_pc34_indexed_palette_for_map(0, &map, rgb6) &&
+                  rgb6[25][0] == 0x00 && rgb6[25][1] == 0x00 &&
+                  rgb6[25][2] == 0x28 && rgb6[26][0] == 0x20 &&
+                  rgb6[26][1] == 0x18 && rgb6[26][2] == 0x00,
+              "I34E applies nonzero creature palette sets in map order");
+        CHECK(dm1_viewport_3d_build_pc34_indexed_palette_for_map(2, &map, rgb6) &&
+                  rgb6[25][0] == 0x00 && rgb6[25][1] == 0x00 && rgb6[25][2] == 0x18,
+              "I34E selects creature replacement RGB from the active light row");
+        map.creatureTypeCount = 1;
+        map.allowedCreatureTypes[0] = DM1_CREATURE_TYPE_COUNT;
+        memset(rgb6, 0xa5, sizeof(rgb6));
+        CHECK(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0, &map, rgb6),
+              "I34E rejects out-of-range map creature types");
+        CHECK(rgb6[25][0] == 0xa5 && rgb6[25][1] == 0xa5 && rgb6[25][2] == 0xa5,
+              "I34E rejects invalid map data before changing the output palette");
+    }
 
     printf("%d/%d tests passed\n", passes, tests);
     return passes == tests ? 0 : 1;

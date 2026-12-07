@@ -15,7 +15,6 @@
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_movement_pc34_compat.h"
 #include "screenshot_m11.h"
-#include "vga_palette_pc34_compat.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -202,21 +201,37 @@ static uint32_t hash_pixels(const unsigned char *pixels, int byteCount)
 }
 
 static int capture_pose_if_requested(const HocPosePc34 *pose,
+                                     const M11_GameViewState *state,
                                      const unsigned char *framebuffer)
 {
     const char *directory = getenv("FIRESTAFF_DM1_HOC_POSE_CAPTURE_DIR");
     unsigned char palette[256 * 3];
+    uint8_t rgb6[256][3];
+    const struct DungeonMapDesc_Compat *map = NULL;
     char temporaryPath[1024];
     char targetPath[1024];
     int written;
     int i;
+    int channel;
 
     if (!directory || !directory[0]) return 1;
+    if (state && state->world.dungeon && state->world.dungeon->maps &&
+        state->world.party.mapIndex >= 0 &&
+        state->world.party.mapIndex < state->world.dungeon->header.mapCount) {
+        map = &state->world.dungeon->maps[state->world.party.mapIndex];
+    }
+    if (!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+            M11_GameView_GetDungeonPaletteIndex(state), map, rgb6)) {
+        fprintf(stderr, "could not build PC34 capture palette for map %d\n",
+                state ? state->world.party.mapIndex : -1);
+        return 0;
+    }
     for (i = 0; i < 256; ++i) {
-        const unsigned char *color = G9010_auc_VgaPaletteAll_Compat[0][i & 15];
-        palette[i * 3] = color[0];
-        palette[i * 3 + 1] = color[1];
-        palette[i * 3 + 2] = color[2];
+        for (channel = 0; channel < 3; ++channel) {
+            palette[i * 3 + channel] =
+                (unsigned char)((rgb6[i][channel] << 2) |
+                                (rgb6[i][channel] >> 4));
+        }
     }
     if (!M11_Screenshot_Capture(framebuffer, kFramebufferWidth,
                                 kFramebufferHeight, palette, directory,
@@ -619,7 +634,7 @@ int main(void)
             draw_pose(&state, &pose, before);
             M11_GameView_GetDm1InscriptionHostPresentationReceipt(&receipt);
             pose.textStringIndex = receipt.valid ? receipt.textStringIndex : -1;
-            if (!capture_pose_if_requested(&pose, before)) {
+            if (!capture_pose_if_requested(&pose, &state, before)) {
                 M11_GameView_Shutdown(&state);
                 return 1;
             }
@@ -653,7 +668,7 @@ int main(void)
             }
             draw_pose(&state, &inscriptions[i], withText);
             M11_GameView_GetDm1InscriptionHostPresentationReceipt(&receipt);
-            if (!capture_pose_if_requested(&inscriptions[i], withText)) {
+            if (!capture_pose_if_requested(&inscriptions[i], &state, withText)) {
                 M11_GameView_Shutdown(&state);
                 return 1;
             }

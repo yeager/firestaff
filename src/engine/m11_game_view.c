@@ -83919,7 +83919,14 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
          * VIDEODRV.C F8161 adds 0x10 to every C007 viewport pixel while
          * the top/HUD bank remains at 0..15. Keep the two banks distinct
          * in SDL's indexed palette, including its per-frame light change. */
-        if (dm1_viewport_3d_build_pc34_indexed_palette(dungeon_level, rgb6)) {
+        const struct DungeonMapDesc_Compat *current_map = NULL;
+        if (state->world.dungeon && state->world.dungeon->maps &&
+            state->world.party.mapIndex >= 0 &&
+            state->world.party.mapIndex < state->world.dungeon->header.mapCount) {
+            current_map = &state->world.dungeon->maps[state->world.party.mapIndex];
+        }
+        if (dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                dungeon_level, current_map, rgb6)) {
             (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
         } else {
             M11_Render_ClearIndexedPaletteRgb6();

@@ -9,21 +9,33 @@ comparing the original frame against 548 Firestaff HoC corridor-pose captures.
 It also agrees with the C127 route target reported by
 `test_m11_dm1_hoc_c127_resurrect_reincarnate_full_pc34`.
 
-For the 224x136 viewport, 30,311 of 30,464 pixels are identical. The 153
-different pixels are confined to the C026 champion portrait rectangle; the
-wall, floor, and ceiling pixels are identical. Mean absolute channel error is
-0.0841 on the 0–255 RGB scale, with a maximum per-channel error of 28. This is
-strong evidence for this one pose only. The remaining portrait-area difference
-needs a separate asset, mask, and palette review.
+For the 224x136 viewport, all 30,464 pixels now match exactly. This is evidence
+for this one PC34 pose only, not for other DM1 views or platforms.
+
+## Source palette finding
+
+ReDMCSB `DUNVIEW.C:F0128` restores VGA colors 9 and 10 from replacement sets 8
+and 12, then walks the current map's allowed creature types in order. Each
+nonzero replacement nibble updates its color independently. `VIDEODRV.C:F8160`
+copies six RGB rows from `G8175_CREAT_PAL` into the six light palettes.
+Firestaff's prior PC34 indexed palette left the two colors at the base
+`G9010` values instead. The live DM1 PC34 renderer now builds its indexed
+viewport bank with the current map's ordered replacement sets and selected
+light row. The real-media capture helper uses that same builder and expands
+its RGB6 result to the screenshot's RGB8 palette. Against the original
+DOSBox-X capture, the regenerated Firestaff pose has zero differing viewport
+pixels. This closes the palette mismatch for this captured pose; it does not
+establish parity for other states, assets, or platforms.
 
 ## Capture and comparison
 
 The original PC 3.4 executable and data were run in DOSBox-X from a disposable
 local extraction. A source-based 28-key movement route reached the visible
 portrait. The original raw frame was captured before clicking the portrait.
-Firestaff's existing HoC real-media test had captured every map-0 corridor
-position and direction from the same PC 3.4 media. The viewport rectangles
-were compared as RGB pixels at `(0,33)` with size `224x136`.
+Firestaff's HoC real-media test captured map-0 corridor positions and
+directions from the same PC 3.4 media. The changed palette path was exercised
+by the test's capture helper, then the matching pose was compared as RGB
+pixels at `(0,33)` with size `224x136`.
 
 The local raw captures and the generated difference images are kept in the
 ignored `.codex-scratch` directory and are not game assets or Git inputs. The
@@ -48,6 +60,8 @@ that the DOSBox mouse event reached the original game's C127 sensor.
 
 - ReDMCSB `DUNVIEW.C:F0128` rebuilds the viewport and `F0107` draws the front
   wall portrait; PC 3.4 uses `G0109={96,127,35,63}` and graphic C026.
+- ReDMCSB `DUNVIEW.C:F0128` applies map-ordered creature palette replacements;
+  `VIDEODRV.C:F8160` copies `G8175_CREAT_PAL` RGB into the active light rows.
 - ReDMCSB `CLIKVIEW.C:F0377` routes a viewport click to the front-wall sensor.
 - ReDMCSB `MOVESENS.C:F0275` permits C127 when no leader exists and dispatches
   `F0280_CHAMPION_AddCandidateChampionToParty`.
