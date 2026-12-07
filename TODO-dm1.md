@@ -5490,11 +5490,12 @@ Atari hint/switch/animation feature paths.
 
 2026-12-07 ReDMCSB VDI caller audit: 19 UTSTVDI2/UTSTVDI3 wrappers have no
 caller anywhere else in the refreshed ReDMCSB Toolchains tree and are now
-recorded as source-nonapplicable to DM1/CSB runtime. Keep F1608/F1610/F1611
-workstation lifecycle and F1617 hint-text mode active: they have source
-callers, but Firestaff's host display/input route and the Atari hint/animation
-entry paths still need direct mapping and platform evidence. F1628/F1629 map
-partially to M11 SDL cursor visibility; F1630-F1632 map partially to desktop SDL pointer events; VDI query and
-callback-registration semantics remain open.
+recorded as source-nonapplicable to DM1/CSB runtime. F1608/F1610/F1611 have
+partial SDL host window/renderer initialization and shutdown counterparts;
+VDI handles, device attributes, and Atari source-call lifecycle remain open.
+F1617 hint-text mode is still missing, and its host display/input route plus
+Atari hint/animation coverage need direct mapping. F1628/F1629 map partially
+to M11 SDL cursor visibility; F1630-F1632 map partially to desktop SDL pointer
+events; VDI query and callback-registration semantics remain open.
 
 2026-12-07 cursor mapping follow-up: Firestaff M11 `m11_sync_source_object_cursor` maps desktop SDL cursor visibility to formation and held-item state, so ReDMCSB F1628/F1629 are now `PARTIAL`. Android/iOS pointer behavior is not established. ReDMCSB also uses the wrappers around screen updates (including a nesting counter), which has no Firestaff counterpart. F1630-F1632 map partially to desktop SDL pointer event dispatch; Firestaff does not establish VDI callback registration/current-state semantics, and Android/iOS touch is separate.
