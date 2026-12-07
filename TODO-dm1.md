@@ -5,15 +5,25 @@ connects native END playback. Release and sanitizer component checks pass;
 the local original END completes through SDL transport with 900 verified
 RGBA frames and 43 queued PCM cues. Complete a natural campaign through the
 actual main-loop handoff, obtain original-binary presentation/timing evidence
-and resolve incomplete French media. Component playback does not close
+and complete native French SFX/RAR intake plus EUDATA companion resolution.
+The full local French installer contains authenticated END; diagnostic
+extraction does not establish runtime support. Component playback does not close
 full-game parity. See [runtime evidence](docs/dm1/f0446_native_runtime_updates.md).
 
 ## PC34 northern ring frontier (2026-12-07)
 
 Continue from T26689, map3 `(10,8,S)`, HP53/37/40, no poison. Worm33 at
-`(9,8)` and Worm34 at `(10,9)` block both ring choices. Use bounded ordinary
-movement/wait/replanning while retaining all four released two-Worm groups
-and native owners. Map4, full campaign and ending remain unverified.
+`(9,8)` and Worm34 at `(10,9)` block both ring choices. The two other
+adjacent cells are walls; a northern retreat after entering this corner
+fails. Reversing the ring also becomes trapped at T26673. Replan before
+entering a corner and account for all nearby chasers, retaining the four
+released two-Worm groups and native owners. Map4, full campaign and ending remain unverified.
+Private current-engine probes now clear the northern ring using the southern
+floors and real idle phases. A repeated group37 lure stops at T26933,
+map3 `(2,3,E)`, HP53/39/40, no poison, with group37 at `(0,5)` beyond the
+selected two-square leash. Preserve actual contact through that corner and
+continue against the fresh group36/37 blockers. The permanent stair/census
+and item-ownership gates still apply.
 See [current evidence](docs/dm1/prisoner_antivenin_native_campaign.md).
 
 ## PC34 prisoner return frontier (2026-12-07)

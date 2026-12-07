@@ -43,3 +43,60 @@ tested caller, engine bindings, input manifests and complete run. The earlier
 read-only v124 probe identifies IAIDO's poison death in the ring at T26858;
 it does not establish a movement or waypoint-budget failure. No new sanitizer
 campaign is claimed. Original media remains local.
+
+## Current-engine route probes (2026-12-07)
+
+The current M11 binding, including the timed F0446 fields and concurrent wall
+material diagnostics, reproduces the same T26689 frontier with unchanged
+inputs. The proposed northern retreat is not reachable from `(10,8)`: the
+original tiles at `(10,7)` and `(11,8)` are walls, while living groups33/34
+occupy `(9,8)` and `(10,9)`. Read-only F0702 planning rejects all proposed
+northern destinations; no movement or actor state is installed.
+
+A separate run starts the ring counterclockwise through real input. It
+retains HP53/37/40 and no poison but stops earlier, T26673 at `(10,9,S)`,
+with group33 at `(10,8)` and group34 at `(9,9)`. Both exits are occupied;
+all four released two-Worm groups retain their live native owners. This is
+another failed navigation candidate, not an engine failure or map4 pass.
+Avoid choosing an empty corner whose onward exit is occupied, and consider
+all nearby chasers when deciding whether to wait. Simply reversing the ring
+or trying to retreat after entering the pocket does not establish a bypass.
+
+Local receipts are `map4-northern-retreat-v140/bundle-release/RESULT.json`
+and `map4-ring-counterclockwise-v141/bundle-release/RESULT.json` under task
+scratch. Both Release runs terminate without timeout and preserve hashed
+inputs. Original media stays local. These probes are not sanitizer runs.
+
+## Southern-floor continuation (2026-12-07)
+
+The expanded read-only planner reaches the original floor `(6,10)` with
+HP53/37/40 and no poison. The first candidate then exhausted its decisions
+without advancing GameTime because its fallback goal was the current square;
+that controller defect is not a successful wait or bypass.
+
+The corrected candidate spends genuine idle phases when no move is accepted.
+After the southern-floor wait, the western route becomes reachable. Actual
+movement traverses the
+northern entry, returns through Door58 and reaches `(1,6,E)` at T26788 with
+HP53/38/40 and no poison. Groups37 at `(2,6)` and36 at `(3,6)` block further
+passage; their native two-creature health, floor and AI owners remain intact.
+
+A further candidate observes group37's actual ATTACK contact at T26790 and
+retreats through real commands. Its second northern lure stops at T26933,
+party `(2,3,E)`, HP53/39/40, no poison, while group37 remains at `(0,5)`.
+The selected group's distance remains beyond the controller's two-square
+leash limit. This is a new controller frontier, not a native-AI defect or a
+map4 pass. Keep actual sight/smell contact through the corner rather than
+spending a fixed wait at the disconnected pose.
+
+At the observed orientation, original stairs resolve `(6,8)` downward to map4 `(1,8,W)` and `(7,12)`
+downward to map4 `(2,12,S)`; the upward `(30,31)` returns to map2. Read-only
+resolution does not prove a reachable approach or a second playable exit.
+The direct inventory-slot scan reports no blue/green magical box; it does
+not inspect carried chest contents.
+
+Receipts: task `map4-south-live-wait-v145` (112.76 seconds) and
+`map4-four-resident-lure-v147` (117.22 seconds). Both Release runs preserve
+hashed inputs, finish without timeout and return1 at the remaining route
+requirement. The permanent campaign still requires its full native stair,
+map4 census and retained-item checks; none of those gates is removed.

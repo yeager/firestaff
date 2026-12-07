@@ -43,7 +43,7 @@ is a narrower result than completing the original game.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS; selected original-data dungeon routes. A historical PC34 public-input replay at commit `893516026` reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route; this is not a full-campaign result for current development code. | Finish the natural campaign; complete off-party AI, native event ordering and the FUSE/ending sequence, and extend source-specific combat coverage. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS; selected original-data dungeon routes. A historical PC34 public-input replay at commit `893516026` reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route; this is not a full-campaign result for current development code. | Finish the natural campaign; complete off-party AI, native event ordering and natural FUSE-to-ending verification, and extend source-specific combat coverage. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
@@ -62,8 +62,12 @@ Recent verified DM1 work includes:
   plus delayed hurt-sound event insertion that preserves projectile owners.
 - Edition-specific explosion levitation policies and bounded creature-target
   lookup through long floor-object chains.
-- A separate bounded PC34 END-animation control/resource decoder. This is
-  not yet a rendered, audible ending reached through FUSE.
+- Source-ordered PC34 FUSE updates through timeline, draw, pending sound and
+  PIT waits, connected to authenticated native END playback. Local SDL dummy
+  transport checks all 900 original END frames and queues 43 source PCM cues
+  in Release and ASan/UBSan. Natural campaign-to-END completion, physical
+  presentation/audio and original-binary timing parity remain unverified.
+  See [ending evidence and limits](docs/dm1/f0446_native_runtime_updates.md).
 
 Source-backed off-party movement uses edition-specific timing, bounded
 teleporter checks and the original current-group/fluxcage process state.

@@ -55,6 +55,19 @@ same installation root. Loose DATA companions and virtual package roots
 cannot fall back to another installation. An EUDATA-only French package
 without END is incomplete and is blocked rather than borrowing English data.
 
+A separate local check finds a complete French installation inside
+`Dungeon-Master_DOS_FR.zip` -> `dungeon-master-fr/dungeon_master.exe`.
+The executable contains a RAR archive at offset 17721. Reading it in memory
+with the installed diagnostic decoder yields `dungeon_master/END` with the
+exact admitted END SHA256, and `dungeon_master/EUDATA/GRAPHICS.DAT` with
+admitted MD5 `f934d97e43e1ba6e5159839acbcd0611`. Neither the installer nor
+its stub is executed, and no original member is written to disk or uploaded.
+This establishes available original media, not native intake or French
+playback. Firestaff still needs bounded native SFX/RAR intake and EUDATA
+companion-root resolution; an external diagnostic decoder is not runtime
+support. Metadata-only receipt: task `french-sfx-intake-v148/RESULT.json`.
+
+
 TD unsigned and SD signed samples use the source divisor238/volume3 transport.
 The float conversion uses exact rational sample boundaries; SO replaces the
 previous voice and WA waits for actual queued-sound completion. There is no
@@ -75,6 +88,10 @@ playback and parser units in both Release and leak-enabled ASan/UBSan. The
 current application-loop object compiles; its Release and sanitizer integration
 links also pass. The link proves symbol resolution, not execution of the main loop.
 Build receipts check frozen source/object inputs and archive member selection.
+The standalone END player also builds and passes with `-std=c11 -Wall
+-Wextra -Werror -pedantic`, using the new CMake target's five source units
+without prelinked engine libraries (`f0446-standalone-c11-v146`).
+
 
 After rebasing onto the concurrent wall-material diagnostics, snapshot
 `f0446-end-backend-v139` recompiles M11 and the main loop, passes the four
@@ -101,5 +118,6 @@ stops at the separately documented northern-ring frontier.
 
 Verify the complete natural campaign through FUSE and the main-loop handoff,
 compare timing/presentation with original-binary captures, and resolve the
-French installation's missing END without crossing installation identity.
+French SFX/RAR intake and EUDATA root resolution without crossing
+installation identity.
 ReDMCSB already supplies these functions; this is a Firestaff correction.
