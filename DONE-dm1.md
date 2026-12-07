@@ -1,3 +1,14 @@
+## 2026-12-07 — Keep sensor diagnostics from blocking group updates
+
+A full eight-entry host diagnostic list no longer rejects a valid F0267
+creature move after F0268 publishes its events. A bounded original-media
+capture identifies the erroneous flag store. Active same-map C37 regressions
+pass Release and leak-enabled ASan/UBSan; real queue, sound-owner and C14
+failure controls retain their behavior. A controlled original-data replay
+shows the fixed group retains C37 after REST, where the baseline loses it.
+The automated route still needs replanning after prisoner contact; full
+campaign parity remains open. See [evidence and scope](docs/dm1/f0276_diagnostic_receipt_saturation.md).
+
 ## 2026-12-07 — Resolve equipment icons in skill queries
 
 The shared F0303 query resolves raw object subtypes through the existing

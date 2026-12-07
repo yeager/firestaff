@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- Keep creature movement and updates running when the host sensor-diagnostic
+  list is full. Real sensor events continue to use the native timeline;
+  diagnostic truncation no longer strands a living group. Release,
+  leak-enabled ASan/UBSan and a controlled original-media comparison pass.
+
 - Resolve equipment skill bonuses from object icons instead of pool
   subtypes. Firestaff, Sceptre and bonus necklaces receive their original
   modifiers; ordinary weapon subtypes 27/28 lose incorrect Firestaff bonuses.

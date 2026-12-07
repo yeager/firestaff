@@ -66275,6 +66275,14 @@ if(BUILD_TESTING)
     else()
         target_compile_options(test_dm1_v1_f0209_sensor_transaction_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
     endif()
+    add_executable(test_dm1_v1_f0209_active_pending_receipt_pc34_compat tests/test_dm1_v1_f0209_active_pending_receipt_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0209_active_pending_receipt_pc34_compat PRIVATE firestaff_m10)
+    target_compile_features(test_dm1_v1_f0209_active_pending_receipt_pc34_compat PRIVATE c_std_11)
+    if(MSVC)
+        target_compile_options(test_dm1_v1_f0209_active_pending_receipt_pc34_compat PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(test_dm1_v1_f0209_active_pending_receipt_pc34_compat PRIVATE -Wall -Wextra -UNDEBUG)
+    endif()
     add_executable(test_dm1_v1_f0209_edition_runtime_pc34_compat tests/test_dm1_v1_f0209_edition_runtime_pc34_compat.c)
     target_link_libraries(test_dm1_v1_f0209_edition_runtime_pc34_compat PRIVATE firestaff_m10)
     target_compile_features(test_dm1_v1_f0209_edition_runtime_pc34_compat PRIVATE c_std_11)
@@ -66411,6 +66419,10 @@ if(BUILD_TESTING)
         COMMAND test_dm1_v1_f0219_offparty_runtime_pc34_compat same-drain)
     add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_sensor_positive
         COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat sensor-positive)
+    add_test(NAME dm1_v1_f0209_active_pending_receipt_pc34_compat_room
+        COMMAND test_dm1_v1_f0209_active_pending_receipt_pc34_compat room7)
+    add_test(NAME dm1_v1_f0209_active_pending_receipt_pc34_compat_full
+        COMMAND test_dm1_v1_f0209_active_pending_receipt_pc34_compat full8)
     add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_full_positive
         COMMAND test_dm1_v1_f0209_sensor_transaction_pc34_compat full-positive)
     add_test(NAME dm1_v1_f0209_sensor_transaction_pc34_compat_full_reject

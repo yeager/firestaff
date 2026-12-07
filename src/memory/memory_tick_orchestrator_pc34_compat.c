@@ -12089,11 +12089,11 @@ static void orch_f0267_dispatch_sensor_results_compat(
             continue;
         }
         moveResult->sensorDispatches++;
-        if (world->pendingSensorEffects.count >= SENSOR_EFFECT_LIST_MAX_COUNT) {
-            /* This serialized list is a bounded receipt. Its overflow must
-             * not suppress F0268's authoritative gameplay event below. */
-            moveResult->sensorDispatchOverflow = 1;
-        } else {
+        /* MOVESENS.C F0276:1771-1785 queues F0268 independently of this
+         * bounded host receipt. Truncate diagnostics without rejecting the
+         * physical move. Required sensor/sound receipt and native timeline
+         * failures still set sensorDispatchOverflow at their own guards. */
+        if (world->pendingSensorEffects.count < SENSOR_EFFECT_LIST_MAX_COUNT) {
             effect = &world->pendingSensorEffects.effects[
                 world->pendingSensorEffects.count++];
             memset(effect, 0, sizeof(*effect));

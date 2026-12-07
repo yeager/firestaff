@@ -1,3 +1,12 @@
+## Sensor diagnostic saturation (2026-12-07)
+
+The diagnostic-list capacity fix passes native Release and leak-enabled
+ASan/UBSan regressions and a controlled original-media comparison. Group37
+retains C37 after the REST where the old engine lost it. The corrected
+automated route now stops at a blocked prisoner-return path at tick25746,
+map3 (0,6,E). Continue real-input lure/replanning from the new monster
+positions, then Bow/Mirror and the full campaign. See [evidence](docs/dm1/f0276_diagnostic_receipt_saturation.md).
+
 ## F0303 equipment follow-up (2026-12-07)
 
 The shared active skill adapter now resolves raw object subtypes through
