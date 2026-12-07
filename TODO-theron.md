@@ -1666,16 +1666,30 @@ infer a coordinate or passability model until those are source-bound. See the
 [comparison](parity-evidence/verification/theron_v1_jp_state_movement_input_compare_20261031/README.md)
 and historical [blocked-wall report](docs/source-lock/theron-disassembly/theron-jp-up-input-latch-blocked-wall-probe-20261031.md).
 
-## 2026-10-31 — direct launch bypasses Firestaff's Run menu; dungeon proof remains separate
+## 2026-12-07 — authentic US and JP Track 02 BINs reach the native dungeon runtime
 
-A native macOS Debug launch with authentic US Track 02 enters Theron's
-title/startup path without showing Firestaff's Run menu or booting a System
-Card. Its direct-launch boot probe reports `levelLoaded=0`, so direct entry to
-a loaded dungeon is not established by this check. A prior JP New Game test reached a loaded-dungeon state, but its start pose
-remains `FIRST_FLOOR_FALLBACK`; it does not meet the current source-bound
-runtime-entry gate. US Continue is the admitted loaded-dungeon route. Do
-not add a synthetic starting party or pose to shorten this path. See the
-[source-locked launch note](docs/source-lock/theron-native-debug-direct-launch-20261031.md).
+The 2026-10-31 input-less US direct-launch probe below is historical and is
+superseded for native runtime-entry coverage by `theron_v1_raw_bin_runtime_boot`
+and `theron_v1_jp_raw_bin_startup`. Both tests use authentic regional Track 02
+BIN data, scripted title/start inputs, and source-backed spawn/map checks to
+reach `levelLoaded=1`; both also verify runtime movement against the loaded
+source data. The US test additionally exercises Firestaff's main-menu mouse
+selection of the Theron's Quest and PCE cards with the authentic Track 02 BIN.
+Its gameplay probes cover keyboard and mouse movement, turning, champion
+selection, waiting, pickup, item selection, and dropping. The JP test covers
+keyboard and mouse movement/turning. The tests reject cross-region borrowing
+and synthetic fallback assets.
+
+This establishes native CLI startup for the tested US and JP Rev. 1 data and
+the tested US main-menu handoff. It does not establish System Card boot
+fidelity, original-hardware/emulator parity, visible-frame parity, or full
+feature parity for every region/revision. Do not generalize the result to
+untested editions or platforms. The older direct-launch probe remains useful
+only as a record of what its zero-frame, no-input observation established;
+its `levelLoaded=0` is not a current runtime-entry blocker. See the
+[historical source-locked launch note](docs/source-lock/theron-native-debug-direct-launch-20261031.md)
+and CTest definitions for the [US BIN runtime test](CMakeLists.txt) and
+[JP BIN startup test](CMakeLists.txt).
 
 ## 2026-10-31 — US saved-state scripted-input trace remains inconclusive
 
