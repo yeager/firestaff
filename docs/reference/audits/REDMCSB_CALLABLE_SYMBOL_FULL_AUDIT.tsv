@@ -1100,9 +1100,9 @@ F1094_DisplayAlertCSBSystemError	F	DisplayAlertCSBSystemError	AMIGINIT.C:459	src
 F1097_StoreKeyInBuffer	F	StoreKeyInBuffer	AMIGA.H:397	src/dm1/dm1_v1_input_poll_pc34_compat.c:DM1_V1_Input_StoreKeyPc34Compat; tests/test_dm1_v1_input_poll_pc34_compat.c	PARTIAL	Compared with ReDMCSB INPUT.C:822-834 F1097: computes next=(write+1)&0x3f, drops when next equals read, otherwise stores the 16-bit key at the current write index and advances it under Forbid/Permit. Firestaff now wraps the same 64-slot mutation in a process-wide C11 atomic critical section. Partial: this compatibility-state ring is not yet proven to be the live Amiga interrupt/input owner or wired into the live M11 input route across supported platforms.
 F1098_GetFirstKeyFromBuffer	F	GetFirstKeyFromBuffer	INPUT.C:836	src/dm1/dm1_v1_input_poll_pc34_compat.c:DM1_V1_Input_GetKeyPc34Compat; tests/test_dm1_v1_input_poll_pc34_compat.c	PARTIAL	Compared with ReDMCSB INPUT.C:836-847 F1098: reads buffer[read], advances read=(read+1)&0x3f, and returns the key under Forbid/Permit; source callers poll F1099 first. Firestaff now performs the nonempty FIFO read/advance under the same process-wide C11 atomic critical section. It retains a defensive empty no-op. Partial: the compatibility-state ring is not yet proven to be the live Amiga input owner or wired into live M11 input routing across supported platforms.
 F1099_IsKeyBufferNotEmpty	F	IsKeyBufferNotEmpty	INPUT.C:849	src/dm1/dm1_v1_input_poll_pc34_compat.c:DM1_V1_Input_KeyAvailablePc34Compat; tests/test_dm1_v1_input_poll_pc34_compat.c	PARTIAL	Compared with ReDMCSB INPUT.C:849-859 F1099: reports write != read under Forbid/Permit. Firestaff now performs the same 64-slot index comparison under a process-wide C11 atomic critical section. Partial: the compatibility-state ring is not yet proven to be the live Amiga input owner or wired into live M11 input routing across supported platforms.
-F1100_Unreferenced	F	Unreferenced	INPUT.C:861	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F1100_Unreferenced	F	Unreferenced	INPUT.C:861	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F1101_DetectDiskChange	F	DetectDiskChange	AMIGA.H:398	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F1102_Unreferenced	F	Unreferenced	INPUT.C:880	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F1102_Unreferenced	F	Unreferenced	INPUT.C:880	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F1106_IsTrackdiskDeviceOpened	F	IsTrackdiskDeviceOpened	FIO1.C:737	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1107_GetDiskChangeCounter	F	GetDiskChangeCounter	FIO1.C:22	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1108_GetDiskChangeCounter	F	GetDiskChangeCounter	AMIGA.H:405	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
@@ -1168,7 +1168,7 @@ F1257_CheckMemory	F	CheckMemory	CNFG.C:201	-	MISSING	No exact numbered token fou
 F1258_CheckPrerequisites	F	CheckPrerequisites	CNFG.C:212	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1272_Initialize_CPSX	F	Initialize	SWSH.C:915	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1273_Cleanup	F	Cleanup	SWSH.C:2870	src/shared/redmcsb_f1089_close_amiga_stuff_pc34_compat.c:redmcsb_f1089_close_amiga_stuff_pc34_compat (empty Amiga stub); src/dm1/dm1_v1_f1226_f1245_anim_audio_source_audit_pc34_compat.c:F1230 fail_closed	PARTIAL	Compared with ReDMCSB SWSH.C::F1273_Cleanup at 2870-2876: WaitBlit(); F1230_CleanupSound(); F1089_CloseAmigaStuff(). Firestaff has only an empty F1089 Amiga teardown stub, while its F1230 audio cleanup audit is fail-closed and it has no WaitBlit equivalent or bound Swoosh cleanup sequence. Source teardown is therefore only represented by incomplete placeholders; implement and integrate cleanup for supported hosts/platforms.
-F1274_Unreferenced	F	Unreferenced	SWSH.C:2878	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F1274_Unreferenced	F	Unreferenced	SWSH.C:2878	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F1282_WriteString	F	WriteString	AMIGINIT.C:308	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1283_WriteCharacter_Unreferenced	F	WriteCharacter	AMIGINIT.C:312	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1288_GetChosenOption	F	GetChosenOption	SWITCH.C:520	src/dm1/dm1_v1_game_state_pc34_compat.c:322	UNCERTAIN_NUMBERED_EVIDENCE	Exact numeric token occurs in Firestaff source; this audit did not verify behavioral equivalence or implementation.
@@ -1187,7 +1187,7 @@ F1302_strncmp	F	strncmp	CNFG.C:158	-	MISSING	No exact numbered token found in Fi
 F1303_OpenFIO1	F	OpenFIO1	CEDT019.C:7	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1304_CloseFIO1	F	CloseFIO1	CEDT019.C:155	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1305_OpenFTLLibrary	F	OpenFTLLibrary	FIO1MAIN.C:34	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F1306_Unreferenced	F	Unreferenced	FIO1MAIN.C:75	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F1306_Unreferenced	F	Unreferenced	FIO1MAIN.C:75	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F1307_FIO1_03_Expunge	F	FIO1	FIO1MAIN.C:31	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1316_InitializeLibrary	F	InitializeLibrary	FIO1.C:54	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1317_UninitializeLibrary	F	UninitializeLibrary	FIO1.C:61	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
@@ -1347,7 +1347,7 @@ F1650_AllocateMemory	F	AllocateMemory	SWITCH.C:5	src/dm1/dm1_v1_game_state_pc34_
 F1651_FreeMemory	F	FreeMemory	SWITCH.C:13	src/dm1/dm1_v1_game_state_pc34_compat.c:338	UNCERTAIN_NUMBERED_EVIDENCE	Exact numeric token occurs in Firestaff source; this audit did not verify behavioral equivalence or implementation.
 F1652_GetAllocatedMemoryBlockCount	F	GetAllocatedMemoryBlockCount	SWITCHMM.C:23	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1653_ConvertCoordinates	F	ConvertCoordinates	CEDT017.C:115	src/dm1/dm1_v1_game_state_pc34_compat.c:339	UNCERTAIN_NUMBERED_EVIDENCE	Exact numeric token occurs in Firestaff source; this audit did not verify behavioral equivalence or implementation.
-F1654_Unreferenced	F	Unreferenced	SWITCHMM.C:36	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F1654_Unreferenced	F	Unreferenced	SWITCHMM.C:36	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F1658_IsShiftKeyPressed_Unrerefenced	F	IsShiftKeyPressed	VDEO2.C:137	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1662_InstallVerticalBlankInterruptHandler	F	InstallVerticalBlankInterruptHandler	VDEO1.C:1251	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1663_UninstallVerticalBlankInterruptHandler	F	UninstallVerticalBlankInterruptHandler	VDEO1.C:1284	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
@@ -1383,13 +1383,13 @@ F1718_MUSC_03_Expunge	F	MUSC	MUSCMAIN.C:9	-	MISSING	No exact numbered token foun
 F1721_MUSC_06_	F	MUSC	MUSCMAIN.C:6	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1756_HatchBox_Unreferenced	F	HatchBox	UTSTGRAP.C:278	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1757_PrintString_Unreferenced	F	PrintString	UTDEBUG.C:37	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F1758_Unreferenced	F	Unreferenced	UTDEBUG.C:59	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F1760_Unreferenced	F	Unreferenced	UTDEBUG.C:100	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F1758_Unreferenced	F	Unreferenced	UTDEBUG.C:59	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F1760_Unreferenced	F	Unreferenced	UTDEBUG.C:100	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F1761_Delay_Unreferenced	F	Delay	UTDEBUG.C:117	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F1763_Unreferenced	F	Unreferenced	UTDEBUG.C:138	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F1764_Unreferenced	F	Unreferenced	UTDEBUG.C:164	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F1763_Unreferenced	F	Unreferenced	UTDEBUG.C:138	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F1764_Unreferenced	F	Unreferenced	UTDEBUG.C:164	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F1765_Unreferenced	F	Unreferenced	UTDEBUG.C:189	src/dm2/dm2_v1_weather.c:15	UNCERTAIN_NUMBERED_EVIDENCE	Exact numeric token occurs in Firestaff source; this audit did not verify behavioral equivalence or implementation.
-F1766_Unreferenced	F	Unreferenced	UTDEBUG.C:215	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F1766_Unreferenced	F	Unreferenced	UTDEBUG.C:215	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F1769_GetLastErrorCode	F	GetLastErrorCode	DEFS.H:9635	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1779_SwapPalette	F	SwapPalette	PALETTE.C:428	src/dm1/dm1_v1_palette_font_pc34_compat.c:146	UNCERTAIN_NUMBERED_EVIDENCE	Exact numeric token occurs in Firestaff source; this audit did not verify behavioral equivalence or implementation.
 F1785_SOUND_RestoreKeyClick	F	SOUND	SOUND.C:6	src/dm1/dm1_v1_sound_pc34_compat.c:413	UNCERTAIN_NUMBERED_EVIDENCE	Exact numeric token occurs in Firestaff source; this audit did not verify behavioral equivalence or implementation.
@@ -1473,8 +1473,8 @@ F1967_DebugExit	F	DebugExit	HINT002.C:29	-	MISSING	No exact numbered token found
 F1968_Debug_Unreferenced	F	Debug	HINTDBG.C:91	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1969_DebugInitialize	F	DebugInitialize	HINT007.C:20	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1970_Debug_Unreferenced	F	Debug	HINTDBG.C:101	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F1982_Unreferenced	F	Unreferenced	HINTCASE.C:5	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F1983_Unreferenced	F	Unreferenced	HINTCASE.C:9	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F1982_Unreferenced	F	Unreferenced	HINTCASE.C:5	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F1983_Unreferenced	F	Unreferenced	HINTCASE.C:9	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F1984_ConvertCharacterToLowerCase	F	ConvertCharacterToLowerCase	HINTCASE.C:13	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1985_CPSX	F	CPSX	HINT008.C:25	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F1987_Checksum	F	Checksum	CEDTINCI.C:225	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
@@ -1750,7 +1750,7 @@ F7088_CopyChampionPortraits	F	CopyChampionPortraits	CEDTINCI.C:157	src/csb/redmc
 F7089_GetFirstCellWithNoChampion	F	GetFirstCellWithNoChampion	CEDT008.C:273	src/csb/redmcsb_f7090_make_new_adventure_pc34_compat.c; include/redmcsb_f7090_make_new_adventure_pc34_compat.h; tests/test_redmcsb_f7090_make_new_adventure_pc34_compat.c	IMPLEMENTED_NARROW	Four-cell source scan order is ported for the PC34 imported-party boundary and tested with collision normalization; no party layout is inferred outside the caller-owned CSB state.
 F7090_MakeNewAdventure	F	MakeNewAdventure	CEDT006.C:1489	src/csb/redmcsb_f7090_make_new_adventure_pc34_compat.c; include/redmcsb_f7090_make_new_adventure_pc34_compat.h; tests/test_redmcsb_f7090_make_new_adventure_pc34_compat.c	IMPLEMENTED_NARROW	PC34 imported-party normalization covers header tails, rotation, reset fields, modifier callback, and F7089 collision repair; original media/save corpus remains required for full interop. Focused CTest is registered.
 F7091_RunChampionEditor	F	RunChampionEditor	CEDT019.C:129	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7092_Unreferenced	F	Unreferenced	CEDTINCI.C:479	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F7092_Unreferenced	F	Unreferenced	CEDTINCI.C:479	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F7093_GetPointerToLastCharacter	F	GetPointerToLastCharacter	STRING.C:200	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7094_ConvertLongToString	F	ConvertLongToString	PRIM.H:362	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7097_strstr	F	strstr	CEDT016.C:264	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
@@ -1770,12 +1770,12 @@ F7112_FallbackToLastProgramState	F	FallbackToLastProgramState	CEDT001.C:197	-	MI
 F7122_GetDrivePath	F	GetDrivePath	CEDT012.C:390	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7123_GetFileDestinationUsage	F	GetFileDestinationUsage	CEDT012.C:400	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7124_GetFileSourceUsage	F	GetFileSourceUsage	CEDT012.C:410	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7128_Unreferenced	F	Unreferenced	CEDT012.C:586	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F7128_Unreferenced	F	Unreferenced	CEDT012.C:586	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F7129_GetEncodedDate_Unreferenced	F	GetEncodedDate	CEDT012.C:629	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7130_DecodeDate_Unreferenced	F	DecodeDate	CEDT012.C:637	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7131_Unreferenced	F	Unreferenced	CEDT012.C:648	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7133_Unreferenced	F	Unreferenced	CEDT012.C:705	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7134_Unreferenced	F	Unreferenced	CEDT012.C:730	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F7131_Unreferenced	F	Unreferenced	CEDT012.C:648	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F7133_Unreferenced	F	Unreferenced	CEDT012.C:705	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F7134_Unreferenced	F	Unreferenced	CEDT012.C:730	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F7137_FileOperation	F	FileOperation	CEDT001.C:100	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7140_InitializeUDSTRUCT8	F	InitializeUDSTRUCT8	CEDT012.C:5	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7141_UninitializeUDSTRUCT8	F	UninitializeUDSTRUCT8	CEDT012.C:6	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
@@ -1803,18 +1803,18 @@ F7216_AllocateFirstHandleBlock	F	AllocateFirstHandleBlock	UTMEMORY.C:556	-	MISSI
 F7222_RemoveBlock	F	RemoveBlock	UTILITY.H:696	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7223_InitMemoryVariables	F	InitMemoryVariables	CEDT018.C:260	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7224_AddMemoryArea	F	AddMemoryArea	CEDT018.C:268	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7226_Unreferenced	F	Unreferenced	UTMEMORY.C:1047	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F7226_Unreferenced	F	Unreferenced	UTMEMORY.C:1047	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F7227_RequestMemoryHandle	F	RequestMemoryHandle	ANIM.C:5	src/dm1/dm1_v1_creature_render_pc34_compat.c:1085	UNCERTAIN_NUMBERED_EVIDENCE	Exact numeric token occurs in Firestaff source; this audit did not verify behavioral equivalence or implementation.
 F7228_FreeMemory	F	FreeMemory	ANIM.C:9	src/dm1/dm1_v1_creature_render_pc34_compat.c:1086	UNCERTAIN_NUMBERED_EVIDENCE	Exact numeric token occurs in Firestaff source; this audit did not verify behavioral equivalence or implementation.
-F7231_Unreferenced	F	Unreferenced	UTMEMORY.C:1154	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7232_Unreferenced	F	Unreferenced	UTMEMORY.C:1180	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7235_Unreferenced	F	Unreferenced	UTMEMORY.C:1440	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7236_Unreferenced	F	Unreferenced	UTMEMORY.C:1470	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7237_Unreferenced	F	Unreferenced	UTMEMORY.C:1541	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7238_Unreferenced	F	Unreferenced	UTMEMORY.C:1563	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7239_Unreferenced	F	Unreferenced	UTMEMORY.C:1621	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7241_Unreferenced	F	Unreferenced	UTMEMORY.C:1718	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7245_Unreferenced	F	Unreferenced	CEDT016.C:192	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F7231_Unreferenced	F	Unreferenced	UTMEMORY.C:1154	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F7232_Unreferenced	F	Unreferenced	UTMEMORY.C:1180	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F7235_Unreferenced	F	Unreferenced	UTMEMORY.C:1440	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F7236_Unreferenced	F	Unreferenced	UTMEMORY.C:1470	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F7237_Unreferenced	F	Unreferenced	UTMEMORY.C:1541	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F7238_Unreferenced	F	Unreferenced	UTMEMORY.C:1563	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F7239_Unreferenced	F	Unreferenced	UTMEMORY.C:1621	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F7241_Unreferenced	F	Unreferenced	UTMEMORY.C:1718	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F7245_Unreferenced	F	Unreferenced	CEDT016.C:192	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F7248_InvertBox	F	InvertBox	CEDT006.C:1357	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7249_GetBitmapByteCount	F	GetBitmapByteCount	CEDT006.C:468	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7250_GetBitmapByteCount_Unreferenced	F	GetBitmapByteCount	CEDT017.C:46	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
@@ -1842,7 +1842,7 @@ F7274_GetMouseStatus	F	GetMouseStatus	CEDT006.C:1327	-	MISSING	No exact numbered
 F7275_EmptyFunction	F	EmptyFunction	CEDT018.C:818	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7276_GetPixelColor	F	GetPixelColor	CEDT006.C:330	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7277_SetPixelColor	F	SetPixelColor	CEDT006.C:981	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7278_Unreferenced	F	Unreferenced	CEDT022.C:14	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F7278_Unreferenced	F	Unreferenced	CEDT022.C:14	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F7279_EmptyFunction	F	EmptyFunction	CEDT010.C:46	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7292_SubstituteStringInFileName	F	SubstituteStringInFileName	CEDT012.C:69	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7296_OpenFile	F	OpenFile	CEDT013.C:1089	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
@@ -1855,7 +1855,7 @@ F7303_Fdelete	F	Fdelete	CEDT012.C:301	-	MISSING	No exact numbered token found in
 F7304_Frename_Unreferenced	F	Frename	CEDT023.C:1108	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7307_GetDrivePath	F	GetDrivePath	CEDT012.C:396	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7308_Return0	F	Return0	CEDT023.C:15	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F7310_Unreferenced	F	Unreferenced	CEDTINC2.C:53	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F7310_Unreferenced	F	Unreferenced	CEDTINC2.C:53	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F7313_GetDriveIndex	F	GetDriveIndex	CEDT023.C:18	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7314_FindFirst	F	FindFirst	CEDTINC1.C:6	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7315_FindNext	F	FindNext	CEDTINC1.C:41	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
@@ -1864,7 +1864,7 @@ F7317_MAIN_CopyBytes_Alt	F	MAIN	ANIM.C:12	src/dm1/dm1_v1_click_routing_pc34_comp
 F7317_MEM1_04_CopyBytes	F	MEM1	COMPILE.H:9	src/dm1/dm1_v1_click_routing_pc34_compat.c:156	UNCERTAIN_NUMBERED_EVIDENCE	Exact numeric token occurs in Firestaff source; this audit did not verify behavioral equivalence or implementation.
 F7319_Crawcin	F	Crawcin	CEDT022.C:61	src/dm1/dm1_v1_click_routing_pc34_compat.c:157	UNCERTAIN_NUMBERED_EVIDENCE	Exact numeric token occurs in Firestaff source; this audit did not verify behavioral equivalence or implementation.
 F7320_CallF0760_Cconis	F	CallF0760	CEDT022.C:60	src/dm1/dm1_v1_click_routing_pc34_compat.c:158	UNCERTAIN_NUMBERED_EVIDENCE	Exact numeric token occurs in Firestaff source; this audit did not verify behavioral equivalence or implementation.
-F7321_Unreferenced	F	Unreferenced	CEDT025.C:241	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F7321_Unreferenced	F	Unreferenced	CEDT025.C:241	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F7322_EmptyFunction	F	EmptyFunction	CEDT022.C:18	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7323_WaitVerticalBlank	F	WaitVerticalBlank	CEDT001.C:149	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F7324_EmptyFunction	F	EmptyFunction	CEDT010.C:29	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
@@ -2006,8 +2006,8 @@ F8378_PrintRemoveDiskProtectionMessage	F	PrintRemoveDiskProtectionMessage	DMSTAR
 F8379_PrintDiskIsWriteProtectedMessage	F	PrintDiskIsWriteProtectedMessage	DMSTART.C:156	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F8380_GetUserChoice	F	GetUserChoice	DMSTART.C:175	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F8382_PrepareV8382000FromPalette	F	PrepareV8382000FromPalette	NEC816.C:511	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F8383_Unreferenced	F	Unreferenced	NEC816.C:502	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
-F8390_Unreferenced	F	Unreferenced	NEC816.C:1022	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
+F8383_Unreferenced	F	Unreferenced	NEC816.C:502	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
+F8390_Unreferenced	F	Unreferenced	NEC816.C:1022	-	SOURCE_NONAPPLICABLE	Definition-only source function explicitly labeled Unreferenced; exhaustive refreshed ReDMCSB Toolchains text search found no caller outside its definition/conditional variants. No independent DM1/CSB runtime behavior to map.
 F8399_ReplaceInterrupt10VectorVerticalBlank	F	ReplaceInterrupt10VectorVerticalBlank	NEC816.C:1706	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F8400_RestoreInterrupt10Vector	F	RestoreInterrupt10Vector	NEC816.C:1768	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.
 F8409_VIDRV_17_SetSingleColorInPalette1	F	VIDRV	NEC816.C:2249	-	MISSING	No exact numbered token found in Firestaff src/include; no implementation claim.

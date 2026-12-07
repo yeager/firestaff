@@ -45,11 +45,11 @@ compiler/linker BSS initialization rather than a callable symbol.
 
 | Status | Count |
 |---|---:|
-| `MISSING` | 673 |
+| `MISSING` | 641 |
 | `UNCERTAIN_NUMBERED_EVIDENCE` | 498 |
 | `IMPLEMENTED_NARROW` | 534 |
 | `VERIFIED_SOURCE_MAPPING` | 92 |
-| `SOURCE_NONAPPLICABLE` | 154 |
+| `SOURCE_NONAPPLICABLE` | 186 |
 | `PC34_SOURCE_IMPLEMENTED` | 5 |
 | `PARTIAL` | 177 |
 | **Total** | **2,133** |
