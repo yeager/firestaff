@@ -147,7 +147,7 @@ static int dm1wt_ghost(M11_GameViewState *s,unsigned char *fb,int goalX,int goal
   "actual non-material frontier is the genuinely owned single Ghost32, with no fabricated physical pose or loot");
  for(int turn=0;turn<128&&g->health[0];turn++) {
   WT_REQUIRE(dm1wt_poison(s),"native poison and all genuine projectile lifetimes continue during non-material combat");
-  if(turn&&dm1m3_walk_one(s,goalX,goalY,goalDirection,0))return dm1m3_live(s,32);
+  if(turn&&dm1wt_ghost_c25_death_proved&&dm1m3_walk_one(s,goalX,goalY,goalDirection,0))return dm1m3_live(s,32);
   int x,y;unsigned cells;WT_REQUIRE(locate_group(s,32,&x,&y,&cells)==3,"Des Ew aim follows the actual physical Ghost owner rather than its original27,17 location");
   if(abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)!=1) {
    int approach=0;for(int d=0;d<4&&!approach;d++){int ax=x-dx[d],ay=y-dy[d];if(ax>=0&&ay>=0&&ax<32&&ay<32&&dm1m3_walk_one(s,ax,ay,d,0))approach=dm1m3_walk_one(s,ax,ay,d,1);}
@@ -170,7 +170,15 @@ static int dm1wt_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
  for(int step=0;step<512&&!pose(s,3,x,y,d);step++) {
   WT_REQUIRE(dm1wt_poison(s),"actual map3 progression retains source poison status and live champions");
   if(dm1m3_walk_one(s,x,y,d,0)){WT_REQUIRE(dm1m3_walk_one(s,x,y,d,1),"real source corridor movement replans against actual NPC occupancy");continue;}
-  int chosen=-1;for(int gi=30;gi<=31&&chosen<0;gi++)if(s->world.things->groups[gi].health[0]){int gx,gy;unsigned cells;if(locate_group(s,gi,&gx,&gy,&cells)==3&&abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=3)chosen=gi;}
+  /* A nearby Worm is not proof it owns the adjacent blocked square. */
+  if(s->world.things->groups[25].health[0]){
+   int wx=-1,wy=-1;unsigned wc=0;
+   if(locate_group(s,25,&wx,&wy,&wc)==3&&abs(wx-s->world.party.mapX)+abs(wy-s->world.party.mapY)==1){
+    WT_REQUIRE(dm1g3_wasp_with_formation(s,fb,x,y,d,dm1wt_front_formation),"actual adjacent original Wasp frontier resolves before a different nearby Worm lure");
+    continue;
+   }
+  }
+  int chosen=-1;for(int gi=30;gi<=31&&chosen<0;gi++)if(s->world.things->groups[gi].health[0]){int gx,gy;unsigned cells;if(locate_group(s,gi,&gx,&gy,&cells)==3&&(abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=3||(gy==y&&y==s->world.party.mapY&&(gx-s->world.party.mapX)*(gx-x)<=0)))chosen=gi;}
   if(chosen>=0)WT_REQUIRE(dm1wt_lure_loop(s,fb,chosen,x,y,d),"actual Worm frontier resolves through source-correct ordinary combat or living disengagement");
   else if(s->world.things->groups[25].health[0]) {
    int gx,gy;unsigned cells;
@@ -237,6 +245,7 @@ static int dm1_pc34_map3_worms_teowand_route_real(M11_GameViewState *s,unsigned 
  WT_REQUIRE(dm1wt_button(s,fb,49,24,21)&&dm1wt_walk(s,fb,26,21,2)&&dm1wt_walk(s,fb,26,22,1)&&dm1wt_button(s,fb,50,27,22),"both real consecutive button doors open through source UI and ordinary traversal");
  static const int east[][3]={{28,22,2},{28,23,1},{30,23,0},{30,20,3},{29,20,0},{29,17,3},{25,17,2},{25,18,3},{20,18,0},{20,17,0}};
  for(unsigned i=0;i<sizeof(east)/sizeof(east[0]);i++)WT_REQUIRE(dm1wt_walk(s,fb,east[i][0],east[i][1],east[i][2]),"actual east corridor approaches Teowand via20,18 northward;21,17 and22,17 are original walls");
+ if(s->world.things->groups[32].health[0])WT_REQUIRE(dm1wt_ghost(s,fb,20,18,0),"ordinary Des Ew combat supplies the required native Ghost death proof");
  WT_REQUIRE((s->world.things->groups[32].health[0]?dm1m3_live(s,32):dm1wt_dead(s,32))&&s->world.things->groups[32].creatureType==8&&chain_has(s,3,20,17,0x543d)&&
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_WEAPON]+61*4)==THING_ENDOFLIST&&
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_WEAPON]+61*4+2)==0x3ca4&&dm1cavern_owners(s,0x543d)==1,

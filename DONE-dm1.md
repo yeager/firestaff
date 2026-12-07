@@ -1,3 +1,10 @@
+## PC34 Teowand and Ghost32 (2026-12-07)
+
+The original-data controller completes Teowand using ordinary Wasp combat,
+reachable Worm loops and Des Ew. It verifies native Ghost C25 death and the
+whole smoke lifetime. The permanent caller matches the tested snapshot.
+See [evidence and remaining boundary](docs/dm1/teowand_native_ghost_campaign.md).
+
 ## Native projectile movement impacts (2026-12-07)
 
 The original-data controller also completes Cavern's original Gold pickup

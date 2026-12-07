@@ -46,7 +46,11 @@ static int dm1wt_front_formation(M11_GameViewState *s,unsigned char *fb)
 static int dm1wt_hp_ready(const M11_GameViewState *s){for(int h=0;h<3;h++)if(s->world.party.champions[h].hp.current<s->world.party.champions[h].hp.maximum)return 0;return 1;}
 static int dm1wt_lure_loop(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,int goalY,int goalDirection)
 {
- static const int ring[6][2]={{15,27},{16,27},{17,27},{17,28},{16,28},{15,28}};
+ static const int west[4][2]={{11,29},{12,29},{12,30},{11,30}};
+ static const int east[4][2]={{15,27},{16,27},{16,28},{15,28}};
+ const int (*ring)[2]=west;
+ int westReachable=dm1m3_walk_one(s,11,29,s->world.party.direction,0);
+ if(!westReachable&&dm1m3_walk_one(s,15,27,s->world.party.direction,0))ring=east;
  int sense=1;
  for(int decision=0;decision<256;decision++) {
   WT_REQUIRE(dm1cavern_wait_step_gate(s)&&dm1wt_poison(s)&&dm1m3_live(s,gi),"finite ordinary lure waits actual gates, preserves native poison and never retires its live Worm owner");
@@ -56,12 +60,17 @@ static int dm1wt_lure_loop(M11_GameViewState *s,unsigned char *fb,int gi,int goa
    int face=gx>s->world.party.mapX?1:gx<s->world.party.mapX?3:gy>s->world.party.mapY?2:0;
    if(s->world.party.direction!=face){WT_REQUIRE(dm1cavern_face(s,face)&&dm1wt_front_formation(s,fb)&&dm1wt_poison(s),"ordinary turns and source F0070 input keep the actual tank front toward the observed adjacent chaser");continue;}
   }
-  int at=-1;for(int k=0;k<6;k++){WT_REQUIRE((dm1m3_square(s,ring[k][0],ring[k][1])>>5)==DUNGEON_ELEMENT_CORRIDOR,"each proposed lure loop square is a real native corridor, never a wall/pit/portal shortcut");if(s->world.party.mapX==ring[k][0]&&s->world.party.mapY==ring[k][1])at=k;}
+  int at=-1;for(int k=0;k<4;k++){WT_REQUIRE((dm1m3_square(s,ring[k][0],ring[k][1])>>5)==DUNGEON_ELEMENT_CORRIDOR,"each proposed lure loop square is a real native corridor, never a wall/pit/portal shortcut");if(s->world.party.mapX==ring[k][0]&&s->world.party.mapY==ring[k][1])at=k;}
   int tx,ty;
-  if(at<0){tx=17;ty=27;WT_REQUIRE(dm1m3_walk_one(s,tx,ty,s->world.party.direction,0),"actual unoccupied source-passable path reaches the genuine southern loop without moving a blocker");}
+  if(at<0){
+   if(!dm1m3_walk_one(s,ring[0][0],ring[0][1],s->world.party.direction,0)){
+    const int (*other)[2]=ring==west?east:west;
+    if(dm1m3_walk_one(s,other[0][0],other[0][1],s->world.party.direction,0))ring=other;
+   }
+   tx=ring[0][0];ty=ring[0][1];WT_REQUIRE(dm1m3_walk_one(s,tx,ty,s->world.party.direction,0),"actual unoccupied source-passable path reaches the genuine southern loop without moving a blocker");}
   else {
-   int next=(at+sense+6)%6;
-   if(dm1m3_group(s,ring[next][0],ring[next][1])>=0){sense=-sense;next=(at+sense+6)%6;}
+   int next=(at+sense+4)%4;
+   if(dm1m3_group(s,ring[next][0],ring[next][1])>=0){sense=-sense;next=(at+sense+4)%4;}
    if(dm1m3_group(s,ring[next][0],ring[next][1])>=0){WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"two genuinely occupied loop edges spend one ordinary native phase before replanning, never fake passage");continue;}
    tx=ring[next][0];ty=ring[next][1];
    WT_REQUIRE(dm1m3_walk_one(s,tx,ty,s->world.party.direction,0),"next unoccupied loop edge has an actual source-passable movement plan");

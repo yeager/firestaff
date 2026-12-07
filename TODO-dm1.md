@@ -1,3 +1,11 @@
+## PC34 Teowand continuation (2026-12-07)
+
+The original-data controller now completes Teowand with living Worm30/31,
+native Ghost32 C25 death and complete smoke retirement. It stops at an
+Axe/door action assertion in the western food route, T24818, HP21/44/40.
+Continue from that real action and its native door owner.
+See [route evidence](docs/dm1/teowand_native_ghost_campaign.md).
+
 ## Native F0266 projectile verification (2026-12-07)
 
 The native source-impact bridge and strict material-HP100 regression are

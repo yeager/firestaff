@@ -1,3 +1,4 @@
+#include "dm1_v1_champion_needs_pc34_compat.h"
 /* Source-derived Lo Des Ew UI path; not yet executed on original media.
  * The verified Teowand route bypasses Ghost32 alive; compilation does not
  * prove this conditional caster or native harm-non-material collision.
@@ -113,6 +114,12 @@ static int dm1des_ew_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int 
         }
     }
     fprintf(stderr,"actual LoDesEw caster%d Earth%d mana%u->%u active%d->%d FF83%d tick%u\n",caster,level,mana,s->world.party.champions[caster].mana.current,beforeActive,active,magic,s->world.gameTick);
+    /* CHAMPION.C F0331:2357-2361 decrements temporary experience
+     * during the accepted command tick's scheduled needs pass. */
+    int needsPasses=DM1_V1_Needs_TimeEffectsPassCountForSource(
+        castBefore+1,0,DM1_NEEDS_EDITION_LATER);
+    while(needsPasses-->0)
+        (void)F0847_LIFECYCLE_ApplyTemporaryXPDecay_Compat(&predictedLife);
     DES_EW_REQUIRE(s->world.party.champions[caster].mana.current==mana-12&&
         magic==1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0&&
         memcmp(s->world.lifecycle.champions[caster].skills20,predictedLife.skills20,sizeof(predictedLife.skills20))==0,
