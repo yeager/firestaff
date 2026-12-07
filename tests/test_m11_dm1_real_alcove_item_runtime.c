@@ -321,7 +321,9 @@ int main(void)
     int mapIndex;
     int renderedAlcoveItems = 0;
     int renderedAlcoveItemsOnWalls = 0;
+#if defined(M11_DM1_REAL_MEDIA_PLATFORM_FMTOWNS)
     int renderedFmtownsWallOrnaments = 0;
+#endif
     int sourceAlcoveItemSquares = 0;
     unsigned char sourceMapAudited[32] = {0};
 #if defined(M11_DM1_REAL_MEDIA_PLATFORM_FMTOWNS) || \
