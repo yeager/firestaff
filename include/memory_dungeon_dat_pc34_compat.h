@@ -514,6 +514,17 @@ int F0504_DUNGEON_LoadTailBuffer_Compat(
     struct DungeonDatState_Compat* state,
     struct DungeonThings_Compat* things);
 
+/* Parse a checksumless body that was derived from a previously authenticated
+ * dungeon image and may have been modified by live runtime initialization.
+ * The caller must pass exactly the body through RawMapData, without the
+ * original two-byte checksum trailer. Ordinary media and save readers must
+ * continue using the checksum-strict entry point above. */
+int F0504_DUNGEON_LoadAuthenticatedBodyBuffer_Compat(
+    const unsigned char* bytes,
+    int byteCount,
+    struct DungeonDatState_Compat* state,
+    struct DungeonThings_Compat* things);
+
 /* Original I34M French/German dungeon bodies have no checksum trailer.
  * Only use after full original-file identity validation. This bounded reader
  * requires the complete original size/layout; generic save tails stay strict. */

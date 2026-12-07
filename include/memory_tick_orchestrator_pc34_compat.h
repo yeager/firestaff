@@ -502,6 +502,15 @@ int F0882_WORLD_InitFromDungeonDatBuffer_Compat(
     int dungeonByteCount,
     uint32_t seed,
     struct GameWorld_Compat* outWorld);
+/* Build a query world from a checksumless body belonging to an already
+ * authenticated, initialized runtime dungeon. The caller excludes the
+ * original checksum trailer because runtime initialization may have changed
+ * the live body after the original media hash/checksum was admitted. */
+int F0882_WORLD_InitFromAuthenticatedRuntimeDungeonBodyBuffer_Compat(
+    const unsigned char* dungeonBytes,
+    int dungeonByteCount,
+    uint32_t seed,
+    struct GameWorld_Compat* outWorld);
 int F0882_WORLD_InitFromDungeonDatBufferWithResult_Compat(
     const unsigned char* dungeonBytes,
     int dungeonByteCount,

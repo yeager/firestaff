@@ -3196,6 +3196,8 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                                  selected_version->versionId) > 0,
                     "M12 binds the available Atari ST version into its launch intent");
         M11_GameView_Init(&view);
+        if (requested == M12_PRESENTATION_V20_FILTERED)
+            view.debugMovementTraceEnabled = 1;
         if (!M11_GameView_OpenSelectedMenuEntry(&view, &menu)) {
             /* Do not turn a rejected native package into hundreds of
              * renderer-cadence failures.  The failed open is the actual
@@ -3205,6 +3207,9 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             M12_StartupMenu_Destroy(&menu);
             continue;
         }
+        if (requested == M12_PRESENTATION_V20_FILTERED)
+            expect_true(view.debugMovementTraceEnabled == 1,
+                        "CSB startup preserves the requested debug movement trace");
         {
             const CSB_V1_BootProfile *profile =
                 (const CSB_V1_BootProfile *)view.csbBootProfile;

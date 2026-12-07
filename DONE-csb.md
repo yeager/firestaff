@@ -1,3 +1,14 @@
+- 2026-12-07: Restored CSB's M11 query-world snapshot after fresh-game startup.
+  F0435's authenticated loader expands the live SFT by 300 rows while retaining
+  the original media checksum, so the strict checksum parser rejected the
+  already verified runtime buffer. The query handoff now admits only the
+  verified current handle with its new-game SFT reserve, parses an exact
+  checksumless body copy, and keeps ordinary media/save parsing strict. The
+  real-media M12/M11 handoff passed for Atari ST v2.1, Amiga 3.1/3.3, and
+  FM Towns English/Japanese; the checksum-strict CSBWin layout unit also
+  passed. This verifies startup handoff and mirror-catalog availability, not
+  complete gameplay or visual parity.
+
 - 2026-12-06: Restore F0434's 300 free SquareFirstThing rows for normal and
   bonus new-game lifetimes before publication. Preserve the old world on
   allocation failure and keep generic source/save parsing unchanged. The

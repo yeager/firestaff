@@ -1243,6 +1243,16 @@ int F0504_DUNGEON_LoadTailBuffer_Compat(
                                               0, 2);
 }
 
+int F0504_DUNGEON_LoadAuthenticatedBodyBuffer_Compat(
+        const unsigned char* bytes,
+        int byteCount,
+        struct DungeonDatState_Compat* state,
+        struct DungeonThings_Compat* things)
+{
+        return load_tail_buffer_compat_endian(bytes, byteCount, state, things,
+                                              0, 0);
+}
+
 /* LOADSAVE.C F0434:2087-2088 accepts EOF where the optional dungeon
  * checksum would be read. Original PC ML French/German media end exactly
  * at RawMapData. The caller must authenticate the complete original bytes

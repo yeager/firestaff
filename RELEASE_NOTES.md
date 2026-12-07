@@ -62,6 +62,11 @@
   even when the on-disk list is full. Allocation failure preserves the
   current world. Complete original campaigns remain unverified.
 
+- Restore the CSB M11 query-world snapshot after fresh-game startup expands
+  the verified dungeon's spare object list. Atari ST, Amiga 3.1/3.3 and FM
+  Towns English/Japanese real-media handoffs pass; ordinary media and save
+  parsing keep strict checksum validation.
+
 - Use edition-specific CSB projectile timing in actual C49 dispatch: Atari
   S20/S21 moves at full speed on every map; Amiga/F31 compares the source
   map with the party map. Synthetic runtime gates pass Release and

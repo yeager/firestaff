@@ -1778,20 +1778,27 @@ static int world_init_from_dungeon_dat_buffer_compat(
     struct DungeonThings_Compat* things = NULL;
     struct TickResult_Compat stagedResult;
     int direction = 0, py = 0, px = 0;
+    int dungeon_loaded = 0;
 
     if (!dungeonBytes || dungeonByteCount <= 0 || !outWorld) return 0;
     if (result) memset(&stagedResult, 0, sizeof(stagedResult));
     dungeon = (struct DungeonDatState_Compat*)calloc(1, sizeof(*dungeon));
     things = (struct DungeonThings_Compat*)calloc(1, sizeof(*things));
     if (!dungeon || !things) goto fail;
-    if (!(originalBodyFormat == 1
-              ? F0504J_DUNGEON_LoadTailBufferFmTownsJp_Compat(
-                    dungeonBytes, dungeonByteCount, dungeon, things)
-              : originalBodyFormat == 2
-                  ? F0504M_DUNGEON_LoadPcMultilangBodyBuffer_Compat(
-                        dungeonBytes, dungeonByteCount, dungeon, things)
-                  : F0504_DUNGEON_LoadTailBuffer_Compat(
-                        dungeonBytes, dungeonByteCount, dungeon, things))) goto fail;
+    if (originalBodyFormat == 1) {
+        dungeon_loaded = F0504J_DUNGEON_LoadTailBufferFmTownsJp_Compat(
+            dungeonBytes, dungeonByteCount, dungeon, things);
+    } else if (originalBodyFormat == 2) {
+        dungeon_loaded = F0504M_DUNGEON_LoadPcMultilangBodyBuffer_Compat(
+            dungeonBytes, dungeonByteCount, dungeon, things);
+    } else if (originalBodyFormat == 3) {
+        dungeon_loaded = F0504_DUNGEON_LoadAuthenticatedBodyBuffer_Compat(
+            dungeonBytes, dungeonByteCount, dungeon, things);
+    } else {
+        dungeon_loaded = F0504_DUNGEON_LoadTailBuffer_Compat(
+            dungeonBytes, dungeonByteCount, dungeon, things);
+    }
+    if (!dungeon_loaded) goto fail;
     (void)F0502b_DUNGEON_CheckBug0_08SftOverfill_Compat(dungeon, things);
     memset(outWorld, 0, sizeof(*outWorld));
     outWorld->dungeon = dungeon;
@@ -1858,6 +1865,16 @@ int F0882_WORLD_InitFromDungeonDatBuffer_Compat(
 {
     return world_init_from_dungeon_dat_buffer_compat(
         dungeonBytes, dungeonByteCount, seed, outWorld, 0, NULL, NULL);
+}
+
+int F0882_WORLD_InitFromAuthenticatedRuntimeDungeonBodyBuffer_Compat(
+    const unsigned char* dungeonBytes,
+    int dungeonByteCount,
+    uint32_t seed,
+    struct GameWorld_Compat* outWorld)
+{
+    return world_init_from_dungeon_dat_buffer_compat(
+        dungeonBytes, dungeonByteCount, seed, outWorld, 3, NULL, NULL);
 }
 
 int F0882_WORLD_InitFromDungeonDatBufferWithResult_Compat(

@@ -17027,64 +17027,102 @@ static int m11_csb_bind_verified_dungeon_world_snapshot(
     struct GameWorld_Compat world;
     uint8_t *snapshot_bytes;
     uint32_t seed;
-    int source_big_endian;
+    int snapshot_byte_count;
     int world_loaded;
 
-    if (!state || !profile || direct_save_requested ||
-        state->world.dungeon || state->world.things ||
+    if (!state || !profile) return 0;
+    if (direct_save_requested || state->world.dungeon || state->world.things ||
         !profile->dungeon_verified || !profile->dungeon_path[0] ||
         !profile->runtime.dungeon_handle ||
+        !profile->runtime.dungeon_handle->new_game_sft_reserved ||
         profile->runtime.dungeon_handle != csb_v1_dungeon_get_current()) {
+        if (state->debugMovementTraceEnabled) {
+            fprintf(stderr,
+                "firestaff: csb-query-world rejected stage=precondition "
+                "save=%d existingDungeon=%d existingThings=%d "
+                "verified=%d path=%d handle=%d current=%d "
+                "sftReserved=%d variant=%d\n",
+                direct_save_requested, state->world.dungeon != NULL,
+                state->world.things != NULL, profile->dungeon_verified,
+                profile->dungeon_path[0] != '\0',
+                profile->runtime.dungeon_handle != NULL,
+                profile->runtime.dungeon_handle == csb_v1_dungeon_get_current(),
+                profile->runtime.dungeon_handle
+                    ? profile->runtime.dungeon_handle->new_game_sft_reserved
+                    : 0,
+                (int)profile->variant_id);
+        }
         return 0;
     }
     source = profile->runtime.dungeon_handle;
     if (!source->raw_data || source->raw_size < 2 ||
         source->raw_size > INT_MAX || source->level_count <= 0) {
+        if (state->debugMovementTraceEnabled) {
+            fprintf(stderr,
+                "firestaff: csb-query-world rejected stage=source "
+                "raw=%d size=%d levels=%d variant=%d\n",
+                source->raw_data != NULL, source->raw_size,
+                source->level_count, (int)profile->variant_id);
+        }
         return 0;
     }
-    source_big_endian =
-        profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
-        m11_csb_is_amiga_a31_profile(profile) ||
-        m11_csb_is_amiga_a35e_profile(profile) ||
-        m11_csb_is_amiga_a35m_profile(profile);
-
     /* The source header's ornament seed is the only seed admitted to this
      * non-authoritative query model.  Its RNG is never advanced by CSB input. */
     seed = (uint32_t)source->ornament_random_seed;
+    /* ReDMCSB LOADSAVE.C F0434:1985-2029 adds 300 SFT rows after authenticating
+     * the media body. That changes this live buffer but leaves its original
+     * checksum trailer untouched. Keep an exact copy through RawMapData,
+     * excluding the now-stale trailer. */
+    snapshot_byte_count = source->raw_size - 2;
+    if (snapshot_byte_count <= 0) return 0;
     memset(&world, 0, sizeof(world));
-    snapshot_bytes = (uint8_t *)malloc((size_t)source->raw_size);
+    snapshot_bytes = (uint8_t *)malloc((size_t)snapshot_byte_count);
     if (!snapshot_bytes) {
+        if (state->debugMovementTraceEnabled)
+            fprintf(stderr,
+                "firestaff: csb-query-world rejected stage=allocation "
+                "size=%d\n", snapshot_byte_count);
         return 0;
     }
-    memcpy(snapshot_bytes, source->raw_data, (size_t)source->raw_size);
-    /* Native 68k CSB normalizes database words to runtime byte order, but
-     * leaves the final checksum trailer in source big-endian order. The
-     * shared query parser consumes normalized little-endian bodies, so
-     * normalize this trailer only in the private snapshot. */
-    if (source_big_endian) {
-        uint8_t trailing_checksum = snapshot_bytes[source->raw_size - 2];
-        snapshot_bytes[source->raw_size - 2] =
-            snapshot_bytes[source->raw_size - 1];
-        snapshot_bytes[source->raw_size - 1] = trailing_checksum;
-    }
+    memcpy(snapshot_bytes, source->raw_data, (size_t)snapshot_byte_count);
     /* CSB's boot reader has already authenticated and decoded the dungeon
      * bytes into this source-owned handle.  Re-open neither a package image
      * (STX/ADF) nor an archive virtual path here: the generic file loader
      * understands DUNGEON.DAT, not the container.  Building the query mirror
      * from these exact bytes keeps the handoff source-faithful and entirely
      * in memory for every supported CSB platform. */
-    world_loaded = F0882_WORLD_InitFromDungeonDatBuffer_Compat(
-        snapshot_bytes, source->raw_size, seed, &world);
+    world_loaded = F0882_WORLD_InitFromAuthenticatedRuntimeDungeonBodyBuffer_Compat(
+        snapshot_bytes, snapshot_byte_count, seed, &world);
     free(snapshot_bytes);
     if (!world_loaded) {
         /* F0882 releases its local allocations on a failed parse.  Its
          * caller-visible struct can still contain those retired addresses,
          * so never route this branch through F0883 a second time. */
+        if (state->debugMovementTraceEnabled) {
+            fprintf(stderr,
+                "firestaff: csb-query-world rejected stage=parse "
+                "variant=%d body-endian=little checksum=already-authenticated "
+                "source-size=%d body-size=%d levels=%d "
+                "header=%02x%02x%02x%02x trailer=%02x%02x\n",
+                (int)profile->variant_id,
+                source->raw_size, snapshot_byte_count, source->level_count,
+                source->raw_data[0],
+                source->raw_data[1], source->raw_data[2], source->raw_data[3],
+                source->raw_data[source->raw_size - 2],
+                source->raw_data[source->raw_size - 1]);
+        }
         return 0;
     }
     if (!world.dungeon || !world.things || !world.ownsDungeon ||
         world.dungeon->header.mapCount != (uint8_t)source->level_count) {
+        if (state->debugMovementTraceEnabled) {
+            fprintf(stderr,
+                "firestaff: csb-query-world rejected stage=world "
+                "dungeon=%d things=%d owns=%d maps=%u sourceLevels=%d\n",
+                world.dungeon != NULL, world.things != NULL, world.ownsDungeon,
+                world.dungeon ? (unsigned)world.dungeon->header.mapCount : 0u,
+                source->level_count);
+        }
         F0883_WORLD_Free_Compat(&world);
         return 0;
     }
@@ -17092,6 +17130,9 @@ static int m11_csb_bind_verified_dungeon_world_snapshot(
     memset(&catalogue, 0, sizeof(catalogue));
     if (F0652_CHAMPION_BuildMirrorCatalog_Compat(world.things,
                                                   &catalogue) <= 0) {
+        if (state->debugMovementTraceEnabled)
+            fprintf(stderr,
+                "firestaff: csb-query-world rejected stage=mirror-catalog\n");
         F0883_WORLD_Free_Compat(&world);
         return 0;
     }
@@ -17099,6 +17140,14 @@ static int m11_csb_bind_verified_dungeon_world_snapshot(
     state->world = world;
     state->mirrorCatalog = catalogue;
     state->mirrorCatalogAvailable = 1;
+    if (state->debugMovementTraceEnabled) {
+        fprintf(stderr,
+            "firestaff: csb-query-world ready variant=%d maps=%u "
+            "levels=%d mirrorCatalog=%d\n",
+            (int)profile->variant_id,
+            (unsigned)world.dungeon->header.mapCount,
+            source->level_count, state->mirrorCatalogAvailable);
+    }
     return 1;
 }
 
@@ -30570,6 +30619,8 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
         CSB_V1_BootStartupLaunch_PC34 launch;
         CSB_V1_BootStartupRuntimeReceipt_PC34 runtime_receipt;
         int savedDebugHUD = state->showDebugHUD;
+        int savedDebugMovementTrace = state->debugMovementTraceEnabled ||
+                                      spec->debugStartup;
         int requestedCsbVariant = CSB_V1_VARIANT_UNKNOWN;
         if (!dd || !dd[0]) {
             if (FSP_ResolveDataDir(resolvedDataDir,
@@ -30595,6 +30646,7 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
         M11_GameView_Shutdown(state);
         M11_GameView_Init(state);
         state->showDebugHUD = savedDebugHUD;
+        state->debugMovementTraceEnabled = savedDebugMovementTrace;
         m11_apply_launcher_options_handoff(state, spec);
         if (spec->csbFmtownsJapanese ||
             (spec->verifiedAssetMd5 &&
