@@ -1,3 +1,10 @@
+## PC34 western food continuation (2026-12-07)
+
+The original-data controller completes the western food route and validates
+both generated Worm deaths, four source-predicted Rounds and genuine food
+consumption. The current stop is a champion death during the prisoner route
+at T25557. See [evidence](docs/dm1/west_food_native_campaign.md).
+
 ## PC34 Teowand continuation (2026-12-07)
 
 The original-data controller now completes Teowand with living Worm30/31,

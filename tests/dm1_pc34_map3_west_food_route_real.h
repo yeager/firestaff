@@ -3,7 +3,7 @@
  * PROJEXPL F0232 owns Axe/C02 Door59 destruction; TIMELINE F0244 owns
  * actual Door57 crushing; GROUP F0186/F0190 owns each Worm death/food
  * birth and captured C04 retirement. PANEL F0349 owns exact food990.
- * Three Rounds (two then one), cells 1,1,3, follow the captured public
+ * Four Rounds (two per death), cells 2,2,3,3, follow the captured public
  * predeath RNG and independent GROUP F0191/F0186 clone on
  * this baseline, not an independent optional-drop RNG-parity claim.
  * No Door55/prisoner or later-stairs progression is claimed here. */
@@ -19,6 +19,13 @@ static int dm1west_door59(M11_GameViewState *s,unsigned char *fb)
   "original closed Door59 has no button and genuine melee/magic destruction flags; actual Axe replaces the stowed Katana");
  int scheduled=0;uint32_t due=0;
  for(int attempt=0;attempt<32&&!scheduled;attempt++) {
+  if(s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum/2){
+   WEST_FOOD_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,"ordinary rest prepares actual Axe stamina");
+   for(int recovery=0;recovery<1024&&s->resting&&s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum*3/4;recovery++)
+    WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"real rest retains native AI and poison");
+   if(s->resting)WEST_FOOD_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,"ordinary wake restores Axe control");
+   WEST_FOOD_REQUIRE(s->world.party.champions[1].stamina.current>=s->world.party.champions[1].stamina.maximum/2,"actual recovery supplies sufficient stamina before striking");
+  }
   while(s->actionDisabledTicks[1])WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"real source action cooldown expires before another actual Axe strike");
   WEST_FOOD_REQUIRE(dm1gem_formation(s,fb)&&dm1iron_actor_can_reach(s),"real source formation gives IAIDO an unblocked genuine Axe action");
   int x,y,w,h;unsigned char actions[3];
@@ -148,6 +155,8 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
   int rawCount=(dm1topaz_word(groupRaw+14)>>5)&3;
   int before=g->count+1,hp=g->health[0],state=dm1m3_square(s,11,18)&7;
   WEST_FOOD_REQUIRE(before==rawCount+1,"each live raw C04 Count is count-minus-one, not the displayed active creature count");
+  uint32_t auditRng=s->world.masterRng.seed;
+  int auditHp1=g->health[1],auditBehavior=g->behavior;
   if((x==11&&y==18&&state==0)||state==4) {
    int clicked=dm1heal_click(s,fb,167,81);
    if(!clicked) {
@@ -171,10 +180,15 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
     unsigned short actual=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,3,11,18);int found=0;
     for(int guard=0;actual!=THING_NONE&&actual!=THING_ENDOFLIST&&guard<128;guard++,actual=F0512_DUNGEON_GetThingNext_Compat(s->world.things,actual))if((actual&0x3fff)==(0x2800|j)){found=1;break;}
     WEST_FOOD_REQUIRE(found&&dm1cavern_owners(s,actual)==1,"each observed fixed/optional birth has its actual packed native Thing and exactly one real death-floor owner");
-    /* Current public F0191/F0186 predeath clone: counts 2/1, cells 1/1/3.
+    /* Current F0191/F0186 predeath clone: counts 2/2, cells 2/2/3/3.
      * Keep each actual packed floor owner, rather than only counting births. */
-    static const unsigned expectedCells[3]={1,1,3};
-    WEST_FOOD_REQUIRE(dm1west_round_count<=3&&THING_GET_CELL(actual)==expectedCells[dm1west_round_count-1],
+    static const unsigned expectedCells[4]={2,2,3,3};
+    fprintf(stderr,"ROUNDSTATE preHP%d/%d behavior%d preCells%02x postHP%u/%u postBehavior%d postCells%02x\n",hp,auditHp1,auditBehavior,cells,g->health[0],g->health[1],g->behavior,g->cells);
+    fprintf(stderr,"ROUNDAUDIT death%d ordinal%d actualThing%04x cell%d expected%d preRng%08x postRng%08x beforeCount%d afterCount%d cells%02x hpBefore%d GT%u\n",deaths,dm1west_round_count,actual,THING_GET_CELL(actual),dm1west_round_count<=4?expectedCells[dm1west_round_count-1]:-1,auditRng,s->world.masterRng.seed,before,after,cells,hp,s->world.gameTick);
+
+    WEST_FOOD_REQUIRE(deaths==1
+     ? before==2&&after==1&&hp==7&&auditHp1==4&&auditBehavior==7&&cells==7&&auditRng==0xae4b8aeeu&&s->world.masterRng.seed==0x3acc3ff6u&&dm1west_round_count<=2&&THING_GET_CELL(actual)==2
+     : before==1&&after==0&&hp==2&&auditBehavior==7&&cells==7&&auditRng==0x9650cd2cu&&s->world.masterRng.seed==0x852241eau&&dm1west_round_count<=4&&THING_GET_CELL(actual)==3,
      "actual packed Worm Round cells match the independent public predeath source RNG proof");
     const unsigned char *r=s->world.things->rawThingData[THING_TYPE_JUNK]+j*4;
     fprintf(stderr,"WESTROUND death%d ordinal%d Thing%04x cell%d rawNext%04x typedNext%04x rawPayload%04x typedType%d owners%d GT%u\n",deaths,dm1west_round_count-priorRounds,actual,THING_GET_CELL(actual),dm1topaz_word(r),s->world.things->junks[j].next,dm1topaz_word(r+2),s->world.things->junks[j].type,dm1cavern_owners(s,actual),s->world.gameTick);
@@ -191,9 +205,9 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
  fprintf(stderr,"WESTCLEANUP nativeC04%d rawNext%04x typedNext%04x rawHP0%u typedHP0%u owners%d deaths%d drops%d/%d total%d GT%u\n",gi,dm1topaz_word(groupRaw),g->next,dm1topaz_word(groupRaw+6),g->health[0],dm1cavern_owners(s,(unsigned short)(0x1000|gi)),deaths,deathDrops[0],deathDrops[1],dm1west_round_count,s->world.gameTick);
  /* DUNGEON.C543-546 / GROUP.C605-643: one mandatory JUNK34 and
   * two independent optional entries per death. Current actual baseline
-  * produces two then one after the G68 lure. The captured F0191 damage
+  * produces two per death after the G68 lure. The captured F0191 damage
   * draws and F0186 cells/post-RNG prove this lifetime, not a 2..6 range. */
- WEST_FOOD_REQUIRE(deaths==2&&deathDrops[0]==2&&deathDrops[1]==1&&dm1west_round_count==3,"captured public predeath source RNG produces two then one distinct native Worm Rounds with all three material/ownership receipts");
+ WEST_FOOD_REQUIRE(deaths==2&&deathDrops[0]==2&&deathDrops[1]==2&&dm1west_round_count==4,"captured public predeath source RNG produces two per death with four distinct native Worm Round material/ownership receipts");
  dm1west_worm_death_tick=s->world.gameTick;
  /* This is a captured retirement boundary. Later native F0185 may reuse
   * the freed C04 slot; it must not be required to stay dead at the endpoint. */
