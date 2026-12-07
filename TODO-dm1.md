@@ -1,13 +1,13 @@
 ## PC34 campaign after native event ordering (2026-12-07)
 
-The current permanent controller passes Creature Cavern's second Gold exit,
-Room Of The Gem and the Ra key alcove with the corrected native event order.
-Its full original-media test still exits 1: IAIDO dies during the northern
-Time Is Of The Essence G68 lure at T21787, map2 (18,0,S), HP53/0/40.
-Continue real-input navigation/combat from this frontier without waiving
-survival checks or restoring the old incorrect queue order. Complete the
-remaining campaign, native EVENT/address-tie ownership and ending.
-See [checkpoint evidence and test scope](docs/dm1/cavern_event_order_campaign.md).
+The current permanent English controller completes Creature Cavern, Gem,
+Ra, Time's fourth Gold, map3 arrival, first supplies and first Gold/gate.
+Its full original-media test still exits 1 at T24650, map3 (9,28,N),
+HP53/64/40: the southern Worm approach has no current unoccupied path.
+Continue real-input navigation/combat from the actual monster positions;
+keep survival, item and native ownership checks. Finish the remaining
+campaign, native EVENT/address-tie ownership and ending.
+See [latest route evidence](docs/dm1/time_eastern_lure_campaign.md).
 
 ## ReDMCSB F0489 graphics-cache runtime binding (2026-12-07)
 

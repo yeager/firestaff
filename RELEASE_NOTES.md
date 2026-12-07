@@ -58,6 +58,11 @@
 
 ## Developer changes
 
+- Continue the English PC34 original-data campaign through Time's fourth Gold
+  and map3's first Gold using a live eastern lure and collision-aware route.
+  The existing attempt budget and puzzle/ownership/survival checks remain.
+  A later southern Worm-path stop still fails the full campaign test.
+
 - Update the original-PC34 campaign controller to count combat deaths during
   retreat/recovery, plan from post-gate creature positions and handle the
   actual guard on the Gold cell. The permanent replay passes Creature Cavern,

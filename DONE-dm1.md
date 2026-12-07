@@ -1,3 +1,14 @@
+## 2026-12-07 — Recover Time's fourth Gold with a live eastern lure
+
+The permanent English PC34 controller uses the observed eastern corridor
+loop and live-owner path search to reach the original Gold pickup pose.
+It retains the 512 attempt budget and every subsequent Time puzzle,
+resource, ownership and survival check. The real-data Release replay
+completes Time at T21979, then map3 arrival, first supplies and first Gold.
+The full test still exits1 at a blocked southern Worm approach at T24650,
+map3 (9,28,N), HP53/64/40; no complete campaign or ending is claimed.
+See [route evidence and scope](docs/dm1/time_eastern_lure_campaign.md).
+
 ## 2026-12-07 — Continue the native-order campaign through Creature Cavern
 
 The permanent original-PC34 controller now completes Creature Cavern's

@@ -374,19 +374,35 @@ static int dm1g68_lure_worker(M11_GameViewState*s,unsigned char*fb)
  if(!dm1g68_go(s,fb,18,1,2,0,&budget))return 0;
  while(dm1g68_distance(s,&gx,&gy)>2&&budget>0)if(!dm1g68_idle(s,&budget))return 0;
  fprintf(stderr,"actual G68 lure bait T%u party%d,%d target%d,%d budget%d\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,gx,gy,budget);
- static const int inbound[][3]={{13,0,2},{13,3,1},{16,3,2},{16,4,1},{17,4,2},{17,5,0}};
- for(unsigned i=0;i<sizeof(inbound)/sizeof(inbound[0]);i++)if(!dm1g68_go(s,fb,inbound[i][0],inbound[i][1],inbound[i][2],1,&budget))return 0;
- for(;;) {
+ /* The live guard can still cut the northern passage at16,0 while
+  * Manhattan distance is only two. First lead it into the observed eastern
+  * corridor loop, then leave by the currently unoccupied side. */
+ static const int east[][3]={{18,2,1},{20,2,2},{20,4,1},{21,4,2},{21,5,3},{20,5,0}};
+ for(unsigned i=0;i<sizeof(east)/sizeof(east[0]);i++)if(!dm1g68_go(s,fb,east[i][0],east[i][1],east[i][2],1,&budget))return 0;
+ while(1) {
   if(dm1g68_distance(s,&gx,&gy)<0||budget<=0)return 0;
-  if((gx==17&&gy==4)||(gx==16&&gy==5))break;
+  if(gy>=4)break;
   if(!dm1g68_idle(s,&budget))return 0;
  }
- fprintf(stderr,"actual G68 loop commitment T%u target%d,%d party%d,%d budget%d\n",s->world.gameTick,gx,gy,s->world.party.mapX,s->world.party.mapY,budget);
- if(gx==17){if(!dm1g68_go(s,fb,16,5,0,0,&budget))return 0;}
- else if(!dm1g68_go(s,fb,17,4,3,0,&budget))return 0;
- if(!dm1g68_go(s,fb,16,4,0,0,&budget)||!dm1g68_go(s,fb,16,3,3,0,&budget))return 0;
- static const int out[][3]={{13,3,0},{13,0,1},{18,0,2},{18,2,1},{20,2,2},{20,4,1},{21,4,2},{21,5,1}};
- for(unsigned i=0;i<sizeof(out)/sizeof(out[0]);i++)if(!dm1g68_go(s,fb,out[i][0],out[i][1],out[i][2],0,&budget))return 0;
+ fprintf(stderr,"actual G68 eastern commitment T%u target%d,%d party%d,%d budget%d\n",s->world.gameTick,gx,gy,s->world.party.mapX,s->world.party.mapY,budget);
+ if(gx==20&&gy==4) {
+  if(!dm1g68_go(s,fb,19,5,0,0,&budget))return 0;
+  /* The diagonal wait keeps both loop branches available. Do not select
+   * the exit while the creature still owns the common choke at20,4. */
+  while(1) {
+   if(dm1g68_distance(s,&gx,&gy)<0||budget<=0)return 0;
+   if((gx==19&&gy==4)||(gx==20&&gy==5)||(gx==21&&gy>=4&&gy<=5))break;
+   if(!dm1g68_idle(s,&budget))return 0;
+  }
+  if(gx==19&&gy==4){if(!dm1g68_go(s,fb,20,5,0,0,&budget))return 0;}
+  else if(!dm1g68_go(s,fb,19,4,1,0,&budget))return 0;
+ }
+ /* The actual fourth Gold pickup pose is21,5,E. Once the living guard
+  * commits to the eastern loop, take its unoccupied side to that pose;
+  * a second tour through the western loop is not a puzzle requirement. */
+ /* Let the existing live-owner path search choose either side of the
+  *2x2 loop. A fixed21,4 waypoint can itself be the creature's square. */
+ if(!dm1g68_go(s,fb,20,4,1,0,&budget)||!dm1g68_go(s,fb,21,5,1,0,&budget))return 0;
  return dm1cavern_preserve_live_group(s,68)&&dm1cavern_owners(s,0x1462)==1&&chain_has(s,2,17,4,0x1462)&&!(dm1central_square(s,16,5)&8);
 }
 static int dm1g68_lure_northern(M11_GameViewState*s,unsigned char*fb)
