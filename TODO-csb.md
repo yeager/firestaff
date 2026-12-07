@@ -1,3 +1,11 @@
+2026-12-07 ReDMCSB F0489 source-route gap: the D3L2/D3R2 F0111 door trace
+sets `native_bitmap_fetches_via_f0489` to present but only records the expected
+source call; it does not fetch or copy a bitmap. The GRAPHICS.DAT loader/cache
+helpers are PC34 helper modules without a production caller. Replace the trace
+claim with an actual selected-item/cache fetch in the live CSB render route,
+then prove edition/platform cache ownership. ReDMCSB `DUNVIEW.C:4218-4334`,
+`MEMORY.C:2505-2582`.
+
 ## Source ownership follow-up (2026-12-06)
 
 - Extend original-media new-game and bonus startup/drop coverage beyond the
