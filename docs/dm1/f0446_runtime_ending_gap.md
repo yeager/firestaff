@@ -54,3 +54,29 @@ records the four cases, fixed executable hash and unchanged protected input
 hashes. The build reuses the bounded current-PC34 engine binding; this is a
 synthetic runtime probe, not original-media full-ending evidence or a new
 sanitizer run. Both positive controls pass in the same executable.
+
+## Native group retirement prerequisite
+
+The admitted runtime now calls F0189 for other-group cleanup rather than
+only unlinking the floor record. GROUP.C F0189:759-766 clears all four health
+words, removes the physical owner through F0267/F0276, frees Next, retires the
+current-map active group and invokes F0181 coordinate reaction cleanup.
+F0188 is not called: held possessions are preserved and no combat loot is
+created. Raw C04 health is synchronized before sensor inspection.
+
+The expanded native-owner fixture checks both graphics revisions, a held
+weapon, stale inactive health, active source-slot retirement, coordinate
+C32/C37 removal, unrelated C01 preservation and malformed-input rejection.
+Eight action/cleanup controls pass Release and leak-enabled ASan/UBSan.
+Four shared startup/movement/owner tests also pass in each build, including
+all 23 native F0266 cases. Task receipts are `FINAL_RESULTS.json` and
+`BROADER_RESULT.json` under `.codex-scratch/f0189-native-cleanup-v129/`.
+The legacy immediate mutation plan and ending handoff described above remain
+open; this prerequisite is not complete F0446/F0445 parity.
+
+The local original-archive campaign rerun completed in 86.81 seconds with
+unchanged inputs. Its log SHA256 is
+`5858c1afb2f62d551dd3781817b7a667cb0436de78140d92eea6b21fbd0124ce`,
+identical to the preceding campaign: the known T26689 northern-ring block
+remains. This is a regression comparison, not a passing full campaign.
+No original media was sent to the build host.

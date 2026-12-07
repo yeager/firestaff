@@ -1,3 +1,17 @@
+## PC34 F0446 native group retirement (2026-12-07)
+
+Admitted I34E/I34M FUSE now uses source F0189 to delete other groups:
+clear all four raw/decoded health words, remove the floor owner, free Next,
+retire the current-map active row and delete coordinate C29..C41 events.
+Held possessions remain attached to the freed record; this is not a combat
+kill or F0188 loot drop. The party-destination cleanup shares the same tail.
+
+Both editions pass HNM/escape and trapped-cleanup controls in Release and
+leak-enabled ASan/UBSan (eight cases). Startup placement, movement pipeline,
+group ownership and all 23 native F0266 movement cases pass in both builds.
+This does not correct F0445 timing, legacy final600/F0444 or native END playback.
+See [remaining ending gap](docs/dm1/f0446_runtime_ending_gap.md).
+
 ## PC34 real antivenin and living Worm contact (2026-12-07)
 
 Real original-flask Lo Vi Bro and mouth input cancel IAIDO's two native C75

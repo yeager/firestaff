@@ -40322,6 +40322,11 @@ if(BUILD_TESTING)
         set_tests_properties(m11_dm1_f0225_native_owner_${edition} PROPERTIES
             ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SND3=1;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SONG=1;FIRESTAFF_AUDIO_DISABLE_SOUND_PACK=1;FIRESTAFF_AUDIO_ENABLE_SDL=1"
             LABELS "dm1;engine;audio;source-lock;synthetic")
+        add_test(NAME m11_dm1_f0446_native_cleanup_${edition}
+            COMMAND test_m11_dm1_f0225_native_owner_pc34_compat cleanup ${edition})
+        set_tests_properties(m11_dm1_f0446_native_cleanup_${edition} PROPERTIES
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SND3=1;FIRESTAFF_AUDIO_DISABLE_ORIGINAL_SONG=1;FIRESTAFF_AUDIO_DISABLE_SOUND_PACK=1;FIRESTAFF_AUDIO_ENABLE_SDL=1"
+            LABELS "dm1;engine;audio;source-lock;synthetic")
         add_test(NAME m11_dm1_f0225_timeline_order_${edition}
             COMMAND test_m11_dm1_f0225_timeline_order_pc34_compat both ${edition})
         set_tests_properties(m11_dm1_f0225_timeline_order_${edition} PROPERTIES

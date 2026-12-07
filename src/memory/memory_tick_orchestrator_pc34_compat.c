@@ -13441,6 +13441,64 @@ static int orch_drop_group_slot_possessions_compat(
     return 1;
 }
 
+/* GROUP.C F0189:759-766. Keep this independent of F0188: ENDGAME.C
+ * F0446:915-922 deletes other groups without dropping their possessions. */
+static int orch_delete_group_f0189_compat(
+    struct GameWorld_Compat* world, unsigned short thing,
+    int mapIndex, int mapX, int mapY, struct TickResult_Compat* result)
+{
+    int index = THING_GET_INDEX(thing);
+    struct DungeonGroup_Compat* group = &world->things->groups[index];
+    struct F0267ThingMoveResultPc34Compat removal;
+    memset(group->health, 0, sizeof(group->health));
+    /* Raw and decoded C04 are the same source object. Publish the cleared
+     * health before F0276 inspects the departing group. */
+    orch_write_raw_group_compat(world->things, index);
+    if (!orch_unlink_thing_from_square_compat(world, mapIndex, mapX, mapY, thing)) return 0;
+    memset(&removal, 0, sizeof(removal));
+    (void)orch_f0267_sensor_pass_dispatch_compat(world,
+        mapIndex, mapX, mapY, thing, 0, &removal);
+    orch_f0267_consume_slot_sensor_receipts_compat(world, &removal, result, 0);
+    group->next = THING_NONE;
+    orch_write_raw_group_compat(world->things, index);
+    if (mapIndex == world->partyMapIndex) orch_remove_active_group_state_compat(world, index);
+    return orch_delete_group_reaction_events_f0181_compat(world, mapIndex, mapX, mapY);
+}
+
+int F0189_ORCH_DeleteGroup_Compat(
+    struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY,
+    struct TickResult_Compat* result)
+{
+    unsigned short thing;
+    int index;
+    const struct DungeonGroup_Compat* group;
+    const unsigned char* raw;
+    if (!world || !result || !world->dungeon || !world->things ||
+        !world->dungeon->maps || mapIndex < 0 ||
+        mapIndex >= world->dungeon->header.mapCount || mapX < 0 || mapY < 0 ||
+        mapX >= world->dungeon->maps[mapIndex].width ||
+        mapY >= world->dungeon->maps[mapIndex].height) return 0;
+    thing = dm1_v1_group_get_thing_f0175_pc34(
+        world->dungeon, world->things, mapIndex, mapX, mapY);
+    if (thing == THING_ENDOFLIST) return 1;
+    index = THING_GET_INDEX(thing);
+    if (thing == THING_NONE || THING_GET_TYPE(thing) != THING_TYPE_GROUP ||
+        !world->things->groups || index >= world->things->groupCount ||
+        index >= world->things->thingCounts[THING_TYPE_GROUP] ||
+        !world->things->rawThingData[THING_TYPE_GROUP]) return 0;
+    group = &world->things->groups[index];
+    raw = world->things->rawThingData[THING_TYPE_GROUP] + index * 16;
+    if (group->next == THING_NONE || r_u16(raw) != group->next ||
+        r_u16(raw + 2) != group->slot || raw[4] != group->creatureType ||
+        group->count > 3 || ((r_u16(raw + 14) >> 5) & 3) != group->count)
+        return 0;
+    for (int i = 0; i < 4; ++i)
+        if (r_u16(raw + 6 + i * 2) != group->health[i]) return 0;
+    if (mapIndex == world->partyMapIndex &&
+        orch_find_active_group_state_index_compat(world, index) < 0) return 0;
+    return orch_delete_group_f0189_compat(world, thing, mapIndex, mapX, mapY, result);
+}
+
 static int orch_f0267_party_clear_destination_group_compat(
     struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY,
     struct TickResult_Compat* result)
@@ -13450,7 +13508,6 @@ static int orch_f0267_party_clear_destination_group_compat(
     struct DungeonGroup_Compat* group;
     const unsigned char* raw;
     const struct CreatureBehaviorProfile_Compat* profile;
-    struct F0267ThingMoveResultPc34Compat removal;
     unsigned int cells;
     int index, sound = -1;
     if (thing == THING_ENDOFLIST) return 1;
@@ -13489,18 +13546,7 @@ static int orch_f0267_party_clear_destination_group_compat(
     if (!orch_drop_group_slot_possessions_compat(world, group,
             mapIndex, mapX, mapY, &sound, result)) return 0;
     if (sound >= 0) emit(result, EMIT_SOUND_REQUEST, sound, mapX, mapY, mapIndex);
-    /* GROUP.C F0189:759-766: health zero, physical removal/F0276,
-     * raw Next NONE, current-map ACTIVE_GROUP retirement and F0181 cleanup. */
-    memset(group->health, 0, sizeof(group->health));
-    if (!orch_unlink_thing_from_square_compat(world, mapIndex, mapX, mapY, thing)) return 0;
-    memset(&removal, 0, sizeof(removal));
-    (void)orch_f0267_sensor_pass_dispatch_compat(world,
-        mapIndex, mapX, mapY, thing, 0, &removal);
-    orch_f0267_consume_slot_sensor_receipts_compat(world, &removal, result, 0);
-    group->next = THING_NONE;
-    orch_write_raw_group_compat(world->things, index);
-    if (mapIndex == world->partyMapIndex) orch_remove_active_group_state_compat(world, index);
-    return orch_delete_group_reaction_events_f0181_compat(world, mapIndex, mapX, mapY);
+    return orch_delete_group_f0189_compat(world, thing, mapIndex, mapX, mapY, result);
 }
 
 static void orch_cmd_attack_apply_f0190_possession_drop_plan_compat(

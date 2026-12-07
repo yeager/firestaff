@@ -1,8 +1,8 @@
 --- a/tests/test_m11_dm1_f0225_native_owner_pc34_compat.c
 +++ b/tests/test_m11_dm1_f0225_native_owner_pc34_compat.c
-@@ -120,6 +120,15 @@
- static int actual_fuse(const char* mode,const char* graphicsMd5)
+@@ -198,6 +198,15 @@
  {
+     if(!strcmp(mode,"cleanup"))return actual_native_cleanup(graphicsMd5);
      CHECK(setup(graphicsMd5),"setup");CHECK(reaction_count()==0,"no fixture-installed C37");
 +    if(!strcmp(mode,"trap")){
 +        CHECK(cage(3,3,1),"fourth native cage closes the sole allowed escape");
@@ -15,4 +15,4 @@
 +    }
      CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE),"actual public M11 F0407 FUSE");
      CHECK(!f.view.gameWon&&!f.view.world.gameWon,"incomplete cage must escape, not fuse");
-     CHECK(f.group.health[0]>0&&f.group.count==0,"actual living Chaos");
+     CHECK(f.groups[0].health[0]>0&&f.groups[0].count==0,"actual living Chaos");

@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- Retire other creature groups through native PC34 F0189 during trapped
+  FUSE, synchronizing raw health, floor links, active groups and reaction
+  events without creating combat loot. Shared movement cleanup passes
+  Release and ASan/UBSan regression checks. Full ending playback remains open.
+
 - Restore PC34 FUSE's native HNM creation, Chaos escape RNG, physical
   movement and continuation owners for English and multilingual editions.
   Order authenticated projectile, creature and explosion events by source

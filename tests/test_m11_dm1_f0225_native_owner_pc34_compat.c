@@ -1,6 +1,6 @@
-/* Actual public F0407/FUSE path, synthetic compact native owners.
- * Baseline moves Chaos directly but does not publish source F0180/C37.
- * This is not original-media or full-ending parity evidence. */
+/* Actual public FUSE, synthetic compact native owners: HNM/escape and
+ * F0446 deletion of other native groups. Neither original-media nor
+ * complete-ending parity is established by this fixture. */
 #include "m11_game_view.h"
 #include "dm1_v1_endgame_system_pc34_compat.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
@@ -17,9 +17,11 @@ static struct Fixture {
     struct DungeonThings_Compat things;
     struct DungeonMapDesc_Compat map;
     struct DungeonMapTiles_Compat tiles;
-    struct DungeonGroup_Compat group;
+    struct DungeonGroup_Compat groups[2];
+    struct DungeonWeapon_Compat heldWeapon;
+    unsigned char rawWeapon[4];
     struct DungeonExplosion_Compat c15[72];
-    unsigned char squares[25],rawGroup[16],rawC15[72*4];
+    unsigned char squares[25],rawGroup[32],rawC15[72*4];
     unsigned short sft[20],columns[5];
 } f;
 static void word(unsigned char *p,unsigned v){p[0]=(unsigned char)v;p[1]=(unsigned char)(v>>8);}
@@ -60,8 +62,8 @@ static int setup(const char* graphicsMd5)
     f.dungeon.columnsCumulativeSquareFirstThingCount=f.columns;f.dungeon.dungeonColumnCount=5;
     for(int i=0;i<20;i++)f.sft[i]=THING_NONE;
     f.things.squareFirstThings=f.sft;f.things.squareFirstThingCount=f.dungeon.header.squareFirstThingCount=20;
-    f.things.groups=&f.group;f.things.groupCount=f.things.thingCounts[4]=f.dungeon.header.thingCounts[4]=1;f.things.rawThingData[4]=f.rawGroup;
-    f.group.next=f.group.slot=THING_ENDOFLIST;f.group.creatureType=DM1_CREATURE_LORD_CHAOS_ID;f.group.health[0]=10000;f.group.cells=0xff;
+    f.things.groups=&f.groups[0];f.things.groupCount=f.things.thingCounts[4]=f.dungeon.header.thingCounts[4]=1;f.things.rawThingData[4]=f.rawGroup;
+    f.groups[0].next=f.groups[0].slot=THING_ENDOFLIST;f.groups[0].creatureType=DM1_CREATURE_LORD_CHAOS_ID;f.groups[0].health[0]=10000;f.groups[0].cells=0xff;
     word(f.rawGroup,THING_ENDOFLIST);word(f.rawGroup+2,THING_ENDOFLIST);f.rawGroup[4]=DM1_CREATURE_LORD_CHAOS_ID;f.rawGroup[5]=0xff;word(f.rawGroup+6,10000);
     CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,thing(4,0),THING_ENDOFLIST,0,2,1),"real native Chaos chain");
     f.view.world.creatureAICount=f.view.world.pc34ActiveGroupSourceCount=1;
@@ -98,7 +100,7 @@ static int physical_and_projection(void)
     }
     CHECK(count==1&&f.view.world.creatureAICount==1,"unique physical and ACTIVE owner");
     CHECK(f.view.world.creatureAI[0].groupMapX==xOwner&&f.view.world.creatureAI[0].groupMapY==yOwner,"actual ACTIVE pose equals physical owner");
-    for(int c=0;c<4;c++)CHECK((f.rawGroup[6+2*c]|((unsigned)f.rawGroup[7+2*c]<<8))==f.group.health[c],"raw/typed actual HP agree");
+    for(int c=0;c<4;c++)CHECK((f.rawGroup[6+2*c]|((unsigned)f.rawGroup[7+2*c]<<8))==f.groups[0].health[c],"raw/typed actual HP agree");
     return 1;
 }
 static int native_hnm(void)
@@ -117,12 +119,88 @@ static int native_hnm(void)
     }
     CHECK(count==1,"exactly one native F0213 HNM C15/C25 owner (baseline lacks it)");return 1;
 }
+/* ENDGAME.C F0446 calls F0189 for other squares, without F0188 loot.
+ * Include stale inactive health words and independent source-slot history:
+ * unlinking only the map/AI row must fail these native lifetime checks. */
+static int actual_native_cleanup(const char* graphicsMd5)
+{
+    CHECK(setup(graphicsMd5),"cleanup setup");
+    struct DungeonGroup_Compat *victim=&f.groups[1];
+    unsigned char *raw=f.rawGroup+16;
+    f.things.groupCount=f.things.thingCounts[4]=f.dungeon.header.thingCounts[4]=2;
+    victim->next=THING_ENDOFLIST;victim->slot=thing(5,0);
+    f.heldWeapon.next=THING_ENDOFLIST;f.heldWeapon.type=1;
+    word(f.rawWeapon,THING_ENDOFLIST);word(f.rawWeapon+2,1);
+    f.things.weapons=&f.heldWeapon;
+    f.things.weaponCount=f.things.thingCounts[5]=f.dungeon.header.thingCounts[5]=1;
+    f.things.rawThingData[5]=f.rawWeapon;
+    victim->creatureType=6;victim->cells=8;victim->count=1;
+    victim->health[0]=30;victim->health[1]=40;victim->health[2]=90;victim->health[3]=91;
+    word(raw,THING_ENDOFLIST);word(raw+2,thing(5,0));raw[4]=6;raw[5]=8;
+    for(int i=0;i<4;i++)word(raw+6+i*2,victim->health[i]);
+    word(raw+14,1u<<5);
+    CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,thing(4,1),THING_ENDOFLIST,0,0,0),"second native C04 owner");
+    f.view.world.creatureAICount=f.view.world.pc34ActiveGroupSourceCount=2;
+    struct CreatureAIState_Compat *ai=&f.view.world.creatureAI[1];
+    ai->reserved0=1;ai->creatureType=6;ai->groupCells=8;
+    f.view.world.pc34ActiveGroupSourceSlotValid[1]=1;
+    f.view.world.pc34ActiveGroupSourceSlot[1]=7;
+    f.view.world.pc34ActiveGroupHistory[1].valid=1;
+    f.view.world.pc34ActiveGroupHistory[1].groupThingIndex=1;
+    struct TimelineEvent_Compat reaction;memset(&reaction,0,sizeof(reaction));
+    reaction.kind=TIMELINE_EVENT_CREATURE_REACTION;reaction.fireAtTick=1000;
+    reaction.aux0=1;reaction.aux1=6;reaction.aux2=37;reaction.aux4=0x100;
+    CHECK(F0721_TIMELINE_Schedule_Compat(&f.view.world.timeline,&reaction),"native future C37 on deleted square");
+    reaction.aux0=0;reaction.aux2=32;
+    CHECK(F0721_TIMELINE_Schedule_Compat(&f.view.world.timeline,&reaction),"F0181 deletes by coordinate, not group id");
+    struct TimelineEvent_Compat unrelated;memset(&unrelated,0,sizeof(unrelated));
+    unrelated.kind=TIMELINE_EVENT_DOOR_ANIMATE;unrelated.fireAtTick=1000;
+    CHECK(F0721_TIMELINE_Schedule_Compat(&f.view.world.timeline,&unrelated),"unrelated timer on the same square");
+    struct TickResult_Compat rejected;memset(&rejected,0,sizeof(rejected));
+    unsigned seed=f.view.world.masterRng.seed;int queued=f.view.world.timeline.count;
+    raw[4]=7;
+    CHECK(!F0189_ORCH_DeleteGroup_Compat(&f.view.world,0,0,0,&rejected),"reject mismatched raw/typed native type before mutation");
+    CHECK(victim->health[0]==30&&victim->health[1]==40&&victim->next==THING_ENDOFLIST&&
+          raw[4]==7&&f.view.world.masterRng.seed==seed&&f.view.world.timeline.count==queued&&
+          F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,0,0,0)==thing(4,1),
+          "invalid native deletion preserves its existing physical, health, RNG and timer state");
+    raw[4]=6;
+    CHECK(cage(3,3,1),"fourth native cage traps Chaos");
+    CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE),"actual trapped public FUSE");
+    CHECK(f.view.gameWon&&f.view.world.gameWon,"actual F0446 continuation reached cleanup");
+    CHECK(victim->next==THING_NONE&&raw[0]==0xff&&raw[1]==0xff,"F0189 frees both decoded/raw C04 Next, not just the map link");
+    CHECK(victim->slot==thing(5,0)&&raw[2]==0&&raw[3]==0x14&&
+          f.heldWeapon.next==THING_ENDOFLIST&&f.heldWeapon.type==1&&
+          f.rawWeapon[0]==0xfe&&f.rawWeapon[1]==0xff&&f.rawWeapon[2]==1&&f.rawWeapon[3]==0,
+          "F0189 preserves nonempty Slot and native weapon instead of applying F0188 loot behavior");
+    for(int i=0;i<4;i++)CHECK(victim->health[i]==0&&raw[6+i*2]==0&&raw[7+i*2]==0,"F0189 clears all four native health words");
+    CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,0,0,0)==THING_ENDOFLIST,"physical C04 owner retired");
+    CHECK(f.view.world.creatureAICount==1&&f.view.world.pc34ActiveGroupSourceCount==2&&
+          f.view.world.creatureAI[0].reserved0==0&&f.view.world.pc34ActiveGroupSourceSlot[0]==3&&
+          !f.view.world.pc34ActiveGroupSourceSlotValid[1]&&!f.view.world.pc34ActiveGroupHistory[1].valid,
+          "retire only the other group source slot/history; retain source storage capacity and Grey Lord owner");
+    int retained=0;
+    for(int i=0;i<f.view.world.timeline.count;i++){
+        const struct TimelineEvent_Compat *e=&f.view.world.timeline.events[i];
+        CHECK(!(e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->mapIndex==0&&e->mapX==0&&e->mapY==0&&e->aux2>=29&&e->aux2<=41),"F0181 retires source-coordinate C29..41");
+        if(e->kind==TIMELINE_EVENT_DOOR_ANIMATE&&e->fireAtTick==1000&&e->mapX==0&&e->mapY==0)retained++;
+    }
+    CHECK(retained==1,"unrelated native timer retained");
+    struct TickResult_Compat noop;memset(&noop,0,sizeof(noop));
+    unsigned tick=f.view.world.gameTick;seed=f.view.world.masterRng.seed;queued=f.view.world.timeline.count;
+    CHECK(F0189_ORCH_DeleteGroup_Compat(&f.view.world,0,0,0,&noop),"source no-group deletion is a successful no-op");
+    CHECK(!F0189_ORCH_DeleteGroup_Compat(&f.view.world,-1,0,0,&noop),"invalid map is failure");
+    CHECK(f.view.world.gameTick==tick&&f.view.world.masterRng.seed==seed&&
+          f.view.world.timeline.count==queued&&f.view.world.creatureAICount==1,"no-op/rejected calls preserve live clocks and owners");
+    return 1;
+}
 static int actual_fuse(const char* mode,const char* graphicsMd5)
 {
+    if(!strcmp(mode,"cleanup"))return actual_native_cleanup(graphicsMd5);
     CHECK(setup(graphicsMd5),"setup");CHECK(reaction_count()==0,"no fixture-installed C37");
     CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE),"actual public M11 F0407 FUSE");
     CHECK(!f.view.gameWon&&!f.view.world.gameWon,"incomplete cage must escape, not fuse");
-    CHECK(f.group.health[0]>0&&f.group.count==0,"actual living Chaos");
+    CHECK(f.groups[0].health[0]>0&&f.groups[0].count==0,"actual living Chaos");
     CHECK(physical_and_projection(),"source physical ownership");
     /* F0884 ends OPEN input T41 by dispatching due T41, then increments
      * to42. Both newly published T42 owners are still pending here. This
@@ -149,6 +227,9 @@ int main(int argc,char **argv)
     for(int edition=first;edition<last;edition++){
         ok=actual_fuse(mode,graphics[edition]);M11_Audio_Shutdown(&f.view.audioState);
         if(!ok)return 1;
+        if(!strcmp(mode,"cleanup"))
+            printf("PASS actual M11 F0446 native C04/AI/C29..41 cleanup synthetic %s\n",edition?"I34M":"I34E");
+        else
         printf("PASS actual M11 F0225 native HNM/continuation synthetic %s %s\n",edition?"I34M":"I34E",mode);
     }
     return 0;

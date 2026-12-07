@@ -858,6 +858,15 @@ int F0886_ORCH_RunUntilCondition_Compat(
  *  Group C — Dispatch Internals (F0887-F0890)
  * ================================================================ */
 
+/* GROUP.C F0189:759-766, used directly by ENDGAME.C F0446:915-922.
+ * Clear all C04 health, remove its physical/F0276 owner, free native Next,
+ * retire the current-map ACTIVE_GROUP and delete source-coordinate C29..41.
+ * Preserve Slot and possessions; this is not F0188 or a combat loot drop.
+ * No group is a successful no-op. Invalid native ownership is failure. */
+int F0189_ORCH_DeleteGroup_Compat(
+    struct GameWorld_Compat* world, int mapIndex, int mapX, int mapY,
+    struct TickResult_Compat* result);
+
 int F0887_ORCH_DispatchTimelineEvents_Compat(
     struct GameWorld_Compat* world,
     struct TickResult_Compat* result);

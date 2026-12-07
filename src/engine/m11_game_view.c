@@ -64353,15 +64353,15 @@ static void m11_remove_creature_ai_for_group_f0446(M11_GameViewState* state,
     state->world.creatureAICount = retainedCount;
 }
 
-static void m11_delete_other_groups_for_endgame_f0446(M11_GameViewState* state,
+static int m11_delete_other_groups_for_endgame_f0446(M11_GameViewState* state,
                                                       int mapIndex,
                                                       int greyLordX,
                                                       int greyLordY) {
     const struct DungeonMapDesc_Compat* map;
     int x;
     int y;
-    if (!state || !state->world.dungeon || !state->world.things) return;
-    if (mapIndex < 0 || mapIndex >= (int)state->world.dungeon->header.mapCount) return;
+    if (!state || !state->world.dungeon || !state->world.things) return 0;
+    if (mapIndex < 0 || mapIndex >= (int)state->world.dungeon->header.mapCount) return 0;
     map = &state->world.dungeon->maps[mapIndex];
     for (x = 0; x < (int)map->width; ++x) {
         for (y = 0; y < (int)map->height; ++y) {
@@ -64371,6 +64371,17 @@ static void m11_delete_other_groups_for_endgame_f0446(M11_GameViewState* state,
             groupThing = m11_find_group_on_square(&state->world, mapIndex, x, y);
             if (groupThing == THING_NONE || groupThing == THING_ENDOFLIST ||
                 THING_GET_TYPE(groupThing) != THING_TYPE_GROUP) {
+                continue;
+            }
+            if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5)) {
+                struct TickResult_Compat removal;
+                memset(&removal, 0, sizeof(removal));
+                /* ENDGAME.C F0446 calls F0189, not a list unlink. Keep the
+                 * raw C04, ACTIVE_GROUP/source slot and C29..41 lifetimes
+                 * together; do not invoke F0188 or manufacture loot. */
+                if (!F0189_ORCH_DeleteGroup_Compat(&state->world,
+                        mapIndex, x, y, &removal)) return 0;
+                m11_process_emissions_only(state, &removal);
                 continue;
             }
             groupIndex = (int)THING_GET_INDEX(groupThing);
@@ -64383,6 +64394,7 @@ static void m11_delete_other_groups_for_endgame_f0446(M11_GameViewState* state,
             }
         }
     }
+    return 1;
 }
 
 static void m11_clear_message_log_for_source_message_area(M11_GameViewState* state) {
@@ -64554,14 +64566,14 @@ static void m11_record_fuse_sequence_update_f0445(M11_GameViewState* state,
     }
 }
 
-static void m11_apply_fuse_mutation_plan_f0446(
+static int m11_apply_fuse_mutation_plan_f0446(
     M11_GameViewState* state,
     int mapIndex,
     int mapX,
     int mapY,
     const DM1EndgameFuseMutationPlan* plan) {
     int i;
-    if (!state || !plan) return;
+    if (!state || !plan) return 0;
     /* DM1 supplies the ReDMCSB F0446 mutation and F0445 replay order. */
     for (i = 0; i < plan->stepCount; ++i) {
         const DM1EndgameFuseMutationStep* step = &plan->steps[i];
@@ -64589,7 +64601,7 @@ static void m11_apply_fuse_mutation_plan_f0446(
         }
         if (step->hideFluxcages) state->endgameDoNotDrawFluxcages = 1;
         if (step->deleteOtherGroups) {
-            m11_delete_other_groups_for_endgame_f0446(state, mapIndex, mapX, mapY);
+            if (!m11_delete_other_groups_for_endgame_f0446(state, mapIndex, mapX, mapY)) return 0;
         }
         if (step->replayType == DM1_ENDGAME_F0445_EVENT_CHAOS_ORDER_SWITCH) {
             /* ReDMCSB F0446 increments the cycle-local update counter before
@@ -64600,6 +64612,7 @@ static void m11_apply_fuse_mutation_plan_f0446(
         m11_record_fuse_sequence_update_f0445(state, (int)step->replayType,
                                                step->attackValue, step->creatureType);
     }
+    return 1;
 }
 
 static int m11_find_lord_chaos_escape_square_f0225(
@@ -64917,8 +64930,8 @@ static int m11_perform_fuse_action_at(M11_GameViewState* state,
                                              state->world.party.mapY);
         m11_remove_fluxcages_on_square_f0446(state, mapIndex, mapX, mapY);
     }
-    m11_apply_fuse_mutation_plan_f0446(state, mapIndex, mapX, mapY,
-                                        &mutationPlan);
+    if (!m11_apply_fuse_mutation_plan_f0446(state, mapIndex, mapX, mapY,
+                                           &mutationPlan)) return 0;
     /* ReDMCSB: ENDGAME.C F0446 lines 805-812 marks the game won, sets
      * MagicalLightAmount to 200, then sets FireShieldDefense,
      * SpellShieldDefense, and ShieldDefense to 100 before the fuse
