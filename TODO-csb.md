@@ -89,16 +89,26 @@ platform runtime/event paths. Keep F0349 `PARTIAL` until each supported
 edition/platform route is compared. ReDMCSB `PANEL.C:1743-1949`,
 `ATARIST.H:192`.
 
-2026-12-08 source audit: ReDMCSB `PANEL.C:1928-1944` delays the swallow sample
-until after four mouth frames when food is removed from the leader hand. Each
-frame is drawn into C545, presented by F0097, and followed by F0022
-`Delay(8)`. Retained drinks and potions instead refresh their object icons and
-play C08 immediately. The M11 CSB_BOOT mouth route currently returns after its
-runtime helper and mirror sync, so removed-hand food skips the animation and
-its source audio event is transported too early. The helpers share mutation
-and audio scheduling; defer only the consumed-food sound without changing
-retained drink behavior. Implement platform-specific source waits and test on
-real media before claiming F0349 parity.
+2026-12-08 source implementation: ReDMCSB `PANEL.C:1928-1944` draws four
+alternating C205/C206 frames into C545, presents each with F0097, waits eight
+F0022 units after each frame, then requests C08. Retained drinks and potions
+still refresh their icons and request C08 immediately. CSB's F0349 runtime now
+commits food/hand state without prematurely requesting C08; M11 presents and
+acknowledges each frame, blocks gameplay during the 32 source waits, and asks
+the CSB audio runtime for C08 only after the final wait. The source-owned
+food-panel value remains visible until completion.
+
+F31 timing is resolved from the original `CHTWE.EXP` P3 image: its `DELAY`
+loop at virtual address `0x1e484` decrements the argument and calls `0x22b80`
+once per iteration. That helper reaches Phar Lap `FS:[0x20]` TBIOS with `AH=4`.
+This matches the symbolized DM1 Towns `DELAY` loop at `0x1cec8`, which calls
+`VSYNC`; `FMTOWNS.H` maps F0022 to `DELAY` and F0693 to `VSYNC`. The source
+clock binds F31 to nominal 60 Hz and Atari/Amiga VSync/WaitTOF editions to
+nominal 50 Hz. The focused CSB food state-machine and C08 audio tests pass,
+and the original F31 M11 handoff asserts its 60 Hz binding. This is not yet a
+live original-media food-consumption test on all three platforms. The broader
+F31 handoff test still reports its separate original CUE/IMG PCM assertion;
+do not treat that run as fully passing or claim complete F0349 parity.
 
 2026-12-04 Atari ST opening viewport stripe trace: the authentic STX M11 frame
 at map 0 `(9,0)`, facing south, reports central D3C as map `(9,3)`, raw square

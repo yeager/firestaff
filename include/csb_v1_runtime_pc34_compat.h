@@ -2729,6 +2729,9 @@ int csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(
 int csb_v1_runtime_consume_food_from_leader_hand_pc34(
     CSB_V1_RuntimeProfile *profile,
     int champion_index);
+/* PANEL.C F0349 requests C08 after the four food mouth frames. */
+int csb_v1_runtime_request_food_swallow_pc34(
+    CSB_V1_RuntimeProfile *profile);
 
 int csb_v1_runtime_group_record_creature_type(
     const uint8_t *record,

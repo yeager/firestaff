@@ -1096,6 +1096,9 @@ typedef struct {
     int v1FoodCommandPending;
     int v1FoodPaletteWaitPending;
     int v1FoodAwaitingPresentation;
+    /* CSB F0349 food path: C545 frame has been presented and each frame is
+     * followed by eight platform-native F0022 waits (no VGA palette edge). */
+    int v1FoodCsbSourceMode;
     uint64_t v1FoodPresentationSerial;
     unsigned int v1FoodCompletionCount;
     /* PANEL.C:1944-1949 redraws food statistics only after swallow, although

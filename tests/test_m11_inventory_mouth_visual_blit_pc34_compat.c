@@ -14,6 +14,8 @@
  */
 
 #include "m11_game_view.h"
+#include "csb_v1_boot.h"
+#include "csb_v1_audio_runtime_pc34_compat.h"
 #include "memory_champion_state_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 
@@ -524,6 +526,104 @@ static void test_food_panel_waits_for_completion(void) {
     }
 }
 
+static void test_csb_food_frame_ack_and_32_source_waits(void) {
+    M11_GameViewState state;
+    unsigned int completed = 0;
+    int frame;
+    int edge;
+
+    M11_GameView_Init(&state);
+    state.active = 1;
+    state.v1FoodCommandPending = 1;
+    state.v1FoodCsbSourceMode = 1;
+    state.v1FoodAwaitingPresentation = 1;
+    state.v1FoodPresentationSerial = 40;
+    state.v1MouthAnimationFrameCount = 4;
+    state.v1MouthAnimationFrameIndex = 0;
+    state.v1MouthAnimationDelayRemaining = 8;
+    state.v1MouthVisualIconIndex = 206;
+    state.v1MouthAnimationIcons[0] = 206;
+    state.v1MouthAnimationIcons[1] = 205;
+    state.v1MouthAnimationIcons[2] = 206;
+    state.v1MouthAnimationIcons[3] = 205;
+    state.v1MouthAnimationDelays[0] = 8;
+    state.v1MouthAnimationDelays[1] = 8;
+    state.v1MouthAnimationDelays[2] = 8;
+    state.v1MouthAnimationDelays[3] = 8;
+
+    for (edge = 0; edge < 12; ++edge)
+        ASSERT_EQ(M11_GameView_AdvanceFoodSourceVblank(&state),
+                  M11_GAME_INPUT_IGNORED,
+                  "CSB does not count waits before F0097 presentation returns");
+    ASSERT_EQ(state.v1MouthAnimationDelayRemaining, 8,
+              "unpresented frame retains all eight source waits");
+    ASSERT_TRUE(M11_GameView_AcknowledgeFoodPresentation(
+                    &state, state.v1FoodPresentationSerial),
+                "CSB source frame is acknowledged after host presentation");
+
+    for (frame = 0; frame < 4; ++frame) {
+        for (edge = 1; edge <= 8; ++edge) {
+            M11_GameInputResult result =
+                M11_GameView_AdvanceFoodSourceVblank(&state);
+            ++completed;
+            if (edge < 8) {
+                ASSERT_EQ(result, M11_GAME_INPUT_IGNORED,
+                          "mouth frame remains visible until eight source waits");
+            } else if (frame < 3) {
+                ASSERT_EQ(result, M11_GAME_INPUT_REDRAW,
+                          "eighth wait exposes the next source mouth frame");
+                ASSERT_EQ(state.v1MouthVisualIconIndex,
+                          (frame & 1) ? 206 : 205,
+                          "source mouth frames alternate C206 and C205");
+                ASSERT_TRUE(M11_GameView_AcknowledgeFoodPresentation(
+                                &state, state.v1FoodPresentationSerial),
+                            "next CSB source frame is presented before its delay");
+            } else {
+                ASSERT_EQ(result, M11_GAME_INPUT_REDRAW,
+                          "last eight waits complete F0349 after frame four");
+            }
+        }
+    }
+    ASSERT_EQ(completed, 32, "CSB food animation consumes four Delay(8) waits");
+    ASSERT_EQ(state.v1FoodCommandPending, 0,
+              "source command unlocks only after the fourth delay");
+    ASSERT_EQ(state.v1FoodCsbSourceMode, 0,
+              "CSB source-food timing mode retires at completion");
+    ASSERT_EQ(state.v1MouthVisualIconIndex, 0,
+              "mouth overlay clears after the source animation");
+    M11_GameView_Shutdown(&state);
+}
+
+static void test_csb_food_swallow_uses_original_audio_runtime(void) {
+    CSB_V1_BootProfile *profile =
+        (CSB_V1_BootProfile *)calloc(1u, sizeof(*profile));
+    int16_t sound_index = -1;
+    int16_t sound_volume = 0;
+
+    ASSERT_TRUE(profile != NULL, "CSB food swallow profile allocation");
+    if (!profile) return;
+    csb_v1_boot_profile_init(profile);
+    profile->runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_x = 4;
+    profile->runtime.party_y = 5;
+    csb_v1_audio_runtime_init(&profile->runtime.audio_runtime);
+    ASSERT_TRUE(csb_v1_runtime_request_food_swallow_pc34(&profile->runtime),
+                "post-delay CSB food completion uses the source sound route");
+    ASSERT_EQ(profile->runtime.audio_runtime.totalRequests, 1,
+              "food completion makes one source C08 request");
+    ASSERT_TRUE(csb_v1_audio_runtime_completed_play_details_at(
+                    &profile->runtime.audio_runtime, 1u,
+                    &sound_index, &sound_volume),
+                "source C08 retains an exact completed audio event");
+    ASSERT_EQ(sound_index, CSB_V1_SOUND_SWALLOW,
+              "food completion requests the original C08 sound index");
+    ASSERT_EQ(sound_volume, 127,
+              "FMTowns C08 retains its source distance-volume calculation");
+    csb_v1_boot_cleanup(profile);
+    free(profile);
+}
+
 int main(void) {
     printf("=== M11 Inventory Mouth Visual Blit Source-Lock Gate ===\n");
     printf("ReDMCSB: PANEL.C F0349/F0332, COMMAND.C C545 mouth zone\n\n");
@@ -533,6 +633,8 @@ int main(void) {
     test_use_item_potion_weight_tracks_selected_owner();
     test_i34e_food_source_wait_order();
     test_food_panel_waits_for_completion();
+    test_csb_food_frame_ack_and_32_source_waits();
+    test_csb_food_swallow_uses_original_audio_runtime();
 
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

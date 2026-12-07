@@ -17332,6 +17332,25 @@ static int m11_csb_apply_boot_runtime_receipt(
             receipt->graphics_path, &state->originalFont);
     }
     state->csbBootProfile = receipt->profile;
+    /* ReDMCSB F0022 is a native sync-count wait on the supported CSB
+     * platforms: Atari F022/Vsync, Amiga M526/WaitTOF, and Towns DELAY.
+     * CHTWE.EXP DELAY at P3 0x1e484 loops its argument and calls the helper
+     * at 0x22b80; that helper reaches Phar Lap TBIOS AH=4, matching the
+     * symbolized DM1 Towns DELAY -> VSYNC path. Use each source family's
+     * nominal video cadence for the shared elapsed-time clock. */
+    if (receipt->profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        receipt->profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        state->v1FoodVblankHzNumerator = 60u;
+        state->v1FoodVblankHzDenominator = 1u;
+    } else if (receipt->profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+               receipt->profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+               receipt->profile->variant_id == CSB_V1_VARIANT_ST_F20J ||
+               receipt->profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+               m11_csb_is_amiga_profile(receipt->profile)) {
+        state->v1FoodVblankHzNumerator = 50u;
+        state->v1FoodVblankHzDenominator = 1u;
+    }
+    state->v1FoodVblankPhase = 0;
     state->csbStartupAssetGateReceipt = receipt->startup_asset_gate;
     /* Bind the query-only dungeon/mirror model before a native title or
      * APPB route reaches C03.  A supplied save retains F0435 ownership and
@@ -29379,6 +29398,7 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
     state->v1FoodCommandPending = 0;
     state->v1FoodPaletteWaitPending = 0;
     state->v1FoodAwaitingPresentation = 0;
+    state->v1FoodCsbSourceMode = 0;
     state->v1FoodVblankHzNumerator = 0;
     state->v1FoodVblankHzDenominator = 0;
     state->v1FoodVblankPhase = 0;
@@ -44368,6 +44388,43 @@ M11_GameInputResult M11_GameView_AdvanceFoodSourceVblank(M11_GameViewState* stat
         !state->v1FoodCommandPending)
         return M11_GAME_INPUT_IGNORED;
     if (state->v1FoodAwaitingPresentation) return M11_GAME_INPUT_IGNORED;
+    if (state->v1FoodCsbSourceMode) {
+        /* CSB F0349 calls F0097 first, then F0022_MAIN_Delay(8), for each
+         * removed-hand food frame. F31 DELAY is verified by disassembly as
+         * eight calls to its TBIOS VSYNC helper; ST/Amiga map the same delay
+         * to Vsync/WaitTOF. */
+        if (--state->v1MouthAnimationDelayRemaining > 0)
+            return M11_GAME_INPUT_IGNORED;
+        if (++state->v1MouthAnimationFrameIndex <
+            state->v1MouthAnimationFrameCount) {
+            state->v1MouthVisualIconIndex =
+                state->v1MouthAnimationIcons[
+                    state->v1MouthAnimationFrameIndex];
+            state->v1MouthAnimationDelayRemaining =
+                state->v1MouthAnimationDelays[
+                    state->v1MouthAnimationFrameIndex];
+            state->v1FoodAwaitingPresentation = 1;
+            ++state->v1FoodPresentationSerial;
+            if (!state->v1FoodPresentationSerial)
+                ++state->v1FoodPresentationSerial;
+            return M11_GAME_INPUT_REDRAW;
+        }
+        state->v1FoodCommandPending = 0;
+        state->v1FoodCsbSourceMode = 0;
+        state->v1FoodPaletteWaitPending = 0;
+        state->v1MouthVisualIconIndex = 0;
+        state->v1MouthAnimationFrameCount = 0;
+        state->v1MouthAnimationFrameIndex = 0;
+        state->v1MouthAnimationDelayRemaining = 0;
+        ++state->v1FoodCompletionCount;
+        if (state->csbBootProfile) {
+            CSB_V1_BootProfile *profile =
+                (CSB_V1_BootProfile *)state->csbBootProfile;
+            (void)csb_v1_runtime_request_food_swallow_pc34(&profile->runtime);
+            m11_sync_csb_state_from_boot_profile(state, profile);
+        }
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (state->v1FoodPaletteWaitPending) {
         state->v1FoodPaletteWaitPending = 0;
         state->v1FoodAwaitingPresentation = 1;
@@ -44394,6 +44451,7 @@ M11_GameInputResult M11_GameView_AdvanceFoodSourceVblank(M11_GameViewState* stat
     }
     state->v1FoodCommandPending = 0;
     state->v1FoodPaletteWaitPending = 0;
+    state->v1MouthVisualIconIndex = 0;
     state->v1MouthAnimationFrameCount = 0;
     state->v1MouthAnimationFrameIndex = 0;
     ++state->v1FoodCompletionCount;
@@ -70129,6 +70187,25 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
         }
         if (!consumed_water && !consumed_potion &&
             !drank_waterskin && !consumed_food) return 0;
+        if (consumed_food && state->v1FoodVblankHzNumerator &&
+            state->v1FoodVblankHzDenominator) {
+            DM1ConsumableResultPc34 foodAnimation;
+            memset(&foodAnimation, 0, sizeof(foodAnimation));
+            foodAnimation.consumed = 1;
+            foodAnimation.removeLeaderHandObject = 1;
+            if (m11_start_v1_mouth_animation(state, &foodAnimation)) {
+                state->v1FoodCommandPending = 1;
+                state->v1FoodCsbSourceMode = 1;
+                state->v1FoodPaletteWaitPending = 0;
+                state->v1FoodAwaitingPresentation = 1;
+                state->v1FoodDisplayChampionIndex = championIndex;
+                state->v1FoodDisplayBeforeConsumption = foodBefore;
+                state->v1FoodWaterPanelActive = foodPanelBefore;
+                ++state->v1FoodPresentationSerial;
+                if (!state->v1FoodPresentationSerial)
+                    ++state->v1FoodPresentationSerial;
+            }
+        }
         m11_sync_csb_state_from_boot_profile(state, profile);
         (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(
             state, consumed_food ? THING_NONE : thing);

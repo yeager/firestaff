@@ -697,6 +697,9 @@ int main(void)
     CHECK(view.originalFontAvailable &&
               M11_Font_ResolvedGraphicIndex(&view.originalFont) == 695,
           "verified F31 M653 raw interface font is bound before title playback");
+    CHECK(view.v1FoodVblankHzNumerator == 60u &&
+              view.v1FoodVblankHzDenominator == 1u,
+          "F31 F0349 source waits bind to the Towns VSYNC cadence");
     CHECK(view.csbFmtownsTitleBound && !view.csbStartupRuntimeAssetSession,
           "FM Towns title remains separate from the Game entrance session");
     /* F31J C06 renders Shift-JIS through the user-authorised FMT_FNT.ROM.

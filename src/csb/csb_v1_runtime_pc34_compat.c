@@ -13813,7 +13813,6 @@ int csb_v1_runtime_consume_food_from_leader_hand_pc34(
     };
     CSB_V1_Champion *champion;
     CSB_V1_Champion *leader;
-    CsbV1AudioRequest swallow;
     uint16_t thing;
     uint8_t *record;
     int thing_type;
@@ -13862,13 +13861,20 @@ int csb_v1_runtime_consume_food_from_leader_hand_pc34(
     leader->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
 
+    return 1;
+}
+
+int csb_v1_runtime_request_food_swallow_pc34(
+    CSB_V1_RuntimeProfile *profile)
+{
+    CsbV1AudioRequest swallow;
+    if (!profile || !profile->party_state_valid) return 0;
     memset(&swallow, 0, sizeof(swallow));
     swallow.soundIndex = CSB_V1_SOUND_SWALLOW;
     swallow.mapX = (int16_t)profile->party_x;
     swallow.mapY = (int16_t)profile->party_y;
     swallow.mode = CSB_V1_MODE_PLAY_IMMEDIATELY;
-    (void)csb_v1_runtime_request_source_sound(profile, &swallow);
-    return 1;
+    return csb_v1_runtime_request_source_sound(profile, &swallow);
 }
 
 int csb_v1_runtime_group_record_creature_type(
