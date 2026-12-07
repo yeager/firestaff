@@ -230,6 +230,17 @@ int M11_Audio_EmitSourceSoundIndex(M11_AudioState* state, int soundIndex);
  * quantized before SDL resampling. Does not emulate other PC devices. */
 int M11_Audio_PlayDm1Pc34SoundBlaster(M11_AudioState* state,
     const unsigned char* bank, size_t bankBytes, int soundIndex, int sourceVolume);
+/* ANIM END F8302/F8120: immutable TD unsigned or SD signed PCM,
+ * requested5000 -> PIT divisor238, source volume3. Rational host resampling
+ * preserves that divisor instead of truncating to an integer source Hz.
+ * These never use SND3, WAV overrides, CSB receipts or marker fallback. */
+int M11_Audio_RenderDm1Pc34EndPcm(const unsigned char* source, size_t count,
+    int signedPcm, unsigned divisor, unsigned volume,
+    float* samples, size_t capacity, size_t* outCount);
+int M11_Audio_PlayDm1Pc34EndPcm(M11_AudioState* state,
+    const unsigned char* source, size_t count, int signedPcm,
+    unsigned divisor, unsigned volume, int* outQueued);
+void M11_Audio_StopDm1Pc34EndPcm(M11_AudioState* state);
 /* Flush the host SFX stream and report when queued samples have played. */
 int M11_Audio_SfxDrained(M11_AudioState* state);
 /* Atari ST SWSH.C V0901005: emulate the immutable original PSG program. */

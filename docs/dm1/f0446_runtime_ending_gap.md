@@ -1,4 +1,9 @@
-# I34 trapped-FUSE runtime policy gap
+# I34 trapped-FUSE runtime policy gap — historical reproduction
+
+The following records the preceding runtime defect. The working correction
+now connects source-ordered updates and native END playback; see
+[current evidence and remaining limits](f0446_native_runtime_updates.md).
+The attached policy-only patch is historical and does not verify playback.
 
 A protected PC34-compatible M11 build reproduces the wrong ending policy
 through the public FUSE dispatcher for both admitted graphics revisions,

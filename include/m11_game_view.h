@@ -2118,6 +2118,15 @@ typedef struct {
     DM1_PendingSound dm1Pc34PendingSound;
     int dm1Pc34SourceSoundBound;
     DM1SourceSoundRuntime_Compat dm1Pc34SourceSoundRuntime;
+    /* I34 ENDGAME.C F0446 coroutine: 0 inactive, 1 needs F0128 draw,
+     * 2 waiting on F0445 PIT, 3 F0666/END pending, 4 END complete,
+     * 5 source keyboard interruption, -1 source failure. */
+    int dm1Pc34F0446Phase;
+    int dm1Pc34F0446Step;
+    int dm1Pc34F0446Map, dm1Pc34F0446X, dm1Pc34F0446Y;
+    unsigned int dm1Pc34F0445DrawCount, dm1Pc34F0445SoundFlushCount;
+    unsigned char dm1Pc34F0445Frame[320 * 200];
+    int dm1Pc34F0445FrameValid;
 } M11_GameViewState;
 
 #ifdef __cplusplus

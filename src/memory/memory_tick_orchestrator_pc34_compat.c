@@ -10025,7 +10025,7 @@ int F0887_ORCH_CreateSourceExplosion_Compat(
 
 struct OrchFuseHnmSoundPc34 {
     struct GameWorld_Compat* world;
-    int map,x,y;
+    int map,x,y,soundIndex;
     struct TickResult_Compat* result;
     const DM1RuntimeContext_Compat* context;
 };
@@ -10035,10 +10035,10 @@ static int orch_fuse_hnm_prelink_sound_pc34(void* user)
     /* PROJEXPL.C F0213:151-159: HNM requests M542 SPELL after C15
      * Type/Centered/Attack initialization and before F0163/C25. */
     return F0064_ORCH_RequestSourceSoundWithContext_Compat(sound->world,
-        DM1_SND_SPELL,1,sound->map,sound->x,sound->y,sound->result,sound->context);
+        sound->soundIndex,1,sound->map,sound->x,sound->y,sound->result,sound->context);
 }
-int F0213_ORCH_CreateFuseHnmWithContext_Compat(
-    struct GameWorld_Compat* world,int map,int x,int y,
+int F0213_ORCH_CreateCenteredFuseBurstWithContext_Compat(
+    struct GameWorld_Compat* world,int map,int x,int y,int explosionType,int attack,
     struct TickResult_Compat* result,const DM1RuntimeContext_Compat* context,
     int* outCreated)
 {
@@ -10047,6 +10047,8 @@ int F0213_ORCH_CreateFuseHnmWithContext_Compat(
     struct OrchFuseHnmSoundPc34 sound;
     int freeCount=0,count;
     if(outCreated)*outCreated=-1;
+    if((explosionType!=C000_EXPLOSION_FIREBALL&&explosionType!=C003_EXPLOSION_HARM_NON_MATERIAL)||
+       attack<0||attack>255)return 0;
     if(!world||!result||!outCreated||!world->dungeon||!world->dungeon->loaded||
        !world->dungeon->tilesLoaded||!world->dungeon->maps||!world->dungeon->tiles||
        map<0||map>=world->dungeon->header.mapCount||x<0||y<0||
@@ -10069,17 +10071,29 @@ int F0213_ORCH_CreateFuseHnmWithContext_Compat(
     if(!freeCount){*outCreated=0;return 1;}
     if(!context||!context->sourceSoundRuntime||!context->sourceSoundRuntime->request)return 0;
     memset(&input,0,sizeof(input));
-    input.explosionType=C003_EXPLOSION_HARM_NON_MATERIAL;input.attack=255;
+    input.explosionType=explosionType;input.attack=attack;
     input.centered=1;input.cell=EXPLOSION_CELL_CENTERED;
     input.mapIndex=map;input.mapX=x;input.mapY=y;input.currentTick=(int)world->gameTick;
     input.ownerKind=PROJECTILE_OWNER_CHAMPION;input.ownerIndex=world->party.activeChampionIndex;
     input.creatorProjectileSlot=-1;
     sound.world=world;sound.map=map;sound.x=x;sound.y=y;sound.result=result;sound.context=context;
+    sound.soundIndex=explosionType==C000_EXPLOSION_FIREBALL
+        ? (attack>80?DM1_SND_STRONG_EXPLOSION:DM1_SND_WEAK_EXPLOSION):DM1_SND_SPELL;
     /* A fresh centered Thing has cell bits0. Runtime centered sentinel FF
      * remains a distinct input field, not native packed Thing cell bits. */
     if(!orch_create_source_explosion_prelink_compat(world,&input,0,
             orch_fuse_hnm_prelink_sound_pc34,&sound,NULL))return 0;
     *outCreated=1;return 1;
+}
+
+
+int F0213_ORCH_CreateFuseHnmWithContext_Compat(
+    struct GameWorld_Compat* world,int map,int x,int y,
+    struct TickResult_Compat* result,const DM1RuntimeContext_Compat* context,
+    int* outCreated)
+{
+    return F0213_ORCH_CreateCenteredFuseBurstWithContext_Compat(world,map,x,y,
+        C003_EXPLOSION_HARM_NON_MATERIAL,255,result,context,outCreated);
 }
 
 

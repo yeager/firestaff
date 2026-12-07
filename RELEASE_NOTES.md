@@ -2,15 +2,21 @@
 
 ## User-facing changes
 
+- Sequence PC34 trapped FUSE through native timeline, drawing, sound and
+  PIT waits, then play authenticated END frames, palettes and source PCM.
+  Required END stays within the selected installation. Focused Release and
+  sanitizer checks and local original-media SDL playback pass; the natural
+  full-campaign ending and original-binary presentation remain unverified.
+
 - Keep raw C04 and active creature types synchronized during PC34 FUSE.
   Prepare Chaos health and active position/direction once, preserving native
   storage fields through subsequent Order/Grey Lord morphs. Focused controls
-  pass Release and leak-enabled ASan/UBSan; timed ending playback remains open.
+  pass Release and leak-enabled ASan/UBSan; natural campaign ending verification remains open.
 
 - Retire other creature groups through native PC34 F0189 during trapped
   FUSE, synchronizing raw health, floor links, active groups and reaction
   events without creating combat loot. Shared movement cleanup passes
-  Release and ASan/UBSan regression checks. Full ending playback remains open.
+  Release and ASan/UBSan regression checks. Natural campaign ending verification remains open.
 
 - Restore PC34 FUSE's native HNM creation, Chaos escape RNG, physical
   movement and continuation owners for English and multilingual editions.

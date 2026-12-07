@@ -45,7 +45,7 @@ static int setup(const char* graphicsMd5)
     memset(&f,0,sizeof(f));M11_GameView_Init(&f.view);f.view.active=1;
     memcpy(f.view.bootAssetMd5,graphicsMd5,33);
     f.view.sourceKind=M11_GAME_SOURCE_DIRECT_DUNGEON;memcpy(f.view.sourceId,"dm1",4);
-    f.view.vblankTiming.pc34PitInputWait=1;
+    DM1_V1_VBlankTiming_ConfigurePc34(&f.view.vblankTiming);
     f.view.world.gameTick=f.view.world.timeline.nowTick=41;
     f.view.world.dungeon=&f.dungeon;f.view.world.things=&f.things;f.view.world.ownsDungeon=0;
     f.view.world.party.mapIndex=f.view.world.partyMapIndex=0;f.view.world.newPartyMapIndex=-1;
@@ -119,6 +119,119 @@ static int native_hnm(void)
     }
     CHECK(count==1,"exactly one native F0213 HNM C15/C25 owner (baseline lacks it)");return 1;
 }
+static int native_f0446_burst_owner(int type,int attack)
+{
+    int count=0;
+    for(int i=0;i<f.view.world.timeline.count;i++){
+        const struct TimelineEvent_Compat *e=f.view.world.timeline.events+i;
+        if(e->kind!=TIMELINE_EVENT_EXPLOSION_ADVANCE||e->aux1!=type||
+           e->fireAtTick!=f.view.world.gameTick+1||e->aux0<0||e->aux0>=EXPLOSION_LIST_CAPACITY)continue;
+        const struct ExplosionInstance_Compat *live=f.view.world.explosions.entries+e->aux0;
+        if(live->attack!=attack)continue;
+        unsigned short owner=THING_NONE;
+        CHECK(e->mapX==2&&e->mapY==1&&e->cell==0&&live->reserved0&&
+              live->centered&&live->sourceC15Fingerprint==(unsigned)e->aux3&&
+              dm1_v1_c25_owner_resolve_pc34(&f.dungeon,&f.things,e->aux4,0,2,1,0,
+                  type,1,attack,&owner),"F0446 burst has its exact raw C15/fingerprint/native C25 owner");
+        count++;
+    }
+    CHECK(count==1,"one newly created source F0213 burst, not an unowned presentation effect");
+    return 1;
+}
+/* Drive the real F0128 -> F0065 -> PIT -> GameTime boundary, never
+ * acknowledge a draw through a test-only API or mutate simulation state. */
+static int complete_native_f0445(void)
+{
+    static unsigned char pixels[320*200];
+    CHECK(f.view.dm1Pc34F0446Phase==1&&f.view.dm1Pc34F0446Step==0&&
+          f.view.world.gameTick==41&&f.view.endgameFuseSequenceFrameReplayRemainingTicks==43,
+          "trapped FUSE begins only the first source F0445");
+    CHECK(!f.view.endgameFinalDelayTicks&&!f.view.endgameCalledWithTrue&&
+          !f.view.endgameTextMessageDelayTicks&&!f.view.endgameFinalHandoffReady,
+          "I34 native continuation excludes legacy text780/final600/F0444");
+    CHECK(!f.view.actionDisabledTicks[0]&&f.view.world.party.champions[0].stamina.current==100&&
+          f.view.actingChampionOrdinal==1&&!f.view.inventoryPanelActive,
+          "F0446 closes inventory and retains the actor without resuming F0391/F0407 C11/stamina tail");
+    CHECK(f.groups[0].creatureType==23&&f.rawGroup[4]==23&&f.groups[0].health[0]==321&&
+          f.groups[0].cells==3&&f.view.world.creatureAI[0].groupCells==5&&
+          f.groups[1].next==THING_ENDOFLIST,
+          "first F0445 precedes Chaos preparation, morphs and other-group deletion");
+    /* A real due timeline event is consumed before the second draw. */
+    struct TimelineEvent_Compat due;memset(&due,0,sizeof(due));
+    due.kind=TIMELINE_EVENT_DOOR_ANIMATE;due.fireAtTick=42;due.mapX=4;due.mapY=4;
+    CHECK(F0721_TIMELINE_Schedule_Compat(&f.view.world.timeline,&due),"independent source timer due on the second F0445");
+    unsigned heldRng=f.view.world.masterRng.seed;
+    int heldTimers=f.view.world.timeline.count;
+    CHECK(!M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE)&&
+          !M11_GameView_TriggerActionRow(&f.view,0)&&
+          f.view.world.masterRng.seed==heldRng&&f.view.world.timeline.count==heldTimers,
+          "the native non-returning owner rejects new action dispatch without RNG or timer mutation");
+    unsigned previousHealth=10000;
+    for(int step=0;step<43;step++){
+        CHECK(f.view.dm1Pc34F0446Phase==1&&f.view.dm1Pc34F0446Step==step&&
+              f.view.world.gameTick==41u+(unsigned)step&&
+              f.view.dm1Pc34F0445DrawCount==(unsigned)step&&
+              f.view.dm1Pc34F0445SoundFlushCount==(unsigned)step,
+              "each actual source mutation yields before its own draw and time increment");
+        CHECK(M11_GameView_AdvanceIdleTick(&f.view)==M11_GAME_INPUT_IGNORED&&
+              f.view.world.gameTick==41u+(unsigned)step,"ordinary game-loop tail cannot run during F0446");
+        if(step==0){
+            CHECK(M11_GameView_AdvanceDm1Pc34EndgameClockMs(&f.view,1000)==M11_GAME_INPUT_REDRAW&&
+                  f.view.world.gameTick==41&&f.view.dm1Pc34F0446Step==0,
+                  "elapsed catch-up cannot cross a missing source draw");
+        }else{
+            CHECK(f.groups[0].health[0]<=previousHealth&&f.groups[0].health[0]>0,
+                  "later Type-only morphs do not restore burst damage");
+            previousHealth=f.groups[0].health[0];
+            CHECK(f.groups[0].creatureType==f.rawGroup[4]&&
+                  f.groups[0].creatureType==f.view.world.creatureAI[0].creatureType,
+                  "every source frame uses the same native raw/decoded/active Type");
+        }
+        if(step==1){
+            int stillDue=0;
+            for(int i=0;i<f.view.world.timeline.count;i++){
+                const struct TimelineEvent_Compat *e=f.view.world.timeline.events+i;
+                if(e->kind==TIMELINE_EVENT_DOOR_ANIMATE&&e->fireAtTick==42&&e->mapX==4&&e->mapY==4)stillDue++;
+            }
+            CHECK(!stillDue,"F0261 consumes due events before second F0128 draw");
+        }
+        if(step>=2&&step<=7)CHECK(native_f0446_burst_owner(0,55+(step-2)*40),"native Fireball barrage owner");
+        if(step>=9&&step<=14)CHECK(native_f0446_burst_owner(3,55+(step-9)*40),"native HNM barrage owner");
+        if(step==39)CHECK(native_f0446_burst_owner(0,255)&&native_f0446_burst_owner(3,255),"both native final bursts precede F0445");
+        M11_GameView_Draw(&f.view,pixels,320,200);
+        CHECK(f.view.dm1Pc34F0446Phase==2&&
+              f.view.dm1Pc34F0445DrawCount==(unsigned)step+1&&
+              f.view.dm1Pc34F0445SoundFlushCount==(unsigned)step+1&&
+              f.view.world.gameTick==41u+(unsigned)step,
+              "actual raster draw precedes one F0065 flush, with time unchanged");
+        CHECK(f.view.dm1Pc34PendingSound.pendingSoundIndex==-1,
+              "F0065 has consumed the pending native source sound");
+        memset(pixels,0xa5,sizeof(pixels));
+        M11_GameView_Draw(&f.view,pixels,320,200);
+        CHECK(f.view.dm1Pc34F0445FrameValid&&
+              !memcmp(pixels,f.view.dm1Pc34F0445Frame,sizeof(pixels))&&
+              f.view.dm1Pc34F0445DrawCount==(unsigned)step+1&&
+              f.view.dm1Pc34F0445SoundFlushCount==(unsigned)step+1,
+              "repaints reuse the source raster without another F0128/F0065 acknowledgement");
+        if(step){
+            unsigned wait=220u-f.view.vblankTiming.pc34PitAccumulatorMs;
+            CHECK(M11_GameView_AdvanceDm1Pc34EndgameClockMs(&f.view,wait-1)==M11_GAME_INPUT_IGNORED&&
+                  f.view.world.gameTick==41u+(unsigned)step,"fourth source PIT callback is still pending");
+            CHECK(M11_GameView_AdvanceDm1Pc34EndgameClockMs(&f.view,1)==M11_GAME_INPUT_REDRAW,
+                  "fourth PIT callback completes this F0445 only");
+        }else CHECK(M11_GameView_AdvanceDm1Pc34EndgameClockMs(&f.view,0)==M11_GAME_INPUT_REDRAW,
+                  "already elapsed first PIT wait completes only after drawing and sound");
+        CHECK(f.view.world.gameTick==42u+(unsigned)step,"each F0445 advances GameTime exactly once");
+    }
+    CHECK(f.view.dm1Pc34F0446Phase==3&&f.view.dm1Pc34F0446Step==43&&
+          f.view.dm1Pc34F0445DrawCount==43&&f.view.dm1Pc34F0445SoundFlushCount==43&&
+          f.view.endgameFuseSequenceTotalUpdateTicks==43&&
+          f.view.endgameFuseSequenceFrameReplayRemainingTicks==0&&f.view.endgameFinalHandoffReady,
+          "43 source updates reach the separate F0666/END continuation");
+    CHECK(M11_GameView_AdvanceDm1Pc34EndgameClockMs(&f.view,1000)==M11_GAME_INPUT_IGNORED&&
+          f.view.world.gameTick==84,"native handoff cannot fall into legacy replay or final600");
+    return 1;
+}
 /* ENDGAME.C F0446 calls F0189 for other squares, without F0188 loot.
  * Include stale inactive health words and independent source-slot history:
  * unlinking only the map/AI row must fail these native lifetime checks. */
@@ -133,6 +246,7 @@ static int actual_native_cleanup(const char* graphicsMd5)
     for(int h=1;h<4;h++){f.groups[0].health[h]=(unsigned short)(40+h);word(f.rawGroup+6+h*2,40+h);}
     f.view.world.creatureAI[0].groupCells=5;
     f.view.world.creatureAI[0].groupDirection=0xe4;
+    f.view.inventoryPanelActive=1;f.view.dm1InventoryChampionOrdinal=1;
     struct DungeonGroup_Compat *victim=&f.groups[1];
     unsigned char *raw=f.rawGroup+16;
     f.things.groupCount=f.things.thingCounts[4]=f.dungeon.header.thingCounts[4]=2;
@@ -175,13 +289,15 @@ static int actual_native_cleanup(const char* graphicsMd5)
     raw[4]=6;
     CHECK(cage(3,3,1),"fourth native cage traps Chaos");
     CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE),"actual trapped public FUSE");
-    CHECK(f.view.gameWon&&f.view.world.gameWon,"actual F0446 continuation reached cleanup");
+    CHECK(f.view.gameWon&&f.view.world.gameWon,"actual F0446 continuation admitted");
+    CHECK(complete_native_f0445(),"actual ordered F0445 source updates reach cleanup");
     CHECK(f.groups[0].creatureType==DM1_CREATURE_GREY_LORD_ID&&
           f.rawGroup[4]==DM1_CREATURE_GREY_LORD_ID&&
           f.view.world.creatureAI[0].creatureType==DM1_CREATURE_GREY_LORD_ID,
           "F0446 Type writes reach the same raw C04, decoded and active group");
-    CHECK(f.groups[0].health[0]==10000&&f.rawGroup[6]==0x10&&f.rawGroup[7]==0x27,
-          "one F0446 preparation synchronizes native Health[0]");
+    CHECK(f.groups[0].health[0]>0&&f.groups[0].health[0]<=10000&&
+          f.groups[0].health[0]==(unsigned)(f.rawGroup[6]|((unsigned)f.rawGroup[7]<<8)),
+          "native burst damage preserves raw/decoded Health[0] after one preparation");
     for(int h=1;h<4;h++)CHECK(f.groups[0].health[h]==40+h&&
           f.rawGroup[6+h*2]==40+h&&f.rawGroup[7+h*2]==0,
           "Chaos preparation does not clear unrelated health words");

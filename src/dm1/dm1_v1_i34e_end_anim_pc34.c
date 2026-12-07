@@ -228,6 +228,15 @@ static unsigned le16(const uint8_t *p) {
     return (unsigned)p[0] | ((unsigned)p[1] << 8);
 }
 
+int dm1_v1_i34e_end_anim_pc34_request_break(DM1_V1I34EEndAnimPc34 *v) {
+    if (!v || !v->valid || !v->break_allowed || !v->transitions ||
+        v->cursor < v->queued || v->finishing || v->finished) return 0;
+    v->offset = v->size;
+    v->depth = 0;
+    v->pending_jump = SIZE_MAX;
+    return 1;
+}
+
 int dm1_v1_i34e_end_resources_pc34_init(DM1_V1I34EEndResourcesPc34 *out,
                                         const uint8_t *bytes, size_t size) {
     size_t offset, i;

@@ -1718,6 +1718,70 @@ int M11_Audio_PlayDm1Pc34SoundBlaster(M11_AudioState* state,
     return accepted;
 }
 
+static size_t m11_dm1_pc34_end_pcm_count(const unsigned char* source,
+    size_t count, int signedPcm, unsigned divisor, unsigned volume) {
+    if (!source || !count || count > 65535u ||
+        (signedPcm != 0 && signedPcm != 1) || divisor != 238u || volume != 3u)
+        return 0;
+    return (size_t)(((uint64_t)count * divisor * M11_AUDIO_SAMPLE_RATE +
+                     1193180u - 1u) / 1193180u);
+}
+int M11_Audio_RenderDm1Pc34EndPcm(const unsigned char* source, size_t count,
+    int signedPcm, unsigned divisor, unsigned volume,
+    float* samples, size_t capacity, size_t* outCount) {
+    size_t outputCount = m11_dm1_pc34_end_pcm_count(
+        source, count, signedPcm, divisor, volume);
+    if (outCount) *outCount = 0;
+    if (!outputCount || !samples || !outCount || capacity < outputCount) return 0;
+    /* IBMIO.C F8120:1966 truncates 1193180/5000 to238. Sample i belongs
+     * to floor(i*1193180/(238*host_rate)); do not first round its cadence. */
+    for (size_t i = 0; i < outputCount; ++i) {
+        size_t index = (size_t)(((uint64_t)i * 1193180u) /
+                               ((uint64_t)divisor * M11_AUDIO_SAMPLE_RATE));
+        if (index >= count) index = count - 1u;
+        int value = signedPcm ? (source[index] < 128 ? source[index] :
+                                (int)source[index] - 256) : (int)source[index] - 128;
+        samples[i] = (float)value / 128.0f;
+    }
+    *outCount = outputCount;
+    return 1;
+}
+void M11_Audio_StopDm1Pc34EndPcm(M11_AudioState* state) {
+#if M11_HAVE_SDL_AUDIO
+    if (state && state->initialized && state->backend == M11_AUDIO_BACKEND_SDL3 &&
+        state->sdlStream) (void)SDL_ClearAudioStream((SDL_AudioStream*)state->sdlStream);
+#else
+    (void)state;
+#endif
+}
+int M11_Audio_PlayDm1Pc34EndPcm(M11_AudioState* state,
+    const unsigned char* source, size_t count, int signedPcm,
+    unsigned divisor, unsigned volume, int* outQueued) {
+    size_t capacity = m11_dm1_pc34_end_pcm_count(source, count, signedPcm, divisor, volume);
+    size_t rendered = 0;
+    float* samples;
+    int accepted = 1;
+    if (outQueued) *outQueued = 0;
+    if (!state || !state->initialized || !capacity || !outQueued) return 0;
+    if (state->backend == M11_AUDIO_BACKEND_NONE) return 1;
+    if (state->backend != M11_AUDIO_BACKEND_SDL3 || !state->sdlStream) return 0;
+    samples = malloc(capacity * sizeof(*samples));
+    if (!samples) return 0;
+    if (!M11_Audio_RenderDm1Pc34EndPcm(source, count, signedPcm, divisor,
+            volume, samples, capacity, &rendered)) { free(samples); return 0; }
+    /* F8120:1987-1997 replaces the current sample pointer/count. END owns
+     * this SFX transport; consecutive SO commands do not append old voices. */
+    M11_Audio_StopDm1Pc34EndPcm(state);
+#if M11_HAVE_SDL_AUDIO
+    if (state->backend == M11_AUDIO_BACKEND_SDL3 && state->sdlStream) {
+        accepted = m11_sdl_queue_samples(state, samples, (int)rendered, state->sfxVolume);
+        if (accepted && state->sfxVolume > 0) *outQueued = 1;
+    }
+#endif
+    free(samples);
+    return accepted;
+}
+
 int M11_Audio_SfxDrained(M11_AudioState* state) {
 #if M11_HAVE_SDL_AUDIO
     if (state && state->initialized &&

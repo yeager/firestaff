@@ -1,13 +1,12 @@
-## PC34 trapped-FUSE runtime policy (2026-12-07)
+## PC34 natural ending verification (2026-12-07)
 
-The actual public FUSE dispatcher reproduces finalDelay600 and
-endgameCalledWithTrue1 for both admitted I34E and I34M after four native
-cages trap Chaos. The same executable passes the existing HNM/escape
-controls. Correct the edition-owned F0446/F0445 continuation and native
-F0666/F0750 -> ANIM END playback; zeroing the legacy flags alone is insufficient.
-Suspend the ordinary F0407 completion/C11/stamina/XP tail once the native
-non-returning ending owns the action.
-See [reproduction and regression patch](docs/dm1/f0446_runtime_ending_gap.md).
+The working runtime now performs source-ordered F0446/F0445 updates and
+connects native END playback. Release and sanitizer component checks pass;
+the local original END completes through SDL transport with 900 verified
+RGBA frames and 43 queued PCM cues. Complete a natural campaign through the
+actual main-loop handoff, obtain original-binary presentation/timing evidence
+and resolve incomplete French media. Component playback does not close
+full-game parity. See [runtime evidence](docs/dm1/f0446_native_runtime_updates.md).
 
 ## PC34 northern ring frontier (2026-12-07)
 

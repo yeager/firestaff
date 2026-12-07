@@ -21715,6 +21715,9 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
                                              int actingChampionIndex,
                                              int deferPhaseEnd);
 static int m11_end_source_input_phase(M11_GameViewState* state);
+static M11_GameInputResult m11_advance_native_f0446_pc34(
+    M11_GameViewState* state, uint32_t elapsedMs);
+
 static void m11_publish_current_party_scents(M11_GameViewState* state);
 static void m11_source_runtime_context(M11_GameViewState* state,
     struct DM1RuntimeContext_Compat* context);
@@ -36847,8 +36850,8 @@ int M11_GameView_LoadDm1FmtownsMenuFontIfAvailable(M11_GameViewState* state) {
 static M11_GameInputResult m11_advance_endgame_source_vblank(
     M11_GameViewState* state) {
     if (!state || !state->gameWon) return M11_GAME_INPUT_IGNORED;
-    /* ReDMCSB ENDGAME.C F0445/F0446 executes each delayed replay event and
-     * final Delay on VGA VBlank edges. */
+    /* Legacy replay adapter only. Admitted I34 F0445 owns its separate
+     * timeline/draw/sound/PIT/GameTime continuation below. */
     if (state->endgameFinalDelayPendingTicks > 0) {
         state->endgameFinalDelayPendingTicks--;
         if (state->endgameFuseSequenceDelayRemainingTicks > 0)
@@ -36926,6 +36929,8 @@ M11_GameInputResult M11_GameView_AdvanceDm1Pc34EndgameClockMs(
     if (!state || !state->active || M11_GameView_IsPaused(state) ||
         !state->gameWon || strcmp(state->sourceId, "dm1") != 0 ||
         !state->vblankTiming.pc34PitInputWait) return result;
+    if (state->dm1Pc34F0446Phase)
+        return m11_advance_native_f0446_pc34(state, elapsedMs);
     added = (uint64_t)elapsedMs * DM1_V1_VGA_VBLANK_HZ;
     edges = added / threshold;
     state->endgameVblankPhase += added % threshold;
@@ -65185,6 +65190,147 @@ static void m11_apply_fuse_final_endgame_params_f0446(
     }
 }
 
+/* I34 ENDGAME.C F0445:749-758: reset input-wait counters, process
+ * due timeline events, then yield to the real F0128 renderer. Sound is
+ * flushed only after that draw; PIT completion alone cannot advance it. */
+static void m11_begin_native_f0445_pc34(M11_GameViewState* state) {
+    DM1RuntimeContext_Compat context;
+    struct TickResult_Compat result;
+    state->vblankTiming.vblankCount = 0;
+    state->vblankTiming.stopWaitingForInput = 0;
+    memset(&result, 0, sizeof(result));
+    m11_source_runtime_context(state, &context);
+    (void)F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
+        &state->world, &result, &context);
+    m11_process_emissions_only(state, &result);
+    state->dm1Pc34F0446Phase = 1;
+}
+
+static int m11_native_f0446_burst_pc34(M11_GameViewState* state,
+                                      int type, int attack) {
+    DM1RuntimeContext_Compat context;
+    struct TickResult_Compat result;
+    int created, ok;
+    memset(&result, 0, sizeof(result));
+    m11_source_runtime_context(state, &context);
+    ok = F0213_ORCH_CreateCenteredFuseBurstWithContext_Compat(&state->world,
+        state->dm1Pc34F0446Map, state->dm1Pc34F0446X, state->dm1Pc34F0446Y,
+        type, attack, &result, &context, &created);
+    m11_process_emissions_only(state, &result);
+    return ok;
+}
+
+static int m11_begin_native_f0446_step_pc34(M11_GameViewState* state) {
+    DM1EndgameFuseMutationPlan plan;
+    const DM1EndgameFuseMutationStep* step;
+    const int map = state->dm1Pc34F0446Map;
+    const int x = state->dm1Pc34F0446X, y = state->dm1Pc34F0446Y;
+    if (!DM1_Endgame_BuildFuseMutationPlan(&plan) ||
+        state->dm1Pc34F0446Step < 0 || state->dm1Pc34F0446Step >= plan.stepCount)
+        return 0;
+    /* ENDGAME.C:819 first draws before locating/preparing Chaos and
+     * removing cages. Setup belongs between the first two F0445 calls. */
+    if (state->dm1Pc34F0446Step == 1 &&
+        (!m11_prepare_native_chaos_f0446(state, map, x, y) ||
+         !dm1_v1_f0446_remove_cages_pc34(&state->world, map,
+            state->world.party.mapX, state->world.party.mapY, x, y))) return 0;
+    step = &plan.steps[state->dm1Pc34F0446Step];
+    if (step->spawnFireball &&
+        !m11_native_f0446_burst_pc34(state, C000_EXPLOSION_FIREBALL, step->attackValue)) return 0;
+    if (step->spawnHarmNonMaterial &&
+        !m11_native_f0446_burst_pc34(state, C003_EXPLOSION_HARM_NON_MATERIAL, step->attackValue)) return 0;
+    if (step->requestBuzz) {
+        DM1RuntimeContext_Compat context;
+        struct TickResult_Compat result;
+        memset(&result, 0, sizeof(result));
+        m11_source_runtime_context(state, &context);
+        if (!F0064_ORCH_RequestSourceSoundWithContext_Compat(&state->world,
+                DM1_SND_BUZZ, 1, map, x, y, &result, &context)) return 0;
+        m11_process_emissions_only(state, &result);
+        ++state->endgameBuzzRequestCount;
+        if (step->replayType == DM1_ENDGAME_F0445_EVENT_CHAOS_ORDER_SWITCH)
+            ++state->endgameChaosOrderSwitchCount;
+    }
+    if (step->setCreatureType && !m11_set_group_type_on_square(state, map, x, y,
+            step->creatureType, state->world.party.direction)) return 0;
+    if (step->hideFluxcages) state->endgameDoNotDrawFluxcages = 1;
+    if (step->deleteOtherGroups && !m11_delete_other_groups_for_endgame_f0446(
+            state, map, x, y)) return 0;
+    state->endgameFuseSequenceCurrentReplayType = step->replayType;
+    state->endgameFuseSequenceCurrentReplayAttack = step->attackValue;
+    state->endgameFuseSequenceCurrentReplayCreatureType = step->creatureType;
+    state->endgameFuseSequenceReplayCursor = state->dm1Pc34F0446Step + 1;
+    if (step->replayType == DM1_ENDGAME_F0445_EVENT_CHAOS_ORDER_SWITCH)
+        ++state->endgameFuseSequenceUpdateTicks;
+    m11_begin_native_f0445_pc34(state);
+    return 1;
+}
+
+static M11_GameInputResult m11_advance_native_f0446_pc34(
+    M11_GameViewState* state, uint32_t elapsedMs) {
+    if (state->dm1Pc34F0446Phase != 1 && state->dm1Pc34F0446Phase != 2)
+        return M11_GAME_INPUT_IGNORED;
+    /* The main loop excludes its ordinary Update while this owner is live.
+     * Preserve the shared 55-ms PIT remainder across every F0445 reset.
+     * Even a large elapsed slice cannot cross an unacknowledged F0128 draw. */
+    DM1_V1_VBlankTiming_Update(&state->vblankTiming, elapsedMs);
+    if (state->dm1Pc34F0446Phase == 1) return M11_GAME_INPUT_REDRAW;
+    if (!state->vblankTiming.stopWaitingForInput) return M11_GAME_INPUT_IGNORED;
+    ++state->world.gameTick;
+    ++state->endgameFuseSequenceTotalUpdateTicks;
+    --state->endgameFuseSequenceFrameReplayRemainingTicks;
+    ++state->dm1Pc34F0446Step;
+    if (!state->endgameFuseSequenceFrameReplayRemainingTicks) {
+        /* ENDGAME.C MEDIA707:962-965 owns F0666/F0750 -> ANIM END,
+         * never MEDIA130's text780/final600/F0444. Keep this continuation
+         * distinct from legacy presentation readiness. */
+        state->dm1Pc34F0446Phase = 3;
+        state->endgameFinalHandoffReady = 1;
+    } else if (!m11_begin_native_f0446_step_pc34(state)) {
+        state->dm1Pc34F0446Phase = -1;
+    }
+    return M11_GAME_INPUT_REDRAW;
+}
+
+static int m11_start_native_f0446_pc34(M11_GameViewState* state,
+                                      int map, int x, int y) {
+    DM1EndgameFuseMutationPlan plan;
+    if (!DM1_Endgame_BuildFuseMutationPlan(&plan)) return 0;
+    /* ENDGAME.C:805-819 performs these before the first F0445. */
+    m11_mark_game_won_from_fuse_f0446(state);
+    if (state->inventoryPanelActive) (void)M11_GameView_ToggleInventoryPanel(state);
+    /* F0363 disables the transient highlight, not G0506's action-menu
+     * owner. F0391 never returns to clear that owner after native F0750. */
+    state->v1MovementArrowVisualMask = state->v1MovementArrowVisualTicks = 0;
+    state->dm1Pc34F0445FrameValid = 0;
+    state->world.magic.magicalLightAmount = 200;
+    state->world.magic.fireShieldDefense = 100;
+    state->world.magic.spellShieldDefense = 100;
+    state->world.magic.partyShieldDefense = 100;
+    state->dm1Pc34F0446Map = map;
+    state->dm1Pc34F0446X = x;
+    state->dm1Pc34F0446Y = y;
+    state->dm1Pc34F0446Step = 0;
+    state->dm1Pc34F0445DrawCount = state->dm1Pc34F0445SoundFlushCount = 0;
+    state->endgameFuseSequenceReplayEventCount = plan.stepCount;
+    state->endgameFuseSequenceFrameReplayTicks = plan.stepCount;
+    state->endgameFuseSequenceFrameReplayRemainingTicks = plan.stepCount;
+    for (int i = 0; i < plan.stepCount; ++i) {
+        state->endgameFuseSequenceReplayTypes[i] = plan.steps[i].replayType;
+        state->endgameFuseSequenceReplayAttacks[i] = plan.steps[i].attackValue;
+        state->endgameFuseSequenceReplayCreatureTypes[i] = plan.steps[i].creatureType;
+    }
+    state->endgameFinalDelayTicks = state->endgameFuseSequenceDelayTicks = 0;
+    state->endgameFuseSequenceDelayRemainingTicks = state->endgameTextMessageDelayTicks = 0;
+    state->endgameCalledWithTrue = state->endgameFinalHandoffReady = 0;
+    state->endgameRestartAllowed = 0;
+    if (!m11_begin_native_f0446_step_pc34(state)) {
+        state->dm1Pc34F0446Phase = -1;
+        return 0;
+    }
+    return 1;
+}
+
 static int m11_perform_fuse_action_at(M11_GameViewState* state,
                                       const char* champName,
                                       int mapIndex,
@@ -65324,27 +65470,17 @@ static int m11_perform_fuse_action_at(M11_GameViewState* state,
         }
     }
     if (!result.fuseSequenceTriggered) return 0;
+    if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5))
+        return m11_start_native_f0446_pc34(state, mapIndex, mapX, mapY);
 
     if (!DM1_Endgame_BuildFuseMutationPlan(&mutationPlan)) return 0;
 
-    /* ENDGAME.C MEDIA233 includes I34E/I34M. S10EA/S10EB's older
-     * MEDIA001/BUG0_59 is a separate source policy, not silently corrected.
-     * Admitted PC34 always requires valid native compact owners: no missing
-     * metadata may fall through to a presentation-only dense fixture. */
-    if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5)) {
-        if (!m11_prepare_native_chaos_f0446(state, mapIndex, mapX, mapY)) return 0;
-        if (!dm1_v1_f0446_remove_cages_pc34(&state->world, mapIndex,
-                state->world.party.mapX, state->world.party.mapY, mapX, mapY)) {
-            return 0;
-        }
-    } else {
-        /* Existing unadmitted/legacy route is unchanged; this branch does
-         * not establish native F0446 parity for another source edition. */
-        m11_remove_fluxcages_on_square_f0446(state, mapIndex,
-                                             state->world.party.mapX,
-                                             state->world.party.mapY);
-        m11_remove_fluxcages_on_square_f0446(state, mapIndex, mapX, mapY);
-    }
+    /* Unadmitted editions retain their legacy route. The admitted I34
+     * coroutine returned above and owns native cage removal at step1. */
+    m11_remove_fluxcages_on_square_f0446(state, mapIndex,
+                                         state->world.party.mapX,
+                                         state->world.party.mapY);
+    m11_remove_fluxcages_on_square_f0446(state, mapIndex, mapX, mapY);
     if (!m11_apply_fuse_mutation_plan_f0446(state, mapIndex, mapX, mapY,
                                            &mutationPlan)) return 0;
     /* ReDMCSB: ENDGAME.C F0446 lines 805-812 marks the game won, sets
@@ -68666,6 +68802,7 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
     if (!state || !state->active) {
         return 0;
     }
+    if (state->dm1Pc34F0446Phase) return 0;
     memset(&commandReceipt, 0, sizeof(commandReceipt));
     if (m11_action_menu_resting_f0390(state)) {
         M11_GameView_ClearActingChampion(state);
@@ -68849,6 +68986,11 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
                                                  chosen, champName,
                                                  &actionExperienceGain,
                                                  &cancelActionDisable);
+        if (performed && state->dm1Pc34F0446Phase) {
+            m11_refresh_hash(state);
+            state->lastTickResult.worldHashPost = state->lastWorldHash;
+            return 1;
+        }
         m11_write_csb_runtime_champion_vitals(state, championIndex);
         (void)m11_apply_action_completion_plan_f0407(
             state, championIndex, chosen, performed, cancelActionDisable, 0,
@@ -68917,6 +69059,7 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
     DM1_ActionDirectDispatchInputPc34 dispatchIn;
     DM1_ActionDirectDispatchPlanPc34 dispatchPlan;
     if (!state || !state->active) return 0;
+    if (state->dm1Pc34F0446Phase) return 0;
     if (state->candidateMirrorPanelActive) {
         /* ReDMCSB MENU.C F0390 lines 751-759: while
          * G0299_ui_CandidateChampionOrdinal owns the C040 panel, the
@@ -68965,6 +69108,11 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
                                              champName,
                                              &actionExperienceGain,
                                              &cancelActionDisable);
+    if (performed && state->dm1Pc34F0446Phase) {
+        m11_refresh_hash(state);
+        state->lastTickResult.worldHashPost = state->lastWorldHash;
+        return 1;
+    }
     m11_write_csb_runtime_champion_vitals(state, championIndex);
     {
         DM1_MeleeRuntimeOutcomeInputPc34 meleeOutcomeIn;
@@ -85453,8 +85601,31 @@ void M11_GameView_Draw(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
                        int framebufferHeight) {
+    if (state && state->dm1Pc34F0446Phase && state->dm1Pc34F0446Phase != 1 &&
+        state->dm1Pc34F0445FrameValid && framebuffer &&
+        framebufferWidth == 320 && framebufferHeight == 200) {
+        /* Host resize/overlay repaints must not execute another source F0128
+         * while F0445 waits. Replay its raster without rerunning the view. */
+        memcpy(framebuffer, state->dm1Pc34F0445Frame, sizeof(state->dm1Pc34F0445Frame));
+        m11_draw_session_timer_overlay(state, framebuffer, framebufferWidth, framebufferHeight);
+        return;
+    }
     m11_game_view_draw_source(state, framebuffer,
                               framebufferWidth, framebufferHeight);
+    if (state && state->dm1Pc34F0446Phase == 1 && framebuffer &&
+        framebufferWidth == 320 && framebufferHeight == 200) {
+        memcpy(state->dm1Pc34F0445Frame, framebuffer, sizeof(state->dm1Pc34F0445Frame));
+        state->dm1Pc34F0445FrameValid = 1;
+    }
+    if (state && state->active && framebuffer && framebufferWidth >= 320 &&
+        framebufferHeight >= 200 && state->dm1Pc34F0446Phase == 1) {
+        ++state->dm1Pc34F0445DrawCount;
+        /* F0445:753-754: F0065 follows the actual F0128 raster draw. */
+        if (m11_pc34_source_sound_flush(state, &state->world)) {
+            ++state->dm1Pc34F0445SoundFlushCount;
+            state->dm1Pc34F0446Phase = 2;
+        } else state->dm1Pc34F0446Phase = -1;
+    }
     m11_draw_session_timer_overlay(state, framebuffer,
                                    framebufferWidth, framebufferHeight);
 }

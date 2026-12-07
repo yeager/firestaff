@@ -8217,6 +8217,7 @@ set(M11_SOURCES
     src/dm1/dm1_v1_amiga_title_f0437.c
     src/dm1/dm1_v1_i34e_title_anim_pc34.c
     src/dm1/dm1_v1_i34e_end_anim_pc34.c
+    src/dm1/dm1_v1_i34e_end_playback_pc34.c
     src/dm1/dm1_v1_amiga_entrance_f0441.c
     src/csb/csb_v1_amiga_swsh_ftl.c
     src/shared/firestaff_ftl_decode.c
@@ -60191,6 +60192,31 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_v1_i34e_title_anim_pc34.c"
 endif()
 
 if(BUILD_TESTING)
+    add_executable(test_dm1_v1_i34e_end_playback_pc34
+        tests/test_dm1_v1_i34e_end_playback_pc34.c
+        src/dm1/dm1_v1_i34e_end_playback_pc34.c
+        src/dm1/dm1_v1_i34e_end_anim_pc34.c
+        src/dm1/dm1_v1_i34e_title_anim_pc34.c
+        src/csb/csb_v1_fmtowns_anm.c)
+    target_include_directories(test_dm1_v1_i34e_end_playback_pc34 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_i34e_end_playback_pc34 PRIVATE -std=c11 -Wall -Wextra -Werror -pedantic)
+    endif()
+    add_test(NAME dm1_v1_i34e_end_playback_pc34 COMMAND test_dm1_v1_i34e_end_playback_pc34)
+    set_tests_properties(dm1_v1_i34e_end_playback_pc34 PROPERTIES TIMEOUT 20 LABELS "dm1;pc34;animation")
+    add_executable(test_audio_dm1_pc34_end_pcm tests/test_audio_dm1_pc34_end_pcm.c)
+    target_include_directories(test_audio_dm1_pc34_end_pcm PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_audio_dm1_pc34_end_pcm PRIVATE firestaff_m11 firestaff_m12 firestaff_m10)
+    add_test(NAME audio_dm1_pc34_end_pcm COMMAND test_audio_dm1_pc34_end_pcm)
+    set_tests_properties(audio_dm1_pc34_end_pcm PROPERTIES TIMEOUT 20 LABELS "dm1;pc34;audio")
+    add_executable(test_dm1_v1_i34e_end_playback_original_pc34
+        tests/test_dm1_v1_i34e_end_playback_original_pc34.c)
+    target_include_directories(test_dm1_v1_i34e_end_playback_original_pc34 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm1_v1_i34e_end_playback_original_pc34 PRIVATE firestaff_m11 firestaff_m12 firestaff_m10)
+    add_test(NAME dm1_v1_i34e_end_playback_original_pc34 COMMAND test_dm1_v1_i34e_end_playback_original_pc34)
+    set_tests_properties(dm1_v1_i34e_end_playback_original_pc34 PROPERTIES
+        TIMEOUT 240 SKIP_RETURN_CODE 77 LABELS "dm1;pc34;animation;real_data"
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_AUDIO_ENABLE_SDL=1")
     add_executable(test_dm1_v1_i34e_end_anim_pc34
         tests/test_dm1_v1_i34e_end_anim_pc34.c
         src/dm1/dm1_v1_i34e_end_anim_pc34.c)
@@ -60221,6 +60247,9 @@ if(BUILD_TESTING)
     if(EXISTS "${_dm1_i34e_end_archive}")
         set_tests_properties(dm1_v1_i34e_end_anim_original_pc34 PROPERTIES
             ENVIRONMENT "FIRESTAFF_DM1_I34E_END=${_dm1_i34e_end_archive}::END;FIRESTAFF_DM1_I34E_GRAPHICS=${_dm1_i34e_end_archive}::DATA/GRAPHICS.DAT")
+        set_property(TEST dm1_v1_i34e_end_playback_original_pc34 APPEND PROPERTY ENVIRONMENT
+            "FIRESTAFF_DM1_I34E_END=${_dm1_i34e_end_archive}::END"
+            "FIRESTAFF_DM1_I34E_GRAPHICS=${_dm1_i34e_end_archive}::DATA/GRAPHICS.DAT")
     endif()
 endif()
 

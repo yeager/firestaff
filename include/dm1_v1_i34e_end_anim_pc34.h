@@ -99,6 +99,12 @@ int dm1_v1_i34e_end_anim_pc34_init(DM1_V1I34EEndAnimPc34 *state,
 int dm1_v1_i34e_end_anim_pc34_next(DM1_V1I34EEndAnimPc34 *state,
                                    DM1_V1I34EEndEventPc34 *out_event);
 
+/* ANIM.C:2117-2121: admit a pending keyboard break only after all
+ * operations/waits of a record. On success subsequent next calls execute
+ * the ordinary end erase/curtain/DONE cleanup; the owner records interruption
+ * separately from natural EOF. A refused request leaves the VM unchanged. */
+int dm1_v1_i34e_end_anim_pc34_request_break(DM1_V1I34EEndAnimPc34 *state);
+
 /* Borrowed immutable PC34 GRAPHICS.DAT directory. The caller retains its
  * bytes through every returned PCM view. No decompression/extraction/cache. */
 typedef struct {

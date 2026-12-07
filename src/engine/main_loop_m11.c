@@ -43,6 +43,8 @@
 #include "dm1_v1_fmtowns_startup.h"
 #include "dm1_v1_fmtowns_title.h"
 #include "dm1_v1_i34e_title_anim_pc34.h"
+#include "dm1_v1_i34e_end_playback_pc34.h"
+#include "dm1_v1_f0446_cage_cleanup_pc34_compat.h"
 #include "dm1_v1_selector_pc34_compat.h"
 #include "dm1_v1_dos_pc34_real_data_manifest.h"
 #include "firestaff_x68k_media_receipt.h"
@@ -7439,13 +7441,14 @@ static int m11_play_redmcsb_title_graphic_intro_if_available(
     return 0;
 }
 
-static int m11_dm1_title_candidate_matches_pc34(const uint8_t *bytes,
-                                                 size_t size) {
+static int m11_dm1_anim_candidate_matches_pc34(const char* name,
+                                               const uint8_t *bytes, size_t size) {
     char hex[65];
     uint8_t digest[32];
     size_t i;
-    if (!bytes || firestaff_x68k_media_receipt_sha256_hex(
-                      bytes, size, hex, sizeof(hex)) != 0) return 0;
+    const dm1_v1_dos_pc34_file_fp_t* expected = dm1_v1_dos_pc34_file_fp_lookup_pc34(name);
+    if (!bytes || !expected || size != expected->size_bytes ||
+        firestaff_x68k_media_receipt_sha256_hex(bytes, size, hex, sizeof(hex)) != 0) return 0;
     for (i = 0u; i < sizeof(digest); ++i) {
         unsigned int hi, lo;
         char a = hex[i * 2u], b = hex[i * 2u + 1u];
@@ -7456,26 +7459,27 @@ static int m11_dm1_title_candidate_matches_pc34(const uint8_t *bytes,
         if (hi > 15u || lo > 15u) return 0;
         digest[i] = (uint8_t)((hi << 4u) | lo);
     }
-    return dm1_v1_dos_pc34_file_fp_matches_pc34("TITLE", size, digest);
+    return dm1_v1_dos_pc34_file_fp_matches_pc34(name, size, digest);
+}
+static int m11_dm1_title_candidate_matches_pc34(const uint8_t* bytes, size_t size) {
+    return m11_dm1_anim_candidate_matches_pc34("TITLE", bytes, size);
 }
 
 /* IBMIO.C:2411-2418 starts ANIM TITLE and SELECTOR from one installation.
  * Loose DATA layouts may retain the original DOS filename case; resolve only
  * that directory and its DATA parent, never an unrelated neighboring install. */
-static int m11_dm1_i34e_loose_companion_path(
-    const M12_AssetVersionStatus* version, const char* wanted,
+static int m11_dm1_pc34_loose_companion_path(
+    const char* graphicsPath, const char* graphicsMd5, const char* wanted,
     char* outPath, size_t outBytes) {
     char root[FSP_PATH_MAX];
     char parent[FSP_PATH_MAX];
     const char* leaf;
     const char* backslash;
     int resolved;
-    if (!version || !version->matched || !version->versionId ||
-        strcmp(version->versionId, "pc34-en") != 0 ||
-        !version->matchedPath[0] || strstr(version->matchedPath, "::") ||
-        !version->matchedMd5[0] ||
-        !asset_file_matches_md5(version->matchedPath, version->matchedMd5) ||
-        !FSP_ParentDir(root, sizeof(root), version->matchedPath)) return 0;
+    if (!graphicsPath || !graphicsPath[0] || strstr(graphicsPath, "::") ||
+        !dm1_v1_f0446_source_program_admitted_pc34(graphicsMd5) ||
+        !asset_file_matches_md5(graphicsPath, graphicsMd5) ||
+        !FSP_ParentDir(root, sizeof(root), graphicsPath)) return 0;
     resolved = m11_find_unique_loose_sibling(root, wanted, outPath, outBytes);
     leaf = strrchr(root, '/');
     backslash = strrchr(root, '\\');
@@ -7566,8 +7570,8 @@ static int m11_dm1_i34e_title_read_authentic(
             strcpy(candidates[candidateCount] + rootBytes, "::TITLE");
             ++candidateCount;
         }
-    } else if (m11_dm1_i34e_loose_companion_path(
-                   version, "TITLE", candidates[0], sizeof(candidates[0]))) {
+    } else if (m11_dm1_pc34_loose_companion_path(
+                   version->matchedPath, version->matchedMd5, "TITLE", candidates[0], sizeof(candidates[0]))) {
         candidateCount = 1u;
     }
     for (candidateIndex = 0u; candidateIndex < candidateCount;
@@ -7594,6 +7598,135 @@ static int m11_dm1_i34e_title_read_authentic(
     if (g_m11_debug_startup_detail)
         fprintf(stderr, "firestaff: startup-source-skip game=dm1 platform=pc34 phase=anim-title reason=title-not-found\n");
     return 0;
+}
+
+static int m11_dm1_end_candidate_matches_pc34(const uint8_t* bytes, size_t size) {
+    return m11_dm1_anim_candidate_matches_pc34("END", bytes, size);
+}
+
+static int m11_dm1_pc34_end_read_authentic(const char* graphicsPath, const char* graphicsMd5,
+    uint8_t** outBytes, size_t* outSize) {
+    char candidate[FSP_PATH_MAX];
+    uint8_t* bytes = NULL;
+    size_t size = 0;
+    if (outBytes) *outBytes = NULL;
+    if (outSize) *outSize = 0;
+    if (!graphicsPath || !graphicsPath[0] || !outBytes || !outSize ||
+        !dm1_v1_f0446_source_program_admitted_pc34(graphicsMd5)) return 0;
+    if (strstr(graphicsPath, "::")) {
+        if (!dm1_v1_pc34_end_virtual_path(graphicsPath, candidate, sizeof(candidate))) return 0;
+    } else {
+        if (!m11_dm1_pc34_loose_companion_path(graphicsPath, graphicsMd5,
+                "END", candidate, sizeof(candidate))) return 0;
+    }
+    if (!asset_read_path_alloc(candidate, &bytes, &size)) return 0;
+    if (!m11_dm1_end_candidate_matches_pc34(bytes, size)) { free(bytes); return 0; }
+    *outBytes = bytes; *outSize = size;
+    return 1;
+}
+
+typedef struct {
+    M11_GameViewState* view;
+    unsigned queued, presentedFrame;
+} M11_Pc34EndHost;
+static uint64_t m11_pc34_end_ticks(void* user) {
+    (void)user;
+    return m11_intro_active_ticks();
+}
+static int m11_pc34_end_pump(void* user, int* key) {
+    SDL_Event event;
+    (void)user;
+    if (m11_intro_wait_for_focus_impl()) return 0;
+    while (SDL_PollEvent(&event)) {
+        if (m11_event_requests_window_close(&event)) return 0;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        if (event.type == SDL_EVENT_KEY_DOWN) *key = 1;
+        if (event.type == SDL_EVENT_WINDOW_RESIZED)
+            M11_Render_HandleResize(event.window.data1, event.window.data2);
+#else
+        if (event.type == SDL_KEYDOWN) *key = 1;
+        if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_RESIZED)
+            M11_Render_HandleResize(event.window.data1, event.window.data2);
+#endif
+    }
+    return 1;
+}
+static void m11_pc34_end_idle(void* user) { (void)user; SDL_Delay(1u); }
+static int m11_pc34_end_present(void* user, const uint8_t* pixels,
+    const uint8_t (*palette)[3], DM1_V1I34EEndEventKindPc34 operation, uint32_t frame) {
+    M11_Pc34EndHost* host = user;
+    unsigned char* target = M11_Render_GetFramebuffer();
+    if (!target || (palette && M11_Render_SetIndexedPaletteRgb6(palette) != M11_RENDER_OK)) return 0;
+    memcpy(target, pixels, M11_FB_BYTES);
+    if (M11_Render_PresentIndexed(target, M11_FB_WIDTH, M11_FB_HEIGHT) != M11_RENDER_OK) return 0;
+    if (operation == DM1_V1_I34E_END_CURTAIN && frame && host->presentedFrame != frame) {
+        host->presentedFrame = frame;
+        if (frame == 1 || frame == 450 || frame == 900)
+            m11_capture_dm1_authenticated_startup_frame(frame == 1 ? "i34e-end-first" :
+                frame == 450 ? "i34e-end-mid" : "i34e-end-final");
+    }
+    return 1;
+}
+static int m11_pc34_end_sound(void* user, const uint8_t* bytes, size_t count,
+    int signedPcm, unsigned divisor, unsigned volume) {
+    M11_Pc34EndHost* host = user;
+    int queued;
+    int ok = M11_Audio_PlayDm1Pc34EndPcm(&host->view->audioState,
+        bytes, count, signedPcm, divisor, volume, &queued);
+    if (ok) host->queued += queued != 0;
+    return ok;
+}
+static int m11_pc34_end_sound_done(void* user) {
+    M11_Pc34EndHost* host = user;
+    return M11_Audio_SfxDrained(&host->view->audioState);
+}
+static int m11_play_dm1_pc34_end(M11_GameViewState* view,
+    M12_StartupMenuState* menuState, int debug) {
+    const char* graphicsPath = view->assetLoader.graphicsDatPath;
+    uint8_t *script = NULL, *graphics = NULL;
+    size_t scriptSize = 0, graphicsSize = 0;
+    M11_Pc34EndHost host = {view, 0, 0};
+    DM1_V1I34EEndPlaybackHostPc34 callbacks = {&host, m11_pc34_end_ticks,
+        m11_pc34_end_pump, m11_pc34_end_idle, m11_pc34_end_present,
+        m11_pc34_end_sound, m11_pc34_end_sound_done};
+    DM1_V1I34EEndPlaybackReceiptPc34 receipt;
+    M11_AudioState* oldAudio = g_m11_intro_local_audio;
+    M11_GameViewState* oldView = g_m11_intro_game_view;
+    const M12_StartupMenuState* oldMenu = g_m11_intro_menu;
+    int result = 0;
+    if (!dm1_v1_f0446_source_program_admitted_pc34(view->bootAssetMd5)) return 0;
+    /* Use the exact locator retained by the live startup receipt. A later
+     * catalogue refresh or version selection cannot replace its owner. */
+    if (!m11_dm1_pc34_end_read_authentic(graphicsPath, view->bootAssetMd5, &script, &scriptSize) ||
+        !asset_read_path_alloc(graphicsPath, &graphics, &graphicsSize) ||
+        graphicsSize > DM1_V1_I34E_END_GRAPHICS_MAX_BYTES ||
+        !asset_memory_matches_md5(graphics, graphicsSize, view->bootAssetMd5)) goto done;
+    /* ENDGAME.C F0666/F0750 -> IBMIO.C G8102:2417 `anim end -as -ae`.
+     * Runtime media is independently authenticated before touching output. */
+    (void)M11_Audio_SetTitleMusicEnabled(&view->audioState, 0);
+    M11_Audio_StopDm1Pc34EndPcm(&view->audioState);
+    g_m11_intro_local_audio = &view->audioState;
+    g_m11_intro_game_view = view;
+    g_m11_intro_menu = menuState;
+    SDL_HideCursor();
+    result = dm1_v1_i34e_end_playback_pc34_run(script, scriptSize, graphics, graphicsSize,
+        M11_Render_GetFramebuffer(), 1, 1, 0, &callbacks, &receipt);
+    M11_Audio_StopDm1Pc34EndPcm(&view->audioState);
+    SDL_ShowCursor();
+    g_m11_intro_local_audio = oldAudio;
+    g_m11_intro_game_view = oldView;
+    g_m11_intro_menu = oldMenu;
+    if (!m11_dm1_end_candidate_matches_pc34(script, scriptSize) ||
+        !asset_memory_matches_md5(graphics, graphicsSize, view->bootAssetMd5)) result = 0;
+    if (result == 1 && (receipt.frames != 900 || receipt.sounds != 43 ||
+            receipt.resources != 7 || receipt.erases != 2 || receipt.counter_waits != 900)) result = 0;
+    if (debug) fprintf(stderr,
+        "firestaff: native-end game=dm1 result=%d frames=%u sounds=%u queued=%u presents=%u completed=%d interrupted=%d\n",
+        result, receipt.frames, receipt.sounds, host.queued, receipt.presents,
+        receipt.completed, receipt.interrupted);
+done:
+    free(graphics); free(script);
+    return result;
 }
 
 /* I34E ANIM TITLE runs before SELECTOR; M12's already-selected launch state
@@ -8078,8 +8211,8 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
         }
         if (prefixBytes + sizeof("SELECTOR") > sizeof(selectorPath)) goto done;
         memcpy(selectorPath + prefixBytes, "SELECTOR", sizeof("SELECTOR"));
-    } else if (!m11_dm1_i34e_loose_companion_path(
-                   version, "SELECTOR", selectorPath, sizeof(selectorPath))) {
+    } else if (!m11_dm1_pc34_loose_companion_path(
+                   version->matchedPath, version->matchedMd5, "SELECTOR", selectorPath, sizeof(selectorPath))) {
         goto done;
     }
 
@@ -9622,6 +9755,21 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
         return 0;
     }
     launchEntry = M12_StartupMenu_GetEntry(menuState, menuState->activatedIndex);
+    if (launchEntry && launchEntry->gameId && !strcmp(launchEntry->gameId, "dm1")) {
+        int selected = m11_selected_dm1_launch_version_index(menuState, launchEntry);
+        const M12_AssetVersionStatus* version = selected >= 0
+            ? M12_AssetStatus_GetVersion(&menuState->assetStatus, "dm1", (size_t)selected) : NULL;
+        if (version && dm1_v1_f0446_source_program_admitted_pc34(version->matchedMd5)) {
+            uint8_t* end = NULL; size_t bytes = 0;
+            int ready = m11_dm1_pc34_end_read_authentic(version->matchedPath, version->matchedMd5, &end, &bytes);
+            free(end);
+            if (!ready) {
+                fprintf(stderr, "firestaff: DM1 PC34 launch requires authenticated END in its selected installation\n");
+                m11_set_launch_failed_message(menuState);
+                return 0;
+            }
+        }
+    }
     /* The language on a game's Custom card is a launch option. Apply it at
      * the handoff boundary, after the selected-version checks and before a
      * title or entrance frame can expose player text. */
@@ -16001,12 +16149,37 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             else
                 idleAccumulatorMs += loopDeltaMs;
             /* DM1 V1: feed elapsed time to VBlank simulation */
-            DM1_V1_VBlankTiming_Update(&gameView.vblankTiming, loopDeltaMs);
+            if (!gameView.dm1Pc34F0446Phase)
+                DM1_V1_VBlankTiming_Update(&gameView.vblankTiming, loopDeltaMs);
             if (M11_GameView_AdvanceDm1Pc34EndgameClockMs(
                     &gameView, loopDeltaMs) == M11_GAME_INPUT_REDRAW) {
-                m11_draw_game_frame_for_loop(&gameView, o->debug,
-                    &perfLoopDrawMs, &perfLoopDrawCount);
-                gameFrameNeedsPresent = 1;
+                if (gameView.dm1Pc34F0446Phase != 3) {
+                    m11_draw_game_frame_for_loop(&gameView, o->debug,
+                        &perfLoopDrawMs, &perfLoopDrawCount);
+                    gameFrameNeedsPresent = 1;
+                }
+            }
+            if (gameView.dm1Pc34F0446Phase < 0) {
+                fprintf(stderr, "firestaff: native PC34 FUSE sequence failed\n");
+                quitRequested = 1;
+                break;
+            }
+            if (gameView.dm1Pc34F0446Phase == 3) {
+                int ending = m11_play_dm1_pc34_end(&gameView, &menuState, o->debug);
+                gameFrameNeedsPresent = 0;
+                idleAccumulatorMs = 0;
+                lastLoopTick = SDL_GetTicks();
+                foodClockLastMs = (uint32_t)lastLoopTick;
+                if (!ending || ending == 3) {
+                    if (!ending) fprintf(stderr, "firestaff: native PC34 END rejected or playback failed\n");
+                    gameView.dm1Pc34F0446Phase = -1;
+                    quitRequested = 1;
+                    break;
+                }
+                gameView.dm1Pc34F0446Phase = ending == 1 ? 4 : 5;
+                M11_Render_ClearIndexedPaletteRgb6();
+                pointerResult = M11_GAME_INPUT_RETURN_TO_MENU;
+                goto native_end_return_to_menu;
             }
             /* Preserve subsecond frame time; ordinary frames are much shorter
              * than one second. The view resets the remainder per session. */
@@ -16190,6 +16363,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             M11_ApplyStartupMenuRuntime(&menuState);
             m11_draw_launcher(&menuState, launcherFramebuffer, modernRgba, useModern);
         }
+native_end_return_to_menu:
         if (pointerResult != M11_GAME_INPUT_IGNORED) {
             if (pointerResult == M11_GAME_INPUT_RETURN_TO_MENU) {
                 /* `--game` is a single-game command-line session. When that

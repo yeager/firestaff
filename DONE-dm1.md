@@ -1,3 +1,14 @@
+## PC34 timed F0446 and END transport (2026-12-07)
+
+The working runtime sequences 43 F0445 updates through timeline, draw,
+pending sound and PIT wait, then hands off to authenticated native END.
+The ordinary action tail stays suspended. Seven focused checks pass in
+Release and leak-enabled ASan/UBSan, with current main-loop integration links.
+Local original END playback completes 900 RGBA-checked frames and 43 queued
+PCM cues through SDL dummy transport. Natural full-campaign handoff and
+original-binary presentation parity remain unverified.
+See [evidence and limits](docs/dm1/f0446_native_runtime_updates.md).
+
 ## PC34 F0446 raw group preparation and morphs (2026-12-07)
 
 Native Chaos preparation synchronizes Health[0] and uses the party-map
