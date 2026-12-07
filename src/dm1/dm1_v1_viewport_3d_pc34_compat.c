@@ -1388,6 +1388,7 @@ static int dm1_viewport_3d_draw_source_door_frame(
     const uint8_t *pixels = NULL;
     int width = 0, height = 0;
     int draw_width, draw_height;
+    int clipped_width, clipped_height;
     int x, y;
 
     if (!state || !frame || !state->viewport_pixels ||
@@ -1398,14 +1399,21 @@ static int dm1_viewport_3d_draw_source_door_frame(
         !pixels) return 0;
     draw_width = frame[1] - frame[0] + 1;
     draw_height = frame[3] - frame[2] + 1;
-    if (draw_width <= 0 || draw_height <= 0 || width < draw_width ||
-        height < draw_height) return 0;
-    for (y = 0; y < draw_height; ++y) {
+    if (draw_width <= 0 || draw_height <= 0 || width <= 0 || height <= 0)
+        return 0;
+    /* ReDMCSB DUNVIEW.C:3394-3472 F0791 passes native bitmap dimensions to
+     * F0132 after F0635 resolves the destination zone. The zone may be wider
+     * than a platform's source bitmap (F31 M659 is 102x4 while
+     * G0177's D1C top zone is 128x4); F0132 clips to the supplied source
+     * extent.  Rejecting that valid pair suppresses the rest of F0111 too. */
+    clipped_width = width < draw_width ? width : draw_width;
+    clipped_height = height < draw_height ? height : draw_height;
+    for (y = 0; y < clipped_height; ++y) {
         uint8_t *dst = state->viewport_pixels +
             (frame[2] + y) * state->viewport_stride + frame[0];
         const uint8_t *src = pixels + y * width;
-        for (x = 0; x < draw_width; ++x) {
-            uint8_t pixel = src[flipped ? draw_width - 1 - x : x];
+        for (x = 0; x < clipped_width; ++x) {
+            uint8_t pixel = src[flipped ? clipped_width - 1 - x : x];
             if (pixel != COLOR_TRANSPARENT) dst[x] = pixel;
         }
     }
@@ -1477,8 +1485,9 @@ static int dm1_viewport_3d_has_source_door_frame(
         !pixels) return 0;
     draw_width = frame[1] - frame[0] + 1;
     draw_height = frame[3] - frame[2] + 1;
-    return draw_width > 0 && draw_height > 0 && width >= draw_width &&
-           height >= draw_height;
+    /* F0791 clips the decoded bitmap against the selected zone; the bitmap
+     * need not fill the whole viewport rectangle. */
+    return draw_width > 0 && draw_height > 0 && width > 0 && height > 0;
 }
 
 static int dm1_viewport_3d_classify_grid_cell(int cell)

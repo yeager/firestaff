@@ -2319,6 +2319,82 @@ int main(void)
     {
         const CSB_V1_BootProfile *live_profile =
             (const CSB_V1_BootProfile *)view.csbBootProfile;
+        const CSB_V1_DungeonData *dungeon =
+            live_profile ? live_profile->runtime.dungeon_handle : NULL;
+        const M11_AssetSlot *first_lookup = NULL;
+        const M11_AssetSlot *second_lookup = NULL;
+        const uint8_t *door_record = NULL;
+        uint8_t *graphics = NULL;
+        uint8_t *expected = NULL;
+        size_t graphics_size = 0u;
+        int16_t door_x = -1, door_y = -1;
+        int raw = -1, thing = -1, thing_type = -1, thing_size = 0;
+        int graphic = -1;
+        uint16_t door_word = 0u;
+        CSB_V1_FmtownsItemDecodeReceipt expected_receipt;
+
+        if (live_profile && dungeon) {
+            (void)dm1_viewport_3d_resolve_relative_map_xy(
+                live_profile->runtime.party_dir, 1, 0,
+                live_profile->runtime.party_x, live_profile->runtime.party_y,
+                &door_x, &door_y);
+            raw = csb_v1_dungeon_get_raw_square(
+                dungeon, live_profile->runtime.current_level, door_x, door_y);
+            thing = csb_v1_dungeon_get_first_thing(
+                dungeon, live_profile->runtime.current_level, door_x, door_y);
+            if (thing >= 0 && thing != 0xfffe && thing != 0xffff)
+                door_record = csb_v1_dungeon_get_thing_record(
+                    dungeon, (uint16_t)thing, &thing_type, NULL, &thing_size);
+            if (door_record && thing_type == 0 && thing_size >= 4) {
+                door_word = (uint16_t)door_record[2] |
+                    ((uint16_t)door_record[3] << 8);
+                /* G0693=D3, G0694=D2, G0695=D1 in F0111. */
+                graphic = csb_v1_viewport_door_graphic_index_from_map_pc34(
+                    dungeon->map_door_set0[live_profile->runtime.current_level],
+                    dungeon->map_door_set1[live_profile->runtime.current_level],
+                    door_word, 2);
+            }
+        }
+        graphics = live_profile ? load_profile_graphics(live_profile,
+                                                          &graphics_size) : NULL;
+        expected = (uint8_t *)malloc(640u * 400u);
+        if (graphic >= 0) {
+            for (int cache_index = 0; cache_index < M11_ASSET_CACHE_SLOTS;
+                 ++cache_index) {
+                const M11_AssetSlot *candidate =
+                    &view.assetLoader.cache[cache_index];
+                if (candidate->loaded && candidate->graphicIndex ==
+                        (unsigned int)graphic) {
+                    first_lookup = candidate;
+                    break;
+                }
+            }
+        }
+        if (graphics && expected && first_lookup && first_lookup->loaded &&
+            first_lookup->pixels) {
+            second_lookup = M11_AssetLoader_Load(&view.assetLoader,
+                                                  (unsigned int)graphic);
+        }
+        memset(&expected_receipt, 0, sizeof(expected_receipt));
+        CHECK(live_profile && dungeon && raw >= 0 && ((raw >> 5) & 7) == 4 &&
+                  thing_type == 0 && graphic == 248 && first_lookup &&
+                  first_lookup->loaded && first_lookup->pixels &&
+                  second_lookup == first_lookup && graphics && expected &&
+                  csb_v1_fmtowns_graphics_decode_item(
+                      graphics, graphics_size, (uint16_t)graphic, expected,
+                      640u * 400u, &expected_receipt) &&
+                  expected_receipt.valid && expected_receipt.is_image &&
+                  first_lookup->width == expected_receipt.width &&
+                  first_lookup->height == expected_receipt.height &&
+                  memcmp(first_lookup->pixels, expected,
+                         expected_receipt.pixel_count) == 0,
+              "F31 live D1C F0111 loads the MAP.D/DB0-selected IMG2 panel");
+        free(expected);
+        free(graphics);
+    }
+    {
+        const CSB_V1_BootProfile *live_profile =
+            (const CSB_V1_BootProfile *)view.csbBootProfile;
         const M11_AssetSlot *floor;
         uint8_t *graphics = NULL;
         uint8_t *expected = NULL;

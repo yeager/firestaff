@@ -1405,3 +1405,16 @@ Reviewed 2026-08-29. Completed work only.
   campaign, so this proves the preservation archive route and does not claim a
   French-language edition. SDL dummy devices were used; native display,
   physical input, and audio remain unverified.
+# FM Towns D1C door source clipping (2026-12-07)
+
+ReDMCSB `DUNVIEW.C:3394-3472` F0791 passes the native bitmap dimensions to `F0132`
+after resolving a destination zone. The shared Firestaff source-door-frame
+adapter had rejected valid bitmaps smaller than the zone, so F31's 102x4
+G2112 top frame blocked its D1C F0111 panel. The adapter now clips drawing to
+the available source extent and still requires positive decoded dimensions.
+
+The F31 EN/JA Prison spawn integration test verifies that MAP.D/DB0 selects
+IMG2 item 248, that the live renderer loads it, and that cached pixels and
+dimensions match an independent decode of the original GRAPHICS.DAT. Three
+DM1 D1C frame and door regressions also pass. Other F31 poses/platforms and
+final visual comparison against an original-game capture remain unverified.

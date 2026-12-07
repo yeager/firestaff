@@ -16,6 +16,19 @@ source-order/material oracle. Repeat against Atari, FM Towns, and Amiga media
 through each edition's decoder before claiming platform parity. Existing
 source-call receipts and loader calls alone do not prove final raster parity.
 
+ReDMCSB `DUNVIEW.C:3394-3472` is the F0791/F0132 bitmap-sized zone blit.
+
+Verified 2026-12-07: the real F31 EN/JA Prison spawn has a front D1C door at
+map `(22,19)`. F0111 selects native IMG2 item 248 from MAP.D/DB0; its decoded
+96x88 pixels match an independent decode, and the M11 cache reuses the loaded
+slot. ReDMCSB F0791 sends the bitmap's native dimensions to F0132 within the
+resolved zone. Firestaff's shared source door-frame adapter had rejected the
+F31 102x4 G2112 bitmap because G0177's destination zone is 128x4, preventing
+the following F0111 panel callback. It now clips source pixels to the zone.
+The focused EN/JA integration test and three DM1 D1C door regressions pass.
+This verifies the one real spawn route only; it is not final visual parity or
+coverage for other maps, door states, CSB platforms, or editions.
+
 ## Source ownership follow-up (2026-12-06)
 
 - Extend original-media new-game and bonus startup/drop coverage beyond the
