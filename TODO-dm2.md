@@ -754,6 +754,20 @@ the viewport renderer and the complete actuator animation cases remain open.
 
 # Firestaff TODO — DM2
 
+2026-12-07 SKProject food consumption caller gap: DOS
+`SKW_2759_222e` (`SKWINDOS/dm2byh.cpp:2512`), SPX v4
+`USE_ITEM_FROM_HAND` (`SKWINSPX/src/v4/skchamp.cpp:1359`), and SPX v5
+`DM2_USE_ITEM_FROM_HAND` (`SKWINSPX/src/v5/skhero.cpp:3064`) query DBSPEC
+field 3 through `QUERY_GDAT_FOOD_VALUE_FROM_RECORD`. A nonzero value raises
+the selected hero's food to at most `0x800`, processes item bonus mode 2,
+deallocates the consumed record, and clears its hand/inventory owner. Firestaff
+has the source field query helpers but no production DM2 hand-use transaction
+that performs this food path; AI food-value callers are separate. Implement
+the consuming-item mutation and UI/runtime owner for each supported edition,
+then retain `PARTIAL` until platform routes are covered. References:
+SKWINDOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`; SPX v4 `skitem.cpp:420-423`,
+`skchamp.cpp:1359+`; SPX v5 `skgdtqdb.cpp:1040-1044`, `skhero.cpp:3064+`.
+
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
 `dm2_v1_boot_query_temp_picst_rect` path for SKProject's
 `DRAW_FLYING_ITEM` rectangle query. It preserves generic `QUERY_BLIT_RECT`,
