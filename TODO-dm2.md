@@ -3688,13 +3688,17 @@ runtime creature actions and animations are complete. References:
 `SKWINSPX/src/v5/skgdtqdb.cpp:2978-3033`,
 `SKWINSPX/src/v5/skguivwp.cpp:4323-4380`.
 
-2026-12-07 authentic PC G1 map-chip regression gap: against the installed DOS
-English `data/graphics.dat` and `data/dungeon.dat` (MD5
-`25247ede4dabb6a71e5dabdfbcd5907d` and
-`6caccd7875009e82fe2e28e7f6d6adc0`, also read directly from the retail ZIP),
+2026-12-07 authentic DOS map-chip test-route correction: the installed DOS
+English `data/dungeon.dat` (MD5
+`6caccd7875009e82fe2e28e7f6d6adc0`, also read directly from the retail ZIP)
+loads as the 44-map standard `File_header` layout and has
+`g1_extension_base == -1`. The manually invoked
 `test_dm2_v1_g1_weapon_map_chip_real_data` and
-`test_dm2_v1_g1_container_map_chip_real_data` fail before their GDAT raw-data
-callbacks. Asset-loader and dungeon parsing both succeed with 44 maps, but
-the shared G1 partial-map/root-inventory gate does not commit. Determine which
-authenticated root-shape/count expectation diverges before changing the gate;
-do not promote Weapon/Container F9 pixels or claim production map rendering.
+`test_dm2_v1_g1_container_map_chip_real_data` feed it to G1-extension-only
+Weapon/Container receipts, so the shared extension-pool validator rejects it
+before GDAT callbacks. The proper File_header-owned record path passes the
+authentic `dm2_v1_g1_record_graph_diagnostic_real_media` test across all maps.
+This is a mismatched Weapon/Container test route, not evidence that the DOS
+dungeon parser rejects its authentic pools. Keep the extension ownership gate
+strict; implement and verify File_header-owned map-chip receipts before
+claiming these F9 materials or production map rendering.
