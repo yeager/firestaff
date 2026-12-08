@@ -2235,8 +2235,10 @@ MovementTicks and schedule C37 with `max(1, M004_RANDOM(4) + MovementTicks -
 Full source RNG ordering and original-media creature-path comparison remain
 open.
 
-2026-12-08 CSB C7 F0204 Fluxcage gate: added a focused runtime regression with
-a live C050 on the primary skipped square. The test verifies that Lord Chaos
-does not land two squares beyond that Fluxcage or request the landing buzz.
-It complements the wall-blocked double-step case; Fluxcage-count candidate
-selection still needs a fixture that reaches a successful alternate route.
+2026-12-08 CSB C7 F0204 Fluxcage route: added a runtime regression with a live
+C050 on the primary skipped square, blocked ordinary side steps, a hidden
+stored target, and an open second-square landing in the secondary direction.
+It verifies that the Fluxcage count enables the source-ordered alternate
+double-step, with landing coordinates, buzz, and active-group state. This
+complements the wall-blocked double-step case; full original-media creature
+path comparison remains open.
