@@ -6,6 +6,8 @@
 #ifndef DM1_PC34_MAP5_SOUTH_GRAVE_ROUTE_REAL_H
 #define DM1_PC34_MAP5_SOUTH_GRAVE_ROUTE_REAL_H
 #include <limits.h>
+#include "firestaff/dm1/v1/G0492_pc34_compat.h"
+#include "firestaff/dm1/v1/G0493_pc34_compat.h"
 #define SG_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"South grave: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);dm1m4_frontier(s);return 0;}}while(0)
 #include "dm1_pc34_map5_south_grave_return_real.h"
 #include "dm1_pc34_map5_south_grave_recovery_real.h"
@@ -47,13 +49,13 @@ static int dm1sg_iaido_front(M11_GameViewState *s,unsigned char *fb)
  }
  SG_REQUIRE(((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==1&&((s->world.party.champions[0].cell+4-s->world.party.direction)&3)==3,"actual IAIDO occupies the front cell and the injured leader remains at the back");return 1;
 }
-static int dm1sg_attack_adjacent_eye(M11_GameViewState *s,unsigned char *fb,int gi)
+static int dm1sg_attack_adjacent_group(M11_GameViewState *s,unsigned char *fb,int gi)
 {
  struct DungeonGroup_Compat *g=&s->world.things->groups[gi];int x=-1,y=-1;unsigned cells;
- SG_REQUIRE(g->health[0]&&g->creatureType==CREATURE_TYPE_WIZARD_EYE&&locate_group(s,gi,&x,&y,&cells)==5&&abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)==1,"the blocked key approach is a genuinely adjacent material Wizard Eye");
+ SG_REQUIRE(g->health[0]&&locate_group(s,gi,&x,&y,&cells)==5&&abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)==1,"the blocked map5 route has a genuinely adjacent live native group");
  int direction=x>s->world.party.mapX?1:x<s->world.party.mapX?3:y>s->world.party.mapY?2:0;
- if(s->world.party.direction!=direction||s->world.party.champions[1].direction!=direction){SG_REQUIRE(dm1cavern_face(s,direction)&&dm1wt_poison(s),"ordinary turn faces IAIDO toward the actual Wizard Eye");return 1;}
- int caster=-1;for(int h=0;h<3;h++)if(s->world.party.champions[h].mana.current>=11&&!s->actionDisabledTicks[h]&&(caster<0||M11_GameView_GetSkillLevel(s,h,19)>M11_GameView_GetSkillLevel(s,caster,19)))caster=h;
+ if(s->world.party.direction!=direction||s->world.party.champions[1].direction!=direction){SG_REQUIRE(dm1cavern_face(s,direction)&&dm1wt_poison(s),"ordinary turn faces IAIDO toward the actual adjacent group");return 1;}
+ int caster=-1;if(g->creatureType==CREATURE_TYPE_WIZARD_EYE)for(int h=0;h<3;h++)if(s->world.party.champions[h].mana.current>=11&&!s->actionDisabledTicks[h]&&(caster<0||M11_GameView_GetSkillLevel(s,h,19)>M11_GameView_GetSkillLevel(s,caster,19)))caster=h;
  if(caster>=0){unsigned before=g->health[0];SG_REQUIRE(dm1des_ven_cast_for_caster(s,fb,caster),"ordinary rune UI attempts real paid Des Ven at the material Wizard Eye");
   if(dm1des_ven_last_cast_created){int pi=dm1des_ven_last_cast_projectile;for(int wait=0;wait<64&&s->world.projectiles.entries[pi].reserved3;wait++)SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native C14 advances toward the real adjacent Eye while its AI remains active");
    fprintf(stderr,"South actual Des Ven caster%d WizardEye%d HP%u->%u mana%u GT%u\n",caster,gi,before,g->health[0],s->world.party.champions[caster].mana.current,s->world.gameTick);
@@ -64,20 +66,21 @@ static int dm1sg_attack_adjacent_eye(M11_GameViewState *s,unsigned char *fb,int 
  SG_REQUIRE(dm1iron_actor_can_reach(s),"the actual IAIDO/Katana front cell can reach the adjacent Wizard Eye");
  int ix,iy,iw,ih;unsigned char actions[3];
  SG_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&ix,&iy,&iw,&ih)&&dm1heal_click(s,fb,ix+iw/2,iy+ih/2)&&M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions),"ordinary Katana action icon opens IAIDO's actual attack rows");
- int row=-1;for(int a=0;a<3;a++)if(actions[a]==DM1_ACTION_SLASH){row=a;break;}
- if(row<0)for(int a=0;a<3;a++)if(actions[a]==DM1_ACTION_SWING){row=a;break;}
+ int row=-1,selected=0;double best=-1.0;for(int a=0;a<3;a++){int action=actions[a];if(!dm1_v1_action_is_melee_contact_f0407_pc34(action))continue;int factor=dm1_v1_graphic560_action_damage_factor_get_pc34(action),hit=dm1_v1_graphic560_action_hit_probability_get_pc34(action);if(factor<0||hit<0)continue;double expected=factor*(0.25+0.75*(75-hit)/100.0);if(expected>best){best=expected;row=a;selected=action;}}
  SG_REQUIRE(row>=0&&M11_GameView_GetV1ActionMenuRowZone(row,&ix,&iy,&iw,&ih),"the actual Katana exposes a source Slash or Swing action against Wizard Eye");
- unsigned before=g->health[0];uint32_t tick=s->world.gameTick;
+ unsigned before=g->health[0];uint32_t tick=s->world.gameTick;uint64_t attackCursor=s->world.dm1RuntimeEventSequence;
  SG_REQUIRE(dm1heal_click(s,fb,ix+iw/2,iy+ih/2)&&s->world.gameTick==tick+1&&s->actionDisabledTicks[1]>0&&dm1wt_poison(s),"one real Katana action advances one source tick and preserves the living party");
- fprintf(stderr,"South actual Katana vs WizardEye%d HP%u->%u tick%u->%u\n",gi,before,g->health[0],tick,s->world.gameTick);return 1;
+ DM1RuntimeEventReceipt_Compat receipts[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];uint64_t since=attackCursor,dropped=0;size_t count=DM1_RuntimeEventReceiptsSince_Compat(&s->world,&since,receipts,DM1_RUNTIME_EVENT_RECEIPT_CAPACITY,&dropped);int actual=0;
+ for(size_t ri=0;ri<count;ri++)if(receipts[ri].kind==DM1_RUNTIME_EVENT_PLAYER_ATTACK&&receipts[ri].sequence>attackCursor){const DM1RuntimeEventReceipt_Compat *r=receipts+ri;fprintf(stderr,"South actual attack receipt group%d expected%d damage%d HP%d->%d outcome%d\n",r->groupIndex,gi,r->damage,r->hpBefore,r->hpAfter,r->outcome);actual++;}
+ fprintf(stderr,"South actual action%d vs group%d type%d HP%u->%u tick%u->%u receipts%d expectedScore%.2f dropped%llu\n",selected,gi,g->creatureType,before,g->health[0],tick,s->world.gameTick,actual,best,(unsigned long long)dropped);return 1;
 }
 static int dm1sg_wait_route(M11_GameViewState *s,unsigned char *fb,int gx,int gy,int gd)
 {
  static const int moves[4]={MOVE_RIGHT,MOVE_FORWARD,MOVE_LEFT,MOVE_BACKWARD};
  static const M12_MenuInput inputs[4]={M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_DOWN};
- for(int tick=0;tick<32;tick++){
+ for(int tick=0;tick<256;tick++){
   if(pose(s,5,gx,gy,gd))return 1;
-  if(dm1rr_one(s,gx,gy,gd,0))return dm1rr_walk(s,gx,gy,gd);
+  if(dm1rr_one(s,gx,gy,gd,0)){if(dm1rr_walk(s,gx,gy,gd))return 1;SG_REQUIRE(dm1wt_poison(s),"a changed native obstruction leaves the campaign state live for a fresh route plan");continue;}
   int best=-1,bestDistance=INT_MAX;struct MovementResult_Compat edge,selected;
   for(int k=0;k<4;k++)if(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&s->world.party,moves[k],&edge)&&edge.newMapIndex==5){
    unsigned char tile=s->world.dungeon->tiles[5].squareData[edge.newMapX*s->world.dungeon->maps[5].height+edge.newMapY];int element=tile>>5;
@@ -88,7 +91,7 @@ static int dm1sg_wait_route(M11_GameViewState *s,unsigned char *fb,int gx,int gy
   if(best<0){
    int fought=0;
    for(int gi=0;gi<s->world.things->groupCount&&!fought;gi++)if(s->world.things->groups[gi].health[0]){int x=-1,y=-1;unsigned cells;
-    if(locate_group(s,gi,&x,&y,&cells)==5&&abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)==1){SG_REQUIRE(dm1sg_attack_adjacent_eye(s,fb,gi),"a genuine adjacent Wizard Eye is handled through the real Katana menu");fought=1;}
+    if(locate_group(s,gi,&x,&y,&cells)==5&&abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)==1){SG_REQUIRE(dm1sg_attack_adjacent_group(s,fb,gi),"a genuine adjacent native blocker is handled through ordinary input");fought=1;}
    }
    if(fought)continue;
    SG_REQUIRE(dm1wt_poison(s)&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native route obstruction remains live while a bounded ordinary phase advances");continue;

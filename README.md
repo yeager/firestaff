@@ -102,7 +102,7 @@ The public and experimental routes have different verification boundaries:
 | Preceding native F0266 snapshot (`5055d1499e`) | Completes Time, Teowand with native Ghost C25 death, western food, Door55 crushing, prisoner release and native map4 arrival at T27154 with HP53/41/40 and no poison. All four released Worms, 12 new-map active groups and 26 retained-item owners pass the entry census. | The Bow shortcut returns to map3 and stops at `(5,10,E)`, T27214, behind Worm33 at `(6,10)`. Bow, Mirror, map5, full campaign and natural ending remain open. See [current evidence](docs/dm1/prisoner_antivenin_native_campaign.md). |
 | Earlier native event-order snapshot (`9cfbb81ce`) | Completes Creature Cavern, Gem, Ra, Time's fourth Gold, map3 arrival, first supplies and first Gold/gate. | Stopped at a blocked southern Worm approach at T24650, map3 `(9,28,N)`, HP53/64/40. This predates the F0266 source-impact correction. See [route evidence](docs/dm1/time_eastern_lure_campaign.md). |
 | Earlier public integrated PC34 snapshot | Uses real input to lure the Trolins, recover the fourth Gold, enter map 3, reach Teowand and western food, and release the prisoner with source-owned food and monster lifetimes. | Predates the native event-order correction. Made actual Worm contact and completed the northern lure, then stopped at tick 26492 at `(4,6,E)` behind other living Worms. This does not verify the current runtime. |
-| Current working-branch natural PC34 run | Passes the southern AND/third Iron key at T30426, consumes all three Iron keys at their native locks, obtains Solid at T30545 and consumes the original Corn at T30578. Test exits 0. | Eye43 remains alive and wanders; this proves the route through Corn, not the rest of the DM1 campaign or ending. See [current campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md). |
+| Current working-branch natural PC34 run | Starts from the original Hall of Champions, traverses the verified map5 campaign, reaches map6 at `(25,25,d0)` with five live groups, then uses nine ordinary route inputs to descend at `(27,26)` and arrive at map7 `(12,20,d1)` at T30770 with 17 live groups. The test exits 0 and asserts all heroes remain alive. | This verifies the map6-to-map7 handoff only. The rest of DM1, the natural ending and save/audio/presentation parity remain open. Original PC34 DOS data is read locally from the v34 ZIP; no RAR or save-state injection is used. See [current campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md). |
 | Earlier private native-runtime experiment | Defeats the real map-4 Swamp Slime, solves the Riddle Room and recovers the northern grave’s second Iron key. A later source floor-row fix allows the actual paid Fireball that previously failed to link. | v21 stopped at tick 31555 at `(19,20,W)`, HP53/93/49, with a live Eye blocking the southern-grave approach. This frozen run predates the current working-branch route. |
 | Historical public-input replay (`893516026`) | Reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route. | This older result does not verify the current runtime. |
 
@@ -112,10 +112,9 @@ The PC34 transactional floor-row fix reclaims emptied creature squares instead
 of exhausting the fixed object table; rejected moves retain their original
 owner and cell bits. See the [verification scope](docs/dm1/dm1_pc34_floor_row_compaction.md).
 
-The current working-branch natural replay exits 0 after the southern grave,
-three Iron locks, timed Solid Key and Corn checkpoints. It does not complete
-the remaining campaign or ending. Earlier private v21 results and the new
-checkpoint evidence are documented in
+The current working-branch natural replay exits 0 after reaching map7 by an
+original map6 down stair. It does not complete the remaining campaign or
+ending. Earlier private v21 results and the current checkpoint evidence are documented in
 [campaign experiment evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 The preceding arithmetic regression is documented in
 [map-edge evidence](docs/dm1/dm1_ornament_coordinate_ub.md).

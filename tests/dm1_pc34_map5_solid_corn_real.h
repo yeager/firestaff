@@ -1,6 +1,26 @@
 #ifndef DM1_PC34_MAP5_SOLID_CORN_REAL_H
 #define DM1_PC34_MAP5_SOLID_CORN_REAL_H
 #define SC_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Solid/Corn: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);dm1m4_frontier(s);return 0;}}while(0)
+static int dm1_pc34_map5_report_downstairs(M11_GameViewState *s)
+{
+ const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[5];int downToSix=0;
+ for(int y=0;y<map->height;y++){
+  char row[34];for(int x=0;x<map->width;x++){
+   unsigned char tile=s->world.dungeon->tiles[5].squareData[x*map->height+y];int gi=dm1m4_group(s,5,x,y);
+   int element=(tile>>5)&7;char mark=(char)('0'+element);
+   if(gi>=0){int type=s->world.things->groups[gi].creatureType;mark=type==CREATURE_TYPE_WIZARD_EYE?'W':type==CREATURE_TYPE_SKELETON?'S':'G';}
+   row[x]=mark;
+  }row[map->width]='\0';fprintf(stderr,"Map5 terrain y%02d %s\n",y,row);
+ }
+ for(int x=0;x<map->width;x++)for(int y=0;y<map->height;y++){
+  unsigned char tile=s->world.dungeon->tiles[5].squareData[x*map->height+y];if(((tile>>5)&7)!=DUNGEON_ELEMENT_STAIRS)continue;
+  struct PartyState_Compat p=s->world.party;struct StairsTransitionResult_Compat r;p.mapX=x;p.mapY=y;
+  int resolved=F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&p,&r);
+  fprintf(stderr,"Map5 stair %d,%d flags%02x resolve%d up%d target%d:%d,%d,d%d\n",x,y,tile,resolved,resolved?r.stairUp:-1,resolved?r.toMapIndex:-1,resolved?r.newMapX:-1,resolved?r.newMapY:-1,resolved?r.newDirection:-1);
+  if(resolved&&!r.stairUp&&r.toMapIndex==6)downToSix++;
+ }
+ return downToSix;
+}
 static int dm1_pc34_map5_solid_corn_real(M11_GameViewState *s,unsigned char *fb)
 {
  SC_REQUIRE(pose(s,5,20,3,3)&&dm1wt_poison(s)&&dm1cavern_owners(s,0x288f)==1,"resume the actual timed Solid checkpoint with its one genuine key");
@@ -46,7 +66,7 @@ static int dm1_pc34_map5_solid_corn_real(M11_GameViewState *s,unsigned char *fb)
  SC_REQUIRE(!s->v1FoodCommandPending&&s->world.gameTick==eatT&&s->world.party.champions[1].food==(foodBefore+600>2048?2048:foodBefore+600)&&dm1cavern_owners(s,0x2890)==0&&dm1topaz_word(s->world.things->rawThingData[10]+144*4)==THING_NONE&&s->world.things->junks[144].next==THING_NONE&&s->world.things->junks[144].type==30&&dm1topaz_word(s->world.things->rawThingData[10]+144*4+2)==0x009e&&dm1heal_close_inventory(s,fb,1),"real synchronous F0349 grants exactly600 nutrition to IAIDO and retires only that raw/typed Corn lifetime");
  for(int k=0;k<count;k++)SC_REQUIRE(dm1cavern_owners(s,retained[k])==((retained[k]&0x3fff)==0x288f?0:1),"only the specifically proven Solid consumption is exempt from previous carried-owner conservation");
  for(int k=0;k<extras;k++)SC_REQUIRE(dm1cavern_owners(s,extra[k])==1,"unrelated original pile weapons remain genuinely owned");
- fprintf(stderr,"Solid/Corn actual consumed Solid288F, source Corn2890 IAIDOfood%d->%d eatGT%u\n",foodBefore,s->world.party.champions[1].food,eatT);dm1m4_stats(s,"actualCorn600");dm1m4_frontier(s);return 1;
+ fprintf(stderr,"Solid/Corn actual consumed Solid288F, source Corn2890 IAIDOfood%d->%d eatGT%u\n",foodBefore,s->world.party.champions[1].food,eatT);dm1m4_stats(s,"actualCorn600");dm1m4_frontier(s);SC_REQUIRE(dm1_pc34_map5_report_downstairs(s)>0,"the original loaded PC34 map exposes at least one authentic down stair into map6");return 1;
 }
 #undef SC_REQUIRE
 
