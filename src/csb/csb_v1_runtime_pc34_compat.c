@@ -12552,6 +12552,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     int has_side_attack = 0;
                     int has_source_info = 0;
                     int source_range = 1;
+                    int visible_distance = 0;
                     int creature_direction = active_group
                         ? csb_v1_runtime_group_direction_value(
                               active_group->directions, creature_index)
@@ -12568,7 +12569,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                          * checks F0218 against the old cell before commit. */
                         const struct CreatureBehaviorProfile_Compat *creature =
                             CREATURE_GetProfile_Compat(thing_record[4]);
-                        int visible_distance =
+                        visible_distance =
                             csb_v1_runtime_f0200_visible_party_distance(
                                 profile, creature, (uint16_t)thing,
                                 creature_count, record->mapIndex,
@@ -12612,6 +12613,18 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                             (source_info.attributes &
                              CREATURE_ATTR_MASK_SIDE_ATTACK) != 0;
                         source_range = DM1_ATTACK_RANGE(source_info.ranges);
+                    }
+                    if (has_source_info && visible_distance == 0) {
+                        /* ReDMCSB GROUP.C F0209 falls from C38 into
+                         * T0209082 when F0200 cannot see the party: retain
+                         * the last-seen target and run the C7 approach
+                         * movement path instead of turning/attacking through
+                         * an obstructed route. */
+                        flags = (uint16_t)((flags & 0xFFF0u) | 7u);
+                        csb_v1_runtime_write_u16(thing_record + 14, flags);
+                        csb_v1_runtime_apply_group_behavior_timeline_record(
+                            profile, record);
+                        return;
                     }
                     /* ReDMCSB GROUP.C F0209 only enters F0207 when the
                      * visible group is in the creature's facing direction,

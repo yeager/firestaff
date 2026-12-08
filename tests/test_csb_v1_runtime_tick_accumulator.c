@@ -1807,6 +1807,8 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
         /* The queued group remains at (1,1), but the party has moved away
          * before this C38 dispatch. F0286 must report no target, even though
          * the runtime still contains living champions. */
+        profile.active_group_state[0].target_map_x = 1;
+        profile.active_group_state[0].target_map_y = 1;
         profile.party_x = 20;
         profile.party_y = 20;
         queue_square_event(
@@ -1833,6 +1835,8 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     profile.active_group_state[0].directions =
         (uint16_t)((profile.active_group_state[0].directions & ~0x0003u) |
                    0x0002u);
+    test_put_le16(raw, 96,
+                  (uint16_t)((test_get_le16(raw, 96) & 0xFFF0u) | 6u));
     profile.party_state.Champions[0].CurrentHealth = 2;
     profile.party_state.Champions[1].CurrentHealth = 20;
     queue_square_event(
@@ -4347,6 +4351,84 @@ static void test_c38_quarter_square_repositions_before_melee(void)
               count_queued_event_type(
                   &profile, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0,
           "Black Flame healing consumes C14 without explosion or C30 reaction");
+}
+
+static void test_c38_hidden_party_returns_to_group_approach(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    int i;
+
+    printf("\n-- CSB C38 hidden-party approach fallback --\n");
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 5;
+    dungeon.level_heights[0] = 5;
+    dungeon.level_offsets[0] = 0;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (i = 0; i < 25; ++i) {
+        raw[i] = (uint8_t)(1u << 5); /* Corridor. */
+    }
+    dungeon.square_first_thing_base = 40;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 100;
+    dungeon.thing_type_counts[4] = 1;
+    for (i = 0; i < 5; ++i) test_put_le16(raw, 60 + i * 2, 0u);
+    /* A wall separates the wasp at (2,2) from the last-seen party at (2,4). */
+    raw[2 * 5 + 3] = 0u;
+    raw[2 * 5 + 2] |= 0x10u;
+    test_put_le16(raw, 40, (uint16_t)(4u << 10));
+    test_put_le16(raw, 100, THING_ENDOFLIST);
+    test_put_le16(raw, 102, THING_ENDOFLIST);
+    raw[104] = 17u; /* C17 Giant Wasp. */
+    raw[105] = 0u;
+    test_put_le16(raw, 106, 200u);
+    test_put_le16(raw, 114, (uint16_t)((2u << 8) | 6u));
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 2;
+    profile.party_y = 4;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.party_state.Champions[0].CurrentHealth = 500;
+    profile.party_state.Champions[0].MaximumHealth = 500;
+    profile.party_state.Champions[0].Cell = 3;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 1u;
+    profile.active_group_state_count = 1;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 2;
+    profile.active_group_state[0].map_y = 2;
+    profile.active_group_state[0].cells = 0u;
+    profile.active_group_state[0].directions = 2u;
+    profile.active_group_state[0].target_map_x = 2;
+    profile.active_group_state[0].target_map_y = 4;
+
+    queue_square_event(
+        &profile,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+        DM1_EFFECT_SET,
+        2,
+        2);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "blocked C38 event dispatches without an attack");
+    CHECK((test_get_le16(raw, 114) & 0x000Fu) == 7u &&
+              profile.party_state.Champions[0].CurrentHealth == 500,
+          "invisible party sends C6 back to C7 without champion damage");
+    CHECK(profile.active_group_state[0].target_map_x == 2 &&
+              profile.active_group_state[0].target_map_y == 4,
+          "C7 keeps the last-seen target while the wall blocks sight");
 }
 
 static void test_c37_group_approach_teleporter_rotation(void)
@@ -8720,6 +8802,7 @@ int main(void)
     test_c38_updates_only_attacking_creature_direction();
     test_c38_attacking_aspect_continues_without_damage();
     test_c38_quarter_square_repositions_before_melee();
+    test_c38_hidden_party_returns_to_group_approach();
     test_c37_group_approach_teleporter_rotation();
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
     test_runtime_save_roundtrips_projectiles_and_explosions();
