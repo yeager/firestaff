@@ -9478,6 +9478,91 @@ static void test_offparty_group_events_use_media240_random_step(void)
     }
 }
 
+/* ReDMCSB GROUP.C F0209 -> F0202: a wary off-party creature rejects an open
+ * group-scope C05 when F0139 excludes its type from the destination map. */
+static void test_offparty_wary_creature_rejects_disallowed_teleporter(void)
+{
+    const uint16_t group_thing = (uint16_t)(4u << 10);
+    const uint16_t teleporter_thing = (uint16_t)(1u << 10);
+    const uint32_t initial_seed = 6u;
+    const uint32_t expected_seed =
+        initial_seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[192];
+    struct DM1_Event_V1 event;
+    struct DM1CreatureInfo_Compat creature_info;
+    int movement_delay;
+    int event_index;
+
+    printf("\n-- CSB off-party wary C05 admission --\n");
+    setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_count = 3;
+    dungeon.thing_data_bases[4] = 128;
+    dungeon.thing_data_bases[1] = 144;
+    dungeon.thing_type_counts[1] = 1;
+    dungeon.map_creature_type_count[0] = 0;
+    profile.csbwin_random_seed = initial_seed; /* F0209 chooses east. */
+
+    raw[dungeon.level_offsets[1] + real_format_square_offset(1, 1)] |= 0x10u;
+    raw[dungeon.level_offsets[1] + real_format_square_offset(2, 1)] =
+        (uint8_t)((5u << 5) | 0x08u | 0x10u); /* Open group-scope C05. */
+    test_put_le16(raw, 76, 0u);
+    test_put_le16(raw, 78, 0u);
+    test_put_le16(raw, 80, 0u);
+    test_put_le16(raw, 82, 0u);
+    test_put_le16(raw, 84, 0u);
+    test_put_le16(raw, 86, 1u);
+    test_put_le16(raw, 120, group_thing);
+    test_put_le16(raw, 122, teleporter_thing);
+    test_put_le16(raw, 124, 0xffffu);
+
+    test_put_le16(raw, 128, 0xfffeu); /* C04.Next */
+    raw[132] = 22u;                   /* C22 Demon; Wariness is 11. */
+    raw[133] = 0xffu;
+    test_put_le16(raw, 134, 40u);
+    test_put_le16(raw, 142, 0u);
+    test_put_le16(raw, 144, 0xfffeu); /* C05.Next */
+    test_put_le16(raw, 146, 0x2042u); /* Open to map 0, square (2,2). */
+    test_put_le16(raw, 148, (uint16_t)(2u | (2u << 5)));
+
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(22, &creature_info) == 1 &&
+              (creature_info.properties >> 12) >= 10,
+          "off-party fixture resolves the Demon wariness threshold");
+    movement_delay = creature_info.movementTicks * 2;
+    if (movement_delay < 16) movement_delay = 16;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
+    event.priority = (uint8_t)(255u - creature_info.movementTicks);
+    event.b_mapX = 1;
+    event.b_mapY = 1;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "off-party Demon C37 processes one controlled eastward attempt");
+    CHECK(profile.csbwin_random_seed == expected_seed,
+          "blocked off-party C05 attempt consumes exactly one F0209 draw");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) == group_thing &&
+              csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) ==
+                  teleporter_thing,
+          "wary off-party Demon stays outside the disallowed C05");
+    event_index = find_queued_event_type(
+        &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    CHECK(event_index >= 0 &&
+              DM1_MAP_TIME_MAP(
+                  profile.timeline_queue.events[event_index].map_time) == 1u &&
+              profile.timeline_queue.events[event_index].b_mapX == 1u &&
+              profile.timeline_queue.events[event_index].b_mapY == 1u &&
+              DM1_MAP_TIME_TIME(
+                  profile.timeline_queue.events[event_index].map_time) ==
+                      profile.game_time - 1u + movement_delay &&
+              profile.timeline_queue.events[event_index].priority ==
+                  (uint8_t)(255u - creature_info.movementTicks),
+          "blocked off-party C05 retries at the source with MEDIA240 delay");
+    CHECK(profile.active_group_state_count == 0u,
+          "blocked off-party C05 does not create party ActiveGroup state");
+}
+
 static void test_offparty_group_teleporter_hands_off_to_party_map(void)
 {
     static const int dx[4] = { 0, 1, 0, -1 };
@@ -9715,6 +9800,7 @@ int main(void)
     test_csbwin_core_save_export_roundtrips_runtime();
     test_csbwin_resume_restores_appended_dsa_tracing();
     test_offparty_group_events_use_media240_random_step();
+    test_offparty_wary_creature_rejects_disallowed_teleporter();
     test_offparty_group_teleporter_hands_off_to_party_map();
     printf("\nPASSED: %d\nFAILED: %d\n", passed, failed);
     if (failed == 0) {

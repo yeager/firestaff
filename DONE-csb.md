@@ -1467,3 +1467,20 @@ compares every visible F0111 panel pixel in the final viewport framebuffer
 against that original decoded image; both language editions pass. Three DM1
 D1C frame and door regressions also pass. Other F31 poses/platforms and
 comparison against an original-game capture remain unverified.
+
+# Off-party wary teleporter admission (2026-12-08)
+
+Added a focused runtime regression for ReDMCSB `GROUP.C` F0209/F0202 and
+`DUNGEON.C` F0139: an off-party Demon with Wariness 11 chooses an open,
+group-scope C05 whose target map does not admit Demons. Firestaff consumes one
+F0209 random draw, leaves the group and C05 on their source squares, and
+requeues C37 using the MEDIA240 map-distance/movement delay without creating
+party ActiveGroup state. The focused CSB runtime accumulator test passes
+(1,075 assertions).
+
+ReDMCSB documents BUG0_67 in this same off-party branch: the original may test
+teleporter admission against another creature type because its current-group
+global is not set. This fixture verifies Firestaff's explicit source-group
+ownership and intended F0202 admission rule; it does not claim to reproduce
+that original bug or prove an authentic campaign route. Original-media route
+coverage remains open.
