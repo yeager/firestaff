@@ -88,13 +88,12 @@ approach poses. A separate original-campaign probe opens map8 Door122, Door132
 and Door133 with their real rendered buttons after test-only party position and
 resource resets. The original sensor252 at `(9,11)` targets a closed pit at
 `(28,0)`; one ordinary step onto its floor sensor changes that tile from `b0`
-to `b8`. This is the pit route needed to reach the Green Gem chest below, so
-the chest is not walkable on the same map. The original C004 gate is a separate
-sensor253 at `(9,7)` targeting Door `(9,8)`; its inventory/drop regression still
-uses controlled approach poses. A test-only terrain probe with all map8 doors
-open reaches the usable pit approach `(10,7)`, but not via the other sides of
-the pit. This identifies the pit mechanism but does not yet verify the natural
-fall, chest pickup, return climb, or gem placement in a continuous campaign.
+to `b8` and moves the original chest to `(9,7)`. The real-media C004 regression
+now triggers that pit with ordinary movement, retrieves and opens the dropped
+chest through the normal UI, and drops its Green Gem into the separate sensor253
+pit at `(9,7)` to open Door `(9,8)`. Chest and pit approach poses remain
+controlled; this does not verify the whole Level 9 route in one natural
+campaign.
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 

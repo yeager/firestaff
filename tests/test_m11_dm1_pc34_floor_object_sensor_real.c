@@ -201,12 +201,22 @@ static int run(const char *archive, int wrongCase)
     REQUIRE(owners(&state, ORIGINAL_GEM) == 1 && owners(&state, ORIGINAL_SCROLL) == 1,
             "original chest contents begin with one owner each");
 
-    /* The isolated teleporter is an authentic pickup location. This pose
-     * does not claim that its enclosing walls can be walked through. */
-    pose(&state, 8, 28, 0, 3);
+    /* Walk over the original lever sensor. It opens the pit under the chest,
+     * which drops the same chest into the original C004 floor room. The later
+     * approach pose is controlled; this verifies the source-owned drop first. */
+    pose(&state, 8, 9, 10, 2);
+    REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED,
+            "ordinary movement activates the original Level 9 chest-drop floor sensor");
+    for (int wait = 0; wait < 4; ++wait)
+        if (M11_GameView_AdvanceIdleTick(&state) == M11_GAME_INPUT_IGNORED) break;
+    REQUIRE(state.world.things->sensors[252].value == 1 && square(&state, 28, 0) == 0xb8 &&
+                square_count(&state, 8, 28, 0, ORIGINAL_CHEST) == 0 &&
+                square_count(&state, 8, 9, 7, ORIGINAL_CHEST) == 1,
+            "the original one-way pit carries its chest from (28,0) to the C004 room at (9,7)");
+    pose(&state, 8, 9, 7, 3);
     REQUIRE(pickup_rendered_floor_item(&state, ORIGINAL_CHEST) &&
-                square_count(&state, 8, 28, 0, ORIGINAL_CHEST) == 0,
-            "ordinary pointer pickup of the original chest at its real square");
+                square_count(&state, 8, 9, 7, ORIGINAL_CHEST) == 0,
+            "ordinary pointer pickup retrieves the original chest after its pit drop");
     REQUIRE(click(&state, 54, 14) && state.inventoryPanelActive && slot_click(&state, 9) &&
                 same_item(state.v1OpenChestThing, ORIGINAL_CHEST) &&
                 state.v1OpenChestSlotsValid,
