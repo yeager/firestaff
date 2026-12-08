@@ -215,12 +215,14 @@ int csb_v1_media720_f0635_f31_chest_rectangles(
 }
 
 int csb_v1_inscription_media720_f0635_lines(
-    const uint8_t *layout, size_t size, int be, int out_y[4])
+    const uint8_t *layout, size_t size, int be,
+    int out_x[4], int out_y[4])
 {
     uint16_t ranges, r;
     size_t records;
     int found = 0;
-    if (!layout || !out_y || size < 4 || layout_u16(layout, be) != 0xfc0du)
+    if (!layout || !out_x || !out_y || size < 4 ||
+        layout_u16(layout, be) != 0xfc0du)
         return 0;
     ranges = layout_u16(layout + 2, be);
     if (!ranges || 4u + (size_t)ranges * 4u > size) return 0;
@@ -237,6 +239,7 @@ int csb_v1_inscription_media720_f0635_lines(
             parent = layout_u16(layout + records + 2u, be);
             if (idx >= 1000u && idx <= 1003u) {
                 if (type != 7u || parent != 4u) return 0;
+                out_x[idx - 1000u] = (int16_t)layout_u16(layout + records + 4u, be);
                 out_y[idx - 1000u] = (int16_t)layout_u16(layout + records + 6u, be);
                 ++found;
             }

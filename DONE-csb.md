@@ -1,3 +1,13 @@
+- 2026-12-08: Route readable MEDIA720 C02 inscriptions through the complete
+  C696 F0635 line anchors. M11 now uses each C1000..C1003 center X as well as
+  its bottom Y when placing M648 glyphs, instead of assuming center X=112.
+  The authenticated Amiga C696 record and packed F31 English/Japanese C696
+  records verify the centers and the M648 line renderer tests pass. All
+  supplied retail centers are currently 112, so this removes a hardcoded
+  layout assumption without changing their expected placement. Matched
+  original-renderer inscription frames and full CSB viewport parity remain
+  open.
+
 - 2026-12-08: Correct Atari/M68K saved-dungeon byte normalization. The old
   whole-word swap reversed adjacent `GROUP.Type`/`GROUP.Cells` and map
   `OffsetMapX`/`OffsetMapY` byte fields. The shared field-aware converter now

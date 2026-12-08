@@ -64,7 +64,8 @@ int csb_v1_visible_front_inscription_receipt(
     CSB_V1_VisibleInscriptionReceipt *out);
 
 int csb_v1_inscription_media720_f0635_lines(
-    const uint8_t *layout, size_t size, int big_endian, int out_bottom_y[4]);
+    const uint8_t *layout, size_t size, int big_endian,
+    int out_center_x[4], int out_bottom_y[4]);
 
 /* Resolve the native MEDIA720 F0107 wall-ornament anchor from C696.  The
  * caller supplies the already-scaled bitmap dimensions because F0635 places

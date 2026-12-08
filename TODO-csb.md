@@ -1281,7 +1281,10 @@ gaps and bounds what can be concluded:
   authenticated Amiga item 258 and item-696 zone table. The real-media runtime
   graphics check now explicitly decodes M648 as well. A source-matched frame
   capture is still needed to assess readability, placement, and contrast in a
-  live Amiga pose. Side-wall unreadable plaques still use the shared PC34
+  live Amiga pose. The M11 renderer now consumes each C1000..C1003 center X
+  from C696 along with its line Y; source-linked tests verify those anchors
+  against Amiga and F31 English/Japanese retail records (all currently center
+  at 112). Side-wall unreadable plaques still use the shared PC34
   F0107 planner/raster path, but the native path now preserves the source's
   unreadable-plaque clip height when resolving the C696 F0635 anchor. The
   runtime passes F0107's G0204-derived height through the native geometry

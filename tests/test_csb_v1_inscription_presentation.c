@@ -96,6 +96,7 @@ int main(void)
 {
     CSB_V1_InscriptionPresentationPlan plan;
     unsigned char layout[52] = { 0x0d, 0xfc, 1, 0, 0xe8, 3, 0xeb, 3 };
+    int x[4] = { 0, 0, 0, 0 };
     int y[4] = { 0, 0, 0, 0 };
     int i;
     int shift_x, shift_y;
@@ -140,9 +141,11 @@ int main(void)
     }
     layout[8 + 2 * 8 + 6] = 73;
     layout[8 + 3 * 8 + 6] = 85;
-    check(csb_v1_inscription_media720_f0635_lines(layout, sizeof(layout), 0, y) &&
+    check(csb_v1_inscription_media720_f0635_lines(
+              layout, sizeof(layout), 0, x, y) &&
+          x[0] == 112 && x[1] == 112 && x[2] == 112 && x[3] == 112 &&
           y[0] == 48 && y[1] == 59 && y[2] == 73 && y[3] == 85,
-          "MEDIA720 F0639 ranges publish authentic C1000..C1003 anchors");
+          "MEDIA720 F0639 ranges publish C1000..C1003 center anchors");
     make_floorpit_layout(pit_layout, 0);
     make_floorpit_layout(pit_layout_be, 1);
     check(csb_v1_media720_f0635_floorpit_origin(

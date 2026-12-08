@@ -83,6 +83,7 @@ static int verify_original_unreadable_inscription_clip(
     int shift_x, shift_y;
     int full_x, full_y, clipped_x, clipped_y;
     int width, height;
+    int line_x[4], line_y[4];
     if (!csb_v1_amiga_graphics_item(graphics, size, 696u, &layout_item) ||
         layout_item.compressedByteCount != layout_item.decompressedByteCount ||
         (size_t)layout_item.dataOffset > size ||
@@ -111,6 +112,14 @@ static int verify_original_unreadable_inscription_clip(
         full_x != clipped_x || full_y == clipped_y) {
         fputs("FAIL: authentic Amiga C696 did not resolve clipped F0107 geometry\n",
               stderr);
+        return 0;
+    }
+    if (!csb_v1_inscription_media720_f0635_lines(
+            graphics + layout_item.dataOffset,
+            layout_item.decompressedByteCount, 1, line_x, line_y) ||
+        line_x[0] != 112 || line_x[1] != 112 ||
+        line_x[2] != 112 || line_x[3] != 112) {
+        fputs("FAIL: authentic Amiga C696 inscription line centers\n", stderr);
         return 0;
     }
     printf("PASS: authentic Amiga C696 anchors a one-line M615 plaque at clipped height %d\n",

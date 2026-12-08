@@ -1316,7 +1316,8 @@ static int m11_draw_dm1_translated_inscription(
     unsigned char* framebuffer, int fbW, int fbH);
 
 static int m11_draw_csb_m648_lines(const M11_AssetSlot *font,
-                                   const char *text, const int bottom_y[4],
+                                   const char *text, const int center_x[4],
+                                   const int bottom_y[4],
                                    unsigned char *fb, int fbw, int fbh,
                                    int viewport_x, int viewport_y)
 {
@@ -1326,7 +1327,7 @@ static int m11_draw_csb_m648_lines(const M11_AssetSlot *font,
     while (line && *line && row < 4) {
         const char *end = strchr(line, '\n');
         int count = end ? (int)(end - line) : (int)strlen(line);
-        int x = viewport_x + 112 - count * 4;
+        int x = viewport_x + center_x[row] - count * 4;
         int i;
         for (i = 0; i < count; ++i) {
             int glyph = DM1_V1_InscriptionGlyphIndexForFontWidth(
@@ -1344,14 +1345,14 @@ static int m11_draw_csb_m648_lines(const M11_AssetSlot *font,
 }
 
 static int m11_csb_media720_inscription_lines(
-    const M11_GameViewState *state, int out_y[4])
+    const M11_GameViewState *state, int out_x[4], int out_y[4])
 {
     const M11_AssetLoader *loader;
     const uint8_t *raw = NULL;
     size_t raw_size = 0;
     uint8_t *copy = NULL;
     int be = 0, ok;
-    if (!state || !out_y) return 0;
+    if (!state || !out_x || !out_y) return 0;
     loader = &state->assetLoader;
     if (loader->csbAmiga && loader->csbAmigaData && loader->csbAmigaDataSize > 0) {
         CSB_V1_AmigaGraphicsItem item;
@@ -1382,7 +1383,8 @@ static int m11_csb_media720_inscription_lines(
         raw = copy;
         raw_size = receipt.stream_byte_count;
     } else return 0;
-    ok = csb_v1_inscription_media720_f0635_lines(raw, raw_size, be, out_y);
+    ok = csb_v1_inscription_media720_f0635_lines(
+        raw, raw_size, be, out_x, out_y);
     free(copy);
     return ok;
 }
@@ -1462,6 +1464,7 @@ static int m11_draw_csb_front_inscription(
     CSB_V1_InscriptionPresentationPlan plan;
     const M11_AssetSlot *font;
     const char *presented;
+    int line_x[4] = { 112, 112, 112, 112 };
     int line_y[4];
     int viewport_x = DM1_VIEWPORT_X, viewport_y = DM1_VIEWPORT_Y;
     if (!state || !state->csbBootProfile || !framebuffer) return 0;
@@ -1482,12 +1485,12 @@ static int m11_draw_csb_front_inscription(
     /* Localization is a presentation-only substitution after the authentic
      * C02 decode. Missing/unsupported translations retain retail English. */
     if (plan.fixed_geometry) memcpy(line_y, plan.line_y, sizeof(line_y));
-    else if (!m11_csb_media720_inscription_lines(state, line_y)) return 0;
+    else if (!m11_csb_media720_inscription_lines(state, line_x, line_y)) return 0;
     presented = fs_po_gettext_in_domain("csb", receipt.source_text);
     if (presented && presented[0] && m11_draw_csb_m648_lines(
-            font, presented, line_y, framebuffer, framebuffer_width,
+        font, presented, line_x, line_y, framebuffer, framebuffer_width,
             framebuffer_height, viewport_x, viewport_y)) return 1;
-    return m11_draw_csb_m648_lines(font, receipt.source_text, line_y,
+    return m11_draw_csb_m648_lines(font, receipt.source_text, line_x, line_y,
         framebuffer, framebuffer_width, framebuffer_height, viewport_x, viewport_y);
 }
 

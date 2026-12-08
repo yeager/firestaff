@@ -44,6 +44,32 @@ static int resolve_f31_c696_pit(void *user_data, int graphic_index,
         width, height, x, y);
 }
 
+static int check_fmtowns_inscription_anchors(
+    const CSB_V1_BootProfile *profile)
+{
+    uint8_t layout[10000];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int center_x[4], bottom_y[4];
+    if (!profile || !profile->fmtowns_graphics_bytes ||
+        !csb_v1_fmtowns_graphics_copy_raw_item(
+            profile->fmtowns_graphics_bytes, profile->fmtowns_graphics_size,
+            696u, layout, sizeof(layout), &receipt) ||
+        !csb_v1_inscription_media720_f0635_lines(
+            layout, receipt.stream_byte_count, 0, center_x, bottom_y)) {
+        fputs("FAIL: authentic F31 C696 inscription anchors\n", stderr);
+        return 0;
+    }
+    if (center_x[0] != 112 || center_x[1] != 112 ||
+        center_x[2] != 112 || center_x[3] != 112) {
+        fprintf(stderr,
+                "FAIL: original F31 C1000..C1003 centers are %d,%d,%d,%d\n",
+                center_x[0], center_x[1], center_x[2], center_x[3]);
+        return 0;
+    }
+    puts("PASS: original F31 C1000..C1003 inscription centers match F0635");
+    return 1;
+}
+
 /* Exercise the production CSB viewport drawer against authentic F31 pit
  * graphics and C696 zones. The retail MINI.DAT has no convenient pit pose,
  * so open a corridor square only in memory and restore it before returning. */
@@ -299,6 +325,10 @@ int main(void)
         return 1;
     }
     profile = (const CSB_V1_BootProfile*)view.csbBootProfile;
+    if (!check_fmtowns_inscription_anchors(profile)) {
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     {
         CsbV1AudioRuntime runtime;
         CsbV1AudioRequest requests[2] = {0};
