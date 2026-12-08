@@ -6880,10 +6880,12 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
                 profile, group_thing, thing_record,
                 record->mapIndex, record->mapX, record->mapY,
                 wander_direction, creature_count, creature_size);
-            csb_v1_runtime_schedule_c37_group_event(
+            csb_v1_runtime_schedule_c7_f0208_event(
                 profile, record->mapIndex, record->mapX, record->mapY,
-                (int)thing_record[4],
-                csb_v1_runtime_c7_c37_delay(profile, movement_ticks));
+                group_thing, thing_record, creature_count,
+                csb_v1_runtime_c7_c37_delay(profile, movement_ticks),
+                (uint32_t)record->effect,
+                record->effect > 0 ? 0 : -1, 0);
             return;
         }
         if (csb_v1_runtime_main_random2(profile) & 1) {
@@ -6909,10 +6911,12 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
                     profile, group_thing, thing_record,
                     record->mapIndex, record->mapX, record->mapY,
                     wander_direction, creature_count, creature_size);
-                csb_v1_runtime_schedule_c37_group_event(
+                csb_v1_runtime_schedule_c7_f0208_event(
                     profile, record->mapIndex, record->mapX, record->mapY,
-                    (int)thing_record[4],
-                    csb_v1_runtime_c7_c37_delay(profile, movement_ticks));
+                    group_thing, thing_record, creature_count,
+                    csb_v1_runtime_c7_c37_delay(profile, movement_ticks),
+                    (uint32_t)record->effect,
+                    record->effect > 0 ? 0 : -1, 0);
                 return;
             }
             target_x = active_state->home_map_x;
@@ -6928,10 +6932,12 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
     if (!csb_v1_runtime_c7_f0228_directions(
             profile, record->mapX, record->mapY, target_x, target_y,
             &target_primary, &target_secondary)) {
-        csb_v1_runtime_schedule_c37_group_event(
+        csb_v1_runtime_schedule_c7_f0208_event(
             profile, record->mapIndex, record->mapX, record->mapY,
-            (int)thing_record[4],
-            csb_v1_runtime_c7_c37_delay(profile, movement_ticks));
+            group_thing, thing_record, creature_count,
+            csb_v1_runtime_c7_c37_delay(profile, movement_ticks),
+            (uint32_t)record->effect,
+            record->effect > 0 ? 0 : -1, 0);
         return;
     }
     (void)party_primary;
@@ -7012,15 +7018,20 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
             (selected_direction >= 0) ? selected_direction : flee_primary,
             creature_count, creature_size);
     }
-    csb_v1_runtime_schedule_c37_group_event(
+    csb_v1_runtime_schedule_c7_f0208_event(
         profile,
         moved ? moved_map_index : record->mapIndex,
         moved ? moved_map_x : record->mapX,
         moved ? moved_map_y : record->mapY,
-        (int)thing_record[4],
+        group_thing,
+        thing_record,
+        creature_count,
         (uint32_t)((cadence_remaining > 0)
             ? cadence_remaining
-            : csb_v1_runtime_c7_c37_delay(profile, movement_ticks)));
+            : csb_v1_runtime_c7_c37_delay(profile, movement_ticks)),
+        (uint32_t)record->effect,
+        record->effect > 0 ? 0 : -1,
+        0);
 }
 
 static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(

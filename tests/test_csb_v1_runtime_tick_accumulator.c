@@ -3997,6 +3997,14 @@ static void test_c38_fleeing_group_uses_c5_flee_path(void)
                   (uint16_t)((test_get_le16(raw, 96) & 0xfff0u) | 5u));
     profile.csbwin_random_seed_valid = 1;
     profile.csbwin_random_seed = 0xc4e8e706u;
+    {
+        int c38_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+        CHECK(c38_index >= 0,
+              "C38 flee fixture exposes its source behavior event");
+        if (c38_index >= 0)
+            profile.timeline_queue.events[c38_index].c_effect = 1u;
+    }
 
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C38 fleeing group dispatches through the C5 behavior path");
@@ -4009,6 +4017,15 @@ static void test_c38_fleeing_group_uses_c5_flee_path(void)
               profile.projectiles.count == 0 &&
               profile.party_state.Champions[0].CurrentHealth == 500,
           "C5 flee preserves behavior without attacking the party");
+    {
+        int event_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_ASPECT_GROUP);
+        CHECK(event_index >= 0 &&
+                  profile.timeline_queue.events[event_index].c_effect > 0u &&
+                  profile.timeline_queue.events[event_index].b_mapX == 1 &&
+                  profile.timeline_queue.events[event_index].b_mapY == 0,
+              "C5 F0208 splits the next aspect boundary from the behavior deadline at the flee destination");
+    }
 }
 
 static void test_c38_source_projectile_random_branches(void)
