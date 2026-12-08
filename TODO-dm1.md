@@ -132,17 +132,18 @@ sensor-driven teleport tiles around `(22–24,14–18)`, the separate “Zoooom�
 ring from DMWeb's walkthrough. From the test-only final-door approach, ordinary
 M11 movement reaches pad `(22,14)` and observes its target `(23,18,d1)`; the
 next east pad `(24,18)` resolves to `(23,14,d0)`. This is only the start of the
-ring. Remaining pad transitions, the southern step-off and the button-door
-route are not runtime-verified. The north pocket does not establish a map-data
-defect. DMWeb says the Snake exit is east; that wording has not yet been
+ring. Ordinary M11 movement follows its western pressure chain to `(22,18,d2)`
+and steps off south to `(22,19,d2)`. Remaining pad transitions and the
+button-door route are not runtime-verified. The north pocket does not establish
+a map-data defect. DMWeb says the Snake exit is east; that wording has not yet been
 reconciled with the PC34 corridor coordinates.
 Keep the Snake's reset fields distinct from the Zoooom ride: the hintbook
 describes the former as a return-to-start mechanism, while the walkthrough
 places Zoooom after the second Key of B door. Next verify native M11 movement
-through the twelve teleports, the south step-off and the button-door route;
+through the remaining teleports and the button-door route;
 avoid the east-side return teleporter and leave the red button untouched.
-Teleporter destinations, directions and the south step-off coordinate still
-need runtime evidence from the original PC34 data.
+Remaining teleporter destinations and directions still need runtime evidence
+from the original PC34 data.
 
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of

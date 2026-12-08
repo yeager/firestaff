@@ -550,6 +550,14 @@ int main(void)
                         "the first live Zoooom pressure tile teleports to its original target");
                 REQUIRE(input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 23, 14, 0),
                         "the second live Zoooom pressure tile applies its original target and rotation");
+                REQUIRE(input(&state, M12_MENU_INPUT_TURN_LEFT),
+                        "ordinary M11 turning selects the west side of the Zoooom ring");
+                REQUIRE(input(&state, M12_MENU_INPUT_UP) &&
+                        input(&state, M12_MENU_INPUT_UP) &&
+                        pose(&state, 9, 22, 18, 2),
+                        "ordinary M11 movement follows the west Zoooom pressure chain");
+                REQUIRE(input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 22, 19, 2),
+                        "ordinary M11 movement steps off the southern end of Zoooom");
             }
         }
         puts("PASS PC34 Level 10 Skeleton and Wizard Eye Key of B exit lock");

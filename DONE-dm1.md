@@ -29,9 +29,10 @@ and final door, the rest of the eastern exit route, the south branch and floor
 completion remain open. From the test-only final-door setup, ordinary M11
 movement reaches Zoooom pad `(22,14)`, which resolves to `(23,18,d1)`. The next
 east pad `(24,18)` resolves to `(23,14,d0)` through the original teleporter
-data. The remaining ring sequence, southern step-off and button-door route
-remain unverified. Both focused CTests pass against the local original PC34
-archive.
+data. Continuing with ordinary M11 inputs crosses the western pressure chain
+to `(22,18,d2)` and steps off its southern end to `(22,19,d2)`. The later pad
+transitions, button-door route and exit remain unverified. Both focused CTests
+pass against the local original PC34 archive.
 
 ## PC34 Level 9 Door132 stair handoff (2026-12-08)
 
