@@ -4933,14 +4933,15 @@ static void csb_v1_runtime_schedule_c38_attack_event(
     (void)dm1v1_event_add(&profile->timeline_queue, &event);
 }
 
-static void csb_v1_runtime_schedule_c38_followup_event(
+static void csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
     CSB_V1_RuntimeProfile *profile,
     int map_index,
     int map_x,
     int map_y,
     int creature_type,
     int creature_index,
-    uint32_t attack_delay_ticks)
+    uint32_t attack_delay_ticks,
+    uint32_t aspect_delay_ticks)
 {
     struct DM1_Event_V1 event;
     uint32_t attack_time;
@@ -4952,7 +4953,7 @@ static void csb_v1_runtime_schedule_c38_followup_event(
         return;
     }
     attack_time = profile->game_time + attack_delay_ticks;
-    aspect_time = profile->game_time + 1u;
+    aspect_time = profile->game_time + aspect_delay_ticks;
     if (aspect_time >= attack_time) {
         csb_v1_runtime_schedule_c38_attack_event(
             profile,
@@ -4975,6 +4976,26 @@ static void csb_v1_runtime_schedule_c38_followup_event(
     event.b_mapY = (uint8_t)map_y;
     event.c_effect = (uint8_t)((attack_time - aspect_time) & 0xffu);
     (void)dm1v1_event_add(&profile->timeline_queue, &event);
+}
+
+static void csb_v1_runtime_schedule_c38_followup_event(
+    CSB_V1_RuntimeProfile *profile,
+    int map_index,
+    int map_x,
+    int map_y,
+    int creature_type,
+    int creature_index,
+    uint32_t attack_delay_ticks)
+{
+    csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
+        profile,
+        map_index,
+        map_x,
+        map_y,
+        creature_type,
+        creature_index,
+        attack_delay_ticks,
+        1u);
 }
 
 static void csb_v1_runtime_apply_creature_aspect_timeline_record(
@@ -11886,8 +11907,8 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
      * CHAMPION.C F0321).  CSB keeps the real-format group lookup and target
      * selection here, then delegates the bounded damage roll to the shared
      * M10 combat resolver used by DM1. Poison, projectile launches,
-     * armor defense (F0143), and rest wake are wired. RNG jitter and
-     * broader aspect timing remain later slices. */
+     * armor defense (F0143), rest wake, attack-state continuation timing,
+     * and quarter-cell repositioning are wired. */
     for (guard = 0; guard < 128 && thing != 0xFFFE && thing != 0xFFFF; ++guard) {
         thing_record = csb_v1_runtime_mutable_thing_record(
             dungeon,
@@ -11924,6 +11945,59 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     active_group =
                         csb_v1_runtime_active_group_state_for_thing(
                             profile, (uint16_t)thing);
+                }
+                if (active_group &&
+                    (active_group->aspect[creature_index] & 0x80u)) {
+                    struct DM1CreatureInfo_Compat source_info;
+
+                    if (F0890d_ORCH_GetCreatureInfoPc34Compat(
+                            (int)thing_record[4], &source_info)) {
+                        int horizontal_offset =
+                            (source_info.graphicInfo >> 12) & 0x03;
+                        int vertical_offset =
+                            (source_info.graphicInfo >> 14) & 0x03;
+                        int aspect_delay;
+                        int attack_delay;
+
+                        /* ReDMCSB GROUP.C F0209:2343-2348 treats a set
+                         * IS_ATTACKING bit as an animation continuation, not
+                         * another call to F0207. Match F0179(false)'s shared
+                         * random draws before scheduling its C33 update and
+                         * the next C38 attack boundary. */
+                        if (horizontal_offset > 0) {
+                            (void)csb_v1_runtime_main_random_mod(
+                                profile, horizontal_offset);
+                            (void)csb_v1_runtime_main_random1(profile);
+                        }
+                        if (vertical_offset > 0) {
+                            (void)csb_v1_runtime_main_random_mod(
+                                profile, vertical_offset);
+                            (void)csb_v1_runtime_main_random1(profile);
+                        }
+                        if (source_info.graphicInfo & 0x0004u) {
+                            (void)csb_v1_runtime_main_random1(profile);
+                        }
+                        aspect_delay =
+                            ((source_info.animationTicks >> 4) & 0x0F) +
+                            csb_v1_runtime_main_random1(profile);
+                        attack_delay = source_info.attackTicks +
+                            csb_v1_runtime_main_random2(profile) - 1;
+                        if (source_info.attackTicks > 15) {
+                            attack_delay +=
+                                csb_v1_runtime_main_random_mask(profile, 7) - 2;
+                        }
+                        if (attack_delay < 1) attack_delay = 1;
+                        csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
+                            profile,
+                            record->mapIndex,
+                            record->mapX,
+                            record->mapY,
+                            (int)thing_record[4],
+                            creature_index,
+                            (uint32_t)attack_delay,
+                            (uint32_t)aspect_delay);
+                        return;
+                    }
                 }
                 {
                     struct DM1CreatureInfo_Compat source_info;

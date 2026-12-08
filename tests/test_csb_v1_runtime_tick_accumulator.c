@@ -1902,14 +1902,11 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     CHECK(profile.party_state.Champions[1].CurrentHealth == 20,
           "bounded lethal C38 leaves the next living champion undamaged");
     profile.party_state.Champions[1].CurrentHealth = 2;
-    queue_square_event(
-        &profile,
-        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
-        DM1_EFFECT_SET,
-        1,
-        1);
-    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "bounded C38 final knockout dispatches before game-over gating");
+    for (i = 0; i < 64 && profile.game_over == 0; ++i) {
+        if (csb_v1_runtime_tick_v1(&profile) != 1) break;
+    }
+    CHECK(profile.game_over == 1,
+          "bounded C38 cadence reaches the final knockout after C33 continuation");
     CHECK(profile.party_state.Champions[1].CurrentHealth == 0 &&
               (profile.party_state.Champions[1].Attributes &
                CSB_V1_CHAMPION_ATTRIBUTE_DEAD),
@@ -3943,6 +3940,86 @@ static void test_c38_updates_only_attacking_creature_direction(void)
     CHECK(profile.party_state.Champions[0].CurrentHealth < 500 &&
               profile.party_state.Champions[1].CurrentHealth == 500,
           "C38 maps active creature cell to its source-ordered champion target");
+}
+
+static void test_c38_attacking_aspect_continues_without_damage(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    const struct DM1_Event_V1 *aspect_event;
+    uint8_t raw[160];
+    uint32_t first_tick;
+    int aspect_event_index;
+
+    printf("\n-- CSB C38 active attack animation continuation --\n");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 82;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 1 * 2, 0);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 82, 0xfffeu);
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[86] = 17u; /* C17 Giant Wasp: GraphicInfo 0xF23D. */
+    raw[87] = 0u;
+    test_put_le16(raw, 88, 8u);
+    test_put_le16(raw, 96, (uint16_t)((2u << 8) | 6u));
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 1;
+    profile.party_y = 2;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.party_state.Champions[0].CurrentHealth = 500;
+    profile.party_state.Champions[0].MaximumHealth = 500;
+    profile.party_state.Champions[0].Cell = 3;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 23u;
+    profile.active_group_state_count = 1;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 1;
+    profile.active_group_state[0].cells = 0u;
+    profile.active_group_state[0].directions = 2u;
+    profile.active_group_state[0].aspect[0] = 0x80u;
+
+    queue_square_event(
+        &profile,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+        DM1_EFFECT_SET,
+        1,
+        1);
+    first_tick = profile.game_time;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "active-attack C38 dispatches at the current timeline boundary");
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 500 &&
+              (profile.active_group_state[0].aspect[0] & 0x80u) != 0u,
+          "active attack animation continues without dealing another hit");
+    CHECK(count_queued_event_type(
+              &profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0) == 1 &&
+              count_queued_event_type(
+                  &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 0,
+          "active C38 schedules its C33 aspect continuation before another attack");
+    aspect_event_index = find_queued_event_type(
+        &profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0);
+    aspect_event = aspect_event_index >= 0
+        ? &profile.timeline_queue.events[aspect_event_index] : NULL;
+    CHECK(aspect_event &&
+              DM1_MAP_TIME_TIME(aspect_event->map_time) == first_tick + 1u &&
+              aspect_event->c_effect == 19u,
+          "C17 uses ReDMCSB aspect delay 1 and preserves 19 attack ticks");
+    CHECK(profile.csbwin_random_seed == 0xB2D0F73Fu,
+          "C38 continuation consumes the source F0179 and F0209 RNG sequence");
 }
 
 static void test_c38_quarter_square_repositions_before_melee(void)
@@ -8390,6 +8467,7 @@ int main(void)
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_red_dragon_launches_source_projectile();
     test_c38_updates_only_attacking_creature_direction();
+    test_c38_attacking_aspect_continues_without_damage();
     test_c38_quarter_square_repositions_before_melee();
     test_c37_group_approach_teleporter_rotation();
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
