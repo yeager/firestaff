@@ -4003,8 +4003,10 @@ static void test_c38_attacking_aspect_continues_without_damage(void)
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "active-attack C38 dispatches at the current timeline boundary");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 500 &&
-              (profile.active_group_state[0].aspect[0] & 0x80u) != 0u,
-          "active attack animation continues without dealing another hit");
+              (profile.active_group_state[0].aspect[0] & 0x80u) == 0u,
+          "F0179(false) clears active attack immediately without another hit");
+    CHECK(profile.active_group_state[0].aspect[0] == 0x46u,
+          "F0179(false) applies the source offset and non-attack flip state");
     CHECK(count_queued_event_type(
               &profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0) == 1 &&
               count_queued_event_type(

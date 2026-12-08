@@ -11956,27 +11956,47 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                             (source_info.graphicInfo >> 12) & 0x03;
                         int vertical_offset =
                             (source_info.graphicInfo >> 14) & 0x03;
+                        int offset;
                         int aspect_delay;
                         int attack_delay;
+                        uint8_t aspect = (uint8_t)(
+                            active_group->aspect[creature_index] & 0xC0u);
 
                         /* ReDMCSB GROUP.C F0209:2343-2348 treats a set
                          * IS_ATTACKING bit as an animation continuation, not
-                         * another call to F0207. Match F0179(false)'s shared
-                         * random draws before scheduling its C33 update and
-                         * the next C38 attack boundary. */
+                         * another call to F0207. F0179(false) immediately
+                         * replaces the aspect's offsets/flip state and clears
+                         * IS_ATTACKING, then returns the next C33 time. */
                         if (horizontal_offset > 0) {
-                            (void)csb_v1_runtime_main_random_mod(
+                            offset = csb_v1_runtime_main_random_mod(
                                 profile, horizontal_offset);
-                            (void)csb_v1_runtime_main_random1(profile);
+                            if (offset < 0) offset = 0;
+                            if (csb_v1_runtime_main_random1(profile)) {
+                                offset = (-offset) & 0x07;
+                            }
+                            aspect = (uint8_t)(aspect | (uint8_t)offset);
                         }
                         if (vertical_offset > 0) {
-                            (void)csb_v1_runtime_main_random_mod(
+                            offset = csb_v1_runtime_main_random_mod(
                                 profile, vertical_offset);
-                            (void)csb_v1_runtime_main_random1(profile);
+                            if (offset < 0) offset = 0;
+                            if (csb_v1_runtime_main_random1(profile)) {
+                                offset = (-offset) & 0x07;
+                            }
+                            aspect = (uint8_t)(
+                                aspect | (uint8_t)(offset << 3));
                         }
                         if (source_info.graphicInfo & 0x0004u) {
-                            (void)csb_v1_runtime_main_random1(profile);
+                            if (csb_v1_runtime_main_random1(profile)) {
+                                aspect = (uint8_t)(aspect | 0x40u);
+                            } else {
+                                aspect = (uint8_t)(aspect & ~0x40u);
+                            }
+                        } else {
+                            aspect = (uint8_t)(aspect & ~0x40u);
                         }
+                        aspect = (uint8_t)(aspect & ~0x80u);
+                        active_group->aspect[creature_index] = aspect;
                         aspect_delay =
                             ((source_info.animationTicks >> 4) & 0x0F) +
                             csb_v1_runtime_main_random1(profile);
