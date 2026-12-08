@@ -82,13 +82,11 @@ original buttons, then uses 21 ordinary M11 movement inputs and the native
 stair handoff to arrive at map index9 (Level 10) `(12,0,d2)`. The later
 map10–13 transitions in that probe still use explicit test-only stair poses.
 
-A separate Level 10 entry probe starts at that verified arrival, sets the 22
-live groups on the floor to zero HP as a test-only combat cheat, and confirms
-three ordinary M11 forward steps to `(12,1)`, `(12,2)`, and `(12,3)`. This
-checks the floor arrival and entrance corridor only. The down stair is not
-reachable by the static route helper from the arrival; the hintbook identifies
-this floor's next route as the S-shaped path through the Deceiver/Snake
-teleport maze. That puzzle and the route beyond it remain open.
+A separate probe starts at that verified north arrival, sets the 22 live groups
+on the floor to zero HP as a test-only combat cheat, and confirms three
+ordinary M11 forward steps to `(12,1)`, `(12,2)`, and `(12,3)`. This is an
+alternate stair branch; it ends at ordinary walls on row `y=4` and does not
+reach the Snake maze.
 
 2026-12-08 PC34 stair-link probe: DUNGEON.DAT has four map8 down stairs
 resolving to map9 arrivals `(12,0,d2)`, `(16,12,d3)`, `(18,22,d2)`, and
@@ -100,15 +98,16 @@ floor link and continuation only; the cheated approach does not prove a
 natural route to that stair, and the Deceiver/Snake puzzle remains open.
 
 2026-12-08 Level 10 PC34 entry audit: ReDMCSB movement collision treats a
-normal wall as blocking in every direction (`MOVESENS.C:F0267`, with the
-player collision path in `CLICKMENU.C:F0366`). The north entry pocket at
-`(12,0)` is surrounded by normal walls at row `y=4`; the PC34 data has no fake
-wall, floor/side-wall sensor or teleporter connecting that pocket to the main
-floor. The hintbook map art appears inconsistent with this PC34 layout, or a
-different entrance is intended. No engine movement exception is justified by
-the available source evidence. Natural Level 10 progression remains unverified;
-the alternate-stair regression proves only the separate `(18,22)` arrival and
-its descent to Level 11.
+normal wall as blocking in every direction (`CLICKMENU.C:F0366`). The north
+arrival `(12,0,d2)` is a side branch ending at normal walls on row `y=4`; no
+fake wall, sensor, or teleporter connects it to the main floor. The more likely
+Snake entry is map8 stair `(14,17)`, which resolves to `(16,12,d3)` beside
+anchor A `(14,12)` and the inscription `(14,11)`. Ian Clark's DMWeb walkthrough
+describes the north-facing inscription followed by the south/north/south/north
+Snake route. A focused real-media test now verifies this stair handoff and two
+ordinary M11 steps to A from a test-only map8 approach. The natural Level 9
+route to that stair and the Snake puzzle itself remain open; the north pocket
+does not establish a map-data defect.
 
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of

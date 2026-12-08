@@ -263,6 +263,41 @@ int main(void)
         result = 0;
         goto done;
     }
+    if (getenv("FIRESTAFF_TEST_DM1_PC34_LEVEL10_SNAKE_ENTRY")) {
+        /* Test-only approach to PC34's stair beside the Snake anchor. The
+         * real stair and two steps to A are ordinary M11 input. */
+        state.world.party.mapIndex = 8;
+        state.world.party.mapX = 14;
+        state.world.party.mapY = 18;
+        state.world.party.direction = 0;
+        for (int h = 0; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].hp.maximum = 100;
+        }
+        state.world.party.championCount = 3;
+        for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+            int map = locate_group(&state, gi, NULL, NULL, NULL);
+            if (map == 8 || map == 9)
+                for (int h = 0; h < 4; ++h)
+                    state.world.things->groups[gi].health[h] = 0;
+        }
+        REQUIRE(input(&state, M12_MENU_INPUT_UP) && state.world.party.mapIndex == 9 &&
+                state.world.party.mapX == 16 && state.world.party.mapY == 12 &&
+                state.world.party.direction == 3,
+                "ordinary M11 input takes PC34 map8 stair at 14,17 to the Level 10 Snake entry");
+        REQUIRE(input(&state, M12_MENU_INPUT_UP) && state.world.party.mapIndex == 9 &&
+                state.world.party.mapX == 15 && state.world.party.mapY == 12,
+                "ordinary M11 input moves west from the Snake stair arrival");
+        REQUIRE(input(&state, M12_MENU_INPUT_UP) && state.world.party.mapIndex == 9 &&
+                state.world.party.mapX == 14 && state.world.party.mapY == 12 &&
+                state.world.party.direction == 3,
+                "ordinary M11 input reaches Snake anchor A beside its inscription");
+        puts("PASS PC34 Level 10 Snake stair arrival and ordinary route to anchor A");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_ENTRY_ONLY")) {
         /* Test-only start at the verified Level 10 arrival. The HP reset is
          * an exploration cheat; the initial corridor uses ordinary M11. */
