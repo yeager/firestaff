@@ -2176,3 +2176,13 @@ path into monster movement and monster-to-champion damage; it does not prove
 player-initiated damage in that natural encounter, broad combat parity, save
 roundtrip, or viewport pixel parity. The separate authentic C04 pointer test
 still checks player PUNCH damage from an adjacent controlled pose.
+
+2026-12-08 CSB Atari original DB9 container frame receipt: the authentic Utility
+Disk `MINI.DAT` map 4 container at `(22,14)` is now resumed from the known
+original save hash and rendered from its Atari ObjectInfo -> G0237 -> G0209
+mapping. The live M11 frame receipt must select the corresponding native
+G0209 graphic and dimensions; unlinking the original Thing must change pixels
+inside its reported destination rectangle. This adds one real-media DB9
+container route beside the existing DB5 and alcove receipts. It validates
+source asset selection and live-frame participation, not pixel-for-pixel parity
+with the stock Atari executable or all container classes and viewing cells.

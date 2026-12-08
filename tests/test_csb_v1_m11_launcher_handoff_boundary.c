@@ -3648,6 +3648,83 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
         expect_true(removed && changed > 0,
                     "Atari original MINI alcove item pixels disappear when its authentic Things leave the map chain");
     }
+    /* Original Utility MINI map 4 has an open DB9 container at (22,14).
+     * From (22,13) facing south it occupies D1C view cell 2. Require the
+     * authentic ObjectInfo -> G0237 -> G0209 selection in the live frame,
+     * then unlink the Thing and prove its rendered pixels disappear.
+     * ReDMCSB DUNVIEW.C F0115:4852-4860. */
+    {
+        const int map_x = 22, map_y = 14, level = 4;
+        const uint16_t container = (uint16_t)csb_v1_dungeon_get_first_thing(
+            candidate, level, map_x, map_y);
+        CSB_V1_F0141G0209ObjectInfoReceiptPc34 info;
+        M11_Dm1FloorItemHostPresentationReceipt receipt;
+        unsigned char container_with[320 * 200];
+        unsigned char container_without[320 * 200];
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            candidate, container, NULL, NULL, NULL);
+        const uint8_t *object_aspect = NULL;
+        const M11_AssetSlot *native = NULL;
+        int source_aspect = -1, graphic_id = -1;
+        unsigned int disappeared_pixels = 0u;
+        int source_contract = 0;
+        memset(&info, 0, sizeof(info));
+        memset(&receipt, 0, sizeof(receipt));
+        if (profile && container == 0x240bu && record &&
+            csb_v1_dungeon_get_square_type(candidate, level, map_x, map_y) == 1 &&
+            csb_v1_dungeon_get_square_type(candidate, level, map_x, map_y - 1) == 1 &&
+            csb_v1_dungeon_get_raw_square(candidate, level, map_x, map_y) == 0x30u &&
+            indexed_frame_hash(save_bytes, save_size) == 0x0d225b7bu &&
+            csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
+                candidate, container, &info) && info.valid &&
+            info.thing_type == 9 && info.object_info_index == 1 &&
+            view->csbAtariStObjectAspectsValid) {
+            source_aspect = view->csbAtariStObjectAspects[info.object_info_index];
+            if (source_aspect >= 0 && source_aspect < 85) {
+                object_aspect = view->dm1NativeObjectAspects + source_aspect * 6;
+                graphic_id = 360 + object_aspect[0];
+                native = M11_AssetLoader_Load(&view->assetLoader,
+                                                (unsigned)graphic_id);
+                source_contract = native && native->loaded && native->pixels &&
+                    native->width == (unsigned)object_aspect[2] * 2u &&
+                    native->height == object_aspect[3];
+            }
+        }
+        if (source_contract) {
+            profile->runtime.current_level = level;
+            profile->runtime.party_x = map_x;
+            profile->runtime.party_y = map_y - 1;
+            profile->runtime.party_dir = 2;
+            csb_v1_dungeon_set_current(candidate);
+            csb_v1_dungeon_set_current_level(level);
+            memset(container_with, 0, sizeof(container_with));
+            M11_GameView_Draw(view, container_with, 320, 200);
+            M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+            if (receipt.valid && receipt.floorItemLane &&
+                receipt.graphicsId == graphic_id &&
+                receipt.assetWidth == native->width &&
+                receipt.assetHeight == native->height &&
+                csb_dungeon_move_thing_default(container, map_x, map_y,
+                                               -1, -1) == 0) {
+                memset(container_without, 0, sizeof(container_without));
+                M11_GameView_Draw(view, container_without, 320, 200);
+                for (int y = 0; y < receipt.destinationH; ++y)
+                    for (int x = 0; x < receipt.destinationW; ++x) {
+                        const size_t pixel =
+                            (size_t)(receipt.destinationY + y) * 320u +
+                            (size_t)(receipt.destinationX + x);
+                        if (container_with[pixel] != container_without[pixel])
+                            ++disappeared_pixels;
+                    }
+            }
+        }
+        expect_true(source_contract && receipt.valid && receipt.floorItemLane &&
+                        receipt.graphicsId == graphic_id &&
+                        receipt.assetWidth == native->width &&
+                        receipt.assetHeight == native->height &&
+                        disappeared_pixels > 0u,
+                    "Atari original MINI DB9 container uses its G0209 graphic and its live pixels disappear after unlink");
+    }
     profile->runtime.dungeon_handle = original;
     profile->runtime.current_level = old_level;
     profile->runtime.party_x = old_x;
