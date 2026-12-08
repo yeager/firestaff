@@ -9,6 +9,14 @@ imaginary fake wall `(8,30)` and reaches its far-side corridor `(8,31)` at
 T31235 with HP5/40/42. The movement model finds no route from either side to
 any Level 10 stair, even when live groups are ignored. Closed original doors,
 including `(18,31)`, and their sensor/button links now need to be solved.
+The original inscription strings decode at `(7,30)` (“WHEN IS ROCK NOT ROCK”),
+`(17,5)` (“WHAT IS UNDER FOOT IS SOON OVERHEAD”) and `(23,14)` (“LIGHTER
+THAN A FEATHER”), matching DMWeb's sequence. Static map data places Ruster
+group57 at `(15,30)` on the eastward corridor; that route is not yet walked.
+Sensor424 at `(24,26)` is a candidate for DMWeb's button B because it is a
+once-only C001 click sensor targeting the closed fake wall `(20,28)`. This is
+not gameplay-verified; don't mark the button or chamber open until ordinary
+wall input confirms it.
 Map8 is Dungeon Level 9, the Rat Level. Its original map census shows four
 downward stairs at `(10,5)`, `(14,17)`, `(16,27)` and `(19,29)`, plus VI
 potions at `(23,20)` and `(28,0)`; access and pickup are unverified. DMWeb's

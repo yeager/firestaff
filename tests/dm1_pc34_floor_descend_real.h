@@ -35,6 +35,7 @@ static void dm1fd_report_frontier(M11_GameViewState *s,int mapIndex)
   unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,mapIndex,x,y);int guard=0;
   while(thing!=THING_NONE&&thing!=THING_ENDOFLIST&&guard++<128){
    if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR){int si=THING_GET_INDEX(thing);if(si<s->world.things->sensorCount){const struct DungeonSensor_Compat *sensor=&s->world.things->sensors[si];fprintf(stderr,"Map%d sensor%d at%d,%d type%d data%d effect%d value%d once%d local%d target%d,%d cell%d\n",mapIndex,si,x,y,sensor->sensorType,sensor->sensorData,sensor->effect,sensor->value,sensor->onceOnly,sensor->localEffect,sensor->targetMapX,sensor->targetMapY,sensor->targetCell);}}
+   else if(THING_GET_TYPE(thing)==THING_TYPE_TEXTSTRING){int ti=THING_GET_INDEX(thing);char text[256];int n=F0508_DUNGEON_DecodeTextStringThing_Compat(s->world.things,ti,DUNGEON_TEXT_TYPE_INSCRIPTION|DUNGEON_TEXT_MASK_DECODE_EVEN_IF_INVISIBLE,text,sizeof(text));fprintf(stderr,"Map%d inscription%d at%d,%d decoded%d: %s\n",mapIndex,ti,x,y,n,n>=0?text:"<decode failed>");}
    else if(THING_GET_TYPE(thing)!=THING_TYPE_GROUP)fprintf(stderr,"Map%d thing at%d,%d id%04x type%d index%d object%d subtype%d\n",mapIndex,x,y,thing,THING_GET_TYPE(thing),THING_GET_INDEX(thing),dm1_v1_dungeon_get_object_type_pc34(s->world.things,thing),dm1_v1_dungeon_get_object_subtype_pc34(s->world.things,thing));
    thing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,thing);
   }
