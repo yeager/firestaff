@@ -318,7 +318,8 @@ int csb_v1_media720_f0635_floorpit_origin(
     int record_type;
 
     if (!out_x || !out_y || bitmap_width <= 0 || bitmap_height <= 0 ||
-        (zone_index != 850 && zone_index != 851) ||
+        (zone_index != 850 && zone_index != 851 &&
+         zone_index != 855 && zone_index != 857) ||
         !layout_record(layout, size, big_endian, 3u, &viewport) ||
         viewport.type != 9u || viewport.parent != 0u ||
         viewport.data1 != 224 || viewport.data2 != 136 ||
@@ -328,12 +329,12 @@ int csb_v1_media720_f0635_floorpit_origin(
         !layout_record(layout, size, big_endian, (uint16_t)zone_index,
                        &pit_zone) ||
         pit_zone.parent != 4u ||
-        (zone_index == 850 && pit_zone.type != 11u) ||
-        (zone_index == 851 && pit_zone.type != 12u)) return 0;
+        ((zone_index == 850 || zone_index == 855) && pit_zone.type != 11u) ||
+        ((zone_index == 851 || zone_index == 857) && pit_zone.type != 12u)) return 0;
 
     /* F0635 first places the type-11/12 zone in C004's viewport-sized
-     * parent, then applies its final left/center/right alignment.  C850 is
-     * left anchored at (0,66); C851 is right anchored at x=223, y=66. */
+     * parent, then applies its final left/center/right alignment. D3 uses
+     * C850/C851; the clipped D2 side-lane pits use C855/C857. */
     record_type = (int)pit_zone.type - 10;
     anchor_x = viewport_origin.data1 + pit_zone.data1;
     anchor_y = viewport_origin.data2 + pit_zone.data2;
@@ -344,8 +345,8 @@ int csb_v1_media720_f0635_floorpit_origin(
     default: return 0;
     }
     y = anchor_y;
-    if (x < 0 || y < 0 || x + bitmap_width > viewport.data1 ||
-        y + bitmap_height > viewport.data2) return 0;
+    if (x >= viewport.data1 || y >= viewport.data2 ||
+        x + bitmap_width <= 0 || y + bitmap_height <= 0) return 0;
     *out_x = x;
     *out_y = y;
     return 1;

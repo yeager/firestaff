@@ -2005,6 +2005,16 @@ exposed a renderer dispatch issue: F0128
   right-side F0105 flip. This closes only the bounded source placement/raster
   path; matched original-emulator frames and full FM Towns viewport/HUD parity
   remain open.
+2026-12-08 F31 FM Towns D2 floor-pit raster follow-up: ReDMCSB DUNVIEW.C
+  F0119/F0120 select G052 for a visible D2L/D2R pit and G058 for the hidden
+  pit image; D2R uses F0105 horizontal flip. C696 C855/C857 place those
+  graphics at the native D2 side-lane zones (C855 begins one pixel outside
+  the left edge), so the production blitter now clips to the 224x136 viewport
+  while preserving source transparency and orientation. The packed English and
+  Japanese F31 tests mutate only in-memory pit bytes and compare final frame
+  pixels against original G049/G052/G058, covering both sides, visibility
+  states, and F0105. This verifies source raster selection and placement; it
+  does not establish matched-emulator frames or complete viewport/HUD parity.
 2026-10-26 F31 FM Towns spell panel: F31's authenticated C009 panel and
 champion tabs no longer depend on the unrelated DM1 PC34 M653 font receipt.
 When that receipt is unavailable, Firestaff keeps the source C009 background
