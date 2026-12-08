@@ -515,6 +515,39 @@ int main(void)
     }
     REQUIRE(dm1_pc34_floor_descend_real(&state, 7), "natural original map7 route reaches the ordinary down stair and map8");
     puts("PASS natural PC34 campaign through original map8 stair handoff");
+    if (state.world.party.champions[0].hp.current < state.world.party.champions[0].hp.maximum &&
+        state.world.party.champions[1].mana.current >= 4) {
+        int nearest = 999;
+        for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+            int gx = -1, gy = -1; unsigned cells = 0;
+            if (state.world.things->groups[gi].health[0] &&
+                locate_group(&state, gi, &gx, &gy, &cells) == 8) {
+                int distance = abs(gx - state.world.party.mapX) + abs(gy - state.world.party.mapY);
+                if (distance < nearest) nearest = distance;
+            }
+        }
+        REQUIRE(nearest > 4, "natural Lo Vi recovery starts while every original Level 9 group is still outside immediate reach");
+        unsigned short before = state.world.party.champions[0].hp.current;
+        unsigned short flask = state.world.party.champions[2].inventory[11];
+        fprintf(stderr, "Map8 recovery pre count%d partyDead%d HP%u/%u/%u mana%u/%u/%u flask%04x type%d flaskType%d pose%d,%d GT%u nearest%d\n",
+                state.world.party.championCount, state.partyDead,
+                state.world.party.champions[0].hp.current, state.world.party.champions[1].hp.current,
+                state.world.party.champions[2].hp.current, state.world.party.champions[0].mana.current,
+                state.world.party.champions[1].mana.current, state.world.party.champions[2].mana.current,
+                flask, THING_GET_TYPE(flask), THING_GET_TYPE(flask) == THING_TYPE_POTION &&
+                THING_GET_INDEX(flask) < state.world.things->potionCount ?
+                state.world.things->potions[THING_GET_INDEX(flask)].type : -1,
+                state.world.party.mapX, state.world.party.mapY, state.world.gameTick, nearest);
+        REQUIRE(dm1heal_vi_resource_loop_for_recipient(&state, frame, 0, 0),
+                "natural Lo Vi recovery uses WUUF's original empty flask, IAIDO's mana and CHANI's real missing HP before crossing the Level 9 frontier");
+        REQUIRE(state.world.party.champions[0].hp.current > before && dm1wt_poison(&state),
+                "one real Vi dose raises CHANI's HP and preserves normal Level 9 poison processing");
+        fprintf(stderr, "Map8 natural safe Lo Vi CHANI HP%u->%u mana IAIDO%u WUUF flask%04x GT%u nearestBefore%d\n",
+                before, state.world.party.champions[0].hp.current,
+                state.world.party.champions[1].mana.current,
+                state.world.party.champions[2].inventory[11], state.world.gameTick, nearest);
+        puts("PASS natural Level 9 Lo Vi recovery");
+    }
     {
         int action = -1, stairX = -1, stairY = -1;
         if (dm1fd_plan_down_stair(&state, 8, 9, &action, &stairX, &stairY, 0))

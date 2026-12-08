@@ -222,7 +222,7 @@ static int dm1heal_positive_hp_verified;
 static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned char *fb,
                                     int resumeInitialRoute, int preferredRecipient)
 {
-    int wuufFlask = -1, emptyBox = -1, potionIndex, heal;
+    int wuufFlask = -1, emptyBox = -1, weaponSlot = -1, storageChampion = -1, potionIndex, heal;
     unsigned short flaskThing, potionThing, outgoing;
     struct ChampionState_Compat *wuuf, *iaido, *recipient;
     int recipientIndex = -1;
@@ -255,7 +255,8 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
     if (!dm1heal_open_inventory(s, fb, 2) || !dm1heal_click_slot(s, fb, wuufFlask)) {
         fprintf(stderr, "could not pick up WUUF's source Empty Flask\n"); return 0;
     }
-    /* IAIDO's authentic Katana is displaced into a free backpack box. */
+    /* IAIDO's authentic Katana is displaced into a free backpack box. Prefer
+     * IAIDO, then use another real party inventory if his pack is full. */
     if (!dm1heal_open_inventory(s, fb, 1) || !dm1heal_click_slot(s, fb, CHAMPION_SLOT_ACTION_HAND)) {
         fprintf(stderr,"could not switch to IAIDO and equip WUUF flask\n"); return 0;
     }
@@ -265,23 +266,38 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
             fprintf(stderr, "IAIDO action-hand swap returned %04x, expected outgoing item %04x\n",
                     displaced, outgoing); return 0;
         } else {
-            for (int box = 21; box < 38; ++box) {
-                int slot = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(box);
-                if (slot >= 0 && slot < CHAMPION_SLOT_COUNT && iaido->inventory[slot] == THING_NONE) {
-                    emptyBox = box; break;
+            static const int owners[3] = {1, 0, 2};
+            for (int owner = 0; owner < 3 && emptyBox < 0; ++owner) {
+                int candidateChampion = owners[owner];
+                for (int box = 21; box < 38; ++box) {
+                    int slot = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(box);
+                    if (candidateChampion == 2 && slot == wuufFlask) continue;
+                    if (slot >= 0 && slot < CHAMPION_SLOT_COUNT &&
+                        s->world.party.champions[candidateChampion].inventory[slot] == THING_NONE) {
+                        emptyBox = box; weaponSlot = slot;
+                        storageChampion = candidateChampion; break;
+                    }
                 }
             }
-            if (emptyBox < 0) return 0;
+            if (emptyBox < 0 || storageChampion < 0 || weaponSlot < 0) {
+                fprintf(stderr,"no party backpack box can temporarily hold IAIDO's original gear\n");
+                return 0;
+            }
             int x, y, w, h;
-            if (!M11_GameView_GetV1InventorySourceSlotBoxZone(emptyBox,&x,&y,&w,&h) ||
+            if (!dm1heal_open_inventory(s, fb, storageChampion) ||
+                !M11_GameView_GetV1InventorySourceSlotBoxZone(emptyBox,&x,&y,&w,&h) ||
                 !dm1heal_click(s,fb,x+w/2,33+y+h/2) ||
-                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE) return 0;
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
+                s->world.party.champions[storageChampion].inventory[weaponSlot] != outgoing ||
+                !dm1heal_close_inventory(s, fb, storageChampion)) return 0;
+            fprintf(stderr,"natural Vi temporarily stows IAIDO gear%04x in champion%d slot%d via backpack box%d\n",
+                    outgoing,storageChampion,weaponSlot,emptyBox);
         }
     }
     if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
         iaido->inventory[CHAMPION_SLOT_ACTION_HAND] != flaskThing ||
-        !dm1heal_close_inventory(s, fb, 1)) {
-        fprintf(stderr,"could not stow IAIDO's original gear or close inventory\n"); return 0;
+        s->world.party.champions[storageChampion].inventory[weaponSlot] != outgoing) {
+        fprintf(stderr,"could not stow IAIDO's original gear in the selected party backpack\n"); return 0;
     }
     /* Select IAIDO through F0393's live tabs, whose positions depend on
      * the currently expanded caster name. F0408 retains an open panel. */
@@ -392,10 +408,11 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
     if (!dm1heal_open_inventory(s, fb, 2) || !dm1heal_click_slot(s, fb, wuufFlask) ||
         wuuf->inventory[wuufFlask] != flaskThing ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
-        !dm1heal_open_inventory(s, fb, 1)) return 0;
-    int weaponSlot = M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(emptyBox);
-    if (weaponSlot < 0 || iaido->inventory[weaponSlot] != outgoing ||
+        !dm1heal_open_inventory(s, fb, storageChampion) ||
+        s->world.party.champions[storageChampion].inventory[weaponSlot] != outgoing ||
         !dm1heal_click_slot(s, fb, weaponSlot) ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != outgoing ||
+        !dm1heal_open_inventory(s, fb, 1) ||
         !dm1heal_click_slot(s, fb, CHAMPION_SLOT_ACTION_HAND) ||
         iaido->inventory[CHAMPION_SLOT_ACTION_HAND] != outgoing ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
