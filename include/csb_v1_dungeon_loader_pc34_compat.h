@@ -125,6 +125,16 @@ int csb_v1_dungeon_load(CSB_V1_DungeonData *out, const uint8_t *dat, int dat_siz
 int csb_v1_dungeon_load_source_bytes(CSB_V1_DungeonData *out,
                                      const uint8_t *dat, int dat_size);
 
+/* Convert ReDMCSB's Atari/M68K one-byte-square dungeon payload to the
+ * little-endian runtime layout, preserving adjacent byte fields such as
+ * GROUP.Type/Cells and MAP.OffsetMapX/OffsetMapY. Returns 1 on success. */
+int csb_v1_dungeon_normalize_big_endian_pc34_compat(uint8_t *dat, int size);
+/* Atari saved-game payload variant: preserves the same field layout while
+ * allowing absent trailing map-metadata bytes that are guarded at access.
+ * Always pass the normalized buffer to csb_v1_dungeon_load_source_bytes();
+ * this function does not replace that parser's structural validation. */
+int csb_v1_dungeon_normalize_big_endian_save_pc34_compat(uint8_t *dat, int size);
+
 /* Original fresh-game initialization, not a save/parser policy. Adds the
  * LOADSAVE.C F0434:1985-2029 300-row THING_NONE reserve transactionally.
  * Call after parsing and before publishing a fresh original dungeon.

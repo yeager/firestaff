@@ -1,5 +1,14 @@
 # Off-party group event replay
 
+Verified 2026-12-08: Atari save normalization now preserves byte-sized
+`GROUP.Type`/`GROUP.Cells` and `MAP.OffsetMapX`/`OffsetMapY`. This corrected the
+earlier false creature values 108/177/198 in the authentic `MINI.DAT` walk;
+the corresponding creature types are 16/17. The source-triggered two-step
+C37 probe now passes on the corrected 145-group map census. See the latest
+entry in `DONE-csb.md` for exact assertions and the remaining six-byte
+trailing metadata bound. Native save-format parity across editions and an
+untouched natural off-party timeline remain open.
+
 The off-party C37 movement bridge now also runs against the original Atari ST
 2.1 `MINI.DAT` save, hash-locked at MD5
 `531ea104a2fbc2011ea73d11f274c57d`. It verifies one source-selected move,

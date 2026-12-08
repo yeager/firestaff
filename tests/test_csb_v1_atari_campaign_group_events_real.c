@@ -115,6 +115,30 @@ static int count_events(const CSB_V1_RuntimeProfile *runtime,
     return count;
 }
 
+static int expect_original_group_type_and_cells(
+    const CSB_V1_DungeonData *dungeon, uint16_t thing,
+    uint8_t expected_type, uint8_t expected_cells)
+{
+    int record_type = -1;
+    int record_index = -1;
+    int record_size = 0;
+    const uint8_t *record = csb_v1_dungeon_get_thing_record(
+        dungeon, thing, &record_type, &record_index, &record_size);
+
+    if (!record || record_type != CSB_V1_THING_TYPE_GROUP ||
+        record_index != (int)(thing & 0x03ffu) || record_size != 16 ||
+        record[4] != expected_type || record[5] != expected_cells) {
+        fprintf(stderr,
+                "FAIL: original Atari C04 %04x expected Type/Cells=%u/%u, got %d/%d/%d/%d/%d\n",
+                (unsigned int)thing, (unsigned int)expected_type,
+                (unsigned int)expected_cells, record_type, record_index,
+                record_size, record ? record[4] : -1,
+                record ? record[5] : -1);
+        return 0;
+    }
+    return 1;
+}
+
 static int find_adjacent_attackable_group(
     const CSB_V1_DungeonData *dungeon, int level,
     uint16_t *out_group_thing, int *out_group_x, int *out_group_y,
@@ -323,6 +347,15 @@ static int run_real_mini_offparty_c37_probe(const char *save_path)
      * verified source save to the Atari ST 2.1 edition which owns its
      * DUNGEON.DAT rather than leaving runtime_load_game's neutral variant. */
     runtime.variant_id = CSB_V1_VARIANT_ST21_EN;
+    if (!expect_original_group_type_and_cells(
+            runtime.dungeon_handle, 0x1086u, 16u, 108u) ||
+        !expect_original_group_type_and_cells(
+            runtime.dungeon_handle, 0x1047u, 17u, 177u) ||
+        !expect_original_group_type_and_cells(
+            runtime.dungeon_handle, 0x1052u, 17u, 198u)) {
+        csb_v1_runtime_cleanup(&runtime);
+        return 1;
+    }
     active_groups_before = runtime.active_group_state_count;
     for (level = 0; level < runtime.dungeon_handle->level_count; ++level) {
         int x;
@@ -365,7 +398,7 @@ static int run_real_mini_offparty_c37_probe(const char *save_path)
     if (runtime.dungeon_handle->level_count != 11 ||
         runtime.current_level != 4 || runtime.party_x != 22 ||
         runtime.party_y != 18 || !runtime.csbwin_random_seed_valid ||
-        offparty_groups != 142 || offparty_group_events != 0) {
+        offparty_groups != 145 || offparty_group_events != 0) {
         fprintf(stderr,
                 "FAIL: authenticated Atari MINI.DAT state mismatch (maps=%d party-map=%d party=%d,%d groups=%d queued-offparty=%d)\n",
                 runtime.dungeon_handle->level_count, runtime.current_level,

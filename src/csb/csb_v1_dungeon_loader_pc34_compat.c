@@ -119,7 +119,8 @@ static void csb_swap_u16(uint8_t *buf, int offset, int size) {
  * field-aware: GROUP.Type/Cells and MAP.OffsetMapX/OffsetMapY are adjacent
  * byte fields, not words. A whole-buffer word swap silently exchanges them
  * and corrupts other byte-oriented tables after the thing records. */
-static int csb_swap_big_endian_dungeon_words(uint8_t *buf, int size) {
+static int csb_v1_dungeon_normalize_big_endian_internal(
+    uint8_t *buf, int size, int require_complete_map_metadata) {
     uint32_t columns = 0;
     uint32_t square_first_count;
     uint32_t text_word_count;
@@ -240,18 +241,33 @@ static int csb_swap_big_endian_dungeon_words(uint8_t *buf, int size) {
                                ((uint16_t)buf[base + 13] << 8);
         const uint32_t width = ((raw_a >> 6) & 0x1fu) + 1u;
         const uint32_t height = ((raw_a >> 11) & 0x1fu) + 1u;
-        const uint32_t bytes = width * height + ((raw_c >> 4) & 0x0fu) +
+        const uint32_t square_bytes = width * height;
+        const uint32_t bytes = square_bytes + ((raw_c >> 4) & 0x0fu) +
                                (raw_b & 0x0fu) + ((raw_b >> 4) & 0x0fu) +
                                ((raw_b >> 8) & 0x0fu) + ((raw_b >> 12) & 0x0fu);
         const uint32_t relative = (uint32_t)buf[base] |
                                   ((uint32_t)buf[base + 1] << 8);
-        if (raw_map_base + relative + bytes > (uint32_t)size) return 0;
+        if (raw_map_base + relative + square_bytes > (uint32_t)size ||
+            (require_complete_map_metadata &&
+             raw_map_base + relative + bytes > (uint32_t)size)) return 0;
         if (raw_map_base + relative + bytes > total_bytes)
             total_bytes = raw_map_base + relative + bytes;
         map_data_bytes += bytes;
     }
     (void)map_data_bytes;
-    return total_bytes <= (uint32_t)size;
+    return !require_complete_map_metadata || total_bytes <= (uint32_t)size;
+}
+
+int csb_v1_dungeon_normalize_big_endian_pc34_compat(uint8_t *buf, int size)
+{
+    return csb_v1_dungeon_normalize_big_endian_internal(buf, size, 1);
+}
+
+int csb_v1_dungeon_normalize_big_endian_save_pc34_compat(uint8_t *buf, int size)
+{
+    /* Atari MINI.DAT owns its complete source C04 tables but may omit up to
+     * six trailing map-metadata bytes; the loader bounds-checks each field. */
+    return csb_v1_dungeon_normalize_big_endian_internal(buf, size, 0);
 }
 
 static uint8_t *csb_decode_dungeon_if_needed(const uint8_t *dat, int dat_size, int *out_size) {
@@ -277,7 +293,8 @@ static uint8_t *csb_decode_dungeon_if_needed(const uint8_t *dat, int dat_size, i
             return NULL;
         }
         if (big_endian_wrapped) {
-            if (!csb_swap_big_endian_dungeon_words(decoded, (int)decomp_size)) {
+            if (!csb_v1_dungeon_normalize_big_endian_pc34_compat(
+                    decoded, (int)decomp_size)) {
                 free(decoded);
                 return NULL;
             }

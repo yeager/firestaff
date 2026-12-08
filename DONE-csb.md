@@ -1,3 +1,17 @@
+- 2026-12-08: Correct Atari/M68K saved-dungeon byte normalization. The old
+  whole-word swap reversed adjacent `GROUP.Type`/`GROUP.Cells` and map
+  `OffsetMapX`/`OffsetMapY` byte fields. The shared field-aware converter now
+  serves both compressed DUNGEON.DAT loading and native Atari save handoff. The
+  hash-locked `MINI.DAT` regression verifies C04 `0x1086` as Type 16/Cells 108,
+  and `0x1047`/`0x1052` as Type 17/Cells 177/198; this confirms the formerly
+  misread 108/177/198 values were cell bytes, not creature IDs. The corrected
+  save enumerates 145 off-party groups and the controlled C37 chain moves
+  original creature 22, Thing `0x1037`, across two source-timed steps. Atari
+  and Amiga compressed DUNGEON.DAT probes still pass. The MINI.DAT's final
+  calculated map-metadata span exceeds its byte length by six bytes; its square
+  ranges and the metadata read by accessors are bounds-checked. This does not
+  establish an untouched campaign timeline or all-edition save parity.
+
 - 2026-12-08: Add ReDMCSB `MOVESENS.C:F0267` group stair-transition
   handling to the C37 consequence chain. A controlled two-map fixture enters
   a creature-scope C05, reaches downward stairs, resolves the aligned lower

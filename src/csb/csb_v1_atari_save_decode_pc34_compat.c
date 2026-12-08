@@ -126,23 +126,6 @@ static void copy_text(char *dst, size_t dst_size, const uint8_t *src, size_t src
     dst[count] = '\0';
 }
 
-static void swap_atari_dungeon_words(uint8_t *bytes, size_t size)
-{
-    size_t offset;
-    if (!bytes || size < 6u) return;
-    for (offset = 0u; offset < 4u && offset + 1u < size; offset += 2u) {
-        uint8_t tmp = bytes[offset];
-        bytes[offset] = bytes[offset + 1u];
-        bytes[offset + 1u] = tmp;
-    }
-    /* Header bytes 4/5 are individual count/reserved bytes. */
-    for (offset = 6u; offset + 1u < size; offset += 2u) {
-        uint8_t tmp = bytes[offset];
-        bytes[offset] = bytes[offset + 1u];
-        bytes[offset + 1u] = tmp;
-    }
-}
-
 const char *csb_v1_atari_save_decode_source_evidence_pc34_compat(void)
 {
     return
@@ -366,7 +349,11 @@ int csb_v1_atari_save_load_dungeon_pc34_compat(
     little_endian = (uint8_t *)malloc(info.dungeon_size);
     if (!little_endian) return CSB_V1_ATARI_SAVE_ERR_TRUNCATED;
     memcpy(little_endian, bytes + info.dungeon_offset, info.dungeon_size);
-    swap_atari_dungeon_words(little_endian, info.dungeon_size);
+    if (!csb_v1_dungeon_normalize_big_endian_save_pc34_compat(
+            little_endian, (int)info.dungeon_size)) {
+        free(little_endian);
+        return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+    }
     /* This is a decoded original Atari save payload, not a unit fixture.
      * The strict byte boundary rejects the retired 16-bit fixture layout
      * after its Atari word-order normalization. ReDMCSB LOADSAVE.C F0435. */
