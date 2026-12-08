@@ -149,8 +149,9 @@ a bypass, lure, or stronger genuine attack before attempting the door again.
 A separate replay takes the west corridor instead of entering the Ruster choke.
 From `(8,31)` ordinary movement reaches `(7,23)` and the native D1C button for
 door97 at `(8,23)` is clicked at screen coordinate `(167,81)`. The door opens
-by tick `31295`; the party remains at HP `18/40/42`. The adjacent passage has
-not yet been crossed, and the eastern Door133 at `(18,31)` remains untested.
+by tick `31295`; ordinary movement then crosses it to `(10,23)` by tick `31301`
+with HP `18/40/42`. The pocket beyond has not been explored further, and the
+eastern Door133 at `(18,31)` remains untested.
 
 DMWeb's Level 9 walkthrough describes the gem/pit sequence, fireball plates,
 Vexirk, Skeleton Key, Corbamite lock and RA Key; these steps are not yet

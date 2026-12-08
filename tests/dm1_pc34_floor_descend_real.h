@@ -158,6 +158,12 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
  fprintf(stderr,"Map8 original button Door%d,%d index%d open tick%u->%u HP%u/%u/%u\n",
   doorX,doorY,doorIndex,tick,s->world.gameTick,s->world.party.champions[0].hp.current,
   s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+ FD_REQUIRE(dm1fd_walk_to_square(s,map,10,23),
+  "ordinary movement crosses the actually opened west button door to the far side of the pocket");
+ fprintf(stderr,"Map8 west-door far side party%d,%d,d%d GT%u HP%u/%u/%u\n",
+  s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,
+  s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
+  s->world.party.champions[2].hp.current);
  return 1;
 }
 static int dm1fd_unlock_solid(M11_GameViewState *s,unsigned char *fb)
