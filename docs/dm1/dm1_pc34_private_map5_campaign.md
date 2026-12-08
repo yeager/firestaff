@@ -1,4 +1,4 @@
-# Private PC34 campaign experiment through map 5
+# PC34 campaign evidence through map 7
 
 Reviewed 2026-12-06. These results belong to a frozen, unpublished native
 runtime and real-input controller experiment. They do not prove that the
@@ -93,8 +93,8 @@ uses original DOS PC34 data read locally from
 exits 0. It installs no campaign state, creature position, health, RNG or
 timer. All progression uses ordinary M11 commands and pointer input with
 creature AI, poison and timers active. No RAR archive is in scope or used.
-Evidence is retained in `.codex-scratch/map7-stair-v2/campaign.log` with
-process status `0` in `.codex-scratch/map7-stair-v2/exit-code.txt`.
+Evidence is retained in `.codex-scratch/map7-stair-v3/campaign.log` with
+process status `0` in `.codex-scratch/map7-stair-v3/exit-code.txt`.
 
 The route retains the map5 checkpoints above, reaches map6 at `(25,25,d0)` on
 T30752 with five live native groups, and replans across the loaded map using
