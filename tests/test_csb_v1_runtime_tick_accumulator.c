@@ -839,6 +839,23 @@ static int find_queued_event_type(const CSB_V1_RuntimeProfile *profile,
     return -1;
 }
 
+static int find_queued_group_boundary(const CSB_V1_RuntimeProfile *profile)
+{
+    int index = find_queued_event_type(profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    return index >= 0 ? index :
+        find_queued_event_type(profile, DM1_EVENT_UPDATE_ASPECT_GROUP);
+}
+
+static uint32_t queued_group_behavior_deadline(
+    const struct DM1_Event_V1 *event)
+{
+    uint32_t time;
+    if (!event) return 0u;
+    time = DM1_MAP_TIME_TIME(event->map_time);
+    return event->type == DM1_EVENT_UPDATE_ASPECT_GROUP
+        ? time + event->c_effect : time;
+}
+
 static int find_last_queued_event_type(const CSB_V1_RuntimeProfile *profile,
                                        int event_type)
 {
@@ -925,7 +942,8 @@ static int count_queued_c37_at(const CSB_V1_RuntimeProfile *profile,
 
         if (event_index < 0 || event_index >= DM1_EVENT_MAX_COUNT) continue;
         event = &profile->timeline_queue.events[event_index];
-        if (event->type == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+        if ((event->type == DM1_EVENT_UPDATE_BEHAVIOR_GROUP ||
+             event->type == DM1_EVENT_UPDATE_ASPECT_GROUP) &&
             DM1_MAP_TIME_MAP(event->map_time) == (uint32_t)map_index &&
             event->b_mapX == (uint8_t)map_x &&
             event->b_mapY == (uint8_t)map_y) {
@@ -1967,8 +1985,7 @@ static void test_c37_group_approach_creates_empty_destination_thing_list(void)
               profile.active_group_state[0].home_map_y == 0 &&
               ((profile.active_group_state[0].directions & 0x0003u) == 2u),
           "C37 empty-destination move retains the party-facing group direction");
-    event_index = find_queued_event_type(&profile,
-                                         DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    event_index = find_queued_group_boundary(&profile);
     CHECK(event_index >= 0 &&
               profile.timeline_queue.events[event_index].b_mapX == 0 &&
               profile.timeline_queue.events[event_index].b_mapY == 1,
@@ -2766,8 +2783,7 @@ static void test_c37_archenemy_double_move_requests_buzz(void)
               profile.active_group_state[0].prior_map_x == 0 &&
               profile.active_group_state[0].prior_map_y == 0,
           "C37 archenemy double-move updates native active-group current and prior square");
-    event_index = find_queued_event_type(&profile,
-                                         DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    event_index = find_queued_group_boundary(&profile);
     CHECK(event_index >= 0 &&
               profile.timeline_queue.events[event_index].b_mapX == 0 &&
               profile.timeline_queue.events[event_index].b_mapY == 2,
@@ -2926,15 +2942,130 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
               (int)(4u << 10),
           "visible C7 waits for the half of its halved run interval");
     {
-        int c37_index = find_queued_event_type(
-            &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+        int c37_index = find_queued_group_boundary(&profile);
         uint32_t c37_delay = c37_index >= 0
-            ? DM1_MAP_TIME_TIME(
-                  profile.timeline_queue.events[c37_index].map_time) -
-                  profile.game_time
+            ? queued_group_behavior_deadline(
+                  &profile.timeline_queue.events[c37_index]) - profile.game_time
             : 0u;
         CHECK(c37_index >= 0 && c37_delay >= 24u && c37_delay <= 27u,
               "visible C7 schedules its remaining quarter interval plus jitter");
+        CHECK(c37_index >= 0 &&
+                  profile.timeline_queue.events[c37_index].type ==
+                      DM1_EVENT_UPDATE_ASPECT_GROUP &&
+                  profile.timeline_queue.events[c37_index].c_effect > 0u,
+              "F0208 selects the earlier C32 aspect boundary and carries C37 ticks");
+    }
+}
+
+static void test_c32_visible_adjacent_party_enters_attack(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    printf("\n-- CSB C32 visible adjacent party enters attack --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 84;
+    dungeon.thing_type_counts[4] = 1;
+    raw[2] |= 0x10u;
+    test_put_le16(raw, 60, 0u);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[88] = 11u;
+    raw[89] = 0xffu;
+    test_put_le16(raw, 90, 40u);
+    test_put_le16(raw, 98, (uint16_t)(1u << 5));
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 1;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 2;
+    profile.active_group_state[0].directions = 0u;
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_ASPECT_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 2;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "visible-adjacent C32 fixture queues the source event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "visible-adjacent C32 fixture dispatches once");
+    CHECK((test_get_le16(raw, 98) & 0x000fu) == 6u,
+          "C32 promotes a visible adjacent attacker to C6 immediately");
+    CHECK(find_queued_event_type(
+              &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) >= 0,
+          "C32 attack transition expands into source C38 creature work");
+
+    /* GROUP.C F0209:2080 uses the non-attacking animation high nibble when
+     * the party is farther than three squares, then F0208 carries the
+     * remaining behavior ticks on whichever boundary comes first. */
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 84;
+    dungeon.thing_type_counts[4] = 1;
+    raw[2] |= 0x10u;
+    test_put_le16(raw, 60, 0u);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[88] = 11u;
+    raw[89] = 0xffu;
+    test_put_le16(raw, 90, 40u);
+    test_put_le16(raw, 98, (uint16_t)(1u << 5));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 6;
+    profile.party_y = 6;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 2;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_ASPECT_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 2;
+    ev.c_effect = 4u;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "distant non-attacking C32 runs its source aspect deadline branch");
+    {
+        int index = find_queued_group_boundary(&profile);
+        CHECK(index >= 0 &&
+                  profile.timeline_queue.events[index].type ==
+                      DM1_EVENT_UPDATE_ASPECT_GROUP &&
+                  DM1_MAP_TIME_TIME(
+                      profile.timeline_queue.events[index].map_time) == 1u &&
+                  profile.timeline_queue.events[index].c_effect == 3u,
+              "F0208 carries P0430 as remaining behavior ticks after distant C32");
     }
 }
 
@@ -3178,12 +3309,10 @@ static void test_c37_hidden_approach_uses_ordered_fallback(void)
               profile.active_group_state[0].target_map_y == 0 &&
               (test_get_le16(raw, 84) & 0x000fu) == 7u,
           "C37 fallback keeps the stored target and approach behavior");
-    event_index = find_queued_event_type(
-        &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    event_index = find_queued_group_boundary(&profile);
     c37_delay_ticks = event_index >= 0
-        ? DM1_MAP_TIME_TIME(
-              profile.timeline_queue.events[event_index].map_time) -
-              profile.game_time
+        ? queued_group_behavior_deadline(
+              &profile.timeline_queue.events[event_index]) - profile.game_time
         : 0u;
     CHECK(event_index >= 0 && c37_delay_ticks >= 19u &&
               c37_delay_ticks <= 22u,
@@ -3331,12 +3460,15 @@ static void test_c37_vertical_material_door_blocks_short_creature(void)
               profile.active_group_state[0].map_x == 0 &&
               profile.active_group_state[0].map_y == 0,
           "C37 vertical-material-door fixture preserves active-group ownership");
-    event_index = find_queued_event_type(&profile,
-                                         DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    event_index = find_queued_group_boundary(&profile);
     CHECK(event_index >= 0 &&
               profile.timeline_queue.events[event_index].b_mapX == 0 &&
               profile.timeline_queue.events[event_index].b_mapY == 0,
           "C37 vertical-material-door fixture requeues behavior at the source");
+    CHECK(event_index >= 0 &&
+              profile.timeline_queue.events[event_index].type ==
+                  DM1_EVENT_UPDATE_BEHAVIOR_GROUP,
+          "F0208 selects the earlier C37 behavior boundary when it precedes C32");
 }
 
 static void test_c37_blocked_wall_mirrors_half_square_pair_direction(void)
@@ -4436,8 +4568,8 @@ static void test_c38_quarter_square_repositions_before_melee(void)
           "C38 applies the pre-facing one-in-four center-cell shuffle");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 500 &&
               profile.timeline_queue.eventCount == 1 &&
-              DM1_MAP_TIME_TIME(
-                  profile.timeline_queue.events[0].map_time) == 2u,
+              queued_group_behavior_deadline(
+                  &profile.timeline_queue.events[0]) == 2u,
           "pre-facing shuffle does not damage the party and schedules a turn retry");
 
     make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
@@ -4906,8 +5038,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
                   test_get_le16(raw, 124) == 0xfffeu &&
                   test_get_le16(raw, 158) == 40u,
               "F0202 prevents a non-levitating group from entering an open pit");
-        event_index = find_queued_event_type(
-            &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+        event_index = find_queued_group_boundary(&profile);
         CHECK(event_index >= 0 && DM1_MAP_TIME_MAP(
                   profile.timeline_queue.events[event_index].map_time) == 0,
               "a group blocked by an open pit keeps its C37 behavior on the upper map");
@@ -4920,7 +5051,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
               "levitating group stays over the upper-map pit");
         CHECK(test_get_le16(raw, 124) == 0xfffeu && test_get_le16(raw, 158) == 40u,
               "levitation prevents lower-map ownership and fall damage");
-        event_index = find_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+        event_index = find_queued_group_boundary(&profile);
         CHECK(event_index >= 0 && DM1_MAP_TIME_MAP(
                   profile.timeline_queue.events[event_index].map_time) == 0,
               "levitating group continues behavior on upper map");
@@ -8544,8 +8675,6 @@ static void test_csbwin_resume_file_applies_runtime_handoff(void)
         fclose(fp);
     }
 
-    fprintf(stderr, "DBG fixture tq at 4048: [%02x %02x %02x %02x %02x %02x] size=%zu\n",
-            bytes[4048], bytes[4049], bytes[4050], bytes[4051], bytes[4052], bytes[4053], size);
     csb_v1_runtime_init(&profile, NULL);
     CHECK(csb_v1_runtime_apply_csbwin_resume_file(
               &profile, path, 0u) == 0,
@@ -9011,6 +9140,7 @@ int main(void)
     test_c37_archenemy_double_move_requests_buzz();
     test_c37_f0204_fluxcage_alternate_candidate();
     test_c37_visible_diagonal_party_starts_pursuit();
+    test_c32_visible_adjacent_party_enters_attack();
     test_c37_wander_follows_fresh_party_scent();
     test_c37_back_facing_party_does_not_trigger_attack();
     test_c37_hidden_approach_uses_ordered_fallback();
