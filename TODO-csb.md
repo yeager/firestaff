@@ -2234,3 +2234,9 @@ MovementTicks and schedule C37 with `max(1, M004_RANDOM(4) + MovementTicks -
 1)`; the mixed generator/combat regression checks the shorter source cadence.
 Full source RNG ordering and original-media creature-path comparison remain
 open.
+
+2026-12-08 CSB C7 F0204 Fluxcage gate: added a focused runtime regression with
+a live C050 on the primary skipped square. The test verifies that Lord Chaos
+does not land two squares beyond that Fluxcage or request the landing buzz.
+It complements the wall-blocked double-step case; Fluxcage-count candidate
+selection still needs a fixture that reaches a successful alternate route.
