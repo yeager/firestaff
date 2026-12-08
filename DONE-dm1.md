@@ -8,10 +8,15 @@ at `(3,11)`. It avoids all eight active reset fields. The combat test recruits
 authentic CHANI, uses a test-only pose and HP/mana/Fire-skill boosts, restores
 the original group HP, and defeats its source HP82 with two accepted native Lo
 Ful Ir projectiles (`82→41→0`). The source group slot is empty
-(`THING_ENDOFLIST`), so this does not prove a Key of B drop or pickup. It does
-not verify the natural Level 9 route, Snake puzzle activation, door choice,
-continuation, or whole-floor completion. Both focused CTests pass against the
-local original PC34 archive.
+(`THING_ENDOFLIST`), but the native death path drops its original Wooden Shield
+onto `(3,11)`. The test picks it up and stores it in authentic IAIDO's backpack,
+then reaches the original Key of B (`0x2851`) at `(3,12)` with ordinary M11
+input and picks it up through the rendered floor-item lane. The test does not
+verify the natural Level 9 route or Snake reset fields. Holding the key, an
+ordinary rendered keyhole click opens the original north branch door at
+`(2,10)` and ordinary M11 movement enters it. The Wizard Eye branch beyond
+that door, second Key of B, south branch and final exit remain unverified. Both
+focused CTests pass against the local original PC34 archive.
 
 ## PC34 Level 9 Door132 stair handoff (2026-12-08)
 

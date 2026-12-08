@@ -110,12 +110,15 @@ with ordinary M11 turns and steps to the skeleton group at `(3,11)`. The route
 avoids all eight active reset fields. A separate controlled combat test
 recruits authentic CHANI, restores group126's original HP82 after a test-only
 hostile clear, and defeats it with two accepted native Lo Ful Ir projectiles
-(82→41→0), with test-only HP/mana/Fire-skill boosts. The group has no slot
-possessions (`slot=THING_ENDOFLIST`), so this does not verify the Key of B
-pickup. The natural Level 9 route to the Snake stair, Key of B floor location,
-door choice and continuation remain open. The north pocket does not establish
-a map-data defect. DMWeb says the Snake exit is east; that wording has not yet
-been reconciled with the PC34 path to the skeletons.
+(82→41→0), with test-only HP/mana/Fire-skill boosts. Its native death drops the
+original Wooden Shield at `(3,11)`; ordinary pickup and IAIDO backpack input
+preserve it. Ordinary M11 movement then reaches and picks up original Key of B
+`0x2851` at `(3,12)`. Carrying it to the original north lock, a rendered keyhole
+click consumes it, opens door `(2,10)`, and ordinary movement enters that
+branch. Natural Level 9 access, Snake reset behavior, Wizard Eye branch
+completion, second Key of B, south branch and final exit remain open. The north
+pocket does not establish a map-data defect. DMWeb says the Snake exit is east;
+that wording has not yet been reconciled with the PC34 corridor coordinates.
 
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of

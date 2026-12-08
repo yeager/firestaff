@@ -283,7 +283,11 @@ int main(void)
         REQUIRE(locate_group(&state, 126, NULL, NULL, NULL) == 9 &&
                 state.world.things->groups[126].creatureType == 12 &&
                 state.world.things->groups[126].health[0] == 82 &&
-                state.world.things->groups[126].slot == THING_ENDOFLIST,
+                state.world.things->groups[126].slot == THING_ENDOFLIST &&
+                chain_has(&state, 9, 3, 12, 0x2851) &&
+                key_owner_count(&state, 0x2851) == 1 && state.dm1ObjectNameTableValid &&
+                strcmp(state.dm1ObjectNames[177], "KEY OF B") == 0 &&
+                !chain_has(&state, 9, 3, 11, 0x1879) && key_owner_count(&state, 0x1879) == 0,
                 "the original live Level 10 Skeleton group is present before test-only route setup");
         for (int h = 0; h < 4; ++h)
             skeletonSourceHealth[h] = state.world.things->groups[126].health[h];
@@ -293,11 +297,16 @@ int main(void)
         REQUIRE(click(&state, 112, 83) && state.candidateMirrorOrdinal == 5 &&
                 click(&state, 130, 115) && state.world.party.championCount == 1,
                 "recruit authentic CHANI to provide the native Snake combat caster");
+        REQUIRE(walk_map0_to(&state, 10, 4, 0) &&
+                M11_GameView_GetFrontMirrorOrdinal(&state) == 14 &&
+                click(&state, 112, 83) && state.candidateMirrorOrdinal == 14 &&
+                click(&state, 130, 115) && state.world.party.championCount == 2,
+                "recruit authentic IAIDO to preserve an incidental original Skeleton drop");
         state.world.party.mapIndex = 9;
         state.world.party.mapX = 4;
         state.world.party.mapY = 11;
         state.world.party.direction = 3;
-        for (int h = 1; h < 3; ++h) {
+        for (int h = 2; h < 3; ++h) {
             F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
             state.world.party.champions[h].present = 1;
             state.world.party.champions[h].hp.current = 100;
@@ -347,7 +356,72 @@ int main(void)
         }
         REQUIRE(state.world.things->groups[126].health[0] == 0 && !state.partyDead,
                 "bounded native Fireball sequence defeats the original Level 10 Skeleton with test-only HP/mana refill");
-        puts("PASS PC34 Level 10 Snake route and native Skeleton combat");
+        REQUIRE(chain_has(&state, 9, 3, 11, 0x1879) && key_owner_count(&state, 0x1879) == 1 &&
+                M11_GameView_GetObjectIconIndexForThing(&state, 0x1879) == 108 &&
+                strcmp(state.dm1ObjectNames[108], "WOODEN SHIELD") == 0,
+                "the native Skeleton death places its original Wooden Shield drop on its source square");
+        REQUIRE(chain_has(&state, 9, 3, 12, 0x2851) && key_owner_count(&state, 0x2851) == 1 &&
+                input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 3, 11, 3) &&
+                input(&state, M12_MENU_INPUT_TURN_LEFT) && pose(&state, 9, 3, 11, 2),
+                "ordinary M11 input steps past the defeated Skeleton and faces the original Key of B");
+        M11_GameView_Draw(&state, frame, 320, 200);
+        {
+            int gotKey = 0;
+            for (int attempt = 0; attempt < 4 && !gotKey; ++attempt) {
+                M11_Dm1FloorItemHostPresentationReceipt receipt;
+                unsigned short picked;
+                M11_GameView_Draw(&state, frame, 320, 200);
+                M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+                REQUIRE(receipt.valid && receipt.floorItemLane &&
+                        click(&state, receipt.destinationX + receipt.destinationW / 2,
+                              receipt.destinationY + receipt.destinationH / 2),
+                        "ordinary pointer picks the next original item in the Skeleton floor pile");
+                picked = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state);
+                REQUIRE(picked != THING_NONE && key_owner_count(&state, picked) == 1,
+                        "each actual floor pickup retains exactly one original thing owner");
+                if ((picked & 0x3fffu) == 0x2851) {
+                    gotKey = 1;
+                    break;
+                }
+                REQUIRE((picked & 0x3fffu) == 0x1879 &&
+                        M11_GameView_GetObjectIconIndexForThing(&state, picked) == 108 &&
+                        dm1gold_store_hand(&state, frame) &&
+                        chain_has(&state, 9, 3, 12, 0x2851) &&
+                        key_owner_count(&state, 0x2851) == 1,
+                        "store the Skeleton's authentic Wooden Shield in IAIDO's backpack before taking Key of B");
+            }
+            REQUIRE(gotKey && DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == 0x2851 &&
+                    !chain_has(&state, 9, 3, 12, 0x2851) && key_owner_count(&state, 0x2851) == 1 &&
+                    M11_GameView_GetObjectIconIndexForThing(&state, 0x2851) == 177,
+                    "ordinary rendered pointer pickup transfers the original Key of B from floor to hand");
+        }
+        idle(&state, 16);
+        REQUIRE(input(&state, M12_MENU_INPUT_TURN_RIGHT) && pose(&state, 9, 3, 11, 3) &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == 0x2851,
+                "ordinary M11 input faces the north-branch Key of B lock with the original key in hand");
+        {
+            unsigned char *door = &state.world.dungeon->tiles[9].squareData[
+                2 * state.world.dungeon->maps[9].height + 10];
+            int x, y, w, h;
+            REQUIRE((*door & 7) == 4 && DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == 0x2851,
+                    "the north-branch door remains closed for the original Key of B input");
+            M11_GameView_Draw(&state, frame, 320, 200);
+            REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state, &x, &y, &w, &h) &&
+                    click(&state, x + w / 2, 33 + y + h / 2),
+                    "ordinary rendered keyhole input uses Key of B on the north branch lock");
+            for (int tick = 0; tick < 16 && (*door & 7); ++tick)
+                (void)M11_GameView_AdvanceIdleTick(&state);
+            REQUIRE((*door & 7) == 0 &&
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                    key_owner_count(&state, 0x2851) == 0,
+                    "the original Key of B is consumed and the Wizard Eye branch door opens");
+            REQUIRE(input(&state, M12_MENU_INPUT_TURN_RIGHT) && pose(&state, 9, 3, 11, 0) &&
+                    input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 3, 10, 0) &&
+                    input(&state, M12_MENU_INPUT_TURN_LEFT) && pose(&state, 9, 3, 10, 3) &&
+                    input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 2, 10, 3),
+                    "ordinary M11 input passes through the opened north branch door");
+        }
+        puts("PASS PC34 Level 10 Skeleton combat and Key of B pickup");
         result = 0;
         goto done;
     }
