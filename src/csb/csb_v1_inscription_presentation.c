@@ -1,9 +1,11 @@
 #include "csb_v1_inscription_presentation.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 
 static int f31j_sjis_lead(uint8_t value)
 {
@@ -319,7 +321,8 @@ int csb_v1_media720_f0635_floorpit_origin(
 
     if (!out_x || !out_y || bitmap_width <= 0 || bitmap_height <= 0 ||
         (zone_index != 850 && zone_index != 851 &&
-         zone_index != 855 && zone_index != 857) ||
+         zone_index != 855 && zone_index != 856 && zone_index != 857 &&
+         zone_index != 858 && zone_index != 860) ||
         !layout_record(layout, size, big_endian, 3u, &viewport) ||
         viewport.type != 9u || viewport.parent != 0u ||
         viewport.data1 != 224 || viewport.data2 != 136 ||
@@ -329,19 +332,23 @@ int csb_v1_media720_f0635_floorpit_origin(
         !layout_record(layout, size, big_endian, (uint16_t)zone_index,
                        &pit_zone) ||
         pit_zone.parent != 4u ||
-        ((zone_index == 850 || zone_index == 855) && pit_zone.type != 11u) ||
-        ((zone_index == 851 || zone_index == 857) && pit_zone.type != 12u)) return 0;
+        ((zone_index == 850 || zone_index == 855 || zone_index == 858) &&
+         pit_zone.type != 11u) ||
+        ((zone_index == 851 || zone_index == 857 || zone_index == 860) &&
+         pit_zone.type != 12u) ||
+        (zone_index == 856 && pit_zone.type != 15u)) return 0;
 
-    /* F0635 first places the type-11/12 zone in C004's viewport-sized
-     * parent, then applies its final left/center/right alignment. D3 uses
-     * C850/C851; the clipped D2 side-lane pits use C855/C857. */
+    /* F0635 places the type-11/12/15 zone in C004's viewport-sized parent,
+     * then applies its left/right/center alignment before viewport clipping. */
     record_type = (int)pit_zone.type - 10;
     anchor_x = viewport_origin.data1 + pit_zone.data1;
     anchor_y = viewport_origin.data2 + pit_zone.data2;
     if (pit_zone.type == 12u) anchor_x += viewport.data1 - 1;
+    if (pit_zone.type == 15u) anchor_x += (viewport.data1 + 1) >> 1;
     switch (record_type) {
     case 1: x = anchor_x; break;
     case 2: x = anchor_x - (bitmap_width - 1); break;
+    case 5: x = anchor_x - ((bitmap_width + 1) >> 1); break;
     default: return 0;
     }
     y = anchor_y;
@@ -350,6 +357,44 @@ int csb_v1_media720_f0635_floorpit_origin(
     *out_x = x;
     *out_y = y;
     return 1;
+}
+
+int csb_v1_fmtowns_media720_floorpit_origin(
+    const uint8_t *graphics, size_t graphics_size, int graphic_index,
+    int zone_index, int bitmap_width, int bitmap_height,
+    int *out_x, int *out_y)
+{
+    const size_t table_offset = 4u + 696u * 2u;
+    size_t layout_capacity;
+    uint8_t *layout;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int tuple_valid =
+        (graphic_index == 49 && (zone_index == 850 || zone_index == 851)) ||
+        ((graphic_index == 52 || graphic_index == 58) &&
+         (zone_index == 855 || zone_index == 857)) ||
+        ((graphic_index == 53 || graphic_index == 59) && zone_index == 856) ||
+        ((graphic_index == 54 || graphic_index == 60) &&
+         (zone_index == 858 || zone_index == 860));
+
+    if (!tuple_valid || !graphics || graphics_size < table_offset + 2u ||
+        bitmap_width <= 0 || bitmap_height <= 0 || !out_x || !out_y) return 0;
+    layout_capacity = (size_t)graphics[table_offset] |
+        ((size_t)graphics[table_offset + 1u] << 8);
+    if (!layout_capacity || layout_capacity > graphics_size) return 0;
+    layout = (uint8_t *)malloc(layout_capacity);
+    if (!layout) return 0;
+    if (!csb_v1_fmtowns_graphics_copy_raw_item(
+            graphics, graphics_size, 696u, layout, layout_capacity,
+            &receipt) || !receipt.valid || !receipt.is_data_record ||
+        receipt.stream_byte_count != layout_capacity) {
+        free(layout);
+        return 0;
+    }
+    int resolved = csb_v1_media720_f0635_floorpit_origin(
+        layout, receipt.stream_byte_count, 0, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
+    free(layout);
+    return resolved;
 }
 
 int csb_v1_media720_f0635_amiga_floorpit_origin(

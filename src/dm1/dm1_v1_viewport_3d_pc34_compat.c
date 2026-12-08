@@ -135,7 +135,7 @@ static void dm1_viewport_3d_draw_d3_side_square(
     DM1_ViewSquareIndex square,
     int map_x,
     int map_y);
-static int dm1_viewport_3d_draw_native_side_graphic(
+static int dm1_viewport_3d_draw_native_zone_graphic(
     DM1_Viewport3DState *state,
     DM1_ViewSquareIndex square,
     int graphic_index,
@@ -2225,7 +2225,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                                 (size_t)d2l_x;
             int invisible = state->dungeon_pit_invisible_grid &&
                             state->dungeon_pit_invisible_grid[cell_index];
-            (void)dm1_viewport_3d_draw_native_side_graphic(
+            (void)dm1_viewport_3d_draw_native_zone_graphic(
                 state, DM1_VIEW_SQUARE_D2L, invisible ? 58 : 52, 0, 855);
         }
         if (!side_result && d2l_element == DM1_VP_ELEMENT_DOOR_FRONT) {
@@ -2266,7 +2266,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                                 (size_t)d2r_x;
             int invisible = state->dungeon_pit_invisible_grid &&
                             state->dungeon_pit_invisible_grid[cell_index];
-            (void)dm1_viewport_3d_draw_native_side_graphic(
+            (void)dm1_viewport_3d_draw_native_zone_graphic(
                 state, DM1_VIEW_SQUARE_D2R, invisible ? 58 : 52, 1, 857);
         }
         if (!side_result && d2r_element == DM1_VP_ELEMENT_DOOR_FRONT) {
@@ -2289,12 +2289,28 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
      * DUNVIEW.C:7317-7333 door-front case draws top bar (G2115) + left/right (G2118). */
     {
         int16_t d2c_x = 0, d2c_y = 0;
+        int d2c_cell, d2c_element, center_result;
         dm1_viewport_3d_resolve_relative_map_xy(direction, 2, 0, map_x, map_y,
                                                  &d2c_x, &d2c_y);
+        d2c_cell = dm1_viewport_3d_get_dungeon_element(state, d2c_x, d2c_y);
+        d2c_element = state->dungeon_aspect_grid ? d2c_cell :
+            dm1_viewport_3d_classify_grid_cell(d2c_cell);
         dm1_viewport_3d_notify_pre_square_draw(
             state, DM1_VIEW_SQUARE_D2C, 2, 0);
-        if (!dm1_viewport_3d_draw_center_wall_element(
-                state, DM1_VIEW_SQUARE_D2C, (int)d2c_x, (int)d2c_y)) {
+        center_result = dm1_viewport_3d_draw_center_wall_element(
+            state, DM1_VIEW_SQUARE_D2C, (int)d2c_x, (int)d2c_y);
+        if (center_result == 2 && d2c_element == DM1_VP_ELEMENT_PIT &&
+            state->floor_pit_geometry_callback && d2c_x >= 0 &&
+            d2c_x < state->dungeon_width && d2c_y >= 0 &&
+            d2c_y < state->dungeon_height) {
+            size_t cell_index = (size_t)d2c_y * (size_t)state->dungeon_width +
+                                (size_t)d2c_x;
+            int invisible = state->dungeon_pit_invisible_grid &&
+                            state->dungeon_pit_invisible_grid[cell_index];
+            (void)dm1_viewport_3d_draw_native_zone_graphic(
+                state, DM1_VIEW_SQUARE_D2C, invisible ? 59 : 53, 0, 856);
+        }
+        if (center_result == 0) {
             const int *top_frame = dm1_v1_g0174_table_pc34();
             const int *left_frame = dm1_v1_g0168_table_pc34();
             const int *right_frame = dm1_v1_g0169_table_pc34();
@@ -2336,7 +2352,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
      * DUNVIEW.C:7496-7504 door-front case draws top frame via G2110. */
     {
         int16_t d1l_x = 0, d1l_y = 0;
-        int d1l_cell, d1l_element;
+        int d1l_cell, d1l_element, side_result;
         dm1_viewport_3d_resolve_relative_map_xy(direction, 1, -1, map_x, map_y,
                                                  &d1l_x, &d1l_y);
         d1l_cell = dm1_viewport_3d_get_dungeon_element(state, d1l_x, d1l_y);
@@ -2344,9 +2360,20 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_classify_grid_cell(d1l_cell);
         dm1_viewport_3d_notify_pre_square_draw(
             state, DM1_VIEW_SQUARE_D1L, 1, -1);
-        if (!dm1_viewport_3d_draw_side_wall_element(
-                state, DM1_VIEW_SQUARE_D1L, (int)d1l_x, (int)d1l_y) &&
-            d1l_element == DM1_VP_ELEMENT_DOOR_FRONT) {
+        side_result = dm1_viewport_3d_draw_side_wall_element(
+            state, DM1_VIEW_SQUARE_D1L, (int)d1l_x, (int)d1l_y);
+        if (side_result == 2 && d1l_element == DM1_VP_ELEMENT_PIT &&
+            state->floor_pit_geometry_callback && d1l_x >= 0 &&
+            d1l_x < state->dungeon_width && d1l_y >= 0 &&
+            d1l_y < state->dungeon_height) {
+            size_t cell_index = (size_t)d1l_y * (size_t)state->dungeon_width +
+                                (size_t)d1l_x;
+            int invisible = state->dungeon_pit_invisible_grid &&
+                            state->dungeon_pit_invisible_grid[cell_index];
+            (void)dm1_viewport_3d_draw_native_zone_graphic(
+                state, DM1_VIEW_SQUARE_D1L, invisible ? 60 : 54, 0, 858);
+        }
+        if (side_result == 0 && d1l_element == DM1_VP_ELEMENT_DOOR_FRONT) {
             const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1L);
             /* G2111 is F0753-aliases M659/G2112 and F0122 places it in
              * G0176's D1L strip.  A verified session must not replace a
@@ -2366,7 +2393,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
      * DUNVIEW.C:7664-7672 door-front case draws top frame via G2110. */
     {
         int16_t d1r_x = 0, d1r_y = 0;
-        int d1r_cell, d1r_element;
+        int d1r_cell, d1r_element, side_result;
         dm1_viewport_3d_resolve_relative_map_xy(direction, 1, 1, map_x, map_y,
                                                  &d1r_x, &d1r_y);
         d1r_cell = dm1_viewport_3d_get_dungeon_element(state, d1r_x, d1r_y);
@@ -2374,9 +2401,20 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_classify_grid_cell(d1r_cell);
         dm1_viewport_3d_notify_pre_square_draw(
             state, DM1_VIEW_SQUARE_D1R, 1, 1);
-        if (!dm1_viewport_3d_draw_side_wall_element(
-                state, DM1_VIEW_SQUARE_D1R, (int)d1r_x, (int)d1r_y) &&
-            d1r_element == DM1_VP_ELEMENT_DOOR_FRONT) {
+        side_result = dm1_viewport_3d_draw_side_wall_element(
+            state, DM1_VIEW_SQUARE_D1R, (int)d1r_x, (int)d1r_y);
+        if (side_result == 2 && d1r_element == DM1_VP_ELEMENT_PIT &&
+            state->floor_pit_geometry_callback && d1r_x >= 0 &&
+            d1r_x < state->dungeon_width && d1r_y >= 0 &&
+            d1r_y < state->dungeon_height) {
+            size_t cell_index = (size_t)d1r_y * (size_t)state->dungeon_width +
+                                (size_t)d1r_x;
+            int invisible = state->dungeon_pit_invisible_grid &&
+                            state->dungeon_pit_invisible_grid[cell_index];
+            (void)dm1_viewport_3d_draw_native_zone_graphic(
+                state, DM1_VIEW_SQUARE_D1R, invisible ? 60 : 54, 1, 860);
+        }
+        if (side_result == 0 && d1r_element == DM1_VP_ELEMENT_DOOR_FRONT) {
             const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1R);
             /* G2110 is the other F0753 alias of M659/G2112.  G0178 owns
              * its right-side placement, with no extra mirror operation.
@@ -4116,7 +4154,7 @@ static int dm1_viewport_3d_draw_d3_door_front_plan(
     return 1;
 }
 
-static int dm1_viewport_3d_draw_native_side_graphic(
+static int dm1_viewport_3d_draw_native_zone_graphic(
     DM1_Viewport3DState *state,
     DM1_ViewSquareIndex square,
     int graphic_index,
@@ -4137,13 +4175,16 @@ static int dm1_viewport_3d_draw_native_side_graphic(
         return 0;
     }
 
-    /* F31 F0104/F0105 uses native F0635 zones for D2L/D2R and D3L2/D3R2.
+    /* F31 F0104/F0105 uses native F0635 zones for floor-pit overlays.
      * Those source bitmaps must be blitted at their zone coordinates instead
      * of being cropped into the unrelated PC34 wall frame. */
     if (state->floor_pit_geometry_callback &&
         ((graphic_index == 49 && (zone_index == 850 || zone_index == 851)) ||
          ((graphic_index == 52 || graphic_index == 58) &&
-          (zone_index == 855 || zone_index == 857)))) {
+          (zone_index == 855 || zone_index == 857)) ||
+         ((graphic_index == 53 || graphic_index == 59) && zone_index == 856) ||
+         ((graphic_index == 54 || graphic_index == 60) &&
+          (zone_index == 858 || zone_index == 860)))) {
         int destination_x = 0, destination_y = 0;
         if (!state->floor_pit_geometry_callback(
                 state->floor_pit_geometry_user_data, graphic_index,
@@ -4240,7 +4281,7 @@ static void dm1_viewport_3d_draw_d3_side_square(
         int invisible = element == DM1_VP_ELEMENT_PIT &&
             state->dungeon_pit_invisible_grid && state->dungeon_pit_invisible_grid[map_cell];
         if (!invisible) {
-            (void)dm1_viewport_3d_draw_native_side_graphic(
+            (void)dm1_viewport_3d_draw_native_zone_graphic(
                 state, square, graphic, right, -1);
         }
     }
@@ -4696,7 +4737,7 @@ void dm1_viewport_3d_draw_csb_back_wall(DM1_Viewport3DState *state,
             stairs_up ? (flipped ? DM1_PC34_ZONE_STAIRS_UP_FRONT_D3R2 : DM1_PC34_ZONE_STAIRS_UP_FRONT_D3L2)
                       : (flipped ? DM1_PC34_ZONE_STAIRS_DOWN_FRONT_D3R2 : DM1_PC34_ZONE_STAIRS_DOWN_FRONT_D3L2));
         state->last_d3_back_wall_receipt.stairs_front_graphics_dat_bound =
-                dm1_viewport_3d_draw_native_side_graphic(
+                dm1_viewport_3d_draw_native_zone_graphic(
                     state, square, graphic_index, flipped,
                     (int)state->last_d3_back_wall_receipt.stairs_front_zone_index) != 0;
     }
@@ -4722,7 +4763,7 @@ void dm1_viewport_3d_draw_csb_back_wall(DM1_Viewport3DState *state,
         if (!invisible) {
             state->last_d3_back_wall_receipt.pit_drawn = true;
             state->last_d3_back_wall_receipt.pit_graphics_dat_bound =
-                dm1_viewport_3d_draw_native_side_graphic(
+                dm1_viewport_3d_draw_native_zone_graphic(
                     state, square, 49, flipped,
                     state->last_d3_back_wall_receipt.pit_zone_index) != 0;
         }

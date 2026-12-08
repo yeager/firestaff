@@ -2015,6 +2015,17 @@ exposed a renderer dispatch issue: F0128
   pixels against original G049/G052/G058, covering both sides, visibility
   states, and F0105. This verifies source raster selection and placement; it
   does not establish matched-emulator frames or complete viewport/HUD parity.
+2026-12-08 F31 FM Towns center and near floor pits: a follow-up review found
+  that the previous real-media D2 test supplied its own C696 callback, while
+  M11's production callback admitted only G049/C850-C851. The production
+  geometry now shares the same authenticated C696 decoder and accepts the
+  source-selected pairs G053/G059-C856, G054/G060-C858/C860 and the existing
+  D3/D2-side pairs. The renderer draws D2C visible/hidden pits and D1L/D1R
+  visible/hidden pits; D1R applies F0105's horizontal flip. COORD.C F0635 type
+  15 centers C856, while types 11/12 anchor C858/C860; all clip to the 224x136
+  viewport. Focused geometry and original-media tests now cover those source
+  records. This closes only these F31 floor-pit routes; complete viewport/HUD
+  parity and matched original-emulator frame comparisons remain open.
 2026-10-26 F31 FM Towns spell panel: F31's authenticated C009 panel and
 champion tabs no longer depend on the unrelated DM1 PC34 M653 font receipt.
 When that receipt is unavailable, Firestaff keeps the source C009 background
