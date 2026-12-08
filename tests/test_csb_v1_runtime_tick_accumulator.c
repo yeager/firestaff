@@ -2418,6 +2418,90 @@ static void test_c37_wander_uses_shared_rng_absolute_direction(void)
           "C0 requeues C37 at M004_RANDOM(4) plus MovementTicks minus one");
 }
 
+/* ReDMCSB GROUP.C F0209:2174-2184 delays a legal C0 wander step until half
+ * MovementTicks have elapsed since the active group's last move. */
+static void test_c37_wander_respects_last_move_cadence(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+    uint32_t expected_random_state;
+    uint32_t expected_delay;
+    int c37_event_index;
+
+    printf("\n-- CSB C37 wander movement cadence --\n");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[4] = 70;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    raw[real_format_square_offset(1, 0)] = (uint8_t)(1u << 5);
+    test_put_le16(raw, 60 + 0 * 2, 0);
+    test_put_le16(raw, 60 + 1 * 2, 1);
+    test_put_le16(raw, 60 + 2 * 2, 1);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xffffu);
+    test_put_le16(raw, 70, 0xfffeu);
+    raw[74] = 9u;
+    raw[75] = 0xffu;
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 84, 0u);
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 2;
+    profile.party_y = 2;
+    profile.champion_count = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 29u;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 0;
+    profile.active_group_state[0].prior_map_x = 3;
+    profile.active_group_state[0].prior_map_y = 3;
+    profile.active_group_state[0].last_move_time = 0u;
+    /* Dispatch is at tick 0: elapsed is zero, leaving (21 >> 1) = 10 ticks. */
+    expected_random_state = 29u * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
+        UINT32_C(11);
+    expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
+        UINT32_C(11);
+    expected_delay = ((expected_random_state >> 8u) & 3u) + 10u - 1u;
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "C37 cadence fixture queues the source event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C37 cadence fixture dispatches once");
+    CHECK(test_get_le16(raw, 66) == (uint16_t)(4u << 10) &&
+              test_get_le16(raw, 68) == 0xffffu,
+          "C0 does not move before half MovementTicks have elapsed");
+    CHECK(profile.active_group_state[0].last_move_time == 0u,
+          "deferred C0 movement preserves LastMoveTime");
+    CHECK(profile.csbwin_random_seed == expected_random_state,
+          "deferred C0 movement preserves source RNG draw order");
+    c37_event_index = find_queued_event_type(
+        &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    CHECK(c37_event_index >= 0 &&
+              DM1_MAP_TIME_TIME(profile.timeline_queue.events[c37_event_index].map_time) ==
+                  expected_delay,
+          "deferred C0 movement schedules remaining cadence plus source jitter");
+}
+
 /* GROUP.C F0202:1527-1538 rejects an open group-scope C05 before the C37
  * move when a wary creature is absent from TargetMapIndex's raw allowed-type
  * list.  The previous generic C37 gate moved it into the teleporter. */
@@ -2834,6 +2918,7 @@ static void test_c37_wander_follows_fresh_party_scent(void)
     profile.active_group_state[0].map_index = 0;
     profile.active_group_state[0].map_x = 0;
     profile.active_group_state[0].map_y = 2;
+    profile.active_group_state[0].last_move_time = (uint32_t)-127;
     profile.pc34_party_scents.count = 2u;
     profile.pc34_party_scents.entries[0] =
         (DM1_V1_NeedsScentPc34Compat){0u, 2u, 0u, 60u};
@@ -8066,6 +8151,7 @@ int main(void)
     test_c30_projectile_reaction_behind_facing_turns_without_moving();
     test_c30_projectile_reaction_visible_party_falls_through_to_c29();
     test_c37_wander_uses_shared_rng_absolute_direction();
+    test_c37_wander_respects_last_move_cadence();
     test_c37_wary_creature_rejects_disallowed_teleporter();
     test_c37_group_approach_turns_moved_group_per_creature();
     test_c37_archenemy_double_move_requests_buzz();

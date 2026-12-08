@@ -6517,6 +6517,11 @@ static int csb_v1_runtime_variant_uses_media720_attack_ticks(
         variant_id == CSB_V1_VARIANT_AMIGA31_MULTI;
 }
 
+static int csb_v1_runtime_c0_wander_remaining_ticks(
+    const CSB_V1_RuntimeProfile *profile,
+    const CSB_V1_RuntimeActiveGroupState *state,
+    int movement_ticks);
+
 static void csb_v1_runtime_apply_group_behavior_timeline_record(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record)
@@ -6823,16 +6828,26 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                     if (scent_route_selected && scent_direction >= 0) {
                         static const int dx[4] = { 0, 1, 0, -1 };
                         static const int dy[4] = { -1, 0, 1, 0 };
+                        int cadence_remaining;
                         wander_dir = scent_direction;
                         wander_x = record->mapX + dx[scent_direction];
                         wander_y = record->mapY + dy[scent_direction];
                         csb_v1_runtime_sync_active_group_state_from_record(
                             profile, group_thing, thing_record,
                             record->mapIndex, record->mapX, record->mapY, 0, 0);
-                        wandered = csb_v1_runtime_move_group_thing_to_square(
-                            profile, dungeon, group_thing,
-                            record->mapIndex, record->mapX, record->mapY,
-                            record->mapIndex, wander_x, wander_y);
+                        active_state = csb_v1_runtime_active_group_state_for_thing(
+                            profile, group_thing);
+                        cadence_remaining =
+                            csb_v1_runtime_c0_wander_remaining_ticks(
+                                profile, active_state, movement_ticks);
+                        if (cadence_remaining > 0) {
+                            movement_ticks = cadence_remaining;
+                        } else {
+                            wandered = csb_v1_runtime_move_group_thing_to_square(
+                                profile, dungeon, group_thing,
+                                record->mapIndex, record->mapX, record->mapY,
+                                record->mapIndex, wander_x, wander_y);
+                        }
                     }
                 }
                 if (!scent_route_selected &&
@@ -6845,6 +6860,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                         profile, group_thing);
                     for (attempt = 0; attempt < 4; ++attempt) {
                         int is_prior_square;
+                        int cadence_remaining;
                         wander_x = record->mapX;
                         wander_y = record->mapY;
                         if (wander_dir == 0) wander_y--;
@@ -6864,6 +6880,13 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                                 creature_profile, 0) &&
                             !csb_v1_runtime_group_destination_has_party_or_group(
                                 profile, record->mapIndex, wander_x, wander_y)) {
+                            cadence_remaining =
+                                csb_v1_runtime_c0_wander_remaining_ticks(
+                                    profile, active_state, movement_ticks);
+                            if (cadence_remaining > 0) {
+                                movement_ticks = cadence_remaining;
+                                break;
+                            }
                             wandered = csb_v1_runtime_move_group_thing_to_square(
                                 profile, dungeon, group_thing,
                                 record->mapIndex, record->mapX, record->mapY,
@@ -10288,9 +10311,31 @@ static void csb_v1_runtime_sync_active_group_state_from_record(
     }
     state->cells = cells;
     state->directions = directions;
-    state->last_move_time = moved
-        ? profile->game_time
-        : (profile->game_time >= 127u ? profile->game_time - 127u : 0u);
+    if (moved) {
+        state->last_move_time = profile->game_time;
+    } else if (!existed) {
+        /* GROUP.C F0183 initializes LastMoveTime to GameTime - 127, including
+         * unsigned wrap before the first 127 ticks have elapsed. */
+        state->last_move_time = profile->game_time - 127u;
+    }
+}
+
+/* ReDMCSB GROUP.C F0209:2174-2184: random-wander and scent-directed
+ * single-square moves share the half-MovementTicks cadence. The game stores
+ * LastMoveTime as a byte, so elapsed time wraps modulo 256. */
+static int csb_v1_runtime_c0_wander_remaining_ticks(
+    const CSB_V1_RuntimeProfile *profile,
+    const CSB_V1_RuntimeActiveGroupState *state,
+    int movement_ticks)
+{
+    unsigned int elapsed;
+    int remaining;
+
+    if (!profile || !state) return 0;
+    elapsed = (uint8_t)((uint8_t)profile->game_time -
+                        (uint8_t)state->last_move_time);
+    remaining = (movement_ticks >> 1) - (int)elapsed;
+    return remaining > 0 ? remaining : 0;
 }
 
 int csb_v1_runtime_f0195_group_add_all_active_groups(
