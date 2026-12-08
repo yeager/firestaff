@@ -6719,8 +6719,7 @@ static int csb_v1_runtime_c0_wander_remaining_ticks(
 
 static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
     CSB_V1_RuntimeProfile *profile,
-    const struct DM1_DispatchRecord_V1 *record,
-    int suppress_attack_transition)
+    const struct DM1_DispatchRecord_V1 *record)
 {
     CSB_V1_DungeonData *dungeon;
     int thing;
@@ -7226,7 +7225,6 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                     visible_distance > 0 &&
                     visible_distance <= ((source_info.ranges >> 12) & 0x0f) &&
                     (!distance_x || !distance_y) &&
-                    !suppress_attack_transition &&
                     (!csb_v1_runtime_variant_uses_media720_attack_ticks(
                          profile->variant_id) ||
                      source_info.attackTicks != 255)) {
@@ -7440,7 +7438,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                              profile->party_x == target_x &&
                              profile->party_y == target_y &&
                              profile->champion_count > 0);
-                        if (party_at_dest && !suppress_attack_transition) {
+                        if (party_at_dest) {
                             flags = (uint16_t)((flags & 0xFFF0u) |
                                                (uint16_t)(6 & 0x0F));
                             csb_v1_runtime_write_u16(thing_record + 14, flags);
@@ -7575,7 +7573,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
     const struct DM1_DispatchRecord_V1 *record)
 {
     csb_v1_runtime_apply_group_behavior_timeline_record_internal(
-        profile, record, 0);
+        profile, record);
 }
 
 static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
@@ -12525,8 +12523,8 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
     if (thing < 0) return;
 
     /* ReDMCSB GROUP.C F0209 lines 1443-1515 processes C38-C41 as
-     * per-creature attack decisions after C6 attack entry and calls the
-     * common creature melee damage path (PROJEXPL.C F0230, then
+     * per-creature decisions, including while the group is in C7 approach,
+     * and calls the common creature melee damage path (PROJEXPL.C F0230, then
      * CHAMPION.C F0321).  CSB keeps the real-format group lookup and target
      * selection here, then delegates the bounded damage roll to the shared
      * M10 combat resolver used by DM1. Poison, projectile launches,
@@ -12541,7 +12539,15 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
         if (!thing_record) break;
         if (thing_type == 4 && thing_size >= 16) {
             flags = csb_v1_runtime_read_u16(thing_record + 14);
-            if ((flags & 0x000Fu) != 6u) return;
+            /* GROUP.C F0209:2335-2340 sends C38 events for fleeing groups
+             * through the common C7/C5 movement path. Other behavior values,
+             * including C7, still run the C38 attack decision below; source
+             * code does not require the group to be in C6 first. */
+            if ((flags & 0x000Fu) == 5u) {
+                csb_v1_runtime_apply_group_behavior_timeline_record_internal(
+                    profile, record);
+                return;
+            }
             creature_count = (int)((flags >> 5) & 0x03u) + 1;
             if (creature_index >= creature_count) return;
             {
@@ -12695,7 +12701,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                          * an obstructed route. */
                         flags = (uint16_t)((flags & 0xFFF0u) | 7u);
                         csb_v1_runtime_write_u16(thing_record + 14, flags);
-                        csb_v1_runtime_apply_group_behavior_timeline_record(
+                        csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                             profile, record);
                         return;
                     }
@@ -12759,7 +12765,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                                 record->mapIndex, record->mapX, record->mapY,
                                 profile->party_x, profile->party_y);
                             csb_v1_runtime_apply_group_behavior_timeline_record_internal(
-                                profile, record, 1);
+                                profile, record);
                             return;
                         }
                     }

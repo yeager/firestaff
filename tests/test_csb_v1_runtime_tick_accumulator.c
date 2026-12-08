@@ -3762,9 +3762,11 @@ static void test_c38_red_dragon_launches_source_projectile(void)
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C38 red-dragon failed range roll dispatches through approach");
     CHECK(profile.projectiles.count == 0 &&
-              (test_get_le16(raw, 96) & 0x000Fu) == 7u &&
+              (test_get_le16(raw, 96) & 0x000Fu) == 6u &&
+              count_queued_event_type(
+                  &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 1 &&
               profile.party_state.Champions[0].CurrentHealth == 500,
-          "failed C38 M003 range roll starts C7 without projectile or damage");
+          "failed C38 M003 roll follows C7 rules and re-enters C6 without damage");
 
     make_c38_giggler_steal_fixture(
         &profile, &dungeon, raw, sizeof(raw), 41u);
@@ -3818,6 +3820,30 @@ static void test_c38_red_dragon_launches_source_projectile(void)
           "C38 projectile queues owned C48 movement and C33/C38 source cadence");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 500,
           "ranged C38 does not substitute an immediate melee hit");
+}
+
+static void test_c38_attack_event_runs_while_group_approaches(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+
+    printf("\n-- CSB C38 while group approaches --\n");
+
+    make_c38_giggler_steal_fixture(
+        &profile, &dungeon, raw, sizeof(raw), 41u);
+    raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
+    test_put_le16(raw, 96,
+                  (uint16_t)((test_get_le16(raw, 96) & 0xfff0u) | 7u));
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(25u);
+
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C38 event dispatches for a group already in C7 approach");
+    CHECK(profile.projectiles.count == 1 &&
+              profile.projectiles.entries[0].projectileSubtype ==
+                  PROJECTILE_SUBTYPE_FIREBALL,
+          "C7 approach does not discard a valid source C38 attack");
 }
 
 static void test_c38_source_projectile_random_branches(void)
@@ -8963,6 +8989,7 @@ int main(void)
     test_c38_poison_followup_and_c75_tick();
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_red_dragon_launches_source_projectile();
+    test_c38_attack_event_runs_while_group_approaches();
     test_c38_source_projectile_random_branches();
     test_c38_media720_diagonal_ranged_attack();
     test_c38_updates_only_attacking_creature_direction();
