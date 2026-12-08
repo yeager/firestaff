@@ -124,12 +124,14 @@ static int render_expected_projectile(uint8_t *framebuffer,
 }
 
 static void init_live_explosion_fixture(CSB_V1_DungeonData *dungeon,
-                                        uint8_t raw[150], int linked)
+                                        uint8_t raw[150], int linked,
+                                        int explosion_type, int cell)
 {
     static const int record_sizes[16] = {
         4, 6, 4, 8, 16, 4, 4, 4, 4, 8, 4, 256, 0, 0, 8, 4
     };
-    const uint16_t explosion_thing = (uint16_t)((2u << 14) | (15u << 10));
+    const uint16_t explosion_thing = (uint16_t)(((unsigned)cell << 14) |
+                                                 (15u << 10));
     int offset = 78;
     int type;
     memset(dungeon, 0, sizeof(*dungeon));
@@ -154,7 +156,7 @@ static void init_live_explosion_fixture(CSB_V1_DungeonData *dungeon,
              linked ? explosion_thing : 0xfffeu);
     raw[dungeon->level_offsets[0] + 3 * 8] = 0x11u;
     put_le16(raw, (size_t)dungeon->thing_data_bases[15], 0xfffeu);
-    raw[dungeon->thing_data_bases[15] + 2] = 0u; /* C000 fireball. */
+    raw[dungeon->thing_data_bases[15] + 2] = (uint8_t)explosion_type;
     raw[dungeon->thing_data_bases[15] + 3] = 32u;
 }
 
@@ -201,9 +203,13 @@ static int render_expected_explosion(uint8_t *framebuffer,
     return changed;
 }
 
-static int check_live_explosion(M11_GameViewState *view,
-                                CSB_V1_BootProfile *boot,
-                                const uint8_t *c558)
+static int check_live_explosion_type(M11_GameViewState *view,
+                                     CSB_V1_BootProfile *boot,
+                                     const uint8_t *c558,
+                                     int explosion_type,
+                                     int cell,
+                                     int expected_graphic,
+                                     int expected_aspect)
 {
     static const uint32_t seed = UINT32_C(0x13572468);
     CSB_V1_DungeonData dungeon;
@@ -225,25 +231,26 @@ static int check_live_explosion(M11_GameViewState *view,
     memset(&runtime->explosions, 0, sizeof(runtime->explosions));
     runtime->explosions.count = 1;
     runtime->explosions.entries[0].slotIndex = 0;
-    runtime->explosions.entries[0].explosionType = 0;
+    runtime->explosions.entries[0].explosionType = explosion_type;
     runtime->explosions.entries[0].mapIndex = 0;
     runtime->explosions.entries[0].mapX = 3;
     runtime->explosions.entries[0].mapY = 0;
-    runtime->explosions.entries[0].cell = 2;
+    runtime->explosions.entries[0].cell = cell;
     runtime->explosions.entries[0].centered = 0;
     runtime->explosions.entries[0].attack = 32;
     runtime->csbwin_random_seed = seed;
     runtime->csbwin_random_seed_valid = 1;
-    init_live_explosion_fixture(&dungeon, raw, 1);
+    init_live_explosion_fixture(&dungeon, raw, 1, explosion_type, cell);
 
     memset(&input, 0, sizeof(input));
     input.c558 = c558;
     input.c558_size = CSB_V1_ATARI_F0115_PROJECTILE_C558_SIZE;
-    input.explosion_type = 0;
+    input.explosion_type = explosion_type;
     input.attack = 32;
-    input.cell = 2;
+    input.cell = cell;
     input.party_direction = 0;
     input.view_square = 0;
+    input.last_view_cell = 3;
 
     /* F0115 consumes the shared G0349 stream for vertical then horizontal
      * flips. Derive the oracle from an independent copy of the exact source
@@ -254,8 +261,11 @@ static int check_live_explosion(M11_GameViewState *view,
     if (input.flip_vertical < 0 || input.flip_horizontal < 0 ||
         csb_v1_atari_f0115_plan_explosion(&input, &plan) !=
             CSB_V1_ATARI_F0115_EXPLOSION_SPRITE ||
-        plan.graphic_index != 348 || plan.aspect_index != 0) {
-        fprintf(stderr, "original C558/M614 rejected the live C000 fixture\n");
+        plan.graphic_index != expected_graphic ||
+        plan.aspect_index != expected_aspect) {
+        fprintf(stderr,
+                "original C558/M614 rejected the live C%03d fixture\n",
+                explosion_type);
         return 0;
     }
     memset(actual, 0x5a, sizeof(actual));
@@ -288,7 +298,7 @@ static int check_live_explosion(M11_GameViewState *view,
     /* Keep a stale runtime C000 while detaching the source C15 from its map
      * chain. Source-chain rejection must neither draw nor consume G0349. */
     runtime->csbwin_random_seed = seed;
-    init_live_explosion_fixture(&dungeon, raw, 0);
+    init_live_explosion_fixture(&dungeon, raw, 0, explosion_type, cell);
     memset(actual, 0x5a, sizeof(actual));
     if (M11_GameView_TestProbeCsbAtariF0115Explosion(
             view, &dungeon, runtime, actual, 320, 200, 3, 0, 0, 0,
@@ -303,9 +313,19 @@ static int check_live_explosion(M11_GameViewState *view,
             return 0;
         }
     }
-    printf("PASS: original Atari M614 C000 bitmap is rasterized by live F0115 (%d source pixels); detached C15 is suppressed without RNG use\n",
-           expected_pixels);
+    printf("PASS: original Atari M614 C%03d bitmap is rasterized by live F0115 (%d source pixels); detached C15 is suppressed without RNG use\n",
+           explosion_type, expected_pixels);
     return 1;
+}
+
+static int check_live_explosion(M11_GameViewState *view,
+                                CSB_V1_BootProfile *boot,
+                                const uint8_t *c558)
+{
+    /* C000 uses M614/G0211. C100 rebirth step one instead uses the C558
+     * G0210 lightning aspect and the M613/G0228 depth projection. */
+    return check_live_explosion_type(view, boot, c558, 0, 2, 348, 0) &&
+           check_live_explosion_type(view, boot, c558, 100, 3, 326, 3);
 }
 
 static int check_original_media_live_projectile(const char *graphics_path,

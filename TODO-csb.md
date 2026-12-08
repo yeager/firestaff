@@ -2337,15 +2337,16 @@ projection with original media; the stock Atari campaign has no suitable
 ordinary C14 encounter, so a natural encounter and stock-executable paired
 pixel comparison remain open.
 
-2026-12-08 CSB Atari F0115 C15 live explosion raster: the same original-media
-test now supplies one controlled C000 record through the map's C15 thing
-chain, binds it to the admitted runtime explosion, and invokes the production
-F0115 explosion renderer against the original Atari M614 fireball bitmap. The
-rendered frame matches a separately sampled raster from that native bitmap
-(121 nontransparent samples). The test derives vertical and horizontal flips
-from an independent copy of the source G0349 seed and requires the live
-runtime seed to match after drawing. Its detached-C15 negative case retains a
-stale runtime explosion and verifies zero changed pixels and no G0349
-consumption. This covers one in-memory C000 sprite and source admission with
-original media; a natural campaign explosion and stock-executable paired
-pixel comparison remain open.
+2026-12-08 CSB Atari F0115 C15 live explosion rasters: the original-media test
+now supplies controlled C000 and C100 records through the map's C15 thing
+chain, binds each to the admitted runtime explosion, and invokes the production
+F0115 renderer. C000 uses the original M614/G0211 fireball graphic and matches
+121 nontransparent samples; C100 rebirth step one uses authenticated C558
+G0210 lightning aspect 3, the M613/G0228 depth projection, and original
+graphic 326, matching 28 samples. For each draw the test derives vertical and
+horizontal flips from an independent copy of the source G0349 seed and checks
+the live runtime seed after rendering. Detached-C15 negative cases retain a
+stale runtime explosion and verify zero changed pixels and no G0349
+consumption. This covers two controlled C15 effects with original media; a
+natural campaign explosion and stock-executable paired pixel comparison
+remain open.
