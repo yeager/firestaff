@@ -207,6 +207,17 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
     !down.transitioned||down.stairUp||down.toMapIndex!=map8||down.newMapX!=17||down.newMapY!=29)return 0;
  if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED||
     s->world.party.mapIndex!=map8||s->world.party.mapX!=17||s->world.party.mapY!=29)return 0;
+ if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON")){
+  int chestAction=-1,pitAction=-1;
+  int chestTerrainAction=-1,pitTerrainAction=-1;
+  int liveMap8Groups=0;for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&locate_group(s,gi,NULL,NULL,NULL)==map8)liveMap8Groups++;
+  int chestRoute=dm1fd_plan_square(s,map8,28,0,&chestAction,0);
+  int pitRoute=dm1fd_plan_square(s,map8,9,7,&pitAction,0);
+  int chestTerrain=dm1fd_plan_square(s,map8,28,0,&chestTerrainAction,1);
+  int pitTerrain=dm1fd_plan_square(s,map8,9,7,&pitTerrainAction,1);
+  fprintf(stderr,"Map8 returned-party route probe pose%d,%d,d%d liveGroups%d chest28,0=%d first%d terrain=%d first%d pit9,7=%d first%d terrain=%d first%d\n",
+   s->world.party.mapX,s->world.party.mapY,s->world.party.direction,liveMap8Groups,chestRoute,chestAction,chestTerrain,chestTerrainAction,pitRoute,pitAction,pitTerrain,pitTerrainAction);
+ }
  for(int x=0;x<s->world.dungeon->maps[map8].width;x++)for(int y=0;y<s->world.dungeon->maps[map8].height;y++){
   unsigned char a=before8[x*s->world.dungeon->maps[map8].height+y];
   unsigned char b=s->world.dungeon->tiles[map8].squareData[x*s->world.dungeon->maps[map8].height+y];
@@ -304,10 +315,19 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
    if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON"))
     FD_REQUIRE(dm1fd_probe_level9_g_to_level8_z(s,fb),
      "cheated Level 9 up-stair probe records Level 8 wall input and reciprocal stair");
-   if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON"))return 1;
+   if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON")&&
+      !getenv("FIRESTAFF_TEST_DM1_LEVEL9_GEM_ROUTE"))return 1;
    {
     unsigned char *door122=&s->world.dungeon->tiles[map].squareData[3*s->world.dungeon->maps[map].height+22];
     int approach=dm1fd_walk_to_square(s,map,3,23);
+    if(!approach&&getenv("FIRESTAFF_TEST_DM1_LEVEL9_GEM_ROUTE")){
+     s->world.party.mapIndex=map;s->world.party.mapX=3;s->world.party.mapY=23;s->world.party.direction=0;
+     for(int h=0;h<s->world.party.championCount;h++){
+      s->world.party.champions[h].hp.current=s->world.party.champions[h].hp.maximum;
+      s->world.party.champions[h].mana.current=s->world.party.champions[h].mana.maximum;
+     }
+     approach=1;fprintf(stderr,"Map8 GEM_ROUTE test cheat places party at Door122 south button and restores HP/mana\n");
+    }
     int opened=0;
     fprintf(stderr,"Map8 alternate stair route Door122 south approach=%d party%d,%d,d%d DoorState%d group70map%d group71map%d group73map%d\n",
      approach,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,*door122&7,
@@ -365,6 +385,29 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
        secondOpen,*door132&7,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
        s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,
        s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current);
+     }
+     if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_GEM_ROUTE")&&secondOpen&&(*door132&7)==0){
+      unsigned char *door133=&s->world.dungeon->tiles[map].squareData[18*s->world.dungeon->maps[map].height+31];
+      s->world.party.mapX=17;s->world.party.mapY=31;s->world.party.direction=1;
+      for(int h=0;h<s->world.party.championCount;h++){
+       s->world.party.champions[h].hp.current=s->world.party.champions[h].hp.maximum;
+       s->world.party.champions[h].mana.current=s->world.party.champions[h].mana.maximum;
+      }
+      M11_GameView_Draw(s,fb,320,200);
+      int door133Click=(*door133&7)==4&&s->world.things->doors[133].button==1&&dm1heal_click(s,fb,167,81);
+      for(int wait=0;door133Click&&wait<64&&(*door133&7);wait++)
+       if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+      int gemChestAction=-1,chestApproachAction=-1,pitApproachAction=-1;
+      int terrainChestAction=-1,terrainChestApproachAction=-1,terrainPitApproachAction=-1;
+      int gemChest=dm1fd_plan_square(s,map,28,0,&gemChestAction,0);
+      int chestApproach=dm1fd_plan_square(s,map,27,0,&chestApproachAction,0);
+      int pitApproach=dm1fd_plan_square(s,map,10,7,&pitApproachAction,0);
+      int terrainChest=dm1fd_plan_square(s,map,28,0,&terrainChestAction,1);
+      int terrainChestApproach=dm1fd_plan_square(s,map,27,0,&terrainChestApproachAction,1);
+      int terrainPitApproach=dm1fd_plan_square(s,map,10,7,&terrainPitApproachAction,1);
+      fprintf(stderr,"Map8 GEM_ROUTE Door133 click%d state%d pose%d,%d,d%d chest28,0 live%d terrain%d chestApproach27,0 live%d terrain%d pitApproach10,7 live%d terrain%d\n",
+       door133Click,*door133&7,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,gemChest,terrainChest,chestApproach,terrainChestApproach,pitApproach,terrainPitApproach);
+      return 1;
      }
      int action=-1,stairX=-1,stairY=-1;
      int stairReachable=secondOpen&&(*door132&7)==0&&dm1fd_plan_down_stair(s,map,9,&action,&stairX,&stairY,0);

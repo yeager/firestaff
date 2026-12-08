@@ -619,9 +619,17 @@ int main(void)
         else
             fprintf(stderr, "Map8 far-side static route still finds no down stair ignoring groups\n");
     }
-    REQUIRE(dm1fd_map8_open_west_button_door(&state, frame),
-            "ordinary Door97 access and cheat-assisted Door132 route reach map9 through its original stair");
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON")) {
+    const char *level9RouteRequirement = getenv("FIRESTAFF_TEST_DM1_LEVEL9_GEM_ROUTE")
+        ? "Door122, Door132 and Door133 route probes complete after ordinary original-button clicks"
+        : "ordinary Door97 access and cheat-assisted Door132 route reach map9 through its original stair";
+    REQUIRE(dm1fd_map8_open_west_button_door(&state, frame), level9RouteRequirement);
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_GEM_ROUTE")) {
+        puts("PASS Level 9 Door97/scroll; G/Z return; Door122, Door132 and Door133 button route probe");
+        result = 0;
+        goto done;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON") &&
+        !getenv("FIRESTAFF_TEST_DM1_LEVEL9_GEM_ROUTE")) {
         puts("PASS Level 9 G stair handoff; natural west-side route, Z button, passage and return");
         result = 0;
         goto done;

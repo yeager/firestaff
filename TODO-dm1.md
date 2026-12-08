@@ -84,7 +84,12 @@ the normal F0702 resolver accepted passage into that square. The ordinary M11
 stair input returned the party to map8. Reaching the Level 9 Green Gem chest,
 using the gem in the pit, and continuing through that door remain unverified
 as natural gameplay; the existing C004 regression still uses controlled
-approach poses.
+approach poses. A separate original-campaign probe opens map8 Door122, Door132
+and Door133 with their real rendered buttons after test-only party position and
+resource resets. From west of Door133, the terrain-only planner still finds no
+route to the original chest `(28,0)` or the usable floor positions `(27,0)` and
+`(10,7)` beside the Green Gem pit. The remaining passage or route that connects
+these areas is not identified yet.
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 
