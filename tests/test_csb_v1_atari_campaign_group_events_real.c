@@ -523,6 +523,93 @@ static int run_real_mini_offparty_c37_probe(const char *save_path)
                                        (unsigned int)group[4],
                                        (unsigned int)group_thing, level, x, y,
                                        next_x, next_y, expected_delay);
+                                {
+                                    const uint32_t second_expected_seed =
+                                        expected_seed * UINT32_C(0xbb40e62d) +
+                                        UINT32_C(11);
+                                    const uint32_t second_due =
+                                        DM1_MAP_TIME_TIME(next_event->map_time);
+                                    const uint32_t second_start_time =
+                                        runtime.game_time;
+                                    int second_dispatched = 0;
+                                    int second_ticks = 0;
+                                    int second_dispatch_x = next_x;
+                                    int second_dispatch_y = next_y;
+                                    int queued_after_second = 0;
+                                    const struct DM1_Event_V1 *second_event = NULL;
+
+                                    /* ReDMCSB GROUP.C:F0209 requeues the
+                                     * off-party group as C37 after each
+                                     * single random-direction step. Continue
+                                     * from the authentic save RNG instead of
+                                     * treating the first move as a complete
+                                     * timeline proof. */
+                                    while (!second_dispatched &&
+                                           second_ticks <= (int)expected_delay + 2) {
+                                        int dispatch_index;
+                                        if (csb_v1_runtime_tick_v1(&runtime) != 1) {
+                                            csb_v1_runtime_cleanup(&runtime);
+                                            return 1;
+                                        }
+                                        ++second_ticks;
+                                        for (dispatch_index = 0;
+                                             dispatch_index < runtime.last_timeline_dispatch.count;
+                                             ++dispatch_index) {
+                                            const struct DM1_DispatchRecord_V1 *dispatch =
+                                                &runtime.last_timeline_dispatch.records[dispatch_index];
+                                            if (dispatch->eventType ==
+                                                    DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+                                                dispatch->mapIndex == level &&
+                                                dispatch->mapX == next_x &&
+                                                dispatch->mapY == next_y) {
+                                                second_dispatched = 1;
+                                                second_dispatch_x = dispatch->mapX;
+                                                second_dispatch_y = dispatch->mapY;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    for (i = 0; i < runtime.timeline_queue.eventCount; ++i) {
+                                        const int event_index =
+                                            runtime.timeline_queue.timeline[i];
+                                        const struct DM1_Event_V1 *queued;
+                                        if (event_index < 0 || event_index >=
+                                                DM1_EVENT_MAX_COUNT) continue;
+                                        queued = &runtime.timeline_queue.events[event_index];
+                                        if (queued->type ==
+                                                DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+                                            DM1_MAP_TIME_MAP(queued->map_time) ==
+                                                (uint32_t)level) {
+                                            ++queued_after_second;
+                                            second_event = queued;
+                                        }
+                                    }
+                                    if (!second_dispatched ||
+                                        second_ticks != (int)(second_due -
+                                            second_start_time + 1u) ||
+                                        runtime.csbwin_random_seed !=
+                                            second_expected_seed ||
+                                        runtime.active_group_state_count !=
+                                            active_groups_before ||
+                                        queued_after_second != 1 || !second_event ||
+                                        second_event->priority != (uint8_t)(
+                                            255u - creature_info.movementTicks) ||
+                                        DM1_MAP_TIME_TIME(second_event->map_time) !=
+                                            runtime.game_time - 1u + expected_delay) {
+                                        fprintf(stderr,
+                                                "FAIL: original Atari MINI.DAT off-party C37 chain dispatch=%d ticks=%d rng=%08x expected=%08x active=%u queued=%d\n",
+                                                second_dispatched, second_ticks,
+                                                (unsigned int)runtime.csbwin_random_seed,
+                                                (unsigned int)second_expected_seed,
+                                                (unsigned int)runtime.active_group_state_count,
+                                                queued_after_second);
+                                        csb_v1_runtime_cleanup(&runtime);
+                                        return 1;
+                                    }
+                                    printf("PASS: original Atari MINI.DAT off-party C37 chain dispatched the requeued event at (%d,%d) after %d ticks, consumed exactly one further saved-stream RNG draw, and retained one future C37 at +%u\n",
+                                           second_dispatch_x, second_dispatch_y,
+                                           second_ticks, expected_delay);
+                                }
                                 csb_v1_runtime_cleanup(&runtime);
                                 return 0;
                             }

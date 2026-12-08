@@ -10,6 +10,14 @@
   C29-C41 events, so the trigger is a controlled source event; this does not
   claim an untouched save replay or an authentic cross-map route.
 
+- 2026-12-08: Extend the authenticated off-party C37 probe through its next
+  source-requeued event. The original Atari `MINI.DAT` dispatches the second
+  C37 after exactly 48 ticks, consumes exactly one additional saved-stream RNG
+  draw, retains ActiveGroup ownership outside the party map, and leaves one
+  correctly prioritized C37 queued at the source delay. This proves two
+  controlled transitions from an authentic save state, not a naturally saved
+  event chain or complete off-party campaign parity.
+
 - 2026-12-08: Mirror ReDMCSB `GROUP.C:F0209`'s MEDIA240 off-party gate for
   C29-C41. Only C32/C33/C37/C38 now perform one shared-G0349 random F0202
   step, run the group move/floor consequences without creating ActiveGroup

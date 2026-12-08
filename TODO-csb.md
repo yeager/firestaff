@@ -20,6 +20,15 @@ yet been confirmed in the hash-pinned original FTL media. The current native
 F0202/F0267 bridges remain incomplete for other consequence chains; synthetic
 fixtures do not establish original-map gameplay parity.
 
+Verified 2026-12-08: the same authentic save probe now dispatches a second
+source-requeued C37 after exactly 48 ticks, consumes exactly one further draw
+from the saved RNG stream, and leaves one correctly prioritized future C37 at
+the source `max(map distance * 16, MovementTicks * 2)` delay. ActiveGroup
+ownership remains unchanged across both off-party dispatches. Both movements
+are still controlled triggers: the save has no pre-existing off-party C29-C41
+events, so this does not prove a natural save timeline or pit/stair/teleporter
+route.
+
 ## ReDMCSB F0489 production cache parity (2026-12-07)
 
 The earlier statement that the live CSB renderer has no F0108/F0111 source
