@@ -1,5 +1,15 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-08 — Declare SDL3_ttf package requirements
+
+Linux RPM metadata now declares the SDL3 and SDL3_ttf runtime packages and the
+SDL3_ttf development pkg-config dependency. Steam Deck AppImage and macOS package
+builders now fail if SDL3_ttf cannot be found and bundle it with Firestaff,
+preventing packages that install but fail to launch with a missing
+`libSDL3_ttf` library. Debian and Steam Deck package metadata already declare
+SDL3_ttf. Shell syntax and whitespace checks pass; package artifacts were not
+built in this check.
+
 ## 2026-12-06 — Update README campaign and IIGS status
 
 Refreshed the README with verified IIGS D3 ornament coverage and separated

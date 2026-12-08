@@ -49,6 +49,11 @@ if [[ -z "$SDL3_LIB" || ! -f "$SDL3_LIB" ]]; then
   echo "Set SDL3_LIB=/path/to/libSDL3.so.0 or build on Linux with ldd support." >&2
   exit 1
 fi
+if [[ -z "$SDL3_TTF_LIB" || ! -f "$SDL3_TTF_LIB" ]]; then
+  echo "Missing SDL3_ttf runtime library for Steam Deck AppImage." >&2
+  echo "Set SDL3_TTF_LIB=/path/to/libSDL3_ttf.so.0 or build on Linux with ldd support." >&2
+  exit 1
+fi
 
 rm -rf "$APPDIR"
 mkdir -p \
@@ -76,14 +81,8 @@ chmod 0755 "$APPDIR/usr/bin/firestaff_dungeon_studio"
 chmod 0755 "$APPDIR/usr/bin/firestaff_savegame_editor"
 cp -L "$SDL3_LIB" "$APPDIR/usr/lib/firestaff/libSDL3.so.0"
 chmod 0755 "$APPDIR/usr/lib/firestaff/libSDL3.so.0"
-if [[ -n "$SDL3_TTF_LIB" ]]; then
-  if [[ ! -f "$SDL3_TTF_LIB" ]]; then
-    echo "Missing SDL3_ttf runtime library: $SDL3_TTF_LIB" >&2
-    exit 1
-  fi
-  cp -L "$SDL3_TTF_LIB" "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
-  chmod 0755 "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
-fi
+cp -L "$SDL3_TTF_LIB" "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
+chmod 0755 "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
 if [[ -f "$ROOT/assets/branding/firestaff-logo.png" ]]; then
   cp "$ROOT/assets/branding/firestaff-logo.png" \
     "$APPDIR/usr/share/icons/hicolor/256x256/apps/firestaff.png"

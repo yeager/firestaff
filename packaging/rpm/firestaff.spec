@@ -10,8 +10,11 @@ BuildRequires:  gcc
 BuildRequires:  make
 BuildRequires:  ninja-build
 BuildRequires:  pkgconfig(SDL3)
+BuildRequires:  pkgconfig(sdl3-ttf)
 BuildRequires:  pkgconfig(zlib)
 BuildRequires:  python3
+Requires:       SDL3
+Requires:       SDL3_ttf
 Requires:       python3
 
 %description

@@ -48,6 +48,10 @@ if [[ -z "${SDL_DYLIB:-}" || ! -f "$SDL_DYLIB" ]]; then
   echo "Could not locate linked SDL3 dylib" >&2
   exit 1
 fi
+if [[ -z "${SDL_TTF_DYLIB:-}" || ! -f "$SDL_TTF_DYLIB" ]]; then
+  echo "Could not locate linked SDL3_ttf dylib" >&2
+  exit 1
+fi
 
 rm -rf "$STAGE_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$FRAMEWORKS_DIR" "$DMG_DIR"
@@ -58,18 +62,9 @@ cp -R "$ARTPACK_STUDIO_APP_SRC" "$STAGE_DIR/Firestaff Artpack Studio.app"
 cp -R "$DUNGEON_STUDIO_APP_SRC" "$STAGE_DIR/Firestaff Dungeon Studio.app"
 cp -R "$SAVEGAME_EDITOR_APP_SRC" "$STAGE_DIR/Firestaff Savegame Editor.app"
 RUNTIME_PREFIX="$(brew --prefix 2>/dev/null || true)"
-if [[ -n "${SDL_TTF_DYLIB:-}" && ! -f "$SDL_TTF_DYLIB" ]]; then
-  echo "Could not locate linked SDL3_ttf dylib: $SDL_TTF_DYLIB" >&2
-  exit 1
-fi
 cp -L "$SDL_DYLIB" "$FRAMEWORKS_DIR/$(basename "$SDL_DYLIB")"
-if [[ -n "${SDL_TTF_DYLIB:-}" ]]; then
-  cp -L "$SDL_TTF_DYLIB" "$FRAMEWORKS_DIR/$(basename "$SDL_TTF_DYLIB")"
-fi
-declare -a runtime_queue=("$SDL_DYLIB")
-if [[ -n "${SDL_TTF_DYLIB:-}" ]]; then
-  runtime_queue+=("$SDL_TTF_DYLIB")
-fi
+cp -L "$SDL_TTF_DYLIB" "$FRAMEWORKS_DIR/$(basename "$SDL_TTF_DYLIB")"
+declare -a runtime_queue=("$SDL_DYLIB" "$SDL_TTF_DYLIB")
 runtime_seen='|'
 while ((${#runtime_queue[@]})); do
   runtime_source="${runtime_queue[0]}"
