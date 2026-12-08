@@ -127,9 +127,10 @@ it, opens door `(20,12)`, and ordinary movement enters that doorway. Natural
 travel to the drop, the rest of the eastern exit route, the south branch and
 floor completion remain open.
 Natural Level 9 access and Snake reset behavior also remain unverified. Local
-PC34 data has no sensors along the tested S-route corridor. It has eleven
-sensor-driven teleport tiles around `(22–24,14–18)`, a separate area whose
-relationship to a claimed reset puzzle is not established. The north pocket
+PC34 data has no sensors along the tested S-route corridor. It has twelve
+sensor-driven teleport tiles around `(22–24,14–18)`, the separate “Zoooom”
+ring from DMWeb's walkthrough. The route through this ring and its exit
+transitions are not yet runtime-verified. The north pocket
 does not establish a map-data defect. DMWeb says the Snake exit is east; that
 wording has not yet been reconciled with the PC34 corridor coordinates.
 

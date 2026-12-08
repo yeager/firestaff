@@ -109,6 +109,10 @@ Icon=firestaff
 Categories=Utility;Game;RolePlaying;
 Terminal=false
 DESKTOP
+DEB_DEPENDS="libsdl3-0 | libsdl3-0-0, libvorbisfile3, python3"
+if ldd "$BIN_SRC" 2>/dev/null | grep -q 'libSDL3_ttf[.]so'; then
+  DEB_DEPENDS+=", libsdl3-ttf0"
+fi
 cat > "$DEB_ROOT/DEBIAN/control" <<CONTROL
 Package: $PKG_NAME
 Version: $VERSION
@@ -116,7 +120,7 @@ Section: games
 Priority: optional
 Architecture: $ARCH_DEB
 Maintainer: Firestaff Preview <noreply@github.com>
-Depends: libsdl3-0 | libsdl3-0-0, libsdl3-ttf0, python3
+Depends: $DEB_DEPENDS
 Description: $SUMMARY
  $DESCRIPTION
 CONTROL
@@ -167,7 +171,8 @@ Release:        1%{?dist}
 Summary:        $SUMMARY
 License:        MIT
 URL:            https://github.com/yeager/firestaff
-Requires:       SDL3, SDL3_ttf, python3
+Requires:       SDL3
+Requires:       python3
 
 %description
 $DESCRIPTION

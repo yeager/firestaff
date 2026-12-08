@@ -10,7 +10,7 @@ Homepage: https://github.com/yeager/firestaff
 Package: firestaff
 Architecture: any
 Multi-Arch: foreign
-Depends: ${misc:Depends}, ${shlibs:Depends}, libsdl3-0 | libsdl3-0-0, libsdl3-ttf0, python3
+Depends: ${misc:Depends}, ${shlibs:Depends}, libsdl3-0 | libsdl3-0-0, libvorbisfile3, python3
 Description: native engine for the FTL dungeon-crawler games
  Firestaff is a C11 and SDL engine for Dungeon Master, Chaos Strikes Back,
  Dungeon Master II: Skullkeep, Dungeon Master Nexus, and Theron's Quest.

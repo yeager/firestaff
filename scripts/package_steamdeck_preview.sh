@@ -176,6 +176,10 @@ DESKTOP
 installed_kib="$(du -sk "$PKG_ROOT/usr" | awk '{print $1}')"
 installed_size="$((installed_kib * 1024))"
 builddate="$(date +%s)"
+STEAMDECK_RUNTIME_DEPENDS=(sdl3 libvorbis python3)
+if ldd "$BIN_SRC" 2>/dev/null | grep -q 'libSDL3_ttf[.]so'; then
+  STEAMDECK_RUNTIME_DEPENDS+=(sdl3_ttf)
+fi
 
 cat > "$PKG_ROOT/.PKGINFO" <<PKGINFO
 pkgname = $PKG_NAME
@@ -189,9 +193,10 @@ packager = Firestaff Preview <noreply@github.com>
 size = $installed_size
 arch = $PKG_ARCH
 license = MIT
-depends = sdl3
-depends = sdl3_ttf
 PKGINFO
+for runtime_dependency in "${STEAMDECK_RUNTIME_DEPENDS[@]}"; do
+  printf 'depends = %s\n' "$runtime_dependency" >> "$PKG_ROOT/.PKGINFO"
+done
 
 cat > "$PKG_ROOT/.BUILDINFO" <<BUILDINFO
 format = 2

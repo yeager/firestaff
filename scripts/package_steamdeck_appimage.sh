@@ -38,20 +38,27 @@ fi
 
 SDL3_LIB="${SDL3_LIB:-}"
 SDL3_TTF_LIB="${SDL3_TTF_LIB:-}"
+VORBISFILE_LIB="${VORBISFILE_LIB:-}"
 if [[ -z "$SDL3_LIB" ]] && command -v ldd >/dev/null 2>&1; then
   SDL3_LIB="$(ldd "$BIN_SRC" 2>/dev/null | awk '/libSDL3[.]so/ {print $3; exit}')"
 fi
 if [[ -z "$SDL3_TTF_LIB" ]] && command -v ldd >/dev/null 2>&1; then
   SDL3_TTF_LIB="$(ldd "$BIN_SRC" 2>/dev/null | awk '/libSDL3_ttf[.]so/ {print $3; exit}')"
 fi
+if [[ -z "$VORBISFILE_LIB" ]] && command -v ldd >/dev/null 2>&1; then
+  VORBISFILE_LIB="$(ldd "$BIN_SRC" 2>/dev/null | awk '/libvorbisfile[.]so/ {print $3; exit}')"
+fi
 if [[ -z "$SDL3_LIB" || ! -f "$SDL3_LIB" ]]; then
   echo "Missing SDL3 runtime library for Steam Deck AppImage." >&2
   echo "Set SDL3_LIB=/path/to/libSDL3.so.0 or build on Linux with ldd support." >&2
   exit 1
 fi
-if [[ -z "$SDL3_TTF_LIB" || ! -f "$SDL3_TTF_LIB" ]]; then
-  echo "Missing SDL3_ttf runtime library for Steam Deck AppImage." >&2
-  echo "Set SDL3_TTF_LIB=/path/to/libSDL3_ttf.so.0 or build on Linux with ldd support." >&2
+if [[ -n "$SDL3_TTF_LIB" && ! -f "$SDL3_TTF_LIB" ]]; then
+  echo "SDL3_ttf runtime library does not exist: $SDL3_TTF_LIB" >&2
+  exit 1
+fi
+if [[ -n "$VORBISFILE_LIB" && ! -f "$VORBISFILE_LIB" ]]; then
+  echo "Vorbis runtime library does not exist: $VORBISFILE_LIB" >&2
   exit 1
 fi
 
@@ -81,8 +88,22 @@ chmod 0755 "$APPDIR/usr/bin/firestaff_dungeon_studio"
 chmod 0755 "$APPDIR/usr/bin/firestaff_savegame_editor"
 cp -L "$SDL3_LIB" "$APPDIR/usr/lib/firestaff/libSDL3.so.0"
 chmod 0755 "$APPDIR/usr/lib/firestaff/libSDL3.so.0"
-cp -L "$SDL3_TTF_LIB" "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
-chmod 0755 "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
+if [[ -n "$SDL3_TTF_LIB" ]]; then
+  cp -L "$SDL3_TTF_LIB" "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
+  chmod 0755 "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
+fi
+if [[ -n "$VORBISFILE_LIB" ]]; then
+  cp -L "$VORBISFILE_LIB" "$APPDIR/usr/lib/firestaff/libvorbisfile.so.3"
+  chmod 0755 "$APPDIR/usr/lib/firestaff/libvorbisfile.so.3"
+  LDD_OUTPUT="$(ldd "$VORBISFILE_LIB")"
+  for soname in libvorbis.so.0 libogg.so.0; do
+    runtime_lib="$(printf '%s\n' "$LDD_OUTPUT" | awk -v name="$soname" '$1 == name {print $3; exit}')"
+    if [[ -n "$runtime_lib" && -f "$runtime_lib" ]]; then
+      cp -L "$runtime_lib" "$APPDIR/usr/lib/firestaff/$soname"
+      chmod 0755 "$APPDIR/usr/lib/firestaff/$soname"
+    fi
+  done
+fi
 if [[ -f "$ROOT/assets/branding/firestaff-logo.png" ]]; then
   cp "$ROOT/assets/branding/firestaff-logo.png" \
     "$APPDIR/usr/share/icons/hicolor/256x256/apps/firestaff.png"
