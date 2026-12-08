@@ -672,22 +672,21 @@ static int append_authentic_c127_champion(
     int i;
     int appended = 0;
 
+    int snapshot_byte_count;
+
     if (!dungeon || !runtime || !dungeon->raw_data ||
         dungeon->raw_size < 2 || dungeon->raw_size > INT_MAX) return 0;
-    snapshot = (uint8_t *)malloc((size_t)dungeon->raw_size);
+    /* Match M11's authenticated runtime-body query path: boot has already
+     * verified the source checksum, and Atari's normalized runtime buffer
+     * still carries that now-stale two-byte trailer. */
+    snapshot_byte_count = dungeon->raw_size - 2;
+    if (snapshot_byte_count <= 0) return 0;
+    snapshot = (uint8_t *)malloc((size_t)snapshot_byte_count);
     if (!snapshot) return 0;
-    memcpy(snapshot, dungeon->raw_data, (size_t)dungeon->raw_size);
-    /* Native Atari data is normalized by the campaign loader but preserves
-     * the final checksum trailer in source big-endian order. Match M11's
-     * private query snapshot before building the source C127 catalogue. */
-    {
-        uint8_t checksum_byte = snapshot[dungeon->raw_size - 2];
-        snapshot[dungeon->raw_size - 2] = snapshot[dungeon->raw_size - 1];
-        snapshot[dungeon->raw_size - 1] = checksum_byte;
-    }
+    memcpy(snapshot, dungeon->raw_data, (size_t)snapshot_byte_count);
     memset(&query_world, 0, sizeof(query_world));
-    if (!F0882_WORLD_InitFromDungeonDatBuffer_Compat(
-            snapshot, dungeon->raw_size,
+    if (!F0882_WORLD_InitFromAuthenticatedRuntimeDungeonBodyBuffer_Compat(
+            snapshot, snapshot_byte_count,
             (uint32_t)dungeon->ornament_random_seed, &query_world)) {
         free(snapshot);
         return 0;
