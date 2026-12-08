@@ -24,6 +24,8 @@
 #include "dm1_v1_side_door_render_pc34_compat.h"
 #include "dm1_v1_champion_status_layout_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
+#include "dm1_v1_action_xp_graphic560_pc34_compat.h"
+#include "dm1_v1_fmtowns_dynamenu.h"
 #include "dm1_v1_input_command_queue_pc34_compat.h"
 #include "fs_portable_compat.h"
 #include "redmcsb_f7062_save_header_pc34_compat.h"
@@ -40,6 +42,67 @@
 #endif
 
 static int failures;
+
+static int f31_is_melee_contact_action(unsigned char action)
+{
+    switch (action) {
+    case DM1_ACTION_PUNCH:
+    case DM1_ACTION_STAB_NINJA:
+    case DM1_ACTION_STAB_FIGHTER:
+    case DM1_ACTION_THRUST:
+    case DM1_ACTION_JAB:
+    case DM1_ACTION_PARRY:
+    case DM1_ACTION_DISRUPT:
+    case DM1_ACTION_MELEE:
+    case DM1_ACTION_SLASH:
+    case DM1_ACTION_CLEAVE:
+    case DM1_ACTION_STUN:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+static uint32_t f31_f0027_advance(uint32_t seed, unsigned int draws)
+{
+    while (draws-- > 0u)
+        seed = seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    return seed;
+}
+
+static int f31_f0027_draw_count(uint32_t before, uint32_t after,
+                                unsigned int *out_draws)
+{
+    uint32_t state = before;
+    unsigned int draws;
+
+    if (out_draws) *out_draws = 0u;
+    for (draws = 1u; draws <= 64u; ++draws) {
+        state = f31_f0027_advance(state, 1u);
+        if (state == after) {
+            if (out_draws) *out_draws = draws;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static uint32_t f31_group_total_hp(const uint8_t *record)
+{
+    const uint16_t flags = (uint16_t)record[14] |
+                           ((uint16_t)record[15] << 8);
+    unsigned int creature_count = (unsigned int)((flags >> 5) & 3u) + 1u;
+    uint32_t total = 0u;
+    unsigned int creature;
+
+    if (creature_count > 4u) creature_count = 4u;
+    for (creature = 0u; creature < creature_count; ++creature) {
+        const unsigned int offset = 6u + creature * 2u;
+        total += (uint32_t)record[offset] |
+                 ((uint32_t)record[offset + 1u] << 8);
+    }
+    return total;
+}
 
 static int copy_file(const char *source_path, const char *destination_path)
 {
@@ -2770,6 +2833,112 @@ int main(void)
               "F31 F0115 draws the adjacent retail Prison group with a native sprite");
         CHECK(f31_visible_group_sprite_matches_img2(&view),
               "F31 Prison group sprite is byte-identical to its selected IMG2 record");
+        /* F31's real west Prison square contains an 8-byte type-3 Thing
+         * before its 16-byte C04 group. Exercise the retail PUNCH row through
+         * C696 and prove the combat chain reaches that group, applies an
+         * actual hit, and commits the same persistent F0027/G0349 stream. */
+        {
+            CSB_V1_BootProfile *mutable_profile =
+                (CSB_V1_BootProfile *)view.csbBootProfile;
+            CSB_V1_RuntimeProfile *runtime = mutable_profile
+                ? &mutable_profile->runtime : NULL;
+            CSB_V1_DungeonData *dungeon = runtime ? runtime->dungeon_handle : NULL;
+            unsigned char action_rows[3] = {0xffu, 0xffu, 0xffu};
+            uint16_t group_thing = 0xffffu;
+            const uint8_t *first_record = NULL;
+            const uint8_t *group_record = NULL;
+            int first_thing = -1, first_type = -1, first_size = 0;
+            int action_count = 0, contact_row = -1, group_type = -1;
+            int group_size = 0, guard;
+            int draw_count_valid = 0;
+            unsigned int draws = 0u;
+            uint32_t hp_before = 0u, hp_after = 0u;
+            uint32_t seed_before = 0u, seed_after = 0u;
+            const int japanese =
+                language == CSB_FMTOWNS_SWITCH_JAPANESE;
+
+            if (dungeon && runtime) {
+                first_thing = csb_v1_dungeon_get_first_thing(
+                    dungeon, runtime->current_level, 21, 18);
+                if (first_thing >= 0 && first_thing != 0xfffe &&
+                    first_thing != 0xffff) {
+                    first_record = csb_v1_dungeon_get_thing_record(
+                        dungeon, (uint16_t)first_thing, &first_type, NULL,
+                        &first_size);
+                }
+                for (guard = 0; guard < 128 && first_thing >= 0 &&
+                     first_thing != 0xfffe && first_thing != 0xffff; ++guard) {
+                    int type = -1, size = 0;
+                    const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                        dungeon, (uint16_t)first_thing, &type, NULL, &size);
+                    if (!record || size < 2) break;
+                    if (type == 4 && size >= 16) {
+                        group_thing = (uint16_t)first_thing;
+                        group_record = record;
+                        group_type = type;
+                        group_size = size;
+                        break;
+                    }
+                    first_thing = (int)((uint16_t)record[0] |
+                                        ((uint16_t)record[1] << 8));
+                }
+            }
+            CHECK(runtime && runtime->current_level == 4 &&
+                      runtime->party_x == 22 && runtime->party_y == 18 &&
+                      runtime->party_dir == 3 && first_record &&
+                      first_type == 3 && first_size == 8 &&
+                      group_thing != 0xfffeu && group_thing != 0xffffu &&
+                      ((uint16_t)first_record[0] |
+                       ((uint16_t)first_record[1] << 8)) == group_thing &&
+                      group_type == 4 &&
+                      group_size == 16 && group_record &&
+                      f31_group_total_hp(group_record) > 0u,
+                  "F31 retail Prison square links a short type-3 Thing to a live group");
+
+            CHECK(M11_GameView_SetActingChampion(&view, 0) &&
+                      M11_GameView_GetActingActionIndices(&view, action_rows),
+                  "F31 leader opens its original C696 melee actions");
+            while (action_count < 3 && action_rows[action_count] != 0xffu) {
+                if (contact_row < 0 &&
+                    f31_is_melee_contact_action(action_rows[action_count]))
+                    contact_row = action_count;
+                ++action_count;
+            }
+            CHECK(action_count > 0 && contact_row >= 0,
+                  "F31 leader's authentic actions include melee contact");
+
+            if (runtime && dungeon && group_record && contact_row >= 0) {
+                const int menu_y = japanese ? 85 : 77;
+                const int row_top = menu_y + 9 + contact_row *
+                    (japanese ? 21 : 12);
+                const int click_y = row_top + (japanese ? 10 : 5);
+                seed_before = runtime->csbwin_random_seed;
+                hp_before = f31_group_total_hp(group_record);
+                CHECK(runtime->csbwin_random_seed_valid &&
+                          dm1_v1_fmtowns_dynamenu_action_row_at_pc34(
+                              240, click_y, action_count, japanese) == contact_row &&
+                          M11_GameView_HandlePointerButton(
+                              &view, 240, click_y,
+                              DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                              M11_GAME_INPUT_REDRAW &&
+                          view.actingChampionOrdinal == 0u,
+                      "F31 normal C696 pointer input dispatches the selected melee action");
+                seed_after = runtime->csbwin_random_seed;
+                group_record = csb_v1_dungeon_get_thing_record(
+                    dungeon, group_thing, NULL, NULL, NULL);
+                if (group_record) hp_after = f31_group_total_hp(group_record);
+                draw_count_valid = f31_f0027_draw_count(
+                    seed_before, seed_after, &draws);
+                CHECK(group_record && hp_after < hp_before,
+                      "F31 PUNCH's authentic F0231 roll damages the adjacent retail group");
+                CHECK(seed_before == UINT32_C(0x00007ae3) &&
+                          draw_count_valid &&
+                          draws == 15u &&
+                          seed_after == UINT32_C(0xab4756c8) &&
+                          seed_after == f31_f0027_advance(seed_before, draws),
+                      "F31 melee commits exactly 15 persistent BASE.C F0027 draws");
+            }
+        }
         CHECK(live_profile &&
                   M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) ==
                       M11_GAME_INPUT_REDRAW &&

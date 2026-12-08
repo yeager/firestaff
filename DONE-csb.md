@@ -7,6 +7,16 @@
   leaves G0349 unchanged. This verifies the bounded F0231 route, not complete
   CSB combat or campaign RNG parity.
 
+- 2026-12-08: F0402 now walks heterogeneous square Thing chains using the
+  two-byte next-Thing prefix before applying the 16-byte minimum to C04 groups.
+  This prevents a short 8-byte type-3 Thing from hiding the following group.
+  The authentic F31 EN/JA M11 regression uses the Prison pose at map 4,
+  `(22,18)` facing west and the normal C696 PUNCH pointer row. Both editions
+  reach the adjacent original group and reduce its HP by one on the real roll;
+  the persistent seed advances from `0x7ae3` to `0xab4756c8` in exactly 15
+  `BASE.C:F0027` draws. This covers the tested initial Prison encounter only,
+  not general melee balance or full campaign combat parity.
+
 - 2026-12-08: Route readable MEDIA720 C02 inscriptions through the complete
   C696 F0635 line anchors. M11 now uses each C1000..C1003 center X as well as
   its bottom Y when placing M648 glyphs, instead of assuming center X=112.

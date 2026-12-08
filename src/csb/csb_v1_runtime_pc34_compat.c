@@ -19892,11 +19892,16 @@ int csb_v1_runtime_perform_melee_action(
             (uint16_t)thing,
             &thing_type,
             &thing_size);
-        if (!record || thing_size < 16) return 1;
+        /* ReDMCSB MENU.C F0402 walks the complete Thing chain on the target
+         * square before resolving a C04 group. Non-group records can be
+         * shorter than the 16-byte group record, but still carry the 2-byte
+         * next-Thing link consumed below. */
+        if (!record || thing_size < 2) return 1;
         if (thing_type != THING_TYPE_GROUP) {
             thing = csb_v1_runtime_read_u16(record + 0);
             continue;
         }
+        if (thing_size < 16) return 1;
 
         flags = csb_v1_runtime_read_u16(record + 14);
         creature_count = (int)((flags >> 5) & 0x03u) + 1;
