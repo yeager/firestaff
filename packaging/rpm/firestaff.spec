@@ -11,6 +11,7 @@ BuildRequires:  make
 BuildRequires:  ninja-build
 BuildRequires:  pkgconfig(SDL3)
 BuildRequires:  pkgconfig(sdl3-ttf)
+BuildRequires:  pkgconfig(vorbisfile)
 BuildRequires:  pkgconfig(zlib)
 BuildRequires:  python3
 Requires:       SDL3
