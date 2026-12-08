@@ -1362,17 +1362,26 @@ gaps and bounds what can be concluded:
   APPA/TITL chain. Original startup captures for A35E/A35M are still missing.
   The report of absent animation on the user's Amiga therefore remains open
   until that machine's edition and native display output are captured.
-- The generic Amiga animation `SO` event path remains unsupported. ReDMCSB
-  `ANIM.C` F1186/F1207/F1223 dispatches an `SO` record through `ANIMSND.C`
-  F1248 and the paired Paula channel owners; Firestaff's TITL frame updater
-  handles only its visual `DL` records. This is a gap for animation streams
-  that actually contain `SO` records. It does not explain a silent A33M title:
-  the authentic A33M `TITL.DAT` (MD5
-  `5b590ea3a6f5eed513b5678b01468ee4`) contains `AN`, `PL`, `EN`, 30 `DL`, and
-  `DO` records, with no `SO`. ReDMCSB `APPA.C:51-53` runs `SWSH` before
-  `TITL`; the audible intro sample belongs to the separate `SWSH.FTL` path
-  already wired above. Verify that sample on a real audio device and capture
-  the user's exact Amiga edition before extending title-audio support.
+- CSB Amiga still has no runtime path for its source `ENDA.DAT` victory
+  animation. ReDMCSB `ENDGAME.C:F0666` selects `FTL_ENDA` after a win, and
+  `ANIM.C:F1177/F1199` executes the stream; the existing Firestaff Amiga
+  animation path is limited to startup `TITL.DAT`. The authenticated Amiga 3.3
+  `ENDA.DAT` (MD5 `9f2b73ff73ad0032810d79021c900ca9`) contains 301 records,
+  285 `DL`, two `SD`, and three `SO` events. A source-locked decoder and
+  real-media test now inventory those events: all three select the second
+  `SD` buffer, with `(left,right,period)` values `(68,76,282)`, `(68,76,114)`,
+  and `(68,76,370)` after 103, 166, and 244 `DL` records. All three cues
+  precede the stream's single `FO` record with attribute 8. ReDMCSB
+  `ANIM.C:F1186` reads `SO_DATA` directly after the six-byte step header even
+  when `ByteCount` is zero, so these four bytes overlap the following `DL`
+  header. This evidence does not implement Amiga ENDA presentation, Paula
+  playback, the stream's `FO/NE/BN` loop execution, or a full source-frame
+  comparison. ReDMCSB `ANIM.C:F1223` scales the channel values and routes
+  samples to `ANIMSND.C:F1248` using its fixed period 650; the raw period word
+  read by F1186 is not forwarded. Those runtime behaviors remain required for
+  this route's parity. The separate
+  startup SWSH sample still needs audible-device verification. Authentic A33M
+  `TITL.DAT` contains no `SO`, so this gap does not explain a silent title.
 
 2026-10-28 CSB Amiga SWSH audio diagnostic correction: the startup completion
 receipt used to print `audio=played` whenever `M11_Audio_Init` returned true.

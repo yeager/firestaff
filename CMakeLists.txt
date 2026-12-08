@@ -64944,6 +64944,18 @@ set_tests_properties(csb_v1_amiga_titl_dat PROPERTIES
     ENVIRONMENT "FIRESTAFF_CSB_AMIGA_TITL=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back (FTL).zip::Chaos Strikes Back (FTL) B.adf::TITL.DAT"
     LABELS "csb;amiga;real_data;title")
 
+add_executable(test_csb_v1_amiga_enda_dat_real_media
+    tests/test_csb_v1_amiga_enda_dat_real_media.c
+    src/csb/csb_v1_amiga_enda_dat.c)
+target_include_directories(test_csb_v1_amiga_enda_dat_real_media PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_csb_v1_amiga_enda_dat_real_media PRIVATE firestaff_m10)
+add_test(NAME csb_v1_amiga_enda_dat_real_media
+    COMMAND test_csb_v1_amiga_enda_dat_real_media)
+set_tests_properties(csb_v1_amiga_enda_dat_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_CSB_AMIGA_ENDA=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/amiga33-original/ENDA.DAT"
+    LABELS "csb;amiga;real_data;ending")
+
 add_executable(test_csb_v1_amiga_appb_selection
     tests/test_csb_v1_amiga_appb_selection.c
     src/csb/csb_v1_amiga_titl_dat.c)
