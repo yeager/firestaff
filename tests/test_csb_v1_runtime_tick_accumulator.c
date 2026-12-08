@@ -2353,6 +2353,8 @@ static void test_c37_wander_uses_shared_rng_absolute_direction(void)
     uint8_t raw[144];
     struct DM1_Event_V1 ev;
     uint32_t expected_random_state;
+    uint32_t expected_c37_delay;
+    int c37_event_index;
 
     printf("\n-- CSB C37 shared-RNG wandering direction --\n");
 
@@ -2384,10 +2386,14 @@ static void test_c37_wander_uses_shared_rng_absolute_direction(void)
     profile.champion_count = 1;
     profile.csbwin_random_seed_valid = 1;
     profile.csbwin_random_seed = 29u;
-    /* Seed 29: F0028 is one, then F0029 is one (east). */
+    /* Seed 29: F0028 is one, F0029 is east, then F0209 draws
+     * M004_RANDOM(4) for the next C37 wakeup. */
     expected_random_state = 29u * UINT32_C(0xbb40e62d) + UINT32_C(11);
     expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
         UINT32_C(11);
+    expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
+        UINT32_C(11);
+    expected_c37_delay = ((expected_random_state >> 8u) & 3u) + 21u - 1u;
 
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -2403,7 +2409,13 @@ static void test_c37_wander_uses_shared_rng_absolute_direction(void)
               test_get_le16(raw, 68) == (uint16_t)(4u << 10),
           "C37 uses absolute F0029 east rather than C04-relative facing");
     CHECK(profile.csbwin_random_seed == expected_random_state,
-          "C37 advances shared G0349 exactly once for F0028 and F0029");
+          "C37 preserves shared G0349 order through wander and C37 scheduling");
+    c37_event_index = find_queued_event_type(
+        &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    CHECK(c37_event_index >= 0 &&
+              DM1_MAP_TIME_TIME(profile.timeline_queue.events[c37_event_index].map_time) ==
+                  expected_c37_delay,
+          "C0 requeues C37 at M004_RANDOM(4) plus MovementTicks minus one");
 }
 
 /* GROUP.C F0202:1527-1538 rejects an open group-scope C05 before the C37

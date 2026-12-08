@@ -6733,6 +6733,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
              * other C37/C38 scheduling paths in this runtime. */
             movement_ticks = csb_v1_runtime_creature_movement_ticks(
                 (int)thing_record[4]);
+            if (movement_ticks == 255) movement_ticks = 100;
             if (behavior == 0 || behavior == 2 || behavior == 3) {
                 if (!csb_v1_runtime_active_group_state_for_thing(
                         profile, group_thing)) {
@@ -6899,7 +6900,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                     wandered ? wander_x : record->mapX,
                     wandered ? wander_y : record->mapY,
                     (int)thing_record[4],
-                    (uint32_t)((movement_ticks > 1) ? movement_ticks : 1));
+                    csb_v1_runtime_c7_c37_delay(profile, movement_ticks));
                 return;
             }
             if (behavior == 1) {
