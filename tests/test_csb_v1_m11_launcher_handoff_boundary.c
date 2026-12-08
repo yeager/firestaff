@@ -3135,16 +3135,20 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
         M11_AssetSlot *chain_graphic;
         unsigned char chain_with[320 * 200];
         unsigned char chain_without[320 * 200];
+        unsigned char d2_with[320 * 200];
+        unsigned char d2_without[320 * 200];
         int back_opaque = 0, back_matched = 0, back_changed = 0;
         int front_opaque = 0, front_matched = 0, front_changed = 0;
         int removed = 0;
+        int d2_changed = 0;
         static const unsigned char d2_palette[16] =
             {0,1,2,3,4,3,6,7,5,9,10,11,12,13,14,15};
         if (head == 0x0dd1 && first == 0x5427 && second == 0xd428 &&
             csb_v1_dungeon_f0159_get_next_thing_pc34(
                 candidate, (uint16_t)second) == 0xfffeu &&
             csb_v1_dungeon_get_square_type(candidate, 3, 14, 11) == 1 &&
-            csb_v1_dungeon_get_square_type(candidate, 3, 15, 11) == 1) {
+            csb_v1_dungeon_get_square_type(candidate, 3, 15, 11) == 1 &&
+            csb_v1_dungeon_get_square_type(candidate, 3, 16, 11) == 1) {
             profile->runtime.current_level = 3;
             profile->runtime.party_x = 15;
             profile->runtime.party_y = 11;
@@ -3152,6 +3156,13 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
             csb_v1_dungeon_set_current_level(3);
             memset(chain_with, 0, sizeof(chain_with));
             M11_GameView_Draw(view, chain_with, 320, 200);
+            /* ReDMCSB DUNVIEW.C F0115:4547-5191 and D2C:7315/7368
+             * traverse this original DB3/DB5/DB5 chain from the open square
+             * at (16,11), facing west. Only visibility is asserted here. */
+            profile->runtime.party_x = 16;
+            memset(d2_with, 0, sizeof(d2_with));
+            M11_GameView_Draw(view, d2_with, 320, 200);
+            profile->runtime.party_x = 15;
             chain_graphic = (M11_AssetSlot *)M11_AssetLoader_Load(
                 &view->assetLoader, 408u);
             if (chain_graphic && chain_graphic->loaded &&
@@ -3188,6 +3199,14 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                                                        14, 11, -1, -1) == 0 &&
                       csb_v1_dungeon_f0159_get_next_thing_pc34(
                           candidate, (uint16_t)head) == 0xfffeu;
+            profile->runtime.party_x = 16;
+            memset(d2_without, 0, sizeof(d2_without));
+            M11_GameView_Draw(view, d2_without, 320, 200);
+            for (int row = 33; row < 169; ++row)
+                for (int col = 48; col < 272; ++col)
+                    if (d2_with[row * 320 + col] !=
+                        d2_without[row * 320 + col]) ++d2_changed;
+            profile->runtime.party_x = 15;
             memset(chain_without, 0, sizeof(chain_without));
             M11_GameView_Draw(view, chain_without, 320, 200);
             for (int row = 0; row < 7; ++row)
@@ -3206,6 +3225,8 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                         front_opaque > 0 && front_matched > 0 &&
                         front_changed > 0,
                     "Atari D1C traverses authentic MINI DB3/DB5/DB5 chain in source cell order");
+        expect_true(removed && d2_changed > 0,
+                    "Atari D2C viewport changes when its authentic MINI DB5 chain is unlinked (visibility only; pixel parity open)");
     }
     /* ReDMCSB DUNVIEW.C: F0107 (3502), F0115 (4547, 7843), and G0192 (834).
      * Original Utility MINI map 7 (16,13) binds G0192 alcove ornament 3 to
