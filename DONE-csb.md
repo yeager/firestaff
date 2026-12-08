@@ -9,7 +9,10 @@
   original creature 22, Thing `0x1037`, across two source-timed steps. Atari
   and Amiga compressed DUNGEON.DAT probes still pass. The MINI.DAT's final
   calculated map-metadata span exceeds its byte length by six bytes; its square
-  ranges and the metadata read by accessors are bounds-checked. This does not
+  ranges and the metadata read by accessors are bounds-checked. Save-mode
+  normalization enforces a six-byte maximum metadata tail; a boundary test
+  accepts six missing bytes and rejects seven, while strict DUNGEON.DAT loading
+  still rejects incomplete metadata. This does not
   establish an untouched campaign timeline or all-edition save parity.
 
 - 2026-12-08: Add ReDMCSB `MOVESENS.C:F0267` group stair-transition

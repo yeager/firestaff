@@ -33,6 +33,48 @@ static int read_source_path(const char *path, uint8_t **out, size_t *out_size)
     return read_file(path, out, out_size);
 }
 
+static int run_metadata_tail_boundary_test(void)
+{
+    uint8_t six_missing[63] = { 0 };
+    uint8_t seven_missing[63] = { 0 };
+    uint8_t strict[63] = { 0 };
+    uint8_t *fixtures[] = { six_missing, seven_missing, strict };
+    int index;
+
+    /* One 1x1 map: 44-byte header + 16-byte MAP + one column word places
+     * the square byte at offset 62. The map then declares six metadata
+     * bytes beyond the payload, matching the authenticated Atari MINI.DAT. */
+    for (index = 0; index < 3; ++index) {
+        fixtures[index][4] = 1u; /* map count */
+        fixtures[index][44] = 0u; /* relative raw-map offset */
+        fixtures[index][52] = 0u; /* 1x1 dimensions */
+        fixtures[index][53] = 0u;
+        fixtures[index][54] = 0u; /* B metadata count */
+        fixtures[index][55] = (uint8_t)(index == 1 ? 7u : 6u);
+    }
+    six_missing[62] = 0x20u; /* the complete map square remains present */
+    seven_missing[62] = 0x20u;
+    strict[62] = 0x20u;
+
+    if (!csb_v1_dungeon_normalize_big_endian_save_pc34_compat(
+            six_missing, (int)sizeof(six_missing))) {
+        fputs("FAIL: save normalizer rejected an exactly six-byte metadata tail\n", stderr);
+        return 0;
+    }
+    if (csb_v1_dungeon_normalize_big_endian_save_pc34_compat(
+            seven_missing, (int)sizeof(seven_missing))) {
+        fputs("FAIL: save normalizer accepted a seven-byte metadata tail\n", stderr);
+        return 0;
+    }
+    if (csb_v1_dungeon_normalize_big_endian_pc34_compat(
+            strict, (int)sizeof(strict))) {
+        fputs("FAIL: strict dungeon normalizer accepted an incomplete metadata tail\n", stderr);
+        return 0;
+    }
+    puts("PASS: Atari save metadata tail accepts six missing bytes and rejects seven");
+    return 1;
+}
+
 int main(void)
 {
     uint8_t tiny[640] = { 0 };
@@ -46,7 +88,8 @@ int main(void)
     CSB_V1_DungeonData dungeon;
     CSB_V1_PartyState party;
 
-    if (csb_v1_atari_save_decode_pc34_compat(NULL, 0u, &info) != CSB_V1_ATARI_SAVE_ERR_NULL ||
+    if (!run_metadata_tail_boundary_test() ||
+        csb_v1_atari_save_decode_pc34_compat(NULL, 0u, &info) != CSB_V1_ATARI_SAVE_ERR_NULL ||
         csb_v1_atari_save_decode_pc34_compat(tiny, sizeof(tiny), &info) != CSB_V1_ATARI_SAVE_ERR_BLOCK2_CHECKSUM) {
         return 1;
     }

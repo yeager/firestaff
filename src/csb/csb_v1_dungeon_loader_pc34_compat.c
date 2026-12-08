@@ -255,7 +255,10 @@ static int csb_v1_dungeon_normalize_big_endian_internal(
         map_data_bytes += bytes;
     }
     (void)map_data_bytes;
-    return !require_complete_map_metadata || total_bytes <= (uint32_t)size;
+    if (total_bytes > (uint32_t)size &&
+        (require_complete_map_metadata ||
+         total_bytes - (uint32_t)size > 6u)) return 0;
+    return 1;
 }
 
 int csb_v1_dungeon_normalize_big_endian_pc34_compat(uint8_t *buf, int size)
