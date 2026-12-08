@@ -6548,6 +6548,13 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                     (int)thing_record[4]);
                 if (F0890d_ORCH_GetCreatureInfoPc34Compat(
                         (int)thing_record[4], &source_info)) {
+                    if (!csb_v1_runtime_active_group_state_for_thing(
+                            profile, group_thing)) {
+                        csb_v1_runtime_sync_active_group_state_from_record(
+                            profile, group_thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY,
+                            1, 0);
+                    }
                     visible_distance =
                         csb_v1_runtime_f0200_visible_party_distance(
                             profile, creature_profile, group_thing,
@@ -6597,7 +6604,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                         flags);
                     return;
                 }
-                if (party_visible) {
+                if (visible_distance > 0) {
                     csb_v1_runtime_set_active_group_target(
                         profile,
                         group_thing,

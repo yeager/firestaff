@@ -2198,14 +2198,15 @@ unlinked in sequence. This adds an authentic same-cell two-item pile receipt
 with source-pixel evidence; it does not claim stock-executable pixel matching
 or general DB8 visibility parity.
 
-2026-12-08 CSB C7 attack-entry visibility: the C7-to-C6 transition now gates
-the source attack-range check with ReDMCSB `GROUP.C:F0209`'s
-`F0200_GROUP_GetDistanceToVisibleParty` result. This carries the existing
-F0227 facing cone, see-invisible rule, source sight-range calculation, and
-F0199 blocked-route check into approach-group attack entry; MEDIA720 variants
-also require a known `AttackTicks` value. The runtime regression places the
-party on the same column but behind a north-facing active group and confirms
-that the group stays in C7 without queuing C38 creature attacks. The existing
-adjacent Mummy attack-entry test remains the positive control. This closes the
-false C7 attack transition only; C7's separate target-selection and approach
-movement path still needs comparison against F0209's F0200 result.
+2026-12-08 CSB C7 visibility and last-seen target: both C7 attack entry and
+target refresh now use ReDMCSB `GROUP.C:F0209`'s
+`F0200_GROUP_GetDistanceToVisibleParty` result. The target path therefore
+retains the active group's last-seen coordinates while the party is not visible
+instead of retargeting any party on the same row or column. The visibility
+probe initializes active-group state only when that group has no state yet, so
+probing an existing group does not reset its prior-square or home coordinates.
+Regression coverage includes a back-facing party, an adjacent visible attack,
+party-facing approach, blocked movement, teleporter rotation, and pit follow-up.
+The focused C37 runtime suite passes. This closes target refresh and attack
+entry; exact C37 fallback direction choice, edition-specific timing, and full
+original-media creature-path comparison remain open.

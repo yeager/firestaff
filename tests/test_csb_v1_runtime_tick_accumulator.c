@@ -831,6 +831,39 @@ static int count_queued_event_type(const CSB_V1_RuntimeProfile *profile,
     return count;
 }
 
+static void seed_test_active_group_target(
+    CSB_V1_RuntimeProfile *profile,
+    uint16_t group_thing,
+    int map_x,
+    int map_y,
+    int target_x,
+    int target_y,
+    int direction)
+{
+    CSB_V1_RuntimeActiveGroupState *state;
+    int slot;
+
+    if (!profile || profile->active_group_state_count >=
+            CSB_V1_RUNTIME_ACTIVE_GROUP_CAP) return;
+    slot = profile->active_group_state_count++;
+    state = &profile->active_group_state[slot];
+    memset(state, 0, sizeof(*state));
+    state->valid = 1;
+    state->group_thing = group_thing;
+    state->map_index = 0;
+    state->map_x = map_x;
+    state->map_y = map_y;
+    state->prior_map_x = map_x;
+    state->prior_map_y = map_y;
+    state->home_map_x = map_x;
+    state->home_map_y = map_y;
+    state->target_map_x = target_x;
+    state->target_map_y = target_y;
+    direction &= 3;
+    state->directions = (uint16_t)(direction | (direction << 2) |
+                                   (direction << 4) | (direction << 6));
+}
+
 static int count_queued_c37_at(const CSB_V1_RuntimeProfile *profile,
                                int map_index,
                                int map_x,
@@ -1859,7 +1892,7 @@ static void test_c37_group_approach_creates_empty_destination_thing_list(void)
     test_put_le16(raw, 78, 0u);
     test_put_le16(raw, 80, 0u);
     test_put_le16(raw, 82, 0u);
-    test_put_le16(raw, 84, 7u);
+    test_put_le16(raw, 84, 0x0207u);
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -1912,9 +1945,8 @@ static void test_c37_group_approach_creates_empty_destination_thing_list(void)
               profile.active_group_state[0].prior_map_y == 0 &&
               profile.active_group_state[0].home_map_x == 0 &&
               profile.active_group_state[0].home_map_y == 0 &&
-              (((profile.active_group_state[0].directions & 0x0003u) == 1u) ||
-               ((profile.active_group_state[0].directions & 0x0003u) == 3u)),
-          "C37 empty-destination move creates native active-group state with F0205 one-step turn");
+              ((profile.active_group_state[0].directions & 0x0003u) == 2u),
+          "C37 empty-destination move retains the party-facing group direction");
     event_index = find_queued_event_type(&profile,
                                          DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
     CHECK(event_index >= 0 &&
@@ -2412,7 +2444,7 @@ static void test_c37_group_approach_turns_moved_group_per_creature(void)
     raw[75] = 0x04u; /* creature 0 cell 0, creature 1 cell 1. */
     test_put_le16(raw, 76, 40u);
     test_put_le16(raw, 78, 40u);
-    test_put_le16(raw, 84, (uint16_t)((1u << 5) | 7u)); /* C7, dir north. */
+    test_put_le16(raw, 84, (uint16_t)(0x0200u | (1u << 5) | 7u)); /* C7, dir south. */
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -2451,9 +2483,8 @@ static void test_c37_group_approach_turns_moved_group_per_creature(void)
               profile.active_group_state[0].valid &&
               profile.active_group_state[0].map_x == 0 &&
               profile.active_group_state[0].map_y == 1 &&
-              ((directions & 0x0003u) == 1u ||
-               (directions & 0x0003u) == 3u),
-          "C37 moved-group applies F0206/F0205 one-step turn to creature 0");
+              ((directions & 0x0003u) == 2u),
+          "C37 moved-group retains its party-facing direction");
 }
 
 static void test_c37_archenemy_double_move_requests_buzz(void)
@@ -2467,6 +2498,7 @@ static void test_c37_archenemy_double_move_requests_buzz(void)
     printf("\n-- CSB C37 archenemy double-move buzz --\n");
 
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.level_heights[0] = 4;
     dungeon.square_first_thing_base = 66;
     dungeon.square_first_thing_count = 3;
     dungeon.thing_data_bases[4] = 72;
@@ -2486,7 +2518,7 @@ static void test_c37_archenemy_double_move_requests_buzz(void)
     raw[76] = 23u;   /* C23 Lord Chaos: ARCHENEMY in G0243. */
     raw[77] = 0xffu; /* Single centered creature. */
     test_put_le16(raw, 78, 210u);
-    test_put_le16(raw, 86, (uint16_t)((0u << 5) | 7u)); /* C7, dir north. */
+    test_put_le16(raw, 86, 0x0207u); /* C7, dir south. */
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -2502,6 +2534,8 @@ static void test_c37_archenemy_double_move_requests_buzz(void)
     profile.party_state.Champions[0].CurrentHealth = 100;
     profile.party_state.Champions[0].MaximumHealth = 100;
     profile.party_state.Champions[0].Attributes = 0;
+    seed_test_active_group_target(&profile, (uint16_t)(4u << 10),
+                                  0, 0, 0, 3, 2);
 
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -2625,8 +2659,8 @@ static void test_c37_back_facing_party_does_not_trigger_attack(void)
               profile.active_group_state[0].prior_map_x == 0 &&
               profile.active_group_state[0].prior_map_y == 0 &&
               profile.active_group_state[0].target_map_x == 0 &&
-              profile.active_group_state[0].target_map_y == 2,
-          "C37 back-facing party does not produce an attack target transition");
+              profile.active_group_state[0].target_map_y == 1,
+          "C37 back-facing party preserves the last-seen target");
 }
 
 static void test_c37_group_approach_defers_when_destination_has_group(void)
@@ -2658,12 +2692,12 @@ static void test_c37_group_approach_defers_when_destination_has_group(void)
     raw[74] = 9u;
     raw[75] = 0xffu;
     test_put_le16(raw, 76, 40u);
-    test_put_le16(raw, 84, 7u);
+    test_put_le16(raw, 84, 0x0207u);
     test_put_le16(raw, 86, 0xfffeu);
     raw[90] = 9u;
     raw[91] = 0xffu;
     test_put_le16(raw, 92, 40u);
-    test_put_le16(raw, 100, 7u);
+    test_put_le16(raw, 100, 0x0207u);
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -2764,7 +2798,7 @@ static void test_c37_vertical_material_door_blocks_short_creature(void)
     raw[78] = 9u;
     raw[79] = 0xffu;
     test_put_le16(raw, 80, 40u);
-    test_put_le16(raw, 88, 7u);
+    test_put_le16(raw, 88, 0x0207u);
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -2835,7 +2869,7 @@ static void test_c37_blocked_wall_mirrors_half_square_pair_direction(void)
     raw[73] = 0x04u;
     test_put_le16(raw, 74, 40u);
     test_put_le16(raw, 76, 40u);
-    test_put_le16(raw, 82, (uint16_t)((1u << 5) | 7u));
+    test_put_le16(raw, 82, (uint16_t)(0x0200u | (1u << 5) | 7u));
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -2868,9 +2902,8 @@ static void test_c37_blocked_wall_mirrors_half_square_pair_direction(void)
           "C37 half-square fixture creates native active-group state");
     directions = profile.active_group_state[0].directions;
     CHECK(((directions & 0x0003u) == ((directions >> 2) & 0x0003u)) &&
-              (((directions & 0x0003u) == 1u) ||
-               ((directions & 0x0003u) == 3u)),
-          "C37 half-square fixture mirrors the F0205 clamp to the paired creature");
+              ((directions & 0x0003u) == 2u),
+          "C37 half-square fixture preserves the party-facing direction for both creatures");
 }
 
 static void test_c37_half_square_direction_debounces_same_tick(void)
@@ -2900,7 +2933,7 @@ static void test_c37_half_square_direction_debounces_same_tick(void)
     raw[73] = 0x04u;
     test_put_le16(raw, 74, 40u);
     test_put_le16(raw, 76, 40u);
-    test_put_le16(raw, 82, (uint16_t)((1u << 5) | 7u));
+    test_put_le16(raw, 82, (uint16_t)(0x0200u | (1u << 5) | 7u));
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -2937,10 +2970,8 @@ static void test_c37_half_square_direction_debounces_same_tick(void)
               profile.half_square_direction_debounce_group ==
                   (uint16_t)(4u << 10),
           "C37 half-square debounce records source-style group/time marker");
-    CHECK(((directions & 0x0003u) == ((directions >> 2) & 0x0003u)) &&
-              (((directions & 0x0003u) == 1u) ||
-               ((directions & 0x0003u) == 3u)),
-          "C37 half-square debounce suppresses the second same-tick direction write");
+    CHECK(directions == 0x00aau,
+          "C37 half-square debounce keeps both same-tick updates facing the stored target");
 }
 
 static void test_c37_attack_entry_turns_active_group_per_creature(void)
@@ -3391,7 +3422,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
     test_put_le16(raw, 108, 0u);
     test_put_le16(raw, 110, 0u);
     test_put_le16(raw, 112, 0u);
-    test_put_le16(raw, 114, 7u);
+    test_put_le16(raw, 114, 0x0207u);
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -3431,7 +3462,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
     CHECK(test_get_le16(raw, 100) == 0xfffeu,
           "C37 group chained teleporter terminates the moved group chain");
     flags = test_get_le16(raw, 114);
-    CHECK(raw[105] == 2u && ((flags >> 8) & 0x03u) == 2u,
+    CHECK(raw[105] == 2u && ((flags >> 8) & 0x03u) == 0u,
           "C37 group chained teleporter applies two F0262 relative rotations");
     event_index = find_queued_event_type(&profile,
                                          DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
@@ -3475,7 +3506,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
     test_put_le16(raw, 160, 0u);
     test_put_le16(raw, 162, 0u);
     test_put_le16(raw, 164, 0u);
-    test_put_le16(raw, 166, 7u);
+    test_put_le16(raw, 166, 0x0207u);
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -3512,7 +3543,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
     CHECK(test_get_le16(raw, 152) == 0xfffeu,
           "C37 cross-map group teleporter terminates the moved group chain");
     flags = test_get_le16(raw, 166);
-    CHECK(raw[157] == 1u && ((flags >> 8) & 0x03u) == 1u,
+    CHECK(raw[157] == 1u && ((flags >> 8) & 0x03u) == 3u,
           "C37 cross-map group teleporter applies F0262 relative rotation");
     event_index = find_queued_event_type(&profile,
                                          DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
@@ -3556,14 +3587,14 @@ static void test_c37_group_approach_teleporter_rotation(void)
     test_put_le16(raw, 160, 0u);
     test_put_le16(raw, 162, 0u);
     test_put_le16(raw, 164, 0u);
-    test_put_le16(raw, 166, 7u);
+    test_put_le16(raw, 166, 0x0207u);
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
     profile.party_x = 0;
-    profile.party_y = 3;
+    profile.party_y = 2;
     profile.champion_count = 1;
     profile.party_state_valid = 1;
     profile.party_state.ChampionCount = 1;
@@ -3573,6 +3604,8 @@ static void test_c37_group_approach_teleporter_rotation(void)
     profile.party_state.Champions[0].MaximumHealth = 100;
     profile.party_state.Champions[0].Attributes = 0;
     profile.party_state.Champions[0].Cell = 0;
+    seed_test_active_group_target(&profile, (uint16_t)(4u << 10),
+                                  0, 0, 0, 1, 0);
 
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -3651,14 +3684,14 @@ static void test_c37_group_approach_teleporter_rotation(void)
     test_put_le16(raw, 160, 0u);
     test_put_le16(raw, 162, 0u);
     test_put_le16(raw, 164, 0u);
-    test_put_le16(raw, 166, 7u);
+    test_put_le16(raw, 166, 0x0207u);
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
     profile.party_x = 0;
-    profile.party_y = 3;
+    profile.party_y = 2;
     profile.champion_count = 1;
     profile.party_state_valid = 1;
     profile.party_state.ChampionCount = 1;
@@ -3668,6 +3701,8 @@ static void test_c37_group_approach_teleporter_rotation(void)
     profile.party_state.Champions[0].MaximumHealth = 100;
     profile.party_state.Champions[0].Attributes = 0;
     profile.party_state.Champions[0].Cell = 0;
+    seed_test_active_group_target(&profile, (uint16_t)(4u << 10),
+                                  0, 0, 0, 1, 0);
 
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
