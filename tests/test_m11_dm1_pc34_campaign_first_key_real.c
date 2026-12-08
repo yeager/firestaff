@@ -226,6 +226,43 @@ int main(void)
     int result = 1;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
+    if (getenv("FIRESTAFF_TEST_DM1_PC34_LEVEL10_ALT_STAIR")) {
+        /* Test-only approach to the second Level 9 down stair. ReDMCSB
+         * MOVESENS.C F0267 and F0154/F0155 resolve the actual stair edge;
+         * all movement and both handoffs below use ordinary M11 input. */
+        state.world.party.mapIndex = 8;
+        state.world.party.mapX = 16;
+        state.world.party.mapY = 28;
+        state.world.party.direction = 0;
+        for (int h = 0; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].hp.maximum = 100;
+        }
+        state.world.party.championCount = 3;
+        for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+            int map = locate_group(&state, gi, NULL, NULL, NULL);
+            if (map == 8 || map == 9)
+                for (int h = 0; h < 4; ++h)
+                    state.world.things->groups[gi].health[h] = 0;
+        }
+        fprintf(stderr, "Level10 alternate stair test uses a test-only approach at map8 16,28,d0\n");
+        REQUIRE(input(&state, M12_MENU_INPUT_UP) && state.world.party.mapIndex == 9 &&
+                state.world.party.mapX == 18 && state.world.party.mapY == 22 &&
+                state.world.party.direction == 2,
+                "ordinary M11 input takes the authentic map8 stair at 16,27 to map9 18,22");
+        REQUIRE(input(&state, M12_MENU_INPUT_UP) && state.world.party.mapIndex == 9 &&
+                state.world.party.mapX == 18 && state.world.party.mapY == 23,
+                "ordinary M11 input advances from the alternate map9 arrival");
+        REQUIRE(input(&state, M12_MENU_INPUT_UP) && state.world.party.mapIndex == 10 &&
+                state.world.party.mapX == 18 && state.world.party.mapY == 24 &&
+                state.world.party.direction == 2,
+                "ordinary M11 input takes the authentic map9 stair at 18,24 to map10");
+        puts("PASS PC34 alternate Level 9 stair and ordinary Level 10 descent");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_ENTRY_ONLY")) {
         /* Test-only start at the verified Level 10 arrival. The HP reset is
          * an exploration cheat; the initial corridor uses ordinary M11. */

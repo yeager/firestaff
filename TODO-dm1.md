@@ -90,6 +90,15 @@ reachable by the static route helper from the arrival; the hintbook identifies
 this floor's next route as the S-shaped path through the Deceiver/Snake
 teleport maze. That puzzle and the route beyond it remain open.
 
+2026-12-08 PC34 stair-link probe: DUNGEON.DAT has four map8 down stairs
+resolving to map9 arrivals `(12,0,d2)`, `(16,12,d3)`, `(18,22,d2)`, and
+`(21,24,d1)`. A real-media regression uses a clearly marked test-only
+approach at map8 `(16,28,d0)`, then ordinary M11 input takes the original
+stair at `(16,27)` to map9 `(18,22,d2)` and the original stair at `(18,24)`
+to map10 `(18,24,d2)`. The focused CTest passes. This proves an alternate
+floor link and continuation only; the cheated approach does not prove a
+natural route to that stair, and the Deceiver/Snake puzzle remains open.
+
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
 the wall at `(9,22)`. With the three recruited living champions and 20 live
