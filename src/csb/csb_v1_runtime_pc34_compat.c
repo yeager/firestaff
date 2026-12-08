@@ -11808,12 +11808,13 @@ static int csb_v1_runtime_apply_projectile_group_action(
     int guard;
     int thing_type;
     int thing_size;
+    int black_flame_heal = 0;
     struct RngState_Compat local_rng;
     struct RngState_Compat *rng = shared_rng;
 
     if (!profile || !action || !projectile ||
         action->kind != COMBAT_ACTION_APPLY_DAMAGE_GROUP ||
-        action->rawAttackValue <= 0 ||
+        action->rawAttackValue == 0 ||
         !profile->dungeon_handle) {
         return 0;
     }
@@ -11824,6 +11825,13 @@ static int csb_v1_runtime_apply_projectile_group_action(
         action->targetMapX,
         action->targetMapY);
     if (first_thing < 0) return 0;
+    /* ReDMCSB PROJEXPL.C F0217:527-531 makes a Fireball feed Black Flame.
+     * The shared projectile resolver reports the source impact strength as a
+     * positive group action; consume that action here as healing and return 2
+     * so C38 does not record F0190 damage or schedule a C30 reaction. */
+    black_flame_heal = projectile->projectileSubtype ==
+            PROJECTILE_SUBTYPE_FIREBALL &&
+        action->defenderSlotOrCreatureIndex == 11;
     if (!rng) {
         rng = &local_rng;
         F0730_COMBAT_RngInit_Compat(
@@ -11880,6 +11888,13 @@ static int csb_v1_runtime_apply_projectile_group_action(
             hp_ptr = thing_record + 6 + creature_index * 2;
             hp = csb_v1_runtime_read_u16(hp_ptr);
             if (hp == 0) return 0;
+            if (black_flame_heal && thing_record[4] == 11u) {
+                int healed_hp = (int)hp + action->rawAttackValue;
+                if (healed_hp > 1000) healed_hp = 1000;
+                csb_v1_runtime_write_u16(hp_ptr, (uint16_t)healed_hp);
+                return 2;
+            }
+            if (action->rawAttackValue < 0) return 0;
             if (action->rawAttackValue >= (int)hp) {
                 return csb_v1_runtime_pack_dead_group_creature(
                     profile,
@@ -12155,16 +12170,19 @@ static int csb_v1_runtime_f0218_group_cell_impacts(
 
         if (impact.emittedCombatAction &&
             impact.outAction.rawAttackValue > 0) {
-            if (!csb_v1_runtime_apply_projectile_group_action(
-                    profile, &impact.outAction, projectile, &rng)) {
+            int apply_result = csb_v1_runtime_apply_projectile_group_action(
+                profile, &impact.outAction, projectile, &rng);
+            if (apply_result == 0) {
                 return -1;
             }
-            action_applied = 1;
-            /* F0217 creates C30 immediately after F0190, before its sound,
-             * explosion, C14 unlink, and C48/C49 deletion tail. */
-            csb_v1_runtime_schedule_projectile_group_reaction(
-                profile, group_thing, record->mapIndex,
-                record->mapX, record->mapY);
+            if (apply_result == 1) {
+                action_applied = 1;
+                /* F0217 creates C30 immediately after F0190, before its
+                 * sound, explosion, C14 unlink, and event deletion tail. */
+                csb_v1_runtime_schedule_projectile_group_reaction(
+                    profile, group_thing, record->mapIndex,
+                    record->mapX, record->mapY);
+            }
         }
         if (impact.emittedExplosion) {
             struct ExplosionCreateInput_Compat explosion_input;

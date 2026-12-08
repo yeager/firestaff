@@ -4079,6 +4079,43 @@ static void queue_c14_move_for_slot(
     }
 }
 
+static void queue_c14_fireball_for_black_flame(
+    CSB_V1_RuntimeProfile *profile,
+    uint8_t *raw)
+{
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat first_move;
+    int created_slot = -1;
+
+    memset(&input, 0, sizeof(input));
+    memset(&first_move, 0, sizeof(first_move));
+    input.category = PROJECTILE_CATEGORY_MAGICAL;
+    input.subtype = PROJECTILE_SUBTYPE_FIREBALL;
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION;
+    input.ownerIndex = 0;
+    input.mapIndex = 0;
+    input.mapX = 1;
+    input.mapY = 0;
+    input.cell = 0;
+    input.direction = 2;
+    input.firstMoveGraceFlag = 0;
+    input.kineticEnergy = 80;
+    input.attack = 40;
+    input.launcherStrength = 40;
+    input.stepEnergy = 8;
+    input.currentTick = (int)profile->game_time;
+    input.associatedThing = (int16_t)0xFF80u;
+    if (F0810_PROJECTILE_Create_Compat(
+            &input, &profile->projectiles, &created_slot, &first_move) == 1) {
+        queue_projectile_move_event(profile, &first_move);
+        make_test_c14_record(raw, 108, created_slot,
+                             test_get_le16(raw, 66));
+        test_put_le16(raw, 66, (uint16_t)((14u << 10) | created_slot));
+    } else {
+        CHECK(0, "Black Flame fixture creates a Fireball C14");
+    }
+}
+
 static void test_c38_quarter_square_repositions_before_melee(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -4233,6 +4270,33 @@ static void test_c38_quarter_square_repositions_before_melee(void)
                   reaction->priority == 254u,
               "C17 C30 uses source one-tick delay and movement priority");
     }
+
+    /* ReDMCSB F0217 heals Black Flame with Fireball and bypasses F0190/C30.
+     * The CSB bridge must preserve that special outcome while consuming C14. */
+    make_c38_wasp_projectile_fixture(
+        &profile, &dungeon, raw, 1, 990u, 0u);
+    raw[86] = 11u;
+    raw[87] = 0xFFu;
+    profile.active_group_state[0].cells = 0xFFu;
+    dungeon.square_first_thing_count = 2;
+    raw[real_format_square_offset(1, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 1 * 2, 0u);
+    test_put_le16(raw, 66, THING_ENDOFLIST);
+    test_put_le16(raw, 68, (uint16_t)(4u << 10));
+    queue_c14_fireball_for_black_flame(&profile, raw);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "Black Flame Fireball advances to the group square");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "Black Flame Fireball C48 impact dispatches");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "Black Flame Fireball crosses into the target cell");
+    CHECK(test_get_le16(raw, 88) == 1000u,
+          "F0217 Fireball impact heals Black Flame to its 1000 HP cap");
+    CHECK(profile.projectiles.count == 0 && profile.explosions.count == 0 &&
+              count_queued_event_type(
+                  &profile, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0,
+          "Black Flame healing consumes C14 without explosion or C30 reaction");
 }
 
 static void test_c37_group_approach_teleporter_rotation(void)
