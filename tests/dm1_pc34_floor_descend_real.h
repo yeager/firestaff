@@ -131,87 +131,34 @@ static int dm1fd_clear_map7_mummies(M11_GameViewState *s,unsigned char *fb)
  }
  fprintf(stderr,"Map7 probe finished attacks%d party%d,%d,d%d hp%u/%u/%u Mummy health%u,%u,%u,%u next%04x\n",attacks,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,g->health[0],g->health[1],g->health[2],g->health[3],g->next);return attacks>0&&!(g->health[0]||g->health[1]||g->health[2]||g->health[3])&&g->next==THING_NONE&&dm1iron_party_alive(s);
 }
-/* Bounded real-combat probe: the high-defense Ruster may be a bad melee
- * matchup, so retain receipts and party HP without assuming the fight is won. */
-static int dm1fd_map8_ruster_combat_probe(M11_GameViewState *s,unsigned char *fb)
+/* Open the reachable west-side Level 9 button door using its rendered wall
+ * control, then prove the ordinary door animation completes. */
+static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *fb)
 {
- const int gi=57,map=8;struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
- int attacks=0;
- FD_REQUIRE(s->world.party.mapIndex==map&&g->health[0]&&g->creatureType==5,
-  "the natural Level 9 frontier still contains its living original Ruster");
- int adjacent=0;
- for(int step=0;step<128&&!adjacent;step++){
-  int gx=-1,gy=-1;unsigned cells=0;
-  FD_REQUIRE(dm1iron_party_alive(s)&&locate_group(s,gi,&gx,&gy,&cells)==map,
-   "all original champions and Ruster remain alive while ordinary movement replans");
-  adjacent=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)==1;
-  if(!adjacent)FD_REQUIRE(dm1fd_approach_group_one(s,map,gx,gy),
-   "source movement follows the Ruster's current live position toward a reachable adjacent cell");
- }
- FD_REQUIRE(adjacent,"ordinary movement reaches a genuinely adjacent square beside the live Ruster");
- for(int turn=0;turn<96&&g->health[0]&&attacks<5;turn++){
-  int gx=-1,gy=-1;unsigned cells=0;
-  FD_REQUIRE(dm1iron_party_alive(s)&&locate_group(s,gi,&gx,&gy,&cells)==map,
-   "all original champions and Ruster remain alive on the active source map");
-  if(abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)!=1){
-   FD_REQUIRE(dm1fd_approach_group_one(s,map,gx,gy),
-    "ordinary movement replans to a genuine adjacent Ruster cell after its live AI step");
-   continue;
-  }
-  int face=gx>s->world.party.mapX?1:gx<s->world.party.mapX?3:gy>s->world.party.mapY?2:0;
-  FD_REQUIRE(dm1cavern_face(s,face)&&dm1gem_formation(s,fb)&&dm1iron_actor_can_reach(s),
-   "source turn, formation and reach rules place IAIDO/Katana against the actually adjacent Ruster");
-  if(s->actionDisabledTicks[1]){
-   FD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),
-    "natural Katana cooldown advances one real Level 9 tick");continue;
-  }
-  int x,y,w,h;unsigned char actions[3];
-  FD_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&x,&y,&w,&h)&&
-   dm1heal_click(s,fb,x+w/2,y+h/2)&&M11_GameView_GetActingChampionOrdinal(s)==2&&
-   M11_GameView_GetActingActionIndices(s,actions),
-   "ordinary IAIDO action icon opens the actual Level 9 melee menu");
-  int row=-1,bestDamage=-1,bestHit=-1,bestStamina=INT_MAX;
-  for(int a=0;a<3&&actions[a]!=0xff;a++){
-   int damage=dm1_v1_graphic560_action_damage_factor_get_pc34(actions[a]);
-   int hit=dm1_v1_graphic560_action_hit_probability_get_pc34(actions[a]);
-   int stamina=dm1_v1_graphic560_action_stamina_get_pc34(actions[a]);
-   if(!dm1_v1_action_is_melee_contact_f0407_pc34(actions[a])||damage<=0||stamina<0)continue;
-   if(row<0||damage*hit>bestDamage*bestHit||(damage*hit==bestDamage*bestHit&&stamina<bestStamina)){
-    row=a;bestDamage=damage;bestHit=hit;bestStamina=stamina;
-   }
-  }
-  FD_REQUIRE(row>=0&&M11_GameView_GetV1ActionMenuRowZone(row,&x,&y,&w,&h),
-   "the authentic Katana menu offers a source-valid contact action");
-  uint64_t cursor=s->world.dm1RuntimeEventSequence;uint32_t tick=s->world.gameTick;
-  unsigned hpBefore=g->health[0];
-  FD_REQUIRE(dm1heal_click(s,fb,x+w/2,y+h/2)&&s->actionDisabledTicks[1]>0,
-   "ordinary Katana action input starts a real source cooldown against Ruster");
-  DM1RuntimeEventReceipt_Compat receipts[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];
-  uint64_t since=cursor,dropped=0;
-  size_t count=DM1_RuntimeEventReceiptsSince_Compat(&s->world,&since,receipts,
-   DM1_RUNTIME_EVENT_RECEIPT_CAPACITY,&dropped);int matched=0;
-  for(size_t i=0;i<count;i++)if(receipts[i].sequence>cursor&&receipts[i].kind==DM1_RUNTIME_EVENT_PLAYER_ATTACK){
-   const DM1RuntimeEventReceipt_Compat *r=&receipts[i];
-   FD_REQUIRE(r->groupIndex==gi&&r->championIndex==1&&r->mapIndex==map&&
-    ((r->outcome==COMBAT_OUTCOME_MISS&&r->damage==0&&r->hpAfter==r->hpBefore)||
-     (r->damage>0&&r->hpAfter<r->hpBefore)),
-    "the attack receipt names the live Ruster and proves either a true miss or native HP loss");
-   fprintf(stderr,"Map8 Ruster Katana receipt tick%u damage%d HP%d->%d outcome%d\n",
-    r->gameTick,r->damage,r->hpBefore,r->hpAfter,r->outcome);matched++;
-  }
-  FD_REQUIRE(matched==1&&g->health[0]<=hpBefore&&s->world.gameTick==tick+1,
-   "one actual attack dispatch yields exactly one source receipt and no extra creature HP");
-  attacks++;
-  fprintf(stderr,"Map8 Ruster attack%d HP%u->%u party%u/%u/%u tick%u\n",attacks,hpBefore,g->health[0],
-   s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
-   s->world.party.champions[2].hp.current,s->world.gameTick);
- }
- FD_REQUIRE(attacks>0,"at least one real Katana attack reaches the original Ruster");
- fprintf(stderr,"Map8 Ruster combat probe attacks%d remainingHP%u party%u/%u/%u pose%d,%d GT%u\n",
-  attacks,g->health[0],s->world.party.champions[0].hp.current,
-  s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
-  s->world.party.mapX,s->world.party.mapY,s->world.gameTick);
- return dm1iron_party_alive(s);
+ const int map=8,doorX=8,doorY=23,doorIndex=97;
+ unsigned char *tile=&s->world.dungeon->tiles[map].squareData[
+  doorX*s->world.dungeon->maps[map].height+doorY];
+ FD_REQUIRE(s->world.party.mapIndex==map&&*tile==0x94&&
+  doorIndex<s->world.things->doorCount&&s->world.things->doors[doorIndex].button==1,
+  "the original west-side door is closed and exposes its native clickable button");
+ FD_REQUIRE(dm1fd_walk_to_square(s,map,7,23),
+  "ordinary live-group-aware movement reaches the west face of Door97 without crossing Ruster");
+ FD_REQUIRE(dm1cavern_face(s,1)&&dm1wt_poison(s),
+  "ordinary turn faces the original Door97 button and advances native survival state");
+ M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick;
+ /* D1C's native door-button rectangle is screen x160..175,y77..85;
+  * the wall-ornament rectangle at x96..127 is a different hit target. */
+ FD_REQUIRE(dm1heal_click(s,fb,167,81),
+  "ordinary rendered D1C input clicks the actual Door97 button");
+ for(int wait=0;wait<64&&(*tile&7)!=0;wait++)
+  FD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),
+   "native Door97 animation and champion poison continue during ordinary idle ticks");
+ FD_REQUIRE((*tile&7)==0&&dm1iron_party_alive(s),
+  "the original Door97 button opens its own door while all three heroes remain alive");
+ fprintf(stderr,"Map8 original button Door%d,%d index%d open tick%u->%u HP%u/%u/%u\n",
+  doorX,doorY,doorIndex,tick,s->world.gameTick,s->world.party.champions[0].hp.current,
+  s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+ return 1;
 }
 static int dm1fd_unlock_solid(M11_GameViewState *s,unsigned char *fb)
 {
