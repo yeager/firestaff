@@ -373,6 +373,50 @@ int main(void)
         result = probeResult ? 0 : 1;
         goto done;
     }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL8_PIT_PLATE_ONLY")) {
+        /* Isolated Level 8 plate/pit check with a test-only approach pose. */
+        state.world.party.mapIndex = state.world.partyMapIndex = 7;
+        F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[0]);
+        state.world.party.champions[0].present = 1;
+        state.world.party.champions[0].hp.current = 100;
+        state.world.party.champions[0].hp.maximum = 100;
+        state.world.party.championCount = 1;
+        state.world.party.activeChampionIndex = 0;
+        state.world.party.mapX = 15;
+        state.world.party.mapY = 20;
+        state.world.party.direction = 3;
+        unsigned char *pit = &state.world.dungeon->tiles[7].squareData[
+            13 * state.world.dungeon->maps[7].height + 20];
+        fprintf(stderr, "Level8 A-plate setup pit%02x sensor231 value%d target%d,%d\n",
+                *pit, state.world.things->sensors[231].value,
+                state.world.things->sensors[231].targetMapX,
+                state.world.things->sensors[231].targetMapY);
+        REQUIRE(((*pit >> 5) & 7) == DUNGEON_ELEMENT_PIT &&
+                    state.world.things->sensors[231].sensorType == 3 &&
+                    state.world.things->sensors[231].effect == 2,
+                "the original Level 8 A plate has its source floor sensor and westward pit target");
+        unsigned char pitBefore = *pit;
+        int plateStep = M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP);
+        for (int tick = 0; tick < 4; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(&state);
+        fprintf(stderr, "Level8 A-plate step%d pit%02x sensor231 value%d pose%d,%d,d%d\n",
+                plateStep, *pit, state.world.things->sensors[231].value,
+                state.world.party.mapX, state.world.party.mapY, state.world.party.direction);
+        REQUIRE(plateStep != M11_GAME_INPUT_IGNORED && state.world.party.mapX == 14 &&
+                    state.world.party.mapY == 20 && ((pitBefore & 0x08) == 0) &&
+                    ((*pit & 0x08) != 0),
+                "ordinary movement onto the original A pressure plate opens the west pit through its native sensor effect");
+        int fall = M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP);
+        fprintf(stderr, "Level8 A-pit fall input%d map%d pose%d,%d,d%d\n", fall,
+                state.world.party.mapIndex, state.world.party.mapX,
+                state.world.party.mapY, state.world.party.direction);
+        REQUIRE(fall != M11_GAME_INPUT_IGNORED && state.world.party.mapIndex == 8 &&
+                    state.world.party.mapX == 21 && state.world.party.mapY == 26,
+                "ordinary movement through the A-controlled west pit reaches its original Level 9 landing");
+        puts("PASS original Level 8 A plate opens pit13,20 and falls to Level 9");
+        result = 0;
+        goto done;
+    }
     static const M12_MenuInput route_to_c127[] = {
         M12_MENU_INPUT_UP,          M12_MENU_INPUT_UP,          M12_MENU_INPUT_UP,
         M12_MENU_INPUT_UP,          M12_MENU_INPUT_UP,          M12_MENU_INPUT_STRAFE_LEFT,

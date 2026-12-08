@@ -171,6 +171,16 @@ to `(9,9)`. The real-media run passes. This verifies the hintbook's pit-return
 and gem-door passage mechanics, but it does not prove a natural route from the
 Level 9 G stairs to the upper pit or complete the remaining Level 9 puzzles.
 
+2026-12-08 Level 8 A pit check: a separate original-PC34 probe starts from a
+test-controlled approach east of the plate at `(15,20)`. Normal movement onto
+the plate at `(14,20)` applies sensor231's original toggle to the west pit
+`(13,20)`, changing it from `0x50` to `0x58`. A second ordinary movement falls
+through to Level 9 `(21,26)`. This confirms the plate and fall runtime; the
+route from the Level 9 G stair `(9,23)` to A remains unresolved. The Green Gem
+chute `(1,1)` and A pit `(13,20)` are distinct Level 8 pits with different
+Level 9 landings, so keep them separate until the handbook's E route is
+matched to the original map.
+
 2026-12-08 Door100 cross-floor audit: the PC34 sensor record has no target-map
 field, and the event queue resolves its coordinates against the current floor.
 Thus a same-coordinate sensor on another floor cannot actuate map8 Door100;
