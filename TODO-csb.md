@@ -2217,9 +2217,11 @@ F0202 in source order: primary, RNG-gated secondary, opposite secondary, and
 RNG-gated opposite primary. The hidden-target regression blocks the direct
 east route and verifies the open south fallback while retaining the stored
 target. The existing movement, teleporter, and square-consequence handlers
-continue to own a selected step. The focused C37 runtime suite passes. Source
-RNG, timing, and original-media creature-path comparison remain open for other
-C37 paths.
+continue to own a selected step. Visible pursuit halves MovementTicks and C37
+requeues use the source `max(1, M004_RANDOM(4) + MovementTicks - 1)` delay. The
+focused C37 runtime suite checks visible-run and hidden-walk timing. Source RNG
+parity in other C37 paths and original-media creature-path comparison remain
+open.
 
 2026-12-08 CSB C7 archenemy fallback now follows ReDMCSB `GROUP.C:F0203-F0204`
 after ordinary F0202 probes fail: it retains per-direction Fluxcage receipts,
@@ -2227,5 +2229,8 @@ rejects a Fluxcage on the skipped square, checks the landing square through
 F0202, and executes the two-square move with the normal group consequence,
 active-state, and movement-sound handoff. The C37 runtime regression confirms
 Lord Chaos skips a blocked first square, lands two squares away, requests the
-buzz cue, and requeues from the landing square. Full source RNG ordering and
-original-media creature-path comparison remain open.
+buzz cue, and requeues from the landing square. Visible C7 pursuits now halve
+MovementTicks and schedule C37 with `max(1, M004_RANDOM(4) + MovementTicks -
+1)`; the mixed generator/combat regression checks the shorter source cadence.
+Full source RNG ordering and original-media creature-path comparison remain
+open.

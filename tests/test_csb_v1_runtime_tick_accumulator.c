@@ -1469,6 +1469,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     uint16_t type_data;
     uint16_t group_flags;
     uint32_t c38_dispatch_time;
+    uint32_t c37_delay_ticks;
     int c33_event_index;
     int c38_event_index;
     int expected_c38_damage;
@@ -1533,7 +1534,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
         expected_c38_damage = expected_c38_shared_combat_damage(
             &profile.party_state.Champions[1],
             1,
-            24u + (uint32_t)i,
+            16u + (uint32_t)i,
             1,
             1,
             9,
@@ -1548,7 +1549,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
         followup_damage_ch0 = expected_c38_shared_combat_damage(
             &profile.party_state.Champions[0],
             0,
-            26u + (uint32_t)i,
+            19u + (uint32_t)i,
             1,
             1,
             9,
@@ -1559,7 +1560,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
         followup_damage_ch1 = expected_c38_shared_combat_damage(
             &profile.party_state.Champions[1],
             1,
-            27u + (uint32_t)i,
+            20u + (uint32_t)i,
             1,
             1,
             9,
@@ -1665,6 +1666,16 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
               (profile.active_group_state[0].directions & 0x0003u) == 2u &&
               profile.active_group_state[0].last_move_time <= profile.game_time,
           "C37 approach updates native active-group current/prior state");
+    c38_event_index = find_queued_event_type(
+        &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    c37_delay_ticks = c38_event_index >= 0
+        ? DM1_MAP_TIME_TIME(
+              profile.timeline_queue.events[c38_event_index].map_time) -
+              profile.game_time
+        : 0u;
+    CHECK(c38_event_index >= 0 &&
+              c37_delay_ticks >= 9u && c37_delay_ticks <= 12u,
+          "visible C7 pursuit uses half MovementTicks plus the source C37 delay draw");
     CHECK(profile.timeline_queue.eventCount == 2,
           "C65 and the future approach C37 remain queued after movement");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
@@ -1674,9 +1685,13 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
           "delayed C65 re-enables the generator sensor and preserves data");
     CHECK(profile.timeline_queue.eventCount == 1,
           "delayed C65 consumes itself while the future C37 remains queued");
-    for (i = 0; i < 20; ++i) {
+    for (i = 0;
+         i < 32 &&
+             count_queued_event_type(
+                 &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 0;
+         ++i) {
         CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-              "advance toward the future adjacent approach C37 boundary");
+              "advance to the source-timed adjacent approach C37 boundary");
     }
     group_flags = (uint16_t)(raw[96] | ((uint16_t)raw[97] << 8));
     CHECK((group_flags & 0x000fu) == 6u,
@@ -2670,6 +2685,8 @@ static void test_c37_hidden_approach_uses_ordered_fallback(void)
     CSB_V1_DungeonData dungeon;
     uint8_t raw[144];
     struct DM1_Event_V1 ev;
+    uint32_t c37_delay_ticks;
+    int event_index;
 
     printf("\n-- CSB C37 hidden target ordered F0202 fallback --\n");
 
@@ -2743,6 +2760,16 @@ static void test_c37_hidden_approach_uses_ordered_fallback(void)
               profile.active_group_state[0].target_map_y == 0 &&
               (test_get_le16(raw, 84) & 0x000fu) == 7u,
           "C37 fallback keeps the stored target and approach behavior");
+    event_index = find_queued_event_type(
+        &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    c37_delay_ticks = event_index >= 0
+        ? DM1_MAP_TIME_TIME(
+              profile.timeline_queue.events[event_index].map_time) -
+              profile.game_time
+        : 0u;
+    CHECK(event_index >= 0 && c37_delay_ticks >= 19u &&
+              c37_delay_ticks <= 22u,
+          "hidden C7 last-seen walking retains full MovementTicks with C37 delay jitter");
 }
 
 static void test_c37_f0202_exhaustion_preserves_group(void)

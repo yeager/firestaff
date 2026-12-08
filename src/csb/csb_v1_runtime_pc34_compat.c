@@ -5976,6 +5976,17 @@ static int csb_v1_runtime_main_random2(CSB_V1_RuntimeProfile *profile)
     return (int)(csb_v1_runtime_main_random16(profile) & 0x0003u);
 }
 
+static uint32_t csb_v1_runtime_c7_c37_delay(
+    CSB_V1_RuntimeProfile *profile,
+    int movement_ticks)
+{
+    int delay_ticks;
+
+    if (movement_ticks == 255) movement_ticks = 100;
+    delay_ticks = csb_v1_runtime_main_random2(profile) + movement_ticks - 1;
+    return (uint32_t)((delay_ticks > 1) ? delay_ticks : 1);
+}
+
 int csb_v1_runtime_main_random_mod(CSB_V1_RuntimeProfile *profile,
                                     int modulus)
 {
@@ -6867,6 +6878,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
 
                 movement_ticks = csb_v1_runtime_creature_movement_ticks(
                     (int)thing_record[4]);
+                if (movement_ticks == 255) movement_ticks = 100;
                 if (F0890d_ORCH_GetCreatureInfoPc34Compat(
                         (int)thing_record[4], &source_info)) {
                     if (!csb_v1_runtime_active_group_state_for_thing(
@@ -6926,6 +6938,9 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                     return;
                 }
                 if (visible_distance > 0) {
+                    /* GROUP.C F0209:T0209081 runs visible pursuits at half
+                     * the creature's ordinary movement interval. */
+                    movement_ticks = (movement_ticks + 1) >> 1;
                     csb_v1_runtime_set_active_group_target(
                         profile,
                         group_thing,
@@ -6988,8 +7003,8 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                         csb_v1_runtime_schedule_c37_group_event(
                             profile, record->mapIndex, record->mapX,
                             record->mapY, (int)thing_record[4],
-                            (uint32_t)((movement_ticks > 1)
-                                ? movement_ticks : 1));
+                            csb_v1_runtime_c7_c37_delay(
+                                profile, movement_ticks));
                         return;
                     }
                     if (!csb_v1_runtime_c7_select_f0204_direction(
@@ -7011,8 +7026,8 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                         csb_v1_runtime_schedule_c37_group_event(
                             profile, record->mapIndex, record->mapX,
                             record->mapY, (int)thing_record[4],
-                            (uint32_t)((movement_ticks > 1)
-                                ? movement_ticks : 1));
+                            csb_v1_runtime_c7_c37_delay(
+                                profile, movement_ticks));
                         return;
                     }
                     double_move = 1;
@@ -7202,7 +7217,8 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                         moved ? target_x : record->mapX,
                         moved ? target_y : record->mapY,
                         (int)thing_record[4],
-                        (uint32_t)((movement_ticks > 1) ? movement_ticks : 1));
+                        csb_v1_runtime_c7_c37_delay(
+                            profile, movement_ticks));
                 }
             }
             return;
