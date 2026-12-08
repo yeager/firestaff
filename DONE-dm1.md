@@ -20,9 +20,11 @@ ordinary rendered keyhole click opens the original north branch door at
 Eye (group79, HP164) carries the second Key of B (`0x2853`). A separate test-only
 combat pose, HP/mana refill and native Lo Ful Ir projectiles defeat it; its
 original key appears on the floor with one owner. Ordinary travel through the
-Wizard Eye corridor and pickup of this second key are not yet verified. The
-south branch and final exit remain open. Both focused CTests pass against the
-local original PC34 archive.
+Wizard Eye corridor is not yet verified. From a test-only pose on the key's
+actual death square, an ordinary rendered floor-item click picks it up and
+leaves exactly one owner. Natural travel to that square, use of the key at the
+final lock, the south branch and the exit remain open. Both focused CTests pass
+against the local original PC34 archive.
 
 ## PC34 Level 9 Door132 stair handoff (2026-12-08)
 

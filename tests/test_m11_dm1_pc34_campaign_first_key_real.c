@@ -499,8 +499,25 @@ int main(void)
                     find_floor_thing(&state, 9, 0x2853, &keyX, &keyY) &&
                     key_owner_count(&state, 0x2853) == 1,
                     "native Wizard Eye death drops its original second Key of B onto the floor");
+            /* Test-only position makes the actual death-square pile visible;
+             * the click still follows the ordinary rendered floor-item path. */
+            state.world.party.mapX = keyX;
+            state.world.party.mapY = keyY;
+            state.world.party.direction = 1;
+            {
+                M11_Dm1FloorItemHostPresentationReceipt receipt;
+                M11_GameView_Draw(&state, frame, 320, 200);
+                M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+                REQUIRE(receipt.valid && receipt.floorItemLane &&
+                        click(&state, receipt.destinationX + receipt.destinationW / 2,
+                              receipt.destinationY + receipt.destinationH / 2) &&
+                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x2853 &&
+                        !find_floor_thing(&state, 9, 0x2853, NULL, NULL) &&
+                        key_owner_count(&state, 0x2853) == 1,
+                        "ordinary rendered floor-item input picks up the north branch's second Key of B");
+            }
         }
-        puts("PASS PC34 Level 10 Skeleton and Wizard Eye Key of B drop");
+        puts("PASS PC34 Level 10 Skeleton and Wizard Eye Key of B pickup");
         result = 0;
         goto done;
     }
