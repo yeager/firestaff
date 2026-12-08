@@ -6717,9 +6717,10 @@ static int csb_v1_runtime_c0_wander_remaining_ticks(
     const CSB_V1_RuntimeActiveGroupState *state,
     int movement_ticks);
 
-static void csb_v1_runtime_apply_group_behavior_timeline_record(
+static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
     CSB_V1_RuntimeProfile *profile,
-    const struct DM1_DispatchRecord_V1 *record)
+    const struct DM1_DispatchRecord_V1 *record,
+    int suppress_attack_transition)
 {
     CSB_V1_DungeonData *dungeon;
     int thing;
@@ -7225,6 +7226,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                     visible_distance > 0 &&
                     visible_distance <= ((source_info.ranges >> 12) & 0x0f) &&
                     (!distance_x || !distance_y) &&
+                    !suppress_attack_transition &&
                     (!csb_v1_runtime_variant_uses_media720_attack_ticks(
                          profile->variant_id) ||
                      source_info.attackTicks != 255)) {
@@ -7438,7 +7440,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                              profile->party_x == target_x &&
                              profile->party_y == target_y &&
                              profile->champion_count > 0);
-                        if (party_at_dest) {
+                        if (party_at_dest && !suppress_attack_transition) {
                             flags = (uint16_t)((flags & 0xFFF0u) |
                                                (uint16_t)(6 & 0x0F));
                             csb_v1_runtime_write_u16(thing_record + 14, flags);
@@ -7566,6 +7568,14 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
         }
         thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
     }
+}
+
+static void csb_v1_runtime_apply_group_behavior_timeline_record(
+    CSB_V1_RuntimeProfile *profile,
+    const struct DM1_DispatchRecord_V1 *record)
+{
+    csb_v1_runtime_apply_group_behavior_timeline_record_internal(
+        profile, record, 0);
 }
 
 static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
@@ -12655,6 +12665,42 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         return;
                     }
 
+                    if (has_source_info) {
+                        int attack_allowed = visible_distance > 0 &&
+                            visible_distance <= source_range;
+                        int same_axis =
+                            profile->party_x == record->mapX ||
+                            profile->party_y == record->mapY;
+
+                        if (attack_allowed && !same_axis &&
+                            source_range > 1 &&
+                            csb_v1_runtime_variant_uses_media720_attack_ticks(
+                                profile->variant_id)) {
+                            attack_allowed =
+                                csb_v1_runtime_main_random_mask(profile, 7) == 0;
+                        } else if (attack_allowed && !same_axis) {
+                            attack_allowed = 0;
+                        }
+                        if (attack_allowed) {
+                            attack_allowed = source_range <=
+                                csb_v1_runtime_main_random_mask(profile, 15) + 1;
+                        }
+                        if (!attack_allowed) {
+                            /* ReDMCSB GROUP.C F0209:2390-2400 changes a
+                             * failed range/alignment/random attack into C7
+                             * and immediately runs the visible pursuit path. */
+                            flags = (uint16_t)((flags & 0xFFF0u) | 7u);
+                            csb_v1_runtime_write_u16(thing_record + 14, flags);
+                            csb_v1_runtime_set_active_group_target(
+                                profile, (uint16_t)thing,
+                                record->mapIndex, record->mapX, record->mapY,
+                                profile->party_x, profile->party_y);
+                            csb_v1_runtime_apply_group_behavior_timeline_record_internal(
+                                profile, record, 1);
+                            return;
+                        }
+                    }
+
                     /* ReDMCSB GROUP.C F0209:2388-2413 moves a non-centered
                      * quarter-square melee creature to an attackable cell
                      * before F0207 applies damage. It requeues the same C38
@@ -12667,8 +12713,6 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         int current_cell =
                             csb_v1_runtime_group_cell_value(
                                 active_group->cells, creature_index);
-                        int attack_roll =
-                            csb_v1_runtime_main_random_mask(profile, 15);
                         int target_cell_direction = 0;
                         if (source_info.attributes &
                             DM1_ATTR_PREFER_BACK_ROW) {
@@ -12679,8 +12723,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         }
                         if (!target_cell_direction &&
                             current_cell != primary_direction &&
-                            current_cell != ((primary_direction + 1) & 3) &&
-                            source_range <= attack_roll + 1) {
+                            current_cell != ((primary_direction + 1) & 3)) {
                             int next_cell = current_cell;
                             int movement_delay;
                             int j;
