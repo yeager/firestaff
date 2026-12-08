@@ -12350,7 +12350,9 @@ static int csb_v1_runtime_projectile_type_from_main_rng(
     switch (creature_type) {
     case CSB_CREATURE_TYPE_VEXIRK:
     case CSB_CREATURE_TYPE_LORD_CHAOS:
-        if (csb_v1_runtime_main_random_mod(profile, 2) != 0) {
+        if (csb_v1_runtime_main_random_bit(profile) != 0) {
+            return CSB_PROJECTILE_FIREBALL;
+        } else {
             switch (csb_v1_runtime_main_random_mod(profile, 4)) {
             case 0: return CSB_PROJECTILE_DISPELL_MISSILE;
             case 1: return CSB_PROJECTILE_LIGHTNING;
@@ -12359,7 +12361,6 @@ static int csb_v1_runtime_projectile_type_from_main_rng(
             default: return CSB_PROJECTILE_NONE;
             }
         }
-        return CSB_PROJECTILE_FIREBALL;
     case CSB_CREATURE_TYPE_SWAMP_SLIME:
         return CSB_PROJECTILE_POISON;
     case CSB_CREATURE_TYPE_WIZARD_EYE:
@@ -12367,7 +12368,7 @@ static int csb_v1_runtime_projectile_type_from_main_rng(
         return roll == 0 ? CSB_PROJECTILE_ZO_SPELL
                          : CSB_PROJECTILE_LIGHTNING;
     case CSB_CREATURE_TYPE_ZYTAZ:
-        return csb_v1_runtime_main_random_mod(profile, 2) == 0
+        return csb_v1_runtime_main_random_bit(profile) != 0
             ? CSB_PROJECTILE_POISON_CLOUD : CSB_PROJECTILE_FIREBALL;
     case CSB_CREATURE_TYPE_DEMON:
     case CSB_CREATURE_TYPE_RED_DRAGON:

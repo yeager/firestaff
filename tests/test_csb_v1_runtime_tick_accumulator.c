@@ -3806,6 +3806,58 @@ static void test_c38_red_dragon_launches_source_projectile(void)
           "ranged C38 does not substitute an immediate melee hit");
 }
 
+static void test_c38_source_projectile_random_branches(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    int saw_vexirk_fireball = 0;
+    int saw_vexirk_alternate = 0;
+    int saw_zytaz_fireball = 0;
+    int saw_zytaz_poison_cloud = 0;
+    uint32_t seed;
+
+    printf("\n-- CSB C38 source projectile random branches --\n");
+    for (seed = 1; seed <= 512u &&
+                    !(saw_vexirk_fireball && saw_vexirk_alternate); ++seed) {
+        make_c38_giggler_steal_fixture(
+            &profile, &dungeon, raw, sizeof(raw), 41u);
+        raw[86] = CSB_CREATURE_TYPE_VEXIRK;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = seed;
+        (void)csb_v1_runtime_tick_v1(&profile);
+        if (profile.projectiles.count == 0) continue;
+        if (profile.projectiles.entries[0].projectileSubtype ==
+            PROJECTILE_SUBTYPE_FIREBALL) {
+            saw_vexirk_fireball = 1;
+        } else {
+            saw_vexirk_alternate = 1;
+        }
+    }
+    CHECK(saw_vexirk_fireball && saw_vexirk_alternate,
+          "Vexirk M005 selects Fireball on true and a source alternate on false");
+
+    for (seed = 1; seed <= 512u &&
+                    !(saw_zytaz_fireball && saw_zytaz_poison_cloud); ++seed) {
+        make_c38_giggler_steal_fixture(
+            &profile, &dungeon, raw, sizeof(raw), 41u);
+        raw[86] = CSB_CREATURE_TYPE_ZYTAZ;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = seed;
+        (void)csb_v1_runtime_tick_v1(&profile);
+        if (profile.projectiles.count == 0) continue;
+        if (profile.projectiles.entries[0].projectileSubtype ==
+            PROJECTILE_SUBTYPE_FIREBALL) {
+            saw_zytaz_fireball = 1;
+        } else if (profile.projectiles.entries[0].projectileSubtype ==
+                   PROJECTILE_SUBTYPE_POISON_CLOUD) {
+            saw_zytaz_poison_cloud = 1;
+        }
+    }
+    CHECK(saw_zytaz_fireball && saw_zytaz_poison_cloud,
+          "Zytaz M005 selects Poison Cloud on true and Fireball on false");
+}
+
 static void test_c38_updates_only_attacking_creature_direction(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -8824,6 +8876,7 @@ int main(void)
     test_c38_poison_followup_and_c75_tick();
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_red_dragon_launches_source_projectile();
+    test_c38_source_projectile_random_branches();
     test_c38_updates_only_attacking_creature_direction();
     test_c38_attacking_aspect_continues_without_damage();
     test_c38_quarter_square_repositions_before_melee();
