@@ -6586,3 +6586,14 @@ not used as its final verification.
   SET. Full replay exits 0 from original local DOS PC34 data. Safe recovery,
   map8–14 and the ending remain open; see
   `docs/dm1/dm1_pc34_private_map5_campaign.md`.
+- 2026-12-08: Continued the natural PC34 replay through map7's ordinary
+  down stair. The map7 planner finds the original map8 stair at `(4,20)`;
+  ordinary movement reaches it after opening the Solid lock, and the actual
+  F0154/F0155 handoff arrives at map8 `(12,26,d2)` on tick `31218` with 10
+  live groups and all three champions alive. A second natural route reaches
+  original imaginary fake wall `(8,30)` and crosses into its far-side corridor
+  `(8,31)` at tick `31235`, HP5/40/42. The stair planner finds no route from
+  either position, even when active groups are ignored; the map census records
+  eight door states and sensor targets for the remaining Level 9 puzzles.
+  Original game data stayed local, and the full replay exits 0. See
+  `docs/dm1/dm1_pc34_private_map5_campaign.md`.

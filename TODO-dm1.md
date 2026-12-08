@@ -1,18 +1,27 @@
 ## Current natural PC34 continuation (2026-12-08)
 
 The current working-branch natural DOS PC34 input run exits 0 after reaching
-map7, clearing its original three-Mummy group and opening the original
-Solid-key door. The party finishes that fight at HP4/40/42; the immediate
-recovery trial returned early without healing, and the next stair is not yet
-verified. This is dungeon Level 8, The Arena (source map index7). The FTL
-hintbook says the Skeleton Key opens the passages to the central staircase,
-and the Level 9 stairs are only accessible from that area. First establish a
-natural recovery/retreat, then locate the original Skeleton Key and verify
-those passages and stairs with real input. Continue the remaining original
-levels through the natural FUSE/ending handoff. Save, audio, visual and
-other-edition parity remain separate open work. RAR files remain out of
-scope. See the [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md)
-and the [FTL hintbook, Level 8](https://mocagh.org/ftl/dm-hintbook1.pdf#page=57).
+map8, after clearing map7's original three-Mummy group, opening its Solid-key
+door, and taking the real stair at `(4,20)`. The heroes reach `(12,26,d2)` at
+T31218 with 10 live groups; they survived the transition from door HP4/40/42,
+though exact arrival HP was not logged. The natural replay then enters original
+imaginary fake wall `(8,30)` and reaches its far-side corridor `(8,31)` at
+T31235 with HP5/40/42. The movement model finds no route from either side to
+any Level 10 stair, even when live groups are ignored. Closed original doors,
+including `(18,31)`, and their sensor/button links now need to be solved.
+Map8 is Dungeon Level 9, the Rat Level. Its original map census shows four
+downward stairs at `(10,5)`, `(14,17)`, `(16,27)` and `(19,29)`, plus VI
+potions at `(23,20)` and `(28,0)`; access and pickup are unverified. DMWeb's
+Level 9 route requires the gem/pit sequence, fireball plates, Vexirk, Corbamite
+lock, Skeleton Key and RA Key before the exit. Solve these with real inputs and
+verify the natural descent. Safe recovery remains open; a map7 Lo Vi recovery
+trial returned without healing. Also return to map7 to verify its Skeleton
+stairs, then finish the original levels through the natural FUSE/ending
+handoff. Save, audio, visual and other-edition parity remain separate open
+work. RAR files remain out of scope. See the
+[campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md),
+[DMWeb walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
+and [FTL hintbook](https://mocagh.org/ftl/dm-hintbook1-alt.pdf#page=30).
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 

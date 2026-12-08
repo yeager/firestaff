@@ -95,10 +95,10 @@ timer. All progression uses ordinary M11 commands and pointer input with
 creature AI, poison and timers active. No RAR archive is in scope or used.
 The earlier key-only evidence is retained in
 `.codex-scratch/map7-solid-key-main-v2/campaign.log` with process status `0`
-in `.codex-scratch/map7-solid-key-main-v2/exit-code.txt`. The expanded map7
-combat/lock replay on top of current `origin/main` is retained in
-`.codex-scratch/map7-main-verified.log` with status `0` in
-`.codex-scratch/map7-main-verified.exit`.
+in `.codex-scratch/map7-solid-key-main-v2/exit-code.txt`. The expanded
+map7-to-map8 replay and map8 frontier census on current `origin/main` are in
+`.codex-scratch/map8-frontier.log` with status `0` in
+`.codex-scratch/map8-frontier.exit`.
 
 The route retains the map5 checkpoints above, reaches map6 at `(25,25,d0)` on
 T30752 with five live native groups, and replans across the loaded map using
@@ -120,11 +120,28 @@ The original Solid key `0x284d` is retrieved through the inventory UI and used
 on the rendered keyhole. The replay verifies source sensor225 (C004, Once,
 Solid178, target `(2,12)`), exact key retirement, one delayed SET and the
 animated door opening by tick `31181`; all three champions remain alive. The
-entire replay from the Hall of Champions exits 0. The evidence log includes
-the ten attack receipts, original sensor/key ownership checks and the open
-door.
+The group-free route survey discovers the original ordinary down stair at
+map7 `(4,20)` and the actual movement replay reaches source map8 `(12,26,d2)`
+at T31218. The destination contains 10 live groups. Every champion survives
+the 18 ordinary movement inputs from the newly opened Solid-key door. HP at
+the door was `4/40/42`; the handoff receipt does not separately record arrival
+HP. The full replay from the Hall of Champions exits 0. The evidence log
+includes the ten attack receipts, exact key/sensor ownership checks, animated
+door, stair transition and source map8 census.
 
-The party is nearly dead after combat. A trial of the existing Lo Vi recovery
-helper returned early without healing; the exact map7 UI or inventory blocker
-is unresolved. The Skeleton Key, map8–14 and the natural FUSE ending remain
-unverified. Save, audio, visual and other-edition parity also remain open.
+The map8 frontier census finds four downward stair tiles at `(10,5)`, `(14,17)`,
+`(16,27)` and `(19,29)`, but the ordinary route planner finds no current
+group-free route from the arrival position to map9. A follow-up natural route
+crosses the original imaginary fake wall `(8,30)` into `(8,31)` at tick `31235`
+with HP `5/40/42`. The four actual neighboring movement checks at the fake
+wall confirm forward and backward passage. The planner still finds no down
+stair from the far side, even when active groups are ignored. The map census
+records the remaining eight door tiles and native sensor metadata; Door
+`(18,31)` is closed (state 4). This narrows the next step to solving the Level
+9 door and sensor sequence, but no button or door has yet been operated there.
+DMWeb's Level 9 walkthrough describes the gem/pit sequence, fireball plates,
+Vexirk, Skeleton Key, Corbamite lock and RA Key; these steps are not yet
+replayed. A trial of the existing Lo Vi recovery helper on map7 returned early
+without healing, and a safe rest point is unverified. The Skeleton Key stairs,
+map9–14 and the natural FUSE ending remain open. Save, audio, visual and
+other-edition parity also remain open.

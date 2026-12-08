@@ -506,6 +506,64 @@ int main(void)
     puts("PASS natural map7 Mummy group combat");
     REQUIRE(dm1fd_unlock_solid(&state, frame), "natural original map7 campaign opens its Solid-key door");
     puts("PASS natural PC34 campaign through original map7 Solid lock");
+    {
+        int action = -1, stairX = -1, stairY = -1;
+        if (dm1fd_plan_down_stair(&state, 7, 8, &action, &stairX, &stairY, 0))
+            fprintf(stderr, "Map7 post-lock route survey reachable down-stair%d,%d firstAction%d\n", stairX, stairY, action);
+        else
+            fprintf(stderr, "Map7 post-lock route survey found no current group-free path to map8 stairs\n");
+    }
+    REQUIRE(dm1_pc34_floor_descend_real(&state, 7), "natural original map7 route reaches the ordinary down stair and map8");
+    puts("PASS natural PC34 campaign through original map8 stair handoff");
+    {
+        int action = -1, stairX = -1, stairY = -1;
+        if (dm1fd_plan_down_stair(&state, 8, 9, &action, &stairX, &stairY, 0))
+            fprintf(stderr, "Map8 arrival survey reachable down-stair%d,%d firstAction%d\n", stairX, stairY, action);
+        else
+            fprintf(stderr, "Map8 arrival survey found no current group-free path to map9 stairs\n");
+        if (dm1fd_plan_down_stair(&state, 8, 9, &action, &stairX, &stairY, 1))
+            fprintf(stderr, "Map8 static terrain survey reaches down-stair%d,%d when live groups are ignored\n", stairX, stairY);
+        else
+            fprintf(stderr, "Map8 static terrain survey finds no path to map9 stairs even when live groups are ignored\n");
+    }
+    {
+        static const int targets[][3] = {{23,20,14},{28,0,14},{3,1,47},{8,30,1}};
+        for (size_t i = 0; i < sizeof(targets)/sizeof(targets[0]); ++i) {
+            int action = -1;
+            if (dm1fd_plan_square(&state, 8, targets[i][0], targets[i][1], &action, 0))
+                fprintf(stderr, "Map8 arrival group-free target%d,%d marker%d reachable firstAction%d\n", targets[i][0], targets[i][1], targets[i][2], action);
+            else
+                fprintf(stderr, "Map8 arrival group-free target%d,%d marker%d has no path\n", targets[i][0], targets[i][1], targets[i][2]);
+            if (dm1fd_plan_square(&state, 8, targets[i][0], targets[i][1], &action, 1))
+                fprintf(stderr, "Map8 static terrain target%d,%d marker%d reachable when groups are ignored\n", targets[i][0], targets[i][1], targets[i][2]);
+            else
+                fprintf(stderr, "Map8 static terrain target%d,%d marker%d has no path even when groups are ignored\n", targets[i][0], targets[i][1], targets[i][2]);
+        }
+    }
+    REQUIRE(dm1fd_walk_to_square(&state, 8, 8, 30), "ordinary live PC34 movement follows the verified route to original imaginary fake wall 8,30");
+    fprintf(stderr, "Map8 natural fakewall approach party%d,%d,d%d GT%u HP%u/%u/%u\n", state.world.party.mapX, state.world.party.mapY, state.world.party.direction, state.world.gameTick, state.world.party.champions[0].hp.current, state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current);
+    {
+        static const int moves[4] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD, MOVE_LEFT};
+        for (int i = 0; i < 4; ++i) {
+            struct PartyState_Compat probe = state.world.party;
+            struct MovementResult_Compat edge;
+            int ok = F0702_MOVEMENT_TryMove_Compat(state.world.dungeon, &probe, moves[i], &edge);
+            fprintf(stderr, "Map8 fakewall neighbor action%d allowed%d target%d:%d,%d,d%d result%d\n", moves[i], ok, ok ? edge.newMapIndex : -1, ok ? edge.newMapX : -1, ok ? edge.newMapY : -1, ok ? edge.newDirection : -1, ok ? edge.resultCode : -1);
+        }
+    }
+    REQUIRE(dm1fd_walk_to_square(&state, 8, 8, 31), "ordinary live PC34 forward movement passes through the original imaginary fake wall into its far-side corridor");
+    fprintf(stderr, "Map8 natural post-fakewall party%d,%d,d%d GT%u HP%u/%u/%u\n", state.world.party.mapX, state.world.party.mapY, state.world.party.direction, state.world.gameTick, state.world.party.champions[0].hp.current, state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current);
+    {
+        int action = -1, stairX = -1, stairY = -1;
+        if (dm1fd_plan_down_stair(&state, 8, 9, &action, &stairX, &stairY, 0))
+            fprintf(stderr, "Map8 far-side group-free route reaches down-stair%d,%d firstAction%d\n", stairX, stairY, action);
+        else
+            fprintf(stderr, "Map8 far-side route still finds no group-free down stair\n");
+        if (dm1fd_plan_down_stair(&state, 8, 9, &action, &stairX, &stairY, 1))
+            fprintf(stderr, "Map8 far-side static route reaches down-stair%d,%d ignoring groups\n", stairX, stairY);
+        else
+            fprintf(stderr, "Map8 far-side static route still finds no down stair ignoring groups\n");
+    }
     result = 0;
 done:
     M11_GameView_Shutdown(&state);
