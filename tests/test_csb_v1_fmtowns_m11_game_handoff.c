@@ -12,6 +12,7 @@
 #include "csb_v1_f0070_champion_formation_pc34_compat.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_runtime_pc34_compat.h"
 #include "csb_v1_fmtowns_stairs.h"
 #include "csb_v1_fmtowns_portrait.h"
 #include "csb_v1_fmtowns_switch.h"
@@ -27,6 +28,7 @@
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_fmtowns_dynamenu.h"
 #include "dm1_v1_input_command_queue_pc34_compat.h"
+#include "dm1_v1_inventory_consumables_pc34_compat.h"
 #include "fs_portable_compat.h"
 #include "redmcsb_f7062_save_header_pc34_compat.h"
 #include "render_sdl_m11.h"
@@ -42,6 +44,36 @@
 #endif
 
 static int failures;
+
+static uint16_t f31_find_original_food_thing(
+    const CSB_V1_RuntimeProfile *runtime, int *out_icon)
+{
+    const CSB_V1_DungeonData *dungeon = runtime ? runtime->dungeon_handle : NULL;
+    int index;
+
+    if (out_icon) *out_icon = -1;
+    if (!runtime || !dungeon || dungeon->thing_type_counts[THING_TYPE_JUNK] <= 0)
+        return THING_NONE;
+    for (index = 0; index < dungeon->thing_type_counts[THING_TYPE_JUNK]; ++index) {
+        const uint16_t thing = (uint16_t)((THING_TYPE_JUNK << 10) | index);
+        const uint8_t *record;
+        int type = -1;
+        int record_size = 0;
+        const int icon = csb_v1_runtime_object_icon_index(runtime, thing);
+
+        if (icon < 168 || icon > 175 ||
+            (csb_v1_runtime_object_allowed_slots(runtime, thing) & 1u) == 0u ||
+            csb_v1_runtime_get_object_weight_pc34_compat(runtime, thing) <= 0) {
+            continue;
+        }
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, thing, &type, NULL, &record_size);
+        if (!record || type != THING_TYPE_JUNK || record_size < 4) continue;
+        if (out_icon) *out_icon = icon;
+        return thing;
+    }
+    return THING_NONE;
+}
 
 static int f31_is_melee_contact_action(unsigned char action)
 {
@@ -3732,6 +3764,104 @@ int main(void)
                       runtime->audio_runtime.totalCompletedPlays,
                       &heard_index) && heard_index == 17,
               "F31 C20 flushes its authenticated PCM selector after dispatch");
+    }
+
+    /* ReDMCSB COMMAND.C:426 maps C070 to viewport-relative C545 and
+     * COMMAND.C:2314-2315 dispatches F0349. PANEL.C:1743-1949 consumes the
+     * held source Thing and keeps the command synchronous through four
+     * presented C205/C206 frames, each followed by eight F0022 waits. Use an
+     * actual edible Thing from the authenticated F31 DUNGEON.DAT table, then
+     * exercise the ordinary F31 C187/C545 pointer route rather than calling
+     * the CSB consumer directly. This controlled hand assignment isolates
+     * the source interaction; it is not a natural pickup-path claim. */
+    if (!user_save_path || !user_save_path[0]) {
+        static const int food_amounts[8] = {500, 600, 650, 820, 550, 350, 990, 1400};
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+        CSB_V1_RuntimeProfile *runtime = profile ? &profile->runtime : NULL;
+        CSB_V1_Champion *leader = runtime && runtime->leader_index >= 0 &&
+            runtime->leader_index < runtime->party_state.ChampionCount
+                ? &runtime->party_state.Champions[runtime->leader_index] : NULL;
+        const uint16_t old_hand = runtime ? runtime->party_state.LeaderHandThing
+                                          : THING_NONE;
+        int icon = -1;
+        uint16_t food_thing = f31_find_original_food_thing(runtime, &icon);
+        int object_weight = food_thing != THING_NONE
+            ? csb_v1_runtime_get_object_weight_pc34_compat(runtime, food_thing) : 0;
+        int food_before = leader ? leader->Food : 0;
+        int food_after = 0;
+        int expected_food = food_before;
+        uint32_t requests_before = runtime ? runtime->audio_runtime.totalRequests : 0u;
+        uint32_t completions_before = view.v1FoodCompletionCount;
+        const uint8_t *food_record = runtime && food_thing != THING_NONE
+            ? csb_v1_dungeon_get_thing_record(runtime->dungeon_handle,
+                                               food_thing, NULL, NULL, NULL)
+            : NULL;
+
+        CHECK(runtime && leader && old_hand == THING_NONE &&
+                  food_thing != THING_NONE && icon >= 168 && icon <= 175 &&
+                  food_record && object_weight > 0 &&
+                  leader->Load <= UINT16_MAX - (unsigned int)object_weight,
+              "F31 original DUNGEON.DAT supplies an edible, hand-allowed Thing");
+        if (runtime && leader && old_hand == THING_NONE &&
+            food_thing != THING_NONE && food_record && object_weight > 0 &&
+            icon >= 168 && icon <= 175 &&
+            leader->Load <= UINT16_MAX - (unsigned int)object_weight) {
+            if (!view.inventoryPanelActive) {
+                CHECK(M11_GameView_HandlePointerButton(
+                          &view, 50, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                          M11_GAME_INPUT_REDRAW && view.inventoryPanelActive,
+                      "F31 C187 opens inventory before C070 mouth command");
+            }
+            CHECK(M11_GameView_SetActingChampion(&view, runtime->leader_index),
+                  "F31 inventory selects the real source leader for C070");
+            leader->Load = (uint16_t)(leader->Load + object_weight);
+            runtime->party_state.LeaderHandThing = food_thing;
+            expected_food += food_amounts[icon - 168];
+            if (expected_food > 2048) expected_food = 2048;
+            CHECK(M11_GameView_HandlePointerButton(
+                      &view, 64, 54, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_REDRAW && view.v1FoodCommandPending &&
+                      view.v1FoodCsbSourceMode &&
+                      view.v1FoodAwaitingPresentation &&
+                      view.v1MouthAnimationFrameCount == 4 &&
+                      runtime->party_state.LeaderHandThing == THING_NONE,
+                  "F31 C545 pointer dispatch consumes original food through F0349");
+            food_after = runtime->party_state.Champions[runtime->leader_index].Food;
+            CHECK(food_after == expected_food &&
+                      food_record[0] == 0xffu && food_record[1] == 0xffu &&
+                      runtime->party_state.Champions[runtime->leader_index].Load == 0u,
+                  "F31 F0349 applies exact G0242 food, detaches Thing, and removes its load");
+            CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) ==
+                      M11_GAME_INPUT_IGNORED,
+                  "F31 blocks dungeon input while the synchronous mouth command runs");
+            for (int frame = 0; frame < 4; ++frame) {
+                const int expected_icon = (frame & 1) == 0 ? 206 : 205;
+                const uint64_t serial = view.v1FoodPresentationSerial;
+                CHECK(view.v1FoodAwaitingPresentation &&
+                          view.v1MouthVisualIconIndex == expected_icon,
+                      "F31 F0349 presents the original alternating C205/C206 frame");
+                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                CHECK(M11_GameView_AcknowledgeFoodPresentation(&view, serial),
+                      "F31 F0349 acknowledges only the presented source frame");
+                for (int wait = 0; wait < 8; ++wait) {
+                    const M11_GameInputResult result =
+                        M11_GameView_AdvanceFoodSourceVblank(&view);
+                    CHECK(result == (wait == 7 ? M11_GAME_INPUT_REDRAW
+                                               : M11_GAME_INPUT_IGNORED),
+                          "F31 F0022 consumes exactly eight VSYNC edges per mouth frame");
+                }
+            }
+            CHECK(!view.v1FoodCommandPending &&
+                      view.v1FoodCompletionCount == completions_before + 1u &&
+                      runtime->audio_runtime.totalRequests == requests_before + 1u &&
+                      runtime->audio_runtime.lastPlayedSoundIndex ==
+                          CSB_V1_SOUND_SWALLOW,
+                  "F31 requests exactly one C08 swallow after the fourth F0022 wait");
+            if (view.inventoryPanelActive) {
+                (void)M11_GameView_HandlePointerButton(
+                    &view, 50, 10, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            }
+        }
     }
 
     M11_GameView_Shutdown(&view);

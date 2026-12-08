@@ -139,16 +139,13 @@ parity. Atari ST, Amiga, and other CSB viewport routes remain open.
 
 CSB's F0349 live M11 path is bound for the authenticated PC3.4 compatibility
 runtime. Its runtime mutates supported potion C06-C14 effects, C15 water,
-charged waterskins, and C168-C175 food; the verified input hitboxes cover
-Atari ST, and the M11 handler is also reachable from shared CSB inventory
-pointer routes. The callable audit still records only PC3.4 gameplay evidence:
-Atari ST, Amiga 3.1/3.5, and FM Towns English/Japanese need original-media
-mouth-route checks for champion selection, hand/slot ownership, potion RNG and
-timers, food/water caps, potion emptying, sound and presentation ordering.
-Do not treat PC34 fixtures or a shared M11 handler as proof of the distinct
-platform runtime/event paths. Keep F0349 `PARTIAL` until each supported
-edition/platform route is compared. ReDMCSB `PANEL.C:1743-1949`,
-`ATARIST.H:192`.
+charged waterskins, and C168-C175 food; Atari ST has its own verified input
+hitboxes. PC34 runtime fixtures do not prove the distinct platform runtime
+and event paths. Amiga 3.1/3.5 and Atari still need original-media mouth-route
+checks for champion selection, hand/slot ownership, potion RNG and timers,
+food/water caps, potion emptying, sound, and presentation ordering. Keep F0349
+`PARTIAL` until those platform routes and remaining FM Towns branches are
+compared. ReDMCSB `PANEL.C:1743-1949`, `ATARIST.H:192`.
 
 2026-12-08 source implementation: ReDMCSB `PANEL.C:1928-1944` draws four
 alternating C205/C206 frames into C545, presents each with F0097, waits eight
@@ -159,6 +156,15 @@ acknowledges each frame, blocks gameplay during the 32 source waits, and asks
 the CSB audio runtime for C08 only after the final wait. The source-owned
 food-panel value remains visible until completion.
 
+Verified 2026-12-08: the F31 EN/JA original-media handoff test locates an
+edible, mouth-allowed Thing in the authenticated `DUNGEON.DAT` table, installs
+it in the controlled leader-hand state, then sends an ordinary C545 pointer
+click through M11. Both editions assert the exact G0242 food gain and cap,
+source Thing detachment, hand/load update, movement lock, alternating C205/C206
+presentation, four exact eight-VSYNC waits, and one C08 request after the final
+wait. This proves the controlled FMTowns food-consumption route only; it does
+not cover natural pickup, potions, waterskins, or Atari/Amiga input paths.
+
 F31 timing is resolved from the original `CHTWE.EXP` P3 image: its `DELAY`
 loop at virtual address `0x1e484` decrements the argument and calls `0x22b80`
 once per iteration. That helper reaches Phar Lap `FS:[0x20]` TBIOS with `AH=4`.
@@ -166,13 +172,11 @@ This matches the symbolized DM1 Towns `DELAY` loop at `0x1cec8`, which calls
 `VSYNC`; `FMTOWNS.H` maps F0022 to `DELAY` and F0693 to `VSYNC`. The source
 clock binds F31 to nominal 60 Hz and Atari/Amiga VSync/WaitTOF editions to
 nominal 50 Hz. The focused CSB food state-machine and C08 audio tests pass,
-and the original F31 M11 handoff asserts its 60 Hz binding. This is not yet a
-live original-media food-consumption test on all three platforms. Rechecked
+and the original F31 M11 handoff asserts its 60 Hz binding. Rechecked
 2026-12-08: both English and Japanese F31 original-media M11 handoff tests
 pass, including the assertion that the selected original CUE/IMG PCM is queued
 in the live CD-DA stream. That verifies the handoff audio assertion for these
-two language variants; it does not establish live F0349 consumption parity on
-Atari, Amiga, or FM Towns.
+two language variants; the controlled F0349 food test is documented above.
 
 2026-12-04 Atari ST opening viewport stripe trace: the authentic STX M11 frame
 at map 0 `(9,0)`, facing south, reports central D3C as map `(9,3)`, raw square

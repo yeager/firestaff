@@ -1,3 +1,14 @@
+- 2026-12-08: Verify F31 FM Towns F0349 food consumption against the original
+  English and Japanese media. The regression selects an edible, mouth-allowed
+  Thing from the authenticated DUNGEON.DAT table, assigns it to a controlled
+  leader-hand state, then clicks C545 through normal pointer dispatch. Both
+  editions verify the exact G0242 food gain/cap, Thing detachment, hand/load
+  mutation, input lock, alternating C205/C206 frames, four eight-VSYNC waits,
+  and a single C08 request after the final wait. This proves controlled
+  FMTowns food use, not natural pickup, potions, waterskins, or Atari/Amiga
+  F0349 parity. Tests: `csb_v1_fmtowns_en_m11_real_media_handoff` and
+  `csb_v1_fmtowns_ja_m11_real_media_handoff`.
+
 - 2026-12-08: Keep CSB F0402/F0231 melee rolls on the persistent source
   `G0349` stream. `PROJEXPL.C:F0231` consumes `BASE.C:F0027` through the
   M002/M003/M004/M005 random macros; the runtime no longer reseeds a local
