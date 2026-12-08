@@ -19,9 +19,11 @@ replay exits 0. A bounded natural pursuit uses WUUF's ordinary War Cry at
 tick31365 and follows Ruster through its vacated squares. It reaches `(17,31)`
 after renewed War Cry actions, but occupies Door133's button square; a rendered
 button click from `(16,31)` fails and Door133 stays shut. Party HP is
-`21/40/42`. Map8 teleporter `(2,30)` loops on itself and `(23,21)` returns to
-map7 `(15,18)`. Door133, gem/pit sequence, later floors and natural ending
-remain unverified. See
+`21/40/42`. From `(16,31)`, a source-accepted Lo Ful Ir from CHANI (Fire5,
+mana13) creates a real Fireball and reduces Ruster HP `194→192`; this spends
+all her remaining mana and does not provide a sustainable kill route. Map8
+teleporter `(2,30)` loops on itself and `(23,21)` returns to map7 `(15,18)`.
+Door133, gem/pit sequence, later floors and natural ending remain unverified. See
 [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 
 ## PC34 Time resource-trip Apple lifetime (2026-12-07)

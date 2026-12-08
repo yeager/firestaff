@@ -176,6 +176,11 @@ teleporter probe finds only two map8 teleporters: `(2,30)` returns to itself
 with a direction change, while `(23,21)` returns to map7 `(15,18)`. Neither
 supplies a forward bypass.
 
+At the adjacent pose `(16,31)` facing east, CHANI has Fire5 and mana13. Her
+ordinary Lo Ful Ir cast passes F0412, creates a live Fireball C14 and pays all
+13 mana. After projectile processing, Ruster HP changes `194→192`. The damage
+is real but too low for a sustainable kill with the remaining mana.
+
 The original map8 weapon census found no verified class-10 bow ammunition.
 Its recognized floor weapons do not meet the bow-ammo class gate; the item at
 `(3,1)` has subtype47 outside the current weapon table and is not reachable in

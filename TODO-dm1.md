@@ -32,6 +32,9 @@ ordinary War Cry changes its behavior to flee. Following the vacated squares
 with normal movement drives it from `(13,30)` to `(17,31)`. Repeated War Cry
 keeps it fleeing, but it blocks Door133's button square at `(17,31)`; a rendered
 button click from `(16,31)` does not open the door. Party HP ends at `21/40/42`.
+From that adjacent pose, CHANI's source-accepted Lo Ful Ir (Fire5, mana13)
+creates a real Fireball projectile and reduces Ruster HP `194→192`; it costs
+all of CHANI's remaining mana, so this is not yet a sustainable kill route.
 Map8's only actual teleporters loop at `(2,30)` or send the party back to map7
 `(15,18)`, so neither bypasses the corridor. The remaining route needs another
 source-legal way to clear the button square or use an alternate stair.
