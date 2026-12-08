@@ -107,11 +107,19 @@ From that landing, live-group planning reaches only the same return stair at
 to map8 `(14,17)`, `(16,27)` and `(19,29)` have no live-group approach from
 the arrival pose. A test-only placement at `(16,13)` and ordinary input through
 the real stair at `(16,12)` returns to map8 `(14,17)`, but the live-group
-planner still cannot reach the dropped chest. The hintbook sequence therefore
-remains incomplete: defeat or route around map9 blockers, establish the
-intended return stair and gem path, open the chest/pit/door sequence with
-normal play, and continue the Level 9 route. The probes do not claim a natural
-chest recovery or whole-floor completion.
+planner still cannot reach the dropped chest. The source F stair at map9
+`(12,0)` has now been approached and taken back normally, landing at map8
+`(10,5)`. The chest is at the open pit `(9,7)`; the live group-aware planner
+finds none of the four adjacent squares from the F landing or alternate G
+return landing `(14,17)`. Map8 teleporter165 `(12,5)` is active
+with scope1 (creatures only), so it cannot carry the party around the wall. A
+test-only placement at `(8,7)` followed by ordinary rendered floor-item input
+does retrieve the original chest, confirming the pickup path separately from
+navigation. Natural access to the chest and the intended gem route remain
+unresolved; examine the handbook's F/G labels and map/teleporter path before
+calling this a game defect. Continue the Level 9 route through the chest, gem
+pit, door and later puzzles. These probes do not claim a natural chest recovery
+or whole-floor completion.
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 

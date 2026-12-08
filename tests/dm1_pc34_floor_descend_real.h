@@ -506,9 +506,79 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
            sx,sy,d,ax,ay,route,first,up.newMapX,up.newMapY,up.newDirection);
          }
         }
+        /* First try the hintbook's F return stair, which lands beside the
+         * dropped chest at map8 (10,5). */
+        int fApproach=dm1fd_walk_to_square(s,9,12,1)&&dm1cavern_face(s,0);
+        int fReturn=fApproach&&M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
+         s->world.party.mapIndex==8&&s->world.party.mapX==10&&s->world.party.mapY==5;
+        int fLandingMap=s->world.party.mapIndex,fLandingX=s->world.party.mapX;
+        int fLandingY=s->world.party.mapY,fLandingDirection=s->world.party.direction;
+        int adjacentReachable[4]={0},adjacentWalked[4]={0},chestPick=0;
+        int neighborX[4]={9,10,9,8},neighborY[4]={6,7,8,7};
+        for(int side=0;fReturn&&side<4;side++){
+         adjacentReachable[side]=dm1fd_plan_square(s,8,neighborX[side],neighborY[side],NULL,0);
+         adjacentWalked[side]=adjacentReachable[side]&&dm1fd_walk_to_square(s,8,neighborX[side],neighborY[side]);
+         if(adjacentWalked[side]&&chain_has(s,8,9,7,0x2405u)&&dm1cavern_face(s,side)){
+          M11_Dm1FloorItemHostPresentationReceipt floorReceipt;
+          M11_GameView_Draw(s,fb,320,200);
+          M11_GameView_GetDm1FloorItemHostPresentationReceipt(&floorReceipt);
+          if(floorReceipt.valid&&floorReceipt.floorItemLane&&
+             dm1heal_click(s,fb,floorReceipt.destinationX+floorReceipt.destinationW/2,
+              floorReceipt.destinationY+floorReceipt.destinationH/2)&&
+             (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x2405u)chestPick=1;
+         }
+         fprintf(stderr,"Map9 CHEST_ROUTE adjacent%d at%d,%d reachable%d walked%d party%d,%d,d%d tile%02x pick%d\n",
+          side,neighborX[side],neighborY[side],adjacentReachable[side],adjacentWalked[side],
+          s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+          s->world.dungeon->tiles[8].squareData[neighborX[side]*s->world.dungeon->maps[8].height+neighborY[side]],chestPick);
+         if(chestPick)break;
+        }
+        int tpApproachX[4]={12,13,12,11},tpApproachY[4]={4,5,6,5},tpFacing[4]={2,3,0,1};
+        unsigned short tpThing=fReturn?F0511_DUNGEON_GetSquareFirstThing_Compat(
+         s->world.dungeon,s->world.things,8,12,5):THING_NONE;
+        int tpIndex=THING_GET_INDEX(tpThing);struct DungeonTeleporter_Compat *tp=NULL;
+        if(fReturn&&THING_GET_TYPE(tpThing)==THING_TYPE_TELEPORTER&&tpIndex<s->world.things->teleporterCount)
+         tp=&s->world.things->teleporters[tpIndex];
+        fprintf(stderr,"Map9 CHEST_ROUTE teleporter165 tile%02x rawThing%04x scope%d target%d:%d,%d rotation%d absolute%d\n",
+         s->world.dungeon->tiles[8].squareData[12*s->world.dungeon->maps[8].height+5],tpThing,
+         tp?tp->scope:-1,tp?tp->targetMapIndex:-1,tp?tp->targetMapX:-1,tp?tp->targetMapY:-1,
+         tp?tp->rotation:-1,tp?tp->absoluteRotation:-1);
+        for(int side=0;fReturn&&side<4;side++){
+         int approach=dm1fd_plan_square(s,8,tpApproachX[side],tpApproachY[side],NULL,0);
+         int walked=approach&&dm1fd_walk_to_square(s,8,tpApproachX[side],tpApproachY[side]);
+         int entered=0;
+         if(walked&&dm1cavern_face(s,tpFacing[side]))
+          entered=M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED;
+         fprintf(stderr,"Map9 CHEST_ROUTE teleporter approach%d at%d,%d reachable%d walked%d entered%d arrival%d:%d,%d,d%d\n",
+          side,tpApproachX[side],tpApproachY[side],approach,walked,entered,
+          s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction);
+         if(entered&&(s->world.party.mapIndex!=8||s->world.party.mapX==12&&s->world.party.mapY==5))break;
+        }
+        int cheatAdjacentPick=0;
+        if(fReturn&&!chestPick&&chain_has(s,8,9,7,0x2405u)){
+         s->world.party.mapIndex=s->world.partyMapIndex=s->world.newPartyMapIndex=8;
+         s->world.party.mapX=8;s->world.party.mapY=7;s->world.party.direction=0;
+         int faced=dm1cavern_face(s,1);
+         M11_Dm1FloorItemHostPresentationReceipt floorReceipt;
+         M11_GameView_Draw(s,fb,320,200);
+         M11_GameView_GetDm1FloorItemHostPresentationReceipt(&floorReceipt);
+         int clicked=faced&&floorReceipt.valid&&floorReceipt.floorItemLane&&
+          dm1heal_click(s,fb,floorReceipt.destinationX+floorReceipt.destinationW/2,
+           floorReceipt.destinationY+floorReceipt.destinationH/2);
+         cheatAdjacentPick=clicked&&
+          (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x2405u;
+         fprintf(stderr,"Map9 CHEST_ROUTE TEST_CHEAT pose8,7 faceEast%d floorReceipt%d graphics%d click%d pick%d hand%04x\n",
+          faced,floorReceipt.valid&&floorReceipt.floorItemLane,floorReceipt.graphicsId,
+          clicked,cheatAdjacentPick,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s));
+        }
+        fprintf(stderr,"Map9 CHEST_ROUTE normal F return approach%d handoff%d arrival%d:%d,%d,d%d adjacentReach%d/%d/%d/%d pick%d hand%04x\n",
+         fApproach,fReturn,fLandingMap,fLandingX,fLandingY,fLandingDirection,
+         adjacentReachable[0],adjacentReachable[1],adjacentReachable[2],adjacentReachable[3],chestPick,
+         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s));
         /* Hintbook route uses the other return stair after the lower-floor gem.
          * Skip map9 encounters only for this diagnostic, then retain the real
          * F0702/F0705 and M11 stair handoff. */
+        s->world.party.mapIndex=s->world.partyMapIndex=s->world.newPartyMapIndex=9;
         s->world.party.mapX=16;s->world.party.mapY=13;s->world.party.direction=0;
         struct PartyState_Compat gemApproach=s->world.party,gemOn;struct MovementResult_Compat gemEdge;
         struct StairsTransitionResult_Compat gemUp;
@@ -522,11 +592,16 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
           s->world.party.mapIndex==8&&s->world.party.mapX==14&&s->world.party.mapY==17;
          int chestRoute=stairInput&&dm1fd_plan_square(s,8,9,7,NULL,0);
          int chestWalk=chestRoute&&dm1fd_walk_to_square(s,8,9,7);
+         static const int pocketX[4]={9,10,9,8},pocketY[4]={6,7,8,7};
+         int pocketReach[4]={0};
+         for(int side=0;stairInput&&side<4;side++)
+          pocketReach[side]=dm1fd_plan_square(s,8,pocketX[side],pocketY[side],NULL,0);
          int chestPick=chestWalk&&chain_has(s,8,9,7,0x2405u)&&
           M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&
           (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x2405u;
-         fprintf(stderr,"Map9 CHEST_ROUTE CHEAT pose16,13 then authentic up stair=%d map8 arrival%d,%d,d%d chestRoute%d walk%d pick%d hand%04x\n",
-          stairInput,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,chestRoute,chestWalk,chestPick,
+         fprintf(stderr,"Map9 CHEST_ROUTE CHEAT pose16,13 then authentic up stair=%d map8 arrival%d,%d,d%d chestRoute%d adjacent%d/%d/%d/%d walk%d pick%d hand%04x\n",
+          stairInput,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,chestRoute,
+          pocketReach[0],pocketReach[1],pocketReach[2],pocketReach[3],chestWalk,chestPick,
           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s));
         }
        }
