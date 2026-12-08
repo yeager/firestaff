@@ -187,6 +187,21 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
  int clicked=dm1heal_click(s,fb,112,82);
  for(int n=0;clicked&&n<1;n++)if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
  fprintf(stderr,"Map7 Z wall-button rendered click%d tick%u->%u tile8,21=%02x sensor611=%u sensor317=%u\n",clicked,tick,s->world.gameTick,s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21],s->world.things->sensors[611].value,s->world.things->sensors[317].value);
+ if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_G_CHAMBER_ENTRY_ONLY")){
+  s->world.party.mapX=8;s->world.party.mapY=22;s->world.party.direction=0;
+  int entered=M11_GameView_HandleInput(s,M12_MENU_INPUT_UP);
+  for(int wait=0;wait<4;wait++)(void)M11_GameView_AdvanceIdleTick(s);
+  int plateAction=-1,plateTerrainAction=-1;
+  int plateRoute=dm1fd_plan_square(s,map7,14,20,&plateAction,0);
+  int plateTerrain=dm1fd_plan_square(s,map7,14,20,&plateTerrainAction,1);
+  fprintf(stderr,"Map7 G chamber entry%d pose%d:%d,%d,d%d tile%02x A-plate route live%d action%d terrain%d action%d\n",
+   entered,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+   s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21],
+   plateRoute,plateAction,plateTerrain,plateTerrainAction);
+  return clicked&&entered!=M11_GAME_INPUT_IGNORED&&s->world.party.mapIndex==map7&&
+   s->world.party.mapX==8&&s->world.party.mapY==21&&
+   s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21]==0xc4;
+ }
  struct PartyState_Compat passage=s->world.party;struct MovementResult_Compat passageEdge={0};
  passage.mapX=8;passage.mapY=22;passage.direction=0;
  int opened=F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&passage,MOVE_FORWARD,&passageEdge)&&

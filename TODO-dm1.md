@@ -180,6 +180,12 @@ route from the Level 9 G stair `(9,23)` to A remains unresolved. The Green Gem
 chute `(1,1)` and A pit `(13,20)` are distinct Level 8 pits with different
 Level 9 landings, so keep them separate until the handbook's E route is
 matched to the original map.
+The separate G-button probe uses a test-controlled approach to its wall; the
+original click opens tile `(8,21)`, and ordinary M11 movement enters it. From
+inside that chamber, both live-group and terrain-only movement searches fail
+to reach the A plate `(14,20)`. This shows the chamber itself is not a direct
+walk route to A; it does not rule out a route through another Level 8
+teleporter or control.
 
 2026-12-08 Door100 cross-floor audit: the PC34 sensor record has no target-map
 field, and the event queue resolves its coordinates against the current floor.

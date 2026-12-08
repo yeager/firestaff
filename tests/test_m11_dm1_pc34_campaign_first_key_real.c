@@ -370,6 +370,8 @@ int main(void)
         state.world.party.championCount = 1;
         state.world.party.activeChampionIndex = 0;
         int probeResult = dm1fd_probe_level9_g_to_level8_z(&state, frame);
+        if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_G_CHAMBER_ENTRY_ONLY") && probeResult)
+            puts("PASS original G button opens and enters its north chamber");
         result = probeResult ? 0 : 1;
         goto done;
     }
