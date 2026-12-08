@@ -164,6 +164,60 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
   s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,
   s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
   s->world.party.champions[2].hp.current);
+ unsigned short item=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,map,10,23);
+ int guard=0,foundScroll=0;
+ while(item!=THING_NONE&&item!=THING_ENDOFLIST&&guard++<128){
+  if(THING_GET_TYPE(item)==THING_TYPE_SCROLL){
+   unsigned short scrollThing=item;int scrollIndex=THING_GET_INDEX(item);char text[512];int decoded=-1;
+   if(scrollIndex<s->world.things->scrollCount)
+    decoded=F0508_DUNGEON_DecodeTextStringThing_Compat(s->world.things,
+     s->world.things->scrolls[scrollIndex].textStringThingIndex,
+     DUNGEON_TEXT_TYPE_SCROLL|DUNGEON_TEXT_MASK_DECODE_EVEN_IF_INVISIBLE,text,sizeof(text));
+   fprintf(stderr,"Map8 west-pocket scroll thing%04x index%d textIndex%d decoded%d: %s\n",
+    item,scrollIndex,scrollIndex<s->world.things->scrollCount?
+    s->world.things->scrolls[scrollIndex].textStringThingIndex:-1,decoded,
+    decoded>=0?text:"<decode failed>");
+   FD_REQUIRE(scrollThing==0x9c0d&&decoded==27&&
+    strcmp(text,"LIGHTNING BOLT\n\nOH KATH RA.")==0,
+    "the original west-pocket scroll decodes to its exact lightning spell and incantation text");
+   M11_GameView_Draw(s,fb,320,200);
+   int pickupResult=M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM);
+   fprintf(stderr,"Map8 scroll pickup result%d hand%04x floor%d owners%d poison%d HP%u/%u/%u\n",
+    pickupResult,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),
+    chain_has(s,map,10,23,scrollThing),dm1cavern_owners(s,scrollThing),dm1wt_poison(s),
+    s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
+    s->world.party.champions[2].hp.current);
+   FD_REQUIRE(pickupResult!=M11_GAME_INPUT_IGNORED&&
+    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==(scrollThing&0x3fff)&&
+    !chain_has(s,map,10,23,scrollThing)&&dm1cavern_owners(s,scrollThing)==1&&dm1wt_poison(s),
+    "ordinary pickup transfers the original Lightning Bolt scroll from the floor into one live party owner");
+   int eyeClick=dm1heal_open_inventory(s,fb,s->world.party.activeChampionIndex)&&
+    M11_GameView_HandlePointer(s,20,54,1)!=M11_GAME_INPUT_IGNORED;
+   int panelDecode=DM1_V1_M11Runtime_DecodeInventoryActionHandScrollTextPc34Compat(s,text,sizeof(text));
+   fprintf(stderr,"Map8 scroll read click%d panel%d thing%04x decode%d text[%s] detail[%s]\n",
+    eyeClick,s->v1ScrollPanelActive,s->v1ScrollPanelThing,panelDecode,
+    panelDecode?text:"<none>",s->inspectDetail);
+   FD_REQUIRE(eyeClick&&s->v1ScrollPanelActive&&s->v1ScrollPanelThing==scrollThing&&
+    panelDecode&&strcmp(text,"LIGHTNING BOLT\n\nOH KATH RA.")==0,
+    "the ordinary inventory eye opens this scroll's native text panel without casting a spell");
+   M11_GameView_Draw(s,fb,320,200);
+   (void)M11_GameView_HandlePointerButtonRelease(s,20,54,M11_DM1_MOUSE_MASK_LEFT);
+   FD_REQUIRE(!s->v1ScrollPanelActive&&
+    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==(scrollThing&0x3fff),
+    "releasing the eye closes its temporary text panel and keeps the scroll in hand");
+   fprintf(stderr,"Map8 player-read scroll Air skill CHANI/IAIDO/WUUF=%d/%d/%d mana=%u/%u/%u\n",
+    M11_GameView_GetSkillLevel(s,0,17),M11_GameView_GetSkillLevel(s,1,17),
+    M11_GameView_GetSkillLevel(s,2,17),s->world.party.champions[0].mana.current,
+    s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current);
+   FD_REQUIRE(dm1gem_store(s,fb)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+    dm1cavern_owners(s,scrollThing)==1&&dm1wt_poison(s),
+    "ordinary inventory storage keeps the exact read scroll carried by the party");
+   foundScroll=1;
+   break;
+  }
+  item=F0512_DUNGEON_GetThingNext_Compat(s->world.things,item);
+ }
+ FD_REQUIRE(foundScroll,"the original west-door pocket contains its authentic readable scroll");
  return 1;
 }
 static int dm1fd_unlock_solid(M11_GameViewState *s,unsigned char *fb)

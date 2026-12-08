@@ -150,8 +150,13 @@ A separate replay takes the west corridor instead of entering the Ruster choke.
 From `(8,31)` ordinary movement reaches `(7,23)` and the native D1C button for
 door97 at `(8,23)` is clicked at screen coordinate `(167,81)`. The door opens
 by tick `31295`; ordinary movement then crosses it to `(10,23)` by tick `31301`
-with HP `18/40/42`. The pocket beyond has not been explored further, and the
-eastern Door133 at `(18,31)` remains untested.
+with HP `18/40/42`. The original floor object `0x9c0d` is a scroll whose text
+is `LIGHTNING BOLT\n\nOH KATH RA.` The player picks it up with the ordinary
+command, reads it through the inventory eye, and stores the same scroll in the
+party inventory. At this checkpoint CHANI/IAIDO/WUUF have Air skill `4/1/1`
+and mana `10/8/22`. Lo-power OH KATH RA needs Air 5 and 17 mana, so no cast or
+Ruster damage is claimed. Door133 at `(18,31)` and the remaining route beyond
+this pocket are still untested.
 
 DMWeb's Level 9 walkthrough describes the gem/pit sequence, fireball plates,
 Vexirk, Skeleton Key, Corbamite lock and RA Key; these steps are not yet
