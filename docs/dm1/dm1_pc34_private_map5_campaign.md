@@ -120,7 +120,7 @@ The original Solid key `0x284d` is retrieved through the inventory UI and used
 on the rendered keyhole. The replay verifies source sensor225 (C004, Once,
 Solid178, target `(2,12)`), exact key retirement, one delayed SET and the
 animated door opening by tick `31181`; all three champions remain alive. The
-The group-free route survey discovers the original ordinary down stair at
+group-free route survey discovers the original ordinary down stair at
 map7 `(4,20)` and the actual movement replay reaches source map8 `(12,26,d2)`
 at T31218. The destination contains 10 live groups. Every champion survives
 the 18 ordinary movement inputs from the newly opened Solid-key door. HP at
@@ -130,18 +130,23 @@ includes the ten attack receipts, exact key/sensor ownership checks, animated
 door, stair transition and source map8 census.
 
 The map8 frontier census finds four downward stair tiles at `(10,5)`, `(14,17)`,
-`(16,27)` and `(19,29)`, but the ordinary route planner finds no current
-group-free route from the arrival position to map9. A follow-up natural route
-crosses the original imaginary fake wall `(8,30)` into `(8,31)` at tick `31235`
-with HP `5/40/42`. The four actual neighboring movement checks at the fake
-wall confirm forward and backward passage. The planner still finds no down
-stair from the far side, even when active groups are ignored. The map census
-records the remaining eight door tiles and native sensor metadata; Door
-`(18,31)` is closed (state 4). This narrows the next step to solving the Level
-9 door and sensor sequence, but no button or door has yet been operated there.
+`(16,27)` and `(19,29)`, but no ordinary group-free route from arrival to map9.
+Natural movement crosses the original imaginary fake wall `(8,30)` into
+`(8,31)`; at T31268 the party has HP `18/40/42` after recovery. The wall permits
+forward and backward passage. The closed button door `(18,31)` still blocks the
+route; no door or sensor click has been verified.
+
+At the safe entry, a natural Lo Vi raises CHANI from HP4 to 18, using IAIDO's
+mana and WUUF's original empty flask, which is returned afterward. Two more
+real doses raise IAIDO from HP40 to 70 and spend his remaining mana. The party
+then follows Ruster group57's live position and uses the ordinary Katana UI.
+Five source attack receipts produce three misses and hits for 5 and 4 damage:
+Ruster HP194→185. During those five attempts party HP changes from `18/70/42`
+to `19/46/16`. This establishes that repeated Katana melee is a poor route;
+Ruster remains alive and the party survives, but the next step must investigate
+a bypass, lure, or stronger genuine attack before attempting the door again.
+
 DMWeb's Level 9 walkthrough describes the gem/pit sequence, fireball plates,
 Vexirk, Skeleton Key, Corbamite lock and RA Key; these steps are not yet
-replayed. A trial of the existing Lo Vi recovery helper on map7 returned early
-without healing, and a safe rest point is unverified. The Skeleton Key stairs,
-map9–14 and the natural FUSE ending remain open. Save, audio, visual and
-other-edition parity also remain open.
+replayed. The Skeleton Key stairs, map9–14 and the natural FUSE ending remain
+open. Save, audio, visual and other-edition parity also remain open.

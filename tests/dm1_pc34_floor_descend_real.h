@@ -131,14 +131,25 @@ static int dm1fd_clear_map7_mummies(M11_GameViewState *s,unsigned char *fb)
  }
  fprintf(stderr,"Map7 probe finished attacks%d party%d,%d,d%d hp%u/%u/%u Mummy health%u,%u,%u,%u next%04x\n",attacks,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,g->health[0],g->health[1],g->health[2],g->health[3],g->next);return attacks>0&&!(g->health[0]||g->health[1]||g->health[2]||g->health[3])&&g->next==THING_NONE&&dm1iron_party_alive(s);
 }
-static int dm1fd_map8_ruster_first_attack(M11_GameViewState *s,unsigned char *fb)
+/* Bounded real-combat probe: the high-defense Ruster may be a bad melee
+ * matchup, so retain receipts and party HP without assuming the fight is won. */
+static int dm1fd_map8_ruster_combat_probe(M11_GameViewState *s,unsigned char *fb)
 {
  const int gi=57,map=8;struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
+ int attacks=0;
  FD_REQUIRE(s->world.party.mapIndex==map&&g->health[0]&&g->creatureType==5,
   "the natural Level 9 frontier still contains its living original Ruster");
- FD_REQUIRE(dm1fd_walk_to_square(s,map,14,30),
-  "ordinary live-group-aware movement reaches the west side of the original Ruster corridor");
- for(int turn=0;turn<32&&g->health[0];turn++){
+ int adjacent=0;
+ for(int step=0;step<128&&!adjacent;step++){
+  int gx=-1,gy=-1;unsigned cells=0;
+  FD_REQUIRE(dm1iron_party_alive(s)&&locate_group(s,gi,&gx,&gy,&cells)==map,
+   "all original champions and Ruster remain alive while ordinary movement replans");
+  adjacent=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)==1;
+  if(!adjacent)FD_REQUIRE(dm1fd_approach_group_one(s,map,gx,gy),
+   "source movement follows the Ruster's current live position toward a reachable adjacent cell");
+ }
+ FD_REQUIRE(adjacent,"ordinary movement reaches a genuinely adjacent square beside the live Ruster");
+ for(int turn=0;turn<96&&g->health[0]&&attacks<5;turn++){
   int gx=-1,gy=-1;unsigned cells=0;
   FD_REQUIRE(dm1iron_party_alive(s)&&locate_group(s,gi,&gx,&gy,&cells)==map,
    "all original champions and Ruster remain alive on the active source map");
@@ -190,13 +201,17 @@ static int dm1fd_map8_ruster_first_attack(M11_GameViewState *s,unsigned char *fb
   }
   FD_REQUIRE(matched==1&&g->health[0]<=hpBefore&&s->world.gameTick==tick+1,
    "one actual attack dispatch yields exactly one source receipt and no extra creature HP");
-  fprintf(stderr,"Map8 Ruster first attack HP%u->%u party%u/%u/%u tick%u\n",hpBefore,g->health[0],
+  attacks++;
+  fprintf(stderr,"Map8 Ruster attack%d HP%u->%u party%u/%u/%u tick%u\n",attacks,hpBefore,g->health[0],
    s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
    s->world.party.champions[2].hp.current,s->world.gameTick);
-  return dm1iron_party_alive(s);
  }
- FD_REQUIRE(0,"the original Ruster survives to the first real Katana attack");
- return 0;
+ FD_REQUIRE(attacks>0,"at least one real Katana attack reaches the original Ruster");
+ fprintf(stderr,"Map8 Ruster combat probe attacks%d remainingHP%u party%u/%u/%u pose%d,%d GT%u\n",
+  attacks,g->health[0],s->world.party.champions[0].hp.current,
+  s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
+  s->world.party.mapX,s->world.party.mapY,s->world.gameTick);
+ return dm1iron_party_alive(s);
 }
 static int dm1fd_unlock_solid(M11_GameViewState *s,unsigned char *fb)
 {

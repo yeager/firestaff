@@ -606,8 +606,9 @@ int main(void)
         else
             fprintf(stderr, "Map8 far-side static route still finds no down stair ignoring groups\n");
     }
-    if (state.world.party.champions[1].hp.current < state.world.party.champions[1].hp.maximum &&
-        state.world.party.champions[1].mana.current >= 4) {
+    for (int dose = 0; dose < 2 &&
+         state.world.party.champions[1].hp.current < state.world.party.champions[1].hp.maximum &&
+         state.world.party.champions[1].mana.current >= 4; ++dose) {
         int nearest = 999;
         for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
             int gx = -1, gy = -1; unsigned cells = 0;
@@ -628,9 +629,9 @@ int main(void)
                 state.world.party.champions[1].mana.current, state.world.gameTick, nearest);
         puts("PASS natural Level 9 IAIDO Lo Vi top-up");
     }
-    REQUIRE(dm1fd_map8_ruster_first_attack(&state, frame),
-            "natural Level 9 route reaches and attacks the original Ruster with ordinary Katana input");
-    puts("PASS natural Level 9 first Ruster attack");
+    REQUIRE(dm1fd_map8_ruster_combat_probe(&state, frame),
+            "natural Level 9 route records up to five source-receipted Katana attacks against the original Ruster");
+    puts("PASS natural Level 9 Ruster combat probe");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);
