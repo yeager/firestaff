@@ -167,9 +167,12 @@ This matches the symbolized DM1 Towns `DELAY` loop at `0x1cec8`, which calls
 clock binds F31 to nominal 60 Hz and Atari/Amiga VSync/WaitTOF editions to
 nominal 50 Hz. The focused CSB food state-machine and C08 audio tests pass,
 and the original F31 M11 handoff asserts its 60 Hz binding. This is not yet a
-live original-media food-consumption test on all three platforms. The broader
-F31 handoff test still reports its separate original CUE/IMG PCM assertion;
-do not treat that run as fully passing or claim complete F0349 parity.
+live original-media food-consumption test on all three platforms. Rechecked
+2026-12-08: both English and Japanese F31 original-media M11 handoff tests
+pass, including the assertion that the selected original CUE/IMG PCM is queued
+in the live CD-DA stream. That verifies the handoff audio assertion for these
+two language variants; it does not establish live F0349 consumption parity on
+Atari, Amiga, or FM Towns.
 
 2026-12-04 Atari ST opening viewport stripe trace: the authentic STX M11 frame
 at map 0 `(9,0)`, facing south, reports central D3C as map `(9,3)`, raw square
