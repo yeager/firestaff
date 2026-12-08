@@ -783,6 +783,69 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
                 "Amiga F0438 completes all native door frames before C03_GAME");
 }
 
+/* ReDMCSB COMMAND.C maps C070 to C545; Amiga's selected C696 owns its
+ * viewport-relative rectangle through C105. Verify both the retail layout
+ * record and the ordinary pointer dispatch before treating the shared
+ * coordinates as platform parity. */
+static void expect_amiga_f0349_empty_hand_route(M11_GameViewState *view,
+                                                const char *label)
+{
+    CSB_V1_AmigaGraphicsItem item;
+    const uint8_t *graphics;
+    const uint8_t *layout;
+    size_t graphics_size;
+    uint16_t type, parent;
+    int16_t x, y;
+    int zone_valid = 0;
+
+    if (view) {
+        graphics = view->assetLoader.csbAmigaData;
+        graphics_size = view->assetLoader.csbAmigaDataSize > 0
+            ? (size_t)view->assetLoader.csbAmigaDataSize : 0u;
+        if (graphics && graphics_size > 0u &&
+            csb_v1_amiga_graphics_item(graphics, graphics_size, 696u, &item) &&
+            item.compressedByteCount == item.decompressedByteCount &&
+            (size_t)item.dataOffset <= graphics_size &&
+            (size_t)item.decompressedByteCount <=
+                graphics_size - (size_t)item.dataOffset) {
+            layout = graphics + item.dataOffset;
+            zone_valid = amiga_layout_record(
+                             layout, item.decompressedByteCount, 3u,
+                             &type, &parent, &x, &y) &&
+                         type == 9u && parent == 0u && x == 224 && y == 136 &&
+                         amiga_layout_record(
+                             layout, item.decompressedByteCount, 105u,
+                             &type, &parent, &x, &y) &&
+                         type == 9u && parent == 4u && x == 16 && y == 16 &&
+                         amiga_layout_record(
+                             layout, item.decompressedByteCount, 545u,
+                             &type, &parent, &x, &y) &&
+                         type == 1u && parent == 105u && x == 56 && y == 13;
+        }
+    }
+    expect_true(zone_valid,
+                "Amiga retail C696 resolves C545 to viewport x56,y13,16x16");
+    expect_true(view && !view->inventoryPanelActive &&
+                    M11_GameView_HandlePointerButton(
+                        view, 10, 10, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        M11_GAME_INPUT_REDRAW && view->inventoryPanelActive,
+                "Amiga native champion panel opens before C070 mouth input");
+    expect_true(view && M11_GameView_HandlePointerButton(
+                             view, 64, 54,
+                             DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                         M11_GAME_INPUT_REDRAW &&
+                    view->v1FoodWaterPanelActive &&
+                    !view->v1FoodCommandPending,
+                label);
+    expect_true(view && M11_GameView_HandlePointerButton(
+                             view, 10, 10,
+                             DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                         M11_GAME_INPUT_REDRAW &&
+                    !view->inventoryPanelActive &&
+                    !view->v1FoodWaterPanelActive,
+                "Amiga closes C017 and clears the transient F0349 empty-hand page");
+}
+
 /* A31's supplied Utility dungeon has no open pit cells, so exercise the
  * original F0104/F0105 source-selection path by opening one corridor cell
  * only in the in-memory test dungeon. Compare visible pixels with native C049
@@ -4302,6 +4365,8 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         &view, "A31M candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A31M APPB handoff reaches a live native C127 mirror");
+    expect_amiga_f0349_empty_hand_route(
+        &view, "A31M C545 pointer opens the source food/water panel");
     M11_GameView_Shutdown(&view);
     {
         static const struct {
@@ -4430,6 +4495,8 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
         &view, "A35M candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A35M APPB handoff reaches a live native C127 mirror");
+    expect_amiga_f0349_empty_hand_route(
+        &view, "A35M C545 pointer opens the source food/water panel");
     M11_GameView_Shutdown(&view);
     {
         static const struct {
@@ -4550,6 +4617,8 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
         &view, "A35E candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A35E direct APPB handoff reaches a live native C127 mirror");
+    expect_amiga_f0349_empty_hand_route(
+        &view, "A35E C545 pointer opens the source food/water panel");
     M11_GameView_Shutdown(&view);
     M12_StartupMenu_Destroy(&menu);
 }
@@ -4658,6 +4727,8 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
         &view, "A31E candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A31E direct APPB handoff reaches a live native C127 mirror");
+    expect_amiga_f0349_empty_hand_route(
+        &view, "A31E C545 pointer opens the source food/water panel");
     {
         unsigned char timerFrame[320 * 200];
         unsigned char pausedFrame[320 * 200];

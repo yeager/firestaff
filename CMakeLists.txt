@@ -23129,6 +23129,7 @@ endif()
         COMMAND bash
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_amiga35_original_adf_boot.sh"
             "$<TARGET_FILE:firestaff>"
+            "$<TARGET_FILE:test_csb_v1_m11_launcher_handoff_boundary>"
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Game,Chaos_Strikes_Back,Amiga,Software.7z"
     )
     set_tests_properties(csb_v1_amiga35_original_adf_cli_boot PROPERTIES

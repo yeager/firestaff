@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 2 ]]; then
-    printf 'usage: %s <firestaff-binary> <DMWeb-amiga-archive.7z>\n' "$0" >&2
+if [[ $# -ne 3 ]]; then
+    printf 'usage: %s <firestaff-binary> <handoff-test> <DMWeb-amiga-archive.7z>\n' "$0" >&2
     exit 2
 fi
 
 app=$1
-source_archive=$2
+handoff_test=$2
+source_archive=$3
 member='Floppy Disks ADF/Chaos Strikes Back for Amiga Game Disk v3.5 (French, English, German) Original (Not working).adf'
 expected_adf_md5=4d148dea3fdc6d7098b6a1bbfce7b5c9
 expected_graphics_md5=cefaddfdf5651df2c91f61b5611a8362
 
 seven_zip=$(command -v 7zz || command -v 7z || true)
-if [[ ! -x "$app" || ! -f "$source_archive" || -z "$seven_zip" ]]; then
-    echo 'SKIP: Firestaff, original DMWeb archive, or 7-Zip CLI is unavailable'
+if [[ ! -x "$app" || ! -x "$handoff_test" || ! -f "$source_archive" || -z "$seven_zip" ]]; then
+    echo 'SKIP: Firestaff, handoff test, original DMWeb archive, or 7-Zip CLI is unavailable'
     exit 77
 fi
 
@@ -208,3 +209,16 @@ if [[ "$source_sha_before" != "$source_sha_after" ]]; then
     echo 'FAIL: source DMWeb archive changed during A35 verification' >&2
     exit 1
 fi
+
+handoff_output=$(FIRESTAFF_CSB_AMIGA35_ONLY=1 \
+    FIRESTAFF_CSB_AMIGA35_DATA_DIR="$zip" "$handoff_test" 2>&1) || {
+        printf '%s\n' "$handoff_output" >&2
+        exit 1
+    }
+if ! grep -Fq '0 failed, 0 skipped' <<< "$handoff_output" ||
+   ! grep -Fq 'M12/M11 launcher handoff boundary is wired' <<< "$handoff_output"; then
+    printf 'FAIL: original A35M C545 handoff was not fully verified\n%s\n' \
+        "$handoff_output" >&2
+    exit 1
+fi
+printf '%s\n' "$handoff_output" | tail -4

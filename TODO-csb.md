@@ -147,6 +147,13 @@ food/water caps, potion emptying, sound, and presentation ordering. Keep F0349
 `PARTIAL` until those platform routes and remaining FM Towns branches are
 compared. ReDMCSB `PANEL.C:1743-1949`, `ATARIST.H:192`.
 
+2026-12-08 layout audit: ReDMCSB's C545-to-C105 chain resolves to viewport
+`(56,13)` with size `16x16` in original Amiga 3.1 English/Multilingual and
+3.5 English/Multilingual C696 data. The ordinary M11 pointer route now opens
+and closes the empty-hand food/water panel against authentic A31E, A31M, A35E,
+and A35M packages. This validates C545 geometry and the empty-hand route only;
+held-item consumption and Atari F0349 remain open.
+
 2026-12-08 source implementation: ReDMCSB `PANEL.C:1928-1944` draws four
 alternating C205/C206 frames into C545, presents each with F0097, waits eight
 F0022 units after each frame, then requests C08. Retained drinks and potions
