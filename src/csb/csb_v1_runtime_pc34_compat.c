@@ -3236,6 +3236,14 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile)
      * serialized and replayed without manufacturing a stale source tick. */
     profile->timeline_queue.gameTick = profile->game_time;
 
+    /* ReDMCSB GAMELOOP.C F0002 calls CHAMPION.C F0331 at the 64-tick
+     * boundary, or every 16 ticks while the party sleeps. F0331 owns the
+     * scent decay before its other champion time effects. */
+    if (profile->champion_count > 0 && (profile->game_time &
+         (profile->csbwin_party_sleeping ? 15u : 63u)) == 0u) {
+        DM1_V1_Needs_DecayScentsPc34Compat(&profile->pc34_party_scents);
+    }
+
     /* Chaos Magic spell grid is versioned on each tick.
      * F0211_CASTER_ClearSpellEffects increments spell_grid_version at world load.
      * We advance chaos_level here for ambient oscillation.
@@ -33164,6 +33172,58 @@ int csb_v1_runtime_rotate_party(CSB_V1_RuntimeProfile *profile,
     return 0;
 }
 
+/* ReDMCSB MOVESENS.C F0267:764-783 commits G0407 only after a party move
+ * succeeds. G0407's scent trail is separate from the CSBWin magic-footprint
+ * tail: F0201 monster perception reads scent location and strength. */
+static void csb_v1_runtime_record_party_scent(
+    CSB_V1_RuntimeProfile *profile,
+    int source_x,
+    int source_y,
+    int destination_level,
+    int destination_x,
+    int destination_y)
+{
+    DM1_V1_NeedsScentListPc34Compat *scents;
+    DM1_V1_NeedsScentPc34Compat *destination;
+    uint16_t elapsed;
+
+    if (!profile || profile->champion_count <= 0 ||
+        destination_level < 0 || destination_level > UINT16_MAX ||
+        destination_x < 0 || destination_x > UINT16_MAX ||
+        destination_y < 0 || destination_y > UINT16_MAX) {
+        return;
+    }
+    scents = &profile->pc34_party_scents;
+    if (scents->count > DM1_V1_NEEDS_SCENT_CAPACITY ||
+        scents->firstScentIndex > scents->count ||
+        scents->lastScentIndex > scents->count) {
+        return;
+    }
+    while (scents->count >= DM1_V1_NEEDS_SCENT_CAPACITY) {
+        if (!DM1_V1_Needs_DeleteScentPc34Compat(scents, 0u)) return;
+    }
+    if (scents->count != 0u) {
+        elapsed = (uint16_t)(profile->game_time -
+                            profile->csbwin_last_party_move_time);
+        (void)DM1_V1_Needs_AddScentStrengthPc34Compat(
+            scents, (uint16_t)destination_level, (uint16_t)source_x,
+            (uint16_t)source_y, elapsed);
+    }
+    profile->csbwin_last_party_move_time = profile->game_time;
+    destination = &scents->entries[scents->count++];
+    destination->mapIndex = (uint16_t)destination_level;
+    destination->mapX = (uint16_t)destination_x;
+    destination->mapY = (uint16_t)destination_y;
+    destination->strength = 0u;
+    if (profile->csbwin_character_tail_magic_footprints_active > 0u) {
+        scents->lastScentIndex = scents->count;
+    }
+    (void)DM1_V1_Needs_AddScentStrengthPc34Compat(
+        scents, (uint16_t)destination_level, (uint16_t)destination_x,
+        (uint16_t)destination_y,
+        DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34 | 24u);
+}
+
 int csb_v1_runtime_process_input_queue(
     CSB_V1_RuntimeProfile *profile,
     struct Dm1V1InputCommandQueuePc34Compat *queue,
@@ -33365,6 +33425,15 @@ int csb_v1_runtime_process_input_queue(
         break;
     }
 
+    if (local_result.movement_step_applied ||
+        local_result.teleporter_transition_applied ||
+        local_result.stair_transition_applied ||
+        local_result.pit_fall_applied) {
+        csb_v1_runtime_record_party_scent(
+            profile, local_result.old_party_x, local_result.old_party_y,
+            profile->current_level, profile->party_x, profile->party_y);
+    }
+
     local_result.new_party_x = profile->party_x;
     local_result.new_party_y = profile->party_y;
     local_result.new_party_dir = profile->party_dir & 3;
@@ -33452,6 +33521,9 @@ int csb_v1_runtime_perform_climb_down_action(
     csb_v1_runtime_mark_deferred_new_party_map_index(&local_result);
     csb_v1_runtime_apply_party_floor_sensor_consequences(profile,
                                                           &local_result);
+    csb_v1_runtime_record_party_scent(
+        profile, local_result.old_party_x, local_result.old_party_y,
+        profile->current_level, profile->party_x, profile->party_y);
     local_result.new_party_x = profile->party_x;
     local_result.new_party_y = profile->party_y;
     local_result.new_party_dir = profile->party_dir & 3;

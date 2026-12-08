@@ -59,6 +59,7 @@
 #include "csb_v1_utility_flow_pc34_compat.h"
 #include "dm1_v1_input_command_queue_pc34_compat.h"
 #include "dm1_v1_event_timer_pc34_compat.h"
+#include "dm1_v1_champion_needs_pc34_compat.h"
 #include "dm1_v1_input_command_queue_pc34_compat.h"
 #include "memory_champion_state_pc34_compat.h"
 #include "memory_projectile_pc34_compat.h"
@@ -629,6 +630,9 @@ typedef struct {
     uint32_t                game_time;       /* V1 game_time */
     uint64_t                total_play_ms;   /* wall-clock ms */
     uint32_t                tick_count;       /* how many V1 ticks elapsed */
+    /* ReDMCSB G0407 Party.Scents/Strengths: transient F0201 monster scent
+     * trail, deliberately separate from CSBWin magic footprints. */
+    DM1_V1_NeedsScentListPc34Compat pc34_party_scents;
     /* CSBWin Data.h d.PartySleeping is transient runtime state used by
      * Code17818.cpp::DetermineMastery. It is deliberately not a save field. */
     int                     csbwin_party_sleeping;

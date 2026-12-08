@@ -503,6 +503,41 @@ static void test_tick_v1_steps_exactly_once_and_honors_stop_states(void)
           "game_over runtime_tick does not accumulate wall time");
 }
 
+static void test_csb_party_scents_decay_on_source_tick_boundaries(void)
+{
+    CSB_V1_RuntimeProfile profile;
+
+    printf("\n-- CSB F0331 party scent decay cadence --\n");
+    csb_v1_runtime_init(&profile, NULL);
+    profile.pc34_party_scents.count = 2u;
+    profile.pc34_party_scents.entries[0] =
+        (DM1_V1_NeedsScentPc34Compat){ 1u, 2u, 0u, 24u };
+    profile.pc34_party_scents.entries[1] =
+        (DM1_V1_NeedsScentPc34Compat){ 2u, 2u, 0u, 24u };
+    profile.champion_count = 1;
+    profile.game_time = 63u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "F0331 active-party fixture advances to the 64-tick boundary");
+    CHECK(profile.pc34_party_scents.entries[0].strength == 23u &&
+              profile.pc34_party_scents.entries[1].strength == 24u,
+          "F0331 decays older scents but preserves the newest trail entry");
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.pc34_party_scents.count = 2u;
+    profile.pc34_party_scents.entries[0] =
+        (DM1_V1_NeedsScentPc34Compat){ 1u, 2u, 0u, 24u };
+    profile.pc34_party_scents.entries[1] =
+        (DM1_V1_NeedsScentPc34Compat){ 2u, 2u, 0u, 24u };
+    profile.champion_count = 1;
+    profile.csbwin_party_sleeping = 1;
+    profile.game_time = 15u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "F0331 sleeping-party fixture advances to the 16-tick boundary");
+    CHECK(profile.pc34_party_scents.entries[0].strength == 23u &&
+              profile.pc34_party_scents.entries[1].strength == 24u,
+          "F0331 uses its faster scent decay cadence while the party sleeps");
+}
+
 static void test_timeline_events_fire_before_game_time_increment(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -6488,6 +6523,12 @@ static void test_input_forward_c008_party_possession_sensor(void)
               profile.party_x == 0 &&
               profile.party_y == 1,
           "C008 fixture applies one southward movement step");
+    CHECK(profile.pc34_party_scents.count == 1u &&
+              profile.pc34_party_scents.entries[0].mapIndex == 0u &&
+              profile.pc34_party_scents.entries[0].mapX == 0u &&
+              profile.pc34_party_scents.entries[0].mapY == 1u &&
+              profile.pc34_party_scents.entries[0].strength == 24u,
+          "successful C008 movement records the source F0317 destination scent");
     CHECK(result.sensor_trigger_count == 1 &&
               result.sensor_last_type == DM1_SENSOR_FLOOR_PARTY_POSSESSION &&
               result.sensor_last_data == 32,
@@ -6502,6 +6543,23 @@ static void test_input_forward_c008_party_possession_sensor(void)
           "C008 queued fakewall event fires on the current tick");
     CHECK((raw[real_format_square_offset(2, 0)] & 0x04u) == 0x04u,
           "C008 fakewall target is opened by the queued SET event");
+    raw[real_format_square_offset(0, 2)] = (uint8_t)(1u << 5);
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    CHECK(DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
+              &queue,
+              (struct Dm1V1InputEventPc34Compat){
+                  DM1_V1_INPUT_KIND_KEY, 0xAB35, 0, 0, 0 }) == 1,
+          "second C008 forward input queues a scent-strength probe");
+    CHECK(csb_v1_runtime_process_input_queue(
+              &profile, &queue, 0, 0, 0, &result) == 1 &&
+              result.movement_step_applied == 1,
+          "second C008 forward movement commits at game time one");
+    CHECK(profile.pc34_party_scents.count == 2u &&
+              profile.pc34_party_scents.entries[0].mapY == 1u &&
+              profile.pc34_party_scents.entries[0].strength == 25u &&
+              profile.pc34_party_scents.entries[1].mapY == 2u &&
+              profile.pc34_party_scents.entries[1].strength == 24u,
+          "F0317 adds elapsed movement ticks to the previous scent and seeds the new one");
 
     make_real_format_sensor_dungeon(
         &dungeon,
@@ -7913,6 +7971,7 @@ int main(void)
     test_subquantum_frame_slices_fire_one_tick();
     test_multi_quantum_tick_and_due_probe();
     test_tick_v1_steps_exactly_once_and_honors_stop_states();
+    test_csb_party_scents_decay_on_source_tick_boundaries();
     test_timeline_events_fire_before_game_time_increment();
     test_timeline_square_events_mutate_real_format_map_bytes();
     test_timeline_corridor_text_and_generator_mutations();
