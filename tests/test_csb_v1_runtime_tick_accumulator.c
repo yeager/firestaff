@@ -2506,6 +2506,7 @@ static void test_c37_archenemy_double_move_requests_buzz(void)
     raw[real_format_square_offset(0, 0)] =
         (uint8_t)((1u << 5) | 0x10u);
     raw[real_format_square_offset(0, 1)] = 0u; /* Wall blocks first step. */
+    raw[4] = 0u; /* Width 3, height 4 in this fixture; block east. */
     raw[real_format_square_offset(0, 2)] = (uint8_t)(1u << 5);
     test_put_le16(raw, 60 + 0 * 2, 0);
     test_put_le16(raw, 60 + 1 * 2, 1);

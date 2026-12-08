@@ -5182,7 +5182,7 @@ static int csb_v1_runtime_f0202_destination_is_blocked(
         /* GROUP.C F0202:1504-1520: archenemies cannot enter a square
          * occupied by a C15 Fluxcage.  Walk the authentic Thing chain,
          * rather than inferring the effect from the rendered square. */
-        for (guard = 0;
+        for (guard = 0; thing >= 0 &&
              guard < 128 && thing != 0xfffe && thing != 0xffff;
              ++guard) {
             const uint8_t *record;
@@ -5312,6 +5312,36 @@ static int csb_v1_runtime_find_group_thing_location(
                 }
             }
         }
+    }
+    return 0;
+}
+
+static int csb_v1_runtime_square_contains_fluxcage(
+    const CSB_V1_DungeonData *dungeon,
+    int level,
+    int map_x,
+    int map_y)
+{
+    int thing;
+    int guard;
+
+    if (!dungeon || level < 0 || level >= dungeon->level_count) return 0;
+    thing = csb_v1_dungeon_get_first_thing(dungeon, level, map_x, map_y);
+    for (guard = 0; thing >= 0 &&
+         guard < 128 && thing != 0xfffe && thing != 0xffff;
+         ++guard) {
+        const uint8_t *record;
+        int thing_type;
+        int thing_size;
+
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)thing, &thing_type, NULL, &thing_size);
+        if (!record || thing_size < 2) return 0;
+        if (thing_type == 15 && thing_size >= 4 &&
+            (csb_v1_runtime_read_u16(record + 2) & 0x007fu) == 50u) {
+            return 1;
+        }
+        thing = (int)csb_v1_runtime_read_u16(record);
     }
     return 0;
 }
@@ -6168,12 +6198,45 @@ static int csb_v1_runtime_c7_direction_is_possible(
     int source_x,
     int source_y,
     int direction,
-    int allow_imaginary_pits_and_fakewalls)
+    int allow_imaginary_pits_and_fakewalls,
+    int *out_flux_cage)
 {
     static const int dx[4] = { 0, 1, 0, -1 };
     static const int dy[4] = { -1, 0, 1, 0 };
     const int destination_x = source_x + dx[direction & 3];
     const int destination_y = source_y + dy[direction & 3];
+    int raw_square;
+    int square_type;
+    int levitates;
+
+    if (out_flux_cage) *out_flux_cage = 0;
+    raw_square = csb_v1_dungeon_get_raw_square(
+        dungeon, level, destination_x, destination_y);
+    if (raw_square < 0) return 0;
+    square_type = (dungeon->square_bytes == 1)
+        ? ((raw_square >> 5) & 0x07)
+        : (raw_square & 0x1F);
+    levitates = creature &&
+        ((creature->attributes & CREATURE_ATTR_MASK_LEVITATION) != 0);
+
+    /* F0202 returns at the shared terrain gate before inspecting C15
+     * Fluxcages. Preserve the per-direction receipt for F0204 only when this
+     * gate passes. */
+    if (square_type == 0 || square_type == 3) return 0;
+    if (square_type == 2 &&
+        !(((raw_square & 0x01) && allow_imaginary_pits_and_fakewalls) ||
+          ((raw_square & 0x08) == 0) || levitates)) return 0;
+    if (square_type == 6 &&
+        !((raw_square & 0x04) ||
+          ((raw_square & 0x01) && allow_imaginary_pits_and_fakewalls))) {
+        return 0;
+    }
+    if (creature &&
+        (creature->attributes & CREATURE_ATTR_MASK_ARCHENEMY) != 0 &&
+        csb_v1_runtime_square_contains_fluxcage(
+            dungeon, level, destination_x, destination_y) && out_flux_cage) {
+        *out_flux_cage = 1;
+    }
 
     if (csb_v1_runtime_f0202_destination_is_blocked(
             dungeon, level, destination_x, destination_y, creature,
@@ -6181,8 +6244,9 @@ static int csb_v1_runtime_c7_direction_is_possible(
         return 0;
     }
     {
-        return !csb_v1_runtime_group_destination_has_party_or_group(
+        int occupied = csb_v1_runtime_group_destination_has_party_or_group(
             profile, level, destination_x, destination_y);
+        return !occupied;
     }
 }
 
@@ -6196,12 +6260,18 @@ static int csb_v1_runtime_c7_select_f0202_direction(
     int target_x,
     int target_y,
     int *out_direction,
-    int *out_primary)
+    int *out_primary,
+    int *out_secondary,
+    unsigned *out_flux_cage_mask)
 {
     int primary;
     int secondary;
     int secondary_allow;
     int opposite_secondary;
+    int flux_cage = 0;
+    unsigned tested_directions = 0u;
+    unsigned flux_cage_mask = 0u;
+    int direction;
 
     if (!csb_v1_runtime_c7_f0228_directions(
             profile, source_x, source_y, target_x, target_y,
@@ -6209,33 +6279,130 @@ static int csb_v1_runtime_c7_select_f0202_direction(
         return 0;
     }
     if (out_primary) *out_primary = primary;
+    if (out_secondary) *out_secondary = secondary;
     if (csb_v1_runtime_c7_direction_is_possible(
             profile, dungeon, creature, level, source_x, source_y,
-            primary, 1)) {
+            primary, 1, &flux_cage)) {
+        tested_directions |= 1u << primary;
+        if (flux_cage) flux_cage_mask |= 1u << primary;
         *out_direction = primary;
         return 1;
     }
+    tested_directions |= 1u << primary;
+    if (flux_cage) flux_cage_mask |= 1u << primary;
     /* GROUP.C passes M005_RANDOM(2) as F0202's imaginary-pit/fakewall flag;
      * that draw occurs before F0202 even when the candidate is ordinary floor. */
     secondary_allow = csb_v1_runtime_main_random_mod(profile, 2) != 0;
     if (csb_v1_runtime_c7_direction_is_possible(
             profile, dungeon, creature, level, source_x, source_y,
-            secondary, secondary_allow)) {
+            secondary, secondary_allow, &flux_cage)) {
+        tested_directions |= 1u << secondary;
+        if (flux_cage) flux_cage_mask |= 1u << secondary;
         *out_direction = secondary;
         return 1;
     }
+    tested_directions |= 1u << secondary;
+    if (flux_cage) flux_cage_mask |= 1u << secondary;
     opposite_secondary = (secondary + 2) & 3;
     if (csb_v1_runtime_c7_direction_is_possible(
             profile, dungeon, creature, level, source_x, source_y,
-            opposite_secondary, 0)) {
+            opposite_secondary, 0, &flux_cage)) {
+        tested_directions |= 1u << opposite_secondary;
+        if (flux_cage) flux_cage_mask |= 1u << opposite_secondary;
         *out_direction = opposite_secondary;
         return 1;
     }
-    if (csb_v1_runtime_main_random_mod(profile, 4) == 0 &&
+    tested_directions |= 1u << opposite_secondary;
+    if (flux_cage) flux_cage_mask |= 1u << opposite_secondary;
+    {
+        int try_opposite_primary =
+            csb_v1_runtime_main_random_mod(profile, 4) == 0;
+        if (try_opposite_primary &&
         csb_v1_runtime_c7_direction_is_possible(
             profile, dungeon, creature, level, source_x, source_y,
-            (primary + 2) & 3, 0)) {
-        *out_direction = (primary + 2) & 3;
+            (primary + 2) & 3, 0, &flux_cage)) {
+            tested_directions |= 1u << ((primary + 2) & 3);
+            if (flux_cage) flux_cage_mask |= 1u << ((primary + 2) & 3);
+            *out_direction = (primary + 2) & 3;
+            return 1;
+        }
+        if (try_opposite_primary) {
+            tested_directions |= 1u << ((primary + 2) & 3);
+            if (flux_cage) flux_cage_mask |= 1u << ((primary + 2) & 3);
+        }
+    }
+
+    /* GROUP.C calls F0203 before the F0204 archenemy probes. F0203 tries all
+     * directions not already tested by F0209 and records any Fluxcages. */
+    if (creature &&
+        (creature->attributes & CREATURE_ATTR_MASK_ARCHENEMY) != 0) {
+        for (direction = 0; direction < 4; ++direction) {
+            if (tested_directions & (1u << direction)) continue;
+            flux_cage = 0;
+            (void)csb_v1_runtime_c7_direction_is_possible(
+                profile, dungeon, creature, level, source_x, source_y,
+                direction, 0, &flux_cage);
+            if (flux_cage) flux_cage_mask |= 1u << direction;
+        }
+    }
+    if (out_flux_cage_mask) *out_flux_cage_mask = flux_cage_mask;
+    return 0;
+}
+
+static int csb_v1_runtime_c7_select_f0204_direction(
+    CSB_V1_RuntimeProfile *profile,
+    const CSB_V1_DungeonData *dungeon,
+    const struct CreatureBehaviorProfile_Compat *creature,
+    int level,
+    int source_x,
+    int source_y,
+    int primary,
+    int secondary,
+    unsigned *flux_cage_mask,
+    int *out_direction)
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    int flux_cage_count = 0;
+    int direction;
+
+    if (!profile || !dungeon || !creature || !flux_cage_mask ||
+        !out_direction) return 0;
+    for (direction = 0; direction < 4; ++direction) {
+        if (*flux_cage_mask & (1u << direction)) flux_cage_count++;
+    }
+    for (direction = 0; direction < 4; ++direction) {
+        int candidate;
+        int candidate_x;
+        int candidate_y;
+        int second_square_flux_cage = 0;
+        if (direction == 0) {
+            candidate = primary;
+        } else if (direction == 1) {
+            candidate = secondary;
+        } else if (direction == 2 && flux_cage_count > 0) {
+            candidate = (secondary + 2) & 3;
+        } else if (direction == 3 && flux_cage_count >= 2) {
+            candidate = (primary + 2) & 3;
+        } else {
+            continue;
+        }
+        /* F0204 rejects a first-square Fluxcage, then applies the complete
+         * F0202 gate to the second square with imaginary traversal disabled. */
+        if (*flux_cage_mask & (1u << candidate)) continue;
+        candidate_x = source_x + dx[candidate];
+        candidate_y = source_y + dy[candidate];
+        if (!csb_v1_runtime_c7_direction_is_possible(
+                profile, dungeon, creature, level, candidate_x, candidate_y,
+                candidate, 0, &second_square_flux_cage)) {
+            if (second_square_flux_cage &&
+                !(*flux_cage_mask & (1u << candidate))) {
+                *flux_cage_mask |= 1u << candidate;
+                flux_cage_count++;
+            }
+            continue;
+        }
+        *out_direction = candidate;
         return 1;
     }
     return 0;
@@ -6686,7 +6853,10 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                 int deferred = 0;
                 int initial_move_direction = 0;
                 int primary_move_direction = 0;
+                int secondary_move_direction = 0;
                 int selected_move_direction = -1;
+                int double_move = 0;
+                unsigned flux_cage_mask = 0u;
                 int is_archenemy = creature_profile &&
                     ((creature_profile->attributes &
                       CREATURE_ATTR_MASK_ARCHENEMY) != 0);
@@ -6789,7 +6959,9 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                         record->mapIndex, record->mapX, record->mapY,
                         approach_target_x, approach_target_y,
                         &selected_move_direction,
-                        &primary_move_direction)) {
+                        &primary_move_direction,
+                        &secondary_move_direction,
+                        &flux_cage_mask)) {
                     static const int dx[4] = { 0, 1, 0, -1 };
                     static const int dy[4] = { -1, 0, 1, 0 };
                     /* GROUP.C F0209 falls through to the archenemy double
@@ -6816,6 +6988,30 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                                 ? movement_ticks : 1));
                         return;
                     }
+                    if (!csb_v1_runtime_c7_select_f0204_direction(
+                            profile, dungeon, creature_profile,
+                            record->mapIndex, record->mapX, record->mapY,
+                            primary_move_direction,
+                            secondary_move_direction,
+                            &flux_cage_mask,
+                            &selected_move_direction)) {
+                        csb_v1_runtime_sync_active_group_state_from_record(
+                            profile, group_thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY,
+                            1, 0);
+                        csb_v1_runtime_set_active_group_direction_group(
+                            profile, group_thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY,
+                            primary_move_direction,
+                            creature_count, creature_size);
+                        csb_v1_runtime_schedule_c37_group_event(
+                            profile, record->mapIndex, record->mapX,
+                            record->mapY, (int)thing_record[4],
+                            (uint32_t)((movement_ticks > 1)
+                                ? movement_ticks : 1));
+                        return;
+                    }
+                    double_move = 1;
                 } else {
                     static const int dx[4] = { 0, 1, 0, -1 };
                     static const int dy[4] = { -1, 0, 1, 0 };
@@ -6823,7 +7019,51 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                     target_x = record->mapX + dx[selected_move_direction];
                     target_y = record->mapY + dy[selected_move_direction];
                 }
-                if (!csb_v1_runtime_group_destination_is_blocked(
+                if (double_move) {
+                    static const int dx[4] = { 0, 1, 0, -1 };
+                    static const int dy[4] = { -1, 0, 1, 0 };
+                    target_x = record->mapX + 2 * dx[selected_move_direction];
+                    target_y = record->mapY + 2 * dy[selected_move_direction];
+                    initial_move_direction = selected_move_direction;
+                    csb_v1_runtime_sync_active_group_state_from_record(
+                        profile, group_thing, thing_record,
+                        record->mapIndex, record->mapX, record->mapY,
+                        0, 0);
+                    moved = csb_v1_runtime_move_group_thing_to_square(
+                        profile, dungeon, group_thing,
+                        record->mapIndex, record->mapX, record->mapY,
+                        record->mapIndex, target_x, target_y);
+                    if (moved) {
+                        int group_alive = 1;
+                        int consequence_moves;
+                        csb_v1_runtime_request_buzz_sound(
+                            profile, target_x, target_y);
+                        csb_v1_runtime_request_creature_movement_sound(
+                            profile, (int)thing_record[4],
+                            target_x, target_y);
+                        consequence_moves =
+                            csb_v1_runtime_apply_group_consequences_at_square(
+                                profile, group_thing,
+                                &target_map_index, &target_x, &target_y,
+                                &group_alive);
+                        if (!group_alive) return;
+                        thing_record = csb_v1_runtime_mutable_thing_record(
+                            dungeon, group_thing, &thing_type, &thing_size);
+                        if (thing_record && thing_type == 4 &&
+                            thing_size >= 16) {
+                            if (consequence_moves == 0) {
+                                csb_v1_runtime_set_active_group_direction_group(
+                                    profile, group_thing, thing_record,
+                                    target_map_index, target_x, target_y,
+                                    initial_move_direction,
+                                    creature_count, creature_size);
+                            }
+                            csb_v1_runtime_sync_active_group_state_from_record(
+                                profile, group_thing, thing_record,
+                                target_map_index, target_x, target_y, 1, 1);
+                        }
+                    }
+                } else if (!csb_v1_runtime_group_destination_is_blocked(
                         dungeon,
                         record->mapIndex,
                         target_x,
@@ -6945,123 +7185,6 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                                 1,
                                 1);
                         }
-                    }
-                } else {
-                    int double_target_x = record->mapX;
-                    int double_target_y = record->mapY;
-                    if (initial_move_direction == 0) {
-                        double_target_y -= 2;
-                    } else if (initial_move_direction == 1) {
-                        double_target_x += 2;
-                    } else if (initial_move_direction == 2) {
-                        double_target_y += 2;
-                    } else {
-                        double_target_x -= 2;
-                    }
-                    if (is_archenemy &&
-                        !csb_v1_runtime_group_destination_is_blocked(
-                            dungeon,
-                            record->mapIndex,
-                            double_target_x,
-                            double_target_y) &&
-                        !csb_v1_runtime_group_destination_has_party_or_group(
-                            profile,
-                            record->mapIndex,
-                            double_target_x,
-                            double_target_y)) {
-                        target_x = double_target_x;
-                        target_y = double_target_y;
-                        csb_v1_runtime_sync_active_group_state_from_record(
-                            profile,
-                            group_thing,
-                            thing_record,
-                            record->mapIndex,
-                            record->mapX,
-                            record->mapY,
-                            0,
-                            0);
-                        moved = csb_v1_runtime_move_group_thing_to_square(
-                            profile, dungeon,
-                            group_thing,
-                            record->mapIndex,
-                            record->mapX,
-                            record->mapY,
-                            record->mapIndex,
-                            target_x,
-                            target_y);
-                    }
-                    if (moved) {
-                        int group_alive = 1;
-                        int consequence_moves;
-                        csb_v1_runtime_request_buzz_sound(
-                            profile,
-                            target_x,
-                            target_y);
-                        csb_v1_runtime_request_creature_movement_sound(
-                            profile,
-                            (int)thing_record[4],
-                            target_x,
-                            target_y);
-                        consequence_moves =
-                            csb_v1_runtime_apply_group_consequences_at_square(
-                            profile,
-                            group_thing,
-                            &target_map_index,
-                            &target_x,
-                            &target_y,
-                            &group_alive);
-                        if (!group_alive) {
-                            return;
-                        }
-                        thing_record = csb_v1_runtime_mutable_thing_record(
-                            dungeon,
-                            group_thing,
-                            &thing_type,
-                            &thing_size);
-                        if (thing_record && thing_type == 4 &&
-                            thing_size >= 16) {
-                            if (consequence_moves == 0) {
-                                csb_v1_runtime_set_active_group_direction_group(
-                                    profile,
-                                    group_thing,
-                                    thing_record,
-                                    target_map_index,
-                                    target_x,
-                                    target_y,
-                                    initial_move_direction,
-                                    creature_count,
-                                    creature_size);
-                            }
-                            csb_v1_runtime_sync_active_group_state_from_record(
-                                profile,
-                                group_thing,
-                                thing_record,
-                                target_map_index,
-                                target_x,
-                                target_y,
-                                1,
-                                1);
-                        }
-                    } else {
-                        csb_v1_runtime_sync_active_group_state_from_record(
-                            profile,
-                            group_thing,
-                            thing_record,
-                            record->mapIndex,
-                            record->mapX,
-                            record->mapY,
-                            0,
-                            0);
-                        csb_v1_runtime_set_active_group_direction_group(
-                            profile,
-                            group_thing,
-                            thing_record,
-                            record->mapIndex,
-                            record->mapX,
-                            record->mapY,
-                            initial_move_direction,
-                            creature_count,
-                            creature_size);
                     }
                 }
                 /* ReDMCSB GROUP.C F0209 C7 approach: move toward party,
