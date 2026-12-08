@@ -239,18 +239,23 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
      int pi=dm1des_ven_last_cast_projectile;
      FD_REQUIRE(pi>=0&&pi<PROJECTILE_LIST_CAPACITY,"accepted WUUF cast owns its actual projectile slot");
      FD_REQUIRE(s->world.projectiles.entries[pi].projectileSubtype==PROJECTILE_SUBTYPE_POISON_BOLT&&
-       s->world.projectiles.entries[pi].poisonAttack==s->world.projectiles.entries[pi].attack&&
+       s->world.projectiles.entries[pi].poisonAttack==s->world.projectiles.entries[pi].kineticEnergy&&
        s->world.projectiles.entries[pi].poisonAttack>0,
-       "native F0327 Lo Des Ven carries its source poison attack into the runtime projectile");
+       "native F0327 Lo Des Ven mirrors C14 kinetic energy as Poison Bolt payload");
      for(int wait=0;wait<8&&s->world.projectiles.entries[pi].reserved3;wait++){
       const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[pi];
       int gx=-1,gy=-1;unsigned gc=0;(void)locate_group(s,57,&gx,&gy,&gc);
-      fprintf(stderr,"Map8 PoisonBolt step%d projectile%d,%d,d%d attack%d poison%d type%d Ruster%d,%d cells%02x HP%u\n",
-       wait,p->mapX,p->mapY,p->direction,p->attack,p->poisonAttack,p->attackTypeCode,gx,gy,gc,
+      fprintf(stderr,"Map8 PoisonBolt step%d projectile%d,%d,d%d KE%d stepEnergy%d attack%d poison%d type%d Ruster%d,%d cells%02x HP%u\n",
+       wait,p->mapX,p->mapY,p->direction,p->kineticEnergy,p->stepEnergy,p->attack,p->poisonAttack,p->attackTypeCode,gx,gy,gc,
        s->world.things->groups[57].health[0]);
+      if(p->mapX==13&&p->mapY==30)
+       FD_REQUIRE(p->kineticEnergy==14&&((p->kineticEnergy>>4)+1)==1,
+        "actual Ruster contact uses C14 KE14 and F0216 impact attack1");
       FD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),
        "native Poison Bolt advances with Level 9 groups and party survival still active");
      }
+     FD_REQUIRE(s->world.things->groups[57].health[0]==hpBefore,
+      "source F0192/Defense100 scales the measured impact attack1 to zero Ruster damage");
      fprintf(stderr,"Map8 paid WUUF Poison Bolt RusterHP%u->%u projectileActive%d tick%u\n",
       hpBefore,s->world.things->groups[57].health[0],
       s->world.projectiles.entries[pi].reserved3,s->world.gameTick);
