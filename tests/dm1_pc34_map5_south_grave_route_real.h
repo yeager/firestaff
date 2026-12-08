@@ -5,6 +5,7 @@
  * Eye43 remains a genuinely moving live group; no Eye kill is claimed. */
 #ifndef DM1_PC34_MAP5_SOUTH_GRAVE_ROUTE_REAL_H
 #define DM1_PC34_MAP5_SOUTH_GRAVE_ROUTE_REAL_H
+#include <limits.h>
 #define SG_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"South grave: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);dm1m4_frontier(s);return 0;}}while(0)
 #include "dm1_pc34_map5_south_grave_return_real.h"
 #include "dm1_pc34_map5_south_grave_recovery_real.h"
@@ -15,11 +16,86 @@ static int dm1sg_button_approach(M11_GameViewState *s,int gx,int gy,int gd)
   SG_REQUIRE(dm1cavern_wait_step_gate(s)&&dm1wt_poison(s),"real ring movement gates precede every fresh live-Eye replan");
   if(dm1rr_one(s,gx,gy,gd,0)){SG_REQUIRE(dm1rr_one(s,gx,gy,gd,1),"actual now-free required button approach advances one real edge");continue;}
   int at=-1;for(int k=0;k<8;k++)if(s->world.party.mapX==ring[k][0]&&s->world.party.mapY==ring[k][1])at=k;
-  SG_REQUIRE(at>=0,"a genuine occupied button target may only be lured inside the actually reached room");int next=(at+direction+8)%8;
+  if(at<0){
+   int nearest=-1,distance=INT_MAX;
+   for(int k=0;k<8;k++)if(dm1m4_group(s,5,ring[k][0],ring[k][1])<0&&dm1rr_one(s,ring[k][0],ring[k][1],s->world.party.direction,0)){
+    int dx=s->world.party.mapX-ring[k][0],dy=s->world.party.mapY-ring[k][1];if(dx<0)dx=-dx;if(dy<0)dy=-dy;
+    if(dx+dy<distance){nearest=k;distance=dx+dy;}
+   }
+   SG_REQUIRE(nearest>=0&&dm1rr_walk(s,ring[nearest][0],ring[nearest][1],s->world.party.direction),"ordinary C04-aware movement reaches the nearest actual empty lure-ring square");continue;
+  }
+  int next=(at+direction+8)%8;
   if(dm1m4_group(s,5,ring[next][0],ring[next][1])>=0){direction=-direction;next=(at+direction+8)%8;}
   SG_REQUIRE(dm1m4_group(s,5,ring[next][0],ring[next][1])<0&&dm1rr_one(s,ring[next][0],ring[next][1],gd,1),"only a current empty source corridor creates a finite genuine lure; no Eye pose is installed");
  }
  return pose(s,5,gx,gy,gd);
+}
+static int dm1sg_iaido_front(M11_GameViewState *s,unsigned char *fb)
+{
+ const int targets[3]={3,1,0},order[3]={1,0,2};
+ for(int step=0;step<3;step++){
+  int hero=order[step],source=(s->world.party.champions[hero].cell+4-s->world.party.direction)&3,target=targets[hero];if(source==target)continue;
+  CsbV1F0070ChampionFormationStatePc34 projected;CsbV1F0070ChampionFormationReceiptPc34 receipt;
+  memset(&projected,0,sizeof(projected));projected.champion_count=s->world.party.championCount;projected.party_direction=s->world.party.direction;
+  for(int h=0;h<3;h++){projected.cell[h]=s->world.party.champions[h].cell;projected.direction[h]=s->world.party.champions[h].direction;}
+  SG_REQUIRE(csb_v1_f0070_champion_formation_click_pc34(&projected,source,&receipt)&&receipt.picked_up&&csb_v1_f0070_champion_formation_click_pc34(&projected,target,&receipt)&&receipt.released,"source F0070 predicts this genuine protective formation move");
+  int sx,sy,sw,sh,tx,ty,tw,th;SG_REQUIRE(M11_GameView_GetV1ChampionIconZone(source,&sx,&sy,&sw,&sh)&&M11_GameView_GetV1ChampionIconZone(target,&tx,&ty,&tw,&th),"real F0070 exposes visible source and target champion icons");
+  M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick,rng=s->world.masterRng.seed;
+  SG_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&s->dm1HeldChampionIconOrdinal!=0&&M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2)!=M11_GAME_INPUT_IGNORED&&M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&s->dm1HeldChampionIconOrdinal==0,"ordinary pointer input applies the actual protective F0070 drag");
+  for(int h=0;h<3;h++)SG_REQUIRE(s->world.party.champions[h].cell==projected.cell[h]&&s->world.party.champions[h].direction==projected.direction[h],"native formation state matches independent F0070 prediction");
+  SG_REQUIRE(s->world.gameTick==tick&&s->world.masterRng.seed==rng,"the real formation transfer preserves dungeon time and RNG");(void)M11_GameView_HandlePointerMove(s,225,32);
+ }
+ SG_REQUIRE(((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==1&&((s->world.party.champions[0].cell+4-s->world.party.direction)&3)==3,"actual IAIDO occupies the front cell and the injured leader remains at the back");return 1;
+}
+static int dm1sg_attack_adjacent_eye(M11_GameViewState *s,unsigned char *fb,int gi)
+{
+ struct DungeonGroup_Compat *g=&s->world.things->groups[gi];int x=-1,y=-1;unsigned cells;
+ SG_REQUIRE(g->health[0]&&g->creatureType==CREATURE_TYPE_WIZARD_EYE&&locate_group(s,gi,&x,&y,&cells)==5&&abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)==1,"the blocked key approach is a genuinely adjacent material Wizard Eye");
+ int direction=x>s->world.party.mapX?1:x<s->world.party.mapX?3:y>s->world.party.mapY?2:0;
+ if(s->world.party.direction!=direction||s->world.party.champions[1].direction!=direction){SG_REQUIRE(dm1cavern_face(s,direction)&&dm1wt_poison(s),"ordinary turn faces IAIDO toward the actual Wizard Eye");return 1;}
+ int caster=-1;for(int h=0;h<3;h++)if(s->world.party.champions[h].mana.current>=11&&!s->actionDisabledTicks[h]&&(caster<0||M11_GameView_GetSkillLevel(s,h,19)>M11_GameView_GetSkillLevel(s,caster,19)))caster=h;
+ if(caster>=0){unsigned before=g->health[0];SG_REQUIRE(dm1des_ven_cast_for_caster(s,fb,caster),"ordinary rune UI attempts real paid Des Ven at the material Wizard Eye");
+  if(dm1des_ven_last_cast_created){int pi=dm1des_ven_last_cast_projectile;for(int wait=0;wait<64&&s->world.projectiles.entries[pi].reserved3;wait++)SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native C14 advances toward the real adjacent Eye while its AI remains active");
+   fprintf(stderr,"South actual Des Ven caster%d WizardEye%d HP%u->%u mana%u GT%u\n",caster,gi,before,g->health[0],s->world.party.champions[caster].mana.current,s->world.gameTick);
+   SG_REQUIRE(g->health[0]<before||!g->health[0],"actual native Des Ven C14 collides with and damages the adjacent Wizard Eye");return 1;}
+  SG_REQUIRE(dm1wt_poison(s),"a genuine failed cast leaves native creatures and status chains live before fallback");return 1;
+ }
+ if(s->actionDisabledTicks[1]){SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"ordinary native action cooldown expires before another Katana strike");return 1;}
+ SG_REQUIRE(dm1iron_actor_can_reach(s),"the actual IAIDO/Katana front cell can reach the adjacent Wizard Eye");
+ int ix,iy,iw,ih;unsigned char actions[3];
+ SG_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&ix,&iy,&iw,&ih)&&dm1heal_click(s,fb,ix+iw/2,iy+ih/2)&&M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions),"ordinary Katana action icon opens IAIDO's actual attack rows");
+ int row=-1;for(int a=0;a<3;a++)if(actions[a]==DM1_ACTION_SLASH){row=a;break;}
+ if(row<0)for(int a=0;a<3;a++)if(actions[a]==DM1_ACTION_SWING){row=a;break;}
+ SG_REQUIRE(row>=0&&M11_GameView_GetV1ActionMenuRowZone(row,&ix,&iy,&iw,&ih),"the actual Katana exposes a source Slash or Swing action against Wizard Eye");
+ unsigned before=g->health[0];uint32_t tick=s->world.gameTick;
+ SG_REQUIRE(dm1heal_click(s,fb,ix+iw/2,iy+ih/2)&&s->world.gameTick==tick+1&&s->actionDisabledTicks[1]>0&&dm1wt_poison(s),"one real Katana action advances one source tick and preserves the living party");
+ fprintf(stderr,"South actual Katana vs WizardEye%d HP%u->%u tick%u->%u\n",gi,before,g->health[0],tick,s->world.gameTick);return 1;
+}
+static int dm1sg_wait_route(M11_GameViewState *s,unsigned char *fb,int gx,int gy,int gd)
+{
+ static const int moves[4]={MOVE_RIGHT,MOVE_FORWARD,MOVE_LEFT,MOVE_BACKWARD};
+ static const M12_MenuInput inputs[4]={M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_DOWN};
+ for(int tick=0;tick<32;tick++){
+  if(pose(s,5,gx,gy,gd))return 1;
+  if(dm1rr_one(s,gx,gy,gd,0))return dm1rr_walk(s,gx,gy,gd);
+  int best=-1,bestDistance=INT_MAX;struct MovementResult_Compat edge,selected;
+  for(int k=0;k<4;k++)if(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&s->world.party,moves[k],&edge)&&edge.newMapIndex==5){
+   unsigned char tile=s->world.dungeon->tiles[5].squareData[edge.newMapX*s->world.dungeon->maps[5].height+edge.newMapY];int element=tile>>5;
+   if(dm1m4_group(s,5,edge.newMapX,edge.newMapY)>=0||element==DUNGEON_ELEMENT_STAIRS||(element==DUNGEON_ELEMENT_PIT&&(tile&8)&&!(tile&1))||(element==DUNGEON_ELEMENT_TELEPORTER&&(tile&8)))continue;
+   int dx=edge.newMapX-gx,dy=edge.newMapY-gy;if(dx<0)dx=-dx;if(dy<0)dy=-dy;
+   if(dx+dy<bestDistance){best=k;bestDistance=dx+dy;selected=edge;}
+  }
+  if(best<0){
+   int fought=0;
+   for(int gi=0;gi<s->world.things->groupCount&&!fought;gi++)if(s->world.things->groups[gi].health[0]){int x=-1,y=-1;unsigned cells;
+    if(locate_group(s,gi,&x,&y,&cells)==5&&abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)==1){SG_REQUIRE(dm1sg_attack_adjacent_eye(s,fb,gi),"a genuine adjacent Wizard Eye is handled through the real Katana menu");fought=1;}
+   }
+   if(fought)continue;
+   SG_REQUIRE(dm1wt_poison(s)&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native route obstruction remains live while a bounded ordinary phase advances");continue;
+  }
+  SG_REQUIRE(dm1wt_poison(s)&&M11_GameView_HandleInput(s,inputs[best])!=M11_GAME_INPUT_IGNORED&&pose(s,5,selected.newMapX,selected.newMapY,selected.newDirection)&&dm1wt_poison(s),"one legal ordinary sidestep gives the live Eye a real pursuit opportunity before the route is recalculated");
+ }
+ return 0;
 }
 
 static int dm1_pc34_map5_south_grave_route_real(M11_GameViewState *s,unsigned char *fb)
@@ -29,8 +105,10 @@ static int dm1_pc34_map5_south_grave_route_real(M11_GameViewState *s,unsigned ch
  for(int h=0;h<3;h++)for(int k=0;k<CHAMPION_SLOT_COUNT;k++){unsigned short t=s->world.party.champions[h].inventory[k];if(t!=THING_NONE){SG_REQUIRE(dm1cavern_owners(s,t)==1,"all prior carried lifetimes start unique");retained[count++]=t;if(THING_GET_TYPE(t)==THING_TYPE_JUNK){int amount=dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t));if(amount>0)fprintf(stderr,"South actual carried food Thing%04x recipientOwner%d slot%d nutrition%d\n",t,h,k,amount);}}}
  SG_REQUIRE(dm1sg_return(s,fb),"actual living-group-aware return and genuine closed north barrier precede southern entry");dm1m4_frontier(s);
  SG_REQUIRE(dm1sg_recover(s,fb),"actual finite paid Vi recovery preserves native inventory and hero owners");
+ SG_REQUIRE(dm1sg_iaido_front(s,fb),"actual F0070 formation places the highest-HP fighter in front before the southern Eye route");
  dm1m4_stats(s,"preSouthernDoor");
  SG_REQUIRE(dm1rr_walk(s,15,22,1),"ordinary free corridor reaches the separate southern button door");
+ SG_REQUIRE(dm1sg_rest_for_eye(s),"safe ordinary mana recovery precedes the material Wizard Eye route");
  unsigned char *door=&s->world.dungeon->tiles[5].squareData[16*s->world.dungeon->maps[5].height+22];
  SG_REQUIRE(chain_has(s,5,16,22,0x0048)&&s->world.things->doors[72].button&&dm1topaz_word(s->world.things->rawThingData[0]+72*4+2)==0x0061&&(*door&7)==4&&dm1heal_click(s,fb,167,81),"only the original Door72 source button starts the real south animation");
  for(int q=0;q<64&&(*door&7);q++)SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native Eye/projectile/door consequences stay live while the actual barrier opens");
@@ -51,7 +129,7 @@ static int dm1_pc34_map5_south_grave_route_real(M11_GameViewState *s,unsigned ch
   SG_REQUIRE(queued==1&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&s->world.things->sensors[166].sensorData==mask&&dm1topaz_word(s->world.things->rawThingData[3]+166*8+2)==((mask<<7)|5),"actual required C06TOGGLE changes precisely its own AND166 bit in both raw and typed state");
   if(n){int out=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];out+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==5&&e->mapX==20&&e->mapY==21&&e->aux0==7&&e->aux1==0&&e->cell==0&&e->fireAtTick==t+2;}SG_REQUIRE(out==1,"the actual matching AND owns its own outgoing C07SET at dispatchT+Value");}
  }
- SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(s->world.dungeon->tiles[5].squareData[20*s->world.dungeon->maps[5].height+21]&4)&&dm1rr_walk(s,21,21,0),"real matching AND output opens the key passage before ordinary crossing");
+ SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(s->world.dungeon->tiles[5].squareData[20*s->world.dungeon->maps[5].height+21]&4)&&dm1sg_wait_route(s,fb,21,21,0),"real matching AND output opens the key passage before fresh-C04 replanning reaches the actual key alcove");
  SG_REQUIRE(chain_has(s,5,21,21,0x282e)&&dm1cavern_owners(s,0x282e)==1&&s->world.things->junks[46].type==9&&dm1topaz_word(s->world.things->rawThingData[10]+46*4+2)==0x0089,"the third original Iron key has one authentic floor owner before actual pickup");
  int key=0;for(int pick=0;pick<2&&!key;pick++){
   SG_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED,"actual floor pickup selects the genuine key/armour stack");unsigned short t=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);

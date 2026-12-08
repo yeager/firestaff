@@ -23,13 +23,54 @@ static int dm1sg_recover(M11_GameViewState *s,unsigned char *fb)
 {
  SG_REQUIRE(dm1sg_heal_space(s,fb),"genuine inventory capacity is prepared before the unmodified public Vi helper");
  for(int dose=0;dose<2&&s->world.party.champions[1].mana.current>=4;dose++){
-  int recipient=s->world.party.champions[2].hp.current<s->world.party.champions[2].hp.maximum?2:s->world.party.champions[1].hp.current<s->world.party.champions[1].hp.maximum?1:-1;
+  int recipient=s->world.party.champions[1].hp.current<s->world.party.champions[1].hp.maximum?1:s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum?0:s->world.party.champions[2].hp.current<s->world.party.champions[2].hp.maximum?2:-1;
   if(recipient<0)break;
   int near=999;for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]){int x,y;unsigned c;if(locate_group(s,gi,&x,&y,&c)==5){int d=abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY);if(d<near)near=d;}}
   if(near<3){fprintf(stderr,"South real recovery deferred; native group distance%d\n",near);break;}
   int brewed=dm1heal_vi_resource_loop_for_recipient(s,fb,0,recipient);
   SG_REQUIRE(brewed&&dm1wt_poison(s),"genuine bounded paid LoVi uses the carried empty flask and restores the original Katana/unique flask owner");
  }
+ return 1;
+}
+
+/* Take bounded native REST before opening Door72.  The Eye remains live and
+ * approaches; a range guard wakes the party before it gets adjacent. */
+static int dm1sg_rest_for_eye(M11_GameViewState *s)
+{
+ unsigned mana=0;for(int h=0;h<3;h++)mana+=s->world.party.champions[h].mana.current;
+ unsigned initialMana=mana;
+ if(mana>=42)return 1;
+ unsigned char *door=&s->world.dungeon->tiles[5].squareData[16*s->world.dungeon->maps[5].height+22];
+ SG_REQUIRE(pose(s,5,15,22,1)&&(*door&7)==4&&s->world.things->doors[72].button,
+  "party reaches the original Door72 approach while it is still closed, before natural REST");
+ int groupRange=64;
+ for(int i=0;i<s->world.things->groupCount;i++)if(s->world.things->groups[i].health[0]){
+  int x=-1,y=-1;unsigned cells;if(locate_group(s,i,&x,&y,&cells)==5){int d=abs(x-15)+abs(y-22);if(d<groupRange)groupRange=d;}
+ }
+ SG_REQUIRE(groupRange>3,"nearby native groups leave a short safe rest window behind the closed south door");
+ for(int session=0;session<2&&mana<42;session++){
+  SG_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
+   "ordinary REST begins while original Door72 remains closed");
+  for(int tick=0;tick<256&&s->resting&&mana<42;tick++){
+   SG_REQUIRE((*door&7)==4&&dm1wt_poison(s),"native door, needs and hostile phases remain live during mana recovery");
+   groupRange=64;
+   for(int i=0;i<s->world.things->groupCount;i++)if(s->world.things->groups[i].health[0]){
+    int x=-1,y=-1;unsigned cells;if(locate_group(s,i,&x,&y,&cells)==5){int d=abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY);if(d<groupRange)groupRange=d;}
+   }
+   if(groupRange<=2)break;
+   SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,"ordinary REST advances one real native tick");
+   mana=0;for(int h=0;h<3;h++)mana+=s->world.party.champions[h].mana.current;
+  }
+  if(s->resting)SG_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,
+   "ordinary wake ends bounded rest before opening the south door");
+  groupRange=64;
+  for(int i=0;i<s->world.things->groupCount;i++)if(s->world.things->groups[i].health[0]){
+   int x=-1,y=-1;unsigned cells;if(locate_group(s,i,&x,&y,&cells)==5){int d=abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY);if(d<groupRange)groupRange=d;}
+  }
+  if(groupRange<=2)break;
+ }
+ fprintf(stderr,"South actual safe REST mana%u->%u nearest%d GT%u\n",initialMana,mana,groupRange,s->world.gameTick);
+ SG_REQUIRE(mana>=42,"real native REST safely restores additional mana before the live Eye reaches the party");
  return 1;
 }
 

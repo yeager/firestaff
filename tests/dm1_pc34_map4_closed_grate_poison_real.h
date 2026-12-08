@@ -1,6 +1,7 @@
 /* Original G0254/F0217 closed Portcullis admits native FF86 while
- * Couatl42 remains a real moving material creature. Bounded actual casts and
- * finite native REST preserve paid F0412 outcomes and every C14 lifetime. */
+ * Couatl42 remains a real moving material creature. Hold the original firing
+ * lane instead of chasing its reactive row; bounded actual casts and finite
+ * native REST preserve paid F0412 outcomes and every C14 lifetime. */
 #ifndef DM1_PC34_MAP4_CLOSED_GRATE_POISON_REAL_H
 #define DM1_PC34_MAP4_CLOSED_GRATE_POISON_REAL_H
 /* Source G0254 Portcullis permits FF86 but blocks this material Couatl.
@@ -12,33 +13,42 @@ static int dm1m4_closed_grate_poison(M11_GameViewState *s,unsigned char *fb)
  unsigned char *door=s->world.things->rawThingData[0]+44*4;unsigned char *sq=&s->world.dungeon->tiles[4].squareData[5*s->world.dungeon->maps[4].height+22];
  M4_REQUIRE(g->creatureType==13&&g->count==0&&g->health[0]>0&&dm1cavern_owners(s,0x102a)==1&&chain_has(s,4,5,22,0x002c)&&dm1topaz_word(door+2)==0x0060&&s->world.dungeon->maps[4].doorSet0==0&&(*sq&7)==4,"actual nondestructible closed type0 Portcullis and native Couatl own this ranged puzzle");
  if(s->world.things->potions[21].type==14&&s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum*4/5)M4_REQUIRE(dm1cavern_drink_ready_vi(s,fb,0),"the genuinely carried Vi treats actual prior damage before waiting behind the grate");
- dm1m4_stats(s,"preClosedGrate");int accepted=0,passed=0,rests=0;
+ dm1m4_stats(s,"preClosedGrate");int accepted=0,passed=0,rests=0,firingLaneY=22;
  for(int attempt=0;attempt<8&&g->health[0];attempt++){
   int x=-1,y=-1;unsigned cells;int ready=0;
+  fprintf(stderr,"Map4 closed-grate attempt%d laneY%d hp%u mana%u/%u/%u disabled%u/%u/%u GT%u\n",attempt,firingLaneY,g->health[0],s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,s->actionDisabledTicks[0],s->actionDisabledTicks[1],s->actionDisabledTicks[2],s->world.gameTick);
   for(int wait=0;wait<256;wait++){
    M4_REQUIRE(dm1wt_poison(s)&&(*sq&7)==4&&dm1topaz_word(door+2)==0x0060,"the real grate remains closed while all native AI, HP and poison continue");
    M4_REQUIRE(locate_group(s,42,&x,&y,&cells)==4,"actual Couatl target retains its real map4 floor owner");
-   if(x==6&&y==22){ready=1;break;}
+   M4_REQUIRE(pose(s,4,4,firingLaneY,1),"the party holds one fixed west firing square throughout the ranged encounter");
+   if(x>4&&y==firingLaneY){ready=1;break;}
    M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,"ordinary real time waits for a source-owned aligned target, never a placed creature");
   }
   if(!ready){dm1m4_stats(s,"closedGrateNoAlignment");dm1m4_frontier(s);return 0;}
+  fprintf(stderr,"Map4 closed-grate aligned attempt%d target%d,%d laneY%d HP%u GT%u\n",attempt,x,y,firingLaneY,g->health[0],s->world.gameTick);
   int caster=-1;
   for(int h=0;h<3;h++)if(h!=1&&s->world.party.champions[h].mana.current>=11&&!s->actionDisabledTicks[h]&&(caster<0||M11_GameView_GetSkillLevel(s,h,19)>M11_GameView_GetSkillLevel(s,caster,19)))caster=h;
   if(caster<0){
-   if(rests++>=2)return 0;
+   fprintf(stderr,"Map4 closed-grate no-caster rests%d mana%u/%u/%u disabled%u/%u/%u resting%d GT%u\n",rests,s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,s->actionDisabledTicks[0],s->actionDisabledTicks[1],s->actionDisabledTicks[2],s->resting,s->world.gameTick);
+   if(rests++>=8)return 0;
+   /* Let existing native cast/reposition cooldowns expire before resting.
+    * A short recovery threshold preserves the fixed projectile lane. */
+   for(int wait=0;wait<64&&(s->actionDisabledTicks[0]||s->actionDisabledTicks[2]);wait++)M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(*sq&7)==4,"native action cooldown expires while the party holds its original firing square");
+   for(int h=0;h<3;h++)if(h!=1&&s->world.party.champions[h].mana.current>=11&&!s->actionDisabledTicks[h]&&(caster<0||M11_GameView_GetSkillLevel(s,h,19)>M11_GameView_GetSkillLevel(s,caster,19)))caster=h;
+   if(caster>=0)continue;
    M4_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,"real bounded REST behind the actually closed grate recovers finite wizard mana");
-   for(int wait=0;wait<512&&s->resting&&(s->world.party.champions[0].mana.current<22||s->world.party.champions[2].mana.current<22);wait++)M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(*sq&7)==4,"native mana regeneration, nutrition, AI and wake reactions remain live");
+   for(int wait=0;wait<256&&s->resting&&s->world.party.champions[0].mana.current<11&&s->world.party.champions[2].mana.current<11;wait++)M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(*sq&7)==4,"native mana regeneration, nutrition, AI and wake reactions remain live");
    if(s->resting)M4_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,"ordinary wake ends actual recovery");
    attempt--;continue;
   }
   unsigned hp=g->health[0];M4_REQUIRE(dm1des_ven_cast_for_caster(s,fb,caster),"real Lo Des Ven pays exact11 mana and independent F0412 success/practice outcome");
-  if(!dm1des_ven_last_cast_created)continue;
-  accepted++;int pi=dm1des_ven_last_cast_projectile,atDoor=0,beyond=0;
+  if(!dm1des_ven_last_cast_created){fprintf(stderr,"Map4 closed-grate cast-not-created attempt%d caster%d hp%u GT%u\n",attempt,caster,g->health[0],s->world.gameTick);continue;}
+  accepted++;int throughGrate=s->world.party.mapY==22,pi=dm1des_ven_last_cast_projectile,atDoor=0,beyond=0;
   for(int wait=0;wait<64&&s->world.projectiles.entries[pi].reserved3;wait++){
    const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[pi];
    if(p->mapIndex==4&&p->mapX==5&&p->mapY==22){M4_REQUIRE(chain_has(s,4,5,22,(unsigned short)(0x3800|pi))&&s->world.things->projectiles[pi].slot==0xff86,"actual native FF86 C14 physically owns the still-closed Portcullis square");atDoor=1;}
    if(p->mapIndex==4&&p->mapX>=6&&p->mapY==22)beyond=1;
-   M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(*sq&7)==4&&dm1topaz_word(door+2)==0x0060,"only real projectile/AI phases carry FF86 through the nondestructible closed grate");
+   M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(*sq&7)==4&&dm1topaz_word(door+2)==0x0060,"only real projectile/AI phases advance FF86 while the nondestructible portcullis stays closed");
   }
   int pending48=0,pending49=0;
   for(int q=0;q<s->world.timeline.count;q++){
@@ -50,9 +60,11 @@ static int dm1m4_closed_grate_poison(M11_GameViewState *s,unsigned char *fb)
   M4_REQUIRE(!pending48,"retired native C14 retains no source C48 event");
   M4_REQUIRE(!pending49,"retired native C14 retains no source C49 event");
   M4_REQUIRE(!s->world.projectiles.entries[pi].reserved3&&s->world.things->projectiles[pi].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[14]+pi*8)==THING_NONE&&dm1cavern_owners(s,(unsigned short)(0x3800|pi))==0,"actual C14 retirement frees raw/typed and physical lifetime without a stale projectile owner");
-  M4_REQUIRE(atDoor&&beyond,"this accepted poison projectile genuinely crossed the closed grate before impact");passed++;
-  fprintf(stderr,"Map4 actual closed-grate PoisonBolt accepted%d caster%d Water%d C14%d CouatlHP%u->%u GT%u\n",accepted,caster,M11_GameView_GetSkillLevel(s,caster,19),pi,hp,g->health[0],s->world.gameTick);
-  for(int wait=0;wait<128&&s->actionDisabledTicks[caster];wait++)M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(*sq&7)==4,"actual native C11 cooldown finishes behind the still-closed grate");
+  int impact=g->health[0]<hp;
+  M4_REQUIRE(!throughGrate||(atDoor&&(beyond||impact)),"the original-axis poison projectile crossed the closed grate and either continued beyond it or was consumed by a real Couatl HP impact");passed++;
+  fprintf(stderr,"Map4 actual closed-grate PoisonBolt accepted%d caster%d Water%d C14%d CouatlHP%u->%u impact%d GT%u\n",accepted,caster,M11_GameView_GetSkillLevel(s,caster,19),pi,hp,g->health[0],impact,s->world.gameTick);
+  /* Actual repositioning and idle phases above also pay the native C11
+   * cooldown; the next cast is admitted only by the live action state. */
  }
  dm1m4_stats(s,"postClosedGrate");dm1m4_frontier(s);
  if(g->health[0]){fprintf(stderr,"Map4 finite native poison attempts leave a living Couatl; no kill claimed\n");return 0;}

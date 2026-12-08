@@ -84,3 +84,25 @@ produce identical5661-line logs without diagnostics. Overall exit remains1
 at tick31555, map5 `(19,20,W)`, HP53/93/49, with a live Eye blocking the
 southern-grave approach. This does not prove the southern key, complete
 campaign or ending. See [the separate source fix and evidence](dm1_pc34_floor_row_compaction.md).
+
+## Current working-branch natural campaign (2026-12-08)
+
+The current working-branch target `test_m11_dm1_pc34_campaign_first_key_real`
+uses original DOS PC34 data from the local v34 ZIP and exits 0. No campaign
+state, creature position, health, RNG or timer is installed. No RAR archive is
+used. Evidence is retained in `.codex-scratch/local-campaign-v57/campaign.log`
+with process status `0` in `.codex-scratch/local-campaign-v57/exit-code.txt`.
+
+At the map5 south approach, ordinary REST while the live Eye remains active
+raises shared party mana from14 to42; the controller wakes while the nearest
+group is three tiles away. The real AND166 output opens the key passage and
+the actual third Iron key is recovered at T30426. The Eye remains alive and
+wanders away from the party's immediate path; no kill is claimed. The three
+distinct Iron keys are then consumed by their original locks202,172 and264,
+and the native passage is traversed at T30498. The real clock and two pads
+admit Solid178 at T30545. The original Corn is consumed by the ordinary party
+input at T30578. These checkpoints advance beyond the v21 frontier above.
+
+This target ends after the Solid/Corn checkpoint. It does not complete the
+remaining DM1 campaign, verify the natural FUSE ending, or establish save,
+audio or visual parity. The broader DM1 completion work remains open.

@@ -36,14 +36,14 @@ verified. Original game files are required; a BIOS or emulator is not.
 
 ## Current status
 
-DM1 status reviewed 2026-12-07. DM1 playability is the current priority. Firestaff is under
+DM1 status reviewed 2026-12-08. DM1 playability is the current priority. Firestaff is under
 active development; no game has verified complete campaign, presentation and
 save parity across all its editions. Recognising media or reaching a runtime
 is a narrower result than completing the original game.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS; selected original-data dungeon routes. A historical PC34 public-input replay at commit `893516026` reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route; this is not a full-campaign result for current development code. | Finish the natural campaign; complete off-party AI, native event ordering and natural FUSE-to-ending verification, and extend source-specific combat coverage. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS; a current-branch natural DOS PC34 input run passes the map5 southern grave, all three Iron locks, timed Solid Key and Corn route. | Continue the natural campaign beyond Corn; verify the FUSE-to-ending handoff, saves and remaining edition parity. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
@@ -102,7 +102,8 @@ The public and experimental routes have different verification boundaries:
 | Preceding native F0266 snapshot (`5055d1499e`) | Completes Time, Teowand with native Ghost C25 death, western food, Door55 crushing, prisoner release and native map4 arrival at T27154 with HP53/41/40 and no poison. All four released Worms, 12 new-map active groups and 26 retained-item owners pass the entry census. | The Bow shortcut returns to map3 and stops at `(5,10,E)`, T27214, behind Worm33 at `(6,10)`. Bow, Mirror, map5, full campaign and natural ending remain open. See [current evidence](docs/dm1/prisoner_antivenin_native_campaign.md). |
 | Earlier native event-order snapshot (`9cfbb81ce`) | Completes Creature Cavern, Gem, Ra, Time's fourth Gold, map3 arrival, first supplies and first Gold/gate. | Stopped at a blocked southern Worm approach at T24650, map3 `(9,28,N)`, HP53/64/40. This predates the F0266 source-impact correction. See [route evidence](docs/dm1/time_eastern_lure_campaign.md). |
 | Earlier public integrated PC34 snapshot | Uses real input to lure the Trolins, recover the fourth Gold, enter map 3, reach Teowand and western food, and release the prisoner with source-owned food and monster lifetimes. | Predates the native event-order correction. Made actual Worm contact and completed the northern lure, then stopped at tick 26492 at `(4,6,E)` behind other living Worms. This does not verify the current runtime. |
-| Private native-runtime experiment | Defeats the real map-4 Swamp Slime, solves the Riddle Room and recovers the northern grave’s second Iron key. A later source floor-row fix allows the actual paid Fireball that previously failed to link. | Latest v21 stops at tick 31555 at `(19,20,W)`, HP53/93/49, with a live Eye blocking the southern-grave approach. Native-runtime changes remain unpublished. |
+| Current working-branch natural PC34 run | Passes the southern AND/third Iron key at T30426, consumes all three Iron keys at their native locks, obtains Solid at T30545 and consumes the original Corn at T30578. Test exits 0. | Eye43 remains alive and wanders; this proves the route through Corn, not the rest of the DM1 campaign or ending. See [current campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md). |
+| Earlier private native-runtime experiment | Defeats the real map-4 Swamp Slime, solves the Riddle Room and recovers the northern grave’s second Iron key. A later source floor-row fix allows the actual paid Fireball that previously failed to link. | v21 stopped at tick 31555 at `(19,20,W)`, HP53/93/49, with a live Eye blocking the southern-grave approach. This frozen run predates the current working-branch route. |
 | Historical public-input replay (`893516026`) | Reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route. | This older result does not verify the current runtime. |
 
 See the [public Time route and source food evidence](docs/dm1/dm1_pc34_public_time_and_worm_food.md).
@@ -110,12 +111,11 @@ See the [public Time route and source food evidence](docs/dm1/dm1_pc34_public_ti
 The PC34 transactional floor-row fix reclaims emptied creature squares instead
 of exhausting the fixed object table; rejected moves retain their original
 owner and cell bits. See the [verification scope](docs/dm1/dm1_pc34_floor_row_compaction.md).
-This does not promote the private campaign experiment to public campaign parity.
 
-The latest private v21 experiment produces byte-identical 5,661-line logs in Release and
-strict ASan/UBSan, with no sanitizer diagnostics. Its native-runtime changes
-remain unpublished; the result does not establish a passing public campaign
-or a full game. See
+The current working-branch natural replay exits 0 after the southern grave,
+three Iron locks, timed Solid Key and Corn checkpoints. It does not complete
+the remaining campaign or ending. Earlier private v21 results and the new
+checkpoint evidence are documented in
 [campaign experiment evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 The preceding arithmetic regression is documented in
 [map-edge evidence](docs/dm1/dm1_ornament_coordinate_ub.md).

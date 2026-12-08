@@ -86,21 +86,22 @@ static int dm1p_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
    }
    P55_REQUIRE(dm1p_observe_generator(s),"the real movement phase retains first-free generator provenance");continue;
   }
-  int blocker=-1,nearest=4;
-  for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&s->world.things->groups[gi].creatureType==7) {
+  int blocker=-1,nearest=6;
+  for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&
+      (s->world.things->groups[gi].creatureType==7||s->world.things->groups[gi].creatureType==15)) {
    int gx,gy;unsigned cells;
    if(locate_group(s,gi,&gx,&gy,&cells)==3){int distance=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY);if(distance<nearest){nearest=distance;blocker=gi;}}
   }
-  if(blocker<0){dm1p_frontier(s,x,y,d);P55_REQUIRE(0,"no supported source-owned Rockpile explains this genuinely blocked path; preserve the unknown frontier");}
+  if(blocker<0){dm1p_frontier(s,x,y,d);P55_REQUIRE(0,"no supported source-owned Rockpile or Worm explains this genuinely blocked path; preserve the unknown frontier");}
   const struct DungeonGroup_Compat *g=&s->world.things->groups[blocker];
   const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+blocker*16;
   P55_REQUIRE(dm1m3_live(s,blocker)&&((dm1topaz_word(raw+14)>>5)&3)==g->count,"the actual nearby Rockpile has congruent native raw count-minus-one and a unique physical owner; no stale C04 index is assumed");
   dm1p_frontier(s,x,y,d);
-  /* Existing source-oracle combat consumes real rune/menu inputs, authentic
-   * success/practice outcomes, C14 lifetime receipts and native Boulder
-   * births. It accepts actual type7 rather than forcing original slot29.
-   * The original-media route observes this genuine reused C04 lifetime. */
-  P55_REQUIRE(dm1m3_fight(s,fb,blocker,x,y,d),"the genuinely observed Rockpile is handled through ordinary source-verified combat or a real living disengagement");
+  /* Each creature family uses its source-backed real combat route. */
+  if(g->creatureType==7)
+   P55_REQUIRE(dm1m3_fight(s,fb,blocker,x,y,d),"the genuinely observed Rockpile uses ordinary source-verified combat");
+  else
+   P55_REQUIRE(dm1wt_worm(s,fb,blocker,x,y,d),"the genuinely observed Worm uses actual melee/spell input and native C04/C14/death receipts");
  }
  return pose(s,3,x,y,d);
 }

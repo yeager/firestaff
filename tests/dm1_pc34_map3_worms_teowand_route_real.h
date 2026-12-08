@@ -95,10 +95,11 @@ static int dm1wt_worm(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,in
 {
  static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
  struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
- WT_REQUIRE((gi==30||gi==31)&&g->creatureType==15&&g->health[0]&&dm1m3_live(s,gi),"actual frontier is one of the source-owned original Worm groups");
- unsigned short coin=(unsigned short)(gi==30?0x2825:0x2827);
- WT_REQUIRE((g->slot&0x3fff)==coin&&dm1cavern_owners(s,coin)==1&&dm1_v1_dungeon_get_object_type_pc34(s->world.things,coin)==127,
-  "the genuinely carried original Worm possession is a unique Gold Coin127, never a Gold Key184");
+ WT_REQUIRE(gi>=0&&gi<s->world.things->groupCount&&g->creatureType==15&&g->health[0]&&dm1m3_live(s,gi),"actual frontier is a source-owned live map3 Worm group");
+ unsigned short coin=(unsigned short)(gi==30?0x2825:gi==31?0x2827:THING_NONE);
+ if(coin!=THING_NONE)WT_REQUIRE((g->slot&0x3fff)==coin&&dm1cavern_owners(s,coin)==1&&dm1_v1_dungeon_get_object_type_pc34(s->world.things,coin)==127,
+  "the original Worm possession is a unique Gold Coin127, never a Gold Key184");
+ else WT_REQUIRE(g->slot==THING_ENDOFLIST,"generated map3 Worm frontier has no hidden possession owner");
  for(int turn=0;turn<512&&g->health[0];turn++) {
   WT_REQUIRE(dm1wt_poison(s),"actual Worm poison and C14 events remain live during every bounded combat step");
   if(turn&&dm1m3_walk_one(s,goalX,goalY,goalDirection,0))return dm1m3_live(s,gi);
@@ -108,7 +109,7 @@ static int dm1wt_worm(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,in
    WT_REQUIRE(approach,"a genuinely unoccupied source-passable approach reaches the observed Worm frontier");continue;
   }
   int d=x>s->world.party.mapX?1:x<s->world.party.mapX?3:y>s->world.party.mapY?2:0;
-  WT_REQUIRE(dm1cavern_face(s,d)&&dm1wt_front_formation(s,fb),"actual turns and original F0070 pointer formation face the real Worm");
+  WT_REQUIRE(dm1cavern_face(s,d)&&dm1wt_front_formation(s,fb),"actual turns and original F0070 pointer formation put the most resilient champion in front during Worm contact");
   unsigned char freeBefore[1024]={0};int freeCount=0;
   WT_REQUIRE(s->world.things->junkCount<=1024,"native JUNK pool is bounded before source food-birth census");
   for(int i=0;i<s->world.things->junkCount-3;i++){freeBefore[i]=s->world.things->junks[i].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+i*4)==THING_NONE;freeCount+=freeBefore[i];}
@@ -119,15 +120,44 @@ static int dm1wt_worm(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,in
    for(int i=0;i<PROJECTILE_LIST_CAPACITY&&runtime<0;i++)if(!s->world.projectiles.entries[i].reserved3)runtime=i;
    WT_REQUIRE(native>=0&&native==runtime&&dm1copper_fireball_for_caster(s,fb,caster),"genuine rune input pays actual mana and source success/practice XP with first-free native/runtime C14 admission");
    if(dm1copper_last_cast_created){WT_REQUIRE(dm1copper_last_cast_projectile==native,"actual Worm-directed spell uses the independently censused first-free C14");dm1m3_last_spell=native;}
+  }else if(gi!=30&&gi!=31) {
+   int poisonCaster=s->world.party.champions[2].mana.current>=11&&!s->actionDisabledTicks[2]?2:
+    s->world.party.champions[0].mana.current>=11&&!s->actionDisabledTicks[0]?0:-1;
+   if(poisonCaster>=0){
+    WT_REQUIRE(dm1des_ven_cast_for_caster(s,fb,poisonCaster),"generated Worm blocker receives only a genuine paid source Lo Des Ven attempt when Fireball mana is exhausted");
+    if(dm1des_ven_last_cast_created){
+     int projectile=dm1des_ven_last_cast_projectile;WT_REQUIRE(projectile>=0&&projectile<s->world.things->projectileCount,"actual poison bolt has a bounded native C14 slot");
+     dm1m3_last_spell=projectile;
+     for(int tick=0;tick<32&&dm1m3_last_spell>=0;tick++)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native Water19 bolt and Worm AI advance through ordinary live source ticks");
+     WT_REQUIRE(dm1m3_last_spell<0,"the real Des Ven projectile completes its native C14 retirement before another combat action");
+    }
+   }else if(s->actionDisabledTicks[1]){uint32_t beforeTick=s->world.gameTick;
+    WT_REQUIRE(dm1wt_retreat(s),"actual movement spends melee cooldown away from the adjacent generated Worm");
+    if(s->world.gameTick==beforeTick)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,"physically trapped generated-Worm cooldown still advances native AI-active idle");continue;}
+   else {
+    int zx,zy,w,h,row=-1;unsigned char actions[3];
+    WT_REQUIRE(dm1iron_actor_can_reach(s)&&M11_GameView_GetV1ActionIconCellZone(1,&zx,&zy,&w,&h)&&dm1heal_click(s,fb,zx+w/2,zy+h/2)&&
+     M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions),
+     "genuine original Katana action icon exposes its source G0490 menu after a paid Des Ven attempt");
+    for(int a=0;a<3;a++)if(actions[a]==DM1_ACTION_CHOP){row=a;break;}
+    if(row<0)for(int a=0;a<3;a++)if(actions[a]==DM1_ACTION_SWING){row=a;break;}
+    if(row<0)for(int a=0;a<3;a++)if(actions[a]==DM1_ACTION_SLASH){row=a;break;}
+    WT_REQUIRE(row>=0&&M11_GameView_GetV1ActionMenuRowZone(row,&zx,&zy,&w,&h)&&dm1heal_click(s,fb,zx+w/2,zy+h/2)&&s->actionDisabledTicks[1]>0,
+     "choose the strongest genuine action currently offered by the original Katana menu");
+   }
   }else if(s->actionDisabledTicks[1]){uint32_t beforeTick=s->world.gameTick;
    WT_REQUIRE(dm1wt_retreat(s),"actual movement spends melee cooldown away from the adjacent Worm");
    if(s->world.gameTick==beforeTick)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,"a physically trapped cooldown still advances native AI-active idle");continue;}
   else {
-   int zx,zy,w,h;unsigned char actions[3];
+   int zx,zy,w,h,row=-1;unsigned char actions[3];
    WT_REQUIRE(dm1iron_actor_can_reach(s)&&M11_GameView_GetV1ActionIconCellZone(1,&zx,&zy,&w,&h)&&dm1heal_click(s,fb,zx+w/2,zy+h/2)&&
-    M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions)&&actions[0]==DM1_ACTION_SLASH&&
-    M11_GameView_GetV1ActionMenuRowZone(0,&zx,&zy,&w,&h)&&dm1heal_click(s,fb,zx+w/2,zy+h/2)&&s->actionDisabledTicks[1]>0,
-    "genuine original Katana SLASH attacks the actually adjacent Worm through ordinary source menu input");
+    M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions),
+    "genuine original Katana action icon exposes its source G0490 menu");
+   for(int a=0;a<3;a++)if(actions[a]==DM1_ACTION_CHOP){row=a;break;}
+   if(row<0)for(int a=0;a<3;a++)if(actions[a]==DM1_ACTION_SWING){row=a;break;}
+   if(row<0)for(int a=0;a<3;a++)if(actions[a]==DM1_ACTION_SLASH){row=a;break;}
+   WT_REQUIRE(row>=0&&M11_GameView_GetV1ActionMenuRowZone(row,&zx,&zy,&w,&h)&&dm1heal_click(s,fb,zx+w/2,zy+h/2)&&s->actionDisabledTicks[1]>0,
+    "choose the strongest genuine action currently offered by the original Katana menu");
   }
   if(g->health[0])WT_REQUIRE(dm1wt_retreat(s),"actual hit-and-retreat replaces waiting beside the live Worm");
   int after=g->health[0]?g->count+1:0;
@@ -136,8 +166,9 @@ static int dm1wt_worm(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,in
   WT_REQUIRE(dm1wt_poison(s),"actual poison consequences and projectile retirement are retained after the real attack");
   fprintf(stderr,"actual map3 Worm%d count%d->%d HP%u->%u poison%u/%u/%u tick%u\n",gi,before,after,hp,g->health[0],s->world.lifecycle.champions[0].poisonEventCount,s->world.lifecycle.champions[1].poisonEventCount,s->world.lifecycle.champions[2].poisonEventCount,s->world.gameTick);
  }
- WT_REQUIRE(dm1wt_dead(s,gi)&&dm1cavern_owners(s,coin)==1&&
-  s->world.things->junks[THING_GET_INDEX(coin)].type==8,"native final Worm death releases its genuine original coin uniquely without converting it into a key");return 1;
+ WT_REQUIRE(dm1wt_dead(s,gi)&&
+  (coin==THING_NONE||(dm1cavern_owners(s,coin)==1&&s->world.things->junks[THING_GET_INDEX(coin)].type==8)),
+  "native final Worm death retires its complete owner and preserves any genuine original Gold Coin");return 1;
 }
 static int dm1wt_ghost(M11_GameViewState *s,unsigned char *fb,int goalX,int goalY,int goalDirection)
 {

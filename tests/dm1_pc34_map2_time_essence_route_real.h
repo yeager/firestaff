@@ -378,6 +378,13 @@ static int dm1g68_go(M11_GameViewState*s,unsigned char*fb,int x,int y,int d,int 
   }
   --*budget;
   if(!dm1cavern_frontier_one(s,fb,x,y,d)) {
+   /* If a live group is adjacent, route through the ordinary source combat
+    * loop before spending another exposed tick waiting for its square to
+    * clear. Both kill and disengage outcomes retain normal owner checks. */
+   if(dist==1&&s->world.things->groups[68].health[0]>0) {
+    if(!dm1cavern_fight(s,fb,68,x,y,d))return 0;
+    continue;
+   }
    /* A blocked/ignored edge is never called passage. Wait/replan from
     * the actual unchanged pose while every source creature keeps moving. */
    if(!dm1g68_idle(s,budget))return 0;

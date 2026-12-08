@@ -200,6 +200,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map3_first_gold_route_real.h"
 #include "dm1_pc34_screamer153_rations_real.h"
 #include "dm1_pc34_des_ew_cast_real.h"
+#include "dm1_pc34_des_ven_cast_real.h"
 #include "dm1_pc34_map3_worms_teowand_route_real.h"
 #include "dm1_pc34_map3_west_food_route_real.h"
 #include "dm1_pc34_map3_prisoner_route_real.h"
@@ -462,8 +463,13 @@ int main(void)
             "natural Time Is Of The Essence timed object portal, both pits, reset and fourth Gold");
     dm1cavern_automatic_shelter_enabled = 1;
     puts("PASS natural PC34 campaign through original Time Is Of The Essence and fourth Gold");
+    /* The remaining native Trolin can reach the Time room after its exit is
+     * opened. Continue the optional fourth-Gold return with ordinary combat;
+     * do not make a safe REST assumption from low mage mana alone. */
+    dm1cavern_automatic_shelter_enabled = 0;
     REQUIRE(dm1_pc34_map3_arrival_route_real(&state, frame),
             "natural fourth Gold gate, preserved Ra and actual map3 stairs handoff");
+    dm1cavern_automatic_shelter_enabled = 1;
     puts("PASS natural PC34 campaign through fourth Gold exit and actual map3 arrival");
     REQUIRE(dm1_pc34_map3_first_play_route_real(&state, frame),
             "natural map3 live Rockpile frontier and authentic first resupply");

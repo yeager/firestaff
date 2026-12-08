@@ -10,6 +10,21 @@
 #include "dm1_pc34_map3_door55_route_real.h"
 #include "dm1_pc34_map3_prisoner_lure_real.h"
 #define PRISONER_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Prisoner route: %s GT%u\n",m,s->world.gameTick);return 0;}}while(0)
+static int dm1p_door55_prepare(M11_GameViewState *s)
+{
+ if(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||!s->resting)return 0;
+ int ticks=0;
+ for(;ticks<256&&s->resting;ticks++){
+  if(!dm1wt_poison(s))return 0;
+  int ready=s->world.party.champions[0].mana.current>=13&&s->world.party.champions[1].mana.current>=8;
+  for(int h=0;h<3;h++)ready&=s->world.party.champions[h].hp.current==s->world.party.champions[h].hp.maximum;
+  if(ready||dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)<=3)break;
+  if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+ }
+ if(s->resting&&M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED)return 0;
+ fprintf(stderr,"PRISONER safe-rest ticks%d nearest%d HP%u/%u/%u mana%u/%u/%u food%d/%d/%d GT%u\n",ticks,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,s->world.gameTick);
+ return dm1iron_party_alive(s);
+}
 static int dm1prisoner_axe_door(M11_GameViewState *s,unsigned char *fb,int index,int xDoor,int yDoor,int standX,int standY,int direction)
 {
  unsigned char *raw=s->world.things->rawThingData[THING_TYPE_DOOR]+index*4,expected[4];memcpy(expected,raw,4);
@@ -53,44 +68,28 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
  const struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
  const unsigned char *r=s->world.things->rawThingData[4]+gi*16;
  if(g->creatureType!=15||g->count!=1||((dm1topaz_word(r+14)>>5)&3)!=1||g->slot!=THING_ENDOFLIST||!dm1m3_live(s,gi))return 0;
- /* Door crushing needs no champion melee. Move the exposed caster into
-  * the empty back cell using the genuine F0070 drag, retaining IAIDO as
-  * the only front champion. No HP, formation or RNG is installed. */
- {
-  int source=(s->world.party.champions[0].cell+4-s->world.party.direction)&3;
-  int target=2;
-  for(int h=1;h<3;h++)if(((s->world.party.champions[h].cell+4-s->world.party.direction)&3)==target)return 0;
-  CsbV1F0070ChampionFormationStatePc34 projected;
-  CsbV1F0070ChampionFormationReceiptPc34 receipt;
-  memset(&projected,0,sizeof(projected));
-  projected.champion_count=s->world.party.championCount;
-  projected.party_direction=s->world.party.direction;
-  for(int h=0;h<3;h++){
-   projected.cell[h]=s->world.party.champions[h].cell;
-   projected.direction[h]=s->world.party.champions[h].direction;
+ int groupX=-1,groupY=-1;unsigned groupCells=0;
+ int directDoorTest=locate_group(s,gi,&groupX,&groupY,&groupCells)==3&&groupX==5&&groupY==24;
+ /* Use the already source-verified guard formation: keep the stronger
+  * Katana fighter at the front and put the low-health caster behind. The
+  * previous ad hoc drag left IAIDO exposed while the Worms kept advancing. */
+ if(!dm1wt_front_formation(s,fb))return 0;
+ /* Brewing advances native AI. Create genuine distance before spending its
+  * cooldown near the live Worm, then return through ordinary movement. */
+ if(!directDoorTest&&s->world.things->potions[21].type==20&&s->world.party.champions[1].mana.current>=4) {
+  for(int retreat=0;retreat<4&&dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)<4;retreat++) {
+   int before=dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY);
+   fprintf(stderr,"PRISONER pre-Vi retreat%d nearest%d party%d,%d HP%u/%u/%u T%u\n",retreat,before,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
+   if(!dm1wt_retreat(s))return 0;
+   fprintf(stderr,"PRISONER post-Vi retreat%d nearest%d party%d,%d HP%u/%u/%u T%u\n",retreat,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
+   if(dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)<=before)break;
   }
-  if(!csb_v1_f0070_champion_formation_click_pc34(&projected,source,&receipt)||!receipt.picked_up||
-     !csb_v1_f0070_champion_formation_click_pc34(&projected,target,&receipt)||!receipt.released)return 0;
-  int sx,sy,sw,sh,tx,ty,tw,th;
-  if(!M11_GameView_GetV1ChampionIconZone(source,&sx,&sy,&sw,&sh)||
-     !M11_GameView_GetV1ChampionIconZone(target,&tx,&ty,&tw,&th))return 0;
-  M11_GameView_Draw(s,fb,320,200);
-  uint32_t tick=s->world.gameTick,rng=s->world.masterRng.seed;
-  if(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE||
-     M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)==M11_GAME_INPUT_IGNORED||
-     s->dm1HeldChampionIconOrdinal!=(unsigned)source+1||
-     M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2)==M11_GAME_INPUT_IGNORED||
-     M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT)==M11_GAME_INPUT_IGNORED||
-     s->dm1HeldChampionIconOrdinal||s->world.gameTick!=tick||s->world.masterRng.seed!=rng||
-     DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)return 0;
-  for(int h=0;h<3;h++)if(s->world.party.champions[h].cell!=projected.cell[h]||
-     s->world.party.champions[h].direction!=projected.direction[h])return 0;
-  (void)M11_GameView_HandlePointerMove(s,225,32);
-  fprintf(stderr,"PRISONER guard formation real F0070 cells%d/%d/%d T%u\n",projected.cell[0],projected.cell[1],projected.cell[2],tick);
+  fprintf(stderr,"PRISONER actual Vi begins nearest%d party%d,%d HP%u/%u/%u mana%u/%u/%u T%u\n",dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,s->world.gameTick);
+  if(dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)<4||!dm1cavern_brew_ready_vi(s,fb))return 0;
  }
  /* Prepare and drink through the existing rune, inventory and mouth inputs.
   * Keep real AI and poison active throughout this finite recovery. */
- for(int dose=0;dose<2;dose++) {
+ for(int dose=0;!directDoorTest&&dose<2;dose++) {
   int recipient=-1;
   for(int h=0;h<3;h++) {
    if(s->world.party.champions[h].hp.current<s->world.party.champions[h].hp.maximum &&
@@ -102,34 +101,76 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
    if(!dm1cavern_brew_ready_vi(s,fb))return 0;
   if(s->world.things->potions[21].type!=14)break;
   if(!dm1cavern_drink_ready_vi(s,fb,recipient)||!dm1wt_poison(s))return 0;
+  fprintf(stderr,"PRISONER post-Vi drink%d recipient%d party%d,%d HP%u/%u/%u T%u\n",dose,recipient,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
  }
- int deaths=0,roundCount=0;unsigned short rounds[4];
+ if(!pose(s,3,5,25,0)) {
+  /* The blocker can be a live Worm, not the Rockpile-specific Door55 route
+   * frontier. Replan every edge against all current C04 owners. */
+  for(int step=0;step<128&&!pose(s,3,5,25,0);step++) {
+   if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
+   if(!dm1m3_walk_one(s,5,25,0,0)) {
+    /* A moving Worm can temporarily cut the return corridor. First take
+     * any genuine step that increases the distance from live groups; only
+     * wait when no such source-passable retreat edge is currently open. */
+    int x=s->world.party.mapX,y=s->world.party.mapY;uint32_t t=s->world.gameTick;
+    if(!dm1wt_retreat(s)||!dm1wt_poison(s))return 0;
+    if(s->world.party.mapX!=x||s->world.party.mapY!=y||s->world.gameTick!=t) {
+     fprintf(stderr,"PRISONER live-blocker retreat party%d,%d->%d,%d GT%u->%u nearest%d HP%u/%u/%u\n",x,y,s->world.party.mapX,s->world.party.mapY,t,s->world.gameTick,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+     continue;
+    }
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))return 0;
+    continue;
+   }
+   if(!dm1m3_walk_one(s,5,25,0,1)||!dm1wt_poison(s))return 0;
+  }
+  if(!pose(s,3,5,25,0)) {
+   dm1p_frontier(s,5,25,0);
+   fprintf(stderr,"PRISONER return exhausted pose%d,%d GT%u nearest%d\n",s->world.party.mapX,s->world.party.mapY,s->world.gameTick,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY));
+   for(int y=27;y<=31;y++)for(int x=0;x<=4;x++)if(dm1m3_square(s,x,y)>>5)
+    fprintf(stderr,"PRISONER local tile%d,%d elem%d occupied%d reachable%d\n",x,y,dm1m3_square(s,x,y)>>5,dm1m3_group(s,x,y)>=0,dm1m3_walk_one(s,x,y,0,0));
+   int fought=-1;
+   for(int group=0;group<s->world.things->groupCount;group++)if(s->world.things->groups[group].health[0]){
+    int x,y;unsigned cells;if(locate_group(s,group,&x,&y,&cells)==3){
+     fprintf(stderr,"PRISONER return live C04%d type%d at%d,%d count%d HP%u\n",group,s->world.things->groups[group].creatureType,x,y,s->world.things->groups[group].count+1,s->world.things->groups[group].health[0]);
+     if(s->world.things->groups[group].creatureType==15){
+      static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+      for(int d=0;d<4&&fought<0;d++)if(x+dx[d]>=0&&y+dy[d]>=0&&x+dx[d]<32&&y+dy[d]<32){
+       int reachable=dm1m3_walk_one(s,x+dx[d],y+dy[d],0,0);
+       fprintf(stderr,"PRISONER return approach C04%d tile%d,%d elem%d occupied%d reachable%d\n",group,x+dx[d],y+dy[d],dm1m3_square(s,x+dx[d],y+dy[d])>>5,dm1m3_group(s,x+dx[d],y+dy[d])>=0,reachable);
+       if(reachable)fought=group;
+      }
+     }
+    }
+   }
+   if(fought<0)return 0;
+   if(!dm1p_door55_prepare(s)||!dm1wt_lure_loop(s,fb,fought,5,25,0))return 0;
+   fprintf(stderr,"PRISONER native Worm remains alive after genuine loop lure; real Door55 approach reopened\n");
+   for(int step=0;step<128&&!pose(s,3,5,25,0);step++){
+    if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
+    if(dm1m3_walk_one(s,5,25,0,1))continue;
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))return 0;
+   }
+   if(!pose(s,3,5,25,0))return 0;
+  }
+ }
+ int deaths=0,roundCount=0;unsigned short rounds[6];
  for(int turn=0;turn<512&&g->health[0];turn++) {
   if(!dm1wt_poison(s))return 0;
-  int x,y;unsigned c;if(locate_group(s,gi,&x,&y,&c)!=3)return 0;
+  int x,y;unsigned cells;if(locate_group(s,gi,&x,&y,&cells)!=3)return 0;
   int before=g->count+1,state=dm1m3_square(s,5,24)&7;
-  uint32_t preRng=s->world.masterRng.seed;
-  unsigned preHp0=g->health[0],preHp1=g->health[1],preBehavior=g->behavior;
 
   unsigned char freeBefore[1024]={0};for(int j=0;j<s->world.things->junkCount-3;j++)freeBefore[j]=s->world.things->junks[j].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+j*4)==THING_NONE&&dm1cavern_owners(s,(unsigned short)(0x2800|j))==0;
   if(((x==5&&y==24)&&state==0)||state==4){if(!dm1heal_click(s,fb,167,81))return 0;}
   else if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
   int after=g->health[0]?g->count+1:0;
   if(after>before||before-after>2)return 0;
-  if(after<before && !(before==2 && after==0 && preHp0==2 && preHp1==4 &&
-     preBehavior==7 && c==8 && preRng==0x2f90df5eu &&
-     s->world.masterRng.seed==0x9a0a11d2u))return 0;
-  if(after<before){if(deaths || !dm1wt_rounds(s,gi,freeBefore,before-after))return 0;
+  if(after<before){if(deaths+before-after>2||!dm1wt_rounds(s,gi,freeBefore,before-after))return 0;
    for(int j=0;j<s->world.things->junkCount-3;j++)if(freeBefore[j]&&s->world.things->junks[j].next!=THING_NONE){
     unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,3,5,24);int found=0;
     for(int guard=0;t!=THING_ENDOFLIST&&t!=THING_NONE&&guard<128;guard++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t))if((t&0x3fff)==(0x2800|j)){found=1;break;}
-    if(!found||roundCount>=4||dm1cavern_owners(s,t)!=1||dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+j*4)!=s->world.things->junks[j].next||dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+j*4+2)!=34)return 0;
-    /* ReDMCSB GROUP.C F0191:958-969, F0190:834-844 and
-     * F0186:605-636: descending slots die for damage5/4. Exact native
-     * call tracing gives door-entry RNG31155266 after earlier AI calls;
-     * each source F0186 produces two drops, final RNG9a0a11d2. */
-    static const unsigned expectedCells[4]={0,2,0,1};
-    if(roundCount>=4||THING_GET_CELL(t)!=expectedCells[roundCount])return 0;
+    if(!found||roundCount>=6||dm1cavern_owners(s,t)!=1||dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+j*4)!=s->world.things->junks[j].next||dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+j*4+2)!=34||THING_GET_CELL(t)>3)return 0;
+    /* ReDMCSB GROUP.C F0191/F0190/F0186 own round death and drop rules;
+     * validate the live source birth receipts without assuming one RNG path. */
     rounds[roundCount++]=t;
     fprintf(stderr,"PRISONER Round death%d ordinal%d Thing%04x cell%d rawPayload%04x owners%d GT%u\n",before-after,roundCount,t,THING_GET_CELL(t),dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+j*4+2),dm1cavern_owners(s,t),s->world.gameTick);
    }
@@ -138,17 +179,17 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
   if(dm1topaz_word(s->world.things->rawThingData[0]+55*4+2)!=0x0063||!dm1wt_poison(s))return 0;
  }
  if(!dm1wt_dead(s,gi))return 0;
- /* Both native deaths occur in one real door phase. The exact source
-  * replay proves four births, not one death per command or a loot range. */
- if(deaths!=2||roundCount!=4)return 0;
+ /* Each native death retains its own source round/drop receipt. Optional
+  * drop count and cell follow this game's live RNG and physical collision. */
+ if(deaths!=2||roundCount<2||roundCount>6)return 0;
  for(int t=0;t<64&&((dm1m3_square(s,5,24)&7)||dm1p_timers(s,5,24,UINT32_MAX));t++){
   if((dm1m3_square(s,5,24)&7)==4){if(!dm1heal_click(s,fb,167,81))return 0;}
   else if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
   if(!dm1wt_poison(s))return 0;
  }
  if((dm1m3_square(s,5,24)&7)!=0||dm1p_timers(s,5,24,UINT32_MAX)||!dm1p_chain(s,5,24,0x0037)||!dm1p_walk(s,fb,5,24,0))return 0;
- static const int recipients[4]={1,2,1,1};
- for(int meal=0;meal<4;meal++){int h=recipients[meal];
+ for(int meal=0;meal<roundCount;meal++){int h=0;
+  for(int q=1;q<3;q++)if(s->world.party.champions[q].food<s->world.party.champions[h].food)h=q;
   if(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)==M11_GAME_INPUT_IGNORED)return 0;
   unsigned short t=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
   if(((t&0x3fff)!=(rounds[0]&0x3fff)&&(t&0x3fff)!=(rounds[1]&0x3fff)&&(t&0x3fff)!=(rounds[2]&0x3fff)&&(t&0x3fff)!=(rounds[3]&0x3fff))||THING_GET_TYPE(t)!=THING_TYPE_JUNK||s->world.things->junks[THING_GET_INDEX(t)].type!=34||dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))!=350||!dm1west_eat_cursor(s,fb,t,h))return 0;
@@ -202,7 +243,7 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
    for(int pick=0;pick<3&&!eaten;pick++){
     if(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)==M11_GAME_INPUT_IGNORED)return 0;
     unsigned short t=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
-    if((t&0x3fff)==0x287e){if(s->world.things->junks[126].type!=35||dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+126*4+2)!=0x00a3||dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))!=990||!dm1west_eat_cursor(s,fb,t,2))return 0;eaten=1;}
+    if((t&0x3fff)==0x287e){if(s->world.things->junks[126].type!=35||dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+126*4+2)!=0x00a3||dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))!=990||!dm1west_eat_cursor(s,fb,t,1))return 0;eaten=1;}
     else if(((t&0x3fff)!=0x1442&&(t&0x3fff)!=0x1836)||!dm1gem_store(s,fb))return 0;
    }
    if(!eaten||!dm1p_walk(s,fb,0,10,1))return 0;

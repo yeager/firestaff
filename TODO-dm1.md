@@ -1,3 +1,14 @@
+## Current natural PC34 continuation (2026-12-08)
+
+The current working-branch natural DOS PC34 input run exits 0 after the
+map5 southern AND/third Iron key, all three original Iron locks, timed Solid
+Key and Corn checkpoints. The live Wizard Eye wanders away from the party's
+route; no Eye kill is claimed. Continue from the authenticated Corn checkpoint
+through the rest of the original campaign, then verify the natural FUSE/ending
+handoff. Save, audio, visual and other-edition parity remain separate open
+work. RAR files remain out of scope. See
+[campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
+
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 
 The current original-data caller passes Creature Cavern, Room Of The Gem and

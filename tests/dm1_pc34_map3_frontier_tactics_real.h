@@ -5,11 +5,22 @@
 #define DM1_PC34_MAP3_FRONTIER_TACTICS_REAL_H
 static int dm1wt_front_formation(M11_GameViewState *s,unsigned char *fb)
 {
- static const int heroes[3]={1,2,0};
- int protectWuuf=1; /* Actual 70-HP CHANI tanks; 42-HP WUUF remains behind. */
- int targets[3]={1,protectWuuf?3:0,protectWuuf?0:3};
+ /* Put the champion with the greatest current-health fraction in the
+  * front cell. Keep IAIDO as the attacker only when she is not the least
+  * resilient member; all changes still go through the ordinary F0070 drag. */
+ int front=0;
+ for(int h=1;h<3;h++)
+  if((uint64_t)s->world.party.champions[h].hp.current*s->world.party.champions[front].hp.maximum>
+     (uint64_t)s->world.party.champions[front].hp.current*s->world.party.champions[h].hp.maximum)front=h;
+ int back=(front+1)%3;if(back==1&&front!=2)back=2;
+ int middle=3-front-back;
+ static const int heroes[3]={0,1,2};
+ int targets[3]={0,0,0};targets[front]=1;targets[back]=3;targets[3-front-back]=0;
+ /* Derive source positions from champion identity; move the front out first,
+  * then fill middle/back through normal clicks to avoid accidental swaps. */
+ int moveOrder[3]={front,back,3-front-back};
  for(int step=0;step<3;step++) {
-  int hero=heroes[step],target=targets[step],source=(s->world.party.champions[hero].cell+4-s->world.party.direction)&3;
+  int hero=moveOrder[step],target=targets[hero],source=(s->world.party.champions[hero].cell+4-s->world.party.direction)&3;
   if(source==target)continue;
   CsbV1F0070ChampionFormationStatePc34 projected;CsbV1F0070ChampionFormationReceiptPc34 receipt;
   memset(&projected,0,sizeof(projected));projected.champion_count=s->world.party.championCount;projected.party_direction=s->world.party.direction;
@@ -31,9 +42,10 @@ static int dm1wt_front_formation(M11_GameViewState *s,unsigned char *fb)
    "actual tactical cells and individual directions exactly match independent source F0070 without direct state writes");
   (void)M11_GameView_HandlePointerMove(s,225,32);
  }
- WT_REQUIRE(((s->world.party.champions[0].cell+4-s->world.party.direction)&3)==targets[2]&&
-  ((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==1&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==targets[1],
-  "genuine pointer input keeps the Katana fighter front and protects the actually more wounded caster behind the healthier one");
+ (void)middle;
+ WT_REQUIRE(((s->world.party.champions[front].cell+4-s->world.party.direction)&3)==1&&
+  ((s->world.party.champions[back].cell+4-s->world.party.direction)&3)==3,
+  "genuine pointer input places the most resilient champion in front and the least resilient behind");
  WT_REQUIRE(s->world.things->junkCount>=3&&s->world.things->junkCount<=1024,"source fixed-possession census stays inside the actual bounded JUNK pool");
  memset(dm1gem_unused_junk,0,sizeof(dm1gem_unused_junk));
  for(int i=0;i<s->world.things->junkCount-3;i++) {
