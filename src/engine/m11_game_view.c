@@ -88016,3 +88016,28 @@ int M11_GameView_TestProbeCsbAtariF0115Projectile(
         state, dungeon, runtime, framebuffer, framebuffer_width,
         framebuffer_height, forward, side, view_square, view_cell);
 }
+
+/* Test-only entry point: exercise the production C15 scan, runtime binding,
+ * bitmap blit, and shared-RNG route used by the CSB Atari F0115 explosion pass. */
+int M11_GameView_TestProbeCsbAtariF0115Explosion(
+    M11_GameViewState *state,
+    const CSB_V1_DungeonData *dungeon,
+    const CSB_V1_RuntimeProfile *runtime,
+    uint8_t *framebuffer,
+    int framebuffer_width,
+    int framebuffer_height,
+    int forward,
+    int side,
+    int view_square,
+    int door_pass,
+    uint16_t cell_order)
+{
+    if (!state || !dungeon || !runtime || !framebuffer ||
+        framebuffer_width < 320 || framebuffer_height < 200) {
+        return -1;
+    }
+    return m11_csb_atari_st_draw_explosions_for_square(
+        state, dungeon, runtime, framebuffer, framebuffer_width,
+        framebuffer_height, forward, side, view_square, door_pass,
+        cell_order);
+}

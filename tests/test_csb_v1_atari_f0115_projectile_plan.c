@@ -23,6 +23,18 @@ extern int M11_GameView_TestProbeCsbAtariF0115Projectile(
     int side,
     int view_square,
     int view_cell);
+extern int M11_GameView_TestProbeCsbAtariF0115Explosion(
+    M11_GameViewState *state,
+    const CSB_V1_DungeonData *dungeon,
+    const CSB_V1_RuntimeProfile *runtime,
+    uint8_t *framebuffer,
+    int framebuffer_width,
+    int framebuffer_height,
+    int forward,
+    int side,
+    int view_square,
+    int door_pass,
+    uint16_t cell_order);
 
 static void put_le16(uint8_t *bytes, size_t offset, uint16_t value)
 {
@@ -109,6 +121,191 @@ static int render_expected_projectile(uint8_t *framebuffer,
         }
     }
     return changed;
+}
+
+static void init_live_explosion_fixture(CSB_V1_DungeonData *dungeon,
+                                        uint8_t raw[150], int linked)
+{
+    static const int record_sizes[16] = {
+        4, 6, 4, 8, 16, 4, 4, 4, 4, 8, 4, 256, 0, 0, 8, 4
+    };
+    const uint16_t explosion_thing = (uint16_t)((2u << 14) | (15u << 10));
+    int offset = 78;
+    int type;
+    memset(dungeon, 0, sizeof(*dungeon));
+    memset(raw, 0, 150u);
+    dungeon->level_count = 1;
+    dungeon->level_widths[0] = 8;
+    dungeon->level_heights[0] = 8;
+    dungeon->level_offsets[0] = 86;
+    dungeon->square_bytes = 1;
+    dungeon->square_first_thing_base = 76;
+    dungeon->square_first_thing_count = 1;
+    dungeon->thing_type_counts[15] = 1;
+    for (type = 0; type < 16; ++type) {
+        dungeon->thing_data_bases[type] = offset;
+        offset += dungeon->thing_type_counts[type] * record_sizes[type];
+    }
+    dungeon->raw_map_data_base = offset;
+    dungeon->raw_size = 150;
+    dungeon->raw_data = raw;
+    put_le16(raw, 66u, 0u);
+    put_le16(raw, (size_t)dungeon->square_first_thing_base,
+             linked ? explosion_thing : 0xfffeu);
+    raw[dungeon->level_offsets[0] + 3 * 8] = 0x11u;
+    put_le16(raw, (size_t)dungeon->thing_data_bases[15], 0xfffeu);
+    raw[dungeon->thing_data_bases[15] + 2] = 0u; /* C000 fireball. */
+    raw[dungeon->thing_data_bases[15] + 3] = 32u;
+}
+
+static int render_expected_explosion(uint8_t *framebuffer,
+                                     const M11_AssetSlot *asset,
+                                     const CSB_V1_AtariF0115ExplosionPlan *plan)
+{
+    const int draw_width = plan->draw_byte_width * 2;
+    const uint64_t x_ratio = ((uint64_t)asset->width << 16) /
+        (unsigned int)draw_width;
+    const uint64_t y_ratio = ((uint64_t)asset->height << 16) /
+        (unsigned int)plan->draw_height;
+    const int left = 48 + plan->center_x - plan->draw_byte_width + 1;
+    const int top = 33 + plan->center_y - (plan->draw_height >> 1) +
+        ((plan->draw_height & 1) == 0);
+    int changed = 0;
+    int y;
+    for (y = 0; y < plan->draw_height; ++y) {
+        const int sample_y = plan->flip_vertical ? plan->draw_height - 1 - y : y;
+        const unsigned int sy = (unsigned int)(y_ratio / 2u + 32767u +
+            (uint64_t)sample_y * y_ratio) >> 16;
+        const int dy = top + y;
+        int x;
+        if (dy < 33 || dy >= 169 || sy >= asset->height) continue;
+        for (x = 0; x < draw_width; ++x) {
+            const int sample_x = plan->flip_horizontal ? draw_width - 1 - x : x;
+            const unsigned int sx = (unsigned int)(x_ratio / 2u + 32767u +
+                (uint64_t)sample_x * x_ratio) >> 16;
+            const int dx = left + x;
+            unsigned char color;
+            if (dx < 48 || dx >= 272 || sx >= asset->width) continue;
+            color = asset->pixels[(size_t)sy * asset->width + sx];
+            if (plan->smoke_palette) {
+                static const uint8_t smoke_palette[16] = {
+                    0,1,2,3,4,5,12,1,8,9,10,11,12,13,14,15
+                };
+                color = smoke_palette[color & 0x0fu];
+            }
+            if (color == plan->transparent_color) continue;
+            framebuffer[(size_t)dy * 320u + (size_t)dx] = color & 15u;
+            ++changed;
+        }
+    }
+    return changed;
+}
+
+static int check_live_explosion(M11_GameViewState *view,
+                                CSB_V1_BootProfile *boot,
+                                const uint8_t *c558)
+{
+    static const uint32_t seed = UINT32_C(0x13572468);
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_AtariF0115ExplosionInput input;
+    CSB_V1_AtariF0115ExplosionPlan plan;
+    CSB_V1_RuntimeProfile expected_runtime;
+    CSB_V1_RuntimeProfile *runtime = &boot->runtime;
+    const M11_AssetSlot *asset;
+    uint8_t raw[150];
+    uint8_t actual[320u * 200u];
+    uint8_t expected[320u * 200u];
+    int expected_pixels;
+
+    runtime->current_level = 0;
+    runtime->party_x = 3;
+    runtime->party_y = 3;
+    runtime->party_dir = 0;
+    runtime->projectiles.entries[0].reserved3 = 0;
+    memset(&runtime->explosions, 0, sizeof(runtime->explosions));
+    runtime->explosions.count = 1;
+    runtime->explosions.entries[0].slotIndex = 0;
+    runtime->explosions.entries[0].explosionType = 0;
+    runtime->explosions.entries[0].mapIndex = 0;
+    runtime->explosions.entries[0].mapX = 3;
+    runtime->explosions.entries[0].mapY = 0;
+    runtime->explosions.entries[0].cell = 2;
+    runtime->explosions.entries[0].centered = 0;
+    runtime->explosions.entries[0].attack = 32;
+    runtime->csbwin_random_seed = seed;
+    runtime->csbwin_random_seed_valid = 1;
+    init_live_explosion_fixture(&dungeon, raw, 1);
+
+    memset(&input, 0, sizeof(input));
+    input.c558 = c558;
+    input.c558_size = CSB_V1_ATARI_F0115_PROJECTILE_C558_SIZE;
+    input.explosion_type = 0;
+    input.attack = 32;
+    input.cell = 2;
+    input.party_direction = 0;
+    input.view_square = 0;
+
+    /* F0115 consumes the shared G0349 stream for vertical then horizontal
+     * flips. Derive the oracle from an independent copy of the exact source
+     * stream, then compare the runtime's post-draw state as part of the test. */
+    expected_runtime = *runtime;
+    input.flip_vertical = csb_v1_runtime_main_random_bit(&expected_runtime);
+    input.flip_horizontal = csb_v1_runtime_main_random_bit(&expected_runtime);
+    if (input.flip_vertical < 0 || input.flip_horizontal < 0 ||
+        csb_v1_atari_f0115_plan_explosion(&input, &plan) !=
+            CSB_V1_ATARI_F0115_EXPLOSION_SPRITE ||
+        plan.graphic_index != 348 || plan.aspect_index != 0) {
+        fprintf(stderr, "original C558/M614 rejected the live C000 fixture\n");
+        return 0;
+    }
+    memset(actual, 0x5a, sizeof(actual));
+    view->csbAtariStRuntimeHandoffComplete = 1;
+    if (M11_GameView_TestProbeCsbAtariF0115Explosion(
+            view, &dungeon, runtime, actual, 320, 200, 3, 0, 0, 0,
+            0x4321u) != 1 ||
+        runtime->csbwin_random_seed != expected_runtime.csbwin_random_seed) {
+        fprintf(stderr, "live F0115 C15 draw or G0349 consumption mismatch\n");
+        return 0;
+    }
+    asset = M11_AssetLoader_Load(&view->assetLoader,
+                                 (unsigned int)plan.graphic_index);
+    if (!asset || !asset->loaded || !asset->pixels ||
+        asset->width != (unsigned short)(plan.source_byte_width * 2) ||
+        asset->height != plan.source_height) {
+        fprintf(stderr, "original M614 bitmap does not match G0211\n");
+        return 0;
+    }
+    memset(expected, 0x5a, sizeof(expected));
+    expected_pixels = render_expected_explosion(expected, asset, &plan);
+    if (expected_pixels == 0 || memcmp(actual, expected, sizeof(actual)) != 0) {
+        fprintf(stderr,
+                "live F0115 C15 raster differs from original M614 plan "
+                "(graphic=%d changed=%d)\n",
+                plan.graphic_index, expected_pixels);
+        return 0;
+    }
+
+    /* Keep a stale runtime C000 while detaching the source C15 from its map
+     * chain. Source-chain rejection must neither draw nor consume G0349. */
+    runtime->csbwin_random_seed = seed;
+    init_live_explosion_fixture(&dungeon, raw, 0);
+    memset(actual, 0x5a, sizeof(actual));
+    if (M11_GameView_TestProbeCsbAtariF0115Explosion(
+            view, &dungeon, runtime, actual, 320, 200, 3, 0, 0, 0,
+            0x4321u) != 0 || runtime->csbwin_random_seed != seed) {
+        fprintf(stderr, "unlinked source C15 was not rejected before RNG\n");
+        return 0;
+    }
+    for (size_t pixel = 0u; pixel < sizeof(actual); ++pixel) {
+        if (actual[pixel] != 0x5au) {
+            fprintf(stderr, "unlinked source C15 changed framebuffer pixel %lu\n",
+                    (unsigned long)pixel);
+            return 0;
+        }
+    }
+    printf("PASS: original Atari M614 C000 bitmap is rasterized by live F0115 (%d source pixels); detached C15 is suppressed without RNG use\n",
+           expected_pixels);
+    return 1;
 }
 
 static int check_original_media_live_projectile(const char *graphics_path,
@@ -251,6 +448,7 @@ static int check_original_media_live_projectile(const char *graphics_path,
             goto done_view;
         }
     }
+    if (!check_live_explosion(view, boot, c558)) goto done_view;
     printf("PASS: original Atari C558/M613 C15 fireball is rasterized by live F0115 (%d source pixels); detached C14 is suppressed\n",
            expected_pixels);
     ok = 1;
