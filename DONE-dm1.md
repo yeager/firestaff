@@ -32,9 +32,12 @@ east pad `(24,18)` resolves to `(23,14,d0)` through the original teleporter
 data. Tick-controlled ordinary M11 inputs then reach east pad `(24,17,d1)` and
 step onto its adjacent safe square `(25,17)`. The original square contains
 Stormring, Flammitt and a Dagger; the rendered floor-item click picks up the
-Dagger. The southern ring edge at `(22,19)` is not used as the exit. Returning
-to the pads, timing the passage and reaching the button-door route remain open.
-The focused real-media test passes against the local original PC34 archive.
+Dagger. A separate focused test-only pose at `(22,19,d2)` verifies that ordinary
+M11 movement follows the authentic PC34 south-rim corridor through `(21,19)`,
+`(20,19)`, `(19,19)`, `(19,18)` and `(19,17)`. It confirms movement beyond the
+candidate square, not a natural Zoooom step-off. The natural ring exit,
+Door125's button route, and the onward route remain open. The focused real-media
+tests pass against the local original PC34 archive.
 
 ## PC34 Level 9 Door132 stair handoff (2026-12-08)
 

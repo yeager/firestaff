@@ -135,17 +135,23 @@ next east pad `(24,18)` resolves to `(23,14,d0)`. This is only the start of the
 ring. Tick-controlled ordinary M11 input reaches the east pad `(24,17,d1)` and
 steps off onto the safe treasure square `(25,17)`. It contains the original
 Stormring, Flammitt and Dagger; the rendered floor-item click retrieves the
-Dagger. The southern square `(22,19)` is not the intended exit. Returning to
-the pads and timing the passage have not been verified. The separate side
-teleporter `(25,16)` lands at `(15,12)`, beside a stair back to Level 9; it does
-not establish the continuation.
+Dagger. The southern ring edge `(22,19)` is a candidate exit, but its natural
+step-off from Zoooom remains unverified. A focused real-media regression now
+starts from a test-only pose at `(22,19,d2)` and verifies six ordinary M11
+steps through `(21,19)`, `(20,19)`, `(19,19)`, `(19,18)` and `(19,17)`. Static
+PC34 terrain connects this corridor toward closed Door125 `(7,23)` and the
+eastern doors, but the route crosses Door125 and is not gameplay proof. The
+separate side teleporter `(25,16)` lands at `(15,12)`, beside a stair back to
+Level 9; it does not establish the continuation. Natural step-off, Door125's
+real button, passage beyond the east doors and the lower-floor stair remain
+open.
 The north pocket does not establish a map-data defect. DMWeb says the Snake
 exit is east; that wording has not yet been reconciled with the PC34 corridor.
 Keep the Snake's reset fields distinct from the Zoooom ride: the hintbook
 describes the former as a return-to-start mechanism, while the walkthrough
-places Zoooom after the second Key of B door. Next verify re-entry into the
-ring, timed passage, and the button-door route;
-avoid the east-side return teleporter and leave the red button untouched.
+places Zoooom after the second Key of B door. Next verify a natural step-off,
+Door125's button route, and the lower corridor; avoid the east-side return
+teleporter.
 
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of

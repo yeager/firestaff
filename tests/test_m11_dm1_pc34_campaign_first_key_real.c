@@ -1,6 +1,7 @@
 /* Natural PC34 HoC -> mummy -> first Gold Key campaign prefix.
  * Original records: Greatstone dm_pc_34/dungeon.dat/map_2.html, local map1
- * coordinates (DMWeb atlas uses Y+14). No pose, dungeon or stat edits.
+ * coordinates (DMWeb atlas uses Y+14). The focused test-only branches below
+ * declare any starting-pose or combat cheats at their use sites.
  * ReDMCSB COMMAND.C:2155 -> CLIKMENU.C F0366; CLIKVIEW.C:437 -> F0275;
  * MOVESENS.C F0275:1527-1531 consumes C004/C011/C017 with Next=NONE. */
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -245,6 +246,37 @@ int main(void)
     int result = 1;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_WEST_RIM")) {
+        /* Isolated movement regression: the start pose and cleared groups
+         * are test cheats. Every step from the candidate Zoooom edge is live
+         * M11 input using authentic PC34 movement and terrain. */
+        state.world.party.mapIndex = 9;
+        state.world.party.mapX = 22;
+        state.world.party.mapY = 19;
+        state.world.party.direction = 2;
+        for (int h = 0; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].hp.maximum = 100;
+        }
+        state.world.party.championCount = 3;
+        for (int gi = 0; gi < state.world.things->groupCount; ++gi)
+            if (locate_group(&state, gi, NULL, NULL, NULL) == 9)
+                for (int h = 0; h < 4; ++h)
+                    state.world.things->groups[gi].health[h] = 0;
+        REQUIRE(input(&state, M12_MENU_INPUT_TURN_RIGHT) && pose(&state, 9, 22, 19, 3) &&
+                input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 21, 19, 3) &&
+                input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 20, 19, 3) &&
+                input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 19, 19, 3) &&
+                input(&state, M12_MENU_INPUT_TURN_RIGHT) && pose(&state, 9, 19, 19, 0) &&
+                input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 19, 18, 0) &&
+                input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 19, 17, 0),
+                "ordinary M11 movement follows the south rim to the western corridor bend");
+        puts("PASS test-cheat south-rim approach and six ordinary M11 steps to 19,17");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_PC34_LEVEL10_ALT_STAIR")) {
         /* Test-only approach to the second Level 9 down stair. ReDMCSB
          * MOVESENS.C F0267 and F0154/F0155 resolve the actual stair edge;
