@@ -141,9 +141,9 @@ CSB's F0349 live M11 path is bound for the authenticated PC3.4 compatibility
 runtime. Its runtime mutates supported potion C06-C14 effects, C15 water,
 charged waterskins, and C168-C175 food; Atari ST has its own verified input
 hitboxes. PC34 runtime fixtures do not prove the distinct platform runtime
-and event paths. Amiga 3.1/3.5 and Atari still need original-media mouth-route
-checks for champion selection, hand/slot ownership, potion RNG and timers,
-food/water caps, potion emptying, sound, and presentation ordering. Keep F0349
+and event paths. Amiga 3.1/3.5 and Atari still need original-media held-item
+mouth-route checks for hand/slot ownership, potion RNG and timers, food/water
+caps, potion emptying, sound, and presentation ordering. Keep F0349
 `PARTIAL` until those platform routes and remaining FM Towns branches are
 compared. ReDMCSB `PANEL.C:1743-1949`, `ATARIST.H:192`.
 
@@ -152,7 +152,10 @@ compared. ReDMCSB `PANEL.C:1743-1949`, `ATARIST.H:192`.
 3.5 English/Multilingual C696 data. The ordinary M11 pointer route now opens
 and closes the empty-hand food/water panel against authentic A31E, A31M, A35E,
 and A35M packages. This validates C545 geometry and the empty-hand route only;
-held-item consumption and Atari F0349 remain open.
+held-item consumption remains open. The original Atari ST fresh-start test now
+recruits a C127 champion, opens C017, and confirms the C232 mouth route opens
+and closes the empty-hand food/water panel. Its optional MINI.DAT D1C fixture
+is skipped when the installed save does not contain the expected map-6 item.
 
 2026-12-08 source implementation: ReDMCSB `PANEL.C:1928-1944` draws four
 alternating C205/C206 frames into C545, presents each with F0097, waits eight
