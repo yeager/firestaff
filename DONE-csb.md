@@ -1,3 +1,11 @@
+- 2026-12-08: Add ReDMCSB `MOVESENS.C:F0267` group stair-transition
+  handling to the C37 consequence chain. A controlled two-map fixture enters
+  a creature-scope C05, reaches downward stairs, resolves the aligned lower
+  map and F0155 exit, rotates the linked C04 Thing cell, and checks the
+  resulting C37/aspect owner and active-group receipt. The focused runtime
+  suite passes 1,069 checks. This source-locked fixture does not establish an
+  authentic CSB save route through those stairs.
+
 - 2026-12-08: Add a hash-locked Atari ST 2.1 real-save check for the off-party
   C37 route. The original `MINI.DAT` (MD5
   `531ea104a2fbc2011ea73d11f274c57d`) loads 11 maps with the party on map 4

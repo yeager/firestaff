@@ -3107,11 +3107,11 @@ static int csb_v1_runtime_move_group_thing_to_square(
     uint16_t group_thing, int old_level, int old_x, int old_y,
     int new_level, int new_x, int new_y);
 static int csb_v1_runtime_apply_group_consequences_at_square(
-    CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
+    CSB_V1_RuntimeProfile *profile, uint16_t *inout_group_thing,
     int *inout_map_index, int *inout_map_x, int *inout_map_y,
     int *out_group_alive);
 static int csb_v1_runtime_apply_group_consequences_at_square_internal(
-    CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
+    CSB_V1_RuntimeProfile *profile, uint16_t *inout_group_thing,
     int *inout_map_index, int *inout_map_x, int *inout_map_y,
     int *out_group_alive, int *out_move_deferred,
     int synchronize_active_group);
@@ -3167,7 +3167,7 @@ static void csb_v1_runtime_apply_offparty_group_event(
         if (thing_type == 4 && thing_size >= 16) {
             struct DM1CreatureInfo_Compat creature_info;
             const struct CreatureBehaviorProfile_Compat *creature_profile;
-            const uint16_t group_thing = (uint16_t)thing;
+            uint16_t group_thing = (uint16_t)thing;
             const int creature_type = (int)group_record[4];
             int movement_ticks;
             int direction;
@@ -3203,7 +3203,7 @@ static void csb_v1_runtime_apply_offparty_group_event(
                         moved_map_index, moved_x, moved_y);
                 if (group_moved) {
                     (void)csb_v1_runtime_apply_group_consequences_at_square_internal(
-                        profile, group_thing, &moved_map_index,
+                        profile, &group_thing, &moved_map_index,
                         &moved_x, &moved_y, &group_alive,
                         &move_deferred, 0);
                     if (!group_alive || move_deferred) {
@@ -6181,9 +6181,54 @@ static int csb_v1_runtime_decode_group_teleporter_at_square(
     return 0;
 }
 
+static int csb_v1_runtime_replace_thing_in_square(
+    CSB_V1_DungeonData *dungeon,
+    uint16_t old_thing,
+    uint16_t new_thing,
+    int level,
+    int map_x,
+    int map_y)
+{
+    uint8_t *first_ptr;
+    uint8_t *previous_record = NULL;
+    uint16_t thing;
+    int guard;
+
+    if (!dungeon || (old_thing & 0x3FFFu) != (new_thing & 0x3FFFu)) {
+        return 0;
+    }
+    first_ptr = csb_v1_runtime_square_first_thing_ptr(
+        dungeon, level, map_x, map_y);
+    if (!first_ptr) return 0;
+    thing = csb_v1_runtime_read_u16(first_ptr);
+    for (guard = 0; guard < 128 && thing != 0xFFFEu && thing != 0xFFFFu;
+         ++guard) {
+        uint8_t *record;
+        uint16_t next_thing;
+        int thing_type;
+        int thing_size;
+
+        record = csb_v1_runtime_mutable_thing_record(
+            dungeon, thing, &thing_type, &thing_size);
+        if (!record || thing_size < 2) return 0;
+        next_thing = csb_v1_runtime_read_u16(record);
+        if ((thing & 0x3FFFu) == (old_thing & 0x3FFFu)) {
+            if (previous_record) {
+                csb_v1_runtime_write_u16(previous_record, new_thing);
+            } else {
+                csb_v1_runtime_write_u16(first_ptr, new_thing);
+            }
+            return 1;
+        }
+        previous_record = record;
+        thing = next_thing;
+    }
+    return 0;
+}
+
 static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     CSB_V1_RuntimeProfile *profile,
-    uint16_t group_thing,
+    uint16_t *inout_group_thing,
     int *inout_map_index,
     int *inout_map_x,
     int *inout_map_y,
@@ -6195,10 +6240,14 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     int moved_count = 0;
     int chain_guard;
 
-    if (!profile || !profile->dungeon_handle || !inout_map_index ||
+    uint16_t group_thing;
+
+    if (!profile || !profile->dungeon_handle || !inout_group_thing ||
+        !inout_map_index ||
         !inout_map_x || !inout_map_y) {
         return 0;
     }
+    group_thing = *inout_group_thing;
     if (out_group_alive) *out_group_alive = 1;
     if (out_move_deferred) *out_move_deferred = 0;
     dungeon = profile->dungeon_handle;
@@ -6296,6 +6345,71 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 if (out_group_alive) *out_group_alive = 0;
                 break;
             }
+            continue;
+        }
+        if (square_type == 3) {
+            static const int dx[4] = { 0, 1, 0, -1 };
+            static const int dy[4] = { -1, 0, 1, 0 };
+            int target_map_index = current_map_index;
+            int target_x = *inout_map_x;
+            int target_y = *inout_map_y;
+            int exit_direction;
+            int cell;
+            uint16_t old_group_thing = group_thing;
+
+            /* ReDMCSB MOVESENS.C F0267:631-650 sends a C04 entering
+             * downward stairs through F0154, then F0155 selects the exit
+             * side on the destination map. Upward stairs use that same
+             * map's exit field without changing levels. */
+            if ((raw_square & 0x04) == 0 &&
+                !csb_v1_runtime_location_after_level_change(
+                    dungeon, current_map_index, 1,
+                    &target_x, &target_y, &target_map_index)) {
+                break;
+            }
+            exit_direction = csb_v1_runtime_stairs_exit_direction(
+                dungeon, target_map_index, target_x, target_y);
+            if (exit_direction < 0) break;
+            target_x += dx[exit_direction];
+            target_y += dy[exit_direction];
+            exit_direction = (exit_direction + 2) & 3;
+            cell = csb_v1_teleporter_rotation_thing_cell_pc34_compat(
+                group_thing);
+            cell = (((cell - exit_direction + 1) & 2) >> 1) +
+                   exit_direction;
+            group_thing = csb_v1_teleporter_rotation_thing_with_cell_pc34_compat(
+                group_thing, cell);
+            if (!csb_v1_runtime_move_group_thing_to_square(
+                    profile, dungeon, old_group_thing,
+                    current_map_index,
+                    *inout_map_x,
+                    *inout_map_y,
+                    target_map_index,
+                    target_x,
+                    target_y) ||
+                !csb_v1_runtime_replace_thing_in_square(
+                    dungeon, old_group_thing, group_thing,
+                    target_map_index, target_x, target_y)) {
+                break;
+            }
+            {
+                uint16_t state_index;
+                for (state_index = 0u;
+                     state_index < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;
+                     ++state_index) {
+                    CSB_V1_RuntimeActiveGroupState *state =
+                        &profile->active_group_state[state_index];
+                    if (state->valid &&
+                        state->group_thing == old_group_thing) {
+                        state->group_thing = group_thing;
+                        break;
+                    }
+                }
+            }
+            *inout_map_index = target_map_index;
+            *inout_map_x = target_x;
+            *inout_map_y = target_y;
+            moved_count++;
             continue;
         }
         if (square_type != 5 || (raw_square & 0x08) == 0) break;
@@ -6399,6 +6513,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         *inout_map_y = teleporter.target_map_y;
         moved_count++;
     }
+    *inout_group_thing = group_thing;
     if (synchronize_active_group && moved_count > 0 &&
         (!out_group_alive || *out_group_alive)) {
         int thing_type = -1;
@@ -6420,27 +6535,26 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 moved_count > 0);
         }
     }
-    /* ReDMCSB MOVESENS.C F0267 lines 493-617 moves C04 groups through
-     * creature-scope teleporters and open pits in the same PC34 100-step
-     * chain. Teleporters call F0262 for direction/cell rotation; pits call
-     * DUNGEON.C F0154 to resolve the lower target map/coordinate. This
-     * bounded CSB runtime bridge handles generated groups with raw C04
-     * records and mirrors the surviving group's native active-group side
-     * state; F0191 fall damage is applied via apply_group_fall_damage.
-     * Only audible teleporters request M560_SOUND_BUZZ. */
+    /* ReDMCSB MOVESENS.C F0267 lines 493-650 moves C04 groups through
+     * creature-scope teleporters, open pits, and stairs in the same PC34
+     * 100-step chain. Teleporters call F0262 for packed direction/cell
+     * rotation, stairs use F0154/F0155 and rotate the linked Thing cell,
+     * and pits use F0154 plus F0191 fall damage. This bounded CSB bridge
+     * mirrors the surviving group's native active-group side state. Only
+     * audible teleporters request M560_SOUND_BUZZ. */
     return moved_count;
 }
 
 static int csb_v1_runtime_apply_group_consequences_at_square(
     CSB_V1_RuntimeProfile *profile,
-    uint16_t group_thing,
+    uint16_t *inout_group_thing,
     int *inout_map_index,
     int *inout_map_x,
     int *inout_map_y,
     int *out_group_alive)
 {
     return csb_v1_runtime_apply_group_consequences_at_square_internal(
-        profile, group_thing, inout_map_index, inout_map_x, inout_map_y,
+        profile, inout_group_thing, inout_map_index, inout_map_x, inout_map_y,
         out_group_alive, NULL, 1);
 }
 
@@ -7218,7 +7332,7 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
             csb_v1_runtime_request_creature_movement_sound(
                 profile, (int)thing_record[4], moved_map_x, moved_map_y);
             (void)csb_v1_runtime_apply_group_consequences_at_square(
-                profile, group_thing, &moved_map_index,
+                profile, &group_thing, &moved_map_index,
                 &moved_map_x, &moved_map_y, &group_alive);
             if (!group_alive) return;
             thing_record = csb_v1_runtime_mutable_thing_record(
@@ -7396,7 +7510,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                     csb_v1_runtime_request_creature_movement_sound(
                         profile, (int)thing_record[4], moved_x, moved_y);
                     (void)csb_v1_runtime_apply_group_consequences_at_square(
-                        profile, group_thing, &moved_map, &moved_x, &moved_y,
+                        profile, &group_thing, &moved_map, &moved_x, &moved_y,
                         &group_alive);
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
@@ -7637,7 +7751,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                     csb_v1_runtime_request_creature_movement_sound(
                         profile, (int)thing_record[4], wander_x, wander_y);
                     (void)csb_v1_runtime_apply_group_consequences_at_square(
-                        profile, group_thing,
+                        profile, &group_thing,
                         &w_map, &wander_x, &wander_y, &group_alive);
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
@@ -7699,7 +7813,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                     csb_v1_runtime_request_creature_movement_sound(
                         profile, (int)thing_record[4], flee_x, flee_y);
                     (void)csb_v1_runtime_apply_group_consequences_at_square(
-                        profile, group_thing,
+                        profile, &group_thing,
                         &flee_map_index, &flee_x, &flee_y, &group_alive);
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
@@ -7957,7 +8071,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                             target_x, target_y);
                         consequence_moves =
                             csb_v1_runtime_apply_group_consequences_at_square(
-                                profile, group_thing,
+                                profile, &group_thing,
                                 &target_map_index, &target_x, &target_y,
                                 &group_alive);
                         if (!group_alive) return;
@@ -8062,7 +8176,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                         consequence_moves =
                             csb_v1_runtime_apply_group_consequences_at_square(
                             profile,
-                            group_thing,
+                            &group_thing,
                             &target_map_index,
                             &target_x,
                             &target_y,
@@ -8250,7 +8364,7 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
      * the party/group obstruction is gone. */
     (void)csb_v1_runtime_apply_group_consequences_at_square(
         profile,
-        group_thing,
+        &group_thing,
         &target_level,
         &target_x,
         &target_y,
@@ -22243,7 +22357,7 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
                 int group_alive = 1;
 
                 (void)csb_v1_runtime_apply_group_consequences_at_square(
-                    profile, group_receipt.group_thing, &group_map_index,
+                    profile, &group_receipt.group_thing, &group_map_index,
                     &group_map_x, &group_map_y, &group_alive);
             }
             csb_v1_runtime_apply_open_square_party_consequences(profile, record);

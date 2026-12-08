@@ -19,6 +19,8 @@
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
+#include "csb_v1_teleporter_rotation_runtime_pc34_compat.h"
+#include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
 #include "memory_runtime_dynamics_pc34_compat.h"
 #include "memory_creature_ai_pc34_compat.h"
@@ -5024,7 +5026,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
     dungeon.map_levels[0] = 0;
     dungeon.map_levels[1] = 1;
     dungeon.square_first_thing_base = 120;
-    dungeon.square_first_thing_count = 3;
+    dungeon.square_first_thing_count = 4;
     dungeon.thing_data_bases[4] = 152;
     dungeon.thing_type_counts[4] = 1;
     raw[dungeon.level_offsets[0] + real_format_square_offset(0, 0)] =
@@ -5191,6 +5193,146 @@ static void test_c37_group_approach_teleporter_rotation(void)
           "F0202 leaves a non-levitating creature on the upper side of an open pit");
     CHECK(count_queued_c37_at(&profile, 0, 0, 0) > 0,
           "a non-levitating creature blocked by an open pit retains C37 behavior");
+}
+
+static void test_c37_group_stair_transition(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[180];
+    struct DM1_Event_V1 event;
+    const uint16_t source_group = (uint16_t)(4u << 10);
+    const uint16_t stair_exit_group = (uint16_t)((4u << 10) | (1u << 14));
+    const uint16_t teleporter_thing = (uint16_t)(1u << 10);
+    const int column_counts = 44 + 2 * 16;
+    int thing_type = -1;
+    int thing_size = 0;
+    const uint8_t *group_record;
+
+    printf("\n-- CSB C37 group stair transition through C05 --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.level_count = 2;
+    dungeon.level_widths[1] = 3;
+    dungeon.level_heights[1] = 3;
+    dungeon.level_offsets[1] = 9;
+    dungeon.map_levels[0] = 0;
+    dungeon.map_levels[1] = 1;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 4;
+    dungeon.thing_data_bases[1] = 136;
+    dungeon.thing_type_counts[1] = 1;
+    dungeon.thing_data_bases[4] = 152;
+    dungeon.thing_type_counts[4] = 1;
+
+    raw[dungeon.level_offsets[0] + real_format_square_offset(1, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    raw[dungeon.level_offsets[0] + real_format_square_offset(1, 1)] =
+        (uint8_t)((5u << 5) | 0x10u | 0x08u); /* Open C05. */
+    raw[dungeon.level_offsets[0] + real_format_square_offset(1, 2)] =
+        (uint8_t)(3u << 5); /* Down stairs reached through the C05. */
+    raw[dungeon.level_offsets[1] + real_format_square_offset(1, 2)] =
+        (uint8_t)((3u << 5) | 0x04u); /* Up stairs at the lower landing. */
+    raw[dungeon.level_offsets[1] + real_format_square_offset(2, 2)] = 0u;
+    raw[dungeon.level_offsets[1] + real_format_square_offset(0, 2)] =
+        (uint8_t)(1u << 5);
+
+    /* The source group and open C05 each own one thing-list slot; reserve
+     * the third slot for the lower map's west stair exit. */
+    test_put_le16(raw, column_counts + 0 * 2, 0u);
+    test_put_le16(raw, column_counts + 1 * 2, 0u);
+    test_put_le16(raw, column_counts + 2 * 2, 2u);
+    test_put_le16(raw, column_counts + 3 * 2, 2u);
+    test_put_le16(raw, column_counts + 4 * 2, 3u);
+    test_put_le16(raw, column_counts + 5 * 2, 3u);
+    test_put_le16(raw, column_counts + 6 * 2, 3u);
+    test_put_le16(raw, 120, source_group);
+    test_put_le16(raw, 122, teleporter_thing);
+    test_put_le16(raw, 124, 0xffffu);
+    test_put_le16(raw, 126, 0xffffu);
+
+    test_put_le16(raw, 136, 0xfffeu);
+    test_put_le16(raw, 138,
+                  (uint16_t)(1u | (2u << 5) | (1u << 13)));
+    test_put_le16(raw, 140, 0u); /* Target map 0. */
+
+    test_put_le16(raw, 152, 0xfffeu);
+    test_put_le16(raw, 154, 0u);
+    raw[156] = 9u;
+    raw[157] = 0u;
+    test_put_le16(raw, 158, 40u);
+    test_put_le16(raw, 160, 0u);
+    test_put_le16(raw, 162, 0u);
+    test_put_le16(raw, 164, 0u);
+    test_put_le16(raw, 166, 0x0207u);
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 2;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Attributes = 0;
+    profile.party_state.Champions[0].Cell = 0;
+    csb_v1_dungeon_set_current_level(0);
+    seed_test_active_group_target(&profile, source_group,
+                                  1, 0, 1, 1, 0);
+
+    {
+        int stair_x = 1;
+        int stair_y = 2;
+        int stair_map = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+            &dungeon, 0, 1, &stair_x, &stair_y);
+        CHECK(stair_map == 1 && stair_x == 1 && stair_y == 2,
+              "F0154 resolves the aligned lower-map stair coordinate");
+        CHECK(csb_v1_dungeon_f0155_get_stairs_exit_direction_pc34(
+                  &dungeon, 1, stair_x, stair_y) == 3,
+              "F0155 selects the west exit from the lower stair landing");
+    }
+
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    event.priority = 234u;
+    event.b_mapX = 1;
+    event.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "C37 stair fixture queues the source behavior event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C37 stair fixture dispatches the source group into its C05");
+    CHECK(csb_v1_dungeon_get_first_thing(
+              &dungeon, 0, 1, 0) == THING_ENDOFLIST &&
+              csb_v1_dungeon_get_first_thing(
+                  &dungeon, 0, 1, 1) == teleporter_thing &&
+              csb_v1_dungeon_get_first_thing(
+                  &dungeon, 0, 1, 2) == THING_ENDOFLIST,
+          "F0267 leaves the C05 intact and removes the group from the upper route");
+    CHECK(csb_v1_dungeon_get_first_thing(
+              &dungeon, 1, 0, 2) == stair_exit_group,
+          "F0154/F0155 move the group off the lower stairs onto its west exit");
+    CHECK(csb_v1_teleporter_rotation_thing_cell_pc34_compat(
+              (uint16_t)csb_v1_dungeon_get_first_thing(
+                  &dungeon, 1, 0, 2)) == 1,
+          "F0267 rotates the linked C04 Thing cell at the stair exit");
+    group_record = csb_v1_dungeon_get_thing_record(
+        &dungeon, stair_exit_group, &thing_type, NULL, &thing_size);
+    CHECK(group_record && thing_type == CSB_V1_THING_TYPE_GROUP &&
+              thing_size >= 16,
+          "the stair-exiting group retains its authentic C04 record");
+    CHECK(count_queued_c37_at(&profile, 1, 0, 2) > 0,
+          "the group C37/aspect chain follows the lower-map stairs exit");
+    CHECK(profile.active_group_state_count == 1 &&
+              profile.active_group_state[0].group_thing == stair_exit_group &&
+              profile.active_group_state[0].map_index == 1 &&
+              profile.active_group_state[0].map_x == 0 &&
+              profile.active_group_state[0].map_y == 2,
+          "the active-group receipt follows the rotated stair exit Thing");
 }
 
 static void test_explosion_c25_persistent_smoke_requeues_until_depleted(void)
@@ -9553,6 +9695,7 @@ int main(void)
     test_c38_quarter_square_repositions_before_melee();
     test_c38_hidden_party_returns_to_group_approach();
     test_c37_group_approach_teleporter_rotation();
+    test_c37_group_stair_transition();
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
     test_runtime_save_roundtrips_projectiles_and_explosions();
     test_explosion_c25_party_damage_and_group_hp_writeback();
