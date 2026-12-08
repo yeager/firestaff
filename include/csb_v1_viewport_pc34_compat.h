@@ -629,6 +629,8 @@ typedef struct CSB_V1_ViewportRuntimeDrawCounts {
      * falls through to a host-generated floor or ceiling surface. */
     DM1_ViewportGraphicProviderCallback graphic_provider_callback;
     void *graphic_provider_user_data;
+    DM1_ViewportFloorPitGeometryCallback floor_pit_geometry_callback;
+    void *floor_pit_geometry_user_data;
     /* Legacy data-free field phase only. Live F0113 consumes the persisted
      * ReDMCSB G349 stream through field_random_state. */
     uint32_t field_animation_tick;
@@ -691,6 +693,8 @@ typedef struct {
     const char *first_frame_material_source_md5;
     DM1_ViewportGraphicProviderCallback graphic_provider_callback;
     void *graphic_provider_user_data;
+    DM1_ViewportFloorPitGeometryCallback floor_pit_geometry_callback;
+    void *floor_pit_geometry_user_data;
     DM1_ViewportWallOrnamentGeometryCallback
         wall_ornament_geometry_callback;
     void *wall_ornament_geometry_user_data;

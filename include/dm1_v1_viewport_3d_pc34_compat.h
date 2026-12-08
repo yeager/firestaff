@@ -208,6 +208,11 @@ typedef int (*DM1_ViewportGraphicProviderCallback)(
     int *out_width,
     int *out_height);
 
+/* Optional native F0635 placement for platform-specific F0104 pit bitmaps. */
+typedef int (*DM1_ViewportFloorPitGeometryCallback)(
+    void *user_data, int graphic_index, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y);
+
 /* Optional owner for a front-facing door's F0110/F0111 source transaction.
  * The F0128 core invokes it after drawing that square's frame and passes the
  * exact map cell plus D3R/D3C/D2C/D1C button-view index. */
@@ -1024,6 +1029,8 @@ typedef struct {
      * one byte per pixel, as M11_AssetLoader_Load does after IMG3 expansion. */
     DM1_ViewportGraphicProviderCallback graphic_provider_callback;
     void *graphic_provider_user_data;
+    DM1_ViewportFloorPitGeometryCallback floor_pit_geometry_callback;
+    void *floor_pit_geometry_user_data;
     DM1_ViewportDoorFrontTransactionCallback door_front_transaction_callback;
     void *door_front_transaction_user_data;
     /* ReDMCSB F0113 offsets the native field bitmap for each presentation

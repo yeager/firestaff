@@ -4092,7 +4092,8 @@ static int dm1_viewport_3d_draw_d3_side_graphic(
     DM1_Viewport3DState *state,
     DM1_ViewSquareIndex square,
     int graphic_index,
-    int flipped)
+    int flipped,
+    int zone_index)
 {
     const DM1_WallFrame *frame;
     const uint8_t *pixels = NULL;
@@ -4104,9 +4105,43 @@ static int dm1_viewport_3d_draw_d3_side_graphic(
     if (!frame || !state->graphic_provider_callback ||
         !state->graphic_provider_callback(state->graphic_provider_user_data,
                                           graphic_index, &pixels, &width, &height) ||
-        !pixels || width < frame->byte_width || height < frame->height) {
+        !pixels) {
         return 0;
     }
+
+    /* A31/A35 F0104 uses C696's native C850/C851 zones. Their 22x10 C049
+     * bitmap is not the 8x49 PC34 D3L2/D3R2 wall frame. Keep that legacy
+     * frame route for other media, but let authenticated Amiga callers
+     * resolve the original F0635 placement and blit the full native bitmap. */
+    if (graphic_index == 49 && state->floor_pit_geometry_callback) {
+        int destination_x = 0, destination_y = 0;
+        if (!state->floor_pit_geometry_callback(
+                state->floor_pit_geometry_user_data, graphic_index,
+                zone_index, width, height,
+                &destination_x, &destination_y) ||
+            width <= 0 || height <= 0 || width > 224 || height > 136 ||
+            destination_x < 0 || destination_y < 0 ||
+            destination_x + width > 224 || destination_y + height > 136) {
+            return 0;
+        }
+        for (int y = 0; y < height; ++y) {
+            int viewport_y = destination_y + y;
+            if (viewport_y < 0 || viewport_y >= 136) continue;
+            uint8_t *dst = state->viewport_pixels +
+                viewport_y * state->viewport_stride + destination_x;
+            const uint8_t *src = pixels + y * width;
+            for (int x = 0; x < width; ++x) {
+                int source_x = flipped ? width - 1 - x : x;
+                int viewport_x = destination_x + x;
+                uint8_t pixel;
+                if (viewport_x < 0 || viewport_x >= 224) continue;
+                pixel = src[source_x];
+                if (pixel != COLOR_TRANSPARENT) dst[x] = pixel;
+            }
+        }
+        return 1;
+    }
+    if (width < frame->byte_width || height < frame->height) return 0;
 
     /* ReDMCSB DUNVIEW.C F0676/F0677 use F0104 for D3L2 and F0105 for
      * D3R2. F0105 reverses source X while retaining the D3-side frame. */
@@ -4174,7 +4209,8 @@ static void dm1_viewport_3d_draw_d3_side_square(
         int invisible = element == DM1_VP_ELEMENT_PIT &&
             state->dungeon_pit_invisible_grid && state->dungeon_pit_invisible_grid[map_cell];
         if (!invisible) {
-            (void)dm1_viewport_3d_draw_d3_side_graphic(state, square, graphic, right);
+            (void)dm1_viewport_3d_draw_d3_side_graphic(
+                state, square, graphic, right, -1);
         }
     }
 
@@ -4629,7 +4665,9 @@ void dm1_viewport_3d_draw_csb_back_wall(DM1_Viewport3DState *state,
             stairs_up ? (flipped ? DM1_PC34_ZONE_STAIRS_UP_FRONT_D3R2 : DM1_PC34_ZONE_STAIRS_UP_FRONT_D3L2)
                       : (flipped ? DM1_PC34_ZONE_STAIRS_DOWN_FRONT_D3R2 : DM1_PC34_ZONE_STAIRS_DOWN_FRONT_D3L2));
         state->last_d3_back_wall_receipt.stairs_front_graphics_dat_bound =
-            dm1_viewport_3d_draw_d3_side_graphic(state, square, graphic_index, flipped) != 0;
+                dm1_viewport_3d_draw_d3_side_graphic(
+                    state, square, graphic_index, flipped,
+                    (int)state->last_d3_back_wall_receipt.stairs_front_zone_index) != 0;
     }
 
     /* ── PIT case: draw pit bitmap if not visible, then fall through ──
@@ -4653,7 +4691,9 @@ void dm1_viewport_3d_draw_csb_back_wall(DM1_Viewport3DState *state,
         if (!invisible) {
             state->last_d3_back_wall_receipt.pit_drawn = true;
             state->last_d3_back_wall_receipt.pit_graphics_dat_bound =
-                dm1_viewport_3d_draw_d3_side_graphic(state, square, 49, flipped) != 0;
+                dm1_viewport_3d_draw_d3_side_graphic(
+                    state, square, 49, flipped,
+                    state->last_d3_back_wall_receipt.pit_zone_index) != 0;
         }
         /* ReDMCSB DUNVIEW.C F0676:6275-6278 / F0677:6342-6345 falls through
          * to the F0108/F0115 tail, including the original BUG0_64 order. */

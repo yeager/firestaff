@@ -4461,6 +4461,8 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
     cfg->first_frame_material_raster_hash = 0u;
     cfg->graphic_provider_callback = binding->graphic_provider_callback;
     cfg->graphic_provider_user_data = binding->graphic_provider_user_data;
+    cfg->floor_pit_geometry_callback = binding->floor_pit_geometry_callback;
+    cfg->floor_pit_geometry_user_data = binding->floor_pit_geometry_user_data;
     cfg->wall_ornament_geometry_callback =
         binding->wall_ornament_geometry_callback;
     cfg->wall_ornament_geometry_user_data =
@@ -5274,6 +5276,8 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
                          cfg->viewport_stride > 0 ? cfg->viewport_stride : 320);
     vp.graphic_provider_callback = cfg->graphic_provider_callback;
     vp.graphic_provider_user_data = cfg->graphic_provider_user_data;
+    vp.floor_pit_geometry_callback = cfg->floor_pit_geometry_callback;
+    vp.floor_pit_geometry_user_data = cfg->floor_pit_geometry_user_data;
     vp.door_front_transaction_callback =
         csb_v1_viewport_f31_door_front_transaction_pc34;
     vp.door_front_transaction_user_data = cfg;

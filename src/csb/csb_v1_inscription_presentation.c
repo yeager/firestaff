@@ -309,6 +309,47 @@ int csb_v1_inscription_media720_f0635_wall_ornament_anchor(
         bitmap_width, bitmap_height, out_x, out_y);
 }
 
+int csb_v1_media720_f0635_amiga_floorpit_origin(
+    const uint8_t *layout, size_t size, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y)
+{
+    CSB_V1_LayoutRecordView viewport, viewport_origin, pit_zone;
+    int anchor_x, anchor_y, x, y;
+    int record_type;
+
+    if (!out_x || !out_y || bitmap_width <= 0 || bitmap_height <= 0 ||
+        (zone_index != 850 && zone_index != 851) ||
+        !layout_record(layout, size, 1, 3u, &viewport) ||
+        viewport.type != 9u || viewport.parent != 0u ||
+        viewport.data1 != 224 || viewport.data2 != 136 ||
+        !layout_record(layout, size, 1, 4u, &viewport_origin) ||
+        viewport_origin.type != 1u || viewport_origin.parent != 3u ||
+        viewport_origin.data1 != 0 || viewport_origin.data2 != 0 ||
+        !layout_record(layout, size, 1, (uint16_t)zone_index, &pit_zone) ||
+        pit_zone.parent != 4u ||
+        (zone_index == 850 && pit_zone.type != 11u) ||
+        (zone_index == 851 && pit_zone.type != 12u)) return 0;
+
+    /* F0635 first places the type-11/12 zone in C004's viewport-sized
+     * parent, then applies its final left/center/right alignment.  C850 is
+     * left anchored at (0,66); C851 is right anchored at x=223, y=66. */
+    record_type = (int)pit_zone.type - 10;
+    anchor_x = viewport_origin.data1 + pit_zone.data1;
+    anchor_y = viewport_origin.data2 + pit_zone.data2;
+    if (pit_zone.type == 12u) anchor_x += viewport.data1 - 1;
+    switch (record_type) {
+    case 1: x = anchor_x; break;
+    case 2: x = anchor_x - (bitmap_width - 1); break;
+    default: return 0;
+    }
+    y = anchor_y;
+    if (x < 0 || y < 0 || x + bitmap_width > viewport.data1 ||
+        y + bitmap_height > viewport.data2) return 0;
+    *out_x = x;
+    *out_y = y;
+    return 1;
+}
+
 static void csb_v1_front_square(const CSB_V1_RuntimeProfile *runtime,
                                 int *x, int *y)
 {

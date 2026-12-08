@@ -9787,6 +9787,33 @@ static int m11_csb_amiga_viewport_graphic_provider(void *user_data,
     return 1;
 }
 
+static int m11_csb_amiga_floor_pit_geometry(
+    void *user_data, int graphic_index, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    const M11_AssetLoader *loader;
+    CSB_V1_AmigaGraphicsItem layout_item;
+
+    if (!state || graphic_index != 49 ||
+        !(loader = &state->assetLoader)->csbAmigaData ||
+        loader->csbAmigaDataSize <= 0 ||
+        !csb_v1_amiga_graphics_item(loader->csbAmigaData,
+            (size_t)loader->csbAmigaDataSize, 696u, &layout_item) ||
+        layout_item.compressedByteCount != layout_item.decompressedByteCount ||
+        (size_t)layout_item.dataOffset > (size_t)loader->csbAmigaDataSize ||
+        (size_t)layout_item.decompressedByteCount >
+            (size_t)loader->csbAmigaDataSize - (size_t)layout_item.dataOffset) {
+        return 0;
+    }
+    /* F0635 returns local viewport coordinates. F0104 then blits the
+     * original C049 bitmap at native size with C10 transparency. */
+    return csb_v1_media720_f0635_amiga_floorpit_origin(
+        loader->csbAmigaData + layout_item.dataOffset,
+        layout_item.decompressedByteCount, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
+}
+
 /* ReDMCSB GAMELOOP.C calls F0128 each native Amiga game tick after F0094/
  * F0095 have loaded the active MAP.C floor and wall sets.  The PC34 terminal
  * receipt is intentionally not involved: A31/A35 have their own DMCSB2
@@ -9843,6 +9870,9 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
     binding.real_graphics_session = 1;
     binding.graphic_provider_callback = m11_csb_amiga_viewport_graphic_provider;
     binding.graphic_provider_user_data = (void *)state;
+    binding.floor_pit_geometry_callback =
+        m11_csb_amiga_floor_pit_geometry;
+    binding.floor_pit_geometry_user_data = (void *)state;
     binding.wall_ornament_geometry_callback =
         m11_csb_amiga_wall_ornament_geometry;
     binding.wall_ornament_geometry_user_data = (void *)state;

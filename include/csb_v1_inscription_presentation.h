@@ -75,6 +75,11 @@ int csb_v1_inscription_media720_f0635_wall_ornament_anchor(
     int bitmap_width, int bitmap_height,
     int *out_x, int *out_y);
 
+/* ReDMCSB COORD.C F0635 native A31/A35 floor-pit placement for C850/C851. */
+int csb_v1_media720_f0635_amiga_floorpit_origin(
+    const uint8_t *layout, size_t size, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y);
+
 /* F31J DUNGEON.C F0168's second pass.  The first F0168 pass represents each
  * source byte as two letters A..P (apart from literal separators/control
  * bytes); this pass restores the original Shift-JIS byte stream in place.
