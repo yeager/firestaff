@@ -37,7 +37,7 @@
       "id": "csb_v1_runtime_playability",
       "priority": "P1",
       "status": "ACTIVE_BLOCKER",
-      "summary": "Original-platform launch/profile routing, quickplay dungeon-handle survival, first viewport-frame render entry, a bounded multi-step Utility-to-runtime movement route with wall-blocked step and save-prefix roundtrip, and a CSB-owned runtime spine are proven, but full CSB playability is not proven.",
+      "summary": "Original-platform launch/profile routing, quickplay dungeon-handle survival, first viewport-frame render entry, a bounded multi-step Utility-to-runtime movement route with wall-blocked step and save-prefix roundtrip, and an authentic Atari ST campaign route through a button door and stairs into live monster movement/damage are proven. Full CSB playability is not proven.",
       "latestEvidence": [
         "docs/parity/PARITY_MATRIX_CSB_V1.md",
         "TODO.md",
@@ -49,9 +49,10 @@
         "CTest csb_v1_runtime_tick_accumulator",
         "CTest csb_v1_first_viewport_frame",
         "CTest csb_v1_boot_runtime_handoff",
-        "CTest csb_v1_runtime_route_first_frame_movement_utility_gate"
+        "CTest csb_v1_runtime_route_first_frame_movement_utility_gate",
+        "CTest csb_v1_atari_stx_native_cli_boot"
       ],
-      "nextAction": "Extend the fast CTest-wired bounded route into a wider CSB route: real-data adventuring input, interactions beyond movement, CSBGAME.DAT save/reload or Utility/new-adventure persistence, viewport capture, and original/Firestaff comparison."
+      "nextAction": "Extend real-media runtime proof beyond the Atari ST route: verify player-initiated combat in an ordinary campaign encounter, representative interaction/item use, CSBGAME.DAT save/reload, and matched original/Firestaff viewport evidence across supported editions."
     },
     {
       "id": "csb_v1_viewport_hud_original_overlay",

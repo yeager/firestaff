@@ -2111,3 +2111,16 @@ integration test also forces the selected ornament-3 graphic through the
 rejected-material gate and confirms the candidate frame is discarded. No
 paired stock-executable pixel comparison was added, and this result covers
 the selected-ornament failure contract, not all CSB ornament parity.
+
+2026-12-08 CSB Atari ordinary campaign combat route: the registered
+`csb_v1_atari_stx_native_cli_boot` integration test now passes locally against
+the original Atari ST 7z campaign. After the deterministic title handoff, its
+ordinary CLI movement route recruits two source C127 champions, presses the
+authentic button door, takes the stair to map 1 at `(18,4)`, and waits for live
+campaign time. The test requires the F0195 handoff to admit 12 original C04
+groups, then requires `--debug` to report both `type=monster-moved` and a
+`target=champion index=` health change. This proves an ordinary Atari campaign
+path into monster movement and monster-to-champion damage; it does not prove
+player-initiated damage in that natural encounter, broad combat parity, save
+roundtrip, or viewport pixel parity. The separate authentic C04 pointer test
+still checks player PUNCH damage from an adjacent controlled pose.
