@@ -9479,8 +9479,8 @@ static void test_offparty_group_events_use_media240_random_step(void)
 }
 
 /* ReDMCSB GROUP.C F0209 -> F0202: a wary off-party creature rejects an open
- * group-scope C05 when F0139 excludes its type from the destination map. */
-static void test_offparty_wary_creature_rejects_disallowed_teleporter(void)
+ * group-scope C05 when F0139 excludes its type, and traverses it when admitted. */
+static void run_offparty_wary_creature_teleporter_case(int allow_demon)
 {
     const uint16_t group_thing = (uint16_t)(4u << 10);
     const uint16_t teleporter_thing = (uint16_t)(1u << 10);
@@ -9495,13 +9495,17 @@ static void test_offparty_wary_creature_rejects_disallowed_teleporter(void)
     int movement_delay;
     int event_index;
 
-    printf("\n-- CSB off-party wary C05 admission --\n");
+    printf("\n-- CSB off-party wary C05 %s --\n",
+           allow_demon ? "allowance" : "rejection");
     setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+    /* Keep map 0's type catalogue distinct from map 1's square bytes. */
+    dungeon.level_offsets[1] = 32;
     dungeon.square_first_thing_count = 3;
     dungeon.thing_data_bases[4] = 128;
     dungeon.thing_data_bases[1] = 144;
     dungeon.thing_type_counts[1] = 1;
-    dungeon.map_creature_type_count[0] = 0;
+    dungeon.map_creature_type_count[0] = allow_demon ? 1 : 0;
+    if (allow_demon) raw[9] = 22u; /* Map 0 admits C22 Demons. */
     profile.csbwin_random_seed = initial_seed; /* F0209 chooses east. */
 
     raw[dungeon.level_offsets[1] + real_format_square_offset(1, 1)] |= 0x10u;
@@ -9541,26 +9545,59 @@ static void test_offparty_wary_creature_rejects_disallowed_teleporter(void)
               csb_v1_runtime_tick_v1(&profile) == 1,
           "off-party Demon C37 processes one controlled eastward attempt");
     CHECK(profile.csbwin_random_seed == expected_seed,
-          "blocked off-party C05 attempt consumes exactly one F0209 draw");
-    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) == group_thing &&
-              csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) ==
-                  teleporter_thing,
-          "wary off-party Demon stays outside the disallowed C05");
+          "off-party C05 attempt consumes exactly one F0209 draw");
+    if (allow_demon) {
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) ==
+                  THING_ENDOFLIST &&
+                  csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) ==
+                      teleporter_thing &&
+                  csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2) ==
+                      group_thing,
+              "admitted wary Demon traverses C05 and keeps the source teleporter");
+        CHECK(profile.active_group_state_count == 1u,
+              "admitted Demon creates ActiveGroup state on the party map");
+    } else {
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) ==
+                  group_thing &&
+                  csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) ==
+                      teleporter_thing,
+              "wary off-party Demon stays outside the disallowed C05");
+    }
     event_index = find_queued_event_type(
         &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
-    CHECK(event_index >= 0 &&
-              DM1_MAP_TIME_MAP(
-                  profile.timeline_queue.events[event_index].map_time) == 1u &&
-              profile.timeline_queue.events[event_index].b_mapX == 1u &&
-              profile.timeline_queue.events[event_index].b_mapY == 1u &&
-              DM1_MAP_TIME_TIME(
-                  profile.timeline_queue.events[event_index].map_time) ==
-                      profile.game_time - 1u + movement_delay &&
-              profile.timeline_queue.events[event_index].priority ==
-                  (uint8_t)(255u - creature_info.movementTicks),
-          "blocked off-party C05 retries at the source with MEDIA240 delay");
-    CHECK(profile.active_group_state_count == 0u,
-          "blocked off-party C05 does not create party ActiveGroup state");
+    if (allow_demon) {
+        CHECK(event_index >= 0 &&
+                  DM1_MAP_TIME_MAP(
+                      profile.timeline_queue.events[event_index].map_time) == 0u &&
+                  profile.timeline_queue.events[event_index].b_mapX == 2u &&
+                  profile.timeline_queue.events[event_index].b_mapY == 2u &&
+                  DM1_MAP_TIME_TIME(
+                      profile.timeline_queue.events[event_index].map_time) ==
+                          profile.game_time - 1u + 1u &&
+                  profile.timeline_queue.events[event_index].priority ==
+                      (uint8_t)(255u - creature_info.movementTicks),
+              "admitted C05 transfers C37 to the party map at GameTime+1");
+    } else {
+        CHECK(event_index >= 0 &&
+                  DM1_MAP_TIME_MAP(
+                      profile.timeline_queue.events[event_index].map_time) == 1u &&
+                  profile.timeline_queue.events[event_index].b_mapX == 1u &&
+                  profile.timeline_queue.events[event_index].b_mapY == 1u &&
+                  DM1_MAP_TIME_TIME(
+                      profile.timeline_queue.events[event_index].map_time) ==
+                          profile.game_time - 1u + movement_delay &&
+                  profile.timeline_queue.events[event_index].priority ==
+                      (uint8_t)(255u - creature_info.movementTicks),
+              "blocked off-party C05 retries at the source with MEDIA240 delay");
+        CHECK(profile.active_group_state_count == 0u,
+              "blocked off-party C05 does not create party ActiveGroup state");
+    }
+}
+
+static void test_offparty_wary_creature_teleporter_admission(void)
+{
+    run_offparty_wary_creature_teleporter_case(0);
+    run_offparty_wary_creature_teleporter_case(1);
 }
 
 static void test_offparty_group_teleporter_hands_off_to_party_map(void)
@@ -9800,7 +9837,7 @@ int main(void)
     test_csbwin_core_save_export_roundtrips_runtime();
     test_csbwin_resume_restores_appended_dsa_tracing();
     test_offparty_group_events_use_media240_random_step();
-    test_offparty_wary_creature_rejects_disallowed_teleporter();
+    test_offparty_wary_creature_teleporter_admission();
     test_offparty_group_teleporter_hands_off_to_party_map();
     printf("\nPASSED: %d\nFAILED: %d\n", passed, failed);
     if (failed == 0) {

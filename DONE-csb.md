@@ -1470,13 +1470,13 @@ comparison against an original-game capture remain unverified.
 
 # Off-party wary teleporter admission (2026-12-08)
 
-Added a focused runtime regression for ReDMCSB `GROUP.C` F0209/F0202 and
-`DUNGEON.C` F0139: an off-party Demon with Wariness 11 chooses an open,
-group-scope C05 whose target map does not admit Demons. Firestaff consumes one
-F0209 random draw, leaves the group and C05 on their source squares, and
-requeues C37 using the MEDIA240 map-distance/movement delay without creating
-party ActiveGroup state. The focused CSB runtime accumulator test passes
-(1,075 assertions).
+Added focused runtime regressions for ReDMCSB `GROUP.C` F0209/F0202 and
+`DUNGEON.C` F0139. An off-party Demon with Wariness 11 consumes one F0209
+random draw and either stays at its source when the open group-scope C05 target
+map excludes it, or traverses the C05 when admitted. The denied case verifies
+the MEDIA240 retry delay and absence of party ActiveGroup state; the admitted
+case verifies party-map ownership and its initial C37 event. The focused CSB
+runtime accumulator test passes (1,081 assertions).
 
 ReDMCSB documents BUG0_67 in this same off-party branch: the original may test
 teleporter admission against another creature type because its current-group
@@ -1484,3 +1484,18 @@ global is not set. This fixture verifies Firestaff's explicit source-group
 ownership and intended F0202 admission rule; it does not claim to reproduce
 that original bug or prove an authentic campaign route. Original-media route
 coverage remains open.
+
+ReDMCSB CSB `DUNGEON.C:438-498` defines the active MEDIA357 G0243 movement
+table for the F20E/F20J builds. Comparison against Firestaff found nine
+incorrect entries: C18 14 (was 6), C19 5 (was 10), C20 25 (was 255), C21 7
+(was 17), C22 10 (was 15), C23 12 (was 10), C24 13 (was 60), C25 12 (was 10),
+and C26 12 (was 10). These values affect C37/C38 priorities and movement
+delays. The shared table now follows the CSB source, and off-party F0209 reads
+the CSB value directly instead of the DM1-named compatibility accessor.
+
+For a successful C05 handoff, ReDMCSB F0267 calls F0183/F0180 to start an
+active C37 at GameTime+1. The off-party path now carries F0209's resolved
+movement ticks through that handoff. The admitted C22 fixture verifies its
+priority is 245 (255 minus 10). The authenticated Atari MINI.DAT has no
+matching valid C04/C05 campaign route, so the transition is covered by a
+controlled two-map fixture.

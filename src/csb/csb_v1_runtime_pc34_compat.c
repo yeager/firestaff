@@ -3102,6 +3102,7 @@ static int csb_v1_runtime_schedule_c37_group_event(
 static int csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
     CSB_V1_RuntimeProfile *profile, int map_index, int map_x, int map_y,
     int movement_ticks, uint32_t delay_ticks);
+static int csb_v1_runtime_creature_movement_ticks(int creature_type);
 static int csb_v1_runtime_move_group_thing_to_square(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
     uint16_t group_thing, int old_level, int old_x, int old_y,
@@ -3165,7 +3166,6 @@ static void csb_v1_runtime_apply_offparty_group_event(
             dungeon, (uint16_t)thing, &thing_type, &thing_size);
         if (!group_record || thing_size < 2) return;
         if (thing_type == 4 && thing_size >= 16) {
-            struct DM1CreatureInfo_Compat creature_info;
             const struct CreatureBehaviorProfile_Compat *creature_profile;
             uint16_t group_thing = (uint16_t)thing;
             const int creature_type = (int)group_record[4];
@@ -3180,17 +3180,14 @@ static void csb_v1_runtime_apply_offparty_group_event(
             int group_moved = 0;
             int move_deferred = 0;
 
-            /* F0209 reads MovementTicks from G0243 before doing its single
-             * M004_RANDOM(4) draw and F0202 movement check. */
-            if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
-                    creature_type, &creature_info)) {
-                return;
-            }
-            movement_ticks = (int)creature_info.movementTicks;
-            direction = csb_v1_runtime_main_random_mask(profile, 3);
-            if (direction < 0) return;
             creature_profile = CREATURE_GetProfile_Compat(creature_type);
             if (!creature_profile) return;
+            /* F0209 reads CSB's MEDIA357 G0243 MovementTicks before its
+             * single M004_RANDOM(4) draw and F0202 movement check. */
+            movement_ticks = csb_v1_runtime_creature_movement_ticks(
+                creature_type);
+            direction = csb_v1_runtime_main_random_mask(profile, 3);
+            if (direction < 0) return;
             if (csb_v1_runtime_c7_direction_is_possible(
                     profile, dungeon, creature_profile, record->mapIndex,
                     record->mapX, record->mapY, direction, 0, NULL)) {
@@ -3248,9 +3245,12 @@ static void csb_v1_runtime_apply_offparty_group_event(
                 csb_v1_runtime_sync_active_group_state_from_record(
                     profile, group_thing, moved_group_record,
                     moved_map_index, moved_x, moved_y, 0, 0);
-                (void)csb_v1_runtime_schedule_c37_group_event(
+                /* ReDMCSB F0209 read CSB G0243 MovementTicks for this C04;
+                 * F0180's first C37 must use that same variant value. The
+                 * shared scheduler table differs for some CSB creature IDs. */
+                (void)csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
                     profile, moved_map_index, moved_x, moved_y,
-                    creature_type, 1u);
+                    movement_ticks, 1u);
                 /* F0267/F0181 remove the old off-party event chain after
                  * F0180 has installed the destination C37 owner. */
                 csb_v1_runtime_delete_group_events_at_square(
@@ -4793,10 +4793,11 @@ static int csb_v1_runtime_find_unused_group_record(
 
 static int csb_v1_runtime_creature_movement_ticks(int creature_type)
 {
+    /* ReDMCSB MEDIA357 G0243, active for the F20E/F20J CSB builds. */
     static const unsigned char movement_ticks[27] = {
         8, 15, 3, 10, 9, 20, 120, 185, 11,
         21, 17, 255, 7, 5, 10, 18, 13, 1,
-        6, 10, 255, 17, 15, 10, 60, 10, 10
+        14, 5, 25, 7, 10, 12, 13, 12, 12
     };
     if (creature_type < 0 || creature_type >= 27) return 255;
     return (int)movement_ticks[creature_type];
