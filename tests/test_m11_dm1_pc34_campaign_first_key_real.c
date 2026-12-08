@@ -606,6 +606,31 @@ int main(void)
         else
             fprintf(stderr, "Map8 far-side static route still finds no down stair ignoring groups\n");
     }
+    if (state.world.party.champions[1].hp.current < state.world.party.champions[1].hp.maximum &&
+        state.world.party.champions[1].mana.current >= 4) {
+        int nearest = 999;
+        for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+            int gx = -1, gy = -1; unsigned cells = 0;
+            if (state.world.things->groups[gi].health[0] &&
+                locate_group(&state, gi, &gx, &gy, &cells) == 8) {
+                int distance = abs(gx - state.world.party.mapX) + abs(gy - state.world.party.mapY);
+                if (distance < nearest) nearest = distance;
+            }
+        }
+        REQUIRE(nearest > 4, "natural IAIDO top-up begins while every original Level 9 group is outside immediate reach");
+        unsigned short before = state.world.party.champions[1].hp.current;
+        REQUIRE(dm1heal_vi_resource_loop_for_recipient(&state, frame, 0, 1),
+                "natural Lo Vi top-up uses IAIDO's remaining actual mana and WUUF's restored original empty flask");
+        REQUIRE(state.world.party.champions[1].hp.current > before && dm1wt_poison(&state),
+                "one real Vi dose raises IAIDO HP and preserves normal Level 9 poison processing");
+        fprintf(stderr, "Map8 natural safe Lo Vi IAIDO HP%u->%u mana%u GT%u nearestBefore%d\n",
+                before, state.world.party.champions[1].hp.current,
+                state.world.party.champions[1].mana.current, state.world.gameTick, nearest);
+        puts("PASS natural Level 9 IAIDO Lo Vi top-up");
+    }
+    REQUIRE(dm1fd_map8_ruster_first_attack(&state, frame),
+            "natural Level 9 route reaches and attacks the original Ruster with ordinary Katana input");
+    puts("PASS natural Level 9 first Ruster attack");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);
