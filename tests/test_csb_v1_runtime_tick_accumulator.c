@@ -9336,6 +9336,178 @@ static void test_offparty_group_events_use_media240_random_step(void)
     }
 }
 
+static void test_offparty_group_teleporter_hands_off_to_party_map(void)
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    const uint16_t group_thing = (uint16_t)(4u << 10);
+    const uint16_t teleporter_thing = (uint16_t)(1u << 10);
+    const uint32_t initial_seed = 0x5ca1ab1eu;
+    const uint32_t expected_seed =
+        initial_seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    const int direction = (int)((expected_seed >> 8) & 3u);
+    const int target_x = 1 + dx[direction];
+    const int target_y = 1 + dy[direction];
+    const int target_precedes_group =
+        target_x < 1 || (target_x == 1 && target_y < 1);
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeActiveGroupState *active_group = NULL;
+    struct DM1_Event_V1 event;
+    struct DM1CreatureInfo_Compat creature_info;
+    uint8_t raw[192];
+    int i;
+    int c37_index;
+
+    setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_count = 3; /* Two lists plus F0163 reserve. */
+    dungeon.thing_data_bases[4] = 128;
+    dungeon.thing_data_bases[1] = 144;
+    dungeon.thing_type_counts[1] = 1;
+
+    /* Preserve authentic map-1 column-major Thing-list indexing: the group
+     * starts at (1,1), and the admitted random step lands on this C05. */
+    raw[dungeon.level_offsets[1] + real_format_square_offset(1, 1)] |= 0x10u;
+    raw[dungeon.level_offsets[1] +
+        real_format_square_offset(target_x, target_y)] =
+        (uint8_t)((5u << 5) | 0x08u | 0x10u);
+    test_put_le16(raw, 76, 0u);
+    test_put_le16(raw, 78, 0u);
+    test_put_le16(raw, 80, 0u);
+    test_put_le16(raw, 82, 0u);
+    test_put_le16(raw, 84, (uint16_t)(target_x == 0 ? 1u : 0u));
+    test_put_le16(raw, 86,
+                  (uint16_t)(1u + (target_x == 0 ? 1u : 0u)));
+    test_put_le16(raw, 120,
+                  target_precedes_group ? teleporter_thing : group_thing);
+    test_put_le16(raw, 122,
+                  target_precedes_group ? group_thing : teleporter_thing);
+    test_put_le16(raw, 124, 0xffffu);
+
+    test_put_le16(raw, 128, 0xfffeu); /* C04.Next */
+    raw[132] = 2u;                    /* C02 Giggler */
+    raw[133] = 0xffu;
+    test_put_le16(raw, 134, 40u);
+    test_put_le16(raw, 142, 5u);      /* Useless C5 behavior */
+    test_put_le16(raw, 144, 0xfffeu); /* C05.Next */
+    test_put_le16(raw, 146, 0x2042u); /* Open creature-scope C05 to (2,2). */
+    test_put_le16(raw, 148, (uint16_t)(2u | (2u << 5))); /* Map 0 (2,2) */
+
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
+    event.b_mapX = 1;
+    event.b_mapY = 1;
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(2, &creature_info) == 1,
+          "off-party handoff fixture resolves authentic Giggler timing");
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "off-party C37 traverses an open creature-scope C05 to map 0");
+    CHECK(profile.csbwin_random_seed == expected_seed,
+          "party-map handoff consumes only F0209's one shared direction draw");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2) == group_thing,
+          "F0267 links the teleported C04 to the destination map Thing chain");
+    CHECK(csb_v1_dungeon_get_first_thing(
+              &dungeon, 1, target_x, target_y) == teleporter_thing,
+          "F0267 leaves the source C05 as owner of its original square chain");
+    for (i = 0; i < (int)CSB_V1_RUNTIME_ACTIVE_GROUP_CAP; ++i) {
+        CSB_V1_RuntimeActiveGroupState *candidate =
+            &profile.active_group_state[i];
+        if (candidate->valid && candidate->group_thing == group_thing) {
+            active_group = candidate;
+            break;
+        }
+    }
+    CHECK(active_group && active_group->map_index == 0 &&
+              active_group->map_x == 2 && active_group->map_y == 2 &&
+              active_group->last_move_time ==
+                  (profile.game_time - 1u) - 127u,
+          "F0183 creates active-group ownership on the party map");
+    CHECK((test_get_le16(raw, 142) & 0x000fu) == 0u,
+          "F0180 resets useless group behavior before party-map C37");
+    c37_index = find_queued_event_type(
+        &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    CHECK(profile.timeline_queue.eventCount == 1 && c37_index >= 0 &&
+              DM1_MAP_TIME_MAP(
+                  profile.timeline_queue.events[c37_index].map_time) == 0u &&
+              DM1_MAP_TIME_TIME(
+                  profile.timeline_queue.events[c37_index].map_time) ==
+                  profile.game_time &&
+              profile.timeline_queue.events[c37_index].b_mapX == 2 &&
+              profile.timeline_queue.events[c37_index].b_mapY == 2 &&
+              profile.timeline_queue.events[c37_index].priority ==
+                  (uint8_t)(255u - creature_info.movementTicks),
+          "F0180 replaces off-party C37 with one active C37 at GameTime+1");
+
+    /* F0267's destination-collision path owns the detached group through
+     * C60/C61. F0209 must not leave the old off-party C37 behind. */
+    {
+        CSB_V1_RuntimeProfile deferred_profile;
+        CSB_V1_DungeonData deferred_dungeon;
+        struct DM1_Event_V1 deferred_event;
+        uint8_t deferred_raw[192];
+
+        setup_offparty_group_fixture(
+            &deferred_profile, &deferred_dungeon,
+            deferred_raw, sizeof(deferred_raw));
+        deferred_profile.party_x = 2;
+        deferred_profile.party_y = 2;
+        deferred_dungeon.square_first_thing_count = 3;
+        deferred_dungeon.thing_data_bases[4] = 128;
+        deferred_dungeon.thing_data_bases[1] = 144;
+        deferred_dungeon.thing_type_counts[1] = 1;
+        deferred_raw[deferred_dungeon.level_offsets[1] +
+                     real_format_square_offset(1, 1)] |= 0x10u;
+        deferred_raw[deferred_dungeon.level_offsets[1] +
+                     real_format_square_offset(target_x, target_y)] =
+            (uint8_t)((5u << 5) | 0x08u | 0x10u);
+        test_put_le16(deferred_raw, 76, 0u);
+        test_put_le16(deferred_raw, 78, 0u);
+        test_put_le16(deferred_raw, 80, 0u);
+        test_put_le16(deferred_raw, 82, 0u);
+        test_put_le16(deferred_raw, 84,
+                      (uint16_t)(target_x == 0 ? 1u : 0u));
+        test_put_le16(deferred_raw, 86,
+                      (uint16_t)(1u + (target_x == 0 ? 1u : 0u)));
+        test_put_le16(deferred_raw, 120,
+                      target_precedes_group ? teleporter_thing : group_thing);
+        test_put_le16(deferred_raw, 122,
+                      target_precedes_group ? group_thing : teleporter_thing);
+        test_put_le16(deferred_raw, 124, 0xffffu);
+        test_put_le16(deferred_raw, 128, 0xfffeu);
+        deferred_raw[132] = 2u;
+        deferred_raw[133] = 0xffu;
+        test_put_le16(deferred_raw, 134, 40u);
+        test_put_le16(deferred_raw, 142, 5u);
+        test_put_le16(deferred_raw, 144, 0xfffeu);
+        test_put_le16(deferred_raw, 146, 0x2042u);
+        test_put_le16(deferred_raw, 148, (uint16_t)(2u | (2u << 5)));
+        memset(&deferred_event, 0, sizeof(deferred_event));
+        deferred_event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        deferred_event.map_time = DM1_MAP_TIME_MAKE(
+            1, deferred_profile.game_time);
+        deferred_event.b_mapX = 1;
+        deferred_event.b_mapY = 1;
+        CHECK(csb_v1_runtime_add_timeline_event(
+                  &deferred_profile, &deferred_event) >= 0 &&
+                  csb_v1_runtime_tick_v1(&deferred_profile) == 1,
+              "off-party C37 transfers a party-square collision to C60/C61");
+        CHECK(count_queued_event_type(
+                  &deferred_profile, DM1_EVENT_MOVE_GROUP_SILENT) == 1,
+              "deferred destination has one C60 owner");
+        CHECK(count_queued_event_type(
+                  &deferred_profile,
+                  DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,
+              "deferred destination removes stale off-party C37");
+        CHECK(deferred_profile.active_group_state_count == 0u,
+              "deferred destination does not create active-group state early");
+        CHECK(csb_v1_dungeon_get_first_thing(
+                  &deferred_dungeon, 1, target_x, target_y) ==
+                  teleporter_thing,
+              "deferred C60 unlinks the C04 from its teleporter square");
+    }
+}
+
 int main(void)
 {
     printf("=== CSB V1 Runtime Tick Accumulator Follow-up ===\n\n");
@@ -9400,6 +9572,7 @@ int main(void)
     test_csbwin_core_save_export_roundtrips_runtime();
     test_csbwin_resume_restores_appended_dsa_tracing();
     test_offparty_group_events_use_media240_random_step();
+    test_offparty_group_teleporter_hands_off_to_party_map();
     printf("\nPASSED: %d\nFAILED: %d\n", passed, failed);
     if (failed == 0) {
         puts("ok: CSB V1 runtime tick boundary accumulates sub-55ms frame slices, fires source-locked V1 quanta, and dispatches timeline events before game_time increments");

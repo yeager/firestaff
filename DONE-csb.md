@@ -3,12 +3,19 @@
   step, run the group move/floor consequences without creating ActiveGroup
   state, then queue C37 at `max(abs(map gap) * 16, MovementTicks * 2)` with
   source movement priority. All other C29-C41 events are ignored off-party.
-  The focused runtime test passes 1,046 checks, including all four admitted
+  The focused runtime test passes 1,059 checks, including all four admitted
   events, all nine ignored event types, blocked movement, exact RNG state,
   destination chain and deadline. Original-media boot probes reach loaded
   two-map worlds for CSB Atari ST, Amiga 3.1 and FM Towns English. Those probes
   establish startup/data admission only; off-party gameplay on authentic
-  timeline states and full F0202/F0267 consequence parity remain open.
+  timeline states and full F0202/F0267 consequence parity remain open. The
+  return-to-party-map handoff now also follows MOVESENS.C F0267 calling
+  GROUP.C F0183/F0180: the destination group becomes active, useless behavior
+  resets, and a single destination C37 starts at GameTime+1. A deterministic
+  two-map teleporter fixture covers party-map entry and deferred party-square
+  collision ownership. No matching route has yet been
+  confirmed in the hash-pinned original FTL media, so this is source-locked
+  fixture evidence rather than authentic-map gameplay evidence.
 
 - 2026-12-07: Restored CSB's M11 query-world snapshot after fresh-game startup.
   F0435's authenticated loader expands the live SFT by 300 rows while retaining

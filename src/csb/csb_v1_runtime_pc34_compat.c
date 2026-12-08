@@ -3113,7 +3113,10 @@ static int csb_v1_runtime_apply_group_consequences_at_square(
 static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
     int *inout_map_index, int *inout_map_x, int *inout_map_y,
-    int *out_group_alive, int synchronize_active_group);
+    int *out_group_alive, int *out_move_deferred,
+    int synchronize_active_group);
+static void csb_v1_runtime_delete_group_events_at_square(
+    CSB_V1_RuntimeProfile *profile, int map_index, int map_x, int map_y);
 static int csb_v1_runtime_c7_direction_is_possible(
     CSB_V1_RuntimeProfile *profile, const CSB_V1_DungeonData *dungeon,
     const struct CreatureBehaviorProfile_Compat *creature, int level,
@@ -3170,6 +3173,12 @@ static void csb_v1_runtime_apply_offparty_group_event(
             int direction;
             int next_x = record->mapX;
             int next_y = record->mapY;
+            int moved_map_index = record->mapIndex;
+            int moved_x = record->mapX;
+            int moved_y = record->mapY;
+            int group_alive = 1;
+            int group_moved = 0;
+            int move_deferred = 0;
 
             /* F0209 reads MovementTicks from G0243 before doing its single
              * M004_RANDOM(4) draw and F0202 movement check. */
@@ -3185,24 +3194,68 @@ static void csb_v1_runtime_apply_offparty_group_event(
             if (csb_v1_runtime_c7_direction_is_possible(
                     profile, dungeon, creature_profile, record->mapIndex,
                     record->mapX, record->mapY, direction, 0, NULL)) {
-                const int destination_x = record->mapX + dx[direction];
-                const int destination_y = record->mapY + dy[direction];
-                int moved_map_index = record->mapIndex;
-                int moved_x = destination_x;
-                int moved_y = destination_y;
-                int group_alive = 1;
+                moved_x = record->mapX + dx[direction];
+                moved_y = record->mapY + dy[direction];
 
-                if (csb_v1_runtime_move_group_thing_to_square(
+                group_moved = csb_v1_runtime_move_group_thing_to_square(
                         profile, dungeon, group_thing,
                         record->mapIndex, record->mapX, record->mapY,
-                        moved_map_index, moved_x, moved_y)) {
+                        moved_map_index, moved_x, moved_y);
+                if (group_moved) {
                     (void)csb_v1_runtime_apply_group_consequences_at_square_internal(
                         profile, group_thing, &moved_map_index,
-                        &moved_x, &moved_y, &group_alive, 0);
-                    if (!group_alive) return;
+                        &moved_x, &moved_y, &group_alive,
+                        &move_deferred, 0);
+                    if (!group_alive || move_deferred) {
+                        /* F0209 returns when F0267 owns a deferred move or
+                         * removes the group. Do not retain source C29-C41
+                         * events beside the C60/C61 owner. */
+                        csb_v1_runtime_delete_group_events_at_square(
+                            profile, record->mapIndex, record->mapX,
+                            record->mapY);
+                        return;
+                    }
                     next_x = moved_x;
                     next_y = moved_y;
                 }
+            }
+
+            if (group_moved &&
+                moved_map_index == profile->current_level &&
+                record->mapIndex != profile->current_level) {
+                uint8_t *moved_group_record;
+                int moved_type = -1;
+                int moved_size = 0;
+                uint16_t moved_flags;
+
+                moved_group_record = csb_v1_runtime_mutable_thing_record(
+                    dungeon, group_thing, &moved_type, &moved_size);
+                if (!moved_group_record || moved_type != 4 ||
+                    moved_size < 16) {
+                    return;
+                }
+                /* ReDMCSB MOVESENS.C F0267 enters F0183 when an off-party
+                 * group reaches the party map, then F0180 starts its first
+                 * active C37 at GameTime+1. F0180 changes useless behaviors
+                 * (>= C4) back to C0 before scheduling that event. */
+                moved_flags = (uint16_t)(moved_group_record[14] |
+                    ((uint16_t)moved_group_record[15] << 8));
+                if ((moved_flags & 0x000fu) >= 4u) {
+                    moved_flags &= (uint16_t)~0x000fu;
+                    moved_group_record[14] = (uint8_t)(moved_flags & 0xffu);
+                    moved_group_record[15] = (uint8_t)(moved_flags >> 8);
+                }
+                csb_v1_runtime_sync_active_group_state_from_record(
+                    profile, group_thing, moved_group_record,
+                    moved_map_index, moved_x, moved_y, 0, 0);
+                (void)csb_v1_runtime_schedule_c37_group_event(
+                    profile, moved_map_index, moved_x, moved_y,
+                    creature_type, 1u);
+                /* F0267/F0181 remove the old off-party event chain after
+                 * F0180 has installed the destination C37 owner. */
+                csb_v1_runtime_delete_group_events_at_square(
+                    profile, record->mapIndex, record->mapX, record->mapY);
+                return;
             }
 
             /* MEDIA240 CHANGE3_03: delay off-party group work by at least
@@ -6135,6 +6188,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     int *inout_map_x,
     int *inout_map_y,
     int *out_group_alive,
+    int *out_move_deferred,
     int synchronize_active_group)
 {
     CSB_V1_DungeonData *dungeon;
@@ -6146,6 +6200,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         return 0;
     }
     if (out_group_alive) *out_group_alive = 1;
+    if (out_move_deferred) *out_move_deferred = 0;
     dungeon = profile->dungeon_handle;
     for (chain_guard = 0; chain_guard < 100; ++chain_guard) {
         CSB_V1_TeleporterRotationRuntimeTeleporterPc34 teleporter;
@@ -6214,6 +6269,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                     target_x,
                     target_y,
                     0);
+                if (out_move_deferred) *out_move_deferred = 1;
                 break;
             }
             if (!csb_v1_runtime_move_group_thing_to_square(
@@ -6282,6 +6338,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 teleporter.target_map_x,
                 teleporter.target_map_y,
                 teleporter.audible);
+            if (out_move_deferred) *out_move_deferred = 1;
             break;
         }
         group_record = csb_v1_runtime_mutable_thing_record(
@@ -6384,7 +6441,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square(
 {
     return csb_v1_runtime_apply_group_consequences_at_square_internal(
         profile, group_thing, inout_map_index, inout_map_x, inout_map_y,
-        out_group_alive, 1);
+        out_group_alive, NULL, 1);
 }
 
 /* ReDMCSB BASE.C F0027/F0028/F0029 owns one process-wide G0349 stream.

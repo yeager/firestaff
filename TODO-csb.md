@@ -2,12 +2,15 @@
 
 ReDMCSB `GROUP.C:F0209`'s MEDIA240 C32/C33/C37/C38 one-step route, event
 filter, shared RNG draw and C37 delay are now mirrored by the native runtime
-and covered by a deterministic source fixture. Continue toward authenticated
-live parity by exercising off-party groups on original CSB maps, including
-open/blocked pits, stairs, creature-scope teleporters, and groups that return
-to the party map. The current native F0202/F0267 bridges are source-informed
-but this work does not establish parity for those full consequence chains or
-an original game's off-party event timeline.
+and covered by a deterministic source fixture. Return-to-party-map C04
+handoff also mirrors ReDMCSB `MOVESENS.C:F0267` calling
+`GROUP.C:F0183/F0180`, and is covered by a two-map teleporter fixture. Continue
+toward authenticated live parity by exercising off-party groups on original
+CSB maps, including open/blocked pits, stairs, creature-scope teleporters, and
+the full off-party event timeline. No matching return-to-party-map route has
+yet been confirmed in the hash-pinned original FTL media. The current native
+F0202/F0267 bridges remain incomplete for other consequence chains; synthetic
+fixtures do not establish original-map gameplay parity.
 
 ## ReDMCSB F0489 production cache parity (2026-12-07)
 
