@@ -129,10 +129,13 @@ floor completion remain open.
 Natural Level 9 access and Snake reset behavior also remain unverified. Local
 PC34 data has no sensors along the tested S-route corridor. It has twelve
 sensor-driven teleport tiles around `(22–24,14–18)`, the separate “Zoooom”
-ring from DMWeb's walkthrough. The route through this ring and its exit
-transitions are not yet runtime-verified. The north pocket
-does not establish a map-data defect. DMWeb says the Snake exit is east; that
-wording has not yet been reconciled with the PC34 corridor coordinates.
+ring from DMWeb's walkthrough. From the test-only final-door approach, ordinary
+M11 movement reaches pad `(22,14)` and observes its target `(23,18,d1)`; the
+next east pad `(24,18)` resolves to `(23,14,d0)`. This is only the start of the
+ring. Remaining pad transitions, the southern step-off and the button-door
+route are not runtime-verified. The north pocket does not establish a map-data
+defect. DMWeb says the Snake exit is east; that wording has not yet been
+reconciled with the PC34 corridor coordinates.
 Keep the Snake's reset fields distinct from the Zoooom ride: the hintbook
 describes the former as a return-to-start mechanism, while the walkthrough
 places Zoooom after the second Key of B door. Next verify native M11 movement

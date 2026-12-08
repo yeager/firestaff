@@ -24,9 +24,14 @@ Wizard Eye corridor is not yet verified. From a test-only pose on the key's
 actual death square, an ordinary rendered floor-item click picks it up and
 leaves exactly one owner. A test-only pose at the final lock then uses the
 ordinary rendered keyhole click; it consumes the key, opens the original door
-at `(20,12)`, and ordinary M11 movement enters it. Natural travel to the key,
-the rest of the eastern exit route, the south branch and floor completion remain
-open. Both focused CTests pass against the local original PC34 archive.
+at `(20,12)`, and ordinary M11 movement enters it. Natural travel to the key
+and final door, the rest of the eastern exit route, the south branch and floor
+completion remain open. From the test-only final-door setup, ordinary M11
+movement reaches Zoooom pad `(22,14)`, which resolves to `(23,18,d1)`. The next
+east pad `(24,18)` resolves to `(23,14,d0)` through the original teleporter
+data. The remaining ring sequence, southern step-off and button-door route
+remain unverified. Both focused CTests pass against the local original PC34
+archive.
 
 ## PC34 Level 9 Door132 stair handoff (2026-12-08)
 
