@@ -12292,9 +12292,10 @@ static int csb_v1_runtime_f0218_group_cell_impacts(
     return partial_kill_seen ? 2 : 0;
 }
 
-/* Return a Firestaff projectile subtype only where the CSB source RN value
- * has a matching live projectile owner.  Dispell Missile intentionally has
- * no substitute: treating it as Harm Non-Material would invent gameplay. */
+/* Translate ReDMCSB GROUP.C F0207's source projectile things to the
+ * equivalent live runtime subtype. CSBWin names the C003 effect
+ * DispellMissile; the CSB source resolves that RN through C0xFF83, the same
+ * Harm Non-Material projectile used by the DM1 engine. */
 static int csb_v1_runtime_csb_monster_projectile_subtype(
     int source_projectile, int *out_subtype, int *out_attack_type,
     int *out_poison)
@@ -12304,6 +12305,10 @@ static int csb_v1_runtime_csb_monster_projectile_subtype(
     int poison = 0;
 
     switch (source_projectile) {
+    case CSB_PROJECTILE_DISPELL_MISSILE:
+        subtype = PROJECTILE_SUBTYPE_HARM_NON_MATERIAL;
+        attack_type = COMBAT_ATTACK_MAGIC;
+        break;
     case CSB_PROJECTILE_FIREBALL:
         subtype = PROJECTILE_SUBTYPE_FIREBALL;
         attack_type = COMBAT_ATTACK_FIRE;
@@ -12398,6 +12403,7 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     int attack_type;
     int poison;
     int slot = -1;
+    struct DM1CreatureInfo_Compat source_info;
 
     if (!profile || !record || !group_record || creature_index < 0 ||
         creature_index >= creature_count) {
@@ -12429,14 +12435,11 @@ static int csb_v1_runtime_try_launch_creature_projectile(
         : abs((int)record->mapX - profile->party_x);
     if (distance < 1 || distance > creature->sightRange) return -1;
 
-    {
-        struct DM1CreatureInfo_Compat source_info;
-        if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
-                creature_type, &source_info)) {
-            return -1;
-        }
-        attack_range = DM1_ATTACK_RANGE(source_info.ranges);
+    if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
+            creature_type, &source_info)) {
+        return -1;
     }
+    attack_range = DM1_ATTACK_RANGE(source_info.ranges);
     /* ReDMCSB GROUP.C F0207:1695-1702 casts at distance 1 only when
      * M005_RANDOM(2) succeeds; otherwise F0207 falls through to melee. */
     if (attack_range <= 1 ||
@@ -12470,8 +12473,10 @@ static int csb_v1_runtime_try_launch_creature_projectile(
         profile, input.kineticEnergy);
     if (input.kineticEnergy < 20) input.kineticEnergy = 20;
     if (input.kineticEnergy > 255) input.kineticEnergy = 255;
-    input.attack = creature->baseAttack;
-    input.launcherStrength = creature->baseAttack;
+    /* ReDMCSB GROUP.C F0207 passes CREATURE_INFO.Dexterity as F0212's
+     * projectile Attack argument, not the creature's melee Attack. */
+    input.attack = source_info.dexterity;
+    input.launcherStrength = source_info.dexterity;
     input.stepEnergy = 8; /* CSBWin Monster.cpp:1124 */
     input.currentTick = (int)profile->game_time;
     input.poisonAttack = poison ? creature->poisonAttack : 0;

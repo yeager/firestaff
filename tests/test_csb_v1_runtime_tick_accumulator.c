@@ -3797,6 +3797,11 @@ static void test_c38_red_dragon_launches_source_projectile(void)
               profile.projectiles.entries[0].firstMoveGraceFlag == 1 &&
               profile.projectiles.entries[0].attack > 0,
           "C38 C14 uses CSB monster missile cadence and source attack");
+    CHECK(profile.projectiles.entries[0].attack ==
+              CREATURE_GetProfile_Compat(CSB_CREATURE_TYPE_RED_DRAGON)->dexterity &&
+              profile.projectiles.entries[0].attack !=
+                  CREATURE_GetProfile_Compat(CSB_CREATURE_TYPE_RED_DRAGON)->baseAttack,
+          "C38 C14 stores source creature Dexterity as F0212 projectile Attack");
     CHECK(count_queued_event_type(
               &profile, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) == 1 &&
               count_queued_event_type(&profile,
