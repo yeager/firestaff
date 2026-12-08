@@ -894,6 +894,7 @@ static void seed_test_active_group_target(
     state->home_map_y = map_y;
     state->target_map_x = target_x;
     state->target_map_y = target_y;
+    state->last_move_time = profile->game_time - 127u;
     direction &= 3;
     state->directions = (uint16_t)(direction | (direction << 2) |
                                    (direction << 4) | (direction << 6));
@@ -2502,6 +2503,89 @@ static void test_c37_wander_respects_last_move_cadence(void)
           "deferred C0 movement schedules remaining cadence plus source jitter");
 }
 
+/* ReDMCSB routes C7 through T0209061 too; hidden-target walking retains the
+ * base interval, then applies the same half-interval LastMoveTime gate. */
+static void test_c37_hidden_approach_respects_last_move_cadence(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+    int event_index;
+    unsigned int ticks;
+
+    printf("\n-- CSB C37 hidden C7 movement cadence --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[4] = 70;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    raw[real_format_square_offset(0, 1)] = (uint8_t)(1u << 5);
+    raw[real_format_square_offset(0, 2)] = (uint8_t)(1u << 5);
+    test_put_le16(raw, 60, 0u);
+    test_put_le16(raw, 62, 1u);
+    test_put_le16(raw, 64, 1u);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xffffu);
+    test_put_le16(raw, 70, 0xfffeu);
+    raw[74] = 9u;
+    raw[75] = 0xffu;
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 84, (uint16_t)((1u << 5) | 7u));
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 2; /* Behind the north-facing C7 group. */
+    profile.champion_count = 1;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 0;
+    profile.active_group_state[0].target_map_x = 0;
+    profile.active_group_state[0].target_map_y = 1;
+    profile.active_group_state[0].last_move_time = 0u;
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "hidden C7 cadence fixture queues its behavior event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "hidden C7 cadence fixture dispatches once");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 0) ==
+              (int)(4u << 10),
+          "hidden C7 keeps its group in place before half MovementTicks");
+    CHECK(profile.active_group_state[0].last_move_time == 0u,
+          "hidden C7 deferral preserves LastMoveTime");
+    event_index = find_queued_event_type(
+        &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    CHECK(event_index >= 0 &&
+              DM1_MAP_TIME_TIME(profile.timeline_queue.events[event_index].map_time) >= 9u &&
+              DM1_MAP_TIME_TIME(profile.timeline_queue.events[event_index].map_time) <= 12u,
+          "hidden C7 deferral schedules remaining half-interval plus jitter");
+
+    for (ticks = 0u; ticks < 16u &&
+         csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 0) ==
+             (int)(4u << 10); ++ticks) {
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+              "hidden C7 cadence retry advances one tick");
+    }
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 1) ==
+              (int)(4u << 10) &&
+              profile.active_group_state[0].last_move_time >= 10u,
+          "hidden C7 moves when the shared half-interval cadence expires");
+}
+
 /* GROUP.C F0202:1527-1538 rejects an open group-scope C05 before the C37
  * move when a wary creature is absent from TargetMapIndex's raw allowed-type
  * list.  The previous generic C37 gate moved it into the teleporter. */
@@ -2999,6 +3083,7 @@ static void test_c37_back_facing_party_does_not_trigger_attack(void)
     profile.active_group_state[0].directions = 0u; /* North. */
     profile.active_group_state[0].target_map_x = 0;
     profile.active_group_state[0].target_map_y = 1;
+    profile.active_group_state[0].last_move_time = profile.game_time - 127u;
 
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -3091,6 +3176,7 @@ static void test_c37_hidden_approach_uses_ordered_fallback(void)
     profile.active_group_state[0].directions = 0u;
     profile.active_group_state[0].target_map_x = 2;
     profile.active_group_state[0].target_map_y = 0;
+    profile.active_group_state[0].last_move_time = profile.game_time - 127u;
 
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -8152,6 +8238,7 @@ int main(void)
     test_c30_projectile_reaction_visible_party_falls_through_to_c29();
     test_c37_wander_uses_shared_rng_absolute_direction();
     test_c37_wander_respects_last_move_cadence();
+    test_c37_hidden_approach_respects_last_move_cadence();
     test_c37_wary_creature_rejects_disallowed_teleporter();
     test_c37_group_approach_turns_moved_group_per_creature();
     test_c37_archenemy_double_move_requests_buzz();

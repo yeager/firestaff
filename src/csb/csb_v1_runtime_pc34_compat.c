@@ -6990,6 +6990,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                 int target_map_index = record->mapIndex;
                 int target_x = record->mapX;
                 int target_y = record->mapY;
+                int cadence_remaining;
                 int approach_target_x = profile->party_x;
                 int approach_target_y = profile->party_y;
                 int moved = 0;
@@ -7166,7 +7167,24 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                     target_x = record->mapX + dx[selected_move_direction];
                     target_y = record->mapY + dy[selected_move_direction];
                 }
-                if (double_move) {
+                active_state = csb_v1_runtime_active_group_state_for_thing(
+                    profile, group_thing);
+                if (!active_state) {
+                    csb_v1_runtime_sync_active_group_state_from_record(
+                        profile, group_thing, thing_record,
+                        record->mapIndex, record->mapX, record->mapY,
+                        1, 0);
+                    active_state = csb_v1_runtime_active_group_state_for_thing(
+                        profile, group_thing);
+                }
+                cadence_remaining = csb_v1_runtime_c0_wander_remaining_ticks(
+                    profile, active_state, movement_ticks);
+                if (cadence_remaining > 0) {
+                    /* GROUP.C's C7 path reaches T0209061 after applying the
+                     * visible-run interval; that label halves it again and
+                     * subtracts elapsed time since LastMoveTime. */
+                    movement_ticks = cadence_remaining;
+                } else if (double_move) {
                     static const int dx[4] = { 0, 1, 0, -1 };
                     static const int dy[4] = { -1, 0, 1, 0 };
                     target_x = record->mapX + 2 * dx[selected_move_direction];
