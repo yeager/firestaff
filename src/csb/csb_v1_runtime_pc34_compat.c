@@ -6337,12 +6337,16 @@ static int csb_v1_runtime_c7_select_f0202_direction(
     if (creature &&
         (creature->attributes & CREATURE_ATTR_MASK_ARCHENEMY) != 0) {
         for (direction = 0; direction < 4; ++direction) {
+            int possible;
             if (tested_directions & (1u << direction)) continue;
             flux_cage = 0;
-            (void)csb_v1_runtime_c7_direction_is_possible(
+            possible = csb_v1_runtime_c7_direction_is_possible(
                 profile, dungeon, creature, level, source_x, source_y,
                 direction, 0, &flux_cage);
             if (flux_cage) flux_cage_mask |= 1u << direction;
+            /* GROUP.C F0203 returns as soon as one direction is possible;
+             * later directions must not contribute Fluxcage receipts. */
+            if (possible) break;
         }
     }
     if (out_flux_cage_mask) *out_flux_cage_mask = flux_cage_mask;
