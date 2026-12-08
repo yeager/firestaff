@@ -9478,9 +9478,92 @@ static void test_offparty_group_events_use_media240_random_step(void)
     }
 }
 
-/* ReDMCSB GROUP.C F0209 -> F0202: a wary off-party creature rejects an open
- * group-scope C05 when F0139 excludes its type, and traverses it when admitted. */
-static void run_offparty_wary_creature_teleporter_case(int allow_demon)
+/* ReDMCSB MEDIA357 DUNGEON.C G0243 supplies these F20E/F20J movement ticks.
+ * Exercise the runtime scheduler so both C37 priority and MEDIA240 delay
+ * would fail if any CSB entry regressed to the shared DM1 profile value. */
+static void test_offparty_group_c37_uses_media357_movement_ticks(void)
+{
+    static const uint8_t creature_types[] = {
+        18u, 19u, 20u, 21u, 22u, 23u, 24u, 25u, 26u
+    };
+    static const uint8_t movement_ticks[] = {
+        14u, 5u, 25u, 7u, 10u, 12u, 13u, 12u, 12u
+    };
+    size_t i;
+
+    printf("\n-- CSB MEDIA357 off-party MovementTicks --\n");
+    for (i = 0; i < sizeof(creature_types) / sizeof(creature_types[0]); ++i) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[192];
+        struct DM1_Event_V1 event;
+        const struct DM1_Event_V1 *c37;
+        int c37_index;
+        uint32_t expected_delay = (uint32_t)movement_ticks[i] * 2u;
+
+        setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+        profile.variant_id = CSB_V1_VARIANT_ST_F20E; /* MEDIA357 F20E. */
+        raw[128] = creature_types[i]; /* C04 CreatureType. */
+        if (expected_delay < 16u) expected_delay = 16u;
+
+        memset(&event, 0, sizeof(event));
+        event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
+        event.b_mapX = 1u;
+        event.b_mapY = 1u;
+        CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1,
+              "MEDIA357 creature C37 dispatches one off-party update");
+
+        c37_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+        c37 = c37_index >= 0
+            ? &profile.timeline_queue.events[c37_index]
+            : NULL;
+        CHECK(c37 && c37->priority ==
+                  (uint8_t)(255u - movement_ticks[i]),
+              "off-party C37 priority matches its CSB MEDIA357 movement ticks");
+        CHECK(c37 && DM1_MAP_TIME_TIME(c37->map_time) ==
+                  profile.game_time - 1u + expected_delay,
+              "off-party C37 delay matches twice CSB MovementTicks or map gap");
+    }
+
+    {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[192];
+        struct DM1_Event_V1 event;
+        const struct DM1_Event_V1 *c37;
+        int c37_index;
+
+        setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+        profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN; /* MEDIA720 F31E. */
+        raw[128] = 26u; /* MEDIA720 marks C26 Grey Lord immobile (255). */
+        memset(&event, 0, sizeof(event));
+        event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
+        event.b_mapX = 1u;
+        event.b_mapY = 1u;
+        CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1,
+              "MEDIA720 F31E C26 dispatches one off-party C37 update");
+        c37_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+        c37 = c37_index >= 0
+            ? &profile.timeline_queue.events[c37_index]
+            : NULL;
+        CHECK(c37 && c37->priority == 0u,
+              "MEDIA720 C26 C37 priority uses immobile MovementTicks=255");
+        CHECK(c37 && DM1_MAP_TIME_TIME(c37->map_time) ==
+                  profile.game_time - 1u + 510u,
+              "MEDIA720 C26 off-party delay uses twice MovementTicks");
+    }
+}
+
+/* ReDMCSB MEDIA357 C22 Properties=0x4344 (Wariness 4), while Resistances is
+ * 0xBDF9. The compatibility profile had put Resistances in its Properties
+ * field, falsely taking the F0202 wary-creature branch. */
+static void test_offparty_nonwary_demon_crosses_type_restricted_teleporter(void)
 {
     const uint16_t group_thing = (uint16_t)(4u << 10);
     const uint16_t teleporter_thing = (uint16_t)(1u << 10);
@@ -9491,21 +9574,18 @@ static void run_offparty_wary_creature_teleporter_case(int allow_demon)
     CSB_V1_DungeonData dungeon;
     uint8_t raw[192];
     struct DM1_Event_V1 event;
-    struct DM1CreatureInfo_Compat creature_info;
-    int movement_delay;
     int event_index;
 
-    printf("\n-- CSB off-party wary C05 %s --\n",
-           allow_demon ? "allowance" : "rejection");
+    printf("\n-- CSB off-party non-wary C22 C05 movement --\n");
     setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E; /* MEDIA357 F20E. */
     /* Keep map 0's type catalogue distinct from map 1's square bytes. */
     dungeon.level_offsets[1] = 32;
     dungeon.square_first_thing_count = 3;
     dungeon.thing_data_bases[4] = 128;
     dungeon.thing_data_bases[1] = 144;
     dungeon.thing_type_counts[1] = 1;
-    dungeon.map_creature_type_count[0] = allow_demon ? 1 : 0;
-    if (allow_demon) raw[9] = 22u; /* Map 0 admits C22 Demons. */
+    dungeon.map_creature_type_count[0] = 0; /* Target map excludes C22. */
     profile.csbwin_random_seed = initial_seed; /* F0209 chooses east. */
 
     raw[dungeon.level_offsets[1] + real_format_square_offset(1, 1)] |= 0x10u;
@@ -9522,7 +9602,7 @@ static void run_offparty_wary_creature_teleporter_case(int allow_demon)
     test_put_le16(raw, 124, 0xffffu);
 
     test_put_le16(raw, 128, 0xfffeu); /* C04.Next */
-    raw[132] = 22u;                   /* C22 Demon; Wariness is 11. */
+    raw[132] = 22u;                   /* C22 Demon; MEDIA357 Wariness is 4. */
     raw[133] = 0xffu;
     test_put_le16(raw, 134, 40u);
     test_put_le16(raw, 142, 0u);
@@ -9530,15 +9610,10 @@ static void run_offparty_wary_creature_teleporter_case(int allow_demon)
     test_put_le16(raw, 146, 0x2042u); /* Open to map 0, square (2,2). */
     test_put_le16(raw, 148, (uint16_t)(2u | (2u << 5)));
 
-    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(22, &creature_info) == 1 &&
-              (creature_info.properties >> 12) >= 10,
-          "off-party fixture resolves the Demon wariness threshold");
-    movement_delay = creature_info.movementTicks * 2;
-    if (movement_delay < 16) movement_delay = 16;
     memset(&event, 0, sizeof(event));
     event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
     event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
-    event.priority = (uint8_t)(255u - creature_info.movementTicks);
+    event.priority = (uint8_t)(255u - 10u);
     event.b_mapX = 1;
     event.b_mapY = 1;
     CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
@@ -9546,58 +9621,27 @@ static void run_offparty_wary_creature_teleporter_case(int allow_demon)
           "off-party Demon C37 processes one controlled eastward attempt");
     CHECK(profile.csbwin_random_seed == expected_seed,
           "off-party C05 attempt consumes exactly one F0209 draw");
-    if (allow_demon) {
-        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) ==
-                  THING_ENDOFLIST &&
-                  csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) ==
-                      teleporter_thing &&
-                  csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2) ==
-                      group_thing,
-              "admitted wary Demon traverses C05 and keeps the source teleporter");
-        CHECK(profile.active_group_state_count == 1u,
-              "admitted Demon creates ActiveGroup state on the party map");
-    } else {
-        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) ==
-                  group_thing &&
-                  csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) ==
-                      teleporter_thing,
-              "wary off-party Demon stays outside the disallowed C05");
-    }
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) ==
+              THING_ENDOFLIST &&
+              csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) ==
+                  teleporter_thing &&
+              csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2) ==
+                  group_thing,
+          "MEDIA357 non-wary Demon crosses C05 despite target type exclusion");
+    CHECK(profile.active_group_state_count == 1u,
+          "C05 handoff creates ActiveGroup state on the party map");
     event_index = find_queued_event_type(
         &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
-    if (allow_demon) {
-        CHECK(event_index >= 0 &&
-                  DM1_MAP_TIME_MAP(
-                      profile.timeline_queue.events[event_index].map_time) == 0u &&
-                  profile.timeline_queue.events[event_index].b_mapX == 2u &&
-                  profile.timeline_queue.events[event_index].b_mapY == 2u &&
-                  DM1_MAP_TIME_TIME(
-                      profile.timeline_queue.events[event_index].map_time) ==
-                          profile.game_time - 1u + 1u &&
-                  profile.timeline_queue.events[event_index].priority ==
-                      (uint8_t)(255u - creature_info.movementTicks),
-              "admitted C05 transfers C37 to the party map at GameTime+1");
-    } else {
-        CHECK(event_index >= 0 &&
-                  DM1_MAP_TIME_MAP(
-                      profile.timeline_queue.events[event_index].map_time) == 1u &&
-                  profile.timeline_queue.events[event_index].b_mapX == 1u &&
-                  profile.timeline_queue.events[event_index].b_mapY == 1u &&
-                  DM1_MAP_TIME_TIME(
-                      profile.timeline_queue.events[event_index].map_time) ==
-                          profile.game_time - 1u + movement_delay &&
-                  profile.timeline_queue.events[event_index].priority ==
-                      (uint8_t)(255u - creature_info.movementTicks),
-              "blocked off-party C05 retries at the source with MEDIA240 delay");
-        CHECK(profile.active_group_state_count == 0u,
-              "blocked off-party C05 does not create party ActiveGroup state");
-    }
-}
-
-static void test_offparty_wary_creature_teleporter_admission(void)
-{
-    run_offparty_wary_creature_teleporter_case(0);
-    run_offparty_wary_creature_teleporter_case(1);
+    CHECK(event_index >= 0 &&
+              DM1_MAP_TIME_MAP(
+                  profile.timeline_queue.events[event_index].map_time) == 0u &&
+              profile.timeline_queue.events[event_index].b_mapX == 2u &&
+              profile.timeline_queue.events[event_index].b_mapY == 2u &&
+              DM1_MAP_TIME_TIME(
+                  profile.timeline_queue.events[event_index].map_time) ==
+                      profile.game_time - 1u + 1u &&
+              profile.timeline_queue.events[event_index].priority == 245u,
+          "C05 handoff schedules C37 at GameTime+1 with MEDIA357 priority 245");
 }
 
 static void test_offparty_group_teleporter_hands_off_to_party_map(void)
@@ -9837,7 +9881,8 @@ int main(void)
     test_csbwin_core_save_export_roundtrips_runtime();
     test_csbwin_resume_restores_appended_dsa_tracing();
     test_offparty_group_events_use_media240_random_step();
-    test_offparty_wary_creature_teleporter_admission();
+    test_offparty_group_c37_uses_media357_movement_ticks();
+    test_offparty_nonwary_demon_crosses_type_restricted_teleporter();
     test_offparty_group_teleporter_hands_off_to_party_map();
     printf("\nPASSED: %d\nFAILED: %d\n", passed, failed);
     if (failed == 0) {

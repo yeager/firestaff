@@ -1468,34 +1468,36 @@ against that original decoded image; both language editions pass. Three DM1
 D1C frame and door regressions also pass. Other F31 poses/platforms and
 comparison against an original-game capture remain unverified.
 
-# Off-party wary teleporter admission (2026-12-08)
+# Off-party group teleporter and creature timing (2026-12-08)
 
-Added focused runtime regressions for ReDMCSB `GROUP.C` F0209/F0202 and
-`DUNGEON.C` F0139. An off-party Demon with Wariness 11 consumes one F0209
-random draw and either stays at its source when the open group-scope C05 target
-map excludes it, or traverses the C05 when admitted. The denied case verifies
-the MEDIA240 retry delay and absence of party ActiveGroup state; the admitted
-case verifies party-map ownership and its initial C37 event. The focused CSB
-runtime accumulator test passes (1,081 assertions).
-
-ReDMCSB documents BUG0_67 in this same off-party branch: the original may test
-teleporter admission against another creature type because its current-group
-global is not set. This fixture verifies Firestaff's explicit source-group
-ownership and intended F0202 admission rule; it does not claim to reproduce
-that original bug or prove an authentic campaign route. Original-media route
-coverage remains open.
+ReDMCSB MEDIA357 `DUNGEON.C:438-498` supplies the G0243 creature table for
+F20E/F20J. Its C22 Demon has `Properties=0x4344` (Wariness 4) and
+`Resistances=0xBDF9`. No creature in this table has Wariness 10 or higher, so
+the wary-creature C05 rejection branch cannot be reached by an authentic
+MEDIA357 creature. The compatibility profile had placed C22's resistance word
+in its `properties` field, incorrectly treating the Demon as wary. CSB F0202
+now reads the variant's G0243 Properties values. A controlled F20E fixture
+confirms a non-wary Demon crosses an open group-scope C05 even when the target
+map's creature list excludes it. The authenticated Atari MINI.DAT has no
+matching valid C04/C05 campaign route, so the transition remains covered by a
+controlled two-map fixture rather than an authentic route. The focused CSB
+runtime accumulator now covers the F20E C37 movement table and non-wary C22
+teleporter case.
 
 ReDMCSB CSB `DUNGEON.C:438-498` defines the active MEDIA357 G0243 movement
 table for the F20E/F20J builds. Comparison against Firestaff found nine
 incorrect entries: C18 14 (was 6), C19 5 (was 10), C20 25 (was 255), C21 7
 (was 17), C22 10 (was 15), C23 12 (was 10), C24 13 (was 60), C25 12 (was 10),
 and C26 12 (was 10). These values affect C37/C38 priorities and movement
-delays. The shared table now follows the CSB source, and off-party F0209 reads
-the CSB value directly instead of the DM1-named compatibility accessor.
+delays. Runtime now selects the MEDIA357 table for F20E/F20J and MEDIA720 for
+the corresponding FM Towns, Amiga, and I34 variants; the tables differ at C26,
+where MEDIA720 marks the Grey Lord immobile (255). Off-party F0209 reads the
+selected CSB value directly instead of the DM1-named compatibility accessor.
+A table-driven off-party C37 regression checks priority and delay for all nine
+changed MEDIA357 entries and checks the MEDIA720 C26 exception. The focused CSB
+runtime accumulator passes 1,104 assertions.
 
 For a successful C05 handoff, ReDMCSB F0267 calls F0183/F0180 to start an
 active C37 at GameTime+1. The off-party path now carries F0209's resolved
-movement ticks through that handoff. The admitted C22 fixture verifies its
-priority is 245 (255 minus 10). The authenticated Atari MINI.DAT has no
-matching valid C04/C05 campaign route, so the transition is covered by a
-controlled two-map fixture.
+movement ticks through that handoff; the non-wary C22 fixture verifies its
+priority is 245 (255 minus 10).

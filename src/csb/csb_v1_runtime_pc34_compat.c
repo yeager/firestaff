@@ -3102,7 +3102,8 @@ static int csb_v1_runtime_schedule_c37_group_event(
 static int csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
     CSB_V1_RuntimeProfile *profile, int map_index, int map_x, int map_y,
     int movement_ticks, uint32_t delay_ticks);
-static int csb_v1_runtime_creature_movement_ticks(int creature_type);
+static int csb_v1_runtime_creature_movement_ticks(
+    const CSB_V1_RuntimeProfile *profile, int creature_type);
 static int csb_v1_runtime_move_group_thing_to_square(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
     uint16_t group_thing, int old_level, int old_x, int old_y,
@@ -3185,7 +3186,7 @@ static void csb_v1_runtime_apply_offparty_group_event(
             /* F0209 reads CSB's MEDIA357 G0243 MovementTicks before its
              * single M004_RANDOM(4) draw and F0202 movement check. */
             movement_ticks = csb_v1_runtime_creature_movement_ticks(
-                creature_type);
+                profile, creature_type);
             direction = csb_v1_runtime_main_random_mask(profile, 3);
             if (direction < 0) return;
             if (csb_v1_runtime_c7_direction_is_possible(
@@ -4791,16 +4792,69 @@ static int csb_v1_runtime_find_unused_group_record(
     return 0;
 }
 
-static int csb_v1_runtime_creature_movement_ticks(int creature_type)
+static int csb_v1_runtime_uses_media720_creature_table(
+    const CSB_V1_RuntimeProfile *profile)
 {
-    /* ReDMCSB MEDIA357 G0243, active for the F20E/F20J CSB builds. */
-    static const unsigned char movement_ticks[27] = {
+    if (!profile) return 0;
+    switch (profile->variant_id) {
+        case CSB_V1_VARIANT_REFERENCE_I34_EN:
+        case CSB_V1_VARIANT_REFERENCE_I34_MULTI:
+        case CSB_V1_VARIANT_AMIGA35_EN:
+        case CSB_V1_VARIANT_AMIGA35_MULTI:
+        case CSB_V1_VARIANT_FMTOWNS_EN:
+        case CSB_V1_VARIANT_FMTOWNS_JA:
+        case CSB_V1_VARIANT_AMIGA31_EN:
+        case CSB_V1_VARIANT_AMIGA31_MULTI:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+static int csb_v1_runtime_creature_movement_ticks(
+    const CSB_V1_RuntimeProfile *profile, int creature_type)
+{
+    /* ReDMCSB DUNGEON.C has MEDIA357 and MEDIA720 G0243 tables. Their only
+     * movement-tick difference is C26: MEDIA720 marks Grey Lord immobile. */
+    static const unsigned char media357_movement_ticks[27] = {
         8, 15, 3, 10, 9, 20, 120, 185, 11,
         21, 17, 255, 7, 5, 10, 18, 13, 1,
         14, 5, 25, 7, 10, 12, 13, 12, 12
     };
+    static const unsigned char media720_movement_ticks[27] = {
+        8, 15, 3, 10, 9, 20, 120, 185, 11,
+        21, 17, 255, 7, 5, 10, 18, 13, 1,
+        14, 5, 25, 7, 10, 12, 13, 12, 255
+    };
     if (creature_type < 0 || creature_type >= 27) return 255;
-    return (int)movement_ticks[creature_type];
+    return (int)(csb_v1_runtime_uses_media720_creature_table(profile)
+        ? media720_movement_ticks[creature_type]
+        : media357_movement_ticks[creature_type]);
+}
+
+static int csb_v1_runtime_creature_properties(
+    const CSB_V1_RuntimeProfile *profile, int creature_type)
+{
+    /* ReDMCSB MEDIA357/MEDIA720 DUNGEON.C G0243 Properties. Do not source
+     * this from CreatureBehaviorProfile_Compat: its trailing field is not
+     * the active CSB Properties value for several creatures (C22 stores
+     * Resistances). */
+    static const uint16_t media357_properties[27] = {
+        0x1153u, 0x3132u, 0x1376u, 0x320au, 0x1554u, 0x1232u, 0x1111u,
+        0x1463u, 0x1423u, 0x1023u, 0x1224u, 0x1314u, 0x1013u, 0x1343u,
+        0x4335u, 0x1aa1u, 0x1343u, 0x1432u, 0x1005u, 0x3258u, 0x1381u,
+        0x1592u, 0x4344u, 0x6369u, 0x3645u, 0x6369u, 0x6369u
+    };
+    static const uint16_t media720_properties[27] = {
+        0x1153u, 0x3132u, 0x1376u, 0x320au, 0x1554u, 0x1232u, 0x1111u,
+        0x1463u, 0x1423u, 0x1023u, 0x1224u, 0x1312u, 0x1013u, 0x1343u,
+        0x4335u, 0x1aa1u, 0x1343u, 0x1432u, 0x1005u, 0x3258u, 0x1381u,
+        0x1592u, 0x4344u, 0x6369u, 0x3645u, 0x6369u, 0x6369u
+    };
+    if (creature_type < 0 || creature_type >= 27) return 0;
+    return (int)(csb_v1_runtime_uses_media720_creature_table(profile)
+        ? media720_properties[creature_type]
+        : media357_properties[creature_type]);
 }
 
 static int csb_v1_runtime_creature_attack_ticks(int creature_type)
@@ -5095,7 +5149,8 @@ static int csb_v1_runtime_schedule_c37_group_event(
 {
     return csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
         profile, map_index, map_x, map_y,
-        csb_v1_runtime_creature_movement_ticks(creature_type), delay_ticks);
+        csb_v1_runtime_creature_movement_ticks(profile, creature_type),
+        delay_ticks);
 }
 
 static int csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
@@ -5136,7 +5191,8 @@ static void csb_v1_runtime_schedule_c38_attack_event(
         creature_index > 3) {
         return;
     }
-    movement_ticks = csb_v1_runtime_creature_movement_ticks(creature_type);
+    movement_ticks = csb_v1_runtime_creature_movement_ticks(
+        profile, creature_type);
     memset(&event, 0, sizeof(event));
     event.map_time = DM1_MAP_TIME_MAKE(
         map_index,
@@ -5171,7 +5227,8 @@ static void csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
     aspect_time = profile->game_time + aspect_delay_ticks;
     if (aspect_time >= attack_time) {
         memset(&event, 0, sizeof(event));
-        movement_ticks = csb_v1_runtime_creature_movement_ticks(creature_type);
+        movement_ticks = csb_v1_runtime_creature_movement_ticks(
+            profile, creature_type);
         event.map_time = DM1_MAP_TIME_MAKE(map_index, attack_time);
         event.type = (uint8_t)(DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 +
                                creature_index);
@@ -5183,7 +5240,8 @@ static void csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
         return;
     }
 
-    movement_ticks = csb_v1_runtime_creature_movement_ticks(creature_type);
+    movement_ticks = csb_v1_runtime_creature_movement_ticks(
+        profile, creature_type);
     memset(&event, 0, sizeof(event));
     event.map_time = DM1_MAP_TIME_MAKE(map_index, aspect_time);
     event.type = (uint8_t)(DM1_EVENT_UPDATE_ASPECT_CREATURE_0 +
@@ -5326,7 +5384,7 @@ static void csb_v1_runtime_schedule_c7_f0208_event(
     aspect_time += aspect_add_ticks;
     behavior_time = profile->game_time + behavior_delay;
     movement_ticks = csb_v1_runtime_creature_movement_ticks(
-        (int)group_record[4]);
+        profile, (int)group_record[4]);
     memset(&event, 0, sizeof(event));
     if (aspect_time < behavior_time) {
         event.map_time = DM1_MAP_TIME_MAKE(map_index, aspect_time);
@@ -5532,7 +5590,8 @@ static void csb_v1_runtime_schedule_c38_attack_events(
     int movement_ticks;
 
     if (!profile) return;
-    movement_ticks = csb_v1_runtime_creature_movement_ticks(creature_type);
+    movement_ticks = csb_v1_runtime_creature_movement_ticks(
+        profile, creature_type);
     count_index = (int)((group_flags >> 5) & 0x03u);
     for (; count_index >= 0; --count_index) {
         struct DM1_Event_V1 event;
@@ -5618,6 +5677,7 @@ static int csb_v1_runtime_creature_is_allowed_on_map(
  * the generic owner intact while routing C37 through this source-shaped
  * predicate. */
 static int csb_v1_runtime_f0202_destination_is_blocked(
+    const CSB_V1_RuntimeProfile *profile,
     const CSB_V1_DungeonData *dungeon,
     int level,
     int map_x,
@@ -5714,7 +5774,8 @@ static int csb_v1_runtime_f0202_destination_is_blocked(
         return door_state > (door_vertical ? creature_height : 1);
     }
     if (square_type == 5 && (raw_square & 0x08) != 0 &&
-        (creature->properties >> 12) >= 10) {
+        (csb_v1_runtime_creature_properties(
+             profile, creature->creatureType) >> 12) >= 10) {
         const uint8_t *teleporter_record;
         int thing_type;
         int thing_size;
@@ -6863,7 +6924,7 @@ static int csb_v1_runtime_c7_direction_is_possible(
     }
 
     if (csb_v1_runtime_f0202_destination_is_blocked(
-            dungeon, level, destination_x, destination_y, creature,
+            profile, dungeon, level, destination_x, destination_y, creature,
             allow_imaginary_pits_and_fakewalls)) {
         return 0;
     }
@@ -7195,7 +7256,7 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
     }
 
     movement_ticks = csb_v1_runtime_creature_movement_ticks(
-        (int)thing_record[4]);
+        profile, (int)thing_record[4]);
     if (movement_ticks == 255) movement_ticks = 100;
     movement_ticks -= movement_ticks >> 2;
     visible_distance = csb_v1_runtime_f0200_visible_party_distance(
@@ -7489,7 +7550,8 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                     if ((!prior_square ||
                          csb_v1_runtime_main_random2(profile) == 0) &&
                         !csb_v1_runtime_f0202_destination_is_blocked(
-                            dungeon, record->mapIndex, candidate_x, candidate_y,
+                            profile, dungeon, record->mapIndex,
+                            candidate_x, candidate_y,
                             creature_profile, 0) &&
                         !csb_v1_runtime_group_destination_has_party_or_group(
                             profile, record->mapIndex,
@@ -7540,7 +7602,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                      * source RNG stream for following group work. */
                     c37_delay = csb_v1_runtime_main_random2(profile) +
                         csb_v1_runtime_creature_movement_ticks(
-                            (int)thing_record[4]) - 1;
+                            profile, (int)thing_record[4]) - 1;
                     if (c37_delay < 1) c37_delay = 1;
                     csb_v1_runtime_schedule_c37_group_event(
                         profile, moved_map, moved_x, moved_y,
@@ -7587,7 +7649,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
              * every C37 reschedule; use the same source-locked table as the
              * other C37/C38 scheduling paths in this runtime. */
             movement_ticks = csb_v1_runtime_creature_movement_ticks(
-                (int)thing_record[4]);
+                profile, (int)thing_record[4]);
             if (movement_ticks == 255) movement_ticks = 100;
             if (behavior == 0 || behavior == 2 || behavior == 3) {
                 if (!csb_v1_runtime_active_group_state_for_thing(
@@ -7726,7 +7788,8 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                         if ((!is_prior_square ||
                              csb_v1_runtime_main_random2(profile) == 0) &&
                             !csb_v1_runtime_f0202_destination_is_blocked(
-                                dungeon, record->mapIndex, wander_x, wander_y,
+                                profile, dungeon, record->mapIndex,
+                                wander_x, wander_y,
                                 creature_profile, 0) &&
                             !csb_v1_runtime_group_destination_has_party_or_group(
                                 profile, record->mapIndex, wander_x, wander_y)) {
@@ -7862,7 +7925,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                       CREATURE_ATTR_MASK_ARCHENEMY) != 0);
 
                 movement_ticks = csb_v1_runtime_creature_movement_ticks(
-                    (int)thing_record[4]);
+                    profile, (int)thing_record[4]);
                 if (movement_ticks == 255) movement_ticks = 100;
                 if (F0890d_ORCH_GetCreatureInfoPc34Compat(
                         (int)thing_record[4], &source_info)) {
@@ -12631,7 +12694,8 @@ static void csb_v1_runtime_schedule_projectile_group_reaction(
         profile, group_thing);
     if (!group_record || !active_group) return;
 
-    movement_ticks = csb_v1_runtime_creature_movement_ticks(group_record[4]);
+    movement_ticks = csb_v1_runtime_creature_movement_ticks(
+        profile, group_record[4]);
     if (movement_ticks == 255) movement_ticks = 100;
     ticks_since_last_move = (int)(uint8_t)profile->game_time -
         (int)(uint8_t)active_group->last_move_time;
@@ -21946,7 +22010,7 @@ static void csb_v1_runtime_apply_group_aspect_timeline_record(
                 behavior_delay = (uint32_t)record->effect;
             } else if (behavior != 6) {
                 int movement_ticks = csb_v1_runtime_creature_movement_ticks(
-                    (int)group_record[4]);
+                    profile, (int)group_record[4]);
                 behavior_delay = (uint32_t)(
                     csb_v1_runtime_main_random2(profile) + movement_ticks - 1);
                 if (behavior_delay == 0u) behavior_delay = 1u;
