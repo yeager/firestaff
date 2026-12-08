@@ -47,7 +47,7 @@ static int dm1sg_rest_for_eye(M11_GameViewState *s)
  for(int i=0;i<s->world.things->groupCount;i++)if(s->world.things->groups[i].health[0]){
   int x=-1,y=-1;unsigned cells;if(locate_group(s,i,&x,&y,&cells)==5){int d=abs(x-15)+abs(y-22);if(d<groupRange)groupRange=d;}
  }
- SG_REQUIRE(groupRange>3,"nearby native groups leave a short safe rest window behind the closed south door");
+ SG_REQUIRE(groupRange>3,"native groups are still more than three tiles away before bounded REST");
  for(int session=0;session<2&&mana<42;session++){
   SG_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
    "ordinary REST begins while original Door72 remains closed");
