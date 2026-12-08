@@ -24,8 +24,13 @@ impact attack1, and Ruster's Defense100 reduces damage to zero. The replay now
 asserts KE14, impact attack1 and unchanged Ruster HP. From firing pose
 `(11,30)`, Door133's west button approach `(17,31)` is unreachable while group57
 blocks the corridor, but reachable in the same terrain search with groups
-ignored. Find a stronger source-legal attack, then verify the door and onward
-route.
+ignored. A full original map8 weapon census found no verified class-10 bow
+ammunition; the subtype-47 item at `(3,1)` is outside Firestaff's weapon table
+and has no group-free route from arrival. Earlier campaign ammunition remains
+uncensused. Ruster moved during the natural level traversal, so test whether it
+will enter the War Cry target square, then verify whether fear clears the
+corridor. If that fails, trace the remaining original level route and other
+source-legal ways through the group before marking Door133 reachable.
 The original inscription strings decode at `(7,30)` (“WHEN IS ROCK NOT ROCK”),
 `(17,5)` (“WHAT IS UNDER FOOT IS SOON OVERHEAD”) and `(23,14)` (“LIGHTER
 THAN A FEATHER”), matching DMWeb's sequence. Ruster group57 is still alive

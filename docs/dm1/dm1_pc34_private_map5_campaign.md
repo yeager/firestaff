@@ -167,6 +167,14 @@ button approach `(17,31)`, while the same terrain route is reachable when
 groups are ignored; Ruster group57 is the current corridor blocker. Door133 at
 `(18,31)` and the remaining route beyond this pocket are still untested.
 
+The original map8 weapon census found no verified class-10 bow ammunition.
+Its recognized floor weapons do not meet the bow-ammo class gate; the item at
+`(3,1)` has subtype47 outside the current weapon table and is not reachable in
+the group-free arrival survey. The carried Bow therefore has no verified
+ammunition at this frontier. The campaign trace does not fully audit items
+collected on maps0–7, so earlier acquired ammunition remains unknown. See
+`.codex-scratch/map8-item-routes.log` for the map8 census.
+
 DMWeb's Level 9 walkthrough describes the gem/pit sequence, fireball plates,
 Vexirk, Skeleton Key, Corbamite lock and RA Key; these steps are not yet
 replayed. The Skeleton Key stairs, map9–14 and the natural FUSE ending remain
