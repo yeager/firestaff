@@ -117,28 +117,34 @@ map geometry and puzzle gates before calling this a game defect. Continue the
 Level 9 route through the chest, gem pit, door and later puzzles. The probes do
 not claim a natural chest recovery or whole-floor completion.
 
-2026-12-08 Level 9 return-route correction: from the gem-stair return `(14,17)`,
-terrain-only routing reaches the dry chest-adjacent square `(10,7)` when test
-state opens west doors 74/97/122/132/133 and Door100; Door98 stays closed. The
-live-group search finds no approach in the current encounter state. With Door100
-closed, neither its four adjacent wall-button positions nor any button approach
-from the other three map9 return landings is reachable in that door-state probe.
-The probe previously crashed when its diagnostic planner received a null
-`firstAction`; that query is now safe. Two unresolved gates remain: how the
-intended route opens Door100 and which live monsters block movement after it is
-open. ReDMCSB F0264 and extracted PC34 source both state that the party never
-levitates: stepping onto a real open pit falls to the next level. Do not add a
-party levitation cheat or change that original behavior. Continue tracing the
-Door100 puzzle route and then the intended combat/door sequence. A fresh full `test_m11_dm1_pc34_campaign_first_key_real`
-replay with `FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE=1` exited 0 and again
-reached map8/Level 9 Lo Vi recovery. The optional geometry probe checks all
-four map9 returns and all four map7-to-map8 returns with west doors
-74/97/122/132/133 open: no terrain-only route reaches any adjacent square of
-sensor283 while Door100 remains closed. After a test-only Door100 open, only
-the dry `(10,7)` chest approach is terrain-reachable from `(14,17)`; live groups
-still block it. This narrows the unresolved route to Door100's wall button or
-another route-changing puzzle state, followed by the encounter blockers; it
-still does not prove which monster blocks the party.
+2026-12-08 Level 9 gem chute verified, party route unresolved: the original
+PC34 Green Gem can be thrown through map7's open pit `(1,1)` and falls to the
+closed sensor pit at map8 `(9,7)`. The real M11 throw/idle path fires original
+OnceOnly sensor253 exactly once and opens Door98 `(9,8)`. This matches the
+hintbook sequence to drop the gem through the pit and return to the door. It
+does not prove a natural party return to the chest or a complete Level 9 route.
+The campaign replay with `FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE=1` exits 0 and
+reaches map8/Level 9 Lo Vi recovery, but its explicit output still says natural
+chest recovery is unverified. In that actual landing `(10,5)`, none of the four
+tiles adjacent to the chest pit `(9,7)` is reachable with the current live
+groups and door state; the terrain-only probe likewise finds no route. A
+separate test-only Door98 open at other stair returns did not establish the
+natural route. Earlier Door100/button findings were made under artificial door
+states and are not evidence that Door100 is the hintbook's gem door. Continue
+with the authentic gem-triggered Door98 state, trace the live Level 9 encounter
+and route-changing sensors, then recover the chest and complete the remaining
+floor puzzles through ordinary movement/input. A follow-up campaign probe
+returns through the real index-9 G stair to index-8 `(14,17)` with native groups
+intact. With Door98 open and Door100 closed, neither the four dry squares around
+the chest pit nor C002 sensor283 at `(23,16)` is reachable, even in the
+terrain-only search. Opening Door100 in test state makes the dry chest-adjacent
+squares `(10,7)` and `(9,8)` terrain-reachable, though live-group routing still
+finds no path. Sensor283 is an original once-only type-2 floor sensor that
+accepts party/creature contact and targets Door100, so its natural activation
+route remains to be found; 1,024 idle ticks did not activate it. The party never
+levitates per ReDMCSB F0264 and extracted PC34 source; preserve real pit falls.
+The focused original-media gem regression passes and checks unique gem
+ownership, the sensor's OnceOnly transition, and delayed Door98 opening.
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 

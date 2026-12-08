@@ -607,6 +607,31 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
         if(gemReturn){
          int stairInput=M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
           s->world.party.mapIndex==8&&s->world.party.mapX==14&&s->world.party.mapY==17;
+         if(stairInput){
+          unsigned char *door98=&s->world.dungeon->tiles[8].squareData[
+           9*s->world.dungeon->maps[8].height+8];
+          unsigned char *door100=&s->world.dungeon->tiles[8].squareData[
+           22*s->world.dungeon->maps[8].height+15];
+          unsigned char saved98=*door98,saved100=*door100;
+          static const int pocketX[4]={9,10,9,8},pocketY[4]={6,7,8,7};
+          for(int open100=0;open100<=1;open100++){
+           *door98=(unsigned char)(*door98&0xf8u);
+           *door100=open100?(unsigned char)(*door100&0xf8u):saved100;
+           int live[4]={0},terrain[4]={0};
+           for(int side=0;side<4;side++){
+            live[side]=dm1fd_plan_square(s,8,pocketX[side],pocketY[side],NULL,0);
+            terrain[side]=dm1fd_plan_square(s,8,pocketX[side],pocketY[side],NULL,1);
+           }
+           int sensorLive=dm1fd_plan_square(s,8,23,16,NULL,0);
+           int sensorTerrain=dm1fd_plan_square(s,8,23,16,NULL,1);
+           fprintf(stderr,"Map9 test-state G-return Door98=open Door100=%s party%d,%d,d%d adjacentLive%d/%d/%d/%d terrain%d/%d/%d/%d sensor283Live%d terrain%d sensorType%d value%d\n",
+            open100?"open":"closed",s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+            live[0],live[1],live[2],live[3],terrain[0],terrain[1],terrain[2],terrain[3],
+            sensorLive,sensorTerrain,s->world.things->sensors[283].sensorType,
+            s->world.things->sensors[283].value);
+          }
+          *door98=saved98;*door100=saved100;
+         }
          int chestRoute=stairInput&&dm1fd_plan_square(s,8,9,7,NULL,0);
          int chestWalk=chestRoute&&dm1fd_walk_to_square(s,8,9,7);
          static const int pocketX[4]={9,10,9,8},pocketY[4]={6,7,8,7};

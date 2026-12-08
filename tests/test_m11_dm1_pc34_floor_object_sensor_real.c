@@ -301,6 +301,35 @@ static int run(const char *archive, int wrongCase)
                 owners(&state, ORIGINAL_GEM) == 1 && owners(&state, ORIGINAL_SCROLL) == 1,
             "F0334 commits the emptied original chest without duplicating either content");
 
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_CROSS_FLOOR_GEM")) {
+        pose(&state, 7, 1, 2, 0);
+        REQUIRE(state.world.dungeon->tiles[7].squareData[
+                    1 * state.world.dungeon->maps[7].height + 1] == 0x48 &&
+                    square(&state, 9, 7) == 0x50 &&
+                    state.world.things->sensors[ORIGINAL_SENSOR].sensorType == 4,
+                "the original map7 open pit falls onto the closed Green Gem sensor pit");
+        uint32_t throwTick = state.world.gameTick;
+        REQUIRE(click(&state, 100, 75) && state.world.gameTick == throwTick + 1 &&
+                    hand(&state) == THING_NONE,
+                "ordinary F0375 throw sends the original Green Gem into the upper-floor pit");
+        int landed = 0;
+        for (int wait = 0; wait < 64 && !landed; ++wait) {
+            (void)M11_GameView_AdvanceIdleTick(&state);
+            landed = square_count(&state, 8, 9, 7, ORIGINAL_GEM) == 1;
+        }
+        REQUIRE(landed && state.world.things->sensors[ORIGINAL_SENSOR].value == 1 &&
+                    state.world.things->sensors[ORIGINAL_SENSOR].sensorType == 0 &&
+                    owners(&state, ORIGINAL_GEM) == 1,
+                "the thrown original gem crosses map7 (1,1) to map8 (9,7) and fires sensor253 once");
+        for (int wait = 0; wait < 16 && (square(&state, 9, 8) & 7) != 0; ++wait)
+            (void)M11_GameView_AdvanceIdleTick(&state);
+        REQUIRE((square(&state, 9, 8) & 7) == 0,
+                "the cross-floor Green Gem throw opens the original Door98");
+        puts("PASS original PC34 Green Gem throw through map7 pit opens map8 Door98");
+        result = 0;
+        goto done;
+    }
+
     uint32_t tick = state.world.gameTick;
     REQUIRE(click(&state, 120, 133) && hand(&state) == THING_NONE &&
                 state.world.gameTick == tick + 1 &&
