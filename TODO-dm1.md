@@ -27,10 +27,13 @@ blocks the corridor, but reachable in the same terrain search with groups
 ignored. A full original map8 weapon census found no verified class-10 bow
 ammunition; the subtype-47 item at `(3,1)` is outside Firestaff's weapon table
 and has no group-free route from arrival. Earlier campaign ammunition remains
-uncensused. Ruster moved during the natural level traversal, so test whether it
-will enter the War Cry target square, then verify whether fear clears the
-corridor. If that fails, trace the remaining original level route and other
-source-legal ways through the group before marking Door133 reachable.
+uncensused. In the actual replay Ruster advances to `(12,30)`, and WUUF's
+ordinary War Cry changes its behavior to flee. Over 120 idle ticks Ruster moves
+to `(15,31)`, stops, and the Door133 approach remains unreachable; party HP is
+`19/40/42`. Map8's only actual teleporters loop at `(2,30)` or send the party
+back to map7 `(15,18)`, so neither bypasses the corridor. Door133 and the
+remaining route need another source-legal way through the group before they can
+be marked reachable.
 The original inscription strings decode at `(7,30)` (“WHEN IS ROCK NOT ROCK”),
 `(17,5)` (“WHAT IS UNDER FOOT IS SOON OVERHEAD”) and `(23,14)` (“LIGHTER
 THAN A FEATHER”), matching DMWeb's sequence. Ruster group57 is still alive
