@@ -2955,6 +2955,23 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
               count_queued_event_type(
                   &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 1,
           "visible diagonal party does not wander and queues C37 pursuit");
+    profile.active_group_state[0].last_move_time = profile.game_time;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "visible C7 pursuit dispatches at the next source behavior event");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 2) ==
+              (int)(4u << 10),
+          "visible C7 waits for the half of its halved run interval");
+    {
+        int c37_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+        uint32_t c37_delay = c37_index >= 0
+            ? DM1_MAP_TIME_TIME(
+                  profile.timeline_queue.events[c37_index].map_time) -
+                  profile.game_time
+            : 0u;
+        CHECK(c37_index >= 0 && c37_delay >= 24u && c37_delay <= 27u,
+              "visible C7 schedules its remaining quarter interval plus jitter");
+    }
 }
 
 static void test_c37_wander_follows_fresh_party_scent(void)
