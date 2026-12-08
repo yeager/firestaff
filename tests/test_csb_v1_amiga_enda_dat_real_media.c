@@ -2,6 +2,7 @@
 
 #include "asset_find_by_hash.h"
 #include "csb_v1_amiga_enda_dat.h"
+#include "csb_v1_amiga_grf1.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +19,12 @@ int main(void)
     size_t size = 0u;
     CSB_V1_AmigaEndaReceipt receipt;
     uint8_t *mutated = NULL;
+    uint8_t pixels[CSB_V1_AMIGA_GRF1_WIDTH * CSB_V1_AMIGA_GRF1_HEIGHT];
+    uint32_t base_frames = 0u;
+    uint32_t delta_frames = 0u;
+    uint32_t distinct_adjacent_frames = 0u;
+    uint64_t previous_frame_hash = 0u;
+    size_t record_offset = 0u;
     size_t i;
 
     if (!path || !*path) {
@@ -56,6 +63,70 @@ int main(void)
             fputs("FAIL: unexpected CSB Amiga ENDA.DAT SO cue\n", stderr);
             return 1;
         }
+    }
+
+    /* F1204/F1205 use the same GRF1 pixel decoder for EN and DL steps.
+     * Exercise every physical image record in file order; loop-expanded
+     * scheduling and palette presentation are a separate runtime owner. */
+    while (record_offset + 6u <= size) {
+        const uint8_t *step = data + record_offset;
+        const size_t byte_count =
+            ((size_t)step[2] << 8u) | step[3];
+        const size_t payload_offset = record_offset + 6u;
+        CSB_V1_AmigaGrf1FrameReceipt frame;
+        CSB_V1_AmigaGrf1DeltaReceipt delta;
+        size_t pixel;
+        uint64_t hash = UINT64_C(1469598103934665603);
+
+        if (byte_count > size - payload_offset) {
+            free(data);
+            fputs("FAIL: truncated CSB Amiga ENDA.DAT image record\n", stderr);
+            return 1;
+        }
+        if (step[0] == 'E' && step[1] == 'N') {
+            if (byte_count < 4u || !csb_v1_amiga_grf1_decode_base(
+                    data + payload_offset,
+                    size - payload_offset, pixels, sizeof(pixels),
+                    &frame) || frame.width != CSB_V1_AMIGA_GRF1_WIDTH ||
+                frame.height != CSB_V1_AMIGA_GRF1_HEIGHT ||
+                frame.decoded_pixel_count != sizeof(pixels)) {
+                free(data);
+                fputs("FAIL: cannot decode CSB Amiga ENDA.DAT EN image\n", stderr);
+                return 1;
+            }
+            ++base_frames;
+        } else if (step[0] == 'D' && step[1] == 'L') {
+            if (base_frames == 0u || byte_count < 4u ||
+                !csb_v1_amiga_grf1_apply_delta(
+                    data + payload_offset,
+                    size - payload_offset, pixels, sizeof(pixels),
+                    &delta) || delta.width != CSB_V1_AMIGA_GRF1_WIDTH ||
+                delta.height != CSB_V1_AMIGA_GRF1_HEIGHT ||
+                delta.decoded_pixel_count != sizeof(pixels)) {
+                free(data);
+                fputs("FAIL: cannot decode CSB Amiga ENDA.DAT DL image\n", stderr);
+                return 1;
+            }
+            ++delta_frames;
+        }
+        if ((step[0] == 'E' && step[1] == 'N') ||
+            (step[0] == 'D' && step[1] == 'L')) {
+            for (pixel = 0u; pixel < sizeof(pixels); ++pixel) {
+                hash ^= pixels[pixel];
+                hash *= UINT64_C(1099511628211);
+            }
+            if (distinct_adjacent_frames == 0u || hash != previous_frame_hash)
+                ++distinct_adjacent_frames;
+            previous_frame_hash = hash;
+        }
+        record_offset = payload_offset + byte_count;
+        if (step[0] == 'D' && step[1] == 'O') break;
+    }
+    if (record_offset != size || base_frames != 2u || delta_frames != 285u ||
+        distinct_adjacent_frames < 2u) {
+        free(data);
+        fputs("FAIL: unexpected CSB Amiga ENDA.DAT image sequence\n", stderr);
+        return 1;
     }
 
     /* Reject a cue that asks for an SD record absent from the source table. */

@@ -64946,7 +64946,8 @@ set_tests_properties(csb_v1_amiga_titl_dat PROPERTIES
 
 add_executable(test_csb_v1_amiga_enda_dat_real_media
     tests/test_csb_v1_amiga_enda_dat_real_media.c
-    src/csb/csb_v1_amiga_enda_dat.c)
+    src/csb/csb_v1_amiga_enda_dat.c
+    src/csb/csb_v1_amiga_titl_dat.c)
 target_include_directories(test_csb_v1_amiga_enda_dat_real_media PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_csb_v1_amiga_enda_dat_real_media PRIVATE firestaff_m10)
 add_test(NAME csb_v1_amiga_enda_dat_real_media

@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "csb_v1_amiga_grf1.h"
 
 
 #ifdef __cplusplus
@@ -22,8 +23,8 @@ extern "C" {
  *   ReDMCSB APPA.C:51-53 loads SWSH then passes FTL_TITL to ANIM.
  */
 
-#define CSB_V1_AMIGA_TITL_WIDTH                 320u
-#define CSB_V1_AMIGA_TITL_HEIGHT                200u
+#define CSB_V1_AMIGA_TITL_WIDTH                 CSB_V1_AMIGA_GRF1_WIDTH
+#define CSB_V1_AMIGA_TITL_HEIGHT                CSB_V1_AMIGA_GRF1_HEIGHT
 #define CSB_V1_AMIGA_TITL_BIT_DEPTH               4u
 #define CSB_V1_AMIGA_TITL_DELTA_COUNT            31u
 #define CSB_V1_AMIGA_TITL_FRAME_COUNT            32u
@@ -51,21 +52,8 @@ typedef struct {
     uint16_t color_count;
 } CSB_V1_AmigaTitlPalette;
 
-typedef struct {
-    uint16_t width;
-    uint16_t height;
-    size_t source_bytes_consumed;
-    size_t decoded_pixel_count;
-} CSB_V1_AmigaTitlFrameReceipt;
-
-typedef struct {
-    uint16_t width;
-    uint16_t height;
-    uint16_t duration_vbl;
-    uint16_t delta_index;
-    size_t source_bytes_consumed;
-    size_t decoded_pixel_count;
-} CSB_V1_AmigaTitlDeltaReceipt;
+typedef CSB_V1_AmigaGrf1FrameReceipt CSB_V1_AmigaTitlFrameReceipt;
+typedef CSB_V1_AmigaGrf1DeltaReceipt CSB_V1_AmigaTitlDeltaReceipt;
 
 typedef struct {
     uint8_t rgb4[16][3];

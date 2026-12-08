@@ -146,10 +146,10 @@ int csb_v1_amiga_titl_dat_decode_palette(const uint8_t *data, size_t size,
  * this command stream into four planar words.  The base EN destination is
  * cleared by ANIM.C F1219, so writing the resulting colour index directly
  * produces the same indexed pixels without host-created source data. */
-static int csb_v1_amiga_grf1_decode_base(const uint8_t *stream,
-                                         size_t stream_size,
-                                         uint8_t *pixels, size_t capacity,
-                                         CSB_V1_AmigaTitlFrameReceipt *out)
+int csb_v1_amiga_grf1_decode_base(const uint8_t *stream,
+                                  size_t stream_size,
+                                  uint8_t *pixels, size_t capacity,
+                                  CSB_V1_AmigaGrf1FrameReceipt *out)
 {
     uint16_t width;
     uint16_t height;
@@ -160,8 +160,8 @@ static int csb_v1_amiga_grf1_decode_base(const uint8_t *stream,
     if (!stream || !pixels || stream_size < 5u) return 0;
     width = csb_v1_rd16be(stream);
     height = csb_v1_rd16be(stream + 2u);
-    if (width != CSB_V1_AMIGA_TITL_WIDTH ||
-        height != CSB_V1_AMIGA_TITL_HEIGHT ||
+    if (width != CSB_V1_AMIGA_GRF1_WIDTH ||
+        height != CSB_V1_AMIGA_GRF1_HEIGHT ||
         height > SIZE_MAX / width ||
         (total = (size_t)width * height) > capacity) {
         return 0;
@@ -185,7 +185,10 @@ static int csb_v1_amiga_grf1_decode_base(const uint8_t *stream,
                 count = (count - 1u) * 256u + (size_t)stream[source++] + 1u;
             }
         }
-        if (count == 0u || count > total - pixel) return 0;
+        if (count == 0u) return 0;
+        /* EXPAND.C returns once the destination bitmap is full, even when
+         * this encoded run describes more pixels than remain. */
+        if (count > total - pixel) count = total - pixel;
         /* EXPAND.C only interprets bits 4 and 5 as literal/copy selectors
          * in its multi-byte-command branch.  Short commands such as 0x17
          * are still ordinary colour-7 fills. */
@@ -207,7 +210,7 @@ static int csb_v1_amiga_grf1_decode_base(const uint8_t *stream,
             }
         } else {
             size_t previous = (size_t)width;
-            if (pixel < previous || count > total - pixel) return 0;
+            if (pixel < previous) return 0;
             while (count-- != 0u) {
                 pixels[pixel] = pixels[pixel - previous];
                 ++pixel;
@@ -260,10 +263,10 @@ int csb_v1_amiga_titl_dat_decode_initial_frame(
  * advance, not as a PC IMG copy operation.  F1205 has already copied the
  * prior frame to the draw buffer, so an advance deliberately preserves the
  * indexed pixel at that location. */
-static int csb_v1_amiga_grf1_apply_delta(const uint8_t *stream,
-                                         size_t stream_size,
-                                         uint8_t *pixels, size_t capacity,
-                                         CSB_V1_AmigaTitlDeltaReceipt *out)
+static int csb_v1_amiga_grf1_apply_delta_in_place(
+    const uint8_t *stream, size_t stream_size,
+    uint8_t *pixels, size_t capacity,
+    CSB_V1_AmigaGrf1DeltaReceipt *out)
 {
     uint16_t width;
     uint16_t height;
@@ -280,8 +283,8 @@ static int csb_v1_amiga_grf1_apply_delta(const uint8_t *stream,
     width = csb_v1_rd16be(stream + source);
     height = csb_v1_rd16be(stream + source + 2u);
     source += 4u;
-    if (width != CSB_V1_AMIGA_TITL_WIDTH ||
-        height != CSB_V1_AMIGA_TITL_HEIGHT ||
+    if (width != CSB_V1_AMIGA_GRF1_WIDTH ||
+        height != CSB_V1_AMIGA_GRF1_HEIGHT ||
         height > SIZE_MAX / width ||
         (total = (size_t)width * height) > capacity) {
         return 0;
@@ -362,6 +365,32 @@ static int csb_v1_amiga_grf1_apply_delta(const uint8_t *stream,
     return 1;
 }
 
+int csb_v1_amiga_grf1_apply_delta(
+    const uint8_t *stream, size_t stream_size,
+    uint8_t *pixels, size_t capacity,
+    CSB_V1_AmigaGrf1DeltaReceipt *out)
+{
+    const size_t frame_bytes = CSB_V1_AMIGA_GRF1_WIDTH *
+                               CSB_V1_AMIGA_GRF1_HEIGHT;
+    CSB_V1_AmigaGrf1DeltaReceipt receipt;
+    uint8_t *working_pixels;
+
+    if (out) memset(out, 0, sizeof(*out));
+    if (!pixels || capacity < frame_bytes) return 0;
+    working_pixels = (uint8_t *)malloc(frame_bytes);
+    if (!working_pixels) return 0;
+    memcpy(working_pixels, pixels, frame_bytes);
+    if (!csb_v1_amiga_grf1_apply_delta_in_place(
+            stream, stream_size, working_pixels, frame_bytes, &receipt)) {
+        free(working_pixels);
+        return 0;
+    }
+    memcpy(pixels, working_pixels, frame_bytes);
+    free(working_pixels);
+    if (out) *out = receipt;
+    return 1;
+}
+
 int csb_v1_amiga_titl_dat_apply_delta(
     const uint8_t *data, size_t size, uint16_t delta_index,
     uint8_t *indexed_pixels, size_t indexed_pixel_capacity,
@@ -403,7 +432,7 @@ int csb_v1_amiga_titl_dat_apply_delta(
     if (!working_pixels) return 0;
     memcpy(working_pixels, indexed_pixels,
            CSB_V1_AMIGA_TITL_WIDTH * CSB_V1_AMIGA_TITL_HEIGHT);
-    decoded = csb_v1_amiga_grf1_apply_delta(
+    decoded = csb_v1_amiga_grf1_apply_delta_in_place(
             payload + 2u, size - (size_t)((payload + 2u) - data),
             working_pixels, CSB_V1_AMIGA_TITL_WIDTH *
                             CSB_V1_AMIGA_TITL_HEIGHT, out);
