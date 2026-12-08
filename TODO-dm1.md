@@ -59,6 +59,11 @@ work. RAR files remain out of scope. See the
 [DMWeb walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
 and [FTL hintbook](https://mocagh.org/ftl/dm-hintbook1-alt.pdf#page=30).
 
+2026-12-08 update: a test-only forced-approach replay verifies the original
+F0705/M11 stair handoffs from map8 through map13. This confirms those five
+runtime links, but does not close natural Level 9 descent or any gameplay,
+puzzles, combat, or ending on maps9–13. The replay does not edit game data.
+
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 
 The current original-data caller passes Creature Cavern, Room Of The Gem and

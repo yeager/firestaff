@@ -607,8 +607,11 @@ int main(void)
             fprintf(stderr, "Map8 far-side static route still finds no down stair ignoring groups\n");
     }
     REQUIRE(dm1fd_map8_open_west_button_door(&state, frame),
-            "natural Level 9 route reaches and opens the original west-side button door");
-    puts("PASS natural Level 9 west-side button door");
+            "ordinary input opens original Door97 and reaches its west pocket");
+    puts("PASS natural Level 9 Door97 and Lightning scroll pocket");
+    REQUIRE(dm1fd_cheat_descend_remaining_maps(&state),
+            "test-only cheated traversal verifies each remaining original stair handoff through map 13");
+    puts("PASS cheated PC34 stair traversal through final map");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

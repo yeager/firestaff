@@ -1,3 +1,15 @@
+## PC34 map8-to-map13 stair links (2026-12-08)
+
+The full original-data campaign still reaches map8 / Level 9 naturally and
+verifies Door97, the Lightning scroll pocket and the Level 9 recovery route.
+Door133 remains closed behind Ruster. A clearly labeled test-only cheat then
+sets a safe approach pose before each remaining stair and uses the original
+F0705 stair resolver and M11 input handoff. The replay verifies map8→9 via
+(10,5), 9→10 via (4,0), 10→11 via (18,26), 11→12 via (8,18), and 12→13 via
+(3,10), ending on the last of the 14 loaded maps. This establishes the five
+runtime stair links, not natural playability, puzzle completion, combat or the
+ending on maps9–13. No game data is changed.
+
 ## PC34 Level 9 west pocket and Lightning scroll (2026-12-08)
 
 The unbroken original-data replay reaches map8, crosses the original imaginary

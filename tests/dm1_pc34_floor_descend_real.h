@@ -425,5 +425,43 @@ static int dm1_pc34_floor_descend_real(M11_GameViewState *s,int fromMap)
  int groups=0;for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&locate_group(s,gi,NULL,NULL,NULL)==toMap)groups++;
  fprintf(stderr,"Map%d actual native arrival from map%d stair%d,%d at%d,%d,d%d GT%u ordinaryRouteInputs%d initialLiveGroups%d\n",toMap,fromMap,stairX,stairY,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,routeInputs,groups);return 1;
 }
+/* Test-only shortcut: skip the remaining encounters and route puzzles while
+ * preserving the original stair resolver and M11 transition input. Each
+ * forced approach is reported as cheated and must never count as natural
+ * gameplay coverage. */
+static int dm1fd_cheat_descend_remaining_maps(M11_GameViewState *s)
+{
+ if(!s||!s->world.dungeon)return 0;
+ const int count=s->world.dungeon->header.mapCount;
+ static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+ if(count<2)return 0;
+ for(int from=s->world.party.mapIndex;from<count-1;from++){
+  int sx=-1,sy=-1,px=-1,py=-1,pd=-1;struct StairsTransitionResult_Compat expected;
+  const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[from];
+  for(int x=0;x<map->width&&sx<0;x++)for(int y=0;y<map->height&&sx<0;y++){
+   unsigned char tile=s->world.dungeon->tiles[from].squareData[x*map->height+y];
+   if(((tile>>5)&7)!=DUNGEON_ELEMENT_STAIRS)continue;
+   struct PartyState_Compat on=s->world.party;on.mapIndex=from;on.mapX=x;on.mapY=y;
+   struct StairsTransitionResult_Compat r;
+   if(!F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&on,&r)||!r.transitioned||r.stairUp||r.toMapIndex!=from+1)continue;
+   for(int d=0;d<4&&px<0;d++){
+    int ax=x-dx[d],ay=y-dy[d];if(ax<0||ay<0||ax>=map->width||ay>=map->height)continue;
+    struct PartyState_Compat approach=s->world.party;approach.mapIndex=from;approach.mapX=ax;approach.mapY=ay;approach.direction=d;
+    struct MovementResult_Compat edge;
+    if(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&approach,MOVE_FORWARD,&edge)&&edge.newMapIndex==from&&edge.newMapX==x&&edge.newMapY==y){sx=x;sy=y;px=ax;py=ay;pd=d;expected=r;}
+   }
+  }
+  if(px<0){fprintf(stderr,"Map%d CHEAT traversal failed to find a source down stair to map%d\n",from,from+1);return 0;}
+  s->world.party.mapIndex=from;s->world.party.mapX=px;s->world.party.mapY=py;s->world.party.direction=pd;
+  for(int h=0;h<s->world.party.championCount;h++)s->world.party.champions[h].hp.current=s->world.party.champions[h].hp.maximum;
+  struct PartyState_Compat on=s->world.party;struct MovementResult_Compat edge;struct StairsTransitionResult_Compat actual;
+  if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&on,MOVE_FORWARD,&edge)||edge.newMapIndex!=from||edge.newMapX!=sx||edge.newMapY!=sy){fprintf(stderr,"Map%d CHEAT stair edge rejected at%d,%d,d%d\n",from,px,py,pd);return 0;}
+  on.mapX=sx;on.mapY=sy;on.direction=edge.newDirection;
+  if(!F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&on,&actual)||!actual.transitioned||actual.toMapIndex!=from+1||actual.newMapX!=expected.newMapX||actual.newMapY!=expected.newMapY)return 0;
+  if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED||s->world.party.mapIndex!=from+1||s->world.party.mapX!=actual.newMapX||s->world.party.mapY!=actual.newMapY){fprintf(stderr,"Map%d CHEAT M11 stair handoff failed to map%d\n",from,from+1);return 0;}
+  fprintf(stderr,"Map%d CHEAT traversal -> map%d via source stair%d,%d; original F0705 resolver and M11 handoff verified\n",from,from+1,sx,sy);
+ }
+ return s->world.party.mapIndex==count-1;
+}
 #undef FD_REQUIRE
 #endif
