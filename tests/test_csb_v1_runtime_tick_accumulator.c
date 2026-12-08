@@ -8799,10 +8799,14 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
     CSB_V1_DungeonData dungeon;
     CSB_V1_RuntimeMeleeActionResult result;
     uint8_t raw[160];
+    const uint32_t initial_random_seed = UINT32_C(0x5ca1ab1e);
+    uint32_t expected_random_seed = initial_random_seed;
     int i;
 
     printf("\n-- CSB player melee source HP receipt --\n");
     make_c38_giggler_steal_fixture(&profile, &dungeon, raw, sizeof(raw), 100u);
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = initial_random_seed;
     profile.party_x = 1;
     profile.party_y = 2;
     profile.party_dir = 0;
@@ -8818,6 +8822,16 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
     CHECK(csb_v1_runtime_perform_melee_action(
               &profile, 0, DM1_ACTION_PUNCH, &result) == 1,
           "CSB melee action reaches the runtime owner");
+    /* This seeded F0312/F0231 path consumes exactly fourteen source draws.
+     * BASE.C F0027 is the shared G0349 recurrence used by each macro. */
+    for (i = 0; i < 14; ++i) {
+        expected_random_seed =
+            expected_random_seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    }
+    CHECK(expected_random_seed == UINT32_C(0x29449814) &&
+              profile.csbwin_random_seed == expected_random_seed &&
+              result.damage == 4 && result.creature_hp_after == 35,
+          "CSB F0312/F0231 uses 14 persistent G0349 draws and applies source damage");
     CHECK(result.performed && result.action_index == DM1_ACTION_PUNCH &&
               result.target_map_index == 0 && result.target_map_x == 1 &&
               result.target_map_y == 1,
@@ -8829,6 +8843,11 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
                   (result.damage >= result.creature_hp_before
                        ? 0 : result.creature_hp_before - result.damage),
           "CSB melee receipt reports the targeted C04 creature and native HP delta");
+    profile.party_dir = 3;
+    CHECK(csb_v1_runtime_perform_melee_action(
+              &profile, 0, DM1_ACTION_PUNCH, &result) == 1 &&
+              profile.csbwin_random_seed == expected_random_seed,
+          "CSB melee with no target leaves the shared G0349 stream untouched");
 }
 
 static void test_csbwin_resume_file_applies_runtime_handoff(void)

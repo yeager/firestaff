@@ -1,3 +1,12 @@
+- 2026-12-08: Keep CSB F0402/F0231 melee rolls on the persistent source
+  `G0349` stream. `PROJEXPL.C:F0231` consumes `BASE.C:F0027` through the
+  M002/M003/M004/M005 random macros; the runtime no longer reseeds a local
+  generator from game time and action coordinates. The C38 Giggler regression
+  starts at `0x5ca1ab1e` and verifies the exact 14-step F0027 state
+  `0x29449814`, along with the native HP delta. A melee action without a target
+  leaves G0349 unchanged. This verifies the bounded F0231 route, not complete
+  CSB combat or campaign RNG parity.
+
 - 2026-12-08: Route readable MEDIA720 C02 inscriptions through the complete
   C696 F0635 line anchors. M11 now uses each C1000..C1003 center X as well as
   its bottom Y when placing M648 glyphs, instead of assuming center X=112.

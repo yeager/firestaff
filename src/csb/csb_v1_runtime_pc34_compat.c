@@ -19787,7 +19787,8 @@ int csb_v1_runtime_perform_melee_action(
     int guard;
 
     if (out_result) memset(out_result, 0, sizeof(*out_result));
-    if (!profile || !profile->party_state_valid || !profile->dungeon_handle) {
+    if (!profile || !profile->party_state_valid || !profile->dungeon_handle ||
+        !profile->csbwin_random_seed_valid) {
         return 0;
     }
     if (champion_index < 0 ||
@@ -19839,15 +19840,11 @@ int csb_v1_runtime_perform_melee_action(
         runtime_weapon_ptr = &runtime_weapon;
     }
 
-    F0730_COMBAT_RngInit_Compat(
-        &rng,
-        profile->dungeon_seed ^
-            (uint32_t)(profile->game_time * 1103515245u) ^
-            ((uint32_t)(champion_index & 0x03) << 4) ^
-            ((uint32_t)(action_index & 0xFF) << 8) ^
-            ((uint32_t)(target_x & 0xFF) << 16) ^
-            ((uint32_t)(target_y & 0xFF) << 24) ^
-            0xF0231u);
+    /* ReDMCSB BASE.C F0027 is the shared G0349 stream consumed by
+     * PROJEXPL.C F0231 through M002/M003/M004/M005_RANDOM. Preserve that
+     * stream across actions; a per-action game-time seed breaks both combat
+     * rolls and every later source random decision. */
+    rng.seed = profile->csbwin_random_seed;
 
     if (csb_v1_runtime_try_closed_door_melee(
             profile,
@@ -19862,6 +19859,7 @@ int csb_v1_runtime_perform_melee_action(
             runtime_weapon_ptr,
             &rng,
             out_result)) {
+        profile->csbwin_random_seed = rng.seed;
         return 1;
     }
     if (!csb_v1_runtime_action_is_melee_contact(action_index)) return 1;
@@ -20002,6 +20000,7 @@ int csb_v1_runtime_perform_melee_action(
                 ? 0 : (int)hp - combat.damageApplied;
             out_result->damage = combat.damageApplied;
         }
+        profile->csbwin_random_seed = rng.seed;
         return 1;
     }
 
