@@ -2197,3 +2197,15 @@ the first unlink. It also checks that the frame changes after each potion is
 unlinked in sequence. This adds an authentic same-cell two-item pile receipt
 with source-pixel evidence; it does not claim stock-executable pixel matching
 or general DB8 visibility parity.
+
+2026-12-08 CSB C7 attack-entry visibility: the C7-to-C6 transition now gates
+the source attack-range check with ReDMCSB `GROUP.C:F0209`'s
+`F0200_GROUP_GetDistanceToVisibleParty` result. This carries the existing
+F0227 facing cone, see-invisible rule, source sight-range calculation, and
+F0199 blocked-route check into approach-group attack entry; MEDIA720 variants
+also require a known `AttackTicks` value. The runtime regression places the
+party on the same column but behind a north-facing active group and confirms
+that the group stays in C7 without queuing C38 creature attacks. The existing
+adjacent Mummy attack-entry test remains the positive control. This closes the
+false C7 attack transition only; C7's separate target-selection and approach
+movement path still needs comparison against F0209's F0200 result.

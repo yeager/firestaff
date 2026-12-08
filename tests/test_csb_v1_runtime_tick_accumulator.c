@@ -2539,14 +2539,14 @@ static void test_c37_archenemy_double_move_requests_buzz(void)
           "C37 archenemy double-move requeues behavior from the landing square");
 }
 
-static void test_c37_group_approach_uses_stored_target_without_party_sight(void)
+static void test_c37_back_facing_party_does_not_trigger_attack(void)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
     uint8_t raw[144];
     struct DM1_Event_V1 ev;
 
-    printf("\n-- CSB C37 approach stored target without party sight --\n");
+    printf("\n-- CSB C37 back-facing party cannot trigger attack --\n");
 
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.square_first_thing_base = 66;
@@ -2573,7 +2573,9 @@ static void test_c37_group_approach_uses_stored_target_without_party_sight(void)
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
-    profile.party_x = 2;
+    /* The party is on the same column, but behind the north-facing group.
+     * ReDMCSB F0200 must reject it as an attack target despite the shared axis. */
+    profile.party_x = 0;
     profile.party_y = 2;
     profile.champion_count = 1;
     profile.party_state_valid = 1;
@@ -2593,8 +2595,9 @@ static void test_c37_group_approach_uses_stored_target_without_party_sight(void)
     profile.active_group_state[0].prior_map_y = 0;
     profile.active_group_state[0].home_map_x = 0;
     profile.active_group_state[0].home_map_y = 0;
+    profile.active_group_state[0].directions = 0u; /* North. */
     profile.active_group_state[0].target_map_x = 0;
-    profile.active_group_state[0].target_map_y = 2;
+    profile.active_group_state[0].target_map_y = 1;
 
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -2609,6 +2612,12 @@ static void test_c37_group_approach_uses_stored_target_without_party_sight(void)
     CHECK(test_get_le16(raw, 66) == 0xfffeu &&
               test_get_le16(raw, 68) == (uint16_t)(4u << 10),
           "C37 stored-target fixture moves toward prior visible target");
+    CHECK((test_get_le16(raw, 84) & 0x000fu) == 7u &&
+              count_queued_event_type(
+                  &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 0 &&
+              count_queued_event_type(
+                  &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1) == 0,
+          "C37 back-facing party does not enter attack or queue C38 work");
     CHECK(profile.active_group_state_count == 1u &&
               profile.active_group_state[0].valid &&
               profile.active_group_state[0].map_x == 0 &&
@@ -2617,7 +2626,7 @@ static void test_c37_group_approach_uses_stored_target_without_party_sight(void)
               profile.active_group_state[0].prior_map_y == 0 &&
               profile.active_group_state[0].target_map_x == 0 &&
               profile.active_group_state[0].target_map_y == 2,
-          "C37 stored-target fixture preserves ActiveGroup.TargetMapX/Y");
+          "C37 back-facing party does not produce an attack target transition");
 }
 
 static void test_c37_group_approach_defers_when_destination_has_group(void)
@@ -7643,7 +7652,7 @@ int main(void)
     test_c37_wary_creature_rejects_disallowed_teleporter();
     test_c37_group_approach_turns_moved_group_per_creature();
     test_c37_archenemy_double_move_requests_buzz();
-    test_c37_group_approach_uses_stored_target_without_party_sight();
+    test_c37_back_facing_party_does_not_trigger_attack();
     test_c37_group_approach_defers_when_destination_has_group();
     test_c37_vertical_material_door_blocks_short_creature();
     test_c37_blocked_wall_mirrors_half_square_pair_direction();

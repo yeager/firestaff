@@ -6096,6 +6096,21 @@ static int csb_v1_runtime_f0200_visible_party_distance(
         csb_v1_runtime_f0199_square_blocks_view, &context);
 }
 
+static int csb_v1_runtime_variant_uses_media720_attack_ticks(
+    CSB_V1_VariantId variant_id)
+{
+    /* ReDMCSB GROUP.C F0209's MEDIA720 editions also reject creatures whose
+     * G0243 AttackTicks value is C255_UNKNOWN before entering C6. */
+    return variant_id == CSB_V1_VARIANT_REFERENCE_I34_EN ||
+        variant_id == CSB_V1_VARIANT_REFERENCE_I34_MULTI ||
+        variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+        variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        variant_id == CSB_V1_VARIANT_FMTOWNS_JA ||
+        variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        variant_id == CSB_V1_VARIANT_AMIGA31_MULTI;
+}
+
 static void csb_v1_runtime_apply_group_behavior_timeline_record(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record)
@@ -6514,6 +6529,8 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
             }
             if (behavior == 7) {
                 CSB_V1_RuntimeActiveGroupState *active_state;
+                struct DM1CreatureInfo_Compat source_info;
+                int visible_distance = 0;
                 int party_visible = (distance_x == 0 || distance_y == 0);
                 int target_map_index = record->mapIndex;
                 int target_x = record->mapX;
@@ -6529,7 +6546,24 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
 
                 movement_ticks = csb_v1_runtime_creature_movement_ticks(
                     (int)thing_record[4]);
-                if (party_visible && distance_x + distance_y <= 1) {
+                if (F0890d_ORCH_GetCreatureInfoPc34Compat(
+                        (int)thing_record[4], &source_info)) {
+                    visible_distance =
+                        csb_v1_runtime_f0200_visible_party_distance(
+                            profile, creature_profile, group_thing,
+                            creature_count, record->mapIndex,
+                            record->mapX, record->mapY);
+                }
+                /* ReDMCSB GROUP.C F0209 calls F0200 before the C7-to-C6
+                 * transition. Axis alignment alone is insufficient: use its
+                 * facing, invisibility, sight-range and F0199 route result. */
+                if (party_visible &&
+                    visible_distance > 0 &&
+                    visible_distance <= ((source_info.ranges >> 12) & 0x0f) &&
+                    (!distance_x || !distance_y) &&
+                    (!csb_v1_runtime_variant_uses_media720_attack_ticks(
+                         profile->variant_id) ||
+                     source_info.attackTicks != 255)) {
                     flags = (uint16_t)((flags & 0xFFF0u) | 6u);
                     csb_v1_runtime_write_u16(thing_record + 14, flags);
                     csb_v1_runtime_set_active_group_target(
