@@ -93,8 +93,12 @@ uses original DOS PC34 data read locally from
 exits 0. It installs no campaign state, creature position, health, RNG or
 timer. All progression uses ordinary M11 commands and pointer input with
 creature AI, poison and timers active. No RAR archive is in scope or used.
-Evidence is retained in `.codex-scratch/map7-solid-key-main-v2/campaign.log` with
-process status `0` in `.codex-scratch/map7-solid-key-main-v2/exit-code.txt`.
+The earlier key-only evidence is retained in
+`.codex-scratch/map7-solid-key-main-v2/campaign.log` with process status `0`
+in `.codex-scratch/map7-solid-key-main-v2/exit-code.txt`. The expanded map7
+combat/lock replay on top of current `origin/main` is retained in
+`.codex-scratch/map7-main-verified.log` with status `0` in
+`.codex-scratch/map7-main-verified.exit`.
 
 The route retains the map5 checkpoints above, reaches map6 at `(25,25,d0)` on
 T30752 with five live native groups, and replans across the loaded map using
@@ -102,12 +106,25 @@ nine ordinary movement/turn inputs. It then takes the original down stair at
 `(27,26)` and arrives on map7 at `(12,20,d1)` on T30770. The destination has
 17 live native groups. The handoff check confirms all three champions remain
 alive and that F0284 rotates each champion's cell and facing as the source
-requires. Ordinary input then reaches and picks up the original Solid178 item
+requires. Ordinary input reaches and picks up the original Solid178 item
 `0x684d` at `(20,2)` on tick `30822`; the test checks its single inventory
-owner and all three living champions. The full campaign test passes from the
-Hall of Champions through this key pickup.
+owner and all three living champions. It then uses the live formation and
+ordinary Katana action menu to kill all three creatures in original group18 at
+`(2,10)` and `(2,11)`. Ten MELEE actions produce eight damaging hits and two
+recorded misses; each receipt must identify map7, group18 and IAIDO. No
+creature health or party pose is installed by the test. The party survives
+with HP `4/40/42`.
 
-This verifies the start of map7 and the key pickup, not the Solid-key lock or
-the rest of DM1. The tested route currently stops because the keyhole approach
-is blocked by a live Mummy group; ordinary combat and the remaining campaign
-still need verification through the natural FUSE ending. Save, audio, visual and other-edition parity also remain open.
+After the group dies, normal movement reaches the west side of wall `(1,11)`.
+The original Solid key `0x284d` is retrieved through the inventory UI and used
+on the rendered keyhole. The replay verifies source sensor225 (C004, Once,
+Solid178, target `(2,12)`), exact key retirement, one delayed SET and the
+animated door opening by tick `31181`; all three champions remain alive. The
+entire replay from the Hall of Champions exits 0. The evidence log includes
+the ten attack receipts, original sensor/key ownership checks and the open
+door.
+
+The party is nearly dead after combat. A trial of the existing Lo Vi recovery
+helper returned early without healing; the exact map7 UI or inventory blocker
+is unresolved. The Skeleton Key, map8–14 and the natural FUSE ending remain
+unverified. Save, audio, visual and other-edition parity also remain open.

@@ -6575,3 +6575,14 @@ not used as its final verification.
   IIGS 2.0 and 2.1 from original PO and ZIP sources. The focused real-media
   CTest passes. This proves these D3 ornaments only, not complete IIGS visual
   parity.
+- 2026-12-08: Extended the unbroken natural PC34 campaign through map7's
+  original Solid-key lock. After the ordinary map6-to-map7 stair handoff and
+  Solid178 pickup, IAIDO clears the authentic three-Mummy group with ten
+  Katana MELEE actions chosen from the live action menu; eight receipts deal
+  damage and two record source misses. Every receipt is checked against map7,
+  group18 and IAIDO. The party remains alive at HP4/40/42. Ordinary inventory
+  input retrieves the original Solid key, rendered keyhole input consumes it
+  at Once sensor225, and the original door at (2,12) opens after one delayed
+  SET. Full replay exits 0 from original local DOS PC34 data. Safe recovery,
+  map8–14 and the ending remain open; see
+  `docs/dm1/dm1_pc34_private_map5_campaign.md`.

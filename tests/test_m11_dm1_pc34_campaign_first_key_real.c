@@ -502,6 +502,10 @@ int main(void)
     puts("PASS natural PC34 campaign through original map7 stair handoff");
     REQUIRE(dm1_pc34_map7_solid_key_real(&state, frame), "natural original map7 route reaches and carries the Solid key");
     puts("PASS natural PC34 campaign through original map7 Solid key");
+    REQUIRE(dm1fd_clear_map7_mummies(&state, frame), "natural map7 encounter clears the original Mummy group with live Katana actions");
+    puts("PASS natural map7 Mummy group combat");
+    REQUIRE(dm1fd_unlock_solid(&state, frame), "natural original map7 campaign opens its Solid-key door");
+    puts("PASS natural PC34 campaign through original map7 Solid lock");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);

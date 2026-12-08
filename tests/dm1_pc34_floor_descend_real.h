@@ -3,6 +3,8 @@
 #ifndef DM1_PC34_FLOOR_DESCEND_REAL_H
 #define DM1_PC34_FLOOR_DESCEND_REAL_H
 #define FD_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Floor descent: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
+static int dm1fd_events(const M11_GameViewState *s,int map,int x,int y,uint32_t when,int effect)
+{int n=0;for(int i=0;i<s->world.timeline.count;i++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[i];if(e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==map&&e->mapX==x&&e->mapY==y&&e->fireAtTick==when&&e->aux1==effect)n++;}return n;}
 static void dm1fd_report_map7_frontier(M11_GameViewState *s)
 {
  const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[7];
@@ -86,6 +88,56 @@ static int dm1fd_walk_to_square(M11_GameViewState *s,int map,int x,int y)
   uint32_t tick=s->world.gameTick;if(M11_GameView_HandleInput(s,inputs[action])==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||!pose(s,map,nx,ny,nd)||!dm1wt_poison(s))return 0;
  }
  return s->world.party.mapIndex==map&&s->world.party.mapX==x&&s->world.party.mapY==y;
+}
+static int dm1fd_approach_group_one(M11_GameViewState *s,int map,int gx,int gy)
+{
+ enum{SIDE=32,N=SIDE*SIDE*4};int q[N],prev[N],via[N],head=0,tail=0,goal=-1;
+ static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+ static const int moves[6]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT};
+ static const M12_MenuInput inputs[6]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_TURN_RIGHT,M12_MENU_INPUT_TURN_LEFT};
+ if(map<0||map>=s->world.dungeon->header.mapCount||s->world.party.mapIndex!=map||s->world.dungeon->maps[map].width>SIDE||s->world.dungeon->maps[map].height>SIDE)return 0;
+ int aimOffset=(s->world.party.champions[1].direction+4-s->world.party.direction)&3;
+#define FDA_NODE(x,y,d) (((((y)*SIDE)+(x))<<2)|((d)&3))
+ for(int i=0;i<N;i++)prev[i]=-2;int start=FDA_NODE(s->world.party.mapX,s->world.party.mapY,s->world.party.direction);prev[start]=-1;q[tail++]=start;
+ while(head<tail&&goal<0){int node=q[head++],x=(node>>2)%SIDE,y=node>>7,d=node&3,aim=(d+aimOffset)&3;if(x+dx[aim]==gx&&y+dy[aim]==gy){goal=node;break;}struct PartyState_Compat p=s->world.party;p.mapIndex=map;p.mapX=x;p.mapY=y;p.direction=d;
+  for(int k=0;k<6;k++){struct MovementResult_Compat edge;struct PartyState_Compat step=p;if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&step,moves[k],&edge)||edge.newMapIndex!=map||edge.newMapX<0||edge.newMapY<0||edge.newMapX>=s->world.dungeon->maps[map].width||edge.newMapY>=s->world.dungeon->maps[map].height)continue;int nx=edge.newMapX,ny=edge.newMapY,nd=edge.newDirection;if(k<4){unsigned char tile=s->world.dungeon->tiles[map].squareData[nx*s->world.dungeon->maps[map].height+ny];int element=(tile>>5)&7;if(element==DUNGEON_ELEMENT_STAIRS||(element==DUNGEON_ELEMENT_PIT&&(tile&8)&&!(tile&1))||dm1m4_group(s,map,nx,ny)>=0)continue;step.mapX=nx;step.mapY=ny;step.direction=nd;struct PostMoveResolution_Compat post;if(!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&step,s->world.gameTick,&post)||post.finalMapIndex!=map||dm1m4_group(s,map,post.finalMapX,post.finalMapY)>=0)continue;nx=post.finalMapX;ny=post.finalMapY;nd=post.finalDirection;}int next=FDA_NODE(nx,ny,nd);if(prev[next]==-2){prev[next]=node;via[next]=k;q[tail++]=next;}}
+ }
+ if(goal<0)return 0;if(goal==start)return 1;int route[N],count=0;while(prev[goal]>=0){route[count++]=via[goal];goal=prev[goal];}int action=route[count-1];uint32_t tick=s->world.gameTick;if(M11_GameView_HandleInput(s,inputs[action])==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1)return 0;for(int i=0;i<5;i++)if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;return dm1wt_poison(s);
+#undef FDA_NODE
+}
+static int dm1fd_clear_map7_mummies(M11_GameViewState *s,unsigned char *fb)
+{
+ struct DungeonGroup_Compat *g=&s->world.things->groups[18];static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+ int attacks=0;for(int turn=0;turn<800&&attacks<40&&(g->health[0]||g->health[1]||g->health[2]||g->health[3]);turn++){
+  int gx=-1,gy=-1;unsigned cells=0;if(!dm1iron_party_alive(s)){fprintf(stderr,"Map7 probe party died turn%d pose%d:%d,%d,d%d hp%u/%u/%u\n",turn,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}int groupMap=locate_group(s,18,&gx,&gy,&cells);if(groupMap!=7){fprintf(stderr,"Map7 Mummy group moved/off map turn%d groupMap%d pos%d,%d HP%u,%u,%u,%u\n",turn,groupMap,gx,gy,g->health[0],g->health[1],g->health[2],g->health[3]);return 0;}
+  if(!dm1gem_formation(s,fb)||!dm1iron_party_alive(s)){fprintf(stderr,"Map7 probe formation/death turn%d pose%d,%d,d%d hp%u/%u/%u\n",turn,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}
+  if(s->actionDisabledTicks[1]){if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED){fprintf(stderr,"Map7 probe cooldown wait ignored\n");return 0;}continue;}
+  gx=-1;gy=-1;if(locate_group(s,18,&gx,&gy,&cells)!=7){fprintf(stderr,"Map7 probe Mummy missing\n");return 0;}int d=s->world.party.champions[1].direction&3;int aim=s->world.party.mapX+dx[d]==gx&&s->world.party.mapY+dy[d]==gy&&dm1iron_actor_can_reach(s);
+  if(!aim){if(!dm1fd_approach_group_one(s,7,gx,gy)){fprintf(stderr,"Map7 probe approach failed turn%d party%d,%d,d%d IAIDO d%u cell%u Mummy%d,%d\n",turn,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[1].direction,s->world.party.champions[1].cell,gx,gy);return 0;}continue;}if(s->actionDisabledTicks[1]){if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED){fprintf(stderr,"Map7 probe idle ignored\n");return 0;}continue;}
+  int x,y,w,h;unsigned char actions[3];uint64_t cursor=s->world.dm1RuntimeEventSequence;uint32_t attackTick=s->world.gameTick;
+  if(!M11_GameView_GetV1ActionIconCellZone(1,&x,&y,&w,&h)||!dm1heal_click(s,fb,x+w/2,y+h/2)||M11_GameView_GetActingChampionOrdinal(s)!=2||!M11_GameView_GetActingActionIndices(s,actions)){fprintf(stderr,"Map7 probe UI attack menu failed turn%d\n",turn);return 0;}
+  int row=-1,bestDamage=-1,bestStamina=INT_MAX,bestHit=-1;for(int a=0;a<3&&actions[a]!=0xff;a++){int damage=dm1_v1_graphic560_action_damage_factor_get_pc34(actions[a]),hit=dm1_v1_graphic560_action_hit_probability_get_pc34(actions[a]),stamina=dm1_v1_graphic560_action_stamina_get_pc34(actions[a]);if(!dm1_v1_action_is_melee_contact_f0407_pc34(actions[a])||damage<=0||stamina<0)continue;if(row<0||damage*hit>bestDamage*bestHit||(damage*hit==bestDamage*bestHit&&stamina<bestStamina)){row=a;bestDamage=damage;bestHit=hit;bestStamina=stamina;}}
+  if(row<0||!M11_GameView_GetV1ActionMenuRowZone(row,&x,&y,&w,&h)||!dm1heal_click(s,fb,x+w/2,y+h/2)||!s->actionDisabledTicks[1]){fprintf(stderr,"Map7 probe UI attack action failed turn%d party%d,%d,d%d IAIDO d%u action%u/%u/%u\n",turn,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[1].direction,actions[0],actions[1],actions[2]);return 0;}
+  DM1RuntimeEventReceipt_Compat receipts[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];uint64_t since=cursor,dropped=0;size_t n=DM1_RuntimeEventReceiptsSince_Compat(&s->world,&since,receipts,DM1_RUNTIME_EVENT_RECEIPT_CAPACITY,&dropped);int matched=0;
+  for(size_t i=0;i<n;i++)if(receipts[i].sequence>cursor&&receipts[i].kind==DM1_RUNTIME_EVENT_PLAYER_ATTACK){int miss=receipts[i].outcome==COMBAT_OUTCOME_MISS&&receipts[i].damage==0&&receipts[i].hpAfter==receipts[i].hpBefore;if(receipts[i].groupIndex!=18||receipts[i].championIndex!=1||receipts[i].mapIndex!=7||(!miss&&(receipts[i].damage<=0||receipts[i].hpAfter>=receipts[i].hpBefore))){fprintf(stderr,"Map7 invalid Mummy attack receipt tick%u group%d actor%d map%d damage%d HP%d->%d outcome%d\n",receipts[i].gameTick,receipts[i].groupIndex,receipts[i].championIndex,receipts[i].mapIndex,receipts[i].damage,receipts[i].hpBefore,receipts[i].hpAfter,receipts[i].outcome);return 0;}fprintf(stderr,"Map7 Katana receipt tick%u group%d actor%d damage%d HP%d->%d outcome%d\n",receipts[i].gameTick,receipts[i].groupIndex,receipts[i].championIndex,receipts[i].damage,receipts[i].hpBefore,receipts[i].hpAfter,receipts[i].outcome);matched++;}
+  fprintf(stderr,"Map7 attack%d end tick%u->%u pose%d,%d,d%d IAIDO d%u cell%u Mummy%d,%d cells%02x dirs%02x health%u,%u,%u,%u partyHP%u/%u/%u receipts%d dropped%llu\n",attacks+1,attackTick,s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[1].direction,s->world.party.champions[1].cell,gx,gy,cells,g->direction,g->health[0],g->health[1],g->health[2],g->health[3],s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,matched,(unsigned long long)dropped);if(!matched)return 0;attacks++;
+ }
+ fprintf(stderr,"Map7 probe finished attacks%d party%d,%d,d%d hp%u/%u/%u Mummy health%u,%u,%u,%u next%04x\n",attacks,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,g->health[0],g->health[1],g->health[2],g->health[3],g->next);return attacks>0&&!(g->health[0]||g->health[1]||g->health[2]||g->health[3])&&g->next==THING_NONE&&dm1iron_party_alive(s);
+}
+static int dm1fd_unlock_solid(M11_GameViewState *s,unsigned char *fb)
+{
+ const int map=7,sensorIndex=225,wallX=1,wallY=11,doorX=2,doorY=12;const unsigned short key=0x284d;
+ FD_REQUIRE(s->world.party.mapIndex==map&&dm1cavern_owners(s,key)==1&&dm1iron_party_alive(s),"the original Solid key remains uniquely carried after the authentic Mummy group dies");
+ FD_REQUIRE(dm1fd_walk_to_square(s,map,2,11)&&dm1cavern_face(s,3),"ordinary movement and turns reach the original keyhole from its west-facing corridor side");
+ FD_REQUIRE(dm1gem_retrieve(s,fb,key)&&(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==key,"ordinary inventory UI retrieves the same original Solid key for its door");
+ const struct DungeonSensor_Compat original=s->world.things->sensors[sensorIndex];unsigned char *raw=s->world.things->rawThingData[THING_TYPE_SENSOR]+sensorIndex*8;unsigned char before[8],expected[8],payload[2];unsigned char *keyRaw=s->world.things->rawThingData[THING_TYPE_JUNK]+THING_GET_INDEX(key)*4;
+ FD_REQUIRE(original.sensorType==4&&original.sensorData==178&&original.onceOnly&&original.effect==0&&original.value==1&&!original.localEffect&&!original.revertEffect&&original.targetMapX==doorX&&original.targetMapY==doorY&&chain_has(s,map,wallX,wallY,(unsigned short)((THING_TYPE_SENSOR<<10)|sensorIndex))&&(s->world.dungeon->tiles[map].squareData[doorX*s->world.dungeon->maps[map].height+doorY]&7)==4,"map7's original C004 Once sensor225 targets the closed door at(2,12)");
+ memcpy(before,raw,8);memcpy(expected,before,8);expected[2]&=0x80;memcpy(payload,keyRaw+2,2);M11_GameView_Draw(s,fb,320,200);int x,y,w,h;uint32_t due=s->world.gameTick+1;
+ FD_REQUIRE(M11_GameView_GetD1CWallOrnamentZone(s,&x,&y,&w,&h)&&dm1fd_events(s,map,doorX,doorY,due,0)==0&&dm1heal_click(s,fb,x+w/2,33+y+h/2)&&dm1fd_events(s,map,doorX,doorY,due,0)==1,"ordinary rendered keyhole input consumes the key and queues exactly one delayed SET for its original door");
+ FD_REQUIRE((DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x3fff&&dm1cavern_owners(s,key)==0&&dm1topaz_word(keyRaw)==THING_NONE&&s->world.things->junks[THING_GET_INDEX(key)].next==THING_NONE&&memcmp(payload,keyRaw+2,2)==0&&s->world.things->sensors[sensorIndex].sensorType==0&&memcmp(raw,expected,8)==0,"Once disables only native sensor225 and retires the exact Solid item owner");
+ unsigned char *door=&s->world.dungeon->tiles[map].squareData[doorX*s->world.dungeon->maps[map].height+doorY];for(int i=0;i<64&&(*door&7);i++)FD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"the source door animation and party poison continue while Solid opens Door");
+ FD_REQUIRE((*door&7)==0&&dm1iron_party_alive(s),"the actual consumed Solid Key opens its native map7 door with all heroes alive");
+ fprintf(stderr,"Map7 actual Solid178 lock sensor%d wall%d,%d Door%d,%d open GT%u HP%u/%u/%u\n",sensorIndex,wallX,wallY,doorX,doorY,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 1;
 }
 static int dm1_pc34_map7_solid_key_real(M11_GameViewState *s,unsigned char *fb)
 {

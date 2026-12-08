@@ -1,12 +1,13 @@
 ## Current natural PC34 continuation (2026-12-08)
 
-The current working-branch natural DOS PC34 input run exits 0 after the
-map5 southern AND/third Iron key, all three original Iron locks, timed Solid
-Key and Corn checkpoints. The live Wizard Eye wanders away from the party's
-route; no Eye kill is claimed. Continue from the authenticated Corn checkpoint
-through the rest of the original campaign, then verify the natural FUSE/ending
-handoff. Save, audio, visual and other-edition parity remain separate open
-work. RAR files remain out of scope. See
+The current working-branch natural DOS PC34 input run exits 0 after reaching
+map7, clearing its original three-Mummy group and opening the original
+Solid-key door. The party finishes that fight at HP4/40/42; the immediate
+recovery trial returned early without healing, and the next stair is not yet
+verified. First establish a natural recovery/retreat, then continue map7 and
+the remaining original levels through the natural FUSE/ending handoff. Save,
+audio, visual and other-edition parity remain separate open work. RAR files
+remain out of scope. See
 [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
