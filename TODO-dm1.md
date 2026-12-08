@@ -121,8 +121,11 @@ defeat PC34's Wizard Eye group79 (HP164); its original second Key of B `0x2853`
 appears on the floor with one owner. Ordinary travel through that branch,
 travel to the drop square, and use of the second key remain open. From a
 test-only pose on the Wizard Eye's actual death square, an ordinary rendered
-floor-item click picks up the key with exactly one owner. The south branch and
-final exit remain open.
+floor-item click picks up the key with exactly one owner. From a second
+test-only pose at the final lock, the ordinary rendered keyhole click consumes
+it, opens door `(20,12)`, and ordinary movement enters that doorway. Natural
+travel to the drop, the rest of the eastern exit route, the south branch and
+floor completion remain open.
 Natural Level 9 access and Snake reset behavior also remain unverified. Local
 PC34 data has no sensors along the tested S-route corridor. It has eleven
 sensor-driven teleport tiles around `(22–24,14–18)`, a separate area whose

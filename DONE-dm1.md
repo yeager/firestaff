@@ -22,9 +22,11 @@ combat pose, HP/mana refill and native Lo Ful Ir projectiles defeat it; its
 original key appears on the floor with one owner. Ordinary travel through the
 Wizard Eye corridor is not yet verified. From a test-only pose on the key's
 actual death square, an ordinary rendered floor-item click picks it up and
-leaves exactly one owner. Natural travel to that square, use of the key at the
-final lock, the south branch and the exit remain open. Both focused CTests pass
-against the local original PC34 archive.
+leaves exactly one owner. A test-only pose at the final lock then uses the
+ordinary rendered keyhole click; it consumes the key, opens the original door
+at `(20,12)`, and ordinary M11 movement enters it. Natural travel to the key,
+the rest of the eastern exit route, the south branch and floor completion remain
+open. Both focused CTests pass against the local original PC34 archive.
 
 ## PC34 Level 9 Door132 stair handoff (2026-12-08)
 

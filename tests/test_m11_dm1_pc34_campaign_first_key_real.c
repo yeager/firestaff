@@ -516,8 +516,33 @@ int main(void)
                         key_owner_count(&state, 0x2853) == 1,
                         "ordinary rendered floor-item input picks up the north branch's second Key of B");
             }
+            state.world.party.mapX = 19;
+            state.world.party.mapY = 12;
+            state.world.party.direction = 0;
+            {
+                unsigned char *door = &state.world.dungeon->tiles[9].squareData[
+                    20 * state.world.dungeon->maps[9].height + 12];
+                int x, y, w, h;
+                REQUIRE((*door & 7) == 4 &&
+                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x2853,
+                        "the original final Key of B lock is closed with the second branch key held");
+                M11_GameView_Draw(&state, frame, 320, 200);
+                REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state, &x, &y, &w, &h) &&
+                        click(&state, x + w / 2, 33 + y + h / 2),
+                        "ordinary rendered keyhole input uses the north branch's second Key of B");
+                for (int tick = 0; tick < 16 && (*door & 7); ++tick)
+                    (void)M11_GameView_AdvanceIdleTick(&state);
+                REQUIRE((*door & 7) == 0 &&
+                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                        key_owner_count(&state, 0x2853) == 0,
+                        "the final original Key of B lock opens and consumes its key");
+                REQUIRE(input(&state, M12_MENU_INPUT_TURN_RIGHT) &&
+                        pose(&state, 9, 19, 12, 1) &&
+                        input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 20, 12, 1),
+                        "ordinary M11 movement passes through the final Key of B door");
+            }
         }
-        puts("PASS PC34 Level 10 Skeleton and Wizard Eye Key of B pickup");
+        puts("PASS PC34 Level 10 Skeleton and Wizard Eye Key of B exit lock");
         result = 0;
         goto done;
     }
