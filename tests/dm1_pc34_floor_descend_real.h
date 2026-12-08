@@ -185,7 +185,7 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
  s->world.party.direction=1;
  M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick;
  int clicked=dm1heal_click(s,fb,112,82);
- for(int n=0;clicked&&n<16;n++)if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+ for(int n=0;clicked&&n<1;n++)if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
  fprintf(stderr,"Map7 Z wall-button rendered click%d tick%u->%u tile8,21=%02x sensor611=%u sensor317=%u\n",clicked,tick,s->world.gameTick,s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21],s->world.things->sensors[611].value,s->world.things->sensors[317].value);
  struct PartyState_Compat passage=s->world.party;struct MovementResult_Compat passageEdge={0};
  passage.mapX=8;passage.mapY=22;passage.direction=0;
@@ -304,6 +304,7 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
    if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON"))
     FD_REQUIRE(dm1fd_probe_level9_g_to_level8_z(s,fb),
      "cheated Level 9 up-stair probe records Level 8 wall input and reciprocal stair");
+   if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON"))return 1;
    {
     unsigned char *door122=&s->world.dungeon->tiles[map].squareData[3*s->world.dungeon->maps[map].height+22];
     int approach=dm1fd_walk_to_square(s,map,3,23);

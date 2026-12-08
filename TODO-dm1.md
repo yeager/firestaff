@@ -74,15 +74,17 @@ separate test-only forced-approach replay verifies F0705/M11 handoffs through
 map index13. This does not close the natural Level 9 puzzle route or gameplay,
 puzzles, combat, or ending on maps9–13. The replay does not edit game data.
 
-The hintbook's G-to-Z route is now partially verified: the Level 9 up stair
-at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of the wall at
-`(9,22)`. That wall has two packed-cell-3 sensors; sensor317 targets map7
-`(8,21)`. A test-only side pose at `(8,22)` facing east, with one test leader,
-followed by the normal rendered wall click triggered the original sensors and
-changed `(8,21)` from `c0` to `c4`. The normal F0702 movement resolver then
-accepted entry into `(8,21)`, and the ordinary M11 stair input returned the
-party to map8. The west-side approach and subsequent gem/pit sequence are not
-yet verified as natural gameplay.
+The hintbook's G-to-Z route is partially verified in the full campaign. The
+Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
+the wall at `(9,22)`. With the three recruited living champions and 20 live
+groups, the ordinary group-aware planner and movement reached `(8,22)` without
+a position change. A normal rendered wall click triggered the original
+packed-cell-3 sensors; one source tick changed `(8,21)` from `c0` to `c4`, and
+the normal F0702 resolver accepted passage into that square. The ordinary M11
+stair input returned the party to map8. Reaching the Level 9 Green Gem chest,
+using the gem in the pit, and continuing through that door remain unverified
+as natural gameplay; the existing C004 regression still uses controlled
+approach poses.
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 

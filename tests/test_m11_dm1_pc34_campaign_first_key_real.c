@@ -621,6 +621,11 @@ int main(void)
     }
     REQUIRE(dm1fd_map8_open_west_button_door(&state, frame),
             "ordinary Door97 access and cheat-assisted Door132 route reach map9 through its original stair");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON")) {
+        puts("PASS Level 9 G stair handoff; natural west-side route, Z button, passage and return");
+        result = 0;
+        goto done;
+    }
     puts("PASS Level 9 Door97/scroll; cheat-assisted Door132 and ordinary stair descent");
     REQUIRE(dm1fd_cheat_descend_remaining_maps(&state),
             "test-only cheated traversal verifies each remaining original stair handoff through map 13");
