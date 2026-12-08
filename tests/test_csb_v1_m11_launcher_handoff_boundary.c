@@ -3141,6 +3141,10 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
         int front_opaque = 0, front_matched = 0, front_changed = 0;
         int removed = 0;
         int d2_changed = 0;
+        int d2_front_opaque = 0, d2_front_matched = 0;
+        int d2_back_opaque = 0, d2_back_matched = 0;
+        CSB_V1_F0141G0209ObjectInfoReceiptPc34 d2_first_info;
+        CSB_V1_F0141G0209ObjectInfoReceiptPc34 d2_second_info;
         static const unsigned char d2_palette[16] =
             {0,1,2,3,4,3,6,7,5,9,10,11,12,13,14,15};
         if (head == 0x0dd1 && first == 0x5427 && second == 0xd428 &&
@@ -3165,6 +3169,60 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
             profile->runtime.party_x = 15;
             chain_graphic = (M11_AssetSlot *)M11_AssetLoader_Load(
                 &view->assetLoader, 408u);
+            memset(&d2_first_info, 0, sizeof(d2_first_info));
+            memset(&d2_second_info, 0, sizeof(d2_second_info));
+            /* ReDMCSB DUNVIEW.C:1534-1535,1573-1590,1825-1831 and
+             * F0115:4834-4916 provide an independent D2C oracle. Both
+             * original DB5s use G0209 aspect 47 / native graphic 408.
+             * Facing west gives view cells 2 (D2 scale 20) and 0 (D3 scale
+             * 16); odd absolute cells select G0217 row 8. The source
+             * G0218 set-1 D2C coordinates are (136,86) and (92,78). */
+            if (chain_graphic && chain_graphic->loaded &&
+                chain_graphic->pixels && chain_graphic->width == 16u &&
+                chain_graphic->height == 7u &&
+                csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
+                    candidate, (uint16_t)first, &d2_first_info) &&
+                csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
+                    candidate, (uint16_t)second, &d2_second_info) &&
+                d2_first_info.valid && d2_second_info.valid &&
+                d2_first_info.object_info_index == 53 &&
+                d2_second_info.object_info_index == 53 &&
+                view->csbAtariStObjectAspects[53] == 47 &&
+                view->dm1NativeObjectAspects[47 * 6] == 48u &&
+                view->dm1NativeObjectAspects[47 * 6 + 2] == 8u &&
+                view->dm1NativeObjectAspects[47 * 6 + 3] == 7u &&
+                view->dm1NativeObjectAspects[47 * 6 + 5] == 1u &&
+                view->dm1NativeObjectCoordinates[((1 * 10 + 3) * 5 + 2) * 2] == 136u &&
+                view->dm1NativeObjectCoordinates[((1 * 10 + 3) * 5 + 2) * 2 + 1] == 86u &&
+                view->dm1NativeObjectCoordinates[((1 * 10 + 3) * 5) * 2] == 92u &&
+                view->dm1NativeObjectCoordinates[((1 * 10 + 3) * 5) * 2 + 1] == 78u) {
+                static const unsigned char d3_palette[16] =
+                    {0,12,1,3,4,3,0,6,3,9,10,11,0,2,14,13};
+                for (int row = 0; row < 4; ++row)
+                    for (int col = 0; col < 10; ++col) {
+                        const unsigned sx = (85183u + 104832u * (unsigned)col) >> 16;
+                        const unsigned sy = (90111u + 114688u * (unsigned)row) >> 16;
+                        const unsigned char pixel =
+                            d2_palette[chain_graphic->pixels[sy * 16 + sx]];
+                        if (pixel != 10u) {
+                            ++d2_front_opaque;
+                            if (d2_with[(114 + row) * 320 + 178 + col] == pixel)
+                                ++d2_front_matched;
+                        }
+                    }
+                for (int row = 0; row < 3; ++row)
+                    for (int col = 0; col < 8; ++col) {
+                        const unsigned sx = (98303u + 131072u * (unsigned)col) >> 16;
+                        const unsigned sy = (109215u + 152896u * (unsigned)row) >> 16;
+                        const unsigned char pixel =
+                            d3_palette[chain_graphic->pixels[sy * 16 + sx]];
+                        if (pixel != 10u) {
+                            ++d2_back_opaque;
+                            if (d2_with[(108 + row) * 320 + 136 + col] == pixel)
+                                ++d2_back_matched;
+                        }
+                    }
+            }
             if (chain_graphic && chain_graphic->loaded &&
                 chain_graphic->pixels && chain_graphic->width == 16u &&
                 chain_graphic->height == 7u) {
@@ -3225,8 +3283,10 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                         front_opaque > 0 && front_matched > 0 &&
                         front_changed > 0,
                     "Atari D1C traverses authentic MINI DB3/DB5/DB5 chain in source cell order");
-        expect_true(removed && d2_changed > 0,
-                    "Atari D2C viewport changes when its authentic MINI DB5 chain is unlinked (visibility only; pixel parity open)");
+        expect_true(removed && d2_changed > 0 &&
+                        d2_front_opaque > 0 && d2_front_matched == d2_front_opaque &&
+                        d2_back_opaque > 0 && d2_back_matched == d2_back_opaque,
+                    "Atari D2C original DB5 pair matches source G0218/F0129/G0214 pixels and vanishes after unlink (original capture parity open)");
     }
     /* ReDMCSB DUNVIEW.C: F0107 (3502), F0115 (4547, 7843), and G0192 (834).
      * Original Utility MINI map 7 (16,13) binds G0192 alcove ornament 3 to
