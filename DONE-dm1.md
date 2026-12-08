@@ -8,8 +8,10 @@ same object with one party owner. Natural Level 9 Lo Vi recovery raises CHANI
 from HP4 to 18. At the scroll checkpoint the party has Air skill `4/1/1` and
 mana `10/8/22`; Lo-power Lightning needs Air 5 and 17 mana, so no Lightning
 cast or damage is claimed. One natural WUUF Lo Des Ven attempt passes F0412 at
-Water1/Wisdom47, pays 11 mana and advances its Poison Bolt to Ruster's square,
-but leaves Ruster at HP194. The party survives. The complete original DOS PC34
+Water1/Wisdom47 and pays 11 mana. A fix to F0327 now carries poison attack 90
+through the runtime projectile; the full replay checks that value and its four
+movement steps to Ruster's square. Ruster remains at HP194, so impact/creature-hit
+resolution is still unverified. The party survives. The complete original DOS PC34
 replay exits 0. A reliable Ruster route, Door133, gem/pit sequence, later floors
 and natural ending remain unverified. See
 [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).

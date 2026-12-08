@@ -156,9 +156,12 @@ command, reads it through the inventory eye, and stores the same scroll in the
 party inventory. At this checkpoint CHANI/IAIDO/WUUF have Air skill `4/1/1`
 and mana `10/8/22`. Lo-power OH KATH RA needs Air 5 and 17 mana. One natural
 Lo Des Ven attempt by WUUF is accepted by the source underpractice roll at
-Water 1/Wisdom 47, pays 11 mana, and moves its Poison Bolt from `(11,30)` to
-Ruster's live square `(13,30)`. The bolt retires without changing Ruster's HP
-`194`; the party survives. This does not establish a reliable damage route.
+Water 1/Wisdom 47 and pays 11 mana. Campaign tracing found that F0327 omitted
+the poison payload from the live projectile; the fix carries poison attack 90,
+verified before movement and through all four movement steps to Ruster's live
+square `(13,30)`. The bolt retires without changing Ruster's HP `194`; impact/
+creature-hit resolution remains unverified, so this does not establish a
+reliable damage route.
 Door133 at `(18,31)` and the remaining route beyond this pocket are still
 untested.
 

@@ -742,6 +742,14 @@ int dm1_v1_build_spell_projectile_create_input_f0327_pc34(
     outInput->stepEnergy = plan.stepEnergyAfterF0327;
     outInput->currentTick = context->gameTick;
     outInput->attackTypeCode = plan.attackTypeCode;
+    /* F0216/F0217 need the spell's raw poison payload alongside the C14
+     * explosion Thing.  C14 stores kinetic energy and attack only; keep the
+     * runtime mirror populated from the same F0327 impact attack so Poison
+     * Bolt and Poison Cloud retain their source effect on impact. */
+    if (plan.projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT ||
+        plan.projectileSubtype == PROJECTILE_SUBTYPE_POISON_CLOUD) {
+        outInput->poisonAttack = plan.attack;
+    }
     /* PROJEXPL.C F0212:76 stores the encoded magical Thing in Slot.
      * The runtime mirror must retain that same owner for F0216/F0217. */
     outInput->associatedThing = plan.projectileThing;

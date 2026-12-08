@@ -15,11 +15,13 @@ dealt nine damage while party HP fell from `18/70/42` to `19/46/16`; repeated
 melee is a poor route. At the scroll checkpoint CHANI/IAIDO/WUUF have Air skill
 `4/1/1` and mana `10/8/22`. Lo-power OH KATH RA requires Air 5 and 17 mana;
 no Lightning cast or damage is claimed. One real WUUF Lo Des Ven attempt
-passed the source underpractice roll at Water 1/Wisdom 47, paid 11 mana and
-advanced the Poison Bolt to Ruster's square `(13,30)`, but Ruster stayed at
-HP194. The party survived; this is not a reliable damage route. Find a stronger
-way to handle Ruster, then verify eastern Door133 at `(18,31)` and the onward
-route.
+passed the source underpractice roll at Water 1/Wisdom 47 and paid 11 mana.
+Campaign tracing found F0327 failed to copy the poison payload into the live
+projectile. The fix now preserves poison attack 90; the full replay confirms it
+through all four movement steps to `(13,30)`. Ruster still stays at HP194, so
+impact/creature-hit resolution remains unverified and this is not yet a reliable
+damage route. Investigate that contact, then verify eastern Door133 at `(18,31)`
+and the onward route.
 The original inscription strings decode at `(7,30)` (“WHEN IS ROCK NOT ROCK”),
 `(17,5)` (“WHAT IS UNDER FOOT IS SOON OVERHEAD”) and `(23,14)` (“LIGHTER
 THAN A FEATHER”), matching DMWeb's sequence. Ruster group57 is still alive

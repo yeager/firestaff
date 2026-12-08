@@ -238,6 +238,10 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
     if(dm1des_ven_last_cast_created){
      int pi=dm1des_ven_last_cast_projectile;
      FD_REQUIRE(pi>=0&&pi<PROJECTILE_LIST_CAPACITY,"accepted WUUF cast owns its actual projectile slot");
+     FD_REQUIRE(s->world.projectiles.entries[pi].projectileSubtype==PROJECTILE_SUBTYPE_POISON_BOLT&&
+       s->world.projectiles.entries[pi].poisonAttack==s->world.projectiles.entries[pi].attack&&
+       s->world.projectiles.entries[pi].poisonAttack>0,
+       "native F0327 Lo Des Ven carries its source poison attack into the runtime projectile");
      for(int wait=0;wait<8&&s->world.projectiles.entries[pi].reserved3;wait++){
       const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[pi];
       int gx=-1,gy=-1;unsigned gc=0;(void)locate_group(s,57,&gx,&gy,&gc);
