@@ -22,6 +22,7 @@
 #include "memory_combat_pc34_compat.h"
 #include "memory_runtime_dynamics_pc34_compat.h"
 #include "memory_creature_ai_pc34_compat.h"
+#include "memory_tick_orchestrator_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -9159,6 +9160,182 @@ static void test_csbwin_resume_restores_appended_dsa_tracing(void)
     remove(path);
 }
 
+static void setup_offparty_group_fixture(
+    CSB_V1_RuntimeProfile *profile,
+    CSB_V1_DungeonData *dungeon,
+    uint8_t *raw,
+    size_t raw_size)
+{
+    int i;
+
+    make_real_format_square_event_dungeon(dungeon, raw, raw_size);
+    dungeon->level_count = 2;
+    dungeon->level_widths[1] = 3;
+    dungeon->level_heights[1] = 3;
+    dungeon->level_offsets[1] = 9;
+    dungeon->square_first_thing_base = 120;
+    dungeon->square_first_thing_count = 2;
+    dungeon->thing_data_bases[4] = 124;
+    dungeon->thing_type_counts[4] = 1;
+
+    /* Two 3x3 maps share the source format column-count table at byte 76.
+     * The sole C04 starts on map 1, with a reserved thing-list slot for its
+     * random one-step destination. */
+    for (i = 0; i < 6; ++i) test_put_le16(raw, 76 + i * 2, 0u);
+    raw[dungeon->level_offsets[1] + real_format_square_offset(1, 1)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 84, 0u); /* Map 1, column X=1. */
+    test_put_le16(raw, 120, (uint16_t)(4u << 10));
+    test_put_le16(raw, 122, 0xffffu);
+    test_put_le16(raw, 124, 0xfffeu); /* C04.Next */
+    raw[128] = 2u;                   /* C02 Giggler, MovementTicks=3. */
+    raw[129] = 0xffu;
+    test_put_le16(raw, 130, 40u);
+    test_put_le16(raw, 138, 0u);     /* C0 wandering behavior. */
+
+    csb_v1_runtime_init(profile, NULL);
+    profile->chaos_magic.magic_initialized = 1;
+    profile->dungeon_handle = dungeon;
+    profile->variant_id = CSB_V1_VARIANT_ST20_EN; /* MEDIA240 */
+    profile->current_level = 0;
+    profile->game_time = 55u;
+    profile->timeline_queue.gameTick = profile->game_time;
+    profile->champion_count = 1;
+    profile->csbwin_random_seed_valid = 1;
+    profile->csbwin_random_seed = 0x5ca1ab1eu;
+}
+
+static void test_offparty_group_events_use_media240_random_step(void)
+{
+    static const int permitted_events[] = {
+        DM1_EVENT_UPDATE_ASPECT_GROUP,
+        DM1_EVENT_UPDATE_ASPECT_CREATURE_0,
+        DM1_EVENT_UPDATE_BEHAVIOR_GROUP,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0
+    };
+    static const int ignored_events[] = {
+        DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE,
+        DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE,
+        DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT,
+        DM1_EVENT_UPDATE_ASPECT_CREATURE_1,
+        DM1_EVENT_UPDATE_ASPECT_CREATURE_2,
+        DM1_EVENT_UPDATE_ASPECT_CREATURE_3,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_2,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3
+    };
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    const uint32_t initial_seed = 0x5ca1ab1eu;
+    const uint32_t expected_seed = initial_seed * UINT32_C(0xbb40e62d) + 11u;
+    const int expected_direction = (int)((expected_seed >> 8) & 3u);
+    const int expected_x = 1 + dx[expected_direction];
+    const int expected_y = 1 + dy[expected_direction];
+    struct DM1CreatureInfo_Compat creature_info;
+    size_t i;
+
+    printf("\n-- CSB MEDIA240 off-party group events --\n");
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(2, &creature_info) == 1,
+          "off-party fixture resolves Giggler MovementTicks from G0243");
+
+    for (i = 0; i < sizeof(permitted_events) / sizeof(permitted_events[0]);
+         ++i) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[192];
+        struct DM1_Event_V1 event;
+        int c37_index;
+        const struct DM1_Event_V1 *c37;
+
+        setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+        memset(&event, 0, sizeof(event));
+        event.type = (uint8_t)permitted_events[i];
+        event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
+        event.b_mapX = 1;
+        event.b_mapY = 1;
+        CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+              "off-party allowed event enters the shared timeline");
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+              "off-party allowed event dispatches once");
+        c37_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+        c37 = c37_index >= 0
+            ? &profile.timeline_queue.events[c37_index]
+            : NULL;
+        CHECK(profile.csbwin_random_seed == expected_seed,
+              "off-party C32/C33/C37/C38 consumes exactly one shared RNG draw");
+        CHECK(csb_v1_dungeon_get_first_thing(
+                  &dungeon, 1, expected_x, expected_y) == (4 << 10),
+              "off-party event moves its group in the one selected direction");
+        CHECK(c37 && c37->type == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+                  DM1_MAP_TIME_MAP(c37->map_time) == 1u &&
+                  c37->b_mapX == expected_x && c37->b_mapY == expected_y &&
+                  DM1_MAP_TIME_TIME(c37->map_time) ==
+                      profile.game_time - 1u + 16u &&
+                  c37->priority == (uint8_t)(255u - creature_info.movementTicks),
+              "off-party group schedules C37 after MEDIA240 max(map gap, movement) delay");
+        CHECK(profile.active_group_state_count == 0u,
+              "off-party generic movement does not create ActiveGroup state");
+    }
+
+    {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[192];
+        struct DM1_Event_V1 event;
+        int c37_index;
+        const struct DM1_Event_V1 *c37;
+
+        setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+        raw[dungeon.level_offsets[1] +
+            real_format_square_offset(expected_x, expected_y)] = 0u;
+        memset(&event, 0, sizeof(event));
+        event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
+        event.b_mapX = 1;
+        event.b_mapY = 1;
+        CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1,
+              "off-party blocked C37 attempt dispatches once");
+        c37_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+        c37 = c37_index >= 0
+            ? &profile.timeline_queue.events[c37_index]
+            : NULL;
+        CHECK(profile.csbwin_random_seed == expected_seed &&
+                  csb_v1_dungeon_get_first_thing(
+                      &dungeon, 1, 1, 1) == (4 << 10),
+              "off-party blocked attempt still consumes one draw and stays put");
+        CHECK(c37 && c37->b_mapX == 1 && c37->b_mapY == 1 &&
+                  DM1_MAP_TIME_TIME(c37->map_time) ==
+                      profile.game_time - 1u + 16u,
+              "off-party blocked attempt reschedules C37 at its current square");
+    }
+
+    for (i = 0; i < sizeof(ignored_events) / sizeof(ignored_events[0]); ++i) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[192];
+        struct DM1_Event_V1 event;
+
+        setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+        memset(&event, 0, sizeof(event));
+        event.type = (uint8_t)ignored_events[i];
+        event.map_time = DM1_MAP_TIME_MAKE(1, profile.game_time);
+        event.b_mapX = 1;
+        event.b_mapY = 1;
+        CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1,
+              "off-party disallowed event dispatches without normal group AI");
+        CHECK(profile.csbwin_random_seed == initial_seed &&
+                  find_queued_event_type(
+                      &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) < 0 &&
+                  csb_v1_dungeon_get_first_thing(
+                      &dungeon, 1, 1, 1) == (4 << 10),
+              "off-party C29-C31/C34-C36/C39-C41 events are ignored");
+    }
+}
+
 int main(void)
 {
     printf("=== CSB V1 Runtime Tick Accumulator Follow-up ===\n\n");
@@ -9222,6 +9399,7 @@ int main(void)
     test_csbwin_extended_resume_file_handoff();
     test_csbwin_core_save_export_roundtrips_runtime();
     test_csbwin_resume_restores_appended_dsa_tracing();
+    test_offparty_group_events_use_media240_random_step();
     printf("\nPASSED: %d\nFAILED: %d\n", passed, failed);
     if (failed == 0) {
         puts("ok: CSB V1 runtime tick boundary accumulates sub-55ms frame slices, fires source-locked V1 quanta, and dispatches timeline events before game_time increments");

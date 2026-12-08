@@ -1,3 +1,15 @@
+- 2026-12-08: Mirror ReDMCSB `GROUP.C:F0209`'s MEDIA240 off-party gate for
+  C29-C41. Only C32/C33/C37/C38 now perform one shared-G0349 random F0202
+  step, run the group move/floor consequences without creating ActiveGroup
+  state, then queue C37 at `max(abs(map gap) * 16, MovementTicks * 2)` with
+  source movement priority. All other C29-C41 events are ignored off-party.
+  The focused runtime test passes 1,046 checks, including all four admitted
+  events, all nine ignored event types, blocked movement, exact RNG state,
+  destination chain and deadline. Original-media boot probes reach loaded
+  two-map worlds for CSB Atari ST, Amiga 3.1 and FM Towns English. Those probes
+  establish startup/data admission only; off-party gameplay on authentic
+  timeline states and full F0202/F0267 consequence parity remain open.
+
 - 2026-12-07: Restored CSB's M11 query-world snapshot after fresh-game startup.
   F0435's authenticated loader expands the live SFT by 300 rows while retaining
   the original media checksum, so the strict checksum parser rejected the

@@ -1,3 +1,14 @@
+# Off-party group event replay
+
+ReDMCSB `GROUP.C:F0209`'s MEDIA240 C32/C33/C37/C38 one-step route, event
+filter, shared RNG draw and C37 delay are now mirrored by the native runtime
+and covered by a deterministic source fixture. Continue toward authenticated
+live parity by exercising off-party groups on original CSB maps, including
+open/blocked pits, stairs, creature-scope teleporters, and groups that return
+to the party map. The current native F0202/F0267 bridges are source-informed
+but this work does not establish parity for those full consequence chains or
+an original game's off-party event timeline.
+
 ## ReDMCSB F0489 production cache parity (2026-12-07)
 
 The earlier statement that the live CSB renderer has no F0108/F0111 source

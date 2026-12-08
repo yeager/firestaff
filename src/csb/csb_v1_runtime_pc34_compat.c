@@ -3086,6 +3086,144 @@ int csb_v1_runtime_m11_mirror_receipt_from_profile_pc34(
     return 1;
 }
 
+/* ReDMCSB GROUP.C F0209's MEDIA240 branch runs before normal group behavior
+ * for maps away from the party: C32/C33/C37/C38 each get one random F0202
+ * movement attempt, then a delayed C37. All other C29..C41 events are
+ * discarded. The supported CSB editions and reference media represented by
+ * this runtime all belong to MEDIA240. */
+static uint8_t *csb_v1_runtime_mutable_thing_record(
+    CSB_V1_DungeonData *dungeon, uint16_t thing,
+    int *out_type, int *out_size);
+static int csb_v1_runtime_sensor_next_thing(
+    const CSB_V1_DungeonData *dungeon, uint16_t thing);
+static int csb_v1_runtime_schedule_c37_group_event(
+    CSB_V1_RuntimeProfile *profile, int map_index, int map_x, int map_y,
+    int creature_type, uint32_t delay_ticks);
+static int csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
+    CSB_V1_RuntimeProfile *profile, int map_index, int map_x, int map_y,
+    int movement_ticks, uint32_t delay_ticks);
+static int csb_v1_runtime_move_group_thing_to_square(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t group_thing, int old_level, int old_x, int old_y,
+    int new_level, int new_x, int new_y);
+static int csb_v1_runtime_apply_group_consequences_at_square(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
+    int *inout_map_index, int *inout_map_x, int *inout_map_y,
+    int *out_group_alive);
+static int csb_v1_runtime_apply_group_consequences_at_square_internal(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
+    int *inout_map_index, int *inout_map_x, int *inout_map_y,
+    int *out_group_alive, int synchronize_active_group);
+static int csb_v1_runtime_c7_direction_is_possible(
+    CSB_V1_RuntimeProfile *profile, const CSB_V1_DungeonData *dungeon,
+    const struct CreatureBehaviorProfile_Compat *creature, int level,
+    int source_x, int source_y, int direction,
+    int allow_imaginary_pits_and_fakewalls, int *out_flux_cage);
+
+static int csb_v1_runtime_variant_uses_media240(CSB_V1_VariantId variant_id)
+{
+    return variant_id >= CSB_V1_VARIANT_REFERENCE_I34_EN &&
+        variant_id < CSB_V1_VARIANT_COUNT;
+}
+
+static void csb_v1_runtime_apply_offparty_group_event(
+    CSB_V1_RuntimeProfile *profile,
+    const struct DM1_DispatchRecord_V1 *record)
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    CSB_V1_DungeonData *dungeon;
+    int thing;
+    int guard;
+
+    if (!profile || !record || !profile->dungeon_handle ||
+        record->mapIndex == profile->current_level ||
+        !csb_v1_runtime_variant_uses_media240(profile->variant_id)) {
+        return;
+    }
+    if (record->eventType != DM1_EVENT_UPDATE_ASPECT_GROUP &&
+        record->eventType != DM1_EVENT_UPDATE_ASPECT_CREATURE_0 &&
+        record->eventType != DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+        record->eventType != DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) {
+        return;
+    }
+    if (!profile->csbwin_random_seed_valid) return;
+
+    dungeon = profile->dungeon_handle;
+    thing = csb_v1_dungeon_get_first_thing(
+        dungeon, record->mapIndex, record->mapX, record->mapY);
+    for (guard = 0; guard < 128 && thing >= 0 &&
+         thing != 0xfffe && thing != 0xffff; ++guard) {
+        uint8_t *group_record;
+        int thing_type = -1;
+        int thing_size = 0;
+
+        group_record = csb_v1_runtime_mutable_thing_record(
+            dungeon, (uint16_t)thing, &thing_type, &thing_size);
+        if (!group_record || thing_size < 2) return;
+        if (thing_type == 4 && thing_size >= 16) {
+            struct DM1CreatureInfo_Compat creature_info;
+            const struct CreatureBehaviorProfile_Compat *creature_profile;
+            const uint16_t group_thing = (uint16_t)thing;
+            const int creature_type = (int)group_record[4];
+            int movement_ticks;
+            int direction;
+            int next_x = record->mapX;
+            int next_y = record->mapY;
+
+            /* F0209 reads MovementTicks from G0243 before doing its single
+             * M004_RANDOM(4) draw and F0202 movement check. */
+            if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
+                    creature_type, &creature_info)) {
+                return;
+            }
+            movement_ticks = (int)creature_info.movementTicks;
+            direction = csb_v1_runtime_main_random_mask(profile, 3);
+            if (direction < 0) return;
+            creature_profile = CREATURE_GetProfile_Compat(creature_type);
+            if (!creature_profile) return;
+            if (csb_v1_runtime_c7_direction_is_possible(
+                    profile, dungeon, creature_profile, record->mapIndex,
+                    record->mapX, record->mapY, direction, 0, NULL)) {
+                const int destination_x = record->mapX + dx[direction];
+                const int destination_y = record->mapY + dy[direction];
+                int moved_map_index = record->mapIndex;
+                int moved_x = destination_x;
+                int moved_y = destination_y;
+                int group_alive = 1;
+
+                if (csb_v1_runtime_move_group_thing_to_square(
+                        profile, dungeon, group_thing,
+                        record->mapIndex, record->mapX, record->mapY,
+                        moved_map_index, moved_x, moved_y)) {
+                    (void)csb_v1_runtime_apply_group_consequences_at_square_internal(
+                        profile, group_thing, &moved_map_index,
+                        &moved_x, &moved_y, &group_alive, 0);
+                    if (!group_alive) return;
+                    next_x = moved_x;
+                    next_y = moved_y;
+                }
+            }
+
+            /* MEDIA240 CHANGE3_03: delay off-party group work by at least
+             * sixteen ticks per map of separation, or twice MovementTicks. */
+            {
+                const int map_delay =
+                    abs(record->mapIndex - profile->current_level) << 4;
+                const int movement_delay = movement_ticks << 1;
+                const uint32_t delay = (uint32_t)(
+                    (map_delay > movement_delay) ? map_delay : movement_delay);
+
+                (void)csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
+                    profile, record->mapIndex, next_x, next_y,
+                    movement_ticks, delay);
+            }
+            return;
+        }
+        thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
+    }
+}
+
 static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_EventQueue_V1 *source_queue,
@@ -4901,11 +5039,22 @@ static int csb_v1_runtime_schedule_c37_group_event(
     int creature_type,
     uint32_t delay_ticks)
 {
+    return csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
+        profile, map_index, map_x, map_y,
+        csb_v1_runtime_creature_movement_ticks(creature_type), delay_ticks);
+}
+
+static int csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
+    CSB_V1_RuntimeProfile *profile,
+    int map_index,
+    int map_x,
+    int map_y,
+    int movement_ticks,
+    uint32_t delay_ticks)
+{
     struct DM1_Event_V1 event;
-    int movement_ticks;
 
     if (!profile || delay_ticks == 0u) return -1;
-    movement_ticks = csb_v1_runtime_creature_movement_ticks(creature_type);
     memset(&event, 0, sizeof(event));
     event.map_time = DM1_MAP_TIME_MAKE(
         map_index,
@@ -5979,13 +6128,14 @@ static int csb_v1_runtime_decode_group_teleporter_at_square(
     return 0;
 }
 
-static int csb_v1_runtime_apply_group_consequences_at_square(
+static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
     int *inout_map_index,
     int *inout_map_x,
     int *inout_map_y,
-    int *out_group_alive)
+    int *out_group_alive,
+    int synchronize_active_group)
 {
     CSB_V1_DungeonData *dungeon;
     int moved_count = 0;
@@ -6192,7 +6342,8 @@ static int csb_v1_runtime_apply_group_consequences_at_square(
         *inout_map_y = teleporter.target_map_y;
         moved_count++;
     }
-    if (moved_count > 0 && (!out_group_alive || *out_group_alive)) {
+    if (synchronize_active_group && moved_count > 0 &&
+        (!out_group_alive || *out_group_alive)) {
         int thing_type = -1;
         int thing_size = 0;
         uint8_t *group_record = csb_v1_runtime_mutable_thing_record(
@@ -6221,6 +6372,19 @@ static int csb_v1_runtime_apply_group_consequences_at_square(
      * state; F0191 fall damage is applied via apply_group_fall_damage.
      * Only audible teleporters request M560_SOUND_BUZZ. */
     return moved_count;
+}
+
+static int csb_v1_runtime_apply_group_consequences_at_square(
+    CSB_V1_RuntimeProfile *profile,
+    uint16_t group_thing,
+    int *inout_map_index,
+    int *inout_map_x,
+    int *inout_map_y,
+    int *out_group_alive)
+{
+    return csb_v1_runtime_apply_group_consequences_at_square_internal(
+        profile, group_thing, inout_map_index, inout_map_x, inout_map_y,
+        out_group_alive, 1);
 }
 
 /* ReDMCSB BASE.C F0027/F0028/F0029 owns one process-wide G0349 stream.
@@ -22813,6 +22977,16 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
          ++i) {
         const struct DM1_DispatchRecord_V1 *record =
             &profile->last_timeline_dispatch.records[i];
+
+        /* GROUP.C F0209 gates the complete C29..C41 family before its
+         * event-specific logic. On off-party maps only C32/C33/C37/C38 take
+         * the generic random-move path. */
+        if (record->eventType >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+            record->eventType <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3 &&
+            record->mapIndex != profile->current_level) {
+            csb_v1_runtime_apply_offparty_group_event(profile, record);
+            continue;
+        }
         switch (record->eventType) {
         case DM1_EVENT_CORRIDOR:
             csb_v1_runtime_apply_corridor_timeline_record(profile, record);
