@@ -2051,6 +2051,22 @@ records no read values and identifies no Nexus payload field. See the
 and the external evidence folder's
 `coldboot-readtrace-boot12000/pcrecomp-ghidra-analysis-20261029/` directory.
 
+A second coldboot run captured SH-2 writes only in WRAM-HI code window
+`0x06002800..0x06004000`, alongside the same BUP-read window. The write
+receipt is complete: 9,761 rows, zero dropped rows on either CPU, spanning
+frames 209–6,096. Every retained write is from the master SH-2. The dominant
+writer PCs are low addresses `0x000002b0` (1,536 rows), `0x00001fe4` and
+`0x00001ffe` (1,644 each), and `0x00002364` (2,844); these are in the
+firmware/vector region of the same-run WRAM-HI snapshot, before the captured
+game routines. They account for initial writes over the selected range and
+must not be mistaken for writes by the BUP enumeration routines. Runtime game
+PCs in the selected window contribute only a small tail, including
+`0x06002f54` (48 rows) and four rows each at `0x06002fd6`, `0x06003056`, and
+`0x0600306a`. This trace does not establish the code-copy source or identify
+save-payload fields. The per-write values, receipt, same-run memory image and
+log are preserved in the external evidence folder's
+`coldboot-targeted-write-trace-20261029/` directory.
+
 A later checkpoint at boot frame 14,900 shows the Japanese title logo. A
 replay from that checkpoint with Start, Down and A reaches the authentic Load
 screen row `B01  0:06 NORMAL`, but records zero new BUP-window reads. This
