@@ -2,6 +2,7 @@
 
 #include "asset_find_by_hash.h"
 #include "csb_v1_amiga_enda_dat.h"
+#include "csb_v1_amiga_enda_playback.h"
 #include "csb_v1_amiga_grf1.h"
 
 #include <stdio.h>
@@ -18,12 +19,21 @@ int main(void)
     uint8_t *data = NULL;
     size_t size = 0u;
     CSB_V1_AmigaEndaReceipt receipt;
+    CSB_V1_AmigaEndaPlayback playback;
+    CSB_V1_AmigaEndaPlayback timing_playback;
+    CSB_V1_AmigaEndaEvent event;
     uint8_t *mutated = NULL;
     uint8_t pixels[CSB_V1_AMIGA_GRF1_WIDTH * CSB_V1_AMIGA_GRF1_HEIGHT];
     uint32_t base_frames = 0u;
     uint32_t delta_frames = 0u;
     uint32_t distinct_adjacent_frames = 0u;
     uint64_t previous_frame_hash = 0u;
+    uint32_t playback_base_frames = 0u;
+    uint32_t playback_delta_frames = 0u;
+    uint32_t playback_sound_events = 0u;
+    uint32_t playback_palette_events = 0u;
+    uint32_t playback_total_vbl = 0u;
+    uint32_t playback_events = 0u;
     size_t record_offset = 0u;
     size_t i;
 
@@ -129,6 +139,87 @@ int main(void)
         return 1;
     }
 
+    /* F1190/F1191/F1192 use the first FO child as a one-time step, then
+     * branch from the second child. ENDA's attribute-8 loop consequently
+     * expands to 424 DL executions and 5,408 displayed VBLs. */
+    if (!csb_v1_amiga_enda_playback_init(&playback, data, size)) {
+        free(data);
+        fputs("FAIL: cannot initialize bounded ENDA playback\n", stderr);
+        return 1;
+    }
+    while (playback_events++ < 1000u) {
+        const int result = csb_v1_amiga_enda_playback_advance(
+            &playback, UINT16_MAX, &event);
+        if (result < 0) {
+            free(data);
+            fputs("FAIL: ENDA playback rejected typed step flow\n", stderr);
+            return 1;
+        }
+        if (result == 0) break;
+        if (event.kind == CSB_V1_AMIGA_ENDA_EVENT_BASE_FRAME) {
+            ++playback_base_frames;
+            playback_total_vbl += event.duration_vbl;
+        } else if (event.kind == CSB_V1_AMIGA_ENDA_EVENT_DELTA_FRAME) {
+            ++playback_delta_frames;
+            playback_total_vbl += event.duration_vbl;
+        } else if (event.kind == CSB_V1_AMIGA_ENDA_EVENT_PALETTE) {
+            ++playback_palette_events;
+        } else if (event.kind == CSB_V1_AMIGA_ENDA_EVENT_SOUND) {
+            const uint32_t cue = playback_sound_events;
+            if (cue >= 3u || event.record_offset != expected_offsets[cue] ||
+                event.sound_data_index != 1u || event.sample_offset != 4008u ||
+                event.sample_bytes != 3107u || event.left_volume != 0x44u ||
+                event.right_volume != 0x4cu ||
+                event.period != expected_periods[cue]) {
+                free(data);
+                fputs("FAIL: playback changed an ENDA SO cue\n", stderr);
+                return 1;
+            }
+            ++playback_sound_events;
+        } else if (event.kind == CSB_V1_AMIGA_ENDA_EVENT_DONE) {
+            break;
+        }
+    }
+    if (event.kind != CSB_V1_AMIGA_ENDA_EVENT_DONE ||
+        playback_base_frames != 2u || playback_delta_frames != 424u ||
+        playback_sound_events != 3u || playback_palette_events != 3u ||
+        playback_total_vbl != 5408u || playback.loop_depth != 0u ||
+        playback_events >= 1000u) {
+        free(data);
+        fputs("FAIL: unexpected ENDA loop-expanded playback schedule\n", stderr);
+        return 1;
+    }
+
+    if (!csb_v1_amiga_enda_playback_init(&timing_playback, data, size)) {
+        free(data);
+        fputs("FAIL: cannot initialize ENDA timing playback\n", stderr);
+        return 1;
+    }
+    do {
+        if (csb_v1_amiga_enda_playback_advance(
+                &timing_playback, 0u, &event) != 1) {
+            free(data);
+            fputs("FAIL: ENDA did not emit its initial image frame\n", stderr);
+            return 1;
+        }
+    } while (event.kind != CSB_V1_AMIGA_ENDA_EVENT_BASE_FRAME);
+    if (event.record_offset != 7190u || event.duration_vbl != 80u ||
+        csb_v1_amiga_enda_playback_advance(
+            &timing_playback, 79u, &event) != 0 ||
+        csb_v1_amiga_enda_playback_advance(
+            &timing_playback, 1u, &event) != 1 ||
+        event.kind != CSB_V1_AMIGA_ENDA_EVENT_DELTA_FRAME ||
+        event.record_offset != 12786u || event.duration_vbl != 8u ||
+        csb_v1_amiga_enda_playback_advance(
+            &timing_playback, 7u, &event) != 0 ||
+        csb_v1_amiga_enda_playback_advance(
+            &timing_playback, 1u, &event) != 1 ||
+        event.kind != CSB_V1_AMIGA_ENDA_EVENT_DELTA_FRAME) {
+        free(data);
+        fputs("FAIL: ENDA frame waits do not follow VBL attributes\n", stderr);
+        return 1;
+    }
+
     /* Reject a cue that asks for an SD record absent from the source table. */
     mutated = (uint8_t *)malloc(size);
     if (!mutated) {
@@ -147,6 +238,6 @@ int main(void)
     }
     free(mutated);
     free(data);
-    puts("ok: CSB Amiga ENDA exposes three SO cues before its 8-play loop");
+    puts("ok: CSB Amiga ENDA expands typed steps to 426 frames over 5,408 VBLs");
     return 0;
 }
