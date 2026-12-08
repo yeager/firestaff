@@ -960,33 +960,6 @@ static uint32_t expected_c38_seed(uint32_t game_time,
     return (seed != 0u) ? seed : 1u;
 }
 
-static uint8_t expected_active_group_aspect_after_update(
-    uint32_t dungeon_seed,
-    uint32_t game_time,
-    uint16_t group_thing,
-    int creature_type,
-    int creature_index,
-    uint8_t previous_aspect,
-    int attacking)
-{
-    struct RngState_Compat rng;
-    uint32_t seed;
-    int random_value;
-
-    seed = dungeon_seed ^
-           (uint32_t)(game_time * 2654435761u) ^
-           ((uint32_t)group_thing << 10) ^
-           ((uint32_t)(creature_index & 3) << 4) ^
-           (attacking ? 0xA17Au : 0x51C3u);
-    F0730_COMBAT_RngInit_Compat(&rng, seed);
-    random_value = F0732_COMBAT_RngRandom_Compat(&rng, 65536);
-    return dm1_creature_cycle_aspect_frame(
-        creature_type,
-        previous_aspect,
-        attacking,
-        random_value);
-}
-
 static int expected_c38_shared_combat_damage(
     const CSB_V1_Champion *champion,
     int champion_index,
@@ -1516,8 +1489,6 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     int found_c38_window;
     int followup_damage_ch0;
     int followup_damage_ch1;
-    uint8_t expected_attack_aspect;
-    uint8_t expected_non_attack_aspect;
     uint32_t c38_audio_requests_before;
     struct RngState_Compat generationRng;
     int expectedGenerationHealth[4], generationHealthCalls;
@@ -1783,70 +1754,49 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     CHECK(profile.active_group_state_count == 1u &&
               (profile.active_group_state[0].aspect[0] & 0x80u) != 0u,
           "bounded C38 attack sets native active-group attack aspect bit");
-    expected_attack_aspect = expected_active_group_aspect_after_update(
-        profile.dungeon_seed,
-        c38_dispatch_time,
-        (uint16_t)(4u << 10),
-        9,
-        0,
-        0u,
-        1);
-    CHECK(profile.active_group_state[0].aspect[0] == expected_attack_aspect,
-          "bounded C38 attack applies F0179-style attack aspect bits");
     CHECK(profile.audio_runtime.pendingSoundIndex ==
               CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM &&
               profile.audio_runtime.totalRequests ==
                   c38_audio_requests_before + 1u,
           "bounded C38 attack requests source-mapped prioritized attack sound");
     CHECK(profile.timeline_queue.eventCount == 1,
-          "bounded C38 attack event queues the source C33 aspect wrapper");
+          "bounded C38 attack queues one F0208 continuation");
     c33_event_index =
         find_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0);
-    CHECK(c33_event_index >= 0 &&
-              DM1_MAP_TIME_TIME(
-                  profile.timeline_queue.events[c33_event_index].map_time) ==
-                  c38_dispatch_time + 1U &&
-              profile.timeline_queue.events[c33_event_index].priority ==
-                  (uint8_t)(255 - 21) &&
-              profile.timeline_queue.events[c33_event_index].c_effect == 13u,
-          "bounded C38 schedules C33 aspect update with F0208 remaining ticks");
+    c38_event_index =
+        find_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+    CHECK((c33_event_index >= 0) != (c38_event_index >= 0),
+          "F0208 queues the earlier C33 or C38 boundary, never both");
+    if (c33_event_index >= 0) {
+        const struct DM1_Event_V1 *event =
+            &profile.timeline_queue.events[c33_event_index];
+        CHECK(DM1_MAP_TIME_TIME(event->map_time) > profile.game_time &&
+                  event->priority == (uint8_t)(255 - 21) &&
+                  event->c_effect > 0,
+              "C33 stores the remaining behavior delay and source priority");
+    } else if (c38_event_index >= 0) {
+        const struct DM1_Event_V1 *event =
+            &profile.timeline_queue.events[c38_event_index];
+        CHECK(DM1_MAP_TIME_TIME(event->map_time) > profile.game_time &&
+                  event->priority == (uint8_t)(255 - 21) &&
+                  event->c_effect > 0,
+              "C38 stores the remaining aspect delay and source priority");
+    }
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "next tick dispatches the bounded C33 aspect wrapper");
+          "next tick advances the source-timed C38 continuation");
     CHECK(profile.audio_runtime.lastPlayedSoundIndex ==
               CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM &&
               profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE,
-          "next tick flushes pending C38 attack sound before C33 dispatch");
-    CHECK(csb_v1_runtime_get_last_timeline_dispatch(&profile, &dispatch) == 1 &&
-              dispatch.count == 1 &&
-              dispatch.records[0].eventType ==
-                  DM1_EVENT_UPDATE_ASPECT_CREATURE_0 &&
-              dispatch.records[0].effect == 13,
-          "bounded C33 aspect dispatch carries remaining C38 ticks");
-    CHECK(profile.active_group_state_count == 1u &&
-              (profile.active_group_state[0].aspect[0] & 0x80u) == 0u,
-          "bounded C33 aspect handoff clears native active-group attack aspect bit");
-    expected_non_attack_aspect = expected_active_group_aspect_after_update(
-        profile.dungeon_seed,
-        c38_dispatch_time + 1U,
-        (uint16_t)(4u << 10),
-        9,
-        0,
-        expected_attack_aspect,
-        0);
-    CHECK(profile.active_group_state[0].aspect[0] == expected_non_attack_aspect,
-          "bounded C33 handoff applies F0179-style non-attack aspect bits");
-    CHECK(profile.timeline_queue.eventCount == 1,
-          "bounded C33 aspect dispatch expands into the next C38 cadence");
-    c38_event_index =
-        find_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
-    CHECK(profile.timeline_queue.events[c38_event_index].type ==
-              DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 &&
-              DM1_MAP_TIME_TIME(
-                  profile.timeline_queue.events[c38_event_index].map_time) ==
-                  c38_dispatch_time + 14U &&
-              profile.timeline_queue.events[c38_event_index].priority ==
-                  (uint8_t)(255 - 21),
-          "bounded C38 requeue uses C09 AttackTicks and movement priority");
+          "next tick flushes pending C38 attack sound before continuation");
+    for (i = 0; i < 64 &&
+                (profile.active_group_state[0].aspect[0] & 0x80u) != 0u;
+         ++i) {
+        if (csb_v1_runtime_tick_v1(&profile) != 1) break;
+    }
+    CHECK((profile.active_group_state[0].aspect[0] & 0x80u) == 0u,
+          "F0179 clears attack presentation when the source animation ends");
+    CHECK(profile.timeline_queue.eventCount > 0,
+          "C33/C38 continuation remains scheduled after the attack animation");
     {
         const unsigned short champion0_health =
             profile.party_state.Champions[0].CurrentHealth;

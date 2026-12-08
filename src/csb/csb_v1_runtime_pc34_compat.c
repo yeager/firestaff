@@ -41,6 +41,7 @@
 #include "csb_v1_utility_flow_pc34_compat.h"
 #include "firestaff/csb/v1/startup_sequence_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
+#include "dm1_v1_group_active_state_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -547,6 +548,16 @@ static int csb_v1_runtime_square_contains_thing(
     int level,
     int map_x,
     int map_y);
+static void csb_v1_runtime_sync_active_group_state_from_record(
+    CSB_V1_RuntimeProfile *profile,
+    uint16_t group_thing,
+    const uint8_t *group_record,
+    int level,
+    int map_x,
+    int map_y,
+    int preserve_home,
+    int moved);
+static int csb_v1_runtime_main_random1(CSB_V1_RuntimeProfile *profile);
 static int csb_v1_runtime_dsa_get_skin(void *user,
                                        uint32_t location,
                                        uint8_t *out_skin);
@@ -4916,7 +4927,7 @@ static void csb_v1_runtime_schedule_c38_attack_event(
     struct DM1_Event_V1 event;
     int movement_ticks;
 
-    if (!profile || delay_ticks == 0u || creature_index < 0 ||
+    if (!profile || creature_index < 0 ||
         creature_index > 3) {
         return;
     }
@@ -4948,21 +4959,22 @@ static void csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
     uint32_t aspect_time;
     int movement_ticks;
 
-    if (!profile || creature_index < 0 || creature_index > 3 ||
-        attack_delay_ticks == 0u) {
+    if (!profile || creature_index < 0 || creature_index > 3) {
         return;
     }
     attack_time = profile->game_time + attack_delay_ticks;
     aspect_time = profile->game_time + aspect_delay_ticks;
     if (aspect_time >= attack_time) {
-        csb_v1_runtime_schedule_c38_attack_event(
-            profile,
-            map_index,
-            map_x,
-            map_y,
-            creature_type,
-            creature_index,
-            attack_delay_ticks);
+        memset(&event, 0, sizeof(event));
+        movement_ticks = csb_v1_runtime_creature_movement_ticks(creature_type);
+        event.map_time = DM1_MAP_TIME_MAKE(map_index, attack_time);
+        event.type = (uint8_t)(DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 +
+                               creature_index);
+        event.priority = (uint8_t)(255 - movement_ticks);
+        event.b_mapX = (uint8_t)map_x;
+        event.b_mapY = (uint8_t)map_y;
+        event.c_effect = (uint8_t)((aspect_time - attack_time) & 0xffu);
+        (void)dm1v1_event_add(&profile->timeline_queue, &event);
         return;
     }
 
@@ -4976,6 +4988,141 @@ static void csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
     event.b_mapY = (uint8_t)map_y;
     event.c_effect = (uint8_t)((attack_time - aspect_time) & 0xffu);
     (void)dm1v1_event_add(&profile->timeline_queue, &event);
+}
+
+static uint32_t csb_v1_runtime_update_creature_aspect_source(
+    CSB_V1_RuntimeProfile *profile,
+    CSB_V1_RuntimeActiveGroupState *active_group,
+    uint16_t group_thing,
+    const uint8_t *group_record,
+    int creature_count,
+    int creature_index,
+    const struct DM1CreatureInfo_Compat *creature_info,
+    int is_attacking)
+{
+    struct DM1ActiveGroup_Compat source_active_group;
+    struct DungeonGroup_Compat source_group;
+    struct RngState_Compat rng;
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 receipt;
+    int i;
+
+    if (!profile || !active_group || !group_record || !creature_info ||
+        creature_count < 1 || creature_count > 4 ||
+        creature_index < 0 || creature_index >= creature_count) {
+        return profile ? profile->game_time + 1u : 0u;
+    }
+
+    memset(&source_active_group, 0, sizeof(source_active_group));
+    source_active_group.groupThingIndex = group_thing & 0x03ffu;
+    source_active_group.directions = active_group->directions;
+    source_active_group.cells = active_group->cells;
+    source_active_group.lastMoveTime =
+        (int)(active_group->last_move_time & 0xffu);
+    source_active_group.targetMapX = active_group->target_map_x;
+    source_active_group.targetMapY = active_group->target_map_y;
+    source_active_group.priorMapX = active_group->prior_map_x;
+    source_active_group.priorMapY = active_group->prior_map_y;
+    source_active_group.homeMapX = active_group->home_map_x;
+    source_active_group.homeMapY = active_group->home_map_y;
+    for (i = 0; i < 4; ++i) {
+        source_active_group.aspect[i] = active_group->aspect[i];
+    }
+
+    memset(&source_group, 0, sizeof(source_group));
+    source_group.creatureType = group_record[4];
+    source_group.cells = group_record[5];
+    source_group.count = (unsigned char)(creature_count - 1);
+
+    rng.seed = profile->csbwin_random_seed;
+    memset(&receipt, 0, sizeof(receipt));
+    if (!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+            &source_active_group,
+            &source_group,
+            creature_info,
+            creature_index,
+            is_attacking,
+            profile->game_time,
+            &rng,
+            &receipt) || !receipt.valid) {
+        return profile->game_time + 1u;
+    }
+
+    profile->csbwin_random_seed = rng.seed;
+    profile->csbwin_random_seed_valid = 1;
+    for (i = 0; i < 4; ++i) {
+        active_group->aspect[i] = (uint8_t)source_active_group.aspect[i];
+    }
+    for (i = 0; i < receipt.emitted_sound_count; ++i) {
+        CsbV1AudioRequest request;
+        memset(&request, 0, sizeof(request));
+        request.soundIndex = (int16_t)receipt.emitted_sound_indices[i];
+        request.mapX = (int16_t)active_group->map_x;
+        request.mapY = (int16_t)active_group->map_y;
+        request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+        (void)csb_v1_runtime_request_source_sound(profile, &request);
+    }
+    return receipt.next_update_time;
+}
+
+static void csb_v1_runtime_schedule_c38_after_attack(
+    CSB_V1_RuntimeProfile *profile,
+    const struct DM1_DispatchRecord_V1 *record,
+    uint16_t group_thing,
+    uint8_t *group_record,
+    int creature_count,
+    int creature_index)
+{
+    CSB_V1_RuntimeActiveGroupState *active_group;
+    struct DM1CreatureInfo_Compat creature_info;
+    uint32_t aspect_time;
+    uint32_t behavior_delay;
+
+    if (!profile || !record || !group_record || creature_index < 0 ||
+        creature_index >= creature_count ||
+        !F0890d_ORCH_GetCreatureInfoPc34Compat(
+            (int)group_record[4], &creature_info)) {
+        return;
+    }
+    active_group = csb_v1_runtime_active_group_state_for_thing(
+        profile, group_thing);
+    if (!active_group) {
+        csb_v1_runtime_sync_active_group_state_from_record(
+            profile,
+            group_thing,
+            group_record,
+            record->mapIndex,
+            record->mapX,
+            record->mapY,
+            1,
+            0);
+        active_group = csb_v1_runtime_active_group_state_for_thing(
+            profile, group_thing);
+    }
+    if (!active_group) return;
+
+    /* ReDMCSB GROUP.C F0209:2415-2422 updates F0179's attack aspect now,
+     * then lets F0208 order the next aspect and behavior boundaries. */
+    aspect_time = csb_v1_runtime_update_creature_aspect_source(
+        profile,
+        active_group,
+        group_thing,
+        group_record,
+        creature_count,
+        creature_index,
+        &creature_info,
+        1);
+    behavior_delay =
+        (uint32_t)(creature_info.animationTicks & 0x0f) +
+        (uint32_t)csb_v1_runtime_main_random1(profile);
+    csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
+        profile,
+        record->mapIndex,
+        record->mapX,
+        record->mapY,
+        (int)group_record[4],
+        creature_index,
+        behavior_delay,
+        aspect_time - profile->game_time);
 }
 
 static void csb_v1_runtime_schedule_c38_followup_event(
@@ -5012,7 +5159,6 @@ static void csb_v1_runtime_apply_creature_aspect_timeline_record(
     creature_index = record->eventType - DM1_EVENT_UPDATE_ASPECT_CREATURE_0;
     if (creature_index < 0 || creature_index > 3) return;
     remaining_ticks = record->effect & 0xff;
-    if (remaining_ticks <= 0) remaining_ticks = 1;
 
     dungeon = profile->dungeon_handle;
     thing = csb_v1_dungeon_get_first_thing(
@@ -5035,34 +5181,60 @@ static void csb_v1_runtime_apply_creature_aspect_timeline_record(
             &thing_size);
         if (!thing_record) break;
         if (thing_type == 4 && thing_size >= 16) {
+            CSB_V1_RuntimeActiveGroupState *active_group;
+            struct DM1CreatureInfo_Compat creature_info;
             flags = csb_v1_runtime_read_u16(thing_record + 14);
             if ((flags & 0x000Fu) != 6u) return;
             if (creature_index > (int)((flags >> 5) & 0x03u)) return;
+
+            active_group = csb_v1_runtime_active_group_state_for_thing(
+                profile, (uint16_t)thing);
+            if (!active_group) {
+                csb_v1_runtime_sync_active_group_state_from_record(
+                    profile,
+                    (uint16_t)thing,
+                    thing_record,
+                    record->mapIndex,
+                    record->mapX,
+                    record->mapY,
+                    1,
+                    0);
+                active_group = csb_v1_runtime_active_group_state_for_thing(
+                    profile, (uint16_t)thing);
+            }
+            if (!active_group ||
+                !F0890d_ORCH_GetCreatureInfoPc34Compat(
+                    (int)thing_record[4], &creature_info)) {
+                return;
+            }
 
             /* ReDMCSB GROUP.C F0209 lines 2075-2148 handles C33..C36
              * aspect events by preparing the matching C38..C41 behavior
              * event.  F0208 lines 1820-1834 stores the remaining behavior
              * delay in C.Ticks; Firestaff's V1 queue carries it in
-             * c_effect/record->effect.  Mirror the native ActiveGroup
-             * attack-bit transition here; broader flip/offset RNG remains a
-             * later sprite-exact slice. */
-            csb_v1_runtime_set_active_group_aspect_attacking(
-                profile,
-                (uint16_t)thing,
-                record->mapIndex,
-                record->mapX,
-                record->mapY,
-                (int)thing_record[4],
-                creature_index,
-                0);
-            csb_v1_runtime_schedule_c38_attack_event(
-                profile,
-                record->mapIndex,
-                record->mapX,
-                record->mapY,
-                (int)thing_record[4],
-                creature_index,
-                (uint32_t)remaining_ticks);
+             * c_effect/record->effect. F0179 updates ActiveGroup immediately
+             * and F0208 orders the next aspect and behavior boundaries. */
+            {
+                uint32_t aspect_time =
+                    csb_v1_runtime_update_creature_aspect_source(
+                        profile,
+                        active_group,
+                        (uint16_t)thing,
+                        thing_record,
+                        (int)((flags >> 5) & 0x03u) + 1,
+                        creature_index,
+                        &creature_info,
+                        (active_group->aspect[creature_index] & 0x80u) != 0);
+                csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
+                    profile,
+                    record->mapIndex,
+                    record->mapX,
+                    record->mapY,
+                    (int)thing_record[4],
+                    creature_index,
+                    (uint32_t)remaining_ticks,
+                    aspect_time - profile->game_time);
+            }
             return;
         }
         thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
@@ -11952,54 +12124,24 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
 
                     if (F0890d_ORCH_GetCreatureInfoPc34Compat(
                             (int)thing_record[4], &source_info)) {
-                        int horizontal_offset =
-                            (source_info.graphicInfo >> 12) & 0x03;
-                        int vertical_offset =
-                            (source_info.graphicInfo >> 14) & 0x03;
-                        int offset;
-                        int aspect_delay;
                         int attack_delay;
-                        uint8_t aspect = (uint8_t)(
-                            active_group->aspect[creature_index] & 0xC0u);
+                        uint32_t aspect_time;
 
                         /* ReDMCSB GROUP.C F0209:2343-2348 treats a set
                          * IS_ATTACKING bit as an animation continuation, not
                          * another call to F0207. F0179(false) immediately
                          * replaces the aspect's offsets/flip state and clears
                          * IS_ATTACKING, then returns the next C33 time. */
-                        if (horizontal_offset > 0) {
-                            offset = csb_v1_runtime_main_random_mod(
-                                profile, horizontal_offset);
-                            if (offset < 0) offset = 0;
-                            if (csb_v1_runtime_main_random1(profile)) {
-                                offset = (-offset) & 0x07;
-                            }
-                            aspect = (uint8_t)(aspect | (uint8_t)offset);
-                        }
-                        if (vertical_offset > 0) {
-                            offset = csb_v1_runtime_main_random_mod(
-                                profile, vertical_offset);
-                            if (offset < 0) offset = 0;
-                            if (csb_v1_runtime_main_random1(profile)) {
-                                offset = (-offset) & 0x07;
-                            }
-                            aspect = (uint8_t)(
-                                aspect | (uint8_t)(offset << 3));
-                        }
-                        if (source_info.graphicInfo & 0x0004u) {
-                            if (csb_v1_runtime_main_random1(profile)) {
-                                aspect = (uint8_t)(aspect | 0x40u);
-                            } else {
-                                aspect = (uint8_t)(aspect & ~0x40u);
-                            }
-                        } else {
-                            aspect = (uint8_t)(aspect & ~0x40u);
-                        }
-                        aspect = (uint8_t)(aspect & ~0x80u);
-                        active_group->aspect[creature_index] = aspect;
-                        aspect_delay =
-                            ((source_info.animationTicks >> 4) & 0x0F) +
-                            csb_v1_runtime_main_random1(profile);
+                        aspect_time =
+                            csb_v1_runtime_update_creature_aspect_source(
+                                profile,
+                                active_group,
+                                (uint16_t)thing,
+                                thing_record,
+                                creature_count,
+                                creature_index,
+                                &source_info,
+                                0);
                         attack_delay = source_info.attackTicks +
                             csb_v1_runtime_main_random2(profile) - 1;
                         if (source_info.attackTicks > 15) {
@@ -12015,7 +12157,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                             (int)thing_record[4],
                             creature_index,
                             (uint32_t)attack_delay,
-                            (uint32_t)aspect_delay);
+                            aspect_time - profile->game_time);
                         return;
                     }
                 }
@@ -12192,15 +12334,6 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
              * Do not turn that missed target into an attack on an arbitrary
              * living champion. */
             if (champion_index < 0) return;
-            csb_v1_runtime_set_active_group_aspect_attacking(
-                profile,
-                (uint16_t)thing,
-                record->mapIndex,
-                record->mapX,
-                record->mapY,
-                (int)thing_record[4],
-                creature_index,
-                1);
             csb_v1_runtime_request_creature_attack_sound(
                 profile,
                 (int)thing_record[4],
@@ -12215,6 +12348,13 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     record,
                     creature_index,
                     champion_index);
+                csb_v1_runtime_schedule_c38_after_attack(
+                    profile,
+                    record,
+                    (uint16_t)thing,
+                    thing_record,
+                    creature_count,
+                    creature_index);
                 return;
             }
             {
@@ -12223,14 +12363,13 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         profile, record, (uint16_t)thing, thing_record,
                         creature_index, creature_count);
                 if (projectile_result >= 0) {
-                    if (!profile->game_over) {
-                        csb_v1_runtime_schedule_c38_followup_event(
-                            profile, record->mapIndex, record->mapX,
-                            record->mapY, (int)thing_record[4],
-                            creature_index, (uint32_t)
-                            csb_v1_runtime_creature_attack_ticks(
-                                (int)thing_record[4]));
-                    }
+                    csb_v1_runtime_schedule_c38_after_attack(
+                        profile,
+                        record,
+                        (uint16_t)thing,
+                        thing_record,
+                        creature_count,
+                        creature_index);
                     return;
                 }
             }
@@ -12283,17 +12422,13 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                 }
             }
             if (damage <= 0) {
-                if (!profile->game_over) {
-                    csb_v1_runtime_schedule_c38_followup_event(
-                        profile,
-                        record->mapIndex,
-                        record->mapX,
-                        record->mapY,
-                        (int)thing_record[4],
-                        creature_index,
-                        (uint32_t)csb_v1_runtime_creature_attack_ticks(
-                            (int)thing_record[4]));
-                }
+                csb_v1_runtime_schedule_c38_after_attack(
+                    profile,
+                    record,
+                    (uint16_t)thing,
+                    thing_record,
+                    creature_count,
+                    creature_index);
                 return;
             }
             if (profile->party_state.Champions[champion_index].CurrentHealth <=
@@ -12322,22 +12457,13 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         combat.poisonAttackPending);
                 }
             }
-            if (!profile->game_over) {
-                /* ReDMCSB GROUP.C F0209 lines 2343-2422: base attack
-                 * ticks via C33->C38 aspect handoff. RNG jitter and live
-                 * ActiveGroup aspect sprites remain later slices. */
-                uint32_t attack_delay =
-                    (uint32_t)csb_v1_runtime_creature_attack_ticks(
-                        (int)thing_record[4]);
-                csb_v1_runtime_schedule_c38_followup_event(
-                    profile,
-                    record->mapIndex,
-                    record->mapX,
-                    record->mapY,
-                    (int)thing_record[4],
-                    creature_index,
-                    attack_delay);
-            }
+            csb_v1_runtime_schedule_c38_after_attack(
+                profile,
+                record,
+                (uint16_t)thing,
+                thing_record,
+                creature_count,
+                creature_index);
             return;
         }
         thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
