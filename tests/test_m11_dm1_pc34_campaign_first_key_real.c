@@ -226,6 +226,40 @@ int main(void)
     int result = 1;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_ENTRY_ONLY")) {
+        /* Test-only start at the verified Level 10 arrival. The HP reset is
+         * an exploration cheat; the initial corridor uses ordinary M11. */
+        state.world.party.mapIndex = 9;
+        state.world.party.mapX = 12;
+        state.world.party.mapY = 0;
+        state.world.party.direction = 2;
+        for (int h = 0; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].hp.maximum = 100;
+            state.world.party.champions[h].mana.current = 100;
+            state.world.party.champions[h].mana.maximum = 100;
+        }
+        state.world.party.championCount = 3;
+        int defeated = 0;
+        for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+            if (locate_group(&state, gi, NULL, NULL, NULL) != 9) continue;
+            for (int h = 0; h < 4; ++h)
+                state.world.things->groups[gi].health[h] = 0;
+            ++defeated;
+        }
+        fprintf(stderr, "Level10 test cheat defeated %d groups; start at verified arrival 12,0,d2\n", defeated);
+        for (int step = 1; step <= 3; ++step) {
+            REQUIRE(input(&state, M12_MENU_INPUT_UP), "ordinary M11 step through Level 10 entrance corridor");
+            REQUIRE(state.world.party.mapIndex == 9 && state.world.party.mapX == 12 &&
+                    state.world.party.mapY == step && state.world.party.direction == 2,
+                    "Level 10 entrance corridor follows the original map");
+        }
+        printf("PASS Level 10 arrival and three ordinary M11 corridor steps; next route requires the snake puzzle\n");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_RUSTER_ROUTE")) {
         /* Isolated original-media combat probe: authentic CHANI, controlled
          * party/resources/skill, then native projectiles, damage, button and stairs. */

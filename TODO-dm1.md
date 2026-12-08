@@ -74,6 +74,22 @@ separate test-only forced-approach replay verifies F0705/M11 handoffs through
 map index13. This does not close the natural Level 9 puzzle route or gameplay,
 puzzles, combat, or ending on maps9–13. The replay does not edit game data.
 
+2026-12-08 focused PC34 continuation: a fresh real-media replay with an
+authentic CHANI mirror and controlled starting pose/resources defeats Ruster
+with nine source-accepted Lo Ful Ir projectiles (HP `194→0`), opens Door133
+with its original rendered button, opens Door122 and Door132 with their
+original buttons, then uses 21 ordinary M11 movement inputs and the native
+stair handoff to arrive at map index9 (Level 10) `(12,0,d2)`. The later
+map10–13 transitions in that probe still use explicit test-only stair poses.
+
+A separate Level 10 entry probe starts at that verified arrival, sets the 22
+live groups on the floor to zero HP as a test-only combat cheat, and confirms
+three ordinary M11 forward steps to `(12,1)`, `(12,2)`, and `(12,3)`. This
+checks the floor arrival and entrance corridor only. The down stair is not
+reachable by the static route helper from the arrival; the hintbook identifies
+this floor's next route as the S-shaped path through the Deceiver/Snake
+teleport maze. That puzzle and the route beyond it remain open.
+
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
 the wall at `(9,22)`. With the three recruited living champions and 20 live
