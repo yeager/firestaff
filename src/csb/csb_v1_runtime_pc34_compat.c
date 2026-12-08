@@ -11925,6 +11925,49 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         csb_v1_runtime_active_group_state_for_thing(
                             profile, (uint16_t)thing);
                 }
+                {
+                    struct DM1CreatureInfo_Compat source_info;
+                    int has_side_attack = 0;
+                    int creature_direction = active_group
+                        ? csb_v1_runtime_group_direction_value(
+                              active_group->directions, creature_index)
+                        : primary_direction;
+
+                    if (F0890d_ORCH_GetCreatureInfoPc34Compat(
+                            (int)thing_record[4], &source_info)) {
+                        has_side_attack =
+                            (source_info.attributes &
+                             CREATURE_ATTR_MASK_SIDE_ATTACK) != 0;
+                    }
+                    /* ReDMCSB GROUP.C F0209 only enters F0207 when the
+                     * visible group is in the creature's facing direction,
+                     * unless SIDE_ATTACK is set. A misfacing creature turns
+                     * and retries C38 after two ticks; it does not damage a
+                     * champion during the turn. */
+                    if (!has_side_attack &&
+                        creature_direction != primary_direction) {
+                        csb_v1_runtime_set_active_group_direction_creature(
+                            profile,
+                            (uint16_t)thing,
+                            thing_record,
+                            record->mapIndex,
+                            record->mapX,
+                            record->mapY,
+                            primary_direction,
+                            creature_index,
+                            creature_count,
+                            0);
+                        csb_v1_runtime_schedule_c38_attack_event(
+                            profile,
+                            record->mapIndex,
+                            record->mapX,
+                            record->mapY,
+                            (int)thing_record[4],
+                            creature_index,
+                            2u);
+                        return;
+                    }
+                }
                 creature_cell = active_group
                     ? (active_group->cells == 0xFFu
                            ? 0xFF
@@ -11957,21 +12000,6 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
              * Do not turn that missed target into an attack on an arbitrary
              * living champion. */
             if (champion_index < 0) return;
-            csb_v1_runtime_set_active_group_direction_creature(
-                profile,
-                (uint16_t)thing,
-                thing_record,
-                record->mapIndex,
-                record->mapX,
-                record->mapY,
-                csb_v1_runtime_direction_from_source_to_destination(
-                    record->mapX,
-                    record->mapY,
-                    profile->party_x,
-                    profile->party_y),
-                creature_index,
-                creature_count,
-                0);
             csb_v1_runtime_set_active_group_aspect_attacking(
                 profile,
                 (uint16_t)thing,

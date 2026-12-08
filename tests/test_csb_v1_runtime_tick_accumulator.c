@@ -668,7 +668,8 @@ static void make_c38_giggler_steal_fixture(CSB_V1_RuntimeProfile *profile,
     raw[86] = 2u;     /* C02 Giggler */
     raw[87] = 0xffu;  /* single centered creature */
     test_put_le16(raw, 88, 39u);
-    test_put_le16(raw, 96, 6u); /* C6 attack, one creature */
+    test_put_le16(raw, 96, (uint16_t)((2u << 8) | 6u));
+    /* C6 attack, one creature already facing the adjacent party. */
     test_put_le16(raw, 98, 0xfffeu);
     test_put_le16(raw, 102, 0xfffeu);
 
@@ -1879,6 +1880,9 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     }
     profile.party_state.Champions[0].Cell = 0;
     profile.party_state.Champions[1].Cell = 2;
+    profile.active_group_state[0].directions =
+        (uint16_t)((profile.active_group_state[0].directions & ~0x0003u) |
+                   0x0002u);
     profile.party_state.Champions[0].CurrentHealth = 2;
     profile.party_state.Champions[1].CurrentHealth = 20;
     queue_square_event(
@@ -3605,7 +3609,8 @@ static void test_c38_poison_followup_and_c75_tick(void)
     raw[86] = 13u;       /* C13 Couatl: poisonAttack=100 */
     raw[87] = 0xffu;
     test_put_le16(raw, 88, 39u);
-    test_put_le16(raw, 96, 6u);  /* C6 attack, one creature */
+    test_put_le16(raw, 96, (uint16_t)((2u << 8) | 6u));
+    /* C6 attack, one creature already facing the adjacent party. */
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -3900,7 +3905,7 @@ static void test_c38_updates_only_attacking_creature_direction(void)
     }
     for (i = 0; i < 4096; ++i) {
         if (expected_c38_shared_combat_damage(
-                &profile.party_state.Champions[0], 0, (uint32_t)i,
+                &profile.party_state.Champions[0], 0, (uint32_t)i + 2u,
                 1, 1, 5, 1, NULL, NULL) > 0) {
             profile.game_time = (uint32_t)i;
             profile.timeline_queue.gameTick = (uint32_t)i;
@@ -3923,15 +3928,21 @@ static void test_c38_updates_only_attacking_creature_direction(void)
               dispatch.records[0].eventType ==
                   DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1,
           "C38 creature-1 direction fixture records the creature event");
-    CHECK(profile.party_state.Champions[0].CurrentHealth < 500 &&
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 500 &&
               profile.party_state.Champions[1].CurrentHealth == 500,
-          "C38 maps active creature cell to its source-ordered champion target");
+          "misfacing C38 turns without damaging a champion");
     directions = profile.active_group_state[0].directions;
     CHECK((directions & 0x0003u) == 0u &&
               ((directions >> 2) & 0x0003u) == 2u &&
               ((directions >> 4) & 0x0003u) == 2u &&
               ((directions >> 6) & 0x0003u) == 3u,
-          "C38 updates only the attacking creature direction slot");
+          "misfacing C38 turns only the selected creature direction slot");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "misfacing C38 retries after its source two-tick turn delay");
+    CHECK(profile.party_state.Champions[0].CurrentHealth < 500 &&
+              profile.party_state.Champions[1].CurrentHealth == 500,
+          "C38 maps active creature cell to its source-ordered champion target");
 }
 
 static void test_c37_group_approach_teleporter_rotation(void)
