@@ -21,8 +21,10 @@ projectile. The runtime mirror now follows C14 kinetic energy for Poison Bolt.
 F0412 gives this Lo/Water1 cast KE21; F0327 raises it to 24 and the replay
 measures KE24→19→14 with stepEnergy5 before Ruster contact. F0216 calculates
 impact attack1, and Ruster's Defense100 reduces damage to zero. The replay now
-asserts KE14, impact attack1 and unchanged Ruster HP. Find a stronger
-source-legal attack, then verify eastern Door133 at `(18,31)` and the onward
+asserts KE14, impact attack1 and unchanged Ruster HP. From firing pose
+`(11,30)`, Door133's west button approach `(17,31)` is unreachable while group57
+blocks the corridor, but reachable in the same terrain search with groups
+ignored. Find a stronger source-legal attack, then verify the door and onward
 route.
 The original inscription strings decode at `(7,30)` (“WHEN IS ROCK NOT ROCK”),
 `(17,5)` (“WHAT IS UNDER FOOT IS SOON OVERHEAD”) and `(23,14)` (“LIGHTER

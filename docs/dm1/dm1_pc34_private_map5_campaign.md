@@ -161,9 +161,11 @@ runtime poison payload. F0412's Lo/Water1 formula yields KE21 and F0327 raises
 it to 24. The replay measures KE24→19→14 at stepEnergy5 before Ruster's live
 square `(13,30)`. F0216 calculates impact attack 1; C05 Defense100 scales that
 to zero HP damage, explaining the unchanged `194`. The campaign test asserts
-the measured KE14, impact attack 1 and unchanged group health.
-Door133 at `(18,31)` and the remaining route beyond this pocket are still
-untested.
+the measured KE14, impact attack 1 and unchanged group health. From the firing
+pose `(11,30)`, a live-group-aware route search cannot reach Door133's west
+button approach `(17,31)`, while the same terrain route is reachable when
+groups are ignored; Ruster group57 is the current corridor blocker. Door133 at
+`(18,31)` and the remaining route beyond this pocket are still untested.
 
 DMWeb's Level 9 walkthrough describes the gem/pit sequence, fireball plates,
 Vexirk, Skeleton Key, Corbamite lock and RA Key; these steps are not yet

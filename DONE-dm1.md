@@ -12,7 +12,9 @@ Water1/Wisdom47 and pays 11 mana. F0327 now mirrors C14 kinetic energy as the
 runtime poison payload. F0412 yields KE21; F0327 raises it to 24. The replay
 measures KE24→19→14 at stepEnergy5. F0216 calculates attack1 at Ruster, and
 Defense100 scales that to zero damage. The test asserts KE14, impact attack1
-and unchanged Ruster HP. The party survives. The complete original DOS PC34
+and unchanged Ruster HP. A post-cast path survey finds Door133's west approach
+reachable when groups are ignored but unreachable with living Ruster group57
+in its corridor. The party survives. The complete original DOS PC34
 replay exits 0. A reliable Ruster route, Door133, gem/pit sequence, later floors
 and natural ending remain unverified. See
 [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).

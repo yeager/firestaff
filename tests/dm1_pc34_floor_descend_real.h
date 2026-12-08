@@ -259,6 +259,14 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
      fprintf(stderr,"Map8 paid WUUF Poison Bolt RusterHP%u->%u projectileActive%d tick%u\n",
       hpBefore,s->world.things->groups[57].health[0],
       s->world.projectiles.entries[pi].reserved3,s->world.gameTick);
+     int doorAction=-1;
+     int doorApproach=dm1fd_plan_square(s,map,17,31,&doorAction,0);
+     int staticDoorApproach=-1;
+     int staticReachable=dm1fd_plan_square(s,map,17,31,&staticDoorApproach,1);
+     fprintf(stderr,"Map8 Door133 west approach (17,31) live%d first%d static%d first%d party%d,%d group57%d,%d HP%u/%u/%u\n",
+      doorApproach,doorAction,staticReachable,staticDoorApproach,s->world.party.mapX,
+      s->world.party.mapY,rusterX,rusterY,s->world.party.champions[0].hp.current,
+      s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
     }else{
      fprintf(stderr,"Map8 WUUF Poison Bolt failed the source practice roll after paying 11 mana; RusterHP%u\n",
       s->world.things->groups[57].health[0]);
