@@ -12341,6 +12341,42 @@ static int csb_v1_runtime_csb_monster_projectile_subtype(
  * only when this is not a ranged source attack, so the caller may take the
  * original melee path.  Any supported ranged source attack is consumed even
  * when its C14 cannot be admitted; it must never become an invented melee. */
+static int csb_v1_runtime_projectile_type_from_main_rng(
+    CSB_V1_RuntimeProfile *profile,
+    int creature_type)
+{
+    int roll;
+
+    switch (creature_type) {
+    case CSB_CREATURE_TYPE_VEXIRK:
+    case CSB_CREATURE_TYPE_LORD_CHAOS:
+        if (csb_v1_runtime_main_random_mod(profile, 2) != 0) {
+            switch (csb_v1_runtime_main_random_mod(profile, 4)) {
+            case 0: return CSB_PROJECTILE_DISPELL_MISSILE;
+            case 1: return CSB_PROJECTILE_LIGHTNING;
+            case 2: return CSB_PROJECTILE_POISON_CLOUD;
+            case 3: return CSB_PROJECTILE_ZO_SPELL;
+            default: return CSB_PROJECTILE_NONE;
+            }
+        }
+        return CSB_PROJECTILE_FIREBALL;
+    case CSB_CREATURE_TYPE_SWAMP_SLIME:
+        return CSB_PROJECTILE_POISON;
+    case CSB_CREATURE_TYPE_WIZARD_EYE:
+        roll = csb_v1_runtime_main_random_mask(profile, 7);
+        return roll == 0 ? CSB_PROJECTILE_ZO_SPELL
+                         : CSB_PROJECTILE_LIGHTNING;
+    case CSB_CREATURE_TYPE_ZYTAZ:
+        return csb_v1_runtime_main_random_mod(profile, 2) == 0
+            ? CSB_PROJECTILE_POISON_CLOUD : CSB_PROJECTILE_FIREBALL;
+    case CSB_CREATURE_TYPE_DEMON:
+    case CSB_CREATURE_TYPE_RED_DRAGON:
+        return CSB_PROJECTILE_FIREBALL;
+    default:
+        return CSB_PROJECTILE_NONE;
+    }
+}
+
 static int csb_v1_runtime_try_launch_creature_projectile(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -12350,12 +12386,12 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     int creature_count)
 {
     const struct CreatureBehaviorProfile_Compat *creature;
-    struct RngState_Compat rng;
     struct ProjectileCreateInput_Compat input;
     struct TimelineEvent_Compat first_move;
     int creature_type;
     int direction;
     int distance;
+    int attack_range;
     int source_projectile;
     int subtype;
     int attack_type;
@@ -12392,11 +12428,23 @@ static int csb_v1_runtime_try_launch_creature_projectile(
         : abs((int)record->mapX - profile->party_x);
     if (distance < 1 || distance > creature->sightRange) return -1;
 
-    F0730_COMBAT_RngInit_Compat(
-        &rng, csb_v1_runtime_creature_attack_seed(
-                  profile, record, creature_type, creature_index, -1));
-    source_projectile = csb_v1_projectile_type_for_creature(
-        creature_type, &rng);
+    {
+        struct DM1CreatureInfo_Compat source_info;
+        if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
+                creature_type, &source_info)) {
+            return -1;
+        }
+        attack_range = DM1_ATTACK_RANGE(source_info.ranges);
+    }
+    /* ReDMCSB GROUP.C F0207:1695-1702 casts at distance 1 only when
+     * M005_RANDOM(2) succeeds; otherwise F0207 falls through to melee. */
+    if (attack_range <= 1 ||
+        (distance == 1 && csb_v1_runtime_main_random_bit(profile) == 0)) {
+        return -1;
+    }
+
+    source_projectile = csb_v1_runtime_projectile_type_from_main_rng(
+        profile, creature_type);
     if (!csb_v1_runtime_csb_monster_projectile_subtype(
             source_projectile, &subtype, &attack_type, &poison)) {
         return 0;
@@ -12414,8 +12462,13 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     input.cell = (group_record[3] == 0xffu) ? 0 :
         ((group_record[3] >> (creature_index * 2)) & 3);
     input.direction = direction;
-    input.kineticEnergy = csb_v1_missile_range_compute(
-        creature->baseAttack, &rng);
+    input.kineticEnergy = (creature->baseAttack >> 2) + 1;
+    input.kineticEnergy += csb_v1_runtime_main_random_mod(
+        profile, input.kineticEnergy);
+    input.kineticEnergy += csb_v1_runtime_main_random_mod(
+        profile, input.kineticEnergy);
+    if (input.kineticEnergy < 20) input.kineticEnergy = 20;
+    if (input.kineticEnergy > 255) input.kineticEnergy = 255;
     input.attack = creature->baseAttack;
     input.launcherStrength = creature->baseAttack;
     input.stepEnergy = 8; /* CSBWin Monster.cpp:1124 */

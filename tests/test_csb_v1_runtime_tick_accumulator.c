@@ -3759,13 +3759,24 @@ static void test_c38_red_dragon_launches_source_projectile(void)
 
     make_c38_giggler_steal_fixture(
         &profile, &dungeon, raw, sizeof(raw), 41u);
+    raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 12u; /* M003 passes; adjacent F0207 M005 fails. */
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "adjacent Red Dragon source-selects melee when F0207 M005 fails");
+    CHECK(profile.projectiles.count == 0 &&
+              profile.party_state.Champions[0].CurrentHealth < 500,
+          "adjacent F0207 M005 failure falls through to the melee damage path");
+
+    make_c38_giggler_steal_fixture(
+        &profile, &dungeon, raw, sizeof(raw), 41u);
     /* Keep the verified C04 layout and C38 scheduling, but bind the group to
      * the real red-dragon descriptor.  It always selects RNFireball in
      * CSBWin Monster.cpp and therefore needs no synthetic fallback. */
     raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
     profile.party_state.Champions[0].CurrentHealth = 500;
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 1u; /* M003_RANDOM(16) yields 6. */
+    profile.csbwin_random_seed = 25u; /* M003 passes; centered cell draw then F0207 M005 pass. */
 
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C38 red-dragon attack dispatches at the source timeline boundary");
