@@ -136,15 +136,56 @@ and route-changing sensors, then recover the chest and complete the remaining
 floor puzzles through ordinary movement/input. A follow-up campaign probe
 returns through the real index-9 G stair to index-8 `(14,17)` with native groups
 intact. With Door98 open and Door100 closed, neither the four dry squares around
-the chest pit nor C002 sensor283 at `(23,16)` is reachable, even in the
-terrain-only search. Opening Door100 in test state makes the dry chest-adjacent
-squares `(10,7)` and `(9,8)` terrain-reachable, though live-group routing still
-finds no path. Sensor283 is an original once-only type-2 floor sensor that
-accepts party/creature contact and targets Door100, so its natural activation
-route remains to be found; 1,024 idle ticks did not activate it. The party never
+the chest pit nor any of the four adjacent positions around sensor283 is
+reachable, even in the terrain-only search. Sensor283 is attached to solid wall
+`(23,16)` in packed cell 0. Type 2 has different meanings in floor and
+wall-click paths; the floor-contact interpretation is unverified and must not
+be used as evidence. In the wall-click evaluator, type 2 means “click with any
+object,” and this sensor targets Door100. A controlled geometry probe confirms
+that `(23,15)` is the only reachable adjacent floor from the G-stair return,
+and only after Door100 is opened in test state; the final approach to that
+position passes through Door100 itself. Original Door100 has no button and is
+neither magic- nor melee-destructible. ReDMCSB `CLIKVIEW.C:F0377` also
+explicitly routes clicks on alcoves to item placement and skips
+`F0372` wall-sensor dispatch for both empty and occupied hands. The live M11
+probe agrees: the wall click at `(23,15)` did not disable sensor283 or queue a
+Door100 event. This means the apparent C002 wall-click route is not usable
+through the original C080 path while the wall is classified as an alcove; do
+not “fix” it by bypassing that source rule. The complete PC34 teleporter scan
+finds no inbound teleporter to map8 from another map. The five map8 teleporter
+targets are `(2,30)`, `(12,6)`, `(20,1)`, `(21,5)` and the Green Gem pit
+`(9,7)`; none lands at or beyond Door100. Sensor records have map-local
+targets, so no remote sensor on another floor can actuate this door. The
+natural Door100 route and reason for this original sensor/door configuration
+remain unresolved; 1,024 idle ticks did not activate it. The party never
 levitates per ReDMCSB F0264 and extracted PC34 source; preserve real pit falls.
 The focused original-media gem regression passes and checks unique gem
 ownership, the sensor's OnceOnly transition, and delayed Door98 opening.
+
+2026-12-08 Door100 cross-floor audit: the PC34 sensor record has no target-map
+field, and the event queue resolves its coordinates against the current floor.
+Thus a same-coordinate sensor on another floor cannot actuate map8 Door100;
+sensor283 remains the only local target in the map8 census. Keep the route
+blocked pending a source-consistent explanation or a verified original route.
+The campaign combat probe also tried the available west corridor: test-only
+HP/mana/skill boosts and a controlled firing pose allowed ordinary Lo Des Ven
+rune input to create a native FF86 projectile from WUUF at map8 `(10,30)`,
+facing original Ruster at `(12,30)`. The ReDMCSB-backed cast helper rejected its
+own accepted cast before projectile travel, so no Ruster damage, Door133 opening
+or stair progression was verified. The prototype cheat was removed; repair the
+cast receipt check before using this path as further playability evidence.
+
+Follow-up isolated route test `FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_RUSTER_ROUTE=1`
+uses original PC34 data and recruits authentic CHANI, then applies explicit
+test-only party/HP/mana/Fire-skill setup. Nine ordinary Lo Ful Ir casts each
+create an owned FF80 projectile and advance through native flight and impact;
+Ruster group57 falls from HP194 to zero. Ordinary movement and rendered input
+then activate Door133's original west button. From that verified checkpoint,
+the test deliberately teleports only the party approach pose for each later
+stair, while F0705 and M11 perform the real handoffs from map8 through map13.
+The focused run exits 0. This proves one cheat-assisted combat route and the
+remaining stair links; it does not prove a natural Door100/gem route, maps9–13
+combat or puzzles, or the ending.
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 

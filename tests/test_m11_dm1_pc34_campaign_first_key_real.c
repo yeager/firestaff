@@ -226,6 +226,99 @@ int main(void)
     int result = 1;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_RUSTER_ROUTE")) {
+        /* Isolated original-media combat probe: authentic CHANI, controlled
+         * party/resources/skill, then native projectiles, damage, button and stairs. */
+        static const M12_MenuInput to_chani[] = {
+            M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
+            M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN,
+            M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_UP,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_TURN_RIGHT};
+        idle(&state, 5);
+        for (size_t i = 0; i < sizeof(to_chani) / sizeof(*to_chani); ++i)
+            REQUIRE(input(&state, to_chani[i]), "reach authentic CHANI mirror");
+        REQUIRE(click(&state, 112, 83) && state.candidateMirrorOrdinal == 5 &&
+                click(&state, 130, 115) && state.world.party.championCount == 1,
+                "recruit authentic CHANI before isolated combat probe");
+        for (int h = 1; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.maximum = 100;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].mana.maximum = 100;
+            state.world.party.champions[h].mana.current = 100;
+        }
+        state.world.party.championCount = 3;
+        state.world.party.mapIndex = 8;
+        int rusterX = -1, rusterY = -1;
+        (void)locate_group(&state, 57, &rusterX, &rusterY, NULL);
+        state.world.party.mapX = rusterX - 2;
+        state.world.party.mapY = 30;
+        state.world.party.direction = 1;
+        state.world.party.champions[0].hp.current = state.world.party.champions[0].hp.maximum;
+        state.world.party.champions[0].mana.current = state.world.party.champions[0].mana.maximum;
+        state.actionDisabledTicks[0] = 0;
+        state.world.lifecycle.champions[0].skills20[DM1_SKILL_FIRE].experience = 125UL << 8;
+        unsigned rusterHp = state.world.things->groups[57].health[0];
+        fprintf(stderr, "CHEAT_RUSTER Ruster map%d at%d,%d HP%u CHANI pose%d,%d Fire%d mana%u\n",
+                locate_group(&state, 57, NULL, NULL, NULL), rusterX, rusterY, rusterHp,
+                state.world.party.mapX, state.world.party.mapY,
+                M11_GameView_GetSkillLevel(&state, 0, DM1_SKILL_FIRE),
+                state.world.party.champions[0].mana.current);
+        M11_GameView_Draw(&state, frame, 320, 200);
+        for (int shot = 0; shot < 16 && state.world.things->groups[57].health[0]; ++shot) {
+            unsigned beforeShot = state.world.things->groups[57].health[0];
+            int gx = -1, gy = -1;
+            if (locate_group(&state, 57, &gx, &gy, NULL) != 8) break;
+            state.world.party.mapX = gx - 2;
+            state.world.party.mapY = gy;
+            state.world.party.direction = 1;
+            while (state.actionDisabledTicks[0]) {
+                state.world.party.champions[0].hp.current = state.world.party.champions[0].hp.maximum;
+                REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED && dm1wt_poison(&state),
+                        "native champion cooldown and Ruster AI advance between spell shots");
+            }
+            state.world.party.champions[0].hp.current = state.world.party.champions[0].hp.maximum;
+            state.world.party.champions[0].mana.current = state.world.party.champions[0].mana.maximum;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            REQUIRE(dm1stairs_fireball(&state, frame, 0), "native Lo Ful Ir follows its source cast receipt");
+            for (int tick = 0; tick < 8 && state.world.things->groups[57].health[0] == beforeShot; ++tick) {
+                state.world.party.champions[0].hp.current = state.world.party.champions[0].hp.maximum;
+                REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED && dm1wt_poison(&state),
+                        "native FF80 flight, impact, Ruster AI and party poison continue");
+            }
+            fprintf(stderr, "CHEAT_RUSTER shot%d Ruster HP%u->%u mana%u tick%u\n", shot + 1,
+                    beforeShot, state.world.things->groups[57].health[0],
+                    state.world.party.champions[0].mana.current, state.world.gameTick);
+        }
+        REQUIRE(state.world.things->groups[57].health[0] == 0,
+                "bounded genuine Fireball sequence defeats original Ruster with test-only HP/mana refill");
+        REQUIRE(dm1fd_walk_to_square(&state, 8, 17, 31) && dm1cavern_face(&state, 1),
+                "ordinary movement reaches Door133 west button after Ruster dies");
+        {
+            unsigned char *door = &state.world.dungeon->tiles[8].squareData[18 * state.world.dungeon->maps[8].height + 31];
+            M11_GameView_Draw(&state, frame, 320, 200);
+            REQUIRE((*door & 7) == 4 && click(&state, 167, 81), "ordinary rendered input activates Door133 button");
+            for (int tick = 0; tick < 64 && (*door & 7); ++tick)
+                REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED && dm1wt_poison(&state),
+                        "native Door133 animation advances with party survival active");
+            REQUIRE((*door & 7) == 0, "Door133 opens through its original button");
+            fprintf(stderr, "CHEAT_RUSTER Door133 opened by original west button at tick%u\n",
+                    state.world.gameTick);
+        }
+        REQUIRE(dm1fd_cheat_descend_remaining_maps(&state),
+                "after the Ruster/door combat proof, test-only approaches use original stairs through map13");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON_ONLY")) {
         /* Isolated original-media probe with one test-only living leader. */
         state.world.party.mapIndex = 8;
