@@ -4109,10 +4109,10 @@ static int dm1_viewport_3d_draw_d3_side_graphic(
         return 0;
     }
 
-    /* A31/A35 F0104 uses C696's native C850/C851 zones. Their 22x10 C049
-     * bitmap is not the 8x49 PC34 D3L2/D3R2 wall frame. Keep that legacy
-     * frame route for other media, but let authenticated Amiga callers
-     * resolve the original F0635 placement and blit the full native bitmap. */
+    /* A31/A35 and F31 F0104/F0105 use C696's native C850/C851 zones. Their
+     * 22x10 C049 bitmap is not the 8x49 PC34 D3L2/D3R2 wall frame. Keep that
+     * legacy frame route for other media, but let authenticated MEDIA720
+     * callers resolve the original F0635 placement and blit the full bitmap. */
     if (graphic_index == 49 && state->floor_pit_geometry_callback) {
         int destination_x = 0, destination_y = 0;
         if (!state->floor_pit_geometry_callback(

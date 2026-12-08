@@ -58,12 +58,13 @@
       "id": "csb_v1_viewport_hud_original_overlay",
       "priority": "P2",
       "status": "ACTIVE_BLOCKER",
-      "summary": "CSB first viewport-frame and post-movement render entries are CTest-gated, but viewport/HUD/UI render parity still lacks stable original capture/state anchors and Firestaff same-state overlay comparisons.",
+      "summary": "CSB first viewport-frame and post-movement render entries are CTest-gated, but viewport/HUD/UI render parity still lacks stable original capture/state anchors and Firestaff same-state overlay comparisons. Authentic English/Japanese F31 C696 C850/C851 floor-pit placement and 93 opaque C049 pixels per D3 side are now source-tested; matched original-emulator frame parity remains open.",
       "latestEvidence": [
         "docs/parity/PARITY_MATRIX_CSB_V1.md",
         "docs/FIRESTAFF_GAP_LIST.md",
         "CTest csb_v1_first_viewport_frame",
-        "CTest csb_v1_runtime_route_first_frame_movement_utility_gate"
+        "CTest csb_v1_runtime_route_first_frame_movement_utility_gate",
+        "CTest csb_v1_fmtowns_packed_m11_real (English and Japanese F31 D3L2/D3R2 C049 raster)"
       ],
       "nextAction": "Build CSB capture/overlay fixtures and compare original CSB frames against Firestaff output for viewport, champion panel, inventory, Utility, and Hint Oracle surfaces."
     },

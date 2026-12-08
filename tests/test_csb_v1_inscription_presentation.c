@@ -13,6 +13,26 @@ static void check(int condition, const char *message)
 static void put16(unsigned char *p, unsigned short v)
 { p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8); }
 
+static void put16_be(unsigned char *p, unsigned short v)
+{ p[0] = (unsigned char)(v >> 8); p[1] = (unsigned char)v; }
+
+static void make_floorpit_layout(unsigned char layout[44], int big_endian)
+{
+    void (*put)(unsigned char *, unsigned short) = big_endian ? put16_be : put16;
+    memset(layout, 0, 44u);
+    put(layout, 0xfc0du); put(layout + 2, 2u);
+    put(layout + 4, 3u); put(layout + 6, 4u);
+    put(layout + 8, 850u); put(layout + 10, 851u);
+    put(layout + 12, 9u); put(layout + 14, 0u);
+    put(layout + 16, 224u); put(layout + 18, 136u);
+    put(layout + 20, 1u); put(layout + 22, 3u);
+    put(layout + 24, 0u); put(layout + 26, 0u);
+    put(layout + 28, 11u); put(layout + 30, 4u);
+    put(layout + 32, 0u); put(layout + 34, 66u);
+    put(layout + 36, 12u); put(layout + 38, 4u);
+    put(layout + 40, 0u); put(layout + 42, 66u);
+}
+
 static void make_wall_text_fixture(CSB_V1_RuntimeProfile *runtime,
                                    CSB_V1_DungeonData *dungeon,
                                    unsigned char raw[128], int cell)
@@ -59,7 +79,9 @@ int main(void)
     CSB_V1_WallAspectInscriptionReceipt receipt;
     unsigned char raw[128];
     unsigned char inventory_layout[260] = { 0 };
+    unsigned char pit_layout[44], pit_layout_be[44];
     CSB_V1_F31InventorySlotRectangle rectangles[30];
+    int pit_x = -1, pit_y = -1;
     {
         const unsigned char packed[] = {
             'A', 0x1b, 'I', 'C', 'E', 'C', 'I', 'C', /* 1b,82,42,82 */
@@ -96,6 +118,24 @@ int main(void)
     check(csb_v1_inscription_media720_f0635_lines(layout, sizeof(layout), 0, y) &&
           y[0] == 48 && y[1] == 59 && y[2] == 73 && y[3] == 85,
           "MEDIA720 F0639 ranges publish authentic C1000..C1003 anchors");
+    make_floorpit_layout(pit_layout, 0);
+    make_floorpit_layout(pit_layout_be, 1);
+    check(csb_v1_media720_f0635_floorpit_origin(
+              pit_layout, sizeof(pit_layout), 0, 850, 22, 10,
+              &pit_x, &pit_y) && pit_x == 0 && pit_y == 66,
+          "F31 little-endian C696 C850 places native C049 at D3L2 origin");
+    check(csb_v1_media720_f0635_floorpit_origin(
+              pit_layout, sizeof(pit_layout), 0, 851, 22, 10,
+              &pit_x, &pit_y) && pit_x == 202 && pit_y == 66,
+          "F31 little-endian C696 C851 right-aligns native C049 for F0105");
+    check(csb_v1_media720_f0635_amiga_floorpit_origin(
+              pit_layout_be, sizeof(pit_layout_be), 850, 22, 10,
+              &pit_x, &pit_y) && pit_x == 0 && pit_y == 66,
+          "Amiga C696 C850 keeps its big-endian D3L2 placement");
+    check(csb_v1_media720_f0635_amiga_floorpit_origin(
+              pit_layout_be, sizeof(pit_layout_be), 851, 22, 10,
+              &pit_x, &pit_y) && pit_x == 202 && pit_y == 66,
+          "Amiga C696 C851 keeps its big-endian F0105 placement");
     put16(inventory_layout, 0xfc0d);
     put16(inventory_layout + 2, 2);
     put16(inventory_layout + 4, 105); put16(inventory_layout + 6, 105);

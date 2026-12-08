@@ -309,8 +309,8 @@ int csb_v1_inscription_media720_f0635_wall_ornament_anchor(
         bitmap_width, bitmap_height, out_x, out_y);
 }
 
-int csb_v1_media720_f0635_amiga_floorpit_origin(
-    const uint8_t *layout, size_t size, int zone_index,
+int csb_v1_media720_f0635_floorpit_origin(
+    const uint8_t *layout, size_t size, int big_endian, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y)
 {
     CSB_V1_LayoutRecordView viewport, viewport_origin, pit_zone;
@@ -319,13 +319,14 @@ int csb_v1_media720_f0635_amiga_floorpit_origin(
 
     if (!out_x || !out_y || bitmap_width <= 0 || bitmap_height <= 0 ||
         (zone_index != 850 && zone_index != 851) ||
-        !layout_record(layout, size, 1, 3u, &viewport) ||
+        !layout_record(layout, size, big_endian, 3u, &viewport) ||
         viewport.type != 9u || viewport.parent != 0u ||
         viewport.data1 != 224 || viewport.data2 != 136 ||
-        !layout_record(layout, size, 1, 4u, &viewport_origin) ||
+        !layout_record(layout, size, big_endian, 4u, &viewport_origin) ||
         viewport_origin.type != 1u || viewport_origin.parent != 3u ||
         viewport_origin.data1 != 0 || viewport_origin.data2 != 0 ||
-        !layout_record(layout, size, 1, (uint16_t)zone_index, &pit_zone) ||
+        !layout_record(layout, size, big_endian, (uint16_t)zone_index,
+                       &pit_zone) ||
         pit_zone.parent != 4u ||
         (zone_index == 850 && pit_zone.type != 11u) ||
         (zone_index == 851 && pit_zone.type != 12u)) return 0;
@@ -348,6 +349,15 @@ int csb_v1_media720_f0635_amiga_floorpit_origin(
     *out_x = x;
     *out_y = y;
     return 1;
+}
+
+int csb_v1_media720_f0635_amiga_floorpit_origin(
+    const uint8_t *layout, size_t size, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y)
+{
+    return csb_v1_media720_f0635_floorpit_origin(
+        layout, size, 1, zone_index, bitmap_width, bitmap_height,
+        out_x, out_y);
 }
 
 static void csb_v1_front_square(const CSB_V1_RuntimeProfile *runtime,

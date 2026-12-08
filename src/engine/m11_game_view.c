@@ -1496,6 +1496,9 @@ static void m11_clear_csb_v1_message_area_source_owned(
     unsigned char* framebuffer,
     int framebufferWidth,
     int framebufferHeight);
+static int m11_csb_fmtowns_floor_pit_geometry(
+    void *user_data, int graphic_index, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y);
 static int m11_csb_startup_package_identity_current(
     const M11_GameViewState *state);
 static int m11_count_source_action_menu_rows(
@@ -8656,6 +8659,11 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
         ? m11_csb_fmtowns_viewport_graphic_provider
         : m11_csb_viewport_graphic_provider;
     drawer_binding.graphic_provider_user_data = state;
+    if (m11_csb_is_fmtowns_profile(profile)) {
+        drawer_binding.floor_pit_geometry_callback =
+            m11_csb_fmtowns_floor_pit_geometry;
+        drawer_binding.floor_pit_geometry_user_data = state;
+    }
 
     if (!csb_v1_boot_render_viewport_frame_pc34(
             state->csbBootProfile,
@@ -9785,6 +9793,46 @@ static int m11_csb_amiga_viewport_graphic_provider(void *user_data,
     *out_width = (int)asset->width;
     *out_height = (int)asset->height;
     return 1;
+}
+
+static int m11_csb_fmtowns_floor_pit_geometry(
+    void *user_data, int graphic_index, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    const CSB_V1_BootProfile *profile;
+    const uint8_t *graphics;
+    size_t graphics_size;
+    size_t table_offset = 4u + 696u * 2u;
+    size_t layout_capacity;
+    uint8_t *layout;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int resolved;
+
+    if (!state || graphic_index != 49 ||
+        (zone_index != 850 && zone_index != 851) ||
+        !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+        !m11_csb_is_fmtowns_profile(profile) ||
+        !(graphics = profile->fmtowns_graphics_bytes) ||
+        !(graphics_size = profile->fmtowns_graphics_size) ||
+        graphics_size < table_offset + 2u) return 0;
+    layout_capacity = (size_t)graphics[table_offset] |
+        ((size_t)graphics[table_offset + 1u] << 8);
+    if (!layout_capacity || layout_capacity > graphics_size) return 0;
+    layout = (uint8_t *)malloc(layout_capacity);
+    if (!layout) return 0;
+    if (!csb_v1_fmtowns_graphics_copy_raw_item(
+            graphics, graphics_size, 696u, layout, layout_capacity,
+            &receipt) || !receipt.valid || !receipt.is_data_record ||
+        receipt.stream_byte_count != layout_capacity) {
+        free(layout);
+        return 0;
+    }
+    resolved = csb_v1_media720_f0635_floorpit_origin(
+        layout, receipt.stream_byte_count, 0, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
+    free(layout);
+    return resolved;
 }
 
 static int m11_csb_amiga_floor_pit_geometry(

@@ -1994,6 +1994,17 @@ exposed a renderer dispatch issue: F0128
   compares visible final-frame pixels against decoded C049 for controlled
   D3L2 and D3R2 open-pit poses. This verifies source selection and placement,
   not a same-state original-emulator frame or full Amiga viewport parity.
+2026-12-08 F31 FM Towns F0104/F0105 floor-pit raster follow-up: ReDMCSB
+  DUNVIEW.C selects C049 for D3L2/C850 and flipped C049 for D3R2/C851;
+  COORD.C F0635 places those native 22x10 images at `(0,66)` and `(202,66)`
+  inside C003. The authentic English and Japanese F31 C696 records are
+  little-endian and resolve to those same anchors. The packed original-media
+  M11 test opens only in-memory corridor cells as pits and routes them through
+  the CSB viewport drawer with original F31 C049 pixels and C696 geometry.
+  Both D3L2 and D3R2 produced 93 matching opaque source pixels, including the
+  right-side F0105 flip. This closes only the bounded source placement/raster
+  path; matched original-emulator frames and full FM Towns viewport/HUD parity
+  remain open.
 2026-10-26 F31 FM Towns spell panel: F31's authenticated C009 panel and
 champion tabs no longer depend on the unrelated DM1 PC34 M653 font receipt.
 When that receipt is unavailable, Firestaff keeps the source C009 background

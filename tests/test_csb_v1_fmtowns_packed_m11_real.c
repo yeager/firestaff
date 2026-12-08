@@ -3,10 +3,198 @@
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
+#include "csb_v1_dungeon_world_pc34_compat.h"
+#include "asset_loader_m11.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+typedef struct F31PitSource {
+    const CSB_V1_BootProfile *profile;
+    const M11_AssetSlot *bitmap;
+    unsigned int bitmap_calls;
+    unsigned int geometry_calls;
+} F31PitSource;
+
+static int provide_f31_c049(void *user_data, int graphic_index,
+                            const uint8_t **pixels, int *width, int *height)
+{
+    F31PitSource *source = (F31PitSource *)user_data;
+    if (!source || graphic_index != 49 || !source->bitmap ||
+        !source->bitmap->loaded || !source->bitmap->pixels) return 0;
+    source->bitmap_calls++;
+    *pixels = source->bitmap->pixels;
+    *width = (int)source->bitmap->width;
+    *height = (int)source->bitmap->height;
+    return 1;
+}
+
+static int resolve_f31_c696_pit(void *user_data, int graphic_index,
+                                int zone_index, int width, int height,
+                                int *x, int *y)
+{
+    F31PitSource *source = (F31PitSource *)user_data;
+    uint8_t layout[10000];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    if (!source || graphic_index != 49 ||
+        !csb_v1_fmtowns_graphics_copy_raw_item(
+            source->profile->fmtowns_graphics_bytes,
+            source->profile->fmtowns_graphics_size, 696u,
+            layout, sizeof(layout), &receipt) || !receipt.valid ||
+        !receipt.is_data_record) return 0;
+    source->geometry_calls++;
+    return csb_v1_media720_f0635_floorpit_origin(
+        layout, receipt.stream_byte_count, 0, zone_index,
+        width, height, x, y);
+}
+
+/* Exercise the production CSB viewport drawer against authentic F31 C049 and
+ * C696 data. The retail MINI.DAT has no convenient D3 open-pit test pose, so
+ * open a corridor square only in memory and restore it before returning. */
+static int check_fmtowns_floor_pit_render(M11_GameViewState *view,
+                                         CSB_V1_BootProfile *profile)
+{
+    CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+    const M11_AssetSlot *c049 = M11_AssetLoader_Load(&view->assetLoader, 49u);
+    unsigned char before[320u * 200u], after[320u * 200u];
+    F31PitSource source;
+    int old_level = profile->runtime.current_level;
+    int old_x = profile->runtime.party_x;
+    int old_y = profile->runtime.party_y;
+    int old_dir = profile->runtime.party_dir;
+    int result = 1;
+
+    if (!dungeon || dungeon->square_bytes != 1 || !c049 || !c049->loaded ||
+        !c049->pixels || c049->width != 22u || c049->height != 10u) {
+        fputs("FAIL: authentic F31 C049 floor-pit source", stderr);
+        return 0;
+    }
+    source.profile = profile;
+    source.bitmap = c049;
+    for (int side_index = 0; side_index < 2; ++side_index) {
+        const int side = side_index == 0 ? -1 : 1;
+        const int zone = side < 0 ? 850 : 851;
+        int level_found = -1, party_x = -1, party_y = -1, direction = -1;
+        int pit_x = -1, pit_y = -1;
+        size_t pit_offset = 0u;
+        uint8_t original_square = 0u;
+        int original_ornaments = 0;
+        CSB_V1_ViewportRuntimeDrawerBinding binding;
+        CSB_V1_ViewportRuntimeDrawCounts draw_counts;
+        int viewport_x = 0, viewport_y = 0;
+        int pit_draw_x = -1, pit_draw_y = -1;
+        unsigned int source_matches = 0u;
+        unsigned int baseline_bitmap_calls;
+
+        for (int level = 0; level < dungeon->level_count && level_found < 0;
+             ++level) {
+            for (int y = 0; y < dungeon->level_heights[level] && level_found < 0;
+                 ++y) {
+                for (int x = 0; x < dungeon->level_widths[level] && level_found < 0;
+                     ++x) {
+                    if (csb_v1_dungeon_get_square_type(dungeon, level, x, y) != 1)
+                        continue;
+                    for (int dir = 0; dir < 4 && level_found < 0; ++dir) {
+                        for (int py = 0; py < dungeon->level_heights[level] &&
+                                             level_found < 0; ++py) {
+                            for (int px = 0; px < dungeon->level_widths[level]; ++px) {
+                                int rx, ry, nx, ny;
+                                if (csb_v1_dungeon_get_square_type(
+                                        dungeon, level, px, py) != 1 ||
+                                    csb_v1_dungeon_f0150_get_relative_location_pc34(
+                                        dir, 3, side, x, y, &rx, &ry) != 0 ||
+                                    rx != px || ry != py ||
+                                    csb_v1_dungeon_f0150_get_relative_location_pc34(
+                                        dir, 3, side < 0 ? -1 : 1, x, y,
+                                        &nx, &ny) != 0 ||
+                                    csb_v1_dungeon_get_square_type(
+                                        dungeon, level, nx, ny) == 0) continue;
+                                level_found = level;
+                                party_x = x; party_y = y; direction = dir;
+                                pit_x = px; pit_y = py;
+                                pit_offset = (size_t)dungeon->level_offsets[level] +
+                                    (size_t)px * (size_t)dungeon->level_heights[level] +
+                                    (size_t)py;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (level_found < 0) {
+            fprintf(stderr, "FAIL: F31 C696 C%d pose/geometry\n", zone);
+            result = 0;
+            continue;
+        }
+        original_square = dungeon->raw_data[pit_offset];
+        original_ornaments = dungeon->map_random_floor_ornament_count[level_found];
+        profile->runtime.current_level = level_found;
+        profile->runtime.party_x = party_x;
+        profile->runtime.party_y = party_y;
+        profile->runtime.party_dir = direction;
+        csb_v1_dungeon_set_current(dungeon);
+        csb_v1_dungeon_set_current_level(level_found);
+        dungeon->map_random_floor_ornament_count[level_found] = 0;
+        csb_v1_boot_viewport_origin_pc34(profile, &viewport_x, &viewport_y);
+        memset(&binding, 0, sizeof(binding));
+        source.bitmap_calls = source.geometry_calls = 0u;
+        binding.real_graphics_session = 1;
+        binding.graphic_provider_callback = provide_f31_c049;
+        binding.graphic_provider_user_data = &source;
+        binding.floor_pit_geometry_callback = resolve_f31_c696_pit;
+        binding.floor_pit_geometry_user_data = &source;
+        if (!resolve_f31_c696_pit(&source, 49, zone, 22, 10,
+                                  &pit_draw_x, &pit_draw_y)) {
+            result = 0;
+            dungeon->raw_data[pit_offset] = original_square;
+            dungeon->map_random_floor_ornament_count[level_found] = original_ornaments;
+            continue;
+        }
+        memset(before, 0, sizeof(before));
+        memset(&draw_counts, 0, sizeof(draw_counts));
+        int corridor_ok = csb_v1_boot_render_viewport_frame_pc34(
+            profile, before, 320, 200, &binding, &draw_counts);
+        baseline_bitmap_calls = source.bitmap_calls;
+        dungeon->raw_data[pit_offset] = 0x48u;
+        memset(after, 0, sizeof(after));
+        memset(&draw_counts, 0, sizeof(draw_counts));
+        int pit_ok = csb_v1_boot_render_viewport_frame_pc34(
+            profile, after, 320, 200, &binding, &draw_counts);
+        for (unsigned int sy = 0u; sy < c049->height; ++sy) {
+            for (unsigned int sx = 0u; sx < c049->width; ++sx) {
+                const unsigned int source_x = side < 0 ? sx : c049->width - 1u - sx;
+                const uint8_t color = c049->pixels[(size_t)sy * c049->width + source_x];
+                const size_t screen_offset = (size_t)(viewport_y + pit_draw_y + (int)sy) *
+                    320u + (size_t)(viewport_x + pit_draw_x + (int)sx);
+                if (color != 10u && after[screen_offset] == color)
+                    ++source_matches;
+            }
+        }
+        dungeon->raw_data[pit_offset] = original_square;
+        dungeon->map_random_floor_ornament_count[level_found] = original_ornaments;
+        if (!corridor_ok || !pit_ok || source_matches == 0u ||
+            source.bitmap_calls <= baseline_bitmap_calls) {
+            fprintf(stderr, "FAIL: F31 viewport renderer did not rasterize C%d C049 "
+                    "(corridor=%d pit=%d exact-pixels=%u provider=%u baseline=%u "
+                    "geometry=%u)\n",
+                    zone, corridor_ok, pit_ok, source_matches, source.bitmap_calls,
+                    baseline_bitmap_calls, source.geometry_calls);
+            result = 0;
+        } else {
+            printf("PASS: authentic F31 D3%s2 floor pit rasterized %u C049 pixels\n",
+                   side < 0 ? "L" : "R", source_matches);
+        }
+    }
+    profile->runtime.current_level = old_level;
+    profile->runtime.party_x = old_x;
+    profile->runtime.party_y = old_y;
+    profile->runtime.party_dir = old_dir;
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(old_level);
+    return result;
+}
 
 int main(void)
 {
@@ -252,6 +440,11 @@ int main(void)
         return 1;
     }
     puts("PASS: original F31 MINI.DAT party and dungeon loaded for inventory");
+    if (!check_fmtowns_floor_pit_render(&view,
+            (CSB_V1_BootProfile *)view.csbBootProfile)) {
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     {
         int residents = 0;
         int containers = profile->runtime.dungeon_handle->thing_type_counts[9];
