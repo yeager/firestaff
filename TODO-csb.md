@@ -157,6 +157,15 @@ recruits a C127 champion, opens C017, and confirms the C232 mouth route opens
 and closes the empty-hand food/water panel. Its optional MINI.DAT D1C fixture
 is skipped when the installed save does not contain the expected map-6 item.
 
+The original-media C545/C232 handoff checks also pass for the Amiga 3.3 archive
+and Atari ST campaign. A focused probe of the authenticated Amiga 3.1 fresh
+start found zero Junk Things in its initial `DUNGEON.DAT` Thing table (counts
+by type: `4,0,26,30,12,0,0,0,0,0,0,0,0,0,0,0`). Therefore this fresh-start
+route cannot supply an original held-food instance for F0349; the controlled
+food-consumption parity gap needs a later campaign state that actually contains
+food, or an explicitly marked injected-record test. The diagnostic was removed
+after the probe and was not retained in the test binary.
+
 2026-12-08 source implementation: ReDMCSB `PANEL.C:1928-1944` draws four
 alternating C205/C206 frames into C545, presents each with F0097, waits eight
 F0022 units after each frame, then requests C08. Retained drinks and potions
