@@ -6656,6 +6656,27 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                 (int)thing_record[4]);
             if ((behavior == 0 || behavior == 2 || behavior == 3) &&
                 (distance_x != 0 && distance_y != 0)) {
+                int visible_distance =
+                    csb_v1_runtime_f0200_visible_party_distance(
+                        profile, creature_profile, group_thing,
+                        creature_count, record->mapIndex, record->mapX,
+                        record->mapY);
+                if (visible_distance) {
+                    /* ReDMCSB GROUP.C F0209:2101-2140 runs F0200 before
+                     * choosing C7 pursuit. Visible diagonal parties cannot
+                     * be attacked, but they still replace random wandering
+                     * with a stored party target and a one-tick C37 retry. */
+                    flags = (uint16_t)((flags & 0xFFF0u) | 7u);
+                    csb_v1_runtime_write_u16(thing_record + 14, flags);
+                    csb_v1_runtime_set_active_group_target(
+                        profile, group_thing, record->mapIndex,
+                        record->mapX, record->mapY,
+                        profile->party_x, profile->party_y);
+                    csb_v1_runtime_schedule_c37_group_event(
+                        profile, record->mapIndex, record->mapX, record->mapY,
+                        (int)thing_record[4], 1u);
+                    return;
+                }
                 int wander_dir = (int)(flags >> 14) & 0x03;
                 int wander_x = record->mapX;
                 int wander_y = record->mapY;
