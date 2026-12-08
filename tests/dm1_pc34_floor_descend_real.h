@@ -132,6 +132,85 @@ static int dm1fd_clear_map7_mummies(M11_GameViewState *s,unsigned char *fb)
  fprintf(stderr,"Map7 probe finished attacks%d party%d,%d,d%d hp%u/%u/%u Mummy health%u,%u,%u,%u next%04x\n",attacks,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,g->health[0],g->health[1],g->health[2],g->health[3],g->next);return attacks>0&&!(g->health[0]||g->health[1]||g->health[2]||g->health[3])&&g->next==THING_NONE&&dm1iron_party_alive(s);
 }
 static int dm1_pc34_floor_descend_real(M11_GameViewState *s,int fromMap);
+/* Test-only probe for the Level 9 G stairs and the Level 8 wall sensor at Z.
+ * It cheats approach poses/resources/orientation; stair handoffs and the
+ * rendered wall input use normal M11 paths. The current click result is
+ * diagnostic only because source packed-cell routing remains unresolved. */
+static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *fb)
+{
+ const int map8=8,map7=7;unsigned char before8[1024],before7[1024];
+ if(!s||!s->world.dungeon||s->world.party.mapIndex!=map8||
+    s->world.dungeon->maps[map8].width*s->world.dungeon->maps[map8].height>1024||
+    s->world.dungeon->maps[map7].width*s->world.dungeon->maps[map7].height>1024)return 0;
+ memcpy(before8,s->world.dungeon->tiles[map8].squareData,
+        (size_t)s->world.dungeon->maps[map8].width*s->world.dungeon->maps[map8].height);
+ s->world.party.mapIndex=map8;s->world.party.mapX=17;s->world.party.mapY=30;s->world.party.direction=0;
+ for(int h=0;h<s->world.party.championCount;h++){
+  s->world.party.champions[h].hp.current=s->world.party.champions[h].hp.maximum;
+  s->world.party.champions[h].mana.current=s->world.party.champions[h].mana.maximum;
+ }
+ struct PartyState_Compat approach=s->world.party;struct MovementResult_Compat edge;struct StairsTransitionResult_Compat up;
+ if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&approach,MOVE_FORWARD,&edge)||
+    edge.newMapIndex!=map8||edge.newMapX!=17||edge.newMapY!=29)return 0;
+ approach.mapX=edge.newMapX;approach.mapY=edge.newMapY;approach.direction=edge.newDirection;
+ if(!F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&approach,&up)||
+    !up.transitioned||!up.stairUp||up.toMapIndex!=map7||up.newMapX!=9||up.newMapY!=23)return 0;
+ fprintf(stderr,"Map8 CHEAT pose at17,30; original G stair resolves to map7 Z area9,23,d%d\n",up.newDirection);
+ if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED||
+    s->world.party.mapIndex!=map7||s->world.party.mapX!=9||s->world.party.mapY!=23)return 0;
+ memcpy(before7,s->world.dungeon->tiles[map7].squareData,
+        (size_t)s->world.dungeon->maps[map7].width*s->world.dungeon->maps[map7].height);
+ unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,map7,9,22);
+ int guard=0;
+ while(thing!=THING_NONE&&thing!=THING_ENDOFLIST&&guard++<128){
+  if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR){
+   int si=THING_GET_INDEX(thing);if(si<s->world.things->sensorCount){
+    const struct DungeonSensor_Compat *v=&s->world.things->sensors[si];
+    fprintf(stderr,"Map7 Z candidate sensor%d at9,22 packedCell%d type%d data%d effect%d once%d value%d local%d target%d,%d targetCell%d\n",
+     si,THING_GET_CELL(thing),v->sensorType,v->sensorData,v->effect,v->onceOnly,v->value,v->localEffect,v->targetMapX,v->targetMapY,v->targetCell);
+   }
+  }
+  thing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,thing);
+ }
+ fprintf(stderr,"Map7 Z stair landing accepted map%d pose%d,%d,d%d sensors611/317=%d/%d\n",s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.things->sensorCount>611,s->world.things->sensorCount>317);
+ /* Test-only orientation cheat: the preceding landing direction's normal
+  * turn mapping is independently under investigation. Keep click execution
+  * authentic and face the referenced north-wall sensor deterministically. */
+ s->world.party.direction=0;
+ fprintf(stderr,"Map7 Z button view direction=%d source wall ornament hitbox local96..131,127..190; screen-y intersects viewport at160..168 tile8,21=%02x\n",s->world.party.direction,s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21]);
+ M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick;
+ /* The wall-cell hitbox is in viewport-relative coordinates. Its visible
+  * sliver at the 136px viewport bottom maps to screen y160..168. */
+ int clicked=dm1heal_click(s,fb,113,165);
+ for(int n=0;clicked&&n<16;n++)if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+ fprintf(stderr,"Map7 Z wall-button rendered click%d tick%u->%u tile8,21=%02x sensor611=%u sensor317=%u\n",clicked,tick,s->world.gameTick,s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21],s->world.things->sensors[611].value,s->world.things->sensors[317].value);
+ for(int x=0;x<s->world.dungeon->maps[map7].width;x++)for(int y=0;y<s->world.dungeon->maps[map7].height;y++){
+  unsigned char a=before7[x*s->world.dungeon->maps[map7].height+y];
+  unsigned char b=s->world.dungeon->tiles[map7].squareData[x*s->world.dungeon->maps[map7].height+y];
+  if(a!=b)fprintf(stderr,"Map7 Z button changed tile%d,%d %02x->%02x\n",x,y,a,b);
+ }
+ /* Take the reciprocal stair with a second explicit approach-pose cheat. */
+ s->world.party.mapIndex=map7;s->world.party.mapX=9;s->world.party.mapY=24;s->world.party.direction=0;
+ struct PartyState_Compat downFrom=s->world.party;struct MovementResult_Compat downEdge;struct StairsTransitionResult_Compat down;
+ if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&downFrom,MOVE_FORWARD,&downEdge)||
+    downEdge.newMapIndex!=map7||downEdge.newMapX!=9||downEdge.newMapY!=23)return 0;
+ downFrom.mapX=downEdge.newMapX;downFrom.mapY=downEdge.newMapY;downFrom.direction=downEdge.newDirection;
+ if(!F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&downFrom,&down)||
+    !down.transitioned||down.stairUp||down.toMapIndex!=map8||down.newMapX!=17||down.newMapY!=29)return 0;
+ if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED||
+    s->world.party.mapIndex!=map8||s->world.party.mapX!=17||s->world.party.mapY!=29)return 0;
+ for(int x=0;x<s->world.dungeon->maps[map8].width;x++)for(int y=0;y<s->world.dungeon->maps[map8].height;y++){
+  unsigned char a=before8[x*s->world.dungeon->maps[map8].height+y];
+  unsigned char b=s->world.dungeon->tiles[map8].squareData[x*s->world.dungeon->maps[map8].height+y];
+  if(a!=b)fprintf(stderr,"Map8 Z button changed tile%d,%d %02x->%02x\n",x,y,a,b);
+ }
+ s->world.party.mapIndex=map8;s->world.party.mapX=10;s->world.party.mapY=23;s->world.party.direction=1;
+ for(int h=0;h<s->world.party.championCount;h++){
+  s->world.party.champions[h].hp.current=s->world.party.champions[h].hp.maximum;
+  s->world.party.champions[h].mana.current=s->world.party.champions[h].mana.maximum;
+ }
+ return 1;
+}
 /* Open the reachable west-side Level 9 button door using its rendered wall
  * control, then prove the ordinary door animation completes. */
 static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *fb)
@@ -214,6 +293,9 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
     dm1cavern_owners(s,scrollThing)==1&&dm1wt_poison(s),
     "ordinary inventory storage keeps the exact read scroll carried by the party");
    foundScroll=1;
+   if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON"))
+    FD_REQUIRE(dm1fd_probe_level9_g_to_level8_z(s,fb),
+     "cheated Level 9 up-stair probe records Level 8 wall input and reciprocal stair");
    {
     unsigned char *door122=&s->world.dungeon->tiles[map].squareData[3*s->world.dungeon->maps[map].height+22];
     int approach=dm1fd_walk_to_square(s,map,3,23);

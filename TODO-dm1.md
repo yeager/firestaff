@@ -74,6 +74,14 @@ separate test-only forced-approach replay verifies F0705/M11 handoffs through
 map index13. This does not close the natural Level 9 puzzle route or gameplay,
 puzzles, combat, or ending on maps9–13. The replay does not edit game data.
 
+The hintbook's G-to-Z route is now partially traced: the Level 9 up stair at
+`(17,29)` resolves to map7 `(9,23,d3)`, directly south of the wall at `(9,22)`.
+That wall has two packed-cell-3 sensors; sensor317 targets map7 `(8,21)`. A
+test-only approach/orientation cheat followed by a rendered click at the
+front-wall hitbox returned `IGNORED` and changed no target tile. The real Z
+button effect and return-and-gem sequence remain unverified; do not count this
+as an opened wall.
+
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 
 The current original-data caller passes Creature Cavern, Room Of The Gem and
