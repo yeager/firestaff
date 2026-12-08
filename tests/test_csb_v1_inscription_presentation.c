@@ -16,13 +16,13 @@ static void put16(unsigned char *p, unsigned short v)
 static void put16_be(unsigned char *p, unsigned short v)
 { p[0] = (unsigned char)(v >> 8); p[1] = (unsigned char)v; }
 
-static void make_floorpit_layout(unsigned char layout[116], int big_endian)
+static void make_floorpit_layout(unsigned char layout[140], int big_endian)
 {
     void (*put)(unsigned char *, unsigned short) = big_endian ? put16_be : put16;
-    memset(layout, 0, 116u);
+    memset(layout, 0, 140u);
     put(layout, 0xfc0du); put(layout + 2, 2u);
     put(layout + 4, 3u); put(layout + 6, 4u);
-    put(layout + 8, 850u); put(layout + 10, 860u);
+    put(layout + 8, 850u); put(layout + 10, 863u);
     put(layout + 12, 9u); put(layout + 14, 0u);
     put(layout + 16, 224u); put(layout + 18, 136u);
     put(layout + 20, 1u); put(layout + 22, 3u);
@@ -31,9 +31,12 @@ static void make_floorpit_layout(unsigned char layout[116], int big_endian)
     put(layout + 32, 0u); put(layout + 34, 66u);
     put(layout + 36, 12u); put(layout + 38, 4u);
     put(layout + 40, 0u); put(layout + 42, 66u);
-    put(layout + 44, 0u); put(layout + 46, 0u);
-    put(layout + 52, 0u); put(layout + 54, 0u);
-    put(layout + 60, 0u); put(layout + 62, 0u);
+    put(layout + 44, 11u); put(layout + 46, 4u);
+    put(layout + 48, 4u); put(layout + 50, 65u);
+    put(layout + 52, 15u); put(layout + 54, 4u);
+    put(layout + 56, (unsigned short)-1); put(layout + 58, 65u);
+    put(layout + 60, 12u); put(layout + 62, 4u);
+    put(layout + 64, (unsigned short)-4); put(layout + 66, 65u);
     put(layout + 68, 11u); put(layout + 70, 4u);
     put(layout + 72, (unsigned short)-1); put(layout + 74, 76u);
     put(layout + 76, 0u); put(layout + 78, 0u);
@@ -43,8 +46,16 @@ static void make_floorpit_layout(unsigned char layout[116], int big_endian)
     put(layout + 80, 0u); put(layout + 82, 77u);
     put(layout + 92, 11u); put(layout + 94, 4u);
     put(layout + 96, (unsigned short)-3); put(layout + 98, 94u);
+    put(layout + 100, 15u); put(layout + 102, 4u);
+    put(layout + 104, 1u); put(layout + 106, 94u);
     put(layout + 108, 12u); put(layout + 110, 4u);
     put(layout + 112, 2u); put(layout + 114, 94u);
+    put(layout + 116, 11u); put(layout + 118, 4u);
+    put(layout + 120, (unsigned short)-4); put(layout + 122, 126u);
+    put(layout + 124, 15u); put(layout + 126, 4u);
+    put(layout + 128, 0u); put(layout + 130, 127u);
+    put(layout + 132, 12u); put(layout + 134, 4u);
+    put(layout + 136, 0u); put(layout + 138, 126u);
 }
 
 static void make_wall_text_fixture(CSB_V1_RuntimeProfile *runtime,
@@ -93,7 +104,7 @@ int main(void)
     CSB_V1_WallAspectInscriptionReceipt receipt;
     unsigned char raw[128];
     unsigned char inventory_layout[260] = { 0 };
-    unsigned char pit_layout[116], pit_layout_be[116];
+    unsigned char pit_layout[140], pit_layout_be[140];
     CSB_V1_F31InventorySlotRectangle rectangles[30];
     int pit_x = -1, pit_y = -1;
     {
@@ -162,6 +173,34 @@ int main(void)
               pit_layout, sizeof(pit_layout), 0, 860, 22, 10,
               &pit_x, &pit_y) && pit_x == 204 && pit_y == 94,
           "F31 little-endian C696 C860 right-aligns native D1R pit");
+    check(csb_v1_media720_f0635_floorpit_origin(
+              pit_layout, sizeof(pit_layout), 0, 852, 78, 10,
+              &pit_x, &pit_y) && pit_x == 4 && pit_y == 65,
+          "F31 C696 C852 places native D3L pit");
+    check(csb_v1_media720_f0635_floorpit_origin(
+              pit_layout, sizeof(pit_layout), 0, 853, 64, 10,
+              &pit_x, &pit_y) && pit_x == 79 && pit_y == 65,
+          "F31 C696 C853 centers native D3C pit");
+    check(csb_v1_media720_f0635_floorpit_origin(
+              pit_layout, sizeof(pit_layout), 0, 854, 78, 10,
+              &pit_x, &pit_y) && pit_x == 142 && pit_y == 65,
+          "F31 C696 C854 right-aligns native D3R pit");
+    check(csb_v1_media720_f0635_floorpit_origin(
+              pit_layout, sizeof(pit_layout), 0, 859, 139, 24,
+              &pit_x, &pit_y) && pit_x == 43 && pit_y == 94,
+          "F31 C696 C859 centers native D1C pit");
+    check(csb_v1_media720_f0635_floorpit_origin(
+              pit_layout, sizeof(pit_layout), 0, 861, 24, 10,
+              &pit_x, &pit_y) && pit_x == -4 && pit_y == 126,
+          "F31 C696 C861 places native D0L pit");
+    check(csb_v1_media720_f0635_floorpit_origin(
+              pit_layout, sizeof(pit_layout), 0, 862, 170, 9,
+              &pit_x, &pit_y) && pit_x == 27 && pit_y == 127,
+          "F31 C696 C862 centers native D0C pit");
+    check(csb_v1_media720_f0635_floorpit_origin(
+              pit_layout, sizeof(pit_layout), 0, 863, 24, 10,
+              &pit_x, &pit_y) && pit_x == 200 && pit_y == 126,
+          "F31 C696 C863 right-aligns native D0R pit");
     check(csb_v1_media720_f0635_amiga_floorpit_origin(
               pit_layout_be, sizeof(pit_layout_be), 850, 22, 10,
               &pit_x, &pit_y) && pit_x == 0 && pit_y == 66,

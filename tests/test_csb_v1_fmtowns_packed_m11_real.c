@@ -51,15 +51,10 @@ static int check_fmtowns_floor_pit_render(M11_GameViewState *view,
                                          CSB_V1_BootProfile *profile)
 {
     CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
-    const M11_AssetSlot *bitmaps[7] = {
-        M11_AssetLoader_Load(&view->assetLoader, 49u),
-        M11_AssetLoader_Load(&view->assetLoader, 52u),
-        M11_AssetLoader_Load(&view->assetLoader, 58u),
-        M11_AssetLoader_Load(&view->assetLoader, 53u),
-        M11_AssetLoader_Load(&view->assetLoader, 59u),
-        M11_AssetLoader_Load(&view->assetLoader, 54u),
-        M11_AssetLoader_Load(&view->assetLoader, 60u)
+    static const int graphics[] = {
+        49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63
     };
+    const M11_AssetSlot *bitmaps[sizeof(graphics) / sizeof(graphics[0])];
     static const struct {
         int side;
         int depth;
@@ -67,12 +62,18 @@ static int check_fmtowns_floor_pit_render(M11_GameViewState *view,
         int graphic;
         int invisible;
     } scenarios[] = {
-        { -1, 3, 850, 49, 0 }, { 1, 3, 851, 49, 0 },
+        { -2, 3, 850, 49, 0 }, { 2, 3, 851, 49, 0 },
+        { -1, 3, 852, 50, 0 }, { 0, 3, 853, 51, 0 },
+        { 1, 3, 854, 50, 0 },
         { -1, 2, 855, 52, 0 }, { 1, 2, 857, 52, 0 },
         { -1, 2, 855, 58, 1 }, { 1, 2, 857, 58, 1 },
         { 0, 2, 856, 53, 0 }, { 0, 2, 856, 59, 1 },
         { -1, 1, 858, 54, 0 }, { 1, 1, 860, 54, 0 },
-        { -1, 1, 858, 60, 1 }, { 1, 1, 860, 60, 1 }
+        { -1, 1, 858, 60, 1 }, { 1, 1, 860, 60, 1 },
+        { 0, 1, 859, 55, 0 }, { 0, 1, 859, 61, 1 },
+        { -1, 0, 861, 56, 0 }, { -1, 0, 861, 62, 1 },
+        { 0, 0, 862, 57, 0 }, { 0, 0, 862, 63, 1 },
+        { 1, 0, 863, 56, 0 }, { 1, 0, 863, 62, 1 }
     };
     unsigned char before[320u * 200u], after[320u * 200u];
     F31PitSource source;
@@ -83,17 +84,22 @@ static int check_fmtowns_floor_pit_render(M11_GameViewState *view,
     int reject_x = 0, reject_y = 0;
     int result = 1;
 
+    for (size_t i = 0; i < sizeof(graphics) / sizeof(graphics[0]); ++i)
+        bitmaps[i] = M11_AssetLoader_Load(&view->assetLoader,
+                                          (unsigned int)graphics[i]);
+
     if (!dungeon || dungeon->square_bytes != 1 || !bitmaps[0] ||
         !bitmaps[0]->loaded || !bitmaps[0]->pixels ||
-        bitmaps[0]->width != 22u || bitmaps[0]->height != 10u ||
-        !bitmaps[1] || !bitmaps[1]->loaded || !bitmaps[1]->pixels ||
-        !bitmaps[2] || !bitmaps[2]->loaded || !bitmaps[2]->pixels ||
-        !bitmaps[3] || !bitmaps[3]->loaded || !bitmaps[3]->pixels ||
-        !bitmaps[4] || !bitmaps[4]->loaded || !bitmaps[4]->pixels ||
-        !bitmaps[5] || !bitmaps[5]->loaded || !bitmaps[5]->pixels ||
-        !bitmaps[6] || !bitmaps[6]->loaded || !bitmaps[6]->pixels) {
+        bitmaps[0]->width != 22u || bitmaps[0]->height != 10u) {
         fputs("FAIL: authentic F31 floor-pit graphics", stderr);
         return 0;
+    }
+    for (size_t i = 0; i < sizeof(graphics) / sizeof(graphics[0]); ++i) {
+        if (!bitmaps[i] || !bitmaps[i]->loaded || !bitmaps[i]->pixels) {
+            fprintf(stderr, "FAIL: authentic F31 floor-pit graphic G%03d\n",
+                    graphics[i]);
+            return 0;
+        }
     }
     if (csb_v1_fmtowns_media720_floorpit_origin(
             profile->fmtowns_graphics_bytes, profile->fmtowns_graphics_size,
@@ -113,10 +119,7 @@ static int check_fmtowns_floor_pit_render(M11_GameViewState *view,
         const int zone = scenarios[scenario].zone;
         const int graphic = scenarios[scenario].graphic;
         const int invisible = scenarios[scenario].invisible;
-        const M11_AssetSlot *bitmap =
-            graphic == 49 ? bitmaps[0] : graphic == 52 ? bitmaps[1] :
-            graphic == 58 ? bitmaps[2] : graphic == 53 ? bitmaps[3] :
-            graphic == 59 ? bitmaps[4] : graphic == 54 ? bitmaps[5] : bitmaps[6];
+        const M11_AssetSlot *bitmap = NULL;
         int level_found = -1, party_x = -1, party_y = -1, direction = -1;
         int pit_x = -1, pit_y = -1;
         size_t pit_offset = 0u;
@@ -128,6 +131,14 @@ static int check_fmtowns_floor_pit_render(M11_GameViewState *view,
         int pit_draw_x = -1, pit_draw_y = -1;
         unsigned int source_matches = 0u;
         unsigned int baseline_bitmap_calls;
+
+        for (size_t i = 0; i < sizeof(graphics) / sizeof(graphics[0]); ++i)
+            if (graphics[i] == graphic) bitmap = bitmaps[i];
+        if (!bitmap) {
+            fprintf(stderr, "FAIL: no authentic F31 pit graphic G%03d\n", graphic);
+            result = 0;
+            continue;
+        }
 
         for (int level = 0; level < dungeon->level_count && level_found < 0;
              ++level) {

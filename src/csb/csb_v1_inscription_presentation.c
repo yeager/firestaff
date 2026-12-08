@@ -321,8 +321,10 @@ int csb_v1_media720_f0635_floorpit_origin(
 
     if (!out_x || !out_y || bitmap_width <= 0 || bitmap_height <= 0 ||
         (zone_index != 850 && zone_index != 851 &&
+         zone_index != 852 && zone_index != 853 && zone_index != 854 &&
          zone_index != 855 && zone_index != 856 && zone_index != 857 &&
-         zone_index != 858 && zone_index != 860) ||
+         zone_index != 858 && zone_index != 859 && zone_index != 860 &&
+         zone_index != 861 && zone_index != 862 && zone_index != 863) ||
         !layout_record(layout, size, big_endian, 3u, &viewport) ||
         viewport.type != 9u || viewport.parent != 0u ||
         viewport.data1 != 224 || viewport.data2 != 136 ||
@@ -332,11 +334,12 @@ int csb_v1_media720_f0635_floorpit_origin(
         !layout_record(layout, size, big_endian, (uint16_t)zone_index,
                        &pit_zone) ||
         pit_zone.parent != 4u ||
-        ((zone_index == 850 || zone_index == 855 || zone_index == 858) &&
-         pit_zone.type != 11u) ||
-        ((zone_index == 851 || zone_index == 857 || zone_index == 860) &&
-         pit_zone.type != 12u) ||
-        (zone_index == 856 && pit_zone.type != 15u)) return 0;
+        ((zone_index == 850 || zone_index == 852 || zone_index == 855 ||
+          zone_index == 858 || zone_index == 861) && pit_zone.type != 11u) ||
+        ((zone_index == 851 || zone_index == 854 || zone_index == 857 ||
+          zone_index == 860 || zone_index == 863) && pit_zone.type != 12u) ||
+        ((zone_index == 853 || zone_index == 856 || zone_index == 859 ||
+          zone_index == 862) && pit_zone.type != 15u)) return 0;
 
     /* F0635 places the type-11/12/15 zone in C004's viewport-sized parent,
      * then applies its left/right/center alignment before viewport clipping. */
@@ -374,7 +377,13 @@ int csb_v1_fmtowns_media720_floorpit_origin(
          (zone_index == 855 || zone_index == 857)) ||
         ((graphic_index == 53 || graphic_index == 59) && zone_index == 856) ||
         ((graphic_index == 54 || graphic_index == 60) &&
-         (zone_index == 858 || zone_index == 860));
+         (zone_index == 858 || zone_index == 860)) ||
+        ((graphic_index == 50) && (zone_index == 852 || zone_index == 854)) ||
+        (graphic_index == 51 && zone_index == 853) ||
+        ((graphic_index == 55 || graphic_index == 61) && zone_index == 859) ||
+        ((graphic_index == 56 || graphic_index == 62) &&
+         (zone_index == 861 || zone_index == 863)) ||
+        ((graphic_index == 57 || graphic_index == 63) && zone_index == 862);
 
     if (!tuple_valid || !graphics || graphics_size < table_offset + 2u ||
         bitmap_width <= 0 || bitmap_height <= 0 || !out_x || !out_y) return 0;

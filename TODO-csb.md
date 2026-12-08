@@ -74,6 +74,26 @@ rendering or complete-campaign parity. Those original-media gates remain open.
 
 # Firestaff TODO — CSB
 
+## F31 floor-pit viewport routes (2026-12-08)
+
+The F31 FM Towns renderer now resolves authentic MEDIA720 C696 floor-pit
+zones for D3L2/D3R2 (C850/C851, G049), D3L/D3R (C852/C854, G050), D3C
+(C853, G051), D2 side/center (C855-C857, G052/G053 and hidden G058/G059),
+D1 side/center (C858-C860, G054/G055 and hidden G060/G061), and D0 side/center
+(C861-C863, G056/G057 and hidden G062/G063). Right-side lanes use the source's
+horizontal flip. The D0C route is handled without a wall-frame spec, as in
+ReDMCSB `DUNVIEW.C:F0127`; the other source cases follow `F0676/F0677`,
+`F0116/F0117`, `F0118`, `F0119-F0121`, `F0122/F0123`, `F0125-F0127` and
+`COORD.C:F0635`.
+
+Verified against the packed English and Japanese F31 retail media: the
+synthetic C696 parser test and both production M11 viewport tests pass. Each
+pit graphic is checked against its exact decoded original pixels in the final
+framebuffer after only the in-memory dungeon square is changed to a pit. This
+closes the listed F31 pit drawing routes only; it is not a same-pose comparison
+against the original executable, nor proof of full FM Towns viewport or CSB
+parity. Atari ST, Amiga, and other CSB viewport routes remain open.
+
 ## ReDMCSB F0349 mouth-route platform coverage (2026-12-07)
 
 CSB's F0349 live M11 path is bound for the authenticated PC3.4 compatibility
