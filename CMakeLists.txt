@@ -52331,6 +52331,13 @@ set_tests_properties(csb_v1_atari_campaign_group_events_real PROPERTIES
     LABELS "csb;atari;runtime;campaign;monsters;real_data;controlled_scenario"
     ENVIRONMENT
         "FIRESTAFF_CSB_ATARI_STX=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back.stx;FIRESTAFF_CSB_ATARI_MINI=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z::HardDisk/2009-02-22 PP/MINI.DAT")
+add_test(NAME csb_v1_atari_offparty_saved_game_real
+    COMMAND test_csb_v1_atari_campaign_group_events_real --mini-offparty)
+set_tests_properties(csb_v1_atari_offparty_saved_game_real PROPERTIES
+    SKIP_RETURN_CODE 77
+    LABELS "csb;atari;runtime;offparty;real_data;controlled_scenario"
+    ENVIRONMENT
+        "FIRESTAFF_CSB_ATARI_MINI=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z::HardDisk/2009-02-22 PP/MINI.DAT")
 target_include_directories(extract_all_sprites PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/tools)
 target_link_libraries(extract_all_sprites PRIVATE firestaff_m10)
 if(NOT MSVC)

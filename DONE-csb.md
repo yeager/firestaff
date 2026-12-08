@@ -1,3 +1,15 @@
+- 2026-12-08: Add a hash-locked Atari ST 2.1 real-save check for the off-party
+  C37 route. The original `MINI.DAT` (MD5
+  `531ea104a2fbc2011ea73d11f274c57d`) loads 11 maps with the party on map 4
+  and 142 groups on other maps. With its saved RNG state and a controlled C37
+  trigger, the production runtime moves original Giggler group `0x101c` on map
+  1 from `(6,13)` to `(6,14)`, consumes the expected single RNG draw, keeps
+  the ActiveGroup count unchanged, removes the source event, and queues only
+  one destination C37 at the source 48-tick delay. The new CTest passes against
+  the authentic nested `MINI.DAT`. The saved timeline itself had no off-party
+  C29-C41 events, so the trigger is a controlled source event; this does not
+  claim an untouched save replay or an authentic cross-map route.
+
 - 2026-12-08: Mirror ReDMCSB `GROUP.C:F0209`'s MEDIA240 off-party gate for
   C29-C41. Only C32/C33/C37/C38 now perform one shared-G0349 random F0202
   step, run the group move/floor consequences without creating ActiveGroup

@@ -1,5 +1,13 @@
 # Off-party group event replay
 
+The off-party C37 movement bridge now also runs against the original Atari ST
+2.1 `MINI.DAT` save, hash-locked at MD5
+`531ea104a2fbc2011ea73d11f274c57d`. It verifies one source-selected move,
+the saved RNG draw, destination C37 timing/priority, and unchanged ActiveGroup
+ownership on an authentic 11-map dungeon. The save has no pre-existing
+off-party C29-C41 events, so the C37 trigger is controlled; the result does not
+establish an untouched save timeline or an authentic cross-map route.
+
 ReDMCSB `GROUP.C:F0209`'s MEDIA240 C32/C33/C37/C38 one-step route, event
 filter, shared RNG draw and C37 delay are now mirrored by the native runtime
 and covered by a deterministic source fixture. Return-to-party-map C04

@@ -3,8 +3,10 @@
 #include "m11_game_view.h"
 #include "memory_champion_state_pc34_compat.h"
 #include "memory_creature_ai_pc34_compat.h"
+#include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "csb_v1_save_load_pc34_compat.h"
+#include "asset_find_by_hash.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -289,6 +291,257 @@ static int run_real_mini_ranged_projectile_probe(const char *save_path)
     return 0;
 }
 
+static int run_real_mini_offparty_c37_probe(const char *save_path)
+{
+    CSB_V1_RuntimeProfile runtime;
+    int offparty_groups = 0;
+    int offparty_group_events = 0;
+    int eligible_groups = 0;
+    int attempted_events = 0;
+    uint16_t active_groups_before;
+    char save_md5[33];
+    int level;
+    int i;
+
+    if (!save_path || !save_path[0]) return 77;
+    csb_v1_runtime_init(&runtime, NULL);
+    if (csb_v1_runtime_load_game_from_path(&runtime, save_path) !=
+            CSB_V1_LOAD_OK || !runtime.dungeon_handle ||
+        runtime.level_count < 2) {
+        fprintf(stderr, "FAIL: original Atari MINI.DAT did not load for off-party C37 probe\n");
+        csb_v1_runtime_cleanup(&runtime);
+        return 1;
+    }
+    if (!asset_file_md5_hex(save_path, save_md5) ||
+        strcmp(save_md5, "531ea104a2fbc2011ea73d11f274c57d") != 0) {
+        fprintf(stderr, "FAIL: Atari MINI.DAT hash did not match the authenticated source (%s)\n",
+                save_path);
+        csb_v1_runtime_cleanup(&runtime);
+        return 1;
+    }
+    /* Atari MINI.DAT does not encode the retail-media edition. Bind the
+     * verified source save to the Atari ST 2.1 edition which owns its
+     * DUNGEON.DAT rather than leaving runtime_load_game's neutral variant. */
+    runtime.variant_id = CSB_V1_VARIANT_ST21_EN;
+    active_groups_before = runtime.active_group_state_count;
+    for (level = 0; level < runtime.dungeon_handle->level_count; ++level) {
+        int x;
+        if (level == runtime.current_level) continue;
+        for (x = 0; x < runtime.dungeon_handle->level_widths[level]; ++x) {
+            int y;
+            for (y = 0; y < runtime.dungeon_handle->level_heights[level]; ++y) {
+                int thing = csb_v1_dungeon_get_first_thing(
+                    runtime.dungeon_handle, level, x, y);
+                int guard;
+                for (guard = 0; guard < 128 && thing >= 0 &&
+                     thing != THING_NONE && thing != THING_ENDOFLIST; ++guard) {
+                    int type = -1;
+                    int size = 0;
+                    const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                        runtime.dungeon_handle, (uint16_t)thing,
+                        &type, NULL, &size);
+                    if (!record || size < 2) {
+                        csb_v1_runtime_cleanup(&runtime);
+                        return 1;
+                    }
+                    if (type == CSB_V1_THING_TYPE_GROUP) ++offparty_groups;
+                    thing = (int)((uint16_t)record[0] |
+                                  ((uint16_t)record[1] << 8));
+                }
+            }
+        }
+    }
+    for (i = 0; i < runtime.timeline_queue.eventCount; ++i) {
+        const struct DM1_Event_V1 *event =
+            &runtime.timeline_queue.events[i];
+        const int map = (int)DM1_MAP_TIME_MAP(event->map_time);
+        const int event_type = (int)event->type;
+        if (map != runtime.current_level &&
+            event_type >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+            event_type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
+            ++offparty_group_events;
+        }
+    }
+    if (runtime.dungeon_handle->level_count != 11 ||
+        runtime.current_level != 4 || runtime.party_x != 22 ||
+        runtime.party_y != 18 || !runtime.csbwin_random_seed_valid ||
+        offparty_groups != 142 || offparty_group_events != 0) {
+        fprintf(stderr,
+                "FAIL: authenticated Atari MINI.DAT state mismatch (maps=%d party-map=%d party=%d,%d groups=%d queued-offparty=%d)\n",
+                runtime.dungeon_handle->level_count, runtime.current_level,
+                (int)runtime.party_x, (int)runtime.party_y, offparty_groups,
+                offparty_group_events);
+        csb_v1_runtime_cleanup(&runtime);
+        return 1;
+    }
+    printf("Original Atari MINI.DAT: maps=%d party-map=%d party=(%d,%d) "
+           "game-time=%u variant=%d rng-valid=%d rng=%08x "
+           "off-party-groups=%d queued-off-party-C29-C41=%d\n",
+           runtime.dungeon_handle->level_count, runtime.current_level,
+           (int)runtime.party_x, (int)runtime.party_y,
+           (unsigned int)runtime.game_time, (int)runtime.variant_id,
+           runtime.csbwin_random_seed_valid,
+           (unsigned int)runtime.csbwin_random_seed, offparty_groups,
+           offparty_group_events);
+
+    /* A real save retains its original dungeon, party, creatures, RNG state,
+     * and current game time. Inject only the single off-party C37 trigger so
+     * the production F0209/F0202/F0267 path can be observed independently of
+     * a new-game C127 mirror-catalog requirement. */
+    for (level = 0; level < runtime.dungeon_handle->level_count; ++level) {
+        int x;
+        if (level == runtime.current_level) continue;
+        for (x = 0; x < runtime.dungeon_handle->level_widths[level]; ++x) {
+            int y;
+            for (y = 0; y < runtime.dungeon_handle->level_heights[level]; ++y) {
+                int thing = csb_v1_dungeon_get_first_thing(
+                    runtime.dungeon_handle, level, x, y);
+                int guard;
+                for (guard = 0; guard < 128 && thing >= 0 &&
+                     thing != THING_NONE && thing != THING_ENDOFLIST; ++guard) {
+                    int type = -1;
+                    int size = 0;
+                    const uint8_t *group = csb_v1_dungeon_get_thing_record(
+                        runtime.dungeon_handle, (uint16_t)thing,
+                        &type, NULL, &size);
+                    if (!group || size < 2) {
+                        csb_v1_runtime_cleanup(&runtime);
+                        return 1;
+                    }
+                    if (type == CSB_V1_THING_TYPE_GROUP && size >= 16) {
+                        struct DM1CreatureInfo_Compat creature_info;
+                        const uint32_t saved_seed =
+                            runtime.csbwin_random_seed;
+                        const uint32_t expected_seed = saved_seed *
+                            UINT32_C(0xbb40e62d) + UINT32_C(11);
+                        const int direction =
+                            csb_v1_runtime_main_random_mask(&runtime, 3);
+                        static const int dx[4] = { 0, 1, 0, -1 };
+                        static const int dy[4] = { -1, 0, 1, 0 };
+                        const int next_x = x + dx[direction & 3];
+                        const int next_y = y + dy[direction & 3];
+
+                        runtime.csbwin_random_seed = saved_seed;
+                        if (direction >= 0 &&
+                            csb_v1_dungeon_get_square_type(
+                                runtime.dungeon_handle, level,
+                                next_x, next_y) == 1 &&
+                            F0890d_ORCH_GetCreatureInfoPc34Compat(
+                                (int)group[4], &creature_info)) {
+                            struct DM1_Event_V1 event;
+                            const uint16_t group_thing = (uint16_t)thing;
+                            int tick;
+                            int dispatched = 0;
+                            int moved = 0;
+                            ++eligible_groups;
+                            memset(&event, 0, sizeof(event));
+                            event.map_time = DM1_MAP_TIME_MAKE(
+                                level, runtime.game_time);
+                            event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+                            event.priority = (uint8_t)(
+                                255u - creature_info.movementTicks);
+                            event.b_mapX = (uint8_t)x;
+                            event.b_mapY = (uint8_t)y;
+                            if (csb_v1_runtime_add_timeline_event(
+                                    &runtime, &event) < 0) {
+                                csb_v1_runtime_cleanup(&runtime);
+                                return 1;
+                            }
+                            ++attempted_events;
+                            for (tick = 0; tick < 32 && !dispatched; ++tick) {
+                                int dispatch_index;
+                                if (csb_v1_runtime_tick_v1(&runtime) != 1) {
+                                    csb_v1_runtime_cleanup(&runtime);
+                                    return 1;
+                                }
+                                for (dispatch_index = 0;
+                                     dispatch_index <
+                                         runtime.last_timeline_dispatch.count;
+                                     ++dispatch_index) {
+                                    const struct DM1_DispatchRecord_V1 *record =
+                                        &runtime.last_timeline_dispatch.records[
+                                            dispatch_index];
+                                    if (record->eventType ==
+                                            DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+                                        record->mapIndex == level &&
+                                        record->mapX == x &&
+                                        record->mapY == y) {
+                                        dispatched = 1;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!dispatched) {
+                                csb_v1_runtime_cleanup(&runtime);
+                                return 1;
+                            }
+                            moved = csb_v1_dungeon_get_first_thing(
+                                runtime.dungeon_handle, level,
+                                next_x, next_y) == group_thing;
+                            if (moved) {
+                                const struct DM1_Event_V1 *next_event = NULL;
+                                uint32_t map_gap = (uint32_t)abs(
+                                    level - runtime.current_level) << 4;
+                                uint32_t movement_delay =
+                                    (uint32_t)creature_info.movementTicks << 1;
+                                uint32_t expected_delay = map_gap >
+                                    movement_delay ? map_gap : movement_delay;
+                                int queued_offparty_group_events = 0;
+                                for (i = 0; i < runtime.timeline_queue.eventCount;
+                                     ++i) {
+                                    const int event_index =
+                                        runtime.timeline_queue.timeline[i];
+                                    const struct DM1_Event_V1 *queued;
+                                    if (event_index < 0 || event_index >=
+                                            DM1_EVENT_MAX_COUNT) continue;
+                                    queued = &runtime.timeline_queue.events[
+                                        event_index];
+                                    if (queued->type ==
+                                            DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+                                        DM1_MAP_TIME_MAP(queued->map_time) ==
+                                            (uint32_t)level) {
+                                        ++queued_offparty_group_events;
+                                        if (queued->b_mapX == next_x &&
+                                            queued->b_mapY == next_y)
+                                            next_event = queued;
+                                    }
+                                }
+                                if (!next_event ||
+                                    queued_offparty_group_events != 1 ||
+                                    expected_delay == 0u ||
+                                    DM1_MAP_TIME_TIME(next_event->map_time) !=
+                                        runtime.game_time - 1u + expected_delay ||
+                                    next_event->priority != (uint8_t)(
+                                        255u - creature_info.movementTicks) ||
+                                    runtime.csbwin_random_seed != expected_seed ||
+                                    runtime.active_group_state_count !=
+                                        active_groups_before) {
+                                    csb_v1_runtime_cleanup(&runtime);
+                                    return 1;
+                                }
+                                printf("PASS: original Atari MINI.DAT off-party C37 moved creature %u group 0x%04x on map %d from (%d,%d) to (%d,%d), consumed one saved-stream RNG draw, and queued C37 at +%u\n",
+                                       (unsigned int)group[4],
+                                       (unsigned int)group_thing, level, x, y,
+                                       next_x, next_y, expected_delay);
+                                csb_v1_runtime_cleanup(&runtime);
+                                return 0;
+                            }
+                        }
+                    }
+                    thing = (int)((uint16_t)group[0] |
+                                  ((uint16_t)group[1] << 8));
+                }
+            }
+        }
+    }
+    printf("Off-party C37 probe candidates: eligible=%d attempted=%d\n",
+           eligible_groups, attempted_events);
+    csb_v1_runtime_cleanup(&runtime);
+    fputs("FAIL: original Atari MINI.DAT had no off-party group with a successful source-selected C37 step\n",
+          stderr);
+    return 1;
+}
+
 static int append_authentic_c127_champion(
     const CSB_V1_DungeonData *dungeon, CSB_V1_RuntimeProfile *runtime)
 {
@@ -527,7 +780,7 @@ static int verify_authentic_player_melee_damage(
     return 0;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     const char *source = getenv("FIRESTAFF_CSB_ATARI_STX");
     CSB_V1_BootProfile boot;
@@ -550,6 +803,11 @@ int main(void)
     int last_c38_x = -1;
     int last_c38_y = -1;
     int i;
+
+    if (argc == 2 && strcmp(argv[1], "--mini-offparty") == 0) {
+        const char *mini_path = getenv("FIRESTAFF_CSB_ATARI_MINI");
+        return run_real_mini_offparty_c37_probe(mini_path);
+    }
 
     if (!source || !source[0]) {
         puts("SKIP: FIRESTAFF_CSB_ATARI_STX not set");
