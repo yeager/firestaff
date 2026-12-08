@@ -314,6 +314,47 @@ int main(void)
             fprintf(stderr, "CHEAT_RUSTER Door133 opened by original west button at tick%u\n",
                     state.world.gameTick);
         }
+        {
+            unsigned char *door122 = &state.world.dungeon->tiles[8].squareData[
+                3 * state.world.dungeon->maps[8].height + 22];
+            unsigned char *door132 = &state.world.dungeon->tiles[8].squareData[
+                7 * state.world.dungeon->maps[8].height + 12];
+            state.world.party.mapIndex = 8;
+            state.world.party.mapX = 3;
+            state.world.party.mapY = 23;
+            state.world.party.direction = 0;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            REQUIRE((*door122 & 7) == 4 && state.world.things->doors[122].button == 1 &&
+                    dm1heal_click(&state, frame, 167, 81),
+                    "test-only Door122 approach uses the original rendered button");
+            for (int tick = 0; tick < 64 && (*door122 & 7); ++tick)
+                REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                        "Door122 native animation advances after its test-only approach");
+            REQUIRE((*door122 & 7) == 0, "Door122 opens through its original button");
+            state.world.party.mapX = 8;
+            state.world.party.mapY = 12;
+            state.world.party.direction = 3;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            REQUIRE((*door132 & 7) == 4 && state.world.things->doors[132].button == 1 &&
+                    dm1heal_click(&state, frame, 167, 81),
+                    "test-only Door132 approach uses the original rendered east button");
+            for (int tick = 0; tick < 64 && (*door132 & 7); ++tick)
+                REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                        "Door132 native animation advances after its test-only approach");
+            REQUIRE((*door132 & 7) == 0, "Door132 opens through its original button");
+            fprintf(stderr, "CHEAT_RUSTER Door122 and Door132 opened by original buttons\n");
+            int stairX = -1, stairY = -1, action = -1;
+            int route = dm1fd_plan_down_stair(&state, 8, 9, &action, &stairX, &stairY, 0);
+            fprintf(stderr, "CHEAT_RUSTER after button doors group-aware down-stair route%d stair%d,%d firstAction%d pose%d,%d,d%d\n",
+                    route, stairX, stairY, action, state.world.party.mapX,
+                    state.world.party.mapY, state.world.party.direction);
+            int ordinaryHandoff = route && dm1_pc34_floor_descend_real(&state, 8);
+            fprintf(stderr, "CHEAT_RUSTER button doors ordinary movement/stair handoff%d map%d pose%d,%d,d%d\n",
+                    ordinaryHandoff, state.world.party.mapIndex, state.world.party.mapX,
+                    state.world.party.mapY, state.world.party.direction);
+            REQUIRE(ordinaryHandoff && state.world.party.mapIndex == 9,
+                    "group-aware ordinary movement and original stair input reach map9 after the button gates open");
+        }
         REQUIRE(dm1fd_cheat_descend_remaining_maps(&state),
                 "after the Ruster/door combat proof, test-only approaches use original stairs through map13");
         result = 0;

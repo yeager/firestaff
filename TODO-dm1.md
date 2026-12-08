@@ -180,12 +180,16 @@ uses original PC34 data and recruits authentic CHANI, then applies explicit
 test-only party/HP/mana/Fire-skill setup. Nine ordinary Lo Ful Ir casts each
 create an owned FF80 projectile and advance through native flight and impact;
 Ruster group57 falls from HP194 to zero. Ordinary movement and rendered input
-then activate Door133's original west button. From that verified checkpoint,
-the test deliberately teleports only the party approach pose for each later
-stair, while F0705 and M11 perform the real handoffs from map8 through map13.
-The focused run exits 0. This proves one cheat-assisted combat route and the
-remaining stair links; it does not prove a natural Door100/gem route, maps9–13
-combat or puzzles, or the ending.
+then activate Door133's original west button. Test-only approach poses reach
+the original Door122 and Door132 buttons; each opens through its real button
+and animation. From the Door132 approach, the group-aware planner finds map8's
+down stair and ordinary movement plus M11 stair input reach map9 `(12,0,d2)`.
+The test then uses forced party approaches for the remaining original stairs,
+while F0705 and M11 perform handoffs through map13. The focused run exits 0.
+This verifies a cheat-assisted combat route, three original button doors, one
+ordinary down-stair route after those gates open, and the remaining stair
+links. It does not prove a natural Door100/gem route, maps9–13 combat or
+puzzles, or the ending.
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 
