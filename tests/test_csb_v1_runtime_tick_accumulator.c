@@ -4213,6 +4213,34 @@ static void test_c38_quarter_square_repositions_before_melee(void)
                   profile.timeline_queue.events[0].map_time) == 2u,
           "pre-facing shuffle does not damage the party and schedules a turn retry");
 
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
+    profile.active_group_state[0].directions = 0u;
+    profile.csbwin_random_seed = 79u; /* M006 yields 0x0707: advance one cell. */
+    queue_square_event(
+        &profile,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+        DM1_EFFECT_SET,
+        1,
+        1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.active_group_state[0].cells == 1u && raw[87] == 1u,
+          "quarter-cell shuffle moves relative to its old cell, not RNG low bits");
+
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
+    profile.active_group_state[0].cells = 0xFFu;
+    raw[87] = 0xFFu;
+    profile.csbwin_random_seed = 79u;
+    queue_square_event(
+        &profile,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+        DM1_EFFECT_SET,
+        1,
+        1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.active_group_state[0].cells == 0xFFu &&
+              raw[87] == 0xFFu,
+          "centered quarter-square creature stays centered during low shuffle criteria");
+
     /* F0209 calls F0218 with the old ActiveGroup.Cells before committing a
      * C38 quarter-cell shuffle. Two C14 impacts must use square-list order
      * and remove the group before C04 byte 5 is rewritten. */

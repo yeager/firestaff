@@ -12579,34 +12579,32 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                             int group_cells_criteria =
                                 (int)csb_v1_runtime_main_random16(profile);
                             if ((group_cells_criteria & 0x00C0) == 0) {
-                                int current_cells = active_group
-                                    ? active_group->cells : thing_record[5];
-                                if ((current_cells != 0xFFu) &&
-                                    (group_cells_criteria & 0x0038) != 0) {
-                                    active_group->cells = 0xFFu;
-                                    thing_record[5] = 0xFFu;
-                                } else if ((group_cells_criteria & 0x0038) == 0 &&
+                                int current_cells = active_group->cells;
+                                if (current_cells != 0xFFu) {
+                                    if ((group_cells_criteria & 0x0038) != 0) {
+                                        active_group->cells = 0xFFu;
+                                        thing_record[5] = 0xFFu;
+                                    } else if (
                                            (source_info.attributes &
                                             DM1_ATTR_SIZE_MASK) == 0 &&
                                            visible_distance != 1) {
-                                    int old_cell = current_cells == 0xFFu
-                                        ? 0xFF
-                                        : csb_v1_runtime_group_cell_value(
-                                              current_cells, 0);
-                                    int impact_result = 0;
-                                    if (old_cell != 0xFF) {
-                                        impact_result =
+                                        int old_cell =
+                                            csb_v1_runtime_group_cell_value(
+                                                current_cells, 0);
+                                        int impact_result =
                                             csb_v1_runtime_f0218_group_cell_impacts(
                                                 profile, record,
                                                 (uint16_t)thing, thing_record,
                                                 creature_count, creature_index,
                                                 old_cell);
+                                        int next_cell = old_cell +
+                                            ((group_cells_criteria & 1) ? 1 : 3);
                                         if (impact_result == 1) return;
                                         if (impact_result < 0) return;
+                                        active_group->cells =
+                                            (uint8_t)(next_cell & 3);
+                                        thing_record[5] = active_group->cells;
                                     }
-                                    active_group->cells = (uint8_t)
-                                        (group_cells_criteria & 0x0003);
-                                    thing_record[5] = active_group->cells;
                                 }
                             }
                         }
