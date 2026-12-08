@@ -4026,6 +4026,32 @@ static void test_c38_fleeing_group_uses_c5_flee_path(void)
                   profile.timeline_queue.events[event_index].b_mapY == 0,
               "C5 F0208 splits the next aspect boundary from the behavior deadline at the flee destination");
     }
+
+    make_c38_giggler_steal_fixture(
+        &profile, &dungeon, raw, sizeof(raw), 41u);
+    dungeon.square_first_thing_count = 2;
+    test_put_le16(raw, dungeon.square_first_thing_base + 2, 0xffffu);
+    test_put_le16(raw, 96,
+                  (uint16_t)((test_get_le16(raw, 96) & 0xfff0u) | 5u));
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0xc4e8e706u;
+    {
+        int event_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+        CHECK(event_index >= 0,
+              "C37 flee fixture exposes its source group event");
+        if (event_index >= 0)
+            profile.timeline_queue.events[event_index].type =
+                DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    }
+    queue_future_creature_event(
+        &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE,
+        1, 1, profile.game_time + 5u);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C37 fleeing group dispatches through the C5 behavior path");
+    CHECK(find_queued_event_type(
+              &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) >= 0,
+          "C37 C5 flee preserves queued C29 reactions because F0182 is C38-only");
 }
 
 static void test_c38_source_projectile_random_branches(void)

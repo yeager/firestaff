@@ -6846,10 +6846,12 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
     }
     if (!active_state) return;
 
-    /* ReDMCSB GROUP.C F0209:2336-2340 calls F0182 before a fleeing C38
-     * resumes T0209094. F0182 clears every attack bit and deletes the old
-     * C29-C41 events at this square. */
-    if (creature_count > 0) {
+    /* ReDMCSB GROUP.C F0209:2335-2340 calls F0182 only for C38-C41 before a
+     * fleeing creature resumes T0209094. The C37 group-behavior route enters
+     * T0209094 directly and must leave queued C29-C41 reactions intact. */
+    if (creature_count > 0 &&
+        record->eventType >= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 &&
+        record->eventType <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
         csb_v1_runtime_delete_group_events_at_square(
             profile, record->mapIndex, record->mapX, record->mapY);
         for (i = 0; i < 4; ++i)
