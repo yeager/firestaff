@@ -11856,6 +11856,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
     int creature_count;
     int thing_type;
     int thing_size;
+    int target_cell;
     int champion_index;
     int creature_cell;
     int damage;
@@ -11899,14 +11900,58 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
             if ((flags & 0x000Fu) != 6u) return;
             creature_count = (int)((flags >> 5) & 0x03u) + 1;
             if (creature_index >= creature_count) return;
-            creature_cell = (thing_record[3] == 0xFFu)
-                ? 0
-                : ((int)thing_record[3] >> (creature_index * 2)) & 0x03;
+            {
+                CSB_V1_RuntimeActiveGroupState *active_group =
+                    csb_v1_runtime_active_group_state_for_thing(
+                        profile, (uint16_t)thing);
+                int primary_direction =
+                    csb_v1_runtime_direction_from_source_to_destination(
+                        record->mapX,
+                        record->mapY,
+                        profile->party_x,
+                        profile->party_y);
+
+                if (!active_group) {
+                    csb_v1_runtime_sync_active_group_state_from_record(
+                        profile,
+                        (uint16_t)thing,
+                        thing_record,
+                        record->mapIndex,
+                        record->mapX,
+                        record->mapY,
+                        1,
+                        0);
+                    active_group =
+                        csb_v1_runtime_active_group_state_for_thing(
+                            profile, (uint16_t)thing);
+                }
+                creature_cell = active_group
+                    ? (active_group->cells == 0xFFu
+                           ? 0xFF
+                           : csb_v1_runtime_group_cell_value(
+                                 active_group->cells, creature_index))
+                    : csb_v1_runtime_group_cell_value(
+                          thing_record[5], creature_index);
+
+                /* ReDMCSB GROUP.C F0207 derives a champion target cell from
+                 * ACTIVE_GROUP.Cells before CHAMPION.C F0286 orders the four
+                 * champion cells. Passing the creature's packed cell
+                 * directly changes which champion is selected when multiple
+                 * champions occupy the attack cells. */
+                if (creature_cell == 0xFF) {
+                    target_cell = csb_v1_runtime_main_random_bit(profile);
+                    if (target_cell < 0) target_cell = 0;
+                } else {
+                    target_cell =
+                        ((creature_cell + 5 - primary_direction) & 0x02) >> 1;
+                }
+                target_cell = (target_cell + primary_direction) & 0x03;
+            }
             champion_index = csb_v1_runtime_target_champion_for_adjacent_attack(
                 profile,
                 record->mapX,
                 record->mapY,
-                creature_cell);
+                target_cell);
             /* ReDMCSB CHAMPION.C F0286 returns CM1_CHAMPION_NONE when the
              * party is no longer in one of F0229's ordered attack cells.
              * Do not turn that missed target into an attack on an arbitrary

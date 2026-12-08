@@ -3883,6 +3883,33 @@ static void test_c38_updates_only_attacking_creature_direction(void)
     profile.active_group_state[0].directions =
         (uint16_t)((0u << 0) | (1u << 2) | (2u << 4) | (3u << 6));
 
+    /* ReDMCSB F0207 maps creature 1's cell through the primary attack
+     * direction before F0286 orders champion cells. Make the C04 Slot high
+     * byte disagree with ACTIVE_GROUP.Cells so reading the wrong raw byte
+     * cannot accidentally pass this target-selection check. */
+    test_put_le16(raw, 84, 0x02feu);
+    profile.champion_count = 2;
+    profile.party_state.ChampionCount = 2;
+    profile.party_state.Champions[0].Cell = 1;
+    profile.party_state.Champions[1] = profile.party_state.Champions[0];
+    profile.party_state.Champions[1].Cell = 2;
+    for (i = 0; i < CSB_V1_STAT_COUNT; ++i) {
+        profile.party_state.Champions[1].Statistics[i][CSB_V1_STAT_MIN] = 30;
+        profile.party_state.Champions[1].Statistics[i][CSB_V1_STAT_CUR] = 30;
+        profile.party_state.Champions[1].Statistics[i][CSB_V1_STAT_MAX] = 30;
+    }
+    for (i = 0; i < 4096; ++i) {
+        if (expected_c38_shared_combat_damage(
+                &profile.party_state.Champions[0], 0, (uint32_t)i,
+                1, 1, 5, 1, NULL, NULL) > 0) {
+            profile.game_time = (uint32_t)i;
+            profile.timeline_queue.gameTick = (uint32_t)i;
+            break;
+        }
+    }
+    CHECK(i < 4096,
+          "C38 cell-target fixture finds a deterministic hit seed");
+
     queue_future_creature_event(
         &profile,
         DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1,
@@ -3896,6 +3923,9 @@ static void test_c38_updates_only_attacking_creature_direction(void)
               dispatch.records[0].eventType ==
                   DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1,
           "C38 creature-1 direction fixture records the creature event");
+    CHECK(profile.party_state.Champions[0].CurrentHealth < 500 &&
+              profile.party_state.Champions[1].CurrentHealth == 500,
+          "C38 maps active creature cell to its source-ordered champion target");
     directions = profile.active_group_state[0].directions;
     CHECK((directions & 0x0003u) == 0u &&
               ((directions >> 2) & 0x0003u) == 2u &&
