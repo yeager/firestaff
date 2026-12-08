@@ -6096,6 +6096,151 @@ static int csb_v1_runtime_f0200_visible_party_distance(
         csb_v1_runtime_f0199_square_blocks_view, &context);
 }
 
+/* ReDMCSB GROUP.C F0209:T0209084/T0209085 uses F0228 to build a primary and
+ * secondary direction, then probes F0202 in primary, secondary, opposite
+ * secondary, and probabilistic opposite-primary order. Keep the route RNG on
+ * CSB's shared G0349 stream rather than constructing a local DM1 stream. */
+static int csb_v1_runtime_c7_f0228_directions(
+    CSB_V1_RuntimeProfile *profile,
+    int source_x,
+    int source_y,
+    int destination_x,
+    int destination_y,
+    int *out_primary,
+    int *out_secondary)
+{
+    int direction;
+    int secondary;
+
+    if (!profile || !out_primary || !out_secondary ||
+        (source_x == destination_x && source_y == destination_y)) {
+        return 0;
+    }
+    if (source_x == destination_x) {
+        *out_primary = source_y > destination_y ? 0 : 2;
+        *out_secondary = (int)(csb_v1_runtime_main_random16(profile) & 2u) + 1;
+        return 1;
+    }
+    if (source_y == destination_y) {
+        *out_primary = source_x > destination_x ? 3 : 1;
+        *out_secondary = (int)(csb_v1_runtime_main_random16(profile) & 2u);
+        return 1;
+    }
+
+    for (direction = 0; direction < 4; ++direction) {
+        if (!F0227_DM1_GROUP_IsDestinationVisibleFromSource_Compat(
+                direction, source_x, source_y,
+                destination_x, destination_y)) {
+            continue;
+        }
+        secondary = (direction + 1) & 3;
+        if (!F0227_DM1_GROUP_IsDestinationVisibleFromSource_Compat(
+                secondary, source_x, source_y,
+                destination_x, destination_y)) {
+            if (direction != 0 ||
+                !F0227_DM1_GROUP_IsDestinationVisibleFromSource_Compat(
+                    (direction + 3) & 3, source_x, source_y,
+                    destination_x, destination_y)) {
+                *out_secondary =
+                    ((int)(csb_v1_runtime_main_random16(profile) & 2u) +
+                     direction + 1) & 3;
+                *out_primary = direction;
+                return 1;
+            }
+        }
+        if (csb_v1_runtime_main_random_mod(profile, 2) > 0) {
+            *out_primary = secondary;
+            *out_secondary = direction;
+        } else {
+            *out_primary = direction;
+            *out_secondary = secondary;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+static int csb_v1_runtime_c7_direction_is_possible(
+    CSB_V1_RuntimeProfile *profile,
+    const CSB_V1_DungeonData *dungeon,
+    const struct CreatureBehaviorProfile_Compat *creature,
+    int level,
+    int source_x,
+    int source_y,
+    int direction,
+    int allow_imaginary_pits_and_fakewalls)
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    const int destination_x = source_x + dx[direction & 3];
+    const int destination_y = source_y + dy[direction & 3];
+
+    if (csb_v1_runtime_f0202_destination_is_blocked(
+            dungeon, level, destination_x, destination_y, creature,
+            allow_imaginary_pits_and_fakewalls)) {
+        return 0;
+    }
+    {
+        return !csb_v1_runtime_group_destination_has_party_or_group(
+            profile, level, destination_x, destination_y);
+    }
+}
+
+static int csb_v1_runtime_c7_select_f0202_direction(
+    CSB_V1_RuntimeProfile *profile,
+    const CSB_V1_DungeonData *dungeon,
+    const struct CreatureBehaviorProfile_Compat *creature,
+    int level,
+    int source_x,
+    int source_y,
+    int target_x,
+    int target_y,
+    int *out_direction,
+    int *out_primary)
+{
+    int primary;
+    int secondary;
+    int secondary_allow;
+    int opposite_secondary;
+
+    if (!csb_v1_runtime_c7_f0228_directions(
+            profile, source_x, source_y, target_x, target_y,
+            &primary, &secondary)) {
+        return 0;
+    }
+    if (out_primary) *out_primary = primary;
+    if (csb_v1_runtime_c7_direction_is_possible(
+            profile, dungeon, creature, level, source_x, source_y,
+            primary, 1)) {
+        *out_direction = primary;
+        return 1;
+    }
+    /* GROUP.C passes M005_RANDOM(2) as F0202's imaginary-pit/fakewall flag;
+     * that draw occurs before F0202 even when the candidate is ordinary floor. */
+    secondary_allow = csb_v1_runtime_main_random_mod(profile, 2) != 0;
+    if (csb_v1_runtime_c7_direction_is_possible(
+            profile, dungeon, creature, level, source_x, source_y,
+            secondary, secondary_allow)) {
+        *out_direction = secondary;
+        return 1;
+    }
+    opposite_secondary = (secondary + 2) & 3;
+    if (csb_v1_runtime_c7_direction_is_possible(
+            profile, dungeon, creature, level, source_x, source_y,
+            opposite_secondary, 0)) {
+        *out_direction = opposite_secondary;
+        return 1;
+    }
+    if (csb_v1_runtime_main_random_mod(profile, 4) == 0 &&
+        csb_v1_runtime_c7_direction_is_possible(
+            profile, dungeon, creature, level, source_x, source_y,
+            (primary + 2) & 3, 0)) {
+        *out_direction = (primary + 2) & 3;
+        return 1;
+    }
+    return 0;
+}
+
 static int csb_v1_runtime_variant_uses_media720_attack_ticks(
     CSB_V1_VariantId variant_id)
 {
@@ -6540,6 +6685,8 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                 int moved = 0;
                 int deferred = 0;
                 int initial_move_direction = 0;
+                int primary_move_direction = 0;
+                int selected_move_direction = -1;
                 int is_archenemy = creature_profile &&
                     ((creature_profile->attributes &
                       CREATURE_ATTR_MASK_ARCHENEMY) != 0);
@@ -6637,19 +6784,45 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                         return;
                     }
                 }
-                if (approach_target_y != record->mapY) {
-                    target_y += (approach_target_y > record->mapY) ? 1 : -1;
-                } else if (approach_target_x != record->mapX) {
-                    target_x += (approach_target_x > record->mapX) ? 1 : -1;
+                if (!csb_v1_runtime_c7_select_f0202_direction(
+                        profile, dungeon, creature_profile,
+                        record->mapIndex, record->mapX, record->mapY,
+                        approach_target_x, approach_target_y,
+                        &selected_move_direction,
+                        &primary_move_direction)) {
+                    static const int dx[4] = { 0, 1, 0, -1 };
+                    static const int dy[4] = { -1, 0, 1, 0 };
+                    /* GROUP.C F0209 falls through to the archenemy double
+                     * step, or F0206 plus the ordinary C37 requeue. A failed
+                     * F0202 search must not enter the legacy C60 deferral. */
+                    selected_move_direction = primary_move_direction;
+                    initial_move_direction = primary_move_direction;
+                    target_x = record->mapX + dx[primary_move_direction];
+                    target_y = record->mapY + dy[primary_move_direction];
+                    if (!is_archenemy) {
+                        csb_v1_runtime_sync_active_group_state_from_record(
+                            profile, group_thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY,
+                            1, 0);
+                        csb_v1_runtime_set_active_group_direction_group(
+                            profile, group_thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY,
+                            primary_move_direction,
+                            creature_count, creature_size);
+                        csb_v1_runtime_schedule_c37_group_event(
+                            profile, record->mapIndex, record->mapX,
+                            record->mapY, (int)thing_record[4],
+                            (uint32_t)((movement_ticks > 1)
+                                ? movement_ticks : 1));
+                        return;
+                    }
                 } else {
-                    return;
+                    static const int dx[4] = { 0, 1, 0, -1 };
+                    static const int dy[4] = { -1, 0, 1, 0 };
+                    initial_move_direction = selected_move_direction;
+                    target_x = record->mapX + dx[selected_move_direction];
+                    target_y = record->mapY + dy[selected_move_direction];
                 }
-                initial_move_direction =
-                    csb_v1_runtime_direction_from_source_to_destination(
-                        record->mapX,
-                        record->mapY,
-                        target_x,
-                        target_y);
                 if (!csb_v1_runtime_group_destination_is_blocked(
                         dungeon,
                         record->mapIndex,

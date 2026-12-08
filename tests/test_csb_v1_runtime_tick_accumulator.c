@@ -2663,16 +2663,96 @@ static void test_c37_back_facing_party_does_not_trigger_attack(void)
           "C37 back-facing party preserves the last-seen target");
 }
 
-static void test_c37_group_approach_defers_when_destination_has_group(void)
+static void test_c37_hidden_approach_uses_ordered_fallback(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    printf("\n-- CSB C37 hidden target ordered F0202 fallback --\n");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[4] = 70;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(0, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    raw[real_format_square_offset(1, 0)] = 0u; /* F0202 blocks east. */
+    raw[real_format_square_offset(0, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 0 * 2, 0u);
+    test_put_le16(raw, 60 + 1 * 2, 2u);
+    test_put_le16(raw, 60 + 2 * 2, 2u);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xffffu);
+    test_put_le16(raw, 70, 0xfffeu);
+    raw[72] = 0u;
+    raw[74] = 9u;
+    raw[75] = 0xffu;
+    test_put_le16(raw, 76, 40u);
+    test_put_le16(raw, 84, (uint16_t)((1u << 5) | 7u)); /* C7, facing north. */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 2; /* Behind the north-facing group; F0200 rejects it. */
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Attributes = 0;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 29u;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 0;
+    profile.active_group_state[0].prior_map_x = 0;
+    profile.active_group_state[0].prior_map_y = 0;
+    profile.active_group_state[0].home_map_x = 0;
+    profile.active_group_state[0].home_map_y = 0;
+    profile.active_group_state[0].directions = 0u;
+    profile.active_group_state[0].target_map_x = 2;
+    profile.active_group_state[0].target_map_y = 0;
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 0;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "C37 fallback fixture queues the hidden-target approach event");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C37 fallback fixture dispatches the approach event");
+    CHECK(test_get_le16(raw, 66) == 0xfffeu &&
+              test_get_le16(raw, 68) == (uint16_t)(4u << 10) &&
+              profile.active_group_state[0].map_x == 0 &&
+              profile.active_group_state[0].map_y == 1,
+          "C37 blocked east primary falls back to the open south route");
+    CHECK(profile.active_group_state[0].target_map_x == 2 &&
+              profile.active_group_state[0].target_map_y == 0 &&
+              (test_get_le16(raw, 84) & 0x000fu) == 7u,
+          "C37 fallback keeps the stored target and approach behavior");
+}
+
+static void test_c37_f0202_exhaustion_preserves_group(void)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
     uint8_t raw[144];
     struct DM1_Event_V1 ev;
     int event_index;
-    int i;
 
-    printf("\n-- CSB C37 blocked group movement retries through C60 --\n");
+    printf("\n-- CSB C37 blocked group movement retains F0206 behavior --\n");
 
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.square_first_thing_base = 66;
@@ -2683,6 +2763,9 @@ static void test_c37_group_approach_defers_when_destination_has_group(void)
         (uint8_t)((1u << 5) | 0x10u);
     raw[real_format_square_offset(0, 1)] =
         (uint8_t)((1u << 5) | 0x10u);
+    raw[real_format_square_offset(1, 0)] = 0u;
+    raw[real_format_square_offset(0, 2)] = 0u;
+    raw[real_format_square_offset(1, 1)] = 0u;
     test_put_le16(raw, 60 + 0 * 2, 0);
     test_put_le16(raw, 60 + 1 * 2, 2);
     test_put_le16(raw, 60 + 2 * 2, 2);
@@ -2725,44 +2808,13 @@ static void test_c37_group_approach_defers_when_destination_has_group(void)
           "C37 blocked-destination fixture queues the approach event");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C37 blocked-destination fixture dispatches the approach event");
-    CHECK(test_get_le16(raw, 66) == 0xfffeu &&
-              test_get_le16(raw, 68) == (uint16_t)((4u << 10) | 1u),
-          "C37 blocked-destination detaches C04 while C60 owns its retry");
-    CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,
-          "C37 blocked-destination suppresses the ordinary C37 requeue");
-    event_index = find_queued_event_type(&profile,
-                                         DM1_EVENT_MOVE_GROUP_SILENT);
-    CHECK(event_index >= 0 &&
-              profile.timeline_queue.events[event_index].b_mapX == 0 &&
-              profile.timeline_queue.events[event_index].b_mapY == 1 &&
-              DM1_MAP_TIME_TIME(
-                  profile.timeline_queue.events[event_index].map_time) == 5u &&
-              profile.timeline_queue.events[event_index].c_cell == 0u &&
-              profile.timeline_queue.events[event_index].c_effect == 0x10u,
-          "C37 blocked-destination queues C60 retry with destination and group thing");
-
-    for (i = 0; i < 5; ++i) {
-        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-              "C60 occupied-destination retry advances one V1 tick");
-    }
-    event_index = find_queued_event_type(&profile,
-                                         DM1_EVENT_MOVE_GROUP_SILENT);
-    CHECK(test_get_le16(raw, 66) == 0xfffeu &&
-              test_get_le16(raw, 68) == (uint16_t)((4u << 10) | 1u) &&
-              event_index >= 0 && DM1_MAP_TIME_TIME(
-                  profile.timeline_queue.events[event_index].map_time) == 10u,
-          "C60 keeps C04 detached and requeues while destination stays busy");
-
-    test_put_le16(raw, 68, 0xfffeu);
-    for (i = 0; i < 5; ++i) {
-        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-              "C60 cleared-destination retry advances one V1 tick");
-    }
-    CHECK(test_get_le16(raw, 66) == 0xfffeu &&
-              test_get_le16(raw, 68) == (uint16_t)(4u << 10),
-          "C60 retry moves the deferred group after the destination clears");
+    CHECK(test_get_le16(raw, 66) == (uint16_t)(4u << 10) &&
+              test_get_le16(raw, 68) == ((uint16_t)(4u << 10) | 1u),
+          "F0209 leaves both groups linked when every F0202 direction is blocked");
+    CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) > 0,
+          "F0206 preserves the ordinary C37 requeue after blocked movement");
     CHECK(find_queued_event_type(&profile, DM1_EVENT_MOVE_GROUP_SILENT) < 0,
-          "C60 retry consumes the deferred move event after movement succeeds");
+          "C37 F0202 exhaustion does not transfer ownership to the C60 retry");
 }
 
 static void test_c37_vertical_material_door_blocks_short_creature(void)
@@ -3617,6 +3669,19 @@ static void test_c37_group_approach_teleporter_rotation(void)
           "C37 group pit-fall fixture queues the approach event");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C37 group pit-fall fixture dispatches the approach event");
+    if (!pit_case) {
+        CHECK(test_get_le16(raw, 120) == (uint16_t)(4u << 10) &&
+                  test_get_le16(raw, 122) == 0xfffeu &&
+                  test_get_le16(raw, 124) == 0xfffeu &&
+                  test_get_le16(raw, 158) == 40u,
+              "F0202 prevents a non-levitating group from entering an open pit");
+        event_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+        CHECK(event_index >= 0 && DM1_MAP_TIME_MAP(
+                  profile.timeline_queue.events[event_index].map_time) == 0,
+              "a group blocked by an open pit keeps its C37 behavior on the upper map");
+        continue;
+    }
     CHECK(test_get_le16(raw, 120) == 0xfffeu,
           "C37 group pit-fall removes the group from the original source");
     if (pit_case) {
@@ -3714,12 +3779,12 @@ static void test_c37_group_approach_teleporter_rotation(void)
           "C37 lethal group pit-fall fixture queues the approach event");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C37 lethal group pit-fall fixture dispatches the approach event");
-    CHECK(test_get_le16(raw, 124) == 0xfffeu,
-          "C37 lethal group pit-fall leaves no group on the lower map target");
-    CHECK(test_get_le16(raw, 152) == 0xffffu,
-          "C37 lethal group pit-fall marks the real-format group record unused");
-    CHECK(count_queued_c37_at(&profile, 1, 0, 1) == 0,
-          "C37 lethal group pit-fall does not requeue behavior after F0191 kill");
+    CHECK(test_get_le16(raw, 120) == (uint16_t)(4u << 10) &&
+              test_get_le16(raw, 124) == 0xfffeu &&
+              test_get_le16(raw, 152) != 0xffffu,
+          "F0202 leaves a non-levitating creature on the upper side of an open pit");
+    CHECK(count_queued_c37_at(&profile, 0, 0, 0) > 0,
+          "a non-levitating creature blocked by an open pit retains C37 behavior");
 }
 
 static void test_explosion_c25_persistent_smoke_requeues_until_depleted(void)
@@ -7688,7 +7753,8 @@ int main(void)
     test_c37_group_approach_turns_moved_group_per_creature();
     test_c37_archenemy_double_move_requests_buzz();
     test_c37_back_facing_party_does_not_trigger_attack();
-    test_c37_group_approach_defers_when_destination_has_group();
+    test_c37_hidden_approach_uses_ordered_fallback();
+    test_c37_f0202_exhaustion_preserves_group();
     test_c37_vertical_material_door_blocks_short_creature();
     test_c37_blocked_wall_mirrors_half_square_pair_direction();
     test_c37_half_square_direction_debounces_same_tick();

@@ -2208,5 +2208,15 @@ probing an existing group does not reset its prior-square or home coordinates.
 Regression coverage includes a back-facing party, an adjacent visible attack,
 party-facing approach, blocked movement, teleporter rotation, and pit follow-up.
 The focused C37 runtime suite passes. This closes target refresh and attack
-entry; exact C37 fallback direction choice, edition-specific timing, and full
-original-media creature-path comparison remain open.
+entry; edition-specific timing and full original-media creature-path
+comparison remain open.
+
+2026-12-08 CSB C7 stored-target movement now derives its F0228 primary and
+secondary directions from the visible party or last-seen target, then probes
+F0202 in source order: primary, RNG-gated secondary, opposite secondary, and
+RNG-gated opposite primary. The hidden-target regression blocks the direct
+east route and verifies the open south fallback while retaining the stored
+target. The existing movement, teleporter, and square-consequence handlers
+continue to own a selected step. The focused C37 runtime suite passes. Source
+RNG, timing, archenemy double-move, and original-media creature-path comparison
+remain open for other C37 paths.
