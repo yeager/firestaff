@@ -4,11 +4,15 @@ The current working-branch natural DOS PC34 input run exits 0 after reaching
 map7, clearing its original three-Mummy group and opening the original
 Solid-key door. The party finishes that fight at HP4/40/42; the immediate
 recovery trial returned early without healing, and the next stair is not yet
-verified. First establish a natural recovery/retreat, then continue map7 and
-the remaining original levels through the natural FUSE/ending handoff. Save,
-audio, visual and other-edition parity remain separate open work. RAR files
-remain out of scope. See
-[campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
+verified. This is dungeon Level 8, The Arena (source map index7). The FTL
+hintbook says the Skeleton Key opens the passages to the central staircase,
+and the Level 9 stairs are only accessible from that area. First establish a
+natural recovery/retreat, then locate the original Skeleton Key and verify
+those passages and stairs with real input. Continue the remaining original
+levels through the natural FUSE/ending handoff. Save, audio, visual and
+other-edition parity remain separate open work. RAR files remain out of
+scope. See the [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md)
+and the [FTL hintbook, Level 8](https://mocagh.org/ftl/dm-hintbook1.pdf#page=57).
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 
