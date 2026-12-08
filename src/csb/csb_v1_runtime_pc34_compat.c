@@ -12046,6 +12046,11 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                                             next_cell);
                                 }
                             }
+                            /* The CSB runtime keeps the packed creature
+                             * cells in raw C04 byte 5 for viewport/projectile
+                             * consumers while ACTIVE_GROUP owns the live AI
+                             * mirror. Publish both views together. */
+                            thing_record[5] = active_group->cells;
                             movement_delay = (source_info.movementTicks >> 1) +
                                 csb_v1_runtime_main_random1(profile);
                             if (movement_delay < 1) movement_delay = 1;

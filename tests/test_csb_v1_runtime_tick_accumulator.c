@@ -4008,6 +4008,7 @@ static void test_c38_quarter_square_repositions_before_melee(void)
           "quarter-square C38 dispatches at the current timeline boundary");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 500 &&
               profile.active_group_state[0].cells == 3u &&
+              raw[87] == 3u &&
               (profile.active_group_state[0].aspect[0] & 0x80u) == 0u,
           "C38 moves the wasp to an attackable cell without dealing damage");
     CHECK(profile.timeline_queue.eventCount == 1 &&
