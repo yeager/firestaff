@@ -11928,16 +11928,21 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                 {
                     struct DM1CreatureInfo_Compat source_info;
                     int has_side_attack = 0;
+                    int has_source_info = 0;
+                    int source_range = 1;
                     int creature_direction = active_group
                         ? csb_v1_runtime_group_direction_value(
                               active_group->directions, creature_index)
                         : primary_direction;
 
-                    if (F0890d_ORCH_GetCreatureInfoPc34Compat(
-                            (int)thing_record[4], &source_info)) {
+                    has_source_info =
+                        F0890d_ORCH_GetCreatureInfoPc34Compat(
+                            (int)thing_record[4], &source_info);
+                    if (has_source_info) {
                         has_side_attack =
                             (source_info.attributes &
                              CREATURE_ATTR_MASK_SIDE_ATTACK) != 0;
+                        source_range = DM1_ATTACK_RANGE(source_info.ranges);
                     }
                     /* ReDMCSB GROUP.C F0209 only enters F0207 when the
                      * visible group is in the creature's facing direction,
@@ -11966,6 +11971,94 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                             creature_index,
                             2u);
                         return;
+                    }
+
+                    /* ReDMCSB GROUP.C F0209:2388-2413 moves a non-centered
+                     * quarter-square melee creature to an attackable cell
+                     * before F0207 applies damage. It requeues the same C38
+                     * after half MovementTicks plus the source one-bit draw. */
+                    if (has_source_info && source_range == 1 &&
+                        (source_info.attributes & DM1_ATTR_SIZE_MASK) == 0 &&
+                        active_group && active_group->cells != 0xFFu &&
+                        abs(profile->party_x - record->mapX) +
+                                abs(profile->party_y - record->mapY) == 1) {
+                        int current_cell =
+                            csb_v1_runtime_group_cell_value(
+                                active_group->cells, creature_index);
+                        int attack_roll =
+                            csb_v1_runtime_main_random_mask(profile, 15);
+                        int target_cell_direction = 0;
+                        if (source_info.attributes &
+                            DM1_ATTR_PREFER_BACK_ROW) {
+                            target_cell_direction =
+                                csb_v1_runtime_main_random2(profile) != 0 &&
+                                (source_info.attributes &
+                                 DM1_ATTR_ATTACK_ANY_CHAMPION) != 0;
+                        }
+                        if (!target_cell_direction &&
+                            current_cell != primary_direction &&
+                            current_cell != ((primary_direction + 1) & 3) &&
+                            source_range <= attack_roll + 1) {
+                            int next_cell = current_cell;
+                            int movement_delay;
+                            int j;
+                            int occupied = 0;
+
+                            if (creature_count == 1 &&
+                                csb_v1_runtime_main_random1(profile)) {
+                                active_group->cells = 0xFFu;
+                            } else {
+                                if ((primary_direction & 1) ==
+                                    (current_cell & 1)) {
+                                    next_cell--;
+                                } else {
+                                    next_cell++;
+                                }
+                                next_cell &= 3;
+                                for (j = 0; j < creature_count; ++j) {
+                                    if (j != creature_index &&
+                                        csb_v1_runtime_group_cell_value(
+                                            active_group->cells, j) ==
+                                            next_cell) {
+                                        occupied = 1;
+                                        break;
+                                    }
+                                }
+                                if (occupied &&
+                                    csb_v1_runtime_main_random1(profile)) {
+                                    next_cell = (next_cell + 2) & 3;
+                                    occupied = 0;
+                                    for (j = 0; j < creature_count; ++j) {
+                                        if (j != creature_index &&
+                                            csb_v1_runtime_group_cell_value(
+                                                active_group->cells, j) ==
+                                                next_cell) {
+                                            occupied = 1;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (!occupied) {
+                                    active_group->cells = (uint8_t)
+                                        csb_v1_runtime_group_cells_set_value(
+                                            active_group->cells,
+                                            creature_index,
+                                            next_cell);
+                                }
+                            }
+                            movement_delay = (source_info.movementTicks >> 1) +
+                                csb_v1_runtime_main_random1(profile);
+                            if (movement_delay < 1) movement_delay = 1;
+                            csb_v1_runtime_schedule_c38_attack_event(
+                                profile,
+                                record->mapIndex,
+                                record->mapX,
+                                record->mapY,
+                                (int)thing_record[4],
+                                creature_index,
+                                (uint32_t)movement_delay);
+                            return;
+                        }
                     }
                 }
                 creature_cell = active_group

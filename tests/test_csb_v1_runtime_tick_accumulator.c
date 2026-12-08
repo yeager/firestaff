@@ -3945,6 +3945,81 @@ static void test_c38_updates_only_attacking_creature_direction(void)
           "C38 maps active creature cell to its source-ordered champion target");
 }
 
+static void test_c38_quarter_square_repositions_before_melee(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    int i;
+
+    printf("\n-- CSB C38 quarter-square cell reposition --\n");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 82;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 1 * 2, 0);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 82, 0xfffeu);
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[86] = 17u; /* C17 Giant Wasp: quarter-square, melee range 1. */
+    raw[87] = 0u;  /* Cell 0 cannot attack the party to the south. */
+    test_put_le16(raw, 88, 8u);
+    test_put_le16(raw, 96, (uint16_t)((2u << 8) | 6u));
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 1;
+    profile.party_y = 2;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.party_state.Champions[0].CurrentHealth = 500;
+    profile.party_state.Champions[0].MaximumHealth = 500;
+    profile.party_state.Champions[0].Cell = 3;
+    for (i = 0; i < CSB_V1_STAT_COUNT; ++i) {
+        profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_MIN] = 30;
+        profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_CUR] = 30;
+        profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_MAX] = 30;
+    }
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 11u;
+    profile.active_group_state_count = 1;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 1;
+    profile.active_group_state[0].cells = 0u;
+    profile.active_group_state[0].directions = 2u;
+
+    queue_square_event(
+        &profile,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+        DM1_EFFECT_SET,
+        1,
+        1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "quarter-square C38 dispatches at the current timeline boundary");
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 500 &&
+              profile.active_group_state[0].cells == 3u &&
+              (profile.active_group_state[0].aspect[0] & 0x80u) == 0u,
+          "C38 moves the wasp to an attackable cell without dealing damage");
+    CHECK(profile.timeline_queue.eventCount == 1 &&
+              DM1_MAP_TIME_TIME(
+                  profile.timeline_queue.events[0].map_time) ==
+                  profile.game_time,
+          "quarter-square C38 retries after half MovementTicks, clamped to one");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              (profile.active_group_state[0].aspect[0] & 0x80u) != 0u,
+          "quarter-square creature can attack after moving into a legal cell");
+}
+
 static void test_c37_group_approach_teleporter_rotation(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -8314,6 +8389,7 @@ int main(void)
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_red_dragon_launches_source_projectile();
     test_c38_updates_only_attacking_creature_direction();
+    test_c38_quarter_square_repositions_before_melee();
     test_c37_group_approach_teleporter_rotation();
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
     test_runtime_save_roundtrips_projectiles_and_explosions();
