@@ -167,13 +167,14 @@ button approach `(17,31)`, while the same terrain route is reachable when
 groups are ignored; Ruster group57 is the current corridor blocker. Door133 at
 `(18,31)` and the remaining route beyond this pocket are still untested.
 
-In a bounded natural follow-up, Ruster advances from `(13,30)` to `(12,30)` and
-WUUF uses the ordinary War Cry action. Group57 enters flee behavior at tick
-31365. It moves to `(15,31)` and its behavior clears by tick 31421; the Door133
-route remains blocked through the 120-tick window, with party HP `19/40/42`.
-A source-data teleporter probe finds only two map8 teleporters: `(2,30)` returns
-to itself with a direction change, while `(23,21)` returns to map7 `(15,18)`.
-Neither supplies a forward bypass.
+In a bounded natural pursuit, WUUF uses ordinary War Cry at tick31365 and the
+party follows Ruster through each vacated square using normal movement. Ruster
+reaches `(17,31)` after renewed War Cry actions, occupying Door133's west
+button square. A rendered click at the button coordinate from `(16,31)` does
+not open the door. The party survives at HP `21/40/42`. A source-data
+teleporter probe finds only two map8 teleporters: `(2,30)` returns to itself
+with a direction change, while `(23,21)` returns to map7 `(15,18)`. Neither
+supplies a forward bypass.
 
 The original map8 weapon census found no verified class-10 bow ammunition.
 Its recognized floor weapons do not meet the bow-ammo class gate; the item at

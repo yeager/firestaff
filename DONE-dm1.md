@@ -15,13 +15,13 @@ Defense100 scales that to zero damage. The test asserts KE14, impact attack1
 and unchanged Ruster HP. A post-cast path survey finds Door133's west approach
 reachable when groups are ignored but unreachable with living Ruster group57
 in its corridor. The party survives. The complete original DOS PC34
-replay exits 0. A separate bounded sequence waits for Ruster at `(12,30)` and
-uses WUUF's ordinary War Cry, changing group57 to flee at tick31365. Ruster
-reaches `(15,31)` and stops within 120 idle ticks; Door133 remains blocked, and
-party HP is `19/40/42`. A source-data teleporter census finds map8 `(2,30)` loops
-on itself and `(23,21)` returns to map7 `(15,18)`. A reliable Ruster route,
-Door133, gem/pit sequence, later floors and natural ending remain unverified.
-See
+replay exits 0. A bounded natural pursuit uses WUUF's ordinary War Cry at
+tick31365 and follows Ruster through its vacated squares. It reaches `(17,31)`
+after renewed War Cry actions, but occupies Door133's button square; a rendered
+button click from `(16,31)` fails and Door133 stays shut. Party HP is
+`21/40/42`. Map8 teleporter `(2,30)` loops on itself and `(23,21)` returns to
+map7 `(15,18)`. Door133, gem/pit sequence, later floors and natural ending
+remain unverified. See
 [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 
 ## PC34 Time resource-trip Apple lifetime (2026-12-07)

@@ -298,18 +298,48 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
         "ordinary WUUF War Cry frightens the front-facing Ruster using the authentic action row");
        fprintf(stderr,"Map8 natural WarCry actor%d Influence%d Ruster HP%u behavior%d GT%u\n",warActor,bestInfluence,s->world.things->groups[57].health[0],s->world.things->groups[57].behavior,s->world.gameTick);
        int lastX=rusterX,lastY=rusterY,lastBehavior=DM1_BEHAVIOR_FLEE,lastDoor=0;
-       for(int tick=0;tick<120;tick++){
+       for(int tick=0;tick<300;tick++){
         unsigned char before[3];for(int h=0;h<3;h++)before[h]=(unsigned char)s->world.party.champions[h].hp.current;
         if(!dm1iron_party_alive(s)||M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))break;
         rusterX=-1;rusterY=-1;rusterCells=0;rusterMap=locate_group(s,57,&rusterX,&rusterY,&rusterCells);
         int action=-1,liveDoor=dm1fd_plan_square(s,map,17,31,&action,0);
         int behavior=s->world.things->groups[57].behavior;
+        int renewedFear=0;
+        if(behavior==DM1_BEHAVIOR_ATTACK&&rusterMap==map&&
+           (s->world.party.mapX!=rusterX||s->world.party.mapY!=rusterY)){
+         int actor=-1,influenceBest=-1,ax,ay,aw,ah,warRow=-1;unsigned char warActions[3];
+         for(int a=0;a<3;a++){
+          int influence=M11_GameView_GetSkillLevel(s,a,14);
+          if(s->world.party.champions[a].inventory[CHAMPION_SLOT_ACTION_HAND]==THING_NONE&&
+             s->world.party.champions[a].direction==s->world.party.direction&&
+             !s->actionDisabledTicks[a]&&influence>influenceBest){actor=a;influenceBest=influence;}
+         }
+         if(actor>=0&&M11_GameView_GetV1ActionIconCellZone(actor,&ax,&ay,&aw,&ah)&&
+            dm1heal_click(s,fb,ax+aw/2,ay+ah/2)&&
+            M11_GameView_GetActingChampionOrdinal(s)==actor+1&&
+            M11_GameView_GetActingActionIndices(s,warActions)){
+          for(int a=0;a<3;a++)if(warActions[a]==DM1_ACTION_WAR_CRY)warRow=a;
+          if(warRow>=0&&M11_GameView_GetV1ActionMenuRowZone(warRow,&ax,&ay,&aw,&ah)&&
+             dm1heal_click(s,fb,ax+aw/2,ay+ah/2)&&
+             s->world.things->groups[57].behavior==DM1_BEHAVIOR_FLEE){
+           renewedFear=1;behavior=DM1_BEHAVIOR_FLEE;
+           fprintf(stderr,"Map8 follows with renewed natural WarCry actor%d Ruster%d,%d GT%u HP%u/%u/%u\n",actor,rusterX,rusterY,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+          }
+         }
+        }
         if(rusterX!=lastX||rusterY!=lastY||behavior!=lastBehavior||liveDoor!=lastDoor){
          fprintf(stderr,"Map8 fleeing Ruster GT%u at%d,%d behavior%d liveDoor%d HP%u/%u/%u\n",s->world.gameTick,rusterX,rusterY,behavior,liveDoor,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
-         lastX=rusterX;lastY=rusterY;lastBehavior=behavior;lastDoor=liveDoor;
+         if(behavior==DM1_BEHAVIOR_FLEE&&rusterMap==map&&
+            (s->world.party.mapX!=lastX||s->world.party.mapY!=lastY)&&
+            dm1fd_walk_to_square(s,map,lastX,lastY)){
+          fprintf(stderr,"Map8 follows fleeing Ruster into vacated square%d,%d GT%u\n",lastX,lastY,s->world.gameTick);
+          rusterX=-1;rusterY=-1;rusterCells=0;rusterMap=locate_group(s,57,&rusterX,&rusterY,&rusterCells);
+          liveDoor=dm1fd_plan_square(s,map,17,31,&action,0);
+         }
+         lastX=rusterX;lastY=rusterY;lastBehavior=s->world.things->groups[57].behavior;lastDoor=liveDoor;
         }
         if(liveDoor)break;
-        if(s->world.party.champions[0].hp.current<before[0]||s->world.party.champions[1].hp.current<before[1]||s->world.party.champions[2].hp.current<before[2])break;
+        if(!renewedFear&&(s->world.party.champions[0].hp.current<before[0]||s->world.party.champions[1].hp.current<before[1]||s->world.party.champions[2].hp.current<before[2]))break;
        }
        int action=-1,liveDoor=dm1fd_plan_square(s,map,17,31,&action,0);
        if(liveDoor){
@@ -319,9 +349,16 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
         FD_REQUIRE((*door&7)==4&&dm1heal_click(s,fb,167,81),"the original Door133 button receives normal rendered input");
         for(int wait=0;wait<64&&(*door&7);wait++)FD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"Door133 animation advances with party survival active");
         FD_REQUIRE((*door&7)==0&&dm1iron_party_alive(s),"Door133 opens through its actual west-side button");
+       }else if(rusterMap==map&&rusterX==17&&rusterY==31&&
+                s->world.party.mapX==16&&s->world.party.mapY==31&&s->world.party.direction==1){
+        unsigned char *door=&s->world.dungeon->tiles[map].squareData[18*s->world.dungeon->maps[map].height+31];
+        M11_GameView_Draw(s,fb,320,200);
+        int click=(*door&7)==4&&dm1heal_click(s,fb,167,81);
+        for(int wait=0;click&&wait<64&&(*door&7);wait++)if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))break;
+        fprintf(stderr,"Map8 Door133 button probe from16,31 past Ruster click%d doorState%d group%d,%d behavior%d HP%u/%u/%u\n",click,*door&7,rusterX,rusterY,s->world.things->groups[57].behavior,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
        }else{
         int aligned=dm1fd_walk_to_square(s,map,14,31);
-        fprintf(stderr,"Map8 Door133 still blocked after 120-tick Ruster fear sequence; Ruster%d,%d behavior%d approach14,31=%d HP%u/%u/%u\n",rusterX,rusterY,s->world.things->groups[57].behavior,aligned,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+        fprintf(stderr,"Map8 Door133 still blocked after 300-tick Ruster fear sequence; Ruster%d,%d behavior%d approach14,31=%d HP%u/%u/%u\n",rusterX,rusterY,s->world.things->groups[57].behavior,aligned,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
        }
       }
      }
