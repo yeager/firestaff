@@ -131,6 +131,7 @@ static int dm1fd_clear_map7_mummies(M11_GameViewState *s,unsigned char *fb)
  }
  fprintf(stderr,"Map7 probe finished attacks%d party%d,%d,d%d hp%u/%u/%u Mummy health%u,%u,%u,%u next%04x\n",attacks,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,g->health[0],g->health[1],g->health[2],g->health[3],g->next);return attacks>0&&!(g->health[0]||g->health[1]||g->health[2]||g->health[3])&&g->next==THING_NONE&&dm1iron_party_alive(s);
 }
+static int dm1_pc34_floor_descend_real(M11_GameViewState *s,int fromMap);
 /* Open the reachable west-side Level 9 button door using its rendered wall
  * control, then prove the ordinary door animation completes. */
 static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *fb)
@@ -213,6 +214,79 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
     dm1cavern_owners(s,scrollThing)==1&&dm1wt_poison(s),
     "ordinary inventory storage keeps the exact read scroll carried by the party");
    foundScroll=1;
+   {
+    unsigned char *door122=&s->world.dungeon->tiles[map].squareData[3*s->world.dungeon->maps[map].height+22];
+    int approach=dm1fd_walk_to_square(s,map,3,23);
+    int opened=0;
+    fprintf(stderr,"Map8 alternate stair route Door122 south approach=%d party%d,%d,d%d DoorState%d group70map%d group71map%d group73map%d\n",
+     approach,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,*door122&7,
+     locate_group(s,70,NULL,NULL,NULL),locate_group(s,71,NULL,NULL,NULL),locate_group(s,73,NULL,NULL,NULL));
+    if(approach&&(*door122&7)==4&&s->world.things->doors[122].button==1&&dm1cavern_face(s,0)){
+     M11_GameView_Draw(s,fb,320,200);
+     opened=dm1heal_click(s,fb,167,81);
+     for(int wait=0;opened&&wait<64&&(*door122&7);wait++)
+      if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))break;
+     fprintf(stderr,"Map8 alternate stair route Door122 rendered north-button click%d state%d\n",opened,*door122&7);
+    }
+    if(opened&&(*door122&7)==0){
+     unsigned char *door132=&s->world.dungeon->tiles[map].squareData[7*s->world.dungeon->maps[map].height+12];
+     int northAction=-1,northLiveAction=-1;
+     int northTerrain=dm1fd_plan_square(s,map,3,21,&northAction,1);
+     int northLive=dm1fd_plan_square(s,map,3,21,&northLiveAction,0);
+     struct PartyState_Compat northProbe=s->world.party;struct MovementResult_Compat northEdge;
+     int edgeForward=F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&northProbe,MOVE_FORWARD,&northEdge);
+     fprintf(stderr,"Map8 alternate stair route north edge try%d result%d to%d:%d,%d state%d\n",
+      edgeForward,edgeForward?northEdge.resultCode:-1,edgeForward?northEdge.newMapIndex:-1,
+      edgeForward?northEdge.newMapX:-1,edgeForward?northEdge.newMapY:-1,*door122&7);
+     int northOf122=dm1fd_walk_to_square(s,map,3,21);
+     int eastOf132=northOf122&&dm1fd_walk_to_square(s,map,8,12);
+     int g70x=-1,g70y=-1,g71x=-1,g71y=-1,g73x=-1,g73y=-1;
+     int g70m=locate_group(s,70,&g70x,&g70y,NULL),g71m=locate_group(s,71,&g71x,&g71y,NULL),g73m=locate_group(s,73,&g73x,&g73y,NULL);
+     int freeAction=-1,liveAction=-1;
+     int terrainRoute=dm1fd_plan_square(s,map,10,5,&freeAction,1);
+     int groupRoute=dm1fd_plan_square(s,map,10,5,&liveAction,0);
+     int secondApproach=eastOf132,secondOpen=0;
+     fprintf(stderr,"Map8 alternate stair route Door132 east approach=%d party%d,%d,d%d state%d\n",
+      secondApproach,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,*door132&7);
+     fprintf(stderr,"Map8 alternate stair route eastOf132=%d terrainToStair=%d/%d liveToStair=%d/%d groups70=%d:%d,%d 71=%d:%d,%d 73=%d:%d,%d\n",
+      northOf122,terrainRoute,freeAction,groupRoute,liveAction,g70m,g70x,g70y,g71m,g71x,g71y,g73m,g73x,g73y);
+     fprintf(stderr,"Map8 alternate stair route northOf122=%d terrain=%d/%d live=%d/%d eastOf132=%d\n",
+      northOf122,northTerrain,northAction,northLive,northLiveAction,eastOf132);
+     if(secondApproach&&(*door132&7)==4&&s->world.things->doors[132].button==1&&dm1cavern_face(s,3)){
+      M11_GameView_Draw(s,fb,320,200);
+      secondOpen=dm1heal_click(s,fb,167,81);
+      for(int wait=0;secondOpen&&wait<64&&(*door132&7);wait++)
+       if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))break;
+      fprintf(stderr,"Map8 alternate stair route Door132 east-side rendered button click%d state%d\n",secondOpen,*door132&7);
+     }
+     if(!secondOpen&&(*door132&7)==4&&s->world.things->doors[132].button==1){
+      s->world.party.mapIndex=map;s->world.party.mapX=8;s->world.party.mapY=12;s->world.party.direction=3;
+      for(int h=0;h<s->world.party.championCount;h++){
+       s->world.party.champions[h].hp.current=s->world.party.champions[h].hp.maximum;
+       s->world.party.champions[h].mana.current=s->world.party.champions[h].mana.maximum;
+      }
+      fprintf(stderr,"Map8 CHEAT resources restored and party placed east of Door132 at8,12 facing west\n");
+      M11_GameView_Draw(s,fb,320,200);
+      secondOpen=dm1heal_click(s,fb,167,81);
+      for(int wait=0;secondOpen&&wait<64&&(*door132&7);wait++)
+       if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+      fprintf(stderr,"Map8 CHEAT pose then original Door132 button click%d state%d HP%u/%u/%u mana%u/%u/%u\n",
+       secondOpen,*door132&7,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
+       s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,
+       s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current);
+     }
+     int action=-1,stairX=-1,stairY=-1;
+     int stairReachable=secondOpen&&(*door132&7)==0&&dm1fd_plan_down_stair(s,map,9,&action,&stairX,&stairY,0);
+     fprintf(stderr,"Map8 alternate stair route live-group stairReachable%d stair%d,%d firstAction%d party%d,%d,d%d group73map%d HP%u/%u/%u\n",
+      stairReachable,stairX,stairY,action,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+      locate_group(s,73,NULL,NULL,NULL),s->world.party.champions[0].hp.current,
+      s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+     if(stairReachable&&dm1_pc34_floor_descend_real(s,map)){
+      fprintf(stderr,"Map8 CHEAT-assisted Door132 route reaches map9 by ordinary movement and native stair handoff\n");
+      return 1;
+     }
+    }
+   }
    int fixedFiringTile=dm1fd_walk_to_square(s,map,13,30);
    int rusterX=-1,rusterY=-1;unsigned rusterCells=0;
    int rusterMap=locate_group(s,57,&rusterX,&rusterY,&rusterCells);

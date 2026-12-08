@@ -36,8 +36,16 @@ From that adjacent pose, CHANI's source-accepted Lo Ful Ir (Fire5, mana13)
 creates a real Fireball projectile and reduces Ruster HP `194→192`; it costs
 all of CHANI's remaining mana, so this is not yet a sustainable kill route.
 Map8's only actual teleporters loop at `(2,30)` or send the party back to map7
-`(15,18)`, so neither bypasses the corridor. The remaining route needs another
-source-legal way to clear the button square or use an alternate stair.
+`(15,18)`, so neither bypasses the corridor. Door122 at `(3,22)` can be opened
+from its south side with ordinary movement and a real button click. From the
+reachable corridor north of it, the group-free movement planner still cannot
+reach Door132 at `(7,12)`. A test-only HP/mana and party-pose cheat placed the
+party east of Door132; its real rendered button then opened it, and the normal
+live-group planner plus 19 ordinary movement inputs reached stair `(10,5)` and
+arrived at map index9 `(12,0,d2)`. This confirms the door and stair runtime,
+but not the natural puzzle route. Follow the hintbook's up-stair/button/gem
+sequence to find the legitimate approach. Door133 remains closed behind
+Ruster, and its combat route is still open work.
 The original inscription strings decode at `(7,30)` (“WHEN IS ROCK NOT ROCK”),
 `(17,5)` (“WHAT IS UNDER FOOT IS SOON OVERHEAD”) and `(23,14)` (“LIGHTER
 THAN A FEATHER”), matching DMWeb's sequence. Ruster group57 is still alive
@@ -59,9 +67,11 @@ work. RAR files remain out of scope. See the
 [DMWeb walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
 and [FTL hintbook](https://mocagh.org/ftl/dm-hintbook1-alt.pdf#page=30).
 
-2026-12-08 update: a test-only forced-approach replay verifies the original
-F0705/M11 stair handoffs from map8 through map13. This confirms those five
-runtime links, but does not close natural Level 9 descent or any gameplay,
+2026-12-08 update: the original Level 9 stair at `(10,5)` now hands off to map
+index9 after a test-only pose/resource cheat at Door132, followed by its real
+button, group-aware planner and 19 normal movement inputs. From map index9, a
+separate test-only forced-approach replay verifies F0705/M11 handoffs through
+map index13. This does not close the natural Level 9 puzzle route or gameplay,
 puzzles, combat, or ending on maps9–13. The replay does not edit game data.
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)

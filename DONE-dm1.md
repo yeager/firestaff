@@ -1,14 +1,21 @@
-## PC34 map8-to-map13 stair links (2026-12-08)
+## PC34 Level 9 Door132 stair handoff (2026-12-08)
 
 The full original-data campaign still reaches map8 / Level 9 naturally and
-verifies Door97, the Lightning scroll pocket and the Level 9 recovery route.
-Door133 remains closed behind Ruster. A clearly labeled test-only cheat then
-sets a safe approach pose before each remaining stair and uses the original
-F0705 stair resolver and M11 input handoff. The replay verifies map8→9 via
-(10,5), 9→10 via (4,0), 10→11 via (18,26), 11→12 via (8,18), and 12→13 via
-(3,10), ending on the last of the 14 loaded maps. This establishes the five
-runtime stair links, not natural playability, puzzle completion, combat or the
-ending on maps9–13. No game data is changed.
+verifies Door97, the Lightning scroll pocket and Level 9 recovery. From the
+south, ordinary movement and a rendered button click open Door122 at `(3,22)`.
+With Door122 open, the live planner cannot reach Door132 at `(7,12)` from the
+reachable corridor. The test then restores party HP/mana and forces a pose east
+of Door132 at `(8,12)`; its original rendered button opens the door. The
+group-aware planner then finds stair `(10,5)`, and 19 ordinary movement inputs
+plus the source F0705/M11 handoff arrive at map index9 `(12,0,d2)` with 22 live
+groups. Door133 remains closed behind Ruster.
+
+A separate explicitly cheated continuation sets an approach pose at each
+remaining stair and uses the original F0705 resolver and M11 handoff. It
+verifies map index9→10 via `(4,0)`, 10→11 via `(18,26)`, 11→12 via `(8,18)` and
+12→13 via `(3,10)`. These checks establish runtime stair links, not natural
+playability, puzzles, combat or the ending on those floors. No game data is
+changed.
 
 ## PC34 Level 9 west pocket and Lightning scroll (2026-12-08)
 
@@ -35,7 +42,8 @@ button click from `(16,31)` fails and Door133 stays shut. Party HP is
 mana13) creates a real Fireball and reduces Ruster HP `194→192`; this spends
 all her remaining mana and does not provide a sustainable kill route. Map8
 teleporter `(2,30)` loops on itself and `(23,21)` returns to map7 `(15,18)`.
-Door133, gem/pit sequence, later floors and natural ending remain unverified. See
+Door133, gem/pit sequence, natural descent, later floor play and ending remain
+unverified. See
 [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 
 ## PC34 Time resource-trip Apple lifetime (2026-12-07)
