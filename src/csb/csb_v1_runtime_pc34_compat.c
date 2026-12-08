@@ -12561,6 +12561,55 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         F0890d_ORCH_GetCreatureInfoPc34Compat(
                             (int)thing_record[4], &source_info);
                     if (has_source_info) {
+                        /* ReDMCSB GROUP.C F0209:2359-2375 performs a
+                         * one-in-four pre-attack cell shuffle before facing
+                         * or attack checks. A lone non-full creature usually
+                         * centers; the one-in-eight quarter-cell branch
+                         * checks F0218 against the old cell before commit. */
+                        const struct CreatureBehaviorProfile_Compat *creature =
+                            CREATURE_GetProfile_Compat(thing_record[4]);
+                        int visible_distance =
+                            csb_v1_runtime_f0200_visible_party_distance(
+                                profile, creature, (uint16_t)thing,
+                                creature_count, record->mapIndex,
+                                record->mapX, record->mapY);
+                        if (active_group && creature_count == 1 &&
+                            (source_info.attributes & DM1_ATTR_SIZE_MASK) !=
+                                2u) {
+                            int group_cells_criteria =
+                                (int)csb_v1_runtime_main_random16(profile);
+                            if ((group_cells_criteria & 0x00C0) == 0) {
+                                int current_cells = active_group
+                                    ? active_group->cells : thing_record[5];
+                                if ((current_cells != 0xFFu) &&
+                                    (group_cells_criteria & 0x0038) != 0) {
+                                    active_group->cells = 0xFFu;
+                                    thing_record[5] = 0xFFu;
+                                } else if ((group_cells_criteria & 0x0038) == 0 &&
+                                           (source_info.attributes &
+                                            DM1_ATTR_SIZE_MASK) == 0 &&
+                                           visible_distance != 1) {
+                                    int old_cell = current_cells == 0xFFu
+                                        ? 0xFF
+                                        : csb_v1_runtime_group_cell_value(
+                                              current_cells, 0);
+                                    int impact_result = 0;
+                                    if (old_cell != 0xFF) {
+                                        impact_result =
+                                            csb_v1_runtime_f0218_group_cell_impacts(
+                                                profile, record,
+                                                (uint16_t)thing, thing_record,
+                                                creature_count, creature_index,
+                                                old_cell);
+                                        if (impact_result == 1) return;
+                                        if (impact_result < 0) return;
+                                    }
+                                    active_group->cells = (uint8_t)
+                                        (group_cells_criteria & 0x0003);
+                                    thing_record[5] = active_group->cells;
+                                }
+                            }
+                        }
                         has_side_attack =
                             (source_info.attributes &
                              CREATURE_ATTR_MASK_SIDE_ATTACK) != 0;

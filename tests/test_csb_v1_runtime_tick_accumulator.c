@@ -4191,6 +4191,28 @@ static void test_c38_quarter_square_repositions_before_melee(void)
               (profile.active_group_state[0].aspect[0] & 0x80u) != 0u,
           "quarter-square creature can attack after moving into a legal cell");
 
+    /* ReDMCSB F0209 shuffles a lone non-full creature before checking
+     * whether it faces the party. The C38 event must therefore update the
+     * visible cell even when this invocation only turns the creature. */
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
+    profile.active_group_state[0].directions = 0u;
+    profile.csbwin_random_seed = 8u;
+    queue_square_event(
+        &profile,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+        DM1_EFFECT_SET,
+        1,
+        1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "misfacing wasp consumes a C38 turn without an attack");
+    CHECK(profile.active_group_state[0].cells == 0xFFu && raw[87] == 0xFFu,
+          "C38 applies the pre-facing one-in-four center-cell shuffle");
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 500 &&
+              profile.timeline_queue.eventCount == 1 &&
+              DM1_MAP_TIME_TIME(
+                  profile.timeline_queue.events[0].map_time) == 2u,
+          "pre-facing shuffle does not damage the party and schedules a turn retry");
+
     /* F0209 calls F0218 with the old ActiveGroup.Cells before committing a
      * C38 quarter-cell shuffle. Two C14 impacts must use square-list order
      * and remove the group before C04 byte 5 is rewritten. */
