@@ -1,3 +1,18 @@
+## PC34 Level 10 Snake corridor and Skeleton combat (2026-12-08)
+
+Two focused real-media CTests cover the Level 10 Snake approach and an isolated
+Skeleton fight. The corridor test uses a test-only map8 pose and hostile clear,
+then takes the original map8 stair and follows the S-shaped corridor using
+ordinary M11 input to `(4,11)`, directly west of the original Skeleton group126
+at `(3,11)`. It avoids all eight active reset fields. The combat test recruits
+authentic CHANI, uses a test-only pose and HP/mana/Fire-skill boosts, restores
+the original group HP, and defeats its source HP82 with two accepted native Lo
+Ful Ir projectiles (`82→41→0`). The source group slot is empty
+(`THING_ENDOFLIST`), so this does not prove a Key of B drop or pickup. It does
+not verify the natural Level 9 route, Snake puzzle activation, door choice,
+continuation, or whole-floor completion. Both focused CTests pass against the
+local original PC34 archive.
+
 ## PC34 Level 9 Door132 stair handoff (2026-12-08)
 
 The full original-data campaign still reaches map8 / Level 9 naturally and

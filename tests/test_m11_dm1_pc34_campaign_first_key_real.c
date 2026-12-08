@@ -263,9 +263,139 @@ int main(void)
         result = 0;
         goto done;
     }
+    if (getenv("FIRESTAFF_TEST_DM1_PC34_LEVEL10_SNAKE_COMBAT")) {
+        /* Isolated native combat against the authentic Level 10 Skeleton.
+         * The approach pose and HP/mana/skill boosts exist only in this test. */
+        static const M12_MenuInput recruit_chani[] = {
+            M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
+            M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN,
+            M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_UP,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT,
+            M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_TURN_RIGHT};
+        unsigned skeletonSourceHealth[4];
+        REQUIRE(locate_group(&state, 126, NULL, NULL, NULL) == 9 &&
+                state.world.things->groups[126].creatureType == 12 &&
+                state.world.things->groups[126].health[0] == 82 &&
+                state.world.things->groups[126].slot == THING_ENDOFLIST,
+                "the original live Level 10 Skeleton group is present before test-only route setup");
+        for (int h = 0; h < 4; ++h)
+            skeletonSourceHealth[h] = state.world.things->groups[126].health[h];
+        idle(&state, 5);
+        for (size_t i = 0; i < sizeof(recruit_chani) / sizeof(*recruit_chani); ++i)
+            REQUIRE(input(&state, recruit_chani[i]), "reach authentic CHANI mirror before Snake combat");
+        REQUIRE(click(&state, 112, 83) && state.candidateMirrorOrdinal == 5 &&
+                click(&state, 130, 115) && state.world.party.championCount == 1,
+                "recruit authentic CHANI to provide the native Snake combat caster");
+        state.world.party.mapIndex = 9;
+        state.world.party.mapX = 4;
+        state.world.party.mapY = 11;
+        state.world.party.direction = 3;
+        for (int h = 1; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].hp.maximum = 100;
+            state.world.party.champions[h].mana.current = 100;
+            state.world.party.champions[h].mana.maximum = 100;
+        }
+        state.world.party.championCount = 3;
+        state.world.party.champions[0].hp.maximum = 100;
+        state.world.party.champions[0].hp.current = 100;
+        state.world.party.champions[0].mana.maximum = 100;
+        state.world.party.champions[0].mana.current = 100;
+        for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+            int map = locate_group(&state, gi, NULL, NULL, NULL);
+            if (map == 8 || map == 9)
+                for (int h = 0; h < 4; ++h)
+                    state.world.things->groups[gi].health[h] = 0;
+        }
+        state.world.lifecycle.champions[0].skills20[DM1_SKILL_FIRE].experience = 125UL << 8;
+        for (int h = 0; h < 4; ++h)
+            state.world.things->groups[126].health[h] = skeletonSourceHealth[h];
+        REQUIRE(pose(&state, 9, 4, 11, 3) && locate_group(&state, 126, NULL, NULL, NULL) == 9 &&
+                state.world.things->groups[126].creatureType == 12 &&
+                state.world.things->groups[126].health[0] == skeletonSourceHealth[0],
+                "restore the original Level 10 Skeleton's source HP directly ahead for isolated combat");
+        for (int shot = 0; shot < 16 && state.world.things->groups[126].health[0]; ++shot) {
+            unsigned beforeShot = state.world.things->groups[126].health[0];
+            for (int tick = 0; state.actionDisabledTicks[0] && tick < 256; ++tick) {
+                state.world.party.champions[0].hp.current = state.world.party.champions[0].hp.maximum;
+                state.world.party.champions[0].mana.current = state.world.party.champions[0].mana.maximum;
+                REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                        "native Skeleton fight cooldown and AI advance between spell shots");
+            }
+            state.world.party.champions[0].hp.current = state.world.party.champions[0].hp.maximum;
+            state.world.party.champions[0].mana.current = state.world.party.champions[0].mana.maximum;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            REQUIRE(dm1stairs_fireball(&state, frame, 0),
+                    "native Lo Ful Ir follows the source cast receipt against the Level 10 Skeleton");
+            for (int tick = 0; tick < 8 && state.world.things->groups[126].health[0] == beforeShot; ++tick) {
+                state.world.party.champions[0].hp.current = state.world.party.champions[0].hp.maximum;
+                REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                        "native Fireball flight, Skeleton AI and party survival continue");
+            }
+            fprintf(stderr, "Snake Skeleton shot%d HP%u->%u mana%u tick%u\n", shot + 1,
+                    beforeShot, state.world.things->groups[126].health[0],
+                    state.world.party.champions[0].mana.current, state.world.gameTick);
+        }
+        REQUIRE(state.world.things->groups[126].health[0] == 0 && !state.partyDead,
+                "bounded native Fireball sequence defeats the original Level 10 Skeleton with test-only HP/mana refill");
+        puts("PASS PC34 Level 10 Snake route and native Skeleton combat");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_PC34_LEVEL10_SNAKE_ENTRY")) {
-        /* Test-only approach to PC34's stair beside the Snake anchor. The
-         * real stair and two steps to A are ordinary M11 input. */
+        /* Test-only Level 9 approach and hostile-clear; the original stair,
+         * hallway turns and all Snake corridor waypoints use ordinary input. */
+        static const struct {
+            M12_MenuInput control;
+            int x, y, direction;
+        } snake_route[] = {
+            {M12_MENU_INPUT_UP, 13, 12, 3},
+            {M12_MENU_INPUT_TURN_LEFT, 13, 12, 2},
+            {M12_MENU_INPUT_UP, 13, 13, 2},
+            {M12_MENU_INPUT_UP, 13, 14, 2},
+            {M12_MENU_INPUT_UP, 13, 15, 2},
+            {M12_MENU_INPUT_TURN_RIGHT, 13, 15, 3},
+            {M12_MENU_INPUT_UP, 12, 15, 3},
+            {M12_MENU_INPUT_UP, 11, 15, 3},
+            {M12_MENU_INPUT_TURN_RIGHT, 11, 15, 0},
+            {M12_MENU_INPUT_UP, 11, 14, 0},
+            {M12_MENU_INPUT_UP, 11, 13, 0},
+            {M12_MENU_INPUT_UP, 11, 12, 0},
+            {M12_MENU_INPUT_UP, 11, 11, 0},
+            {M12_MENU_INPUT_UP, 11, 10, 0},
+            {M12_MENU_INPUT_TURN_LEFT, 11, 10, 3},
+            {M12_MENU_INPUT_UP, 10, 10, 3},
+            {M12_MENU_INPUT_UP, 9, 10, 3},
+            {M12_MENU_INPUT_TURN_LEFT, 9, 10, 2},
+            {M12_MENU_INPUT_UP, 9, 11, 2},
+            {M12_MENU_INPUT_UP, 9, 12, 2},
+            {M12_MENU_INPUT_UP, 9, 13, 2},
+            {M12_MENU_INPUT_UP, 9, 14, 2},
+            {M12_MENU_INPUT_UP, 9, 15, 2},
+            {M12_MENU_INPUT_TURN_RIGHT, 9, 15, 3},
+            {M12_MENU_INPUT_UP, 8, 15, 3},
+            {M12_MENU_INPUT_UP, 7, 15, 3},
+            {M12_MENU_INPUT_TURN_RIGHT, 7, 15, 0},
+            {M12_MENU_INPUT_UP, 7, 14, 0},
+            {M12_MENU_INPUT_UP, 7, 13, 0},
+            {M12_MENU_INPUT_UP, 7, 12, 0},
+            {M12_MENU_INPUT_TURN_LEFT, 7, 12, 3},
+            {M12_MENU_INPUT_UP, 6, 12, 3},
+            {M12_MENU_INPUT_UP, 5, 12, 3},
+            {M12_MENU_INPUT_TURN_RIGHT, 5, 12, 0},
+            {M12_MENU_INPUT_UP, 5, 11, 0},
+            {M12_MENU_INPUT_TURN_LEFT, 5, 11, 3},
+            {M12_MENU_INPUT_UP, 4, 11, 3},
+        };
         state.world.party.mapIndex = 8;
         state.world.party.mapX = 14;
         state.world.party.mapY = 18;
@@ -294,7 +424,21 @@ int main(void)
                 state.world.party.mapX == 14 && state.world.party.mapY == 12 &&
                 state.world.party.direction == 3,
                 "ordinary M11 input reaches Snake anchor A beside its inscription");
-        puts("PASS PC34 Level 10 Snake stair arrival and ordinary route to anchor A");
+        REQUIRE(input(&state, M12_MENU_INPUT_TURN_RIGHT) &&
+                state.world.party.mapX == 14 && state.world.party.mapY == 12 &&
+                state.world.party.direction == 0,
+                "ordinary M11 turn faces the north wall inscription at Snake anchor A");
+        REQUIRE(input(&state, M12_MENU_INPUT_TURN_LEFT) &&
+                state.world.party.mapX == 14 && state.world.party.mapY == 12 &&
+                state.world.party.direction == 3,
+                "ordinary M11 turn faces west into the Deceiver and Snake hallway");
+        for (size_t i = 0; i < sizeof(snake_route) / sizeof(snake_route[0]); ++i) {
+            int accepted = input(&state, snake_route[i].control);
+            REQUIRE(accepted && pose(&state, 9, snake_route[i].x, snake_route[i].y,
+                                    snake_route[i].direction),
+                    "ordinary M11 input follows the PC34 Snake hallway waypoint");
+        }
+        puts("PASS PC34 Level 10 Snake stair arrival and S-shaped approach to Skeletons");
         result = 0;
         goto done;
     }

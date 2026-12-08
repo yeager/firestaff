@@ -100,14 +100,22 @@ natural route to that stair, and the Deceiver/Snake puzzle remains open.
 2026-12-08 Level 10 PC34 entry audit: ReDMCSB movement collision treats a
 normal wall as blocking in every direction (`CLICKMENU.C:F0366`). The north
 arrival `(12,0,d2)` is a side branch ending at normal walls on row `y=4`; no
-fake wall, sensor, or teleporter connects it to the main floor. The more likely
+fake wall, sensor, or teleporter connects it to the main floor. The likely
 Snake entry is map8 stair `(14,17)`, which resolves to `(16,12,d3)` beside
 anchor A `(14,12)` and the inscription `(14,11)`. Ian Clark's DMWeb walkthrough
 describes the north-facing inscription followed by the south/north/south/north
-Snake route. A focused real-media test now verifies this stair handoff and two
-ordinary M11 steps to A from a test-only map8 approach. The natural Level 9
-route to that stair and the Snake puzzle itself remain open; the north pocket
-does not establish a map-data defect.
+Snake route. A focused real-media test uses a test-only map8 approach and
+combat clear, then takes the original stair and follows the S-shaped corridor
+with ordinary M11 turns and steps to the skeleton group at `(3,11)`. The route
+avoids all eight active reset fields. A separate controlled combat test
+recruits authentic CHANI, restores group126's original HP82 after a test-only
+hostile clear, and defeats it with two accepted native Lo Ful Ir projectiles
+(82→41→0), with test-only HP/mana/Fire-skill boosts. The group has no slot
+possessions (`slot=THING_ENDOFLIST`), so this does not verify the Key of B
+pickup. The natural Level 9 route to the Snake stair, Key of B floor location,
+door choice and continuation remain open. The north pocket does not establish
+a map-data defect. DMWeb says the Snake exit is east; that wording has not yet
+been reconciled with the PC34 path to the skeletons.
 
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
