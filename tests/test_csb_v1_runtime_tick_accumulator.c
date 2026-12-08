@@ -3974,6 +3974,111 @@ static void test_c38_attacking_aspect_continues_without_damage(void)
           "C38 continuation consumes the source F0179 and F0209 RNG sequence");
 }
 
+static void make_c38_wasp_projectile_fixture(
+    CSB_V1_RuntimeProfile *profile,
+    CSB_V1_DungeonData *dungeon,
+    uint8_t *raw,
+    int creature_count,
+    uint16_t first_health,
+    uint16_t second_health)
+{
+    make_real_format_square_event_dungeon(dungeon, raw, 160u);
+    dungeon->square_first_thing_base = 66;
+    dungeon->square_first_thing_count = 1;
+    dungeon->thing_data_bases[4] = 82;
+    dungeon->thing_type_counts[4] = 1;
+    dungeon->thing_data_bases[14] = 108;
+    dungeon->thing_type_counts[14] = 2;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 60 + 1 * 2, 0);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 82, 0xfffeu);
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[86] = 17u;
+    raw[87] = 0u;
+    test_put_le16(raw, 88, first_health);
+    test_put_le16(raw, 90, second_health);
+    test_put_le16(raw, 96, (uint16_t)(0x0206u |
+        (uint16_t)((creature_count - 1) << 5)));
+
+    csb_v1_runtime_init(profile, NULL);
+    profile->chaos_magic.magic_initialized = 1;
+    profile->dungeon_handle = dungeon;
+    profile->current_level = 0;
+    profile->party_x = 1;
+    profile->party_y = 2;
+    profile->champion_count = 1;
+    profile->party_state_valid = 1;
+    profile->party_state.ChampionCount = 1;
+    profile->party_state.LeaderIndex = 0;
+    profile->party_state.Champions[0].CurrentHealth = 500;
+    profile->party_state.Champions[0].MaximumHealth = 500;
+    profile->party_state.Champions[0].Cell = 3;
+    profile->csbwin_random_seed_valid = 1;
+    profile->csbwin_random_seed = 11u;
+    profile->active_group_state_count = 1;
+    profile->active_group_state[0].valid = 1;
+    profile->active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile->active_group_state[0].map_index = 0;
+    profile->active_group_state[0].map_x = 1;
+    profile->active_group_state[0].map_y = 1;
+    profile->active_group_state[0].cells = 0u;
+    profile->active_group_state[0].directions = 2u;
+}
+
+static void make_test_c14_record(
+    uint8_t *raw,
+    int base,
+    int slot,
+    uint16_t next_thing)
+{
+    const int offset = base + slot * 8;
+    test_put_le16(raw, offset, next_thing);
+    test_put_le16(raw, offset + 2, THING_NONE);
+    raw[offset + 4] = 255u;
+    raw[offset + 5] = 255u;
+    test_put_le16(raw, offset + 6, 0u);
+}
+
+static void queue_c14_move_for_slot(
+    CSB_V1_RuntimeProfile *profile,
+    uint8_t *raw,
+    int attack)
+{
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat first_move;
+    int created_slot = -1;
+
+    memset(&input, 0, sizeof(input));
+    memset(&first_move, 0, sizeof(first_move));
+    input.category = PROJECTILE_CATEGORY_KINETIC;
+    input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION;
+    input.ownerIndex = 0;
+    input.mapIndex = 0;
+    input.mapX = 1;
+    input.mapY = 1;
+    input.cell = 0;
+    input.direction = 2;
+    input.firstMoveGraceFlag = 1;
+    input.kineticEnergy = attack;
+    input.attack = attack;
+    input.launcherStrength = 100;
+    input.stepEnergy = 8;
+    input.currentTick = (int)profile->game_time;
+    input.associatedThing = THING_NONE;
+    if (F0810_PROJECTILE_Create_Compat(
+            &input, &profile->projectiles, &created_slot, &first_move) == 1) {
+        queue_projectile_move_event(profile, &first_move);
+        make_test_c14_record(
+            raw, 108, created_slot,
+            test_get_le16(raw, 66));
+        test_put_le16(raw, 66, (uint16_t)((14u << 10) | created_slot));
+    } else {
+        CHECK(0, "C14 fixture creates a pending projectile");
+    }
+}
+
 static void test_c38_quarter_square_repositions_before_melee(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -4048,6 +4153,86 @@ static void test_c38_quarter_square_repositions_before_melee(void)
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
               (profile.active_group_state[0].aspect[0] & 0x80u) != 0u,
           "quarter-square creature can attack after moving into a legal cell");
+
+    /* F0209 calls F0218 with the old ActiveGroup.Cells before committing a
+     * C38 quarter-cell shuffle. Two C14 impacts must use square-list order
+     * and remove the group before C04 byte 5 is rewritten. */
+    make_c38_wasp_projectile_fixture(
+        &profile, &dungeon, raw, 2, 8u, 8u);
+    queue_c14_move_for_slot(&profile, raw, 255);
+    queue_c14_move_for_slot(&profile, raw, 255);
+    queue_square_event(
+        &profile,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+        DM1_EFFECT_SET,
+        1,
+        1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C38 F0218 fixture dispatches the quarter-square attack");
+    CHECK(profile.projectiles.count == 0 &&
+              count_queued_event_type(&profile, DM1_EVENT_MOVE_PROJECTILE) == 0 &&
+              count_queued_event_type(
+                  &profile, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) == 0,
+          "F0218 continues through C14s after partial group compaction");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) ==
+              THING_ENDOFLIST,
+          "lethal F0218 projectile impact removes the group before C38 cell writeback");
+    CHECK(raw[87] == 0u,
+          "lethal F0218 impact leaves the pre-shuffle C04 cell unchanged");
+
+    /* Slot 0 is weaker and created first, while slot 1 is stronger and
+     * prepended later. ReDMCSB follows the intrusive list (slot 1, then 0):
+     * the first impact kills creature 0, then the weak impact damages the
+     * compacted survivor and allows C38 to finish its cell shuffle. */
+    make_c38_wasp_projectile_fixture(
+        &profile, &dungeon, raw, 2, 50u, 100u);
+    queue_c14_move_for_slot(&profile, raw, 28);
+    queue_c14_move_for_slot(&profile, raw, 255);
+    CHECK((test_get_le16(raw, 66) & 0x03ffu) == 1u,
+          "C14 square chain order differs from allocated slot order");
+    queue_square_event(
+        &profile,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+        DM1_EFFECT_SET,
+        1,
+        1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C38 dispatches with reused-slot C14 list ordering");
+    CHECK(profile.projectiles.count == 0 && raw[87] == 3u &&
+              profile.active_group_state[0].cells == 3u,
+          "C38 observes the final nonlethal outcome in square-list order");
+    CHECK(test_get_le16(raw, 88) < 100u,
+          "the second C14 damages the surviving creature after compaction");
+
+    /* A nonlethal F0217 hit creates the source C30 reaction before C38
+     * publishes its new cell and schedules its movement retry. */
+    make_c38_wasp_projectile_fixture(
+        &profile, &dungeon, raw, 1, 200u, 0u);
+    queue_c14_move_for_slot(&profile, raw, 255);
+    queue_square_event(
+        &profile,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+        DM1_EFFECT_SET,
+        1,
+        1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C38 C30 fixture dispatches the quarter-square attack");
+    CHECK(profile.projectiles.count == 0 && raw[87] == 3u &&
+              profile.active_group_state[0].cells == 3u,
+          "nonlethal F0218 hit preserves damage while committing the new cell");
+    CHECK(count_queued_event_type(
+              &profile, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 1,
+          "surviving projectile target receives the source-timed C30 reaction");
+    {
+        int reaction_index = find_queued_event_type(
+            &profile, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE);
+        const struct DM1_Event_V1 *reaction = reaction_index >= 0
+            ? &profile.timeline_queue.events[reaction_index] : NULL;
+        CHECK(reaction &&
+                  DM1_MAP_TIME_TIME(reaction->map_time) == 1u &&
+                  reaction->priority == 254u,
+              "C17 C30 uses source one-tick delay and movement priority");
+    }
 }
 
 static void test_c37_group_approach_teleporter_rotation(void)

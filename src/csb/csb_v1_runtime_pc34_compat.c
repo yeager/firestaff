@@ -136,6 +136,8 @@ static int csb_v1_runtime_replace_appended_expool_record_internal(
 static uint8_t *csb_v1_runtime_mutable_thing_record(
     CSB_V1_DungeonData *dungeon, uint16_t thing, int *out_type,
     int *out_size);
+static int csb_v1_runtime_projectile_instance_active(
+    const struct ProjectileInstance_Compat *projectile);
 static int csb_v1_runtime_unlink_thing_from_square(
     CSB_V1_DungeonData *dungeon, uint16_t target_thing, int level,
     int map_x, int map_y);
@@ -11796,7 +11798,8 @@ static int csb_v1_runtime_maybe_attach_projectile_weapon_to_group_slot(
 static int csb_v1_runtime_apply_projectile_group_action(
     CSB_V1_RuntimeProfile *profile,
     const struct CombatAction_Compat *action,
-    struct ProjectileInstance_Compat *projectile)
+    struct ProjectileInstance_Compat *projectile,
+    struct RngState_Compat *shared_rng)
 {
     CSB_V1_DungeonData *dungeon;
     uint8_t *thing_record;
@@ -11805,7 +11808,8 @@ static int csb_v1_runtime_apply_projectile_group_action(
     int guard;
     int thing_type;
     int thing_size;
-    struct RngState_Compat rng;
+    struct RngState_Compat local_rng;
+    struct RngState_Compat *rng = shared_rng;
 
     if (!profile || !action || !projectile ||
         action->kind != COMBAT_ACTION_APPLY_DAMAGE_GROUP ||
@@ -11820,13 +11824,16 @@ static int csb_v1_runtime_apply_projectile_group_action(
         action->targetMapX,
         action->targetMapY);
     if (first_thing < 0) return 0;
-    F0730_COMBAT_RngInit_Compat(
-        &rng,
-        profile->dungeon_seed ^ profile->game_time ^
-            ((uint32_t)(projectile->slotIndex & 0xFF) << 4) ^
-            ((uint32_t)(projectile->mapX & 0xFF) << 12) ^
-            ((uint32_t)(projectile->mapY & 0xFF) << 20) ^
-            0xF0190u);
+    if (!rng) {
+        rng = &local_rng;
+        F0730_COMBAT_RngInit_Compat(
+            rng,
+            profile->dungeon_seed ^ profile->game_time ^
+                ((uint32_t)(projectile->slotIndex & 0xFF) << 4) ^
+                ((uint32_t)(projectile->mapX & 0xFF) << 12) ^
+                ((uint32_t)(projectile->mapY & 0xFF) << 20) ^
+                0xF0190u);
+    }
 
     for (guard = 0, thing = first_thing;
          guard < 128 && thing != 0xFFFE && thing != 0xFFFF;
@@ -11836,7 +11843,12 @@ static int csb_v1_runtime_apply_projectile_group_action(
             (uint16_t)thing,
             &thing_type,
             &thing_size);
-        if (!thing_record || thing_type != 4 || thing_size < 16) return 0;
+        if (!thing_record || thing_size < 2) return 0;
+        if (thing_type != 4) {
+            thing = csb_v1_runtime_read_u16(thing_record);
+            continue;
+        }
+        if (thing_size < 16) return 0;
         if (thing_type == 4) {
             uint16_t flags;
             uint16_t hp;
@@ -11878,7 +11890,7 @@ static int csb_v1_runtime_apply_projectile_group_action(
                     action->targetMapX,
                     action->targetMapY,
                     creature_index,
-                    &rng);
+                    rng);
             }
 
             csb_v1_runtime_write_u16(
@@ -11894,6 +11906,362 @@ static int csb_v1_runtime_apply_projectile_group_action(
         }
     }
     return 0;
+}
+
+static void csb_v1_runtime_schedule_projectile_group_reaction(
+    CSB_V1_RuntimeProfile *profile,
+    uint16_t group_thing,
+    int level,
+    int map_x,
+    int map_y)
+{
+    CSB_V1_DungeonData *dungeon;
+    CSB_V1_RuntimeActiveGroupState *active_group;
+    uint8_t *group_record;
+    struct DM1_Event_V1 reaction;
+    int movement_ticks;
+    int ticks_since_last_move;
+    int delay;
+
+    if (!profile || !(dungeon = profile->dungeon_handle) ||
+        csb_v1_runtime_square_contains_thing(
+            dungeon, group_thing, level, map_x, map_y) != 1) {
+        return;
+    }
+    group_record = csb_v1_runtime_mutable_thing_record(
+        dungeon, group_thing, NULL, NULL);
+    active_group = csb_v1_runtime_active_group_state_for_thing(
+        profile, group_thing);
+    if (!group_record || !active_group) return;
+
+    movement_ticks = csb_v1_runtime_creature_movement_ticks(group_record[4]);
+    if (movement_ticks == 255) movement_ticks = 100;
+    ticks_since_last_move = (int)(uint8_t)profile->game_time -
+        (int)(uint8_t)active_group->last_move_time;
+    if (ticks_since_last_move < 0) ticks_since_last_move += 256;
+    delay = ((movement_ticks + 2) >> 2) - ticks_since_last_move;
+    if (delay < 1) delay = 1;
+
+    memset(&reaction, 0, sizeof(reaction));
+    reaction.map_time = DM1_MAP_TIME_MAKE(
+        level, profile->game_time + (uint32_t)delay);
+    reaction.priority = (uint8_t)(255 - movement_ticks);
+    reaction.type = DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE;
+    reaction.b_mapX = (uint8_t)map_x;
+    reaction.b_mapY = (uint8_t)map_y;
+    (void)dm1v1_event_add(&profile->timeline_queue, &reaction);
+}
+
+static int csb_v1_runtime_collect_c14_slots_at_square(
+    const CSB_V1_DungeonData *dungeon,
+    int level,
+    int map_x,
+    int map_y,
+    int cell,
+    int *out_slots,
+    int slot_capacity)
+{
+    int thing;
+    int count = 0;
+    int guard;
+
+    if (!dungeon || !out_slots || slot_capacity < 0 || cell < 0 || cell > 3)
+        return -1;
+    thing = csb_v1_dungeon_get_first_thing(dungeon, level, map_x, map_y);
+    if (thing < 0) return -1;
+    for (guard = 0; guard < 1024 && thing != 0xFFFE && thing != 0xFFFF;
+         ++guard) {
+        const uint8_t *thing_record;
+        uint16_t thing_id = (uint16_t)thing;
+        uint16_t next_thing;
+        int thing_type;
+        int thing_index;
+        int thing_size;
+
+        thing_record = csb_v1_dungeon_get_thing_record(
+            dungeon, thing_id, &thing_type, &thing_index, &thing_size);
+        if (!thing_record || thing_size < 2) return -1;
+        next_thing = csb_v1_runtime_read_u16(thing_record);
+        if (thing_type == 14 &&
+            (int)((thing_id >> 14) & 3u) == cell) {
+            int i;
+            if (count >= slot_capacity) return -1;
+            for (i = 0; i < count; ++i) {
+                if (out_slots[i] == thing_index) return -1;
+            }
+            out_slots[count++] = thing_index;
+        }
+        thing = next_thing;
+    }
+    if (guard == 1024) return -1;
+    return count;
+}
+
+static int csb_v1_runtime_find_c14_move_event(
+    const CSB_V1_RuntimeProfile *profile,
+    int projectile_slot,
+    const struct ProjectileInstance_Compat *projectile)
+{
+    int i;
+
+    if (!profile || !projectile || projectile_slot < 0 ||
+        projectile_slot >= PROJECTILE_LIST_CAPACITY) {
+        return -1;
+    }
+    for (i = 0; i < profile->timeline_queue.maxEvents; ++i) {
+        const struct DM1_Event_V1 *event =
+            &profile->timeline_queue.events[i];
+        if ((event->type == DM1_EVENT_MOVE_PROJECTILE ||
+             event->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) &&
+            event->priority == (uint8_t)projectile_slot &&
+            DM1_MAP_TIME_MAP(event->map_time) == projectile->mapIndex &&
+            DM1_MAP_TIME_TIME(event->map_time) ==
+                (uint32_t)projectile->scheduledAtTick &&
+            event->b_mapX == projectile->mapX &&
+            event->b_mapY == projectile->mapY &&
+            event->c_cell == (uint8_t)(projectile->cell & 3) &&
+            event->c_effect == (uint8_t)(projectile->projectileSubtype & 0xff)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* ReDMCSB PROJEXPL.C F0218 scans C14s at the exact current square/cell and
+ * resolves F0217 before C38 commits a quarter-creature cell change. Return
+ * 1 when the group died, 2 after F0190 compacted a survivor, 0 when there was
+ * no impact/only damage, and -1 for a stale or malformed owner. */
+static int csb_v1_runtime_f0218_group_cell_impacts(
+    CSB_V1_RuntimeProfile *profile,
+    const struct DM1_DispatchRecord_V1 *record,
+    uint16_t group_thing,
+    uint8_t *group_record,
+    int creature_count,
+    int creature_index,
+    int creature_cell)
+{
+    CSB_V1_DungeonData *dungeon;
+    const struct CreatureBehaviorProfile_Compat *creature_profile;
+    int raw_square;
+    int projectile_slots[PROJECTILE_LIST_CAPACITY];
+    int projectile_count;
+    int projectile_order;
+    int partial_kill_seen = 0;
+    int creature_type;
+
+    if (!profile || !record || !group_record || creature_count < 1 ||
+        creature_count > 4 || creature_index < 0 ||
+        creature_index >= creature_count || creature_cell < 0 ||
+        creature_cell > 3 || !(dungeon = profile->dungeon_handle)) {
+        return -1;
+    }
+    raw_square = csb_v1_dungeon_get_raw_square(
+        dungeon, record->mapIndex, record->mapX, record->mapY);
+    projectile_count = csb_v1_runtime_collect_c14_slots_at_square(
+        dungeon, record->mapIndex, record->mapX, record->mapY,
+        creature_cell, projectile_slots, PROJECTILE_LIST_CAPACITY);
+    creature_profile = CREATURE_GetProfile_Compat(group_record[4]);
+    if (raw_square < 0 || projectile_count < 0 || !creature_profile) return -1;
+    creature_type = group_record[4];
+
+    /* F0218 walks C14s in the square's intrusive list order. F0212 appends
+     * new projectiles to that list, so slot order changes after slot reuse. */
+    for (projectile_order = 0; projectile_order < projectile_count;
+         ++projectile_order) {
+        int slot = projectile_slots[projectile_order];
+        struct ProjectileInstance_Compat *projectile =
+            &profile->projectiles.entries[slot];
+        struct ProjectileInstance_Compat impact_projectile;
+        struct CellContentDigest_Compat digest;
+        struct ProjectileTickResult_Compat impact;
+        struct RngState_Compat rng;
+        CsbV1AudioRequest sound;
+        int event_index;
+        int group_after;
+        int count_after;
+        int current_count;
+        int current_cells;
+        int cell_index;
+        int action_applied = 0;
+        uint8_t cell_mask = 0;
+        uint16_t flags_before;
+
+        if (!csb_v1_runtime_projectile_instance_active(projectile) ||
+            projectile->mapIndex != record->mapIndex ||
+            projectile->mapX != record->mapX ||
+            projectile->mapY != record->mapY ||
+            (projectile->cell & 3) != creature_cell) {
+            continue;
+        }
+        /* F0218's C14 must still own its exact C48/C49. */
+        event_index = csb_v1_runtime_find_c14_move_event(
+            profile, slot, projectile);
+        if (event_index < 0) continue;
+
+        flags_before = csb_v1_runtime_read_u16(group_record + 14);
+        current_count = (int)((flags_before >> 5) & 3u) + 1;
+        if (current_count < 1) current_count = 1;
+        if (current_count > 4) current_count = 4;
+        current_cells = group_record[5];
+        if (current_cells == 0xFF) {
+            cell_mask = 0x0Fu;
+        } else {
+            for (cell_index = 0; cell_index < current_count; ++cell_index) {
+                if (csb_v1_runtime_group_cell_value(
+                        current_cells, cell_index) == creature_cell) {
+                    cell_mask |= (uint8_t)(1u << creature_cell);
+                }
+            }
+        }
+        /* F0217 looks up the current occupant again after every F0190
+         * compaction. A later C14 in the same cell cannot hit a slot that
+         * moved away or a creature that has already died. */
+        if (cell_mask == 0) continue;
+
+        memset(&digest, 0, sizeof(digest));
+        digest.sourceMapIndex = record->mapIndex;
+        digest.sourceMapX = record->mapX;
+        digest.sourceMapY = record->mapY;
+        digest.sourceSquareType =
+            csb_v1_runtime_square_type_from_raw(dungeon, raw_square);
+        digest.destMapIndex = record->mapIndex;
+        digest.destMapX = record->mapX;
+        digest.destMapY = record->mapY;
+        digest.destSquareType = digest.sourceSquareType;
+        digest.destTeleporterNewDirection = -1;
+        digest.destDoorState = PROJECTILE_DOOR_STATE_NONE;
+        digest.destHasCreatureGroup = 1;
+        digest.destCreatureType = group_record[4];
+        digest.destCreatureCellMask = cell_mask;
+        digest.destCreatureIsNonMaterial =
+            (creature_profile->attributes &
+             CREATURE_ATTR_MASK_NON_MATERIAL) != 0;
+
+        rng.seed = profile->csbwin_random_seed;
+        impact_projectile = *projectile;
+        /* F0218 calls F0217 on the C14 at its current square. The runtime's
+         * first-move grace flag belongs to F0219 motion and must not skip the
+         * source's direct F0217 current-cell collision check. */
+        impact_projectile.firstMoveGraceFlag = 0;
+        if (!profile->csbwin_random_seed_valid ||
+            !F0820_PROJECTILE_ResolveCollision_Compat(
+                &impact_projectile, &digest, PROJECTILE_RESULT_HIT_CREATURE,
+                profile->game_time, &rng, &impact)) {
+            return -1;
+        }
+        /* F0217 returns false for nonmaterial immunity; F0218 then keeps
+         * scanning without deleting the C14 event. */
+        if (!impact.despawn) continue;
+
+        if (impact.emittedCombatAction &&
+            impact.outAction.rawAttackValue > 0) {
+            if (!csb_v1_runtime_apply_projectile_group_action(
+                    profile, &impact.outAction, projectile, &rng)) {
+                return -1;
+            }
+            action_applied = 1;
+            /* F0217 creates C30 immediately after F0190, before its sound,
+             * explosion, C14 unlink, and C48/C49 deletion tail. */
+            csb_v1_runtime_schedule_projectile_group_reaction(
+                profile, group_thing, record->mapIndex,
+                record->mapX, record->mapY);
+        }
+        if (impact.emittedExplosion) {
+            struct ExplosionCreateInput_Compat explosion_input;
+            struct TimelineEvent_Compat first_advance;
+            int explosion_slot = -1;
+            memset(&explosion_input, 0, sizeof(explosion_input));
+            memset(&first_advance, 0, sizeof(first_advance));
+            explosion_input.explosionType = impact.outExplosion.explosionType;
+            explosion_input.attack = impact.outExplosion.attack;
+            explosion_input.mapIndex = impact.outExplosion.mapIndex;
+            explosion_input.mapX = impact.outExplosion.mapX;
+            explosion_input.mapY = impact.outExplosion.mapY;
+            explosion_input.cell = impact.outExplosion.cell;
+            explosion_input.centered = impact.outExplosion.centered;
+            explosion_input.poisonAttack = impact.outExplosion.poisonAttack;
+            explosion_input.currentTick = (int)profile->game_time;
+            explosion_input.ownerKind = impact.outExplosion.ownerKind;
+            explosion_input.ownerIndex = impact.outExplosion.ownerIndex;
+            explosion_input.creatorProjectileSlot = slot;
+            if (F0821_EXPLOSION_Create_Compat(
+                    &explosion_input, &profile->explosions,
+                    &explosion_slot, &first_advance)) {
+                csb_v1_runtime_schedule_explosion_advance_event(
+                    profile, &first_advance);
+            }
+        }
+
+        impact.newMapIndex = projectile->mapIndex;
+        impact.newMapX = projectile->mapX;
+        impact.newMapY = projectile->mapY;
+        impact.newCell = projectile->cell & 3;
+        if (impact.emittedSoundRequest) {
+            memset(&sound, 0, sizeof(sound));
+            sound.soundIndex = (int16_t)impact.emittedSoundCode;
+            sound.mapX = (int16_t)projectile->mapX;
+            sound.mapY = (int16_t)projectile->mapY;
+            sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+            (void)csb_v1_runtime_request_source_sound(profile, &sound);
+        } else if (!impact.emittedExplosion &&
+                   !(projectile->projectileSubtype ==
+                         PROJECTILE_SUBTYPE_FIREBALL &&
+                     creature_type == 11)) {
+            memset(&sound, 0, sizeof(sound));
+            sound.soundIndex =
+                (((unsigned short)projectile->reserved1 >> 10) & 0x0fu) == 5
+                    ? CSB_V1_SOUND_METALLIC_THUD
+                    : CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
+            sound.mapX = (int16_t)projectile->mapX;
+            sound.mapY = (int16_t)projectile->mapY;
+            sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+            (void)csb_v1_runtime_request_source_sound(profile, &sound);
+        }
+        profile->csbwin_random_seed = rng.seed;
+        profile->csbwin_random_seed_valid = 1;
+        {
+            uint16_t projectile_thing = (uint16_t)(
+                ((projectile->cell & 3) << 14) | (14u << 10) | slot);
+            uint8_t *projectile_record;
+            int projectile_record_size;
+            if (!csb_v1_runtime_unlink_thing_from_square(
+                    dungeon, projectile_thing, record->mapIndex,
+                    record->mapX, record->mapY)) {
+                return -1;
+            }
+            projectile_record = csb_v1_runtime_mutable_thing_record(
+                dungeon, projectile_thing, NULL, &projectile_record_size);
+            if (!projectile_record || projectile_record_size < 2) return -1;
+            (void)csb_v1_runtime_materialize_projectile_associated_object(
+                profile, projectile, &impact);
+            csb_v1_runtime_write_u16(projectile_record, 0xFFFFu);
+        }
+        /* F0218 deletes the exact C48/C49 after F0217 has unlinked and
+         * retired the C14 owner. */
+        if (!dm1v1_event_delete(&profile->timeline_queue, event_index)) {
+            return -1;
+        }
+        (void)F0813_PROJECTILE_Despawn_Compat(&profile->projectiles, slot);
+
+        group_after = csb_v1_runtime_square_contains_thing(
+            dungeon, group_thing, record->mapIndex, record->mapX,
+            record->mapY);
+        if (group_after == 0) return 1;
+        if (group_after < 0) return -1;
+        group_record = csb_v1_runtime_mutable_thing_record(
+            dungeon, group_thing, NULL, NULL);
+        if (!group_record) return -1;
+        count_after =
+            (int)((csb_v1_runtime_read_u16(group_record + 14) >> 5) & 3u) + 1;
+        if (action_applied) {
+            /* F0217 overwrites G0364 for each damaging impact. C38 tests the
+             * final outcome after F0218 returns, so a later nonlethal hit
+             * clears an earlier partial-kill outcome. */
+            partial_kill_seen = count_after < current_count ||
+                csb_v1_runtime_read_u16(group_record + 14) != flags_before;
+        }
+    }
+    return partial_kill_seen ? 2 : 0;
 }
 
 /* Return a Firestaff projectile subtype only where the CSB source RN value
@@ -12239,10 +12607,11 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                             int movement_delay;
                             int j;
                             int occupied = 0;
+                            int next_cells = active_group->cells;
 
                             if (creature_count == 1 &&
                                 csb_v1_runtime_main_random1(profile)) {
-                                active_group->cells = 0xFFu;
+                                next_cells = 0xFFu;
                             } else {
                                 if ((primary_direction & 1) ==
                                     (current_cell & 1)) {
@@ -12275,13 +12644,41 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                                     }
                                 }
                                 if (!occupied) {
-                                    active_group->cells = (uint8_t)
+                                    int impact_result =
+                                        csb_v1_runtime_f0218_group_cell_impacts(
+                                            profile,
+                                            record,
+                                            (uint16_t)thing,
+                                            thing_record,
+                                            creature_count,
+                                            creature_index,
+                                            current_cell);
+                                    if (impact_result == 1) return;
+                                    if (impact_result < 0) return;
+                                    if (impact_result == 2) {
+                                        movement_delay =
+                                            (source_info.movementTicks >> 1) +
+                                            csb_v1_runtime_main_random1(profile);
+                                        if (movement_delay < 1)
+                                            movement_delay = 1;
+                                        csb_v1_runtime_schedule_c38_attack_event(
+                                            profile,
+                                            record->mapIndex,
+                                            record->mapX,
+                                            record->mapY,
+                                            (int)thing_record[4],
+                                            creature_index,
+                                            (uint32_t)movement_delay);
+                                        return;
+                                    }
+                                    next_cells = (uint8_t)
                                         csb_v1_runtime_group_cells_set_value(
                                             active_group->cells,
                                             creature_index,
                                             next_cell);
                                 }
                             }
+                            active_group->cells = (uint8_t)next_cells;
                             /* The CSB runtime keeps the packed creature
                              * cells in raw C04 byte 5 for viewport/projectile
                              * consumers while ACTIVE_GROUP owns the live AI
@@ -20372,7 +20769,8 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
         (void)csb_v1_runtime_apply_projectile_group_action(
             profile,
             &tick_result.outAction,
-            projectile);
+            projectile,
+            NULL);
     }
     if (!tick_result.despawn &&
         tick_result.resultKind == PROJECTILE_RESULT_FLEW &&
