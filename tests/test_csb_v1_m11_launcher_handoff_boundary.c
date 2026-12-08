@@ -3648,6 +3648,91 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
         expect_true(removed && changed > 0,
                     "Atari original MINI alcove item pixels disappear when its authentic Things leave the map chain");
     }
+    /* Original Utility MINI map 0 has a DB8 potion pile after its leading
+     * non-potion record: 0x0ca4 -> 0x200a -> 0x200b. From (13,30) facing
+     * west both potions enter D1C F0115 cell 1. Check both source mappings
+     * and prove each live pile member changes the original-media frame. */
+    {
+        const int map_x = 12, map_y = 30, level = 0;
+        const uint16_t potions[2] = {0x200au, 0x200bu};
+        CSB_V1_F0141G0209ObjectInfoReceiptPc34 info[2];
+        M11_Dm1FloorItemHostPresentationReceipt receipt;
+        unsigned char frame_a[320 * 200];
+        unsigned char frame_b[320 * 200];
+        const M11_AssetSlot *native = NULL;
+        int graphics_id = -1;
+        unsigned int first_unlink_changes = 0u;
+        unsigned int second_unlink_changes = 0u;
+        int source_contract = 0;
+        const int head = csb_v1_dungeon_get_first_thing(
+            candidate, level, map_x, map_y);
+        memset(info, 0, sizeof(info));
+        memset(&receipt, 0, sizeof(receipt));
+        source_contract = profile && head == 0x0ca4 &&
+            csb_v1_dungeon_f0159_get_next_thing_pc34(candidate,
+                (uint16_t)head) == potions[0] &&
+            csb_v1_dungeon_f0159_get_next_thing_pc34(candidate, potions[0]) ==
+                potions[1] &&
+            csb_v1_dungeon_f0159_get_next_thing_pc34(candidate, potions[1]) ==
+                CSB_THING_ENDOFLIST &&
+            ((potions[0] >> 10) & 15u) == 8u &&
+            ((potions[1] >> 10) & 15u) == 8u &&
+            csb_v1_dungeon_get_square_type(candidate, level, map_x, map_y) == 1 &&
+            csb_v1_dungeon_get_square_type(candidate, level, map_x + 1, map_y) == 1 &&
+            indexed_frame_hash(save_bytes, save_size) == 0x0d225b7bu &&
+            view->csbAtariStObjectAspectsValid;
+        for (size_t i = 0u; source_contract && i < 2u; ++i) {
+            source_contract = csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
+                    candidate, potions[i], &info[i]) && info[i].valid &&
+                info[i].thing_type == 8 && info[i].object_info_index == 21 &&
+                view->csbAtariStObjectAspects[info[i].object_info_index] == 68;
+        }
+        if (source_contract) {
+            const uint8_t *aspect = view->dm1NativeObjectAspects + 68 * 6;
+            graphics_id = 360 + aspect[0];
+            native = M11_AssetLoader_Load(&view->assetLoader,
+                                           (unsigned)graphics_id);
+            source_contract = native && native->loaded && native->pixels &&
+                native->width == (unsigned)aspect[2] * 2u &&
+                native->height == aspect[3];
+        }
+        if (source_contract) {
+            profile->runtime.current_level = level;
+            profile->runtime.party_x = map_x + 1;
+            profile->runtime.party_y = map_y;
+            profile->runtime.party_dir = 3;
+            csb_v1_dungeon_set_current(candidate);
+            csb_v1_dungeon_set_current_level(level);
+            memset(frame_a, 0, sizeof(frame_a));
+            M11_GameView_Draw(view, frame_a, 320, 200);
+            M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+            source_contract = receipt.valid && receipt.floorItemLane &&
+                receipt.graphicsId == graphics_id &&
+                receipt.assetWidth == native->width &&
+                receipt.assetHeight == native->height;
+            if (source_contract &&
+                csb_dungeon_move_thing_default(potions[0], map_x, map_y,
+                                               -1, -1) == 0) {
+                memset(frame_b, 0, sizeof(frame_b));
+                M11_GameView_Draw(view, frame_b, 320, 200);
+                for (size_t pixel = 0u; pixel < sizeof(frame_a); ++pixel)
+                    if (frame_a[pixel] != frame_b[pixel])
+                        ++first_unlink_changes;
+                memcpy(frame_a, frame_b, sizeof(frame_a));
+                if (csb_dungeon_move_thing_default(potions[1], map_x, map_y,
+                                                   -1, -1) == 0) {
+                    memset(frame_b, 0, sizeof(frame_b));
+                    M11_GameView_Draw(view, frame_b, 320, 200);
+                    for (size_t pixel = 0u; pixel < sizeof(frame_a); ++pixel)
+                        if (frame_a[pixel] != frame_b[pixel])
+                            ++second_unlink_changes;
+                }
+            }
+        }
+        expect_true(source_contract && first_unlink_changes > 0u &&
+                        second_unlink_changes > 0u,
+                    "Atari original MINI DB8 two-potion pile selects G0209 art and both live items affect the frame");
+    }
     /* Original Utility MINI map 4 has an open DB9 container at (22,14).
      * From (22,13) facing south it occupies D1C view cell 2. Require the
      * authentic ObjectInfo -> G0237 -> G0209 selection in the live frame,

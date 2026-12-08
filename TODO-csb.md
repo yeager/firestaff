@@ -2186,3 +2186,12 @@ inside its reported destination rectangle. This adds one real-media DB9
 container route beside the existing DB5 and alcove receipts. It validates
 source asset selection and live-frame participation, not pixel-for-pixel parity
 with the stock Atari executable or all container classes and viewing cells.
+
+2026-12-08 CSB Atari original DB8 potion pile: the authentic Utility Disk
+`MINI.DAT` map 0 cell `(12,30)` contains a leading non-potion record followed
+by DB8 Things `0x200a -> 0x200b`. The original-media M11 integration test
+resumes this cell from `(13,30)` facing west, checks both F0141 ObjectInfo 21
+-> Atari G0237 aspect 68 -> G0209 native graphic selections, and requires the
+live frame to change after each potion is unlinked in sequence. This adds an
+authentic same-cell two-item pile receipt; it does not claim stock-executable
+pixel matching or general DB8 visibility parity.
