@@ -3826,14 +3826,19 @@ static void test_c38_source_projectile_random_branches(void)
     CSB_V1_DungeonData dungeon;
     uint8_t raw[256];
     int saw_vexirk_fireball = 0;
-    int saw_vexirk_alternate = 0;
+    int saw_vexirk_harm = 0;
+    int saw_vexirk_lightning = 0;
+    int saw_vexirk_poison_cloud = 0;
+    int saw_vexirk_zo_spell = 0;
     int saw_zytaz_fireball = 0;
     int saw_zytaz_poison_cloud = 0;
     uint32_t seed;
 
     printf("\n-- CSB C38 source projectile random branches --\n");
-    for (seed = 1; seed <= 512u &&
-                    !(saw_vexirk_fireball && saw_vexirk_alternate); ++seed) {
+    for (seed = 1; seed <= 2048u &&
+                    !(saw_vexirk_fireball && saw_vexirk_harm &&
+                      saw_vexirk_lightning && saw_vexirk_poison_cloud &&
+                      saw_vexirk_zo_spell); ++seed) {
         make_c38_giggler_steal_fixture(
             &profile, &dungeon, raw, sizeof(raw), 41u);
         raw[86] = CSB_CREATURE_TYPE_VEXIRK;
@@ -3844,12 +3849,24 @@ static void test_c38_source_projectile_random_branches(void)
         if (profile.projectiles.entries[0].projectileSubtype ==
             PROJECTILE_SUBTYPE_FIREBALL) {
             saw_vexirk_fireball = 1;
-        } else {
-            saw_vexirk_alternate = 1;
+        } else if (profile.projectiles.entries[0].projectileSubtype ==
+                   PROJECTILE_SUBTYPE_HARM_NON_MATERIAL) {
+            saw_vexirk_harm = 1;
+        } else if (profile.projectiles.entries[0].projectileSubtype ==
+                   PROJECTILE_SUBTYPE_LIGHTNING_BOLT) {
+            saw_vexirk_lightning = 1;
+        } else if (profile.projectiles.entries[0].projectileSubtype ==
+                   PROJECTILE_SUBTYPE_POISON_CLOUD) {
+            saw_vexirk_poison_cloud = 1;
+        } else if (profile.projectiles.entries[0].projectileSubtype ==
+                   PROJECTILE_SUBTYPE_OPEN_DOOR) {
+            saw_vexirk_zo_spell = 1;
         }
     }
-    CHECK(saw_vexirk_fireball && saw_vexirk_alternate,
-          "Vexirk M005 selects Fireball on true and a source alternate on false");
+    CHECK(saw_vexirk_fireball && saw_vexirk_harm &&
+              saw_vexirk_lightning && saw_vexirk_poison_cloud &&
+              saw_vexirk_zo_spell,
+          "Vexirk M005/M004 selects all five source projectile outcomes");
 
     for (seed = 1; seed <= 512u &&
                     !(saw_zytaz_fireball && saw_zytaz_poison_cloud); ++seed) {
