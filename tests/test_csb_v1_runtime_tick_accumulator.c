@@ -3846,6 +3846,39 @@ static void test_c38_attack_event_runs_while_group_approaches(void)
           "C7 approach does not discard a valid source C38 attack");
 }
 
+static void test_c38_fleeing_group_uses_c5_flee_path(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+
+    printf("\n-- CSB C38 fleeing group --\n");
+
+    make_c38_giggler_steal_fixture(
+        &profile, &dungeon, raw, sizeof(raw), 41u);
+    /* F0267 inserts the moved group into the trailing THING_NONE slot in the
+     * square-first-THING table. Give this fixture the one spare slot that
+     * the source movement transaction requires. */
+    dungeon.square_first_thing_count = 2;
+    test_put_le16(raw, dungeon.square_first_thing_base + 2, 0xffffu);
+    test_put_le16(raw, 96,
+                  (uint16_t)((test_get_le16(raw, 96) & 0xfff0u) | 5u));
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0xc4e8e706u;
+
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C38 fleeing group dispatches through the C5 behavior path");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) !=
+              (int)(4u << 10) &&
+              csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 0) ==
+                  (int)(4u << 10),
+          "C5 creature flees north from the adjacent visible party");
+    CHECK((test_get_le16(raw, 96) & 0x000fu) == 5u &&
+              profile.projectiles.count == 0 &&
+              profile.party_state.Champions[0].CurrentHealth == 500,
+          "C5 flee preserves behavior without attacking the party");
+}
+
 static void test_c38_source_projectile_random_branches(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -8990,6 +9023,7 @@ int main(void)
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_red_dragon_launches_source_projectile();
     test_c38_attack_event_runs_while_group_approaches();
+    test_c38_fleeing_group_uses_c5_flee_path();
     test_c38_source_projectile_random_branches();
     test_c38_media720_diagonal_ranged_attack();
     test_c38_updates_only_attacking_creature_direction();

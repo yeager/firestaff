@@ -6717,6 +6717,238 @@ static int csb_v1_runtime_c0_wander_remaining_ticks(
     const CSB_V1_RuntimeActiveGroupState *state,
     int movement_ticks);
 
+static void csb_v1_runtime_apply_c5_flee_behavior(
+    CSB_V1_RuntimeProfile *profile,
+    const struct DM1_DispatchRecord_V1 *record,
+    CSB_V1_DungeonData *dungeon,
+    uint16_t group_thing,
+    uint8_t *thing_record,
+    uint16_t flags,
+    int creature_count,
+    int creature_size,
+    const struct CreatureBehaviorProfile_Compat *creature_profile)
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    CSB_V1_RuntimeActiveGroupState *active_state;
+    int movement_ticks;
+    int visible_distance;
+    int target_x;
+    int target_y;
+    int party_primary;
+    int party_secondary;
+    int target_primary;
+    int target_secondary;
+    int flee_primary;
+    int flee_secondary;
+    int moved_map_index = record ? record->mapIndex : 0;
+    int moved_map_x = record ? record->mapX : 0;
+    int moved_map_y = record ? record->mapY : 0;
+    int selected_direction = -1;
+    int cadence_remaining;
+    int moved = 0;
+    int i;
+    int thing_type;
+    int thing_size;
+
+    if (!profile || !record || !dungeon || !thing_record || !creature_profile)
+        return;
+    /* F0209 computes G0382/G0383 before dispatching the C5 behavior. */
+    if (!csb_v1_runtime_c7_f0228_directions(
+            profile, record->mapX, record->mapY,
+            profile->party_x, profile->party_y,
+            &party_primary, &party_secondary)) {
+        party_primary = 0;
+        party_secondary = 1;
+    }
+    active_state = csb_v1_runtime_active_group_state_for_thing(
+        profile, group_thing);
+    if (!active_state) {
+        csb_v1_runtime_sync_active_group_state_from_record(
+            profile, group_thing, thing_record, record->mapIndex,
+            record->mapX, record->mapY, 1, 0);
+        active_state = csb_v1_runtime_active_group_state_for_thing(
+            profile, group_thing);
+    }
+    if (!active_state) return;
+
+    /* ReDMCSB GROUP.C F0209:2336-2340 calls F0182 before a fleeing C38
+     * resumes T0209094. F0182 clears every attack bit and deletes the old
+     * C29-C41 events at this square. */
+    if (creature_count > 0) {
+        csb_v1_runtime_delete_group_events_at_square(
+            profile, record->mapIndex, record->mapX, record->mapY);
+        for (i = 0; i < 4; ++i)
+            active_state->aspect[i] &= 0x7fu;
+    }
+
+    movement_ticks = csb_v1_runtime_creature_movement_ticks(
+        (int)thing_record[4]);
+    if (movement_ticks == 255) movement_ticks = 100;
+    movement_ticks -= movement_ticks >> 2;
+    visible_distance = csb_v1_runtime_f0200_visible_party_distance(
+        profile, creature_profile, group_thing, creature_count,
+        record->mapIndex, record->mapX, record->mapY);
+    if (visible_distance > 0) {
+        target_x = profile->party_x;
+        target_y = profile->party_y;
+        csb_v1_runtime_set_active_group_target(
+            profile, group_thing, record->mapIndex, record->mapX,
+            record->mapY, target_x, target_y);
+    } else {
+        active_state->delay_fleeing_from_target = (uint8_t)(
+            active_state->delay_fleeing_from_target - 1u);
+        if (active_state->delay_fleeing_from_target == 0u) {
+            int wander_direction = csb_v1_runtime_main_random_mask(profile, 3);
+            flags = (uint16_t)(flags & 0xfff0u);
+            csb_v1_runtime_write_u16(thing_record + 14, flags);
+            csb_v1_runtime_set_active_group_direction_group(
+                profile, group_thing, thing_record,
+                record->mapIndex, record->mapX, record->mapY,
+                wander_direction, creature_count, creature_size);
+            csb_v1_runtime_schedule_c37_group_event(
+                profile, record->mapIndex, record->mapX, record->mapY,
+                (int)thing_record[4],
+                csb_v1_runtime_c7_c37_delay(profile, movement_ticks));
+            return;
+        }
+        if (csb_v1_runtime_main_random2(profile) & 1) {
+            int can_move = 0;
+            for (i = 0; i < 4; ++i) {
+                int ignored_flux_cage = 0;
+                if (csb_v1_runtime_c7_direction_is_possible(
+                        profile, dungeon, creature_profile,
+                        record->mapIndex, record->mapX, record->mapY,
+                        i, 0, &ignored_flux_cage)) {
+                    can_move = 1;
+                    break;
+                }
+            }
+            if (!can_move &&
+                abs(profile->party_x - record->mapX) +
+                    abs(profile->party_y - record->mapY) <= 1) {
+                int wander_direction =
+                    csb_v1_runtime_main_random_mask(profile, 3);
+                flags = (uint16_t)(flags & 0xfff0u);
+                csb_v1_runtime_write_u16(thing_record + 14, flags);
+                csb_v1_runtime_set_active_group_direction_group(
+                    profile, group_thing, thing_record,
+                    record->mapIndex, record->mapX, record->mapY,
+                    wander_direction, creature_count, creature_size);
+                csb_v1_runtime_schedule_c37_group_event(
+                    profile, record->mapIndex, record->mapX, record->mapY,
+                    (int)thing_record[4],
+                    csb_v1_runtime_c7_c37_delay(profile, movement_ticks));
+                return;
+            }
+            target_x = active_state->home_map_x;
+            target_y = active_state->home_map_y;
+        } else {
+            target_x = active_state->target_map_x;
+            target_y = active_state->target_map_y;
+        }
+    }
+
+    /* GROUP.C computes F0228 again toward C5's selected party/home/last-seen
+     * target. C5 reverses that primary and G0383's secondary before F0202. */
+    if (!csb_v1_runtime_c7_f0228_directions(
+            profile, record->mapX, record->mapY, target_x, target_y,
+            &target_primary, &target_secondary)) {
+        csb_v1_runtime_schedule_c37_group_event(
+            profile, record->mapIndex, record->mapX, record->mapY,
+            (int)thing_record[4],
+            csb_v1_runtime_c7_c37_delay(profile, movement_ticks));
+        return;
+    }
+    (void)party_primary;
+    (void)target_secondary;
+    flee_primary = (target_primary + 2) & 3;
+    flee_secondary = (party_secondary + 2) & 3;
+    {
+        int ignored_flux_cage = 0;
+        if (csb_v1_runtime_c7_direction_is_possible(
+                profile, dungeon, creature_profile,
+                record->mapIndex, record->mapX, record->mapY,
+                flee_primary, 1, &ignored_flux_cage)) {
+            selected_direction = flee_primary;
+        } else {
+            int secondary_allow_imaginary =
+                (csb_v1_runtime_main_random2(profile) & 1) != 0;
+            if (csb_v1_runtime_c7_direction_is_possible(
+                    profile, dungeon, creature_profile,
+                    record->mapIndex, record->mapX, record->mapY,
+                    flee_secondary, secondary_allow_imaginary,
+                    &ignored_flux_cage)) {
+                selected_direction = flee_secondary;
+            } else if (csb_v1_runtime_c7_direction_is_possible(
+                           profile, dungeon, creature_profile,
+                           record->mapIndex, record->mapX, record->mapY,
+                           (flee_secondary + 2) & 3, 0,
+                           &ignored_flux_cage)) {
+                selected_direction = (flee_secondary + 2) & 3;
+            } else if (csb_v1_runtime_main_random_mask(profile, 3) == 0 &&
+                       csb_v1_runtime_c7_direction_is_possible(
+                           profile, dungeon, creature_profile,
+                           record->mapIndex, record->mapX, record->mapY,
+                           (flee_primary + 2) & 3, 0,
+                           &ignored_flux_cage)) {
+                selected_direction = (flee_primary + 2) & 3;
+            }
+        }
+    }
+
+    cadence_remaining = csb_v1_runtime_c0_wander_remaining_ticks(
+        profile, active_state, movement_ticks);
+    if (selected_direction >= 0 && cadence_remaining <= 0) {
+        moved_map_index = record->mapIndex;
+        moved_map_x = record->mapX + dx[selected_direction];
+        moved_map_y = record->mapY + dy[selected_direction];
+        csb_v1_runtime_sync_active_group_state_from_record(
+            profile, group_thing, thing_record,
+            record->mapIndex, record->mapX, record->mapY, 0, 0);
+        moved = csb_v1_runtime_move_group_thing_to_square(
+            profile, dungeon, group_thing,
+            record->mapIndex, record->mapX, record->mapY,
+            moved_map_index, moved_map_x, moved_map_y);
+        if (moved) {
+            int group_alive = 1;
+            csb_v1_runtime_request_creature_movement_sound(
+                profile, (int)thing_record[4], moved_map_x, moved_map_y);
+            (void)csb_v1_runtime_apply_group_consequences_at_square(
+                profile, group_thing, &moved_map_index,
+                &moved_map_x, &moved_map_y, &group_alive);
+            if (!group_alive) return;
+            thing_record = csb_v1_runtime_mutable_thing_record(
+                dungeon, group_thing, &thing_type, &thing_size);
+            if (thing_record && thing_type == 4 && thing_size >= 16) {
+                csb_v1_runtime_set_active_group_direction_group(
+                    profile, group_thing, thing_record,
+                    moved_map_index, moved_map_x, moved_map_y,
+                    selected_direction, creature_count, creature_size);
+                csb_v1_runtime_sync_active_group_state_from_record(
+                    profile, group_thing, thing_record,
+                    moved_map_index, moved_map_x, moved_map_y, 1, 1);
+            }
+        }
+    }
+    if (!moved) {
+        csb_v1_runtime_set_active_group_direction_group(
+            profile, group_thing, thing_record,
+            record->mapIndex, record->mapX, record->mapY,
+            (selected_direction >= 0) ? selected_direction : flee_primary,
+            creature_count, creature_size);
+    }
+    csb_v1_runtime_schedule_c37_group_event(
+        profile,
+        moved ? moved_map_index : record->mapIndex,
+        moved ? moved_map_x : record->mapX,
+        moved ? moved_map_y : record->mapY,
+        (int)thing_record[4],
+        (uint32_t)((cadence_remaining > 0)
+            ? cadence_remaining
+            : csb_v1_runtime_c7_c37_delay(profile, movement_ticks)));
+}
+
 static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record)
@@ -7119,6 +7351,12 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                     wandered ? wander_y : record->mapY,
                     (int)thing_record[4],
                     csb_v1_runtime_c7_c37_delay(profile, movement_ticks));
+                return;
+            }
+            if (behavior == 5) {
+                csb_v1_runtime_apply_c5_flee_behavior(
+                    profile, record, dungeon, group_thing, thing_record,
+                    flags, creature_count, creature_size, creature_profile);
                 return;
             }
             if (behavior == 1) {
