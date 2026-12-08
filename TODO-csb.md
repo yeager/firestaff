@@ -2192,6 +2192,8 @@ with the stock Atari executable or all container classes and viewing cells.
 by DB8 Things `0x200a -> 0x200b`. The original-media M11 integration test
 resumes this cell from `(13,30)` facing west, checks both F0141 ObjectInfo 21
 -> Atari G0237 aspect 68 -> G0209 native graphic selections, and requires the
-live frame to change after each potion is unlinked in sequence. This adds an
-authentic same-cell two-item pile receipt; it does not claim stock-executable
-pixel matching or general DB8 visibility parity.
+remaining potion's decoded source pixels to match the live framebuffer after
+the first unlink. It also checks that the frame changes after each potion is
+unlinked in sequence. This adds an authentic same-cell two-item pile receipt
+with source-pixel evidence; it does not claim stock-executable pixel matching
+or general DB8 visibility parity.

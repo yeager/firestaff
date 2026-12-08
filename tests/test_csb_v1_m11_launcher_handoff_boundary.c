@@ -3663,6 +3663,8 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
         int graphics_id = -1;
         unsigned int first_unlink_changes = 0u;
         unsigned int second_unlink_changes = 0u;
+        unsigned int opaque_pixels = 0u;
+        unsigned int mismatched_pixels = 0u;
         int source_contract = 0;
         const int head = csb_v1_dungeon_get_first_thing(
             candidate, level, map_x, map_y);
@@ -3715,9 +3717,66 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                                                -1, -1) == 0) {
                 memset(frame_b, 0, sizeof(frame_b));
                 M11_GameView_Draw(view, frame_b, 320, 200);
+                M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
                 for (size_t pixel = 0u; pixel < sizeof(frame_a); ++pixel)
                     if (frame_a[pixel] != frame_b[pixel])
                         ++first_unlink_changes;
+                {
+                    const uint8_t *aspect = view->dm1NativeObjectAspects + 68 * 6;
+                    const uint8_t *coordinate = view->dm1NativeObjectCoordinates +
+                        (((size_t)aspect[5] * 10u + 6u) * 5u + 1u) * 2u;
+                    const uint8_t *palette = view->dm1NativeObjectPalettes + 16;
+                    const int byte_width = (aspect[2] * 20 + 10) >> 5;
+                    const int height = (aspect[3] * 20 + 10) >> 5;
+                    const int center = coordinate[0] + 1; /* G0217 index 2, set 1. */
+                    int bottom = coordinate[1] - 2; /* G0217 index 5, set 1. */
+                    const int top = bottom - height + 1;
+                    int left = center - byte_width + 1;
+                    int right = center + byte_width;
+                    const int flip = (aspect[4] & 1u) != 0u;
+                    const int padding = flip
+                        ? (7 - ((byte_width - 1) & 7)) * 2 : 0;
+                    const int source_x = left ? padding : byte_width - center - 1;
+                    const unsigned int xstep =
+                        ((unsigned int)native->width * 1024u /
+                         (unsigned int)(byte_width * 2)) * 64u;
+                    const unsigned int ystep =
+                        ((unsigned int)native->height * 1024u /
+                         (unsigned int)height) * 64u;
+                    if (bottom > 135) bottom = 135;
+                    if (left < 0) left = 0;
+                    if (right > 223) right = 223;
+                    source_contract = source_contract && receipt.valid &&
+                        receipt.floorItemLane && receipt.graphicsId == graphics_id &&
+                        receipt.destinationX == 48 + left &&
+                        receipt.destinationY == 33 + top &&
+                        receipt.destinationW == right - left + 1 &&
+                        receipt.destinationH == bottom - top + 1;
+                    for (int y = top; source_contract && y <= bottom; ++y) {
+                        const unsigned int sy = (ystep / 2u + 32767u +
+                            (unsigned int)(y - top) * ystep) >> 16;
+                        for (int x = left; x <= right; ++x) {
+                            int native_x = source_x + x - left;
+                            const unsigned int screen_x = (unsigned int)(48 + x);
+                            const unsigned int screen_y = (unsigned int)(33 + y);
+                            unsigned int sx;
+                            uint8_t color;
+                            if (flip)
+                                native_x = ((byte_width + 7) & ~7) * 2 - 1 - native_x;
+                            if (native_x < 0 || native_x >= byte_width * 2 ||
+                                sy >= native->height) continue;
+                            sx = (xstep / 2u + 32767u +
+                                  (unsigned int)native_x * xstep) >> 16;
+                            if (sx >= native->width || sy >= native->height) continue;
+                            color = palette[native->pixels[sy * native->width + sx] & 15u];
+                            if (color != 10u) {
+                                ++opaque_pixels;
+                                if (frame_b[screen_y * 320u + screen_x] != color)
+                                    ++mismatched_pixels;
+                            }
+                        }
+                    }
+                }
                 memcpy(frame_a, frame_b, sizeof(frame_a));
                 if (csb_dungeon_move_thing_default(potions[1], map_x, map_y,
                                                    -1, -1) == 0) {
@@ -3730,8 +3789,9 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
             }
         }
         expect_true(source_contract && first_unlink_changes > 0u &&
-                        second_unlink_changes > 0u,
-                    "Atari original MINI DB8 two-potion pile selects G0209 art and both live items affect the frame");
+                        second_unlink_changes > 0u && opaque_pixels > 0u &&
+                        mismatched_pixels == 0u,
+                    "Atari original MINI DB8 potion pile matches G0209 source pixels and both items affect the frame");
     }
     /* Original Utility MINI map 4 has an open DB9 container at (22,14).
      * From (22,13) facing south it occupies D1C view cell 2. Require the
