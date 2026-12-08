@@ -213,7 +213,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map5_timed_solid_real.h"
 #include "dm1_pc34_map5_solid_corn_real.h"
 #include "dm1_pc34_map5_descend_real.h"
-#include "dm1_pc34_map6_descend_real.h"
+#include "dm1_pc34_floor_descend_real.h"
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -498,8 +498,10 @@ int main(void)
     REQUIRE(dm1_pc34_map5_solid_corn_real(&state, frame), "original Solid key stops the clock and original Corn feeds IAIDO");
     REQUIRE(dm1_pc34_map5_descend_real(&state, frame), "natural western teleporter route and original down stairs reach map6");
     puts("PASS natural PC34 campaign through original map6 stair handoff");
-    REQUIRE(dm1_pc34_map6_descend_real(&state), "natural original map6 staircase reaches map7");
+    REQUIRE(dm1_pc34_floor_descend_real(&state, 6), "natural original map6 staircase reaches map7");
     puts("PASS natural PC34 campaign through original map7 stair handoff");
+    REQUIRE(dm1_pc34_map7_solid_key_real(&state, frame), "natural original map7 route reaches and carries the Solid key");
+    puts("PASS natural PC34 campaign through original map7 Solid key");
     result = 0;
 done:
     M11_GameView_Shutdown(&state);
