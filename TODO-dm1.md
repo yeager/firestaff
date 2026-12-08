@@ -162,6 +162,15 @@ levitates per ReDMCSB F0264 and extracted PC34 source; preserve real pit falls.
 The focused original-media gem regression passes and checks unique gem
 ownership, the sensor's OnceOnly transition, and delayed Door98 opening.
 
+2026-12-08 Level 9 pit-return check: the focused original-PC34 regression now
+uses a controlled test start at map7 `(1,2)`, throws the real Green Gem through
+the original open pit `(1,1)`, and then moves the party through that same pit.
+F0704/M11 lands the party on map8 `(9,7)` beside the uniquely owned gem;
+ordinary turns and movement enter the sensor-opened Door98 `(9,8)` and cross
+to `(9,9)`. The real-media run passes. This verifies the hintbook's pit-return
+and gem-door passage mechanics, but it does not prove a natural route from the
+Level 9 G stairs to the upper pit or complete the remaining Level 9 puzzles.
+
 2026-12-08 Door100 cross-floor audit: the PC34 sensor record has no target-map
 field, and the event queue resolves its coordinates against the current floor.
 Thus a same-coordinate sensor on another floor cannot actuate map8 Door100;

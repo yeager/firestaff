@@ -325,7 +325,38 @@ static int run(const char *archive, int wrongCase)
             (void)M11_GameView_AdvanceIdleTick(&state);
         REQUIRE((square(&state, 9, 8) & 7) == 0,
                 "the cross-floor Green Gem throw opens the original Door98");
-        puts("PASS original PC34 Green Gem throw through map7 pit opens map8 Door98");
+        uint32_t fallTick = state.world.gameTick;
+        int fallInput = M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP);
+        fprintf(stderr, "cross-floor gem party pit fall input%d tick%u->%u map%d pose%d,%d,d%d\n",
+                fallInput, fallTick, state.world.gameTick, state.world.party.mapIndex,
+                state.world.party.mapX, state.world.party.mapY, state.world.party.direction);
+        REQUIRE(fallInput != M11_GAME_INPUT_IGNORED && state.world.party.mapIndex == 8 &&
+                    state.world.party.mapX == 9 && state.world.party.mapY == 7 &&
+                    square_count(&state, 8, 9, 7, ORIGINAL_GEM) == 1,
+                "ordinary movement through the same original upper-floor pit lands beside the original Gem on Level 9");
+        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_RIGHT) != M11_GAME_INPUT_IGNORED &&
+                    M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_RIGHT) != M11_GAME_INPUT_IGNORED &&
+                    state.world.party.direction == 2,
+                "ordinary turns face the opened Door98 south of the Green Gem landing");
+        int doorEntry = M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP);
+        fprintf(stderr, "cross-floor gem Door98 entry input%d map%d pose%d,%d,d%d tile%02x\n",
+                doorEntry, state.world.party.mapIndex, state.world.party.mapX,
+                state.world.party.mapY, state.world.party.direction, square(&state, 9, 8));
+        REQUIRE(doorEntry != M11_GAME_INPUT_IGNORED && state.world.party.mapIndex == 8 &&
+                    state.world.party.mapX == 9 && state.world.party.mapY == 8,
+                "ordinary movement enters the original gem-opened Door98");
+        for (int wait = 0; wait < 4; ++wait)
+            (void)M11_GameView_AdvanceIdleTick(&state);
+        int doorPassage = M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP);
+        fprintf(stderr, "cross-floor gem Door98 passage input%d map%d pose%d,%d,d%d nextTile%02x tick%u\n",
+                doorPassage, state.world.party.mapIndex, state.world.party.mapX,
+                state.world.party.mapY, state.world.party.direction,
+                state.world.dungeon->tiles[8].squareData[
+                    9 * state.world.dungeon->maps[8].height + 9], state.world.gameTick);
+        REQUIRE(doorPassage != M11_GAME_INPUT_IGNORED && state.world.party.mapIndex == 8 &&
+                    state.world.party.mapX == 9 && state.world.party.mapY == 9,
+                "ordinary movement clears the Door98 threshold onto Level 9's north side");
+        puts("PASS original PC34 Green Gem throw, pit return and Door98 passage");
         result = 0;
         goto done;
     }
