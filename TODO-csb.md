@@ -166,6 +166,18 @@ food-consumption parity gap needs a later campaign state that actually contains
 food, or an explicitly marked injected-record test. The diagnostic was removed
 after the probe and was not retained in the test binary.
 
+The authenticated Japanese F31 `CSBGAME-JP.DAT` is a valid later campaign
+state and its saved dungeon contains 140 Junk Things. A separate
+`csb_v1_fmtowns_ja_saved_f0349_real_media_handoff` CTest is registered only
+when this external corpus file is present. It resumes the save through F0435
+and M11, selects an edible Thing from that saved original dungeon, assigns it
+to the leader hand as a controlled setup, then exercises the regular C545
+pointer route. The test verifies exact food/cap, Thing and load removal,
+gameplay lock, four C205/C206 frames, eight source VSync waits per frame, and
+the final C08 request. Both this test and the unchanged-save corpus check pass.
+This verifies F31J held-food consumption from a real later save; it does not
+prove natural pickup or close the Amiga/Atari held-item gaps.
+
 2026-12-08 source implementation: ReDMCSB `PANEL.C:1928-1944` draws four
 alternating C205/C206 frames into C545, presents each with F0097, waits eight
 F0022 units after each frame, then requests C08. Retained drinks and potions

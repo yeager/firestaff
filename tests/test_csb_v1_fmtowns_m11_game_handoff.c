@@ -492,6 +492,99 @@ static int test_set_env(const char *name, const char *value)
     } \
 } while (0)
 
+/* The authenticated later F31 save contains the food-free prison exit plus
+ * populated campaign Thing pools. Exercise F0349 against that saved runtime
+ * so original-media coverage does not depend on fresh-start inventory. */
+static void check_f31_saved_f0349_food(M11_GameViewState *view)
+{
+    static const int food_amounts[8] = {500, 600, 650, 820, 550, 350, 990, 1400};
+    CSB_V1_BootProfile *profile = view
+        ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_RuntimeProfile *runtime = profile ? &profile->runtime : NULL;
+    const int leader_index = runtime ? runtime->leader_index : -1;
+    CSB_V1_Champion *leader = runtime && leader_index >= 0 &&
+        leader_index < runtime->party_state.ChampionCount
+            ? &runtime->party_state.Champions[leader_index] : NULL;
+    const uint16_t old_hand = runtime
+        ? runtime->party_state.LeaderHandThing : THING_NONE;
+    int icon = -1;
+    const uint16_t food_thing = f31_find_original_food_thing(runtime, &icon);
+    const int weight = food_thing != THING_NONE
+        ? csb_v1_runtime_get_object_weight_pc34_compat(runtime, food_thing) : 0;
+    const int food_before = leader ? leader->Food : 0;
+    const uint16_t load_before = leader ? leader->Load : 0u;
+    const uint32_t audio_before = runtime
+        ? runtime->audio_runtime.totalRequests : 0u;
+    const unsigned int completion_before = view
+        ? view->v1FoodCompletionCount : 0u;
+    unsigned char framebuffer[320 * 200];
+    const uint8_t *food_record = runtime && food_thing != THING_NONE
+        ? csb_v1_dungeon_get_thing_record(
+              runtime->dungeon_handle, food_thing, NULL, NULL, NULL)
+        : NULL;
+    int expected_food = food_before;
+
+    CHECK(runtime && runtime->dungeon_handle && leader && old_hand == THING_NONE &&
+              food_thing != THING_NONE && icon >= 168 && icon <= 175 &&
+              food_record && weight > 0 &&
+              load_before <= UINT16_MAX - (unsigned int)weight,
+          "F31 saved DUNGEON.DAT supplies an edible Thing for F0349");
+    if (!runtime || !leader || old_hand != THING_NONE ||
+        food_thing == THING_NONE || !food_record || weight <= 0 ||
+        icon < 168 || icon > 175 ||
+        load_before > UINT16_MAX - (unsigned int)weight) return;
+
+    if (!view->inventoryPanelActive) {
+        CHECK(M11_GameView_HandlePointerButton(
+                  view, 50, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                  M11_GAME_INPUT_REDRAW && view->inventoryPanelActive,
+              "F31 saved C187 opens inventory before C070");
+    }
+    CHECK(M11_GameView_SetActingChampion(view, leader_index),
+          "F31 saved inventory selects the actual leader for C070");
+    leader->Load = (uint16_t)(load_before + (unsigned int)weight);
+    runtime->party_state.LeaderHandThing = food_thing;
+    expected_food += food_amounts[icon - 168];
+    if (expected_food > 2048) expected_food = 2048;
+    CHECK(M11_GameView_HandlePointerButton(
+              view, 64, 54, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+              M11_GAME_INPUT_REDRAW && view->v1FoodCommandPending &&
+              view->v1FoodCsbSourceMode && view->v1FoodAwaitingPresentation &&
+              view->v1MouthAnimationFrameCount == 4 &&
+              runtime->party_state.LeaderHandThing == THING_NONE,
+          "F31 saved C545 pointer consumes original food through F0349");
+    CHECK(runtime->party_state.Champions[leader_index].Food == expected_food &&
+              food_record[0] == 0xffu && food_record[1] == 0xffu &&
+              runtime->party_state.Champions[leader_index].Load == load_before,
+          "F31 saved F0349 applies exact G0242 food, detaches Thing, and removes its load");
+    CHECK(M11_GameView_HandleInput(view, M12_MENU_INPUT_UP) ==
+              M11_GAME_INPUT_IGNORED,
+          "F31 saved F0349 blocks movement until its source animation completes");
+    for (int frame = 0; frame < 4; ++frame) {
+        const int expected_icon = (frame & 1) == 0 ? 206 : 205;
+        const uint64_t serial = view->v1FoodPresentationSerial;
+        CHECK(view->v1FoodAwaitingPresentation &&
+                  view->v1MouthVisualIconIndex == expected_icon,
+              "F31 saved F0349 presents alternating original C205/C206 frames");
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(view, framebuffer, 320, 200);
+        CHECK(M11_GameView_AcknowledgeFoodPresentation(view, serial),
+              "F31 saved F0349 acknowledges only the presented frame");
+        for (int wait = 0; wait < 8; ++wait) {
+            const M11_GameInputResult result =
+                M11_GameView_AdvanceFoodSourceVblank(view);
+            CHECK(result == (wait == 7 ? M11_GAME_INPUT_REDRAW
+                                       : M11_GAME_INPUT_IGNORED),
+                  "F31 saved F0349 waits exactly eight source VSyncs per frame");
+        }
+    }
+    CHECK(!view->v1FoodCommandPending &&
+              view->v1FoodCompletionCount == completion_before + 1u &&
+              runtime->audio_runtime.totalRequests == audio_before + 1u &&
+              runtime->audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SWALLOW,
+          "F31 saved F0349 requests one C08 swallow after the fourth delay");
+}
+
 static void verify_original_equipment_mastery(CSB_V1_RuntimeProfile *runtime)
 {
     static const int icons[] = {27, 28, 66, 120, 121, 122, 124};
@@ -1150,6 +1243,7 @@ int main(void)
                       writeback_path, &user_save) && user_save.valid &&
                       user_save.dungeon_tail_size > 0u,
                   "F31 resumed writeback remains readable through the native F0435 reader");
+            check_f31_saved_f0349_food(&resumed_view);
         }
         M11_GameView_Shutdown(&resumed_view);
             (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", NULL);
