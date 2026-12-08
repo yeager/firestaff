@@ -6287,6 +6287,7 @@ static int csb_v1_runtime_f0201_scent_direction(
     const DM1_V1_NeedsScentPc34Compat *next_scent;
     int ordinal;
     int smell_range;
+    int scent_roll;
     int primary;
     int secondary;
     int directions[4];
@@ -6301,12 +6302,17 @@ static int csb_v1_runtime_f0201_scent_direction(
     if (smell_range == 0) return 0;
     ordinal = DM1_V1_Needs_GetScentOrdinalPc34Compat(
         scents, (uint16_t)level, (uint16_t)source_x, (uint16_t)source_y);
-    if (ordinal <= 0 || ordinal >= (int)scents->count) return 0;
+    if (ordinal <= 0) return 0;
     strength_scent = &scents->entries[ordinal - 1];
+    scent_roll = csb_v1_runtime_main_random_mod(profile, 4);
+    if (scent_roll < 0 || strength_scent->strength + scent_roll <=
+            30 - (smell_range << 1)) return 0;
+    /* F0201 consumes its strength roll before reading Scents[ordinal]. Treat
+     * a truncated or cross-map trail as unavailable rather than walking to
+     * an unrelated map coordinate. */
+    if (ordinal >= (int)scents->count) return 0;
     next_scent = &scents->entries[ordinal];
-    if (strength_scent->strength +
-            csb_v1_runtime_main_random_mod(profile, 4) <=
-        30 - (smell_range << 1)) return 0;
+    if (next_scent->mapIndex != (uint16_t)level) return 0;
     if (!csb_v1_runtime_c7_f0228_directions(
             profile, source_x, source_y, next_scent->mapX, next_scent->mapY,
             &primary, &secondary)) return 0;
@@ -6727,24 +6733,69 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
              * other C37/C38 scheduling paths in this runtime. */
             movement_ticks = csb_v1_runtime_creature_movement_ticks(
                 (int)thing_record[4]);
-            if ((behavior == 0 || behavior == 2 || behavior == 3) &&
-                (distance_x != 0 && distance_y != 0)) {
+            if (behavior == 0 || behavior == 2 || behavior == 3) {
+                if (!csb_v1_runtime_active_group_state_for_thing(
+                        profile, group_thing)) {
+                    csb_v1_runtime_sync_active_group_state_from_record(
+                        profile, group_thing, thing_record,
+                        record->mapIndex, record->mapX, record->mapY,
+                        1, 0);
+                }
                 int visible_distance =
                     csb_v1_runtime_f0200_visible_party_distance(
                         profile, creature_profile, group_thing,
                         creature_count, record->mapIndex, record->mapX,
                         record->mapY);
                 if (visible_distance) {
-                    /* ReDMCSB GROUP.C F0209:2101-2140 runs F0200 before
-                     * choosing C7 pursuit. Visible diagonal parties cannot
-                     * be attacked, but they still replace random wandering
-                     * with a stored party target and a one-tick C37 retry. */
+                    struct DM1CreatureInfo_Compat source_info;
+                    int attack_range = 0;
+                    int can_attack = F0890d_ORCH_GetCreatureInfoPc34Compat(
+                        (int)thing_record[4], &source_info);
+                    if (can_attack) {
+                        attack_range = (source_info.ranges >> 12) & 0x0f;
+                        if (attack_range == 0) attack_range = 1;
+                    }
+                    /* GROUP.C F0209:2113-2140 attacks only when F0200 can
+                     * see the party, attack range and axis alignment permit
+                     * it. All other visible-party cases enter C7 approach. */
+                    if (can_attack &&
+                        (distance_x == 0 || distance_y == 0) &&
+                        visible_distance <= attack_range &&
+                        (!csb_v1_runtime_variant_uses_media720_attack_ticks(
+                             profile->variant_id) ||
+                         source_info.attackTicks != 255)) {
+                        flags = (uint16_t)((flags & 0xFFF0u) | 6u);
+                        csb_v1_runtime_write_u16(thing_record + 14, flags);
+                        csb_v1_runtime_set_active_group_target(
+                            profile, group_thing, record->mapIndex,
+                            record->mapX, record->mapY,
+                            profile->party_x, profile->party_y);
+                        csb_v1_runtime_turn_active_group_toward_attack(
+                            profile, group_thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY,
+                            csb_v1_runtime_direction_from_source_to_destination(
+                                record->mapX, record->mapY,
+                                profile->party_x, profile->party_y),
+                            creature_count, creature_size);
+                        csb_v1_runtime_schedule_c38_attack_events(
+                            profile, record->mapIndex, record->mapX,
+                            record->mapY, (int)thing_record[4], flags);
+                        return;
+                    }
+                    /* Visible diagonal or out-of-range parties leave random
+                     * wandering and enter a one-tick C7 pursuit. */
                     flags = (uint16_t)((flags & 0xFFF0u) | 7u);
                     csb_v1_runtime_write_u16(thing_record + 14, flags);
                     csb_v1_runtime_set_active_group_target(
                         profile, group_thing, record->mapIndex,
                         record->mapX, record->mapY,
                         profile->party_x, profile->party_y);
+                    csb_v1_runtime_set_active_group_direction_all(
+                        profile, group_thing, thing_record,
+                        record->mapIndex, record->mapX, record->mapY,
+                        csb_v1_runtime_direction_from_source_to_destination(
+                            record->mapX, record->mapY,
+                            profile->party_x, profile->party_y));
                     csb_v1_runtime_schedule_c37_group_event(
                         profile, record->mapIndex, record->mapX, record->mapY,
                         (int)thing_record[4], 1u);
@@ -6849,70 +6900,6 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                     wandered ? wander_y : record->mapY,
                     (int)thing_record[4],
                     (uint32_t)((movement_ticks > 1) ? movement_ticks : 1));
-                return;
-            }
-            if ((behavior == 0 || behavior == 2 || behavior == 3) &&
-                (distance_x == 0 || distance_y == 0)) {
-                next_behavior = (distance_x + distance_y <= 1) ? 6 : 7;
-                flags = (uint16_t)((flags & 0xFFF0u) |
-                                   (uint16_t)(next_behavior & 0x0F));
-                csb_v1_runtime_write_u16(thing_record + 14, flags);
-                csb_v1_runtime_set_active_group_target(
-                    profile,
-                    group_thing,
-                    record->mapIndex,
-                    record->mapX,
-                    record->mapY,
-                    profile->party_x,
-                    profile->party_y);
-                if (next_behavior == 6) {
-                    csb_v1_runtime_turn_active_group_toward_attack(
-                        profile,
-                        group_thing,
-                        thing_record,
-                        record->mapIndex,
-                        record->mapX,
-                        record->mapY,
-                        csb_v1_runtime_direction_from_source_to_destination(
-                            record->mapX,
-                            record->mapY,
-                            profile->party_x,
-                            profile->party_y),
-                        creature_count,
-                        creature_size);
-                    csb_v1_runtime_schedule_c38_attack_events(
-                        profile,
-                        record->mapIndex,
-                        record->mapX,
-                        record->mapY,
-                        (int)thing_record[4],
-                        flags);
-                }
-                if (next_behavior == 7) {
-                    csb_v1_runtime_set_active_group_direction_all(
-                        profile,
-                        group_thing,
-                        thing_record,
-                        record->mapIndex,
-                        record->mapX,
-                        record->mapY,
-                        csb_v1_runtime_direction_from_source_to_destination(
-                            record->mapX,
-                            record->mapY,
-                            profile->party_x,
-                            profile->party_y));
-                    /* ReDMCSB GROUP.C F0209 lines 2135-2140 sets behavior
-                     * C7 approach and increments the next C37 time by one
-                     * tick; lines 2450-2463 then add C37 through F0208 with
-                     * the existing movement-tick priority. */
-                    csb_v1_runtime_schedule_c37_group_event(
-                        profile,
-                        record->mapIndex,
-                        record->mapX,
-                        record->mapY,
-                        (int)thing_record[4],
-                        1u);
-                }
                 return;
             }
             if (behavior == 1) {

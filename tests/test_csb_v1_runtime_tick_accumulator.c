@@ -1661,6 +1661,11 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
               (profile.active_group_state[0].directions & 0x0003u) ==
                   ((group_flags >> 8) & 0x03u),
           "C05 generator initializes native active-group cells/directions/home state");
+    /* Face the generated mummy south so ReDMCSB F0200 can see the party two
+     * squares south; F0209 must not infer sight from alignment alone. */
+    group_flags = (uint16_t)(test_get_le16(raw, 96) | (2u << 8));
+    test_put_le16(raw, 96, group_flags);
+    profile.active_group_state[0].directions = 2u;
     CHECK(profile.timeline_queue.eventCount == 2,
           "C05 C006 generator schedules C37 wander plus delayed C65 re-enable");
 
@@ -2104,8 +2109,9 @@ static void test_c29_danger_reaction_uses_absolute_escape_direction(void)
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
     profile.party_x = 2;
-    profile.party_y = 2;
+    profile.party_y = 0;
     profile.champion_count = 1;
+    profile.csbwin_character_tail_invisible = 1u;
     profile.csbwin_random_seed_valid = 1;
     profile.csbwin_random_seed = 29u;
     expected_random_state =
@@ -2801,7 +2807,7 @@ static void test_c37_wander_follows_fresh_party_scent(void)
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
     profile.party_x = 2;
-    profile.party_y = 1;
+    profile.party_y = 2;
     profile.champion_count = 1;
     profile.dungeon_view_palette_index = 14u;
     profile.csbwin_character_tail_invisible = 1u;
@@ -3324,11 +3330,11 @@ static void test_c37_attack_entry_turns_active_group_per_creature(void)
     test_put_le16(raw, 66, (uint16_t)(4u << 10));
     test_put_le16(raw, 68, 0xfffeu);
     test_put_le16(raw, 70, 0u);
-    raw[72] = 9u;    /* Mummy: non-half-square, AttackTicks available. */
+    raw[72] = 3u;    /* Wizard Eye: side attack, one-step turn is observable. */
     raw[73] = 0x00u; /* Two creatures split across cells 0 and 0. */
     test_put_le16(raw, 74, 40u);
     test_put_le16(raw, 76, 40u);
-    test_put_le16(raw, 82, (uint16_t)(1u << 5)); /* C0 wander, dir north. */
+    test_put_le16(raw, 82, (uint16_t)(1u << 5)); /* C0, facing north. */
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
