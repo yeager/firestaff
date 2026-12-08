@@ -361,13 +361,15 @@ int main(void)
         goto done;
     }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON_ONLY")) {
-        /* Isolated original-media probe with one test-only living leader. */
+        /* Isolated original-media probe with three test-only living champions. */
         state.world.party.mapIndex = 8;
-        F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[0]);
-        state.world.party.champions[0].present = 1;
-        state.world.party.champions[0].hp.current = 100;
-        state.world.party.champions[0].hp.maximum = 100;
-        state.world.party.championCount = 1;
+        for (int champion = 0; champion < 3; ++champion) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[champion]);
+            state.world.party.champions[champion].present = 1;
+            state.world.party.champions[champion].hp.current = 100;
+            state.world.party.champions[champion].hp.maximum = 100;
+        }
+        state.world.party.championCount = 3;
         state.world.party.activeChampionIndex = 0;
         int probeResult = dm1fd_probe_level9_g_to_level8_z(&state, frame);
         if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_G_CHAMBER_ENTRY_ONLY") && probeResult)

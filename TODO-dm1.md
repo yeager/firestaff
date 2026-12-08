@@ -182,10 +182,21 @@ Level 9 landings, so keep them separate until the handbook's E route is
 matched to the original map.
 The separate G-button probe uses a test-controlled approach to its wall; the
 original click opens tile `(8,21)`, and ordinary M11 movement enters it. From
-inside that chamber, both live-group and terrain-only movement searches fail
-to reach the A plate `(14,20)`. This shows the chamber itself is not a direct
-walk route to A; it does not rule out a route through another Level 8
-teleporter or control.
+inside that chamber, both live-group and terrain-only route searches fail to
+reach the A plate `(14,20)` under the current tile state. These searches do
+not simulate floor-sensor enter/leave effects, so they cannot rule out a route
+that activates a teleporter or opens another passage. Trace ordinary M11
+movement and record sensor-driven tile changes from the G area before judging
+the connection.
+
+2026-12-08 G-area follow-up: with a test-only cheat setting all 17 live Level 8
+groups' HP to zero, the party still uses ordinary M11 movement from the
+original G stair landing `(9,23)` to the west button approach `(8,22)`. The
+original rendered click opens `(8,21)` and one ordinary step enters it. The
+static search finds no reachable floor sensor between that landing and the
+button approach, and no direct static route from inside the chamber to A
+`(14,20)`. Floor-sensor events are not simulated by the route search, so the
+A connection remains unresolved.
 
 2026-12-08 Door100 cross-floor audit: the PC34 sensor record has no target-map
 field, and the event queue resolves its coordinates against the current floor.

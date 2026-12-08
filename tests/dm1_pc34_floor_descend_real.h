@@ -173,10 +173,42 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
   thing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,thing);
  }
  fprintf(stderr,"Map7 Z stair landing accepted map%d pose%d,%d,d%d sensors611/317=%d/%d\n",s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.things->sensorCount>611,s->world.things->sensorCount>317);
+ if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CLEAR_MAP7_GROUPS")){
+  int cleared=0;
+  for(int gi=0;gi<s->world.things->groupCount;gi++){
+   int gx=-1,gy=-1;
+   if(locate_group(s,gi,&gx,&gy,NULL)!=map7)continue;
+   int alive=0;
+   for(int h=0;h<4;h++)alive|=s->world.things->groups[gi].health[h]>0;
+   if(!alive)continue;
+   for(int h=0;h<4;h++)s->world.things->groups[gi].health[h]=0;
+   cleared++;
+  }
+  fprintf(stderr,"Map7 test cheat defeated %d original groups; ordinary movement remains active\n",cleared);
+ }
  int sideAction=-1;
  int naturalSideRoute=dm1fd_plan_square(s,map7,8,22,&sideAction,0);
  int liveMap7Groups=0;for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&locate_group(s,gi,NULL,NULL,NULL)==map7)liveMap7Groups++;
  fprintf(stderr,"Map7 Z west-side natural route planner=%d firstAction%d liveGroups%d\n",naturalSideRoute,sideAction,liveMap7Groups);
+ if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CLEAR_MAP7_GROUPS")){
+  for(int x=0;x<s->world.dungeon->maps[map7].width;x++)
+   for(int y=0;y<s->world.dungeon->maps[map7].height;y++){
+    unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,map7,x,y);
+    int guard=0;
+    while(thing!=THING_NONE&&thing!=THING_ENDOFLIST&&guard++<128){
+     if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR){
+      int si=THING_GET_INDEX(thing);
+      if(si<s->world.things->sensorCount&&s->world.things->sensors[si].sensorType==3&&
+         dm1fd_plan_square(s,map7,x,y,NULL,0)){
+       const struct DungeonSensor_Compat *sensor=&s->world.things->sensors[si];
+       fprintf(stderr,"Map7 G-landing reachable floor sensor%d at%d,%d effect%d delay%d target%d,%d\n",
+        si,x,y,sensor->effect,sensor->value,sensor->targetMapX,sensor->targetMapY);
+      }
+     }
+     thing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,thing);
+    }
+   }
+ }
  /* First try the side approach using ordinary live-group-aware movement.
   * Only orientation is forced afterward so the click can be isolated. */
  int naturalSideWalk=dm1fd_walk_to_square(s,map7,8,22);
