@@ -12389,7 +12389,8 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     uint16_t group_thing,
     const uint8_t *group_record,
     int creature_index,
-    int creature_count)
+    int creature_count,
+    int primary_direction)
 {
     const struct CreatureBehaviorProfile_Compat *creature;
     struct ProjectileCreateInput_Compat input;
@@ -12422,24 +12423,18 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     default:
         return -1;
     }
-    if ((record->mapX != profile->party_x && record->mapY != profile->party_y) ||
-        (record->mapX == profile->party_x && record->mapY == profile->party_y)) {
-        return -1;
-    }
     creature = CREATURE_GetProfile_Compat(creature_type);
     if (!creature || creature->baseAttack <= 0) return 0;
-    direction = csb_v1_runtime_direction_from_source_to_destination(
-        record->mapX, record->mapY, profile->party_x, profile->party_y);
-    distance = (record->mapX == profile->party_x)
-        ? abs((int)record->mapY - profile->party_y)
-        : abs((int)record->mapX - profile->party_x);
-    if (distance < 1 || distance > creature->sightRange) return -1;
+    distance = abs((int)record->mapX - profile->party_x) +
+        abs((int)record->mapY - profile->party_y);
+    if (distance < 1) return -1;
 
     if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
             creature_type, &source_info)) {
         return -1;
     }
     attack_range = DM1_ATTACK_RANGE(source_info.ranges);
+    if (distance > attack_range) return -1;
     /* ReDMCSB GROUP.C F0207:1695-1702 casts at distance 1 only when
      * M005_RANDOM(2) succeeds; otherwise F0207 falls through to melee. */
     if (attack_range <= 1 ||
@@ -12465,7 +12460,7 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     input.mapY = record->mapY;
     input.cell = (group_record[3] == 0xffu) ? 0 :
         ((group_record[3] >> (creature_index * 2)) & 3);
-    input.direction = direction;
+    input.direction = primary_direction & 3;
     input.kineticEnergy = (creature->baseAttack >> 2) + 1;
     input.kineticEnergy += csb_v1_runtime_main_random_mod(
         profile, input.kineticEnergy);
@@ -12508,6 +12503,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
     int champion_index;
     int creature_cell;
     int damage;
+    int primary_direction;
     struct CombatantCreatureSnapshot_Compat attacker;
     struct CombatantChampionSnapshot_Compat defender;
     struct CombatResult_Compat combat;
@@ -12552,12 +12548,20 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                 CSB_V1_RuntimeActiveGroupState *active_group =
                     csb_v1_runtime_active_group_state_for_thing(
                         profile, (uint16_t)thing);
-                int primary_direction =
-                    csb_v1_runtime_direction_from_source_to_destination(
-                        record->mapX,
-                        record->mapY,
-                        profile->party_x,
-                        profile->party_y);
+                int secondary_direction;
+
+                /* ReDMCSB GROUP.C F0209:2000 computes G0382 through F0228
+                 * for every C38 event. This also consumes its source RNG
+                 * draw and chooses a visible cardinal primary on diagonals. */
+                rng.seed = profile->csbwin_random_seed;
+                if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                        record->mapX, record->mapY,
+                        profile->party_x, profile->party_y,
+                        &rng, &primary_direction, &secondary_direction)) {
+                    return;
+                }
+                profile->csbwin_random_seed = rng.seed;
+                profile->csbwin_random_seed_valid = 1;
 
                 if (!active_group) {
                     csb_v1_runtime_sync_active_group_state_from_record(
@@ -12938,7 +12942,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                 int projectile_result =
                     csb_v1_runtime_try_launch_creature_projectile(
                         profile, record, (uint16_t)thing, thing_record,
-                        creature_index, creature_count);
+                        creature_index, creature_count, primary_direction);
                 if (projectile_result >= 0) {
                     csb_v1_runtime_schedule_c38_after_attack(
                         profile,

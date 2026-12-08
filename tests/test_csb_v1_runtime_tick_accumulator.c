@@ -15,6 +15,7 @@
 #include "csb_v1_runtime_pc34_compat.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
+#include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -28,6 +29,14 @@
 
 static int passed;
 static int failed;
+
+/* F0209 now consumes F0228's primary-direction RNG draw before these tests'
+ * older downstream seed scenarios. Seed with the LCG predecessor to retain
+ * the requested post-F0228 state while keeping the source draw observable. */
+static uint32_t test_c38_seed_before_f0228(uint32_t post_direction_seed)
+{
+    return (post_direction_seed - 11u) * UINT32_C(0x697e59a5);
+}
 
 #define CHECK(cond, msg) do { \
     if (cond) { passed++; printf("  PASS: %s\n", msg); } \
@@ -3749,7 +3758,7 @@ static void test_c38_red_dragon_launches_source_projectile(void)
         &profile, &dungeon, raw, sizeof(raw), 41u);
     raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 8u; /* M003_RANDOM(16) yields 1: range 6 fails. */
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(8u); /* M003 yields 1 after F0228. */
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C38 red-dragon failed range roll dispatches through approach");
     CHECK(profile.projectiles.count == 0 &&
@@ -3761,7 +3770,7 @@ static void test_c38_red_dragon_launches_source_projectile(void)
         &profile, &dungeon, raw, sizeof(raw), 41u);
     raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 12u; /* M003 passes; adjacent F0207 M005 fails. */
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(12u); /* M003 passes; adjacent F0207 M005 fails after F0228. */
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "adjacent Red Dragon source-selects melee when F0207 M005 fails");
     CHECK(profile.projectiles.count == 0 &&
@@ -3776,7 +3785,7 @@ static void test_c38_red_dragon_launches_source_projectile(void)
     raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
     profile.party_state.Champions[0].CurrentHealth = 500;
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 25u; /* M003 passes; centered cell draw then F0207 M005 pass. */
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(25u); /* M003 and F0207 M005 pass after F0228. */
 
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C38 red-dragon attack dispatches at the source timeline boundary");
@@ -3861,6 +3870,62 @@ static void test_c38_source_projectile_random_branches(void)
     }
     CHECK(saw_zytaz_fireball && saw_zytaz_poison_cloud,
           "Zytaz M005 selects Poison Cloud on true and Fireball on false");
+}
+
+static void test_c38_media720_diagonal_ranged_attack(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[256];
+    uint32_t seed;
+    int found = 0;
+    int expected_direction = -1;
+
+    printf("\n-- CSB C38 MEDIA720 diagonal ranged attack --\n");
+    for (seed = 1; seed <= 2048u && !found; ++seed) {
+        struct RngState_Compat expected_rng;
+        int secondary_direction;
+
+        make_c38_giggler_steal_fixture(
+            &profile, &dungeon, raw, sizeof(raw), 41u);
+        raw[86] = CSB_CREATURE_TYPE_WIZARD_EYE;
+        profile.party_x = 2;
+        profile.party_y = 2; /* Diagonal at Manhattan distance two. */
+        profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN; /* MEDIA720 */
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = seed;
+        expected_rng.seed = seed;
+        if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                1, 1, 2, 2, &expected_rng,
+                &expected_direction, &secondary_direction)) {
+            continue;
+        }
+        (void)csb_v1_runtime_tick_v1(&profile);
+        if (profile.projectiles.count > 0) found = 1;
+    }
+    CHECK(found,
+          "MEDIA720 diagonal C38 can pass its source one-in-eight ranged gate");
+    CHECK(found && profile.projectiles.entries[0].direction ==
+                       (expected_direction & 3),
+          "diagonal C14 uses the F0228-selected primary direction");
+    CHECK(found && profile.party_state.Champions[0].CurrentHealth == 500,
+          "diagonal ranged C38 launches a projectile instead of immediate melee");
+
+    if (found) {
+        make_c38_giggler_steal_fixture(
+            &profile, &dungeon, raw, sizeof(raw), 41u);
+        raw[86] = CSB_CREATURE_TYPE_WIZARD_EYE;
+        profile.party_x = 2;
+        profile.party_y = 2;
+        profile.variant_id = CSB_V1_VARIANT_ST20_EN; /* Not MEDIA720. */
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = seed - 1u;
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  profile.projectiles.count == 0 &&
+                  profile.party_state.Champions[0].CurrentHealth == 500 &&
+                  (test_get_le16(raw, 96) & 0x000Fu) == 7u,
+              "non-MEDIA720 diagonal C38 returns to C7 without a projectile");
+    }
 }
 
 static void test_c38_updates_only_attacking_creature_direction(void)
@@ -4018,7 +4083,7 @@ static void test_c38_attacking_aspect_continues_without_damage(void)
     profile.party_state.Champions[0].MaximumHealth = 500;
     profile.party_state.Champions[0].Cell = 3;
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 23u;
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(23u);
     profile.active_group_state_count = 1;
     profile.active_group_state[0].valid = 1;
     profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
@@ -4101,7 +4166,7 @@ static void make_c38_wasp_projectile_fixture(
     profile->party_state.Champions[0].MaximumHealth = 500;
     profile->party_state.Champions[0].Cell = 3;
     profile->csbwin_random_seed_valid = 1;
-    profile->csbwin_random_seed = 11u;
+    profile->csbwin_random_seed = test_c38_seed_before_f0228(11u);
     profile->active_group_state_count = 1;
     profile->active_group_state[0].valid = 1;
     profile->active_group_state[0].group_thing = (uint16_t)(4u << 10);
@@ -4245,7 +4310,7 @@ static void test_c38_quarter_square_repositions_before_melee(void)
         profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_MAX] = 30;
     }
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 11u;
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(11u);
     profile.active_group_state_count = 1;
     profile.active_group_state[0].valid = 1;
     profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
@@ -4282,7 +4347,7 @@ static void test_c38_quarter_square_repositions_before_melee(void)
      * visible cell even when this invocation only turns the creature. */
     make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
     profile.active_group_state[0].directions = 0u;
-    profile.csbwin_random_seed = 8u;
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(8u);
     queue_square_event(
         &profile,
         DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
@@ -4301,7 +4366,7 @@ static void test_c38_quarter_square_repositions_before_melee(void)
 
     make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
     profile.active_group_state[0].directions = 0u;
-    profile.csbwin_random_seed = 79u; /* M006 yields 0x0707: advance one cell. */
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(79u); /* M006 yields 0x0707 after F0228. */
     queue_square_event(
         &profile,
         DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
@@ -4315,7 +4380,7 @@ static void test_c38_quarter_square_repositions_before_melee(void)
     make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
     profile.active_group_state[0].cells = 0xFFu;
     raw[87] = 0xFFu;
-    profile.csbwin_random_seed = 79u;
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(79u);
     queue_square_event(
         &profile,
         DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
@@ -8882,6 +8947,7 @@ int main(void)
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_red_dragon_launches_source_projectile();
     test_c38_source_projectile_random_branches();
+    test_c38_media720_diagonal_ranged_attack();
     test_c38_updates_only_attacking_creature_direction();
     test_c38_attacking_aspect_continues_without_damage();
     test_c38_quarter_square_repositions_before_melee();
