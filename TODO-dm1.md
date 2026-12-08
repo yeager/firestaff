@@ -99,6 +99,17 @@ to map10 `(18,24,d2)`. The focused CTest passes. This proves an alternate
 floor link and continuation only; the cheated approach does not prove a
 natural route to that stair, and the Deceiver/Snake puzzle remains open.
 
+2026-12-08 Level 10 PC34 entry audit: ReDMCSB movement collision treats a
+normal wall as blocking in every direction (`MOVESENS.C:F0267`, with the
+player collision path in `CLICKMENU.C:F0366`). The north entry pocket at
+`(12,0)` is surrounded by normal walls at row `y=4`; the PC34 data has no fake
+wall, floor/side-wall sensor or teleporter connecting that pocket to the main
+floor. The hintbook map art appears inconsistent with this PC34 layout, or a
+different entrance is intended. No engine movement exception is justified by
+the available source evidence. Natural Level 10 progression remains unverified;
+the alternate-stair regression proves only the separate `(18,22)` arrival and
+its descent to Level 11.
+
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
 the wall at `(9,22)`. With the three recruited living champions and 20 live
