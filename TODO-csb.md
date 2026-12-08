@@ -2324,3 +2324,15 @@ It verifies that the Fluxcage count enables the source-ordered alternate
 double-step, with landing coordinates, buzz, and active-group state. This
 complements the wall-blocked double-step case; full original-media creature
 path comparison remains open.
+
+2026-12-08 CSB Atari F0115 C14 live projectile raster: the real-media test
+now boots the original Atari STX, loads its authentic C558/M613 graphics and
+palette, and drives the production F0115 renderer with one controlled
+in-memory C14 fireball linked through an original-layout map chain. The live
+frame matches the raster derived from the admitted native source graphic
+(159 nontransparent pixels). A negative control leaves a stale runtime
+projectile but unlinks its C14 record and confirms that no framebuffer pixel
+changes. This covers live source-chain admission and one C15 C10 fireball
+projection with original media; the stock Atari campaign has no suitable
+ordinary C14 encounter, so a natural encounter and stock-executable paired
+pixel comparison remain open.

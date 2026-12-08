@@ -87993,3 +87993,26 @@ int M11_GameView_ApplyDm1StartupF0267PartyPlacement(
     state->dm1StartupRuntimeHandoffReceipt = *receipt;
     return 1;
 }
+
+/* Test-only entry point: exercise the same live C14-chain admission and
+ * native Atari F0115 blitter used by the CSB F0128 cell schedule. */
+int M11_GameView_TestProbeCsbAtariF0115Projectile(
+    M11_GameViewState *state,
+    const CSB_V1_DungeonData *dungeon,
+    const CSB_V1_RuntimeProfile *runtime,
+    uint8_t *framebuffer,
+    int framebuffer_width,
+    int framebuffer_height,
+    int forward,
+    int side,
+    int view_square,
+    int view_cell)
+{
+    if (!state || !dungeon || !runtime || !framebuffer ||
+        framebuffer_width < 320 || framebuffer_height < 200) {
+        return -1;
+    }
+    return m11_csb_atari_st_draw_projectiles_for_cell(
+        state, dungeon, runtime, framebuffer, framebuffer_width,
+        framebuffer_height, forward, side, view_square, view_cell);
+}

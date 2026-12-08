@@ -2,10 +2,269 @@
 #include "csb_v1_atari_f0115_explosion_plan.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
+#include "csb_v1_boot.h"
+#include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "m11_game_view.h"
+#include "asset_loader_m11.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Test-only bridge to the production CSB Atari F0115 C14 renderer. */
+extern int M11_GameView_TestProbeCsbAtariF0115Projectile(
+    M11_GameViewState *state,
+    const CSB_V1_DungeonData *dungeon,
+    const CSB_V1_RuntimeProfile *runtime,
+    uint8_t *framebuffer,
+    int framebuffer_width,
+    int framebuffer_height,
+    int forward,
+    int side,
+    int view_square,
+    int view_cell);
+
+static void put_le16(uint8_t *bytes, size_t offset, uint16_t value)
+{
+    bytes[offset] = (uint8_t)value;
+    bytes[offset + 1u] = (uint8_t)(value >> 8);
+}
+
+/* One original-layout map and one controlled, in-memory C14. The C558,
+ * M613 image, palette, and all planner tables still come from original STX
+ * media. This fixture isolates the absent stock-campaign projectile case. */
+static void init_live_projectile_fixture(CSB_V1_DungeonData *dungeon,
+                                         uint8_t raw[150], int linked)
+{
+    static const int record_sizes[16] = {
+        4, 6, 4, 8, 16, 4, 4, 4, 4, 8, 4, 256, 0, 0, 8, 4
+    };
+    const uint16_t projectile_thing = (uint16_t)((2u << 14) | (14u << 10));
+    int offset = 78;
+    int type;
+    memset(dungeon, 0, sizeof(*dungeon));
+    memset(raw, 0, 150u);
+    dungeon->level_count = 1;
+    dungeon->level_widths[0] = 8;
+    dungeon->level_heights[0] = 8;
+    dungeon->level_offsets[0] = 86;
+    dungeon->square_bytes = 1;
+    dungeon->square_first_thing_base = 76;
+    dungeon->square_first_thing_count = 1;
+    dungeon->thing_type_counts[14] = 1;
+    for (type = 0; type < 16; ++type) {
+        dungeon->thing_data_bases[type] = offset;
+        offset += dungeon->thing_type_counts[type] * record_sizes[type];
+    }
+    dungeon->raw_map_data_base = offset;
+    dungeon->raw_size = 150;
+    dungeon->raw_data = raw;
+    /* ReDMCSB F0160 column-prefix counts: the only list is in column 3. */
+    put_le16(raw, 66u, 0u);
+    put_le16(raw, (size_t)dungeon->square_first_thing_base,
+             linked ? projectile_thing : 0xfffeu);
+    raw[dungeon->level_offsets[0] + 3 * 8] = 0x11u;
+    raw[dungeon->thing_data_bases[14]] = 0xfeu;
+    raw[dungeon->thing_data_bases[14] + 1] = 0xffu;
+    put_le16(raw, (size_t)dungeon->thing_data_bases[14] + 2u, 0xff80u);
+    raw[dungeon->thing_data_bases[14] + 4] = 255u;
+    raw[dungeon->thing_data_bases[14] + 5] = 32u;
+}
+
+static int render_expected_projectile(uint8_t *framebuffer,
+                                      const M11_AssetSlot *asset,
+                                      const CSB_V1_AtariF0115ProjectilePlan *plan,
+                                      const uint8_t *palette)
+{
+    const uint64_t x_step = ((uint64_t)asset->width << 16) /
+        (unsigned int)plan->draw_width_pixels;
+    const uint64_t y_step = ((uint64_t)asset->height << 16) /
+        (unsigned int)plan->draw_height;
+    const int left = 48 + plan->source_coordinate_x -
+        plan->draw_byte_width + 1;
+    const int top = 33 + plan->destination_center_y -
+        (plan->draw_height >> 1) + ((plan->draw_height & 1) == 0);
+    int changed = 0;
+    int y;
+    for (y = 0; y < plan->draw_height; ++y) {
+        const int sample_y = plan->flip_vertical ? plan->draw_height - 1 - y : y;
+        const unsigned int source_y = (unsigned int)(
+            (y_step / 2u + 32767u + (uint64_t)sample_y * y_step) >> 16);
+        const int dy = top + y;
+        int x;
+        if (dy < 33 || dy >= 169 || source_y >= asset->height) continue;
+        for (x = 0; x < plan->draw_width_pixels; ++x) {
+            const int sample_x = plan->flip_horizontal
+                ? plan->draw_width_pixels - 1 - x : x;
+            const unsigned int source_x = (unsigned int)(
+                (x_step / 2u + 32767u + (uint64_t)sample_x * x_step) >> 16);
+            const int dx = left + x;
+            unsigned char color;
+            if (dx < 48 || dx >= 272 || source_x >= asset->width) continue;
+            color = asset->pixels[source_y * asset->width + source_x];
+            if (palette) color = palette[color & 0x0fu];
+            if (color == 10u) continue;
+            framebuffer[(size_t)dy * 320u + (size_t)dx] = color;
+            ++changed;
+        }
+    }
+    return changed;
+}
+
+static int check_original_media_live_projectile(const char *graphics_path,
+                                                const uint8_t *c558)
+{
+    static const char suffix[] = "::GRAPHICS.DAT";
+    CSB_V1_BootProfile *boot = NULL;
+    M11_GameViewState *view = NULL;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_AtariF0115ProjectileInput input;
+    CSB_V1_AtariF0115ProjectilePlan plan;
+    const M11_AssetSlot *asset;
+    uint8_t raw[150];
+    uint8_t actual[320u * 200u];
+    uint8_t expected[320u * 200u];
+    char stx_path[1024];
+    const char *member;
+    size_t stx_length;
+    const uint8_t *palette = NULL;
+    int expected_pixels;
+    int ok = 0;
+
+    if (!graphics_path || !c558 || !(member = strstr(graphics_path, suffix))) {
+        fprintf(stderr, "missing original Atari STX path for live C14 probe\n");
+        return 0;
+    }
+    stx_length = (size_t)(member - graphics_path);
+    if (stx_length == 0u || stx_length >= sizeof(stx_path)) return 0;
+    while (stx_length > 0u && graphics_path[stx_length - 1u] != '/')
+        --stx_length;
+    if (stx_length == 0u) return 0;
+    --stx_length;
+    memcpy(stx_path, graphics_path, stx_length);
+    stx_path[stx_length] = '\0';
+
+    boot = (CSB_V1_BootProfile *)calloc(1u, sizeof(*boot));
+    view = (M11_GameViewState *)calloc(1u, sizeof(*view));
+    if (!boot || !view) goto done;
+    csb_v1_boot_profile_init(boot);
+    if (csb_v1_boot_scan_assets(boot, stx_path) != 0 ||
+        csb_v1_boot_enter_game(boot) != 0 || !boot->graphics_verified ||
+        !boot->graphics_path[0]) {
+        fprintf(stderr, "original Atari STX did not admit GRAPHICS.DAT\n");
+        goto done;
+    }
+    M11_GameView_Init(view);
+    if (!M11_AssetLoader_InitCsbAtariStFromFile(
+            &view->assetLoader, boot->graphics_path)) goto done;
+    view->active = 1;
+    view->assetsAvailable = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = boot;
+    view->csbStartupExpectedPackageIdentity = 1u;
+
+    memset(&runtime, 0, sizeof(runtime));
+    runtime.current_level = 0;
+    runtime.party_x = 3;
+    runtime.party_y = 3;
+    runtime.party_dir = 0;
+    runtime.projectiles.entries[0].slotIndex = 0;
+    runtime.projectiles.entries[0].mapIndex = 0;
+    runtime.projectiles.entries[0].mapX = 3;
+    runtime.projectiles.entries[0].mapY = 0;
+    runtime.projectiles.entries[0].cell = 2;
+    runtime.projectiles.entries[0].direction = 0;
+    runtime.projectiles.entries[0].kineticEnergy = 255;
+    runtime.projectiles.entries[0].attack = 32;
+    runtime.projectiles.entries[0].reserved3 = 1;
+    init_live_projectile_fixture(&dungeon, raw, 1);
+
+    memset(&input, 0, sizeof(input));
+    input.c558 = c558;
+    input.c558_size = CSB_V1_ATARI_F0115_PROJECTILE_C558_SIZE;
+    input.f0142_selector = -11; /* authenticated C15 C10 fireball */
+    input.view_square = 0;      /* D3C */
+    input.view_cell = 2;        /* back-right, nonzero G0218 set 0 */
+    input.projectile_direction = 0;
+    input.party_direction = 0;
+    input.map_x = 3;
+    input.map_y = 0;
+    input.kinetic_energy = 255;
+    if (csb_v1_atari_f0115_plan_projectile(&input, &plan) !=
+            CSB_V1_ATARI_F0115_PROJECTILE_DRAW_PROJECTILE ||
+        plan.aspect_index != 10 || plan.native_graphic_index < 316) {
+        fprintf(stderr, "original C558 rejected the C15 C10 live fixture\n");
+        goto done_view;
+    }
+    memset(actual, 0x5a, sizeof(actual));
+    if (M11_GameView_TestProbeCsbAtariF0115Projectile(
+            view, &dungeon, &runtime, actual, 320, 200, 3, 0, 0, 2) != 0) {
+        fprintf(stderr, "production F0115 rejected the source C14 fixture\n");
+        goto done_view;
+    }
+    /* The production path installs the authenticated native source graphic
+     * and initializes its platform palette on first use. Read those exact
+     * admitted bytes only after that source binding has occurred. */
+    asset = M11_AssetLoader_Load(
+        &view->assetLoader, (unsigned int)plan.native_graphic_index);
+    if (!asset || !asset->loaded || !asset->pixels ||
+        asset->width != (unsigned short)(plan.source_byte_width * 2) ||
+        asset->height != plan.source_height) {
+        fprintf(stderr, "original M613 bitmap does not match C558 G0210\n");
+        goto done_view;
+    }
+    if (plan.palette_change_index == 0) {
+        palette = view->dm1NativeObjectPalettes;
+    } else if (plan.palette_change_index == 1) {
+        palette = view->dm1NativeObjectPalettes + 16;
+    }
+    memset(expected, 0x5a, sizeof(expected));
+    expected_pixels = render_expected_projectile(
+        expected, asset, &plan, palette);
+    if (expected_pixels == 0) {
+        fprintf(stderr, "original C558/M613 plan produced no pixels\n");
+        goto done_view;
+    }
+    if (memcmp(actual, expected, sizeof(actual)) != 0) {
+        fprintf(stderr,
+                "live F0115 C14 raster differs from original M613 plan "
+                "(graphic=%d changed=%d)\n",
+                plan.native_graphic_index, expected_pixels);
+        goto done_view;
+    }
+
+    /* A detached C14 record is not drawable merely because the runtime
+     * projectile list still contains the stale slot. */
+    init_live_projectile_fixture(&dungeon, raw, 0);
+    memset(actual, 0x5a, sizeof(actual));
+    if (M11_GameView_TestProbeCsbAtariF0115Projectile(
+            view, &dungeon, &runtime, actual, 320, 200, 3, 0, 0, 2) != 0 ||
+        memcmp(actual, expected, sizeof(actual)) == 0) {
+        fprintf(stderr, "unlinked source C14 was not rejected by F0115\n");
+        goto done_view;
+    }
+    for (size_t pixel = 0u; pixel < sizeof(actual); ++pixel) {
+        if (actual[pixel] != 0x5au) {
+            fprintf(stderr, "unlinked source C14 changed framebuffer pixel %lu\n",
+                    (unsigned long)pixel);
+            goto done_view;
+        }
+    }
+    printf("PASS: original Atari C558/M613 C15 fireball is rasterized by live F0115 (%d source pixels); detached C14 is suppressed\n",
+           expected_pixels);
+    ok = 1;
+
+done_view:
+    if (view->assetLoader.initialized)
+        M11_AssetLoader_Shutdown(&view->assetLoader);
+    view->assetsAvailable = 0;
+done:
+    if (boot) csb_v1_boot_cleanup(boot);
+    free(view);
+    free(boot);
+    return ok;
+}
 
 /* ReDMCSB DUNVIEW.C G20E MEDIA379 G0210_as_Graphic558_ProjectileAspects,
  * lines 1303-1318. Test expectations are source metadata, while the buffer
@@ -263,6 +522,7 @@ int main(void)
         fprintf(stderr, "F0115 failed to suppress the authentic zero-X G0218 cell\n");
         return 9;
     }
+    if (!check_original_media_live_projectile(path, c558)) return 13;
     puts("PASS: ReDMCSB MEDIA020 F0142/F0115 plans match original Atari C558");
     return 0;
 }
