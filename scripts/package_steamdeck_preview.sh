@@ -66,7 +66,6 @@ if [[ -z "$SDL3_LIB" || ! -f "$SDL3_LIB" ]]; then
   echo "Set SDL3_LIB=/path/to/libSDL3.so.0 or build on Linux with ldd support." >&2
   exit 1
 fi
-
 mkdir -p "$OUT_DIR"
 rm -rf "$PKG_ROOT"
 mkdir -p \
@@ -190,6 +189,8 @@ packager = Firestaff Preview <noreply@github.com>
 size = $installed_size
 arch = $PKG_ARCH
 license = MIT
+depends = sdl3
+depends = sdl3_ttf
 PKGINFO
 
 cat > "$PKG_ROOT/.BUILDINFO" <<BUILDINFO

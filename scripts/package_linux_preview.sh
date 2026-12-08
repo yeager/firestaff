@@ -116,7 +116,7 @@ Section: games
 Priority: optional
 Architecture: $ARCH_DEB
 Maintainer: Firestaff Preview <noreply@github.com>
-Depends: libsdl3-0 | libsdl3-0-0
+Depends: libsdl3-0 | libsdl3-0-0, libsdl3-ttf0, python3
 Description: $SUMMARY
  $DESCRIPTION
 CONTROL
@@ -167,7 +167,7 @@ Release:        1%{?dist}
 Summary:        $SUMMARY
 License:        MIT
 URL:            https://github.com/yeager/firestaff
-Requires:       SDL3
+Requires:       SDL3, SDL3_ttf, python3
 
 %description
 $DESCRIPTION
