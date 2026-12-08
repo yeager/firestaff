@@ -132,18 +132,20 @@ sensor-driven teleport tiles around `(22–24,14–18)`, the separate “Zoooom�
 ring from DMWeb's walkthrough. From the test-only final-door approach, ordinary
 M11 movement reaches pad `(22,14)` and observes its target `(23,18,d1)`; the
 next east pad `(24,18)` resolves to `(23,14,d0)`. This is only the start of the
-ring. Ordinary M11 movement follows its western pressure chain to `(22,18,d2)`
-and steps off south to `(22,19,d2)`. Remaining pad transitions and the
-button-door route are not runtime-verified. The north pocket does not establish
-a map-data defect. DMWeb says the Snake exit is east; that wording has not yet been
-reconciled with the PC34 corridor coordinates.
+ring. Tick-controlled ordinary M11 input reaches the east pad `(24,17,d1)` and
+steps off onto the safe treasure square `(25,17)`. It contains the original
+Stormring, Flammitt and Dagger; the rendered floor-item click retrieves the
+Dagger. The southern square `(22,19)` is not the intended exit. Returning to
+the pads and timing the passage have not been verified. The separate side
+teleporter `(25,16)` lands at `(15,12)`, beside a stair back to Level 9; it does
+not establish the continuation.
+The north pocket does not establish a map-data defect. DMWeb says the Snake
+exit is east; that wording has not yet been reconciled with the PC34 corridor.
 Keep the Snake's reset fields distinct from the Zoooom ride: the hintbook
 describes the former as a return-to-start mechanism, while the walkthrough
-places Zoooom after the second Key of B door. Next verify native M11 movement
-through the remaining teleports and the button-door route;
+places Zoooom after the second Key of B door. Next verify re-entry into the
+ring, timed passage, and the button-door route;
 avoid the east-side return teleporter and leave the red button untouched.
-Remaining teleporter destinations and directions still need runtime evidence
-from the original PC34 data.
 
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of

@@ -24,6 +24,13 @@ static int input(M11_GameViewState *s, M12_MenuInput i)
     idle(s, 5);
     return r != M11_GAME_INPUT_IGNORED;
 }
+/* Preserve exact ticks for the moving Level 10 pressure field. */
+static int input_ticks(M11_GameViewState *s, M12_MenuInput i, int ticks)
+{
+    int r = M11_GameView_HandleInput(s, i);
+    idle(s, ticks);
+    return r != M11_GAME_INPUT_IGNORED;
+}
 static int click(M11_GameViewState *s, int x, int y)
 {
     M11_GameView_Draw(s, frame, 320, 200);
@@ -550,14 +557,39 @@ int main(void)
                         "the first live Zoooom pressure tile teleports to its original target");
                 REQUIRE(input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 23, 14, 0),
                         "the second live Zoooom pressure tile applies its original target and rotation");
-                REQUIRE(input(&state, M12_MENU_INPUT_TURN_LEFT),
-                        "ordinary M11 turning selects the west side of the Zoooom ring");
-                REQUIRE(input(&state, M12_MENU_INPUT_UP) &&
-                        input(&state, M12_MENU_INPUT_UP) &&
-                        pose(&state, 9, 22, 18, 2),
-                        "ordinary M11 movement follows the west Zoooom pressure chain");
-                REQUIRE(input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 22, 19, 2),
-                        "ordinary M11 movement steps off the southern end of Zoooom");
+                REQUIRE(input_ticks(&state, M12_MENU_INPUT_STRAFE_RIGHT, 2) &&
+                        pose(&state, 9, 22, 16, 3) &&
+                        input_ticks(&state, M12_MENU_INPUT_DOWN, 2) &&
+                        pose(&state, 9, 22, 18, 2) &&
+                        input_ticks(&state, M12_MENU_INPUT_STRAFE_LEFT, 2) &&
+                        pose(&state, 9, 24, 17, 1),
+                        "tick-timed ordinary M11 movement reaches the east side of the Zoooom loop");
+                REQUIRE(input_ticks(&state, M12_MENU_INPUT_UP, 0) &&
+                        pose(&state, 9, 25, 17, 1),
+                        "ordinary M11 movement steps off beside the original Zoooom treasure");
+                REQUIRE(chain_has(&state, 9, 25, 17, 0x202a) &&
+                        chain_has(&state, 9, 25, 17, 0x202b) &&
+                        chain_has(&state, 9, 25, 17, 0x28b3) &&
+                        state.world.things->potions[42].type == 19 &&
+                        state.world.things->potions[43].type == 15 &&
+                        state.world.things->junks[179].type == 32 &&
+                        state.dm1ObjectNameTableValid &&
+                        strcmp(state.dm1ObjectNames[19], "STORMRING") == 0 &&
+                        strcmp(state.dm1ObjectNames[15], "FLAMITT") == 0 &&
+                        strcmp(state.dm1ObjectNames[32], "DAGGER") == 0,
+                        "the original Stormring, Flammitt and Dagger are present on the safe tile");
+                {
+                    M11_Dm1FloorItemHostPresentationReceipt receipt;
+                    M11_GameView_Draw(&state, frame, 320, 200);
+                    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+                    REQUIRE(receipt.valid && receipt.floorItemLane &&
+                            click(&state, receipt.destinationX + receipt.destinationW / 2,
+                                  receipt.destinationY + receipt.destinationH / 2) &&
+                            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) ==
+                                0x28b3 &&
+                            !chain_has(&state, 9, 25, 17, 0x28b3),
+                            "ordinary rendered floor-item input picks up the original Zoooom Dagger");
+                }
             }
         }
         puts("PASS PC34 Level 10 Skeleton and Wizard Eye Key of B exit lock");
