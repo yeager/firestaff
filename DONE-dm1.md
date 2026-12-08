@@ -1,12 +1,14 @@
-## PC34 Level 10 Snake corridor and Skeleton combat (2026-12-08)
+## PC34 Level 10 Snake corridor and Key of B branch (2026-12-08)
 
-Two focused real-media CTests cover the Level 10 Snake approach and an isolated
-Skeleton fight. The corridor test uses a test-only map8 pose and hostile clear,
-then takes the original map8 stair and follows the S-shaped corridor using
+Two focused real-media CTests cover the Level 10 Snake approach and combat
+through the north branch's second Key of B drop. The corridor test uses a
+test-only map8 pose and hostile clear, then takes the original map8 stair and
+follows the S-shaped corridor using
 ordinary M11 input to `(4,11)`, directly west of the original Skeleton group126
-at `(3,11)`. It avoids all eight active reset fields. The combat test recruits
-authentic CHANI, uses a test-only pose and HP/mana/Fire-skill boosts, restores
-the original group HP, and defeats its source HP82 with two accepted native Lo
+at `(3,11)`. The decoded map has no sensor on the tested S-route corridor. The
+combat test recruits authentic CHANI and IAIDO, then uses test-only party
+positions and HP/mana/Fire-skill boosts. For the Skeleton, it restores the
+original group HP and defeats its source HP82 with two accepted native Lo
 Ful Ir projectiles (`82→41→0`). The source group slot is empty
 (`THING_ENDOFLIST`), but the native death path drops its original Wooden Shield
 onto `(3,11)`. The test picks it up and stores it in authentic IAIDO's backpack,
@@ -14,9 +16,13 @@ then reaches the original Key of B (`0x2851`) at `(3,12)` with ordinary M11
 input and picks it up through the rendered floor-item lane. The test does not
 verify the natural Level 9 route or Snake reset fields. Holding the key, an
 ordinary rendered keyhole click opens the original north branch door at
-`(2,10)` and ordinary M11 movement enters it. The Wizard Eye branch beyond
-that door, second Key of B, south branch and final exit remain unverified. Both
-focused CTests pass against the local original PC34 archive.
+`(2,10)` and ordinary M11 movement enters it. The original north-branch Wizard
+Eye (group79, HP164) carries the second Key of B (`0x2853`). A separate test-only
+combat pose, HP/mana refill and native Lo Ful Ir projectiles defeat it; its
+original key appears on the floor with one owner. Ordinary travel through the
+Wizard Eye corridor and pickup of this second key are not yet verified. The
+south branch and final exit remain open. Both focused CTests pass against the
+local original PC34 archive.
 
 ## PC34 Level 9 Door132 stair handoff (2026-12-08)
 

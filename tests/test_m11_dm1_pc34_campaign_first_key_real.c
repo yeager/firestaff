@@ -116,6 +116,18 @@ static int chain_has(M11_GameViewState *s, int m, int x, int y, unsigned short w
     }
     return 0;
 }
+static int find_floor_thing(M11_GameViewState *s, int map, unsigned short wanted,
+                            int *outX, int *outY)
+{
+    for (int x = 0; x < s->world.dungeon->maps[map].width; ++x)
+        for (int y = 0; y < s->world.dungeon->maps[map].height; ++y)
+            if (chain_has(s, map, x, y, wanted)) {
+                if (outX) *outX = x;
+                if (outY) *outY = y;
+                return 1;
+            }
+    return 0;
+}
 static int key_owner_count(const M11_GameViewState *state, unsigned short key)
 {
     const unsigned short identity = key & 0x3fffu;
@@ -280,6 +292,7 @@ int main(void)
             M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT,
             M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_TURN_RIGHT};
         unsigned skeletonSourceHealth[4];
+        unsigned wizardEyeSourceHealth[4];
         REQUIRE(locate_group(&state, 126, NULL, NULL, NULL) == 9 &&
                 state.world.things->groups[126].creatureType == 12 &&
                 state.world.things->groups[126].health[0] == 82 &&
@@ -289,8 +302,15 @@ int main(void)
                 strcmp(state.dm1ObjectNames[177], "KEY OF B") == 0 &&
                 !chain_has(&state, 9, 3, 11, 0x1879) && key_owner_count(&state, 0x1879) == 0,
                 "the original live Level 10 Skeleton group is present before test-only route setup");
+        REQUIRE(locate_group(&state, 79, NULL, NULL, NULL) == 9 &&
+                state.world.things->groups[79].creatureType == 3 &&
+                state.world.things->groups[79].health[0] == 164 &&
+                (state.world.things->groups[79].slot & 0x3fffu) == 0x2853,
+                "the original north-branch Wizard Eye carries the second Key of B");
         for (int h = 0; h < 4; ++h)
             skeletonSourceHealth[h] = state.world.things->groups[126].health[h];
+        for (int h = 0; h < 4; ++h)
+            wizardEyeSourceHealth[h] = state.world.things->groups[79].health[h];
         idle(&state, 5);
         for (size_t i = 0; i < sizeof(recruit_chani) / sizeof(*recruit_chani); ++i)
             REQUIRE(input(&state, recruit_chani[i]), "reach authentic CHANI mirror before Snake combat");
@@ -421,7 +441,66 @@ int main(void)
                     input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 2, 10, 3),
                     "ordinary M11 input passes through the opened north branch door");
         }
-        puts("PASS PC34 Level 10 Skeleton combat and Key of B pickup");
+        REQUIRE(locate_group(&state, 79, NULL, NULL, NULL) == 9 &&
+                state.world.things->groups[79].health[0] == 0 &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE,
+                "the north branch retains its original Wizard Eye target after the door opens");
+        /* Switch from exploration to an explicitly test-only combat pose. The
+         * Wizard Eye and its original HP/key remain unchanged. */
+        state.world.party.mapIndex = 9;
+        state.world.party.mapX = 9;
+        state.world.party.mapY = 7;
+        state.world.party.direction = 1;
+        for (int h = 0; h < 4; ++h)
+            state.world.things->groups[79].health[h] = wizardEyeSourceHealth[h];
+        REQUIRE(locate_group(&state, 79, NULL, NULL, NULL) == 9 &&
+                state.world.things->groups[79].creatureType == 3 &&
+                state.world.things->groups[79].health[0] == wizardEyeSourceHealth[0],
+                "restore the original Wizard Eye HP for isolated native branch combat");
+        REQUIRE(dm1stairs_fireball(&state, frame, 0),
+                "native Lo Ful Ir follows the source cast receipt against the original Wizard Eye");
+        for (int tick = 0; tick < 16 && state.world.things->groups[79].health[0]; ++tick) {
+            state.world.party.champions[0].hp.current = state.world.party.champions[0].hp.maximum;
+            state.world.party.champions[0].mana.current = state.world.party.champions[0].mana.maximum;
+            (void)M11_GameView_AdvanceIdleTick(&state);
+        }
+        REQUIRE(state.world.things->groups[79].health[0] < wizardEyeSourceHealth[0] && !state.partyDead,
+                "native Fireball flight damages the original Wizard Eye with test-only survival refills");
+        for (int shot = 1; shot < 16 && state.world.things->groups[79].health[0]; ++shot) {
+            int gx = -1, gy = -1, px = -1, py = -1, direction = -1;
+            REQUIRE(locate_group(&state, 79, &gx, &gy, NULL) == 9,
+                    "the live Wizard Eye group remains located during isolated combat");
+            /* Test-only combat poses keep the moving original target in range. */
+            if (gx > 0) { px = gx - 1; py = gy; direction = 1; }
+            else if (gx + 1 < state.world.dungeon->maps[9].width) { px = gx + 1; py = gy; direction = 3; }
+            else if (gy > 0) { px = gx; py = gy - 1; direction = 2; }
+            else { px = gx; py = gy + 1; direction = 0; }
+            state.world.party.mapX = px;
+            state.world.party.mapY = py;
+            state.world.party.direction = direction;
+            for (int tick = 0; state.actionDisabledTicks[0] && tick < 256; ++tick) {
+                state.world.party.champions[0].hp.current = state.world.party.champions[0].hp.maximum;
+                state.world.party.champions[0].mana.current = state.world.party.champions[0].mana.maximum;
+                (void)M11_GameView_AdvanceIdleTick(&state);
+            }
+            state.world.party.champions[0].hp.current = state.world.party.champions[0].hp.maximum;
+            state.world.party.champions[0].mana.current = state.world.party.champions[0].mana.maximum;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            REQUIRE(dm1stairs_fireball(&state, frame, 0),
+                    "native Lo Ful Ir follows the source cast receipt during Wizard Eye combat");
+            for (int tick = 0; tick < 16 && state.world.things->groups[79].health[0]; ++tick) {
+                state.world.party.champions[0].hp.current = state.world.party.champions[0].hp.maximum;
+                (void)M11_GameView_AdvanceIdleTick(&state);
+            }
+        }
+        {
+            int keyX = -1, keyY = -1;
+            REQUIRE(state.world.things->groups[79].health[0] == 0 && !state.partyDead &&
+                    find_floor_thing(&state, 9, 0x2853, &keyX, &keyY) &&
+                    key_owner_count(&state, 0x2853) == 1,
+                    "native Wizard Eye death drops its original second Key of B onto the floor");
+        }
+        puts("PASS PC34 Level 10 Skeleton and Wizard Eye Key of B drop");
         result = 0;
         goto done;
     }

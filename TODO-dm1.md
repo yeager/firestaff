@@ -106,8 +106,9 @@ anchor A `(14,12)` and the inscription `(14,11)`. Ian Clark's DMWeb walkthrough
 describes the north-facing inscription followed by the south/north/south/north
 Snake route. A focused real-media test uses a test-only map8 approach and
 combat clear, then takes the original stair and follows the S-shaped corridor
-with ordinary M11 turns and steps to the skeleton group at `(3,11)`. The route
-avoids all eight active reset fields. A separate controlled combat test
+with ordinary M11 turns and steps to the Skeleton group at `(3,11)`. PC34 data
+has no sensor on this tested corridor. The earlier claim of eight active reset
+fields is unsupported and has been removed. A separate controlled combat test
 recruits authentic CHANI, restores group126's original HP82 after a test-only
 hostile clear, and defeats it with two accepted native Lo Ful Ir projectiles
 (82→41→0), with test-only HP/mana/Fire-skill boosts. Its native death drops the
@@ -115,10 +116,16 @@ original Wooden Shield at `(3,11)`; ordinary pickup and IAIDO backpack input
 preserve it. Ordinary M11 movement then reaches and picks up original Key of B
 `0x2851` at `(3,12)`. Carrying it to the original north lock, a rendered keyhole
 click consumes it, opens door `(2,10)`, and ordinary movement enters that
-branch. Natural Level 9 access, Snake reset behavior, Wizard Eye branch
-completion, second Key of B, south branch and final exit remain open. The north
-pocket does not establish a map-data defect. DMWeb says the Snake exit is east;
-that wording has not yet been reconciled with the PC34 corridor coordinates.
+branch. A test-only combat pose, HP/mana refill and native Lo Ful Ir projectiles
+defeat PC34's Wizard Eye group79 (HP164); its original second Key of B `0x2853`
+appears on the floor with one owner. Ordinary travel through that branch,
+pickup and use of the second key, the south branch and final exit remain open.
+Natural Level 9 access and Snake reset behavior also remain unverified. Local
+PC34 data has no sensors along the tested S-route corridor. It has eleven
+sensor-driven teleport tiles around `(22–24,14–18)`, a separate area whose
+relationship to a claimed reset puzzle is not established. The north pocket
+does not establish a map-data defect. DMWeb says the Snake exit is east; that
+wording has not yet been reconciled with the PC34 corridor coordinates.
 
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
