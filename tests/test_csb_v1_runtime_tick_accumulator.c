@@ -2771,6 +2771,72 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
           "visible diagonal party does not wander and queues C37 pursuit");
 }
 
+static void test_c37_wander_follows_fresh_party_scent(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    printf("\n-- CSB C37 F0201 fresh scent pursuit --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[4] = 84;
+    dungeon.thing_type_counts[4] = 1;
+    raw[2] |= 0x10u;
+    test_put_le16(raw, 60, 0u);
+    test_put_le16(raw, 62, 1u);
+    test_put_le16(raw, 64, 1u);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xffffu);
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[88] = CREATURE_TYPE_RED_DRAGON;
+    raw[89] = 0xffu;
+    test_put_le16(raw, 90, 40u);
+    test_put_le16(raw, 98, (uint16_t)(1u << 5));
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 2;
+    profile.party_y = 1;
+    profile.champion_count = 1;
+    profile.dungeon_view_palette_index = 14u;
+    profile.csbwin_character_tail_invisible = 1u;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 2;
+    profile.pc34_party_scents.count = 2u;
+    profile.pc34_party_scents.entries[0] =
+        (DM1_V1_NeedsScentPc34Compat){0u, 2u, 0u, 60u};
+    profile.pc34_party_scents.entries[1] =
+        (DM1_V1_NeedsScentPc34Compat){1u, 2u, 0u, 60u};
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 2;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "scent fixture queues C37");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "scent fixture dispatches C37");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 2) ==
+              (int)(4u << 10),
+          "wandering group follows the next qualifying G0407 scent entry");
+}
+
 static void test_c37_back_facing_party_does_not_trigger_attack(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -7987,6 +8053,7 @@ int main(void)
     test_c37_archenemy_double_move_requests_buzz();
     test_c37_f0204_fluxcage_alternate_candidate();
     test_c37_visible_diagonal_party_starts_pursuit();
+    test_c37_wander_follows_fresh_party_scent();
     test_c37_back_facing_party_does_not_trigger_attack();
     test_c37_hidden_approach_uses_ordered_fallback();
     test_c37_f0202_exhaustion_preserves_group();

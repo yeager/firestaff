@@ -6269,6 +6269,71 @@ static int csb_v1_runtime_c7_direction_is_possible(
     }
 }
 
+/* ReDMCSB GROUP.C F0201/F0209 F20E/F20J scent route.  Return 1 when a fresh
+ * trail was selected (even if all four F0202 steps are blocked), 0 when the
+ * group has no qualifying scent.  Scent movement forbids imaginary pits and
+ * fake walls and does not use C7's random secondary-direction allowance. */
+static int csb_v1_runtime_f0201_scent_direction(
+    CSB_V1_RuntimeProfile *profile,
+    const CSB_V1_DungeonData *dungeon,
+    const struct CreatureBehaviorProfile_Compat *creature,
+    int level,
+    int source_x,
+    int source_y,
+    int *out_direction)
+{
+    const DM1_V1_NeedsScentListPc34Compat *scents;
+    const DM1_V1_NeedsScentPc34Compat *strength_scent;
+    const DM1_V1_NeedsScentPc34Compat *next_scent;
+    int ordinal;
+    int smell_range;
+    int primary;
+    int secondary;
+    int directions[4];
+    int index;
+
+    if (!profile || !dungeon || !creature || !out_direction ||
+        level < 0 || level > UINT16_MAX || source_x < 0 || source_x > UINT16_MAX ||
+        source_y < 0 || source_y > UINT16_MAX) return 0;
+    scents = &profile->pc34_party_scents;
+    if (scents->count > DM1_V1_NEEDS_SCENT_CAPACITY) return 0;
+    smell_range = creature->smellRange;
+    if (smell_range == 0) return 0;
+    ordinal = DM1_V1_Needs_GetScentOrdinalPc34Compat(
+        scents, (uint16_t)level, (uint16_t)source_x, (uint16_t)source_y);
+    if (ordinal <= 0 || ordinal >= (int)scents->count) return 0;
+    strength_scent = &scents->entries[ordinal - 1];
+    next_scent = &scents->entries[ordinal];
+    if (strength_scent->strength +
+            csb_v1_runtime_main_random_mod(profile, 4) <=
+        30 - (smell_range << 1)) return 0;
+    if (!csb_v1_runtime_c7_f0228_directions(
+            profile, source_x, source_y, next_scent->mapX, next_scent->mapY,
+            &primary, &secondary)) return 0;
+
+    directions[0] = primary;
+    directions[1] = secondary;
+    directions[2] = (secondary + 2) & 3;
+    directions[3] = (primary + 2) & 3;
+    for (index = 0; index < 3; ++index) {
+        if (csb_v1_runtime_c7_direction_is_possible(
+                profile, dungeon, creature, level, source_x, source_y,
+                directions[index], 0, NULL)) {
+            *out_direction = directions[index];
+            return 1;
+        }
+    }
+    if (csb_v1_runtime_main_random_mod(profile, 4) == 0 &&
+        csb_v1_runtime_c7_direction_is_possible(
+            profile, dungeon, creature, level, source_x, source_y,
+            directions[3], 0, NULL)) {
+        *out_direction = directions[3];
+    } else {
+        *out_direction = -1;
+    }
+    return 1;
+}
+
 static int csb_v1_runtime_c7_select_f0202_direction(
     CSB_V1_RuntimeProfile *profile,
     const CSB_V1_DungeonData *dungeon,
@@ -6689,6 +6754,7 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                 int wander_x = record->mapX;
                 int wander_y = record->mapY;
                 int wandered = 0;
+                int scent_route_selected = 0;
                 CSB_V1_RuntimeActiveGroupState *active_state;
                 int attempt;
 
@@ -6696,7 +6762,29 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record(
                  * wander move is considered at all.  If it is, M004 supplies
                  * an absolute (not relative-to-C04-facing) start direction.
                  * Both calls advance G0349 exactly once. */
-                if (csb_v1_runtime_main_random1(profile)) {
+                if (behavior == 0) {
+                    int scent_direction = -1;
+                    scent_route_selected = csb_v1_runtime_f0201_scent_direction(
+                        profile, dungeon, creature_profile,
+                        record->mapIndex, record->mapX, record->mapY,
+                        &scent_direction);
+                    if (scent_route_selected && scent_direction >= 0) {
+                        static const int dx[4] = { 0, 1, 0, -1 };
+                        static const int dy[4] = { -1, 0, 1, 0 };
+                        wander_dir = scent_direction;
+                        wander_x = record->mapX + dx[scent_direction];
+                        wander_y = record->mapY + dy[scent_direction];
+                        csb_v1_runtime_sync_active_group_state_from_record(
+                            profile, group_thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY, 0, 0);
+                        wandered = csb_v1_runtime_move_group_thing_to_square(
+                            profile, dungeon, group_thing,
+                            record->mapIndex, record->mapX, record->mapY,
+                            record->mapIndex, wander_x, wander_y);
+                    }
+                }
+                if (!scent_route_selected &&
+                    csb_v1_runtime_main_random1(profile)) {
                     wander_dir = csb_v1_runtime_main_random2(profile);
                     csb_v1_runtime_sync_active_group_state_from_record(
                         profile, group_thing, thing_record,
