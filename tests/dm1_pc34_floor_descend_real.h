@@ -173,10 +173,16 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
   thing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,thing);
  }
  fprintf(stderr,"Map7 Z stair landing accepted map%d pose%d,%d,d%d sensors611/317=%d/%d\n",s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.things->sensorCount>611,s->world.things->sensorCount>317);
- /* Test-only side approach: packed cell3 is the wall's southwest face, so
-  * approach from west (8,22) facing east to match M018_OPPOSITE(direction). */
- s->world.party.mapX=8;s->world.party.mapY=22;s->world.party.direction=1;
- fprintf(stderr,"Map7 Z CHEAT side pose8,22,d1 front wall9,22 packed cell3; target8,21=%02x\n",s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21]);
+ int sideAction=-1;
+ int naturalSideRoute=dm1fd_plan_square(s,map7,8,22,&sideAction,0);
+ int liveMap7Groups=0;for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&locate_group(s,gi,NULL,NULL,NULL)==map7)liveMap7Groups++;
+ fprintf(stderr,"Map7 Z west-side natural route planner=%d firstAction%d liveGroups%d\n",naturalSideRoute,sideAction,liveMap7Groups);
+ /* First try the side approach using ordinary live-group-aware movement.
+  * Only orientation is forced afterward so the click can be isolated. */
+ int naturalSideWalk=dm1fd_walk_to_square(s,map7,8,22);
+ fprintf(stderr,"Map7 Z west-side ordinary walk=%d pose%d,%d,d%d; cell3 click orientation is east\n",naturalSideWalk,s->world.party.mapX,s->world.party.mapY,s->world.party.direction);
+ if(!naturalSideWalk){s->world.party.mapIndex=map7;s->world.party.mapX=8;s->world.party.mapY=22;}
+ s->world.party.direction=1;
  M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick;
  int clicked=dm1heal_click(s,fb,112,82);
  for(int n=0;clicked&&n<16;n++)if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
