@@ -226,6 +226,19 @@ int main(void)
     int result = 1;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON_ONLY")) {
+        /* Isolated original-media probe with one test-only living leader. */
+        state.world.party.mapIndex = 8;
+        F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[0]);
+        state.world.party.champions[0].present = 1;
+        state.world.party.champions[0].hp.current = 100;
+        state.world.party.champions[0].hp.maximum = 100;
+        state.world.party.championCount = 1;
+        state.world.party.activeChampionIndex = 0;
+        int probeResult = dm1fd_probe_level9_g_to_level8_z(&state, frame);
+        result = probeResult ? 0 : 1;
+        goto done;
+    }
     static const M12_MenuInput route_to_c127[] = {
         M12_MENU_INPUT_UP,          M12_MENU_INPUT_UP,          M12_MENU_INPUT_UP,
         M12_MENU_INPUT_UP,          M12_MENU_INPUT_UP,          M12_MENU_INPUT_STRAFE_LEFT,

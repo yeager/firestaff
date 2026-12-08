@@ -173,17 +173,19 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
   thing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,thing);
  }
  fprintf(stderr,"Map7 Z stair landing accepted map%d pose%d,%d,d%d sensors611/317=%d/%d\n",s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.things->sensorCount>611,s->world.things->sensorCount>317);
- /* Test-only orientation cheat: the preceding landing direction's normal
-  * turn mapping is independently under investigation. Keep click execution
-  * authentic and face the referenced north-wall sensor deterministically. */
- s->world.party.direction=0;
- fprintf(stderr,"Map7 Z button view direction=%d source wall ornament hitbox local96..131,127..190; screen-y intersects viewport at160..168 tile8,21=%02x\n",s->world.party.direction,s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21]);
+ /* Test-only side approach: packed cell3 is the wall's southwest face, so
+  * approach from west (8,22) facing east to match M018_OPPOSITE(direction). */
+ s->world.party.mapX=8;s->world.party.mapY=22;s->world.party.direction=1;
+ fprintf(stderr,"Map7 Z CHEAT side pose8,22,d1 front wall9,22 packed cell3; target8,21=%02x\n",s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21]);
  M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick;
- /* The wall-cell hitbox is in viewport-relative coordinates. Its visible
-  * sliver at the 136px viewport bottom maps to screen y160..168. */
- int clicked=dm1heal_click(s,fb,113,165);
+ int clicked=dm1heal_click(s,fb,112,82);
  for(int n=0;clicked&&n<16;n++)if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
  fprintf(stderr,"Map7 Z wall-button rendered click%d tick%u->%u tile8,21=%02x sensor611=%u sensor317=%u\n",clicked,tick,s->world.gameTick,s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21],s->world.things->sensors[611].value,s->world.things->sensors[317].value);
+ struct PartyState_Compat passage=s->world.party;struct MovementResult_Compat passageEdge={0};
+ passage.mapX=8;passage.mapY=22;passage.direction=0;
+ int opened=F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&passage,MOVE_FORWARD,&passageEdge)&&
+  passageEdge.newMapIndex==map7&&passageEdge.newMapX==8&&passageEdge.newMapY==21;
+ fprintf(stderr,"Map7 Z wall passage forward probe=%d at8,22,N -> map%d,%d,%d byte%02x\n",opened,passageEdge.newMapIndex,passageEdge.newMapX,passageEdge.newMapY,s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21]);
  for(int x=0;x<s->world.dungeon->maps[map7].width;x++)for(int y=0;y<s->world.dungeon->maps[map7].height;y++){
   unsigned char a=before7[x*s->world.dungeon->maps[map7].height+y];
   unsigned char b=s->world.dungeon->tiles[map7].squareData[x*s->world.dungeon->maps[map7].height+y];
@@ -209,7 +211,7 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
   s->world.party.champions[h].hp.current=s->world.party.champions[h].hp.maximum;
   s->world.party.champions[h].mana.current=s->world.party.champions[h].mana.maximum;
  }
- return 1;
+ return opened;
 }
 /* Open the reachable west-side Level 9 button door using its rendered wall
  * control, then prove the ordinary door animation completes. */
