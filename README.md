@@ -54,8 +54,9 @@ Recent verified DM1 work includes:
 - Natural DOS PC34 play continues through map7's Solid lock and map8 arrival.
   On Level 9 it recovers with Lo Vi, opens the west-side Door97 using its real
   button, crosses into the pocket and picks up, reads and stores the original
-  `LIGHTNING BOLT / OH KATH RA` scroll. The Ruster and onward route remain
-  unresolved; see [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
+  `LIGHTNING BOLT / OH KATH RA` scroll. A real WUUF Poison Bolt reaches
+  Ruster's square but causes no measured HP loss. Ruster and the onward route
+  remain unresolved; see [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 - Native PC34 FUSE HNM creation, Chaos escape and physical continuation,
   plus authenticated projectile/creature/explosion type ordering with reciprocal
   C14 event indices. Focused Release and sanitizer controls pass for both

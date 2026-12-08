@@ -213,6 +213,50 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
     dm1cavern_owners(s,scrollThing)==1&&dm1wt_poison(s),
     "ordinary inventory storage keeps the exact read scroll carried by the party");
    foundScroll=1;
+   int fixedFiringTile=dm1fd_walk_to_square(s,map,13,30);
+   int rusterX=-1,rusterY=-1;unsigned rusterCells=0;
+   int rusterMap=locate_group(s,57,&rusterX,&rusterY,&rusterCells);
+   fprintf(stderr,"Map8 return to firing corridor fixedTile%d party%d,%d group57 map%d at%d,%d cells%02x\n",
+    fixedFiringTile,s->world.party.mapX,s->world.party.mapY,rusterMap,rusterX,rusterY,rusterCells);
+   int firingX=rusterX-2,firingY=rusterY;
+   int safeApproach=rusterMap==map&&rusterY==30&&firingX>=0&&
+    dm1fd_walk_to_square(s,map,firingX,firingY)&&dm1cavern_face(s,1)&&dm1wt_poison(s);
+   int water=M11_GameView_GetSkillLevel(s,2,19);
+   rusterX=-1;rusterY=-1;rusterCells=0;rusterMap=locate_group(s,57,&rusterX,&rusterY,&rusterCells);
+   int rusterOnBeam=rusterMap==map&&rusterY==30&&rusterX==s->world.party.mapX+2&&
+    s->world.party.mapY==30&&s->world.party.direction==1&&dm1m4_group(s,map,rusterX,rusterY)==57;
+   fprintf(stderr,"Map8 Ruster approach safe%d party%d,%d,d%d group57 map%d at%d,%d cells%02x beam%d WUUF Water%d mana%u HP%u/%u/%u\n",
+    safeApproach,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+    rusterMap,rusterX,rusterY,rusterCells,rusterOnBeam,water,s->world.party.champions[2].mana.current,
+    s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
+    s->world.party.champions[2].hp.current);
+   if(safeApproach&&rusterOnBeam&&water>=1&&s->world.party.champions[2].mana.current>=11&&
+      !s->actionDisabledTicks[2]){
+    unsigned hpBefore=s->world.things->groups[57].health[0];
+    FD_REQUIRE(dm1des_ven_cast_for_caster(s,fb,2),
+     "one ordinary Lo Des Ven attempt pays real Water19 mana against the aligned original Ruster");
+    if(dm1des_ven_last_cast_created){
+     int pi=dm1des_ven_last_cast_projectile;
+     FD_REQUIRE(pi>=0&&pi<PROJECTILE_LIST_CAPACITY,"accepted WUUF cast owns its actual projectile slot");
+     for(int wait=0;wait<8&&s->world.projectiles.entries[pi].reserved3;wait++){
+      const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[pi];
+      int gx=-1,gy=-1;unsigned gc=0;(void)locate_group(s,57,&gx,&gy,&gc);
+      fprintf(stderr,"Map8 PoisonBolt step%d projectile%d,%d,d%d attack%d poison%d type%d Ruster%d,%d cells%02x HP%u\n",
+       wait,p->mapX,p->mapY,p->direction,p->attack,p->poisonAttack,p->attackTypeCode,gx,gy,gc,
+       s->world.things->groups[57].health[0]);
+      FD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),
+       "native Poison Bolt advances with Level 9 groups and party survival still active");
+     }
+     fprintf(stderr,"Map8 paid WUUF Poison Bolt RusterHP%u->%u projectileActive%d tick%u\n",
+      hpBefore,s->world.things->groups[57].health[0],
+      s->world.projectiles.entries[pi].reserved3,s->world.gameTick);
+    }else{
+     fprintf(stderr,"Map8 WUUF Poison Bolt failed the source practice roll after paying 11 mana; RusterHP%u\n",
+      s->world.things->groups[57].health[0]);
+    }
+   }else{
+    fprintf(stderr,"Map8 no Poison Bolt attempted: source alignment, Water skill, action gate or mana check failed\n");
+   }
    break;
   }
   item=F0512_DUNGEON_GetThingNext_Compat(s->world.things,item);
