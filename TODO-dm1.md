@@ -95,6 +95,24 @@ pit at `(9,7)` to open Door `(9,8)`. Chest and pit approach poses remain
 controlled; this does not verify the whole Level 9 route in one natural
 campaign.
 
+2026-12-08 Level 9 lower-floor follow-up: after the Door132 pose cheat and
+real rendered button, the campaign reaches sensor252 and drops the original
+chest to map8 `(9,7)`. The collision-aware route planner identifies the
+down-stair at `(10,5)`, but the ordinary walk from the sensor area fails on
+its first M11 edge, so this is not a natural descent proof. A test-only pose
+at `(9,5,d1)` followed by the normal F0702/F0705 stair checks and M11 input
+does hand off to map9 `(12,0,d2)`; the original chest remains on map8 `(9,7)`.
+From that landing, live-group planning reaches only the same return stair at
+`(12,0)`, which lands back at map8 `(10,5)`. Other map9 up stairs resolving
+to map8 `(14,17)`, `(16,27)` and `(19,29)` have no live-group approach from
+the arrival pose. A test-only placement at `(16,13)` and ordinary input through
+the real stair at `(16,12)` returns to map8 `(14,17)`, but the live-group
+planner still cannot reach the dropped chest. The hintbook sequence therefore
+remains incomplete: defeat or route around map9 blockers, establish the
+intended return stair and gem path, open the chest/pit/door sequence with
+normal play, and continue the Level 9 route. The probes do not claim a natural
+chest recovery or whole-floor completion.
+
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 
 The current original-data caller passes Creature Cavern, Room Of The Gem and
