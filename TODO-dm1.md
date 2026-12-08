@@ -86,40 +86,59 @@ using the gem in the pit, and continuing through that door remain unverified
 as natural gameplay; the existing C004 regression still uses controlled
 approach poses. A separate original-campaign probe opens map8 Door122, Door132
 and Door133 with their real rendered buttons after test-only party position and
-resource resets. The original sensor252 at `(9,11)` targets a closed pit at
-`(28,0)`; one ordinary step onto its floor sensor changes that tile from `b0`
-to `b8` and moves the original chest to `(9,7)`. The real-media C004 regression
-now triggers that pit with ordinary movement, retrieves and opens the dropped
-chest through the normal UI, and drops its Green Gem into the separate sensor253
-pit at `(9,7)` to open Door `(9,8)`. Chest and pit approach poses remain
-controlled; this does not verify the whole Level 9 route in one natural
-campaign.
+resource resets. The original sensor252 at `(9,11)` activates object-only
+teleporter167 at `(28,0)`, changing that tile from `b0` to `b8`. Its scope3
+record targets the closed pit at `(9,7)`, carrying the original chest there.
+The real-media C004 regression now triggers the teleporter with ordinary
+movement, retrieves and opens the chest through the normal UI, and drops its
+Green Gem into the sensor253 pit at `(9,7)` to open Door `(9,8)`. Chest and pit
+approach poses remain controlled; this does not verify the whole Level 9 route
+in one natural campaign.
 
 2026-12-08 Level 9 lower-floor follow-up: after the Door132 pose cheat and
-real rendered button, the campaign reaches sensor252 and drops the original
-chest to map8 `(9,7)`. The collision-aware route planner identifies the
+real rendered button, the campaign reaches sensor252 and sends the original
+chest through teleporter167 to map8 `(9,7)`. The collision-aware route planner identifies the
 down-stair at `(10,5)`, but the ordinary walk from the sensor area fails on
 its first M11 edge, so this is not a natural descent proof. A test-only pose
 at `(9,5,d1)` followed by the normal F0702/F0705 stair checks and M11 input
 does hand off to map9 `(12,0,d2)`; the original chest remains on map8 `(9,7)`.
 From that landing, live-group planning reaches only the same return stair at
-`(12,0)`, which lands back at map8 `(10,5)`. Other map9 up stairs resolving
-to map8 `(14,17)`, `(16,27)` and `(19,29)` have no live-group approach from
-the arrival pose. A test-only placement at `(16,13)` and ordinary input through
-the real stair at `(16,12)` returns to map8 `(14,17)`, but the live-group
-planner still cannot reach the dropped chest. The source F stair at map9
-`(12,0)` has now been approached and taken back normally, landing at map8
-`(10,5)`. The chest is at the open pit `(9,7)`; the live group-aware planner
-finds none of the four adjacent squares from the F landing or alternate G
-return landing `(14,17)`. Map8 teleporter165 `(12,5)` is active
-with scope1 (creatures only), so it cannot carry the party around the wall. A
-test-only placement at `(8,7)` followed by ordinary rendered floor-item input
-does retrieve the original chest, confirming the pickup path separately from
-navigation. Natural access to the chest and the intended gem route remain
-unresolved; examine the handbook's F/G labels and map/teleporter path before
-calling this a game defect. Continue the Level 9 route through the chest, gem
-pit, door and later puzzles. These probes do not claim a natural chest recovery
-or whole-floor completion.
+`(12,0)`, which lands back at map8 `(10,5)`. Map9 stairs at `(16,12)`,
+`(18,22)` and `(21,24)` resolve to map8 `(14,17)`, `(16,27)` and `(19,29)`.
+A forced approach followed by the real `(16,12)` stair input returns normally
+to `(14,17)`. From each of the four map8 return landings, both the live-group
+and terrain-only planners find no route to any of the four squares adjacent to
+the chest pit `(9,7)`. Map8 teleporter165 `(12,5)` has scope1 (creatures only)
+and cannot carry the party around the wall. A test-only placement at `(8,7)`
+followed by ordinary rendered floor-item input retrieves the original chest,
+confirming pickup separately from navigation. Natural chest access and the
+intended gem route remain unresolved; correlate the handbook's F/G labels with
+map geometry and puzzle gates before calling this a game defect. Continue the
+Level 9 route through the chest, gem pit, door and later puzzles. The probes do
+not claim a natural chest recovery or whole-floor completion.
+
+2026-12-08 Level 9 return-route correction: from the gem-stair return `(14,17)`,
+terrain-only routing reaches the dry chest-adjacent square `(10,7)` when test
+state opens west doors 74/97/122/132/133 and Door100; Door98 stays closed. The
+live-group search finds no approach in the current encounter state. With Door100
+closed, neither its four adjacent wall-button positions nor any button approach
+from the other three map9 return landings is reachable in that door-state probe.
+The probe previously crashed when its diagnostic planner received a null
+`firstAction`; that query is now safe. Two unresolved gates remain: how the
+intended route opens Door100 and which live monsters block movement after it is
+open. ReDMCSB F0264 and extracted PC34 source both state that the party never
+levitates: stepping onto a real open pit falls to the next level. Do not add a
+party levitation cheat or change that original behavior. Continue tracing the
+Door100 puzzle route and then the intended combat/door sequence. A fresh full `test_m11_dm1_pc34_campaign_first_key_real`
+replay with `FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE=1` exited 0 and again
+reached map8/Level 9 Lo Vi recovery. The optional geometry probe checks all
+four map9 returns and all four map7-to-map8 returns with west doors
+74/97/122/132/133 open: no terrain-only route reaches any adjacent square of
+sensor283 while Door100 remains closed. After a test-only Door100 open, only
+the dry `(10,7)` chest approach is terrain-reachable from `(14,17)`; live groups
+still block it. This narrows the unresolved route to Door100's wall button or
+another route-changing puzzle state, followed by the encounter blockers; it
+still does not prove which monster blocks the party.
 
 ## PC34 campaign after APPROACH direction correction (2026-12-07)
 
