@@ -1,34 +1,36 @@
 ## Current natural PC34 continuation (2026-12-08)
 
-The current working-branch natural DOS PC34 input run exits 0 after reaching
-map8, after clearing map7's original three-Mummy group, opening its Solid-key
-door, and taking the real stair at `(4,20)`. The heroes reach `(12,26,d2)` at
-T31218 with 10 live groups; they survived the transition from door HP4/40/42,
-though exact arrival HP was not logged. The natural replay then enters original
-imaginary fake wall `(8,30)` and reaches its far-side corridor `(8,31)` at
-T31235 with HP5/40/42. The movement model finds no route from either side to
-any Level 10 stair, even when live groups are ignored. The authentic door thing
-133 at `(18,31)` has `button=1` (and neither melee nor magic destructible), so
-the source click path accepts its panel. With the door still closed, none of
-the four squares adjacent to candidate sensor424 is reachable, even ignoring
-groups. Opening this door is the next natural interaction to verify; no door
-click has been performed yet.
+The current working-branch natural DOS PC34 input replay exits 0 after reaching
+map8, clearing map7's original three-Mummy group, opening its Solid-key door,
+and taking the real stair at `(4,20)`. The heroes arrive at `(12,26,d2)` at
+T31218 with 10 live groups. Lo Vi raises CHANI from HP4 to 18. The party enters
+the original imaginary fake wall `(8,30)`, then reaches the far-side corridor
+`(8,31)`. It moves to the west face of Door97 at `(8,23)`, clicks the actual
+D1C button, opens the door and crosses it to `(10,23)`. There it picks up the
+original scroll `0x9c0d`, reads its full text `LIGHTNING BOLT / OH KATH RA`
+through the held inventory eye, and stores the same item in the party.
+
+Ruster group57 at `(15,30/31)` remains alive. Five natural Katana attempts
+dealt nine damage while party HP fell from `18/70/42` to `19/46/16`; repeated
+melee is a poor route. At the scroll checkpoint CHANI/IAIDO/WUUF have Air skill
+`4/1/1` and mana `10/8/22`. Lo-power OH KATH RA requires Air 5 and 17 mana;
+no Lightning cast or damage is claimed. Continue by establishing a safe way to
+improve recovery and attack options, then verify the route through Ruster and
+the eastern Door133 at `(18,31)`.
 The original inscription strings decode at `(7,30)` (“WHEN IS ROCK NOT ROCK”),
 `(17,5)` (“WHAT IS UNDER FOOT IS SOON OVERHEAD”) and `(23,14)` (“LIGHTER
-THAN A FEATHER”), matching DMWeb's sequence. Static map data places Ruster
-group57 at `(15,30)` on the eastward corridor; the party has not walked there
-or fought it. Sensor424 at `(24,26)` is a strong candidate for DMWeb's button
-B: it is a once-only C001 click sensor targeting the closed fake wall
+THAN A FEATHER”), matching DMWeb's sequence. Ruster group57 is still alive
+after the five-attack probe. Sensor424 at `(24,26)` is a candidate for DMWeb's
+button B: it is a once-only C001 click sensor targeting the closed fake wall
 `(20,28)`, which the hintbook describes as B's secret chamber. This link is
-not gameplay-verified; confirm the ordinary wall click and resulting wall
-state before marking B or the chamber open.
-Map8 is Dungeon Level 9, the Rat Level. Its original map census shows four
-downward stairs at `(10,5)`, `(14,17)`, `(16,27)` and `(19,29)`, plus VI
-potions at `(23,20)` and `(28,0)`; access and pickup are unverified. DMWeb's
+not gameplay-verified; the earlier arrival survey found its approaches
+unreachable. The map census shows four downward stairs at `(10,5)`,
+`(14,17)`, `(16,27)` and `(19,29)`, plus VI potions at `(23,20)` and `(28,0)`;
+access and pickup are unverified. DMWeb's
 Level 9 route requires the gem/pit sequence, fireball plates, Vexirk, Corbamite
 lock, Skeleton Key and RA Key before the exit. Solve these with real inputs and
-verify the natural descent. Safe recovery remains open; a map7 Lo Vi recovery
-trial returned without healing. Also return to map7 to verify its Skeleton
+verify the natural descent. Level 9 entry recovery passes; its safe-area extent
+and later recovery remain untested. Also return to map7 to verify its Skeleton
 stairs, then finish the original levels through the natural FUSE/ending
 handoff. Save, audio, visual and other-edition parity remain separate open
 work. RAR files remain out of scope. See the

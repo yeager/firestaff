@@ -1,3 +1,16 @@
+## PC34 Level 9 west pocket and Lightning scroll (2026-12-08)
+
+The unbroken original-data replay reaches map8, crosses the original imaginary
+wall at `(8,30)`, opens Door97 through its D1C button and crosses into the west
+pocket. It picks up Thing `0x9c0d`, reads the source text
+`LIGHTNING BOLT\n\nOH KATH RA.` through the live inventory eye, and stores the
+same object with one party owner. Natural Level 9 Lo Vi recovery raises CHANI
+from HP4 to 18. At the scroll checkpoint the party has Air skill `4/1/1` and
+mana `10/8/22`; Lo-power Lightning needs Air 5 and 17 mana, so no spell cast or
+Ruster damage is claimed. The complete original DOS PC34 replay exits 0. The
+Ruster, Door133, gem/pit sequence, later floors and natural ending remain
+unverified. See [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
+
 ## PC34 Time resource-trip Apple lifetime (2026-12-07)
 
 Validate the actual finite Apple as consumed or uniquely carried after
