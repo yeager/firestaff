@@ -7,16 +7,21 @@ T31218 with 10 live groups; they survived the transition from door HP4/40/42,
 though exact arrival HP was not logged. The natural replay then enters original
 imaginary fake wall `(8,30)` and reaches its far-side corridor `(8,31)` at
 T31235 with HP5/40/42. The movement model finds no route from either side to
-any Level 10 stair, even when live groups are ignored. Closed original doors,
-including `(18,31)`, and their sensor/button links now need to be solved.
+any Level 10 stair, even when live groups are ignored. The authentic door thing
+133 at `(18,31)` has `button=1` (and neither melee nor magic destructible), so
+the source click path accepts its panel. With the door still closed, none of
+the four squares adjacent to candidate sensor424 is reachable, even ignoring
+groups. Opening this door is the next natural interaction to verify; no door
+click has been performed yet.
 The original inscription strings decode at `(7,30)` (“WHEN IS ROCK NOT ROCK”),
 `(17,5)` (“WHAT IS UNDER FOOT IS SOON OVERHEAD”) and `(23,14)` (“LIGHTER
 THAN A FEATHER”), matching DMWeb's sequence. Static map data places Ruster
-group57 at `(15,30)` on the eastward corridor; that route is not yet walked.
-Sensor424 at `(24,26)` is a candidate for DMWeb's button B because it is a
-once-only C001 click sensor targeting the closed fake wall `(20,28)`. This is
-not gameplay-verified; don't mark the button or chamber open until ordinary
-wall input confirms it.
+group57 at `(15,30)` on the eastward corridor; the party has not walked there
+or fought it. Sensor424 at `(24,26)` is a strong candidate for DMWeb's button
+B: it is a once-only C001 click sensor targeting the closed fake wall
+`(20,28)`, which the hintbook describes as B's secret chamber. This link is
+not gameplay-verified; confirm the ordinary wall click and resulting wall
+state before marking B or the chamber open.
 Map8 is Dungeon Level 9, the Rat Level. Its original map census shows four
 downward stairs at `(10,5)`, `(14,17)`, `(16,27)` and `(19,29)`, plus VI
 potions at `(23,20)` and `(28,0)`; access and pickup are unverified. DMWeb's

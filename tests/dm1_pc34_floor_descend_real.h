@@ -20,7 +20,7 @@ static void dm1fd_report_frontier(M11_GameViewState *s,int mapIndex)
  for(int x=0;x<map->width;x++)for(int y=0;y<map->height;y++){
   unsigned char tile=s->world.dungeon->tiles[mapIndex].squareData[x*map->height+y];
   if(((tile>>5)&7)==DUNGEON_ELEMENT_FAKEWALL)fprintf(stderr,"Map%d fakewall%d,%d byte%02x imaginary%d open%d\n",mapIndex,x,y,tile,!!(tile&1),!!(tile&4));
-  if(((tile>>5)&7)==DUNGEON_ELEMENT_DOOR)fprintf(stderr,"Map%d door%d,%d byte%02x state%d\n",mapIndex,x,y,tile,tile&7);
+  if(((tile>>5)&7)==DUNGEON_ELEMENT_DOOR){unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,mapIndex,x,y);int button=-1,doorIndex=-1;while(t!=THING_NONE&&t!=THING_ENDOFLIST){if(THING_GET_TYPE(t)==THING_TYPE_DOOR){doorIndex=THING_GET_INDEX(t);if(doorIndex<s->world.things->doorCount)button=s->world.things->doors[doorIndex].button;break;}t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t);}fprintf(stderr,"Map%d door%d,%d byte%02x state%d thing%d button%d\n",mapIndex,x,y,tile,tile&7,doorIndex,button);}
  }
  for(int x=0;x<map->width;x++)for(int y=0;y<map->height;y++){
   unsigned char tile=s->world.dungeon->tiles[mapIndex].squareData[x*map->height+y];if(((tile>>5)&7)!=DUNGEON_ELEMENT_STAIRS)continue;

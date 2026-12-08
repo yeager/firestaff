@@ -554,6 +554,15 @@ int main(void)
     REQUIRE(dm1fd_walk_to_square(&state, 8, 8, 31), "ordinary live PC34 forward movement passes through the original imaginary fake wall into its far-side corridor");
     fprintf(stderr, "Map8 natural post-fakewall party%d,%d,d%d GT%u HP%u/%u/%u\n", state.world.party.mapX, state.world.party.mapY, state.world.party.direction, state.world.gameTick, state.world.party.champions[0].hp.current, state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current);
     {
+        static const int around_button[][2] = {{23,26},{24,25},{25,26},{24,27}};
+        for (size_t i = 0; i < sizeof(around_button)/sizeof(around_button[0]); ++i) {
+            int action = -1;
+            fprintf(stderr, "Map8 sensor424 approach%d,%d reachable ignoring groups%d\n",
+                    around_button[i][0], around_button[i][1],
+                    dm1fd_plan_square(&state, 8, around_button[i][0], around_button[i][1], &action, 1));
+        }
+    }
+    {
         int action = -1, stairX = -1, stairY = -1;
         if (dm1fd_plan_down_stair(&state, 8, 9, &action, &stairX, &stairY, 0))
             fprintf(stderr, "Map8 far-side group-free route reaches down-stair%d,%d firstAction%d\n", stairX, stairY, action);
