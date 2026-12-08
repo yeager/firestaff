@@ -1190,7 +1190,8 @@ gaps and bounds what can be concluded:
   matching original and Firestaff pose, then verify source index selection,
   transparency, draw order, palette/light row and inscription raster before
   changing any asset mapping. Use the installed originals; do not replace
-  these records with generated art.
+  these records with generated art. A later source-derived pit raster test is
+  recorded below; same-state original capture comparison remains open.
 - A concrete cross-platform wall-ornament mismatch existed in that Amiga
   viewport route: the M615 provider supplies original Amiga records, while
   F0107's shared PC34 planner derives its initial source plan from PC
@@ -1977,17 +1978,22 @@ edition and source-media provenance that binds its `dungeon.dat`,
   Amiga provider accepts the pit records 49..69, the source dungeon is the
   canonical shared `DUNGEON.DAT` (MD5
   `6695d2acebce49f95db1d8f3a5c733de`), and the map/aspect grids use matching
-  fixed 32-cell row strides. The generic F0104 plan, native Amiga pit record
-  mapping and final Amiga pixels still need an original-frame comparison;
-  current evidence does not isolate a further pit-specific defect.
-- The A31M source-path probe now exposes a renderer dispatch issue: F0128
+  fixed 32-cell row strides. At the time of this audit, these checks alone did
+  not establish native Amiga pit placement or final raster parity; the dated
+  F0104/F0105 follow-up below records the bounded source-derived test.
+2026-12-08 A31M F0104/F0105 floor-pit raster follow-up: the source-path probe
+exposed a renderer dispatch issue: F0128
   skipped CSB's D3L2/D3R2 and D2L2/D2R2 element handlers when the legacy PC
   wall atlas was absent, even though the source-graphic provider was bound.
   The handlers now run before the atlas-only generic wall fallback. An
   in-memory open-pit probe confirms that the authentic A31M C049 is requested
-  by F0104, but the 22x10 source record is not rasterized into the current
-  PC34 73x49 wall-frame aperture. Native Amiga pit pixel placement remains
-  unverified pending a same-state original capture.
+  by F0104, but the 22x10 source record was not rasterized into the current
+  PC34 73x49 wall-frame aperture. The Amiga route now resolves C696 C850/C851
+  against C003: C850 places native C049 at the left edge, while C851 right
+  aligns and F0105 horizontally flips it. The A31M original-media test
+  compares visible final-frame pixels against decoded C049 for controlled
+  D3L2 and D3R2 open-pit poses. This verifies source selection and placement,
+  not a same-state original-emulator frame or full Amiga viewport parity.
 2026-10-26 F31 FM Towns spell panel: F31's authenticated C009 panel and
 champion tabs no longer depend on the unrelated DM1 PC34 M653 font receipt.
 When that receipt is unavailable, Firestaff keeps the source C009 background
