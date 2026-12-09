@@ -97,6 +97,10 @@ typedef struct CSB_V1_BootProfile {
      * never written to asset-cache or back into the source archive. */
     uint8_t *fmtowns_graphics_bytes;
     size_t fmtowns_graphics_size;
+    /* Decoded F31 C696 layout retained for source-exact viewport placements.
+     * The per-frame object drawer must not unpack this graphics record again. */
+    uint8_t *fmtowns_layout696_bytes;
+    size_t fmtowns_layout696_size;
     uint8_t *fmtowns_dungeon_bytes;
     size_t fmtowns_dungeon_size;
     /* The C03 executable and its authentic MINI.DAT seed are retained in

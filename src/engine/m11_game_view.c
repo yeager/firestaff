@@ -59352,6 +59352,8 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
              CSB_V1_VARIANT_FMTOWNS_EN ||
          ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id ==
              CSB_V1_VARIANT_FMTOWNS_JA)) {
+        const CSB_V1_BootProfile *csb_profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
         int zone_x = 0;
         int zone_y = 0;
         int scale_units = 32;
@@ -59384,16 +59386,24 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
                              (unsigned int)scale_units +
                              (unsigned int)(scale_units >> 1)) >> 5);
         if (plan.draw_w <= 0 || plan.draw_h <= 0 ||
-            !dm1_viewport_3d_c2500_object_raw_zone_point(
-                effectiveSourceZoneRow, relativeCell, &zone_x, &zone_y)) {
+            !csb_profile->fmtowns_layout696_bytes ||
+            !csb_v1_media720_f0635_object_origin(
+                csb_profile->fmtowns_layout696_bytes,
+                csb_profile->fmtowns_layout696_size,
+                2500 + effectiveSourceZoneRow * 4 + relativeCell,
+                plan.draw_w, plan.draw_h,
+                dm1_viewport_3d_object_source_shift_value(
+                    plan.shift_set, plan.shift_x_index),
+                dm1_viewport_3d_object_source_shift_value(
+                    plan.shift_set, plan.shift_y_index),
+                &zone_x, &zone_y)) {
             return 0;
         }
-        plan.draw_x = M11_VIEWPORT_X + zone_x - (plan.draw_w / 2) +
-            dm1_viewport_3d_object_source_shift_value(
-                plan.shift_set, plan.shift_x_index);
-        plan.draw_y = M11_VIEWPORT_Y + zone_y - plan.draw_h +
-            dm1_viewport_3d_object_source_shift_value(
-                plan.shift_set, plan.shift_y_index);
+        /* cfg.viewport_pixels already points at the source C003 aperture.
+         * F0791 passes C2500 through F0635 in that local coordinate space;
+         * adding the outer screen origin here shifts every object twice. */
+        plan.draw_x = zone_x;
+        plan.draw_y = zone_y;
     }
 
     /* ReDMCSB DUNVIEW.C F0115 object blits use F0791 with C10

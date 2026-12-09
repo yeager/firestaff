@@ -76,6 +76,13 @@ int csb_v1_inscription_media720_f0635_wall_ornament_anchor(
     int bitmap_width, int bitmap_height,
     int *out_x, int *out_y);
 
+/* Resolve a C2500 object bitmap through the selected F31 C696 record using
+ * COORD.C F0635's object-pile translation. */
+int csb_v1_media720_f0635_object_origin(
+    const uint8_t *layout, size_t size, int zone_index,
+    int bitmap_width, int bitmap_height, int shift_x, int shift_y,
+    int *out_x, int *out_y);
+
 /* ReDMCSB COORD.C F0635 native MEDIA720 floor-pit placement for C850/C851.
  * `big_endian` selects the original Amiga layout byte order; F31 is LE. */
 int csb_v1_media720_f0635_floorpit_origin(

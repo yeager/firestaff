@@ -73,6 +73,7 @@ static void csb_v1_boot_free_fmtowns_media(CSB_V1_BootProfile *profile)
 
     if (!profile) return;
     free(profile->fmtowns_graphics_bytes);
+    free(profile->fmtowns_layout696_bytes);
     free(profile->fmtowns_dungeon_bytes);
     free(profile->fmtowns_executable_bytes);
     free(profile->fmtowns_mini_bytes);
@@ -85,6 +86,8 @@ static void csb_v1_boot_free_fmtowns_media(CSB_V1_BootProfile *profile)
         free(profile->fmtowns_portrait_bytes[index]);
     profile->fmtowns_graphics_bytes = NULL;
     profile->fmtowns_graphics_size = 0u;
+    profile->fmtowns_layout696_bytes = NULL;
+    profile->fmtowns_layout696_size = 0u;
     profile->fmtowns_dungeon_bytes = NULL;
     profile->fmtowns_dungeon_size = 0u;
     profile->fmtowns_executable_bytes = NULL;
@@ -9988,6 +9991,7 @@ int csb_v1_boot_probe_available(const char *data_dir)
 int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
 {
     uint8_t f31_layout[10000];
+    uint8_t *f31_layout_cache;
     CSB_V1_FmtownsItemDecodeReceipt f31_layout_receipt;
     CSB_V1_F31InventorySlotRectangle f31_rectangles[38];
     int f31_rectangle_index;
@@ -10047,6 +10051,15 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
                 f31_rectangles + 30)) {
             return -1;
         }
+        f31_layout_cache = (uint8_t *)malloc(
+            f31_layout_receipt.stream_byte_count);
+        if (!f31_layout_cache) return -1;
+        memcpy(f31_layout_cache, f31_layout,
+               f31_layout_receipt.stream_byte_count);
+        free(profile->fmtowns_layout696_bytes);
+        profile->fmtowns_layout696_bytes = f31_layout_cache;
+        profile->fmtowns_layout696_size =
+            f31_layout_receipt.stream_byte_count;
         for (f31_rectangle_index = 0; f31_rectangle_index < 38;
              ++f31_rectangle_index) {
             profile->fmtowns_inventory_rectangle_x[f31_rectangle_index] =

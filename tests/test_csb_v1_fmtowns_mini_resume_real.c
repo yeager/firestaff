@@ -282,8 +282,6 @@ static int audit_f31_potion_raster(M11_GameViewState *view,
     int scale_units;
     int draw_width;
     int draw_height;
-    int legacy_zone_x = 0;
-    int legacy_zone_y = 0;
     int shift_x_index = 0;
     int shift_y_index = 0;
     int shift_set;
@@ -325,7 +323,16 @@ static int audit_f31_potion_raster(M11_GameViewState *view,
     native_graphic = csb_v1_viewport_f0115_object_native_graphic_for_source_zone_pc34(
         potion->thing_type, potion->subtype,
         target->object_placement.source_zone);
-    if (native_graphic < 498 || native_graphic > 583) return 0;
+    if (native_graphic != 566 ||
+        target->object_placement.sprite_depth_index != 1 ||
+        target->object_placement.sprite_relative_cell != 0) {
+        fprintf(stderr,
+            "F31 crop: unexpected potion material graphic=%d depth=%d cell=%d\n",
+            native_graphic,
+            target->object_placement.sprite_depth_index,
+            target->object_placement.sprite_relative_cell);
+        return 0;
+    }
     slot = M11_AssetLoader_Load(&view->assetLoader,
                                (unsigned int)native_graphic);
     if (!slot || !slot->loaded || !slot->pixels ||
@@ -362,18 +369,28 @@ static int audit_f31_potion_raster(M11_GameViewState *view,
         shift_set, shift_x_index);
     shift_y = dm1_viewport_3d_object_source_shift_value(
         shift_set, shift_y_index);
-    if (!dm1_viewport_3d_c2500_object_raw_zone_point(
-            source_zone_row,
-            target->object_placement.sprite_relative_cell,
-            &legacy_zone_x, &legacy_zone_y)) {
-        fprintf(stderr, "F31 crop: no C2500 zone row=%d cell=%d\n",
-                source_zone_row,
-                target->object_placement.sprite_relative_cell);
+    if (!profile->fmtowns_layout696_bytes ||
+        !csb_v1_media720_f0635_object_origin(
+            profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size,
+            2500 + source_zone_row * 4 +
+                target->object_placement.sprite_relative_cell,
+            draw_width, draw_height, shift_x, shift_y,
+            &destination_x, &destination_y)) {
+        fputs("F31 crop: no authenticated C696 C2500 origin\n", stderr);
         return 0;
     }
     csb_v1_boot_viewport_origin_pc34(profile, &viewport_x, &viewport_y);
-    destination_x = viewport_x + legacy_zone_x - draw_width / 2 + shift_x;
-    destination_y = viewport_y + 33 + legacy_zone_y - draw_height + shift_y;
+    destination_x += viewport_x;
+    destination_y += viewport_y;
+    if (draw_width != 10 || draw_height != 12 || destination_x != 79 ||
+        destination_y != (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA
+                              ? 117 : 119)) {
+        fprintf(stderr,
+            "F31 C696 parity failure: D1 object rect=%d,%d %dx%d\n",
+            destination_x, destination_y, draw_width, draw_height);
+        return 0;
+    }
     palette_map = csb_v1_fmtowns_game_object_palette_map(
         &view->csbFmtownsGameHandoffReceipt,
         target->object_placement.sprite_depth_index,

@@ -2533,6 +2533,11 @@ The FM Towns F0115 object path now applies the authenticated F31 depth buckets,
 C2500 placement, F0129 shrink sampling and C10 transparency to original native
 G0209 sprites and selects the authenticated OBJ2/OBJ3 map from the F31 CHTWE or
 CHTWJ executable by source depth. See `DONE-csb.md` (2026-12-09). Remaining:
-capture an original F31 object through the complete FM Towns frame pipeline and
-compare its pixel crop against a trusted emulator/reference frame, including
-the palette and overlap order, before claiming complete raster parity.
+the F31 C2500 object lane now resolves through the retained authenticated C696
+layout and COORD.C F0635. Its callback receives the C003 viewport pointer, so
+the C696-local origin must not receive the outer screen offset a second time.
+The English/Japanese MINI.DAT potion test checks the fixed D1 graphic, source
+scale, and exact F31 screen rectangle as well as the decoded raster, palette,
+transparency, and flip. Still compare a full original F31 frame against a
+trusted emulator/reference frame, especially overlapping object piles, before
+claiming complete raster parity.

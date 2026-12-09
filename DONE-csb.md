@@ -1778,3 +1778,24 @@ Japanese counterpart assert both original executable maps, every depth
 bucket, and an F0129 single-pixel OBJ3 remap. All four original-media English
 and Japanese tests pass. A captured-frame pixel-crop comparison is still
 needed before claiming complete raster parity.
+
+## CSB F31 C2500 object viewport origin (2026-12-09)
+
+ReDMCSB `DUNVIEW.C:F0115` sends F31 floor objects through C2500 and
+`F0791`; `F0791` passes `G0296_puc_Bitmap_Viewport` to `COORD.C:F0635` and
+uses its shifted, C696-local coordinates. Firestaff was using DM1's baked
+C2500 point table and adding the outer viewport Y offset in the sprite drawer,
+even though `cfg.viewport_pixels` already starts at C003. This displaced F31
+floor objects vertically.
+
+CSB boot now retains the decoded, authenticated F31 C696 layout. The FMTowns
+F0115 object path resolves the selected C2500 record through F0635 with the
+source pile shift and draws in viewport-local coordinates. The original-media
+MINI.DAT raster audit locks the potion to native graphic 566, D1 cell 0, 10x12
+output, and screen rectangle `(79,119)` for F31E or `(79,117)` for F31J. It
+compares all 69 visible source pixels plus C10-transparent pixels against the
+live frame. English and Japanese MINI.DAT tests pass alongside the archive-
+launch palette/depth tests and the phase-3 viewport regression.
+
+This closes the exercised single-potion placement and raster path only. Pile
+overlap order and a matched original-emulator frame remain unverified.
