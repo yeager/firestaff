@@ -27,6 +27,7 @@
 #include "asset_loader_m11.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_atari_save_decode_pc34_compat.h"
+#include "csb_v1_atari_st_wall_ornament_data.h"
 #include "csb_v1_dungeon_world_pc34_compat.h"
 #include "asset_find_by_hash.h"
 #include "csb_v1_amiga_graphics_dat.h"
@@ -3739,6 +3740,8 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
         int expected_widths[sizeof(alcove_items) / sizeof(alcove_items[0])];
         int expected_heights[sizeof(alcove_items) / sizeof(alcove_items[0])];
         int found_ornament = 0;
+        int c05_inside_click = M11_GAME_INPUT_IGNORED;
+        int c05_outside_click = M11_GAME_INPUT_REDRAW;
         int removed = 1;
         int changed = 0;
         int y;
@@ -3806,6 +3809,35 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
         M11_GameView_Draw(view, alcove_with, 320, 200);
         memset(&alcove_receipt, 0, sizeof(alcove_receipt));
         M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&alcove_receipt);
+        /* ReDMCSB DUNVIEW.C F0107 publishes G0205's D1C C05 rectangle;
+         * CLIKVIEW.C F0377 routes an in-zone click to the wall sensor. Use
+         * the authentic G0194/G0205 entry selected by this original sensor,
+         * and a one-pixel outside control. */
+        {
+            const unsigned coordinate_set = csb_atari_st_g0194[3];
+            const uint8_t *wall_box =
+                csb_atari_st_g0205[coordinate_set][12];
+            int viewport_x = -1, viewport_y = -1;
+            const int click_x = (int)wall_box[0] +
+                ((int)wall_box[1] - (int)wall_box[0]) / 2;
+            const int click_y = (int)wall_box[2] +
+                (int)wall_box[5] / 2;
+            if (profile) {
+                csb_v1_boot_viewport_origin_pc34(
+                    profile, &viewport_x, &viewport_y);
+                c05_outside_click = M11_GameView_HandlePointerButton(
+                    view, viewport_x + (int)wall_box[1] + 1,
+                    viewport_y + click_y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34);
+                c05_inside_click = M11_GameView_HandlePointerButton(
+                    view, viewport_x + click_x, viewport_y + click_y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34);
+            }
+        }
+        expect_true(found_ornament &&
+                        c05_outside_click == M11_GAME_INPUT_IGNORED &&
+                        c05_inside_click == M11_GAME_INPUT_REDRAW,
+                    "Atari F0107 original G0205 C05 hit box dispatches the authentic alcove sensor and rejects a one-pixel outside click");
         {
             int source_graphic = 0;
             for (size_t i = 0u; i < sizeof(alcove_items) / sizeof(alcove_items[0]); ++i) {

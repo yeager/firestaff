@@ -2248,12 +2248,14 @@ north, runs the live F0107-to-zero-order-F0115 route, and checks the resulting
 G0209-selected GRAPHICS.DAT graphic, C10 transparency, alcove-lane receipt, and
 visible destination change. It then removes those three Things from the
 original candidate map chain and confirms their final-frame pixels disappear.
+It also clicks the source G0205 C05 rectangle's center and verifies a one-pixel
+outside click is ignored, using the map's original G0194 coordinate set.
 The focused test and `csb_v1_atari_st_m12_m11_real_media_handoff` CTest pass
 against the local original Atari package. This verifies one authentic utility
-alcove encounter and its runtime draw path; it is not a stock-executable paired
-pixel comparison, a natural campaign route, or parity evidence for other Atari
-alcoves/platforms. Those comparisons and the still-open C14 projectile and
-ordinary-explosion encounters remain outstanding.
+alcove encounter, its runtime draw path, and one live C05 hit target; it is not
+a stock-executable paired pixel comparison, a natural campaign route, or
+parity evidence for other Atari alcoves/platforms. Those comparisons and the
+still-open C14 projectile and ordinary-explosion encounters remain outstanding.
 
 2026-12-07 CSB Atari selected wall-ornament failure handling: the F0107
 presenter now rejects a candidate F0128 frame when its selected native
