@@ -384,6 +384,20 @@ The [FTL Adventurer's Handbook, Level 9](https://mocagh.org/ftl/dm-hintbook1-alt
 and [Gamer walkthrough, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/)
 place the Skeleton Key chamber at I and its central-stair lock at L.
 
+2026-12-09 D-to-E real-media continuation: after the controlled-arrival probe
+opens the original B path, defeats groups57 and70 through native projectile
+combat, and uses the original Door122/Door132 inputs, ordinary movement reaches
+D and retrieves its original Stormring. From `(1,11)`, the group-aware planner
+and normal M11 movement reach the E-side path while other original groups remain
+alive. Walking over E sensor252 triggers its original once-only floor actuator;
+the source chest `0xe405` moves from `(28,0)` to pit `(9,7)`. The real-media CTest
+`m11_dm1_pc34_level9_d_to_e_chest_real` covers this segment with explicitly
+controlled campaign start/resources and native combat/movement. From the E
+landing `(9,10)`, terrain-only and group-aware planning cannot reach any of the
+four neighboring pit squares or any listed map8 stair; Door98 and pit `(9,7)`
+remain closed. The chest route below/around this chamber, gem recovery, F/G
+stair sequence, and eventual Door98 opening are still unresolved.
+
 Source cross-check: ReDMCSB `DUNGEON.C` (map direction and object table) and
 `DEFS.H` (Stormring icon), plus the original PC34 `DUNGEON.DAT` linked item
 chain. The [Gamer walkthrough's Level 9 D section](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/)

@@ -2071,6 +2071,146 @@ int main(void)
                                                 dm1cavern_owners(&state, 0x5455) == 1,
                                                 "the original Stormring Thing 0x5455 remains uniquely held");
                                         puts("PASS Level 9 D wall opens and the party picks up its original Stormring");
+                                        if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_BUTTON_FROM_D")) {
+                                            unsigned short chest = 0xe405;
+                                            REQUIRE(chain_has(&state, 8, 28, 0,
+                                                              chest) &&
+                                                    state.world.things->sensors[252].sensorType == 1,
+                                                "original E floor actuator begins armed with its PC34 chest at the hidden source tile");
+                                            int approach = dm1fd_plan_square(
+                                                &state, 8, 9, 10, NULL, 0);
+                                            REQUIRE(approach,
+                                                "group-aware ordinary route from D reaches E's north sensor face");
+                                            REQUIRE(dm1fd_walk_to_square_with_test_refill(
+                                                        &state, 8, 9, 10),
+                                                "ordinary M11 movement follows the live route from D to E");
+                                            REQUIRE(chain_has(&state, 8, 9, 7,
+                                                              chest) &&
+                                                    !chain_has(&state, 8, 28, 0,
+                                                               chest) &&
+                                                    state.world.things->sensors[252].sensorType == 0,
+                                                "ordinary movement triggers E's once-only floor actuator and moves the original chest to the pit");
+                                            fprintf(stderr,
+                                                "LEVEL9_E from D chamber live route %d; floor actuator activated by ordinary movement\n",
+                                                approach);
+                                            {
+                                                fprintf(stderr,
+                                                    "LEVEL9_E after ordinary approach pose%d,%d,d%d chestAtE%d chestAtPit%d\n",
+                                                    state.world.party.mapX,
+                                                    state.world.party.mapY,
+                                                    state.world.party.direction,
+                                                    chain_has(&state, 8, 28, 0,
+                                                              chest),
+                                                    chain_has(&state, 8, 9, 7,
+                                                              chest));
+                                                {
+                                                    static const int pitNeighbors[][2] = {
+                                                        {8, 7}, {10, 7},
+                                                        {9, 6}, {9, 8}
+                                                    };
+                                                    unsigned char *pit =
+                                                        &state.world.dungeon->tiles[8].squareData[
+                                                            9 * state.world.dungeon->maps[8].height + 7];
+                                                    unsigned char *gemDoor =
+                                                        &state.world.dungeon->tiles[8].squareData[
+                                                            9 * state.world.dungeon->maps[8].height + 8];
+                                                    fprintf(stderr,
+                                                        "LEVEL9_E pit9,7 tile%02x Door98 tile%02x state%d\n",
+                                                        *pit, *gemDoor,
+                                                        state.world.things->doors[98].button);
+                                                    for (size_t side = 0;
+                                                         side < sizeof(pitNeighbors) /
+                                                                    sizeof(pitNeighbors[0]);
+                                                         ++side)
+                                                        fprintf(stderr,
+                                                            "LEVEL9_E pit neighbor%d at%d,%d live%d terrain%d\n",
+                                                            (int)side,
+                                                            pitNeighbors[side][0],
+                                                            pitNeighbors[side][1],
+                                                            dm1fd_plan_square(
+                                                                &state, 8,
+                                                                pitNeighbors[side][0],
+                                                                pitNeighbors[side][1],
+                                                                NULL, 0),
+                                                            dm1fd_plan_square(
+                                                                &state, 8,
+                                                                pitNeighbors[side][0],
+                                                                pitNeighbors[side][1],
+                                                                NULL, 1));
+                                                }
+                                                puts("PASS Level 9 E floor actuator transfers its original chest after ordinary D-to-E movement");
+                                                    int chestApproach =
+                                                        dm1fd_plan_square(
+                                                            &state, 8, 8, 7,
+                                                            NULL, 0);
+                                                    int chestTerrain =
+                                                        dm1fd_plan_square(
+                                                            &state, 8, 8, 7,
+                                                            NULL, 1);
+                                                    fprintf(stderr,
+                                                        "LEVEL9_E chest approach from E live%d terrain%d\n",
+                                                        chestApproach,
+                                                        chestTerrain);
+                                                    {
+                                                        static const int stairs[][2] = {
+                                                            {10, 5}, {14, 17},
+                                                            {16, 27}, {19, 29},
+                                                            {11, 11}, {12, 26},
+                                                            {16, 25}, {17, 29}
+                                                        };
+                                                        for (size_t stair = 0;
+                                                             stair < sizeof(stairs) /
+                                                                        sizeof(stairs[0]);
+                                                             ++stair)
+                                                            fprintf(stderr,
+                                                                "LEVEL9_E stair%d at%d,%d live%d terrain%d\n",
+                                                                (int)stair,
+                                                                stairs[stair][0],
+                                                                stairs[stair][1],
+                                                                dm1fd_plan_square(
+                                                                    &state, 8,
+                                                                    stairs[stair][0],
+                                                                    stairs[stair][1],
+                                                                    NULL, 0),
+                                                                dm1fd_plan_square(
+                                                                    &state, 8,
+                                                                    stairs[stair][0],
+                                                                    stairs[stair][1],
+                                                                    NULL, 1));
+                                                    }
+                                                    if (chestApproach) {
+                                                        int walked =
+                                                            dm1fd_walk_to_square_with_test_refill(
+                                                                &state, 8, 8, 7);
+                                                        int faced = walked &&
+                                                            dm1fd_face_with_test_refill(
+                                                                &state, 1);
+                                                        int picked = faced &&
+                                                            M11_GameView_HandleInput(
+                                                                &state,
+                                                                M12_MENU_INPUT_PICKUP_ITEM) !=
+                                                                M11_GAME_INPUT_IGNORED;
+                                                        unsigned short hand =
+                                                            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                &state);
+                                                        fprintf(stderr,
+                                                            "LEVEL9_E pickup walked%d faced%d input%d pose%d,%d,d%d hand%04x chestAtPit%d\n",
+                                                            walked, faced,
+                                                            picked,
+                                                            state.world.party.mapX,
+                                                            state.world.party.mapY,
+                                                            state.world.party.direction,
+                                                            hand,
+                                                            chain_has(&state, 8,
+                                                                      9, 7,
+                                                                      chest));
+                                                        if (picked &&
+                                                            (hand & 0x3fffu) ==
+                                                                (chest & 0x3fffu))
+                                                            puts("PASS Level 9 E-to-pit route retrieves the original Green Gem chest with normal movement and pickup");
+                                                    }
+                                            }
+                                        }
                                     }
                                 }
                             }
