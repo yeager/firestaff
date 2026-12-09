@@ -255,6 +255,69 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map5_solid_corn_real.h"
 #include "dm1_pc34_map5_descend_real.h"
 #include "dm1_pc34_floor_descend_real.h"
+static int dm1fd_walk_to_square_probe_ignoring_groups(
+    M11_GameViewState *s, int map, int goalX, int goalY)
+{
+    static const int moves[6] = {
+        MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD, MOVE_LEFT,
+        MOVE_TURN_RIGHT, MOVE_TURN_LEFT
+    };
+    static const M12_MenuInput inputs[6] = {
+        M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_RIGHT,
+        M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT,
+        M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_TURN_LEFT
+    };
+    for (int step = 0; step < 256; ++step) {
+        int action = -1;
+        int fromX, fromY, fromDirection, nextX, nextY, nextDirection;
+        struct PartyState_Compat predicted;
+        struct MovementResult_Compat edge;
+        struct PostMoveResolution_Compat post;
+        uint32_t tick;
+        if (s->world.party.mapIndex != map) return 0;
+        if (s->world.party.mapX == goalX && s->world.party.mapY == goalY)
+            return 1;
+        if (!dm1cavern_wait_step_gate(s) || !dm1wt_poison(s) ||
+            !dm1fd_plan_square(s, map, goalX, goalY, &action, 1) ||
+            action < 0 || action >= 6) return 0;
+        fromX = s->world.party.mapX;
+        fromY = s->world.party.mapY;
+        fromDirection = s->world.party.direction;
+        predicted = s->world.party;
+        if (!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &predicted,
+                                            moves[action], &edge) ||
+            edge.newMapIndex != map) return 0;
+        nextX = edge.newMapX;
+        nextY = edge.newMapY;
+        nextDirection = edge.newDirection;
+        if (action < 4) {
+            predicted.mapIndex = map;
+            predicted.mapX = nextX;
+            predicted.mapY = nextY;
+            predicted.direction = nextDirection;
+            if (!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
+                    s->world.dungeon, s->world.things, &predicted,
+                    s->world.gameTick, &post) || post.finalMapIndex != map)
+                return 0;
+            nextX = post.finalMapX;
+            nextY = post.finalMapY;
+            nextDirection = post.finalDirection;
+        }
+        tick = s->world.gameTick;
+        if (M11_GameView_HandleInput(s, inputs[action]) ==
+                M11_GAME_INPUT_IGNORED || s->world.gameTick != tick + 1u) {
+            fprintf(stderr,
+                "POST_B route probe blocked from%d,%d,d%d action%d toward%d,%d groups\n",
+                fromX, fromY, fromDirection, action, goalX, goalY);
+            return 0;
+        }
+        if (s->world.party.mapIndex != map || s->world.party.mapX != nextX ||
+            s->world.party.mapY != nextY ||
+            s->world.party.direction != nextDirection || !dm1wt_poison(s))
+            return 0;
+    }
+    return 0;
+}
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -1491,23 +1554,120 @@ int main(void)
                     }
                     puts("PASS Level 9 spinner C turns the party 180 degrees after ordinary post-B input");
                 }
-                if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_CLEAR_HELLHOUNDS")) {
-                    for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
-                        if (!state.world.things->groups[gi].health[0] ||
-                            state.world.things->groups[gi].creatureType != 4 ||
-                            locate_group(&state, gi, NULL, NULL, NULL) != 8) continue;
-                        unsigned hp = state.world.things->groups[gi].health[0];
-                        set_group_health_for_test(state.world.things, gi, 0);
-                        fprintf(stderr, "POST_B test cheat clears map8 Hellhound group%d HP%u before Door122 route\n",
-                                gi, hp);
-                    }
-                }
                 {
                     unsigned char *door = &state.world.dungeon->tiles[8].squareData[
                         3 * state.world.dungeon->maps[8].height + 22];
                     int atDoor = dm1fd_plan_square(&state, 8, 3, 23, NULL, 0) &&
                                  dm1fd_walk_to_square(&state, 8, 3, 23) &&
                                  dm1cavern_face(&state, 0);
+                    if (!atDoor && getenv(
+                            "FIRESTAFF_TEST_DM1_LEVEL9_NATIVE_BLOCKER_COMBAT")) {
+                        for (int encounter = 0; encounter < 6 && !atDoor;
+                             ++encounter) {
+                            int blocker = -1, bx = -1, by = -1;
+                            for (int gi = 0; gi < state.world.things->groupCount;
+                                 ++gi) {
+                                int gx = -1, gy = -1;
+                                if (state.world.things->groups[gi].health[0] &&
+                                    locate_group(&state, gi, &gx, &gy, NULL) == 8 &&
+                                    abs(gx - state.world.party.mapX) +
+                                        abs(gy - state.world.party.mapY) == 1) {
+                                    blocker = gi; bx = gx; by = gy; break;
+                                }
+                            }
+                            if (blocker < 0) break;
+                            fprintf(stderr,
+                                "POST_B native combat blocker%d type%d at%d,%d HP%u from%d,%d,d%d\n",
+                                blocker,
+                                state.world.things->groups[blocker].creatureType,
+                                bx, by,
+                                state.world.things->groups[blocker].health[0],
+                                state.world.party.mapX, state.world.party.mapY,
+                                state.world.party.direction);
+                            for (int shot = 0; shot < 48 &&
+                                 state.world.things->groups[blocker].health[0];
+                                 ++shot) {
+                                int currentMap = locate_group(&state, blocker,
+                                                              &bx, &by, NULL);
+                                if (currentMap != 8) break;
+                                if (abs(bx - state.world.party.mapX) +
+                                    abs(by - state.world.party.mapY) != 1) {
+                                    static const int dx[4] = {0, 1, 0, -1};
+                                    static const int dy[4] = {-1, 0, 1, 0};
+                                    int approached = 0;
+                                    for (int side = 0; side < 4 && !approached;
+                                         ++side) {
+                                        int ax = bx + dx[side];
+                                        int ay = by + dy[side];
+                                        if (dm1fd_plan_square(&state, 8, ax, ay,
+                                                              NULL, 0))
+                                            approached = dm1fd_walk_to_square(
+                                                &state, 8, ax, ay);
+                                    }
+                                    currentMap = locate_group(&state, blocker,
+                                                              &bx, &by, NULL);
+                                    if (!approached || currentMap != 8 ||
+                                        abs(bx - state.world.party.mapX) +
+                                        abs(by - state.world.party.mapY) != 1) {
+                                        fprintf(stderr,
+                                            "POST_B cannot regain adjacent range to blocker%d nowMap%d group%d,%d party%d,%d\n",
+                                            blocker, currentMap, bx, by,
+                                            state.world.party.mapX,
+                                            state.world.party.mapY);
+                                        break;
+                                    }
+                                }
+                                unsigned before = state.world.things->groups[
+                                    blocker].health[0];
+                                while (state.actionDisabledTicks[0] > 0) {
+                                    state.world.party.champions[0].hp.current =
+                                        state.world.party.champions[0].hp.maximum;
+                                    REQUIRE(M11_GameView_AdvanceIdleTick(&state) !=
+                                                M11_GAME_INPUT_IGNORED &&
+                                            dm1wt_poison(&state),
+                                            "native blocker combat cooldown and AI advance with test-only HP refill");
+                                }
+                                if (locate_group(&state, blocker, &bx, &by,
+                                                 NULL) != 8) break;
+                                if (abs(bx - state.world.party.mapX) +
+                                    abs(by - state.world.party.mapY) != 1) {
+                                    --shot;
+                                    continue;
+                                }
+                                state.world.party.champions[0].hp.current =
+                                    state.world.party.champions[0].hp.maximum;
+                                state.world.party.champions[0].mana.current =
+                                    state.world.party.champions[0].mana.maximum;
+                                REQUIRE(dm1cavern_face(&state,
+                                            bx > state.world.party.mapX ? 1 :
+                                            bx < state.world.party.mapX ? 3 :
+                                            by > state.world.party.mapY ? 2 : 0) &&
+                                        dm1stairs_fireball(&state, frame, 0),
+                                        "ordinary Lo Ful Ir cast targets the actual adjacent Level 9 blocker");
+                                for (int tick = 0; tick < 8 &&
+                                     state.world.things->groups[blocker].health[0] == before;
+                                     ++tick) {
+                                    state.world.party.champions[0].hp.current =
+                                        state.world.party.champions[0].hp.maximum;
+                                    REQUIRE(M11_GameView_AdvanceIdleTick(&state) !=
+                                                M11_GAME_INPUT_IGNORED &&
+                                            dm1wt_poison(&state),
+                                            "native blocker fireball and creature reactions advance");
+                                }
+                                fprintf(stderr,
+                                    "POST_B blocker%d native Lo Ful Ir HP%u->%u tick%u\n",
+                                    blocker, before,
+                                    state.world.things->groups[blocker].health[0],
+                                    state.world.gameTick);
+                            }
+                            REQUIRE(!state.world.things->groups[blocker].health[0] &&
+                                    locate_group(&state, blocker, NULL, NULL, NULL) != 8,
+                                    "native F0190 death retires only the actual route-blocking group");
+                            atDoor = dm1fd_plan_square(&state, 8, 3, 23, NULL, 0) &&
+                                     dm1fd_walk_to_square(&state, 8, 3, 23) &&
+                                     dm1cavern_face(&state, 0);
+                        }
+                    }
                     fprintf(stderr, "POST_B Door122 approach%d pose%d,%d,d%d tile%02x live%d terrain%d\n",
                             atDoor, state.world.party.mapX, state.world.party.mapY,
                             state.world.party.direction, *door,
@@ -1538,25 +1698,126 @@ int main(void)
                             state.world.gameTick,
                             dm1fd_plan_square(&state, 8, 1, 15, NULL, 0),
                             dm1fd_plan_square(&state, 8, 1, 15, NULL, 1));
-                }
-                if (dm1fd_plan_square(&state, 8, 1, 15, NULL, 0) &&
-                    dm1fd_walk_to_square(&state, 8, 1, 15) && dm1cavern_face(&state, 0)) {
-                    unsigned char *northWall = &state.world.dungeon->tiles[8].squareData[
-                        1 * state.world.dungeon->maps[8].height + 12];
-                    M11_GameView_Draw(&state, frame, 320, 200);
-                    if ((*northWall & 7) == 0 && dm1heal_click(&state, frame, 112, 82))
-                        idle(&state, 2);
-                    fprintf(stderr, "POST_B sensor351 pose%d,%d,d%d wall1,12=%02x\n",
-                            state.world.party.mapX, state.world.party.mapY,
-                            state.world.party.direction, *northWall);
-                    if ((*northWall & 4u) != 0) {
-                        puts("PASS Level 9 D wall opens north chamber with its original rendered button");
-                    } else {
-                        puts("PROBE Door122 opens but Level 9 D sensor351 remains closed");
+                    if (getenv(
+                            "FIRESTAFF_TEST_DM1_LEVEL9_DOOR132_AFTER_122")) {
+                        static const int approaches[][3] = {
+                            {6,12,1}, {8,12,3}, {7,11,2}, {7,13,0}
+                        };
+                        unsigned char *door132 = &state.world.dungeon->tiles[
+                            8].squareData[7 * state.world.dungeon->maps[8].height + 12];
+                        int opened132 = 0;
+                        int northPassageReached = 0;
+                        for (size_t side = 0;
+                             side < sizeof(approaches)/sizeof(approaches[0]);
+                             ++side) {
+                            int ax = approaches[side][0];
+                            int ay = approaches[side][1];
+                            fprintf(stderr,
+                                "POST_B Door132 side%d at%d,%d live%d terrain%d\n",
+                                (int)side, ax, ay,
+                                dm1fd_plan_square(&state, 8, ax, ay, NULL, 0),
+                                dm1fd_plan_square(&state, 8, ax, ay, NULL, 1));
+                            if (!dm1fd_plan_square(&state, 8, ax, ay, NULL, 0) ||
+                                !dm1fd_walk_to_square(&state, 8, ax, ay) ||
+                                !dm1cavern_face(&state, approaches[side][2]))
+                                continue;
+                            M11_GameView_Draw(&state, frame, 320, 200);
+                            if ((*door132 & 7) == 4 &&
+                                state.world.things->doors[132].button == 1 &&
+                                dm1heal_click(&state, frame, 167, 81)) {
+                                for (int tick = 0; tick < 64 && (*door132 & 7);
+                                     ++tick)
+                                    REQUIRE(M11_GameView_AdvanceIdleTick(&state) !=
+                                                M11_GAME_INPUT_IGNORED,
+                                            "Door132 native animation advances after ordinary post-Door122 approach");
+                                opened132 = (*door132 & 7) == 0;
+                            }
+                            fprintf(stderr,
+                                "POST_B Door132 ordinary button result%d pose%d,%d,d%d tile%02x\n",
+                                opened132, state.world.party.mapX,
+                                state.world.party.mapY, state.world.party.direction,
+                                *door132);
+                            if (opened132) break;
+                        }
+                        if (opened132) {
+                            const struct DungeonMapDesc_Compat *map8 =
+                                &state.world.dungeon->maps[8];
+                            for (int x = 0; x < map8->width; ++x)
+                                for (int y = 0; y < map8->height; ++y) {
+                                    unsigned char tile = state.world.dungeon->tiles[8].
+                                        squareData[x * map8->height + y];
+                                    if (((tile >> 5) & 7) == DUNGEON_ELEMENT_FAKEWALL)
+                                        fprintf(stderr,
+                                            "POST_B original fakewall at%d,%d byte%02x open%d imaginary%d\n",
+                                            x, y, tile, !!(tile & 4), !!(tile & 1));
+                                }
+                            for (int x = 0;
+                                 x < state.world.dungeon->maps[8].width; ++x)
+                                for (int y = 0;
+                                     y < state.world.dungeon->maps[8].height; ++y) {
+                                    unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                                        state.world.dungeon, state.world.things, 8, x, y);
+                                    int guard = 0;
+                                    while (thing != THING_NONE &&
+                                           thing != THING_ENDOFLIST && guard++ < 128) {
+                                        if (THING_GET_TYPE(thing) == THING_TYPE_SENSOR) {
+                                            int si = THING_GET_INDEX(thing);
+                                            if (si < state.world.things->sensorCount) {
+                                                const struct DungeonSensor_Compat *sensor =
+                                                    &state.world.things->sensors[si];
+                                                if ((x < 4 && y < 20) ||
+                                                    (sensor->targetMapX < 4 &&
+                                                     sensor->targetMapY < 20))
+                                                    fprintf(stderr,
+                                                        "POST_B relevant sensor%d at%d,%d cell%d type%d data%u effect%d value%u once%d target%d,%d targetcell%d\n",
+                                                        si, x, y, THING_GET_CELL(thing),
+                                                        sensor->sensorType, sensor->sensorData,
+                                                        sensor->effect, sensor->value,
+                                                        sensor->onceOnly, sensor->targetMapX,
+                                                        sensor->targetMapY, sensor->targetCell);
+                                            }
+                                        }
+                                        thing = F0512_DUNGEON_GetThingNext_Compat(
+                                            state.world.things, thing);
+                                    }
+                                }
+                            northPassageReached =
+                                dm1fd_walk_to_square_probe_ignoring_groups(
+                                    &state, 8, 1, 14);
+                            fprintf(stderr,
+                                "POST_B post-Door132 north passage reached%d pose%d,%d,d%d\n",
+                                northPassageReached, state.world.party.mapX,
+                                state.world.party.mapY, state.world.party.direction);
+                        }
+                        if (northPassageReached) {
+                            unsigned char *northWall = &state.world.dungeon->tiles[
+                                8].squareData[1 * state.world.dungeon->maps[8].height + 12];
+                            int approach = dm1fd_walk_to_square_probe_ignoring_groups(
+                                &state, 8, 1, 16);
+                            int face = approach && dm1cavern_face(&state, 0);
+                            fprintf(stderr,
+                                "POST_B wall1,12 probe from south approach%d face%d pose%d,%d,d%d type%d wall%02x\n",
+                                approach, face, state.world.party.mapX,
+                                state.world.party.mapY, state.world.party.direction,
+                                (*northWall >> 5) & 7, *northWall);
+                            if (approach && face && state.world.party.mapX == 1 &&
+                                state.world.party.mapY == 16 && (*northWall & 7u) == 0) {
+                                M11_GameView_Draw(&state, frame, 320, 200);
+                                (void)dm1heal_click(&state, frame, 112, 82);
+                                idle(&state, 2);
+                                fprintf(stderr,
+                                    "POST_B wall1,12 ordinary button click resulting tile%02x\n",
+                                    *northWall);
+                                if ((*northWall & 4u) != 0)
+                                    puts("PASS candidate north chamber wall opens with its original rendered button");
+                            }
+                            if (!approach)
+                                fprintf(stderr,
+                                    "POST_B live combat blocks south button approach; group blockers above remain intact\n");
+                        }
                     }
-                } else {
-                    puts("PROBE Door122 opens but sensor351 remains unreachable under live group occupancy");
                 }
+                puts("PROBE post-B Door122 and Door132 checked; D remains unverified");
                 result = 0;
                 goto done;
             }

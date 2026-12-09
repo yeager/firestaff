@@ -340,18 +340,26 @@ ordinary movement and observed the party rotate 180 degrees after native tick
 processing, matching the walk-through's spinner C and Greatstone's map marker.
 The Ruster fight still used test-only HP/mana replenishment. The Adventurer's
 Handbook and Gamer Walkthrough both identify C as the 180-degree spinner; the
-ordinary-input probe confirms its native turn at `(2,30)`. From C, the live
-group-aware planner cannot reach Door122's south approach `(3,23)`, although
-the terrain-only route exists. A probe that also cleared the three live map8
-Hellhound groups still found no live route, so more group/sensor tracing is
-needed before deciding whether this is combat or a puzzle transition. The
-handbook and Gamer Walkthrough say D opens the north chamber. Sensor351 at
-`(1,15)` targets fakewall `(1,12)`, with the Stormring at `(1,11)` on its far
-side, making it a stronger D candidate than sensor283. Sensor283 at `(23,16)`
-still targets fakewall `(22,15)` and remains unlabeled. Sensor267 at `(15,25)`
-requires object icon `183` (the Skeleton Key) to open fakewall `(15,26)`; the
-map8 Vexirk at `(0,1)` carries the key. Trace Door122, D, and the key carrier
-through live group occupancy and the remaining original transitions.
+ordinary-input probe confirms its native turn at `(2,30)`. An updated replay
+then defeated the actual corridor Hellhound group70 through native Lo Ful Ir
+projectiles, with only the test refill of HP/mana. It retired through the
+native death path, allowing ordinary movement to Door122 `(3,23)` and its
+original button to open. Door132 `(7,12)` also opened from its reachable east
+button with ordinary movement. Terrain-only movement then reached `(1,14)`;
+the next step south is blocked by live Hellhound group71, which starts near
+`(1,19)`. A native projectile damaged it `303→263`, but the probe did not
+continue after the test party's poison consistency guard detected a dead
+champion. No group owner was edited to force passage.
+
+The former D-wall hypothesis is disproved: sensor351 at `(1,15)` is a local
+C001 ornament click with `targetMap=(1,12)`, not a remote fakewall actuator.
+Its target fakewall `(1,12)` stays closed and no Stormring is on its far side.
+The current map scan lists the other closed fakewalls at `(2,1)` and `(15,26)`;
+`(20,28)` is the B fakewall and opens normally. Sensor267 at `(15,25)` requires
+object icon `183` (the Skeleton Key) to open fakewall `(15,26)`; the map8
+Vexirk at `(0,1)` carries the key. Reconcile the walkthrough's D chamber
+description against the remaining wall controls and key route before claiming
+that D is solved.
 
 References used for this route: [FTL Adventurer's Handbook, Level 9](https://mocagh.org/ftl/dm-hintbook1-alt.pdf#page=30)
 and [Gamer Walkthroughs, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/),
