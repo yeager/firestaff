@@ -48,22 +48,14 @@ static int validate_inputs(const uint8_t* pData, size_t dataBytes,
     }
     /* Expected input size: 4 planes * n_pixels/8 bytes. */
     size_t expectedBytes = (nPixels / 8) * FIRESTAFF_IMG5_NIBBLE_PLANES;
-    if (dataBytes != expectedBytes) {
-        /* Accept off-by-one (some tools may include/exclude the
-           very last byte). Off by more than that is an error. */
-        if (dataBytes + 1 < expectedBytes || dataBytes > expectedBytes + 1) {
-            return -1;
-        }
-    }
+    if (dataBytes != expectedBytes) return -1;
     return 0;
 }
 
 size_t FirestaffImg5_EncodedSize(size_t nPixels)
 {
     if (nPixels == 0 || nPixels % 8 != 0) return (size_t)-1;
-    /* Check for overflow before multiplying. nPixels/8 <= SIZE_MAX/4
-     * iff nPixels <= 8 * (SIZE_MAX/4), which is true for any practical
-     * nPixels on 32/64-bit systems. */
+    /* Multiplying nPixels/8 by four is at most nPixels/2. */
     return (nPixels / 8) * FIRESTAFF_IMG5_NIBBLE_PLANES;
 }
 

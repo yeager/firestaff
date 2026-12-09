@@ -147,6 +147,17 @@ static int test_decode_alloc(void) {
     return 1;
 }
 
+static int test_rejects_incomplete_planes(void) {
+    /* An 8-pixel IMG5 image requires all four plane bytes. */
+    uint8_t src[5] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    uint8_t dst[8] = {0xA5, 0xA5, 0xA5, 0xA5,
+                      0xA5, 0xA5, 0xA5, 0xA5};
+    ASSERT_TRUE(FirestaffImg5_Decode(src, 3, 8, dst) == -1);
+    for (size_t i = 0; i < sizeof(dst); ++i) ASSERT_TRUE(dst[i] == 0xA5);
+    ASSERT_TRUE(FirestaffImg5_Decode(src, sizeof(src), 8, dst) == -1);
+    return 1;
+}
+
 int main(void) {
     int passed = 0, total = 0;
 
@@ -166,6 +177,7 @@ int main(void) {
     RUN(test_self_test_runs);
     RUN(test_encoded_size);
     RUN(test_decode_alloc);
+    RUN(test_rejects_incomplete_planes);
 
     printf("test_firestaff_img5_decode: %d/%d passed\n", passed, total);
     return (passed == total) ? 0 : 1;
