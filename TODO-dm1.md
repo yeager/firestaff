@@ -221,6 +221,19 @@ Green Gem into the sensor253 pit at `(9,7)` to open Door `(9,8)`. Chest and pit
 approach poses remain controlled; this does not verify the whole Level 9 route
 in one natural campaign.
 
+2026-12-09 Level 9 E/F/G follow-up: the real D-to-E-to-G replay reaches map7
+through the original G stairs and falls through the original upper pit to the
+Level 10 chest at `(11,2)`. A separate controlled Level 10 replay opens that
+chest through the normal inventory panel, takes the authentic Green Gem and
+returns through the original F stairs to map8 `(10,5)`. Do not combine these
+replays as proof of continuous navigation. The G-stair replay killed original
+group72 with normal melee UI, but used a test-only HP refill between attacks.
+The focused Green Gem test separately verifies the original throw, sensor253,
+party fall and Door98 passage, and is now registered as
+`m11_dm1_pc34_level9_cross_floor_gem_real`; the test still begins from a
+controlled map7 pose with the authentic gem. Natural uninterrupted F/G route,
+group combat without test refills, and remaining Level 9 puzzles are open.
+
 2026-12-08 Level 9 lower-floor follow-up: after the Door132 pose cheat and
 real rendered button, the campaign reaches sensor252 and sends the original
 chest through teleporter167 to map8 `(9,7)`. The collision-aware route planner identifies the
@@ -392,20 +405,39 @@ and normal M11 movement reach the E-side path while other original groups remain
 alive. Walking over E sensor252 triggers its original once-only floor actuator;
 the source chest `0xe405` moves from `(28,0)` to pit `(9,7)`. The real-media CTest
 `m11_dm1_pc34_level9_d_to_e_chest_real` covers this segment with explicitly
-controlled campaign start/resources and native combat/movement. From the E
-landing `(9,10)`, terrain-only and group-aware planning cannot reach any of the
-four neighboring pit squares or any listed map8 stair; Door98 and pit `(9,7)`
-remain closed. The chest route below/around this chamber, gem recovery, F/G
-stair sequence, and eventual Door98 opening are still unresolved.
+controlled campaign start/resources and native combat/movement. From E, ordinary
+M11 movement reaches the adjacent floor squares, then the original wall sensor
+on the south face of `(10,8)` can be clicked through the rendered wall input.
+That native event changes the Green Gem pit `(9,7)` from `0x50` to `0x58` while
+Door98 `(9,8)` remains closed. The original chest then transfers through the
+pit to map index9 `(11,2)`, confirming that E drops it to the next level. The
+nearby pit squares remain unreachable directly from E while Door98 is closed;
+the earlier planner output did not mean the E chamber itself was sealed.
+
+Separate authentic PC34 replays now cover two parts of the handbook's F/G
+sequence: the D-to-E-to-G replay ascends G and reaches the original Level 10
+chest through the upper pit; the E-to-F replay opens that chest via normal
+inventory UI, takes the Green Gem `0x2848`, and returns up F to Level 9. They
+are separate test starts and do not yet prove one continuous campaign holding
+the gem from Level 10 to the upper pit. In the G-route replay, original group72
+near `(16,13)` was defeated through native melee with a test-only HP refill
+between actions. Independently, the Green Gem throw test starts at map7 `(1,2)`
+with the authentic gem, drops it through the upper pit, verifies sensor253,
+waits for Door98, then falls through and crosses the door with normal M11
+inputs. This now has its own registered `m11_dm1_pc34_level9_cross_floor_gem_real`
+CTest. Natural uninterrupted F/G navigation and remaining Level 9 puzzles
+remain open.
 
 Source cross-check: ReDMCSB `DUNGEON.C` (map direction and object table) and
 `DEFS.H` (Stormring icon), plus the original PC34 `DUNGEON.DAT` linked item
 chain. The [Gamer walkthrough's Level 9 D section](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/)
 identifies D as the button that reveals the north Stormring chamber.
 
-References used for this route: [FTL Adventurer's Handbook, Level 9](https://mocagh.org/ftl/dm-hintbook1-alt.pdf#page=30)
-and [Gamer Walkthroughs, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/),
-cross-checked against the [Greatstone PC 3.4 dungeon atlas](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/dungeon.html).
+References used for this route: [FTL Adventurer's Handbook, Level 9](https://mocagh.org/ftl/dm-hintbook1-alt.pdf#page=30),
+[Gamer walkthrough, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/),
+and the [Greatstone PC 3.4 Level 9 map](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_9.html).
+ReDMCSB `MOVESENS.C:F0275/F0276` owns the wall-click and floor/pit sensor paths;
+the observed PC34 tile and Thing transfers match those source mechanisms.
 
 2026-12-09 HoC follow-up: a real PC34 mirror census locates HALK at map0
 `(7,9,north)` and DAROOU at `(9,7,west)`. Ordinary movement and rendered C127
