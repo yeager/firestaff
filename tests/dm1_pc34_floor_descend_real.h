@@ -221,8 +221,38 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
  fprintf(stderr,"Map7 Z wall-button rendered click%d tick%u->%u tile8,21=%02x sensor611=%u sensor317=%u\n",clicked,tick,s->world.gameTick,s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21],s->world.things->sensors[611].value,s->world.things->sensors[317].value);
  if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_G_CHAMBER_ENTRY_ONLY")){
   s->world.party.mapX=8;s->world.party.mapY=22;s->world.party.direction=0;
+  unsigned char beforeEntry[32*32];
+  size_t entryMapBytes=(size_t)s->world.dungeon->maps[map7].width*s->world.dungeon->maps[map7].height;
+  memcpy(beforeEntry,s->world.dungeon->tiles[map7].squareData,entryMapBytes);
   int entered=M11_GameView_HandleInput(s,M12_MENU_INPUT_UP);
+  uint32_t entryTick=s->world.gameTick;
   for(int wait=0;wait<4;wait++)(void)M11_GameView_AdvanceIdleTick(s);
+  fprintf(stderr,"Map7 G chamber ordinary entry tick%u->%u C001 sensors:",entryTick,s->world.gameTick);
+  unsigned short entryThing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,map7,8,21);
+  int entryGuard=0;
+  while(entryThing!=THING_NONE&&entryThing!=THING_ENDOFLIST&&entryGuard++<128){
+   if(THING_GET_TYPE(entryThing)==THING_TYPE_SENSOR){
+    int si=THING_GET_INDEX(entryThing);
+    if(si<s->world.things->sensorCount&&s->world.things->sensors[si].sensorType==3)
+     fprintf(stderr," %d(delay%d effect%d target%d,%d)",si,s->world.things->sensors[si].value,
+      s->world.things->sensors[si].effect,s->world.things->sensors[si].targetMapX,
+      s->world.things->sensors[si].targetMapY);
+   }
+   entryThing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,entryThing);
+  }
+  fputc('\n',stderr);
+  for(int x=0;x<s->world.dungeon->maps[map7].width;x++)
+   for(int y=0;y<s->world.dungeon->maps[map7].height;y++){
+    unsigned char old=beforeEntry[x*s->world.dungeon->maps[map7].height+y];
+    unsigned char now=s->world.dungeon->tiles[map7].squareData[x*s->world.dungeon->maps[map7].height+y];
+    if(old!=now)fprintf(stderr,"Map7 G entry tile%d,%d %02x->%02x\n",x,y,old,now);
+   }
+  for(int q=0;q<s->world.timeline.count;q++){
+   const struct TimelineEvent_Compat *event=&s->world.timeline.events[q];
+   if(event->kind==TIMELINE_EVENT_SQUARE_STATE&&event->mapIndex==map7)
+    fprintf(stderr,"Map7 G entry pending square event due%u target%d,%d effect%d cell%d\n",
+     event->fireAtTick,event->mapX,event->mapY,event->aux1,event->cell);
+  }
   int plateAction=-1,plateTerrainAction=-1;
   int plateRoute=dm1fd_plan_square(s,map7,14,20,&plateAction,0);
   int plateTerrain=dm1fd_plan_square(s,map7,14,20,&plateTerrainAction,1);
@@ -230,9 +260,80 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
    entered,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
    s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21],
    plateRoute,plateAction,plateTerrain,plateTerrainAction);
-  return clicked&&entered!=M11_GAME_INPUT_IGNORED&&s->world.party.mapIndex==map7&&
+  int chamberEntryOK=clicked&&entered!=M11_GAME_INPUT_IGNORED&&s->world.party.mapIndex==map7&&
    s->world.party.mapX==8&&s->world.party.mapY==21&&
    s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21]==0xc4;
+  /* Diagnostic continuation: visit a bounded number of currently reachable
+   * C001 plates with ordinary M11 movement. ReDMCSB MOVESENS.C:F0276:1663–1671
+   * checks party-entry triggers; F0272:1191–1207 schedules remote effects.
+   * This is not a route assertion: record candidate plates, matching queued
+   * effects and map deltas to distinguish unreachable from blocked plates. */
+  int visited[8],visitedCount=0;
+  while(visitedCount<8){
+   int selected=-1,sx=-1,sy=-1;
+   for(int x=0;x<s->world.dungeon->maps[map7].width&&selected<0;x++)
+    for(int y=0;y<s->world.dungeon->maps[map7].height&&selected<0;y++){
+     unsigned short sensorThing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,map7,x,y);
+     int guard=0;
+     while(sensorThing!=THING_NONE&&sensorThing!=THING_ENDOFLIST&&guard++<128){
+      if(THING_GET_TYPE(sensorThing)==THING_TYPE_SENSOR){
+       int si=THING_GET_INDEX(sensorThing),seen=0;
+       for(int n=0;n<visitedCount;n++)seen|=visited[n]==si;
+       if(!seen&&!(x==s->world.party.mapX&&y==s->world.party.mapY)&&
+          si<s->world.things->sensorCount&&
+          s->world.things->sensors[si].sensorType==3&&
+          dm1fd_plan_square(s,map7,x,y,NULL,0)){selected=si;sx=x;sy=y;break;}
+      }
+      sensorThing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,sensorThing);
+     }
+    }
+   if(selected<0)break;
+   visited[visitedCount++]=selected;
+   struct DungeonSensor_Compat sensor=s->world.things->sensors[selected];
+   unsigned char beforeSensor[32*32];
+   size_t mapBytes=(size_t)s->world.dungeon->maps[map7].width*s->world.dungeon->maps[map7].height;
+   memcpy(beforeSensor,s->world.dungeon->tiles[map7].squareData,mapBytes);
+   int groupsOnSensor=0;
+   unsigned short occupant=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,map7,sx,sy);
+   int guard=0;
+   while(occupant!=THING_NONE&&occupant!=THING_ENDOFLIST&&guard++<128){
+    if(THING_GET_TYPE(occupant)==THING_TYPE_GROUP){
+     int gi=THING_GET_INDEX(occupant);groupsOnSensor++;
+     if(gi<s->world.things->groupCount)
+      fprintf(stderr,"Map7 C001 candidate%d linked group%d hp%u/%u/%u/%u\n",selected,gi,
+       s->world.things->groups[gi].health[0],s->world.things->groups[gi].health[1],
+       s->world.things->groups[gi].health[2],s->world.things->groups[gi].health[3]);
+    }
+    occupant=F0512_DUNGEON_GetThingNext_Compat(s->world.things,occupant);
+   }
+   uint32_t triggerTick=s->world.gameTick;
+   int walked=(s->world.party.mapX==sx&&s->world.party.mapY==sy)?0:dm1fd_walk_to_square(s,map7,sx,sy);
+   fprintf(stderr,"Map7 C001 route candidate%d at%d,%d walk%d groups%d tick%u->%u delay%d effect%d target%d,%d\n",
+    selected,sx,sy,walked,groupsOnSensor,triggerTick,s->world.gameTick,sensor.value,sensor.effect,sensor.targetMapX,sensor.targetMapY);
+   if(!walked)continue;
+   for(int q=0;q<s->world.timeline.count;q++){
+    const struct TimelineEvent_Compat *event=&s->world.timeline.events[q];
+    if(event->kind==TIMELINE_EVENT_SQUARE_STATE&&event->mapIndex==map7&&
+       event->mapX==sensor.targetMapX&&event->mapY==sensor.targetMapY)
+     fprintf(stderr,"Map7 C001 pending matching target%d,%d due%u effect%d cell%d\n",
+      event->mapX,event->mapY,event->fireAtTick,event->aux1,event->cell);
+   }
+   int waitTicks=(int)sensor.value+1;if(waitTicks>16)waitTicks=16;
+   for(int wait=0;wait<waitTicks;wait++)
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+   for(int x=0;x<s->world.dungeon->maps[map7].width;x++)
+    for(int y=0;y<s->world.dungeon->maps[map7].height;y++){
+     unsigned char old=beforeSensor[x*s->world.dungeon->maps[map7].height+y];
+     unsigned char now=s->world.dungeon->tiles[map7].squareData[x*s->world.dungeon->maps[map7].height+y];
+     if(old!=now)fprintf(stderr,"Map7 C001 route candidate%d tile%d,%d %02x->%02x\n",selected,x,y,old,now);
+    }
+   int actionAfter=-1,routeAfter=dm1fd_plan_square(s,map7,14,20,&actionAfter,0);
+   fprintf(stderr,"Map7 C001 sensor%d A-plate live route%d firstAction%d pose%d,%d\n",
+    selected,routeAfter,actionAfter,s->world.party.mapX,s->world.party.mapY);
+   if(routeAfter&&!dm1fd_walk_to_square(s,map7,14,20))
+    fprintf(stderr,"Map7 C001 sensor%d A-plate route failed during ordinary M11 walk\n",selected);
+  }
+  return chamberEntryOK;
  }
  struct PartyState_Compat passage=s->world.party;struct MovementResult_Compat passageEdge={0};
  passage.mapX=8;passage.mapY=22;passage.direction=0;
