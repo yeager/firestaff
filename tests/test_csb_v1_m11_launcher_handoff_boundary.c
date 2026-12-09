@@ -4926,6 +4926,9 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
         if (requested == M12_PRESENTATION_V1_ORIGINAL) {
             static const uint16_t db7_chain[] = {0x0d95u, 0x1c02u};
             static const uint16_t db6_chain[] = {0xd82au, 0x145bu, 0x182bu};
+            static const uint16_t db10_chain[] = {
+                0x1806u, 0x180cu, 0x1836u, 0x284au
+            };
             expect_atari_mini_native_d1c_weapon(&view, data_dir);
             expect_atari_mini_object_view(&view, data_dir,
                 "Atari original MINI DB7 clothing selects its G0209 graphic in D1C and changes the live frame",
@@ -4935,6 +4938,10 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                 "Atari original MINI DB6 armour selects its G0209 graphic in D1C and changes the live frame",
                 6, 15, 22, 16, 22, 3, 0x182bu, db6_chain,
                 sizeof(db6_chain) / sizeof(db6_chain[0]), 6, 91, 24);
+            expect_atari_mini_object_view(&view, data_dir,
+                "Atari original MINI DB10 bones select their G0209 graphic after the DB6 chain in D1C",
+                6, 23, 9, 23, 10, 0, 0x284au, db10_chain,
+                sizeof(db10_chain) / sizeof(db10_chain[0]), 10, 179, 41);
         }
         M11_GameView_Shutdown(&view);
         M12_StartupMenu_Destroy(&menu);
