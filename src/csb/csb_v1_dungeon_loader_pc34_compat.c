@@ -336,7 +336,6 @@ int csb_v1_dungeon_load(CSB_V1_DungeonData *out, const uint8_t *dat, int dat_siz
      * ReDMCSB: DEFS.H DUNGEON_HEADER/MAP and DECOMPDU.C F0455. */
     if (decoded_size >= CSB_DUNGEON_HEADER_SIZE &&
         decoded[4] > 0 &&
-        decoded[4] <= CSB_V1_MAX_MAPS &&
         decoded_size >= CSB_DUNGEON_HEADER_SIZE +
                         decoded[4] * CSB_DUNGEON_MAP_DESC_SIZE) {
         int total_columns = 0;
