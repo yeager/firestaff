@@ -8,6 +8,11 @@
   confirms a pointer-driven PUNCH reduces C04 HP from 411 to 399; broad combat
   and cross-platform parity remain open.
 
+- `CSB FM Towns floor ornaments`: draw the authentic D2C ornament from the
+  source F0108 lane using the F31 C1506 placement record. The original-media
+  M11 regression checks that the ornament changes the runtime frame; broader
+  viewport parity remains open.
+
 - `SDL3_ttf packaging`: add it as a required desktop runtime package and include it in
   macOS and Steam Deck AppImage bundles. The AppImage now recursively bundles
   ELF dependencies. Debian and RPM packages declare the Pillow/Tk runtime needed
@@ -165,10 +170,6 @@
   match ReDMCSB's one-point decrement. The active M11 path already applies
   that rule. Release and ASan/UBSan source tests distinguish the old helper
   from the correction; full campaign verification remains open.
-
-- `dm2_v1_boot_startup_menu_hud_gdat_receipt`: admit and authenticate the six
-  source-native DOS/Mac movement-arrow materials. DOS EN/FR real-data and Mac
-  startup regressions pass; full platform and gameplay parity remain open.
 
 - `dm2_v1_boot_startup_menu_hud_gdat_receipt`: admit and authenticate the six
   source-native DOS/Mac movement-arrow materials. DOS EN/FR real-data and Mac

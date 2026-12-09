@@ -20,7 +20,7 @@ static const char* const g_changelogLines[] = {
     "  - DM1 original PC34 campaign evidence covers the timed Solid-key puzzle, finite food recovery, map6 approach and public-engine map4 arrival with all four released Worm groups alive; the replay later stops at living resident34 on the upstairs Bow route, with later levels and ending open.",
     "  - DM1 restores source ownership and timing across floor rows, projectiles, explosions, off-party creatures, teleporters, damage, doors and timed events, with remaining campaign gaps documented.",
     "  - DM1 combat, audio, recruitment, inventory and puzzle paths add source-derived fixes and authentic-media coverage across DOS, Atari ST, Amiga, FM Towns and Apple IIGS; full edition parity remains open.",
-    "  - CSB fixes selected creature, switch-sound and reincarnation behavior with authentic-media regressions; complete campaign parity remains open.",
+    "  - CSB fixes selected creature, switch-sound and reincarnation behavior with authentic-media regressions, and draws the FM Towns D2C floor ornament from its native F31 placement record; complete campaign parity remains open.",
     "  - DM2 adds source-matched movement, commerce, HUD, lighting, command and save/load behavior across separately verified editions; renderer and progression gaps remain open.",
     "  - DM2 DOS and Macintosh startup receipts authenticate all six source-native movement arrows; authentic DOS EN/FR and Mac regressions pass, while full platform and gameplay parity remain open.",
     "  - The launcher expands authenticated five-game CLI/menu routes, debug receipts, scan handling and original-media regression coverage; a startup receipt is not a full-game parity claim.",
