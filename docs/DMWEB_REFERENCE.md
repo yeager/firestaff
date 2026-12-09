@@ -438,10 +438,10 @@ sections of this document.
   survey also ran on map index 9, so its unreachable Ruster-adjacent squares
   say nothing about Level 9 topology. The corrected probe stops at the actual
   Level 9 frontier `(8,31)`, uses normal movement to follow live group57, and
-  gets a valid C04-owned Axe MELEE receipt. Across ten paid actions, six were
-  misses and four dealt 3, 3, 3 and 5 damage (Ruster HP 194→180). Test-only
-  HP/mana refills kept the party alive between attacks. This confirms Axe
-  damage is working but does not establish a sustainable natural kill route.
+  gets a valid C04-owned Axe MELEE receipt. In the first ten paid actions,
+  six missed and four dealt 3, 3, 3 and 5 damage (Ruster HP 194→180). The
+  longer campaign-to-B replay below defeats it after 83 ordinary attacks,
+  with test-only HP/mana refills between actions.
   ReDMCSB PC34 action tables G0492/G0493 rank Axe MELEE above CHOP and SWING:
   their damage/hit factors are `60/64`, `48/48` and `16/32`, respectively.
   A test-only Lo Zo cast used ordinary keyboard rune input and the actual cast
@@ -454,10 +454,15 @@ sections of this document.
   the corrected raw and decoded index. The rerun launched a new Open Door C14
   at map8 and opened original Door133 (`0x94→0x90`). This verifies the Lo Zo
   UI-to-C14-to-door path from the artificial test pose; it does not prove a
-  natural Level 9 bypass or solve Ruster.
-- HALK's authentic Club and Club actions remain a candidate to inspect, not a
-  verified Ruster solution. CHANI's Air skill can meet Lo Zo's skill gate, but
-  the natural campaign must also have enough mana and a line/targeting route.
+  natural Level 9 Lo Zo bypass. Ruster progression is separately verified by
+  the campaign-to-B replay below under test-only survival refills.
+- The campaign-to-B probe now defeats original Ruster group57 with IAIDO's
+  carried Axe and 83 ordinary MELEE actions. It uses test-only HP/mana refills
+  between attacks, then opens Door133 through its native button and opens the
+  original B fakewall through sensor424. This verifies the actual combat and
+  gate runtime under a labeled test cheat; cheat-free survival is still open.
+  HALK's Club remains a candidate for a faster strategy. Lo Zo's cast runtime
+  is independently verified from a controlled pose, not as a natural bypass.
 - The remaining Level 9 sequence and natural route to its key and stair chambers
   stay open until a continuous ordinary-input campaign replay proves them.
 - The Ian Clark Level 9 order agrees semantically with the user-supplied

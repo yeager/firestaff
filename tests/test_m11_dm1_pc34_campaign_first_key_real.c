@@ -4292,7 +4292,9 @@ int main(void)
          * native group. Refills affect only test survival/resources between
          * paid attacks; they do not choose targets or mutate Ruster state. */
         refill_party_for_test(&state);
-        for (int attempt = 2; attempt <= 10 &&
+        const int maxAxeAttempts =
+            getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_LONG") ? 160 : 10;
+        for (int attempt = 2; attempt <= maxAxeAttempts &&
              state.world.things->groups[57].health[0] > 0; ++attempt) {
             int currentMap = locate_group(&state, 57, &gx, &gy, NULL);
             if (currentMap != 8) break;
@@ -4355,6 +4357,61 @@ int main(void)
                     state.world.party.champions[1].stamina.current,
                     state.world.gameTick);
             if (rusterAttackEvents == 0) break;
+        }
+        if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_LONG")) {
+            fprintf(stderr,
+                    "LEVEL9_AXE_LONG result RusterHP%u map%d at%d,%d tick%u partyHP%u/%u/%u\n",
+                    state.world.things->groups[57].health[0],
+                    locate_group(&state, 57, &gx, &gy, NULL), gx, gy,
+                    state.world.gameTick,
+                    state.world.party.champions[0].hp.current,
+                    state.world.party.champions[1].hp.current,
+                    state.world.party.champions[2].hp.current);
+            REQUIRE(state.world.things->groups[57].health[0] == 0 &&
+                    locate_group(&state, 57, NULL, NULL, NULL) == -1,
+                    "native Axe combat retires the original Level 9 Ruster group");
+            puts("PASS test-refilled native Axe combat defeats the original Level 9 Ruster");
+            unsigned char *door133 = &state.world.dungeon->tiles[8].squareData[
+                18 * state.world.dungeon->maps[8].height + 31];
+            REQUIRE((*door133 & 7) == 4 &&
+                    dm1fd_walk_to_square_with_test_refill(&state, 8, 17, 31) &&
+                    dm1fd_face_with_test_refill(&state, 1),
+                    "ordinary movement reaches Door133's west button after the Ruster dies");
+            M11_GameView_Draw(&state, frame, 320, 200);
+            REQUIRE(dm1heal_click(&state, frame, 167, 81),
+                    "ordinary rendered input activates Door133's original west button");
+            for (int tick = 0; tick < 64 && (*door133 & 7) != 0; ++tick)
+                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                        "native Door133 animation advances with test-only party refills");
+            REQUIRE((*door133 & 7) == 0,
+                    "Door133 opens through its original button after native combat");
+            static const int bApproaches[][3] = {
+                {23,26,1}, {25,26,3}, {24,25,2}, {24,27,0}
+            };
+            unsigned char *bWall = &state.world.dungeon->tiles[8].squareData[
+                20 * state.world.dungeon->maps[8].height + 28];
+            int bOpened = 0;
+            for (size_t approach = 0;
+                 approach < sizeof(bApproaches) / sizeof(bApproaches[0]);
+                 ++approach) {
+                if (!dm1fd_walk_to_square_with_test_refill(
+                        &state, 8, bApproaches[approach][0],
+                        bApproaches[approach][1]) ||
+                    !dm1fd_face_with_test_refill(&state,
+                        bApproaches[approach][2])) continue;
+                M11_GameView_Draw(&state, frame, 320, 200);
+                if (dm1heal_click(&state, frame, 112, 82)) {
+                    REQUIRE(dm1fd_test_refill_idle_tick(&state) &&
+                            dm1fd_test_refill_idle_tick(&state),
+                            "sensor424's original delayed effect advances");
+                    if ((*bWall & 4u) != 0) { bOpened = 1; break; }
+                }
+            }
+            REQUIRE(bOpened,
+                    "ordinary movement and sensor424 open the original candidate-B fakewall after Ruster combat");
+            puts("PASS native Ruster combat, Door133 button, and Level 9 B sensor route");
+            result = 0;
+            goto done;
         }
         if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_OPEN_DOOR")) {
             unsigned char *door133 = &state.world.dungeon->tiles[8].squareData[
