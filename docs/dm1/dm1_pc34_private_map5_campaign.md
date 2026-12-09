@@ -189,7 +189,12 @@ ammunition at this frontier. The campaign trace does not fully audit items
 collected on maps0–7, so earlier acquired ammunition remains unknown. See
 `.codex-scratch/map8-item-routes.log` for the map8 census.
 
-DMWeb's Level 9 walkthrough describes the gem/pit sequence, fireball plates,
-Vexirk, Skeleton Key, Corbamite lock and RA Key; these steps are not yet
-replayed. The Skeleton Key stairs, map9–14 and the natural FUSE ending remain
-open. Save, audio, visual and other-edition parity also remain open.
+DMWeb's Level 9 walkthrough and the Drrak map both put the fireball-plate
+corridor after the gem/pit route. The campaign test now throws one authentic
+carried junk item through the normal inventory and throw inputs: it stays on
+PC34 plate `(19,3)`, starts a real fireball projectile, and ordinary movement
+gets the party off the firing row to `(16,4)`. The other five plate triggers
+and safe corridor crossing are still unverified. Vexirk, Skeleton Key,
+Corbamite lock, RA Key and the Skeleton Key stairs are not yet replayed. Maps
+9–14 and the natural FUSE ending remain open. Save, audio, visual and
+other-edition parity also remain open.

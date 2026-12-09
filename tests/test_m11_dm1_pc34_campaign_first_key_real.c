@@ -2797,6 +2797,169 @@ int main(void)
                                                                         state.world.party.mapY == 9 &&
                                                                         dm1cavern_owners(&state, 0x2848u) == 1,
                                                                     "ordinary movement clears Door98 with the Green Gem remaining uniquely on the pit");
+                                                                static const int fireballPlates[6][2] = {
+                                                                    {18, 3}, {19, 3}, {20, 3},
+                                                                    {18, 4}, {19, 4}, {20, 4}
+                                                                };
+                                                                for (int plate = 0; plate < 6; ++plate) {
+                                                                    int liveRoute = dm1fd_plan_square(
+                                                                        &state, 8,
+                                                                        fireballPlates[plate][0],
+                                                                        fireballPlates[plate][1],
+                                                                        NULL, 0);
+                                                                    int terrainRoute = dm1fd_plan_square(
+                                                                        &state, 8,
+                                                                        fireballPlates[plate][0],
+                                                                        fireballPlates[plate][1],
+                                                                        NULL, 1);
+                                                                    fprintf(stderr,
+                                                                        "LEVEL9_POST_GEM plate%d at%d,%d liveRoute%d terrainRoute%d\n",
+                                                                        plate, fireballPlates[plate][0],
+                                                                        fireballPlates[plate][1],
+                                                                        liveRoute, terrainRoute);
+                                                                }
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_POST_GEM Door100=%02x Door74=%02x groups%d\n",
+                                                                    state.world.dungeon->tiles[8].squareData[
+                                                                        22 * state.world.dungeon->maps[8].height + 15],
+                                                                    state.world.dungeon->tiles[8].squareData[
+                                                                        13 * state.world.dungeon->maps[8].height + 19],
+                                                                    state.world.things->groupCount);
+                                                                int walkedFireballApproach =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 16, 3);
+                                                                int facedFireballCorridor = walkedFireballApproach &&
+                                                                    dm1fd_face_with_test_refill(&state, 1);
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_POST_GEM fireball approach walked%d faced%d pose%d:%d,%d,d%d pit%02x Door98%02x\n",
+                                                                    walkedFireballApproach,
+                                                                    facedFireballCorridor,
+                                                                    state.world.party.mapIndex,
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction,
+                                                                    state.world.dungeon->tiles[8].squareData[
+                                                                        9 * state.world.dungeon->maps[8].height + 7],
+                                                                    *door98);
+                                                                REQUIRE(walkedFireballApproach && facedFireballCorridor &&
+                                                                        state.world.party.mapIndex == 8 &&
+                                                                        state.world.party.mapX == 16 &&
+                                                                        state.world.party.mapY == 3 &&
+                                                                        state.world.dungeon->tiles[8].squareData[
+                                                                            9 * state.world.dungeon->maps[8].height + 7] == 0x50 &&
+                                                                        (*door98 & 7u) == 0,
+                                                                    "ordinary movement reaches the west side of the fireball corridor without toggling the gem pit or Door98");
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_POST_GEM hand%04x champions%d\n",
+                                                                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state),
+                                                                    state.world.party.championCount);
+                                                                for (int champion = 0;
+                                                                     champion < state.world.party.championCount;
+                                                                     ++champion) {
+                                                                    for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot) {
+                                                                        unsigned short item = state.world.party.champions[
+                                                                            champion].inventory[slot];
+                                                                        if (item != THING_NONE && item != THING_ENDOFLIST)
+                                                                            fprintf(stderr,
+                                                                                "LEVEL9_POST_GEM inventory%d slot%d thing%04x type%d index%d\n",
+                                                                                champion, slot, item,
+                                                                                THING_GET_TYPE(item),
+                                                                                THING_GET_INDEX(item));
+                                                                    }
+                                                                }
+                                                                for (int plate = 0; plate < 6; ++plate) {
+                                                                    REQUIRE(dm1fd_plan_square(
+                                                                                &state, 8,
+                                                                                fireballPlates[plate][0],
+                                                                                fireballPlates[plate][1],
+                                                                                NULL, 0),
+                                                                        "ordinary route from the corridor approach reaches every mapped fireball plate");
+                                                                }
+                                                                unsigned short firstPlateItem =
+                                                                    state.world.party.champions[0].inventory[1];
+                                                                REQUIRE((firstPlateItem & 0x3fffu) == 0x2802u &&
+                                                                        THING_GET_TYPE(firstPlateItem) == THING_TYPE_JUNK &&
+                                                                        dm1heal_open_inventory(&state, frame, 0) &&
+                                                                        dm1heal_click_slot(&state, frame, 1) &&
+                                                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                            &state) == firstPlateItem &&
+                                                                        dm1heal_close_inventory(&state, frame, 0),
+                                                                    "normal inventory UI equips one authentic carried junk item for the first pressure plate");
+                                                                REQUIRE(click(&state, 100, 75) &&
+                                                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                            &state) == THING_NONE,
+                                                                    "normal F0375 throws the authentic junk item onto the first fireball plate");
+                                                                int firstPlateLanded = 0;
+                                                                int firstPlateItemX = -1, firstPlateItemY = -1;
+                                                                for (int tick = 0; tick < 16 && !firstPlateLanded;
+                                                                     ++tick) {
+                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                    firstPlateLanded = chain_has(&state, 8, 19, 3,
+                                                                                                 firstPlateItem);
+                                                                }
+                                                                int firstPlateItemOnMap = find_floor_thing(
+                                                                    &state, 8, firstPlateItem,
+                                                                    &firstPlateItemX, &firstPlateItemY);
+                                                                int sawPlateFireball = 0;
+                                                                for (int tick = 0; tick < 16 && !sawPlateFireball;
+                                                                     ++tick) {
+                                                                    for (int slot = 0;
+                                                                         slot < PROJECTILE_LIST_CAPACITY; ++slot)
+                                                                        sawPlateFireball |=
+                                                                            state.world.projectiles.entries[slot].reserved3 &&
+                                                                            state.world.projectiles.entries[slot].projectileSubtype ==
+                                                                                PROJECTILE_SUBTYPE_FIREBALL;
+                                                                    if (!sawPlateFireball)
+                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                }
+                                                                unsigned activeFireballs = 0;
+                                                                for (int slot = 0;
+                                                                     slot < PROJECTILE_LIST_CAPACITY; ++slot)
+                                                                    activeFireballs +=
+                                                                        state.world.projectiles.entries[slot].reserved3 &&
+                                                                        state.world.projectiles.entries[slot].projectileSubtype ==
+                                                                            PROJECTILE_SUBTYPE_FIREBALL;
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_FIREBALL firstPlate landed%d found%d at%d,%d owners%d sensor%d/%d targetTile%02x saw%d fireballs%u HP%u/%u/%u\n",
+                                                                    firstPlateLanded, firstPlateItemOnMap,
+                                                                    firstPlateItemX, firstPlateItemY,
+                                                                    dm1cavern_owners(&state,
+                                                                        firstPlateItem & 0x3fffu),
+                                                                    state.world.things->sensors[261].sensorType,
+                                                                    state.world.things->sensors[261].value,
+                                                                    state.world.dungeon->tiles[8].squareData[
+                                                                        22 * state.world.dungeon->maps[8].height + 3],
+                                                                    sawPlateFireball,
+                                                                    activeFireballs,
+                                                                    state.world.party.champions[0].hp.current,
+                                                                    state.world.party.champions[1].hp.current,
+                                                                    state.world.party.champions[2].hp.current);
+                                                                REQUIRE(firstPlateLanded &&
+                                                                        dm1cavern_owners(&state,
+                                                                            firstPlateItem & 0x3fffu) == 1 &&
+                                                                        sawPlateFireball,
+                                                                    "the authentic junk remains uniquely linked on the original first fireball plate");
+                                                                int fledFireballLane =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 16, 4);
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_FIREBALL west-lane step safe%d pose%d:%d,%d,d%d fireballs%u HP%u/%u/%u\n",
+                                                                    fledFireballLane,
+                                                                    state.world.party.mapIndex,
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction,
+                                                                    activeFireballs,
+                                                                    state.world.party.champions[0].hp.current,
+                                                                    state.world.party.champions[1].hp.current,
+                                                                    state.world.party.champions[2].hp.current);
+                                                                REQUIRE(fledFireballLane &&
+                                                                        state.world.party.mapIndex == 8 &&
+                                                                        state.world.party.mapX == 16 &&
+                                                                        state.world.party.mapY == 4 &&
+                                                                        chain_has(&state, 8, 19, 3, firstPlateItem) &&
+                                                                        !state.partyDead && !state.world.partyDead,
+                                                                    "ordinary movement leaves the fireball lane while the authentic item continues to hold its plate");
                                                                 puts("PASS continuous F-to-G gem transfer, pit descent and Door98 passage");
                                                             }
                                                             puts("PASS Level 9 E/F to Level 10 Green Gem pickup and F return");
