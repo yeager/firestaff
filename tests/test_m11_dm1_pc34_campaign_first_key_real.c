@@ -481,6 +481,39 @@ static int dm1fd_face_with_test_refill(M11_GameViewState *s, int direction)
     }
     return s->world.party.direction == direction;
 }
+static int dm1fd_pursue_group_with_test_refill(M11_GameViewState *s,
+                                               int map, int groupIndex)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    const struct DungeonMapDesc_Compat *mapDesc;
+    if (!s || !s->world.dungeon || map < 0 ||
+        map >= s->world.dungeon->header.mapCount) return 0;
+    mapDesc = &s->world.dungeon->maps[map];
+    for (int attempt = 0; attempt < 32; ++attempt) {
+        int gx = -1, gy = -1;
+        if (s->world.party.mapIndex != map ||
+            locate_group(s, groupIndex, &gx, &gy, NULL) != map) return 0;
+        if (abs(gx - s->world.party.mapX) +
+            abs(gy - s->world.party.mapY) == 1) return 1;
+        int targetX = -1, targetY = -1, bestDistance = 1000;
+        for (int side = 0; side < 4; ++side) {
+            int x = gx + dx[side], y = gy + dy[side];
+            int distance = abs(x - s->world.party.mapX) +
+                           abs(y - s->world.party.mapY);
+            if (x < 0 || y < 0 || x >= mapDesc->width || y >= mapDesc->height ||
+                distance >= bestDistance ||
+                !dm1fd_plan_square(s, map, x, y, NULL, 0)) continue;
+            targetX = x;
+            targetY = y;
+            bestDistance = distance;
+        }
+        if (targetX < 0 ||
+            !dm1fd_walk_to_square_with_test_refill(s, map, targetX, targetY))
+            continue;
+    }
+    return 0;
+}
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -2201,6 +2234,44 @@ int main(void)
                                                     state.world.things->sensors[252].sensorType == 0 &&
                                                     dm1cavern_owners(&state, gem) == 1,
                                                 "ordinary movement triggers E's once-only floor actuator and moves the original chest onto the Level 9 pit");
+                                            if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_F_GEM_RETURN")) {
+                                                /* ReDMCSB MOVESENS.C:F0275/F0276 handles the
+                                                 * wall sensor and falling chest; CHEST.C:F0334
+                                                 * commits the ordinary inventory transfer. */
+                                                int pitApproach = dm1fd_walk_to_square_with_test_refill(
+                                                    &state, 8, 10, 9);
+                                                REQUIRE(pitApproach &&
+                                                        dm1fd_face_with_test_refill(&state, 0),
+                                                    "ordinary movement reaches the south face of E's original wall button");
+                                                unsigned char *gemPit = &state.world.dungeon->tiles[8].squareData[
+                                                    9 * state.world.dungeon->maps[8].height + 7];
+                                                M11_GameView_Draw(&state, frame, 320, 200);
+                                                REQUIRE((*gemPit & 8u) == 0 &&
+                                                        dm1heal_click(&state, frame, 112, 82),
+                                                    "the original rendered south-face button click opens E's gem pit");
+                                                for (int tick = 0; tick < 16 && (*gemPit & 8u) == 0; ++tick)
+                                                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                        "native wall-sensor delay advances until the E pit opens");
+                                                int chestMap = -1, chestX = -1, chestY = -1;
+                                                int chestFound = find_floor_thing(&state, 9, 0x2405u,
+                                                    &chestX, &chestY);
+                                                fprintf(stderr,
+                                                    "LEVEL9_E opened gem pit%02x chest map9 found%d at%d,%d map8pit%d tick%u\n",
+                                                    *gemPit, chestFound, chestX, chestY,
+                                                    chain_has(&state, 8, 9, 7, 0x2405u),
+                                                    state.world.gameTick);
+                                                for (int map = 0; map < state.world.dungeon->header.mapCount; ++map)
+                                                    if (find_floor_thing(&state, map, 0x2405u,
+                                                            &chestX, &chestY)) {
+                                                        chestMap = map;
+                                                        break;
+                                                    }
+                                                REQUIRE((*gemPit & 8u) != 0 && chestFound &&
+                                                        chestX == 11 && chestY == 2 &&
+                                                        chestMap == 9 &&
+                                                        !chain_has(&state, 8, 9, 7, 0x2405u),
+                                                    "the opened E pit transfers its original chest to Level 10 (11,2)");
+                                            }
                                             if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_F_ROUTE_PROBE") ||
                                                 getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_TO_F_COMBAT")) {
                                                 int routeLive = dm1fd_plan_square(
@@ -2242,28 +2313,12 @@ int main(void)
                                                         abs(gy - state.world.party.mapY) == 1,
                                                     state.world.things->groups[73].health[0]);
                                                 {
-                                                    static const int around[][2] = {
-                                                        {6,4}, {7,5}, {6,6}, {5,5}
-                                                    };
-                                                    for (size_t side = 0;
-                                                         side < sizeof(around) / sizeof(around[0]);
-                                                         ++side)
-                                                        fprintf(stderr,
-                                                            "LEVEL9_E Vexirk adjacent candidate%d at%d,%d live%d terrain%d\n",
-                                                            (int)side, around[side][0],
-                                                            around[side][1],
-                                                            dm1fd_plan_square(&state, 8,
-                                                                around[side][0], around[side][1],
-                                                                NULL, 0),
-                                                            dm1fd_plan_square(&state, 8,
-                                                                around[side][0], around[side][1],
-                                                                NULL, 1));
-                                                    int approached = dm1fd_walk_to_square_with_test_refill(
-                                                        &state, 8, 6, 6);
+                                                    int approached = dm1fd_pursue_group_with_test_refill(
+                                                        &state, 8, 73);
                                                     int currentMap = locate_group(
                                                         &state, 73, &gx, &gy, NULL);
                                                     fprintf(stderr,
-                                                        "LEVEL9_E Vexirk approach6,6 result%d party%d,%d,d%d groupMap%d at%d,%d adjacent%d hp%u\n",
+                                                        "LEVEL9_E Vexirk dynamic pursuit result%d party%d,%d,d%d groupMap%d at%d,%d adjacent%d hp%u\n",
                                                         approached,
                                                         state.world.party.mapX,
                                                         state.world.party.mapY,
@@ -2273,6 +2328,11 @@ int main(void)
                                                             abs(gx - state.world.party.mapX) +
                                                             abs(gy - state.world.party.mapY) == 1,
                                                         state.world.things->groups[73].health[0]);
+                                                    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_TO_F_COMBAT"))
+                                                        REQUIRE(approached && currentMap == 8 &&
+                                                            abs(gx - state.world.party.mapX) +
+                                                            abs(gy - state.world.party.mapY) == 1,
+                                                            "replanning ordinary movement reaches a live square beside the Vexirk");
                                                     if (approached && groupMap == 8 &&
                                                         abs(gx - state.world.party.mapX) +
                                                         abs(gy - state.world.party.mapY) == 1 &&
@@ -2446,6 +2506,108 @@ int main(void)
                                                             state.world.party.direction);
                                                         REQUIRE(descent && state.world.party.mapIndex == 9,
                                                             "after defeating the Vexirk, ordinary movement reaches and descends the F stair");
+                                                        if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_F_GEM_RETURN")) {
+                                                            int chestX = -1, chestY = -1;
+                                                            REQUIRE(find_floor_thing(&state, 9, 0x2405u,
+                                                                        &chestX, &chestY) &&
+                                                                    chestX == 11 && chestY == 2,
+                                                                "the original Green Gem chest lands at the documented Level 10 square");
+                                                            if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                    &state) != THING_NONE)
+                                                                REQUIRE(dm1gem_store(&state, frame),
+                                                                    "ordinary inventory storage frees the leader hand for the original Level 10 chest");
+                                                            static const int chestSideDx[4] = {0, 1, 0, -1};
+                                                            static const int chestSideDy[4] = {-1, 0, 1, 0};
+                                                            static const int chestSideFacing[4] = {2, 3, 0, 1};
+                                                            int chestPicked = 0;
+                                                            for (int side = 0; side < 4 && !chestPicked; ++side) {
+                                                                int approachX = chestX + chestSideDx[side];
+                                                                int approachY = chestY + chestSideDy[side];
+                                                                if (!dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 9, approachX, approachY) ||
+                                                                    !dm1fd_face_with_test_refill(
+                                                                        &state, chestSideFacing[side]))
+                                                                    continue;
+                                                                M11_Dm1FloorItemHostPresentationReceipt chestReceipt;
+                                                                M11_GameView_Draw(&state, frame, 320, 200);
+                                                                M11_GameView_GetDm1FloorItemHostPresentationReceipt(
+                                                                    &chestReceipt);
+                                                                int clicked = chestReceipt.valid &&
+                                                                    chestReceipt.floorItemLane &&
+                                                                    dm1heal_click(&state, frame,
+                                                                        chestReceipt.destinationX +
+                                                                            chestReceipt.destinationW / 2,
+                                                                        chestReceipt.destinationY +
+                                                                            chestReceipt.destinationH / 2);
+                                                                chestPicked = clicked &&
+                                                                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                        &state) & 0x3fffu) == 0x2405u;
+                                                                fprintf(stderr,
+                                                                    "LEVEL10 chest pickup approach%d,%d,d%d receipt%d lane%d graphics%d click%d picked%d\n",
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction,
+                                                                    chestReceipt.valid,
+                                                                    chestReceipt.floorItemLane,
+                                                                    chestReceipt.graphicsId,
+                                                                    clicked, chestPicked);
+                                                            }
+                                                            REQUIRE(chestPicked,
+                                                                "ordinary movement and rendered floor input retrieve the original Level 10 chest");
+                                                            if (state.world.party.champions[0].inventory[
+                                                                    CHAMPION_SLOT_ACTION_HAND] != THING_NONE) {
+                                                                REQUIRE(dm1heal_open_inventory(&state, frame, 0) &&
+                                                                        dm1heal_click_slot(&state, frame,
+                                                                            CHAMPION_SLOT_ACTION_HAND) &&
+                                                                        dm1gem_store(&state, frame),
+                                                                    "ordinary inventory UI clears the action hand and stores its weapon before opening the chest");
+                                                            }
+                                                            REQUIRE(dm1heal_open_inventory(&state, frame, 0) &&
+                                                                    state.world.party.champions[0].inventory[
+                                                                        CHAMPION_SLOT_ACTION_HAND] == THING_NONE &&
+                                                                    dm1heal_click_slot(&state, frame,
+                                                                        CHAMPION_SLOT_ACTION_HAND) &&
+                                                                    state.v1OpenChestSlotsValid &&
+                                                                    (state.v1OpenChestThing & 0x3fffu) == 0x2405u,
+                                                                "equipping the carried original chest opens its native inventory panel");
+                                                            int gemSlot = -1;
+                                                            for (int slot = 0; slot < 8; ++slot)
+                                                                if ((state.v1OpenChestSlots[slot] &
+                                                                        0x3fffu) == 0x2848u)
+                                                                    gemSlot = slot;
+                                                            int chestX0 = 0, chestY0 = 0,
+                                                                chestW = 0, chestH = 0;
+                                                            REQUIRE(gemSlot >= 0 &&
+                                                                    M11_GameView_GetV1ChestSlotBoxZone(
+                                                                        gemSlot, &chestX0, &chestY0,
+                                                                        &chestW, &chestH) &&
+                                                                    dm1heal_click(&state, frame,
+                                                                        chestX0 + chestW / 2,
+                                                                        33 + chestY0 + chestH / 2) &&
+                                                                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                        &state) & 0x3fffu) == 0x2848u &&
+                                                                    dm1heal_close_inventory(&state, frame, 0) &&
+                                                                    dm1cavern_owners(&state, 0x2848u) == 1 &&
+                                                                    (state.world.things->containers[5].slot &
+                                                                        0x3fffu) != 0x2848u,
+                                                                "ordinary chest-slot input takes the authentic Green Gem and commits its removal");
+                                                            REQUIRE(dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 9, 12, 1) &&
+                                                                    dm1fd_face_with_test_refill(&state, 0),
+                                                                "ordinary movement returns to the Level 10 F-stair approach");
+                                                            uint32_t returnTick = state.world.gameTick;
+                                                            REQUIRE(M11_GameView_HandleInput(&state,
+                                                                        M12_MENU_INPUT_UP) !=
+                                                                        M11_GAME_INPUT_IGNORED &&
+                                                                    state.world.gameTick == returnTick + 1u &&
+                                                                    state.world.party.mapIndex == 8 &&
+                                                                    state.world.party.mapX == 10 &&
+                                                                    state.world.party.mapY == 5 &&
+                                                                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                        &state) & 0x3fffu) == 0x2848u,
+                                                                "the original F stair returns to Level 9 with the real Green Gem still carried");
+                                                            puts("PASS Level 9 E/F to Level 10 Green Gem pickup and F return");
+                                                        }
                                                         puts("PASS Level 9 E Vexirk combat and F-stair handoff");
                                                         result = 0;
                                                         goto done;

@@ -234,6 +234,18 @@ party fall and Door98 passage, and is now registered as
 controlled map7 pose with the authentic gem. Natural uninterrupted F/G route,
 group combat without test refills, and remaining Level 9 puzzles are open.
 
+2026-12-09 Level 9 E/F to Level 10 gem return: the new
+`m11_dm1_pc34_level9_e_to_f_green_gem_return_real` continuation opens E's
+original gem pit from the south wall face with rendered input, verifies the
+original chest falls to map9 `(11,2)`, and defeats the live Vexirk through
+native Lo Ful Ir projectiles. Ordinary movement and rendered floor pickup
+retrieve the chest; the original Green Gem is taken through the normal chest
+inventory UI and carried back up F to map8 `(10,5)`. The preceding D/E setup
+and Fire skill/HP/mana refills are controlled test aids. This connects E→F→the
+Level 10 chest→F return in one PC34 run, but does not yet continue to G, throw
+the gem through the upper pit or complete Level 9 naturally from the Hall of
+Champions. The independent G-route and upper-pit checks remain separate.
+
 2026-12-08 Level 9 lower-floor follow-up: after the Door132 pose cheat and
 real rendered button, the campaign reaches sensor252 and sends the original
 chest through teleporter167 to map8 `(9,7)`. The collision-aware route planner identifies the
