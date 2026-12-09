@@ -162,6 +162,24 @@ at `(15,21)` without a carried item. The keyhole sensor47 at `(19,22)` targets
 the fake wall beside the central stair, but the test-only keyhole/stair runtime
 result also needs a current-build rerun.
 
+ReDMCSB source clarifies the two triggers on this candidate route: sensor472 is
+a floor group generator (`C006`), which its floor-sensor handler deliberately
+skips during ordinary party movement; a timeline event enables it by changing
+the first disabled sensor on that square to `C006`. Once active, it can
+generate creatures according to the sensor's count/health/timing fields. The
+wall sensor48 is `C001`, a direct wall ornament click sensor; clicking its
+matching wall cell triggers its remote effect, which targets the fake wall at
+`(23,7)`. This confirms the hintbook sequence in source, not a live traversal.
+
+For a natural group101 fight, the source/test helpers suggest keeping the
+original Katana uniquely equipped by IAIDO, dragging IAIDO into party-relative
+cell1 with the normal formation input, and protecting CHANI/WUUF behind. After
+opening the wall, `(22,6)` facing east is a candidate adjacent pose to the
+Wizard Eye at `(23,6)`. Use returned melee-contact actions and require a native
+attack receipt scoped to group101/map9/champion1 plus HP loss or an explicit
+miss. This remains a route/combat hypothesis until rerun against current M11
+libraries; the earlier empty-action-hand probe did not establish a combat bug.
+
 The separate side teleporter `(25,16)` was reported to land at `(15,12)`, beside
 a stair back to Level 9; that runtime result also needs current-build
 verification. Natural Zoooom departure, combat, passage beyond Door125, and the
