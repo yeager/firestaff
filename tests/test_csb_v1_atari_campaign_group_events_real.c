@@ -501,6 +501,52 @@ static int find_adjacent_attackable_group(
     return 0;
 }
 
+static int find_attackable_group_at_party_position(
+    const CSB_V1_DungeonData *dungeon, int level,
+    int party_x, int party_y, uint16_t *out_group_thing,
+    int *out_group_x, int *out_group_y)
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    int direction;
+    if (!dungeon || level < 0 || level >= dungeon->level_count ||
+        !out_group_thing || !out_group_x || !out_group_y) return 0;
+    for (direction = 0; direction < 4; ++direction) {
+        const int group_x = party_x + dx[direction];
+        const int group_y = party_y + dy[direction];
+        int thing = csb_v1_dungeon_get_first_thing(
+            dungeon, level, group_x, group_y);
+        int guard;
+        for (guard = 0; guard < 128 && thing >= 0 &&
+             thing != THING_NONE && thing != THING_ENDOFLIST; ++guard) {
+            int type = -1;
+            int size = 0;
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                dungeon, (uint16_t)thing, &type, NULL, &size);
+            const struct CreatureBehaviorProfile_Compat *creature;
+            int behavior;
+            if (!record || size < 2) return 0;
+            behavior = size >= 15 ? record[14] & 0x0f : -1;
+            if (type == CSB_V1_THING_TYPE_GROUP && size >= 16) {
+                creature = CREATURE_GetProfile_Compat((int)record[4]);
+                if ((behavior == 0 || behavior == 2 || behavior == 3 ||
+                     behavior >= 4) && creature &&
+                    creature->attackTicks != 255 && creature->baseAttack > 0) {
+                    *out_group_thing = (uint16_t)thing;
+                    *out_group_x = group_x;
+                    *out_group_y = group_y;
+                    return 1;
+                }
+                break;
+            }
+            thing = (int)((uint16_t)record[0] |
+                          ((uint16_t)record[1] << 8));
+        }
+        if (guard == 128) return 0;
+    }
+    return 0;
+}
+
 static int run_real_mini_ranged_projectile_probe(
     const char *save_path, CSB_V1_BootProfile *asset_boot)
 {
@@ -1061,10 +1107,10 @@ static int verify_authentic_player_melee_damage(
     uint16_t group_thing = THING_NONE;
     int group_x = -1;
     int group_y = -1;
-    int party_x = -1;
-    int party_y = -1;
-    int dx = group_x - party_x;
-    int dy = group_y - party_y;
+    int party_x;
+    int party_y;
+    int dx = 0;
+    int dy = 0;
     int attempt;
 
     /* ReDMCSB MENU.C F0389 (696), F0391 (803), F0407 (1197), and F0402
@@ -1077,16 +1123,19 @@ static int verify_authentic_player_melee_damage(
         boot->runtime.party_state.ChampionCount < 1) return 0;
     runtime = &boot->runtime;
     dungeon = runtime->dungeon_handle;
+    party_x = runtime->party_x;
+    party_y = runtime->party_y;
     /* The monster C38 check above advances this same authentic runtime for
      * as many as 512 ticks. Group AI can move or kill the originally selected
      * C04 before the player-action route runs, so choose a currently live
      * adjacent source group for the combat probe instead of using stale map
      * coordinates from before that simulation. */
-    if (!find_adjacent_attackable_group(
-            dungeon, runtime->current_level, &group_thing,
-            &group_x, &group_y, &party_x, &party_y)) {
-        fputs("FAIL: authentic Atari campaign had no live adjacent C04 for the M11 action probe\n",
-              stderr);
+    if (!find_attackable_group_at_party_position(
+            dungeon, runtime->current_level, party_x, party_y,
+            &group_thing, &group_x, &group_y)) {
+        fprintf(stderr,
+                "FAIL: no live attackable C04 was adjacent to authentic Atari party position %d,%d for the M11 action probe\n",
+                party_x, party_y);
         return 0;
     }
     dx = group_x - party_x;
@@ -1102,10 +1151,6 @@ static int verify_authentic_player_melee_damage(
         return 0;
     }
 
-    runtime->party_x = party_x;
-    runtime->party_y = party_y;
-    runtime->party_state.PartyMapX = party_x;
-    runtime->party_state.PartyMapY = party_y;
     runtime->party_state.PartyDirection = (uint8_t)runtime->party_dir;
     memset(&mirror, 0, sizeof(mirror));
     if (!csb_v1_boot_runtime_m11_mirror_receipt_pc34(boot, &mirror) ||

@@ -527,11 +527,13 @@ authentic Atari campaign's map-1 C04, the M11 pointer path reduced group
 `0x1003` HP from 411 to 401. `csb_v1_atari_campaign_group_events_real` passed
 with the existing C38/C39 champion-damage and original MINI.DAT projectile
 checks intact. This proves the production M11 action-menu dispatch reaches
-the CSB runtime melee bridge on this Atari campaign route. The controlled
-scenario sets a test party pose against original map/group/champion records;
-it does not establish normal campaign navigation to that group, physical
-mouse delivery, other CSB platforms or editions, complete combat parity, or
-visual parity.
+the CSB runtime melee bridge on this Atari campaign route. The PUNCH subtest
+now preserves the current runtime party coordinates and selects only a live
+C04 adjacent to that position; it no longer relocates the player before M11
+input. The broader campaign fixture still seeds a controlled map-1 pose for
+the C37 monster scenario. Natural navigation from the campaign start to a
+melee encounter, physical mouse delivery, other CSB platforms or editions,
+complete combat parity, and visual parity remain open.
 
 2026-10-31 ReDMCSB F0116/F0117 D3L/D3R review: the shared PC3.4 viewport
 contracts cover bounded side-wall scheduling, ornament, door, pit/stairs,

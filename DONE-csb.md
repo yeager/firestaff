@@ -27,6 +27,15 @@
   route only; it does not establish general CSB combat or platform parity.
   Test: `csb_v1_atari_campaign_group_events_real`.
 
+- 2026-12-09: Keep the authentic Atari ST PUNCH check at the current runtime
+  party coordinates. It now searches only for a live attackable C04 adjacent
+  to that position and no longer teleports the player to a different open
+  square before M11 pointer input. The original STX/MINI test passes with two
+  PUNCH damage events. The broader campaign fixture still initializes a
+  controlled map-1 pose for its C37 monster test; natural navigation from the
+  campaign start to a melee encounter remains open. Test:
+  `csb_v1_atari_campaign_group_events_real`.
+
 - 2026-12-09: Extend original-media Amiga floor-pit checks through D2, D1, and
   D0. The A31M test mutates one corridor square in memory, then requires the
   shared viewport renderer to select the original M756-M761 graphic, resolve
