@@ -308,11 +308,26 @@ Level 9 G stairs to the upper pit or complete the remaining Level 9 puzzles.
 the verified natural Level 8 arrival `(12,26,d2)` while retaining original
 map8 groups, doors and sensors. The route planner finds no path to the G-stair
 approach `(17,30)` even with group occupancy ignored; the live planner also
-finds none. Thus the entrance-side region and G-stair region are separated by
-original terrain/puzzle geometry, not only moving-group pressure. The probe
-does not claim a route or stair handoff. Continue correlating map terrain,
-ReDMCSB movement/sensor behavior and the FTL Level 9 hint sequence to identify
-the intended transition before changing runtime behavior.
+finds none. An isolated start at the lower F-stair return `(14,17)` likewise
+has no route in the unchanged map state. These static searches do not apply
+the required puzzle transitions. The FTL hintbook and the walkthrough say
+that the entry area is intentionally isolated by illusion wall A, then requires
+button B, spinner C, button D, and the E chest/pit sequence before returning
+up F and continuing up G. The next test must follow those actions through
+ordinary inputs and sensors; the static no-route result is not a game defect.
+[FTL Adventurer's Handbook, Level 9](https://mocagh.org/ftl/dm-hintbook1.pdf#page=58),
+[Gamer Walkthroughs](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/).
+
+2026-12-09 focused Level 9 entry probe: starting from controlled natural
+arrival `(12,26,d2)` with original groups retained, ordinary M11 movement
+crosses the original illusion wall at `(8,30)` to `(8,31)`, then opens Door97
+with its rendered button, crosses it and retrieves/reads the original scroll
+at `(10,23)`. This confirms the A/entry and Door97 passage. Candidate B sensor
+424 at `(24,26)` targets fakewall `(20,28)`, but none of its four adjacent
+approach squares is terrain-reachable from the arrival or after A in the
+current puzzle state. This does not identify sensor424 as handbook B or rule
+out a route requiring other puzzle transitions. Continue mapping B/C/D through
+the original map and source-linked wall sensors before making a gameplay claim.
 
 2026-12-08 Level 8 A pit check: a separate original-PC34 probe starts from a
 test-controlled approach east of the plate at `(15,20)`. Normal movement onto

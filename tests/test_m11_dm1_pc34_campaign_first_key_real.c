@@ -266,10 +266,9 @@ int main(void)
     int result = 1;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_G_STAIR_FROM_ARRIVAL")) {
-        /* Controlled original-PC34 arrival checkpoint. Keep the original
-         * map, groups, doors and sensors; only the party entry pose/resources
-         * are supplied so this route can run independently of earlier floors. */
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_ILLUSION_A_ONLY")) {
+        /* Isolated original-PC34 start at the genuine Level 9 entry.
+         * The A wall at (8,30) is traversed by ordinary M11 movement. */
         state.world.party.mapIndex = state.world.partyMapIndex = 8;
         state.world.party.mapX = 12;
         state.world.party.mapY = 26;
@@ -284,13 +283,118 @@ int main(void)
         }
         state.world.party.championCount = 3;
         state.world.party.activeChampionIndex = 0;
-        fprintf(stderr, "LEVEL9_G_STAIR controlled arrival pose12,26,d2; original groups retained\n");
+        {
+            static const int around[][2] = {{24,25},{25,26},{24,27},{23,26}};
+            for (int i = 0; i < 4; ++i) {
+                int liveFirst = -1, terrainFirst = -1;
+                int live = dm1fd_plan_square(&state, 8, around[i][0], around[i][1], &liveFirst, 0);
+                int terrain = dm1fd_plan_square(&state, 8, around[i][0], around[i][1], &terrainFirst, 1);
+                fprintf(stderr, "LEVEL9_B_BUTTON from-arrival approach%d,%d live%d first%d terrain%d first%d\n",
+                        around[i][0], around[i][1], live, liveFirst, terrain, terrainFirst);
+            }
+        }
+        REQUIRE(dm1fd_walk_to_square(&state, 8, 8, 31),
+                "ordinary live M11 movement passes the original illusion wall A at (8,30)");
+        {
+            static const int around[][2] = {{24,25},{25,26},{24,27},{23,26}};
+            for (int i = 0; i < 4; ++i) {
+                int liveFirst = -1, terrainFirst = -1;
+                int live = dm1fd_plan_square(&state, 8, around[i][0], around[i][1], &liveFirst, 0);
+                int terrain = dm1fd_plan_square(&state, 8, around[i][0], around[i][1], &terrainFirst, 1);
+                fprintf(stderr, "LEVEL9_B_BUTTON after-A approach%d,%d live%d first%d terrain%d first%d\n",
+                        around[i][0], around[i][1], live, liveFirst, terrain, terrainFirst);
+            }
+            if (dm1fd_plan_square(&state, 8, 24, 27, NULL, 1) &&
+                dm1fd_walk_to_square(&state, 8, 24, 27) &&
+                dm1cavern_face(&state, 0)) {
+                M11_GameView_Draw(&state, frame, 320, 200);
+                if (dm1heal_click(&state, frame, 112, 82)) {
+                    idle(&state, 2);
+                    if ((state.world.dungeon->tiles[8].squareData[
+                            20 * state.world.dungeon->maps[8].height + 28] & 4u) != 0) {
+                        puts("PASS Level 9 illusion wall A and B sensor open the original chamber");
+                        result = 0;
+                        goto done;
+                    }
+                }
+            }
+        }
+        REQUIRE(dm1fd_map8_open_west_button_door(&state, frame),
+                "ordinary movement opens Door97 and retrieves the original scroll after illusion wall A");
+        {
+            int liveFirst = -1, terrainFirst = -1;
+            int live = dm1fd_plan_square(&state, 8, 24, 27, &liveFirst, 0);
+            int terrain = dm1fd_plan_square(&state, 8, 24, 27, &terrainFirst, 1);
+            fprintf(stderr, "LEVEL9_B_BUTTON approach24,27 live%d first%d terrain%d first%d\n",
+                    live, liveFirst, terrain, terrainFirst);
+            if (!terrain) {
+                puts("PROBE Level 9 A and Door97 verified; B sensor approach remains outside current route");
+                result = 0;
+                goto done;
+            }
+        }
+        REQUIRE(dm1fd_walk_to_square(&state, 8, 24, 27),
+                "ordinary movement reaches the source B-button approach after A and Door97");
+        REQUIRE(dm1cavern_face(&state, 0), "ordinary turns face the candidate B wall button");
+        M11_GameView_Draw(&state, frame, 320, 200);
+        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+                "ordinary rendered wall click presses the candidate Level 9 B sensor");
+        idle(&state, 2);
+        REQUIRE((state.world.dungeon->tiles[8].squareData[20 * state.world.dungeon->maps[8].height + 28] & 4u) != 0,
+                "the original B sensor opens its target fake wall at (20,28)");
+        puts("PASS Level 9 illusion A, Door97/scroll, and B fakewall button");
+        result = 0;
+        goto done;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_G_STAIR_FROM_F_RETURN")) {
+        /* Controlled original-PC34 checkpoint at the map8 landing of the
+         * lower F stair. The FTL hintbook says to return up F, then go up G.
+         * Keep original map, groups, doors and sensors intact. */
+        state.world.party.mapIndex = state.world.partyMapIndex = 8;
+        state.world.party.mapX = 14;
+        state.world.party.mapY = 17;
+        state.world.party.direction = 0;
+        for (int h = 0; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].hp.maximum = 100;
+            state.world.party.champions[h].mana.current = 100;
+            state.world.party.champions[h].mana.maximum = 100;
+        }
+        state.world.party.championCount = 3;
+        state.world.party.activeChampionIndex = 0;
+        fprintf(stderr, "LEVEL9_G_STAIR controlled F-return landing14,17; original groups retained\n");
         {
             int liveFirst = -1, terrainFirst = -1;
             int live = dm1fd_plan_square(&state, 8, 17, 30, &liveFirst, 0);
             int terrain = dm1fd_plan_square(&state, 8, 17, 30, &terrainFirst, 1);
             fprintf(stderr, "LEVEL9_G_STAIR planner live%d first%d terrain%d first%d\n",
                     live, liveFirst, terrain, terrainFirst);
+            for (int x = 0; x < state.world.dungeon->maps[8].width; ++x)
+                for (int y = 0; y < state.world.dungeon->maps[8].height; ++y) {
+                    unsigned char tile = state.world.dungeon->tiles[8].squareData[
+                        x * state.world.dungeon->maps[8].height + y];
+                    if (((tile >> 5) & 7) == DUNGEON_ELEMENT_FAKEWALL)
+                        fprintf(stderr, "LEVEL9_G_STAIR fakewall%d,%d tile%02x open%d\n",
+                                x, y, tile, (tile & 4u) != 0);
+                }
+            for (int x = 0; x < state.world.dungeon->maps[8].width; ++x)
+                for (int y = 0; y < state.world.dungeon->maps[8].height; ++y) {
+                    unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                        state.world.dungeon, state.world.things, 8, x, y);
+                    for (int guard = 0; thing != THING_NONE && thing != THING_ENDOFLIST && guard < 128;
+                         ++guard, thing = F0512_DUNGEON_GetThingNext_Compat(state.world.things, thing)) {
+                        if (THING_GET_TYPE(thing) != THING_TYPE_SENSOR) continue;
+                        int si = THING_GET_INDEX(thing);
+                        if (si < 0 || si >= state.world.things->sensorCount) continue;
+                        const struct DungeonSensor_Compat *sensor = &state.world.things->sensors[si];
+                        if (sensor->sensorType == 3)
+                            fprintf(stderr, "LEVEL9_G_STAIR C001 sensor%d at%d,%d cell%d target%d,%d delay%d effect%d once%d\n",
+                                    si, x, y, THING_GET_CELL(thing), sensor->targetMapX,
+                                    sensor->targetMapY, sensor->value, sensor->effect, sensor->onceOnly);
+                    }
+                }
             for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
                 int gx = -1, gy = -1;
                 if (state.world.things->groups[gi].health[0] &&
@@ -301,7 +405,8 @@ int main(void)
                             state.world.things->groups[gi].health[0]);
             }
             if (!terrain) {
-                puts("PROBE Level 9 G stair has no terrain-only route from the original arrival (12,26)");
+                dm1fd_report_frontier(&state, 8);
+                puts("PROBE Level 9 G stair has no terrain-only route from the lower F-stair return (14,17)");
                 result = 0;
                 goto done;
             }
