@@ -246,6 +246,20 @@ Level 10 chest→F return in one PC34 run, but does not yet continue to G, throw
 the gem through the upper pit or complete Level 9 naturally from the Hall of
 Champions. The independent G-route and upper-pit checks remain separate.
 
+2026-12-09 F-to-G route census after authentic Green Gem return: at the
+ordinary F-stair arrival `(12,0)` on map8, the current B/C/D/E state does not
+yield a path to the approach square `(17,30)` for the G stair at `(17,29)`.
+The route planner reports 31 reachable position/facing states with original
+group collision active and 42 when group occupancy is ignored. Original groups
+57, 59, 71, 72, 74, 75, 76 and 77 remain alive across the floor; some occupy
+terrain-reachable corridors, including group57 at `(9,28)` and group59 at
+`(25,28)`. This census does not simulate enemy pursuit or additional puzzle
+transitions, so it does not establish an engine defect or a complete blocker
+list. Follow the published sequence from E/F to G, then the gem-door passage,
+Level 9 pressure-plate fireball room and secret button/key route; Gamer
+Walkthroughs specifies those steps but the full route remains unverified.
+[Gamer Walkthroughs, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/).
+
 2026-12-08 Level 9 lower-floor follow-up: after the Door132 pose cheat and
 real rendered button, the campaign reaches sensor252 and sends the original
 chest through teleporter167 to map8 `(9,7)`. The collision-aware route planner identifies the
