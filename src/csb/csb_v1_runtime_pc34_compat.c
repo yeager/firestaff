@@ -3358,7 +3358,13 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile)
      * F0065_SOUND_ProcessPendingSound before F0261_TIMELINE_Process_CPSEF()
      * and then increments G0313_ul_GameTime.  TIMELINE.C F0240 lines
      * 702-708 expires the first heap event when event_time <= G0313_ul_GameTime. */
-    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+        (void)csb_v1_audio_runtime_flush_pending_amiga(
+            &profile->audio_runtime);
+    } else if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         (void)csb_v1_audio_runtime_flush_pending_fmtowns(
             &profile->audio_runtime);
@@ -5001,13 +5007,7 @@ int csb_v1_runtime_request_source_sound(
     spec = csb_v1_audio_runtime_pc34_sound_spec(request->soundIndex);
     if (!spec) return 0;
 
-    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
-        (void)csb_v1_audio_runtime_flush_pending_amiga(
-            &profile->audio_runtime);
-    } else if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         if (request->mode == CSB_V1_MODE_PLAY_ONE_TICK_LATER) {
             struct DM1_Event_V1 event;

@@ -375,6 +375,28 @@ static void test_amiga_deferred_sound_request(void)
               profile.audio_runtime.amigaPendingSoundIndex[0] ==
                   CSB_V1_SOUND_NONE,
           "A31 deferred request does not play or enter the current tick queue");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.audio_runtime.totalCompletedPlays == 0u,
+          "A31 F0065 does not play a future F0261 sound early");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.timeline_queue.eventCount == 0 &&
+              profile.audio_runtime.amigaPendingSoundIndex[0] ==
+                  request.soundIndex &&
+              profile.audio_runtime.totalCompletedPlays == 0u,
+          "A31 due F0261 sound enters F0064 after the current F0065 flush");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.audio_runtime.totalCompletedPlays == 1u &&
+              profile.audio_runtime.amigaPendingSoundIndex[0] ==
+                  CSB_V1_SOUND_NONE,
+          "A31 next F0065 flush plays and clears the deferred source sound");
+    {
+        int16_t played_sound = CSB_V1_SOUND_NONE;
+        uint8_t left = 0u, right = 0u;
+        CHECK(csb_v1_audio_runtime_completed_play_stereo_details_at(
+                  &profile.audio_runtime, 1u, &played_sound, &left, &right) &&
+                  played_sound == request.soundIndex && left > 0u && right > 0u,
+              "A31 deferred F0064 playback retains its stereo sound receipt");
+    }
     csb_v1_runtime_cleanup(&profile);
 }
 
