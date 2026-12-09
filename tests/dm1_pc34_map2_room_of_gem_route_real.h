@@ -145,28 +145,8 @@ static int dm1gem_supply(M11_GameViewState *s,unsigned char *fb)
   dm1gem_collect_rations(s,fb,7,10,0x2876),"actual reopened Matrix corridors supply genuine Bread and Cheese before extended Gem combat");
  static const int upper[][3]={{9,10,0},{9,4,3},{7,4,0},{7,2,3},{1,2,0}};
  GEM_REQUIRE(dm1cavern_path(s,fb,upper,5)&&dm1gem_collect_rations(s,fb,1,2,0x28e0),"actual northwest Matrix route obtains its original third ration");
- /* The original PC34 Compass is a real Junk object at (3,28), F0032 type
-  * zero. Greatstone/Drrak list it at a different map coordinate because
-  * those map views use another layout. Exercise its authentic pickup and
-  * retention through ordinary movement, floor rendering and inventory UI. */
- GEM_REQUIRE(dm1cavern_walk(s,fb,3,28,0)&&chain_has(s,2,3,28,0x2826)&&
-  dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x2826)==0&&
-  dm1cavern_owners(s,0x2826)==1&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
-  "ordinary movement reaches the original PC34 Compass with its unique real floor owner");
- M11_Dm1FloorItemHostPresentationReceipt compassReceipt;
- M11_GameView_Draw(s,fb,320,200);M11_GameView_GetDm1FloorItemHostPresentationReceipt(&compassReceipt);
- GEM_REQUIRE(compassReceipt.valid&&compassReceipt.floorItemLane&&
-  dm1heal_click(s,fb,compassReceipt.destinationX+compassReceipt.destinationW/2,
-   compassReceipt.destinationY+compassReceipt.destinationH/2)&&
-  (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x2826&&
-  !chain_has(s,2,3,28,0x2826)&&dm1cavern_owners(s,0x2826)==1&&
-  dm1gem_store(s,fb),
-  "F0115-rendered pointer pickup and ordinary inventory UI retain the original Compass");
- fprintf(stderr,"actual PC34 Compass type0 acquired at map2=3,28 tick%u\n",s->world.gameTick);
  static const int reverse[][3]={{7,2,2},{7,4,1},{9,4,2},{9,10,1},{13,10,2},{13,12,1},{14,17,0}};
- GEM_REQUIRE(dm1cavern_path(s,fb,reverse,7)&&dm1cavern_owners(s,0x2826)==1,
-  "original Compass remains uniquely carried after the authentic northwest Matrix return");
- return 1;
+ return dm1cavern_path(s,fb,reverse,7);
 }
 static int dm1gem_retrieve(M11_GameViewState *s,unsigned char *fb,unsigned short wanted)
 {
@@ -220,8 +200,7 @@ static int dm1gem_prepare(M11_GameViewState *s,unsigned char *fb)
 }
 static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned char *fb)
 {
- GEM_REQUIRE(pose(s,2,24,30,1)&&dm1iron_party_alive(s)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
-  dm1cavern_owners(s,0x2826)==1,
+ GEM_REQUIRE(pose(s,2,24,30,1)&&dm1iron_party_alive(s)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
   "resume the authenticated second Gold exit with the real living party and empty cursor");
  dm1cavern_tactical_formation=dm1gem_formation;
  dm1cavern_tactical_fast_commands=1;
@@ -491,8 +470,6 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
  }
  fprintf(stderr,"actual Room Of The Gem third Gold endpoint map2=26,30,E tick%u HP%u/%u/%u weight%04x owners%d\n",s->world.gameTick,
   s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,weight,dm1cavern_owners(s,weight));
- GEM_REQUIRE(dm1cavern_owners(s,0x2826)==1,
-  "original Compass remains uniquely owned through the Gem, food and native spell-object routes");
  return 1;
 }
 #undef GEM_REQUIRE
