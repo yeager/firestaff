@@ -149,9 +149,11 @@ stair remain open. A focused real-media test now starts at Door125's east face
 ordinary rendered button click, waits for the source door event, then crosses
 west to `(6,23)` with two normal M11 steps. This verifies Door125's button and
 collision behavior only. An earlier attempted walk from `(22,19)` failed even
-after zeroing map group HP; that cheat leaves group things on their floor
-squares, so the group-aware planner still treats them as blockers. Do not use
-that result as evidence of a terrain disconnection or a failed button.
+after group125's native death, but the test had only one champion. The movement
+gate requires three living champions and returned before calling the route
+planner. That attempt proves nothing about route reachability or other group
+blockers. Retry with three living test champions and compare the live-group
+planner against its terrain-only result.
 The north pocket does not establish a map-data defect. DMWeb says the Snake
 exit is east; that wording has not yet been reconciled with the PC34 corridor.
 Keep the Snake's reset fields distinct from the Zoooom ride: the hintbook
