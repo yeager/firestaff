@@ -343,6 +343,20 @@ trace; their cause is unresolved, so do not attribute those deltas to the G
 route. This confirms the G door interaction only and leaves the natural
 campaign route open.
 
+2026-12-09 G-area map census: the no-candidate probe now records the full
+original-PC34 map7 sensor and special-tile census. The G chamber still has no
+reachable C001 floor sensor, and its teleporter squares resolve to the same
+map/tile with a direction change, so they are turning fields rather than
+transfers. The census identifies A sensor231 at `(14,20)` toggling pit
+`(13,20)`, distinct from the G wall-button sensor317 at `(9,22)` targeting
+`(8,21)`. Nearby route gates include closed fakewalls `(6,15)`, `(6,20)`,
+`(10,18)`, `(11,24)`, `(15,24)`, plus doors `(2,12)`, `(4,25)`, `(16,5)`;
+there are multiple stairs between maps6–8. Determine the intended map7 route
+from the G stair using the native sensor/button and fakewall states; the
+census does not establish a connection to A or identify a defect. The edge
+trace also observed tile-byte changes without newly queued square events, so
+their causes remain unresolved.
+
 2026-12-08 G-area follow-up: with a test-only cheat setting all 17 live Level 8
 groups' HP to zero, the party still uses ordinary M11 movement from the
 original G stair landing `(9,23)` to the west button approach `(8,22)`. The
