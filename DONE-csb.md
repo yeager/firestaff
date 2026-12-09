@@ -1690,6 +1690,14 @@ source timeline once. Verification passed for
 `csb_v1_runtime_tick_accumulator`. This proves the exercised Atari PUNCH route
 and C11 re-enablement, not broad combat or cross-platform parity.
 
+The native Atari CLI campaign now exercises the complete path from map 0,
+through the button door and stairs, to the map-1 C04 at `(18,5)`. The party
+arrives at `(18,4)` facing south; two source-space window clicks select the
+champion action portrait and PUNCH row, and `--debug` must record a successful
+player-attack receipt against original group `0x1007` before the monster-wait
+probe continues. This covers the actual campaign input route in addition to
+the focused M11 mirror test.
+
 ## CSB C48/C49 champion projectile damage dispatch (2026-12-09)
 
 The C48/C49 path previously applied projectile combat actions only to C04

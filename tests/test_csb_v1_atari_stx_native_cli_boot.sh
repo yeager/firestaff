@@ -395,7 +395,7 @@ PY
     campaign_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
         --debug --width 640 --height 400 --game csb --platform atari-st \
         --data-dir "$archive_path" --boot-probe --boot-probe-frames 2 \
-        --script "$atari_two_champion_route,wait:32,strafe-left,wait:32,down,wait:32,down,wait:32,strafe-left,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-right,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,click:432:162,wait:64,up,wait:32,up,wait:32,strafe-right,wait:500" \
+        --script "$atari_two_champion_route,wait:32,strafe-left,wait:32,down,wait:32,down,wait:32,strafe-left,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-right,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,click:432:162,wait:64,up,wait:32,up,wait:32,strafe-right,click:486:206,wait:32,click:552:182,wait:32,wait:500" \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
         printf '%s\n' "$campaign_output" >&2
@@ -415,6 +415,14 @@ PY
         printf '%s\n' "$campaign_output" >&2
         exit 1
     }
+    printf '%s\n' "$campaign_output" | grep -E \
+        'game-combat game=csb tick=[0-9]+ type=player-attack champion=0 action=6 target=18,5 group=4103 creature=[0-3] hit=1 damage=[1-9][0-9]* hp=[0-9]+->[0-9]+' \
+        >/dev/null || {
+        echo "FAIL: authentic Atari campaign PUNCH did not damage the C04 directly ahead at map-1 coordinate 18,5" >&2
+        printf '%s\n' "$campaign_output" >&2
+        exit 1
+    }
+    echo "PASS: authentic Atari campaign PUNCH damaged map-1 C04 0x1007 directly ahead of the party"
     printf '%s\n' "$campaign_output" | grep -F 'type=monster-moved' \
         >/dev/null || {
         echo "FAIL: authentic Atari map-1 groups did not move during the real-time wait" >&2
