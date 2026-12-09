@@ -3407,7 +3407,8 @@ static int csb_v1_boot_startup_launch_alloc_internal_pc34(
            effective_variant == CSB_V1_VARIANT_ST21_EN ||
            effective_variant == CSB_V1_VARIANT_AMIGA31_EN ||
            effective_variant == CSB_V1_VARIANT_AMIGA31_MULTI ||
-           effective_variant == CSB_V1_VARIANT_AMIGA35_EN))
+           effective_variant == CSB_V1_VARIANT_AMIGA35_EN ||
+           effective_variant == CSB_V1_VARIANT_AMIGA35_MULTI))
              ? !csb_v1_boot_scan_selected_graphics_pc34(
                    out_launch->profile, data_dir, verified_graphics_path,
                    verified_graphics_md5)
@@ -9901,7 +9902,8 @@ static int csb_v1_boot_scan_selected_graphics_pc34(
              CSB_V1_VARIANT_ST21_EN &&
          g_csb_boot_graphics_variants[graphics_index] != CSB_V1_VARIANT_AMIGA31_EN &&
          g_csb_boot_graphics_variants[graphics_index] != CSB_V1_VARIANT_AMIGA31_MULTI &&
-         g_csb_boot_graphics_variants[graphics_index] != CSB_V1_VARIANT_AMIGA35_EN) ||
+         g_csb_boot_graphics_variants[graphics_index] != CSB_V1_VARIANT_AMIGA35_EN &&
+         g_csb_boot_graphics_variants[graphics_index] != CSB_V1_VARIANT_AMIGA35_MULTI) ||
         !asset_file_matches_md5(graphics_path, graphics_md5)) return 0;
     variant = csb_v1_runtime_get_variant_info(
         g_csb_boot_graphics_variants[graphics_index]);
@@ -9916,10 +9918,12 @@ static int csb_v1_boot_scan_selected_graphics_pc34(
                 graphics_path, "Dungeon.DAT", dungeon_path,
                 sizeof(dungeon_path))) return 0;
     } else if (variant->id == CSB_V1_VARIANT_AMIGA31_EN ||
-        variant->id == CSB_V1_VARIANT_AMIGA35_EN) {
+        variant->id == CSB_V1_VARIANT_AMIGA35_EN ||
+        variant->id == CSB_V1_VARIANT_AMIGA35_MULTI) {
         const char *id = variant->id == CSB_V1_VARIANT_AMIGA31_EN
-            ? "amiga31-en" : "amiga35-en";
-        if (!csb_v1_amiga_english_package_ready(graphics_path, id) ||
+            ? "amiga31-en" : variant->id == CSB_V1_VARIANT_AMIGA35_EN
+                ? "amiga35-en" : NULL;
+        if ((id && !csb_v1_amiga_english_package_ready(graphics_path, id)) ||
             !csb_v1_amiga_selected_companion(graphics_path, "DUNGEON.DAT",
                 dungeon_path, sizeof(dungeon_path))) return 0;
     } else if (!csb_v1_boot_selected_atari_dungeon_path_pc34(
@@ -9955,7 +9959,8 @@ static int csb_v1_boot_scan_selected_graphics_pc34(
     }
     if (variant->id == CSB_V1_VARIANT_AMIGA31_EN ||
         variant->id == CSB_V1_VARIANT_AMIGA31_MULTI ||
-        variant->id == CSB_V1_VARIANT_AMIGA35_EN) {
+        variant->id == CSB_V1_VARIANT_AMIGA35_EN ||
+        variant->id == CSB_V1_VARIANT_AMIGA35_MULTI) {
         /* Keep the optional startup consumers from ordinary boot admission. */
         (void)csb_v1_boot_load_swoosh_source_pc34(profile);
         csb_v1_boot_startup_assets_resolve_pc34(profile);

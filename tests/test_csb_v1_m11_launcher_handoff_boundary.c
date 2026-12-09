@@ -1151,6 +1151,35 @@ static void expect_amiga_f0104_original_pit_material(
     free(graphics_data);
 }
 
+static void expect_amiga_floor_pit_matrix(M11_GameViewState *view,
+                                          const char *edition)
+{
+    static const struct {
+        int depth;
+        int side;
+        int graphic;
+        int zone;
+    } routes[] = {
+        { 3, -2, 49, 850 }, { 3,  2, 49, 851 },
+        { 3, -1, 50, 852 }, { 3,  1, 50, 854 },
+        { 2, -1, 52, 855 }, { 2,  0, 53, 856 }, { 2,  1, 52, 857 },
+        { 1, -1, 54, 858 }, { 1,  0, 55, 859 }, { 1,  1, 54, 860 },
+        { 0, -1, 56, 861 }, { 0,  0, 57, 862 }, { 0,  1, 56, 863 }
+    };
+    size_t index;
+    for (index = 0u; index < sizeof(routes) / sizeof(routes[0]); ++index) {
+        char label[192];
+        const char *orientation = routes[index].side > 0 ? "flipped" : "native";
+        (void)snprintf(label, sizeof(label),
+            "%s F0128 draws %s Amiga graphic %d through C%d at D%d side %d",
+            edition, orientation, routes[index].graphic, routes[index].zone,
+            routes[index].depth, routes[index].side);
+        expect_amiga_f0104_original_pit_material(
+            view, routes[index].depth, routes[index].side,
+            routes[index].graphic, routes[index].zone, label);
+    }
+}
+
 /* ReDMCSB PANEL.C F0347 expands C017 into the 224x136 viewport rectangle
  * when the inventory command is active.  Amiga C03 has no PC34 terminal
  * session, so this must come directly from its own big-endian GRAPHICS.DAT. */
@@ -4464,45 +4493,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     }
     expect_amiga_prison_entrance_handoff(
         &view, "A31M enters native C004 Prison after KAOS.FTL");
-    expect_amiga_f0104_original_pit_material(
-        &view, 3, -2, 49, 850,
-        "A31M F0128 requests the original C049 material for an open F0104 pit");
-    expect_amiga_f0104_original_pit_material(
-        &view, 3, 2, 49, 851,
-        "A31M F0128 renders the flipped original C049 at the F0105 C851 zone");
-    expect_amiga_f0104_original_pit_material(
-        &view, 3, -1, 50, 852,
-        "A31M F0128 renders the original M754 D3L pit through C852");
-    expect_amiga_f0104_original_pit_material(
-        &view, 3, 1, 50, 854,
-        "A31M F0128 renders the flipped original M754 D3R pit through C854");
-    expect_amiga_f0104_original_pit_material(
-        &view, 2, -1, 52, 855,
-        "A31M F0128 renders original M756 D2L pit through C855");
-    expect_amiga_f0104_original_pit_material(
-        &view, 2, 0, 53, 856,
-        "A31M F0128 renders original M757 D2C pit through C856");
-    expect_amiga_f0104_original_pit_material(
-        &view, 2, 1, 52, 857,
-        "A31M F0128 renders flipped original M756 D2R pit through C857");
-    expect_amiga_f0104_original_pit_material(
-        &view, 1, -1, 54, 858,
-        "A31M F0128 renders original M758 D1L pit through C858");
-    expect_amiga_f0104_original_pit_material(
-        &view, 1, 0, 55, 859,
-        "A31M F0128 renders original M759 D1C pit through C859");
-    expect_amiga_f0104_original_pit_material(
-        &view, 1, 1, 54, 860,
-        "A31M F0128 renders flipped original M758 D1R pit through C860");
-    expect_amiga_f0104_original_pit_material(
-        &view, 0, -1, 56, 861,
-        "A31M F0128 renders original M760 D0L pit through C861");
-    expect_amiga_f0104_original_pit_material(
-        &view, 0, 0, 57, 862,
-        "A31M F0128 renders original M761 D0C pit through C862");
-    expect_amiga_f0104_original_pit_material(
-        &view, 0, 1, 56, 863,
-        "A31M F0128 renders flipped original M760 D0R pit through C863");
+    expect_amiga_floor_pit_matrix(&view, "A31M");
     expect_amiga_c013_source_frame(
         &view, "A31M C03 presents original Amiga C013 without a PC34 runtime page");
     expect_amiga_f0115_native_overlay_families(
@@ -4661,6 +4652,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                 "M11 opens Amiga 3.5 multilingual through native APPB");
     profile = (const CSB_V1_BootProfile *)view.csbBootProfile;
     expect_true(view.active == 1 && profile != NULL &&
+                profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI &&
                 view.csbStartupRuntimeAssetSession == NULL &&
                 view.assetsAvailable && view.assetLoader.fileState == NULL &&
                 view.assetLoader.runtimeState == NULL &&
@@ -4668,7 +4660,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                 view.csbAmigaAppbSelectionActive &&
                 view.csbAmigaTitlBytes == NULL &&
                 view.csbAmigaTitlPixels[0] == 10u,
-                "A35M binds original APPB selection pixels without A31 or PC34 startup");
+                "A35M binds its authenticated variant and original APPB pixels without A31 or PC34 startup");
     expect_true(M11_GameView_GetBootProbeReceipt(&view, &probe) == 1 &&
                 strcmp(probe.startupPhase, "csb-amiga-a35m-appb") == 0 &&
                 strcmp(probe.startupAnimation, "appb-language") == 0 &&
@@ -4687,6 +4679,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                 "A35M English APPB release hands off through KAOS.FTL to C03_GAME");
     expect_amiga_prison_entrance_handoff(
         &view, "A35M enters native C004 Prison after APPB/KAOS.FTL");
+    expect_amiga_floor_pit_matrix(&view, "A35M");
     expect_amiga_c013_source_frame(
         &view, "A35M C03 presents original Amiga C013 without a PC34 runtime page");
     expect_amiga_f0115_native_overlay_families(
@@ -4807,6 +4800,7 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
                 "A35E reaches C03_GAME without an A31/A35M/PC34 replacement screen");
     expect_amiga_prison_entrance_handoff(
         &view, "A35E enters native C004 Prison after its direct C03 handoff");
+    expect_amiga_floor_pit_matrix(&view, "A35E");
     expect_amiga_c013_source_frame(
         &view, "A35E C03 presents original Amiga C013 without a PC34 runtime page");
     expect_amiga_f0115_native_overlay_families(
