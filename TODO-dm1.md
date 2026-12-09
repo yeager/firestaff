@@ -357,6 +357,11 @@ groups. Static terrain reachability expands from 29 to 125 squares if Door132
 opens, reaching party sensor252 `(9,11)`; it still does not reach Door98/the
 Green Gem pit, Door122, Door97, the G stair `(17,29)`, or the A plate. Treat
 this as one candidate route gate, not a resolution of the Level 9 puzzle.
+Focused real-media CTests are now registered for the controlled west-face
+Door132 click and for entering `(10,8)` twice to observe the two C001 target
+toggles. Local CMake configuration and CTest discovery pass, but these tests
+have not run against a current M11 build; neither their input results nor the
+natural Level 9 route are yet verified.
 
 Follow-up isolated route test `FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_RUSTER_ROUTE=1`
 uses original PC34 data and recruits authentic CHANI, then applies explicit

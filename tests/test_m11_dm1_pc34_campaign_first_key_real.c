@@ -1134,6 +1134,80 @@ int main(void)
         result = probeResult ? 0 : 1;
         goto done;
     }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_DOOR132_WEST_ONLY")) {
+        /* Test-only stair pose; ordinary terrain search and rendered input. */
+        state.world.party.mapIndex = state.world.partyMapIndex = 8;
+        state.world.party.mapX = 10;
+        state.world.party.mapY = 5;
+        state.world.party.direction = 0;
+        F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[0]);
+        state.world.party.champions[0].present = 1;
+        state.world.party.champions[0].hp.current = 100;
+        state.world.party.champions[0].hp.maximum = 100;
+        state.world.party.championCount = 1;
+        state.world.party.activeChampionIndex = 0;
+        unsigned char *door132 = &state.world.dungeon->tiles[8].squareData[
+            7 * state.world.dungeon->maps[8].height + 12];
+        int approachAction = -1;
+        REQUIRE((*door132 & 7) == 4 && state.world.things->doors[132].button == 1,
+                "original Door132 is closed and has its native button");
+        REQUIRE(dm1fd_plan_square(&state, 8, 6, 12, &approachAction, 1),
+                "original terrain permits a group-free route from stair (10,5) to west face (6,12)");
+        /* The approach itself is isolated so the observation tests the west
+         * door face, not moving-group interference on the candidate route. */
+        state.world.party.mapX = 6;
+        state.world.party.mapY = 12;
+        state.world.party.direction = 1;
+        M11_GameView_Draw(&state, frame, 320, 200);
+        REQUIRE(dm1heal_click(&state, frame, 167, 81),
+                "normal rendered input clicks Door132 from its west face");
+        for (int tick = 0; tick < 64 && (*door132 & 7) != 0; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(&state);
+        REQUIRE((*door132 & 7) == 0,
+                "west-face button input opens Door132 through its native event");
+        puts("PASS Door132 west-face button from a controlled approach");
+        result = 0;
+        goto done;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_SENSOR_TOGGLES_ONLY")) {
+        /* Test-only pose; enter the original C001 sensor tile through M11. */
+        state.world.party.mapIndex = state.world.partyMapIndex = 8;
+        state.world.party.mapX = 10;
+        state.world.party.mapY = 7;
+        state.world.party.direction = 2;
+        F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[0]);
+        state.world.party.champions[0].present = 1;
+        state.world.party.champions[0].hp.current = 100;
+        state.world.party.champions[0].hp.maximum = 100;
+        state.world.party.championCount = 1;
+        state.world.party.activeChampionIndex = 0;
+        unsigned char *pit = &state.world.dungeon->tiles[8].squareData[
+            9 * state.world.dungeon->maps[8].height + 7];
+        unsigned char *door98 = &state.world.dungeon->tiles[8].squareData[
+            9 * state.world.dungeon->maps[8].height + 8];
+        REQUIRE((*pit & 8) == 0 && (*door98 & 7) == 4,
+                "original Green Gem pit and Door98 begin closed");
+        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
+                state.world.party.mapX == 10 && state.world.party.mapY == 8,
+                "ordinary forward movement enters the original C001 sensor square");
+        for (int tick = 0; tick < 64 && ((*pit & 8) == 0 || (*door98 & 7) != 0); ++tick)
+            idle(&state, 1);
+        REQUIRE((*pit & 8) != 0 && (*door98 & 7) == 0,
+                "C001 entry toggles the Green Gem pit open and Door98 open");
+        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_DOWN) != M11_GAME_INPUT_IGNORED &&
+                state.world.party.mapX == 10 && state.world.party.mapY == 7,
+                "ordinary backward movement leaves the C001 sensor square");
+        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
+                state.world.party.mapX == 10 && state.world.party.mapY == 8,
+                "ordinary forward movement re-enters the non-once-only sensors");
+        for (int tick = 0; tick < 64 && ((*pit & 8) != 0 || (*door98 & 7) != 4); ++tick)
+            idle(&state, 1);
+        REQUIRE((*pit & 8) == 0 && (*door98 & 7) == 4,
+                "second C001 entry toggles the pit and Door98 back closed");
+        puts("PASS original Level 9 pit and Door98 C001 toggle round trip");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL8_PIT_PLATE_ONLY")) {
         /* Isolated Level 8 plate/pit check with a test-only approach pose. */
         state.world.party.mapIndex = state.world.partyMapIndex = 7;
