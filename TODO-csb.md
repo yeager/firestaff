@@ -152,6 +152,18 @@ rendering or complete-campaign parity. Those original-media gates remain open.
 
 # Firestaff TODO — CSB
 
+## F31 natural object-pile verification (2026-12-09)
+
+The authentic English/Japanese FM Towns MINI.DAT contains four floor objects
+on map 4 `(27,14)`. At `(27,15)`, facing north, the production M11 renderer
+shows all four at D1 with no creature overlays. Its original-media test
+reconstructs the four source G0209 rasters in Thing-chain order using the
+F0129 sampling, C696/F0635 placement, G0217/G0223 shifts, palette mapping, and
+transparency, then compares the full 101x31 composite region against the live
+framebuffer. Both languages match. A same-pose original-emulator capture is
+still needed for independent pixel parity. Atari and Amiga object-pile pixels
+also remain unverified; see `DONE-csb.md` for exact results.
+
 ## F31 floor-pit viewport routes (2026-12-08)
 
 The F31 FM Towns renderer now resolves authentic MEDIA720 C696 floor-pit

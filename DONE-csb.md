@@ -1797,8 +1797,9 @@ compares all 69 visible source pixels plus C10-transparent pixels against the
 live frame. English and Japanese MINI.DAT tests pass alongside the archive-
 launch palette/depth tests and the phase-3 viewport regression.
 
-This closes the exercised single-potion placement and raster path only. Pile
-overlap order and a matched original-emulator frame remain unverified.
+This closes the exercised single-potion placement and raster path. The
+four-object pile verification is recorded below; a same-pose original-emulator
+frame remains unverified.
 
 ## CSB F31 F0115 object-pile shift row (2026-12-09)
 
