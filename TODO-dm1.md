@@ -57,8 +57,11 @@ and mana refills keep the party alive between attacks; no Ruster HP, position,
 or combat result is edited. After the fight, ordinary movement reaches
 Door133's west button, opens the original door, reaches candidate-B sensor424,
 and opens its original fakewall at `(20,28)`. Ordinary movement then proceeds
-through B to spinner C and its native 180-degree turn. From C, the native route
-is blocked by group70. The continuation pays for 38 real Lo Ful Ir casts, with
+through B to spinner C and its native 180-degree turn. Matching Ian Clark's
+walkthrough, the party turns west at C, reaches `(0,30)`, then turns north and
+reaches `(0,27)`. This confirms only the initial west-then-north leg; the
+far-north secret passage and east exit remain unverified. From there the side
+route to Door122 is blocked by group70. The continuation pays for 38 real Lo Ful Ir casts, with
 normal Fire practice and only HP/mana refills as test cheats, defeats the live
 group, reaches Door122 at `(3,23)`, and opens it through its south button. The
 registered campaign-to-D CTest verifies this continuous sequence on the

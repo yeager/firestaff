@@ -4483,6 +4483,12 @@ int main(void)
             if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_TO_D")) {
                 unsigned char *door122 = &state.world.dungeon->tiles[8].squareData[
                     3 * state.world.dungeon->maps[8].height + 22];
+                REQUIRE(dm1fd_face_with_test_refill(&state, 3) &&
+                        dm1fd_walk_to_square_with_test_refill(&state, 8, 0, 30) &&
+                        dm1fd_face_with_test_refill(&state, 0) &&
+                        dm1fd_walk_to_square_with_test_refill(&state, 8, 0, 27),
+                        "ordinary campaign movement turns west at C, then follows the walkthrough north to the PC34 corridor");
+                puts("PASS campaign follows the walkthrough west then north from spinner C");
                 int reachedDoor122 = dm1fd_walk_to_square_with_test_refill(
                     &state, 8, 3, 23);
                 for (int encounter = 0; encounter < 8 && !reachedDoor122;

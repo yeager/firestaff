@@ -1,5 +1,13 @@
 # DMWeb Encyclopaedia & Greatstone Reference
 
+Greatstone's [PC 3.4 Level 9 map](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_9.html)
+is the coordinate cross-check for the current Level 9 campaign replay. The
+Ian Clark [DM1 walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
+describes the route from spinner C as west then north toward a far-north secret
+passage and east exit. The continuous PC34 replay now verifies only the initial
+west-to-`(0,30)` then north-to-`(0,27)` leg; Door122 is a separate side route,
+not evidence that the walkthrough exit has been found.
+
 The **Dungeon Master Encyclopaedia** at <http://dmweb.free.fr/>
 and **Greatstone's Swoosh Construction Kit** site at
 <http://greatstone.free.fr/dm/> are important community references for
