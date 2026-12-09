@@ -299,6 +299,21 @@ int main(void)
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
               &shift_x) < 0 && shift_x == 0,
           "F0171 emits no random ornament when the raw wall flag is clear");
+    /* F0172's face-matched sensor assignment takes precedence over F0171,
+     * even when its explicit C03 ordinal is zero. */
+    make_wall_text_fixture(&runtime, &dungeon, raw, 1);
+    raw[1] = 0x14u; /* wall-list present plus east-side random permission */
+    put16(raw + 66, (unsigned short)((1u << 14) | (3u << 10)));
+    put16(raw + 68, 0xfffeu);
+    dungeon.thing_data_bases[3] = 72;
+    dungeon.thing_type_counts[3] = 1;
+    put16(raw + 72, 0xfffeu);
+    dungeon.map_random_wall_ornament_count[0] = 1;
+    dungeon.map_wall_ornament_count[0] = 0;
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) == 0 && shift_x == 0,
+          "F0172 zero-ordinal sensor suppresses an otherwise allowed random ornament");
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

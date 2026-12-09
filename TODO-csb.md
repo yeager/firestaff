@@ -2403,6 +2403,8 @@ remain open.
   face-specific. The previous un-faced fallback resolver is no longer wired
   into the production CSB viewport.
 - The focused source test checks an allowed east-facing ornament, rejects the
-  opposite face, and rejects a clear permission bit. The inscription unit
-  test, phase-3 viewport test, and A31M/A35M original-ADF boot tests pass.
+  opposite face, rejects a clear permission bit, and verifies that a matching
+  F0172 sensor with ordinal zero suppresses F0171's random result. The
+  inscription unit test, phase-3 viewport test, and A31M/A35M original-ADF
+  boot tests pass.
   Paired stock-game wall screenshots and full CSB ornament parity remain open.

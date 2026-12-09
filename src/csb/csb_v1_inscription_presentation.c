@@ -584,6 +584,9 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
             const unsigned local_ordinal = flags >> 12;
             const unsigned map_count = (unsigned)dungeon->map_wall_ornament_count[
                 runtime->current_level];
+            /* F0172 assigns the sensor ordinal over F0171's random result,
+             * including ordinal zero (an explicit empty wall face). */
+            if (local_ordinal == 0u) return 0;
             if (local_ordinal != 0u && local_ordinal == map_count + 1u) {
                 return 1; /* F0174's final slot is the M615 inscription. */
             }
