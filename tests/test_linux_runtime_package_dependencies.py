@@ -60,6 +60,8 @@ def main() -> None:
         fail("Steam Deck AppImage must stage SDL3_ttf and run dependency bundling")
     if '"$LINUXDEPLOY" --appdir "$APPDIR" --output appimage' not in appimage:
         fail("Steam Deck AppImage must use linuxdeploy to bundle linked ELF dependencies")
+    if 'export LD_LIBRARY_PATH="$HERE/usr/lib/firestaff:$HERE/usr/lib' not in appimage:
+        fail("Steam Deck AppRun must search both packaged library directories")
     if "ldd \"$staged_elf\" | grep -q 'not found'" not in appimage:
         fail("Steam Deck AppImage must fail packaging when an ELF dependency is unresolved")
 

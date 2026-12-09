@@ -170,7 +170,7 @@ cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/usr/bin/env sh
 set -eu
 HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-export LD_LIBRARY_PATH="$HERE/usr/lib/firestaff${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$HERE/usr/lib/firestaff:$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export FIRESTAFF_LOCALE_DIR="$HERE/usr/share/firestaff/po"
 exec "$HERE/usr/bin/firestaff" "$@"
 APPRUN
@@ -184,7 +184,7 @@ if [[ ! -f "$APPIMAGE_PATH" ]]; then
   echo "linuxdeploy did not create the expected AppImage: $APPIMAGE_PATH" >&2
   exit 1
 fi
-TTF_RESOLVED="$(LD_LIBRARY_PATH="$APPDIR/usr/lib/firestaff${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+TTF_RESOLVED="$(LD_LIBRARY_PATH="$APPDIR/usr/lib/firestaff:$APPDIR/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
   ldd "$APPDIR/usr/bin/firestaff" | awk '/libSDL3_ttf[.]so/ {print $3; exit}')"
 if [[ "$TTF_RESOLVED" != "$APPDIR/usr/lib/firestaff/"* ]]; then
   echo "Steam Deck AppImage does not resolve SDL3_ttf from its bundled runtime: $TTF_RESOLVED" >&2
@@ -192,7 +192,7 @@ if [[ "$TTF_RESOLVED" != "$APPDIR/usr/lib/firestaff/"* ]]; then
 fi
 for staged_elf in "$APPDIR/usr/bin/"* "$APPDIR/usr/lib/firestaff/"*.so*; do
   [[ -f "$staged_elf" ]] || continue
-  if LD_LIBRARY_PATH="$APPDIR/usr/lib/firestaff${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+  if LD_LIBRARY_PATH="$APPDIR/usr/lib/firestaff:$APPDIR/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
       ldd "$staged_elf" | grep -q 'not found'; then
     echo "Unresolved dependency in Steam Deck AppImage ELF: $staged_elf" >&2
     exit 1
