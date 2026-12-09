@@ -143,9 +143,9 @@ and manual probes linked against `libfirestaff_m11.a` built from commit
 layout of `M11_GameViewState`. Rebuild the library from the current source and
 rerun the original-media tests before claiming Zoooom movement, Door125
 combat/button traversal, Skeleton Key drop/pickup, the keyhole, or stair
-descent as runtime-verified. A local CMake reconfigure started a 2,281-step
-full rebuild and was stopped; `trv2` did not resolve from this host. No product
-bug is established by the stale test failures or passes.
+descent as runtime-verified. A current-source M11 rebuild and these reruns are
+still needed. No product bug is established by the stale test failures or
+passes.
 
 Source-only PC34 map data gives a candidate route after Door125 is opened:
 from `(6,23)`, follow the south/east perimeter via `(0,31)`, `(6,31)`,
@@ -154,12 +154,13 @@ already-open Door154 at `(21,8)` to the group-generator plate at `(21,7)`, then
 approach the wall sensor at `(22,6)`. Sensor48 there targets the closed fake
 wall `(23,7)`; Wizard Eye group101 at `(23,6)` is behind it and carries the
 original Skeleton Key (`0x28a5`). This matches the hintbook's P-to-Q button
-sequence. The route crosses multiple live groups and the generator plate, so
-it is a static candidate only; ordinary M11 movement and combat remain to be
-verified. Group125 at `(15,21)` blocks Door125's west approach and carries no
-item. The keyhole sensor47 at `(19,22)` targets the fake wall beside the
-central stair, but the test-only keyhole/stair runtime result also needs a
-current-build rerun.
+sequence. The static route crosses no original group square, but it does cross
+the group-generator sensor472 at `(21,7)`, which can release nearby monsters.
+It also uses the already-open doors at `(24,22)` and `(21,8)`. Ordinary M11
+movement and generator behavior remain unverified. Source data places group125
+at `(15,21)` without a carried item. The keyhole sensor47 at `(19,22)` targets
+the fake wall beside the central stair, but the test-only keyhole/stair runtime
+result also needs a current-build rerun.
 
 The separate side teleporter `(25,16)` was reported to land at `(15,12)`, beside
 a stair back to Level 9; that runtime result also needs current-build
