@@ -1,5 +1,15 @@
 # Off-party group event replay
 
+## Atari F0349 held-food route
+
+The Atari C232 renderer now admits an active C205/C206 mouth frame at the
+source `MEDIA009` screen coordinates `(56,46)`. The real Utility `MINI.DAT`
+renderer check covers a controlled C206 frame only. Still test F0349 with an
+authentic held food Thing through C545, all four frames and eight-VBlank waits,
+hand/Thing/load ownership, and the final C08 request. If the Utility save has
+no suitable food record, use a later authentic Atari save or clearly label a
+bounded injected-record setup. ReDMCSB `PANEL.C:F0349:1928-1949`.
+
 Verified 2026-12-08: Atari save normalization now preserves byte-sized
 `GROUP.Type`/`GROUP.Cells` and `MAP.OffsetMapX`/`OffsetMapY`. This corrected the
 earlier false creature values 108/177/198 in the authentic `MINI.DAT` walk;

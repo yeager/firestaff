@@ -168,6 +168,18 @@ static int check_atari_st_c232_hud_frame(const char *graphics_path,
         free(source);
         ++matched;
     }
+    /* ReDMCSB CHAMDRAW.C F0288 draws live C028 champion icons into these
+     * C232 direction rectangles. They are dynamic output, not static C232
+     * background material, so exclude them from this static-pixel comparison. */
+    for (index = 0u; index < 4u; ++index) {
+        const CSB_V1_CSBWinRect0232 *rect = &layout.party_direction[index];
+        int y;
+        for (y = rect->y1; y <= rect->y2; ++y) {
+            int x;
+            for (x = rect->x1; x <= rect->x2; ++x)
+                covered[(size_t)y * 320u + (size_t)x] = 0u;
+        }
+    }
     for (index = 0u; index < sizeof(expected); ++index) {
         if (covered[index] && framebuffer[index] != expected[index]) return 0;
     }
@@ -901,13 +913,41 @@ int main(void)
                   "real Atari MINI.DAT consumes source-owned Atari ST viewport material");
             CHECK(check_atari_st_c232_hud_frame(profile->graphics_path,
                                                  framebuffer),
-                  "real Atari MINI.DAT framebuffer contains all C232-owned HUD material");
+                  "real Atari MINI.DAT frame preserves static C232 HUD material outside live C028 icons");
             CHECK(M11_GameView_HandleInput(
                       &view, M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
                       M11_GAME_INPUT_REDRAW &&
                       view.world.party.championCount == 1 &&
                       view.inventoryPanelActive,
                   "real Atari MINI.DAT F1 opens the GAMEBLOCK champion inventory");
+            {
+                unsigned char base_frame[320 * 200];
+                unsigned char mouth_frame[320 * 200];
+                unsigned int mouth_changes = 0u;
+                unsigned int outside_changes = 0u;
+                memset(base_frame, 0, sizeof(base_frame));
+                M11_GameView_Draw(&view, base_frame, 320, 200);
+                view.v1MouthAnimationFrameCount = 4;
+                view.v1MouthVisualIconIndex = 206;
+                memset(mouth_frame, 0, sizeof(mouth_frame));
+                M11_GameView_Draw(&view, mouth_frame, 320, 200);
+                view.v1MouthAnimationFrameCount = 0;
+                view.v1MouthVisualIconIndex = 0;
+                for (int py = 0; py < 200; ++py) {
+                    for (int px = 0; px < 320; ++px) {
+                        if (base_frame[py * 320 + px] ==
+                            mouth_frame[py * 320 + px]) continue;
+                        if (px >= 56 && px < 72 && py >= 46 && py < 62)
+                            ++mouth_changes;
+                        else
+                            ++outside_changes;
+                    }
+                }
+                CHECK(mouth_changes > 0u && outside_changes == 0u,
+                      "Atari F0349 C206 mouth frame draws only at ReDMCSB screen (56,46)");
+                if (mouth_changes > 0u && outside_changes == 0u)
+                    puts("PASS: authentic Atari C232 draws F0349 C206 at (56,46)");
+            }
             {
                 CSB_V1_CSBWinLayout0232 layout;
                 CSB_AtariStLoader objectLoader;

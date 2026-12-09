@@ -5808,6 +5808,15 @@ static int m11_csb_present_atari_st_runtime_hud(
     }
     if (!csb_v1_atari_hud_draw_bar_graphs(candidate, sizeof(candidate),
                                           champion_bars)) return 0;
+    /* ReDMCSB PANEL.C F0349:1930 draws Atari's C205/C206 mouth animation
+     * directly to screen at (56,46). The ordinary C545 helper is relative to
+     * the 224x136 viewport and is bypassed by this source-owned C232 path. */
+    if (state->v1MouthAnimationFrameCount > 0 &&
+        state->v1MouthVisualIconIndex > 0) {
+        (void)m11_draw_dm_object_icon_index(
+            state, candidate, 320, 200,
+            state->v1MouthVisualIconIndex, 56, 46, 0);
+    }
     for (y = 0; y < 200; ++y) {
         memcpy(framebuffer + (size_t)y * (size_t)framebuffer_width,
                candidate + (size_t)y * 320u, 320u);

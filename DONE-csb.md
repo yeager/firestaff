@@ -1,3 +1,13 @@
+- 2026-12-09: Restore the Atari ST F0349 mouth animation layer. The source
+  `MEDIA009` path draws C205/C206 directly at screen `(56,46)`, while Firestaff's
+  Atari C232 renderer returned before the generic viewport-relative C545 layer.
+  The Atari-owned HUD composition now draws an active mouth frame at the
+  original screen coordinates. The authentic Utility `MINI.DAT` renderer test
+  verifies that a controlled C206 frame changes pixels only within that
+  16x16 source rectangle. This proves frame placement on the Atari renderer;
+  held-food consumption, all four live animation intervals, and complete HUD
+  parity remain unverified.
+
 - 2026-12-08: Verify F31 FM Towns F0349 food consumption against the original
   English and Japanese media. The regression selects an edible, mouth-allowed
   Thing from the authenticated DUNGEON.DAT table, assigns it to a controlled
