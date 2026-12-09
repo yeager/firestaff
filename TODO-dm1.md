@@ -172,6 +172,11 @@ hand, selected rows, and pointer dispatch against a working campaign attack
 before claiming a real Skeleton Key fight.
 The MOCAGH Level 10 hintbook says the key is beyond the eastern scorpion area
 and should be saved for Level 11.
+PC34 source data maps that lock: C004 sensor47 at `(19,22)` requires icon183
+and targets the closed fake wall `(19,23)`, immediately beside the map9→map10
+stair `(18,24)`. The real rendered keyhole, wall opening and stair descent are
+now covered from a test-only keyhole pose; natural backtracking from the east
+key carrier through this lock remains unverified.
 The north pocket does not establish a map-data defect. DMWeb says the Snake
 exit is east; that wording has not yet been reconciled with the PC34 corridor.
 Keep the Snake's reset fields distinct from the Zoooom ride: the hintbook

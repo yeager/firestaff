@@ -19,8 +19,14 @@ its possession slot (`0x28a5`, Junk subtype 16). This matches the MOCAGH FTL
 hintbook's Level 10 treasure #20. A focused real-media CTest uses an explicit
 test pose and lethal-HP cheat, then verifies native group-death cleanup drops
 the original key exactly once and an ordinary rendered floor-item click picks
-it up. It does not verify natural travel or combat to group101, nor the key's
-use at the central stair; those remain in `TODO-dm1.md`.
+it up. Natural travel and combat to group101 remain open.
+
+The same focused test now follows the key through the original C004 sensor47
+at `(19,22)`: icon183 is required to open the fake wall at `(19,23)`. From the
+test-only approach pose `(20,22,d3)`, ordinary rendered input consumes the key,
+opens the wall, and ordinary M11 movement descends the central stair at
+`(18,24)` to map index10 `(18,24,d2)`. Natural travel to group101 and combat
+remain open.
 
 ## PC34 Level 10 Snake corridor and Key of B branch (2026-12-08)
 

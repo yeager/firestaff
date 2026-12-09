@@ -371,7 +371,42 @@ int main(void)
                     key_owner_count(&state, 0x28a5) == 1,
                     "ordinary rendered floor-item input picks up and owns the original Skeleton Key");
         }
-        puts("PASS test-cheat group101 death, native Skeleton Key drop and ordinary pickup");
+        {
+            struct DungeonSensor_Compat *keyhole = &state.world.things->sensors[47];
+            unsigned char *wall = &state.world.dungeon->tiles[9].squareData[
+                19 * state.world.dungeon->maps[9].height + 23];
+            int x, y, w, h;
+            REQUIRE(keyhole->sensorType == 4 && keyhole->sensorData == 183 &&
+                    keyhole->onceOnly && keyhole->targetMapX == 19 &&
+                    keyhole->targetMapY == 23 && (*wall >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
+                    (*wall & 4) == 0,
+                    "original C004 sensor47 requires Skeleton Key icon183 and targets the closed central-stair fake wall");
+            /* The keyhole approach pose is a test cheat. The rendered wall
+             * click, key consumption, wall event and stair handoff are native. */
+            state.world.party.mapX = 20;
+            state.world.party.mapY = 22;
+            state.world.party.direction = 3;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state, &x, &y, &w, &h) &&
+                    click(&state, x + w / 2, 33 + y + h / 2),
+                    "ordinary rendered D1C keyhole click uses the held Skeleton Key");
+            for (int tick = 0; tick < 16 && (*wall & 4) == 0; ++tick)
+                REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                        "native C004 event and central-stair fake-wall animation advance");
+            REQUIRE((*wall & 4) != 0 && keyhole->sensorType == 0 &&
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                    key_owner_count(&state, 0x28a5) == 0,
+                    "native C004 consumes the Skeleton Key and opens its original fake-wall target");
+            REQUIRE(input(&state, M12_MENU_INPUT_TURN_LEFT) &&
+                    input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 20, 23, 2) &&
+                    input(&state, M12_MENU_INPUT_TURN_RIGHT) &&
+                    input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 19, 23, 3) &&
+                    input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 18, 23, 3) &&
+                    input(&state, M12_MENU_INPUT_TURN_LEFT) &&
+                    input(&state, M12_MENU_INPUT_UP) && pose(&state, 10, 18, 24, 2),
+                    "ordinary M11 movement crosses the unlocked wall and descends the authentic central stair");
+        }
+        puts("PASS test-cheat group101 death, native Skeleton Key pickup, central lock and stair descent");
         result = 0;
         goto done;
     }
