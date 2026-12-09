@@ -287,6 +287,8 @@ static int verify_natural_projectile_raster(
                    !csb_v1_atari_f0115_resolve_creature_projectile_selector(
                        projectile->projectileSubtype, &selector)) continue;
 
+        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+            reserved[i] = runtime->projectiles.entries[i].reserved3;
         for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
             if (i != projectile_index)
                 runtime->projectiles.entries[i].reserved3 = 0;
