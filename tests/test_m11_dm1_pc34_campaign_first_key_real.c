@@ -5,6 +5,7 @@
  * ReDMCSB COMMAND.C:2155 -> CLIKMENU.C F0366; CLIKVIEW.C:437 -> F0275;
  * MOVESENS.C F0275:1527-1531 consumes C004/C011/C017 with Next=NONE. */
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
+#include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "m11_game_view.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_movement_pc34_compat.h"
@@ -266,9 +267,9 @@ int main(void)
     int result = 1;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_ILLUSION_A_ONLY")) {
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_ENTRY_B_BUTTON_ONLY")) {
         /* Isolated original-PC34 start at the genuine Level 9 entry.
-         * The A wall at (8,30) is traversed by ordinary M11 movement. */
+         * The first fakewall at (8,30) is traversed by ordinary M11 movement. */
         state.world.party.mapIndex = state.world.partyMapIndex = 8;
         state.world.party.mapX = 12;
         state.world.party.mapY = 26;
@@ -284,24 +285,30 @@ int main(void)
         state.world.party.championCount = 3;
         state.world.party.activeChampionIndex = 0;
         {
-            static const int around[][2] = {{24,25},{25,26},{24,27},{23,26}};
+            static const int around[][2] = {{23,26},{25,26},{24,25},{24,27}};
             for (int i = 0; i < 4; ++i) {
                 int liveFirst = -1, terrainFirst = -1;
                 int live = dm1fd_plan_square(&state, 8, around[i][0], around[i][1], &liveFirst, 0);
                 int terrain = dm1fd_plan_square(&state, 8, around[i][0], around[i][1], &terrainFirst, 1);
-                fprintf(stderr, "LEVEL9_B_BUTTON from-arrival approach%d,%d live%d first%d terrain%d first%d\n",
+                fprintf(stderr, "LEVEL9_SENSOR424 from-arrival approach%d,%d live%d first%d terrain%d first%d\n",
                         around[i][0], around[i][1], live, liveFirst, terrain, terrainFirst);
             }
         }
         REQUIRE(dm1fd_walk_to_square(&state, 8, 8, 31),
-                "ordinary live M11 movement passes the original illusion wall A at (8,30)");
+                "ordinary live M11 movement passes the original first fakewall at (8,30)");
+        for (int y = 0; y < state.world.dungeon->maps[8].height; ++y) {
+            fprintf(stderr, "LEVEL9_REACH %02d ", y);
+            for (int x = 0; x < state.world.dungeon->maps[8].width; ++x)
+                fputc(dm1fd_plan_square(&state, 8, x, y, NULL, 1) ? '+' : '.', stderr);
+            fputc('\n', stderr);
+        }
         {
-            static const int around[][2] = {{24,25},{25,26},{24,27},{23,26}};
+            static const int around[][2] = {{23,26},{25,26},{24,25},{24,27}};
             for (int i = 0; i < 4; ++i) {
                 int liveFirst = -1, terrainFirst = -1;
                 int live = dm1fd_plan_square(&state, 8, around[i][0], around[i][1], &liveFirst, 0);
                 int terrain = dm1fd_plan_square(&state, 8, around[i][0], around[i][1], &terrainFirst, 1);
-                fprintf(stderr, "LEVEL9_B_BUTTON after-A approach%d,%d live%d first%d terrain%d first%d\n",
+                fprintf(stderr, "LEVEL9_SENSOR424 after-entry approach%d,%d live%d first%d terrain%d first%d\n",
                         around[i][0], around[i][1], live, liveFirst, terrain, terrainFirst);
             }
             if (dm1fd_plan_square(&state, 8, 24, 27, NULL, 1) &&
@@ -312,7 +319,7 @@ int main(void)
                     idle(&state, 2);
                     if ((state.world.dungeon->tiles[8].squareData[
                             20 * state.world.dungeon->maps[8].height + 28] & 4u) != 0) {
-                        puts("PASS Level 9 illusion wall A and B sensor open the original chamber");
+                        puts("PASS Level 9 sensor424 opens its original fakewall target");
                         result = 0;
                         goto done;
                     }
@@ -320,29 +327,29 @@ int main(void)
             }
         }
         REQUIRE(dm1fd_map8_open_west_button_door(&state, frame),
-                "ordinary movement opens Door97 and retrieves the original scroll after illusion wall A");
+                "ordinary movement opens Door97 and retrieves the original scroll after the first fakewall");
         {
             int liveFirst = -1, terrainFirst = -1;
             int live = dm1fd_plan_square(&state, 8, 24, 27, &liveFirst, 0);
             int terrain = dm1fd_plan_square(&state, 8, 24, 27, &terrainFirst, 1);
-            fprintf(stderr, "LEVEL9_B_BUTTON approach24,27 live%d first%d terrain%d first%d\n",
+            fprintf(stderr, "LEVEL9_SENSOR424 approach24,27 live%d first%d terrain%d first%d\n",
                     live, liveFirst, terrain, terrainFirst);
             if (!terrain) {
-                puts("PROBE Level 9 A and Door97 verified; B sensor approach remains outside current route");
+                puts("PROBE entry fakewall and Door97 verified; sensor424 candidate-B approach remains unreachable");
                 result = 0;
                 goto done;
             }
         }
         REQUIRE(dm1fd_walk_to_square(&state, 8, 24, 27),
-                "ordinary movement reaches the source B-button approach after A and Door97");
-        REQUIRE(dm1cavern_face(&state, 0), "ordinary turns face the candidate B wall button");
+                "ordinary movement reaches the sensor424 candidate-B approach after entry and Door97");
+        REQUIRE(dm1cavern_face(&state, 0), "ordinary turns face the sensor424 candidate wall button");
         M11_GameView_Draw(&state, frame, 320, 200);
         REQUIRE(dm1heal_click(&state, frame, 112, 82),
-                "ordinary rendered wall click presses the candidate Level 9 B sensor");
+                "ordinary rendered wall click presses original sensor424 candidate-B button");
         idle(&state, 2);
         REQUIRE((state.world.dungeon->tiles[8].squareData[20 * state.world.dungeon->maps[8].height + 28] & 4u) != 0,
-                "the original B sensor opens its target fake wall at (20,28)");
-        puts("PASS Level 9 illusion A, Door97/scroll, and B fakewall button");
+                "sensor424 opens its target fakewall at (20,28)");
+        puts("PASS Level 9 entry fakewall, Door97/scroll, and sensor424 candidate-B target");
         result = 0;
         goto done;
     }
@@ -389,9 +396,10 @@ int main(void)
                         int si = THING_GET_INDEX(thing);
                         if (si < 0 || si >= state.world.things->sensorCount) continue;
                         const struct DungeonSensor_Compat *sensor = &state.world.things->sensors[si];
-                        if (sensor->sensorType == 3)
-                            fprintf(stderr, "LEVEL9_G_STAIR C001 sensor%d at%d,%d cell%d target%d,%d delay%d effect%d once%d\n",
-                                    si, x, y, THING_GET_CELL(thing), sensor->targetMapX,
+                        if (sensor->sensorType >= DM1_SENSOR_WALL_ORNAMENT_CLICK &&
+                            sensor->sensorType <= DM1_SENSOR_WALL_END_GAME)
+                            fprintf(stderr, "LEVEL9_G_STAIR wall-sensor%d type%d data%d at%d,%d cell%d target%d,%d delay%d effect%d once%d\n",
+                                    si, sensor->sensorType, sensor->sensorData, x, y, THING_GET_CELL(thing), sensor->targetMapX,
                                     sensor->targetMapY, sensor->value, sensor->effect, sensor->onceOnly);
                     }
                 }

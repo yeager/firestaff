@@ -311,7 +311,8 @@ approach `(17,30)` even with group occupancy ignored; the live planner also
 finds none. An isolated start at the lower F-stair return `(14,17)` likewise
 has no route in the unchanged map state. These static searches do not apply
 the required puzzle transitions. The FTL hintbook and the walkthrough say
-that the entry area is intentionally isolated by illusion wall A, then requires
+that the entry area is intentionally isolated by its first illusionary wall,
+then requires
 button B, spinner C, button D, and the E chest/pit sequence before returning
 up F and continuing up G. The next test must follow those actions through
 ordinary inputs and sensors; the static no-route result is not a game defect.
@@ -320,14 +321,27 @@ ordinary inputs and sensors; the static no-route result is not a game defect.
 
 2026-12-09 focused Level 9 entry probe: starting from controlled natural
 arrival `(12,26,d2)` with original groups retained, ordinary M11 movement
-crosses the original illusion wall at `(8,30)` to `(8,31)`, then opens Door97
+crosses the original first fakewall at `(8,30)` to `(8,31)`, then opens Door97
 with its rendered button, crosses it and retrieves/reads the original scroll
-at `(10,23)`. This confirms the A/entry and Door97 passage. Candidate B sensor
-424 at `(24,26)` targets fakewall `(20,28)`, but none of its four adjacent
-approach squares is terrain-reachable from the arrival or after A in the
-current puzzle state. This does not identify sensor424 as handbook B or rule
-out a route requiring other puzzle transitions. Continue mapping B/C/D through
-the original map and source-linked wall sensors before making a gameplay claim.
+at `(10,23)`. This confirms the entry illusion wall and Door97 passage; it does
+not verify named wall A. The handbook says the button for Level 9 secret wall
+B is five steps east and two north of that wall. Original PC34 sensor424 at
+`(24,26)` targets fakewall `(20,28)`, placing the button four map squares east
+and two north of its target; it is the strongest B match in the source map.
+However, none of its four adjacent approach squares is terrain-reachable from
+the arrival or after crossing the entry wall and opening Door97 in the current
+tested state. Its rendered button and wall transition remain unverified. The
+Japanese FTL encyclopedia independently distinguishes the entry illusion
+wall from the button-opened A and B walls. Continue tracing required route
+transitions before calling this a game defect.
+
+The focused route census prints the post-entry terrain component: it reaches
+the lower corridor only and does not connect to either sensor351 or sensor424.
+It also identifies sensor267 at `(15,25)` as a type-4 wall sensor requiring
+object icon `183` and targeting the closed fakewall `(15,26)`. The existing
+Skeleton Key probe confirms icon `183` is the original Skeleton Key. This is a
+likely separate gate in the route, but the key's acquisition and this wall's
+role before reaching B still need natural gameplay verification.
 
 2026-12-08 Level 8 A pit check: a separate original-PC34 probe starts from a
 test-controlled approach east of the plate at `(15,20)`. Normal movement onto
