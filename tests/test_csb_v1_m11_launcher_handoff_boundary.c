@@ -3782,6 +3782,8 @@ static void expect_atari_mini_object_view(
     const M11_AssetSlot *native;
     int old_level, old_x, old_y, old_dir, old_inventory, graphic_id;
     unsigned int changed_pixels = 0u;
+    unsigned int source_opaque_pixels = 0u;
+    unsigned int source_pixel_mismatches = 0u;
     int source_contract = 0;
     int cursor;
 
@@ -3859,13 +3861,114 @@ static void expect_atari_mini_object_view(
         view->inventoryPanelActive = 0;
         csb_v1_dungeon_set_current(candidate);
         csb_v1_dungeon_set_current_level(level);
+        /* Preserve the original chain assertion above, then isolate the
+         * target in this disposable dungeon copy. F0115's G0217/G0223 pile
+         * offsets are tested elsewhere; here the oracle checks the native
+         * object's source raster independently of preceding stack members. */
+        for (size_t i = 0u; i + 1u < expected_chain_count; ++i) {
+            if (expected_chain[i] != thing_id) {
+                const int move_status = csb_dungeon_move_thing_default(
+                    expected_chain[i], map_x, map_y, -1, -1);
+                if (move_status != 0) {
+                    source_contract = 0;
+                    break;
+                }
+            }
+        }
         memset(with_object, 0, sizeof(with_object));
-        M11_GameView_Draw(view, with_object, 320, 200);
+        if (source_contract)
+            M11_GameView_Draw(view, with_object, 320, 200);
         M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
         source_contract = receipt.valid && receipt.floorItemLane &&
             receipt.graphicsId == graphic_id &&
             receipt.assetWidth == native->width &&
             receipt.assetHeight == native->height;
+        /* DB6/DB7/DB10 must match the admitted Atari source raster, not merely
+         * select a plausible G0209 graphic. ReDMCSB F0115 places D1C items
+         * from G0218 set=aspect[5], square=6, the map-selected cell and
+         * G0217/G0223 pile offset, with G0075 palette 1 and Atari C10
+         * transparency. This extends the independent source-pixel oracle
+         * used below for the DB8 pile. */
+        if (source_contract) {
+            const uint8_t *coordinate = NULL;
+            const uint8_t *palette = view->dm1NativeObjectPalettes + 16;
+            const int byte_width = (aspect[2] * 20 + 10) >> 5;
+            const int height = (aspect[3] * 20 + 10) >> 5;
+            const int flip = (aspect[4] & 1u) != 0u;
+            const int padding = flip
+                ? (7 - ((byte_width - 1) & 7)) * 2 : 0;
+            const unsigned int xstep =
+                ((unsigned int)native->width * 1024u /
+                 (unsigned int)(byte_width * 2)) * 64u;
+            const unsigned int ystep =
+                ((unsigned int)native->height * 1024u /
+                 (unsigned int)height) * 64u;
+            int pile_shift_x_index = 0, pile_shift_y_index = 0;
+            dm1_viewport_3d_object_pile_shift_indices(
+                0, &pile_shift_x_index, &pile_shift_y_index);
+            const int shift_x = dm1_viewport_3d_object_source_shift_value(
+                1, pile_shift_x_index);
+            const int shift_y = dm1_viewport_3d_object_source_shift_value(
+                1, pile_shift_y_index);
+            int matched_cell = -1;
+            for (int cell = 0; cell < 4; ++cell) {
+                const uint8_t *candidate_coordinate =
+                    view->dm1NativeObjectCoordinates +
+                    (((size_t)aspect[5] * 10u + 6u) * 5u +
+                     (size_t)cell) * 2u;
+                const int center = candidate_coordinate[0] + shift_x;
+                int bottom = candidate_coordinate[1] + shift_y;
+                const int top = bottom - height + 1;
+                int left = center - byte_width + 1;
+                int right = center + byte_width;
+                if (bottom > 135) bottom = 135;
+                if (left < 0) left = 0;
+                if (right > 223) right = 223;
+                if (receipt.destinationX == 48 + left &&
+                    receipt.destinationY == 33 + top &&
+                    receipt.destinationW == right - left + 1 &&
+                    receipt.destinationH == bottom - top + 1) {
+                    coordinate = candidate_coordinate;
+                    matched_cell = cell;
+                }
+            }
+            source_contract = matched_cell >= 0;
+            if (source_contract) {
+                const int center = coordinate[0] + shift_x;
+                int bottom = coordinate[1] + shift_y;
+                const int top = bottom - height + 1;
+                int left = center - byte_width + 1;
+                int right = center + byte_width;
+                const int source_x = left ? padding : byte_width - center - 1;
+                if (bottom > 135) bottom = 135;
+                if (left < 0) left = 0;
+                if (right > 223) right = 223;
+                for (int y = top; y <= bottom; ++y) {
+                    const unsigned int sy = (ystep / 2u + 32767u +
+                        (unsigned int)(y - top) * ystep) >> 16;
+                    for (int x = left; x <= right; ++x) {
+                        int native_x = source_x + x - left;
+                        const unsigned int screen_x = (unsigned int)(48 + x);
+                        const unsigned int screen_y = (unsigned int)(33 + y);
+                        unsigned int sx;
+                        uint8_t color;
+                        if (flip)
+                            native_x = ((byte_width + 7) & ~7) * 2 - 1 - native_x;
+                        if (native_x < 0 || native_x >= byte_width * 2 ||
+                            sy >= native->height) continue;
+                        sx = (xstep / 2u + 32767u +
+                              (unsigned int)native_x * xstep) >> 16;
+                        if (sx >= native->width || sy >= native->height) continue;
+                        color = palette[native->pixels[sy * native->width + sx] & 15u];
+                        if (color != 10u) {
+                            ++source_opaque_pixels;
+                            if (with_object[screen_y * 320u + screen_x] != color)
+                                ++source_pixel_mismatches;
+                        }
+                    }
+                }
+            }
+        }
         if (source_contract && csb_dungeon_move_thing_default(
                 thing_id, map_x, map_y, -1, -1) == 0) {
             memset(without_object, 0, sizeof(without_object));
@@ -3888,7 +3991,8 @@ static void expect_atari_mini_object_view(
         csb_v1_dungeon_set_current_level(old_level);
     }
     expect_true(source_contract && receipt.valid && receipt.floorItemLane &&
-                    receipt.graphicsId == graphic_id && changed_pixels > 0u,
+                    receipt.graphicsId == graphic_id && changed_pixels > 0u &&
+                    source_opaque_pixels > 0u && source_pixel_mismatches == 0u,
                 label);
     csb_v1_dungeon_free(candidate);
     free(candidate);

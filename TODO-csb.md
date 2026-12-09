@@ -2317,22 +2317,19 @@ container route beside the existing DB5 and alcove receipts. It validates
 source asset selection and live-frame participation, not pixel-for-pixel parity
 with the stock Atari executable or all container classes and viewing cells.
 
-2026-12-09 CSB Atari original DB7 clothing frame receipt: Utility Disk
+2026-12-09 CSB Atari original DB6/DB7/DB10 source-pixel receipts: Utility Disk
 `MINI.DAT` map 5 `(25,11)` contains DB7 Thing `0x1c02` behind a leading
-record. The original-media M11 check binds its F0141 ObjectInfo 0 -> Atari
-G0237 aspect 1 -> G0209 graphic, then verifies that the rendered D1C frame
-changes when that Thing is unlinked. This confirms source selection and live
-frame participation for one DB7 clothing instance; exact original-executable
-pixel parity and other DB7 objects/view cells remain open.
-
-2026-12-09 CSB Atari original DB6 armour frame receipt: Utility Disk
-`MINI.DAT` map 6 `(15,22)` contains the source chain
-`0xd82a -> 0x145b -> 0x182b`. From `(16,22)` facing west, the M11 test binds
-DB6 Thing `0x182b` to F0141 ObjectInfo 91 -> Atari G0237 aspect 24 -> G0209
-graphic and verifies that unlinking the original armour changes the live D1C
-frame. The test passes with the DB7 case. It does not establish exact
-source-pixel parity, every mixed-chain ordering, or the remaining DB10 and
-far-cell cases.
+record; map 6 `(15,22)` contains `0xd82a -> 0x145b -> 0x182b`; and map 6
+`(23,9)` contains a DB10 bones chain ending in `0x284a`. The M11 test checks
+each original chain, F0141 ObjectInfo -> Atari G0237 aspect -> G0209 graphic
+selection, then isolates the target in its disposable dungeon copy so the
+source-raster check is independent of preceding pile members. It derives the
+matching G0218 cell and G0217/G0223 first-item offset, applies the native
+scale, flip, Atari palette and C10 transparency, and compares every opaque
+source pixel with the live D1C frame. The original target is then unlinked and
+the frame is checked for change. This proves native source-pixel parity for
+these three Utility-disk instances; it is not a paired capture from the stock
+Atari executable and does not cover every object, pile ordering or view cell.
 
 2026-12-08 CSB Atari original DB8 potion pile: the authentic Utility Disk
 `MINI.DAT` map 0 cell `(12,30)` contains a leading non-potion record followed
