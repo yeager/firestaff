@@ -4655,7 +4655,31 @@ int main(void)
                 REQUIRE(eChestOnPit && eSensorConsumed && eGemOwned &&
                         !chain_has(&state, 8, 28, 0, eChest),
                         "campaign's native E actuator moves the original chest onto the pit and exposes its Green Gem");
-                puts("PASS campaign reaches D and naturally activates E's original chest actuator");
+                unsigned char *eGemPit = &state.world.dungeon->tiles[8].squareData[
+                    9 * state.world.dungeon->maps[8].height + 7];
+                REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 8, 10, 9) &&
+                        dm1fd_face_with_test_refill(&state, 0),
+                        "ordinary campaign movement reaches the south face of E's original pit button");
+                M11_GameView_Draw(&state, frame, 320, 200);
+                REQUIRE((*eGemPit & 8u) == 0 &&
+                        dm1heal_click(&state, frame, 112, 82),
+                        "ordinary rendered south-face input activates E's Green Gem pit lever");
+                for (int tick = 0; tick < 16 && (*eGemPit & 8u) == 0; ++tick)
+                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                            "native E pit event advances with test-only survival refills");
+                int fallenChestX = -1, fallenChestY = -1;
+                int fallenChestMap = -1;
+                for (int map = 0; map < state.world.dungeon->header.mapCount; ++map)
+                    if (find_floor_thing(&state, map, 0x2405u,
+                                         &fallenChestX, &fallenChestY)) {
+                        fallenChestMap = map;
+                        break;
+                    }
+                REQUIRE((*eGemPit & 8u) != 0 && fallenChestMap == 9 &&
+                        fallenChestX == 11 && fallenChestY == 2 &&
+                        !chain_has(&state, 8, 9, 7, eChest),
+                        "native E pit transfers the original chest to Level 10 (11,2)");
+                puts("PASS campaign reaches D, activates E and drops its original chest to Level 10");
             }
             result = 0;
             goto done;
