@@ -208,6 +208,12 @@ int main(void) {
         view.csbFmtownsTitleBound = 1;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 16u,
                         "FM Towns title wakes for its Timer-A accumulator");
+        view.csbState.startup_title_active = 0;
+        view.csbFmtownsEndingActive = 1;
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 16u,
+                        "FM Towns ending wakes for its Timer-A accumulator");
+        view.csbFmtownsEndingActive = 0;
+        view.csbState.startup_title_active = 1;
         profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 20u,
                         "Amiga startup follows the source 50 Hz VBlank cadence");
@@ -215,7 +221,15 @@ int main(void) {
         view.csbAmigaEndaActive = 1;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 20u,
                         "CSB Amiga ending follows the source 50 Hz VBlank cadence");
+        if (!M11_GameView_DropsIdleCatchupForStartup(&view)) {
+            fprintf(stderr, "FAIL: CSB Amiga ending must present each source frame\n");
+            ++failures;
+        }
         view.csbAmigaEndaActive = 0;
+        if (M11_GameView_DropsIdleCatchupForStartup(&view)) {
+            fprintf(stderr, "FAIL: inactive CSB Amiga ending must catch up normally\n");
+            ++failures;
+        }
         view.csbState.startup_title_active = 1;
         profile.variant_id = CSB_V1_VARIANT_ST20_EN;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 20u,

@@ -231,7 +231,10 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         (gameView->csbState.startup_title_active ||
          gameView->csbState.startup_entrance_active ||
-         gameView->csbAmigaEndaActive)) {
+         (gameView->csbFmtownsEndingActive &&
+          gameView->csbFmtownsTitleBound) ||
+         (gameView->csbAmigaEndaActive &&
+          !gameView->csbAmigaEndaFinished))) {
         const CSB_V1_BootProfile* profile =
             (const CSB_V1_BootProfile*)gameView->csbBootProfile;
         if (profile &&
@@ -241,7 +244,7 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
             /* TOWNSIO.C F2263 selects Timer A count 100. YM2612 Timer A is
              * 18*(1024-count) us (16,632 us here); M11's 16-ms wakeup is
              * only a scheduler quantum. The state-side accumulator keeps
-             * the original Timer-A period instead of rounding title frames. */
+             * the original Timer-A period for both startup and ending media. */
             return 16u;
         }
         if (profile &&
@@ -302,18 +305,25 @@ int M11_GameView_DropsIdleCatchupForStartup(const M11_GameViewState* gameView)
 {
     if (!gameView) return 0;
     if (gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        gameView->csbState.startup_title_active) {
+        (gameView->csbState.startup_title_active ||
+         (gameView->csbAmigaEndaActive &&
+          !gameView->csbAmigaEndaFinished))) {
         const CSB_V1_BootProfile* profile =
             (const CSB_V1_BootProfile*)gameView->csbBootProfile;
         if (profile &&
-            (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-             profile->variant_id == CSB_V1_VARIANT_ST21_EN)) {
-            /* ReDMCSB ANIM.C advances the next script step after the
-             * current drawing work and its VBlank wait. If host rendering
-             * falls behind, replay source frames one at a time instead of
-             * consuming several Atari VBlanks and presenting only the last
-             * frame. The source sequence may take longer on a slow host,
-             * but its animation frames remain visible and in order. */
+            ((gameView->csbState.startup_title_active &&
+              (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+               profile->variant_id == CSB_V1_VARIANT_ST21_EN)) ||
+             ((gameView->csbAmigaEndaActive &&
+               !gameView->csbAmigaEndaFinished) &&
+              (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+               profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+               profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+               profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)))) {
+            /* ReDMCSB ANIM.C draws each source frame before it waits for the
+             * next VBlank. If host rendering falls behind, advance one
+             * source frame per present rather than consuming several
+             * VBlanks and showing only the final image in the batch. */
             return 1;
         }
     }
