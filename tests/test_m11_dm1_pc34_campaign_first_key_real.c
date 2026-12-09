@@ -266,6 +266,59 @@ int main(void)
     int result = 1;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_G_STAIR_FROM_ARRIVAL")) {
+        /* Controlled original-PC34 arrival checkpoint. Keep the original
+         * map, groups, doors and sensors; only the party entry pose/resources
+         * are supplied so this route can run independently of earlier floors. */
+        state.world.party.mapIndex = state.world.partyMapIndex = 8;
+        state.world.party.mapX = 12;
+        state.world.party.mapY = 26;
+        state.world.party.direction = 2;
+        for (int h = 0; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].hp.maximum = 100;
+            state.world.party.champions[h].mana.current = 100;
+            state.world.party.champions[h].mana.maximum = 100;
+        }
+        state.world.party.championCount = 3;
+        state.world.party.activeChampionIndex = 0;
+        fprintf(stderr, "LEVEL9_G_STAIR controlled arrival pose12,26,d2; original groups retained\n");
+        {
+            int liveFirst = -1, terrainFirst = -1;
+            int live = dm1fd_plan_square(&state, 8, 17, 30, &liveFirst, 0);
+            int terrain = dm1fd_plan_square(&state, 8, 17, 30, &terrainFirst, 1);
+            fprintf(stderr, "LEVEL9_G_STAIR planner live%d first%d terrain%d first%d\n",
+                    live, liveFirst, terrain, terrainFirst);
+            for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+                int gx = -1, gy = -1;
+                if (state.world.things->groups[gi].health[0] &&
+                    locate_group(&state, gi, &gx, &gy, NULL) == 8)
+                    fprintf(stderr, "LEVEL9_G_STAIR live C04%d type%d at%d,%d count%d HP%u\n",
+                            gi, state.world.things->groups[gi].creatureType, gx, gy,
+                            state.world.things->groups[gi].count + 1,
+                            state.world.things->groups[gi].health[0]);
+            }
+            if (!terrain) {
+                puts("PROBE Level 9 G stair has no terrain-only route from the original arrival (12,26)");
+                result = 0;
+                goto done;
+            }
+        }
+        REQUIRE(dm1fd_walk_to_square(&state, 8, 17, 30),
+                "ordinary movement reaches the source G-stair approach from the controlled Level 9 arrival");
+        for (int turn = 0; state.world.party.direction != 0 && turn < 4; ++turn)
+            REQUIRE(input(&state, M12_MENU_INPUT_TURN_RIGHT),
+                    "ordinary M11 turns face the original G stair");
+        REQUIRE(state.world.party.direction == 0 && input(&state, M12_MENU_INPUT_UP) &&
+                state.world.party.mapIndex == 7 && state.world.party.mapX == 9 &&
+                state.world.party.mapY == 23 && state.world.party.direction == 3,
+                "ordinary M11 stair input follows the original Level 9 G stair to Level 8");
+        puts("PASS Level 9 G-stair route from controlled original arrival checkpoint");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_DOOR125_BUTTON")) {
         state.world.party.mapIndex = 9;
         /* A controlled east-face pose isolates ReDMCSB's button interaction;

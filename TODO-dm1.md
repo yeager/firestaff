@@ -304,6 +304,16 @@ to `(9,9)`. The real-media run passes. This verifies the hintbook's pit-return
 and gem-door passage mechanics, but it does not prove a natural route from the
 Level 9 G stairs to the upper pit or complete the remaining Level 9 puzzles.
 
+2026-12-09 Level 9 G-stair route census: an isolated PC34 probe starts from
+the verified natural Level 8 arrival `(12,26,d2)` while retaining original
+map8 groups, doors and sensors. The route planner finds no path to the G-stair
+approach `(17,30)` even with group occupancy ignored; the live planner also
+finds none. Thus the entrance-side region and G-stair region are separated by
+original terrain/puzzle geometry, not only moving-group pressure. The probe
+does not claim a route or stair handoff. Continue correlating map terrain,
+ReDMCSB movement/sensor behavior and the FTL Level 9 hint sequence to identify
+the intended transition before changing runtime behavior.
+
 2026-12-08 Level 8 A pit check: a separate original-PC34 probe starts from a
 test-controlled approach east of the plate at `(15,20)`. Normal movement onto
 the plate at `(14,20)` applies sensor231's original toggle to the west pit
