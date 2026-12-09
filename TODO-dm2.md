@@ -1,16 +1,18 @@
-2026-12-04 SKProject command-slot source variants: the current
-`dm2_v1_draw_cmd_slot` helper follows SPX v5's `b_00/b_01/b_02` command-name
-query order and magical-map icon formula. SPX v4 uses the same normal command
-field order but renders through a separate right-panel flow; DOS
-`SKW_DRAW_CMD_SLOT` calls `QUERY_CMDSTR_NAME(b0, b2, b1)`. The drawing callback
-has no authenticated edition selector, and repository search finds no
-production callback binding or live command-slot panel caller (the one
-non-test call is inside the generic helper). Therefore the matching arithmetic
-does not establish the command UI feature in any supported runtime lane. Bind
-the source command-slot state and draw lifecycle to the live DM2 panel, select
-the DOS/v4/v5 field and graphics conventions from authenticated edition data,
-and verify the resulting icon/name output for PC, Amiga, FM Towns and Macintosh.
-Source: `SKWINDOS/dm2bya.cpp:2589-2604`,
+2026-12-09 SKProject command-slot source variants: `dm2_v1_draw_cmd_slot`
+now requires an explicit DOS/SPX-v4/SPX-v5 variant. The callback renderer
+uses the DOS `QUERY_CMDSTR_NAME(b0, b2, b1)` tuple order and keeps SPX v4/v5's
+stored tuple order. It retains SPX v4's source expression for its magical-map
+icon index; after the source byte-sized GDAT index conversion this is
+equivalent to the DOS/v5 expression. Focused callback tests check the source
+arguments and queried GDAT indices for all three variants. This fixes the
+helper-level DOS name-query mismatch only. Repository search still finds no
+production callback binding or live
+command-slot panel caller (the non-test call is inside the generic magic-map
+helper), and SPX v4 still has a separate right-panel draw flow. Bind the
+source command-slot state and draw lifecycle to the live DM2 panel, select the
+edition from authenticated launch data, and verify icon/name output for PC,
+Amiga, FM Towns and Macintosh before claiming feature parity. Source:
+`SKWINDOS/dm2bya.cpp:2589-2604`,
 `SKWINSPX/src/v4/skguidrw.cpp:766-780`,
 `SKWINSPX/src/v5/skguidr5.cpp:694-711`.
 

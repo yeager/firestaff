@@ -717,10 +717,15 @@ void dm2_v1_draw_cmd_slot(
     int16_t slot_idx, int8_t flags,
     const DM2_V1_GuiDrawCallbacks *cb, void *ctx)
 {
-    /* Source: SKWINSPX/src/v5/skguidr5.cpp, DM2_DRAW_CMD_SLOT (694-711).
-     * DOS (SKWINDOS/dm2bya.cpp:2589) and SPX v4 (skguidrw.cpp:766) have
-     * edition-specific field order/index formulas. */
+    /* Sources: SKWINDOS/dm2bya.cpp::SKW_DRAW_CMD_SLOT,
+     * SKWINSPX/src/v4/skguidrw.cpp::DRAW_CMD_SLOT, and
+     * SKWINSPX/src/v5/skguidr5.cpp::DM2_DRAW_CMD_SLOT. */
     if (!cb || slot_idx < 0) return;
+
+    int variant = cb->get_command_slot_draw_variant
+        ? cb->get_command_slot_draw_variant(ctx) : -1;
+    if (variant < DM2_V1_GUI_COMMAND_SLOT_DOS ||
+        variant > DM2_V1_GUI_COMMAND_SLOT_SPX_V5) return;
 
     dm2_v1_guidraw_29ee_00a3(0, cb, ctx);
 
@@ -733,7 +738,18 @@ void dm2_v1_draw_cmd_slot(
     if (v1e0b62 != 0) {
         if (!cb->get_held_container_type) return;
         int8_t held_type = cb->get_held_container_type(ctx);
-        int16_t image = (int16_t)(((int16_t)entry - 8) * 2 + 0x41 + flags);
+        int16_t image;
+        if (variant == DM2_V1_GUI_COMMAND_SLOT_SPX_V4) {
+            /* SPX v4 uses ((entry + 0xf8) << 1) + ww + 0x41.
+             * Preserve its byte-sized GDAT index after source arithmetic. */
+            image = (int16_t)(uint8_t)(
+                ((uint16_t)entry + 0x00f8u) * 2u +
+                (uint8_t)flags + 0x41u);
+        } else {
+            image = (int16_t)(uint8_t)(
+                ((uint16_t)entry - 8u) * 2u + 0x41u +
+                (uint8_t)flags);
+        }
         dm2_v1_draw_icon_pict_entry(20, held_type, (int8_t)image,
                                      2, (int16_t)(slot_idx + 0x6e), -1,
                                      cb, ctx);
@@ -744,8 +760,14 @@ void dm2_v1_draw_cmd_slot(
                                  2, (int16_t)(slot_idx + 0x3f), -1,
                                  cb, ctx);
     if (cb->query_cmdstr_name && cb->draw_name_str) {
-        void *name = cb->query_cmdstr_name(ctx, (int8_t)category,
-                                           (int8_t)index, (int8_t)entry);
+        /* DOS stores the command tuple as b0/b1/b2 but passes b0/b2/b1 to
+         * QUERY_CMDSTR_NAME (dm2bya.cpp:2598). Both SPX families pass the
+         * stored order directly (v4 skguidrw.cpp:780; v5 skguidr5.cpp:707). */
+        void *name = variant == DM2_V1_GUI_COMMAND_SLOT_DOS
+            ? cb->query_cmdstr_name(ctx, (int8_t)category,
+                                    (int8_t)entry, (int8_t)index)
+            : cb->query_cmdstr_name(ctx, (int8_t)category,
+                                    (int8_t)index, (int8_t)entry);
         uint8_t fg = cb->palette_to_ui8 ? cb->palette_to_ui8(ctx, 15) : 0;
         uint8_t bg = cb->palette_to_ui8 ? cb->palette_to_ui8(ctx, 0) : 0;
         if (name)

@@ -212,6 +212,10 @@ typedef struct DM2_V1_GuiDrawCallbacks {
     bool (*get_command_slot_fields)(void *ctx, int32_t slot,
                                     uint8_t *category, uint8_t *index,
                                     uint8_t *entry);
+    /* Select the authenticated command-slot source family. DOS reverses
+     * the final two CMDSTR name-query fields; SPX v4 uses a separate
+     * right-panel route and spells its byte-sized map icon index differently. */
+    int (*get_command_slot_draw_variant)(void *ctx);
     int8_t (*get_held_container_type)(void *ctx);
 
     /* ---- UI state ---- */
@@ -360,6 +364,12 @@ typedef struct DM2_V1_GuiDrawCallbacks {
     /* Source ddat.v1e0b7a: number of command slots visible in this panel. */
     int16_t (*get_magic_map_command_slot_count)(void *ctx);
 } DM2_V1_GuiDrawCallbacks;
+
+typedef enum {
+    DM2_V1_GUI_COMMAND_SLOT_DOS = 0,
+    DM2_V1_GUI_COMMAND_SLOT_SPX_V4 = 1,
+    DM2_V1_GUI_COMMAND_SLOT_SPX_V5 = 2
+} DM2_V1_GuiCommandSlotDrawVariant;
 
 /* ========================================================================
  * Data tables from c_gui_draw.cpp

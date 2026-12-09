@@ -93,6 +93,124 @@ static void test_draw_cmd_slot_null_cb(void) {
     dm2_v1_draw_cmd_slot(0, 0, NULL, NULL);
 }
 
+typedef struct {
+    int variant;
+    int map_flags;
+    int8_t category;
+    int8_t index;
+    int8_t entry;
+    int8_t held_type;
+    int image_queries;
+    int8_t image_cls;
+    int8_t image_sub;
+    int8_t image_idx;
+    int name_queries;
+    int8_t name_args[3];
+    int name_draws;
+    int32_t name_button;
+} CmdSlotFixture;
+
+static int cmd_slot_variant(void *ctx) {
+    return ((CmdSlotFixture *)ctx)->variant;
+}
+static int16_t cmd_slot_map_flags(void *ctx) {
+    return (int16_t)((CmdSlotFixture *)ctx)->map_flags;
+}
+static bool cmd_slot_fields(void *ctx, int32_t slot, uint8_t *category,
+                            uint8_t *index, uint8_t *entry) {
+    CmdSlotFixture *f = ctx;
+    if (slot != 1) return false;
+    *category = (uint8_t)f->category;
+    *index = (uint8_t)f->index;
+    *entry = (uint8_t)f->entry;
+    return true;
+}
+static int8_t cmd_slot_held_type(void *ctx) {
+    return ((CmdSlotFixture *)ctx)->held_type;
+}
+static void *cmd_slot_image(void *ctx, int8_t cls, int8_t sub, int8_t idx) {
+    CmdSlotFixture *f = ctx;
+    f->image_queries++;
+    f->image_cls = cls;
+    f->image_sub = sub;
+    f->image_idx = idx;
+    return f;
+}
+static void *cmd_slot_palette(void *ctx, int8_t cls, int8_t sub, int8_t idx) {
+    (void)cls; (void)sub; (void)idx;
+    return ctx;
+}
+static uint8_t cmd_slot_palette_to_ui8(void *ctx, int32_t index) {
+    (void)ctx;
+    return (uint8_t)index;
+}
+static void *cmd_slot_name(void *ctx, int8_t a, int8_t b, int8_t c) {
+    CmdSlotFixture *f = ctx;
+    f->name_queries++;
+    f->name_args[0] = a;
+    f->name_args[1] = b;
+    f->name_args[2] = c;
+    return f;
+}
+static void cmd_slot_draw_name(void *ctx, int32_t group, int32_t button,
+                               int16_t fg, int16_t bg, void *name) {
+    CmdSlotFixture *f = ctx;
+    assert(group == 2 && fg == 15 && bg == 0x4000 && name == f);
+    f->name_draws++;
+    f->name_button = button;
+}
+
+static void test_draw_cmd_slot_source_variants(void) {
+    static const int variants[] = {
+        DM2_V1_GUI_COMMAND_SLOT_DOS,
+        DM2_V1_GUI_COMMAND_SLOT_SPX_V4,
+        DM2_V1_GUI_COMMAND_SLOT_SPX_V5
+    };
+    for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        CmdSlotFixture f;
+        DM2_V1_GuiDrawCallbacks cb;
+        memset(&f, 0, sizeof(f));
+        memset(&cb, 0, sizeof(cb));
+        f.variant = variants[i];
+        f.category = 3;
+        f.index = 7;
+        f.entry = 9;
+        f.held_type = 4;
+        cb.get_command_slot_draw_variant = cmd_slot_variant;
+        cb.get_v1e0b62 = cmd_slot_map_flags;
+        cb.get_command_slot_fields = cmd_slot_fields;
+        cb.get_held_container_type = cmd_slot_held_type;
+        cb.query_gdat_image = cmd_slot_image;
+        cb.query_gdat_palette = cmd_slot_palette;
+        cb.palette_to_ui8 = cmd_slot_palette_to_ui8;
+        cb.query_cmdstr_name = cmd_slot_name;
+        cb.draw_name_str = cmd_slot_draw_name;
+
+        dm2_v1_draw_cmd_slot(1, 0, &cb, &f);
+        assert(f.image_queries == 1 && f.image_cls == 1 &&
+               f.image_sub == 4 && f.image_idx == 21);
+        assert(f.name_queries == 1 && f.name_draws == 1 &&
+               f.name_button == 0x43);
+        assert(f.name_args[0] == 3 &&
+               f.name_args[1] == (variants[i] == DM2_V1_GUI_COMMAND_SLOT_DOS
+                                      ? 9 : 7) &&
+               f.name_args[2] == (variants[i] == DM2_V1_GUI_COMMAND_SLOT_DOS
+                                      ? 7 : 9));
+
+        memset(&f, 0, sizeof(f));
+        f.variant = variants[i];
+        f.map_flags = 1;
+        f.category = 3;
+        f.index = 7;
+        f.entry = 9;
+        f.held_type = 4;
+        dm2_v1_draw_cmd_slot(1, 0, &cb, &f);
+        assert(f.image_queries == 1 && f.image_cls == 20 &&
+               f.image_sub == 4 && f.image_idx == 0x43);
+        assert(f.name_queries == 0 && f.name_draws == 0);
+    }
+}
+
 static void test_draw_spell_to_be_cast_null_cb(void) {
     dm2_v1_draw_spell_to_be_cast(0, NULL, NULL);
 }
@@ -742,6 +860,7 @@ int main(void) {
     RUN(test_draw_moneybox_null_cb);
     RUN(test_draw_player_3stat_pane_null_cb);
     RUN(test_draw_cmd_slot_null_cb);
+    RUN(test_draw_cmd_slot_source_variants);
     RUN(test_draw_spell_to_be_cast_null_cb);
     RUN(test_draw_player_attack_dir_null_cb);
     RUN(test_draw_spell_panel_null_cb);
