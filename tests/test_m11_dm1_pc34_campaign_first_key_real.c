@@ -493,6 +493,29 @@ static int dm1fd_face_with_test_refill(M11_GameViewState *s, int direction)
     }
     return s->world.party.direction == direction;
 }
+static int dm1fd_throw_inventory_slot(M11_GameViewState *s,
+                                      unsigned char *fb,
+                                      int champion,
+                                      int slot,
+                                      int clickX,
+                                      unsigned short *outThing)
+{
+    unsigned short item;
+    if (!s || !fb || !outThing || champion < 0 ||
+        champion >= s->world.party.championCount || slot < 0 ||
+        slot >= CHAMPION_SLOT_COUNT) return 0;
+    item = s->world.party.champions[champion].inventory[slot];
+    if (item == THING_NONE || item == THING_ENDOFLIST ||
+        !dm1heal_open_inventory(s, fb, champion) ||
+        !dm1heal_click_slot(s, fb, slot) ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != item ||
+        !dm1heal_close_inventory(s, fb, champion) ||
+        !click(s, clickX, 75) ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE)
+        return 0;
+    *outThing = item;
+    return 1;
+}
 static int dm1fd_pursue_group_with_test_refill(M11_GameViewState *s,
                                                int map, int groupIndex)
 {
@@ -2819,11 +2842,13 @@ int main(void)
                                                                         liveRoute, terrainRoute);
                                                                 }
                                                                 fprintf(stderr,
-                                                                    "LEVEL9_POST_GEM Door100=%02x Door74=%02x groups%d\n",
+                                                                    "LEVEL9_POST_GEM Door100=%02x Door74=%02x target7_0=%02x groups%d\n",
                                                                     state.world.dungeon->tiles[8].squareData[
                                                                         22 * state.world.dungeon->maps[8].height + 15],
                                                                     state.world.dungeon->tiles[8].squareData[
                                                                         13 * state.world.dungeon->maps[8].height + 19],
+                                                                    state.world.dungeon->tiles[8].squareData[
+                                                                        7 * state.world.dungeon->maps[8].height],
                                                                     state.world.things->groupCount);
                                                                 int walkedFireballApproach =
                                                                     dm1fd_walk_to_square_with_test_refill(
@@ -2960,6 +2985,363 @@ int main(void)
                                                                         chain_has(&state, 8, 19, 3, firstPlateItem) &&
                                                                         !state.partyDead && !state.world.partyDead,
                                                                     "ordinary movement leaves the fireball lane while the authentic item continues to hold its plate");
+                                                                int secondPlateApproach =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 17, 4) &&
+                                                                    dm1fd_face_with_test_refill(&state, 1);
+                                                                uint32_t secondThrowTick =
+                                                                    state.world.gameTick;
+                                                                unsigned short secondPlateItem =
+                                                                    state.world.party.champions[0].inventory[2];
+                                                                REQUIRE(secondPlateApproach &&
+                                                                        (secondPlateItem & 0x3fffu) == 0x1827u &&
+                                                                        dm1heal_open_inventory(&state, frame, 0) &&
+                                                                        dm1heal_click_slot(&state, frame, 2) &&
+                                                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                            &state) == secondPlateItem &&
+                                                                        dm1heal_close_inventory(&state, frame, 0) &&
+                                                                        click(&state, 100, 75),
+                                                                    "normal movement and inventory inputs launch a second authentic item east along the lower plate row");
+                                                                int secondPlateX = -1, secondPlateY = -1;
+                                                                for (int tick = 0; tick < 16; ++tick)
+                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                int secondPlateLanded = find_floor_thing(
+                                                                    &state, 8, secondPlateItem,
+                                                                    &secondPlateX, &secondPlateY);
+                                                                int sawSecondPlateFireball = 0;
+                                                                int secondPlateFireballReceipt = 0;
+                                                                for (int tick = 0; tick < 16 &&
+                                                                     !secondPlateFireballReceipt; ++tick) {
+                                                                    for (int slot = 0;
+                                                                         slot < PROJECTILE_LIST_CAPACITY; ++slot)
+                                                                        if (state.world.projectiles.entries[slot].reserved3 &&
+                                                                            state.world.projectiles.entries[slot].projectileSubtype ==
+                                                                                PROJECTILE_SUBTYPE_FIREBALL) {
+                                                                            sawSecondPlateFireball = 1;
+                                                                            secondPlateFireballReceipt |=
+                                                                                state.world.projectiles.entries[slot].launchedAtTick >=
+                                                                                    (int)secondThrowTick;
+                                                                        }
+                                                                    if (!sawSecondPlateFireball)
+                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                }
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_FIREBALL secondPlate found%d at%d,%d owners%d saw%d new%d pos%d,%d,d%d\n",
+                                                                    secondPlateLanded, secondPlateX, secondPlateY,
+                                                                    dm1cavern_owners(&state,
+                                                                        secondPlateItem & 0x3fffu),
+                                                                    sawSecondPlateFireball,
+                                                                    secondPlateFireballReceipt,
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction);
+                                                                REQUIRE(secondPlateLanded &&
+                                                                        secondPlateX >= 18 && secondPlateX <= 20 &&
+                                                                        secondPlateY == 4 &&
+                                                                        dm1cavern_owners(&state,
+                                                                            secondPlateItem & 0x3fffu) == 1 &&
+                                                                        secondPlateFireballReceipt,
+                                                                    "the second authentic item lands on a distinct lower PC34 plate and triggers its own fireball");
+                                                                int thirdPlateApproach =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 17, 3) &&
+                                                                    dm1fd_face_with_test_refill(&state, 1);
+                                                                uint32_t thirdThrowTick =
+                                                                    state.world.gameTick;
+                                                                unsigned short thirdPlateItem =
+                                                                    state.world.party.champions[1].inventory[12];
+                                                                REQUIRE(thirdPlateApproach &&
+                                                                        (thirdPlateItem & 0x3fffu) == 0x287bu &&
+                                                                        dm1heal_open_inventory(&state, frame, 1) &&
+                                                                        dm1heal_click_slot(&state, frame, 12) &&
+                                                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                            &state) == thirdPlateItem &&
+                                                                        dm1heal_close_inventory(&state, frame, 1) &&
+                                                                        click(&state, 100, 75),
+                                                                    "normal movement and champion inventory inputs throw the second authentic junk object along the upper plate row");
+                                                                for (int tick = 0; tick < 16; ++tick)
+                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                int thirdPlateX = -1, thirdPlateY = -1;
+                                                                int thirdPlateLanded = find_floor_thing(
+                                                                    &state, 8, thirdPlateItem,
+                                                                    &thirdPlateX, &thirdPlateY);
+                                                                int thirdPlateFireballReceipt = 0;
+                                                                for (int tick = 0; tick < 16 &&
+                                                                     !thirdPlateFireballReceipt; ++tick) {
+                                                                    for (int slot = 0;
+                                                                         slot < PROJECTILE_LIST_CAPACITY; ++slot) {
+                                                                        const struct ProjectileInstance_Compat *projectile =
+                                                                            &state.world.projectiles.entries[slot];
+                                                                        thirdPlateFireballReceipt |=
+                                                                            projectile->reserved3 &&
+                                                                            projectile->projectileSubtype ==
+                                                                                PROJECTILE_SUBTYPE_FIREBALL &&
+                                                                            projectile->launchedAtTick >=
+                                                                                (int)thirdThrowTick;
+                                                                    }
+                                                                    if (!thirdPlateFireballReceipt)
+                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                }
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_FIREBALL thirdPlate found%d at%d,%d owners%d newFireball%d pos%d,%d,d%d\n",
+                                                                    thirdPlateLanded, thirdPlateX, thirdPlateY,
+                                                                    dm1cavern_owners(&state,
+                                                                        thirdPlateItem & 0x3fffu),
+                                                                    thirdPlateFireballReceipt,
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction);
+                                                                REQUIRE(thirdPlateLanded &&
+                                                                        thirdPlateX >= 18 && thirdPlateX <= 20 &&
+                                                                        thirdPlateY == 3 && thirdPlateX != 19 &&
+                                                                        dm1cavern_owners(&state,
+                                                                            thirdPlateItem & 0x3fffu) == 1 &&
+                                                                        thirdPlateFireballReceipt,
+                                                                    "the second authentic junk reaches an unoccupied upper PC34 plate and starts its own fireball");
+                                                                int fourthPlateApproach =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 16, 4) &&
+                                                                    dm1fd_face_with_test_refill(&state, 1);
+                                                                uint32_t fourthThrowTick =
+                                                                    state.world.gameTick;
+                                                                unsigned short fourthPlateItem = THING_NONE;
+                                                                REQUIRE(fourthPlateApproach &&
+                                                                        dm1fd_throw_inventory_slot(
+                                                                            &state, frame, 0, 3, 100,
+                                                                            &fourthPlateItem),
+                                                                    "normal movement and inventory inputs throw an authentic weapon along the lower row toward its open west plate");
+                                                                for (int tick = 0; tick < 16; ++tick)
+                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                int fourthPlateX = -1, fourthPlateY = -1;
+                                                                int fourthPlateLanded = find_floor_thing(
+                                                                    &state, 8, fourthPlateItem,
+                                                                    &fourthPlateX, &fourthPlateY);
+                                                                int fourthPlateFireballReceipt = 0;
+                                                                for (int tick = 0; tick < 16 &&
+                                                                     !fourthPlateFireballReceipt; ++tick) {
+                                                                    for (int slot = 0;
+                                                                         slot < PROJECTILE_LIST_CAPACITY; ++slot) {
+                                                                        const struct ProjectileInstance_Compat *projectile =
+                                                                            &state.world.projectiles.entries[slot];
+                                                                        fourthPlateFireballReceipt |=
+                                                                            projectile->reserved3 &&
+                                                                            projectile->projectileSubtype ==
+                                                                                PROJECTILE_SUBTYPE_FIREBALL &&
+                                                                            projectile->launchedAtTick >=
+                                                                                (int)fourthThrowTick;
+                                                                    }
+                                                                    if (!fourthPlateFireballReceipt)
+                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                }
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_FIREBALL fourthPlate found%d at%d,%d newFireball%d pos%d,%d,d%d\n",
+                                                                    fourthPlateLanded, fourthPlateX, fourthPlateY,
+                                                                    fourthPlateFireballReceipt,
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction);
+                                                                REQUIRE(fourthPlateLanded &&
+                                                                        fourthPlateX >= 18 && fourthPlateX <= 20 &&
+                                                                        fourthPlateY == 4 && fourthPlateX != 19 &&
+                                                                        dm1cavern_owners(&state,
+                                                                            fourthPlateItem & 0x3fffu) == 1 &&
+                                                                        fourthPlateFireballReceipt,
+                                                                    "a third authentic object occupies another empty lower PC34 plate and starts a fireball");
+                                                                int fifthPlateApproach =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 17, 4) &&
+                                                                    dm1fd_face_with_test_refill(&state, 1);
+                                                                uint32_t fifthThrowTick =
+                                                                    state.world.gameTick;
+                                                                unsigned short fifthPlateItem = THING_NONE;
+                                                                REQUIRE(fifthPlateApproach &&
+                                                                        dm1fd_throw_inventory_slot(
+                                                                            &state, frame, 1, 11, 100,
+                                                                            &fifthPlateItem),
+                                                                    "ordinary movement crosses onto the item-held lower plate and throws a real armor piece east toward the last lower plate");
+                                                                for (int tick = 0; tick < 16; ++tick)
+                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                int fifthPlateX = -1, fifthPlateY = -1;
+                                                                int fifthPlateLanded = find_floor_thing(
+                                                                    &state, 8, fifthPlateItem,
+                                                                    &fifthPlateX, &fifthPlateY);
+                                                                int fifthPlateFireballReceipt = 0;
+                                                                for (int tick = 0; tick < 16 &&
+                                                                     !fifthPlateFireballReceipt; ++tick) {
+                                                                    for (int slot = 0;
+                                                                         slot < PROJECTILE_LIST_CAPACITY; ++slot) {
+                                                                        const struct ProjectileInstance_Compat *projectile =
+                                                                            &state.world.projectiles.entries[slot];
+                                                                        fifthPlateFireballReceipt |=
+                                                                            projectile->reserved3 &&
+                                                                            projectile->projectileSubtype ==
+                                                                                PROJECTILE_SUBTYPE_FIREBALL &&
+                                                                            projectile->launchedAtTick >=
+                                                                                (int)fifthThrowTick;
+                                                                    }
+                                                                    if (!fifthPlateFireballReceipt)
+                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                }
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_FIREBALL fifthPlate found%d at%d,%d newFireball%d pos%d,%d,d%d\n",
+                                                                    fifthPlateLanded, fifthPlateX, fifthPlateY,
+                                                                    fifthPlateFireballReceipt,
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction);
+                                                                REQUIRE(fifthPlateLanded && fifthPlateX == 20 &&
+                                                                        fifthPlateY == 4 &&
+                                                                        dm1cavern_owners(&state,
+                                                                            fifthPlateItem & 0x3fffu) == 1 &&
+                                                                        fifthPlateFireballReceipt,
+                                                                    "a fourth authentic object occupies and triggers PC34 plate (20,4)");
+                                                                int sixthPlateApproach =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 16, 3) &&
+                                                                    dm1fd_face_with_test_refill(&state, 1);
+                                                                uint32_t sixthThrowTick =
+                                                                    state.world.gameTick;
+                                                                unsigned short sixthPlateItem = THING_NONE;
+                                                                REQUIRE(sixthPlateApproach &&
+                                                                        dm1fd_throw_inventory_slot(
+                                                                            &state, frame, 1, 13, 100,
+                                                                            &sixthPlateItem),
+                                                                    "normal movement and the authentic champion inventory throw a carried item toward the final upper plate");
+                                                                for (int tick = 0; tick < 16; ++tick)
+                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                int sixthPlateX = -1, sixthPlateY = -1;
+                                                                int sixthPlateLanded = find_floor_thing(
+                                                                    &state, 8, sixthPlateItem,
+                                                                    &sixthPlateX, &sixthPlateY);
+                                                                int sixthPlateFireballReceipt = 0;
+                                                                for (int tick = 0; tick < 16 &&
+                                                                     !sixthPlateFireballReceipt; ++tick) {
+                                                                    for (int slot = 0;
+                                                                         slot < PROJECTILE_LIST_CAPACITY; ++slot) {
+                                                                        const struct ProjectileInstance_Compat *projectile =
+                                                                            &state.world.projectiles.entries[slot];
+                                                                        sixthPlateFireballReceipt |=
+                                                                            projectile->reserved3 &&
+                                                                            projectile->projectileSubtype ==
+                                                                                PROJECTILE_SUBTYPE_FIREBALL &&
+                                                                            projectile->launchedAtTick >=
+                                                                                (int)sixthThrowTick;
+                                                                    }
+                                                                    if (!sixthPlateFireballReceipt)
+                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                }
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_FIREBALL sixthPlate found%d at%d,%d newFireball%d pos%d,%d,d%d\n",
+                                                                    sixthPlateLanded, sixthPlateX, sixthPlateY,
+                                                                    sixthPlateFireballReceipt,
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction);
+                                                                REQUIRE(sixthPlateLanded && sixthPlateX == 18 &&
+                                                                        sixthPlateY == 3 &&
+                                                                        dm1cavern_owners(&state,
+                                                                            sixthPlateItem & 0x3fffu) == 1 &&
+                                                                        sixthPlateFireballReceipt,
+                                                                    "a fifth authentic object occupies and triggers the final unoccupied PC34 plate");
+                                                                int crossedFireballCorridor =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 21, 3);
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_FIREBALL corridor crossed%d pose%d:%d,%d,d%d alive%d/%d items%d%d%d%d%d%d\n",
+                                                                    crossedFireballCorridor,
+                                                                    state.world.party.mapIndex,
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction,
+                                                                    !state.partyDead,
+                                                                    !state.world.partyDead,
+                                                                    chain_has(&state, 8, 18, 3, sixthPlateItem),
+                                                                    chain_has(&state, 8, 19, 3, firstPlateItem),
+                                                                    chain_has(&state, 8, 20, 3, thirdPlateItem),
+                                                                    chain_has(&state, 8, 18, 4, fourthPlateItem),
+                                                                    chain_has(&state, 8, 19, 4, secondPlateItem),
+                                                                    chain_has(&state, 8, 20, 4, fifthPlateItem));
+                                                                REQUIRE(crossedFireballCorridor &&
+                                                                        state.world.party.mapIndex == 8 &&
+                                                                        state.world.party.mapX == 21 &&
+                                                                        state.world.party.mapY == 3 &&
+                                                                        !state.partyDead &&
+                                                                        !state.world.partyDead &&
+                                                                        chain_has(&state, 8, 18, 3, sixthPlateItem) &&
+                                                                        chain_has(&state, 8, 19, 3, firstPlateItem) &&
+                                                                        chain_has(&state, 8, 20, 3, thirdPlateItem) &&
+                                                                        chain_has(&state, 8, 18, 4, fourthPlateItem) &&
+                                                                        chain_has(&state, 8, 19, 4, secondPlateItem) &&
+                                                                        chain_has(&state, 8, 20, 4, fifthPlateItem),
+                                                                    "ordinary movement crosses the spent fireball corridor with each authentic item still holding its own plate");
+                                                                static const int nextPuzzleTargets[][2] = {
+                                                                    {4, 2}, {3, 2}, {1, 1}, {0, 2},
+                                                                    {7, 0}, {1, 15}, {15, 6},
+                                                                    {15, 25}, {15, 26}, {23, 16}
+                                                                };
+                                                                for (int target = 0;
+                                                                     target < (int)(sizeof(nextPuzzleTargets) /
+                                                                         sizeof(nextPuzzleTargets[0]));
+                                                                     ++target) {
+                                                                    int liveRoute = dm1fd_plan_square(
+                                                                        &state, 8,
+                                                                        nextPuzzleTargets[target][0],
+                                                                        nextPuzzleTargets[target][1],
+                                                                        NULL, 0);
+                                                                    int terrainRoute = dm1fd_plan_square(
+                                                                        &state, 8,
+                                                                        nextPuzzleTargets[target][0],
+                                                                        nextPuzzleTargets[target][1],
+                                                                        NULL, 1);
+                                                                    fprintf(stderr,
+                                                                        "LEVEL9_POST_FIREBALL target%d at%d,%d live%d terrain%d\n",
+                                                                        target,
+                                                                        nextPuzzleTargets[target][0],
+                                                                        nextPuzzleTargets[target][1],
+                                                                        liveRoute, terrainRoute);
+                                                                }
+                                                                int walkedToPostCorridorArea =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 7, 0);
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_POST_FIREBALL areaApproach%d pose%d:%d,%d,d%d tile%02x sensor256%d sensor257%d\n",
+                                                                    walkedToPostCorridorArea,
+                                                                    state.world.party.mapIndex,
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction,
+                                                                    state.world.dungeon->tiles[8].squareData[
+                                                                        7 * state.world.dungeon->maps[8].height],
+                                                                    state.world.things->sensors[256].value,
+                                                                    state.world.things->sensors[257].value);
+                                                                REQUIRE(walkedToPostCorridorArea &&
+                                                                        state.world.party.mapIndex == 8 &&
+                                                                        state.world.party.mapX == 7 &&
+                                                                        state.world.party.mapY == 0,
+                                                                    "ordinary movement reaches the PC34 chamber beyond the fireball corridor");
+                                                                static const int nwTargets[][2] = {
+                                                                    {4, 2}, {3, 2}, {2, 2}, {1, 2},
+                                                                    {1, 1}, {0, 1}, {0, 2}, {7, 0},
+                                                                    {7, 1}, {6, 0}, {8, 0}
+                                                                };
+                                                                for (int target = 0;
+                                                                     target < (int)(sizeof(nwTargets) /
+                                                                         sizeof(nwTargets[0]));
+                                                                     ++target)
+                                                                    fprintf(stderr,
+                                                                        "LEVEL9_POST_FIREBALL areaTarget at%d,%d live%d terrain%d\n",
+                                                                        nwTargets[target][0],
+                                                                        nwTargets[target][1],
+                                                                        dm1fd_plan_square(
+                                                                            &state, 8,
+                                                                            nwTargets[target][0],
+                                                                            nwTargets[target][1],
+                                                                            NULL, 0),
+                                                                        dm1fd_plan_square(
+                                                                            &state, 8,
+                                                                            nwTargets[target][0],
+                                                                            nwTargets[target][1],
+                                                                            NULL, 1));
                                                                 puts("PASS continuous F-to-G gem transfer, pit descent and Door98 passage");
                                                             }
                                                             puts("PASS Level 9 E/F to Level 10 Green Gem pickup and F return");
