@@ -176,7 +176,9 @@ DESKTOP
 installed_kib="$(du -sk "$PKG_ROOT/usr" | awk '{print $1}')"
 installed_size="$((installed_kib * 1024))"
 builddate="$(date +%s)"
-STEAMDECK_RUNTIME_DEPENDS=(sdl3 libvorbis python3)
+# Arch Linux names its Python 3 runtime package `python` (unlike Debian and
+# RPM-based distributions, which use `python3`).
+STEAMDECK_RUNTIME_DEPENDS=(sdl3 libvorbis python)
 if ldd "$BIN_SRC" 2>/dev/null | grep -q 'libSDL3_ttf[.]so'; then
   STEAMDECK_RUNTIME_DEPENDS+=(sdl3_ttf)
 fi
