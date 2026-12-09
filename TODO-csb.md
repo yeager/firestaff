@@ -2475,3 +2475,21 @@ remain open.
   all 19 nontransparent pixels, and disabling the runtime C14 suppresses the
   draw. This verifies one natural poison bolt; other magical subtypes and a
   paired stock-executable screenshot remain open.
+
+## CSB projectile impact G0349 parity (2026-12-09)
+
+- ReDMCSB `PROJEXPL.C` F0216/F0217 consumes the shared `BASE.C` G0349 stream
+  for eligible projectile hits. F0216's C14-associated Thing subtype selects
+  the attack formula and draw order; slime, fireball/lightning, weapon, door,
+  and conditional champion-poison branches do not consume the same number of
+  draws. Free flight and early-return branches must leave the stream alone.
+- The CSB C48/C49 runtime path currently seeds a local F0811 RNG from dungeon
+  seed, tick, coordinates, and projectile slot, then applies damage without
+  an authenticated F0216 source-impact callback. Its separate F0218 current-
+  square path does use persistent G0349, so do not treat that coverage as
+  proof of C48/C49 impact parity.
+- Next verification should use the authentic Atari Utility MINI.DAT's natural
+  C04-created C14, capture an eligible impact and associated raw C14 selector,
+  and assert exact G0349 draws and resulting damage/explosion against the
+  matching ReDMCSB branch. Add a no-impact/free-flight control proving zero
+  draws. Until then, projectile damage parity remains open across CSB ports.
