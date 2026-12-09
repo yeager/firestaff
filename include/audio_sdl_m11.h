@@ -86,8 +86,8 @@ typedef struct {
     void* dm1AmigaStereoStream[2];
     unsigned char dm1AmigaStereoLeftVolume[2];
     unsigned char dm1AmigaStereoRightVolume[2];
-    /* CSB Amiga ANIM owns SO/SD stereo cues on a dedicated stream; it does
-     * not share the DM1 A36 overlapping-sound mixer. */
+    /* CSB Amiga runtime effects and ANIM SO/SD cues use a shared stereo
+     * stream, separate from the DM1 A36 overlapping-sound mixer. */
     void* csbAmigaEndaStereoStream;
     /* Independent native SONG.DAT transport; never contains SFX PCM. */
     void* musicStream;
@@ -330,6 +330,14 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaVolume(
     int sourcePeriod,
     unsigned int sourceHash,
     int paulaVolume);
+int M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
+    const unsigned char* source, size_t sourceBytes, int sourcePeriod,
+    unsigned char leftVolume, unsigned char rightVolume,
+    float* interleavedStereo, size_t frameCapacity, size_t* outFrames);
+int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
+    M11_AudioState* state, const unsigned char* source, int sourceBytes,
+    int sourcePeriod, unsigned int sourceHash,
+    unsigned char leftVolume, unsigned char rightVolume);
 /* ReDMCSB ANIM.C F1223 uses signed 8-bit SD samples, scales each raw SO
  * volume as (volume+1)>>2, and always submits device period 650. */
 int M11_Audio_RenderCsbAmigaEndaPcm(

@@ -70,12 +70,20 @@ typedef struct CsbV1AudioCompletedEvent {
     /* PC3.4 SOUND.C F0064 resolves a three-step distance volume before
      * immediate playback or pending-sound arbitration. */
     int16_t volume;
+    /* A31/A35 F0505/F0060 preserve the source's independent Paula channels. */
+    uint8_t leftVolume;
+    uint8_t rightVolume;
 } CsbV1AudioCompletedEvent;
 
 typedef struct CsbV1AudioRuntime {
     int16_t pendingSoundIndex;
     int16_t pendingVolume;
     uint8_t pendingPriority;
+    /* Amiga MEDIA413 F0064/F0065 owns two spatially ranked sound slots. */
+    int16_t amigaPendingSoundIndex[2];
+    uint8_t amigaPendingLeftVolume[2];
+    uint8_t amigaPendingRightVolume[2];
+    uint8_t amigaPendingPriority[2];
     /* F31 SOUND.C F0064/F0065 keeps one maximum volume per sound index. */
     int16_t fmtownsPendingVolume[CSB_V1_SOUND_COUNT];
     int16_t lastPlayedSoundIndex;
@@ -152,6 +160,7 @@ typedef struct CsbV1AmigaSoundPayloadView {
 typedef struct CsbV1AmigaSoundSpec {
     uint16_t graphicIndex;
     uint8_t period;
+    uint8_t priority;
 } CsbV1AmigaSoundSpec;
 
 typedef struct CsbV1AmigaSoundPayload {
@@ -176,9 +185,16 @@ typedef struct CsbV1PsgChannelAmplitudes {
 void csb_v1_audio_runtime_init(CsbV1AudioRuntime* runtime);
 int csb_v1_audio_runtime_request(CsbV1AudioRuntime* runtime,
                                  const CsbV1AudioRequest* request);
+int csb_v1_audio_runtime_request_amiga(CsbV1AudioRuntime* runtime,
+                                       int16_t soundIndex,
+                                       uint8_t leftVolume,
+                                       uint8_t rightVolume,
+                                       uint8_t priority,
+                                       int16_t mode);
 int csb_v1_audio_runtime_request_fmtowns(CsbV1AudioRuntime* runtime,
                                          const CsbV1AudioRequest* request);
 int csb_v1_audio_runtime_flush_pending(CsbV1AudioRuntime* runtime);
+int csb_v1_audio_runtime_flush_pending_amiga(CsbV1AudioRuntime* runtime);
 int csb_v1_audio_runtime_flush_pending_fmtowns(CsbV1AudioRuntime* runtime);
 /* Return the source-completed sound at a one-based sequence number. The
  * event is available only while it remains inside the bounded history. */
@@ -193,6 +209,12 @@ int csb_v1_audio_runtime_completed_play_details_at(
     uint32_t sequence,
     int16_t* outSoundIndex,
     int16_t* outVolume);
+int csb_v1_audio_runtime_completed_play_stereo_details_at(
+    const CsbV1AudioRuntime* runtime,
+    uint32_t sequence,
+    int16_t* outSoundIndex,
+    uint8_t* outLeftVolume,
+    uint8_t* outRightVolume);
 void csb_v1_audio_runtime_record_creature_attack(CsbV1AudioRuntime* runtime,
                                                  int32_t gameTime);
 void csb_v1_audio_runtime_save_snapshot(const CsbV1AudioRuntime* runtime,
@@ -261,6 +283,10 @@ int csb_v1_audio_runtime_amiga_graphics_sound_view(
 
 const CsbV1AmigaSoundSpec*
 csb_v1_audio_runtime_amiga_sound_spec(int16_t soundIndex);
+int csb_v1_audio_runtime_amiga_spatial_volume(
+    int16_t partyX, int16_t partyY, int16_t partyDirection,
+    int16_t sourceX, int16_t sourceY,
+    uint8_t* outLeftVolume, uint8_t* outRightVolume);
 int csb_v1_audio_runtime_load_amiga_sound_payload(
     const char* graphicsDatPath, int16_t soundIndex,
     CsbV1AmigaSoundPayload* outPayload);

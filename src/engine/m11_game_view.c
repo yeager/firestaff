@@ -9446,6 +9446,9 @@ static void m11_audio_emit_source_sound(
     M11_GameViewState* state,
     int soundIndex,
     M11_AudioMarker fallbackMarker);
+static void m11_audio_emit_csb_amiga_runtime_stereo(
+    M11_GameViewState* state, int soundIndex,
+    unsigned char leftVolume, unsigned char rightVolume);
 
 static void m11_sync_csb_state_from_boot_profile(M11_GameViewState *state,
                                                  const void *boot_profile)
@@ -9477,6 +9480,24 @@ static void m11_sync_csb_state_from_boot_profile(M11_GameViewState *state,
         int16_t source_volume;
         uint32_t sequence =
             state->csbRuntimeAudioCompletedPlaysConsumed + 1u;
+        if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+            uint8_t left_volume, right_volume;
+            if (!csb_v1_audio_runtime_completed_play_stereo_details_at(
+                    audio_runtime, sequence, &sound_index,
+                    &left_volume, &right_volume)) {
+                state->csbRuntimeAudioCompletedPlaysConsumed =
+                    audio_runtime->totalCompletedPlays;
+                m11_set_status(state, "AUDIO", "SOURCE EVENT HISTORY EXPIRED");
+                break;
+            }
+            m11_audio_emit_csb_amiga_runtime_stereo(
+                state, sound_index, left_volume, right_volume);
+            state->csbRuntimeAudioCompletedPlaysConsumed = sequence;
+            continue;
+        }
         if (!csb_v1_audio_runtime_completed_play_details_at(
                 audio_runtime, sequence, &sound_index, &source_volume)) {
             /* Do not invent a missed source event if a host failed to keep
@@ -19121,6 +19142,27 @@ static int m11_pc34_source_sound_graphics_admitted(const M11_GameViewState* stat
          !strcmp(state->bootAssetMd5,"f934d97e43e1ba6e5159839acbcd0611"));
 }
 
+static void m11_audio_emit_csb_amiga_runtime_stereo(
+    M11_GameViewState* state, int soundIndex,
+    unsigned char leftVolume, unsigned char rightVolume)
+{
+    const CSB_V1_BootProfile *profile;
+    CsbV1AmigaSoundPayload payload;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) return;
+    profile = (const CSB_V1_BootProfile*)state->csbBootProfile;
+    if (!profile || !profile->graphics_path[0]) return;
+    memset(&payload, 0, sizeof(payload));
+    if (csb_v1_audio_runtime_load_amiga_sound_payload(
+            profile->graphics_path, (int16_t)soundIndex, &payload)) {
+        (void)M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
+            &state->audioState, payload.bytes, (int)payload.byteCount,
+            (int)payload.spec.period,
+            m11_audio_source_fnv1a(payload.bytes, payload.byteCount),
+            leftVolume, rightVolume);
+    }
+    csb_v1_audio_runtime_amiga_sound_payload_free(&payload);
+}
+
 static void m11_audio_emit_source_sound_with_volume(
     M11_GameViewState* state,
     int soundIndex,
@@ -19248,11 +19290,25 @@ static void m11_audio_emit_source_sound_with_volume(
             csb_v1_audio_runtime_load_amiga_sound_payload(
                 csbProfile->graphics_path, (int16_t)soundIndex,
                 &amigaPayload)) {
-            (void)M11_Audio_PlayCsbAmigaRuntimePcmAtSourceVolume(
-                &state->audioState, amigaPayload.bytes,
-                (int)amigaPayload.byteCount, (int)amigaPayload.spec.period,
-                m11_audio_source_fnv1a(amigaPayload.bytes,
-                                        amigaPayload.byteCount), sourceVolume);
+            DM1_SoundSystem listener;
+            DM1_SoundVolume stereo;
+            DM1_Sound_Init(&listener);
+            DM1_Sound_SetPartyPosition(&listener,
+                (int16_t)state->world.party.mapX,
+                (int16_t)state->world.party.mapY,
+                (int16_t)state->world.party.direction,
+                (int16_t)state->world.party.mapIndex);
+            if (DM1_Sound_GetVolume(&listener,
+                    (int16_t)state->world.party.mapX,
+                    (int16_t)state->world.party.mapY, &stereo)) {
+                (void)M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
+                    &state->audioState, amigaPayload.bytes,
+                    (int)amigaPayload.byteCount,
+                    (int)amigaPayload.spec.period,
+                    m11_audio_source_fnv1a(amigaPayload.bytes,
+                                            amigaPayload.byteCount),
+                    stereo.left, stereo.right);
+            }
             csb_v1_audio_runtime_amiga_sound_payload_free(&amigaPayload);
             return;
         }

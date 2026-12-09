@@ -51,6 +51,7 @@ static void test_init_contract(void)
 static void test_pc34_source_sound_table(void)
 {
     const CsbV1Pc34SoundSpec* spec;
+    const CsbV1AmigaSoundSpec* amiga;
 
     spec = csb_v1_audio_runtime_pc34_sound_spec(CSB_V1_SOUND_SWITCH);
     CHECK(spec != NULL, "PC3.4 switch source row exists");
@@ -70,6 +71,15 @@ static void test_pc34_source_sound_table(void)
           "negative source sound index is rejected");
     CHECK(csb_v1_audio_runtime_pc34_sound_spec(CSB_V1_SOUND_COUNT) == NULL,
           "out-of-range source sound index is rejected");
+
+    amiga = csb_v1_audio_runtime_amiga_sound_spec(CSB_V1_SOUND_SWITCH);
+    CHECK(amiga && amiga->graphicIndex == 672u && amiga->period == 112u &&
+              amiga->priority == 15u,
+          "Amiga switch source row includes its Paula period and F0064 priority");
+    amiga = csb_v1_audio_runtime_amiga_sound_spec(3);
+    CHECK(amiga && amiga->graphicIndex == 673u && amiga->period == 79u &&
+              amiga->priority == 72u,
+          "Amiga C03 source row uses its native period and priority");
 }
 
 static void test_amiga_source_sound_record(void)
@@ -82,6 +92,33 @@ static void test_amiga_source_sound_record(void)
           "Amiga payload skips its two source header bytes");
     CHECK(csb_v1_audio_runtime_amiga_sound_payload_view(record, 1u, &view) == 0,
           "Amiga sound record rejects an absent source header");
+}
+
+static void test_amiga_spatial_volume_vectors(void)
+{
+    static const int16_t rightX[4] = { 11, 10, 9, 10 };
+    static const int16_t rightY[4] = { 10, 11, 10, 9 };
+    static const int16_t leftX[4] = { 9, 10, 11, 10 };
+    static const int16_t leftY[4] = { 10, 9, 10, 11 };
+    int direction;
+    uint8_t left = 0u, right = 0u;
+    for (direction = 0; direction < 4; ++direction) {
+        CHECK(csb_v1_audio_runtime_amiga_spatial_volume(
+                  10, 10, (int16_t)direction, 10, 10, &left, &right) &&
+                  left == right && left > 0u,
+              "F0505 party-position source uses centered stereo volume");
+        CHECK(csb_v1_audio_runtime_amiga_spatial_volume(
+                  10, 10, (int16_t)direction, rightX[direction],
+                  rightY[direction], &left, &right) && right > left,
+              "F0505 rotates right-side panning with party direction");
+        CHECK(csb_v1_audio_runtime_amiga_spatial_volume(
+                  10, 10, (int16_t)direction, leftX[direction],
+                  leftY[direction], &left, &right) && left > right,
+              "F0505 rotates left-side panning with party direction");
+    }
+    CHECK(!csb_v1_audio_runtime_amiga_spatial_volume(
+              10, 10, 0, 23, 10, &left, &right),
+          "F0505 rejects sources beyond twelve map squares");
 }
 
 static void test_amiga_graphics_sound_view(void)
@@ -253,6 +290,55 @@ static void test_completed_play_history(void)
           "zero completed-history sequence rejects");
 }
 
+static void test_amiga_stereo_queue(void)
+{
+    CsbV1AudioRuntime runtime;
+    int16_t sound = CSB_V1_SOUND_NONE;
+    uint8_t left = 0u, right = 0u;
+    csb_v1_audio_runtime_init(&runtime);
+    CHECK(runtime.amigaPendingSoundIndex[0] == CSB_V1_SOUND_NONE &&
+              runtime.amigaPendingSoundIndex[1] == CSB_V1_SOUND_NONE,
+          "Amiga F0064 starts with two empty pending sound slots");
+    CHECK(csb_v1_audio_runtime_request_amiga(&runtime, 1, 10u, 10u, 15u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED),
+          "Amiga accepts first spatial stereo sound");
+    CHECK(csb_v1_audio_runtime_request_amiga(&runtime, 2, 20u, 20u, 72u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED),
+          "Amiga accepts second spatial stereo sound");
+    CHECK(csb_v1_audio_runtime_request_amiga(&runtime, 3, 30u, 30u, 60u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED),
+          "louder F0502 class replaces the weaker queued slot");
+    CHECK(runtime.amigaPendingSoundIndex[0] == 3 &&
+              runtime.amigaPendingSoundIndex[1] == 2,
+          "F0064 retains the two strongest pending sound classes");
+    CHECK(csb_v1_audio_runtime_flush_pending_amiga(&runtime) == 2,
+          "F0065 completes both Amiga pending stereo sounds");
+    CHECK(csb_v1_audio_runtime_completed_play_stereo_details_at(
+              &runtime, 1u, &sound, &left, &right) && sound == 3 &&
+              left == 30u && right == 30u,
+          "first completed Amiga sound preserves its stereo volume pair");
+    CHECK(csb_v1_audio_runtime_completed_play_stereo_details_at(
+              &runtime, 2u, &sound, &left, &right) && sound == 2 &&
+              left == 20u && right == 20u,
+          "second completed Amiga sound preserves its stereo volume pair");
+
+    csb_v1_audio_runtime_init(&runtime);
+    CHECK(csb_v1_audio_runtime_request_amiga(&runtime, 1, 12u, 12u, 15u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED) &&
+          csb_v1_audio_runtime_request_amiga(&runtime, 2, 12u, 12u, 72u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED),
+          "equal-class Amiga requests enter both pending slots");
+    CHECK(csb_v1_audio_runtime_request_amiga(&runtime, 3, 12u, 12u, 99u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED) &&
+              runtime.amigaPendingSoundIndex[0] == 3,
+          "F0502 equal-volume class tie uses higher source priority");
+    CHECK(csb_v1_audio_runtime_request_amiga(&runtime, 3, 64u, 64u, 99u,
+              CSB_V1_MODE_PLAY_IMMEDIATELY) &&
+          runtime.amigaPendingSoundIndex[0] == 3 &&
+          runtime.amigaPendingSoundIndex[1] == 2,
+          "immediate Amiga sound leaves both pending slots intact");
+}
+
 static void test_immediate_clears_pending(void)
 {
     CsbV1AudioRuntime runtime;
@@ -374,11 +460,13 @@ int main(void)
     test_init_contract();
     test_pc34_source_sound_table();
     test_amiga_source_sound_record();
+    test_amiga_spatial_volume_vectors();
     test_amiga_graphics_sound_view();
     test_amiga_original_graphics_sound_view();
     test_pc34_source_sound_payload();
     test_rejections();
     test_completed_play_history();
+    test_amiga_stereo_queue();
     test_immediate_clears_pending();
     test_pending_priority_arbitration();
     test_flush_contract();

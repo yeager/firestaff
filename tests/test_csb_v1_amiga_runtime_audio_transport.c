@@ -29,7 +29,9 @@ int main(void)
     unsigned char source[] = { 0x80u, 0x00u, 0x7fu, 0xffu };
     int8_t endaSource[] = { INT8_MIN, 0, INT8_MAX, -1 };
     float endaStereo[64];
+    float runtimeStereo[64];
     size_t endaFrames = 0u;
+    size_t runtimeFrames = 0u;
     unsigned int hash = fnv1a(source, (int)sizeof(source));
     int ok = 1;
 
@@ -75,6 +77,29 @@ int main(void)
                      state.csbAmigaRuntimePcm.sampleCount == 17,
                      "native Paula gain retains every level including silence");
     }
+    ok &= expect(M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
+                     source, sizeof(source), 112, 64u, 32u,
+                     runtimeStereo, 64u, &runtimeFrames) &&
+                     runtimeFrames == 17u,
+                 "CSB Amiga runtime renderer retains source cadence in stereo");
+    if (runtimeFrames == 17u) {
+        ok &= expect(runtimeStereo[0] == -1.0f &&
+                     runtimeStereo[1] == -0.5f &&
+                     runtimeStereo[10] == 0.0f &&
+                     runtimeStereo[11] == 0.0f &&
+                     runtimeStereo[18] == 127.0f / 128.0f &&
+                     runtimeStereo[19] == (127.0f / 128.0f) * 0.5f,
+                     "CSB Amiga runtime applies independent left/right Paula gains");
+    }
+    ok &= expect(!M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
+                     source, sizeof(source), 112, 65u, 32u,
+                     runtimeStereo, 64u, &runtimeFrames),
+                 "CSB Amiga runtime rejects Paula channel volume above 64");
+    ok &= expect(M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
+                     &state, source, (int)sizeof(source), 112, hash, 48u, 16u) &&
+                     state.csbAmigaRuntimeSoundAccepted &&
+                     state.csbAmigaRuntimeSoundSourceVolume == 32,
+                 "CSB Amiga runtime playback retains spatial stereo event");
     ok &= expect(!M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaVolume(
                      &state, source, (int)sizeof(source), 112, hash, 65),
                  "Amiga F0709 rejects an out-of-domain Paula volume");

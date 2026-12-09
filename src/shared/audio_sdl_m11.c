@@ -2661,6 +2661,135 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaVolume(
         sourcePeriod, sourceHash, paulaVolume, 0, 64, 0);
 }
 
+int M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
+    const unsigned char* source, size_t sourceBytes, int sourcePeriod,
+    unsigned char leftVolume, unsigned char rightVolume,
+    float* interleavedStereo, size_t frameCapacity, size_t* outFrames)
+{
+    const uint64_t amigaClockHz = 3579545u;
+    const uint64_t periodNumerator = 72800u;
+    uint64_t devicePeriod;
+    uint64_t sourceRate;
+    size_t frames;
+    size_t frame;
+    if (outFrames) *outFrames = 0u;
+    if (!source || sourceBytes == 0u || sourceBytes > 65535u ||
+        sourcePeriod <= 0 || sourcePeriod > 65535 ||
+        leftVolume > 64u || rightVolume > 64u || !interleavedStereo ||
+        !outFrames) return 0;
+    devicePeriod = periodNumerator / (unsigned)sourcePeriod;
+    if (devicePeriod == 0u) return 0;
+    sourceRate = amigaClockHz / devicePeriod;
+    if (sourceRate == 0u) return 0;
+    frames = (size_t)(((uint64_t)sourceBytes * M11_AUDIO_SAMPLE_RATE +
+                       sourceRate - 1u) / sourceRate);
+    if (frames == 0u || frames > frameCapacity || frames > 262144u ||
+        frames > SIZE_MAX / (2u * sizeof(float))) return 0;
+    for (frame = 0u; frame < frames; ++frame) {
+        size_t sourceIndex = (size_t)((uint64_t)frame * sourceRate /
+                                       M11_AUDIO_SAMPLE_RATE);
+        float sample;
+        if (sourceIndex >= sourceBytes) sourceIndex = sourceBytes - 1u;
+        sample = (float)(int8_t)source[sourceIndex] / 128.0f;
+        interleavedStereo[frame * 2u] = sample * ((float)leftVolume / 64.0f);
+        interleavedStereo[frame * 2u + 1u] = sample * ((float)rightVolume / 64.0f);
+    }
+    *outFrames = frames;
+    return 1;
+}
+
+int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
+    M11_AudioState* state, const unsigned char* source, int sourceBytes,
+    int sourcePeriod, unsigned int sourceHash,
+    unsigned char leftVolume, unsigned char rightVolume)
+{
+    const uint64_t sourceClockHz = 3579545u;
+    uint64_t devicePeriod;
+    uint64_t sourceRate;
+    size_t capacity;
+    size_t frames = 0u;
+    float* stereo;
+    size_t sample;
+    int accepted = 0;
+    if (!state || !state->initialized || !source || sourceBytes <= 0 ||
+        sourceBytes > 65535 || sourceHash == 0u ||
+        m11_fnv1a_bytes(source, sourceBytes) != sourceHash ||
+        sourcePeriod <= 0) {
+        if (state) state->csbAmigaRuntimeSoundAccepted = 0;
+        return 0;
+    }
+    devicePeriod = 72800u / (unsigned)sourcePeriod;
+    sourceRate = devicePeriod != 0u ? sourceClockHz / devicePeriod : 0u;
+    if (sourceRate == 0u) {
+        state->csbAmigaRuntimeSoundAccepted = 0;
+        return 0;
+    }
+    capacity = (size_t)(((uint64_t)sourceBytes * M11_AUDIO_SAMPLE_RATE +
+                         sourceRate - 1u) / sourceRate);
+    if (capacity == 0u || capacity > 262144u ||
+        capacity > SIZE_MAX / (2u * sizeof(float))) {
+        state->csbAmigaRuntimeSoundAccepted = 0;
+        return 0;
+    }
+    stereo = (float*)malloc(capacity * 2u * sizeof(float));
+    if (!stereo) {
+        state->csbAmigaRuntimeSoundAccepted = 0;
+        return 0;
+    }
+    if (!M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
+            source, (size_t)sourceBytes, sourcePeriod, leftVolume,
+            rightVolume, stereo, capacity, &frames)) {
+        free(stereo);
+        state->csbAmigaRuntimeSoundAccepted = 0;
+        return 0;
+    }
+    for (sample = 0u; sample < frames * 2u; ++sample)
+        stereo[sample] *= (float)state->sfxVolume / M11_AUDIO_VOLUME_MAX;
+    state->csbAmigaRuntimeSoundAccepted = 1;
+    state->csbAmigaRuntimeSoundByteCount = sourceBytes;
+    state->csbAmigaRuntimeSoundPeriod = sourcePeriod;
+    state->csbAmigaRuntimeSoundSourceVolume =
+        ((int)leftVolume + (int)rightVolume) / 2;
+    state->csbAmigaRuntimeSoundMixerVolume =
+        (state->sfxVolume * state->csbAmigaRuntimeSoundSourceVolume + 32) / 64;
+    state->csbAmigaRuntimeSoundHash = sourceHash;
+    accepted = 1;
+#if M11_HAVE_SDL_AUDIO
+    if (state->backend == M11_AUDIO_BACKEND_SDL3 &&
+        m11_sdl_audio_backend_enabled()) {
+        SDL_AudioStream* stream =
+            (SDL_AudioStream*)state->csbAmigaEndaStereoStream;
+        if (!stream) {
+            SDL_AudioSpec spec;
+            SDL_zero(spec);
+            spec.format = SDL_AUDIO_F32;
+            spec.channels = 2;
+            spec.freq = M11_AUDIO_SAMPLE_RATE;
+            stream = FIRESTAFF_M11_SDL_OPEN_AUDIO_DEVICE_STREAM(
+                Firestaff_AudioDevice_ResolvePlayback(), &spec, NULL, NULL);
+            if (stream) {
+                state->csbAmigaEndaStereoStream = stream;
+                (void)SDL_SetAudioStreamGain(stream,
+                    (float)state->masterVolume / M11_AUDIO_VOLUME_MAX);
+                if (state->hostPaused) {
+                    state->hostResumeCsbAmigaEndaStereoStream = 1;
+                } else if (!SDL_ResumeAudioStreamDevice(stream)) {
+                    SDL_DestroyAudioStream(stream);
+                    state->csbAmigaEndaStereoStream = NULL;
+                    stream = NULL;
+                }
+            }
+        }
+        if (stream && SDL_PutAudioStreamData(stream, stereo,
+                (int)(frames * 2u * sizeof(float))))
+            ++state->csbAmigaRuntimeSoundQueuedCount;
+    }
+#endif
+    free(stereo);
+    if (accepted) state->lastSoundIndex = -1;
+    return accepted;
+}
+
 int M11_Audio_PlayAmigaDmaPcmAtPaulaVolume(
     M11_AudioState* state, const unsigned char* source, int sourceBytes,
     int devicePeriod, unsigned int sourceHash, int paulaVolume)

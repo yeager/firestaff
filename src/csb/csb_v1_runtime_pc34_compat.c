@@ -4947,6 +4947,25 @@ static int csb_v1_runtime_request_source_sound(
     int volume;
 
     if (!profile || !request) return 0;
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+        const CsbV1AmigaSoundSpec *amiga_spec =
+            csb_v1_audio_runtime_amiga_sound_spec(request->soundIndex);
+        uint8_t left_volume, right_volume;
+        if (!amiga_spec) return 0;
+        if (!csb_v1_audio_runtime_amiga_spatial_volume(
+                profile->party_x, profile->party_y, profile->party_dir,
+                request->mapX, request->mapY,
+                &left_volume, &right_volume)) return 0;
+        request->volume = (int16_t)(((unsigned)left_volume +
+                                     right_volume) / 2u);
+        request->priority = amiga_spec->priority;
+        return csb_v1_audio_runtime_request_amiga(&profile->audio_runtime,
+            request->soundIndex, left_volume, right_volume,
+            amiga_spec->priority, request->mode);
+    }
     distance = abs((int)request->mapX - profile->party_x) +
                abs((int)request->mapY - profile->party_y);
 
@@ -4966,7 +4985,13 @@ static int csb_v1_runtime_request_source_sound(
     spec = csb_v1_audio_runtime_pc34_sound_spec(request->soundIndex);
     if (!spec) return 0;
 
-    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+        (void)csb_v1_audio_runtime_flush_pending_amiga(
+            &profile->audio_runtime);
+    } else if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         if (request->mode == CSB_V1_MODE_PLAY_ONE_TICK_LATER) {
             struct DM1_Event_V1 event;

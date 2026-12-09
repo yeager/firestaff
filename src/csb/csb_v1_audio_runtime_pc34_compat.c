@@ -7,6 +7,7 @@
  */
 
 #include "csb_v1_audio_runtime_pc34_compat.h"
+#include "dm1_v1_sound_pc34_compat.h"
 
 #include "csb_v1_amiga_graphics_dat.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
@@ -65,15 +66,15 @@ csb_v1_atari_st_sound_specs[CSB_V1_ATARI_ST_SOUND_COUNT] = {
 /* ReDMCSB DATA.C:1264-1310 (MEDIA746 A31E/A31M/A33M/A35E/A35M).
  * F0709 uses ioa_Period = 72800 / period, not the IBM PC PIT route. */
 static const CsbV1AmigaSoundSpec csb_v1_amiga_sound_specs[CSB_V1_SOUND_COUNT] = {
-    {671u, 112u}, {672u, 112u}, {673u, 112u}, {673u,  79u},
-    {674u, 112u}, {675u, 112u}, {675u, 112u}, {677u, 112u},
-    {678u, 112u}, {679u, 112u}, {680u, 112u}, {681u, 112u},
-    {682u, 112u}, {684u, 112u}, {685u, 112u}, {687u, 138u},
-    {683u, 112u}, {707u, 120u}, {704u,  86u}, {690u, 112u},
-    {691u, 112u}, {692u, 112u}, {693u, 112u}, {688u, 112u},
-    {708u, 138u}, {689u, 112u}, {709u, 138u}, {710u, 112u},
-    {701u, 138u}, {702u, 138u}, {703u, 138u}, {705u, 138u},
-    {706u, 138u}, {711u, 138u}, {712u, 150u}
+    {671u,112u,11u}, {672u,112u,15u}, {673u,112u,72u}, {673u,79u,72u},
+    {674u,112u,10u}, {675u,112u,99u}, {675u,112u,98u}, {677u,112u,110u},
+    {678u,112u, 2u}, {679u,112u,80u}, {680u,112u,82u}, {681u,112u,84u},
+    {682u,112u,86u}, {684u,112u,40u}, {685u,112u,70u}, {687u,138u,75u},
+    {683u,112u,95u}, {707u,120u,106u}, {704u,86u,105u}, {690u,112u,57u},
+    {691u,112u,52u}, {692u,112u,50u}, {693u,112u,96u}, {688u,112u,60u},
+    {708u,138u,56u}, {689u,138u,55u}, {709u,138u,58u}, {710u,112u,53u},
+    {701u,138u,24u}, {702u,138u,21u}, {703u,138u,23u}, {705u,138u,27u},
+    {706u,138u,28u}, {711u,138u,29u}, {712u,150u,22u}
 };
 
 static uint16_t csb_v1_audio_read_be16(const uint8_t* bytes)
@@ -129,6 +130,23 @@ csb_v1_audio_runtime_amiga_sound_spec(int16_t soundIndex)
 {
     if (!csb_v1_audio_valid_index(soundIndex)) return NULL;
     return &csb_v1_amiga_sound_specs[soundIndex];
+}
+
+int csb_v1_audio_runtime_amiga_spatial_volume(
+    int16_t partyX, int16_t partyY, int16_t partyDirection,
+    int16_t sourceX, int16_t sourceY,
+    uint8_t* outLeftVolume, uint8_t* outRightVolume)
+{
+    DM1_SoundSystem listener;
+    DM1_SoundVolume stereo;
+    if (!outLeftVolume || !outRightVolume) return 0;
+    DM1_Sound_Init(&listener);
+    DM1_Sound_SetPartyPosition(&listener, partyX, partyY,
+                               partyDirection, 0);
+    if (!DM1_Sound_GetVolume(&listener, sourceX, sourceY, &stereo)) return 0;
+    *outLeftVolume = stereo.left;
+    *outRightVolume = stereo.right;
+    return 1;
 }
 
 void csb_v1_audio_runtime_amiga_sound_payload_free(
@@ -491,7 +509,9 @@ static void csb_v1_audio_clear_pending(CsbV1AudioRuntime* runtime)
 
 static void csb_v1_audio_record_completed_play(CsbV1AudioRuntime* runtime,
                                                 int16_t soundIndex,
-                                                int16_t volume)
+                                                int16_t volume,
+                                                uint8_t leftVolume,
+                                                uint8_t rightVolume)
 {
     uint32_t sequence;
     CsbV1AudioCompletedEvent *event;
@@ -511,6 +531,8 @@ static void csb_v1_audio_record_completed_play(CsbV1AudioRuntime* runtime,
     event->sequence = sequence;
     event->soundIndex = soundIndex;
     event->volume = volume;
+    event->leftVolume = leftVolume;
+    event->rightVolume = rightVolume;
     runtime->totalCompletedPlays = sequence;
     runtime->lastPlayedSoundIndex = soundIndex;
 }
@@ -522,6 +544,8 @@ void csb_v1_audio_runtime_init(CsbV1AudioRuntime* runtime)
     }
     memset(runtime, 0, sizeof(*runtime));
     csb_v1_audio_clear_pending(runtime);
+    runtime->amigaPendingSoundIndex[0] = CSB_V1_SOUND_NONE;
+    runtime->amigaPendingSoundIndex[1] = CSB_V1_SOUND_NONE;
     runtime->lastPlayedSoundIndex = CSB_V1_SOUND_NONE;
     runtime->lastCreatureAttackTime = -200;
 }
@@ -544,7 +568,7 @@ int csb_v1_audio_runtime_request(CsbV1AudioRuntime* runtime,
     runtime->totalRequests++;
     if (request->mode == CSB_V1_MODE_PLAY_IMMEDIATELY) {
         csb_v1_audio_record_completed_play(runtime, request->soundIndex,
-                                           request->volume);
+                                           request->volume, 0u, 0u);
         runtime->totalImmediatePlays++;
         csb_v1_audio_clear_pending(runtime);
         return 1;
@@ -567,6 +591,91 @@ int csb_v1_audio_runtime_request(CsbV1AudioRuntime* runtime,
     return 0;
 }
 
+static int csb_v1_audio_volume_class(uint8_t left, uint8_t right)
+{
+    unsigned total = (unsigned)left + (unsigned)right;
+    return total > 25u ? 2 : total < 15u ? 0 : 1;
+}
+
+int csb_v1_audio_runtime_request_amiga(CsbV1AudioRuntime* runtime,
+                                       int16_t soundIndex,
+                                       uint8_t leftVolume,
+                                       uint8_t rightVolume,
+                                       uint8_t priority,
+                                       int16_t mode)
+{
+    int incomingClass;
+    int firstClass;
+    int secondClass;
+
+    if (!runtime || !csb_v1_audio_valid_index(soundIndex) ||
+        leftVolume > 64u || rightVolume > 64u ||
+        !csb_v1_audio_valid_mode(mode) ||
+        mode == CSB_V1_MODE_DO_NOT_PLAY) {
+        if (runtime) ++runtime->totalRejectedRequests;
+        return 0;
+    }
+    ++runtime->totalRequests;
+    if (mode == CSB_V1_MODE_PLAY_IMMEDIATELY) {
+        csb_v1_audio_record_completed_play(runtime, soundIndex,
+            (int16_t)(((unsigned)leftVolume + rightVolume) / 2u),
+            leftVolume, rightVolume);
+        ++runtime->totalImmediatePlays;
+        return 1;
+    }
+
+    if (runtime->amigaPendingSoundIndex[0] == CSB_V1_SOUND_NONE) {
+        runtime->amigaPendingSoundIndex[0] = soundIndex;
+        runtime->amigaPendingLeftVolume[0] = leftVolume;
+        runtime->amigaPendingRightVolume[0] = rightVolume;
+        runtime->amigaPendingPriority[0] = priority;
+        return 1;
+    }
+    if (runtime->amigaPendingSoundIndex[1] == CSB_V1_SOUND_NONE) {
+        runtime->amigaPendingSoundIndex[1] = soundIndex;
+        runtime->amigaPendingLeftVolume[1] = leftVolume;
+        runtime->amigaPendingRightVolume[1] = rightVolume;
+        runtime->amigaPendingPriority[1] = priority;
+        return 1;
+    }
+
+    incomingClass = csb_v1_audio_volume_class(leftVolume, rightVolume);
+    firstClass = csb_v1_audio_volume_class(
+        runtime->amigaPendingLeftVolume[0],
+        runtime->amigaPendingRightVolume[0]);
+    secondClass = csb_v1_audio_volume_class(
+        runtime->amigaPendingLeftVolume[1],
+        runtime->amigaPendingRightVolume[1]);
+    /* ReDMCSB SOUND.C F0064 MEDIA413 ranks the two pending sounds by
+     * F0502 volume class, replacing the weaker slot when the new sound is
+     * louder than either. Equal classes use the sound table priority. */
+    if (incomingClass > firstClass || incomingClass > secondClass) {
+        int replace = firstClass > secondClass ? 1 : 0;
+        runtime->amigaPendingSoundIndex[replace] = soundIndex;
+        runtime->amigaPendingLeftVolume[replace] = leftVolume;
+        runtime->amigaPendingRightVolume[replace] = rightVolume;
+        runtime->amigaPendingPriority[replace] = priority;
+        return 1;
+    }
+    if (incomingClass == firstClass &&
+        priority > runtime->amigaPendingPriority[0]) {
+        runtime->amigaPendingSoundIndex[0] = soundIndex;
+        runtime->amigaPendingLeftVolume[0] = leftVolume;
+        runtime->amigaPendingRightVolume[0] = rightVolume;
+        runtime->amigaPendingPriority[0] = priority;
+        return 1;
+    }
+    if (incomingClass == secondClass &&
+        priority > runtime->amigaPendingPriority[1]) {
+        runtime->amigaPendingSoundIndex[1] = soundIndex;
+        runtime->amigaPendingLeftVolume[1] = leftVolume;
+        runtime->amigaPendingRightVolume[1] = rightVolume;
+        runtime->amigaPendingPriority[1] = priority;
+        return 1;
+    }
+    return 0;
+}
+
 int csb_v1_audio_runtime_request_fmtowns(CsbV1AudioRuntime* runtime,
                                          const CsbV1AudioRequest* request)
 {
@@ -584,7 +693,7 @@ int csb_v1_audio_runtime_request_fmtowns(CsbV1AudioRuntime* runtime,
         /* ReDMCSB SOUND.C F0064:1617-1630: F31 immediate playback does
          * not clear the per-index delayed requests. */
         csb_v1_audio_record_completed_play(runtime, request->soundIndex,
-                                           request->volume);
+                                           request->volume, 0u, 0u);
         ++runtime->totalImmediatePlays;
         return 1;
     }
@@ -606,7 +715,8 @@ int csb_v1_audio_runtime_flush_pending_fmtowns(CsbV1AudioRuntime* runtime)
     for (index = 0; index < CSB_V1_SOUND_COUNT; ++index) {
         int16_t volume = runtime->fmtownsPendingVolume[index];
         if (volume <= 0) continue;
-        csb_v1_audio_record_completed_play(runtime, (int16_t)index, volume);
+        csb_v1_audio_record_completed_play(runtime, (int16_t)index, volume,
+                                           0u, 0u);
         runtime->fmtownsPendingVolume[index] = 0;
         ++played;
     }
@@ -626,10 +736,34 @@ int csb_v1_audio_runtime_flush_pending(CsbV1AudioRuntime* runtime)
      * index/volume are reset before damage and time advance.
      */
     csb_v1_audio_record_completed_play(runtime, runtime->pendingSoundIndex,
-                                       runtime->pendingVolume);
+                                       runtime->pendingVolume, 0u, 0u);
     runtime->totalPendingFlushes++;
     csb_v1_audio_clear_pending(runtime);
     return 1;
+}
+
+int csb_v1_audio_runtime_flush_pending_amiga(CsbV1AudioRuntime* runtime)
+{
+    int slot;
+    int played = 0;
+    if (!runtime) return 0;
+    /* ReDMCSB SOUND.C F0065 MEDIA413 submits both queued Paula pairs. */
+    for (slot = 0; slot < 2; ++slot) {
+        int16_t index = runtime->amigaPendingSoundIndex[slot];
+        uint8_t left = runtime->amigaPendingLeftVolume[slot];
+        uint8_t right = runtime->amigaPendingRightVolume[slot];
+        if (index == CSB_V1_SOUND_NONE) continue;
+        runtime->amigaPendingSoundIndex[slot] = CSB_V1_SOUND_NONE;
+        runtime->amigaPendingLeftVolume[slot] = 0u;
+        runtime->amigaPendingRightVolume[slot] = 0u;
+        runtime->amigaPendingPriority[slot] = 0u;
+        if (left == 0u || right == 0u) continue;
+        csb_v1_audio_record_completed_play(runtime, index,
+            (int16_t)(((unsigned)left + right) / 2u), left, right);
+        ++played;
+    }
+    if (played) ++runtime->totalPendingFlushes;
+    return played;
 }
 
 int csb_v1_audio_runtime_completed_play_at(
@@ -672,6 +806,33 @@ int csb_v1_audio_runtime_completed_play_details_at(
     if (outVolume) {
         *outVolume = event->volume;
     }
+    return 1;
+}
+
+int csb_v1_audio_runtime_completed_play_stereo_details_at(
+    const CsbV1AudioRuntime* runtime,
+    uint32_t sequence,
+    int16_t* outSoundIndex,
+    uint8_t* outLeftVolume,
+    uint8_t* outRightVolume)
+{
+    const CsbV1AudioCompletedEvent *event;
+    uint32_t first;
+    if (!runtime || !outSoundIndex || !outLeftVolume || !outRightVolume ||
+        sequence == 0u || sequence > runtime->totalCompletedPlays) return 0;
+    first = runtime->totalCompletedPlays >=
+                CSB_V1_AUDIO_COMPLETED_EVENT_CAPACITY
+        ? runtime->totalCompletedPlays -
+              CSB_V1_AUDIO_COMPLETED_EVENT_CAPACITY + 1u
+        : 1u;
+    if (sequence < first) return 0;
+    event = &runtime->completedEvents[
+        (sequence - 1u) % CSB_V1_AUDIO_COMPLETED_EVENT_CAPACITY];
+    if (event->sequence != sequence ||
+        !csb_v1_audio_valid_index(event->soundIndex)) return 0;
+    *outSoundIndex = event->soundIndex;
+    *outLeftVolume = event->leftVolume;
+    *outRightVolume = event->rightVolume;
     return 1;
 }
 
