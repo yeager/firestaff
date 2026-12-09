@@ -282,7 +282,7 @@ static int media720_f0635_bitmap_anchor(
             type = layout_u16(layout + records, be);
             parent = layout_u16(layout + records + 2u, be);
             if ((int)index == zone_index) {
-                if (found || parent != 4u || (type != 0u && type != 7u))
+                if (found || parent != 4u || type > 8u)
                     return 0;
                 record_type = (int)type;
                 anchor_x = (int)(int16_t)layout_u16(layout + records + 4u, be);
@@ -294,13 +294,48 @@ static int media720_f0635_bitmap_anchor(
     if (!found || anchor_x < 0 || anchor_x > 224 ||
         anchor_y < 0 || anchor_y > 136) return 0;
 
-    /* COORD.C F0635's MEDIA720 cases 0 and 7: the source layout names a
-     * centre anchor; row type 0 centres vertically, while type 7 anchors the
-     * bitmap's bottom edge.  Parent record 4 is the 224x136 viewport. */
-    *out_x = anchor_x - ((bitmap_width + 1) >> 1);
-    *out_y = record_type == 0
-        ? anchor_y - ((bitmap_height + 1) >> 1)
-        : anchor_y - (bitmap_height - 1);
+    /* COORD.C F0635:0-8 resolves a bitmap against the selected viewport
+     * anchor (parent record 4). Preserve each source edge/center alignment. */
+    switch (record_type) {
+        case 0:
+            *out_x = anchor_x - ((bitmap_width + 1) >> 1);
+            *out_y = anchor_y - ((bitmap_height + 1) >> 1);
+            break;
+        case 1:
+            *out_x = anchor_x;
+            *out_y = anchor_y;
+            break;
+        case 2:
+            *out_x = anchor_x - (bitmap_width - 1);
+            *out_y = anchor_y;
+            break;
+        case 3:
+            *out_x = anchor_x - (bitmap_width - 1);
+            *out_y = anchor_y - (bitmap_height - 1);
+            break;
+        case 4:
+            *out_x = anchor_x;
+            *out_y = anchor_y - (bitmap_height - 1);
+            break;
+        case 5:
+            *out_x = anchor_x - ((bitmap_width + 1) >> 1);
+            *out_y = anchor_y;
+            break;
+        case 6:
+            *out_x = anchor_x - (bitmap_width - 1);
+            *out_y = anchor_y - ((bitmap_height + 1) >> 1);
+            break;
+        case 7:
+            *out_x = anchor_x - ((bitmap_width + 1) >> 1);
+            *out_y = anchor_y - (bitmap_height - 1);
+            break;
+        case 8:
+            *out_x = anchor_x;
+            *out_y = anchor_y - ((bitmap_height + 1) >> 1);
+            break;
+        default:
+            return 0;
+    }
     return 1;
 }
 

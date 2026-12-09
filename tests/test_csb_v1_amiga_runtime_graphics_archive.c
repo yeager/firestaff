@@ -127,6 +127,51 @@ static int verify_original_unreadable_inscription_clip(
     return 1;
 }
 
+static int verify_original_floor_ornament_zones(
+    const unsigned char *graphics, size_t size)
+{
+    static const int increments[11] = { 0, 0, 0, 1, 0, 2, 3, 2, 4, 5, 4 };
+    CSB_V1_AmigaGraphicsItem layout;
+    unsigned char pixels[640u * 400u];
+    unsigned int placements = 0u, source_null = 0u;
+    if (!csb_v1_amiga_graphics_item(graphics, size, 696u, &layout) ||
+        layout.compressedByteCount != layout.decompressedByteCount ||
+        (size_t)layout.dataOffset > size ||
+        (size_t)layout.decompressedByteCount > size - (size_t)layout.dataOffset)
+        return 0;
+    for (int selector = 0; selector < 9; ++selector) {
+        for (int view = 0; view < 11; ++view) {
+            const int graphic = 385 + selector * 6 + increments[view];
+            const int zone = 1500 + view;
+            uint16_t width = 0u, height = 0u;
+            int x = 0, y = 0;
+            const int resolved =
+                csb_v1_amiga_graphics_decode_item(graphics, size,
+                    (uint16_t)graphic, pixels, sizeof(pixels), &width, &height) &&
+                csb_v1_media720_f0635_amiga_floor_ornament_origin(
+                    graphics + layout.dataOffset,
+                    layout.decompressedByteCount, graphic, zone,
+                    (int)width, (int)height, &x, &y);
+            if (!resolved) {
+                /* The two far D3L2/D3R2 zones are explicit no-draw records
+                 * in the original MEDIA720 C696 layout (COORD.C F0635). */
+                if (view > 1) {
+                    fprintf(stderr,
+                        "FAIL: Amiga C696 missing F0108 selector %d view %d\n",
+                        selector, view);
+                    return 0;
+                }
+                ++source_null;
+            } else {
+                ++placements;
+            }
+        }
+    }
+    printf("PASS: original Amiga C696 resolves %u F0108 placements; "
+           "%u far-lane placements match source NULL\n", placements, source_null);
+    return placements == 81u && source_null == 18u;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_CSB_AMIGA_ADF_ARCHIVE");
@@ -187,6 +232,8 @@ int main(void)
         !decode_range(graphics.bytes, graphics.size, 259u, 384u, "wall") ||
         !verify_original_unreadable_inscription_clip(graphics.bytes,
                                                       graphics.size) ||
+        !verify_original_floor_ornament_zones(graphics.bytes,
+                                               graphics.size) ||
         !decode_range(graphics.bytes, graphics.size, 385u, 438u, "floor") ||
         !decode_range(graphics.bytes, graphics.size, 439u, 453u, "door")) {
         free(graphics.bytes);

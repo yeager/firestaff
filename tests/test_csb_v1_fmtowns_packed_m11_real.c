@@ -106,6 +106,41 @@ static int expected_f31_d2c_ornament_origin(
     return 0;
 }
 
+static int check_fmtowns_f0108_all_lane_geometry(
+    const CSB_V1_BootProfile *profile)
+{
+    static const int increments[11] = { 0, 0, 0, 1, 0, 2, 3, 2, 4, 5, 4 };
+    unsigned int checked = 0u, source_null = 0u;
+    if (!profile || !profile->fmtowns_graphics_bytes ||
+        !profile->fmtowns_graphics_size) return 0;
+    for (int selector = 0; selector < 9; ++selector) {
+        for (int view = 0; view < 11; ++view) {
+            int x = 0, y = 0;
+            const int graphic = 385 + selector * 6 + increments[view];
+            const int zone = 1500 + view;
+            if (!csb_v1_fmtowns_media720_floor_ornament_origin(
+                    profile->fmtowns_graphics_bytes,
+                    profile->fmtowns_graphics_size, graphic, zone,
+                    16, 7, &x, &y)) {
+                /* ReDMCSB COORD.C F0635 returns NULL for the two farthest
+                 * lanes in the authentic F31 C696 layout. */
+                if (view > 1) {
+                    fprintf(stderr,
+                        "FAIL: F31 C696 missing selector %d view %d G%d/C%d\n",
+                        selector, view, graphic, zone);
+                    return 0;
+                }
+                ++source_null;
+                continue;
+            }
+            ++checked;
+        }
+    }
+    printf("PASS: original F31 C696 resolves %u F0108 placements; "
+           "%u far-lane placements match source NULL\n", checked, source_null);
+    return checked == 81u && source_null == 18u;
+}
+
 static int check_fmtowns_inscription_anchors(
     const CSB_V1_BootProfile *profile)
 {
@@ -524,6 +559,10 @@ int main(void)
     }
     profile = (const CSB_V1_BootProfile*)view.csbBootProfile;
     if (!check_fmtowns_inscription_anchors(profile)) {
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!check_fmtowns_f0108_all_lane_geometry(profile)) {
         M11_GameView_Shutdown(&view);
         return 1;
     }
