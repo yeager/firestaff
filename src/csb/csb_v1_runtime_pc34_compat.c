@@ -19759,18 +19759,36 @@ static int csb_v1_runtime_try_closed_door_melee(
 static int csb_v1_runtime_target_group_creature_index(
     int champion_cell,
     int cells,
-    int creature_count)
+    int creature_count,
+    int target_x,
+    int target_y,
+    int party_x,
+    int party_y,
+    struct RngState_Compat *rng)
 {
+    int ordered_cells[4];
+    int order_index;
     int i;
-    if (creature_count < 1) return -1;
+
+    if (creature_count < 1 || creature_count > 4 || !rng ||
+        !F0229_DM1_GROUP_SetOrderedCellsToAttack_Compat(
+            ordered_cells, target_x, target_y, party_x, party_y,
+            (unsigned int)champion_cell, rng)) {
+        return -1;
+    }
     if (cells == 0xFF) return 0;
-    for (i = 0; i < creature_count; ++i) {
-        if (csb_v1_runtime_group_cell_value(cells, i) ==
-            (champion_cell & 3)) {
-            return i;
+
+    /* ReDMCSB GROUP.C F0177 visits F0229's target-side order, and F0176
+     * searches each cell from Group.Count down to creature zero. */
+    for (order_index = 0; order_index < 4; ++order_index) {
+        for (i = creature_count - 1; i >= 0; --i) {
+            if (csb_v1_runtime_group_cell_value(cells, i) ==
+                ordered_cells[order_index]) {
+                return i;
+            }
         }
     }
-    return 0;
+    return -1;
 }
 
 static void csb_v1_runtime_build_melee_weapon_profile(
@@ -19953,7 +19971,12 @@ int csb_v1_runtime_perform_melee_action(
         creature_index = csb_v1_runtime_target_group_creature_index(
             champion->Cell,
             cells,
-            creature_count);
+            creature_count,
+            target_x,
+            target_y,
+            profile->party_x,
+            profile->party_y,
+            &rng);
         if (creature_index < 0 || creature_index >= creature_count) return 1;
 
         if (!csb_v1_runtime_fill_creature_combat_snapshot(

@@ -8805,6 +8805,12 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
 
     printf("\n-- CSB player melee source HP receipt --\n");
     make_c38_giggler_steal_fixture(&profile, &dungeon, raw, sizeof(raw), 100u);
+    /* Two live C04 creatures occupy cells 0 and 3. From the party's southern
+     * approach, ReDMCSB F0229 prioritizes target cell 3, so slot 1 is struck
+     * even though the champion's own cell is 0. */
+    raw[87] = 0x0cu;
+    test_put_le16(raw, 90u, 43u);
+    test_put_le16(raw, 96u, 0x0226u); /* Group.Count == 1: two creatures. */
     profile.csbwin_random_seed_valid = 1;
     profile.csbwin_random_seed = initial_random_seed;
     profile.party_x = 1;
@@ -8822,22 +8828,23 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
     CHECK(csb_v1_runtime_perform_melee_action(
               &profile, 0, DM1_ACTION_PUNCH, &result) == 1,
           "CSB melee action reaches the runtime owner");
-    /* This seeded F0312/F0231 path consumes exactly fourteen source draws.
-     * BASE.C F0027 is the shared G0349 recurrence used by each macro. */
-    for (i = 0; i < 14; ++i) {
+    /* F0229 selects an ordered melee target after one aligned-cell direction
+     * draw; F0312/F0231 then consume fourteen combat draws. BASE.C F0027 is
+     * the shared G0349 recurrence used by each macro. */
+    for (i = 0; i < 15; ++i) {
         expected_random_seed =
             expected_random_seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
     }
-    CHECK(expected_random_seed == UINT32_C(0x29449814) &&
+    CHECK(expected_random_seed == UINT32_C(0x82b0b38f) &&
               profile.csbwin_random_seed == expected_random_seed &&
-              result.damage == 4 && result.creature_hp_after == 35,
+              result.damage == 4 && result.creature_hp_after == 39,
           "CSB F0312/F0231 uses 14 persistent G0349 draws and applies source damage");
     CHECK(result.performed && result.action_index == DM1_ACTION_PUNCH &&
               result.target_map_index == 0 && result.target_map_x == 1 &&
               result.target_map_y == 1,
           "CSB melee receipt reports the action and source target square");
     CHECK(result.hit_group && result.group_thing == (uint16_t)(4u << 10) &&
-              result.creature_index == 0 && result.creature_hp_before == 39 &&
+              result.creature_index == 1 && result.creature_hp_before == 43 &&
               result.damage >= 0 &&
               result.creature_hp_after ==
                   (result.damage >= result.creature_hp_before
