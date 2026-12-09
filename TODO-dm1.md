@@ -200,17 +200,14 @@ places Zoooom after the second Key of B door. Next verify a natural step-off,
 normal Wizard Eye combat, the route beyond Door125 and the lower-floor stair;
 avoid the east-side return teleporter.
 
-The hintbook's G-to-Z route is partially verified in the full campaign. The
-Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
-the wall at `(9,22)`. With the three recruited living champions and 20 live
+The separate Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
+the wall at `(9,22)`; it is not the stair used by the Green Gem sequence. With the three recruited living champions and 20 live
 groups, the ordinary group-aware planner and movement reached `(8,22)` without
 a position change. A normal rendered wall click triggered the original
 packed-cell-3 sensors; one source tick changed `(8,21)` from `c0` to `c4`, and
 the normal F0702 resolver accepted passage into that square. The ordinary M11
-stair input returned the party to map8. Reaching the Level 9 Green Gem chest,
-using the gem in the pit, and continuing through that door remain unverified
-as natural gameplay; the existing C004 regression still uses controlled
-approach poses. A separate original-campaign probe opens map8 Door122, Door132
+stair input returned the party to map8. The Green Gem chest and door mechanisms are verified in controlled and
+focused runs; the complete natural route between those puzzles remains open. A separate original-campaign probe opens map8 Door122, Door132
 and Door133 with their real rendered buttons after test-only party position and
 resource resets. The original sensor252 at `(9,11)` activates object-only
 teleporter167 at `(28,0)`, changing that tile from `b0` to `b8`. Its scope3
@@ -221,18 +218,19 @@ Green Gem into the sensor253 pit at `(9,7)` to open Door `(9,8)`. Chest and pit
 approach poses remain controlled; this does not verify the whole Level 9 route
 in one natural campaign.
 
-2026-12-09 Level 9 E/F/G follow-up: the real D-to-E-to-G replay reaches map7
-through the original G stairs and falls through the original upper pit to the
+2026-12-09 Level 9 E/F follow-up: the real D-to-E-to-upper-pit replay reaches map7
+through an up stair and falls through the original upper pit to the
 Level 10 chest at `(11,2)`. A separate controlled Level 10 replay opens that
 chest through the normal inventory panel, takes the authentic Green Gem and
-returns through the original F stairs to map8 `(10,5)`. Do not combine these
-replays as proof of continuous navigation. The G-stair replay killed original
-group72 with normal melee UI, but used a test-only HP refill between attacks.
-The focused Green Gem test separately verifies the original throw, sensor253,
-party fall and Door98 passage, and is now registered as
-`m11_dm1_pc34_level9_cross_floor_gem_real`; the test still begins from a
-controlled map7 pose with the authentic gem. Natural uninterrupted F/G route,
-group combat without test refills, and remaining Level 9 puzzles are open.
+returns through the original F stairs to map8 `(10,5)`. These were initially separate replays; the new
+`m11_dm1_pc34_level9_f_to_g_gem_door_real` joins the return from Level 10,
+combat on Level 9, the Green Gem stair, pit transfer and Door98 in one PC34
+run. The route kills original group72 with native Lo Ful Ir projectiles and
+uses test-only HP/mana refills. Normal movement avoids the map8 `(10,8)` floor
+sensor after the second E lever click closes the gem pit. The isolated
+`m11_dm1_pc34_level9_cross_floor_gem_real` still covers pit return and Door98
+passage from a controlled map7 pose. Combat without refills and remaining
+Level 9 puzzles are still open.
 
 2026-12-09 Level 9 E/F to Level 10 gem return: the new
 `m11_dm1_pc34_level9_e_to_f_green_gem_return_real` continuation opens E's
@@ -242,22 +240,30 @@ native Lo Ful Ir projectiles. Ordinary movement and rendered floor pickup
 retrieve the chest; the original Green Gem is taken through the normal chest
 inventory UI and carried back up F to map8 `(10,5)`. The preceding D/E setup
 and Fire skill/HP/mana refills are controlled test aids. This connects E→F→the
-Level 10 chest→F return in one PC34 run, but does not yet continue to G, throw
-the gem through the upper pit or complete Level 9 naturally from the Hall of
-Champions. The independent G-route and upper-pit checks remain separate.
+Level 10 chest→F return in one PC34 run. The continuous regression extends it
+through the gem stair and Door98, but does not complete Level 9 from the Hall
+of Champions.
 
-2026-12-09 F-to-G route census after authentic Green Gem return: at the
-ordinary F-stair arrival `(12,0)` on map8, the current B/C/D/E state does not
-yield a path to the approach square `(17,30)` for the G stair at `(17,29)`.
-The route planner reports 31 reachable position/facing states with original
-group collision active and 42 when group occupancy is ignored. Original groups
-57, 59, 71, 72, 74, 75, 76 and 77 remain alive across the floor; some occupy
-terrain-reachable corridors, including group57 at `(9,28)` and group59 at
-`(25,28)`. This census does not simulate enemy pursuit or additional puzzle
-transitions, so it does not establish an engine defect or a complete blocker
-list. Follow the published sequence from E/F to G, then the gem-door passage,
-Level 9 pressure-plate fireball room and secret button/key route; Gamer
-Walkthroughs specifies those steps but the full route remains unverified.
+2026-12-09 Drrak map cross-check: its Level 9 note specifies the gem sequence:
+move the chest down the stair at `(08,22,10)`, retrieve it, ascend again at
+`(08,23,16)`, then drop the Green Gem at `(07,21,12)` to open `(08,21,13)`;
+the alternative is to descend through the pit and use the green button.
+Drrak's floor and coordinate grid differs from the original PC34 data, so its
+coordinates must not be copied directly. In PC34, stair `(11,11)` on map8
+resolves to map7 `(3,5)`, near the original gem pit, while the separate stair
+`(17,29)` resolves to `(9,23)` and is not the stair used by this gem sequence.
+After the authentic Green Gem return via F to `(10,5)`, ordinary movement and
+native Lo Ful Ir combat defeat blocking group72; the party reaches approach
+`(11,12)` and ascends to map7 `(3,5)`. The second E lever action closes map8
+pit `(9,7)` after the chest falls. The route avoids map8 floor sensor `(10,8)`,
+whose C001 toggle would reopen the pit or close Door98. Throwing the authentic
+gem into map7 pit `(1,1)` now follows loaded F0267 through one pit and lands it
+on map8 `(9,7)`. Sensor253 fires, Door98 `(9,8)` opens, and the gem remains
+uniquely owned. Ordinary movement then drops the party through map7's open pit
+to map8 `(9,7)` and passes through Door98 to `(9,9)`, leaving the gem uniquely
+on the landing square. The regression is registered as
+`m11_dm1_pc34_level9_f_to_g_gem_door_real`.
+[Drrak interactive map repository](https://github.com/drrak/dungeon-master),
 [Gamer Walkthroughs, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/).
 
 2026-12-08 Level 9 lower-floor follow-up: after the Door132 pose cheat and
@@ -284,10 +290,10 @@ not claim a natural chest recovery or whole-floor completion.
 
 2026-12-08 Level 9 gem chute verified, party route unresolved: the original
 PC34 Green Gem can be thrown through map7's open pit `(1,1)` and falls to the
-closed sensor pit at map8 `(9,7)`. The real M11 throw/idle path fires original
-OnceOnly sensor253 exactly once and opens Door98 `(9,8)`. This matches the
-hintbook sequence to drop the gem through the pit and return to the door. It
-does not prove a natural party return to the chest or a complete Level 9 route.
+closed sensor pit at map8 `(9,7)`. The focused M11 throw/idle path fires original OnceOnly sensor253 exactly once
+and opens Door98 `(9,8)`. This matches the hintbook sequence to drop the gem
+through the pit and return to the door. The later continuous loaded campaign test now verifies this transfer after
+closing the pit with E's second lever action and avoiding the toggle sensor.
 The campaign replay with `FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE=1` exits 0 and
 reaches map8/Level 9 Lo Vi recovery, but its explicit output still says natural
 chest recovery is unverified. In that actual landing `(10,5)`, none of the four
@@ -295,11 +301,11 @@ tiles adjacent to the chest pit `(9,7)` is reachable with the current live
 groups and door state; the terrain-only probe likewise finds no route. A
 separate test-only Door98 open at other stair returns did not establish the
 natural route. Earlier Door100/button findings were made under artificial door
-states and are not evidence that Door100 is the hintbook's gem door. Continue
-with the authentic gem-triggered Door98 state, trace the live Level 9 encounter
-and route-changing sensors, then recover the chest and complete the remaining
-floor puzzles through ordinary movement/input. A follow-up campaign probe
-returns through the real index-9 G stair to index-8 `(14,17)` with native groups
+states and are not evidence that Door100 is the hintbook's gem door. The later
+F-to-G regression recovers the chest in its own continuous run, triggers
+Door98 and avoids the map8 `(10,8)` toggle sensors. Door100 and the remaining
+Level 9 puzzles still need ordinary route verification. A follow-up campaign probe
+returns through the real index-9 stair to index-8 `(10,5)` with native groups
 intact. With Door98 open and Door100 closed, neither the four dry squares around
 the chest pit nor any of the four adjacent positions around sensor283 is
 reachable, even in the terrain-only search. Sensor283 is attached to solid wall
@@ -327,13 +333,12 @@ levitates per ReDMCSB F0264 and extracted PC34 source; preserve real pit falls.
 The focused original-media gem regression passes and checks unique gem
 ownership, the sensor's OnceOnly transition, and delayed Door98 opening.
 
-Source-only state caution for that gem route: map index8 has non-once-only C001
-floor sensors 254 and 377 on `(10,8)`, with toggle effects targeting the pit
-`(9,7)` and Door98 `(9,8)` respectively. ReDMCSB `MOVESENS.C:F0276` triggers
-C001 when a party/thing is added to the sensor square. A route that crosses
-`(10,8)` can therefore toggle the pit or close Door98 after the gem opens it.
-The focused pit-return test moves north from `(9,8)` and does not exercise this
-square; the toggle sequence remains unverified in a live route.
+PC34 map8 has non-once-only C001 floor sensors 254 and 377 at `(10,8)`,
+toggling pit `(9,7)` and Door98 `(9,8)`. ReDMCSB `MOVESENS.C:F0276` fires
+when a party/object is added to the sensor square. The continuous gem regression
+keeps its ordinary movement path off `(10,8)` after the second E lever click;
+the focused pit-return test still separately checks the ordinary path from
+`(9,7)` through Door98.
 
 2026-12-08 Level 9 pit-return check: the focused original-PC34 regression now
 uses a controlled test start at map7 `(1,2)`, throws the real Green Gem through
@@ -344,18 +349,28 @@ to `(9,9)`. The real-media run passes. This verifies the hintbook's pit-return
 and gem-door passage mechanics, but it does not prove a natural route from the
 Level 9 G stairs to the upper pit or complete the remaining Level 9 puzzles.
 
-2026-12-09 Level 9 G-stair route census: an isolated PC34 probe starts from
+2026-12-09 Level 9 up-stair route census: an isolated PC34 probe starts from
 the verified natural Level 8 arrival `(12,26,d2)` while retaining original
 map8 groups, doors and sensors. The route planner finds no path to the G-stair
-approach `(17,30)` even with group occupancy ignored; the live planner also
-finds none. An isolated start at the lower F-stair return `(14,17)` likewise
-has no route in the unchanged map state. These static searches do not apply
-the required puzzle transitions. The FTL hintbook and the walkthrough say
-that the entry area is intentionally isolated by its first illusionary wall,
+approach `(18,29)` even with group occupancy ignored; the live planner also
+finds none. An earlier diagnostic mislabeled `(14,17)` as the F-stair return;
+that stair actually descends to map9 `(16,12)`. The real F stair is map8
+`(10,5)` → map9 `(12,0)` and returns to map8 `(10,5)`. A post-E/F route
+census from that actual landing, with B/C/D puzzle doors already open, still
+found no path to the G approach. The earlier G-stair probe also
+treated `(17,30)` (a wall) as the approach; original PC34 geometry shows the
+only adjacent corridor is `(18,29)`, entered westward onto the stair. The
+probe now checks that authentic side and starts from the actual F-return
+landing. The Drrak comparison identifies `(11,11)` as the PC34 stair associated
+with the gem puzzle, while `(17,29)` is a different stair. These static
+searches do not apply the required puzzle transitions.
+The FTL hintbook and the walkthrough say that the entry area is intentionally
+isolated by its first illusionary wall,
 then requires
 button B, spinner C, button D, and the E chest/pit sequence before returning
-up F and continuing up G. The next test must follow those actions through
-ordinary inputs and sensors; the static no-route result is not a game defect.
+up F and continuing up G. A later continuous real-media regression now follows
+those actions through the Green Gem and Door98 using ordinary movement and
+combat inputs. It does not claim that all Level 9 puzzles are complete.
 [FTL Adventurer's Handbook, Level 9](https://mocagh.org/ftl/dm-hintbook1.pdf#page=58),
 [Gamer Walkthroughs](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/).
 

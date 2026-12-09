@@ -62985,37 +62985,10 @@ static unsigned short m11_v1_get_thing_next(const struct DungeonThings_Compat* t
 static void m11_v1_set_thing_next(struct DungeonThings_Compat* things,
                                   unsigned short thing,
                                   unsigned short next) {
-    int index;
-    if (!things || thing == THING_NONE || thing == THING_ENDOFLIST) return;
-    index = (int)THING_GET_INDEX(thing);
-    switch (THING_GET_TYPE(thing)) {
-        case THING_TYPE_WEAPON:
-            if (things->weapons && index >= 0 && index < things->weaponCount) things->weapons[index].next = next;
-            break;
-        case THING_TYPE_ARMOUR:
-            if (things->armours && index >= 0 && index < things->armourCount) things->armours[index].next = next;
-            break;
-        case THING_TYPE_SCROLL:
-            if (things->scrolls && index >= 0 && index < things->scrollCount) things->scrolls[index].next = next;
-            break;
-        case THING_TYPE_POTION:
-            if (things->potions && index >= 0 && index < things->potionCount) things->potions[index].next = next;
-            break;
-        case THING_TYPE_CONTAINER:
-            if (things->containers && index >= 0 && index < things->containerCount) things->containers[index].next = next;
-            break;
-        case THING_TYPE_JUNK:
-            if (things->junks && index >= 0 && index < things->junkCount) things->junks[index].next = next;
-            break;
-        case THING_TYPE_PROJECTILE:
-            if (things->projectiles && index >= 0 && index < things->projectileCount) things->projectiles[index].next = next;
-            break;
-        case THING_TYPE_EXPLOSION:
-            if (things->explosions && index >= 0 && index < things->explosionCount) things->explosions[index].next = next;
-            break;
-        default:
-            break;
-    }
+    /* F0333/F0334 and F0302 move Things between the container, party and
+     * leader hand lists.  Keep the decoded C05..C15 mirror and its raw PC34
+     * Next word coherent; the loaded M10 F0267 path authenticates both. */
+    m11_set_next_thing(things, thing, next);
 }
 
 static int m11_v1_open_chest_container_index(const M11_GameViewState* state) {

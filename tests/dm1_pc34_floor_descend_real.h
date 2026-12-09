@@ -167,7 +167,7 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
     s->world.dungeon->maps[map7].width*s->world.dungeon->maps[map7].height>1024)return 0;
  memcpy(before8,s->world.dungeon->tiles[map8].squareData,
         (size_t)s->world.dungeon->maps[map8].width*s->world.dungeon->maps[map8].height);
- s->world.party.mapIndex=map8;s->world.party.mapX=17;s->world.party.mapY=30;s->world.party.direction=0;
+ s->world.party.mapIndex=map8;s->world.party.mapX=18;s->world.party.mapY=29;s->world.party.direction=3;
  for(int h=0;h<s->world.party.championCount;h++){
   s->world.party.champions[h].hp.current=s->world.party.champions[h].hp.maximum;
   s->world.party.champions[h].mana.current=s->world.party.champions[h].mana.maximum;
@@ -178,7 +178,7 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
  approach.mapX=edge.newMapX;approach.mapY=edge.newMapY;approach.direction=edge.newDirection;
  if(!F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&approach,&up)||
     !up.transitioned||!up.stairUp||up.toMapIndex!=map7||up.newMapX!=9||up.newMapY!=23)return 0;
- fprintf(stderr,"Map8 CHEAT pose at17,30; original G stair resolves to map7 Z area9,23,d%d\n",up.newDirection);
+ fprintf(stderr,"Map8 CHEAT approach at18,29,d3; original G stair resolves to map7 Z area9,23,d%d\n",up.newDirection);
  if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED||
     s->world.party.mapIndex!=map7||s->world.party.mapX!=9||s->world.party.mapY!=23)return 0;
  memcpy(before7,s->world.dungeon->tiles[map7].squareData,

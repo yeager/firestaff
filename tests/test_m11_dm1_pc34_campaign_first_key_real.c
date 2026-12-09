@@ -419,7 +419,19 @@ static int dm1fd_walk_to_square_with_test_refill(
               s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0);
              ++wait)
             if (!dm1fd_test_refill_idle_tick(s)) return 0;
-        int planned = dm1fd_plan_square(s, map, goalX, goalY, &action, 0);
+        int planned;
+        if (map == 8 &&
+            getenv("FIRESTAFF_TEST_DM1_LEVEL9_AVOID_GEM_PIT_SENSOR")) {
+            unsigned char *sensorSquare = &s->world.dungeon->tiles[8].squareData[
+                10 * s->world.dungeon->maps[8].height + 8];
+            unsigned char savedSquare = *sensorSquare;
+            *sensorSquare = (unsigned char)((savedSquare & 7u) |
+                (DUNGEON_ELEMENT_WALL << 5));
+            planned = dm1fd_plan_square(s, map, goalX, goalY, &action, 0);
+            *sensorSquare = savedSquare;
+        } else {
+            planned = dm1fd_plan_square(s, map, goalX, goalY, &action, 0);
+        }
         if (s->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
             s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0 ||
             !planned || action < 0 || action >= 6) {
@@ -513,6 +525,48 @@ static int dm1fd_pursue_group_with_test_refill(M11_GameViewState *s,
             continue;
     }
     return 0;
+}
+static int dm1fd_kill_group_with_native_fireball(M11_GameViewState *s,
+                                                  unsigned char *fb,
+                                                  int map, int groupIndex)
+{
+    struct DungeonGroup_Compat *group;
+    if (!s || !fb || groupIndex < 0 ||
+        groupIndex >= s->world.things->groupCount) return 0;
+    group = &s->world.things->groups[groupIndex];
+    s->world.lifecycle.champions[0].skills20[DM1_SKILL_FIRE].experience = 125UL << 8;
+    for (int shot = 0; shot < 48 && group->health[0]; ++shot) {
+        int gx = -1, gy = -1;
+        int groupMap = locate_group(s, groupIndex, &gx, &gy, NULL);
+        if (groupMap != map) return 0;
+        for (int wait = 0; wait < 128; ++wait) {
+            int projectiles = 0;
+            for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot)
+                projectiles += s->world.projectiles.entries[slot].reserved3 != 0;
+            if (!projectiles && !s->actionDisabledTicks[0] &&
+                !s->dm1V1MovementPipeline.projectileDisabledMovementTicks) break;
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+        }
+        if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1 &&
+            !dm1fd_pursue_group_with_test_refill(s, map, groupIndex)) return 0;
+        groupMap = locate_group(s, groupIndex, &gx, &gy, NULL);
+        if (groupMap != map ||
+            abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1)
+            return 0;
+        int direction = gx > s->world.party.mapX ? 1 :
+                        gx < s->world.party.mapX ? 3 :
+                        gy > s->world.party.mapY ? 2 : 0;
+        if (!dm1fd_face_with_test_refill(s, direction)) return 0;
+        refill_party_for_test(s);
+        unsigned before = group->health[0];
+        if (!dm1stairs_fireball(s, fb, 0)) return 0;
+        for (int tick = 0; tick < 16 && group->health[0] == before; ++tick)
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+        fprintf(stderr, "LEVEL9_EF_TO_G native blocker group%d fireball%d HP%u->%u pose%d,%d,d%d\n",
+                groupIndex, shot + 1, before, group->health[0],
+                s->world.party.mapX, s->world.party.mapY, s->world.party.direction);
+    }
+    return !group->health[0] && locate_group(s, groupIndex, NULL, NULL, NULL) != map;
 }
 int main(void)
 {
@@ -2271,6 +2325,16 @@ int main(void)
                                                         chestMap == 9 &&
                                                         !chain_has(&state, 8, 9, 7, 0x2405u),
                                                     "the opened E pit transfers its original chest to Level 10 (11,2)");
+                                                if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_F_GEM_RETURN")) {
+                                                    REQUIRE(dm1fd_face_with_test_refill(&state, 0) &&
+                                                            click(&state, 112, 82),
+                                                        "the original E wall lever is used a second time after the chest falls");
+                                                    for (int tick = 0; tick < 16 && (*gemPit & 8u); ++tick)
+                                                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                            "the second native lever action closes the Green Gem pit");
+                                                    REQUIRE((*gemPit & 8u) == 0,
+                                                        "the Green Gem pit is closed again before leaving the E room");
+                                                }
                                             }
                                             if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_F_ROUTE_PROBE") ||
                                                 getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_TO_F_COMBAT")) {
@@ -2588,9 +2652,15 @@ int main(void)
                                                                         &state) & 0x3fffu) == 0x2848u &&
                                                                     dm1heal_close_inventory(&state, frame, 0) &&
                                                                     dm1cavern_owners(&state, 0x2848u) == 1 &&
+                                                                    state.world.things->junks[72].next == THING_ENDOFLIST &&
+                                                                    (unsigned short)(state.world.things->rawThingData[
+                                                                        THING_TYPE_JUNK][72 * 4] |
+                                                                        ((unsigned short)state.world.things->rawThingData[
+                                                                        THING_TYPE_JUNK][72 * 4 + 1] << 8)) ==
+                                                                        THING_ENDOFLIST &&
                                                                     (state.world.things->containers[5].slot &
                                                                         0x3fffu) != 0x2848u,
-                                                                "ordinary chest-slot input takes the authentic Green Gem and commits its removal");
+                                                                "ordinary chest-slot input takes the authentic Green Gem and commits raw and decoded Next removal");
                                                             REQUIRE(dm1fd_walk_to_square_with_test_refill(
                                                                         &state, 9, 12, 1) &&
                                                                     dm1fd_face_with_test_refill(&state, 0),
@@ -2606,6 +2676,129 @@ int main(void)
                                                                     (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
                                                                         &state) & 0x3fffu) == 0x2848u,
                                                                 "the original F stair returns to Level 9 with the real Green Gem still carried");
+                                                            if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_F_ROUTE_TO_G_PROBE")) {
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_EF_TO_G pit after F return %02x sensors254=%d/%d sensor377=%d/%d\n",
+                                                                    state.world.dungeon->tiles[8].squareData[
+                                                                        9 * state.world.dungeon->maps[8].height + 7],
+                                                                    state.world.things->sensors[254].sensorType,
+                                                                    state.world.things->sensors[254].value,
+                                                                    state.world.things->sensors[377].sensorType,
+                                                                    state.world.things->sensors[377].value);
+                                                                REQUIRE(dm1fd_pursue_group_with_test_refill(
+                                                                            &state, 8, 72) &&
+                                                                        dm1fd_kill_group_with_native_fireball(
+                                                                            &state, frame, 8, 72),
+                                                                    "native Lo Ful Ir clears group72 from the route to the Green Gem stair");
+                                                                int walkedGemStair = dm1fd_walk_to_square_with_test_refill(
+                                                                    &state, 8, 11, 12);
+                                                                int facedGemStair = walkedGemStair &&
+                                                                    dm1fd_face_with_test_refill(&state, 0);
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_EF_TO_G stair approach walked%d faced%d pose%d:%d,%d,d%d tile%02x pit%02x\n",
+                                                                    walkedGemStair, facedGemStair,
+                                                                    state.world.party.mapIndex,
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction,
+                                                                    state.world.dungeon->tiles[8].squareData[
+                                                                        11 * state.world.dungeon->maps[8].height + 11],
+                                                                    state.world.dungeon->tiles[8].squareData[
+                                                                        9 * state.world.dungeon->maps[8].height + 7]);
+                                                                REQUIRE(walkedGemStair && facedGemStair,
+                                                                    "ordinary movement reaches the PC34 stair associated with the Green Gem sequence");
+                                                                for (int wait = 0; wait < 64 &&
+                                                                     (state.dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+                                                                      state.dm1V1MovementPipeline.projectileDisabledMovementTicks > 0);
+                                                                     ++wait)
+                                                                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                        "native stair-entry movement cooldown expires before use");
+                                                                int gemStairInput = M11_GameView_HandleInput(
+                                                                    &state, M12_MENU_INPUT_UP);
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_EF_TO_G stair input%d arrived%d:%d,%d,d%d\n",
+                                                                    gemStairInput, state.world.party.mapIndex,
+                                                                    state.world.party.mapX, state.world.party.mapY,
+                                                                    state.world.party.direction);
+                                                                REQUIRE(gemStairInput != M11_GAME_INPUT_IGNORED &&
+                                                                        state.world.party.mapIndex == 7 &&
+                                                                        state.world.party.mapX == 3 &&
+                                                                        state.world.party.mapY == 5 &&
+                                                                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                            &state) & 0x3fffu) == 0x2848u,
+                                                                    "ordinary stair input reaches map7 with the authentic Green Gem");
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_EF_TO_G destination pit after stair %02x sensors254=%d/%d sensor377=%d/%d\n",
+                                                                    state.world.dungeon->tiles[8].squareData[
+                                                                        9 * state.world.dungeon->maps[8].height + 7],
+                                                                    state.world.things->sensors[254].sensorType,
+                                                                    state.world.things->sensors[254].value,
+                                                                    state.world.things->sensors[377].sensorType,
+                                                                    state.world.things->sensors[377].value);
+                                                                REQUIRE(dm1fd_walk_to_square_with_test_refill(
+                                                                            &state, 7, 1, 2) &&
+                                                                        dm1fd_face_with_test_refill(&state, 0),
+                                                                    "ordinary movement reaches the original open upper pit");
+                                                                REQUIRE(click(&state, 100, 75) &&
+                                                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                            &state) == THING_NONE,
+                                                                    "ordinary F0375 throws the authentic Green Gem into the upper pit");
+                                                                idle(&state, 16);
+                                                                int gemMap = -1, gemX = -1, gemY = -1;
+                                                                int landed = find_floor_thing(
+                                                                    &state, 8, 0x2848u, &gemX, &gemY);
+                                                                gemMap = landed ? 8 : -1;
+                                                                unsigned char *door98 = &state.world.dungeon->tiles[8].squareData[
+                                                                    9 * state.world.dungeon->maps[8].height + 8];
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_EF_TO_G campaign-result landed%d gem%04x owners%d at%d:%d,%d sensor253=%d/%d Door98=%02x\n",
+                                                                    landed,
+                                                                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state),
+                                                                    dm1cavern_owners(&state, 0x2848u),
+                                                                    gemMap, gemX, gemY,
+                                                                    state.world.things->sensors[253].sensorType,
+                                                                    state.world.things->sensors[253].value,
+                                                                    *door98);
+                                                                REQUIRE(landed && gemX == 9 && gemY == 7 &&
+                                                                        dm1cavern_owners(&state, 0x2848u) == 1 &&
+                                                                        state.world.things->sensors[253].sensorType == 0 &&
+                                                                        (*door98 & 7u) == 0,
+                                                                    "the integrated native projectile materializes the gem on map8 and activates sensor253 and Door98");
+                                                                uint32_t fallTick = state.world.gameTick;
+                                                                int fallInput = M11_GameView_HandleInput(
+                                                                    &state, M12_MENU_INPUT_UP);
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_EF_TO_G pit fall input%d tick%u->%u pose%d:%d,%d,d%d\n",
+                                                                    fallInput, fallTick, state.world.gameTick,
+                                                                    state.world.party.mapIndex, state.world.party.mapX,
+                                                                    state.world.party.mapY, state.world.party.direction);
+                                                                REQUIRE(fallInput != M11_GAME_INPUT_IGNORED &&
+                                                                        state.world.party.mapIndex == 8 &&
+                                                                        state.world.party.mapX == 9 &&
+                                                                        state.world.party.mapY == 7 &&
+                                                                        find_floor_thing(&state, 8, 0x2848u,
+                                                                                         NULL, NULL),
+                                                                    "ordinary movement follows the open upper pit to the gem and Door98 landing");
+                                                                REQUIRE(dm1fd_face_with_test_refill(&state, 2),
+                                                                    "ordinary turn faces the native gem-opened Door98");
+                                                                int doorInput = M11_GameView_HandleInput(
+                                                                    &state, M12_MENU_INPUT_UP);
+                                                                REQUIRE(doorInput != M11_GAME_INPUT_IGNORED &&
+                                                                        state.world.party.mapIndex == 8 &&
+                                                                        state.world.party.mapX == 9 &&
+                                                                        state.world.party.mapY == 8,
+                                                                    "ordinary movement enters Door98 after sensor253 opens it");
+                                                                idle(&state, 4);
+                                                                doorInput = M11_GameView_HandleInput(
+                                                                    &state, M12_MENU_INPUT_UP);
+                                                                REQUIRE(doorInput != M11_GAME_INPUT_IGNORED &&
+                                                                        state.world.party.mapIndex == 8 &&
+                                                                        state.world.party.mapX == 9 &&
+                                                                        state.world.party.mapY == 9 &&
+                                                                        dm1cavern_owners(&state, 0x2848u) == 1,
+                                                                    "ordinary movement clears Door98 with the Green Gem remaining uniquely on the pit");
+                                                                puts("PASS continuous F-to-G gem transfer, pit descent and Door98 passage");
+                                                            }
                                                             puts("PASS Level 9 E/F to Level 10 Green Gem pickup and F return");
                                                         }
                                                         puts("PASS Level 9 E Vexirk combat and F-stair handoff");
