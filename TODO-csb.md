@@ -2375,3 +2375,18 @@ stale runtime explosion and verify zero changed pixels and no G0349
 consumption. This covers two controlled C15 effects with original media; a
 natural campaign explosion and stock-executable paired pixel comparison
 remain open.
+
+## CSB F0349 and Amiga pit verification gaps (2026-12-09)
+
+- The Atari F0349 real-media test uses an in-memory clone of the original
+  leader champion as a second inventory owner because the authentic Atari
+  Utility MINI.DAT starts with only the leader. A natural multi-champion save
+  and pickup-to-mouth sequence remain unverified.
+- The F31 C13 real-media potion has power 0. Nonzero potion power, the 900 mana
+  cap, and charged C009 waterskin consumption (`+800`, decrementing charge
+  while retaining the Thing) still need source-backed media tests.
+- D0R/C863 Amiga floor-pit pixels and C696 geometry pass through the shared
+  production viewport core with original graphics. The final M11 aperture is
+  occluded by the C013 movement panel, and no separate M11 callback receipt
+  currently proves that exact route. Add a narrow runtime draw receipt or
+  source-owned observer before claiming full D0R M11 callback coverage.

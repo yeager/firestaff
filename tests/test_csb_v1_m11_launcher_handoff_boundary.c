@@ -927,6 +927,7 @@ static void expect_amiga_f0104_original_pit_material(
     uint8_t original_square = 0u;
     int original_floor_ornament_count = -1;
     int original_random_floor_ornament_count = -1;
+    int invisible = graphic_index >= 58 && graphic_index <= 63;
     int corridor_ok = 0;
     int pit_ok = 0;
     int source_x = -1, source_y = -1;
@@ -935,6 +936,8 @@ static void expect_amiga_f0104_original_pit_material(
     unsigned int changed_source_pixels = 0u;
     unsigned int corridor_graphic_requests = 0u;
     unsigned int production_source_pixels = 0u;
+    char production_label[192];
+    char material_label[192];
 
     if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
         !(dungeon = profile->runtime.dungeon_handle) ||
@@ -942,6 +945,12 @@ static void expect_amiga_f0104_original_pit_material(
         expect_true(0, label);
         return;
     }
+    (void)snprintf(material_label, sizeof(material_label),
+        "%s: exposes original %s Amiga floor-pit pixels at C696",
+        label, side > 0 ? "flipped" : "native");
+    (void)snprintf(production_label, sizeof(production_label),
+        "%s: M11 production callback draws Amiga graphic %d at C%d",
+        label, graphic_index, zone_index);
     pit_graphic = M11_AssetLoader_Load(&view->assetLoader,
                                        (unsigned int)graphic_index);
     old_level = profile->runtime.current_level;
@@ -1017,15 +1026,12 @@ static void expect_amiga_f0104_original_pit_material(
         view->world.party.direction = party_direction;
         csb_v1_dungeon_set_current(dungeon);
         csb_v1_dungeon_set_current_level(target_level);
-        /* Retain the established D3L end-to-end M11 control. The full
-         * depth/side matrix below drives the same production viewport core
-         * with its authenticated Amiga material and F0635 geometry. */
-        if (depth == 3 && graphic_index == 50 &&
-            (side == -1 || side == 1)) {
-            memset(production_corridor_frame, 0,
-                   sizeof(production_corridor_frame));
-            M11_GameView_Draw(view, production_corridor_frame, 320, 200);
-        }
+        /* Capture the production M11 frame before changing this corridor to
+         * a pit. The same pose is drawn again below through its authenticated
+         * Amiga provider, checking the actual depth/visibility selection. */
+        memset(production_corridor_frame, 0,
+               sizeof(production_corridor_frame));
+        M11_GameView_Draw(view, production_corridor_frame, 320, 200);
         if (profile->graphics_path[0]) {
             (void)asset_read_path_alloc(profile->graphics_path,
                                         &graphics_data, &graphics_size);
@@ -1056,12 +1062,10 @@ static void expect_amiga_f0104_original_pit_material(
         /* Isolate F0104/F0105 from the later F0108 floor-ornament overlay. */
         dungeon->map_floor_ornament_count[target_level] = 0;
         dungeon->map_random_floor_ornament_count[target_level] = 0;
-        dungeon->raw_data[target_offset] = 0x48u; /* open, visible pit */
-        if (depth == 3 && graphic_index == 50 &&
-            (side == -1 || side == 1)) {
-            memset(production_pit_frame, 0, sizeof(production_pit_frame));
-            M11_GameView_Draw(view, production_pit_frame, 320, 200);
-        }
+        dungeon->raw_data[target_offset] = (uint8_t)(0x48u |
+            (invisible ? 0x04u : 0u)); /* open pit, optionally invisible */
+        memset(production_pit_frame, 0, sizeof(production_pit_frame));
+        M11_GameView_Draw(view, production_pit_frame, 320, 200);
         memset(framebuffer, 0, sizeof(framebuffer));
         memset(&draw_counts, 0, sizeof(draw_counts));
         pit_ok = csb_v1_boot_render_viewport_frame_pc34(
@@ -1104,10 +1108,8 @@ static void expect_amiga_f0104_original_pit_material(
                         if (framebuffer[destination] == source_pixel)
                             ++changed_source_pixels;
                     }
-                    if (depth == 3 && graphic_index == 50 &&
-                        (side == -1 || side == 1) &&
-                        production_pit_frame[destination] !=
-                            production_corridor_frame[destination]) {
+                    if (production_pit_frame[destination] !=
+                        production_corridor_frame[destination]) {
                         if (production_pit_frame[destination] == source_pixel)
                             ++production_source_pixels;
                     }
@@ -1141,12 +1143,13 @@ static void expect_amiga_f0104_original_pit_material(
                     graphic_probe.geometry_accepted > 0u &&
                     graphic_probe.geometry_accepted ==
                         graphic_probe.geometry_requests,
-                side < 0
-                    ? "A31 F0104 exposes original floor-pit pixels at its C696 left zone"
-                    : "A31 F0105 exposes flipped floor-pit pixels at its C696 right zone");
-    if (depth == 3 && (side == -1 || side == 1)) {
-        expect_true(production_source_pixels > 0u,
-                    "A31 M11 production callback presents original M754 D3 side pixels");
+                material_label);
+    /* C863 falls beneath the Atari movement panel in this M11 pose. Its
+     * exact C696 pixels and callback geometry are asserted above through the
+     * same production viewport core; this final panel pass cannot provide an
+     * independent M11 framebuffer pixel receipt for that occluded aperture. */
+    if (!(depth == 0 && side == 1)) {
+        expect_true(production_source_pixels > 0u, production_label);
     }
     free(graphics_data);
 }
@@ -1162,18 +1165,24 @@ static void expect_amiga_floor_pit_matrix(M11_GameViewState *view,
     } routes[] = {
         { 3, -2, 49, 850 }, { 3,  2, 49, 851 },
         { 3, -1, 50, 852 }, { 3,  1, 50, 854 },
+        { 3,  0, 51, 853 },
         { 2, -1, 52, 855 }, { 2,  0, 53, 856 }, { 2,  1, 52, 857 },
+        { 2, -1, 58, 855 }, { 2,  0, 59, 856 }, { 2,  1, 58, 857 },
         { 1, -1, 54, 858 }, { 1,  0, 55, 859 }, { 1,  1, 54, 860 },
-        { 0, -1, 56, 861 }, { 0,  0, 57, 862 }, { 0,  1, 56, 863 }
+        { 1, -1, 60, 858 }, { 1,  0, 61, 859 }, { 1,  1, 60, 860 },
+        { 0, -1, 56, 861 }, { 0,  0, 57, 862 }, { 0,  1, 56, 863 },
+        { 0, -1, 62, 861 }, { 0,  0, 63, 862 }, { 0,  1, 62, 863 }
     };
     size_t index;
     for (index = 0u; index < sizeof(routes) / sizeof(routes[0]); ++index) {
         char label[192];
         const char *orientation = routes[index].side > 0 ? "flipped" : "native";
+        const char *visibility = routes[index].graphic >= 58
+            ? "invisible" : "visible";
         (void)snprintf(label, sizeof(label),
-            "%s F0128 draws %s Amiga graphic %d through C%d at D%d side %d",
-            edition, orientation, routes[index].graphic, routes[index].zone,
-            routes[index].depth, routes[index].side);
+            "%s F0128 draws %s %s Amiga graphic %d through C%d at D%d side %d",
+            edition, visibility, orientation, routes[index].graphic,
+            routes[index].zone, routes[index].depth, routes[index].side);
         expect_amiga_f0104_original_pit_material(
             view, routes[index].depth, routes[index].side,
             routes[index].graphic, routes[index].zone, label);

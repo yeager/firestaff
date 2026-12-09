@@ -45,6 +45,13 @@
 
 static int failures;
 
+#define CHECK(condition, message) do { \
+    if (!(condition)) { \
+        fprintf(stderr, "FAIL: %s\n", (message)); \
+        ++failures; \
+    } \
+} while (0)
+
 static uint16_t f31_find_original_food_thing(
     const CSB_V1_RuntimeProfile *runtime, int *out_icon)
 {
@@ -73,6 +80,249 @@ static uint16_t f31_find_original_food_thing(
         return thing;
     }
     return THING_NONE;
+}
+
+static uint16_t f31_find_original_water_potion(
+    const CSB_V1_RuntimeProfile *runtime)
+{
+    const CSB_V1_DungeonData *dungeon = runtime ? runtime->dungeon_handle : NULL;
+    int index;
+
+    if (!runtime || !dungeon ||
+        dungeon->thing_type_counts[THING_TYPE_POTION] <= 0) return THING_NONE;
+    for (index = 0; index < dungeon->thing_type_counts[THING_TYPE_POTION]; ++index) {
+        const uint16_t thing = (uint16_t)((THING_TYPE_POTION << 10) | index);
+        const uint8_t *record;
+        int type = -1;
+        int record_size = 0;
+        uint16_t word;
+
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, thing, &type, NULL, &record_size);
+        if (!record || type != THING_TYPE_POTION || record_size < 4 ||
+            (record[0] == 0xffu && record[1] == 0xffu) ||
+            (csb_v1_runtime_object_allowed_slots(runtime, thing) & 1u) == 0u ||
+            csb_v1_runtime_get_object_weight_pc34_compat(runtime, thing) <= 0) {
+            continue;
+        }
+        word = (uint16_t)record[2] | ((uint16_t)record[3] << 8);
+        if (((word >> 8) & 0x7fu) == 15u) return thing;
+    }
+    return THING_NONE;
+}
+
+static uint16_t f31_find_original_mana_potion(
+    const CSB_V1_RuntimeProfile *runtime, int *out_power)
+{
+    const CSB_V1_DungeonData *dungeon = runtime ? runtime->dungeon_handle : NULL;
+    int index;
+
+    if (out_power) *out_power = -1;
+    if (!runtime || !dungeon ||
+        dungeon->thing_type_counts[THING_TYPE_POTION] <= 0) return THING_NONE;
+    for (index = 0; index < dungeon->thing_type_counts[THING_TYPE_POTION]; ++index) {
+        const uint16_t thing = (uint16_t)((THING_TYPE_POTION << 10) | index);
+        const uint8_t *record;
+        int type = -1;
+        int record_size = 0;
+
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, thing, &type, NULL, &record_size);
+        if (!record || type != THING_TYPE_POTION || record_size < 4 ||
+            (record[0] == 0xffu && record[1] == 0xffu) ||
+            (record[3] & 0x7fu) != 13u ||
+            (csb_v1_runtime_object_allowed_slots(runtime, thing) & 1u) == 0u ||
+            csb_v1_runtime_get_object_weight_pc34_compat(runtime, thing) <= 0) {
+            continue;
+        }
+        if (out_power) *out_power = record[2];
+        return thing;
+    }
+    return THING_NONE;
+}
+
+/* ReDMCSB PANEL.C F0349:1832-1844 adds 1600 water for C15, caps at 2048,
+ * retains the same Thing as C20 and requests C08 at :1944. The F31J retail
+ * MINI.DAT contains the authentic C15 record; only assigning it to the
+ * controlled leader hand is synthetic. */
+static int check_f31_original_c15_water(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view
+        ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_RuntimeProfile *runtime = profile ? &profile->runtime : NULL;
+    const int leader_index = runtime ? runtime->leader_index : -1;
+    CSB_V1_Champion *leader = runtime && leader_index >= 0 &&
+        leader_index < runtime->party_state.ChampionCount
+            ? &runtime->party_state.Champions[leader_index] : NULL;
+    const uint16_t old_hand = runtime
+        ? runtime->party_state.LeaderHandThing : THING_NONE;
+    const uint16_t potion = f31_find_original_water_potion(runtime);
+    const uint8_t *record = runtime && potion != THING_NONE
+        ? csb_v1_dungeon_get_thing_record(
+              runtime->dungeon_handle, potion, NULL, NULL, NULL) : NULL;
+    const int old_weight = runtime && potion != THING_NONE
+        ? csb_v1_runtime_get_object_weight_pc34_compat(runtime, potion) : 0;
+    const int water_before = leader ? leader->Water : 0;
+    const uint16_t load_before = leader ? leader->Load : 0u;
+    const uint32_t audio_before = runtime
+        ? runtime->audio_runtime.totalRequests : 0u;
+    uint16_t original_word;
+    uint16_t expected_word;
+    int expected_water = water_before + 1600;
+    int new_weight;
+
+    CHECK(runtime && runtime->dungeon_handle && leader && old_hand == THING_NONE &&
+              potion != THING_NONE && record && old_weight > 0 &&
+              load_before <= UINT16_MAX - (unsigned int)old_weight,
+          "F31 retail MINI.DAT supplies an original mouth-allowed C15 potion");
+    if (!runtime || !leader || old_hand != THING_NONE || potion == THING_NONE ||
+        !record || old_weight <= 0 ||
+        load_before > UINT16_MAX - (unsigned int)old_weight) return 0;
+
+    original_word = (uint16_t)record[2] | ((uint16_t)record[3] << 8);
+    expected_word = (uint16_t)((original_word & 0x80ffu) | (20u << 8));
+    if (expected_water > 2048) expected_water = 2048;
+    if (!view->inventoryPanelActive) {
+        CHECK(M11_GameView_HandlePointerButton(
+                  view, 50, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                  M11_GAME_INPUT_REDRAW && view->inventoryPanelActive,
+              "F31 C187 opens inventory before C070 C15 consumption");
+    }
+    CHECK(M11_GameView_SetActingChampion(view, leader_index),
+          "F31 inventory selects the authentic leader for C070");
+    leader->Load = (uint16_t)(load_before + (unsigned int)old_weight);
+    runtime->party_state.LeaderHandThing = potion;
+    CHECK(M11_GameView_HandlePointerButton(
+              view, 64, 54, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+              M11_GAME_INPUT_REDRAW && !view->v1FoodCommandPending &&
+              runtime->party_state.LeaderHandThing == potion,
+          "F31 C545 dispatches original C15 through F0349 and retains its Thing");
+    new_weight = csb_v1_runtime_get_object_weight_pc34_compat(runtime, potion);
+    CHECK(runtime->party_state.Champions[leader_index].Water == expected_water &&
+              ((uint16_t)record[2] | ((uint16_t)record[3] << 8)) == expected_word,
+          "F31 F0349 caps water and transforms the same C15 record to C20");
+    CHECK(runtime->party_state.Champions[leader_index].Load ==
+              (uint16_t)(load_before + (unsigned int)new_weight) &&
+              new_weight == 1 && runtime->party_state.LeaderHandThing == potion &&
+              view->leaderHandObjectPresent && view->leaderHandThing == potion &&
+              view->leaderHandIconIndex ==
+                  csb_v1_runtime_object_icon_index(runtime, potion),
+          "F31 F0296 refreshes the same empty flask, icon and source load");
+    CHECK(runtime->audio_runtime.totalRequests == audio_before + 1u &&
+              runtime->audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SWALLOW,
+          "F31 F0349 requests exactly one C08 swallow after C15");
+    CHECK(!view->v1FoodCommandPending && !view->v1FoodAwaitingPresentation &&
+              view->v1MouthAnimationFrameCount == 0,
+          "F31 retained C20 flask does not schedule removed-food mouth frames");
+    printf("F31 F0349 C15: thing=%04x water=%d->%d load=%u->%u icon=%d C08=%d\n",
+           potion, water_before, runtime->party_state.Champions[leader_index].Water,
+           (unsigned int)load_before,
+           (unsigned int)runtime->party_state.Champions[leader_index].Load,
+           view->leaderHandIconIndex,
+           runtime->audio_runtime.lastPlayedSoundIndex);
+    return 1;
+}
+
+/* ReDMCSB PANEL.C F0349:1850-1868 adds the adjusted C13 amount to mana,
+ * caps it at 900 and half-adjusts beyond MaximumMana; :1938-1944 retains the
+ * empty flask and requests C08. F31J's original campaign table has C13 power 0. */
+static int check_f31_original_c13_mana(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view
+        ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_RuntimeProfile *runtime = profile ? &profile->runtime : NULL;
+    const int leader_index = runtime ? runtime->leader_index : -1;
+    CSB_V1_Champion *leader = runtime && leader_index >= 0 &&
+        leader_index < runtime->party_state.ChampionCount
+            ? &runtime->party_state.Champions[leader_index] : NULL;
+    const uint16_t prior_hand = runtime
+        ? runtime->party_state.LeaderHandThing : THING_NONE;
+    const int prior_weight = runtime && prior_hand != THING_NONE
+        ? csb_v1_runtime_get_object_weight_pc34_compat(runtime, prior_hand) : 0;
+    const uint8_t *prior_record = runtime && prior_hand != THING_NONE
+        ? csb_v1_dungeon_get_thing_record(
+              runtime->dungeon_handle, prior_hand, NULL, NULL, NULL) : NULL;
+    const uint16_t potion = f31_find_original_mana_potion(runtime, NULL);
+    const uint8_t *record = runtime && potion != THING_NONE
+        ? csb_v1_dungeon_get_thing_record(
+              runtime->dungeon_handle, potion, NULL, NULL, NULL) : NULL;
+    const int old_weight = runtime && potion != THING_NONE
+        ? csb_v1_runtime_get_object_weight_pc34_compat(runtime, potion) : 0;
+    const uint16_t mana_before = leader ? (uint16_t)leader->CurrentMana : 0u;
+    const uint16_t load_before = leader && prior_weight > 0 &&
+        leader->Load >= (unsigned int)prior_weight
+            ? (uint16_t)(leader->Load - (unsigned int)prior_weight)
+            : (leader ? leader->Load : 0u);
+    const uint32_t audio_before = runtime
+        ? runtime->audio_runtime.totalRequests : 0u;
+    const int power = record ? record[2] : 0;
+    const uint16_t maximum_mana = leader ? (uint16_t)leader->MaximumMana : 0u;
+    uint16_t original_word;
+    uint16_t expected_word;
+    int adjusted = power / 25 + 8;
+    int expected_mana;
+    int new_weight;
+
+    CHECK(runtime && runtime->dungeon_handle && leader &&
+              (prior_hand == THING_NONE ||
+               (prior_weight == 1 && prior_record &&
+                (prior_record[3] & 0x7fu) == 20u)) &&
+              potion != THING_NONE && record &&
+              old_weight > 0 && load_before <= UINT16_MAX - (unsigned int)old_weight,
+          "F31 retail world supplies its original C13 and valid leader-hand state");
+    if (!runtime || !leader ||
+        (prior_hand != THING_NONE &&
+         (prior_weight != 1 || !prior_record ||
+          (prior_record[3] & 0x7fu) != 20u)) ||
+        potion == THING_NONE || !record || old_weight <= 0 ||
+        load_before > UINT16_MAX - (unsigned int)old_weight) return 0;
+
+    /* The C15 case above leaves its empty flask in hand. Clear only that
+     * controlled test hand and its one-unit carried weight before C13. */
+    CHECK(((uint16_t)record[3] & 0x7fu) == 13u,
+          "F31 original C13 record retains its source potion type before use");
+    if (((uint16_t)record[3] & 0x7fu) != 13u) return 0;
+    if (prior_hand != THING_NONE)
+        M11_GameView_ClearV1LeaderHandObject(view);
+    leader->Load = load_before;
+    CHECK(M11_GameView_SetActingChampion(view, leader_index),
+          "F31 C13 action selects the same live source champion");
+    expected_mana = mana_before + adjusted + (adjusted - 8);
+    if (expected_mana > 900) expected_mana = 900;
+    if (expected_mana > maximum_mana) {
+        int baseline = mana_before > maximum_mana ? mana_before : maximum_mana;
+        expected_mana -= (expected_mana - baseline) >> 1;
+    }
+    original_word = (uint16_t)record[2] | ((uint16_t)record[3] << 8);
+    expected_word = (uint16_t)((original_word & 0x80ffu) | (20u << 8));
+    leader->Load = (uint16_t)(load_before + (unsigned int)old_weight);
+    runtime->party_state.LeaderHandThing = potion;
+    CHECK(M11_GameView_HandlePointerButton(
+              view, 64, 54, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+              M11_GAME_INPUT_REDRAW && !view->v1FoodCommandPending &&
+              runtime->party_state.LeaderHandThing == potion,
+          "F31 C545 dispatches the original C13 through F0349");
+    new_weight = csb_v1_runtime_get_object_weight_pc34_compat(runtime, potion);
+    CHECK(runtime->party_state.Champions[leader_index].CurrentMana == expected_mana &&
+              ((uint16_t)record[2] | ((uint16_t)record[3] << 8)) == expected_word,
+          "F31 F0349 applies C13 mana and transforms the same record to C20");
+    CHECK(runtime->party_state.Champions[leader_index].Load ==
+              (uint16_t)(load_before + (unsigned int)new_weight) && new_weight == 1 &&
+              view->leaderHandObjectPresent && view->leaderHandThing == potion &&
+              view->leaderHandIconIndex ==
+                  csb_v1_runtime_object_icon_index(runtime, potion),
+          "F31 C13 refresh preserves empty-flask identity, icon and source load");
+    CHECK(runtime->audio_runtime.totalRequests == audio_before + 1u &&
+              runtime->audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SWALLOW,
+          "F31 C13 F0349 requests exactly one C08 swallow");
+    printf("F31 F0349 C13: thing=%04x power=%d mana=%u->%u load=%u->%u icon=%d C08=%d\n",
+           potion, power, (unsigned int)mana_before,
+           (unsigned int)runtime->party_state.Champions[leader_index].CurrentMana,
+           (unsigned int)load_before,
+           (unsigned int)runtime->party_state.Champions[leader_index].Load,
+           view->leaderHandIconIndex,
+           runtime->audio_runtime.lastPlayedSoundIndex);
+    return 1;
 }
 
 static int f31_is_melee_contact_action(unsigned char action)
@@ -484,13 +734,6 @@ static int test_set_env(const char *name, const char *value)
     return unsetenv(name) == 0;
 #endif
 }
-
-#define CHECK(condition, message) do { \
-    if (!(condition)) { \
-        fprintf(stderr, "FAIL: %s\n", (message)); \
-        ++failures; \
-    } \
-} while (0)
 
 /* The authenticated later F31 save contains the food-free prison exit plus
  * populated campaign Thing pools. Exercise F0349 against that saved runtime
@@ -3956,6 +4199,14 @@ int main(void)
                     &view, 50, 10, DM1_V1_MOUSE_MASK_LEFT_PC34);
             }
         }
+    }
+
+    /* The default English/Japanese F31 MINI.DAT route is also original
+     * media. Test C15 water followed by a deterministic C13 mana potion when
+     * those authentic records exist in the selected campaign. */
+    if (!user_save_path || !user_save_path[0]) {
+        (void)check_f31_original_c15_water(&view);
+        (void)check_f31_original_c13_mana(&view);
     }
 
     M11_GameView_Shutdown(&view);

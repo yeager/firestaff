@@ -1595,3 +1595,30 @@ priority is 245 (255 minus 10).
   M754 D3L pixels at C852. D2-D0 variants, a same-pose original-renderer
   comparison, and full Amiga viewport parity remain open. Test:
   `csb_v1_amiga31_m12_m11_real_media_handoff`.
+
+## CSB F0349 source-route verification (2026-12-09)
+
+The authentic Atari ST 2.1 MINI.DAT route now exercises the ordinary C232 mouth
+click with an original map-linked food Thing, source C206/C205 presentation
+frames, eight 50 Hz VBlanks per frame, and one C08 swallow after the fourth
+delay. The source MINI.DAT starts with only the leader, so the test adds a
+second champion by cloning the authenticated leader record in memory. This
+controlled setup verifies ReDMCSB's split ownership: F0349 applies food to
+G0423 while F0298 removes the held item's weight from G0411. The source disk
+and save remain unchanged. `csb_v1_atari_f0349_mouth_route` passes against the
+original Atari package.
+
+The F31 FM Towns real-media test also covers original C15 water and C13 mana
+potions through C545/F0349. It checks water/mana arithmetic, the 2048/900
+limits, C20 conversion with retained Thing identity, leader-hand load/icon
+refresh, and one C08 request. Both English FM Towns real-media handoff and this
+F0349 path pass.
+
+The Amiga floor-pit matrix now checks visible and hidden source records at
+D3-D0, including D3 center and the D2-D0 zones, using original A31M/A35M
+GRAPHICS.DAT graphics and C696/F0635 geometry. Source-pixel and geometry
+assertions pass through the shared production viewport core. The D0R/C863
+aperture is covered by the direct core pixel assertion; its final M11 pixels
+are occluded by the C013 movement panel, so this test does not claim an
+independent M11 framebuffer receipt for that route. A31, A35M, A35E, Atari,
+and FM Towns focused real-media handoff tests all pass.

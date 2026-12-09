@@ -19679,6 +19679,28 @@ endif()
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_CSB_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back.stx;FIRESTAFF_CSB_ATARI_MINI=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z::HardDisk/2009-02-22 PP/MINI.DAT"
         LABELS "csb;real_data;m11;hud")
+
+    add_executable(test_csb_v1_atari_f0349_mouth_route
+        tests/test_csb_v1_atari_f0349_mouth_route.c
+    )
+    target_include_directories(test_csb_v1_atari_f0349_mouth_route PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_csb_v1_atari_f0349_mouth_route
+        PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    if(NOT MSVC)
+        target_compile_options(test_csb_v1_atari_f0349_mouth_route PRIVATE
+            -Wall -Wextra -O2)
+    endif()
+    add_test(
+        NAME csb_v1_atari_f0349_mouth_route
+        COMMAND test_csb_v1_atari_f0349_mouth_route
+    )
+    set_tests_properties(csb_v1_atari_f0349_mouth_route PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_CSB_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back.stx;FIRESTAFF_CSB_ATARI_MINI=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z::HardDisk/2009-02-22 PP/MINI.DAT;FIRESTAFF_AUDIO_ENABLE_SDL=0"
+        LABELS "csb;atari;real_data;m11;f0349")
+
     add_test(
         NAME csb_v1_real_media_hash_lock
         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_real_media_hash_lock.sh"
