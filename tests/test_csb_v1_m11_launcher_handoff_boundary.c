@@ -4422,6 +4422,60 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         &view, "A31M APPB handoff reaches a live native C127 mirror");
     expect_amiga_f0349_empty_hand_route(
         &view, "A31M C545 pointer opens the source food/water panel");
+    {
+        uint8_t ending_frame[320u * 200u];
+        uint8_t ending_palette_rgb8[256][3];
+        uint32_t vbl;
+        int palette_matches = 1;
+
+        /* Drive the production state-derived game-won guard with this
+         * selected A31M package's sibling ENDA.DAT. This covers the actual
+         * loader, M11 frame/palette presenter, sound transport, and source
+         * VBlank schedule without patching original media or game state. */
+        view.gameWon = 1;
+        for (vbl = 0u; vbl < 5500u && !view.csbAmigaEndaFinished; ++vbl) {
+            (void)M11_GameView_AdvanceIdleTick(&view);
+        }
+        expect_true(view.csbAmigaEndaActive &&
+                        view.csbAmigaEndaFinished &&
+                        view.csbAmigaEndaByteCount == 91420u &&
+                        view.csbAmigaEndaRuntime.base_frame_count == 2u &&
+                        view.csbAmigaEndaRuntime.delta_frame_count == 424u &&
+                        view.csbAmigaEndaRuntime.palette_event_count == 3u &&
+                        view.csbAmigaEndaRuntime.sound_event_count == 3u,
+                    "A31M game-won handoff plays authentic ENDA through DO");
+        expect_true(view.audioState.csbAmigaEndaSoundAccepted &&
+                        view.audioState.csbAmigaEndaSoundByteCount == 3107 &&
+                        view.audioState.csbAmigaEndaSoundLeftVolume == 17 &&
+                        view.audioState.csbAmigaEndaSoundRightVolume == 19 &&
+                        view.audioState.csbAmigaEndaSoundDevicePeriod == 650,
+                    "A31M ENDA SO events reach the Paula stereo transport");
+        memset(ending_frame, 0, sizeof(ending_frame));
+        M11_GameView_Draw(&view, ending_frame, 320, 200);
+        expect_true(memcmp(ending_frame, view.csbAmigaEndaRuntime.pixels,
+                           sizeof(ending_frame)) == 0,
+                    "A31M ENDA's final source raster reaches the M11 framebuffer");
+        if (!M11_Render_CopyIndexedPaletteRgb8(ending_palette_rgb8)) {
+            palette_matches = 0;
+        } else {
+            int color;
+            for (color = 0; color < 256 && palette_matches; ++color) {
+                int channel;
+                for (channel = 0; channel < 3; ++channel) {
+                    const uint8_t nibble =
+                        view.csbAmigaEndaRuntime.palette_rgb4[color & 15]
+                                                            [channel];
+                    if (ending_palette_rgb8[color][channel] !=
+                        (uint8_t)((nibble << 4u) | nibble)) {
+                        palette_matches = 0;
+                        break;
+                    }
+                }
+            }
+        }
+        expect_true(palette_matches,
+                    "A31M ENDA RGB4 registers reach the rendered palette");
+    }
     M11_GameView_Shutdown(&view);
     {
         static const struct {
