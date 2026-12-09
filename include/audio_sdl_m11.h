@@ -24,6 +24,7 @@ typedef enum {
 } M11_AudioMarker;
 
 #define M11_AUDIO_SAMPLE_RATE 22050
+#define M11_AUDIO_CSB_AMIGA_ANIM_DEVICE_PERIOD 650
 #define M11_AUDIO_SOURCE_SND3_SAMPLE_RATE 6000
 #define M11_AUDIO_SOURCE_SND8_SAMPLE_RATE 11126
 #define M11_AUDIO_DM1_PC34_SWSH_SAMPLE_RATE 6000
@@ -85,6 +86,9 @@ typedef struct {
     void* dm1AmigaStereoStream[2];
     unsigned char dm1AmigaStereoLeftVolume[2];
     unsigned char dm1AmigaStereoRightVolume[2];
+    /* CSB Amiga ANIM owns SO/SD stereo cues on a dedicated stream; it does
+     * not share the DM1 A36 overlapping-sound mixer. */
+    void* csbAmigaEndaStereoStream;
     /* Independent native SONG.DAT transport; never contains SFX PCM. */
     void* musicStream;
     void* movieStream; /* DM2 Mac mixed film PCM, isolated from SFX. */
@@ -98,6 +102,7 @@ typedef struct {
     int   hostPaused;
     int   hostResumeSdlStream;
     int   hostResumeDm1AmigaStereoStream[2];
+    int   hostResumeCsbAmigaEndaStereoStream;
     int   hostResumeMusicStream;
     int   hostResumeMovieStream;
     int   hostResumeCddaStream;
@@ -147,6 +152,13 @@ typedef struct {
     int csbAmigaRuntimeSoundMixerVolume;
     unsigned int csbAmigaRuntimeSoundHash;
     int csbAmigaRuntimeSoundQueuedCount;
+    int csbAmigaEndaSoundAccepted;
+    int csbAmigaEndaSoundByteCount;
+    int csbAmigaEndaSoundLeftVolume;
+    int csbAmigaEndaSoundRightVolume;
+    int csbAmigaEndaSoundDevicePeriod;
+    unsigned int csbAmigaEndaSoundHash;
+    int csbAmigaEndaSoundQueuedCount;
     int csbFmtownsRuntimeSoundAccepted;
     int csbFmtownsRuntimeSoundByteCount;
     int csbFmtownsRuntimeSoundSourceVolume;
@@ -318,6 +330,16 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaVolume(
     int sourcePeriod,
     unsigned int sourceHash,
     int paulaVolume);
+/* ReDMCSB ANIM.C F1223 uses signed 8-bit SD samples, scales each raw SO
+ * volume as (volume+1)>>2, and always submits device period 650. */
+int M11_Audio_RenderCsbAmigaEndaPcm(
+    const int8_t* source, size_t sourceBytes,
+    unsigned char leftVolume, unsigned char rightVolume,
+    float* interleavedStereo, size_t frameCapacity, size_t* outFrames);
+int M11_Audio_PlayCsbAmigaEndaPcm(
+    M11_AudioState* state, const int8_t* source, size_t sourceBytes,
+    unsigned char leftVolume, unsigned char rightVolume,
+    unsigned int sourceHash);
 /* F0908/F0909 SWSH assigns G0744 directly to audio.device ioa_Period.
  * Unlike SOUND.C F0709, this source value is already a Paula device period. */
 int M11_Audio_PlayAmigaDmaPcmAtPaulaVolume(

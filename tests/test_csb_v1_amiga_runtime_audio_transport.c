@@ -2,6 +2,7 @@
 #include "audio_sdl_m11.h"
 
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 
 static unsigned int fnv1a(const unsigned char* bytes, int count)
@@ -26,6 +27,9 @@ int main(void)
 {
     M11_AudioState state;
     unsigned char source[] = { 0x80u, 0x00u, 0x7fu, 0xffu };
+    int8_t endaSource[] = { INT8_MIN, 0, INT8_MAX, -1 };
+    float endaStereo[64];
+    size_t endaFrames = 0u;
     unsigned int hash = fnv1a(source, (int)sizeof(source));
     int ok = 1;
 
@@ -81,6 +85,43 @@ int main(void)
     ok &= expect(!state.csbAmigaRuntimeSoundAccepted &&
                      state.csbAmigaRuntimePcm.sampleCount == 0,
                  "rejection clears stale Amiga source data");
+    ok &= expect(M11_Audio_RenderCsbAmigaEndaPcm(
+                     endaSource, sizeof(endaSource), 0x44u, 0x4cu,
+                     endaStereo, 32u, &endaFrames) && endaFrames == 17u,
+                 "ENDA preserves its signed PCM cadence at device period 650");
+    if (endaFrames == 17u) {
+        ok &= expect(endaStereo[0] == -17.0f / 64.0f &&
+                     endaStereo[1] == -19.0f / 64.0f &&
+                     endaStereo[10] == 0.0f &&
+                     endaStereo[18] == (127.0f / 128.0f) * (17.0f / 64.0f) &&
+                     endaStereo[19] == (127.0f / 128.0f) * (19.0f / 64.0f),
+                     "ENDA applies (volume+1)>>2 independently to L/R");
+    }
+    ok &= expect(!M11_Audio_RenderCsbAmigaEndaPcm(
+                     endaSource, sizeof(endaSource), 0x44u, 0x4cu,
+                     endaStereo, 16u, &endaFrames) && endaFrames == 0u,
+                 "ENDA rejects a truncated stereo output buffer");
+    ok &= expect(M11_Audio_PlayCsbAmigaEndaPcm(
+                     &state, endaSource, sizeof(endaSource),
+                     0x44u, 0x4cu, fnv1a((const unsigned char*)endaSource,
+                                        (int)sizeof(endaSource))) &&
+                 state.csbAmigaEndaSoundAccepted &&
+                 state.csbAmigaEndaSoundByteCount == (int)sizeof(endaSource) &&
+                 state.csbAmigaEndaSoundLeftVolume == 17 &&
+                 state.csbAmigaEndaSoundRightVolume == 19 &&
+                 state.csbAmigaEndaSoundDevicePeriod == 650,
+                 "CSB ENDA transport retains separate Paula volumes and period");
+    if (M11_Audio_IsAvailable(&state)) {
+        ok &= expect(state.csbAmigaEndaStereoStream != NULL &&
+                         state.csbAmigaEndaSoundQueuedCount == 1,
+                     "CSB ENDA submits interleaved stereo to its own SDL stream");
+    }
+    ok &= expect(!M11_Audio_PlayCsbAmigaEndaPcm(
+                     &state, endaSource, sizeof(endaSource),
+                     0x44u, 0x4cu,
+                     fnv1a((const unsigned char*)endaSource,
+                           (int)sizeof(endaSource)) ^ 1u),
+                 "ENDA rejects a mismatched authenticated source hash");
     M11_Audio_Shutdown(&state);
     return ok ? 0 : 1;
 }
