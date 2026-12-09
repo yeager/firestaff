@@ -268,10 +268,11 @@ int main(void)
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_ENTRY_B_BUTTON_ONLY")) {
-        /* Isolated original-PC34 start at the genuine Level 9 entry.
-         * The first fakewall at (8,30) is traversed by ordinary M11 movement. */
+        /* Isolated original-PC34 start at either authentic Level 9 arrival.
+         * The entry fakewall route and A-pit landing are separate probes. */
+        int pitEntry = getenv("FIRESTAFF_TEST_DM1_LEVEL9_B_FROM_PIT_ENTRY") != NULL;
         state.world.party.mapIndex = state.world.partyMapIndex = 8;
-        state.world.party.mapX = 12;
+        state.world.party.mapX = pitEntry ? 21 : 12;
         state.world.party.mapY = 26;
         state.world.party.direction = 2;
         for (int h = 0; h < 3; ++h) {
@@ -284,6 +285,47 @@ int main(void)
         }
         state.world.party.championCount = 3;
         state.world.party.activeChampionIndex = 0;
+        if (pitEntry) {
+            static const int moves[4] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD, MOVE_LEFT};
+            for (int i = 0; i < 4; ++i) {
+                struct PartyState_Compat probe = state.world.party;
+                struct MovementResult_Compat edge;
+                int ok = F0702_MOVEMENT_TryMove_Compat(state.world.dungeon, &probe,
+                                                        moves[i], &edge);
+                fprintf(stderr, "LEVEL9_PIT_ENTRY edge%d ok%d to%d:%d,%d result%d\n",
+                        moves[i], ok, ok ? edge.newMapIndex : -1,
+                        ok ? edge.newMapX : -1, ok ? edge.newMapY : -1,
+                        ok ? edge.resultCode : -1);
+            }
+            static const int approaches[][3] = {
+                {23,26,1}, {25,26,3}, {24,25,2}, {24,27,0}
+            };
+            unsigned char *target = &state.world.dungeon->tiles[8].squareData[
+                20 * state.world.dungeon->maps[8].height + 28];
+            for (int i = 0; i < 4; ++i) {
+                int reachable = dm1fd_plan_square(&state, 8, approaches[i][0],
+                                                   approaches[i][1], NULL, 1);
+                fprintf(stderr, "LEVEL9_PIT_ENTRY candidate-B approach%d,%d terrain%d\n",
+                        approaches[i][0], approaches[i][1], reachable);
+                if (!reachable || !dm1fd_walk_to_square(&state, 8, approaches[i][0],
+                                                         approaches[i][1]) ||
+                    !dm1cavern_face(&state, approaches[i][2])) continue;
+                M11_GameView_Draw(&state, frame, 320, 200);
+                if (dm1heal_click(&state, frame, 112, 82)) idle(&state, 2);
+                fprintf(stderr, "LEVEL9_PIT_ENTRY party%d,%d,d%d target%02x sensor424type%d\n",
+                        state.world.party.mapX, state.world.party.mapY,
+                        state.world.party.direction, *target,
+                        state.world.things->sensors[424].sensorType);
+                if ((*target & 4u) != 0) {
+                    puts("PASS Level 9 sensor424 opens its original fakewall from the Level 8 A-pit arrival");
+                    result = 0;
+                    goto done;
+                }
+            }
+            puts("PROBE Level 9 B sensor approach from the Level 8 A-pit arrival remains unresolved");
+            result = 0;
+            goto done;
+        }
         {
             static const int around[][2] = {{23,26},{25,26},{24,25},{24,27}};
             for (int i = 0; i < 4; ++i) {
@@ -328,6 +370,12 @@ int main(void)
         }
         REQUIRE(dm1fd_map8_open_west_button_door(&state, frame),
                 "ordinary movement opens Door97 and retrieves the original scroll after the first fakewall");
+        for (int y = 0; y < state.world.dungeon->maps[8].height; ++y) {
+            fprintf(stderr, "LEVEL9_REACH_AFTER_DOOR97 %02d ", y);
+            for (int x = 0; x < state.world.dungeon->maps[8].width; ++x)
+                fputc(dm1fd_plan_square(&state, 8, x, y, NULL, 1) ? '+' : '.', stderr);
+            fputc('\n', stderr);
+        }
         {
             int liveFirst = -1, terrainFirst = -1;
             int live = dm1fd_plan_square(&state, 8, 24, 27, &liveFirst, 0);
@@ -396,21 +444,29 @@ int main(void)
                         int si = THING_GET_INDEX(thing);
                         if (si < 0 || si >= state.world.things->sensorCount) continue;
                         const struct DungeonSensor_Compat *sensor = &state.world.things->sensors[si];
-                        if (sensor->sensorType >= DM1_SENSOR_WALL_ORNAMENT_CLICK &&
-                            sensor->sensorType <= DM1_SENSOR_WALL_END_GAME)
-                            fprintf(stderr, "LEVEL9_G_STAIR wall-sensor%d type%d data%d at%d,%d cell%d target%d,%d delay%d effect%d once%d\n",
+                        if (sensor->sensorType <= DM1_SENSOR_WALL_END_GAME)
+                            fprintf(stderr, "LEVEL9_G_STAIR sensor%d type%d data%d at%d,%d cell%d target%d,%d cell%d delay%d effect%d once%d\n",
                                     si, sensor->sensorType, sensor->sensorData, x, y, THING_GET_CELL(thing), sensor->targetMapX,
-                                    sensor->targetMapY, sensor->value, sensor->effect, sensor->onceOnly);
+                                    sensor->targetMapY, sensor->targetCell, sensor->value, sensor->effect, sensor->onceOnly);
                     }
                 }
             for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
                 int gx = -1, gy = -1;
                 if (state.world.things->groups[gi].health[0] &&
-                    locate_group(&state, gi, &gx, &gy, NULL) == 8)
+                    locate_group(&state, gi, &gx, &gy, NULL) == 8) {
                     fprintf(stderr, "LEVEL9_G_STAIR live C04%d type%d at%d,%d count%d HP%u\n",
                             gi, state.world.things->groups[gi].creatureType, gx, gy,
                             state.world.things->groups[gi].count + 1,
                             state.world.things->groups[gi].health[0]);
+                    unsigned short carried = state.world.things->groups[gi].slot;
+                    if (carried != THING_NONE && carried != THING_ENDOFLIST) {
+                        int icon = M11_GameView_GetObjectIconIndexForThing(&state, carried);
+                        fprintf(stderr, "LEVEL9_G_STAIR carried C04%d thing%04x icon%d name%s\n",
+                                gi, carried, icon,
+                                icon >= 0 && icon < 256 && state.dm1ObjectNames[icon]
+                                    ? state.dm1ObjectNames[icon] : "?");
+                    }
+                }
             }
             if (!terrain) {
                 dm1fd_report_frontier(&state, 8);
@@ -1236,6 +1292,46 @@ int main(void)
             REQUIRE((*door & 7) == 0, "Door133 opens through its original button");
             fprintf(stderr, "CHEAT_RUSTER Door133 opened by original west button at tick%u\n",
                     state.world.gameTick);
+        }
+        if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_RUSTER_B_ROUTE")) {
+            static const int approaches[][3] = {
+                {23,26,1}, {25,26,3}, {24,25,2}, {24,27,0}
+            };
+            unsigned char *wall = &state.world.dungeon->tiles[8].squareData[
+                20 * state.world.dungeon->maps[8].height + 28];
+            int reached = 0, opened = 0;
+            for (int i = 0; i < 4; ++i) {
+                int terrain = dm1fd_plan_square(&state, 8, approaches[i][0],
+                                                 approaches[i][1], NULL, 1);
+                fprintf(stderr, "CHEAT_RUSTER sensor424 approach%d,%d terrain%d\n",
+                        approaches[i][0], approaches[i][1], terrain);
+                if (!terrain || !dm1fd_walk_to_square(&state, 8, approaches[i][0],
+                                                       approaches[i][1]) ||
+                    !dm1cavern_face(&state, approaches[i][2])) continue;
+                reached = 1;
+                M11_GameView_Draw(&state, frame, 320, 200);
+                if (dm1heal_click(&state, frame, 112, 82)) idle(&state, 2);
+                fprintf(stderr, "CHEAT_RUSTER sensor424 click pose%d,%d,d%d target%02x\n",
+                        state.world.party.mapX, state.world.party.mapY,
+                        state.world.party.direction, *wall);
+                if ((*wall & 4u) != 0) {
+                    puts("PASS Level 9 candidate-B button opens its original fakewall after Ruster and Door133");
+                    opened = 1;
+                    break;
+                }
+            }
+            fprintf(stderr, "CHEAT_RUSTER sensor424 anyApproach%d opened%d target%02x\n",
+                    reached, opened, *wall);
+            if (opened) {
+                for (int y = 0; y < state.world.dungeon->maps[8].height; ++y) {
+                    fprintf(stderr, "LEVEL9_REACH_AFTER_B %02d ", y);
+                    for (int x = 0; x < state.world.dungeon->maps[8].width; ++x)
+                        fputc(dm1fd_plan_square(&state, 8, x, y, NULL, 1) ? '+' : '.', stderr);
+                    fputc('\n', stderr);
+                }
+            }
+            result = 0;
+            goto done;
         }
         {
             unsigned char *door122 = &state.world.dungeon->tiles[8].squareData[

@@ -326,22 +326,28 @@ with its rendered button, crosses it and retrieves/reads the original scroll
 at `(10,23)`. This confirms the entry illusion wall and Door97 passage; it does
 not verify named wall A. The handbook says the button for Level 9 secret wall
 B is five steps east and two north of that wall. Original PC34 sensor424 at
-`(24,26)` targets fakewall `(20,28)`, placing the button four map squares east
-and two north of its target; it is the strongest B match in the source map.
-However, none of its four adjacent approach squares is terrain-reachable from
-the arrival or after crossing the entry wall and opening Door97 in the current
-tested state. Its rendered button and wall transition remain unverified. The
-Japanese FTL encyclopedia independently distinguishes the entry illusion
-wall from the button-opened A and B walls. Continue tracing required route
-transitions before calling this a game defect.
+`(24,26)` targets fakewall `(20,28)`, matching that relative placement. After
+the test-only Ruster combat refill defeated the original Ruster with nine
+native Fireball projectiles, ordinary movement reached Door133 and its real
+button opened it. The party then reached sensor424 at `(25,26,d3)` and an
+ordinary rendered wall click opened fakewall `(20,28)`. This verifies sensor424
+as B, with only the Ruster fight resources supplied by the test. The route
+census before combat correctly stopped at Ruster and closed Door133; it was not
+evidence that B was unreachable after the required corridor encounter.
 
-The focused route census prints the post-entry terrain component: it reaches
-the lower corridor only and does not connect to either sensor351 or sensor424.
-It also identifies sensor267 at `(15,25)` as a type-4 wall sensor requiring
-object icon `183` and targeting the closed fakewall `(15,26)`. The existing
-Skeleton Key probe confirms icon `183` is the original Skeleton Key. This is a
-likely separate gate in the route, but the key's acquisition and this wall's
-role before reaching B still need natural gameplay verification.
+The post-B terrain component now reaches the new eastern chamber, but the
+next westward route and north chamber are not yet reached. The Gamer Walkthrough
+labels the 180-degree spinner C; the FTL Adventurer's Handbook leaves C blank
+and says D's button opens the chamber to the north. Sensor283 at `(23,16)` is a
+type-2 wall click targeting fakewall `(22,15)`, a likely D match because it
+opens north; gameplay activation remains to be verified. Sensor267 at `(15,25)`
+is a type-4 wall sensor requiring object icon `183` and targeting fakewall
+`(15,26)`; icon `183` is the original Skeleton Key, carried by the map8 Vexirk
+at `(0,1)`. Trace the route to the spinner, north chamber, and key-bearing
+Vexirk through the remaining original transitions.
+
+References used for this route: [FTL Adventurer's Handbook, Level 9](https://mocagh.org/ftl/dm-hintbook1-alt.pdf#page=30)
+and [Gamer Walkthroughs, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/).
 
 2026-12-08 Level 8 A pit check: a separate original-PC34 probe starts from a
 test-controlled approach east of the plate at `(15,20)`. Normal movement onto
