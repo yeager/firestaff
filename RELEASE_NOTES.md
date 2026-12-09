@@ -3,9 +3,10 @@
 ## User-facing changes
 
 - Declare SDL3_ttf as a required desktop runtime package and include it in
-  macOS and Steam Deck AppImage bundles. Desktop builds now fail during
-  configuration when its development files are missing; iOS and Android keep
-  the bitmap font fallback.
+  macOS and Steam Deck AppImage bundles. The AppImage now recursively bundles
+  ELF dependencies. Debian and RPM packages declare the Pillow/Tk runtime needed
+  by Artpack Studio. Desktop builds fail during configuration when SDL3_ttf
+  development files are missing; iOS and Android keep the bitmap font fallback.
 
 - Restore PC34 creature direction selection and RNG ordering when following
   the current or last seen party position. Full-campaign verification

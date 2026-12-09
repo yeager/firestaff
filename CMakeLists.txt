@@ -78,6 +78,12 @@ if(BUILD_TESTING)
             ${CMAKE_CURRENT_SOURCE_DIR}/tools/verify_symbol_backlog.py)
     set_tests_properties(symbol_backlog_verification PROPERTIES
         LABELS "audit;tooling")
+    add_test(
+        NAME linux_runtime_package_dependencies
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_linux_runtime_package_dependencies.py)
+    set_tests_properties(linux_runtime_package_dependencies PROPERTIES
+        LABELS "packaging;linux;dependencies;regression")
 endif()
 
 if(NOT DEFINED FIRESTAFF_WORKSPACE_DATA_DIR)

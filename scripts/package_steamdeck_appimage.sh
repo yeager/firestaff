@@ -6,7 +6,7 @@ BUILD_DIR="${BUILD_DIR:-$ROOT/build}"
 VERSION="${VERSION:-0.2.9-preview}"
 RELEASE_NOTES_SRC="${RELEASE_NOTES_SRC:-$ROOT/README.md}"
 RELEASE_NOTES_VERSION="${RELEASE_NOTES_VERSION:-}"
-APPIMAGETOOL="${APPIMAGETOOL:-appimagetool}"
+LINUXDEPLOY="${LINUXDEPLOY:-linuxdeploy}"
 BIN_SRC="$BUILD_DIR/firestaff"
 ARTPACK_STUDIO_BIN_SRC="${ARTPACK_STUDIO_BIN_SRC:-$BUILD_DIR/artpack-studio-bundle/dist/firestaff_artpack_studio}"
 DUNGEON_STUDIO_BIN_SRC="${DUNGEON_STUDIO_BIN_SRC:-$BUILD_DIR/dungeon-studio-bundle/dist/firestaff_dungeon_studio}"
@@ -31,8 +31,8 @@ if [[ ! -x "$SAVEGAME_EDITOR_BIN_SRC" ]]; then
   echo "Missing built Savegame Editor launcher: $SAVEGAME_EDITOR_BIN_SRC" >&2
   exit 1
 fi
-if ! command -v "$APPIMAGETOOL" >/dev/null 2>&1; then
-  echo "Missing appimagetool; install it or set APPIMAGETOOL." >&2
+if ! command -v "$LINUXDEPLOY" >/dev/null 2>&1 && [[ ! -x "$LINUXDEPLOY" ]]; then
+  echo "Missing linuxdeploy; install it or set LINUXDEPLOY." >&2
   exit 1
 fi
 
@@ -178,6 +178,25 @@ chmod 0755 "$APPDIR/AppRun"
 
 mkdir -p "$OUT_DIR"
 rm -f "$APPIMAGE_PATH"
-APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$APPIMAGETOOL" "$APPDIR" "$APPIMAGE_PATH"
+APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 LDAI_OUTPUT="$APPIMAGE_PATH" \
+  "$LINUXDEPLOY" --appdir "$APPDIR" --output appimage
+if [[ ! -f "$APPIMAGE_PATH" ]]; then
+  echo "linuxdeploy did not create the expected AppImage: $APPIMAGE_PATH" >&2
+  exit 1
+fi
+TTF_RESOLVED="$(LD_LIBRARY_PATH="$APPDIR/usr/lib/firestaff${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+  ldd "$APPDIR/usr/bin/firestaff" | awk '/libSDL3_ttf[.]so/ {print $3; exit}')"
+if [[ "$TTF_RESOLVED" != "$APPDIR/usr/lib/firestaff/"* ]]; then
+  echo "Steam Deck AppImage does not resolve SDL3_ttf from its bundled runtime: $TTF_RESOLVED" >&2
+  exit 1
+fi
+for staged_elf in "$APPDIR/usr/bin/"* "$APPDIR/usr/lib/firestaff/"*.so*; do
+  [[ -f "$staged_elf" ]] || continue
+  if LD_LIBRARY_PATH="$APPDIR/usr/lib/firestaff${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+      ldd "$staged_elf" | grep -q 'not found'; then
+    echo "Unresolved dependency in Steam Deck AppImage ELF: $staged_elf" >&2
+    exit 1
+  fi
+done
 chmod 0755 "$APPIMAGE_PATH"
 ls -lh "$APPIMAGE_PATH"

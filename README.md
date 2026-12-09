@@ -296,9 +296,11 @@ suite, use `-DBUILD_TESTING=ON` in a separate build directory, then build the
 specific test targets you need before running them with `ctest`.
 
 Desktop builds require CMake, a C11 compiler, SDL3 and SDL3_ttf. Linux install
-packages include runtime dependencies for SDL3, SDL3_ttf, Vorbis and
-Python. Debian and RPM package builds require Vorbis development files so their
-binaries include compressed Track 01 audio support. On Debian or Ubuntu,
+packages include runtime dependencies for SDL3, SDL3_ttf and Vorbis. Debian and
+RPM packages also install the Python-based Artpack Studio and declare its
+Python, Pillow and Tk runtime dependencies. Preview packages bundle their
+studio tools. Debian and RPM package builds require Vorbis development files so
+their binaries include compressed Track 01 audio support. On Debian or Ubuntu,
 install the runtime with the package manager so dependencies are resolved
 automatically. Source builds also need development packages (for example,
 `libsdl3-ttf-dev` on Debian-based distributions). On macOS, install the

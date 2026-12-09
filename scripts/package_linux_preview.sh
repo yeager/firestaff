@@ -109,7 +109,7 @@ Icon=firestaff
 Categories=Utility;Game;RolePlaying;
 Terminal=false
 DESKTOP
-DEB_DEPENDS="libsdl3-0 | libsdl3-0-0, libsdl3-ttf0, libvorbisfile3, python3"
+DEB_DEPENDS="libsdl3-0 | libsdl3-0-0, libsdl3-ttf0, libvorbisfile3"
 cat > "$DEB_ROOT/DEBIAN/control" <<CONTROL
 Package: $PKG_NAME
 Version: $VERSION
@@ -171,7 +171,6 @@ URL:            https://github.com/yeager/firestaff
 Requires:       SDL3
 Requires:       SDL3_ttf
 Requires:       libvorbis
-Requires:       python3
 
 %description
 $DESCRIPTION

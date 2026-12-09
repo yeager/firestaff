@@ -18,6 +18,9 @@ Requires:       SDL3
 Requires:       SDL3_ttf
 Requires:       libvorbis
 Requires:       python3
+Requires:       python3-pillow
+Requires:       python3-pillow-tk
+Requires:       python3-tkinter
 
 %description
 Firestaff is a C11 and SDL engine for Dungeon Master, Chaos Strikes Back,

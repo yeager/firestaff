@@ -176,12 +176,9 @@ DESKTOP
 installed_kib="$(du -sk "$PKG_ROOT/usr" | awk '{print $1}')"
 installed_size="$((installed_kib * 1024))"
 builddate="$(date +%s)"
-# Arch Linux names its Python 3 runtime package `python` (unlike Debian and
-# RPM-based distributions, which use `python3`).
-# SDL3_ttf is a runtime dependency of the packaged game. Keep this explicit
-# even when the binary has no usable DT_NEEDED entry (for example, when a
-# launcher resolves the library dynamically).
-STEAMDECK_RUNTIME_DEPENDS=(sdl3 sdl3_ttf libvorbis python)
+# This package bundles SDL3 and its three PyInstaller one-file studio tools.
+# SDL3_ttf and Vorbis remain host runtime dependencies of the native game.
+STEAMDECK_RUNTIME_DEPENDS=(sdl3_ttf libvorbis)
 
 cat > "$PKG_ROOT/.PKGINFO" <<PKGINFO
 pkgname = $PKG_NAME
