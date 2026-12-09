@@ -344,13 +344,15 @@ route. This confirms the G door interaction only and leaves the natural
 campaign route open.
 
 Reference cross-check: [FTL's Level 8 hint sheet](https://www.mocagh.org/ftl/dm-hintbook1-alt.pdf#page=28)
-describes A as the plate for the pit immediately west of it, while the
-[walkthrough](https://www.mogelpower.de/cheats/loesung.php?id=17364) collects
-the Silver Key, opens its door, takes the Skeleton Key and unlocks the central
-stair to the next level. The G-to-A route is therefore a side-route question,
-not a blocker for the documented Level 8 exit. Keep the A pit and the Level 9
-Green Gem chute as separate mechanics; prioritize the Silver Key, Skeleton
-Key and central-stair progression for campaign playability.
+describes A as the plate for the pit immediately west of it and G as a separate
+north secret chamber. Greatstone's PC34 map and the original data place the
+campaign Solid Key `0x684d` at `(20,2)`; its C004 sensor225 opens the door at
+`(2,12)`, and the ordinary stair at `(4,20)` leads to map8 `(12,26,d2)`. That
+full route is already verified in the natural campaign replay. The
+[walkthrough](https://www.mogelpower.de/cheats/loesung.php?id=17364) also
+describes the Skeleton Key central stair, a separate shortcut. The G-to-A
+route and central stair are side-route work, not blockers for the documented
+main exit. Keep A's pit and the Level 9 Green Gem chute as separate mechanics.
 
 2026-12-09 G-area map census: the no-candidate probe now records the full
 original-PC34 map7 sensor and special-tile census. The G chamber still has no
@@ -372,8 +374,8 @@ reach the correct south-side approach `(10,25)` for sensor397 or east-side
 approach `(17,25)` for sensor250. Their targets are fakewalls `(11,24)` and
 `(15,24)`. This rules out those two direct button/fakewall links from G under
 the tested map state. It does not test the wider map7 detour. The FTL hint
-sheet and walkthrough cross-check above show that A is separate from the
-documented Silver Key, Skeleton Key and central-stair exit sequence.
+sheet and walkthrough cross-check above show that this optional side route is
+separate from the already verified Solid Key and `(4,20)` campaign exit.
 
 2026-12-08 G-area follow-up: with a test-only cheat setting all 17 live Level 8
 groups' HP to zero, the party still uses ordinary M11 movement from the
