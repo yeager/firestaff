@@ -4620,7 +4620,42 @@ int main(void)
                         REQUIRE(dm1gem_store(&state, frame),
                                 "ordinary inventory storage makes room for the next D-chamber pickup");
                 }
-                puts("PASS campaign reaches D through Door122, Door132 and sensor351; takes all chamber items");
+                const unsigned short eChest = 0xe405;
+                const unsigned short eGem = 0x2848;
+                /* The ordinary route may already have crossed E's floor
+                 * sensor while travelling between Door132 and D. Preserve
+                 * that native state; only walk onto the sensor here if the
+                 * original chest is still at its source. */
+                int eChestOnPit = chain_has(&state, 8, 9, 7, eChest);
+                int eGemOwned = dm1cavern_owners(&state, eGem) == 1;
+                int eSensorConsumed = state.world.things->sensors[252].sensorType == 0;
+                fprintf(stderr,
+                    "CAMPAIGN_E_SENSOR252 state%d chestSource%d chestPit%d gemOwners%d party%d,%d\n",
+                    eSensorConsumed && eChestOnPit && eGemOwned,
+                    chain_has(&state, 8, 28, 0, eChest), eChestOnPit,
+                    dm1cavern_owners(&state, eGem), state.world.party.mapX,
+                    state.world.party.mapY);
+                if (!(eSensorConsumed && eChestOnPit && eGemOwned)) {
+                    REQUIRE(chain_has(&state, 8, 28, 0, eChest) &&
+                            state.world.things->sensors[252].sensorType == 1 &&
+                            state.world.things->sensors[252].onceOnly,
+                            "original E floor actuator is armed with its PC34 chest at the hidden source tile");
+                    REQUIRE(dm1fd_plan_square(&state, 8, 9, 10, NULL, 0) &&
+                            dm1fd_walk_to_square_with_test_refill(&state, 8, 9, 10),
+                            "ordinary campaign route from D reaches E's floor-sensor approach");
+                    REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 8, 9, 11),
+                            "ordinary campaign movement steps onto E's original floor sensor");
+                    for (int tick = 0; tick < 4; ++tick)
+                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                "native delay and floor-sensor event tick after E activation");
+                    eChestOnPit = chain_has(&state, 8, 9, 7, eChest);
+                    eGemOwned = dm1cavern_owners(&state, eGem) == 1;
+                    eSensorConsumed = state.world.things->sensors[252].sensorType == 0;
+                }
+                REQUIRE(eChestOnPit && eSensorConsumed && eGemOwned &&
+                        !chain_has(&state, 8, 28, 0, eChest),
+                        "campaign's native E actuator moves the original chest onto the pit and exposes its Green Gem");
+                puts("PASS campaign reaches D and naturally activates E's original chest actuator");
             }
             result = 0;
             goto done;

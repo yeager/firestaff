@@ -65,7 +65,11 @@ opens fakewall `(1,12)`, and ordinary movement enters the original item chamber
 at `(1,11)` and picks up its Torch, Drumstick and Stormring through normal
 inventory inputs. This verifies the D-room passage; the distinct far-north secret
 passage (sensor282) and east exit from Ian Clark's walkthrough remain
-unverified. Group70 blocks the route at Door122. The continuation pays for 38 real Lo Ful Ir casts, with
+unverified. At this continuous-campaign checkpoint, ordinary movement has
+already consumed E's original sensor252: the original chest is on pit `(9,7)`
+instead of source `(28,0)`, and its Green Gem still has one owner. Opening the E
+pit, transferring the chest to Level 10 and recovering the Gem remain open.
+Group70 blocks the route at Door122. The continuation pays for 38 real Lo Ful Ir casts, with
 normal Fire practice and only HP/mana refills as test cheats, defeats the live
 group, reaches Door122 at `(3,23)`, and opens it through its south button, then
 opens Door132 from its east face and activates sensor351 from `(1,14)` facing
