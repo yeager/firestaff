@@ -7572,8 +7572,12 @@ static int m11_csb_atari_st_draw_wall_ornament(
                 uint8_t selected;
                 if (csb_v1_dungeon_get_wall_ornament_index(
                         dungeon, runtime->current_level, (int)random_index,
-                        &selected) && selected != 1u && selected != 2u &&
-                    selected != 3u) {
+                        &selected) &&
+                    !((map_x < 0 || map_x >= dungeon->level_widths[
+                                             runtime->current_level] ||
+                       map_y < 0 || map_y >= dungeon->level_heights[
+                                             runtime->current_level]) &&
+                      selected >= 1u && selected <= 3u)) {
                     local_ordinal = random_index + 1u;
                 }
             }
@@ -7604,14 +7608,14 @@ static int m11_csb_atari_st_draw_wall_ornament(
                 if ((flags & 1u) != 0u) {
                     local_ordinal = (unsigned)dungeon->map_wall_ornament_count[
                         runtime->current_level] + 1u;
-                    break;
                 }
             } else if (record && type == CSB_THING_TYPE_SENSOR && size >= 6) {
                 flags = (uint16_t)(record[4] | ((uint16_t)record[5] << 8));
-                if ((flags >> 12) != 0u) {
-                    local_ordinal = (unsigned)(flags >> 12);
-                    break;
-                }
+                /* ReDMCSB DUNGEON.C F0172 writes Remote.OrnamentOrdinal
+                 * verbatim, so ordinal zero must clear an F0171 random
+                 * result.  Keep walking the source-ordered Thing chain:
+                 * later matching sensors replace earlier assignments. */
+                local_ordinal = (unsigned)(flags >> 12);
             }
         }
         thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing);

@@ -3504,6 +3504,261 @@ static int atari_mini_square_chain_empty(const CSB_V1_DungeonData *dungeon,
            first == (int)CSB_THING_PARTY;
 }
 
+/* ReDMCSB DUNGEON.C F0171/F0172: original Utility MINI map 0 has a random
+ * wall at (13,18) with a front C03. Change only this loaded in-memory fixture
+ * to expose F0171's random path, then verify ordinal zero erases it again. */
+static void expect_atari_mini_random_wall_ornament(
+    M11_GameViewState *view, CSB_V1_DungeonData *dungeon,
+    CSB_V1_BootProfile *profile)
+{
+    enum { MAP = 0, WALL_X = 13, WALL_Y = 18, PARTY_Y = 19 };
+    unsigned char frame_with_random[320 * 200];
+    unsigned char frame_without_random[320 * 200];
+    unsigned char frame_sensor_zero[320 * 200];
+    uint16_t matching_sensor = 0u;
+    uint16_t original_head = 0u;
+    uint16_t selected_seed = 0u;
+    uint16_t original_seed;
+    uint16_t value1, value2, product1, product2;
+    uint16_t original_sensor_flags = 0u;
+    uint8_t original_square;
+    CSB_V1_DungeonData *original_current_dungeon;
+    CSB_V1_DungeonData *original_runtime_dungeon;
+    uint8_t selected_ornament = 0u;
+    uint8_t *sensor_record = NULL;
+    const M11_AssetSlot *graphic = NULL;
+    const uint8_t *coordinate = NULL;
+    unsigned selected_index = 0u;
+    unsigned coordinate_set = 0u;
+    unsigned width, height;
+    unsigned changed = 0u, source_matches = 0u;
+    int table_matches = 0;
+    int sensor_count = 0;
+    int seed_found = 0;
+    int head_cell_offset = -1;
+    int raw_square;
+    int record_size = 0;
+    int current_old_level;
+    int party_old_level, party_old_x, party_old_y, party_old_dir;
+    int inventory_old;
+
+    if (!view || !dungeon || !profile || MAP >= dungeon->level_count ||
+        dungeon->square_bytes != 1 ||
+        WALL_X >= dungeon->level_widths[MAP] ||
+        WALL_Y >= dungeon->level_heights[MAP]) {
+        expect_true(0, "Atari Utility MINI original random-wall fixture is available");
+        return;
+    }
+    raw_square = csb_v1_dungeon_get_raw_square(
+        dungeon, MAP, WALL_X, WALL_Y);
+    original_head = (uint16_t)csb_v1_dungeon_get_first_thing(
+        dungeon, MAP, WALL_X, WALL_Y);
+    if (raw_square < 0 || ((raw_square >> 5) & 7) != 0 ||
+        (raw_square & 0x02) == 0 ||
+        csb_v1_dungeon_get_square_type(
+            dungeon, MAP, WALL_X, PARTY_Y) != 1 ||
+        original_head == CSB_THING_ENDOFLIST ||
+        ((original_head >> 10) & 15u) != CSB_THING_TYPE_SENSOR) {
+        expect_true(0, "Atari Utility MINI retains its source F0171/F0172 wall fixture");
+        return;
+    }
+    sensor_record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+        dungeon, original_head, NULL, NULL, &record_size);
+    if (!sensor_record || record_size < 6 || (original_head >> 14) != 2u) {
+        expect_true(0, "Atari Utility MINI sensor matches the F1 front wall");
+        return;
+    }
+    matching_sensor = original_head;
+    original_sensor_flags = (uint16_t)sensor_record[4] |
+        ((uint16_t)sensor_record[5] << 8);
+
+    /* F0161's handles live in the source square-first-thing bank. Identify
+     * the unique on-disk fixture entry without duplicating loader offsets. */
+    for (int i = 0; i < dungeon->square_first_thing_count; ++i) {
+        const int offset = dungeon->square_first_thing_base + i * 2;
+        if (offset < 0 || offset + 2 > dungeon->raw_size) break;
+        if (((uint16_t)dungeon->raw_data[offset] |
+             ((uint16_t)dungeon->raw_data[offset + 1] << 8)) == original_head) {
+            head_cell_offset = offset;
+            ++table_matches;
+        }
+    }
+    if (table_matches != 1 ||
+        dungeon->map_wall_ornament_count[MAP] <= 0 ||
+        dungeon->map_random_wall_ornament_count[MAP] <= 0) {
+        expect_true(0, "Atari Utility MINI has a unique live F0171 wall fixture");
+        return;
+    }
+    {
+        uint16_t thing = (uint16_t)csb_v1_dungeon_get_first_thing(
+            dungeon, MAP, WALL_X, WALL_Y);
+        int guard = 0;
+        while (thing != CSB_THING_ENDOFLIST && thing != CSB_THING_PARTY &&
+               guard++ < 128) {
+            int type = (thing >> 10) & 15;
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                dungeon, thing, &type, NULL, NULL);
+            if (!record || type > CSB_THING_TYPE_SENSOR) break;
+            if (type == CSB_THING_TYPE_SENSOR && (thing >> 14) == 2u)
+                ++sensor_count;
+            thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing);
+        }
+    }
+    if (sensor_count != 1) {
+        expect_true(0, "Atari Utility MINI wall fixture has one front sensor");
+        return;
+    }
+
+    /* Search the original map's actual G0261 mapping for a seed that selects
+     * one of its authentic alcove IDs, using the F0170 16-bit arithmetic. */
+    value1 = (uint16_t)(2000u + ((unsigned)WALL_X << 5u) +
+                        ((unsigned)WALL_Y + 1u) * 3u);
+    value2 = (uint16_t)(3000u + ((unsigned)MAP << 6u) +
+                        (unsigned)dungeon->level_widths[MAP] +
+                        (unsigned)dungeon->level_heights[MAP]);
+    product1 = (uint16_t)((uint32_t)value1 * 31417u);
+    product2 = (uint16_t)((uint32_t)value2 * 11u);
+    for (unsigned seed = 0u; seed <= UINT16_MAX; ++seed) {
+        const uint16_t seeded = (uint16_t)((product1 >> 1u) + product2 + seed);
+        const unsigned ordinal = (unsigned)((seeded >> 2u) % 30u);
+        uint8_t global;
+        if (ordinal >= (unsigned)dungeon->map_random_wall_ornament_count[MAP] ||
+            ordinal >= (unsigned)dungeon->map_wall_ornament_count[MAP] ||
+            !csb_v1_dungeon_get_wall_ornament_index(
+                dungeon, MAP, (int)ordinal, &global) ||
+            global < 1u || global > 3u) continue;
+        selected_seed = (uint16_t)seed;
+        selected_index = ordinal;
+        selected_ornament = global;
+        seed_found = 1;
+        break;
+    }
+    original_square = dungeon->raw_data[dungeon->level_offsets[MAP] +
+        WALL_X * dungeon->level_heights[MAP] + WALL_Y];
+    original_seed = dungeon->ornament_random_seed;
+    party_old_level = profile->runtime.current_level;
+    party_old_x = profile->runtime.party_x;
+    party_old_y = profile->runtime.party_y;
+    party_old_dir = profile->runtime.party_dir;
+    original_runtime_dungeon = profile->runtime.dungeon_handle;
+    original_current_dungeon = csb_v1_dungeon_get_current_mutable();
+    current_old_level = csb_v1_dungeon_get_current_level();
+    inventory_old = view->inventoryPanelActive;
+    if (seed_found) {
+        const uint16_t non_front_head =
+            (uint16_t)((matching_sensor & 0x3fffu) | (1u << 14));
+        /* Remove the explicit face assignment by moving its cell handle to
+         * another face while keeping its source Thing record and chain. */
+        dungeon->raw_data[head_cell_offset] = (uint8_t)non_front_head;
+        dungeon->raw_data[head_cell_offset + 1] =
+            (uint8_t)(non_front_head >> 8);
+    }
+    if (seed_found) {
+        M11_AssetSlot *expected;
+        uint16_t set_raw;
+        unsigned expected_graphic = 259u +
+            (unsigned)selected_ornament * 2u + 1u;
+        set_raw = (uint16_t)(original_square & (uint8_t)~0x02u);
+        dungeon->raw_data[dungeon->level_offsets[MAP] +
+            WALL_X * dungeon->level_heights[MAP] + WALL_Y] = (uint8_t)set_raw;
+        dungeon->ornament_random_seed = selected_seed;
+        profile->runtime.dungeon_handle = dungeon;
+        profile->runtime.current_level = MAP;
+        profile->runtime.party_x = WALL_X;
+        profile->runtime.party_y = PARTY_Y;
+        profile->runtime.party_dir = 0;
+        view->inventoryPanelActive = 0;
+        csb_v1_dungeon_set_current(dungeon);
+        csb_v1_dungeon_set_current_level(MAP);
+        memset(frame_without_random, 0, sizeof(frame_without_random));
+        M11_GameView_Draw(view, frame_without_random, 320, 200);
+        set_raw = (uint16_t)(set_raw | 0x02u); /* F0151 south-facing wall bit. */
+        dungeon->raw_data[dungeon->level_offsets[MAP] +
+            WALL_X * dungeon->level_heights[MAP] + WALL_Y] = (uint8_t)set_raw;
+        memset(frame_with_random, 0, sizeof(frame_with_random));
+        M11_GameView_Draw(view, frame_with_random, 320, 200);
+        coordinate_set = csb_atari_st_g0194[selected_ornament];
+        coordinate = csb_atari_st_g0205[coordinate_set][12];
+        width = (unsigned)coordinate[1] - coordinate[0] + 1u;
+        height = coordinate[5];
+        expected = (M11_AssetSlot *)M11_AssetLoader_Load(
+            &view->assetLoader, expected_graphic);
+        graphic = expected;
+        if (expected && expected->loaded && expected->pixels &&
+            width > 0u && height > 0u && coordinate[0] + width <= 224u &&
+            coordinate[2] + height <= 136u) {
+            const unsigned sample_width =
+                (unsigned)coordinate[4] * 2u < expected->width
+                    ? (unsigned)coordinate[4] * 2u : expected->width;
+            const unsigned sample_height = coordinate[5] < expected->height
+                    ? coordinate[5] : expected->height;
+            for (unsigned y = 0u; y < height; ++y) {
+                const unsigned sy = y * sample_height / height;
+                for (unsigned x = 0u; x < width; ++x) {
+                    const unsigned sx = x * sample_width / width;
+                    const uint8_t source = expected->pixels[
+                        (size_t)sy * expected->width + sx];
+                    const size_t pixel = (size_t)(33u + coordinate[2] + y) *
+                        320u + 48u + coordinate[0] + x;
+                    if (frame_with_random[pixel] != frame_without_random[pixel])
+                        ++changed;
+                    if (source != 10u && source < 16u &&
+                        frame_with_random[pixel] ==
+                            csb_atari_st_g0199_d2[source]) ++source_matches;
+                }
+            }
+        }
+        /* Restore a matching face sensor with explicit ordinal zero. The
+         * rendered image must equal the same original-media frame with the
+         * random permission bit cleared. */
+        dungeon->raw_data[head_cell_offset] = (uint8_t)matching_sensor;
+        dungeon->raw_data[head_cell_offset + 1] =
+            (uint8_t)(matching_sensor >> 8);
+        sensor_record[4] = (uint8_t)(original_sensor_flags & 0x00ffu);
+        sensor_record[5] = (uint8_t)((original_sensor_flags >> 8) & 0x0fu);
+        memset(frame_sensor_zero, 0, sizeof(frame_sensor_zero));
+        M11_GameView_Draw(view, frame_sensor_zero, 320, 200);
+        /* The baseline still has the random flag; clear it, render, then
+         * restore it to isolate the sensor's explicit zero assignment. */
+        dungeon->raw_data[dungeon->level_offsets[MAP] +
+            WALL_X * dungeon->level_heights[MAP] + WALL_Y] =
+            (uint8_t)(set_raw & (uint8_t)~0x02u);
+        memset(frame_without_random, 0, sizeof(frame_without_random));
+        M11_GameView_Draw(view, frame_without_random, 320, 200);
+        dungeon->raw_data[dungeon->level_offsets[MAP] +
+            WALL_X * dungeon->level_heights[MAP] + WALL_Y] = (uint8_t)set_raw;
+    }
+    if (sensor_record) {
+        sensor_record[4] = (uint8_t)original_sensor_flags;
+        sensor_record[5] = (uint8_t)(original_sensor_flags >> 8);
+    }
+    dungeon->raw_data[dungeon->level_offsets[MAP] +
+        WALL_X * dungeon->level_heights[MAP] + WALL_Y] = original_square;
+    dungeon->ornament_random_seed = original_seed;
+    if (head_cell_offset >= 0) {
+        dungeon->raw_data[head_cell_offset] = (uint8_t)original_head;
+        dungeon->raw_data[head_cell_offset + 1] = (uint8_t)(original_head >> 8);
+    }
+    profile->runtime.dungeon_handle = original_runtime_dungeon;
+    profile->runtime.current_level = party_old_level;
+    profile->runtime.party_x = party_old_x;
+    profile->runtime.party_y = party_old_y;
+    profile->runtime.party_dir = party_old_dir;
+    view->inventoryPanelActive = inventory_old;
+    csb_v1_dungeon_set_current(original_current_dungeon);
+    csb_v1_dungeon_set_current_level(current_old_level);
+    expect_true(seed_found && selected_index <
+                    (unsigned)dungeon->map_random_wall_ornament_count[MAP] &&
+                    selected_ornament >= 1u && selected_ornament <= 3u &&
+                    graphic && graphic->loaded && changed > 0u &&
+                    source_matches > 0u,
+                "Atari original MINI F0171 random G0192 alcove matches live GRAPHICS pixels");
+    expect_true(seed_found &&
+                    memcmp(frame_sensor_zero, frame_without_random,
+                           sizeof(frame_sensor_zero)) == 0,
+                "Atari original MINI F0172 ordinal zero clears the random alcove");
+}
+
 static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                                                  const char *data_dir)
 {
@@ -3549,6 +3804,11 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
         return;
     }
     profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    if (profile) {
+        expect_atari_mini_random_wall_ornament(view, candidate, profile);
+    } else {
+        expect_true(0, "Atari M11 profile is available for Utility MINI F0171 test");
+    }
     thing = csb_v1_dungeon_get_first_thing(candidate, 6, 21, 18);
     record = (uint8_t *)csb_v1_dungeon_get_thing_record(
         candidate, (uint16_t)thing, &type, NULL, &size);
