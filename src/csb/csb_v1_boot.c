@@ -13,7 +13,6 @@
 #include "csb_v1_fmtowns_cd.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
-#include "csb_v1_viewport_wall_ornament_ordinal_resolver_pc34_compat.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "csb_v1_viewport_d3l2_d3r2_f0111_door_pc34_compat.h"
 #include "csb_v1_startup_session_contract_pc34_compat.h"
@@ -2143,7 +2142,6 @@ int csb_v1_boot_render_viewport_frame_pc34(
     uint8_t dungeon_stairs_up_grid[32 * 32];
     uint8_t dungeon_pit_invisible_grid[32 * 32];
     uint8_t custom_background_cell_skins[32 * 32];
-    CSB_V1_WallOrnamentOrdinalResolverPc34 wall_ornament_resolver;
     int viewport_x, viewport_y;
 
     if (out_counts) {
@@ -2220,14 +2218,6 @@ int csb_v1_boot_render_viewport_frame_pc34(
     cfg.wall_aspect_callback =
         csb_v1_wall_aspect_inscription_ordinal_callback;
     cfg.wall_aspect_user_data = &profile->runtime;
-    memset(&wall_ornament_resolver, 0, sizeof(wall_ornament_resolver));
-    wall_ornament_resolver.dungeon = profile->runtime.dungeon_handle;
-    wall_ornament_resolver.level = profile->runtime.current_level;
-    wall_ornament_resolver.ornamentRandomSeed =
-        profile->runtime.dungeon_handle->ornament_random_seed;
-    cfg.wall_ornament_ordinal_callback =
-        csb_v1_viewport_wall_ornament_ordinal_resolve_pc34;
-    cfg.wall_ornament_ordinal_user_data = &wall_ornament_resolver;
     /* ReDMCSB DUNVIEW.C F0127:8185-8216 gates the D0C temporary-frame
      * composition on G0407.Event73Count_ThievesEye. CSBWin's authenticated
      * character tail owns that same persisted counter. */

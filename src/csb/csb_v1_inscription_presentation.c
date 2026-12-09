@@ -5,6 +5,9 @@
 
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
+#include "dm1_v1_random_ornament_pc34_compat.h"
+#include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "csb_v1_dungeon_world_pc34_compat.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 
 static int f31j_sjis_lead(uint8_t value)
@@ -533,17 +536,149 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
     void *user_data, int map_x, int map_y, int view_wall_index,
     int *out_inscription_line_count)
 {
+    static const int wall_flag_by_direction[4] = { 0x08, 0x04, 0x02, 0x01 };
     CSB_V1_WallAspectInscriptionReceipt receipt;
+    const CSB_V1_RuntimeProfile *runtime =
+        (const CSB_V1_RuntimeProfile *)user_data;
+    const CSB_V1_DungeonData *dungeon;
+    const int direction = runtime ? runtime->party_dir & 3 : 0;
+    const int wall_cell = csb_v1_view_wall_cell(view_wall_index, direction);
+    int raw_square;
+    int thing;
+    int safety = 0;
+
     if (out_inscription_line_count) *out_inscription_line_count = 0;
     /* D1C readable M648 replaces the unreadable M615 plaque in F0107;
      * M11 consumes that front receipt inside the same candidate page. */
     if (view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34) return -1;
-    if (!csb_v1_wall_aspect_inscription_receipt(
-            (const CSB_V1_RuntimeProfile *)user_data, map_x, map_y,
-            view_wall_index, &receipt)) return -1;
-    if (out_inscription_line_count)
-        *out_inscription_line_count = receipt.line_count;
-    return 1; /* F0173: global M615 inscription index 0 -> ordinal 1. */
+    if (!runtime || !(dungeon = runtime->dungeon_handle) ||
+        runtime->current_level < 0 ||
+        runtime->current_level >= dungeon->level_count || wall_cell < 0) {
+        return -1;
+    }
+    if (csb_v1_wall_aspect_inscription_receipt(
+            runtime, map_x, map_y, view_wall_index, &receipt)) {
+        if (out_inscription_line_count)
+            *out_inscription_line_count = receipt.line_count;
+        return 1; /* M615 global index 0 is the unreadable plaque. */
+    }
+
+    /* ReDMCSB F0172 walks the ordered C02/C03 prefix and only applies a
+     * sensor to the wall face encoded by its Thing cell. Its high-nibble
+     * ordinal is map-local; F0107's graphics are indexed globally. */
+    thing = csb_v1_dungeon_get_first_thing(
+        dungeon, runtime->current_level, map_x, map_y);
+    while (thing >= 0 && thing != CSB_THING_ENDOFLIST &&
+           thing != CSB_THING_PARTY && safety++ < 4096) {
+        const int type = CSB_THING_TYPE((uint16_t)thing);
+        const uint8_t *record;
+        int size = 0;
+        if (type > CSB_THING_TYPE_SENSOR) break;
+        if (type == CSB_THING_TYPE_SENSOR &&
+            THING_GET_CELL((uint16_t)thing) == wall_cell &&
+            (record = csb_v1_dungeon_get_thing_record(
+                 dungeon, (uint16_t)thing, NULL, NULL, &size)) != NULL &&
+            size >= 6) {
+            const uint16_t flags = (uint16_t)record[4] |
+                                   ((uint16_t)record[5] << 8);
+            const unsigned local_ordinal = flags >> 12;
+            const unsigned map_count = (unsigned)dungeon->map_wall_ornament_count[
+                runtime->current_level];
+            if (local_ordinal != 0u && local_ordinal == map_count + 1u) {
+                return 1; /* F0174's final slot is the M615 inscription. */
+            }
+            if (local_ordinal != 0u && local_ordinal <= map_count) {
+                uint8_t global_index;
+                if (csb_v1_dungeon_get_wall_ornament_index(
+                        dungeon, runtime->current_level,
+                        (int)local_ordinal - 1, &global_index)) {
+                    return (int)global_index + 1;
+                }
+                return -1;
+            }
+        }
+        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(
+            dungeon, (uint16_t)thing);
+    }
+
+    /* ReDMCSB DUNGEON.C F0171 computes four distinct ordinals from the raw
+     * wall-side bits before F0172 applies explicit Things. The old fallback
+     * ignored these bits and treated a local ordinal as a global M615 index,
+     * painting ornaments on unrelated wall faces. */
+    raw_square = csb_v1_dungeon_get_raw_square(
+        dungeon, runtime->current_level, map_x, map_y);
+    if (raw_square < 0 || dungeon->square_bytes != 1 ||
+        dungeon->map_wall_ornament_count[runtime->current_level] < 0 ||
+        dungeon->map_wall_ornament_count[runtime->current_level] > 16 ||
+        dungeon->map_random_wall_ornament_count[runtime->current_level] <= 0) {
+        return -1;
+    }
+    {
+        int aspects[DM1_V1_SQUARE_ASPECT_COUNT_PC34] = { 0 };
+        int alcove_local_indices[16];
+        int alcove_count = 0;
+        const int map_ordinal = (wall_cell - direction + 4) & 3;
+        int selected_ordinal;
+        int index;
+        static const int alcove_global_indices[] = { 1, 2, 3 };
+
+        /* Build the local-ordinal alcove list expected by the F0171 helper
+         * from this map's authentic G0261 table and G0192 global IDs. */
+        for (index = 0; index < dungeon->map_wall_ornament_count[
+                                  runtime->current_level]; ++index) {
+            uint8_t global_index;
+            size_t alcove;
+            if (!csb_v1_dungeon_get_wall_ornament_index(
+                    dungeon, runtime->current_level, index, &global_index)) {
+                return -1;
+            }
+            for (alcove = 0u;
+                 alcove < sizeof(alcove_global_indices) /
+                          sizeof(alcove_global_indices[0]); ++alcove) {
+                if (global_index == alcove_global_indices[alcove]) {
+                    alcove_local_indices[alcove_count++] = index;
+                    break;
+                }
+            }
+        }
+        if (!dm1_v1_dungeon_set_random_wall_ornament_ordinals_pc34(
+                aspects,
+                (raw_square & wall_flag_by_direction[direction]) != 0,
+                (raw_square & wall_flag_by_direction[(direction + 1) & 3]) != 0,
+                (raw_square & wall_flag_by_direction[(direction + 2) & 3]) != 0,
+                (raw_square & wall_flag_by_direction[(direction + 3) & 3]) != 0,
+                dungeon->map_random_wall_ornament_count[
+                    runtime->current_level],
+                direction, map_x, map_y,
+                dungeon->map_levels[runtime->current_level],
+                dungeon->level_widths[runtime->current_level],
+                dungeon->level_heights[runtime->current_level],
+                dungeon->ornament_random_seed,
+                alcove_local_indices, alcove_count)) {
+            return -1;
+        }
+        switch (map_ordinal) {
+        case 0: selected_ordinal = aspects[
+                     DM1_V1_SQUARE_ASPECT_BACK_WALL_ORNAMENT_PC34]; break;
+        case 1: selected_ordinal = aspects[
+                     DM1_V1_SQUARE_ASPECT_RIGHT_WALL_ORNAMENT_PC34]; break;
+        case 2: selected_ordinal = aspects[
+                     DM1_V1_SQUARE_ASPECT_FRONT_WALL_ORNAMENT_PC34]; break;
+        default: selected_ordinal = aspects[
+                     DM1_V1_SQUARE_ASPECT_LEFT_WALL_ORNAMENT_PC34]; break;
+        }
+        if (selected_ordinal <= 0 || selected_ordinal >
+            dungeon->map_wall_ornament_count[runtime->current_level]) {
+            return -1;
+        }
+        {
+            uint8_t global_index;
+            if (!csb_v1_dungeon_get_wall_ornament_index(
+                    dungeon, runtime->current_level,
+                    selected_ordinal - 1, &global_index)) return -1;
+            return (int)global_index + 1;
+        }
+    }
 }
 
 int csb_v1_visible_front_inscription_receipt(

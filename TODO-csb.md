@@ -2393,3 +2393,16 @@ remain open.
   visible and hidden routes. This verifies callback routing and C696 geometry,
   but does not establish an unobscured final-pixel comparison or full Amiga
   viewport parity.
+
+## CSB F0171 random wall ornaments (2026-12-09)
+
+- The live F0107 wall-aspect callback now follows ReDMCSB `DUNGEON.C` F0171
+  raw wall-side permission flags, computes the face-specific local ordinal,
+  and resolves that ordinal through the current map's G0261 table before
+  selecting a global M615 graphic. Ordered F0172 sensor overrides remain
+  face-specific. The previous un-faced fallback resolver is no longer wired
+  into the production CSB viewport.
+- The focused source test checks an allowed east-facing ornament, rejects the
+  opposite face, and rejects a clear permission bit. The inscription unit
+  test, phase-3 viewport test, and A31M/A35M original-ADF boot tests pass.
+  Paired stock-game wall screenshots and full CSB ornament parity remain open.

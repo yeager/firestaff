@@ -275,6 +275,30 @@ int main(void)
     check(!csb_v1_wall_aspect_inscription_receipt(
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D2R_LEFT_PC34, &receipt),
           "opposite side view fails closed instead of borrowing the C02 face");
+    /* ReDMCSB F0171 random ornaments require the raw wall-side permission
+     * bit. F0170 returns a map-local ordinal, which must then resolve through
+     * the authenticated G0261 map table before F0107 selects a global M615. */
+    raw[1] = 0x04u; /* map (0,1), east wall allows a random ornament */
+    raw[9] = 4u;    /* local ornament zero maps to global wall ornament four */
+    dungeon.map_wall_ornament_count[0] = 1;
+    dungeon.map_random_wall_ornament_count[0] = 1;
+    dungeon.map_levels[0] = 0;
+    dungeon.level_offsets[0] = 0;
+    dungeon.ornament_random_seed = 60u; /* F0170 right-side result is ordinal one */
+    runtime.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) == 5 && shift_x == 0,
+          "F0171 checks the allowed right wall and maps local ordinal to global M615 index");
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D3R2_LEFT_PC34,
+              &shift_x) < 0 && shift_x == 0,
+          "F0171 does not copy an east-wall ornament onto the opposite face");
+    raw[1] = 0u;
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) < 0 && shift_x == 0,
+          "F0171 emits no random ornament when the raw wall flag is clear");
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;
