@@ -173,12 +173,14 @@ step-off from Zoooom remains unverified. A 2026-12-09 ABI audit invalidated
 the local Level 10 runtime-test results recorded below: the CTest executable
 and manual probes linked against `libfirestaff_m11.a` built from commit
 `138061b9aa`, while the test source came from a later tree that changed the
-layout of `M11_GameViewState`. Rebuild the library from the current source and
-rerun the original-media tests before claiming Zoooom movement, Door125
-combat/button traversal, Skeleton Key drop/pickup, the keyhole, or stair
-descent as runtime-verified. A current-source M11 rebuild and these reruns are
-still needed. No product bug is established by the stale test failures or
-passes.
+layout of `M11_GameViewState`. This invalidated the earlier runtime claims,
+so the source library and tests were rebuilt after commit `16d43c9d32`. The
+current-source reruns now pass `m11_dm1_pc34_level10_snake_entry_real`,
+`level10_snake_combat_real`, `level10_zoooom_south_corridor_real`,
+`level10_door125_button_real`, `level10_door125_route_real`, and
+`level10_skeleton_key_real`. These remain controlled original-media probes,
+not proof of a natural route from Level 9 or a complete Level 10. The stale
+results remain invalid; no product bug was established by them.
 
 Source-only PC34 map data gives a candidate route after Door125 is opened:
 from `(6,23)`, follow the south/east perimeter via `(0,31)`, `(6,31)`,
