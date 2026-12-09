@@ -203,10 +203,12 @@ static int verify_natural_projectile_raster(
     M11_GameViewState *view = NULL;
     uint8_t reserved[PROJECTILE_LIST_CAPACITY];
     uint8_t metadata_frame[320u * 200u];
+    int original_party_dir;
     int result = 0;
 
     if (!asset_boot || !asset_boot->graphics_path[0] || !dungeon || !runtime)
         return -1;
+    original_party_dir = runtime->party_dir;
     view = (M11_GameViewState *)calloc(1u, sizeof(*view));
     if (!view) return -1;
     M11_GameView_Init(view);
@@ -424,6 +426,11 @@ restore_projectiles:
         fprintf(stderr, "FAIL: natural Atari C14 was not visible in an F0115 view cell before it expired\n");
     }
 done:
+    /* The raster probe temporarily turns the camera toward the source
+     * projectile. Keep this integration-test helper observational: callers
+     * must see the runtime direction they supplied. */
+    runtime->party_dir = original_party_dir;
+    runtime->party_state.PartyDirection = (uint8_t)original_party_dir;
     if (view->assetLoader.initialized) M11_AssetLoader_Shutdown(&view->assetLoader);
     /* This probe borrows the caller's stack boot profile. Do not let session
      * teardown treat it as an owned profile or clear the process-global CSB
