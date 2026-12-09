@@ -1698,6 +1698,17 @@ player-attack receipt against original group `0x1007` before the monster-wait
 probe continues. This covers the actual campaign input route in addition to
 the focused M11 mirror test.
 
+## CSB FM Towns F31J user-save timeline census (2026-12-09)
+
+The opt-in F31J save-corpus test now checks that F0435's decoded timeline
+contains the authenticated save event count and prints the off-party C29-C41
+census. The installed `CSBGAME-JP.DAT` (MD5
+`3cf785effaf2dab547ad86c5c710157e`) loads at map 0 with zero timeline events
+and zero off-party C29-C41 events. The original save remains byte-identical.
+This verifies the corpus reader's event-count transfer and establishes that
+this save cannot supply a natural off-party replay fixture; it does not prove
+F0209/F0202/F0267 gameplay parity.
+
 ## CSB C48/C49 champion projectile damage dispatch (2026-12-09)
 
 The C48/C49 path previously applied projectile combat actions only to C04

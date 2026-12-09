@@ -13,6 +13,7 @@
 #include "asset_status_m12.h"
 #include "config_m12.h"
 #include "menu_startup_m12.h"
+#include "dm1_v1_event_timer_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -98,6 +99,8 @@ static void check_candidate(const char *data_dir, const char *corpus_dir,
           "selected original C03 game program owns the candidate language");
     memset(&save, 0, sizeof(save));
     if (expected_valid) {
+        int off_party_group_events = 0;
+        int event_index;
         CHECK(csb_v1_fmtowns_game_user_save_open(launch.profile, &game, path,
                                                   &save) && save.valid,
               "coherent F31J F0435 candidate is admitted");
@@ -108,6 +111,28 @@ static void check_candidate(const char *data_dir, const char *corpus_dir,
                   state.party.PartyMapY == save.party_map_y &&
                   state.party_map_index == save.party_map_index,
               "admitted F31J candidate materializes its authenticated state");
+        if (state.valid) {
+            CHECK(state.timeline_queue.eventCount == (int)save.event_count,
+                  "F31J save timeline preserves the authenticated F0435 event count");
+            for (event_index = 0;
+                 event_index < state.timeline_queue.eventCount &&
+                 event_index < DM1_EVENT_MAX_COUNT;
+                 ++event_index) {
+                const struct DM1_Event_V1 *event =
+                    &state.timeline_queue.events[event_index];
+                const int map_index =
+                    (int)DM1_MAP_TIME_MAP(event->map_time);
+                if (map_index != state.party_map_index && event->type >=
+                        DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+                    event->type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
+                    ++off_party_group_events;
+                }
+            }
+            printf("F31J save event census: map=%d events=%d off-party-C29-C41=%d\n",
+                   (int)state.party_map_index,
+                   state.timeline_queue.eventCount,
+                   off_party_group_events);
+        }
         csb_v1_fmtowns_game_startup_state_free(&state);
     } else {
         CHECK(!csb_v1_fmtowns_game_user_save_open(launch.profile, &game, path,

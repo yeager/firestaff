@@ -2,6 +2,15 @@
 
 ## Atari F0349 held-food route
 
+The authentic F31J `CSBGAME-JP.DAT` corpus has a verified empty timeline
+(`eventCount=0`), including zero off-party C29-C41 entries; the save-corpus
+test now reports this directly from the decoded F0435 state. It cannot provide
+a natural event-chain fixture. The Atari Utility `MINI.DAT` likewise starts
+with zero off-party C29-C41 events, so the existing F0209 real-media trigger
+remains controlled. Find or produce a naturally played, source-authentic save
+with a queued off-party C29-C41 event before claiming unmodified timeline
+parity. See `DONE-csb.md`.
+
 Verified 2026-12-09: `csb_v1_atari_f0349_mouth_route` passes against the
 original Atari ST 2.1 package and Utility `MINI.DAT`. The controlled test uses
 the original map-linked food Thing `0xe893` (icon 174), checks exact source
