@@ -548,9 +548,6 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
     int safety = 0;
 
     if (out_inscription_line_count) *out_inscription_line_count = 0;
-    /* D1C readable M648 replaces the unreadable M615 plaque in F0107;
-     * M11 consumes that front receipt inside the same candidate page. */
-    if (view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34) return -1;
     if (!runtime || !(dungeon = runtime->dungeon_handle) ||
         runtime->current_level < 0 ||
         runtime->current_level >= dungeon->level_count || wall_cell < 0) {
@@ -560,6 +557,10 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
             runtime, map_x, map_y, view_wall_index, &receipt)) {
         if (out_inscription_line_count)
             *out_inscription_line_count = receipt.line_count;
+        /* D1C readable M648 replaces only the unreadable M615 inscription
+         * plaque. Continue below for ordinary front-wall ornaments such as
+         * the Champion Mirror; F0172 sensor ordinals still own that face. */
+        if (view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34) return -1;
         return 1; /* M615 global index 0 is the unreadable plaque. */
     }
 

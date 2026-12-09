@@ -789,6 +789,144 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
                 "Amiga F0438 completes all native door frames before C03_GAME");
 }
 
+/* The authenticated Amiga DUNGEON.DAT has an ordinary map-0 Champion Mirror
+ * at (10,7). ReDMCSB DUNGEON.C F0172 assigns its cell-2 sensor to the front
+ * face when viewed north from (10,8); F0107 then selects M615 + 43*2 + 1 and
+ * the matching G0194/G0205 coordinate set. Exercise that exact original map
+ * through the production M11 draw path, with an in-memory empty-ordinal
+ * control. */
+static void expect_amiga_native_d1c_mirror(M11_GameViewState *view,
+                                           const char *label)
+{
+    CSB_V1_BootProfile *profile;
+    CSB_V1_DungeonData *dungeon;
+    CSB_V1_AmigaGraphicsItem layout_item;
+    const M11_AssetSlot *mirror;
+    uint8_t *record;
+    unsigned char with_mirror[320u * 200u];
+    unsigned char without_mirror[320u * 200u];
+    int record_type = -1, record_size = 0;
+    int old_level, old_x, old_y, old_direction;
+    int old_view_level, old_view_x, old_view_y, old_view_direction;
+    int lines = 0, callback_ordinal = -1;
+    int viewport_x = -1, viewport_y = -1;
+    int scaled_width = 0, scaled_height = 0;
+    int source_width, source_height;
+    int changed_in_zone = 0;
+    int row, column;
+    int thing;
+    uint16_t sensor_flags, zero_ordinal_flags;
+    uint8_t global_ornament = 255u;
+    const uint8_t *layout;
+    size_t layout_size;
+
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !(dungeon = profile->runtime.dungeon_handle) ||
+        profile->runtime.current_level != 0 || dungeon->square_bytes != 1) {
+        expect_true(0, label);
+        return;
+    }
+    thing = csb_v1_dungeon_get_first_thing(dungeon, 0, 10, 7);
+    record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+        dungeon, (uint16_t)thing, &record_type, NULL, &record_size);
+    if (!record || record_type != CSB_THING_TYPE_SENSOR || record_size < 6 ||
+        thing != 0x8c07 ||
+        !csb_v1_dungeon_get_wall_ornament_index(
+            dungeon, 0, 0, &global_ornament) || global_ornament != 43u) {
+        expect_true(0, label);
+        return;
+    }
+    sensor_flags = (uint16_t)record[4] | ((uint16_t)record[5] << 8);
+    expect_true((sensor_flags >> 12) == 1u &&
+                    csb_v1_dungeon_get_raw_square(dungeon, 0, 10, 7) == 0x10 &&
+                    csb_v1_dungeon_get_square_type(dungeon, 0, 10, 8) == 1,
+                "A31M original map has the D1C Champion Mirror sensor and open approach square");
+
+    old_level = profile->runtime.current_level;
+    old_x = profile->runtime.party_x;
+    old_y = profile->runtime.party_y;
+    old_direction = profile->runtime.party_dir;
+    old_view_level = view->world.party.mapIndex;
+    old_view_x = view->world.party.mapX;
+    old_view_y = view->world.party.mapY;
+    old_view_direction = view->world.party.direction;
+    profile->runtime.current_level = 0;
+    profile->runtime.party_x = 10;
+    profile->runtime.party_y = 8;
+    profile->runtime.party_dir = 0;
+    view->world.party.mapIndex = 0;
+    view->world.party.mapX = 10;
+    view->world.party.mapY = 8;
+    view->world.party.direction = 0;
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(0);
+    callback_ordinal = csb_v1_wall_aspect_inscription_ordinal_callback(
+        &profile->runtime, 10, 7, 14, &lines);
+    expect_true(callback_ordinal == 44,
+                "A31M F0172 resolves the authentic D1C Champion Mirror to global ordinal 43");
+
+    memset(with_mirror, 0, sizeof(with_mirror));
+    M11_GameView_Draw(view, with_mirror, 320, 200);
+    mirror = M11_AssetLoader_Load(&view->assetLoader, 346u);
+    layout_size = view->assetLoader.csbAmigaDataSize > 0
+        ? (size_t)view->assetLoader.csbAmigaDataSize : 0u;
+    layout = view->assetLoader.csbAmigaData;
+    if (mirror && mirror->loaded && mirror->pixels &&
+        mirror->width > 0u && mirror->height > 0u && layout &&
+        csb_v1_amiga_graphics_item(layout, layout_size, 696u, &layout_item) &&
+        layout_item.compressedByteCount == layout_item.decompressedByteCount &&
+        (size_t)layout_item.dataOffset <= layout_size &&
+        (size_t)layout_item.decompressedByteCount <=
+            layout_size - (size_t)layout_item.dataOffset) {
+        source_width = (int)mirror->width;
+        source_height = (int)mirror->height;
+        scaled_width = (source_width * 21 + 10) >> 5;
+        scaled_height = (source_height * 21 + 10) >> 5;
+        if (scaled_width > 0 && scaled_height > 0 &&
+            csb_v1_inscription_media720_f0635_wall_ornament_anchor(
+                layout + layout_item.dataOffset,
+                layout_item.decompressedByteCount, 1, 5, 14,
+                scaled_width, scaled_height,
+                &viewport_x, &viewport_y)) {
+            zero_ordinal_flags = (uint16_t)(sensor_flags & 0x0fffu);
+            record[4] = (uint8_t)zero_ordinal_flags;
+            record[5] = (uint8_t)(zero_ordinal_flags >> 8);
+            memset(without_mirror, 0, sizeof(without_mirror));
+            M11_GameView_Draw(view, without_mirror, 320, 200);
+            record[4] = (uint8_t)sensor_flags;
+            record[5] = (uint8_t)(sensor_flags >> 8);
+            for (row = 0; row < scaled_height && row < 136; ++row) {
+                const int screen_y = 33 + viewport_y + row;
+                if (screen_y < 0 || screen_y >= 200) continue;
+                for (column = 0; column < scaled_width && column < 224;
+                     ++column) {
+                    const int screen_x = 48 + viewport_x + column;
+                    const size_t offset = (size_t)screen_y * 320u +
+                                          (size_t)screen_x;
+                    if (screen_x >= 0 && screen_x < 320 &&
+                        with_mirror[offset] != without_mirror[offset])
+                        ++changed_in_zone;
+                }
+            }
+        }
+    }
+    expect_true(mirror && mirror->loaded && mirror->pixels &&
+                    viewport_x >= 0 && viewport_y >= 0 &&
+                    changed_in_zone > 0,
+                "A31M M11 draws original M615 graphic 346 inside Amiga C696 zone 1093");
+
+    profile->runtime.current_level = old_level;
+    profile->runtime.party_x = old_x;
+    profile->runtime.party_y = old_y;
+    profile->runtime.party_dir = old_direction;
+    view->world.party.mapIndex = old_view_level;
+    view->world.party.mapX = old_view_x;
+    view->world.party.mapY = old_view_y;
+    view->world.party.direction = old_view_direction;
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(old_level);
+}
+
 /* ReDMCSB COMMAND.C maps C070 to C545; Amiga's selected C696 owns its
  * viewport-relative rectangle through C105. Verify both the retail layout
  * record and the ordinary pointer dispatch before treating the shared
@@ -4548,6 +4686,8 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     }
     expect_amiga_prison_entrance_handoff(
         &view, "A31M enters native C004 Prison after KAOS.FTL");
+    expect_amiga_native_d1c_mirror(
+        &view, "A31M renders the authentic D1C Champion Mirror from M615 through C696");
     expect_amiga_floor_pit_matrix(&view, "A31M");
     expect_amiga_c013_source_frame(
         &view, "A31M C03 presents original Amiga C013 without a PC34 runtime page");

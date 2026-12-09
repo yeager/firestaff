@@ -2410,3 +2410,18 @@ remain open.
   inscription unit test, phase-3 viewport test, and A31M/A35M original-ADF
   boot tests pass.
   Paired stock-game wall screenshots and full CSB ornament parity remain open.
+
+## CSB Amiga D1C Champion Mirror (2026-12-09)
+
+- The live `csb_v1_wall_aspect_inscription_ordinal_callback` returned before
+  checking D1C's F0172 sensor. That hid ordinary front-wall ornaments along
+  with the unreadable M615 plaque. The D1C exception now applies only when an
+  authenticated readable inscription receipt exists; other wall-face sensor
+  ordinals continue through the source-backed G0261 resolver.
+- The A31M original-media M12/M11 test uses map 0's actual C127 sensor at
+  `(10,7)`, G0261 mirror selector 43 and controlled party pose `(10,8,north)`.
+  It verifies the D1C ordinal, live M615 graphic 346 and nonzero pixel changes
+  inside Amiga C696 zone 1093; a memory-only zero-ordinal control confirms
+  that the mirror pixels disappear. The archive data remains untouched.
+- This establishes the authentic Amiga renderer's source and geometry route;
+  a matched stock-game capture and full Amiga mirror/HUD parity remain open.
