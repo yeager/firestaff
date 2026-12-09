@@ -9832,7 +9832,7 @@ static int m11_csb_amiga_floor_pit_geometry(
     void *user_data, int graphic_index, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y)
 {
-    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    M11_GameViewState *state = (M11_GameViewState *)user_data;
     const M11_AssetLoader *loader;
     CSB_V1_AmigaGraphicsItem layout_item;
 
@@ -9853,7 +9853,15 @@ static int m11_csb_amiga_floor_pit_geometry(
          (zone_index == 861 || zone_index == 863)) ||
         ((graphic_index == 57 || graphic_index == 63) && zone_index == 862);
 
-    if (!state || !valid_pair ||
+    if (!state) return 0;
+    if (graphic_index >= 49 && graphic_index <= 63 &&
+        zone_index >= 850 && zone_index <= 863) {
+        const unsigned int bit = (unsigned int)(graphic_index - 49) * 14u +
+                                 (unsigned int)(zone_index - 850);
+        state->csbState.runtime_amiga_floor_pit_requested[bit / 32u] |=
+            UINT32_C(1) << (bit % 32u);
+    }
+    if (!valid_pair ||
         !(loader = &state->assetLoader)->csbAmigaData ||
         loader->csbAmigaDataSize <= 0 ||
         !csb_v1_amiga_graphics_item(loader->csbAmigaData,
@@ -9866,10 +9874,17 @@ static int m11_csb_amiga_floor_pit_geometry(
     }
     /* F0635 returns local viewport coordinates. F0104 then blits the
      * original C049 bitmap at native size with C10 transparency. */
-    return csb_v1_media720_f0635_amiga_floorpit_origin(
+    if (!csb_v1_media720_f0635_amiga_floorpit_origin(
         loader->csbAmigaData + layout_item.dataOffset,
         layout_item.decompressedByteCount, zone_index,
-        bitmap_width, bitmap_height, out_x, out_y);
+        bitmap_width, bitmap_height, out_x, out_y)) return 0;
+    {
+        const unsigned int bit = (unsigned int)(graphic_index - 49) * 14u +
+                                 (unsigned int)(zone_index - 850);
+        state->csbState.runtime_amiga_floor_pit_accepted[bit / 32u] |=
+            UINT32_C(1) << (bit % 32u);
+    }
+    return 1;
 }
 
 /* ReDMCSB GAMELOOP.C calls F0128 each native Amiga game tick after F0094/
@@ -9896,6 +9911,10 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
     byte_count = (size_t)framebuffer_width * (size_t)framebuffer_height;
     if (!(candidate = (unsigned char *)malloc(byte_count))) return 0;
     memcpy(candidate, framebuffer, byte_count);
+    memset(state->csbState.runtime_amiga_floor_pit_requested, 0,
+           sizeof(state->csbState.runtime_amiga_floor_pit_requested));
+    memset(state->csbState.runtime_amiga_floor_pit_accepted, 0,
+           sizeof(state->csbState.runtime_amiga_floor_pit_accepted));
     memset(&binding, 0, sizeof(binding));
     /* ReDMCSB DUNVIEW.C F0115 is shared by the A31/A35 MEDIA720 game
      * route.  The former Amiga transaction supplied only F0098/F0107/F0111

@@ -1953,6 +1953,11 @@ typedef struct {
         uint32_t runtime_viewport_source_tick;
         uint32_t runtime_viewport_pixel_hash;
         uint32_t runtime_viewport_draw_counts_hash;
+        /* Amiga F0104 floor-pit geometry route receipt for the latest
+         * F0128 frame. Bit index is (graphic - 49) * 14 + (zone - 850),
+         * covering MEDIA720 graphics 49..63 and C850..C863. */
+        uint32_t runtime_amiga_floor_pit_requested[7];
+        uint32_t runtime_amiga_floor_pit_accepted[7];
         /* V2.2 source-derived artpack cells actually painted during the
          * current CSB F0128 runtime frame. Zero means the V1 source page
          * remains intact (for example, when no route has real material). */

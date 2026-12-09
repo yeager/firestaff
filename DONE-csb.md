@@ -1619,6 +1619,9 @@ D3-D0, including D3 center and the D2-D0 zones, using original A31M/A35M
 GRAPHICS.DAT graphics and C696/F0635 geometry. Source-pixel and geometry
 assertions pass through the shared production viewport core. The D0R/C863
 aperture is covered by the direct core pixel assertion; its final M11 pixels
-are occluded by the C013 movement panel, so this test does not claim an
-independent M11 framebuffer receipt for that route. A31, A35M, A35E, Atari,
-and FM Towns focused real-media handoff tests all pass.
+are occluded by the C013 movement panel. The latest M11 F0128 frame now
+records requested and accepted Amiga graphic/zone pairs, and the A31M/A35M
+tests assert the exact D0R/C863 visible and hidden callback routes. This is a
+route and geometry receipt, not an unobscured final-pixel comparison or a claim
+of full Amiga viewport parity. A31, A35M, A35E, Atari, and FM Towns focused
+real-media handoff tests all pass.

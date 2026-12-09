@@ -1066,6 +1066,20 @@ static void expect_amiga_f0104_original_pit_material(
             (invisible ? 0x04u : 0u)); /* open pit, optionally invisible */
         memset(production_pit_frame, 0, sizeof(production_pit_frame));
         M11_GameView_Draw(view, production_pit_frame, 320, 200);
+        {
+            const unsigned int route_bit =
+                (unsigned int)(graphic_index - 49) * 14u +
+                (unsigned int)(zone_index - 850);
+            const uint32_t route_mask = UINT32_C(1) << (route_bit % 32u);
+            expect_true(
+                (view->csbState.runtime_amiga_floor_pit_requested[
+                    route_bit / 32u] & route_mask) != 0u,
+                "M11 Amiga F0128 requests the exact source floor-pit route");
+            expect_true(
+                (view->csbState.runtime_amiga_floor_pit_accepted[
+                    route_bit / 32u] & route_mask) != 0u,
+                "M11 Amiga F0128 accepts the exact C696 floor-pit geometry");
+        }
         memset(framebuffer, 0, sizeof(framebuffer));
         memset(&draw_counts, 0, sizeof(draw_counts));
         pit_ok = csb_v1_boot_render_viewport_frame_pc34(

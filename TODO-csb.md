@@ -2387,6 +2387,9 @@ remain open.
   while retaining the Thing) still need source-backed media tests.
 - D0R/C863 Amiga floor-pit pixels and C696 geometry pass through the shared
   production viewport core with original graphics. The final M11 aperture is
-  occluded by the C013 movement panel, and no separate M11 callback receipt
-  currently proves that exact route. Add a narrow runtime draw receipt or
-  source-owned observer before claiming full D0R M11 callback coverage.
+  occluded by the C013 movement panel, so the latest M11 F0128 frame now also
+  records requested and accepted Amiga graphic/zone pairs in a compact route
+  receipt. A31M and A35M original-media tests assert the exact D0R/C863
+  visible and hidden routes. This verifies callback routing and C696 geometry,
+  but does not establish an unobscured final-pixel comparison or full Amiga
+  viewport parity.
