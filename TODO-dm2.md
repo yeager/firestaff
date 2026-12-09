@@ -10,7 +10,10 @@ events 151-154 but has no event-150 case, so that route falls through as
 ignored input. The matrix has no corresponding event-85 route for the DOS/SPX
 v5 source variant either. `dm2_v1_runtime_collect_magic_map_grid` has callers
 only in save/load tests, and the GUI map-grid draw callback has no production
-owner. The [DM2 manual's Magick Maps section](https://www.mocagh.org/ftl/dm2-manual.pdf#page=21)
+owner. M11's generic `m11_draw_fullscreen_map` is not a substitute: the DM2
+branch returns from `M11_GameView_Draw` before the common overlay dispatch,
+and the generic renderer uses host tile colors rather than the DM2 GDAT map
+atlas. The [DM2 manual's Magick Maps section](https://www.mocagh.org/ftl/dm2-manual.pdf#page=21)
 says a map is readied in a hand and activated through its action button;
 advanced maps expose creature/item/projectile/stationary controls. The
 [hintbook's Scout Map section](https://www.mocagh.org/ftl/dm2-hintbook.pdf#page=9)
