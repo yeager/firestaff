@@ -8286,8 +8286,11 @@ static int orch_plan_group_timeline_c14_indices_compat(
             }
         /* F0180/F0181 never remove or mutate a C48/C49 event. */
         if (matches != 1 || newIndex < 0) return 0;
-        /* Even an unshifted pending C14 must have a coherent reciprocal
-         * native/runtime owner before the sorted queue is published. */
+        /* Identify the pending C14 by its unique queue owner and authentic
+         * raw payload. The host queue compacts on insertion/removal, so a
+         * stale but raw/decoded-consistent EventIndex can be repaired from
+         * this matched event; publication below writes its new physical
+         * index back to the C14. */
         slot = old->aux0;
         if (slot < 0 || slot >= 1024 || slot >= PROJECTILE_LIST_CAPACITY ||
             !things->projectiles || things->projectileCount < 0 ||
@@ -8295,8 +8298,7 @@ static int orch_plan_group_timeline_c14_indices_compat(
             things->thingCounts[THING_TYPE_PROJECTILE] != things->projectileCount ||
             slot >= things->projectileCount || planned[slot] >= 0 ||
             !orch_validate_raw_projectile_f0219_compat(things, slot) ||
-            things->projectiles[slot].next == THING_NONE ||
-            things->projectiles[slot].eventIndex != oldIndex) return 0;
+            things->projectiles[slot].next == THING_NONE) return 0;
         live = &world->projectiles.entries[slot];
         if (!live->reserved3 || live->slotIndex != slot ||
             live->reserved1 != things->projectiles[slot].slot ||

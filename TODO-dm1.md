@@ -46,6 +46,44 @@ arrived at map index9 `(12,0,d2)`. This confirms the door and stair runtime,
 but not the natural puzzle route. Follow the hintbook's up-stair/button/gem
 sequence to find the legitimate approach. Door133 remains closed behind
 Ruster, and its combat route is still open work.
+
+2026-12-09 Level 9 Axe combat probe: the campaign now stops at the real
+mapIndex8 frontier `(8,31)` before Door132. The original map3 Axe is equipped
+onto IAIDO through the ordinary inventory UI. A live-group follower reaches
+Ruster group57 with ordinary M11 movement; test-only HP/mana refills keep the
+party alive during the experiment. Ten rendered Axe MELEE actions produced
+six misses and four damage receipts of 3, 3, 3 and 5, reducing Ruster HP
+`194→180`. The active C04 owner and target square were valid. Axe damage is
+therefore functional, but this is too little evidence to claim a natural,
+sustainable Ruster kill. The uncommitted fixture records the receipts; next
+compare a spell-based Door133 bypass with the handbook's route. ReDMCSB's
+PC34 action tables G0492/G0493 explain why CHOP/SWING are lower-priority
+follow-ups: Axe MELEE has damage/hit factors `60/64`, CHOP `48/48`, and SWING
+`16/32`. A test-only Lo Zo cast then used ordinary keyboard rune input and the
+real cast zone from an artificial pose at Door133. The initial checker was
+wrong: F0409 ignores the top power byte for this spell, so the valid packed
+sequence is `0x606b0000` and table index 14 (`Zo`, Open Door). F0412 validation
+accepted the cast at Air 4/wisdom 58, and rune entry spent 8 mana. The first
+run found the pre-existing map7 Fireball at `(27,16)` had a stale C14 event
+index: the raw and decoded index was 1 while its unique live C49 event was at
+queue index 2. That made C14 timeline planning reject the new flight. The
+planner now rebases a uniquely matched C14 owner from its staged queue position
+and publishes the corrected raw/decoded index. The rerun launches a new native
+Open Door C14 at map8, increases active C14s from one to two, and opens original
+Door133 (`0x94→0x90`) through its flight. This proves Lo Zo's UI-to-C14-to-door
+path from the test pose; the pose is still artificial and does not establish a
+natural Level 9 bypass or a Ruster solution.
+
+2026-12-09 route retest: `m11_dm1_pc34_level9_door132_west_face_real` passes
+from its deliberately injected west-face pose `(6,12)`: the ordinary rendered
+button opens original Door132. Its stair-to-west-face movement is a terrain
+planner check with groups ignored; it does not simulate that approach or prove
+a natural route. The longer `m11_dm1_pc34_level9_f_to_g_gem_door_real` also
+passes: after the test-cheat Ruster/B/D setup, it verifies the continuous F-to-G
+gem transfer, pit descent, Door98 passage, and F return. This narrows the
+remaining Level 9 uncertainty to the natural route through its early gates and
+Ruster encounter; it does not establish a cheat-free campaign.
+
 The original inscription strings decode at `(7,30)` (“WHEN IS ROCK NOT ROCK”),
 `(17,5)` (“WHAT IS UNDER FOOT IS SOON OVERHEAD”) and `(23,14)` (“LIGHTER
 THAN A FEATHER”), matching DMWeb's sequence. Ruster group57 is still alive

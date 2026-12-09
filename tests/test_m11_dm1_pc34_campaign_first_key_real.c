@@ -4115,12 +4115,378 @@ int main(void)
         else
             fprintf(stderr, "Map8 far-side static route still finds no down stair ignoring groups\n");
     }
-    const char *level9RouteRequirement = getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE")
+    const int axeRusterFrontierProbe =
+        getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER") != NULL;
+    const char *level9RouteRequirement = axeRusterFrontierProbe
+        ? "campaign pauses at the original map8 Level 9 frontier for the Axe/Ruster probe"
+        : (getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE")
         ? "campaign chest-route diagnostic reaches its controlled map8 checkpoint"
         : (getenv("FIRESTAFF_TEST_DM1_LEVEL9_GEM_ROUTE")
             ? "Door122, Door132 and Door133 route probes complete after ordinary original-button clicks"
-            : "ordinary Door97 access and cheat-assisted Door132 route reach map9 through its original stair");
-    REQUIRE(dm1fd_map8_open_west_button_door(&state, frame), level9RouteRequirement);
+            : "ordinary Door97 access and cheat-assisted Door132 route reach map9 through its original stair"));
+    REQUIRE(axeRusterFrontierProbe
+                ? (state.world.party.mapIndex == 8 &&
+                   locate_group(&state, 57, NULL, NULL, NULL) == 8)
+                : dm1fd_map8_open_west_button_door(&state, frame),
+            level9RouteRequirement);
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER")) {
+        /* Probe the original map3 Axe at the live Level 9 frontier, before
+         * the Door132 stair transition. Keep inventory and combat input
+         * ordinary; the optional controlled pose remains diagnostic only. */
+        int gx = -1, gy = -1, approached = 0;
+        REQUIRE(locate_group(&state, 57, &gx, &gy, NULL) == 8 &&
+                dm1g3_original_katana != THING_NONE &&
+                (state.world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND] & 0x3fffu) ==
+                    (dm1g3_original_katana & 0x3fffu) &&
+                dm1cavern_owners(&state, 0x141eu) == 1 &&
+                dm1g3_equip(&state, frame, dm1g3_original_katana, 0x141eu),
+                "the full PC34 replay carries its original map3 Axe and equips it onto IAIDO through ordinary inventory clicks");
+        fprintf(stderr,
+                "LEVEL9_AXE campaign checkpoint map%d pose%d,%d,d%d HP%u/%u/%u mana%u/%u/%u IAIDO Fighter%d Axe%04x Ruster HP%u at%d,%d tick%u\n",
+                state.world.party.mapIndex, state.world.party.mapX,
+                state.world.party.mapY, state.world.party.direction,
+                state.world.party.champions[0].hp.current,
+                state.world.party.champions[1].hp.current,
+                state.world.party.champions[2].hp.current,
+                state.world.party.champions[0].mana.current,
+                state.world.party.champions[1].mana.current,
+                state.world.party.champions[2].mana.current,
+                M11_GameView_GetSkillLevel(&state, 1, DM1_SKILL_FIGHTER),
+                state.world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND],
+                state.world.things->groups[57].health[0], gx, gy,
+                state.world.gameTick);
+        if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_CONTROLLED")) {
+            state.world.party.mapIndex = state.world.partyMapIndex = 8;
+            state.world.party.mapX = gx - 1;
+            state.world.party.mapY = gy;
+            state.world.party.direction = 1;
+            state.world.party.champions[1].direction = 1;
+            approached = 1;
+            fprintf(stderr, "LEVEL9_AXE controlled test-only adjacent pose%d,%d facing Ruster%d,%d\n",
+                    state.world.party.mapX, state.world.party.mapY, gx, gy);
+        } else {
+            approached = dm1fd_pursue_group_with_test_refill(&state, 8, 57);
+            if (approached && locate_group(&state, 57, &gx, &gy, NULL) == 8) {
+                int facing = gx > state.world.party.mapX ? 1 :
+                    gx < state.world.party.mapX ? 3 :
+                    gy > state.world.party.mapY ? 2 : 0;
+                approached = dm1fd_face_with_test_refill(&state, facing);
+                fprintf(stderr, "LEVEL9_AXE live-pursuit party%d,%d group%d,%d facing%d result%d\n",
+                        state.world.party.mapX, state.world.party.mapY,
+                        gx, gy, facing, approached);
+            }
+        }
+        REQUIRE(approached && !state.partyDead && !state.world.partyDead &&
+                locate_group(&state, 57, &gx, &gy, NULL) == 8 &&
+                abs(gx - state.world.party.mapX) + abs(gy - state.world.party.mapY) == 1,
+                "the original Axe probe reaches an adjacent Ruster pose (movement path or explicitly labelled test pose)");
+        while (state.actionDisabledTicks[1])
+            REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED &&
+                    dm1wt_poison(&state) && !state.partyDead && !state.world.partyDead,
+                    "native Ruster AI, poison and IAIDO action cooldown continue without test refills");
+        int ax, ay, aw, ah;
+        unsigned char actions[3] = {255,255,255};
+        REQUIRE(M11_GameView_GetV1ActionIconCellZone(1, &ax, &ay, &aw, &ah) &&
+                dm1heal_click(&state, frame, ax + aw / 2, ay + ah / 2) &&
+                M11_GameView_GetActingChampionOrdinal(&state) == 2 &&
+                M11_GameView_GetActingActionIndices(&state, actions),
+                "the normally equipped Axe opens IAIDO's native action menu through its rendered icon");
+        fprintf(stderr, "LEVEL9_AXE menu rows%u/%u/%u championDir%d partyDir%d stamina%u\n",
+                actions[0], actions[1], actions[2],
+                state.world.party.champions[1].direction, state.world.party.direction,
+                state.world.party.champions[1].stamina.current);
+        fprintf(stderr, "LEVEL9_AXE cells partyCount%d active%d/%d/%d hp%d/%d/%d targetOwner%d rawNext%04x/%04x rawSlot%04x/%04x\n",
+                state.world.party.championCount,
+                state.world.party.champions[0].cell,
+                state.world.party.champions[1].cell,
+                state.world.party.champions[2].cell,
+                state.world.party.champions[0].hp.current,
+                state.world.party.champions[1].hp.current,
+                state.world.party.champions[2].hp.current,
+                F0890b_ORCH_AdmitF0231ReactionSource_Compat(
+                    &state.world, 57, 8, gx, gy),
+                state.world.things->groups[57].next,
+                (unsigned short)(state.world.things->rawThingData[THING_TYPE_GROUP][57 * 16] |
+                    (state.world.things->rawThingData[THING_TYPE_GROUP][57 * 16 + 1] << 8)),
+                state.world.things->groups[57].slot,
+                (unsigned short)(state.world.things->rawThingData[THING_TYPE_GROUP][57 * 16 + 2] |
+                    (state.world.things->rawThingData[THING_TYPE_GROUP][57 * 16 + 3] << 8)));
+        int row = -1;
+        for (int i = 0; i < 3; ++i)
+            if (actions[i] == DM1_ACTION_MELEE) { row = i; break; }
+        if (row < 0)
+            for (int i = 0; i < 3; ++i)
+                if (actions[i] == DM1_ACTION_CHOP) { row = i; break; }
+        if (row < 0)
+            for (int i = 0; i < 3; ++i)
+                if (actions[i] == DM1_ACTION_SWING) { row = i; break; }
+        REQUIRE(row >= 0 && M11_GameView_GetV1ActionMenuRowZone(row, &ax, &ay, &aw, &ah),
+                "the source Axe action menu offers MELEE, CHOP or SWING");
+        unsigned before = state.world.things->groups[57].health[0];
+        uint64_t receiptCursor = state.world.dm1RuntimeEventSequence;
+        uint32_t attackTick = state.world.gameTick;
+        int attackInput = dm1heal_click(&state, frame, ax + aw / 2, ay + ah / 2);
+        fprintf(stderr, "LEVEL9_AXE input result%d action%d tick%u->%u cooldown%u menu%d\n",
+                attackInput, actions[row], attackTick, state.world.gameTick,
+                state.actionDisabledTicks[1], M11_GameView_GetActingChampionOrdinal(&state));
+        /* Verify that the square selected by MENU.C F0407 from IAIDO's live
+         * facing actually owns the original Ruster C04 before interpreting a
+         * missing PLAYER_ATTACK receipt as a combat failure. */
+        {
+            int targetX = state.world.party.mapX;
+            int targetY = state.world.party.mapY;
+            int currentRusterX = -1, currentRusterY = -1;
+            int direction = state.world.party.champions[1].direction & 3;
+            switch (direction) {
+            case 0: --targetY; break;
+            case 1: ++targetX; break;
+            case 2: ++targetY; break;
+            default: --targetX; break;
+            }
+            int targetMap = locate_group(&state, 57, &currentRusterX,
+                                         &currentRusterY, NULL);
+            fprintf(stderr, "LEVEL9_AXE target-square map%d at%d,%d facing%d Ruster-map%d occupies-target%d active-owner%d Ruster-pos%d,%d\n",
+                    state.world.party.mapIndex, targetX, targetY, direction,
+                    targetMap, targetMap == state.world.party.mapIndex &&
+                        targetX == currentRusterX && targetY == currentRusterY,
+                    F0890b_ORCH_AdmitF0231ReactionSource_Compat(
+                        &state.world, 57, state.world.party.mapIndex,
+                        targetX, targetY),
+                    currentRusterX, currentRusterY);
+        }
+        REQUIRE(attackInput && state.actionDisabledTicks[1] > 0,
+                "ordinary rendered action input launches one paid native Axe melee attack");
+        for (int tick = 0; tick < 24 && state.world.things->groups[57].health[0] == before; ++tick)
+            REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED &&
+                    dm1wt_poison(&state) && !state.partyDead && !state.world.partyDead,
+                    "the native Axe attack, Ruster AI and party survival advance without test refills");
+        DM1RuntimeEventReceipt_Compat attackReceipts[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];
+        uint64_t receiptSince = receiptCursor, droppedReceipts = 0;
+        size_t attackReceiptCount = DM1_RuntimeEventReceiptsSince_Compat(
+            &state.world, &receiptSince, attackReceipts,
+            DM1_RUNTIME_EVENT_RECEIPT_CAPACITY, &droppedReceipts);
+        int rusterAttackEvents = 0;
+        for (size_t receipt = 0; receipt < attackReceiptCount; ++receipt) {
+            const DM1RuntimeEventReceipt_Compat *event = &attackReceipts[receipt];
+            if (event->kind != DM1_RUNTIME_EVENT_PLAYER_ATTACK || event->groupIndex != 57)
+                continue;
+            ++rusterAttackEvents;
+            fprintf(stderr, "LEVEL9_AXE receipt group%d creature%d outcome%d damage%d HP%d->%d from%d,%d to%d,%d\n",
+                    event->groupIndex, event->creatureIndex, event->outcome,
+                    event->damage, event->hpBefore, event->hpAfter,
+                    event->fromX, event->fromY, event->toX, event->toY);
+        }
+        (void)locate_group(&state, 57, &gx, &gy, NULL);
+        fprintf(stderr, "LEVEL9_AXE action%d Ruster HP%u->%u events%d dropped%llu pos%d,%d partyHP%u/%u/%u mana%u/%u/%u tick%u\n",
+                actions[row], before, state.world.things->groups[57].health[0],
+                rusterAttackEvents, (unsigned long long)droppedReceipts,
+                gx, gy,
+                state.world.party.champions[0].hp.current,
+                state.world.party.champions[1].hp.current,
+                state.world.party.champions[2].hp.current,
+                state.world.party.champions[0].mana.current,
+                state.world.party.champions[1].mana.current,
+                state.world.party.champions[2].mana.current,
+                state.world.gameTick);
+        /* Continue through the normal live action menu, following the moving
+         * native group. Refills affect only test survival/resources between
+         * paid attacks; they do not choose targets or mutate Ruster state. */
+        refill_party_for_test(&state);
+        for (int attempt = 2; attempt <= 10 &&
+             state.world.things->groups[57].health[0] > 0; ++attempt) {
+            int currentMap = locate_group(&state, 57, &gx, &gy, NULL);
+            if (currentMap != 8) break;
+            for (int tick = 0; tick < 96 && state.actionDisabledTicks[1] > 0; ++tick)
+                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                        "test refill keeps the party alive while native Axe cooldown and Ruster AI advance");
+            if (abs(gx - state.world.party.mapX) +
+                    abs(gy - state.world.party.mapY) != 1 &&
+                !dm1fd_pursue_group_with_test_refill(&state, 8, 57)) break;
+            currentMap = locate_group(&state, 57, &gx, &gy, NULL);
+            if (currentMap != 8 ||
+                abs(gx - state.world.party.mapX) +
+                    abs(gy - state.world.party.mapY) != 1) break;
+            int facing = gx > state.world.party.mapX ? 1 :
+                gx < state.world.party.mapX ? 3 :
+                gy > state.world.party.mapY ? 2 : 0;
+            if (!dm1fd_face_with_test_refill(&state, facing)) break;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            row = -1;
+            memset(actions, 255, sizeof(actions));
+            if (!M11_GameView_GetV1ActionIconCellZone(1, &ax, &ay, &aw, &ah) ||
+                !dm1heal_click(&state, frame, ax + aw / 2, ay + ah / 2) ||
+                !M11_GameView_GetActingActionIndices(&state, actions)) break;
+            for (int i = 0; i < 3; ++i)
+                if (actions[i] == DM1_ACTION_MELEE) { row = i; break; }
+            if (row < 0)
+                for (int i = 0; i < 3; ++i)
+                    if (actions[i] == DM1_ACTION_CHOP) { row = i; break; }
+            if (row < 0)
+                for (int i = 0; i < 3; ++i)
+                    if (actions[i] == DM1_ACTION_SWING) { row = i; break; }
+            if (row < 0 || !M11_GameView_GetV1ActionMenuRowZone(row, &ax, &ay, &aw, &ah)) break;
+            before = state.world.things->groups[57].health[0];
+            receiptCursor = state.world.dm1RuntimeEventSequence;
+            if (!dm1heal_click(&state, frame, ax + aw / 2, ay + ah / 2) ||
+                state.actionDisabledTicks[1] == 0) break;
+            for (int tick = 0; tick < 24 &&
+                 state.world.things->groups[57].health[0] == before; ++tick)
+                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                        "the live Axe attack and Ruster AI continue with test-only party refills");
+            receiptSince = receiptCursor;
+            droppedReceipts = 0;
+            attackReceiptCount = DM1_RuntimeEventReceiptsSince_Compat(
+                &state.world, &receiptSince, attackReceipts,
+                DM1_RUNTIME_EVENT_RECEIPT_CAPACITY, &droppedReceipts);
+            rusterAttackEvents = 0;
+            for (size_t receipt = 0; receipt < attackReceiptCount; ++receipt) {
+                const DM1RuntimeEventReceipt_Compat *event = &attackReceipts[receipt];
+                if (event->kind != DM1_RUNTIME_EVENT_PLAYER_ATTACK ||
+                    event->groupIndex != 57) continue;
+                ++rusterAttackEvents;
+                fprintf(stderr, "LEVEL9_AXE repeat%d receipt outcome%d damage%d HP%d->%d\n",
+                        attempt, event->outcome, event->damage,
+                        event->hpBefore, event->hpAfter);
+            }
+            fprintf(stderr, "LEVEL9_AXE repeat%d action%d HP%u->%u receipts%d stamina%u tick%u\n",
+                    attempt, actions[row], before,
+                    state.world.things->groups[57].health[0],
+                    rusterAttackEvents,
+                    state.world.party.champions[1].stamina.current,
+                    state.world.gameTick);
+            if (rusterAttackEvents == 0) break;
+        }
+        if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_OPEN_DOOR")) {
+            unsigned char *door133 = &state.world.dungeon->tiles[8].squareData[
+                18 * state.world.dungeon->maps[8].height + 31];
+            unsigned manaBefore;
+            int caster = 0;
+            /* Test-only stance isolates the documented Zo projectile and the
+             * original Door133. Rune entry, mana payment, cast and C14 flight
+             * all use the real PC34 UI/runtime; party location is artificial. */
+            state.world.party.mapIndex = state.world.partyMapIndex = 8;
+            state.world.party.mapX = 16;
+            state.world.party.mapY = 31;
+            state.world.party.direction = 1;
+            state.world.party.champions[caster].direction = 1;
+            state.world.party.champions[caster].mana.current = 10;
+            state.world.party.champions[caster].mana.shifted = 20;
+            REQUIRE(M11_GameView_GetSkillLevel(&state, caster, DM1_SKILL_AIR) >= 1 &&
+                    *door133 == 0x94,
+                    "test-only Door133 stance retains CHANI's natural Air skill and the original closed button door");
+            if (!state.spellPanelOpen)
+                REQUIRE(dm1heal_click(&state, frame, 319, 74),
+                        "ordinary pointer input opens the real spell panel for Lo Zo");
+            if (state.dm1SpellCasting.magicCasterIndex != caster)
+                REQUIRE(dm1heal_click(&state, frame, 235, 43) &&
+                        state.dm1SpellCasting.magicCasterIndex == caster,
+                        "ordinary caster-tab input selects CHANI for Lo Zo");
+            manaBefore = state.world.party.champions[caster].mana.current;
+            REQUIRE(state.spellBuffer.runeCount == 0 &&
+                    M11_GameView_HandleInput(
+                        &state, M12_MENU_INPUT_SPELL_RUNE_1) !=
+                        M11_GAME_INPUT_IGNORED &&
+                    state.world.party.champions[caster].mana.current == manaBefore - 1 &&
+                    M11_GameView_HandleInput(
+                        &state, M12_MENU_INPUT_SPELL_RUNE_6) !=
+                        M11_GAME_INPUT_IGNORED &&
+                    state.world.party.champions[caster].mana.current == manaBefore - 8 &&
+                    state.spellBuffer.runeCount == 2,
+                    "ordinary keyboard rune inputs enter Lo Zo and pay its exact source mana cost");
+            unsigned int openDoorPacked = 0;
+            int openDoorSpellIndex = -1, openDoorFailure = -1;
+            struct SpellDefinition_Compat openDoorSpell;
+            REQUIRE(F0750_MAGIC_EncodeRuneSequence_Compat(
+                        &state.spellBuffer, &openDoorPacked) &&
+                    (openDoorPacked & 0x00ffffffu) == 0x006B0000u &&
+                    F0752_MAGIC_LookupSpellInTable_Compat(
+                        openDoorPacked, &openDoorSpellIndex, &openDoorSpell) &&
+                    openDoorSpellIndex == 14 &&
+                    openDoorSpell.skillIndex == DM1_SKILL_AIR,
+                    "the rendered rune pair resolves specifically to the source Lo Zo Open Door spell");
+            M11_GameView_Draw(&state, frame, 320, 200);
+            struct RngState_Compat validationRng = state.world.masterRng;
+            struct SpellCastRequest_Compat openDoorRequest;
+            memset(&openDoorRequest, 0, sizeof(openDoorRequest));
+            openDoorRequest.championIndex = caster;
+            openDoorRequest.currentMana = state.world.party.champions[caster].mana.current;
+            openDoorRequest.maximumMana = state.world.party.champions[caster].mana.maximum;
+            openDoorRequest.skillLevelForSpell = M11_GameView_GetSkillLevel(
+                &state, caster, openDoorSpell.skillIndex);
+            openDoorRequest.statisticWisdom =
+                state.world.party.champions[caster].attributes[CHAMPION_ATTR_WISDOM];
+            openDoorRequest.luckCurrent = state.world.magic.luckCurrent;
+            openDoorRequest.partyDirection = state.world.party.direction;
+            openDoorRequest.partyMapIndex = state.world.party.mapIndex;
+            openDoorRequest.partyMapX = state.world.party.mapX;
+            openDoorRequest.partyMapY = state.world.party.mapY;
+            openDoorRequest.gameTimeTicksLow =
+                (int)(state.world.gameTick & 0x7fffffffu);
+            openDoorRequest.spellTableIndex = openDoorSpellIndex;
+            openDoorRequest.rawSymbolsPacked = (int)openDoorPacked;
+            int openDoorAccepted = F0754_MAGIC_ValidatePaidCastRequest_Compat(
+                &openDoorRequest, &openDoorSpell, 1, &validationRng,
+                &openDoorFailure);
+            fprintf(stderr, "LEVEL9_OPEN_DOOR sourceCheck packed%08x index%d Air%d wisdom%d accepted%d failure%d\n",
+                    openDoorPacked, openDoorSpellIndex,
+                    openDoorRequest.skillLevelForSpell,
+                    openDoorRequest.statisticWisdom,
+                    openDoorAccepted, openDoorFailure);
+            int activeBeforeOpenDoor = 0;
+            for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot)
+                activeBeforeOpenDoor +=
+                    state.world.projectiles.entries[slot].reserved3 != 0;
+            int castResult = M11_GameView_HandlePointerButton(
+                &state, 250, 68, M11_DM1_MOUSE_MASK_LEFT);
+            (void)M11_GameView_HandlePointerButtonRelease(
+                &state, 250, 68, M11_DM1_MOUSE_MASK_LEFT);
+            REQUIRE(castResult != M11_GAME_INPUT_IGNORED &&
+                    state.spellBuffer.runeCount == 0,
+                    "ordinary cast-zone input launches the source Open Door spell");
+            fprintf(stderr, "LEVEL9_OPEN_DOOR cast skillAir%d mana%u->%u party%d,%d,d%d Door133%02x\n",
+                    M11_GameView_GetSkillLevel(&state, caster, DM1_SKILL_AIR),
+                    manaBefore, state.world.party.champions[caster].mana.current,
+                    state.world.party.mapX, state.world.party.mapY,
+                    state.world.party.direction, *door133);
+            int openDoorProjectiles = 0;
+            int openDoorFlightFound = 0;
+            for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot) {
+                const struct ProjectileInstance_Compat *projectile =
+                    &state.world.projectiles.entries[slot];
+                if (!projectile->reserved3) continue;
+                ++openDoorProjectiles;
+                if (projectile->projectileSubtype ==
+                        PROJECTILE_SUBTYPE_OPEN_DOOR &&
+                    projectile->mapIndex == 8) {
+                    openDoorFlightFound = 1;
+                }
+                fprintf(stderr, "LEVEL9_OPEN_DOOR C14 slot%d subtype%d pos%d,%d map%d dir%d KE%d active%d\n",
+                        slot, projectile->projectileSubtype,
+                        projectile->mapX, projectile->mapY,
+                        projectile->mapIndex, projectile->direction,
+                        projectile->kineticEnergy, projectile->reserved3);
+            }
+            fprintf(stderr, "LEVEL9_OPEN_DOOR activeC14%d before%d timeline%d lastEmissions%d\n",
+                    openDoorProjectiles, activeBeforeOpenDoor,
+                    state.world.timeline.count,
+                    state.lastTickResult.emissionCount);
+            REQUIRE(openDoorProjectiles == activeBeforeOpenDoor + 1 &&
+                    openDoorFlightFound,
+                    "accepted Lo Zo cast publishes a new native Open Door C14 flight");
+            for (int tick = 0; tick < 32 && (*door133 & 7) != 0; ++tick)
+                REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED &&
+                        dm1wt_poison(&state),
+                        "native Open Door C14 flight, Ruster AI and Door133 event advance");
+            REQUIRE((*door133 & 7) == 0,
+                    "native Lo Zo projectile opens original Door133 after flight");
+            fprintf(stderr, "LEVEL9_OPEN_DOOR result Door133%02x RusterHP%u tick%u\n",
+                    *door133, state.world.things->groups[57].health[0],
+                    state.world.gameTick);
+        }
+        puts("PROBE complete original Axe melee receipt on PC34 Level 9 Ruster");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE")) {
         puts("PROBE COMPLETE Level 9 campaign chest-route; natural recovery remains unverified");
         result = 0;

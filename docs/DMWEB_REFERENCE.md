@@ -378,3 +378,90 @@ fetched in detail and incorporated into this reference:
 
 When a new external resource is added to this list, append a
 note to the bottom of this file rather than rewriting it.
+
+## DM1 gameplay pages reviewed over HTTP (2026-12-09)
+
+The following user-supplied DMWeb pages returned HTTP 200 on 2026-12-09. Their
+tables and prose were read as reference material; map-image files were not
+downloaded. These sources identify useful routes, data and cross-version
+differences, but PC34 media and ReDMCSB/runtime receipts remain the authority
+for Firestaff's DOS PC34 behavior.
+
+| Page | Information recorded | Use and limits |
+|---|---|---|
+| [Solutions index](http://dmweb.free.fr/games/dungeon-master/solutions/) | Indexes creature and champion data, items, spells, hints, cheats, several map sets, walkthroughs, scans and tools. | Use it to find the original community and handbook sources. It is an index, not a single map or walkthrough authority. |
+| [Creatures](http://dmweb.free.fr/games/dungeon-master/solutions/creatures/) | Lists 27 creature kinds, level locations, group sizes, spells and drops. Its general tactics include using doors and pits against creatures, and avoiding unsupported assumptions about weapon-rusting. | Cross-check the corresponding PC34 creature rows and ReDMCSB behavior. It records that Rusters have no spells or drops and that weapon rusting was never implemented; combat strength and the live route still need PC34 evidence. |
+| [Champions](http://dmweb.free.fr/games/dungeon-master/solutions/champions/) | Lists the Hall of Champions roster, starting skills, statistics and equipment. For example, IAIDO begins with a Samurai Sword and HALK with a Club; HALK has high Strength and Club skill. | Use authentic PC34 champion records and ordinary recruitment/equipment input for runtime tests; the solution page describes starting data, not later training or party state. |
+| [Items](http://dmweb.free.fr/games/dungeon-master/solutions/items/) | Gives item properties, weapon actions, damage/stamina factors, locations and puzzle uses. It lists Axe actions including Swing, Chop and the stronger, stamina-costing Melee; Club supports Throw/Bash. It also documents Green Gem and Skeleton Key uses and locations. | Cross-check each item row and location against the selected edition's original data. The DMWeb coordinate labels are not to be copied into a different edition without a map/data match. |
+| [Spells](http://dmweb.free.fr/games/dungeon-master/solutions/spells/) | Lists rune combinations, mana by power, effect, difficulty, skill and scroll location. Lo Zo is Open Door and uses Air; Des Ven is Poison Bolt; Ful Ir is Fireball. | Use source-side casting checks and real projectile/door receipts. A listed scroll location does not prove that the current campaign collected or learned it. |
+| [Hints](http://dmweb.free.fr/games/dungeon-master/solutions/hints/) | Indexes tips, training advice, walkthrough books and magazine material. Some tips rely on platform-specific controls or exploits. | Prefer the Ian Clark walkthrough and the supplied Adventurer's Handbook for campaign order, then validate each step on PC34 media. Do not turn training exploits into normal progression requirements. |
+| [Cheats and hacks](http://dmweb.free.fr/games/dungeon-master/solutions/cheats-and-hacks/) | Documents version-specific executable edits, item exploits and Super NES / Super Famicom cheat codes. | Test-only state manipulation is allowed for controlled experiments. Never edit or redistribute the user's original files, and do not treat these hacks as Firestaff gameplay or parity. |
+| [Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/) | A level-by-level PC walkthrough from the Hall of Champions through the end sequence. It explicitly warns that small cross-platform differences may exist and that the guide is not guaranteed error-free. Its Level 9 order covers the fake-wall route, the chest/Gem and pit loop, fireball plates, Corbamite and the Vexirk's Skeleton Key, the Skeleton stairs, and the RA Key. | Use the order of puzzle dependencies as a route checklist. Verify each step and every coordinate against PC34 data and native input; do not copy coordinates from an unverified map variant. |
+| [ChristopheF maps](http://dmweb.free.fr/games/dungeon-master/solutions/maps-christophef/) | A linked map index for levels 00–13. | Use as another visual reference alongside the annotated 3DH map and extracted PC34 maps. |
+| [3DH interactive map compendium](http://dmweb.free.fr/Stuff/3dh/dm/index.htm?14,0,0) | Text annotations for items, champions, creatures, inscriptions, locks, stairs, teleporters and puzzle notes per floor. Its floor-8 listing includes four Rusters, the gem/pit puzzle and the fireball-pad sequence. | The text is useful for semantic cross-checks, but its coordinate grid and source edition are not authenticated as the current PC34 data. Treat its coordinates as hypotheses until matched against the local archive. |
+| [Super NES / Super Famicom maps](http://dmweb.free.fr/games/dungeon-master/solutions/maps-super-nes-super-famicom/) | Shows 14 levels in two forms: ROM-extracted map images and CSBuild views of the extracted dungeon. DMWeb warns that the first set can be mirrored or contain geometry absent from the actual dungeon; it describes the CSBuild set as reflecting the ROM dungeon data. | Keep these maps in a separate SNES/SFC track. Neither set proves DOS PC34 coordinates or behavior. |
+| [Claude Lanthier maps](http://dmweb.free.fr/games/dungeon-master/solutions/maps-claude-lanthier/) | Provides a map key and levels 00–13 by Claude Lanthier. | Use as an independent visual cross-check alongside PC34 extraction and the DMWeb walkthrough; do not override the original edition data. |
+
+### Greatstone extraction and format pages reviewed over HTTP
+
+The supplied [DM SCK catalog](http://greatstone.free.fr/dm/g_dm.html),
+[mapfile overview](http://greatstone.free.fr/dm/d_mapfile.html),
+[FTL format](http://greatstone.free.fr/dm/d_ftl.html),
+[PAK format](http://greatstone.free.fr/dm/d_pak.html), and
+[item formats](http://greatstone.free.fr/dm/d_items.html) returned HTTP 200 on
+2026-12-09. The catalog links to the PC34 `DUNGEON.DAT`, `GRAPHICS.DAT`,
+`SONG.DAT`, `TITLE` and `END` extraction views. Its published counts (713,
+10, 59 and 934 records respectively for graphics, song, title and end) agree
+with the current PC34 extraction notes.
+
+Greatstone describes mapfiles as shared resource descriptions used by SCK to
+identify and extract binary items. Its FTL page documents the Amiga-style hunk
+container and its compression/checksum paths; its PAK page documents the Atari
+ST `START.PAK` wrapper and compressed executable. Those formats do not describe
+the plain DOS PC34 files used by the current DM1 campaign. The item-format page
+documents IMG5 as a four-plane 4bpp image format; it is relevant to the SNES
+asset track, while PC34 raster extraction uses its own IMG3 path. Existing
+mapfile, PAK, FTL and IMG5 implementation status remains tracked in the earlier
+sections of this document.
+
+### DM1 findings applied to the current Level 9 investigation
+
+- The canonical game route remains the hash-verified DOS PC34 archive. DMWeb's
+  SNES map and cheat pages are separate edition references.
+- The original campaign carries its map3 Axe forward on IAIDO and can equip it
+  through the rendered inventory UI. The Axe action menu includes MELEE, CHOP
+  and SWING. The earlier probe was invalid: it first took Door132's stair from
+  map index 8 (Level 9) to map index 9 (Level 10), then forced the party back to
+  map index 8 coordinates to face Ruster group57. The target coordinate
+  matched, but `F0890b_ORCH_AdmitF0231ReactionSource_Compat` returned false
+  because the forced pose had no admitted active C04 owner. A second route
+  survey also ran on map index 9, so its unreachable Ruster-adjacent squares
+  say nothing about Level 9 topology. The corrected probe stops at the actual
+  Level 9 frontier `(8,31)`, uses normal movement to follow live group57, and
+  gets a valid C04-owned Axe MELEE receipt. Across ten paid actions, six were
+  misses and four dealt 3, 3, 3 and 5 damage (Ruster HP 194→180). Test-only
+  HP/mana refills kept the party alive between attacks. This confirms Axe
+  damage is working but does not establish a sustainable natural kill route.
+  ReDMCSB PC34 action tables G0492/G0493 rank Axe MELEE above CHOP and SWING:
+  their damage/hit factors are `60/64`, `48/48` and `16/32`, respectively.
+  A test-only Lo Zo cast used ordinary keyboard rune input and the actual cast
+  zone. ReDMCSB F0409 matches the spell using the lower 24 bits, so the valid
+  sequence is packed `0x606b0000`, table index14. F0412 accepted CHANI at Air4
+  and wisdom58 after the 8-mana rune cost. The first runtime probe found the
+  existing map7 Fireball's C14 EventIndex was 1 while its unique C49 queue
+  event was at index2. That stale index blocked the new C14 schedule. Firestaff
+  now rebases a uniquely matched C14 owner from the staged queue and publishes
+  the corrected raw and decoded index. The rerun launched a new Open Door C14
+  at map8 and opened original Door133 (`0x94→0x90`). This verifies the Lo Zo
+  UI-to-C14-to-door path from the artificial test pose; it does not prove a
+  natural Level 9 bypass or solve Ruster.
+- HALK's authentic Club and Club actions remain a candidate to inspect, not a
+  verified Ruster solution. CHANI's Air skill can meet Lo Zo's skill gate, but
+  the natural campaign must also have enough mana and a line/targeting route.
+- The remaining Level 9 sequence and natural route to its key and stair chambers
+  stay open until a continuous ordinary-input campaign replay proves them.
+- The Ian Clark Level 9 order agrees semantically with the user-supplied
+  Adventurer's Handbook and earlier route notes: Gem/pit loop, fireball pads,
+  Corbamite/Skeleton Key, Skeleton stairs, then RA Key. The 3DH list is a
+  second annotation source, not a coordinate transform; compare landmarks
+  against PC34 extraction before using any coordinate.
