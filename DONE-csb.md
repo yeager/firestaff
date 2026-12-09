@@ -1820,15 +1820,22 @@ original F31 frame remains open.
 
 ## CSB Atari original-media C14 party hit (2026-12-09)
 
-The original-media Atari campaign test now carries the natural Wizard Eye C14
-projectile through its party impact after validating the production F0115
-raster against the selected M613 source graphic. In the controlled placement,
-the projectile hit the leader after 240 source ticks, reducing health from 602
-to 559, increasing poison dose from 0 to 15, and advancing persistent G0349.
-The test records the projectile count at launch before the later impact ticks,
-so its report retains the original encounter evidence.
+The original-media Atari campaign test advances a source-owned Swamp Slime
+`SLIME` C14 (`0xFF81`) projectile through its party impact after validating
+the production F0115 raster against the selected M613 source graphic. The test
+binds the projectile owner to the selected source C04 and confirms that the
+leader's health changes on that projectile's dispatched C49 event. In this
+controlled placement, the leader is aligned to cell 0 so the authentic
+projectile lane intersects it; health and poison are reset before impact. The
+verified run hit after 82 source ticks, reducing health from 602 to 598 while
+poison remained 0, and advancing persistent G0349 from `eb1665fa` to
+`6ad16590`.
 
-This verifies an end-to-end natural hit using original Atari campaign media. It
-does not yet compare every F0216/F0217 draw and damage result with a paired
-stock-game run, cover death side effects, or establish parity for other
-projectile types or platforms.
+Correction: an earlier 240-tick report (health 602 to 559, poison 0 to 15) was
+caused by a C38 Swamp Slime melee event, not by a C14/C49 projectile impact.
+
+This verifies an end-to-end source projectile hit using original Atari campaign
+media in a controlled in-memory placement. Poison damage was not observed in
+this run. It does not yet compare every F0216/F0217 draw and damage result with
+a paired stock-game run, cover death side effects, or establish parity for
+other projectile types and platforms.

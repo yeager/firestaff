@@ -194,7 +194,7 @@ static int render_expected_atari_projectile(
 
 static int verify_natural_projectile_raster(
     CSB_V1_BootProfile *asset_boot, CSB_V1_DungeonData *dungeon,
-    CSB_V1_RuntimeProfile *runtime)
+    CSB_V1_RuntimeProfile *runtime, uint16_t source_group_thing)
 {
     static const int forward_x[4] = {0, 1, 0, -1};
     static const int forward_y[4] = {-1, 0, 1, 0};
@@ -256,7 +256,10 @@ static int verify_natural_projectile_raster(
         int forward;
         int side;
         if (projectile->reserved3 == 0 ||
-            projectile->mapIndex != runtime->current_level) continue;
+            projectile->mapIndex != runtime->current_level ||
+            projectile->ownerKind != PROJECTILE_OWNER_CREATURE ||
+            (projectile->ownerIndex >> 2) != (int)source_group_thing ||
+            projectile->projectileSubtype != PROJECTILE_SUBTYPE_SLIME) continue;
         absolute_cell = (unsigned int)projectile->cell & 3u;
         projectile_thing = (uint16_t)((absolute_cell << 14) |
             (14u << 10) | (unsigned int)projectile->slotIndex);
@@ -442,6 +445,34 @@ done:
     return result;
 }
 
+static int active_source_swamp_slime_group(
+    const CSB_V1_RuntimeProfile *runtime,
+    const CSB_V1_DungeonData *dungeon,
+    uint16_t group_thing)
+{
+    int state_index;
+
+    if (!runtime || !dungeon) return 0;
+    for (state_index = 0;
+         state_index < runtime->active_group_state_count &&
+         state_index < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;
+         ++state_index) {
+        const CSB_V1_RuntimeActiveGroupState *state =
+            &runtime->active_group_state[state_index];
+        int thing_type = -1;
+        int thing_size = 0;
+        const uint8_t *record;
+        if (!state->valid || state->group_thing != group_thing ||
+            state->map_index != runtime->current_level) continue;
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, group_thing, &thing_type, NULL, &thing_size);
+        return record && thing_type == CSB_V1_THING_TYPE_GROUP &&
+            thing_size >= 16 &&
+            record[4] == CSB_CREATURE_TYPE_SWAMP_SLIME;
+    }
+    return 0;
+}
+
 static int find_attackable_group_with_two_square_approach(
     const CSB_V1_DungeonData *dungeon, int level,
     uint16_t *out_group_thing, int *out_group_x, int *out_group_y,
@@ -566,8 +597,16 @@ static int run_real_mini_ranged_projectile_probe(
     int party_y = -1;
     int chosen_direction = -1;
     uint16_t chosen_thing = THING_NONE;
-    int chosen_type = -1;
+    uint16_t source_group_thing = THING_NONE;
     unsigned int created_projectile_count;
+    uint32_t source_test_start_time;
+    int impact_tick = -1;
+    int hit_health_before = 0;
+    int hit_health_after = 0;
+    int hit_poison_before = 0;
+    int hit_poison_after = 0;
+    uint32_t hit_seed_before = 0;
+    uint32_t hit_seed_after = 0;
     int level;
     int i;
 
@@ -601,14 +640,13 @@ static int run_real_mini_ranged_projectile_probe(
                         dungeon, (uint16_t)thing, &type, NULL, &size);
                     if (!record || size < 2) break;
                     if (type == CSB_V1_THING_TYPE_GROUP && size >= 16 &&
-                        (record[4] == CREATURE_TYPE_SWAMP_SLIME ||
-                         record[4] == CREATURE_TYPE_WIZARD_EYE)) {
+                        record[4] == CSB_CREATURE_TYPE_SWAMP_SLIME) {
                         static const int dx[4] = {0, 1, 0, -1};
                         static const int dy[4] = {-1, 0, 1, 0};
                         int direction;
                         for (direction = 0; direction < 4; ++direction) {
-                            const int candidate_x = x + dx[direction] * 2;
-                            const int candidate_y = y + dy[direction] * 2;
+                            const int candidate_x = x + dx[direction];
+                            const int candidate_y = y + dy[direction];
                             if (csb_v1_dungeon_get_square_type(
                                     dungeon, level, x + dx[direction],
                                     y + dy[direction]) != 1 ||
@@ -616,7 +654,6 @@ static int run_real_mini_ranged_projectile_probe(
                                     dungeon, level, candidate_x,
                                     candidate_y) != 1) continue;
                             chosen_thing = (uint16_t)thing;
-                            chosen_type = record[4];
                             chosen_level = level;
                             chosen_x = x;
                             chosen_y = y;
@@ -655,7 +692,72 @@ static int run_real_mini_ranged_projectile_probe(
         csb_v1_runtime_cleanup(&runtime);
         return 1;
     }
-    for (i = 0; i < 512 && runtime.projectiles.count == 0; ++i) {
+    {
+        int selected_state = -1;
+        int state_index;
+        for (state_index = 0;
+             state_index < runtime.active_group_state_count &&
+             state_index < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;
+             ++state_index) {
+            const CSB_V1_RuntimeActiveGroupState *state =
+                &runtime.active_group_state[state_index];
+            if (state->valid && state->group_thing == chosen_thing &&
+                state->map_index == chosen_level &&
+                state->map_x == chosen_x && state->map_y == chosen_y) {
+                selected_state = state_index;
+                break;
+            }
+        }
+        if (selected_state < 0) {
+            fprintf(stderr,
+                    "FAIL: source F0195 did not activate selected original Swamp Slime C04 0x%04x\n",
+                    (unsigned int)chosen_thing);
+            csb_v1_runtime_cleanup(&runtime);
+            return 1;
+        }
+        {
+            const CSB_V1_RuntimeActiveGroupState selected =
+                runtime.active_group_state[selected_state];
+            memset(runtime.active_group_state, 0,
+                   sizeof(runtime.active_group_state));
+            runtime.active_group_state[0] = selected;
+            runtime.active_group_state_count = 1u;
+        }
+    }
+    for (i = 0; i < runtime.timeline_queue.eventCount;) {
+        const uint16_t event_index = runtime.timeline_queue.timeline[i];
+        const struct DM1_Event_V1 *event =
+            &runtime.timeline_queue.events[event_index];
+        if (event->type >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+            event->type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3 &&
+            (DM1_MAP_TIME_MAP(event->map_time) != chosen_level ||
+             event->b_mapX != chosen_x || event->b_mapY != chosen_y)) {
+            (void)dm1v1_event_delete(&runtime.timeline_queue, event_index);
+            continue;
+        }
+        ++i;
+    }
+    source_test_start_time = runtime.game_time;
+    for (i = 0; i < 2048; ++i) {
+        int matching_slime_projectile = 0;
+        int projectile_index;
+        for (projectile_index = 0;
+             projectile_index < PROJECTILE_LIST_CAPACITY;
+             ++projectile_index) {
+            const struct ProjectileInstance_Compat *projectile =
+                &runtime.projectiles.entries[projectile_index];
+            if (projectile->slotIndex >= 0 && projectile->reserved3 != 0 &&
+                projectile->ownerKind == PROJECTILE_OWNER_CREATURE &&
+                projectile->projectileSubtype == PROJECTILE_SUBTYPE_SLIME &&
+                (projectile->ownerIndex >> 2) == (int)chosen_thing &&
+                active_source_swamp_slime_group(&runtime, dungeon,
+                                                chosen_thing)) {
+                matching_slime_projectile = 1;
+                source_group_thing = chosen_thing;
+                break;
+            }
+        }
+        if (matching_slime_projectile) break;
         if (csb_v1_runtime_tick_v1(&runtime) != 1) {
             fprintf(stderr,
                     "FAIL: source runtime stopped during ranged-monster probe\n");
@@ -663,24 +765,85 @@ static int run_real_mini_ranged_projectile_probe(
             return 1;
         }
     }
-    if (runtime.projectiles.count == 0) {
+    if (source_group_thing == THING_NONE) {
         fprintf(stderr,
-                "FAIL: original creature type %d at level %d (%d,%d) did not create C14\n",
-                chosen_type, chosen_level, chosen_x, chosen_y);
+                "FAIL: original MINI.DAT Swamp Slime C04 0x%04x did not produce its source-owned SLIME C14 within 2048 ticks at adjacent pose %d,%d\n",
+                (unsigned int)chosen_thing, chosen_x, chosen_y);
         csb_v1_runtime_cleanup(&runtime);
         return 1;
+    }
+    if (runtime.party_state.ChampionCount > 0) {
+        /* Keep the source C14 collision cell occupied by the champion in
+         * this controlled hit fixture. The original save's leader is in cell
+         * 2 while this authentic C04 launches its SLIME C14 in cell 0. */
+        runtime.party_state.Champions[0].Cell = 0u;
+        runtime.party_state.Champions[0].CurrentHealth =
+            runtime.party_state.Champions[0].MaximumHealth;
+        runtime.party_state.Champions[0].PoisonDose = 0;
     }
     created_projectile_count = (unsigned int)runtime.projectiles.count;
     {
         int raster_result = 0;
         for (i = 0; i < 32 && raster_result == 0; ++i) {
+            uint8_t matching_slime_slots[PROJECTILE_LIST_CAPACITY] = { 0 };
+            const int hp_before_tick = runtime.party_state.ChampionCount > 0
+                ? runtime.party_state.Champions[0].CurrentHealth : 0;
+            const int poison_before_tick = runtime.party_state.ChampionCount > 0
+                ? runtime.party_state.Champions[0].PoisonDose : 0;
+            const uint32_t seed_before_tick = runtime.csbwin_random_seed;
+            int projectile_index;
             raster_result = verify_natural_projectile_raster(
-                asset_boot, dungeon, &runtime);
-            if (raster_result == 0 && csb_v1_runtime_tick_v1(&runtime) != 1) {
-                fprintf(stderr,
-                        "FAIL: original Atari runtime stopped while advancing its natural C14 to a visible cell\n");
-                csb_v1_runtime_cleanup(&runtime);
-                return 1;
+                asset_boot, dungeon, &runtime, source_group_thing);
+            if (raster_result == 0) {
+                for (projectile_index = 0;
+                     projectile_index < PROJECTILE_LIST_CAPACITY;
+                     ++projectile_index) {
+                    const struct ProjectileInstance_Compat *projectile =
+                        &runtime.projectiles.entries[projectile_index];
+                    if (projectile->slotIndex >= 0 &&
+                        projectile->reserved3 != 0 &&
+                        projectile->ownerKind == PROJECTILE_OWNER_CREATURE &&
+                        projectile->ownerIndex ==
+                            ((int)source_group_thing << 2) &&
+                        projectile->projectileSubtype ==
+                            PROJECTILE_SUBTYPE_SLIME) {
+                        matching_slime_slots[projectile_index] = 1u;
+                    }
+                }
+                if (csb_v1_runtime_tick_v1(&runtime) != 1) {
+                    fprintf(stderr,
+                            "FAIL: original Atari runtime stopped while advancing its natural C14 to a visible cell\n");
+                    csb_v1_runtime_cleanup(&runtime);
+                    return 1;
+                }
+                for (projectile_index = 0;
+                     projectile_index < runtime.last_timeline_dispatch.count;
+                     ++projectile_index) {
+                    const struct DM1_DispatchRecord_V1 *dispatch =
+                        &runtime.last_timeline_dispatch.records[projectile_index];
+                    if (dispatch->dispatchKind == DM1_DISPATCH_PROJECTILE &&
+                        dispatch->eventType == DM1_EVENT_MOVE_PROJECTILE &&
+                        dispatch->aux0 >= 0 &&
+                        dispatch->aux0 < PROJECTILE_LIST_CAPACITY &&
+                        matching_slime_slots[dispatch->aux0] &&
+                        runtime.party_state.ChampionCount > 0 &&
+                        (runtime.party_state.Champions[0].CurrentHealth <
+                             hp_before_tick ||
+                         runtime.party_state.Champions[0].PoisonDose >
+                             poison_before_tick)) {
+                        impact_tick = (int)(runtime.game_time -
+                                            source_test_start_time);
+                        hit_health_before = hp_before_tick;
+                        hit_health_after =
+                            runtime.party_state.Champions[0].CurrentHealth;
+                        hit_poison_before = poison_before_tick;
+                        hit_poison_after =
+                            runtime.party_state.Champions[0].PoisonDose;
+                        hit_seed_before = seed_before_tick;
+                        hit_seed_after = runtime.csbwin_random_seed;
+                        break;
+                    }
+                }
             }
         }
         if (raster_result != 1) {
@@ -695,22 +858,60 @@ static int run_real_mini_ranged_projectile_probe(
         const int poison_before = champion_count > 0
             ? runtime.party_state.Champions[0].PoisonDose : 0;
         const uint32_t seed_before = runtime.csbwin_random_seed;
-        int impact_tick = -1;
-
-        for (i = 0; i < 512; ++i) {
+        for (i = 0; impact_tick < 0 && i < 64; ++i) {
+            uint8_t matching_slime_slots[PROJECTILE_LIST_CAPACITY] = { 0 };
+            int health_tick_before = champion_count > 0
+                ? runtime.party_state.Champions[0].CurrentHealth : 0;
+            int poison_tick_before = champion_count > 0
+                ? runtime.party_state.Champions[0].PoisonDose : 0;
+            int projectile_index;
+            int matched_c49 = 0;
+            for (projectile_index = 0;
+                 projectile_index < PROJECTILE_LIST_CAPACITY;
+                 ++projectile_index) {
+                const struct ProjectileInstance_Compat *projectile =
+                    &runtime.projectiles.entries[projectile_index];
+                if (projectile->slotIndex >= 0 && projectile->reserved3 != 0 &&
+                    projectile->ownerKind == PROJECTILE_OWNER_CREATURE &&
+                    projectile->ownerIndex == ((int)source_group_thing << 2) &&
+                    projectile->projectileSubtype == PROJECTILE_SUBTYPE_SLIME) {
+                    matching_slime_slots[projectile_index] = 1u;
+                }
+            }
             if (csb_v1_runtime_tick_v1(&runtime) != 1) break;
-            if (champion_count > 0 &&
-                (runtime.party_state.Champions[0].CurrentHealth < health_before ||
-                 runtime.party_state.Champions[0].PoisonDose > poison_before)) {
-                impact_tick = i;
+            for (projectile_index = 0;
+                 projectile_index < runtime.last_timeline_dispatch.count;
+                 ++projectile_index) {
+                const struct DM1_DispatchRecord_V1 *dispatch =
+                    &runtime.last_timeline_dispatch.records[projectile_index];
+                if (dispatch->dispatchKind == DM1_DISPATCH_PROJECTILE &&
+                    dispatch->eventType == DM1_EVENT_MOVE_PROJECTILE &&
+                    dispatch->aux0 >= 0 &&
+                    dispatch->aux0 < PROJECTILE_LIST_CAPACITY &&
+                    matching_slime_slots[dispatch->aux0]) {
+                    matched_c49 = 1;
+                    break;
+                }
+            }
+            if (matched_c49 && champion_count > 0 &&
+                (runtime.party_state.Champions[0].CurrentHealth < health_tick_before ||
+                 runtime.party_state.Champions[0].PoisonDose > poison_tick_before)) {
+                impact_tick = (int)(runtime.game_time - source_test_start_time);
+                hit_health_before = health_tick_before;
+                hit_health_after = runtime.party_state.Champions[0].CurrentHealth;
+                hit_poison_before = poison_tick_before;
+                hit_poison_after = runtime.party_state.Champions[0].PoisonDose;
+                hit_seed_before = seed_before;
+                hit_seed_after = runtime.csbwin_random_seed;
                 break;
             }
         }
         if (impact_tick < 0 || !runtime.csbwin_random_seed_valid ||
-            runtime.csbwin_random_seed == seed_before) {
+            hit_seed_after == hit_seed_before) {
             fprintf(stderr,
-                    "FAIL: original MINI.DAT ranged creature type %d C14 did not hit the leader within 512 source ticks (HP=%d->%d poison=%d->%d seed=%08x->%08x projectiles=%u)\n",
-                    chosen_type, health_before,
+                    "FAIL: original MINI.DAT Swamp Slime C04 0x%04x SLIME C14 did not hit the leader on its C49 event within 64 ticks (HP=%d->%d poison=%d->%d seed=%08x->%08x projectiles=%u)\n",
+                    (unsigned int)source_group_thing,
+                    health_before,
                     champion_count > 0 ? runtime.party_state.Champions[0].CurrentHealth : 0,
                     poison_before,
                     champion_count > 0 ? runtime.party_state.Champions[0].PoisonDose : 0,
@@ -719,15 +920,14 @@ static int run_real_mini_ranged_projectile_probe(
             csb_v1_runtime_cleanup(&runtime);
             return 1;
         }
-        printf("PASS: original MINI.DAT creature type %d C14 hit leader after %d source tick(s); HP=%d->%d poison=%d->%d G0349=%08x->%08x\n",
-               chosen_type, impact_tick + 1, health_before,
-               runtime.party_state.Champions[0].CurrentHealth,
-               poison_before, runtime.party_state.Champions[0].PoisonDose,
-               seed_before, runtime.csbwin_random_seed);
+        printf("PASS: original MINI.DAT Swamp Slime C04 0x%04x SLIME C14 hit leader on its C49 event after %d source tick(s); HP=%d->%d poison=%d->%d G0349=%08x->%08x\n",
+               (unsigned int)source_group_thing, impact_tick, hit_health_before,
+               hit_health_after, hit_poison_before, hit_poison_after,
+               hit_seed_before, hit_seed_after);
     }
-    printf("PASS: original MINI.DAT creature type %d at level %d (%d,%d) "
+    printf("PASS: original MINI.DAT Swamp Slime at level %d (%d,%d) "
            "created %u source C14 projectile(s) while party was at %d,%d\n",
-           chosen_type, chosen_level, chosen_x, chosen_y,
+           chosen_level, chosen_x, chosen_y,
            created_projectile_count, party_x, party_y);
     csb_v1_runtime_cleanup(&runtime);
     return 0;

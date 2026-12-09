@@ -2530,16 +2530,20 @@ and cross-platform gameplay remain unverified.
 
 ## CSB Atari original-media C14 hit integration (2026-12-09)
 
-- The real-media Atari campaign test now advances the natural Wizard Eye C14
-  projectile from the original Utility `MINI.DAT` through its hit on the
-  leader. It checks that champion health decreases, poison dose increases, and
-  persistent G0349 changes; the observed run hit after 240 source ticks with
-  HP 602 to 559 and poison dose 0 to 15. The preceding test also verifies the
-  live C14 raster against the selected native M613 graphic.
-- The test proves a natural original-media projectile reaches and affects the
-  party in this controlled map placement. It does not yet compare each F0216/
-  F0217 random draw and damage result with a paired stock-game run, cover death
-  side effects, or establish parity for other projectile types and platforms.
+- The real-media Atari campaign test advances a source-owned Swamp Slime
+  `SLIME` C14 (`0xFF81`) from the original Utility `MINI.DAT` and confirms the
+  party hit on that projectile's dispatched C49 event. To make the authentic
+  projectile lane intersect the leader, the controlled fixture places the
+  leader in cell 0 and resets health and poison before impact. The verified run
+  hit after 82 source ticks: HP 602 to 598, poison dose unchanged at 0, and
+  persistent G0349 changed from `eb1665fa` to `6ad16590`. The preceding test
+  also verifies the live C14 raster against the selected native M613 graphic.
+- Correction: an earlier 240-tick result (HP 602 to 559, poison 0 to 15) was
+  caused by a C38 Swamp Slime melee event, not by a C14/C49 projectile impact.
+  The test proves this controlled original-media projectile hit but does not
+  compare each F0216/F0217 draw and damage result with a paired stock-game run,
+  cover death side effects, or establish parity for other projectile types and
+  platforms.
 # F31 FM Towns object full-raster comparison
 
 The FM Towns F0115 object path now applies the authenticated F31 depth buckets,
