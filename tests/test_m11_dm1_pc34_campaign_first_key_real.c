@@ -14,6 +14,26 @@
 #include <string.h>
 #include <sys/stat.h>
 static unsigned char frame[320 * 200];
+/* Test combat cheats must keep the typed group mirror and loaded C04 bytes in
+ * sync; the native F0190 death path rejects mismatched records. */
+static void set_group_health_for_test(struct DungeonThings_Compat *things,
+                                      int groupIndex,
+                                      unsigned short health)
+{
+    if (!things || !things->groups || groupIndex < 0 ||
+        groupIndex >= things->groupCount) return;
+    unsigned char *raw = things->rawThingData[THING_TYPE_GROUP]
+        ? things->rawThingData[THING_TYPE_GROUP] +
+          groupIndex * s_thingDataByteCount[THING_TYPE_GROUP]
+        : NULL;
+    for (int h = 0; h < 4; ++h) {
+        things->groups[groupIndex].health[h] = health;
+        if (raw) {
+            raw[6 + h * 2] = (unsigned char)(health & 0xffu);
+            raw[7 + h * 2] = (unsigned char)(health >> 8);
+        }
+    }
+}
 static void idle(M11_GameViewState *s, int n)
 {
     while (n-- > 0)
@@ -280,6 +300,72 @@ int main(void)
                 input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 6, 23, 3),
                 "two ordinary M11 steps cross Door125 into the west passage");
         puts("PASS test-cheat Door125 east-face pose, native button and crossing");
+        result = 0;
+        goto done;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_DOOR125_ROUTE")) {
+        state.world.party.mapIndex = 9;
+        state.world.party.mapX = 22;
+        state.world.party.mapY = 19;
+        state.world.party.direction = 2;
+        for (int h = 0; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].hp.maximum = 100;
+            state.world.party.champions[h].mana.current = 100;
+            state.world.party.champions[h].mana.maximum = 100;
+        }
+        state.world.party.championCount = 3;
+        state.world.party.activeChampionIndex = 0;
+        int groupX = -1, groupY = -1;
+        REQUIRE(locate_group(&state, 125, &groupX, &groupY, NULL) == 9 &&
+                state.world.things->groups[125].health[0] == 60,
+                "the original Door125 group is present before the explicit test combat cheat");
+        int routeWithGroup125Live = dm1fd_plan_square(&state, 9, 8, 23, NULL, 0);
+        fprintf(stderr, "Door125 route with live group125=%d\n", routeWithGroup125Live);
+        REQUIRE(!routeWithGroup125Live,
+                "the original live Wizard Eye group blocks the route to Door125");
+        unsigned short groupThing = head(&state, 9, groupX, groupY);
+        for (int n = 0; n < 128 && groupThing != THING_NONE &&
+             groupThing != THING_ENDOFLIST; ++n) {
+            if (THING_GET_TYPE(groupThing) == THING_TYPE_GROUP &&
+                THING_GET_INDEX(groupThing) == 125) break;
+            groupThing = F0512_DUNGEON_GetThingNext_Compat(state.world.things, groupThing);
+        }
+        REQUIRE(THING_GET_TYPE(groupThing) == THING_TYPE_GROUP &&
+                THING_GET_INDEX(groupThing) == 125,
+                "the original group thing is linked on its source square");
+        set_group_health_for_test(state.world.things, 125, 0);
+        REQUIRE(M11_GameView_ProbeCheckCreatureGroupDeathAndDrop(
+                    &state, groupThing, 9, groupX, groupY) &&
+                state.world.things->groups[125].slot == THING_ENDOFLIST &&
+                locate_group(&state, 125, NULL, NULL, NULL) < 0,
+                "test-only lethal HP invokes the native group death cleanup and removes its blocking thing");
+        int liveRoute = dm1fd_plan_square(&state, 9, 8, 23, NULL, 0);
+        int terrainRoute = dm1fd_plan_square(&state, 9, 8, 23, NULL, 1);
+        fprintf(stderr, "Door125 route after native group125 cleanup live=%d terrain=%d\n",
+                liveRoute, terrainRoute);
+        REQUIRE(terrainRoute && liveRoute,
+                "native removal of group125 opens the live group-aware route to Door125");
+        REQUIRE(dm1fd_walk_to_square(&state, 9, 8, 23) &&
+                dm1cavern_face(&state, 3),
+                "three living test champions use ordinary M11 movement to reach the east button face");
+        unsigned char *door125 = &state.world.dungeon->tiles[9].squareData[
+            7 * state.world.dungeon->maps[9].height + 23];
+        REQUIRE(*door125 == 0x94 && state.world.things->doors[125].button == 1 &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == 0xffffu,
+                "the original Door125 button is available to an empty-handed leader");
+        REQUIRE(dm1heal_click(&state, frame, 167, 81),
+                "ordinary rendered M11 pointer input clicks Door125's native center button zone");
+        for (int tick = 0; tick < 64 && (*door125 & 7) != 0; ++tick)
+            REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                    "the native Door125 event and animation advance");
+        REQUIRE((*door125 & 7) == 0 && input(&state, M12_MENU_INPUT_UP) &&
+                pose(&state, 9, 7, 23, 3) && input(&state, M12_MENU_INPUT_UP) &&
+                pose(&state, 9, 6, 23, 3),
+                "ordinary M11 movement crosses the original opened Door125");
+        printf("PASS test-cheat south-rim start, group125 cleanup, button and crossing\n");
         result = 0;
         goto done;
     }

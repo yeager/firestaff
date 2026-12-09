@@ -136,24 +136,18 @@ ring. Tick-controlled ordinary M11 input reaches the east pad `(24,17,d1)` and
 steps off onto the safe treasure square `(25,17)`. It contains the original
 Stormring, Flammitt and Dagger; the rendered floor-item click retrieves the
 Dagger. The southern ring edge `(22,19)` is a candidate exit, but its natural
-step-off from Zoooom remains unverified. A focused real-media regression now
-starts from a test-only pose at `(22,19,d2)` and verifies six ordinary M11
-steps through `(21,19)`, `(20,19)`, `(19,19)`, `(19,18)` and `(19,17)`. Static
-PC34 terrain connects this corridor toward closed Door125 `(7,23)` and the
-eastern doors, but the route crosses Door125 and is not gameplay proof. The
-separate side teleporter `(25,16)` lands at `(15,12)`, beside a stair back to
-Level 9; it does not establish the continuation. Natural step-off, Door125's
-natural approach from Zoooom, passage beyond the east doors and the lower-floor
-stair remain open. A focused real-media test now starts at Door125's east face
-`(8,23)` as an explicit pose cheat, uses a present empty-handed leader and the
-ordinary rendered button click, waits for the source door event, then crosses
-west to `(6,23)` with two normal M11 steps. This verifies Door125's button and
-collision behavior only. An earlier attempted walk from `(22,19)` failed even
-after group125's native death, but the test had only one champion. The movement
-gate requires three living champions and returned before calling the route
-planner. That attempt proves nothing about route reachability or other group
-blockers. Retry with three living test champions and compare the live-group
-planner against its terrain-only result.
+step-off from Zoooom remains unverified. A focused real-media regression starts
+from a test-only pose at `(22,19,d2)` and verifies six ordinary M11 steps
+through `(21,19)`, `(20,19)`, `(19,19)`, `(19,18)` and `(19,17)`. A separate
+route test uses three living test champions and a test-only zero-HP cheat for
+Wizard Eye group125; native death cleanup removes its blocking thing. The live
+group-aware planner then reaches Door125's east face `(8,23)` without clearing
+any other groups. Ordinary movement reaches the button, the rendered click
+triggers the native event, and ordinary movement crosses to `(6,23)`. This does
+not verify the natural Zoooom step-off or combat against group125. The separate
+side teleporter `(25,16)` lands at `(15,12)`, beside a stair back to Level 9; it
+does not establish the continuation. Natural Zoooom departure, ordinary
+combat, passage beyond the east doors and the lower-floor stair remain open.
 The north pocket does not establish a map-data defect. DMWeb says the Snake
 exit is east; that wording has not yet been reconciled with the PC34 corridor.
 Keep the Snake's reset fields distinct from the Zoooom ride: the hintbook
