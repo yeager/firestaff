@@ -442,18 +442,20 @@ done:
     return result;
 }
 
-static int find_adjacent_attackable_group(
+static int find_attackable_group_with_two_square_approach(
     const CSB_V1_DungeonData *dungeon, int level,
     uint16_t *out_group_thing, int *out_group_x, int *out_group_y,
-    int *out_party_x, int *out_party_y)
+    int *out_start_x, int *out_start_y, int *out_party_dir,
+    int *out_adjacent_x, int *out_adjacent_y)
 {
     static const int dx[4] = { 0, 1, 0, -1 };
     static const int dy[4] = { -1, 0, 1, 0 };
     int x;
     int y;
-
-    if (!dungeon || !out_group_thing || !out_group_x || !out_group_y ||
-        !out_party_x || !out_party_y) return 0;
+    if (!dungeon || level < 0 || level >= dungeon->level_count ||
+        !out_group_thing || !out_group_x || !out_group_y ||
+        !out_start_x || !out_start_y || !out_party_dir ||
+        !out_adjacent_x || !out_adjacent_y) return 0;
     for (x = 0; x < dungeon->level_widths[level]; ++x) {
         for (y = 0; y < dungeon->level_heights[level]; ++y) {
             int thing = csb_v1_dungeon_get_first_thing(dungeon, level, x, y);
@@ -467,26 +469,31 @@ static int find_adjacent_attackable_group(
                 if (!record || size < 2) return 0;
                 if (type == CSB_V1_THING_TYPE_GROUP && size >= 16) {
                     const int behavior = record[14] & 0x0f;
+                    const struct CreatureBehaviorProfile_Compat *creature =
+                        CREATURE_GetProfile_Compat((int)record[4]);
                     int direction;
-                    /* F0195 resets attack/dead/approach groups before their
-                     * initial C37.  A wandering/approaching original C04 is
-                     * therefore suitable for a source-authentic attack probe. */
                     if ((behavior == 0 || behavior == 2 || behavior == 3 ||
-                         behavior >= 4) &&
-                        CREATURE_GetProfile_Compat((int)record[4]) &&
-                        CREATURE_GetProfile_Compat((int)record[4])->attackTicks != 255 &&
-                        CREATURE_GetProfile_Compat((int)record[4])->baseAttack > 0) {
+                         behavior >= 4) && creature &&
+                        creature->attackTicks != 255 &&
+                        creature->baseAttack > 0) {
                         for (direction = 0; direction < 4; ++direction) {
-                            const int party_x = x + dx[direction];
-                            const int party_y = y + dy[direction];
+                            const int adjacent_x = x + dx[direction];
+                            const int adjacent_y = y + dy[direction];
+                            const int start_x = x + 2 * dx[direction];
+                            const int start_y = y + 2 * dy[direction];
                             if (csb_v1_dungeon_get_square_type(
-                                    dungeon, level, party_x, party_y) != 1)
+                                    dungeon, level, adjacent_x, adjacent_y) != 1 ||
+                                csb_v1_dungeon_get_square_type(
+                                    dungeon, level, start_x, start_y) != 1)
                                 continue;
                             *out_group_thing = (uint16_t)thing;
                             *out_group_x = x;
                             *out_group_y = y;
-                            *out_party_x = party_x;
-                            *out_party_y = party_y;
+                            *out_start_x = start_x;
+                            *out_start_y = start_y;
+                            *out_party_dir = (direction + 2) & 3;
+                            *out_adjacent_x = adjacent_x;
+                            *out_adjacent_y = adjacent_y;
                             return 1;
                         }
                     }
@@ -1090,6 +1097,63 @@ static int append_authentic_c127_champion(
     return appended;
 }
 
+static int move_csb_party_forward_through_m11(
+    CSB_V1_BootProfile *boot, int expected_x, int expected_y,
+    int expected_direction)
+{
+    M11_GameViewState view;
+    CSB_V1_RuntimeM11MirrorReceipt_PC34 mirror;
+    CSB_V1_RuntimeProfile *runtime;
+    M11_GameInputResult input_result;
+    int moved;
+    if (!boot || !boot->runtime.party_state_valid ||
+        !boot->runtime.dungeon_handle) return 0;
+    runtime = &boot->runtime;
+    memset(&mirror, 0, sizeof(mirror));
+    if (!csb_v1_boot_runtime_m11_mirror_receipt_pc34(boot, &mirror) ||
+        !mirror.valid || !mirror.party.valid ||
+        mirror.party.party.championCount < 1 ||
+        !mirror.party.party.champions[0].present) return 0;
+    M11_GameView_Init(&view);
+    view.active = 1;
+    view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view.csbBootProfile = boot;
+    view.csbState.level_loaded = mirror.view.level_loaded;
+    view.csbState.current_level = mirror.view.current_level;
+    view.csbState.party_x = mirror.view.party_x;
+    view.csbState.party_y = mirror.view.party_y;
+    view.csbState.party_dir = mirror.view.party_dir;
+    view.world.party = mirror.party.party;
+    view.world.gameTick = (uint32_t)runtime->game_time;
+    if (view.world.party.activeChampionIndex < 0)
+        view.world.party.activeChampionIndex = 0;
+    input_result = M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP);
+    moved = input_result != M11_GAME_INPUT_IGNORED &&
+        runtime->party_x == expected_x && runtime->party_y == expected_y &&
+        runtime->party_state.PartyMapX == expected_x &&
+        runtime->party_state.PartyMapY == expected_y &&
+        runtime->party_dir == expected_direction &&
+        runtime->party_state.PartyDirection == (uint8_t)expected_direction;
+    view.csbBootProfile = NULL;
+    view.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+    view.active = 0;
+    M11_GameView_Shutdown(&view);
+    if (!moved) {
+        fprintf(stderr,
+                "FAIL: authentic CSB M11 forward input did not move party to expected melee approach square %d,%d while preserving direction %d (result=%d actual=%d,%d direction=%d state=%d,%d,%d)\n",
+                expected_x, expected_y, expected_direction, (int)input_result,
+                (int)runtime->party_x, (int)runtime->party_y,
+                (int)runtime->party_state.PartyMapX,
+                (int)runtime->party_state.PartyMapY,
+                (int)runtime->party_dir,
+                (int)runtime->party_state.PartyDirection);
+        return 0;
+    }
+    printf("PASS: authentic CSB M11 forward input moved the party to the original C04 approach square (%d,%d)\n",
+           expected_x, expected_y);
+    return 1;
+}
+
 static int verify_authentic_player_melee_damage(
     CSB_V1_BootProfile *boot)
 {
@@ -1310,6 +1374,9 @@ int main(int argc, char **argv)
     int initial_groups;
     int added_groups;
     int initial_level;
+    int approach_start_x = 0;
+    int approach_start_y = 0;
+    int approach_direction = 0;
     int validated_maps = 0;
     int validated_groups = 0;
     int c37_dispatches = 0;
@@ -1407,21 +1474,33 @@ int main(int argc, char **argv)
         csb_v1_boot_cleanup(&boot);
         return 1;
     }
-    if (!find_adjacent_attackable_group(
+    if (!find_attackable_group_with_two_square_approach(
             dungeon, 1, &adjacent_group, &adjacent_group_x,
-            &adjacent_group_y, &adjacent_party_x, &adjacent_party_y)) {
+            &adjacent_group_y, &approach_start_x, &approach_start_y,
+            &approach_direction, &adjacent_party_x, &adjacent_party_y)) {
         fprintf(stderr,
-                "FAIL: original Atari map 1 has no C04 adjacent to an open square for an AI probe\n");
+                "FAIL: original Atari map 1 has no attackable C04 with an open two-square approach\n");
         csb_v1_boot_cleanup(&boot);
         return 1;
     }
-    /* Use the authentic map and C04 records, adding only the minimum live
-     * party presence needed for F0209 to perceive the party during C37. */
-    runtime->party_x = adjacent_party_x;
-    runtime->party_y = adjacent_party_y;
+    /* Select only the corridor endpoints from the original map. The final
+     * approach square is reached through the production M11 input bridge
+     * before F0195 activates the group AI. */
+    runtime->party_x = approach_start_x;
+    runtime->party_y = approach_start_y;
+    runtime->party_dir = approach_direction;
+    runtime->party_state.PartyMapX = approach_start_x;
+    runtime->party_state.PartyMapY = approach_start_y;
+    runtime->party_state.PartyDirection = (uint8_t)approach_direction;
     if (!append_authentic_c127_champion(dungeon, runtime)) {
         fprintf(stderr,
                 "FAIL: original Atari DUNGEON.DAT C127 catalogue did not provide a live champion\n");
+        csb_v1_boot_cleanup(&boot);
+        return 1;
+    }
+    if (!move_csb_party_forward_through_m11(
+            &boot, adjacent_party_x, adjacent_party_y,
+            approach_direction)) {
         csb_v1_boot_cleanup(&boot);
         return 1;
     }
