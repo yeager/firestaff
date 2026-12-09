@@ -54,9 +54,10 @@ the Ruster, and 83 ordinary Axe MELEE actions defeat it. Explicit test-only HP
 and mana refills keep the party alive between attacks; no Ruster HP, position,
 or combat result is edited. After the fight, ordinary movement reaches
 Door133's west button, opens the original door, reaches candidate-B sensor424,
-and opens its original fakewall at `(20,28)`. A registered CTest now covers
-this continuous campaign-to-B route and labels the survival refills as a test
-cheat. This proves the real combat and gate progression under test refills;
+and opens its original fakewall at `(20,28)`. Ordinary movement then proceeds
+through B to spinner C and its native 180-degree turn. A registered CTest now
+covers this continuous campaign-to-C route and labels the survival refills as
+a test cheat. This proves the real combat and gate progression under test refills;
 a cheat-free survival/combat replay remains open. Axe is slow: its action
 receipts show frequent misses and small damage. A test-only Lo Zo cast also
 uses normal keyboard rune input and the real cast zone from an artificial

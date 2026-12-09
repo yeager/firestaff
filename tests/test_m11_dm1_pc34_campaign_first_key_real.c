@@ -4409,7 +4409,35 @@ int main(void)
             }
             REQUIRE(bOpened,
                     "ordinary movement and sensor424 open the original candidate-B fakewall after Ruster combat");
-            puts("PASS native Ruster combat, Door133 button, and Level 9 B sensor route");
+            REQUIRE(dm1fd_plan_square(&state, 8, 2, 30, NULL, 0) &&
+                    dm1fd_walk_to_square_with_test_refill(&state, 8, 3, 30) &&
+                    dm1fd_face_with_test_refill(&state, 3),
+                    "ordinary movement through the opened B fakewall reaches Level 9 spinner C");
+            for (int wait = 0; wait < 64 &&
+                 (state.dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+                  state.dm1V1MovementPipeline.projectileDisabledMovementTicks > 0);
+                 ++wait)
+                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                        "native movement cooldown before spinner input advances");
+            unsigned beforeSpinnerDirection = state.world.party.direction;
+            int spinnerInput = M11_GameView_HandleInput(&state,
+                                                        M12_MENU_INPUT_UP);
+            if (spinnerInput == M11_GAME_INPUT_IGNORED)
+                fprintf(stderr,
+                    "C spinner input ignored at map%d,%d,%d facing%d cooldown%d/%d\n",
+                    state.world.party.mapIndex, state.world.party.mapX,
+                    state.world.party.mapY, state.world.party.direction,
+                    state.dm1V1MovementPipeline.disabledMovementTicks,
+                    state.dm1V1MovementPipeline.projectileDisabledMovementTicks);
+            REQUIRE(spinnerInput != M11_GAME_INPUT_IGNORED,
+                    "ordinary forward input steps onto the original C spinner");
+            for (int tick = 0; tick < 5; ++tick)
+                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                        "native spinner transition and test-only party survival advance");
+            REQUIRE(pose(&state, 8, 2, 30,
+                         (int)((beforeSpinnerDirection + 2u) & 3u)),
+                    "original C spinner turns the party through 180 degrees");
+            puts("PASS campaign Ruster combat, Door133, B fakewall and C spinner");
             result = 0;
             goto done;
         }

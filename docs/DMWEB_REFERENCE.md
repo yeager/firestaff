@@ -455,12 +455,15 @@ sections of this document.
   at map8 and opened original Door133 (`0x94→0x90`). This verifies the Lo Zo
   UI-to-C14-to-door path from the artificial test pose; it does not prove a
   natural Level 9 Lo Zo bypass. Ruster progression is separately verified by
-  the campaign-to-B replay below under test-only survival refills.
-- The campaign-to-B probe now defeats original Ruster group57 with IAIDO's
+  the campaign-to-C replay below under test-only survival refills.
+- The campaign-to-C probe now defeats original Ruster group57 with IAIDO's
   carried Axe and 83 ordinary MELEE actions. It uses test-only HP/mana refills
   between attacks, then opens Door133 through its native button and opens the
-  original B fakewall through sensor424. This verifies the actual combat and
-  gate runtime under a labeled test cheat; cheat-free survival is still open.
+  original B fakewall through sensor424. Ordinary movement proceeds through B
+  to spinner C and its native 180-degree turn. This verifies the actual combat
+  and gate runtime under a labeled test cheat; cheat-free survival is still
+  open. CTest `m11_dm1_pc34_level9_campaign_ruster_to_c_testcheat_real` passed
+  against the original PC34 archive on 2026-12-09.
   HALK's Club remains a candidate for a faster strategy. Lo Zo's cast runtime
   is independently verified from a controlled pose, not as a natural bypass.
 - The remaining Level 9 sequence and natural route to its key and stair chambers
