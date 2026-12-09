@@ -153,8 +153,8 @@ exit is east; that wording has not yet been reconciled with the PC34 corridor.
 Keep the Snake's reset fields distinct from the Zoooom ride: the hintbook
 describes the former as a return-to-start mechanism, while the walkthrough
 places Zoooom after the second Key of B door. Next verify a natural step-off,
-the route to Door125's east face, and the lower corridor; avoid the east-side
-return teleporter.
+normal Wizard Eye combat, the route beyond Door125 and the lower-floor stair;
+avoid the east-side return teleporter.
 
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
