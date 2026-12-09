@@ -56,9 +56,11 @@ not gameplay-verified; the earlier arrival survey found its approaches
 unreachable. The map census shows four downward stairs at `(10,5)`,
 `(14,17)`, `(16,27)` and `(19,29)`, plus VI potions at `(23,20)` and `(28,0)`;
 access and pickup are unverified. DMWeb's
-Level 9 route requires the gem/pit sequence, fireball plates, Vexirk, Corbamite
-lock, Skeleton Key and RA Key before the exit. Solve these with real inputs and
-verify the natural descent. Level 9 entry recovery passes; its safe-area extent
+Level 9 main route requires the gem/pit sequence, fireball plates, Vexirk,
+Corbamite lock and RA Key before the exit. The Skeleton-Key wall at `(15,26)`
+is a separate locked chamber/shortcut and remains unverified; do not treat it
+as a prerequisite for the Level 9 exit without evidence from the original route.
+Solve the main route with real inputs and verify the natural descent. Level 9 entry recovery passes; its safe-area extent
 and later recovery remain untested. Also return to map7 to verify its Skeleton
 stairs, then finish the original levels through the natural FUSE/ending
 handoff. Save, audio, visual and other-edition parity remain separate open
@@ -351,15 +353,34 @@ the next step south is blocked by live Hellhound group71, which starts near
 continue after the test party's poison consistency guard detected a dead
 champion. No group owner was edited to force passage.
 
-The former D-wall hypothesis is disproved: sensor351 at `(1,15)` is a local
-C001 ornament click with `targetMap=(1,12)`, not a remote fakewall actuator.
-Its target fakewall `(1,12)` stays closed and no Stormring is on its far side.
-The current map scan lists the other closed fakewalls at `(2,1)` and `(15,26)`;
+The D-room control is now identified in the original PC34 data. At `(1,15)`,
+sensor614 is a local-effect ornament and sensor351 is the remote C001 wall-click
+sensor targeting fakewall `(1,12)`. The square immediately north, `(1,11)`, has
+the original Torch, Drumstick and Stormring in its linked item chain. This
+matches the walkthrough's D button and north chamber. The previous note that
+there was no Stormring behind this wall was wrong. ReDMCSB `MOVESENS.C:F0275`
+matches the wall sensor cell to the opposite party direction, so S351 cell0
+must be clicked from `(1,14)` while facing south. The controlled PC34 replay
+now reaches `(1,14)` after Door132, uses that original rendered click, observes
+fakewall `(1,12)` open, enters `(1,11)` by ordinary movement and picks up the
+original Torch, Drumstick and Stormring through the normal pickup and inventory
+inputs. The Stormring remains uniquely held as Thing `0x5455`. The combat test
+uses only declared test-only party pose/HP/mana/Fire-skill setup and native
+Lo Ful Ir projectiles; group71 remains live south of D. Its presence does not
+block this north-side D route. The other closed map8 fakewalls include `(2,1)` and `(15,26)`;
 `(20,28)` is the B fakewall and opens normally. Sensor267 at `(15,25)` requires
-object icon `183` (the Skeleton Key) to open fakewall `(15,26)`; the map8
-Vexirk at `(0,1)` carries the key. Reconcile the walkthrough's D chamber
-description against the remaining wall controls and key route before claiming
-that D is solved.
+object icon `183` (the Skeleton Key) to open fakewall `(15,26)`. This is a
+separate Level 9 lock: the established PC34 Skeleton Key carrier is Wizard Eye
+group101 on map index9 (Level 10), at `(23,6)`, carrying Thing `0x28a5`. That
+Level 10 source record and the focused Level 10 key test do not establish a
+Level 9 key source or completion of the Level 9 exit. Trace any alternate
+Level 9 key source in the original data before claiming this chamber complete;
+keep the Level 9 main route independent unless the handbook confirms otherwise.
+
+Source cross-check: ReDMCSB `DUNGEON.C` (map direction and object table) and
+`DEFS.H` (Stormring icon), plus the original PC34 `DUNGEON.DAT` linked item
+chain. The [Gamer walkthrough's Level 9 D section](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/)
+identifies D as the button that reveals the north Stormring chamber.
 
 References used for this route: [FTL Adventurer's Handbook, Level 9](https://mocagh.org/ftl/dm-hintbook1-alt.pdf#page=30)
 and [Gamer Walkthroughs, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/),

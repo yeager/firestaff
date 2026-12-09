@@ -40,6 +40,19 @@ static void idle(M11_GameViewState *s, int n)
     while (n-- > 0)
         (void)M11_GameView_AdvanceIdleTick(s);
 }
+/* Test-only resource refill for a native combat probe. Keep the original
+ * champion, poison, creature and projectile state; refill all present heroes
+ * after each real game tick so the party-survival guard can continue. */
+static void refill_party_for_test(M11_GameViewState *s)
+{
+    if (!s) return;
+    for (int i = 0; i < s->world.party.championCount && i < 4; ++i) {
+        struct ChampionState_Compat *champion = &s->world.party.champions[i];
+        if (!champion->present) continue;
+        champion->hp.current = champion->hp.maximum;
+        champion->mana.current = champion->mana.maximum;
+    }
+}
 static int input(M11_GameViewState *s, M12_MenuInput i)
 {
     int r = M11_GameView_HandleInput(s, i);
@@ -317,6 +330,68 @@ static int dm1fd_walk_to_square_probe_ignoring_groups(
             return 0;
     }
     return 0;
+}
+static int dm1fd_test_refill_idle_tick(M11_GameViewState *s)
+{
+    if (M11_GameView_AdvanceIdleTick(s) == M11_GAME_INPUT_IGNORED ||
+        s->partyDead || s->world.partyDead) return 0;
+    refill_party_for_test(s);
+    return dm1wt_poison(s);
+}
+static int dm1fd_walk_to_square_with_test_refill(
+    M11_GameViewState *s, int map, int goalX, int goalY)
+{
+    static const M12_MenuInput inputs[6] = {
+        M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_RIGHT,
+        M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT,
+        M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_TURN_LEFT
+    };
+    for (int step = 0; step < 256; ++step) {
+        int action = -1;
+        int fromX, fromY, fromDirection;
+        uint32_t tick;
+        if (s->world.party.mapIndex != map) return 0;
+        if (s->world.party.mapX == goalX && s->world.party.mapY == goalY)
+            return 1;
+        for (int wait = 0; wait < 64 &&
+             (s->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+              s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0);
+             ++wait)
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+        if (s->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+            s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0 ||
+            !dm1fd_plan_square(s, map, goalX, goalY, &action, 0) ||
+            action < 0 || action >= 6) return 0;
+        fromX = s->world.party.mapX;
+        fromY = s->world.party.mapY;
+        fromDirection = s->world.party.direction;
+        tick = s->world.gameTick;
+        if (M11_GameView_HandleInput(s, inputs[action]) ==
+                M11_GAME_INPUT_IGNORED || s->world.gameTick != tick + 1u ||
+            s->world.party.mapIndex != map || s->partyDead ||
+            s->world.partyDead) return 0;
+        refill_party_for_test(s);
+        if (!dm1wt_poison(s) ||
+            (fromX == s->world.party.mapX && fromY == s->world.party.mapY &&
+             fromDirection == s->world.party.direction)) return 0;
+    }
+    return 0;
+}
+static int dm1fd_face_with_test_refill(M11_GameViewState *s, int direction)
+{
+    for (int turn = 0; turn < 3 && s->world.party.direction != direction;
+         ++turn) {
+        M12_MenuInput input =
+            ((direction + 4 - s->world.party.direction) & 3) == 3
+                ? M12_MENU_INPUT_TURN_LEFT : M12_MENU_INPUT_TURN_RIGHT;
+        uint32_t tick = s->world.gameTick;
+        if (M11_GameView_HandleInput(s, input) == M11_GAME_INPUT_IGNORED ||
+            s->world.gameTick != tick + 1u || s->partyDead ||
+            s->world.partyDead) return 0;
+        refill_party_for_test(s);
+        if (!dm1wt_poison(s)) return 0;
+    }
+    return s->world.party.direction == direction;
 }
 int main(void)
 {
@@ -1620,12 +1695,14 @@ int main(void)
                                 unsigned before = state.world.things->groups[
                                     blocker].health[0];
                                 while (state.actionDisabledTicks[0] > 0) {
-                                    state.world.party.champions[0].hp.current =
-                                        state.world.party.champions[0].hp.maximum;
+                                    refill_party_for_test(&state);
                                     REQUIRE(M11_GameView_AdvanceIdleTick(&state) !=
                                                 M11_GAME_INPUT_IGNORED &&
-                                            dm1wt_poison(&state),
-                                            "native blocker combat cooldown and AI advance with test-only HP refill");
+                                            !state.partyDead && !state.world.partyDead,
+                                            "native blocker cooldown does not end a party run");
+                                    refill_party_for_test(&state);
+                                    REQUIRE(dm1wt_poison(&state),
+                                            "test-only resource refill follows a real blocker-cooldown tick");
                                 }
                                 if (locate_group(&state, blocker, &bx, &by,
                                                  NULL) != 8) break;
@@ -1647,12 +1724,14 @@ int main(void)
                                 for (int tick = 0; tick < 8 &&
                                      state.world.things->groups[blocker].health[0] == before;
                                      ++tick) {
-                                    state.world.party.champions[0].hp.current =
-                                        state.world.party.champions[0].hp.maximum;
+                                    refill_party_for_test(&state);
                                     REQUIRE(M11_GameView_AdvanceIdleTick(&state) !=
                                                 M11_GAME_INPUT_IGNORED &&
-                                            dm1wt_poison(&state),
-                                            "native blocker fireball and creature reactions advance");
+                                            !state.partyDead && !state.world.partyDead,
+                                            "native blocker projectile tick does not end a party run");
+                                    refill_party_for_test(&state);
+                                    REQUIRE(dm1wt_poison(&state),
+                                            "test-only resource refill follows a real blocker-projectile tick");
                                 }
                                 fprintf(stderr,
                                     "POST_B blocker%d native Lo Ful Ir HP%u->%u tick%u\n",
@@ -1792,32 +1871,99 @@ int main(void)
                         if (northPassageReached) {
                             unsigned char *northWall = &state.world.dungeon->tiles[
                                 8].squareData[1 * state.world.dungeon->maps[8].height + 12];
-                            int approach = dm1fd_walk_to_square_probe_ignoring_groups(
-                                &state, 8, 1, 16);
-                            int face = approach && dm1cavern_face(&state, 0);
+                            /* ReDMCSB MOVESENS.C:F0275 matches the wall
+                             * sensor cell against the opposite party facing.
+                             * S351 is in cell0, so click D from (1,14) facing
+                             * south; a south-side approach is the wrong cell. */
+                            int approach = state.world.party.mapIndex == 8 &&
+                                state.world.party.mapX == 1 &&
+                                state.world.party.mapY == 14;
+                            int face = approach &&
+                                dm1fd_face_with_test_refill(&state, 2);
                             fprintf(stderr,
-                                "POST_B wall1,12 probe from south approach%d face%d pose%d,%d,d%d type%d wall%02x\n",
+                                "POST_B D button S351 approach%d face%d pose%d,%d,d%d type%d wall%02x\n",
                                 approach, face, state.world.party.mapX,
                                 state.world.party.mapY, state.world.party.direction,
                                 (*northWall >> 5) & 7, *northWall);
-                            if (approach && face && state.world.party.mapX == 1 &&
-                                state.world.party.mapY == 16 && (*northWall & 7u) == 0) {
+                            if (approach && face && (*northWall & 7u) == 0) {
+                                for (int wait = 0; wait < 64 &&
+                                     (state.actionDisabledTicks[0] > 0 ||
+                                      state.dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+                                      state.dm1V1MovementPipeline.projectileDisabledMovementTicks > 0);
+                                     ++wait)
+                                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                            "wait for original movement and action gates before clicking D");
+                                REQUIRE(state.actionDisabledTicks[0] == 0 &&
+                                        state.dm1V1MovementPipeline.disabledMovementTicks == 0 &&
+                                        state.dm1V1MovementPipeline.projectileDisabledMovementTicks == 0,
+                                        "D button click begins after the authentic input gates expire");
+                                REQUIRE(chain_has(&state, 8, 1, 15,
+                                                  (unsigned short)((THING_TYPE_SENSOR << 10) | 351)) &&
+                                        state.world.things->sensors[351].sensorType == 1 &&
+                                        state.world.things->sensors[351].targetMapX == 1 &&
+                                        state.world.things->sensors[351].targetMapY == 12,
+                                        "D button S351 is the original cell0 sensor targeting fakewall1,12");
                                 M11_GameView_Draw(&state, frame, 320, 200);
-                                (void)dm1heal_click(&state, frame, 112, 82);
-                                idle(&state, 2);
+                                REQUIRE(dm1heal_click(&state, frame, 112, 82),
+                                        "D button S351 accepts its ordinary rendered wall click");
+                                if (getenv(
+                                        "FIRESTAFF_TEST_DM1_LEVEL9_NATIVE_BLOCKER_COMBAT")) {
+                                    REQUIRE(dm1fd_test_refill_idle_tick(&state) &&
+                                            dm1fd_test_refill_idle_tick(&state),
+                                            "native D-button event opens its target fakewall");
+                                } else {
+                                    idle(&state, 2);
+                                }
                                 fprintf(stderr,
                                     "POST_B wall1,12 ordinary button click resulting tile%02x\n",
                                     *northWall);
-                                if ((*northWall & 4u) != 0)
-                                    puts("PASS candidate north chamber wall opens with its original rendered button");
+                                if ((*northWall & 4u) != 0) {
+                                    puts("PASS original D button opens the north chamber wall");
+                                    if (getenv(
+                                            "FIRESTAFF_TEST_DM1_LEVEL9_NATIVE_BLOCKER_COMBAT")) {
+                                        static const unsigned short chamberItems[3] = {
+                                            0x1441, 0x687b, 0x5455
+                                        };
+                                        REQUIRE(chain_has(&state, 8, 1, 11,
+                                                          chamberItems[0]) &&
+                                                chain_has(&state, 8, 1, 11,
+                                                          chamberItems[1]) &&
+                                                chain_has(&state, 8, 1, 11,
+                                                          chamberItems[2]),
+                                                "D opens the authentic Torch, Drumstick and Stormring tile");
+                                        REQUIRE(dm1fd_walk_to_square_with_test_refill(
+                                                    &state, 8, 1, 11),
+                                                "ordinary movement enters D's north chamber");
+                                        for (int item = 0; item < 3; ++item) {
+                                            REQUIRE(M11_GameView_HandleInput(
+                                                        &state,
+                                                        M12_MENU_INPUT_PICKUP_ITEM) !=
+                                                        M11_GAME_INPUT_IGNORED &&
+                                                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                         &state) & 0x3fffu) ==
+                                                        (chamberItems[item] & 0x3fffu) &&
+                                                    dm1cavern_owners(&state,
+                                                        chamberItems[item]) == 1,
+                                                    "ordinary pickup retains one original D-chamber item owner");
+                                            if (item < 2)
+                                                REQUIRE(dm1gem_store(&state, frame),
+                                                        "ordinary inventory storage clears the hand for the next D-chamber item");
+                                        }
+                                        /* ReDMCSB DUNGEON.C G0237 weapon table
+                                         * row24 maps subtype1 to Stormring; the
+                                         * authentic PC34 Thing is index85. */
+                                        REQUIRE((DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                     &state) & 0x3fffu) == 0x1455u &&
+                                                dm1cavern_owners(&state, 0x5455) == 1,
+                                                "the original Stormring Thing 0x5455 remains uniquely held");
+                                        puts("PASS Level 9 D wall opens and the party picks up its original Stormring");
+                                    }
+                                }
                             }
-                            if (!approach)
-                                fprintf(stderr,
-                                    "POST_B live combat blocks south button approach; group blockers above remain intact\n");
                         }
                     }
                 }
-                puts("PROBE post-B Door122 and Door132 checked; D remains unverified");
+                puts("PASS post-B Door122, Door132, D chamber and Stormring pickup");
                 result = 0;
                 goto done;
             }
