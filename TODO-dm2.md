@@ -41,6 +41,21 @@ converted by a future caller. A focused regression rejects zero to prevent
 that caller-boundary off-by-one. Do not claim map-click parity until the live
 transaction and rendered map are bound to authenticated platform input/data.
 
+2026-12-09 DM2 map-reference cross-check: DMWeb publishes full-level DM2
+maps generated with DMDC2 and alternate maps by Miriam Egas/Daniel Dekkers
+and Tobias Rebele
+(`https://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-dmdc2/`,
+`https://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-miriam-egas-and-daniel-dekkers/`,
+`https://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-tobias-rebele/`).
+Greatstone's Swoosh Construction Kit describes extracting maps and game
+resources from original dungeon data (`http://greatstone.free.fr/dm/`). Use
+those full-level diagrams to check authentic level topology and coordinates
+against the installed edition's parsed `DUNGEON.DAT`; they are not the
+runtime's moving 7x7 minion-map view and must not substitute for game content
+or prove that its GDAT-backed tile composition is implemented. Keep the
+renderer and click transaction gated on authentic runtime output and
+source-owned state.
+
 2026-12-09 SKProject command-slot source variants: `dm2_v1_draw_cmd_slot`
 now requires an explicit DOS/SPX-v4/SPX-v5 variant. The callback renderer
 uses the DOS `QUERY_CMDSTR_NAME(b0, b2, b1)` tuple order and keeps SPX v4/v5's
