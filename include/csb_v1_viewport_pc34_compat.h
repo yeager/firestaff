@@ -1647,6 +1647,8 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
     const CSB_V1_RuntimeProfile *runtime,
     CSB_V1_ViewportRuntimeThingOverlay *out_overlays,
     size_t out_capacity);
+int csb_v1_viewport_f0115_object_shift_index(
+    int party_direction, int relative_cell, int pile_ordinal);
 int csb_v1_viewport_runtime_object_overlay_placement(
     int forward,
     int side,

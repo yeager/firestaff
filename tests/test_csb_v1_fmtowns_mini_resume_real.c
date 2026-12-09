@@ -263,12 +263,12 @@ static int audit_original_f0172_ordinals(M11_GameViewState *view)
 
 static int audit_f31_potion_raster(M11_GameViewState *view,
                                    CSB_V1_DungeonData *dungeon,
+                                   CSB_V1_BootProfile *profile,
                                    uint16_t potion_thing,
                                    const CSB_V1_F0141G0209ObjectInfoReceiptPc34 *potion)
 {
     CSB_V1_ViewportRuntimeThingOverlay overlays[64];
     const CSB_V1_ViewportRuntimeThingOverlay *target = NULL;
-    CSB_V1_BootProfile *profile;
     const M11_AssetSlot *slot;
     DM1_ItemSpriteBlitPlan sprite_plan;
     uint8_t baseline[320 * 200];
@@ -363,7 +363,10 @@ static int audit_f31_potion_raster(M11_GameViewState *view,
                          (unsigned int)(scale_units >> 1)) >> 5);
     shift_set = (scale_index + 1) >> 1;
     dm1_viewport_3d_object_pile_shift_indices(
-        target->object_placement.sprite_pile_index,
+        csb_v1_viewport_f0115_object_shift_index(
+            profile->runtime.party_dir,
+            target->object_placement.sprite_relative_cell,
+            target->object_pile_index),
         &shift_x_index, &shift_y_index);
     shift_x = dm1_viewport_3d_object_source_shift_value(
         shift_set, shift_x_index);
@@ -560,7 +563,8 @@ int main(void)
                   view.csbState.runtime_object_icon_drawn_count == 0 &&
                   view.csbState.runtime_object_marker_drawn_count == 0,
               "F31 live render uses native F0115 sprites without icon or marker substitution");
-        check(audit_f31_potion_raster(&view, dungeon, potion.thing, &potion),
+        check(audit_f31_potion_raster(&view, dungeon, profile, potion.thing,
+                                      &potion),
               "F31 original potion crop matches F0129 source raster and palette");
     }
     memset(framebuffer, 0, sizeof(framebuffer));

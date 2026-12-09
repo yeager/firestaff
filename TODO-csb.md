@@ -2541,3 +2541,8 @@ scale, and exact F31 screen rectangle as well as the decoded raster, palette,
 transparency, and flip. Still compare a full original F31 frame against a
 trusted emulator/reference frame, especially overlapping object piles, before
 claiming complete raster parity.
+
+F0115's G0217 object-pile shift row now includes absolute-cell parity as
+specified by ReDMCSB. The English/Japanese source-crop tests cover a single
+D1 potion. Compare overlapping piles and other cells against a captured
+original frame to verify the remaining raster behavior.

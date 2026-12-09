@@ -1799,3 +1799,21 @@ launch palette/depth tests and the phase-3 viewport regression.
 
 This closes the exercised single-potion placement and raster path only. Pile
 overlap order and a matched original-emulator frame remain unverified.
+
+## CSB F31 F0115 object-pile shift row (2026-12-09)
+
+ReDMCSB `DUNVIEW.C:F0115` initializes each view cell's `L0149` pile-shift
+index from the absolute cell parity: `((normalize(viewCell + direction) & 1)
+<< 3)`. Each drawn object advances that index, which selects a row in
+`G0217_aauc_Graphic558_ObjectPileShiftSetIndices`. Firestaff had used only a
+per-cell pile ordinal, so objects on odd absolute cells selected the wrong
+placement offsets. The runtime now recovers the absolute cell from the
+party-relative object cell and direction, then combines its parity with the
+pile ordinal before applying G0217 and G0223.
+
+Verification: the phase-3 suite checks even and odd cell rows, pile increments,
+table wrapping, and invalid input. Original F31 English and Japanese MINI.DAT
+tests both render the selected native potion graphic and match all 69 visible
+pixels plus transparent pixels against the source crop, at `(79,119)` and
+`(79,117)` respectively. Full overlapping-pile comparison against a captured
+original F31 frame remains open.

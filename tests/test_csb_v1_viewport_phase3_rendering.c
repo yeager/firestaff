@@ -3123,6 +3123,19 @@ static void test_csb_runtime_overlay_placement_contracts(void)
     int map_x = 0;
     int map_y = 0;
 
+    check_int("csb.f0115_object_shift.direction0_cell0_pile0",
+              csb_v1_viewport_f0115_object_shift_index(0, 0, 0), 0);
+    check_int("csb.f0115_object_shift.direction3_cell0_pile0",
+              csb_v1_viewport_f0115_object_shift_index(3, 0, 0), 8);
+    check_int("csb.f0115_object_shift.direction3_cell0_pile1",
+              csb_v1_viewport_f0115_object_shift_index(3, 0, 1), 9);
+    check_int("csb.f0115_object_shift.direction1_cell3_wrap",
+              csb_v1_viewport_f0115_object_shift_index(1, 3, 16), 0);
+    check_int("csb.f0115_object_shift.invalid_direction",
+              csb_v1_viewport_f0115_object_shift_index(4, 0, 0), -1);
+    check_int("csb.f0115_object_shift.invalid_relative_cell",
+              csb_v1_viewport_f0115_object_shift_index(0, 4, 0), -1);
+
     check_true("csb.runtime_overlay_scan.d1.range",
                csb_v1_viewport_runtime_overlay_side_range(
                    1, &min_side, &max_side) == 1);
@@ -3363,6 +3376,12 @@ static void test_csb_runtime_overlay_placement_contracts(void)
                   overlays[0].object_placement.sprite_relative_cell, 3);
         check_int("csb.runtime_thing_overlay_plan.first_object_draw_pile",
                   overlays[0].object_placement.sprite_pile_index, 0);
+        check_int("csb.runtime_thing_overlay_plan.absolute_cell_shift_row",
+                  overlays[0].object_placement.sprite_pile_index,
+                  csb_v1_viewport_f0115_object_shift_index(
+                      runtime.party_dir,
+                      overlays[0].object_placement.sprite_relative_cell,
+                      overlays[0].object_pile_index));
         check_int("csb.runtime_thing_overlay_plan.first_object_icon",
                   overlays[0].object_placement.icon_index, 32);
         check_int("csb.runtime_thing_overlay_plan.first_marker_x",

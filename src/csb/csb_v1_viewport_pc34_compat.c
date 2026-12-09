@@ -1852,6 +1852,24 @@ static void csb_v1_viewport_runtime_init_thing_overlay(
     overlay->group_cell = -1;
 }
 
+int csb_v1_viewport_f0115_object_shift_index(
+    int party_direction, int relative_cell, int pile_ordinal)
+{
+    int absolute_cell;
+    int index;
+
+    if (party_direction < 0 || party_direction > 3 ||
+        relative_cell < 0 || relative_cell > 3 || pile_ordinal < 0) {
+        return -1;
+    }
+    /* ReDMCSB DUNVIEW.C F0115: L0149 begins at
+     * ((normalize(viewCell + direction) & 1) << 3), then advances for each
+     * drawn object and wraps to the 16-entry G0217 table. */
+    absolute_cell = (relative_cell + party_direction) & 3;
+    index = ((absolute_cell & 1) << 3) + pile_ordinal;
+    return index & 0x0f;
+}
+
 size_t csb_v1_viewport_runtime_collect_thing_overlays(
     const CSB_V1_RuntimeProfile *runtime,
     CSB_V1_ViewportRuntimeThingOverlay *out_overlays,
@@ -1896,12 +1914,16 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
                                                    thing,
                                                    &object_info)) {
                 CSB_V1_ViewportRuntimeThingOverlay overlay;
+                const int shift_index = csb_v1_viewport_f0115_object_shift_index(
+                    runtime->party_dir, object_info.relative_cell,
+                    object_pile_index);
                 csb_v1_viewport_runtime_init_thing_overlay(&overlay);
-                if (csb_v1_viewport_runtime_object_overlay_pile_placement(
+                if (shift_index >= 0 &&
+                    csb_v1_viewport_runtime_object_overlay_pile_placement(
                         cell->forward,
                         cell->side,
                         object_info.relative_cell,
-                        object_pile_index,
+                        shift_index,
                         &overlay.object_placement)) {
                     overlay.kind = CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT;
                     overlay.thing = thing;
@@ -1918,7 +1940,7 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
                     overlay.object_placement.sprite_relative_cell =
                         object_info.relative_cell;
                     overlay.object_placement.sprite_pile_index =
-                        object_pile_index;
+                        shift_index;
                     overlay.object_placement.icon_index =
                         object_info.icon_index;
                     if (out_overlays && count < out_capacity) {
