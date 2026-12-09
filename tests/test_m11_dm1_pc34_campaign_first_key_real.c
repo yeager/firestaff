@@ -4541,6 +4541,72 @@ int main(void)
                 REQUIRE((*door122 & 7u) == 0,
                         "native Door122 opens after campaign movement from spinner C");
                 puts("PASS campaign Ruster combat through Door122");
+                unsigned char *door132 = &state.world.dungeon->tiles[8].squareData[
+                    7 * state.world.dungeon->maps[8].height + 12];
+                int reachedDoor132 = dm1fd_walk_to_square_with_test_refill(
+                    &state, 8, 8, 12);
+                for (int encounter = 0; encounter < 12 && !reachedDoor132;
+                     ++encounter) {
+                    int blocker = -1, bestDistance = 1000;
+                    for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+                        int gx = -1, gy = -1;
+                        if (!state.world.things->groups[gi].health[0] ||
+                            locate_group(&state, gi, &gx, &gy, NULL) != 8)
+                            continue;
+                        int distance = abs(gx - state.world.party.mapX) +
+                                       abs(gy - state.world.party.mapY);
+                        if (distance < bestDistance) {
+                            bestDistance = distance;
+                            blocker = gi;
+                        }
+                    }
+                    if (blocker < 0) break;
+                    fprintf(stderr,
+                        "CAMPAIGN_D_TO_DROOM engage nearest live group%d distance%d\n",
+                        blocker, bestDistance);
+                    if (!dm1fd_kill_group_with_practiced_fireball(
+                            &state, frame, 8, blocker)) break;
+                    reachedDoor132 = dm1fd_walk_to_square_with_test_refill(
+                        &state, 8, 8, 12);
+                }
+                fprintf(stderr,
+                    "CAMPAIGN_D_TO_DROOM Door132 east approach%d pose%u,%d,%d,d%d tile%02x\n",
+                    reachedDoor132, state.world.party.mapIndex,
+                    state.world.party.mapX, state.world.party.mapY,
+                    state.world.party.direction, *door132);
+                REQUIRE(reachedDoor132 && dm1fd_face_with_test_refill(&state, 3),
+                        "natural campaign route reaches Door132 east button after live blockers are defeated");
+                M11_GameView_Draw(&state, frame, 320, 200);
+                REQUIRE((*door132 & 7u) == 4 &&
+                        state.world.things->doors[132].button == 1 &&
+                        dm1heal_click(&state, frame, 167, 81),
+                        "ordinary rendered east-side input presses Door132 in the campaign");
+                for (int tick = 0; tick < 64 && (*door132 & 7u) != 0; ++tick)
+                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                            "native Door132 animation advances with test-only survival refills");
+                REQUIRE((*door132 & 7u) == 0,
+                        "native Door132 opens through its campaign button");
+                unsigned char *dWall = &state.world.dungeon->tiles[8].squareData[
+                    1 * state.world.dungeon->maps[8].height + 12];
+                int reachedDButton = dm1fd_walk_to_square_with_test_refill(
+                    &state, 8, 1, 14);
+                fprintf(stderr,
+                    "CAMPAIGN_D_TO_DROOM D-button approach%d pose%u,%d,%d,d%d wall%02x\n",
+                    reachedDButton, state.world.party.mapIndex,
+                    state.world.party.mapX, state.world.party.mapY,
+                    state.world.party.direction, *dWall);
+                REQUIRE(reachedDButton && dm1fd_face_with_test_refill(&state, 2),
+                        "ordinary campaign movement reaches D's sensor351 south face");
+                M11_GameView_Draw(&state, frame, 320, 200);
+                REQUIRE(dm1heal_click(&state, frame, 112, 82),
+                        "ordinary rendered input activates the original D-room wall sensor");
+                for (int tick = 0; tick < 8 && !(*dWall & 4u); ++tick)
+                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                            "native D-room fakewall event advances with survival refill");
+                REQUIRE((*dWall & 4u) && dm1fd_walk_to_square_with_test_refill(
+                            &state, 8, 1, 11),
+                        "campaign enters the original D-room passage and reaches its item chamber");
+                puts("PASS campaign reaches D through Door122, Door132 and sensor351");
             }
             result = 0;
             goto done;

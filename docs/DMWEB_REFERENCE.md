@@ -4,9 +4,10 @@ Greatstone's [PC 3.4 Level 9 map](http://greatstone.free.fr/dm/db_data/dm_pc_34/
 is the coordinate cross-check for the current Level 9 campaign replay. The
 Ian Clark [DM1 walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
 describes the route from spinner C as west then north toward a far-north secret
-passage and east exit. The continuous PC34 replay now verifies only the initial
-west-to-`(0,30)` then north-to-`(0,27)` leg; Door122 is a separate side route,
-not evidence that the walkthrough exit has been found.
+passage and east exit. The continuous PC34 replay continues from that initial
+west-then-north leg through Door122 and Door132 to D's separate sensor351
+passage and item chamber. It has not yet verified Ian Clark's distinct
+far-north secret passage (sensor282) or eastward exit.
 
 The **Dungeon Master Encyclopaedia** at <http://dmweb.free.fr/>
 and **Greatstone's Swoosh Construction Kit** site at
