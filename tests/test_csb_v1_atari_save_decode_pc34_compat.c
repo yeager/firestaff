@@ -197,6 +197,19 @@ int main(void)
                 &dungeon, info.party_map_index, info.party_x, info.party_y);
             const uint16_t object = csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 &dungeon, info.party_map_index, info.party_x, info.party_y);
+            const int object_type = (object >> 10) & 0x0f;
+            const int object_index = object & 0x03ff;
+            if (square != 0x30 || first < 0 ||
+                (((unsigned)first >> 10) & 0x0fu) !=
+                    CSB_V1_THING_TYPE_ACTUATOR ||
+                object == 0xfffeu || object_type != 5 ||
+                object_index >= dungeon.thing_type_counts[object_type]) {
+                fputs("FAIL: A31 start-cell F0162 did not skip its actuator to the source weapon\n",
+                      stderr);
+                csb_v1_dungeon_free(&dungeon);
+                free(bytes);
+                return 1;
+            }
             printf("Amiga campaign pose square=0x%02x head=0x%04x first-object=0x%04x\n",
                    square, (unsigned)first, object);
         }
