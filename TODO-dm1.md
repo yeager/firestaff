@@ -165,10 +165,11 @@ at `(15,21)` carries no item. A focused test-only pose/HP-cheat CTest verifies
 group101's native death drop and ordinary floor pickup. The key's natural
 acquisition route, combat, and use at the central stair remain unverified.
 An isolated native-melee test from the fresh mirror roster does not yet work:
-recruited IAIDO has no usable action set (`actionIndex` is `0xff`), so rendered
-action-row input does not advance combat. Use a campaign state with the actual
-Katana equipped, or verify another native combat route before claiming a real
-Skeleton Key fight.
+IAIDO's action menu opened, but the rendered row click did not advance the game
+tick. `actionIndex == 0xff` alone does not establish a missing action set; an
+empty action hand maps to source action set 2. Inspect IAIDO's actual action
+hand, selected rows, and pointer dispatch against a working campaign attack
+before claiming a real Skeleton Key fight.
 The MOCAGH Level 10 hintbook says the key is beyond the eastern scorpion area
 and should be saved for Level 11.
 The north pocket does not establish a map-data defect. DMWeb says the Snake
