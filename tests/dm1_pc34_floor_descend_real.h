@@ -28,6 +28,7 @@ static void dm1fd_report_frontier(M11_GameViewState *s,int mapIndex)
   unsigned char tile=s->world.dungeon->tiles[mapIndex].squareData[x*map->height+y];
   if(((tile>>5)&7)==DUNGEON_ELEMENT_FAKEWALL)fprintf(stderr,"Map%d fakewall%d,%d byte%02x imaginary%d open%d\n",mapIndex,x,y,tile,!!(tile&1),!!(tile&4));
   if(((tile>>5)&7)==DUNGEON_ELEMENT_DOOR){unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,mapIndex,x,y);int button=-1,doorIndex=-1;while(t!=THING_NONE&&t!=THING_ENDOFLIST){if(THING_GET_TYPE(t)==THING_TYPE_DOOR){doorIndex=THING_GET_INDEX(t);if(doorIndex<s->world.things->doorCount)button=s->world.things->doors[doorIndex].button;break;}t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t);}fprintf(stderr,"Map%d door%d,%d byte%02x state%d thing%d button%d\n",mapIndex,x,y,tile,tile&7,doorIndex,button);}
+  if(((tile>>5)&7)==DUNGEON_ELEMENT_TELEPORTER){struct PartyState_Compat p=s->world.party;struct PostMoveResolution_Compat post;p.mapIndex=mapIndex;p.mapX=x;p.mapY=y;int ok=F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&p,s->world.gameTick,&post);fprintf(stderr,"Map%d teleporter%d,%d byte%02x resolve%d target%d:%d,%d,d%d\n",mapIndex,x,y,tile,ok,ok?post.finalMapIndex:-1,ok?post.finalMapX:-1,ok?post.finalMapY:-1,ok?post.finalDirection:-1);}
  }
  for(int x=0;x<map->width;x++)for(int y=0;y<map->height;y++){
   unsigned char tile=s->world.dungeon->tiles[mapIndex].squareData[x*map->height+y];if(((tile>>5)&7)!=DUNGEON_ELEMENT_STAIRS)continue;
@@ -309,7 +310,7 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
       sensorThing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,sensorThing);
      }
     }
-   if(selected<0)break;
+   if(selected<0){fprintf(stderr,"Map7 G chamber no reachable C001 candidate; census all sensors and special tiles\n");dm1fd_report_frontier(s,map7);break;}
    visited[visitedCount++]=selected;
    struct DungeonSensor_Compat sensor=s->world.things->sensors[selected];
    unsigned char beforeSensor[32*32];

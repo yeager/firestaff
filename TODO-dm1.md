@@ -328,10 +328,12 @@ G area, including newly queued event fields and renewed live reachability to A
 `(14,20)`. After visiting a reachable C001 it matches pending square events by
 map and target, accounting for HOLD resolving to SET or CLEAR, then waits to the
 recorded due tick (bounded to 1,024 ticks) before checking tile deltas and
-replanning. Out-of-bound events are reported as undrained. It still visits at
-most eight candidate C001 squares and remains diagnostic instrumentation,
-not proof of a continuous natural route. The current-source original-media
-runtime was run locally against the installed PC34 archive. With the
+replanning. Out-of-bound events are reported as undrained. It visits at most
+eight candidate C001 squares; if none are reachable, the probe dumps all map
+sensors and special tiles and resolves teleporter destinations. It remains
+diagnostic instrumentation, not proof of a continuous natural route. The
+current-source original-media runtime was run locally against the installed
+PC34 archive. With the
 documented test-only group defeat and controlled stair pose, ordinary movement
 reached the G button, opened its door, and entered the chamber at `(8,21)`; the
 live and terrain-only searches still could not reach A `(14,20)`, and no
