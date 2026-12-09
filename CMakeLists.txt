@@ -13873,6 +13873,18 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 180
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_LEVEL9_CLEAR_MAP7_GROUPS=1;FIRESTAFF_TEST_DM1_LEVEL9_UP_BUTTON_ONLY=1;FIRESTAFF_TEST_DM1_LEVEL9_G_CHAMBER_ENTRY_ONLY=1"
         LABELS "dm1;dos;pc34;real-media;movement;sensors;puzzles;controlled-approach;test-cheat;skip-safe")
+    add_test(NAME m11_dm1_pc34_hoc_halk_recruitment_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    set_tests_properties(m11_dm1_pc34_hoc_halk_recruitment_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_HOC_MIRROR_CENSUS=1;FIRESTAFF_TEST_DM1_HOC_RECRUIT_HALK=1"
+        LABELS "dm1;dos;pc34;real-media;campaign;recruitment;skip-safe")
+    add_test(NAME m11_dm1_pc34_hoc_melee_loadout_census_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    set_tests_properties(m11_dm1_pc34_hoc_melee_loadout_census_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_HOC_MIRROR_CENSUS=1;FIRESTAFF_TEST_DM1_HOC_RECRUIT_HALK=1;FIRESTAFF_TEST_DM1_HOC_RECRUIT_DAROOU=1;FIRESTAFF_TEST_DM1_HOC_HALK_RUSTER_ACTION_CENSUS=1"
+        LABELS "dm1;dos;pc34;real-media;campaign;recruitment;combat;controlled-approach;skip-safe")
 
     add_executable(test_m11_dm1_pc34_mirror_skills_equipment_real
         tests/test_m11_dm1_pc34_mirror_skills_equipment_real.c)

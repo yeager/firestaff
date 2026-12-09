@@ -335,19 +335,43 @@ as B, with only the Ruster fight resources supplied by the test. The route
 census before combat correctly stopped at Ruster and closed Door133; it was not
 evidence that B was unreachable after the required corridor encounter.
 
-The post-B terrain component now reaches the new eastern chamber, but the
-next westward route and north chamber are not yet reached. The Gamer Walkthrough
-labels the 180-degree spinner C; the FTL Adventurer's Handbook leaves C blank
-and says D's button opens the chamber to the north. Sensor283 at `(23,16)` is a
-type-2 wall click targeting fakewall `(22,15)`, a likely D match because it
-opens north; gameplay activation remains to be verified. Sensor267 at `(15,25)`
-is a type-4 wall sensor requiring object icon `183` and targeting fakewall
-`(15,26)`; icon `183` is the original Skeleton Key, carried by the map8 Vexirk
-at `(0,1)`. Trace the route to the spinner, north chamber, and key-bearing
-Vexirk through the remaining original transitions.
+The post-B probe then crossed the original hidden teleporter at `(2,30)` with
+ordinary movement and observed the party rotate 180 degrees after native tick
+processing, matching the walk-through's spinner C and Greatstone's map marker.
+The Ruster fight still used test-only HP/mana replenishment. The Adventurer's
+Handbook and Gamer Walkthrough both identify C as the 180-degree spinner; the
+ordinary-input probe confirms its native turn at `(2,30)`. From C, the live
+group-aware planner cannot reach Door122's south approach `(3,23)`, although
+the terrain-only route exists. A probe that also cleared the three live map8
+Hellhound groups still found no live route, so more group/sensor tracing is
+needed before deciding whether this is combat or a puzzle transition. The
+handbook and Gamer Walkthrough say D opens the north chamber. Sensor351 at
+`(1,15)` targets fakewall `(1,12)`, with the Stormring at `(1,11)` on its far
+side, making it a stronger D candidate than sensor283. Sensor283 at `(23,16)`
+still targets fakewall `(22,15)` and remains unlabeled. Sensor267 at `(15,25)`
+requires object icon `183` (the Skeleton Key) to open fakewall `(15,26)`; the
+map8 Vexirk at `(0,1)` carries the key. Trace Door122, D, and the key carrier
+through live group occupancy and the remaining original transitions.
 
 References used for this route: [FTL Adventurer's Handbook, Level 9](https://mocagh.org/ftl/dm-hintbook1-alt.pdf#page=30)
-and [Gamer Walkthroughs, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/).
+and [Gamer Walkthroughs, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/),
+cross-checked against the [Greatstone PC 3.4 dungeon atlas](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/dungeon.html).
+
+2026-12-09 HoC follow-up: a real PC34 mirror census locates HALK at map0
+`(7,9,north)` and DAROOU at `(9,7,west)`. Ordinary movement and rendered C127
+selection/C040 confirmation recruit HALK with HP90, strength55 and Fighter5.
+The paired original-media census reports HALK's real Club and menu actions
+THROW/BASH; DAROOU has HP60, strength42, no action-hand item, and
+PUNCH/KICK/WAR CRY. Both skip-safe tests pass. ReDMCSB `MENU.C` G0492/G0493
+and F0383 show why the available actions matter: JAB has damage factor 8,
+while axe MELEE has factor 60 and requires Fighter5; `DUNGEON.C` G0238 gives
+the original map3 supply Axe strength49 and KE33. The real map3 supply pickup
+is already exercised by `dm1_pc34_map3_first_play_route_real.h`; the next
+natural Ruster test should retain that Axe and transfer it through ordinary
+inventory UI before trying HALK's source-eligible action. PC34's Ruster is
+Defense100 in `DUNGEON.C` G0243 row5. The Handbook says Rusters are usually
+manageable in melee without mana, but the prior weak Katana Jab and Fireball
+probes do not establish a combat defect or a natural kill route.
 
 2026-12-08 Level 8 A pit check: a separate original-PC34 probe starts from a
 test-controlled approach east of the plate at `(15,20)`. Normal movement onto

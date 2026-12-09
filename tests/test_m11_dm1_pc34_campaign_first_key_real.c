@@ -267,6 +267,132 @@ int main(void)
     int result = 1;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
+    if (getenv("FIRESTAFF_TEST_DM1_HOC_MIRROR_CENSUS")) {
+        /* Read-only source-media scan. ReDMCSB REVIVE.C F0280/F0282 binds
+         * the front C127 mirror candidate to the real Hall-of-Champions pose. */
+        struct PartyState_Compat startingParty = state.world.party;
+        fprintf(stderr, "HOC start map%d pose%d,%d,d%d partyCount%d\n",
+                state.world.party.mapIndex, state.world.party.mapX,
+                state.world.party.mapY, state.world.party.direction,
+                state.world.party.championCount);
+        for (int x = 0; x < state.world.dungeon->maps[0].width; ++x)
+            for (int y = 0; y < state.world.dungeon->maps[0].height; ++y)
+                for (int d = 0; d < 4; ++d) {
+                    int ordinal;
+                    char name[64] = {0};
+                    state.world.party.mapIndex = state.world.partyMapIndex = 0;
+                    state.world.party.mapX = x;
+                    state.world.party.mapY = y;
+                    state.world.party.direction = d;
+                    ordinal = M11_GameView_GetFrontMirrorOrdinal(&state);
+                    if (ordinal < 0 || !M11_GameView_GetMirrorNameByOrdinal(
+                            &state, ordinal, name, sizeof(name))) continue;
+                    if (strstr(name, "DAROOU") || strstr(name, "HALK"))
+                        fprintf(stderr, "HOC mirror name=%s ordinal%d at%d,%d,d%d\n",
+                                name, ordinal, x, y, d);
+                }
+        puts("PASS original PC34 Hall of Champions mirror census");
+        state.world.party = startingParty;
+        state.world.partyMapIndex = startingParty.mapIndex;
+        if (getenv("FIRESTAFF_TEST_DM1_HOC_RECRUIT_HALK")) {
+            int beforeCount = state.world.party.championCount;
+            int confirmResult;
+            M11_Dm1HoCMirrorHostPresentationReceipt receipt;
+            REQUIRE(walk_map0_to(&state, 7, 9, 0),
+                    "ordinary map0 movement reaches the original Halk mirror");
+            M11_GameView_Draw(&state, frame, 320, 200);
+            memset(&receipt, 0, sizeof(receipt));
+            M11_GameView_GetDm1HoCMirrorHostPresentationReceipt(&receipt);
+            REQUIRE(M11_GameView_GetFrontMirrorOrdinal(&state) == 1 && receipt.valid &&
+                    receipt.portraitWidth > 0 && receipt.portraitHeight > 0 &&
+                    M11_GameView_HandlePointerButton(&state,
+                        receipt.portraitDestinationX + receipt.portraitWidth / 2,
+                        receipt.portraitDestinationY + receipt.portraitHeight / 2,
+                        M11_DM1_MOUSE_MASK_LEFT) != M11_GAME_INPUT_IGNORED &&
+                    state.candidateMirrorOrdinal == 1,
+                    "ordinary rendered C127 input selects original Halk");
+            confirmResult = M11_GameView_HandlePointerButton(&state, 130, 114,
+                                      M11_DM1_MOUSE_MASK_LEFT);
+            fprintf(stderr, "HOC C040 confirm result%d count%d->%d candidate%d\n",
+                    confirmResult, beforeCount, state.world.party.championCount,
+                    state.candidateMirrorOrdinal);
+            REQUIRE(confirmResult != M11_GAME_INPUT_IGNORED &&
+                    state.world.party.championCount == beforeCount + 1,
+                    "original C040 confirmation recruits Halk into an available slot");
+            fprintf(stderr, "HOC Halk partyCount%d HP%u strength%u fighter%u\n",
+                    state.world.party.championCount,
+                    state.world.party.champions[state.world.party.championCount - 1].hp.current,
+                    state.world.party.champions[state.world.party.championCount - 1].attributes[CHAMPION_ATTR_STRENGTH],
+                    M11_GameView_GetSkillLevel(&state,
+                        state.world.party.championCount - 1, DM1_SKILL_FIGHTER));
+            if (getenv("FIRESTAFF_TEST_DM1_HOC_RECRUIT_DAROOU")) {
+                unsigned short hand;
+                REQUIRE(walk_map0_to(&state, 9, 7, 3) &&
+                        M11_GameView_GetFrontMirrorOrdinal(&state) == 0 &&
+                        click(&state,112,83) && state.candidateMirrorOrdinal == 0 &&
+                        click(&state,130,114) && state.world.party.championCount == 2,
+                        "ordinary PC34 inputs recruit DAROOU from his original mirror");
+                hand = state.world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
+                fprintf(stderr, "HOC DAROOU HP%u strength%u fighter%u hand%04x weaponType%d\n",
+                        state.world.party.champions[1].hp.current,
+                        state.world.party.champions[1].attributes[CHAMPION_ATTR_STRENGTH],
+                        M11_GameView_GetSkillLevel(&state,1,DM1_SKILL_FIGHTER), hand,
+                        THING_GET_TYPE(hand)==THING_TYPE_WEAPON ?
+                            state.world.things->weapons[THING_GET_INDEX(hand)].type : -1);
+                puts("PASS ordinary Hall of Champions recruitment for DAROOU");
+            }
+            if (getenv("FIRESTAFF_TEST_DM1_HOC_HALK_RUSTER_ACTION_CENSUS")) {
+                unsigned char actions[3] = {255,255,255};
+                int gx = -1, gy = -1, ax, ay, aw, ah;
+                unsigned short hand = state.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND];
+                REQUIRE(locate_group(&state, 57, &gx, &gy, NULL) == 8,
+                        "original Ruster group remains on Level 9 before the action census");
+                state.world.party.mapIndex = state.world.partyMapIndex = 8;
+                state.world.party.mapX = gx - 1;
+                state.world.party.mapY = gy;
+                state.world.party.direction = 1;
+                REQUIRE(M11_GameView_GetV1ActionIconCellZone(0,&ax,&ay,&aw,&ah) &&
+                        click(&state,ax+aw/2,ay+ah/2) &&
+                        M11_GameView_GetActingActionIndices(&state,actions),
+                        "ordinary HALK action icon opens the authentic weapon menu");
+                fprintf(stderr, "HOC HALK Ruster census pose%d,%d,d%d Ruster%d,%d HP%u hand%04x weaponType%d actions%u,%u,%u\n",
+                        state.world.party.mapX,state.world.party.mapY,state.world.party.direction,
+                        gx,gy,state.world.things->groups[57].health[0],hand,
+                        THING_GET_TYPE(hand)==THING_TYPE_WEAPON ?
+                            state.world.things->weapons[THING_GET_INDEX(hand)].type : -1,
+                        actions[0],actions[1],actions[2]);
+                REQUIRE(state.world.things->groups[57].health[0] == 194 &&
+                        state.world.party.champions[0].hp.current == 90 &&
+                        state.world.party.champions[0].attributes[CHAMPION_ATTR_STRENGTH] == 55 &&
+                        M11_GameView_GetSkillLevel(&state,0,DM1_SKILL_FIGHTER) == 5 &&
+                        THING_GET_TYPE(hand) == THING_TYPE_WEAPON &&
+                        state.world.things->weapons[THING_GET_INDEX(hand)].type == 23 &&
+                        actions[0] == 42 && actions[1] == 30 && actions[2] == 255,
+                        "authentic HALK and original Ruster data expose the PC34 Club's THROW/BASH menu");
+                if (state.world.party.championCount > 1) {
+                    int slot = 1;
+                    unsigned short offhand = state.world.party.champions[slot].inventory[CHAMPION_SLOT_ACTION_HAND];
+                    REQUIRE(M11_GameView_GetV1ActionIconCellZone(slot,&ax,&ay,&aw,&ah) &&
+                            click(&state,ax+aw/2,ay+ah/2) &&
+                            M11_GameView_GetActingActionIndices(&state,actions),
+                            "ordinary DAROOU action icon opens his authentic weapon menu");
+                    fprintf(stderr, "HOC DAROOU Ruster census hand%04x weaponType%d actions%u,%u,%u\n",
+                            offhand, THING_GET_TYPE(offhand)==THING_TYPE_WEAPON ?
+                                state.world.things->weapons[THING_GET_INDEX(offhand)].type : -1,
+                            actions[0],actions[1],actions[2]);
+                    REQUIRE(offhand == THING_NONE &&
+                            state.world.party.champions[slot].hp.current == 60 &&
+                            state.world.party.champions[slot].attributes[CHAMPION_ATTR_STRENGTH] == 42 &&
+                            M11_GameView_GetSkillLevel(&state,slot,DM1_SKILL_FIGHTER) == 3 &&
+                            actions[0] == 6 && actions[1] == 7 && actions[2] == 8,
+                            "authentic DAROOU exposes the PC34 unarmed Punch/Kick/War Cry menu");
+                }
+            }
+            puts("PASS ordinary Hall of Champions recruitment for HALK");
+        }
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_ENTRY_B_BUTTON_ONLY")) {
         /* Isolated original-PC34 start at either authentic Level 9 arrival.
          * The entry fakewall route and A-pit landing are separate probes. */
@@ -1322,6 +1448,118 @@ int main(void)
             }
             fprintf(stderr, "CHEAT_RUSTER sensor424 anyApproach%d opened%d target%02x\n",
                     reached, opened, *wall);
+            if (opened && getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_RUSTER_B_TO_C_ROUTE")) {
+                static const int targets[][2] = {{2,30}, {3,23}, {1,15}};
+                for (int i = 0; i < 3; ++i)
+                    fprintf(stderr, "POST_B target%d at%d,%d live%d terrain%d\n", i,
+                            targets[i][0], targets[i][1],
+                            dm1fd_plan_square(&state, 8, targets[i][0], targets[i][1], NULL, 0),
+                            dm1fd_plan_square(&state, 8, targets[i][0], targets[i][1], NULL, 1));
+                /* ReDMCSB MOVESENS.C:F0275 resolves the entered teleporter's
+                 * destination and facing; Greatstone PC34 map_9.html marks
+                 * (2,30) as the hidden turn-around field. */
+                if (!dm1fd_plan_square(&state, 8, 2, 30, NULL, 0) ||
+                    !dm1fd_walk_to_square(&state, 8, 3, 30) ||
+                    !dm1cavern_face(&state, 3)) {
+                    puts("PROBE post-B live route to Level 9 spinner C remains blocked");
+                    result = 0;
+                    goto done;
+                }
+                fprintf(stderr, "POST_B pre-spinner-input pose%d,%d,d%d\n",
+                        state.world.party.mapX, state.world.party.mapY,
+                        state.world.party.direction);
+                {
+                    int fromX = state.world.party.mapX;
+                    int fromY = state.world.party.mapY;
+                    int fromMap = state.world.party.mapIndex;
+                    unsigned beforeDirection = state.world.party.direction;
+                    int inputResult = M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP);
+                    fprintf(stderr, "POST_B spinner immediate from%d:%d,%d,d%u result%d to%d:%d,%d,d%d\n",
+                            fromMap, fromX, fromY, beforeDirection, inputResult,
+                            state.world.party.mapIndex,
+                            state.world.party.mapX, state.world.party.mapY,
+                            state.world.party.direction);
+                    idle(&state, 5);
+                    fprintf(stderr, "POST_B spinner settled to%d:%d,%d,d%d tick%u\n",
+                            state.world.party.mapIndex, state.world.party.mapX,
+                            state.world.party.mapY, state.world.party.direction,
+                            state.world.gameTick);
+                    if (!pose(&state, 8, 2, 30, (int)((beforeDirection + 2u) & 3u))) {
+                        puts("PROBE Level 9 spinner C was reached but its 180-degree turn did not match the source route");
+                        result = 0;
+                        goto done;
+                    }
+                    puts("PASS Level 9 spinner C turns the party 180 degrees after ordinary post-B input");
+                }
+                if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_CLEAR_HELLHOUNDS")) {
+                    for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+                        if (!state.world.things->groups[gi].health[0] ||
+                            state.world.things->groups[gi].creatureType != 4 ||
+                            locate_group(&state, gi, NULL, NULL, NULL) != 8) continue;
+                        unsigned hp = state.world.things->groups[gi].health[0];
+                        set_group_health_for_test(state.world.things, gi, 0);
+                        fprintf(stderr, "POST_B test cheat clears map8 Hellhound group%d HP%u before Door122 route\n",
+                                gi, hp);
+                    }
+                }
+                {
+                    unsigned char *door = &state.world.dungeon->tiles[8].squareData[
+                        3 * state.world.dungeon->maps[8].height + 22];
+                    int atDoor = dm1fd_plan_square(&state, 8, 3, 23, NULL, 0) &&
+                                 dm1fd_walk_to_square(&state, 8, 3, 23) &&
+                                 dm1cavern_face(&state, 0);
+                    fprintf(stderr, "POST_B Door122 approach%d pose%d,%d,d%d tile%02x live%d terrain%d\n",
+                            atDoor, state.world.party.mapX, state.world.party.mapY,
+                            state.world.party.direction, *door,
+                            dm1fd_plan_square(&state, 8, 3, 23, NULL, 0),
+                            dm1fd_plan_square(&state, 8, 3, 23, NULL, 1));
+                    for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+                        int gx = -1, gy = -1;
+                        if (state.world.things->groups[gi].health[0] &&
+                            locate_group(&state, gi, &gx, &gy, NULL) == 8)
+                            fprintf(stderr, "POST_B live-group%d type%d at%d,%d HP%u\n",
+                                    gi, state.world.things->groups[gi].creatureType,
+                                    gx, gy, state.world.things->groups[gi].health[0]);
+                    }
+                    if (!atDoor) {
+                        puts("PROBE post-spinner live route to Door122 remains blocked");
+                        result = 0;
+                        goto done;
+                    }
+                    M11_GameView_Draw(&state, frame, 320, 200);
+                    REQUIRE((*door & 7) == 4 && state.world.things->doors[122].button == 1 &&
+                            dm1heal_click(&state, frame, 167, 81),
+                            "post-B ordinary route activates Door122's original south button");
+                    for (int tick = 0; tick < 64 && (*door & 7); ++tick)
+                        REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                                "post-B Door122 animation advances on native ticks");
+                    REQUIRE((*door & 7) == 0, "post-B original Door122 opens");
+                    fprintf(stderr, "POST_B Door122 opened tick%u; sensor351 live%d terrain%d\n",
+                            state.world.gameTick,
+                            dm1fd_plan_square(&state, 8, 1, 15, NULL, 0),
+                            dm1fd_plan_square(&state, 8, 1, 15, NULL, 1));
+                }
+                if (dm1fd_plan_square(&state, 8, 1, 15, NULL, 0) &&
+                    dm1fd_walk_to_square(&state, 8, 1, 15) && dm1cavern_face(&state, 0)) {
+                    unsigned char *northWall = &state.world.dungeon->tiles[8].squareData[
+                        1 * state.world.dungeon->maps[8].height + 12];
+                    M11_GameView_Draw(&state, frame, 320, 200);
+                    if ((*northWall & 7) == 0 && dm1heal_click(&state, frame, 112, 82))
+                        idle(&state, 2);
+                    fprintf(stderr, "POST_B sensor351 pose%d,%d,d%d wall1,12=%02x\n",
+                            state.world.party.mapX, state.world.party.mapY,
+                            state.world.party.direction, *northWall);
+                    if ((*northWall & 4u) != 0) {
+                        puts("PASS Level 9 D wall opens north chamber with its original rendered button");
+                    } else {
+                        puts("PROBE Door122 opens but Level 9 D sensor351 remains closed");
+                    }
+                } else {
+                    puts("PROBE Door122 opens but sensor351 remains unreachable under live group occupancy");
+                }
+                result = 0;
+                goto done;
+            }
             if (opened) {
                 for (int y = 0; y < state.world.dungeon->maps[8].height; ++y) {
                     fprintf(stderr, "LEVEL9_REACH_AFTER_B %02d ", y);
