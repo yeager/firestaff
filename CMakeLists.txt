@@ -13807,6 +13807,15 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 600
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;campaign;keys;skip-safe")
+    add_test(NAME m11_dm1_pc34_level9_d_chamber_route_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    # Exercise the original Ruster, spinner, button doors and D-wall route
+    # with test-only party refills; movement, clicks, projectiles and pickups
+    # still pass through the native PC34 runtime.
+    set_tests_properties(m11_dm1_pc34_level9_d_chamber_route_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_RUSTER_ROUTE=1;FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_RUSTER_B_ROUTE=1;FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_RUSTER_B_TO_C_ROUTE=1;FIRESTAFF_TEST_DM1_LEVEL9_NATIVE_BLOCKER_COMBAT=1;FIRESTAFF_TEST_DM1_LEVEL9_DOOR132_AFTER_122=1"
+        LABELS "dm1;dos;pc34;real-media;level9;route;combat;test-cheat;skip-safe")
     add_test(NAME m11_dm1_pc34_level10_alternate_stair_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)
     set_tests_properties(m11_dm1_pc34_level10_alternate_stair_real PROPERTIES
