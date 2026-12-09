@@ -91,7 +91,9 @@ static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb,int caster)
         STAIR_REQUIRE(i<s->world.things->projectileCount,"active projectile has a bounded genuine native pool slot");
         const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8;
         fprintf(stderr,"actual rune C14 slot%d subtype%d runtimeThing%04x rawNext%04x rawSlot%04x event%u typedSlot%04x\n",i,s->world.projectiles.entries[i].projectileSubtype,(unsigned short)s->world.projectiles.entries[i].reserved1,dm1topaz_word(raw),dm1topaz_word(raw+2),dm1topaz_word(raw+6),s->world.things->projectiles[i].slot);
-        if(dm1topaz_word(raw+2)==0xff80) {
+        if(dm1topaz_word(raw+2)==0xff80 &&
+           s->world.projectiles.entries[i].ownerKind==PROJECTILE_OWNER_CHAMPION &&
+           s->world.projectiles.entries[i].ownerIndex==caster) {
             dm1stairs_trace_c14_owners(s,"aftercast",i);
             STAIR_REQUIRE(dm1topaz_word(raw)!=THING_NONE&&
                 dm1topaz_word(raw+2)==0xff80&&dm1topaz_word(raw+6)==s->world.things->projectiles[i].eventIndex&&
@@ -106,8 +108,8 @@ static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb,int caster)
     }
     fprintf(stderr,"actual LoFulIr caster%d Fire%d mana%u->%u active%d->%d FF80%d tick%u\n",caster,level,mana,s->world.party.champions[caster].mana.current,beforeActive,active,magic,s->world.gameTick);
     STAIR_REQUIRE(s->world.party.champions[caster].mana.current==mana-13&&
-        magic==1&&active==beforeActive+1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
-        "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one native FF80 projectile");
+        magic==1&&active>=beforeActive+1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
+        "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one caster-owned native FF80 projectile");
     idle(s,5);
     return 1;
 }

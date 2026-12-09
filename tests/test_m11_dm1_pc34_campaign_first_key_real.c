@@ -419,22 +419,49 @@ static int dm1fd_walk_to_square_with_test_refill(
               s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0);
              ++wait)
             if (!dm1fd_test_refill_idle_tick(s)) return 0;
+        int planned = dm1fd_plan_square(s, map, goalX, goalY, &action, 0);
         if (s->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
             s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0 ||
-            !dm1fd_plan_square(s, map, goalX, goalY, &action, 0) ||
-            action < 0 || action >= 6) return 0;
+            !planned || action < 0 || action >= 6) {
+            if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_TO_F_COMBAT"))
+                fprintf(stderr,
+                    "LEVEL9_E walk no-plan goal%d,%d at%d,%d,d%d action%d live%d movement%d/%d\n",
+                    goalX, goalY, s->world.party.mapX, s->world.party.mapY,
+                    s->world.party.direction, action, planned,
+                    s->dm1V1MovementPipeline.disabledMovementTicks,
+                    s->dm1V1MovementPipeline.projectileDisabledMovementTicks);
+            return 0;
+        }
         fromX = s->world.party.mapX;
         fromY = s->world.party.mapY;
         fromDirection = s->world.party.direction;
         tick = s->world.gameTick;
-        if (M11_GameView_HandleInput(s, inputs[action]) ==
-                M11_GAME_INPUT_IGNORED || s->world.gameTick != tick + 1u ||
+        int inputResult = M11_GameView_HandleInput(s, inputs[action]);
+        if (inputResult == M11_GAME_INPUT_IGNORED ||
+            s->world.gameTick != tick + 1u ||
             s->world.party.mapIndex != map || s->partyDead ||
-            s->world.partyDead) return 0;
+            s->world.partyDead) {
+            if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_TO_F_COMBAT"))
+                fprintf(stderr,
+                    "LEVEL9_E walk rejected goal%d,%d from%d,%d,d%d action%d result%d tick%u->%u map%d dead%d/%d\n",
+                    goalX, goalY, fromX, fromY, fromDirection, action,
+                    inputResult, tick, s->world.gameTick, s->world.party.mapIndex,
+                    s->partyDead, s->world.partyDead);
+            return 0;
+        }
         refill_party_for_test(s);
-        if (!dm1wt_poison(s) ||
-            (fromX == s->world.party.mapX && fromY == s->world.party.mapY &&
-             fromDirection == s->world.party.direction)) return 0;
+        if (!dm1wt_poison(s)) return 0;
+        if (fromX == s->world.party.mapX && fromY == s->world.party.mapY &&
+            fromDirection == s->world.party.direction) {
+            if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_TO_F_COMBAT"))
+                fprintf(stderr,
+                    "LEVEL9_E walk no-change goal%d,%d action%d from%d,%d,d%d tile%02x tick%u\n",
+                    goalX, goalY, action, fromX, fromY, fromDirection,
+                    s->world.dungeon->tiles[map].squareData[
+                        fromX * s->world.dungeon->maps[map].height + fromY],
+                    s->world.gameTick);
+            return 0;
+        }
     }
     return 0;
 }
@@ -2174,6 +2201,267 @@ int main(void)
                                                     state.world.things->sensors[252].sensorType == 0 &&
                                                     dm1cavern_owners(&state, gem) == 1,
                                                 "ordinary movement triggers E's once-only floor actuator and moves the original chest onto the Level 9 pit");
+                                            if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_F_ROUTE_PROBE") ||
+                                                getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_TO_F_COMBAT")) {
+                                                int routeLive = dm1fd_plan_square(
+                                                    &state, 8, 6, 4, NULL, 0);
+                                                int routeTerrain = dm1fd_plan_square(
+                                                    &state, 8, 6, 4, NULL, 1);
+                                                int walked = dm1fd_walk_to_square_with_test_refill(
+                                                    &state, 8, 6, 4);
+                                                fprintf(stderr,
+                                                    "LEVEL9_E route-probe live%d terrain%d walked%d end%d,%d,d%d Door98%02x Door100%02x Door122%02x Door132%02x Door133%02x\n",
+                                                    routeLive, routeTerrain, walked,
+                                                    state.world.party.mapX,
+                                                    state.world.party.mapY,
+                                                    state.world.party.direction,
+                                                    state.world.dungeon->tiles[8].squareData[
+                                                        9 * state.world.dungeon->maps[8].height + 8],
+                                                    state.world.dungeon->tiles[8].squareData[
+                                                        23 * state.world.dungeon->maps[8].height + 16],
+                                                    state.world.dungeon->tiles[8].squareData[
+                                                        3 * state.world.dungeon->maps[8].height + 22],
+                                                    state.world.dungeon->tiles[8].squareData[
+                                                        7 * state.world.dungeon->maps[8].height + 12],
+                                                    state.world.dungeon->tiles[8].squareData[
+                                                        18 * state.world.dungeon->maps[8].height + 31]);
+                                                int gx = -1, gy = -1;
+                                                int combatApproach = dm1fd_walk_to_square_with_test_refill(
+                                                    &state, 8, 6, 5);
+                                                int groupMap = locate_group(
+                                                    &state, 73, &gx, &gy, NULL);
+                                                fprintf(stderr,
+                                                    "LEVEL9_E route-probe adjacent-square walked%d at%d,%d,d%d Vexirk map%d at%d,%d adjacent%d hp%u\n",
+                                                    combatApproach,
+                                                    state.world.party.mapX,
+                                                    state.world.party.mapY,
+                                                    state.world.party.direction,
+                                                    groupMap, gx, gy,
+                                                    groupMap == 8 &&
+                                                        abs(gx - state.world.party.mapX) +
+                                                        abs(gy - state.world.party.mapY) == 1,
+                                                    state.world.things->groups[73].health[0]);
+                                                {
+                                                    static const int around[][2] = {
+                                                        {6,4}, {7,5}, {6,6}, {5,5}
+                                                    };
+                                                    for (size_t side = 0;
+                                                         side < sizeof(around) / sizeof(around[0]);
+                                                         ++side)
+                                                        fprintf(stderr,
+                                                            "LEVEL9_E Vexirk adjacent candidate%d at%d,%d live%d terrain%d\n",
+                                                            (int)side, around[side][0],
+                                                            around[side][1],
+                                                            dm1fd_plan_square(&state, 8,
+                                                                around[side][0], around[side][1],
+                                                                NULL, 0),
+                                                            dm1fd_plan_square(&state, 8,
+                                                                around[side][0], around[side][1],
+                                                                NULL, 1));
+                                                    int approached = dm1fd_walk_to_square_with_test_refill(
+                                                        &state, 8, 6, 6);
+                                                    int currentMap = locate_group(
+                                                        &state, 73, &gx, &gy, NULL);
+                                                    fprintf(stderr,
+                                                        "LEVEL9_E Vexirk approach6,6 result%d party%d,%d,d%d groupMap%d at%d,%d adjacent%d hp%u\n",
+                                                        approached,
+                                                        state.world.party.mapX,
+                                                        state.world.party.mapY,
+                                                        state.world.party.direction,
+                                                        currentMap, gx, gy,
+                                                        currentMap == 8 &&
+                                                            abs(gx - state.world.party.mapX) +
+                                                            abs(gy - state.world.party.mapY) == 1,
+                                                        state.world.things->groups[73].health[0]);
+                                                    if (approached && groupMap == 8 &&
+                                                        abs(gx - state.world.party.mapX) +
+                                                        abs(gy - state.world.party.mapY) == 1 &&
+                                                        getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_TO_F_COMBAT")) {
+                                                        state.world.lifecycle.champions[0].skills20[
+                                                            DM1_SKILL_FIRE].experience = 125UL << 8;
+                                                        for (int shot = 0; shot < 32 &&
+                                                             state.world.things->groups[73].health[0];
+                                                             ++shot) {
+                                                            for (int tick = 0; tick < 128; ++tick) {
+                                                                int activeProjectiles = 0;
+                                                                for (int slot = 0;
+                                                                     slot < PROJECTILE_LIST_CAPACITY;
+                                                                     ++slot)
+                                                                    activeProjectiles +=
+                                                                        state.world.projectiles.entries[
+                                                                            slot].reserved3 != 0;
+                                                                if (!activeProjectiles &&
+                                                                    state.actionDisabledTicks[0] == 0)
+                                                                    break;
+                                                                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                    "native Vexirk projectiles and caster cooldown resolve before the next fireball");
+                                                            }
+                                                            int pendingProjectiles = 0;
+                                                            for (int slot = 0;
+                                                                 slot < PROJECTILE_LIST_CAPACITY;
+                                                                 ++slot)
+                                                                pendingProjectiles +=
+                                                                    state.world.projectiles.entries[
+                                                                        slot].reserved3 != 0;
+                                                            REQUIRE(!pendingProjectiles &&
+                                                                state.actionDisabledTicks[0] == 0,
+                                                                "the prior native projectile and champion cooldown have resolved before casting again");
+                                                            REQUIRE(locate_group(&state, 73,
+                                                                        &gx, &gy, NULL) == 8,
+                                                                "the original Vexirk remains active during the E-to-F combat test");
+                                                            if (abs(gx - state.world.party.mapX) +
+                                                                abs(gy - state.world.party.mapY) != 1) {
+                                                                static const int ax[4] = {0, 1, 0, -1};
+                                                                static const int ay[4] = {-1, 0, 1, 0};
+                                                                int reachedAdjacent = 0;
+                                                                for (int pursuit = 0;
+                                                                     pursuit < 16 && !reachedAdjacent;
+                                                                     ++pursuit) {
+                                                                    REQUIRE(locate_group(&state, 73,
+                                                                                &gx, &gy, NULL) == 8,
+                                                                        "ordinary pursuit retains the Vexirk's live map ownership");
+                                                                    if (abs(gx - state.world.party.mapX) +
+                                                                        abs(gy - state.world.party.mapY) == 1) {
+                                                                        reachedAdjacent = 1;
+                                                                        break;
+                                                                    }
+                                                                    int bestX = -1, bestY = -1;
+                                                                    int bestDistance = 1000;
+                                                                    for (int side = 0; side < 4; ++side) {
+                                                                        int tx = gx + ax[side];
+                                                                        int ty = gy + ay[side];
+                                                                        int distance = abs(tx - state.world.party.mapX) +
+                                                                            abs(ty - state.world.party.mapY);
+                                                                        if (distance < bestDistance &&
+                                                                            dm1fd_plan_square(&state, 8,
+                                                                                tx, ty, NULL, 0)) {
+                                                                            bestDistance = distance;
+                                                                            bestX = tx;
+                                                                            bestY = ty;
+                                                                        }
+                                                                    }
+                                                                    if (bestX < 0 ||
+                                                                        !dm1fd_walk_to_square_with_test_refill(
+                                                                            &state, 8, bestX, bestY))
+                                                                        break;
+                                                                }
+                                                                int groupStillAdjacent =
+                                                                    locate_group(&state, 73,
+                                                                        &gx, &gy, NULL) == 8 &&
+                                                                    abs(gx - state.world.party.mapX) +
+                                                                    abs(gy - state.world.party.mapY) == 1;
+                                                                if (!(reachedAdjacent && groupStillAdjacent))
+                                                                    fprintf(stderr,
+                                                                        "LEVEL9_E Vexirk chase failed result%d party%d,%d,d%d group%d at%d,%d adjacent%d\n",
+                                                                        reachedAdjacent,
+                                                                        state.world.party.mapX,
+                                                                        state.world.party.mapY,
+                                                                        state.world.party.direction,
+                                                                        locate_group(&state, 73,
+                                                                            &gx, &gy, NULL),
+                                                                        gx, gy, groupStillAdjacent);
+                                                                REQUIRE(groupStillAdjacent,
+                                                                    "ordinary movement pursues the live Vexirk to a reachable adjacent square");
+                                                            }
+                                                            int direction = gx > state.world.party.mapX ? 1 :
+                                                                gx < state.world.party.mapX ? 3 :
+                                                                gy > state.world.party.mapY ? 2 : 0;
+                                                            REQUIRE(dm1fd_face_with_test_refill(&state,
+                                                                        direction),
+                                                                "ordinary turn input faces the Vexirk");
+                                                            refill_party_for_test(&state);
+                                                            unsigned before = state.world.things->groups[73].health[0];
+                                                            REQUIRE(dm1stairs_fireball(&state, frame, 0),
+                                                                "native Lo Ful Ir input launches a real fireball at the Vexirk");
+                                                            for (int tick = 0; tick < 8 &&
+                                                                 state.world.things->groups[73].health[0] == before;
+                                                                 ++tick)
+                                                                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                    "native projectile, Vexirk AI and test-only resource refill advance normally");
+                                                            fprintf(stderr,
+                                                                "LEVEL9_E Vexirk shot%d HP%u->%u tick%u\n",
+                                                                shot + 1, before,
+                                                                state.world.things->groups[73].health[0],
+                                                                state.world.gameTick);
+                                                        }
+                                                        REQUIRE(!state.world.things->groups[73].health[0] &&
+                                                            locate_group(&state, 73, NULL, NULL, NULL) != 8,
+                                                            "native projectile impact and source death handling defeat the route-blocking Vexirk");
+                                                        int stairAction = -1, stairX = -1, stairY = -1;
+                                                        int terrainAction = -1, terrainX = -1,
+                                                            terrainY = -1;
+                                                        int liveStair = dm1fd_plan_down_stair(
+                                                            &state, 8, 9, &stairAction,
+                                                            &stairX, &stairY, 0);
+                                                        int terrainStair = dm1fd_plan_down_stair(
+                                                            &state, 8, 9, &terrainAction,
+                                                            &terrainX, &terrainY, 1);
+                                                        for (int gi = 0;
+                                                             gi < state.world.things->groupCount;
+                                                             ++gi) {
+                                                            int ex = -1, ey = -1;
+                                                            if (state.world.things->groups[gi].health[0] &&
+                                                                locate_group(&state, gi, &ex, &ey, NULL) == 8 &&
+                                                                ex >= 4 && ex <= 12 &&
+                                                                ey >= 2 && ey <= 10)
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_E post-Vexirk group%d at%d,%d type%d hp%u\n",
+                                                                    gi, ex, ey,
+                                                                    state.world.things->groups[gi].creatureType,
+                                                                    state.world.things->groups[gi].health[0]);
+                                                        }
+                                                        fprintf(stderr,
+                                                            "LEVEL9_E post-Vexirk stair liveRoute%d liveTarget%d,%d action%d terrainRoute%d terrainTarget%d,%d action%d party%d,%d,d%d\n",
+                                                            liveStair,
+                                                            stairX, stairY, stairAction,
+                                                            terrainStair, terrainX, terrainY,
+                                                            terrainAction,
+                                                            state.world.party.mapX,
+                                                            state.world.party.mapY,
+                                                            state.world.party.direction);
+                                                        for (int tick = 0;
+                                                             tick < 64 && state.actionDisabledTicks[0] > 0;
+                                                             ++tick)
+                                                            REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                "native champion cast cooldown resolves before resuming the F-stair route");
+                                                        int descent = liveStair &&
+                                                            dm1_pc34_floor_descend_real(
+                                                                &state, 8);
+                                                        fprintf(stderr,
+                                                            "LEVEL9_E stair handoff%d target%d,%d party%d,%d,d%d actionDisabled%d\n",
+                                                            descent, stairX, stairY,
+                                                            state.world.party.mapX,
+                                                            state.world.party.mapY,
+                                                            state.world.party.direction,
+                                                            state.actionDisabledTicks[0]);
+                                                        if (!descent)
+                                                            dm1fd_report_down_stair_blockers(
+                                                                &state, 8, 9);
+                                                        fprintf(stderr,
+                                                            "LEVEL9_E combat continuation F stair%d,%d action%d descent%d arrival%d:%d,%d,d%d\n",
+                                                            stairX, stairY, stairAction, descent,
+                                                            state.world.party.mapIndex,
+                                                            state.world.party.mapX,
+                                                            state.world.party.mapY,
+                                                            state.world.party.direction);
+                                                        REQUIRE(descent && state.world.party.mapIndex == 9,
+                                                            "after defeating the Vexirk, ordinary movement reaches and descends the F stair");
+                                                        puts("PASS Level 9 E Vexirk combat and F-stair handoff");
+                                                        result = 0;
+                                                        goto done;
+                                                    }
+                                                }
+                                                int routeLiveAfter = dm1fd_plan_square(
+                                                    &state, 8, 6, 4, NULL, 0);
+                                                int routeTerrainAfter = dm1fd_plan_square(
+                                                    &state, 8, 6, 4, NULL, 1);
+                                                fprintf(stderr,
+                                                    "LEVEL9_E route-probe after live%d terrain%d state%u\n",
+                                                    routeLiveAfter, routeTerrainAfter,
+                                                    state.world.gameTick);
+                                                dm1fd_report_down_stair_blockers(
+                                                    &state, 8, 9);
+                                            }
                                             {
                                                 int stairAction = -1;
                                                 int stairX = -1, stairY = -1;

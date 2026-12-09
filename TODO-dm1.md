@@ -414,6 +414,19 @@ pit to map index9 `(11,2)`, confirming that E drops it to the next level. The
 nearby pit squares remain unreachable directly from E while Door98 is closed;
 the earlier planner output did not mean the E chamber itself was sealed.
 
+2026-12-09 Level 9 E-to-F combat continuation: the PC34 real-media test now
+walks from E through the live group field to an adjacent position beside
+original Vexirk group73, defeats it with five ordinary Lo Ful Ir casts, and
+uses the native map8 `(10,5)` stair handoff to arrive at map9 `(12,0,d2)`.
+The combat retains the original Vexirk and projectile runtime; test-only Fire
+skill, HP and mana refills keep the campaign probe running. `dm1_pc34_floor_descend_real`
+supplies seven ordinary movement inputs before the native stair transition.
+This focused `m11_dm1_pc34_level9_e_to_f_vexirk_real` CTest starts from the
+controlled D-route setup used by the preceding probe; it does not prove a
+natural campaign from HoC, or completion of Level 9 and beyond. The F/G
+handbook labels still need to be reconciled against the PC34 map before treating
+this stair as the only intended continuation.
+
 Separate authentic PC34 replays now cover two parts of the handbook's F/G
 sequence: the D-to-E-to-G replay ascends G and reaches the original Level 10
 chest through the upper pit; the E-to-F replay opens that chest via normal
