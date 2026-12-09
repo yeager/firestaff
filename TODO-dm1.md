@@ -468,6 +468,26 @@ natural campaign from HoC, or completion of Level 9 and beyond. The F/G
 handbook labels still need to be reconciled against the PC34 map before treating
 this stair as the only intended continuation.
 
+2026-12-09 F-to-G/B/D continuation recheck: reran
+`m11_dm1_pc34_level9_f_to_g_gem_door_real` against the local original PC34
+archive. The continuous D-route checkpoint replay reaches E, uses the real F
+stair and real Level 10 chest, picks up the original Green Gem through the
+inventory UI, returns up F, and takes the ordinary Level 9 stair associated
+with the gem puzzle. It throws the gem into the original upper pit, follows
+the native pit fall and Door98, then throws original carried objects onto
+fireball plates and crosses the corridor with ordinary M11 movement. From the
+post-corridor landing it opens the original B fakewall with its rendered
+button, proceeds through C's turn field, opens D's north wall, collects the
+original Stormring and reaches E. The run passes. Test-only party/resource
+refills and a controlled D-route start remain in use; this is not yet a
+natural HoC-to-Level-10 campaign or the Skeleton Key route. In a separate
+G-stair census from the authentic F return, neither group-aware nor
+terrain-only movement reaches `(17,30)`, confirming that G must not be used as
+the assumed main continuation. The Handbook and Drrak Level 9 landmark list
+are consistent with treating the key chamber/central stair as a separate
+branch. The natural Level 9 entrance-to-B and B-to-D-to-E links, a natural
+route to the NW key chamber, and the complete Level 9/10 campaign remain open.
+
 Separate authentic PC34 replays now cover two parts of the handbook's F/G
 sequence: the D-to-E-to-G replay ascends G and reaches the original Level 10
 chest through the upper pit; the E-to-F replay opens that chest via normal
