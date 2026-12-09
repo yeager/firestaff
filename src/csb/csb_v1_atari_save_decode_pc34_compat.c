@@ -13,6 +13,9 @@ enum {
     CSB_COMPACT_CHARACTER_BYTES = 1408,
     CSB_CHARACTER_RECORD_BYTES = 800,
     CSB_COMPACT_CHARACTER_RECORD_BYTES = 320,
+    CSB_SOURCE_PORTRAIT_COUNT = 4,
+    CSB_SOURCE_PORTRAIT_STRIDE_BYTES = 16,
+    CSB_SOURCE_PORTRAIT_HEIGHT = 29,
     CSB_TIMER_BYTES = 10,
     CSB_TIMER_QUEUE_BYTES = 2,
     CSB_BLOCK1_BLOCK2_KEY_OFFSET = 58,
@@ -149,6 +152,7 @@ int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
     uint16_t initial_magic;
     size_t character_bytes;
     size_t character_record_bytes;
+    size_t portrait_bytes;
     uint16_t key;
     uint16_t checksum;
 
@@ -160,6 +164,14 @@ int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
                                     : CSB_CHARACTER_BYTES;
     character_record_bytes = initial_bytes ? CSB_COMPACT_CHARACTER_RECORD_BYTES
                                            : CSB_CHARACTER_RECORD_BYTES;
+    /* ReDMCSB LOADSAVE.C F0435:2800-2816 reads four native 32x29 portrait
+     * bitmaps after the encrypted party/events/timeline sections for Amiga
+     * and X68000 saves. Width 32 aligns to 16-pixel Amiga or 2-pixel X68000
+     * rows alike, yielding 16 bytes x 29 rows per portrait. */
+    portrait_bytes = initial_bytes
+        ? CSB_SOURCE_PORTRAIT_COUNT * CSB_SOURCE_PORTRAIT_STRIDE_BYTES *
+              CSB_SOURCE_PORTRAIT_HEIGHT
+        : 0u;
     if (size < initial_bytes + CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES +
                    CSB_BLOCK3_BYTES) {
         return CSB_V1_ATARI_SAVE_ERR_TRUNCATED;
@@ -199,7 +211,8 @@ int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
     if (!add_size(&offset, item16_bytes, 1u, size) ||
         !add_size(&offset, character_bytes, 1u, size) ||
         !add_size(&offset, timer_bytes, 1u, size) ||
-        !add_size(&offset, queue_bytes, 1u, size)) {
+        !add_size(&offset, queue_bytes, 1u, size) ||
+        !add_size(&offset, portrait_bytes, 1u, size)) {
         return CSB_V1_ATARI_SAVE_ERR_TRUNCATED;
     }
 
@@ -233,6 +246,7 @@ int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
     out_info->initial_word_magic = initial_magic;
     out_info->character_data_bytes = character_bytes;
     out_info->character_record_bytes = character_record_bytes;
+    out_info->portrait_data_bytes = portrait_bytes;
     out_info->dungeon_offset = initial_bytes + offset;
     out_info->dungeon_size = size - offset;
     return CSB_V1_ATARI_SAVE_OK;

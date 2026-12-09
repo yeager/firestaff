@@ -26,6 +26,7 @@
  */
 
 #define CSB_V1_MAX_LEVELS 12
+#define CSB_V1_MAX_MAPS 255
 #define CSB_V1_MAX_SQUARE_SIZE 32
 #define CSB_V1_THING_TYPE_GROUP 4
 #define CSB_V1_THING_TYPE_ACTUATOR 3
@@ -54,35 +55,38 @@ typedef struct {
 } CSB_V1_DSAFilterLocation;
 
 typedef struct CSB_V1_DungeonData {
+    /* Source CSB DUNGEON_HEADER.MapCount is an 8-bit descriptor count.
+     * The historical level_* field names are retained for ABI compatibility;
+     * ReDMCSB uses each descriptor as an independently addressable map. */
     int level_count;
     /* ReDMCSB LOADSAVE.C F0435 consumes DUNGEON_HEADER.InitialPartyLocation
      * for a new game. Retain the raw packed value rather than substituting
      * a CSB-specific host default. */
     uint16_t initial_party_location;
-    int level_offsets[CSB_V1_MAX_LEVELS];
-    int level_widths[CSB_V1_MAX_LEVELS];
-    int level_heights[CSB_V1_MAX_LEVELS];
-    int map_levels[CSB_V1_MAX_LEVELS];
-    int map_offset_x[CSB_V1_MAX_LEVELS];
-    int map_offset_y[CSB_V1_MAX_LEVELS];
+    int level_offsets[CSB_V1_MAX_MAPS];
+    int level_widths[CSB_V1_MAX_MAPS];
+    int level_heights[CSB_V1_MAX_MAPS];
+    int map_levels[CSB_V1_MAX_MAPS];
+    int map_offset_x[CSB_V1_MAX_MAPS];
+    int map_offset_y[CSB_V1_MAX_MAPS];
     /* ReDMCSB DEFS.H MAP.C's final word stores the four source selectors
      * low-to-high as FloorSet, WallSet, DoorSet0 and DoorSet1. */
-    int map_floor_set[CSB_V1_MAX_LEVELS];
-    int map_wall_set[CSB_V1_MAX_LEVELS];
-    int map_door_set0[CSB_V1_MAX_LEVELS];
-    int map_door_set1[CSB_V1_MAX_LEVELS];
+    int map_floor_set[CSB_V1_MAX_MAPS];
+    int map_wall_set[CSB_V1_MAX_MAPS];
+    int map_door_set0[CSB_V1_MAX_MAPS];
+    int map_door_set1[CSB_V1_MAX_MAPS];
     /* ReDMCSB DUNGEON_HEADER MAP.C high nibble. PANEL.C F0337 treats a
      * zero value as the special fully-lit map rule before considering
      * torches or magical light. */
-    int map_difficulty[CSB_V1_MAX_LEVELS];
-    int map_experience_multiplier[CSB_V1_MAX_LEVELS];
-    int map_wall_ornament_count[CSB_V1_MAX_LEVELS];
+    int map_difficulty[CSB_V1_MAX_MAPS];
+    int map_experience_multiplier[CSB_V1_MAX_MAPS];
+    int map_wall_ornament_count[CSB_V1_MAX_MAPS];
     /* ReDMCSB DEFS.H MAP.B RandomWallOrnamentCount (bits 4..7). */
-    int map_random_wall_ornament_count[CSB_V1_MAX_LEVELS];
-    int map_floor_ornament_count[CSB_V1_MAX_LEVELS];
-    int map_random_floor_ornament_count[CSB_V1_MAX_LEVELS];
-    int map_creature_type_count[CSB_V1_MAX_LEVELS];
-    uint8_t map_floor_ornament_indices[CSB_V1_MAX_LEVELS][16];
+    int map_random_wall_ornament_count[CSB_V1_MAX_MAPS];
+    int map_floor_ornament_count[CSB_V1_MAX_MAPS];
+    int map_random_floor_ornament_count[CSB_V1_MAX_MAPS];
+    int map_creature_type_count[CSB_V1_MAX_MAPS];
+    uint8_t map_floor_ornament_indices[CSB_V1_MAX_MAPS][16];
     uint16_t ornament_random_seed;
     int square_bytes;
     int raw_map_data_base;

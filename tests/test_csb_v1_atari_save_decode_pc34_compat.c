@@ -75,10 +75,48 @@ static int run_metadata_tail_boundary_test(void)
     return 1;
 }
 
+static int run_128_map_descriptor_capacity_test(void)
+{
+    enum { MAPS = 128, HEADER = 44, MAP_DESC = 16,
+           COLUMN_WORDS = MAPS * 2, RAW_MAP_BASE = HEADER + MAPS * MAP_DESC +
+               COLUMN_WORDS, SIZE = RAW_MAP_BASE + MAPS };
+    uint8_t bytes[SIZE];
+    CSB_V1_DungeonData dungeon;
+    int map;
+    memset(bytes, 0, sizeof(bytes));
+    memset(&dungeon, 0, sizeof(dungeon));
+    bytes[0] = 0x07u; bytes[1] = 0x8bu; /* A31 ornament seed */
+    bytes[2] = 0x00u; bytes[3] = MAPS;  /* raw-map byte count */
+    bytes[4] = MAPS;                    /* source MapCount */
+    bytes[5] = 0x30u;                   /* source Unreferenced byte */
+    for (map = 0; map < MAPS; ++map) {
+        uint8_t *desc = bytes + HEADER + map * MAP_DESC;
+        desc[0] = (uint8_t)(map >> 8);
+        desc[1] = (uint8_t)map;
+        bytes[RAW_MAP_BASE + map] = 0x20u; /* one corridor square */
+    }
+    if (!csb_v1_dungeon_normalize_big_endian_save_pc34_compat(
+            bytes, (int)sizeof(bytes)) ||
+        csb_v1_dungeon_load_source_bytes(&dungeon, bytes,
+                                         (int)sizeof(bytes)) != 0 ||
+        dungeon.level_count != MAPS || dungeon.level_widths[127] != 1 ||
+        dungeon.level_heights[127] != 1 ||
+        dungeon.level_offsets[127] != RAW_MAP_BASE + 127) {
+        csb_v1_dungeon_free(&dungeon);
+        fputs("FAIL: 128-map Amiga descriptor table did not load from BE data\n",
+              stderr);
+        return 0;
+    }
+    csb_v1_dungeon_free(&dungeon);
+    puts("PASS: Amiga BE dungeon accepts 128 map descriptors and opaque header padding");
+    return 1;
+}
+
 int main(void)
 {
     uint8_t tiny[640] = { 0 };
     const char *path = getenv("FIRESTAFF_CSB_ATARI_MINI");
+    const char *amiga_mini = getenv("FIRESTAFF_CSB_AMIGA_MINI");
     const char *corpus_path = getenv("FIRESTAFF_CSB_ATARI_SAVE_CORPUS");
     uint8_t *bytes = NULL;
     size_t size = 0u;
@@ -89,9 +127,90 @@ int main(void)
     CSB_V1_PartyState party;
 
     if (!run_metadata_tail_boundary_test() ||
+        !run_128_map_descriptor_capacity_test() ||
         csb_v1_atari_save_decode_pc34_compat(NULL, 0u, &info) != CSB_V1_ATARI_SAVE_ERR_NULL ||
         csb_v1_atari_save_decode_pc34_compat(tiny, sizeof(tiny), &info) != CSB_V1_ATARI_SAVE_ERR_BLOCK2_CHECKSUM) {
         return 1;
+    }
+    if (amiga_mini && amiga_mini[0]) {
+        int load_result;
+        uint8_t *normalization_probe;
+        if (!read_source_path(amiga_mini, &bytes, &size) ||
+            csb_v1_atari_save_decode_pc34_compat(bytes, size, &info) !=
+                CSB_V1_ATARI_SAVE_OK ||
+            info.initial_word_magic != 0xdeadu ||
+            info.champion_count != 1 ||
+            info.party_map_index != 4 || info.party_x != 22 ||
+            info.party_y != 18 || info.party_direction != 2 ||
+            info.portrait_data_bytes != 1856u ||
+            info.dungeon_offset != 10098u || info.dungeon_size != 32688u) {
+            free(bytes);
+            fputs("FAIL: authentic Amiga MINI.DAT save-block boundary/pose\n",
+                  stderr);
+            return 1;
+        }
+        if (csb_v1_atari_save_decode_party_pc34_compat(
+                bytes, size, &party, NULL) != CSB_V1_ATARI_SAVE_OK ||
+            party.ChampionCount != 1) {
+            free(bytes);
+            fputs("FAIL: authentic Amiga MINI.DAT compact champion section\n",
+                  stderr);
+            return 1;
+        }
+        normalization_probe = (uint8_t *)malloc(info.dungeon_size);
+        if (!normalization_probe) { free(bytes); return 1; }
+        memcpy(normalization_probe, bytes + info.dungeon_offset,
+               info.dungeon_size);
+        if (!csb_v1_dungeon_normalize_big_endian_save_pc34_compat(
+                normalization_probe, (int)info.dungeon_size)) {
+            fprintf(stderr, "Amiga dungeon BE header: seed=%04x raw=%04x maps=%u pad=%02x text=%04x initial=%04x squares=%04x\n",
+                (unsigned)((normalization_probe[0] << 8) | normalization_probe[1]),
+                (unsigned)((normalization_probe[2] << 8) | normalization_probe[3]),
+                normalization_probe[4], normalization_probe[5],
+                (unsigned)((normalization_probe[6] << 8) | normalization_probe[7]),
+                (unsigned)((normalization_probe[8] << 8) | normalization_probe[9]),
+                (unsigned)((normalization_probe[10] << 8) | normalization_probe[11]));
+            free(normalization_probe); free(bytes);
+            fputs("FAIL: authentic Amiga dungeon normalization rejected\n", stderr);
+            return 1;
+        }
+        free(normalization_probe);
+        memset(&dungeon, 0, sizeof(dungeon));
+        load_result = csb_v1_atari_save_load_dungeon_pc34_compat(
+            bytes, size, &dungeon, NULL);
+        if (load_result != CSB_V1_ATARI_SAVE_OK ||
+            dungeon.level_count != 11 || dungeon.square_bytes != 1 ||
+            dungeon.level_widths[4] <= 22 || dungeon.level_heights[4] <= 18 ||
+            csb_v1_dungeon_get_raw_square(
+                &dungeon, info.party_map_index, info.party_x, info.party_y) < 0) {
+            fprintf(stderr,
+                "FAIL: authentic Amiga MINI.DAT dungeon failed source load (%d, maps %d)\n",
+                load_result, dungeon.level_count);
+            csb_v1_dungeon_free(&dungeon);
+            free(bytes);
+            return 1;
+        }
+        {
+            const int square = csb_v1_dungeon_get_raw_square(
+                &dungeon, info.party_map_index, info.party_x, info.party_y);
+            const int first = csb_v1_dungeon_get_first_thing(
+                &dungeon, info.party_map_index, info.party_x, info.party_y);
+            const uint16_t object = csb_v1_dungeon_f0162_get_square_first_object_pc34(
+                &dungeon, info.party_map_index, info.party_x, info.party_y);
+            printf("Amiga campaign pose square=0x%02x head=0x%04x first-object=0x%04x\n",
+                   square, (unsigned)first, object);
+        }
+        printf("PASS: authentic Amiga MINI.DAT loads %d map descriptors after "
+               "%zu portrait bytes; "
+               "party map %d at (%d,%d), raw square 0x%02x\n",
+               dungeon.level_count, info.portrait_data_bytes,
+               info.party_map_index, info.party_x,
+               info.party_y, csb_v1_dungeon_get_raw_square(
+                   &dungeon, info.party_map_index, info.party_x,
+                   info.party_y));
+        csb_v1_dungeon_free(&dungeon);
+        free(bytes);
+        return 0;
     }
     if (corpus_path && corpus_path[0]) {
         uint8_t *patched;

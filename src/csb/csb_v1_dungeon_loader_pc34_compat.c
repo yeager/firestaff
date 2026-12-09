@@ -142,7 +142,9 @@ static int csb_v1_dungeon_normalize_big_endian_internal(
     csb_swap_u16(buf, 0, size);
     csb_swap_u16(buf, 2, size);  /* RawMapDataByteCount */
     map_count = buf[4];
-    if (map_count < 1 || map_count > CSB_V1_MAX_LEVELS || buf[5] != 0 ||
+    /* DEFS.H marks byte 5 Unreferenced. Amiga MINI.DAT leaves arbitrary
+     * data there; do not make a nonsemantic padding byte a format gate. */
+    if (map_count < 1 || map_count > CSB_V1_MAX_MAPS ||
         CSB_DUNGEON_HEADER_SIZE + map_count * CSB_DUNGEON_MAP_DESC_SIZE > size)
         return 0;
     csb_swap_u16(buf, 6, size);  /* TextDataWordCount */
@@ -334,7 +336,7 @@ int csb_v1_dungeon_load(CSB_V1_DungeonData *out, const uint8_t *dat, int dat_siz
      * ReDMCSB: DEFS.H DUNGEON_HEADER/MAP and DECOMPDU.C F0455. */
     if (decoded_size >= CSB_DUNGEON_HEADER_SIZE &&
         decoded[4] > 0 &&
-        decoded[4] <= CSB_V1_MAX_LEVELS &&
+        decoded[4] <= CSB_V1_MAX_MAPS &&
         decoded_size >= CSB_DUNGEON_HEADER_SIZE +
                         decoded[4] * CSB_DUNGEON_MAP_DESC_SIZE) {
         int total_columns = 0;
@@ -538,7 +540,7 @@ int csb_v1_dungeon_initialize_new_game_sft_pc34(CSB_V1_DungeonData *d)
     /* The original-source branch creates no DSA table. Its uint16_t
      * script offsets belong to CSBWin/legacy fixtures, not F0434. */
     if (d->dsa_count != 0 || d->dsa_offsets != NULL) return -1;
-    if (d->level_count < 1 || d->level_count > CSB_V1_MAX_LEVELS ||
+    if (d->level_count < 1 || d->level_count > CSB_V1_MAX_MAPS ||
         d->raw_size < CSB_DUNGEON_HEADER_SIZE ||
         d->raw_size > MAX_RAW_SIZE - RESERVE_BYTES ||
         d->raw_data[4] != d->level_count ||

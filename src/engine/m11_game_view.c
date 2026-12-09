@@ -733,7 +733,7 @@ static int m11_csb_runtime_f0093_map(
     }
     map_index = profile->runtime.current_level;
     if (map_index < 0 || map_index >= dungeon->level_count ||
-        map_index >= CSB_V1_MAX_LEVELS || !dungeon->raw_data ||
+        map_index >= CSB_V1_MAX_MAPS || !dungeon->raw_data ||
         dungeon->raw_size <= 0 || dungeon->level_widths[map_index] <= 0 ||
         dungeon->level_heights[map_index] <= 0) {
         return 0;

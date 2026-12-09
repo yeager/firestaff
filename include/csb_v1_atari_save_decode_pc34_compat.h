@@ -49,6 +49,7 @@ typedef struct {
     uint16_t initial_word_magic;  /* 0xDEAD Amiga AU2, 0x5223 X68000 */
     size_t character_data_bytes;  /* 3328 Atari, 1408 Amiga/X68000 */
     size_t character_record_bytes;/* 800 Atari, 320 Amiga/X68000 */
+    size_t portrait_data_bytes;   /* 4 native 32x29 bitmaps for Amiga/X68000 */
     size_t dungeon_offset;
     size_t dungeon_size;
 } CSB_V1_AtariSaveInfo;

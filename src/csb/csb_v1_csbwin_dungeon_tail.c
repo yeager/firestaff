@@ -113,7 +113,7 @@ static uint64_t current_owner_shape_signature(const CSB_V1_DungeonData *d)
     CSBWIN_OWNER_SHAPE_MIX(d->text_data_base);
     CSBWIN_OWNER_SHAPE_MIX(d->text_word_count);
     CSBWIN_OWNER_SHAPE_MIX(d->dsa_count);
-    for (i = 0u; i < CSB_V1_MAX_LEVELS; ++i) {
+    for (i = 0u; i < CSB_V1_MAX_MAPS; ++i) {
         CSBWIN_OWNER_SHAPE_MIX(d->level_offsets[i]);
         CSBWIN_OWNER_SHAPE_MIX(d->level_widths[i]);
         CSBWIN_OWNER_SHAPE_MIX(d->level_heights[i]);

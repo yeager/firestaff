@@ -44583,6 +44583,12 @@ add_executable(test_nexus_v1_dgn_material_raster
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_CSB_ATARI_MINI=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z::HardDisk/2009-02-22 PP/MINI.DAT"
         LABELS "tier2;csb;save;real_data;skip_safe")
+    add_test(NAME csb_v1_amiga_mini_dungeon_real
+        COMMAND test_csb_v1_atari_save_decode_pc34_compat)
+    set_tests_properties(csb_v1_amiga_mini_dungeon_real PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_CSB_AMIGA_MINI=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip::DM Chaos Strikes Back/DM Chaos Strikes Back - Disk 2.adf::MINI.DAT"
+        LABELS "tier2;csb;amiga;save;real_data;source_media;skip_safe")
     add_executable(test_csb_v1_atari_save_runtime_handoff_pc34_compat
         tests/test_csb_v1_atari_save_runtime_handoff_pc34_compat.c
     )
