@@ -1764,13 +1764,17 @@ objects use 14/32. The CSB overlay had been passing `forward - 1` and using the
 DM1 MEDIA721 five-bucket rule, which left D1 objects native-sized and selected
 the wrong pile-shift set. CSB placement now follows the F31 depth/scale rule,
 and the FM Towns M11 path uses `BLTSHRNK.C:F0129`'s six-bit shrink accumulator
-with source C10 transparency and authentic C2500 coordinates. Palette remap
-tables for FM Towns are not yet exposed by the media handoff, so exact object
-colors remain open.
+with source C10 transparency and authentic C2500 coordinates. The handoff
+reads and validates the direct 16-entry OBJ3/OBJ2 maps from the authenticated
+CHTWE/CHTWJ executables (OBJ3 at `0x2c7a8`/`0x2c980`, OBJ2 at
+`0x2c7b8`/`0x2c990`). F0115 selects OBJ2 for D1 and D2-front, OBJ3 for
+D2-back and D3; D0 uses native colors.
 
 Verification: `csb_v1_viewport_phase3_rendering` covers D1, D2 back, and D2
 front scale/depth placement; `csb_v1_fmtowns_mini_resume_real` verifies the
 original F31 MINI.DAT map4 potion resolves through F0141/G0209 and reaches the
-live native F0115 sprite route. Both tests pass using the original FM Towns
-English archive. This is a geometry/source-route correction, not full raster
-parity.
+live native F0115 sprite route. `csb_v1_fmtowns_archive_launch_real` and its
+Japanese counterpart assert both original executable maps, every depth
+bucket, and an F0129 single-pixel OBJ3 remap. All four original-media English
+and Japanese tests pass. A captured-frame pixel-crop comparison is still
+needed before claiming complete raster parity.

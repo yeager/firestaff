@@ -112,6 +112,12 @@ typedef struct CSB_V1_FmtownsGameHandoffReceipt {
     int dungeon_palettes_verified;
     uint32_t dungeon_palettes_source_offset;
     uint8_t dungeon_palette_rgb6[6][16][3];
+    /* F31 DUNVIEW.C F0115 uses these two direct G0209 color-index maps. */
+    int object_palette_maps_verified;
+    uint32_t object_palette_obj3_source_offset;
+    uint32_t object_palette_obj2_source_offset;
+    uint8_t object_palette_obj3_map[16];
+    uint8_t object_palette_obj2_map[16];
     char executable_name[16];
     char executable_path[512];
     /* Non-owning view for packed FM Towns media.  Loose development trees
@@ -689,6 +695,9 @@ int csb_v1_fmtowns_game_music_track_at(
 int csb_v1_fmtowns_game_entrance_music_track(
     const CSB_V1_FmtownsGameHandoffReceipt *receipt,
     uint8_t *out_track);
+const uint8_t *csb_v1_fmtowns_game_object_palette_map(
+    const CSB_V1_FmtownsGameHandoffReceipt *receipt,
+    int depth_index, int relative_cell);
 
 #ifdef __cplusplus
 }

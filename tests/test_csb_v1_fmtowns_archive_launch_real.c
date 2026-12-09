@@ -1,6 +1,7 @@
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_inscription_presentation.h"
+#include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,6 +16,17 @@ int main(void) {
     CSB_V1_FmtownsStartupState startup;
     CSB_V1_StartupRuntimeAssetSession_PC34 session;
     CSB_V1_FmtownsUserSaveReceipt user_save;
+    static const uint8_t expected_obj3[16] = {
+        0x00,0x0c,0x01,0x03,0x04,0x03,0x00,0x06,
+        0x03,0x09,0x0a,0x0b,0x00,0x02,0x0e,0x0d
+    };
+    static const uint8_t expected_obj2[16] = {
+        0x00,0x01,0x02,0x03,0x04,0x03,0x06,0x07,
+        0x05,0x09,0x0a,0x0b,0x0c,0x0d,0x0e,0x0f
+    };
+    const uint8_t *palette_map;
+    uint8_t source_pixel = 7u;
+    uint8_t destination_pixel = 0xffu;
     char expected_mini_path[512];
     if (!archive || !archive[0]) {
         puts("SKIP: FIRESTAFF_CSB_FMTOWNS_ARCHIVE not set");
@@ -56,6 +68,51 @@ int main(void) {
         return 1;
     }
     puts("PASS: packed CSB C03/MINI handoff stays in RAM");
+    if (!game.object_palette_maps_verified ||
+        memcmp(game.object_palette_obj3_map, expected_obj3,
+               sizeof(expected_obj3)) != 0 ||
+        memcmp(game.object_palette_obj2_map, expected_obj2,
+               sizeof(expected_obj2)) != 0 ||
+        game.object_palette_obj3_source_offset !=
+            (japanese ? 0x2c980u : 0x2c7a8u) ||
+        game.object_palette_obj2_source_offset !=
+            (japanese ? 0x2c990u : 0x2c7b8u) ||
+        csb_v1_fmtowns_game_object_palette_map(&game, 0, 0) != NULL ||
+        csb_v1_fmtowns_game_object_palette_map(&game, 1, 0) !=
+            game.object_palette_obj2_map ||
+        csb_v1_fmtowns_game_object_palette_map(&game, 2, 0) !=
+            game.object_palette_obj3_map ||
+        csb_v1_fmtowns_game_object_palette_map(&game, 2, 2) !=
+            game.object_palette_obj2_map ||
+        csb_v1_fmtowns_game_object_palette_map(&game, 3, 0) !=
+            game.object_palette_obj3_map) {
+        fprintf(stderr, "FAIL: packed CSB F31 OBJ2/OBJ3 maps and depth buckets\n");
+        csb_v1_boot_startup_launch_cleanup_pc34(&launch);
+        return 1;
+    }
+    palette_map = csb_v1_fmtowns_game_object_palette_map(&game, 2, 0);
+    if (!palette_map ||
+        !dm1_v1_f0129_blit_indexed_pc34(
+            &source_pixel, 1, 1, &destination_pixel, 1, 1,
+            0, 0, 1, 1, palette_map, 0, -1) ||
+        destination_pixel != expected_obj3[7]) {
+        fprintf(stderr, "FAIL: F31 F0129 applies selected OBJ3 index map\n");
+        csb_v1_boot_startup_launch_cleanup_pc34(&launch);
+        return 1;
+    }
+    puts("PASS: packed CSB F31 OBJ2/OBJ3 source maps bind by depth and reach F0129");
+    source_pixel = 8u;
+    destination_pixel = 0xffu;
+    palette_map = csb_v1_fmtowns_game_object_palette_map(&game, 1, 0);
+    if (!palette_map ||
+        !dm1_v1_f0129_blit_indexed_pc34(
+            &source_pixel, 1, 1, &destination_pixel, 1, 1,
+            0, 0, 1, 1, palette_map, 0, -1) ||
+        destination_pixel != expected_obj2[8]) {
+        fprintf(stderr, "FAIL: F31 F0129 applies selected OBJ2 index map\n");
+        csb_v1_boot_startup_launch_cleanup_pc34(&launch);
+        return 1;
+    }
     if (!game.entrance_palette_verified ||
         game.entrance_palette_source_offset == 0u ||
         game.entrance_palette_rgb6[1][0] != 0x1bu ||

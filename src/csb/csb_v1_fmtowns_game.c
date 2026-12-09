@@ -95,6 +95,10 @@ enum {
      * tables. These offsets are from the raw verified executable image. */
     CSB_V1_FMTOWNS_CHTWE_MUSIC_TABLE_OFFSET = 271144u,
     CSB_V1_FMTOWNS_CHTWJ_MUSIC_TABLE_OFFSET = 271624u,
+    CSB_V1_FMTOWNS_CHTWE_OBJ3_COLORS_OFFSET = 0x2c7a8u,
+    CSB_V1_FMTOWNS_CHTWE_OBJ2_COLORS_OFFSET = 0x2c7b8u,
+    CSB_V1_FMTOWNS_CHTWJ_OBJ3_COLORS_OFFSET = 0x2c980u,
+    CSB_V1_FMTOWNS_CHTWJ_OBJ2_COLORS_OFFSET = 0x2c990u,
     CSB_V1_FMTOWNS_GAME_MUSIC_TABLE_FNV1A = 0x3faffb70u
 };
 
@@ -111,6 +115,18 @@ static const uint8_t k_fmtowns_c28_entrance_palette[17u * 4u] = {
     0x0c,0x13,0x13,0x13, 0x0d,0x2b,0x2b,0x2b,
     0x0e,0x1b,0x0b,0x03, 0x0f,0x3f,0x3f,0x3f,
     0xff,0x00,0x00,0x00
+};
+
+/* ReDMCSB DUNVIEW.C F31 G0213/G0214. These are source identity guards for
+ * the raw 16-byte maps; runtime maps are read from the authenticated CHTW*.
+ */
+static const uint8_t k_fmtowns_obj3_colors[16] = {
+    0x00,0x0c,0x01,0x03,0x04,0x03,0x00,0x06,
+    0x03,0x09,0x0a,0x0b,0x00,0x02,0x0e,0x0d
+};
+static const uint8_t k_fmtowns_obj2_colors[16] = {
+    0x00,0x01,0x02,0x03,0x04,0x03,0x06,0x07,
+    0x05,0x09,0x0a,0x0b,0x0c,0x0d,0x0e,0x0f
 };
 
 /* First row of the contiguous G8151_LIGHT0..G8156_LIGHT5 corpus. The whole
@@ -420,6 +436,44 @@ static int csb_v1_fmtowns_game_bind_dungeon_palettes(
     }
     free(image);
     return 0;
+}
+
+static int csb_v1_fmtowns_game_bind_object_palette_maps(
+    CSB_V1_FmtownsGameHandoffReceipt *receipt)
+{
+    uint32_t obj3_offset;
+    uint32_t obj2_offset;
+
+    if (!receipt || !receipt->executable_verified ||
+        (receipt->language != CSB_FMTOWNS_SWITCH_ENGLISH &&
+         receipt->language != CSB_FMTOWNS_SWITCH_JAPANESE)) return 0;
+    if (receipt->language == CSB_FMTOWNS_SWITCH_ENGLISH) {
+        obj3_offset = CSB_V1_FMTOWNS_CHTWE_OBJ3_COLORS_OFFSET;
+        obj2_offset = CSB_V1_FMTOWNS_CHTWE_OBJ2_COLORS_OFFSET;
+    } else {
+        obj3_offset = CSB_V1_FMTOWNS_CHTWJ_OBJ3_COLORS_OFFSET;
+        obj2_offset = CSB_V1_FMTOWNS_CHTWJ_OBJ2_COLORS_OFFSET;
+    }
+    if (!csb_v1_fmtowns_game_read_executable_span(
+            receipt, obj3_offset, receipt->object_palette_obj3_map,
+            sizeof(receipt->object_palette_obj3_map)) ||
+        !csb_v1_fmtowns_game_read_executable_span(
+            receipt, obj2_offset, receipt->object_palette_obj2_map,
+            sizeof(receipt->object_palette_obj2_map)) ||
+        memcmp(receipt->object_palette_obj3_map, k_fmtowns_obj3_colors,
+               sizeof(k_fmtowns_obj3_colors)) != 0 ||
+        memcmp(receipt->object_palette_obj2_map, k_fmtowns_obj2_colors,
+               sizeof(k_fmtowns_obj2_colors)) != 0) {
+        memset(receipt->object_palette_obj3_map, 0,
+               sizeof(receipt->object_palette_obj3_map));
+        memset(receipt->object_palette_obj2_map, 0,
+               sizeof(receipt->object_palette_obj2_map));
+        return 0;
+    }
+    receipt->object_palette_obj3_source_offset = obj3_offset;
+    receipt->object_palette_obj2_source_offset = obj2_offset;
+    receipt->object_palette_maps_verified = 1;
+    return 1;
 }
 
 static int csb_v1_fmtowns_game_resolve_active_group_owners(
@@ -2312,8 +2366,13 @@ int csb_v1_fmtowns_game_handoff_open(
     out_receipt->executable_bytes_size = packed_media
         ? profile->fmtowns_executable_size : 0u;
     out_receipt->executable_size = actual_size;
+    out_receipt->executable_fnv1a = actual_hash;
+    out_receipt->executable_verified = 1;
+    out_receipt->language = language;
+    out_receipt->variant_id = profile->variant_id;
     if (!csb_v1_fmtowns_game_bind_entrance_palette(out_receipt) ||
         !csb_v1_fmtowns_game_bind_dungeon_palettes(out_receipt) ||
+        !csb_v1_fmtowns_game_bind_object_palette_maps(out_receipt) ||
         !csb_v1_fmtowns_game_bind_spell_table(out_receipt, language)) {
         memset(out_receipt, 0, sizeof(*out_receipt));
         return 0;
@@ -2327,11 +2386,6 @@ int csb_v1_fmtowns_game_handoff_open(
         memset(out_receipt, 0, sizeof(*out_receipt));
         return 0;
     }
-    out_receipt->language = language;
-    out_receipt->variant_id = profile->variant_id;
-    out_receipt->executable_size = actual_size;
-    out_receipt->executable_fnv1a = actual_hash;
-    out_receipt->executable_verified = 1;
     out_receipt->language_matches_profile = 1;
     out_receipt->game_program_is_c03_game = 1;
     snprintf(out_receipt->executable_name, sizeof(out_receipt->executable_name),
@@ -3517,4 +3571,19 @@ int csb_v1_fmtowns_game_entrance_music_track(
      * cdr_mtplay itself starts physical CD-DA track 02. */
     *out_track = CSB_V1_FMTOWNS_GAME_ENTRANCE_CDDA_TRACK;
     return 1;
+}
+
+const uint8_t *csb_v1_fmtowns_game_object_palette_map(
+    const CSB_V1_FmtownsGameHandoffReceipt *receipt,
+    int depth_index, int relative_cell)
+{
+    if (!receipt || !receipt->valid || !receipt->executable_verified ||
+        !receipt->object_palette_maps_verified || depth_index <= 0 ||
+        depth_index > 3) return NULL;
+    /* F31 DUNVIEW.C F0115 MEDIA671: G0214/OBJ2 colors the D1 and D2-front
+     * object lanes; G0213/OBJ3 colors D2-back and all D3 lanes. */
+    if (depth_index == 1 || (depth_index == 2 && relative_cell >= 2)) {
+        return receipt->object_palette_obj2_map;
+    }
+    return receipt->object_palette_obj3_map;
 }

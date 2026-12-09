@@ -1118,7 +1118,7 @@ static int m11_csb_blit_verified_native_object_slot(
     const M11_AssetSlot *slot, int native_graphic,
     unsigned char *framebuffer, int framebuffer_width, int framebuffer_height,
     int draw_x, int draw_y, int draw_w, int draw_h, int mirror,
-    int transparent_color)
+    int transparent_color, const uint8_t *palette_map)
 {
     int flip;
 
@@ -1133,14 +1133,13 @@ static int m11_csb_blit_verified_native_object_slot(
     flip = mirror && (native_graphic == 498 || native_graphic == 563 ||
                       native_graphic == 578 || native_graphic == 580);
     /* ReDMCSB BLTSHRNK.C F0129 uses this same six-bit shrink accumulator for
-     * F31's native G0209 object bitmaps. The FM Towns palette-remap tables
-     * are not decoded by the current media handoff, so retain the indexed
-     * source colors here while applying the source-owned geometry and C10
-     * transparency. */
+     * F31's native G0209 object bitmaps and applies G0213/G0214 directly to
+     * each source index before the C10 transparency test. */
     return dm1_v1_f0129_blit_indexed_pc34(
         slot->pixels, (int)slot->width, (int)slot->height,
         framebuffer, framebuffer_width, framebuffer_height,
-        draw_x, draw_y, draw_w, draw_h, NULL, flip, transparent_color);
+        draw_x, draw_y, draw_w, draw_h, palette_map, flip,
+        transparent_color);
 }
 
 static int m11_draw_item_sprite_material(const M11_GameViewState* state,
@@ -59293,6 +59292,7 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
     int effectiveSourceZoneRow;
     int effectiveTransparentColor;
     int csb_native_graphic = -1;
+    const uint8_t *csb_object_palette_map = NULL;
 
     memset(&s_m11_csb_last_object_sprite_receipt, 0,
            sizeof(s_m11_csb_last_object_sprite_receipt));
@@ -59367,6 +59367,10 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
             scale_units = dm1_viewport_3d_object_source_scale_units(
                 source_scale_index);
         }
+        csb_object_palette_map =
+            csb_v1_fmtowns_game_object_palette_map(
+                &state->csbFmtownsGameHandoffReceipt, depthIndex,
+                relativeCell);
         plan.scale_index = source_scale_index;
         plan.scale_units = scale_units;
         plan.shift_set = source_scale_index < 0
@@ -59408,7 +59412,7 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
             slot, csb_native_graphic, framebuffer, fbW, fbH,
             plan.draw_x, plan.draw_y, plan.draw_w, plan.draw_h,
             plan.use_mirror ? 1 : 0,
-            effectiveTransparentColor) > 0;
+            effectiveTransparentColor, csb_object_palette_map) > 0;
         if (drawn) {
             s_m11_csb_last_object_sprite_receipt.valid = 1;
             s_m11_csb_last_object_sprite_receipt.x = plan.draw_x;
