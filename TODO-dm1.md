@@ -329,9 +329,17 @@ G area, including newly queued event fields and renewed live reachability to A
 map and target, accounting for HOLD resolving to SET or CLEAR, then waits to the
 recorded due tick (bounded to 1,024 ticks) before checking tile deltas and
 replanning. Out-of-bound events are reported as undrained. It still visits at
-most eight candidate C001 squares and remains diagnostic instrumentation, not
-proof of a continuous natural route. The current-source original-media runtime
-has not yet been run with this trace.
+most eight candidate C001 squares and remains diagnostic instrumentation,
+not proof of a continuous natural route. The current-source original-media
+runtime was run locally against the installed PC34 archive. With the
+documented test-only group defeat and controlled stair pose, ordinary movement
+reached the G button, opened its door, and entered the chamber at `(8,21)`; the
+live and terrain-only searches still could not reach A `(14,20)`, and no
+reachable C001 candidate was selected from inside. Several other map squares
+changed on movement ticks without a newly queued square event in the edge
+trace; their cause is unresolved, so do not attribute those deltas to the G
+route. This confirms the G door interaction only and leaves the natural
+campaign route open.
 
 2026-12-08 G-area follow-up: with a test-only cheat setting all 17 live Level 8
 groups' HP to zero, the party still uses ordinary M11 movement from the
