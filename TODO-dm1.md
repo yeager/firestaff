@@ -287,6 +287,14 @@ levitates per ReDMCSB F0264 and extracted PC34 source; preserve real pit falls.
 The focused original-media gem regression passes and checks unique gem
 ownership, the sensor's OnceOnly transition, and delayed Door98 opening.
 
+Source-only state caution for that gem route: map index8 has non-once-only C001
+floor sensors 254 and 377 on `(10,8)`, with toggle effects targeting the pit
+`(9,7)` and Door98 `(9,8)` respectively. ReDMCSB `MOVESENS.C:F0276` triggers
+C001 when a party/thing is added to the sensor square. A route that crosses
+`(10,8)` can therefore toggle the pit or close Door98 after the gem opens it.
+The focused pit-return test moves north from `(9,8)` and does not exercise this
+square; the toggle sequence remains unverified in a live route.
+
 2026-12-08 Level 9 pit-return check: the focused original-PC34 regression now
 uses a controlled test start at map7 `(1,2)`, throws the real Green Gem through
 the original open pit `(1,1)`, and then moves the party through that same pit.
