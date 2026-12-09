@@ -17839,6 +17839,8 @@ int csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
     owner.group_thing = group_thing;
     owner.map_index = (uint16_t)map_index;
     owner.party_map_index = (uint16_t)profile->current_level;
+    owner.map_x = map_x;
+    owner.map_y = map_y;
     owner.active_groups = (CSB_V1_RuntimeActiveGroupState *)
         profile->active_group_state;
     owner.active_group_count = CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;

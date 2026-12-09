@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- Restore CSB player melee damage against original Atari campaign groups. Resolve
+  active-group cells by the matching live group owner, and advance C11 action
+  re-enablement on idle source ticks. The original-media campaign test now
+  confirms a pointer-driven PUNCH reduces C04 HP from 411 to 399; broad combat
+  and cross-platform parity remain open.
+
 - Declare SDL3_ttf as a required desktop runtime package and include it in
   macOS and Steam Deck AppImage bundles. The AppImage now recursively bundles
   ELF dependencies. Debian and RPM packages declare the Pillow/Tk runtime needed

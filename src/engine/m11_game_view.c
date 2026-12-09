@@ -37669,6 +37669,11 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state) {
                 NULL) <= 0) {
             return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
+        /* ReDMCSB GAMELOOP.C:150-155 advances its tick counters on an idle
+         * pass; TIMELINE.C F0253:1574-1612 owns the due C11 action receipt.
+         * Keep M11's action-lock mirror on that same CSB source tick or a
+         * melee lock can outlive the source's champion re-enable. */
+        state->world.gameTick++;
         /* GAMELOOP.C:150-155 decrements both locks every source game tick.
          * The CSB runtime owns the authoritative party state while M11 keeps
          * only these input-gate counters for F0380. */
@@ -37677,6 +37682,15 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state) {
         }
         if (state->world.projectileDisabledMovementTicks > 0) {
             state->world.projectileDisabledMovementTicks--;
+        }
+        m11_decrement_action_disabled_ticks(state);
+        {
+            struct TickResult_Compat timelineResult;
+            memset(&timelineResult, 0, sizeof(timelineResult));
+            (void)F0887_ORCH_DispatchTimelineEvents_Compat(
+                &state->world, &timelineResult);
+            state->lastTickResult = timelineResult;
+            M11_GameView_ProcessTickEmissions(state);
         }
         m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
         m11_csb_update_fmtowns_game_music(state);

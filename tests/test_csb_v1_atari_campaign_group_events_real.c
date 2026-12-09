@@ -719,10 +719,7 @@ static int append_authentic_c127_champion(
 }
 
 static int verify_authentic_player_melee_damage(
-    CSB_V1_BootProfile *boot,
-    uint16_t group_thing,
-    int group_x, int group_y,
-    int party_x, int party_y)
+    CSB_V1_BootProfile *boot)
 {
     M11_GameViewState view;
     CSB_V1_RuntimeM11MirrorReceipt_PC34 mirror;
@@ -734,6 +731,11 @@ static int verify_authentic_player_melee_damage(
     int row_x, row_y, row_w, row_h;
     unsigned int hp_before = 0u;
     unsigned int hp_after = 0u;
+    uint16_t group_thing = THING_NONE;
+    int group_x = -1;
+    int group_y = -1;
+    int party_x = -1;
+    int party_y = -1;
     int dx = group_x - party_x;
     int dy = group_y - party_y;
     int attempt;
@@ -748,6 +750,20 @@ static int verify_authentic_player_melee_damage(
         boot->runtime.party_state.ChampionCount < 1) return 0;
     runtime = &boot->runtime;
     dungeon = runtime->dungeon_handle;
+    /* The monster C38 check above advances this same authentic runtime for
+     * as many as 512 ticks. Group AI can move or kill the originally selected
+     * C04 before the player-action route runs, so choose a currently live
+     * adjacent source group for the combat probe instead of using stale map
+     * coordinates from before that simulation. */
+    if (!find_adjacent_attackable_group(
+            dungeon, runtime->current_level, &group_thing,
+            &group_x, &group_y, &party_x, &party_y)) {
+        fputs("FAIL: authentic Atari campaign had no live adjacent C04 for the M11 action probe\n",
+              stderr);
+        return 0;
+    }
+    dx = group_x - party_x;
+    dy = group_y - party_y;
     if (dx == 0 && dy == -1) runtime->party_dir = 0;
     else if (dx == 1 && dy == 0) runtime->party_dir = 1;
     else if (dx == 0 && dy == 1) runtime->party_dir = 2;
@@ -1140,8 +1156,7 @@ int main(int argc, char **argv)
      * C127 champion already loaded above; this specifically covers the
      * player-to-monster direction missing from the campaign attack check. */
     if (!verify_authentic_player_melee_damage(
-            &boot, adjacent_group, adjacent_group_x, adjacent_group_y,
-            adjacent_party_x, adjacent_party_y)) {
+            &boot)) {
         csb_v1_boot_cleanup(&boot);
         return 1;
     }

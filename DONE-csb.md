@@ -1625,3 +1625,20 @@ tests assert the exact D0R/C863 visible and hidden callback routes. This is a
 route and geometry receipt, not an unobscured final-pixel comparison or a claim
 of full Amiga viewport parity. A31, A35M, A35E, Atari, and FM Towns focused
 real-media handoff tests all pass.
+
+## CSB Atari player melee and active-group ownership (2026-12-09)
+
+The original-media Atari campaign test now drives M11's action portrait and
+PUNCH row against the live C04 group after source-timed monster combat. It
+confirms the authentic group's HP falls from 411 to 399 through pointer input.
+That test exposed two ownership gaps: `F0145/F0147` treated raw packed C04
+Cells as an index into Firestaff's compact active-group array, and CSB idle
+ticks advanced the source runtime without advancing M11's `C11` action lock
+mirror or dispatching due timeline receipts. The active-group lookup now uses
+the exact group identity and map position; idle ticks advance M11's matching
+source timeline once. Verification passed for
+`csb_v1_atari_campaign_group_events_real` with original Atari ST 2.1 `STX` and
+`MINI.DAT`, `csb_v1_f0145_f0148_effective_group_owner_pc34_compat`,
+`csb_v1_f0176_f0178_group_cells_pc34_compat`, and
+`csb_v1_runtime_tick_accumulator`. This proves the exercised Atari PUNCH route
+and C11 re-enablement, not broad combat or cross-platform parity.

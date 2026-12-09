@@ -2301,7 +2301,10 @@ groups, then requires `--debug` to report both `type=monster-moved` and a
 path into monster movement and monster-to-champion damage; it does not prove
 player-initiated damage in that natural encounter, broad combat parity, save
 roundtrip, or viewport pixel parity. The separate authentic C04 pointer test
-still checks player PUNCH damage from an adjacent controlled pose.
+now confirms a PUNCH through M11 pointer input reduces original campaign C04
+health from 411 to 399 after the source group has remained active through its
+monster-combat ticks. It uses an adjacent controlled party pose and does not
+prove damage parity for other actions, creatures, encounters, or platforms.
 
 2026-12-08 CSB Atari original DB9 container frame receipt: the authentic Utility
 Disk `MINI.DAT` map 4 container at `(22,14)` is now resumed from the known

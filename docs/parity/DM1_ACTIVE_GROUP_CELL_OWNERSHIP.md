@@ -28,6 +28,17 @@ for positions. Current projectile footprint tests exercise normalized groups,
 not authentic live ACTIVE_GROUP imports. Their success does not settle this
 representation boundary.
 
+## Current Firestaff status (2026-12-09)
+
+The CSB V1 `F0176` effective-cell accessor now resolves the single live owner
+by exact group Thing identity and party-map coordinates in
+`CSB_V1_RuntimeActiveGroupState`; it no longer indexes Firestaff's compact
+host array using raw C04 byte 5. The Atari ST original-media campaign test
+verifies that M11 pointer PUNCH reduces a live C04 from 411 to 399 after the
+group is active. This closes that CSB read path only. The broader raw union
+transition, other CSB active-group readers/writers, DM1 consumers, and
+cross-platform activation semantics remain open.
+
 ## Required next evidence and implementation
 
 Additional admission/removal evidence: original GROUP.C F0183:434-435
@@ -43,9 +54,9 @@ would not establish the original state-transition contract.
 
 1. Trace fresh admission, party-map transitions, group removal and capture
    import to distinguish normalized decoded state from original C04 bytes.
-2. Establish an explicit group-to-active-record mapping and effective
-   cell/direction accessors. Do not infer active status merely from a byte
-   value or a matching AI position.
+2. Extend the explicit group-to-active-record mapping and effective
+   cell/direction accessors beyond the CSB F0176 read path above. Do not infer
+   active status merely from a byte value or a matching AI position.
 3. Test an active record whose index differs from its packed cells, alongside
    an off-map group with identical raw byte 5. Verify F0176 targeting,
    F0190 survivor compaction, F0208 movement and raw serialization together.

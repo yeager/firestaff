@@ -6,10 +6,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ReDMCSB DUNGEON.C F0145--F0148.  A C04 GROUP record is 16 bytes.  Outside
- * the party map, byte 5 is Cells and byte 15 bits 0..1 are Direction.  On the
- * party map byte 5 is the ActiveGroupIndex selector and effective Cells and
- * Directions belong to the selected ACTIVE_GROUP. */
+/* ReDMCSB DUNGEON.C F0145 (1264-1280) and F0147 (1296-1314). A C04 GROUP
+ * record is 16 bytes. The runtime mirror keeps packed Cells in raw C04 byte 5
+ * and stores live ACTIVE_GROUP state in a compact host array. Resolve that
+ * owner by group identity and party-map position; byte 5 is not an index into
+ * that compact array. */
 enum {
     CSB_V1_F0145_F0148_C04_RECORD_SIZE_PC34 = 16,
     CSB_V1_F0145_F0148_C04_ACTIVE_GROUP_INDEX_OFFSET_PC34 = 5,
@@ -23,6 +24,8 @@ typedef struct {
     uint16_t group_thing;
     uint16_t map_index;
     uint16_t party_map_index;
+    int map_x;
+    int map_y;
     CSB_V1_RuntimeActiveGroupState *active_groups;
     size_t active_group_count;
 } CsbV1F0145F0148EffectiveGroupOwnerPc34Compat;
