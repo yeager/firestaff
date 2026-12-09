@@ -1947,6 +1947,24 @@ void dm2_v1_draw_map_chip(
     room.ornament_wordE = 0xffu;
     cb->summarize_stone_room(ctx, &room, heading, tile_x, tile_y);
 
+    /* SKProject DRAW_MAP_CHIP: flags 0x10 outlines the selected cell by
+     * filling its 7x7 chip plus the one-pixel interline on every side, then
+     * clipping it to the active magic-map rectangle in the right panel. */
+    if ((flags & 0x0010) != 0 && cb->get_magic_map_clip_rect &&
+        cb->fill_rect_summary && cb->palette_to_ui8) {
+        DM2_V1_Rect selected = {
+            (int16_t)(chip_x - 1), (int16_t)(chip_y - 1), 9, 9
+        };
+        DM2_V1_Rect clip;
+        int16_t crop_x = 0;
+        int16_t crop_y = 0;
+        if (cb->get_magic_map_clip_rect(ctx, &clip) &&
+            dm2_v1_rect_intersect(&selected, &clip, &crop_x, &crop_y)) {
+            uint8_t red = cb->palette_to_ui8(ctx, 8);
+            cb->fill_rect_summary(ctx, 2, &selected, red);
+        }
+    }
+
     /* SKProject first resolves the map's graphics-set chip and palette.
      * Draw the base layer for the tile families whose selection is wholly
      * represented in ExtendedTileInfo. Directional ornaments, animated
@@ -1970,6 +1988,19 @@ void dm2_v1_draw_map_chip(
     case 16:  /* door with button/door-bit state supplied by the summary */
     case 17:
         frame = (room.tile_type == 16) ? 11 : 10;
+        /* skproject SKWIN/SkWinCore.cpp:10201-1034 adds two atlas frames
+         * only when both Door::Button() and Door::DoorBit13C() are clear.
+         * The summary's w6[0] is the open/destroyed state; it is not the
+         * DB0 record's button flag. */
+        if (cb->query_magic_map_door_state) {
+            uint8_t button = 1u;
+            uint8_t door_bit13c = 1u;
+            if (cb->query_magic_map_door_state(ctx, tile_x, tile_y,
+                    &button, &door_bit13c) &&
+                button == 0u && door_bit13c == 0u) {
+                frame += 2;
+            }
+        }
         if (room.ornament_word6 == 0 || room.ornament_word6 == 5)
             frame += 4;
         break;

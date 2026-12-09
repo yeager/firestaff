@@ -315,6 +315,12 @@ typedef struct DM2_V1_GuiDrawCallbacks {
                                   void **pixels, void *palette);
     void (*summarize_stone_room)(void *ctx, void *out, int32_t heading,
                                  int32_t x, int32_t y);
+    /* SKProject DRAW_MAP_CHIP resolves Button() and DoorBit13C() from the
+     * tile's DB0 record. Keep that map-local state explicit: summary word 6
+     * carries the door animation state, not these two record flags. */
+    bool (*query_magic_map_door_state)(void *ctx, int32_t x, int32_t y,
+                                       uint8_t *button,
+                                       uint8_t *door_bit13c);
 
     /* ---- String helpers ---- */
     void *(*fmt_num)(void *ctx, int16_t val, int32_t flags, int32_t width);
