@@ -4468,6 +4468,17 @@ if(BUILD_TESTING)
         TIMEOUT 240
     )
     add_test(
+        NAME dm2_v1_mac_open_game_real_media
+        COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_mac_open_game_real_media.sh"
+            "$<TARGET_FILE:firestaff>"
+    )
+    set_tests_properties(dm2_v1_mac_open_game_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "tier2;dm2;macintosh;open-game;resume;cli;real-media;native;skip-safe"
+        ENVIRONMENT "FIRESTAFF_DM2_MAC_ARCHIVE=${FIRESTAFF_DM2_MAC_RETAIL_ARCHIVE};FIRESTAFF_DM2_DOS_SAVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/dos_extract/data/sksave1.dat;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        TIMEOUT 150
+    )
+    add_test(
         NAME dm2_v1_mac_extracted_native_cli_boot
         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_mac_extracted_native_cli_boot.sh"
             "$<TARGET_FILE:firestaff>"

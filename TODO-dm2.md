@@ -3680,3 +3680,13 @@ not same-pose pixel parity or proof that all
 runtime creature actions and animations are complete. References:
 `SKWINSPX/src/v5/skgdtqdb.cpp:2978-3033`,
 `SKWINSPX/src/v5/skguivwp.cpp:4323-4380`.
+
+2026-12-09 Macintosh Open Game fail-closed regression: a fresh Debug build
+was exercised with the authentic Macintosh EN retail archive and, separately,
+an empty Macintosh save corpus and an authentic DOS SKSave placed in the
+Macintosh save directory. Command-O reports `NO COMPLETE ORIGINAL SAVE`,
+keeps the loaded party at its original map and coordinates, and preserves both
+source files byte-for-byte. The regression is registered as
+`dm2_v1_mac_open_game_real_media`. This confirms safe rejection and edition
+isolation only; authentic Macintosh save discovery, creation, and resume
+remain incomplete.

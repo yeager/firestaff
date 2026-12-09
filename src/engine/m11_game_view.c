@@ -1945,8 +1945,14 @@ static int m11_dm2_mac_open_game_show_page(M11_GameViewState *state)
     memset(&corpus, 0, sizeof(corpus));
     if (!m11_dm2_mac_open_game_corpus(state, &corpus)) {
         state->dm2MacOpenGameActive = 0;
+        /* Continue/Open Game is a handled source action even when this
+         * installation has no complete original save.  If a previously
+         * displayed page became stale, remove it before presenting the
+         * fail-closed status; callers use the return value to request the
+         * frame that makes this message visible. */
+        M11_GameView_DismissDialogOverlay(state);
         m11_set_status(state, "DM2 MAC", "NO COMPLETE ORIGINAL SAVE");
-        return 0;
+        return 1;
     }
     first = (unsigned int)state->dm2MacOpenGamePage * 2u;
     if (first >= corpus.entry_count) {
