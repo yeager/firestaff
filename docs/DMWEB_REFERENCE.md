@@ -11,10 +11,11 @@ Stormring. On this continuous route the original E actuator sensor252 has also
 fired through normal movement, moving its chest to the `(9,7)` pit. Its original
 south-face button opens the pit and native falling-item handling moves the
 chest to Level 10 `(11,2)`. Ordinary movement descends the east stair and picks
-up the chest with its rendered floor-item input. The Green Gem remains inside;
-opening the chest and completing the return puzzle remain unverified.
-It has not yet verified Ian Clark's distinct
-far-north secret passage (sensor282) or eastward exit.
+up the chest with its rendered floor-item input. This verifies the east stair
+transition to Level 10. The Green Gem remains inside; opening the chest and
+completing the return puzzle are not yet integrated into this continuous route.
+The distinct far-north secret passage (sensor282) remains unverified from a
+natural route and has not been matched to the walkthrough's passage.
 
 The **Dungeon Master Encyclopaedia** at <http://dmweb.free.fr/>
 and **Greatstone's Swoosh Construction Kit** site at
@@ -179,7 +180,7 @@ Nexus work.
 | `http://greatstone.free.fr/dm/d_ftl.html` | **FTL container format spec** — Amiga hunk-based binary, with `HUNK_DATA` zero-run compression and `HUNK_CODE` 0x5223 dictionary/nibble compression, plus checksum logic and decoder/encoder pseudocode. Used by Amiga animations and several other files. | The FTL format is used for many Amiga asset files. We already handle some of it in `src/shared/asset_status_m12.c`; this spec is the definitive reference. |
 | `http://greatstone.free.fr/dm/d_mapfile.html` | **SCK mapfile format overview** — points to the 1.0 and 2.5 specs. The 2.x format has a comma/property header (`MAPFORMATVERSION`, `MAPVERSION`, `FORMAT`, `CLOCKMODE`, `ENDIAN`) and CSV-like item rows: `item_number,item_type,item_attributes,item_description,item_long_description,comment`; attributes include `SIZE=`, `PAL=`, external references such as `[KAOS.FTL]PAL_INGAME`, and many type-specific fields. | We already parse the real SCK 2.x corpus enough to extract `SIZE=`-backed slices via `firestaff_sck_mapfile`; remaining work is live asset-loader/runtime selection from `_mapping.xml` and item-type-specific handling beyond simple slices. |
 | `http://greatstone.free.fr/dm/d_pak.html` | **PAK format spec** — Atari ST `START.PAK` executable wrapper: 4-byte file-size header, 28-byte Atari ST executable header (`0x601A`, text/data/BSS/symbol sizes, flags), then a 1920-word most-frequent-words table and compressed code using the same nibble-coded algorithm as FTL `HUNK_CODE`. | Covered by `firestaff_pak_decode`: the parser/decompressor is implemented and CTest-gated; the spec remains useful as the shared compression reference for PAK and FTL `HUNK_CODE`. |
-| `http://greatstone.free.fr/dm/d_items.html` | **Item data formats page** — work-in-progress Greatstone/SCK page currently documenting IMG5: a 4bpp planar image format with four concatenated bit planes, MSB plane first, producing 16-color palette indices from top-left to bottom-right. | Covered by `firestaff_img5_decode`: the decoder is implemented and CTest-gated. Hidden executable-code items and item 558/559 handling are tracked separately through dmweb/ReDMCSB references and the CSB hidden-item skip gates. |
+| `http://greatstone.free.fr/dm/d_items.html` | **Item data formats page** — work-in-progress Greatstone/SCK page currently documenting IMG5: a 4bpp planar image format with four concatenated bit planes and 16-color palette indices read top-left to bottom-right. The prose says plane 0 is the pixel MSB, but its pseudocode and Java sample set output bit `Pli` for plane `Pli`, making plane 0 the LSB. | Firestaff's `firestaff_img5_decode` follows the executable examples. Its current round-trip unit tests do not independently settle the page's internal bit-order contradiction; verify against a known IMG5 asset and independent SCK output before claiming exact bit-order parity. This format note is separate from DM1 PC34 gameplay, whose raster assets use IMG3. Hidden executable-code items and item 558/559 handling are tracked separately through dmweb/ReDMCSB references and the CSB hidden-item skip gates. |
 | `http://greatstone.free.fr/dm/d_articles.html` | **Articles index** — links to three detailed Greatstone articles. `d_articles_mac.html` documents DM2 Macintosh `MooV` videos: data + resource-fork extraction, QuickTime 1.x/2.x, Cinepak (`cvid`) and Animation (`rle`) video codecs, `.MooV.rsrc`/`.MooV.[R]` resource naming, QT-Flattener conversion to Windows `.mov`, and later MP4/H.264/AAC conversion; it names `credits.moov`, `ending.moov`, `swoosh.moov`, `title.moov`, and JP `story.moov`. `d_articles_snes_multipal.html` documents DM SNES palette selection: 8x8 tiles, shared 256-color palette, 16-color sub-palettes per tile group, mapfile `PALSEL`, `TILESBYITEM`, and `PALSEL_INCR`, eight discovered `PALSEL` lists, 4-tile item groups, 9-tile champion-portrait groups, and updated EN/JP/JP 1.1 SNES mapfiles. `d_articles_dungeon_html.html` documents SCK dungeon XML/HTML output: `dungeon.dat`/`dungeonf.dat`/`dungeong.dat`/`mini*.dat` detection, endian/compression handling, pseudo-random decoration handling, SNES ROM dungeon extraction, XML elements for text/doors/creatures/tiles/actuators, XSL conversion, SCKExtraPack `dungeon_web.bat`, and limited DM2 support because of new actuator types. | Direct reference for three Firestaff tracks: DM2 Macintosh video extraction/conversion, SNES mapfile-driven palette selection beyond raw IMG5 decode, and source-facing DM/CSB dungeon-XML comparison output. The Mac and SNES articles bound future non-PC asset work; the dungeon article is useful for comparison tooling and per-version dungeon-delta receipts, not as a claim that Firestaff should vendor SCK outputs. |
 
 ### Tool
@@ -436,11 +437,16 @@ container and its compression/checksum paths; its PAK page documents the Atari
 ST `START.PAK` wrapper and compressed executable. Those formats do not describe
 the plain DOS PC34 files used by the current DM1 campaign. The item-format page
 documents IMG5 as a four-plane 4bpp image format; it is relevant to the SNES
-asset track, while PC34 raster extraction uses its own IMG3 path. Existing
-mapfile, PAK and FTL implementation status remains tracked in the earlier
-sections of this document. The shared IMG5 decoder follows the published bit
-plane order and now rejects truncated or oversized buffers; its unit test covers
-the malformed-length cases.
+asset track, while PC34 raster extraction uses its own IMG3 path. The page
+contradicts itself on bit significance: its prose puts the most-significant
+pixel bit in the first plane, while the pseudocode and Java sample assign each
+plane to the same-numbered output bit. Firestaff follows the examples, but
+round-trip tests alone cannot resolve whether that matches real IMG5 assets.
+Confirm against a known asset and independent SCK extraction before changing
+decoder behavior or recording exact bit-order parity. Existing mapfile, PAK and
+FTL implementation status remains tracked in the earlier sections of this
+document. The IMG5 decoder rejects truncated or oversized buffers; its unit test
+covers malformed lengths.
 
 ### DM1 findings applied to the current Level 9 investigation
 

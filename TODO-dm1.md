@@ -63,9 +63,13 @@ reaches `(0,27)`. The route continues on the main spine through Door122 `(3,22)`
 and Door132 `(7,12)` to D's north-button approach `(1,14)`. Native sensor351
 opens fakewall `(1,12)`, and ordinary movement enters the original item chamber
 at `(1,11)` and picks up its Torch, Drumstick and Stormring through normal
-inventory inputs. This verifies the D-room passage; the distinct far-north secret
-passage (sensor282) and east exit from Ian Clark's walkthrough remain
-unverified. At this continuous-campaign checkpoint, ordinary movement has
+inventory inputs. This verifies the D-room passage. The northwest sensor282
+chamber remains unverified from a natural route: its item-room approach is
+disconnected from D by the current walk-only map search, and its relationship
+to the “far-north passage” in Ian Clark's walkthrough is not established. The
+Level 9 east stair to Level 10 is verified on this continuous route, including
+pickup of the transferred chest. At this continuous-campaign checkpoint,
+ordinary movement has
 already consumed E's original sensor252: the original chest is on pit `(9,7)`
 instead of source `(28,0)`, and its Green Gem still has one owner. From the same
 campaign, the original wall button opens the pit and drops the chest to Level
