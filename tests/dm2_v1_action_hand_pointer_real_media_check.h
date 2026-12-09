@@ -16,6 +16,53 @@ typedef struct {
 /* Exercise the same RAW4-expanded hand rectangles used by the active M11
  * pointer path. Candidate actions and expected champions come from the live
  * original-media party; no test hero, item, or rectangle is synthesized. */
+/* The v4 source event table binds hand-rune quit and command slots 1..3 to
+ * RAW4 rectangles 0x3b, 0x3f, 0x40 and 0x41. This real-media check verifies
+ * those locations in the original Mac/Amiga GRAPHICS.DAT and sends the quit
+ * event through the same M11 pointer entry point used by the game. */
+static int dm2_v1_test_spx_v4_command_pointer_real_media(
+    M11_GameViewState *view, const char *platform_name)
+{
+    const DM2_V1_BootProfile *profile;
+    DM2_V1_BootExpandedRectReceipt rect;
+    M11_GameInputResult result;
+    static const uint16_t slot_rects[] = {0x003fu, 0x0040u, 0x0041u};
+
+    if (!view || !view->dm2BootProfile || !platform_name ||
+        dm2_v1_runtime_get_active_champion_index() < 0) return 0;
+    profile = (const DM2_V1_BootProfile *)view->dm2BootProfile;
+    if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x003bu, &rect) ||
+        !rect.valid || rect.rect.w <= 0 || rect.rect.h <= 0) {
+        fprintf(stderr, "FAIL: %s authentic SPX v4 quit rectangle is unavailable\n",
+                platform_name);
+        return 0;
+    }
+    for (size_t i = 0u; i < sizeof(slot_rects) / sizeof(slot_rects[0]); ++i) {
+        if (!dm2_v1_boot_query_expanded_rect_receipt(
+                profile, slot_rects[i], &rect) || !rect.valid ||
+            rect.rect.w <= 0 || rect.rect.h <= 0) {
+            fprintf(stderr,
+                    "FAIL: %s authentic SPX v4 command rectangle 0x%04x is unavailable\n",
+                    platform_name, (unsigned int)slot_rects[i]);
+            return 0;
+        }
+    }
+    if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x003bu, &rect))
+        return 0;
+    result = M11_GameView_HandlePointerButton(
+        view, rect.rect.x + rect.rect.w / 2,
+        rect.rect.y + rect.rect.h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    if (result != M11_GAME_INPUT_REDRAW) {
+        fprintf(stderr,
+                "FAIL: %s SPX v4 hand-rune quit rectangle did not dispatch (result=%d)\n",
+                platform_name, result);
+        return 0;
+    }
+    printf("PASS: %s authentic SPX v4 command/quit RAW4 pointer route\n",
+           platform_name);
+    return 1;
+}
+
 static int dm2_v1_test_action_hand_pointer_real_media(
     M11_GameViewState *view, const char *platform_name)
 {

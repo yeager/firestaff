@@ -2741,6 +2741,49 @@ static int m11_dm2_activate_action_hand_at_pointer(
     return -1;
 }
 
+/* SKWINSPX/src/v4/kskval1.h::_4976_0d9e routes source UI events 0x70..0x73
+ * through RAW4 rectangles 0x3b, 0x3f, 0x40 and 0x41. The first cancels the
+ * active hand/rune; the remaining three execute command slots 0..2.
+ * Mac/Amiga pointer input bypasses the PC event matrix, so resolve these
+ * rectangles from the selected original GRAPHICS.DAT before falling through
+ * to the viewport click owner. SPX v4 has its own command-charge semantics;
+ * these clicks must use its runtime entry point. Return 0 for a miss, 1 for a
+ * source refresh, and 2 for a hit whose source action rejected. */
+static int m11_dm2_spx_v4_command_event_at_pointer(
+    M11_GameViewState *state, const DM2_V1_BootProfile *profile,
+    int x, int y, int buttonMask)
+{
+    static const struct { uint16_t rect_id; int16_t event_index; } routes[] = {
+        {0x003bu, 112}, {0x003fu, 113}, {0x0040u, 114}, {0x0041u, 115}
+    };
+    if (!state || !profile || (!m11_dm2_is_mac_profile(profile) &&
+                     !m11_dm2_is_amiga_profile(profile)) ||
+        (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) return 0;
+    for (size_t i = 0u; i < sizeof(routes) / sizeof(routes[0]); ++i) {
+        DM2_V1_BootExpandedRectReceipt rect;
+        if (!dm2_v1_boot_query_expanded_rect_receipt(
+                profile, routes[i].rect_id, &rect) || !rect.valid ||
+            rect.rect.w <= 0 || rect.rect.h <= 0 ||
+            x < rect.rect.x || y < rect.rect.y ||
+            x >= rect.rect.x + rect.rect.w ||
+            y >= rect.rect.y + rect.rect.h) continue;
+        if (dm2_v1_runtime_get_active_champion_index() < 0) return 2;
+        if (routes[i].event_index == 112) {
+            int cancelled = dm2_v1_runtime_cancel_hand_rune_legacy();
+            if (cancelled) m11_sync_dm2_state_from_runtime(state);
+            return cancelled ? 1 : 2;
+        }
+        {
+            DM2_V1_EngageCommandReceipt receipt;
+            int accepted = dm2_v1_runtime_proceed_hand_command_spx_v4(
+                routes[i].event_index - 113, &receipt);
+            m11_sync_dm2_state_from_runtime(state);
+            return accepted ? 1 : 2;
+        }
+    }
+    return 0;
+}
+
 static unsigned m11_dm2_mac_source_word(const uint8_t *p)
 {
     return ((unsigned)p[0] << 8u) | p[1];
@@ -47080,6 +47123,14 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state,
                     return hand_action
                         ? M11_GAME_INPUT_REDRAW
                         : M11_GAME_INPUT_IGNORED;
+                }
+                {
+                    int command_event = m11_dm2_spx_v4_command_event_at_pointer(
+                        state, profile, x, y, buttonMask);
+                    if (command_event != 0)
+                        return command_event == 1
+                            ? M11_GAME_INPUT_REDRAW
+                            : M11_GAME_INPUT_IGNORED;
                 }
                 for (arrow = 0; arrow < 6; ++arrow) {
                     DM2_V1_InterfaceRect rect;

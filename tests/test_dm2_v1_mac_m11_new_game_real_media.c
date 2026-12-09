@@ -1727,7 +1727,8 @@ int main(void)
             return 1;
         }
     }
-    if (!dm2_v1_test_action_hand_pointer_real_media(&view, "Macintosh")) {
+    if (!dm2_v1_test_action_hand_pointer_real_media(&view, "Macintosh") ||
+        !dm2_v1_test_spx_v4_command_pointer_real_media(&view, "Macintosh")) {
         M11_GameView_Shutdown(&view);
         return 1;
     }

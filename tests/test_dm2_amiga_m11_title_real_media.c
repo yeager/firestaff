@@ -305,6 +305,8 @@ int main(void)
     }
     expect(dm2_v1_test_action_hand_pointer_real_media(&view, "Amiga"),
            "Amiga RAW4 hand-zone clicks route every actionable source action");
+    expect(dm2_v1_test_spx_v4_command_pointer_real_media(&view, "Amiga"),
+           "Amiga SPX v4 command-slot and quit rectangles route through M11");
     M11_GameView_Shutdown(&view);
 
     /* Amiga's native start-menu Quit does not return immediately.  SKProject
