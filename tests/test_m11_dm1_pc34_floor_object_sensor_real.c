@@ -356,6 +356,10 @@ static int run(const char *archive, int wrongCase)
         REQUIRE(doorPassage != M11_GAME_INPUT_IGNORED && state.world.party.mapIndex == 8 &&
                     state.world.party.mapX == 9 && state.world.party.mapY == 9,
                 "ordinary movement clears the Door98 threshold onto Level 9's north side");
+        REQUIRE(square_count(&state, 8, 9, 7, ORIGINAL_GEM) == 1 &&
+                    owners(&state, ORIGINAL_GEM) == 1 &&
+                    square(&state, 9, 8) % 8 == 0,
+                "the original gem remains uniquely on the lower pit while the party completes Door98 passage");
         puts("PASS original PC34 Green Gem throw, pit return and Door98 passage");
         result = 0;
         goto done;
