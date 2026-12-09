@@ -1558,3 +1558,16 @@ For a successful C05 handoff, ReDMCSB F0267 calls F0183/F0180 to start an
 active C37 at GameTime+1. The off-party path now carries F0209's resolved
 movement ticks through that handoff; the non-wary C22 fixture verifies its
 priority is 245 (255 minus 10).
+
+- 2026-12-09: Restore the Amiga MEDIA720 F0116/F0117 floor-pit routes that
+  were being dropped by an M11 geometry callback restricted to C049. The
+  callback now admits the source-defined C049/M754..M767 and C850..C863
+  graphic-zone pairs from `DEFS.H:2332-2355`; F0635 still owns native placement.
+  The A31M original-media handoff now opens in-memory Prison cells and checks
+  decoded source pixels through the shared F0104/F0105 viewport path for
+  D3L2/D3R2 (C049/C850, C049/C851) and D3L/D3R (M754/C852, M754/C854),
+  including the right-side source flip and independent C696 anchor calculation.
+  The actual M11 production callback is separately verified against original
+  M754 D3L pixels at C852. D2-D0 variants, a same-pose original-renderer
+  comparison, and full Amiga viewport parity remain open. Test:
+  `csb_v1_amiga31_m12_m11_real_media_handoff`.

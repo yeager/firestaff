@@ -9827,7 +9827,24 @@ static int m11_csb_amiga_floor_pit_geometry(
     const M11_AssetLoader *loader;
     CSB_V1_AmigaGraphicsItem layout_item;
 
-    if (!state || graphic_index != 49 ||
+    /* ReDMCSB DEFS.H MEDIA720 maps C049/M754..M767 (49..63) to
+     * C850..C863. The zone depends on depth, side and visibility; rejecting
+     * every index except C049 drops the ordinary D3..D0 floor pits. */
+    const int valid_pair =
+        (graphic_index == 49 && (zone_index == 850 || zone_index == 851)) ||
+        (graphic_index == 50 && (zone_index == 852 || zone_index == 854)) ||
+        (graphic_index == 51 && zone_index == 853) ||
+        ((graphic_index == 52 || graphic_index == 58) &&
+         (zone_index == 855 || zone_index == 857)) ||
+        ((graphic_index == 53 || graphic_index == 59) && zone_index == 856) ||
+        ((graphic_index == 54 || graphic_index == 60) &&
+         (zone_index == 858 || zone_index == 860)) ||
+        ((graphic_index == 55 || graphic_index == 61) && zone_index == 859) ||
+        ((graphic_index == 56 || graphic_index == 62) &&
+         (zone_index == 861 || zone_index == 863)) ||
+        ((graphic_index == 57 || graphic_index == 63) && zone_index == 862);
+
+    if (!state || !valid_pair ||
         !(loader = &state->assetLoader)->csbAmigaData ||
         loader->csbAmigaDataSize <= 0 ||
         !csb_v1_amiga_graphics_item(loader->csbAmigaData,

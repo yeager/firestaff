@@ -214,7 +214,9 @@ static int count_changed_pixels(const unsigned char* a,
 
 typedef struct {
     M11_GameViewState *view;
-    unsigned int c049_requests;
+    unsigned int graphic_requests[64];
+    unsigned int geometry_requests;
+    unsigned int geometry_accepted;
     const uint8_t *graphics_data;
     size_t graphics_size;
 } AmigaPitGraphicProbe;
@@ -227,7 +229,7 @@ static int provide_original_amiga_viewport_graphic(
     const M11_AssetSlot *asset;
     if (!probe || !probe->view || !out_pixels || !out_width || !out_height ||
         graphic_index < 0) return 0;
-    if (graphic_index == 49) ++probe->c049_requests;
+    if (graphic_index < 64) ++probe->graphic_requests[graphic_index];
     asset = M11_AssetLoader_Load(&probe->view->assetLoader,
                                  (unsigned int)graphic_index);
     if (!asset || !asset->loaded || !asset->pixels ||
@@ -251,13 +253,17 @@ static int provide_original_amiga_f0104_pit_geometry(
 {
     AmigaPitGraphicProbe *probe = (AmigaPitGraphicProbe *)user_data;
     int screen_x, screen_y;
-    if (!probe || graphic_index != 49 ||
-        (zone_index != 850 && zone_index != 851) || !out_x || !out_y)
+    int accepted;
+    if (!probe || !out_x || !out_y || graphic_index < 49 ||
+        graphic_index > 63 || zone_index < 850 || zone_index > 863)
         return 0;
-    return amiga_a31_c696_pit_position(
+    ++probe->geometry_requests;
+    accepted = amiga_a31_c696_pit_position(
         probe->graphics_data, probe->graphics_size, zone_index,
         bitmap_width, bitmap_height, out_x, out_y, &screen_x, &screen_y) &&
         screen_x == 48 && screen_y == 33;
+    if (accepted) ++probe->geometry_accepted;
+    return accepted;
 }
 
 static uint16_t amiga_layout_u16(const uint8_t *bytes)
@@ -327,31 +333,30 @@ static int amiga_a31_c696_pit_position(const uint8_t *graphics,
     layout = graphics + item.dataOffset;
     layout_size = item.decompressedByteCount;
 
-    /* ReDMCSB C696: C003 is the 224x136 viewport, C004 its origin,
-     * C007 is positioned at (0,33) in C003. C850/C851 are the D3L2/D3R2
-     * floor-pit zones; F0635 resolves each zone with C049's native dimensions. */
+    /* ReDMCSB C696: C003 is the 224x136 viewport and C004 its origin.
+     * C850..C863 are floor-pit zones. Resolve their native anchors from
+     * their C696 type and position, independently of the production F0635
+     * helper below. */
     if (!amiga_layout_record(layout, layout_size, 3u, &type, &parent,
                              &x, &y) || type != 9u || parent != 0u ||
         x != 224 || y != 136 ||
         !amiga_layout_record(layout, layout_size, 4u, &type, &parent,
                              &x, &y) || type != 1u || parent != 3u ||
         x != 0 || y != 0 ||
-        !amiga_layout_record(layout, layout_size, 7u, &type, &parent,
-                             &x, &y) || type != 1u || parent != 3u ||
-        x != 0 || y != 33 ||
         !amiga_layout_record(layout, layout_size, (unsigned int)zone_index,
                              &type, &parent, &x, &y) || parent != 4u ||
-        (zone_index == 850 && type != 11u) ||
-        (zone_index == 851 && type != 12u) || x != 0 || y != 66 ||
+        (type != 11u && type != 12u && type != 15u) ||
         !csb_v1_media720_f0635_amiga_floorpit_origin(
             layout, layout_size, zone_index, bitmap_width, bitmap_height,
             &actual_x, &actual_y)) return 0;
-    /* Independent COORD.C F0635 oracle: C850 is left anchored at x=0;
-     * C851 is right anchored at x=223. F0105's source flip keeps native size. */
-    *out_x = zone_index == 850 ? 0 : 224 - bitmap_width;
-    *out_y = 66;
+    /* Independent COORD.C F0635 anchor oracle for C696's left, right and
+     * center zone types. The runtime composes the viewport at screen (48,33). */
+    if (type == 11u) *out_x = x;
+    else if (type == 12u) *out_x = x + 223 - (bitmap_width - 1);
+    else *out_x = x + 112 - ((bitmap_width + 1) >> 1);
+    *out_y = y;
     if (actual_x != *out_x || actual_y != *out_y) return 0;
-    /* The runtime composes the MEDIA720 viewport at its 320px presentation origin. */
+    /* C003's viewport is presented at this M11 origin. */
     *out_screen_x = 48;
     *out_screen_y = 33;
     return 1;
@@ -895,19 +900,22 @@ static void expect_atari_f0349_empty_hand_route(M11_GameViewState *view)
 
 /* A31's supplied Utility dungeon has no open pit cells, so exercise the
  * original F0104/F0105 source-selection path by opening one corridor cell
- * only in the in-memory test dungeon. Compare visible pixels with native C049
- * at the C696 C850/C851 placements. */
+ * only in the in-memory test dungeon. Compare visible pixels with the native
+ * graphic and C696 zone selected by ReDMCSB for each requested viewport cell. */
 static void expect_amiga_f0104_original_pit_material(
-    M11_GameViewState *view, int side, int zone_index, const char *label)
+    M11_GameViewState *view, int side, int graphic_index, int zone_index,
+    const char *label)
 {
     CSB_V1_BootProfile *profile;
     CSB_V1_DungeonData *dungeon;
-    const M11_AssetSlot *c049;
+    const M11_AssetSlot *pit_graphic;
     AmigaPitGraphicProbe graphic_probe;
     CSB_V1_ViewportRuntimeDrawerBinding binding;
     CSB_V1_ViewportRuntimeDrawCounts draw_counts;
     unsigned char framebuffer[320 * 200];
     unsigned char corridor_frame[320 * 200];
+    unsigned char production_corridor_frame[320 * 200];
+    unsigned char production_pit_frame[320 * 200];
     unsigned char *graphics_data = NULL;
     size_t graphics_size = 0u;
     int old_level, old_x, old_y, old_direction;
@@ -915,16 +923,20 @@ static void expect_amiga_f0104_original_pit_material(
     int party_x = -1, party_y = -1, party_direction = -1;
     size_t target_offset = 0u;
     uint8_t original_square = 0u;
+    int original_floor_ornament_count = -1;
     int original_random_floor_ornament_count = -1;
     int corridor_ok = 0;
     int pit_ok = 0;
     int source_x = -1, source_y = -1;
     int screen_x = -1, screen_y = -1;
     unsigned int opaque_pixels = 0u;
-    unsigned int visible_nonpit_pixels = 0u;
     unsigned int changed_pixels = 0u;
     unsigned int changed_source_pixels = 0u;
-    unsigned int corridor_c049_requests = 0u;
+    unsigned int changed_non_source_pixels = 0u;
+    unsigned int corridor_graphic_requests = 0u;
+    unsigned int production_changed_pixels = 0u;
+    unsigned int production_source_pixels = 0u;
+    unsigned int production_non_source_pixels = 0u;
 
     if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
         !(dungeon = profile->runtime.dungeon_handle) ||
@@ -932,7 +944,8 @@ static void expect_amiga_f0104_original_pit_material(
         expect_true(0, label);
         return;
     }
-    c049 = M11_AssetLoader_Load(&view->assetLoader, 49u);
+    pit_graphic = M11_AssetLoader_Load(&view->assetLoader,
+                                       (unsigned int)graphic_index);
     old_level = profile->runtime.current_level;
     old_x = profile->runtime.party_x;
     old_y = profile->runtime.party_y;
@@ -987,14 +1000,23 @@ static void expect_amiga_f0104_original_pit_material(
             }
         }
     }
-    if (target_level >= 0 && c049 && c049->loaded && c049->pixels &&
-        c049->width > 0u && c049->height > 0u) {
+    if (target_level >= 0 && pit_graphic && pit_graphic->loaded &&
+        pit_graphic->pixels && pit_graphic->width > 0u &&
+        pit_graphic->height > 0u) {
         profile->runtime.current_level = target_level;
         profile->runtime.party_x = party_x;
         profile->runtime.party_y = party_y;
         profile->runtime.party_dir = party_direction;
         csb_v1_dungeon_set_current(dungeon);
         csb_v1_dungeon_set_current_level(target_level);
+        /* This pass uses M11's real Amiga callback, unlike the focused
+         * lower-level draw below. It directly exercises the callback that
+         * admits C049/M754..M767 in the production renderer. */
+        if (graphic_index == 50 && zone_index == 852 && side == -1) {
+            memset(production_corridor_frame, 0,
+                   sizeof(production_corridor_frame));
+            M11_GameView_Draw(view, production_corridor_frame, 320, 200);
+        }
         if (profile->graphics_path[0]) {
             (void)asset_read_path_alloc(profile->graphics_path,
                                         &graphics_data, &graphics_size);
@@ -1015,37 +1037,48 @@ static void expect_amiga_f0104_original_pit_material(
         memset(&draw_counts, 0, sizeof(draw_counts));
         corridor_ok = csb_v1_boot_render_viewport_frame_pc34(
             profile, framebuffer, 320, 200, &binding, &draw_counts);
-        corridor_c049_requests = graphic_probe.c049_requests;
+        corridor_graphic_requests =
+            graphic_probe.graphic_requests[graphic_index];
         memcpy(corridor_frame, framebuffer, sizeof(corridor_frame));
         original_random_floor_ornament_count =
             dungeon->map_random_floor_ornament_count[target_level];
-        /* Isolate F0104 from the later F0108 floor-ornament overlay. */
+        original_floor_ornament_count =
+            dungeon->map_floor_ornament_count[target_level];
+        /* Isolate F0104/F0105 from the later F0108 floor-ornament overlay. */
+        dungeon->map_floor_ornament_count[target_level] = 0;
         dungeon->map_random_floor_ornament_count[target_level] = 0;
         dungeon->raw_data[target_offset] = 0x48u; /* open, visible pit */
+        if (graphic_index == 50 && zone_index == 852 && side == -1) {
+            memset(production_pit_frame, 0, sizeof(production_pit_frame));
+            M11_GameView_Draw(view, production_pit_frame, 320, 200);
+        }
         memset(framebuffer, 0, sizeof(framebuffer));
         memset(&draw_counts, 0, sizeof(draw_counts));
         pit_ok = csb_v1_boot_render_viewport_frame_pc34(
             profile, framebuffer, 320, 200, &binding, &draw_counts);
         if (graphics_data &&
             amiga_a31_c696_pit_position(graphics_data, graphics_size,
-                zone_index, (int)c049->width, (int)c049->height,
+                zone_index, (int)pit_graphic->width,
+                (int)pit_graphic->height,
                 &source_x, &source_y, &screen_x, &screen_y) &&
             source_x >= 0 && source_y >= 0 &&
-            source_x + (int)c049->width <= 224 &&
-            source_y + (int)c049->height <= 136 &&
-            screen_x + source_x + (int)c049->width <= 320 &&
-            screen_y + source_y + (int)c049->height <= 200) {
+            source_x + (int)pit_graphic->width <= 224 &&
+            source_y + (int)pit_graphic->height <= 136 &&
+            screen_x + source_x + (int)pit_graphic->width <= 320 &&
+            screen_y + source_y + (int)pit_graphic->height <= 200) {
             unsigned int source_y_pixel;
-            for (source_y_pixel = 0u; source_y_pixel < c049->height;
+            for (source_y_pixel = 0u;
+                 source_y_pixel < pit_graphic->height;
                  ++source_y_pixel) {
                 unsigned int source_x_pixel;
-                for (source_x_pixel = 0u; source_x_pixel < c049->width;
+                for (source_x_pixel = 0u;
+                     source_x_pixel < pit_graphic->width;
                      ++source_x_pixel) {
                     const unsigned int expected_source_x = side < 0
                         ? source_x_pixel
-                        : c049->width - 1u - source_x_pixel;
-                    const unsigned char source_pixel = c049->pixels[
-                        (size_t)source_y_pixel * c049->width +
+                        : pit_graphic->width - 1u - source_x_pixel;
+                    const unsigned char source_pixel = pit_graphic->pixels[
+                        (size_t)source_y_pixel * pit_graphic->width +
                         expected_source_x];
                     const size_t destination =
                         (size_t)(screen_y + source_y +
@@ -1060,12 +1093,24 @@ static void expect_amiga_f0104_original_pit_material(
                         if (framebuffer[destination] == source_pixel)
                             ++changed_source_pixels;
                         else
-                            ++visible_nonpit_pixels;
+                            ++changed_non_source_pixels;
+                    }
+                    if (graphic_index == 50 && zone_index == 852 &&
+                        side == -1 &&
+                        production_pit_frame[destination] !=
+                            production_corridor_frame[destination]) {
+                        ++production_changed_pixels;
+                        if (production_pit_frame[destination] == source_pixel)
+                            ++production_source_pixels;
+                        else
+                            ++production_non_source_pixels;
                     }
                 }
             }
         }
         dungeon->raw_data[target_offset] = original_square;
+        dungeon->map_floor_ornament_count[target_level] =
+            original_floor_ornament_count;
         dungeon->map_random_floor_ornament_count[target_level] =
             original_random_floor_ornament_count;
     }
@@ -1075,15 +1120,25 @@ static void expect_amiga_f0104_original_pit_material(
     profile->runtime.party_dir = old_direction;
     csb_v1_dungeon_set_current(dungeon);
     csb_v1_dungeon_set_current_level(old_level);
-    expect_true(target_level >= 0 && corridor_ok && pit_ok && c049 &&
-                    c049->loaded && c049->pixels &&
-                    graphic_probe.c049_requests > corridor_c049_requests,
+    expect_true(target_level >= 0 && corridor_ok && pit_ok && pit_graphic &&
+                    pit_graphic->loaded && pit_graphic->pixels &&
+                    graphic_probe.graphic_requests[graphic_index] >
+                        corridor_graphic_requests,
                 label);
-    expect_true(opaque_pixels > 0u && changed_source_pixels > 0u &&
-                    visible_nonpit_pixels == 0u && changed_pixels > 0u,
+    expect_true(opaque_pixels > 0u && changed_pixels ==
+                    changed_source_pixels && changed_non_source_pixels == 0u &&
+                    graphic_probe.geometry_accepted > 0u &&
+                    graphic_probe.geometry_accepted ==
+                        graphic_probe.geometry_requests,
                 side < 0
-                    ? "A31 F0104 exposes C049 pixels at C696 C850/D3L2"
-                    : "A31 F0105 exposes flipped C049 pixels at C696 C851/D3R2");
+                    ? "A31 F0104 exposes native floor-pit pixels at its C696 left zone"
+                    : "A31 F0105 exposes flipped native floor-pit pixels at its C696 right zone");
+    if (graphic_index == 50 && zone_index == 852 && side == -1) {
+        expect_true(production_changed_pixels > 0u &&
+                        production_source_pixels == production_changed_pixels &&
+                        production_non_source_pixels == 0u,
+                    "A31 M11 production callback presents original M754 D3L pixels");
+    }
     free(graphics_data);
 }
 
@@ -4401,11 +4456,17 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_amiga_prison_entrance_handoff(
         &view, "A31M enters native C004 Prison after KAOS.FTL");
     expect_amiga_f0104_original_pit_material(
-        &view, -2, 850,
+        &view, -2, 49, 850,
         "A31M F0128 requests the original C049 material for an open F0104 pit");
     expect_amiga_f0104_original_pit_material(
-        &view, 2, 851,
+        &view, 2, 49, 851,
         "A31M F0128 renders the flipped original C049 at the F0105 C851 zone");
+    expect_amiga_f0104_original_pit_material(
+        &view, -1, 50, 852,
+        "A31M F0128 renders the original M754 D3L pit through C852");
+    expect_amiga_f0104_original_pit_material(
+        &view, 1, 50, 854,
+        "A31M F0128 renders the flipped original M754 D3R pit through C854");
     expect_amiga_c013_source_frame(
         &view, "A31M C03 presents original Amiga C013 without a PC34 runtime page");
     expect_amiga_f0115_native_overlay_families(
