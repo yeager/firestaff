@@ -286,6 +286,20 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
   int chamberEntryOK=clicked&&entered!=M11_GAME_INPUT_IGNORED&&s->world.party.mapIndex==map7&&
    s->world.party.mapX==8&&s->world.party.mapY==21&&
    s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21]==0xc4;
+  if(chamberEntryOK){
+   static const struct {int sensor,approachX,approachY,targetX,targetY;} routeSensors[]={
+    {397,10,25,11,24},{250,17,25,15,24}
+   };
+   for(int si=0;si<2;si++){
+    const int sx=routeSensors[si].approachX,sy=routeSensors[si].approachY;
+    const int tx=routeSensors[si].targetX,ty=routeSensors[si].targetY;
+    int action=-1,reachable=dm1fd_plan_square(s,map7,sx,sy,&action,0);
+    unsigned char before=s->world.dungeon->tiles[map7].squareData[
+     tx*s->world.dungeon->maps[map7].height+ty];
+    fprintf(stderr,"Map7 G wall-sensor approach%d at%d,%d reachable%d firstAction%d target%d,%d before%02x\n",
+     routeSensors[si].sensor,sx,sy,reachable,action,tx,ty,before);
+   }
+  }
   /* Diagnostic continuation: visit a bounded number of currently reachable
    * C001 plates with ordinary M11 movement. ReDMCSB MOVESENS.C:F0276:1663–1671
    * checks party-entry triggers; F0272:1191–1207 schedules remote effects.
