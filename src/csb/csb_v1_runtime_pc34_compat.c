@@ -19757,9 +19757,9 @@ static int csb_v1_runtime_try_closed_door_melee(
 }
 
 static int csb_v1_runtime_target_group_creature_index(
+    const CSB_V1_RuntimeProfile *profile,
+    uint16_t group_thing,
     int champion_cell,
-    int cells,
-    int creature_count,
     int target_x,
     int target_y,
     int party_x,
@@ -19768,25 +19768,25 @@ static int csb_v1_runtime_target_group_creature_index(
 {
     int ordered_cells[4];
     int order_index;
-    int i;
 
-    if (creature_count < 1 || creature_count > 4 || !rng ||
+    if (!profile || !rng ||
         !F0229_DM1_GROUP_SetOrderedCellsToAttack_Compat(
             ordered_cells, target_x, target_y, party_x, party_y,
             (unsigned int)champion_cell, rng)) {
         return -1;
     }
-    if (cells == 0xFF) return 0;
 
-    /* ReDMCSB GROUP.C F0177 visits F0229's target-side order, and F0176
-     * searches each cell from Group.Count down to creature zero. */
+    /* ReDMCSB GROUP.C F0177 visits F0229's target-side order, then delegates
+     * each cell to F0176. The profile-aware F0176 receipt preserves F0145's
+     * ACTIVE_GROUP owner on the party map and handles half-square cells. */
     for (order_index = 0; order_index < 4; ++order_index) {
-        for (i = creature_count - 1; i >= 0; --i) {
-            if (csb_v1_runtime_group_cell_value(cells, i) ==
-                ordered_cells[order_index]) {
-                return i;
-            }
+        CSB_V1_F0176CreatureOrdinalReceiptPc34 receipt;
+        if (!csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
+                profile, group_thing, profile->current_level,
+                target_x, target_y, ordered_cells[order_index], &receipt)) {
+            return -1;
         }
+        if (receipt.creature_ordinal > 0) return receipt.creature_ordinal - 1;
     }
     return -1;
 }
@@ -19944,7 +19944,6 @@ int csb_v1_runtime_perform_melee_action(
         int creature_count;
         int creature_type;
         int creature_index;
-        int cells;
 
         record = csb_v1_runtime_mutable_thing_record(
             dungeon,
@@ -19966,12 +19965,11 @@ int csb_v1_runtime_perform_melee_action(
         creature_count = (int)((flags >> 5) & 0x03u) + 1;
         if (creature_count < 1) creature_count = 1;
         if (creature_count > 4) creature_count = 4;
-        cells = record[5];
         creature_type = (int)record[4];
         creature_index = csb_v1_runtime_target_group_creature_index(
+            profile,
+            (uint16_t)thing,
             champion->Cell,
-            cells,
-            creature_count,
             target_x,
             target_y,
             profile->party_x,

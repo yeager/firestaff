@@ -8808,7 +8808,7 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
     /* Two live C04 creatures occupy cells 0 and 3. From the party's southern
      * approach, ReDMCSB F0229 prioritizes target cell 3, so slot 1 is struck
      * even though the champion's own cell is 0. */
-    raw[87] = 0x0cu;
+    raw[87] = 0u; /* C04 points to ACTIVE_GROUP slot zero on party map. */
     test_put_le16(raw, 90u, 43u);
     test_put_le16(raw, 96u, 0x0226u); /* Group.Count == 1: two creatures. */
     profile.csbwin_random_seed_valid = 1;
@@ -8816,6 +8816,14 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
     profile.party_x = 1;
     profile.party_y = 2;
     profile.party_dir = 0;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 1;
+    profile.active_group_state[0].cells = 0x0cu;
+    profile.active_group_state[0].directions = 0u;
     profile.party_state.Champions[0].Cell = 0;
     for (i = 0; i < CSB_V1_SLOT_COUNT; ++i)
         profile.party_state.Champions[0].Slots[i] = 0xffffu;
