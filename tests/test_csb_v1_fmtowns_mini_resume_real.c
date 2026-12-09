@@ -9,6 +9,11 @@
 #include "m11_game_view.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "csb_v1_viewport_pc34_compat.h"
+#include "csb_v1_inscription_presentation.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
+#include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdint.h>
@@ -23,6 +28,70 @@ static void check(int condition, const char *message)
         fprintf(stderr, "FAIL: %s\n", message);
         ++failures;
     }
+}
+
+static int f0129_crop_matches_source(
+    const uint8_t *source, int source_width, int source_height,
+    const uint8_t *palette_map, int transparent_color, int flip_horizontal,
+    const uint8_t *baseline, const uint8_t *rendered,
+    int destination_x, int destination_y, int output_width, int output_height,
+    int framebuffer_width, int framebuffer_height)
+{
+    uint64_t x_step;
+    uint64_t y_step;
+    uint64_t y_accumulator;
+    int matched = 0;
+    int dy;
+
+    if (!source || !palette_map || !baseline || !rendered ||
+        source_width <= 0 || source_height <= 0 || output_width <= 0 ||
+        output_height <= 0) return 0;
+    x_step = ((uint64_t)(unsigned int)source_width << 6) /
+        (unsigned int)output_width;
+    y_step = ((uint64_t)(unsigned int)source_height << 6) /
+        (unsigned int)output_height;
+    y_accumulator = y_step >> 1;
+    for (dy = 0; dy < output_height; ++dy) {
+        const uint64_t source_y = y_accumulator >> 6;
+        const int screen_y = destination_y + dy;
+        uint64_t x_accumulator = x_step >> 1;
+        int dx;
+        y_accumulator += y_step;
+        for (dx = 0; dx < output_width; ++dx) {
+            const uint64_t source_x = x_accumulator >> 6;
+            const int screen_x = destination_x +
+                (flip_horizontal ? output_width - 1 - dx : dx);
+            const size_t screen_index = (size_t)screen_y *
+                (size_t)framebuffer_width + (size_t)screen_x;
+            uint8_t pixel;
+            x_accumulator += x_step;
+            if (source_x >= (uint64_t)(unsigned int)source_width ||
+                source_y >= (uint64_t)(unsigned int)source_height ||
+                screen_x < 0 || screen_x >= framebuffer_width ||
+                screen_y < 0 || screen_y >= framebuffer_height) return 0;
+            pixel = source[(size_t)source_y * (size_t)source_width +
+                           (size_t)source_x];
+            pixel = palette_map[pixel & 0x0fu];
+            if (pixel != (uint8_t)transparent_color) {
+                if (rendered[screen_index] != pixel) {
+                    fprintf(stderr,
+                        "F31 crop mismatch at %d,%d: got=%u expected=%u source=%llu,%llu\n",
+                        screen_x, screen_y, rendered[screen_index], pixel,
+                        (unsigned long long)source_x,
+                        (unsigned long long)source_y);
+                    return 0;
+                }
+                ++matched;
+            } else if (rendered[screen_index] != baseline[screen_index]) {
+                fprintf(stderr,
+                    "F31 transparent crop mismatch at %d,%d: got=%u baseline=%u\n",
+                    screen_x, screen_y, rendered[screen_index],
+                    baseline[screen_index]);
+                return 0;
+            }
+        }
+    }
+    return matched;
 }
 
 static int f0170_source_ordinal(int map_index, int map_x, int map_y,
@@ -192,6 +261,153 @@ static int audit_original_f0172_ordinals(M11_GameViewState *view)
            mismatches == 0;
 }
 
+static int audit_f31_potion_raster(M11_GameViewState *view,
+                                   CSB_V1_DungeonData *dungeon,
+                                   uint16_t potion_thing,
+                                   const CSB_V1_F0141G0209ObjectInfoReceiptPc34 *potion)
+{
+    CSB_V1_ViewportRuntimeThingOverlay overlays[64];
+    const CSB_V1_ViewportRuntimeThingOverlay *target = NULL;
+    CSB_V1_BootProfile *profile;
+    const M11_AssetSlot *slot;
+    DM1_ItemSpriteBlitPlan sprite_plan;
+    uint8_t baseline[320 * 200];
+    uint8_t rendered[320 * 200];
+    const uint8_t *palette_map;
+    size_t overlay_count;
+    size_t overlay_index;
+    int native_graphic;
+    int source_zone_row;
+    int scale_index;
+    int scale_units;
+    int draw_width;
+    int draw_height;
+    int legacy_zone_x = 0;
+    int legacy_zone_y = 0;
+    int shift_x_index = 0;
+    int shift_y_index = 0;
+    int shift_set;
+    int shift_x;
+    int shift_y;
+    int viewport_x = 0;
+    int viewport_y = 0;
+    int destination_x;
+    int destination_y;
+    int flip;
+    int transparent_color;
+    int overlay_count_on_square = 0;
+    int original_square;
+    int square_offset;
+    int matched;
+
+    if (!view || !view->csbBootProfile || !dungeon || !potion ||
+        !potion->valid || !dungeon->raw_data) return 0;
+    profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+        &profile->runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+    if (overlay_count > sizeof(overlays) / sizeof(overlays[0])) return 0;
+    for (overlay_index = 0; overlay_index < overlay_count; ++overlay_index) {
+        const CSB_V1_ViewportRuntimeThingOverlay *overlay =
+            &overlays[overlay_index];
+        if (overlay->kind != CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT) continue;
+        if (overlay->map_x == 23 && overlay->map_y == 11) {
+            ++overlay_count_on_square;
+        }
+        if (overlay->thing == potion_thing &&
+            overlay->map_x == 23 && overlay->map_y == 11) {
+            target = overlay;
+        }
+    }
+    if (!target || overlay_count_on_square != 1 ||
+        target->object_info.thing_type != potion->thing_type ||
+        target->object_info.subtype_index != potion->subtype) return 0;
+
+    native_graphic = csb_v1_viewport_f0115_object_native_graphic_for_source_zone_pc34(
+        potion->thing_type, potion->subtype,
+        target->object_placement.source_zone);
+    if (native_graphic < 498 || native_graphic > 583) return 0;
+    slot = M11_AssetLoader_Load(&view->assetLoader,
+                               (unsigned int)native_graphic);
+    if (!slot || !slot->loaded || !slot->pixels ||
+        slot->width == 0u || slot->height == 0u) return 0;
+
+    source_zone_row = csb_v1_viewport_runtime_object_source_zone_row(
+        target->object_placement.source_zone,
+        target->object_placement.object_row);
+    if (!dm1_item_sprite_blit_plan(
+            &sprite_plan, potion->thing_type, potion->subtype,
+            target->object_placement.sprite_relative_cell,
+            target->object_placement.sprite_pile_index,
+            target->object_placement.sprite_depth_index,
+            source_zone_row, 0, 33,
+            target->object_placement.sprite_viewport_x,
+            target->object_placement.sprite_viewport_y,
+            target->object_placement.sprite_viewport_w,
+            target->object_placement.sprite_viewport_h,
+            (int)slot->width, (int)slot->height)) return 0;
+
+    scale_index = target->object_placement.sprite_depth_index == 1 ||
+        (target->object_placement.sprite_depth_index == 2 &&
+         target->object_placement.sprite_relative_cell >= 2) ? 1 : 3;
+    scale_units = dm1_viewport_3d_object_source_scale_units(scale_index);
+    draw_width = (int)(((uint64_t)slot->width * (unsigned int)scale_units +
+                        (unsigned int)(scale_units >> 1)) >> 5);
+    draw_height = (int)(((uint64_t)slot->height * (unsigned int)scale_units +
+                         (unsigned int)(scale_units >> 1)) >> 5);
+    shift_set = (scale_index + 1) >> 1;
+    dm1_viewport_3d_object_pile_shift_indices(
+        target->object_placement.sprite_pile_index,
+        &shift_x_index, &shift_y_index);
+    shift_x = dm1_viewport_3d_object_source_shift_value(
+        shift_set, shift_x_index);
+    shift_y = dm1_viewport_3d_object_source_shift_value(
+        shift_set, shift_y_index);
+    if (!dm1_viewport_3d_c2500_object_raw_zone_point(
+            source_zone_row,
+            target->object_placement.sprite_relative_cell,
+            &legacy_zone_x, &legacy_zone_y)) {
+        fprintf(stderr, "F31 crop: no C2500 zone row=%d cell=%d\n",
+                source_zone_row,
+                target->object_placement.sprite_relative_cell);
+        return 0;
+    }
+    csb_v1_boot_viewport_origin_pc34(profile, &viewport_x, &viewport_y);
+    destination_x = viewport_x + legacy_zone_x - draw_width / 2 + shift_x;
+    destination_y = viewport_y + 33 + legacy_zone_y - draw_height + shift_y;
+    palette_map = csb_v1_fmtowns_game_object_palette_map(
+        &view->csbFmtownsGameHandoffReceipt,
+        target->object_placement.sprite_depth_index,
+        target->object_placement.sprite_relative_cell);
+    transparent_color = target->object_placement.sprite_transparent_color;
+    flip = sprite_plan.use_mirror &&
+        (native_graphic == 498 || native_graphic == 563 ||
+         native_graphic == 578 || native_graphic == 580);
+    if (!palette_map || transparent_color < 0 || transparent_color > 255) {
+        return 0;
+    }
+
+    square_offset = dungeon->level_offsets[4] +
+        23 * dungeon->level_heights[4] + 11;
+    if (square_offset < 0 || square_offset >= dungeon->raw_size) return 0;
+    original_square = dungeon->raw_data[square_offset];
+    if ((original_square & 0x10) == 0) return 0;
+    memset(baseline, 0, sizeof(baseline));
+    memset(rendered, 0, sizeof(rendered));
+    dungeon->raw_data[square_offset] = (uint8_t)(original_square & ~0x10);
+    M11_GameView_Draw(view, baseline, 320, 200);
+    dungeon->raw_data[square_offset] = (uint8_t)original_square;
+    M11_GameView_Draw(view, rendered, 320, 200);
+    matched = f0129_crop_matches_source(
+        slot->pixels, slot->width, slot->height, palette_map,
+        transparent_color, flip, baseline, rendered,
+        destination_x, destination_y, draw_width, draw_height, 320, 200);
+    if (matched <= 0) return 0;
+    printf("PASS: original F31 potion raster graphic=%d source=%ux%u D1=%d/32 at %d,%d exact-pixels=%d\n",
+           native_graphic, (unsigned)slot->width, (unsigned)slot->height,
+           scale_units, destination_x, destination_y, matched);
+    return 1;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE");
@@ -327,6 +543,8 @@ int main(void)
                   view.csbState.runtime_object_icon_drawn_count == 0 &&
                   view.csbState.runtime_object_marker_drawn_count == 0,
               "F31 live render uses native F0115 sprites without icon or marker substitution");
+        check(audit_f31_potion_raster(&view, dungeon, potion.thing, &potion),
+              "F31 original potion crop matches F0129 source raster and palette");
     }
     memset(framebuffer, 0, sizeof(framebuffer));
     M11_GameView_Draw(&view, framebuffer, 320, 200);
