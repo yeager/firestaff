@@ -1,3 +1,13 @@
+## PC34 Level 10 Door125 button behavior (2026-12-09)
+
+A focused CTest starts from an explicit pose at Door125's east face `(8,23)`;
+this is a test cheat and does not prove a route from Zoooom. With a present,
+empty-handed leader, a rendered click in the original center-button zone
+queues the native door event. After it opens, two ordinary M11 forward inputs
+cross the door and reach the west passage `(6,23)`. The real-media CTest passes
+against the local PC34 archive. Natural Zoooom step-off and travel to the east
+button face remain open in `TODO-dm1.md`.
+
 ## PC34 Level 10 Snake corridor and Key of B branch (2026-12-08)
 
 Two focused real-media CTests cover the Level 10 Snake approach and combat

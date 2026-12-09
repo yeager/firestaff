@@ -143,15 +143,22 @@ PC34 terrain connects this corridor toward closed Door125 `(7,23)` and the
 eastern doors, but the route crosses Door125 and is not gameplay proof. The
 separate side teleporter `(25,16)` lands at `(15,12)`, beside a stair back to
 Level 9; it does not establish the continuation. Natural step-off, Door125's
-real button, passage beyond the east doors and the lower-floor stair remain
-open.
+natural approach from Zoooom, passage beyond the east doors and the lower-floor
+stair remain open. A focused real-media test now starts at Door125's east face
+`(8,23)` as an explicit pose cheat, uses a present empty-handed leader and the
+ordinary rendered button click, waits for the source door event, then crosses
+west to `(6,23)` with two normal M11 steps. This verifies Door125's button and
+collision behavior only. An earlier attempted walk from `(22,19)` failed even
+after zeroing map group HP; that cheat leaves group things on their floor
+squares, so the group-aware planner still treats them as blockers. Do not use
+that result as evidence of a terrain disconnection or a failed button.
 The north pocket does not establish a map-data defect. DMWeb says the Snake
 exit is east; that wording has not yet been reconciled with the PC34 corridor.
 Keep the Snake's reset fields distinct from the Zoooom ride: the hintbook
 describes the former as a return-to-start mechanism, while the walkthrough
 places Zoooom after the second Key of B door. Next verify a natural step-off,
-Door125's button route, and the lower corridor; avoid the east-side return
-teleporter.
+the route to Door125's east face, and the lower corridor; avoid the east-side
+return teleporter.
 
 The hintbook's G-to-Z route is partially verified in the full campaign. The
 Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of

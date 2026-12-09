@@ -246,6 +246,43 @@ int main(void)
     int result = 1;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_DOOR125_BUTTON")) {
+        state.world.party.mapIndex = 9;
+        /* A controlled east-face pose isolates ReDMCSB's button interaction;
+         * natural Zoooom-to-door travel remains a separate open route. */
+        state.world.party.mapX = 8;
+        state.world.party.mapY = 23;
+        state.world.party.direction = 2;
+        F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[0]);
+        state.world.party.champions[0].present = 1;
+        state.world.party.champions[0].hp.current = 100;
+        state.world.party.champions[0].hp.maximum = 100;
+        state.world.party.championCount = 1;
+        state.world.party.activeChampionIndex = 0;
+        REQUIRE(pose(&state, 9, 8, 23, 2),
+                "the test-only starting pose is on Door125's east button face");
+        REQUIRE(dm1cavern_face(&state, 3),
+                "ordinary turns face Door125 from its east side with the leader present");
+        unsigned char *door125 = &state.world.dungeon->tiles[9].squareData[
+            7 * state.world.dungeon->maps[9].height + 23];
+        REQUIRE(*door125 == 0x94 && state.world.things->doors[125].button == 1,
+                "the original Door125 is closed and exposes its source button");
+        REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == 0xffffu,
+                "the test leader has an empty hand for the native door-button action");
+        REQUIRE(dm1heal_click(&state, frame, 167, 81),
+                "rendered M11 pointer input clicks Door125's native center button zone");
+        for (int tick = 0; tick < 64 && (*door125 & 7) != 0; ++tick)
+            REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                    "the native Door125 event and animation advance");
+        REQUIRE((*door125 & 7) == 0,
+                "the native Door125 button event opens the source door");
+        REQUIRE(input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 7, 23, 3) &&
+                input(&state, M12_MENU_INPUT_UP) && pose(&state, 9, 6, 23, 3),
+                "two ordinary M11 steps cross Door125 into the west passage");
+        puts("PASS test-cheat Door125 east-face pose, native button and crossing");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_WEST_RIM")) {
         /* Isolated movement regression: the start pose and cleared groups
          * are test cheats. Every step from the candidate Zoooom edge is live

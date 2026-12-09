@@ -13811,6 +13811,12 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_LEVEL10_WEST_RIM=1"
         LABELS "dm1;dos;pc34;real-media;movement;test-cheat;skip-safe")
+    add_test(NAME m11_dm1_pc34_level10_door125_button_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    set_tests_properties(m11_dm1_pc34_level10_door125_button_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_LEVEL10_DOOR125_BUTTON=1"
+        LABELS "dm1;dos;pc34;real-media;movement;doors;test-cheat;skip-safe")
 
     add_executable(test_m11_dm1_pc34_mirror_skills_equipment_real
         tests/test_m11_dm1_pc34_mirror_skills_equipment_real.c)
