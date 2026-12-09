@@ -1815,8 +1815,14 @@ Verification: the phase-3 suite checks even and odd cell rows, pile increments,
 table wrapping, and invalid input. Original F31 English and Japanese MINI.DAT
 tests both render the selected native potion graphic and match all 69 visible
 pixels plus transparent pixels against the source crop, at `(79,119)` and
-`(79,117)` respectively. Full overlapping-pile comparison against a captured
-original F31 frame remains open.
+`(79,117)` respectively. The authentic F31 EN/JA MINI.DAT also contains a
+four-object pile at map 4 `(27,14)`. From `(27,15)`, facing north, it is visible
+at D1 with four native F0115 overlays and no group overlays. The original-media
+M11 test reconstructs all four F0129 crops in Thing-chain order, including
+their C696/F0635 origins, G0217/G0223 offsets, palette mapping, scaling, and
+transparency, then compares the complete 101x31 composite region with the live
+framebuffer. The composite matches for both language variants. A same-pose
+capture from the original emulator remains open.
 
 ## CSB Atari original-media C14 party hit (2026-12-09)
 

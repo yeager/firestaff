@@ -428,6 +428,265 @@ static int audit_f31_potion_raster(M11_GameViewState *view,
     return 1;
 }
 
+static int audit_f31_native_object_pile_raster(
+    M11_GameViewState *view, CSB_V1_DungeonData *dungeon,
+    CSB_V1_BootProfile *profile)
+{
+    enum { MAP = 4, MAP_X = 27, MAP_Y = 14, EXPECTED_OBJECTS = 4 };
+    CSB_V1_ViewportRuntimeThingOverlay overlays[64];
+    uint16_t source_things[EXPECTED_OBJECTS];
+    uint8_t expected[320 * 200];
+    uint8_t baseline[320 * 200];
+    uint8_t rendered[320 * 200];
+    int square_offset;
+    int original_square;
+    int source_count = 0;
+    int overlay_count = 0;
+    int min_x = 320, min_y = 200, max_x = 0, max_y = 0;
+    size_t count;
+    int thing;
+    int guard;
+
+    if (!view || !dungeon || !profile || !dungeon->raw_data ||
+        profile->runtime.current_level != MAP ||
+        profile->runtime.party_x != 27 || profile->runtime.party_y != 15 ||
+        profile->runtime.party_dir != 0) return 0;
+    square_offset = dungeon->level_offsets[MAP] +
+        MAP_X * dungeon->level_heights[MAP] + MAP_Y;
+    if (square_offset < 0 || square_offset >= dungeon->raw_size) return 0;
+    original_square = dungeon->raw_data[square_offset];
+    if ((original_square & 0x10) == 0) return 0;
+
+    thing = csb_v1_dungeon_get_first_thing(dungeon, MAP, MAP_X, MAP_Y);
+    for (guard = 0; guard < 64 && thing >= 0 &&
+         thing != THING_ENDOFLIST && thing != THING_NONE; ++guard) {
+        CSB_V1_F0141G0209ObjectInfoReceiptPc34 object_info;
+        memset(&object_info, 0, sizeof(object_info));
+        if (csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
+                dungeon, (uint16_t)thing, &object_info) &&
+            object_info.valid) {
+            if (source_count >= EXPECTED_OBJECTS) return 0;
+            source_things[source_count++] = (uint16_t)thing;
+        }
+        thing = (int)csb_v1_dungeon_f0159_get_next_thing_pc34(
+            dungeon, (uint16_t)thing);
+    }
+    if (guard >= 64 || source_count != EXPECTED_OBJECTS) {
+        fprintf(stderr,
+            "F31 pile: original map4 (27,14) has %d floor objects, expected %d\n",
+            source_count, EXPECTED_OBJECTS);
+        return 0;
+    }
+
+    count = csb_v1_viewport_runtime_collect_thing_overlays(
+        &profile->runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+    if (count > sizeof(overlays) / sizeof(overlays[0]) ||
+        count != EXPECTED_OBJECTS) return 0;
+    for (size_t i = 0; i < count; ++i) {
+        if (overlays[i].kind == CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP) {
+            fprintf(stderr,
+                "F31 pile: candidate overlaps a visible group overlay at map (%d,%d)\n",
+                MAP_X, MAP_Y);
+            return 0;
+        }
+    }
+    for (size_t i = 0; i < count; ++i) {
+        if (overlays[i].kind == CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT &&
+            overlays[i].map_x == MAP_X && overlays[i].map_y == MAP_Y) {
+            if (overlay_count >= EXPECTED_OBJECTS ||
+                overlays[i].thing != source_things[overlay_count] ||
+                overlays[i].object_pile_index != overlay_count ||
+                overlays[i].object_placement.sprite_depth_index != 1) {
+                fprintf(stderr,
+                    "F31 pile: source order/depth mismatch at object %d (thing=%04x pile=%d depth=%d)\n",
+                    overlay_count, overlays[i].thing,
+                    overlays[i].object_pile_index,
+                    overlays[i].object_placement.sprite_depth_index);
+                return 0;
+            }
+            ++overlay_count;
+        }
+    }
+    if (overlay_count != EXPECTED_OBJECTS) {
+        fprintf(stderr,
+            "F31 pile: visible object overlay count=%d, expected=%d\n",
+            overlay_count, EXPECTED_OBJECTS);
+        return 0;
+    }
+
+    memset(baseline, 0, sizeof(baseline));
+    memset(rendered, 0, sizeof(rendered));
+    /* This authentic pile has no visible group overlays at the selected
+     * pose, so the framebuffer difference isolates the native object pass. */
+    dungeon->raw_data[square_offset] = (uint8_t)(original_square & ~0x10);
+    M11_GameView_Draw(view, baseline, 320, 200);
+    dungeon->raw_data[square_offset] = (uint8_t)original_square;
+    M11_GameView_Draw(view, rendered, 320, 200);
+    memcpy(expected, baseline, sizeof(expected));
+
+    for (size_t overlay_index = 0; overlay_index < count; ++overlay_index) {
+        const CSB_V1_ViewportRuntimeThingOverlay *overlay = &overlays[overlay_index];
+        const M11_AssetSlot *asset;
+        const uint8_t *palette_map;
+        DM1_ItemSpriteBlitPlan sprite_plan;
+        int native_graphic;
+        int source_zone_row;
+        int scale_index;
+        int scale_units;
+        int draw_width;
+        int draw_height;
+        int shift_set;
+        int shift_x_index = 0;
+        int shift_y_index = 0;
+        int destination_x;
+        int destination_y;
+        int viewport_x = 0;
+        int viewport_y = 0;
+        int transparent_color;
+        int flip;
+
+        int is_target_pile_object;
+
+        if (overlay->kind != CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT) continue;
+        is_target_pile_object = overlay->map_x == MAP_X &&
+            overlay->map_y == MAP_Y;
+        native_graphic = csb_v1_viewport_f0115_object_native_graphic_for_source_zone_pc34(
+            overlay->object_info.thing_type,
+            overlay->object_info.subtype_index,
+            overlay->object_placement.source_zone);
+        if (native_graphic < 498 || native_graphic > 583) {
+            if (is_target_pile_object) return 0;
+            continue;
+        }
+        asset = M11_AssetLoader_Load(&view->assetLoader,
+                                     (unsigned int)native_graphic);
+        if (!asset || !asset->loaded || !asset->pixels ||
+            asset->width == 0u || asset->height == 0u) return 0;
+        source_zone_row = csb_v1_viewport_runtime_object_source_zone_row(
+            overlay->object_placement.source_zone,
+            overlay->object_placement.object_row);
+        if (!dm1_item_sprite_blit_plan(
+                &sprite_plan, overlay->object_info.thing_type,
+                overlay->object_info.subtype_index,
+                overlay->object_placement.sprite_relative_cell,
+                overlay->object_placement.sprite_pile_index,
+                overlay->object_placement.sprite_depth_index,
+                source_zone_row, 0, 33,
+                overlay->object_placement.sprite_viewport_x,
+                overlay->object_placement.sprite_viewport_y,
+                overlay->object_placement.sprite_viewport_w,
+                overlay->object_placement.sprite_viewport_h,
+                (int)asset->width, (int)asset->height)) return 0;
+        scale_index = overlay->object_placement.sprite_depth_index == 0
+            ? -1
+            : (overlay->object_placement.sprite_depth_index == 1 ||
+               (overlay->object_placement.sprite_depth_index == 2 &&
+                overlay->object_placement.sprite_relative_cell >= 2) ? 1 : 3);
+        scale_units = scale_index < 0 ? 32 :
+            dm1_viewport_3d_object_source_scale_units(scale_index);
+        draw_width = (int)(((uint64_t)asset->width *
+                            (unsigned int)scale_units +
+                            (unsigned int)(scale_units >> 1)) >> 5);
+        draw_height = (int)(((uint64_t)asset->height *
+                             (unsigned int)scale_units +
+                             (unsigned int)(scale_units >> 1)) >> 5);
+        shift_set = scale_index < 0 ? 0 : (scale_index + 1) >> 1;
+        dm1_viewport_3d_object_pile_shift_indices(
+            csb_v1_viewport_f0115_object_shift_index(
+                profile->runtime.party_dir,
+                overlay->object_placement.sprite_relative_cell,
+                overlay->object_pile_index),
+            &shift_x_index, &shift_y_index);
+        if (!csb_v1_media720_f0635_object_origin(
+                profile->fmtowns_layout696_bytes,
+                profile->fmtowns_layout696_size,
+                2500 + source_zone_row * 4 +
+                    overlay->object_placement.sprite_relative_cell,
+                draw_width, draw_height,
+                dm1_viewport_3d_object_source_shift_value(
+                    shift_set, shift_x_index),
+                dm1_viewport_3d_object_source_shift_value(
+                    shift_set, shift_y_index),
+                &destination_x, &destination_y)) return 0;
+        csb_v1_boot_viewport_origin_pc34(profile, &viewport_x, &viewport_y);
+        destination_x += viewport_x;
+        destination_y += viewport_y;
+        palette_map = csb_v1_fmtowns_game_object_palette_map(
+            &view->csbFmtownsGameHandoffReceipt,
+            overlay->object_placement.sprite_depth_index,
+            overlay->object_placement.sprite_relative_cell);
+        transparent_color = overlay->object_placement.sprite_transparent_color;
+        flip = sprite_plan.use_mirror &&
+            (native_graphic == 498 || native_graphic == 563 ||
+             native_graphic == 578 || native_graphic == 580);
+        if (!palette_map || transparent_color < 0 || transparent_color > 255 ||
+            draw_width <= 0 || draw_height <= 0 ||
+            destination_x < 0 || destination_y < 0 ||
+            destination_x + draw_width > 320 ||
+            destination_y + draw_height > 200) return 0;
+
+        /* ReDMCSB DUNVIEW.C F0115 -> F0791: compose native G0209 pixels in
+         * Thing-chain order, using C10 transparency and the F31 C696/F0635
+         * origin plus each successive G0217/G0223 pile shift. */
+        {
+            const uint64_t x_step = ((uint64_t)asset->width << 6) /
+                (unsigned int)draw_width;
+            const uint64_t y_step = ((uint64_t)asset->height << 6) /
+                (unsigned int)draw_height;
+            uint64_t y_accumulator = y_step >> 1;
+            for (int y = 0; y < draw_height; ++y) {
+                const uint64_t source_y = y_accumulator >> 6;
+                uint64_t x_accumulator = x_step >> 1;
+                y_accumulator += y_step;
+                for (int x = 0; x < draw_width; ++x) {
+                    const uint64_t source_x = x_accumulator >> 6;
+                    const int screen_x = destination_x +
+                        (flip ? draw_width - 1 - x : x);
+                    const int screen_y = destination_y + y;
+                    uint8_t pixel;
+                    x_accumulator += x_step;
+                    if (source_x >= asset->width || source_y >= asset->height)
+                        return 0;
+                    pixel = palette_map[asset->pixels[
+                        (size_t)source_y * asset->width +
+                        (size_t)source_x] & 0x0fu];
+                    if (pixel != (uint8_t)transparent_color) {
+                        expected[screen_y * 320 + screen_x] = pixel;
+                    }
+                }
+            }
+        }
+        if (destination_x < min_x) min_x = destination_x;
+        if (destination_y < min_y) min_y = destination_y;
+        if (destination_x + draw_width > max_x)
+            max_x = destination_x + draw_width;
+        if (destination_y + draw_height > max_y)
+            max_y = destination_y + draw_height;
+        if (is_target_pile_object) {
+            printf("F31 native pile thing=%04x graphic=%d cell=%d shift=%d rect=%d,%d %dx%d\n",
+                   overlay->thing, native_graphic,
+                   overlay->object_placement.sprite_relative_cell,
+                   overlay->object_pile_index, destination_x, destination_y,
+                   draw_width, draw_height);
+        }
+    }
+
+    for (int y = min_y; y < max_y; ++y) {
+        for (int x = min_x; x < max_x; ++x) {
+            const size_t pixel = (size_t)y * 320u + (size_t)x;
+            if (rendered[pixel] != expected[pixel]) {
+                fprintf(stderr,
+                    "F31 pile composite mismatch at %d,%d: got=%u expected=%u\n",
+                    x, y, rendered[pixel], expected[pixel]);
+                return 0;
+            }
+        }
+    }
+    printf("PASS: original F31 four-object map4 (27,14) pile composite matched %d x %d pixels\n",
+           max_x - min_x, max_y - min_y);
+    return 1;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE");
@@ -566,6 +825,12 @@ int main(void)
         check(audit_f31_potion_raster(&view, dungeon, profile, potion.thing,
                                       &potion),
               "F31 original potion crop matches F0129 source raster and palette");
+        profile->runtime.party_x = 27;
+        profile->runtime.party_y = 15;
+        view.world.party.mapX = 27;
+        view.world.party.mapY = 15;
+        check(audit_f31_native_object_pile_raster(&view, dungeon, profile),
+              "F31 original four-object pile matches native F0115 transparent composition");
     }
     memset(framebuffer, 0, sizeof(framebuffer));
     M11_GameView_Draw(&view, framebuffer, 320, 200);
