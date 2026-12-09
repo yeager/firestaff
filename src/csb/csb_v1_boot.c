@@ -8,6 +8,7 @@
 #include "csb_v1_csbgraphics_runtime_plan.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "memory_dungeon_dat_pc34_compat.h"
 #include "csb_v1_engine_version_display_pc34_compat.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_cd.h"
@@ -10389,6 +10390,82 @@ static void csb_v1_boot_gate_set_reason(char *reason,
         va_end(args);
         reason[reason_size - 1U] = '\0';
     }
+}
+
+int csb_v1_boot_floor_ornament_ordinal_pc34(
+    const CSB_V1_BootProfile *profile,
+    int relative_forward,
+    int relative_side)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    const CSB_V1_DungeonData *dungeon;
+    int map_x;
+    int map_y;
+    int raw_square;
+    int element;
+    int ordinal = 0;
+    uint16_t thing;
+    int guard = 0;
+
+    if (!profile) return 0;
+    runtime = &profile->runtime;
+    dungeon = runtime->dungeon_handle;
+    if (!dungeon || dungeon->square_bytes != 1 ||
+        runtime->current_level < 0 ||
+        runtime->current_level >= dungeon->level_count ||
+        csb_v1_dungeon_f0150_get_relative_location_pc34(
+            runtime->party_dir, relative_forward, relative_side,
+            runtime->party_x, runtime->party_y, &map_x, &map_y) != 0) {
+        return 0;
+    }
+
+    raw_square = csb_v1_dungeon_f0151_get_square_pc34(
+        dungeon, runtime->current_level, map_x, map_y);
+    if (raw_square < 0 || raw_square > 0xff) return 0;
+    element = (raw_square >> 5) & 0x07;
+
+    /* ReDMCSB DUNGEON.C F0172: open fake walls enter the corridor arm.
+     * Only corridors use F0170. Pits and teleporters reach the sensor scan;
+     * stairs take T0172046 and explicitly bypass floor ornaments. */
+    if (element == 6 && (raw_square & 0x04) != 0) element = 1;
+    if (element != DUNGEON_ELEMENT_CORRIDOR &&
+        element != DUNGEON_ELEMENT_PIT &&
+        element != DUNGEON_ELEMENT_TELEPORTER) return 0;
+    if (element == 1 && (raw_square & 0x08) != 0 &&
+        dungeon->map_random_floor_ornament_count[runtime->current_level] > 0) {
+        ordinal = csb_v1_viewport_f0170_random_floor_ornament_ordinal_pc34(
+            1, runtime->current_level, map_x, map_y,
+            dungeon->level_widths[runtime->current_level],
+            dungeon->level_heights[runtime->current_level],
+            dungeon->ornament_random_seed,
+            dungeon->map_random_floor_ornament_count[runtime->current_level]);
+    }
+
+    /* F0172 walks only the compact SFT prefix through SENSOR, replacing the
+     * random result unconditionally. Ordinal zero is an explicit suppressor. */
+    {
+        const int first_thing = csb_v1_dungeon_get_first_thing(
+            dungeon, runtime->current_level, map_x, map_y);
+        thing = first_thing < 0 ? THING_ENDOFLIST : (uint16_t)first_thing;
+    }
+    while (thing != THING_ENDOFLIST && thing != THING_NONE && guard++ < 64) {
+        int thing_type = -1;
+        int record_size = 0;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            dungeon, thing, &thing_type, NULL, &record_size);
+        if (!record) break;
+        if (thing_type > THING_TYPE_SENSOR) break;
+        if (thing_type == THING_TYPE_SENSOR) {
+            if (record_size >= 6) {
+                const uint16_t flags_word =
+                    (uint16_t)record[4] | ((uint16_t)record[5] << 8);
+                ordinal = (int)((flags_word >> 12) & 0x0fu);
+            }
+            break;
+        }
+        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing);
+    }
+    return ordinal;
 }
 
 int csb_v1_boot_graphics_dungeon_m11_entry_gate(const char *graphics_md5,

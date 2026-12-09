@@ -8564,8 +8564,11 @@ static int m11_csb_viewport_floor_ornament_ordinal(
     void *user_data, int relative_forward, int relative_side)
 {
     const M11_GameViewState *state = (const M11_GameViewState *)user_data;
-    return M11_GameView_GetFloorOrnamentOrdinal(
-        state, relative_forward, relative_side);
+    const CSB_V1_BootProfile *profile;
+    if (!state || !state->csbBootProfile) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    return csb_v1_boot_floor_ornament_ordinal_pc34(
+        profile, relative_forward, relative_side);
 }
 
 static int m11_render_csb_boot_viewport(M11_GameViewState *state,

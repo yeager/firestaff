@@ -2234,6 +2234,12 @@ const char *csb_v1_boot_source_evidence(void);
 int csb_v1_boot_profile_m11_entry_gate(const CSB_V1_BootProfile *profile,
                                        char *reason,
                                        size_t reason_size);
+/* ReDMCSB DUNGEON.C F0150/F0172: resolve the active runtime square and its
+ * random or sensor-owned floor ornament from the selected CSB dungeon. */
+int csb_v1_boot_floor_ornament_ordinal_pc34(
+    const CSB_V1_BootProfile *profile,
+    int relative_forward,
+    int relative_side);
 int csb_v1_boot_graphics_dungeon_m11_entry_gate(const char *graphics_md5,
                                                 const char *dungeon_md5,
                                                 char *reason,

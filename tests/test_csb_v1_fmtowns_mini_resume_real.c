@@ -7,8 +7,11 @@
  * a native C5 user save and must reject a bootstrap image. */
 
 #include "m11_game_view.h"
+#include "memory_dungeon_dat_pc34_compat.h"
+#include "csb_v1_dungeon_loader_pc34_compat.h"
 
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -22,6 +25,173 @@ static void check(int condition, const char *message)
     }
 }
 
+static int f0170_source_ordinal(int map_index, int map_x, int map_y,
+                               int map_width, int map_height,
+                               unsigned short seed, int count)
+{
+    const unsigned int value1 =
+        (unsigned int)(2000 + (map_x << 5) + map_y);
+    const unsigned int value2 =
+        (unsigned int)(3000 + (map_index << 6) + map_width + map_height);
+    const unsigned int random_index =
+        ((((value1 * 31417u) >> 1) + (value2 * 11u) + seed) >> 2) % 30u;
+    return random_index < (unsigned int)count
+        ? (int)random_index + 1
+        : 0;
+}
+
+static int audit_original_f0172_ordinals(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile;
+    const CSB_V1_DungeonData *dungeon;
+    const int saved_level = view && view->csbBootProfile
+        ? ((CSB_V1_BootProfile *)view->csbBootProfile)->runtime.current_level : 0;
+    const int saved_x = view && view->csbBootProfile
+        ? ((CSB_V1_BootProfile *)view->csbBootProfile)->runtime.party_x : 0;
+    const int saved_y = view && view->csbBootProfile
+        ? ((CSB_V1_BootProfile *)view->csbBootProfile)->runtime.party_y : 0;
+    const int saved_dir = view && view->csbBootProfile
+        ? ((CSB_V1_BootProfile *)view->csbBootProfile)->runtime.party_dir : 0;
+    int eligible = 0;
+    int compared = 0;
+    int nonzero = 0;
+    int later_map_nonzero = 0;
+    int sensor_overrides = 0;
+    int sensor_zero_overrides = 0;
+    int teleporter_squares = 0;
+    int teleporter_sensor_overrides = 0;
+    int stairs_squares = 0;
+    int mismatches = 0;
+    int map_index;
+
+    if (!view || !view->active || !view->csbBootProfile) {
+        return 0;
+    }
+    profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    dungeon = profile->runtime.dungeon_handle;
+    if (!dungeon || !dungeon->raw_data || dungeon->level_count <= 0) {
+        return 0;
+    }
+    for (map_index = 0; map_index < dungeon->level_count; ++map_index) {
+        int x;
+        const int width = dungeon->level_widths[map_index];
+        const int height = dungeon->level_heights[map_index];
+        const int ornament_count =
+            dungeon->map_random_floor_ornament_count[map_index];
+        if (width <= 0 || height <= 0 || ornament_count < 0 ||
+            ornament_count > 30) {
+            ++mismatches;
+            continue;
+        }
+        for (x = 0; x < width; ++x) {
+            int y;
+            for (y = 0; y < height; ++y) {
+                const int raw_value = csb_v1_dungeon_get_raw_square(
+                    dungeon, map_index, x, y);
+                const unsigned char square = (unsigned char)raw_value;
+                int element = (square & 0xE0u) >> 5;
+                int floor_square;
+                int thing;
+                int expected = 0;
+                int sensor_override = 0;
+                int guard = 0;
+
+                if (raw_value < 0 || raw_value > 0xff) continue;
+                if (element == DUNGEON_ELEMENT_FAKEWALL &&
+                    (square & 0x04u) != 0u) {
+                    element = DUNGEON_ELEMENT_CORRIDOR;
+                }
+                floor_square = element == DUNGEON_ELEMENT_CORRIDOR ||
+                    element == DUNGEON_ELEMENT_PIT ||
+                    element == DUNGEON_ELEMENT_TELEPORTER;
+                if (element == DUNGEON_ELEMENT_STAIRS) ++stairs_squares;
+                if (element == DUNGEON_ELEMENT_TELEPORTER) {
+                    ++teleporter_squares;
+                }
+                if (!floor_square && element != DUNGEON_ELEMENT_STAIRS) {
+                    continue;
+                }
+                ++eligible;
+                if (element == DUNGEON_ELEMENT_CORRIDOR &&
+                    (square & 0x08u) != 0u && ornament_count > 0) {
+                    expected = f0170_source_ordinal(
+                        map_index, x, y, width, height,
+                        dungeon->ornament_random_seed, ornament_count);
+                }
+                /* A sensor in the eligible SFT prefix wins over F0170,
+                 * including an explicit source ordinal of zero. */
+                thing = floor_square
+                    ? csb_v1_dungeon_get_first_thing(dungeon,
+                                                     map_index, x, y)
+                    : -1;
+                guard = 0;
+                while (thing >= 0 && thing != THING_ENDOFLIST &&
+                       thing != THING_NONE && guard++ < 64) {
+                    const unsigned short handle = (unsigned short)thing;
+                    int thing_type = -1;
+                    int record_size = 0;
+                    const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                        dungeon, handle, &thing_type, NULL, &record_size);
+                    if (!record) break;
+                    if (thing_type > THING_TYPE_SENSOR) break;
+                    if (thing_type == THING_TYPE_SENSOR) {
+                        sensor_override = 1;
+                        if (record_size >= 6) {
+                            const uint16_t flags_word =
+                                (uint16_t)record[4] |
+                                ((uint16_t)record[5] << 8);
+                            expected = (int)((flags_word >> 12) & 0x0fu);
+                            if (expected == 0) ++sensor_zero_overrides;
+                        }
+                        if (element == DUNGEON_ELEMENT_TELEPORTER) {
+                            ++teleporter_sensor_overrides;
+                        }
+                        break;
+                    }
+                    thing = (int)csb_v1_dungeon_f0159_get_next_thing_pc34(
+                        dungeon, handle);
+                }
+                if (sensor_override) ++sensor_overrides;
+                {
+                    int actual;
+                    profile->runtime.current_level = map_index;
+                    profile->runtime.party_x = x;
+                    profile->runtime.party_y = y;
+                    profile->runtime.party_dir = 0;
+                    actual = csb_v1_boot_floor_ornament_ordinal_pc34(
+                        profile, 0, 0);
+                    ++compared;
+                    if (actual != expected) {
+                        if (mismatches < 8) {
+                            fprintf(stderr,
+                                "FAIL: live F0172 map=%d xy=%d,%d got=%d expected=%d\n",
+                                map_index, x, y, actual, expected);
+                        }
+                        ++mismatches;
+                    }
+                }
+                if (expected > 0) {
+                    ++nonzero;
+                    if (map_index > 0) ++later_map_nonzero;
+                }
+            }
+        }
+    }
+    profile->runtime.current_level = saved_level;
+    profile->runtime.party_x = saved_x;
+    profile->runtime.party_y = saved_y;
+    profile->runtime.party_dir = saved_dir;
+    printf("original FM Towns MINI.DAT F0172: maps=%u eligible=%d compared=%d nonzero=%d later_map_nonzero=%d sensor_overrides=%d sensor_zero=%d teleporter_squares=%d teleporter_sensor_overrides=%d stairs_squares=%d mismatches=%d\n",
+           (unsigned)dungeon->level_count, eligible, compared, nonzero,
+           later_map_nonzero, sensor_overrides, sensor_zero_overrides,
+           teleporter_squares, teleporter_sensor_overrides,
+           stairs_squares, mismatches);
+    return eligible > 0 && nonzero > 0 &&
+           later_map_nonzero > 0 && sensor_overrides > 0 &&
+           teleporter_squares > 0 && stairs_squares > 0 &&
+           mismatches == 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE");
@@ -29,6 +199,7 @@ int main(void)
     M11_GameLaunchSpec spec;
     M11_GameViewState view;
     M11_BootProbeReceipt probe;
+    uint8_t framebuffer[320 * 200];
     unsigned tick;
     const int japanese = language && strcmp(language, "ja") == 0;
 
@@ -101,6 +272,13 @@ int main(void)
     check(M11_GameView_HandleInput(&view, M12_MENU_INPUT_TURN_RIGHT) ==
               M11_GAME_INPUT_REDRAW,
           "bootstrapped MINI.DAT session accepts a source-owned turn");
+    check(audit_original_f0172_ordinals(&view),
+          "live FM Towns viewport matches ReDMCSB F0172 for original MINI.DAT maps");
+    memset(framebuffer, 0, sizeof(framebuffer));
+    M11_GameView_Draw(&view, framebuffer, 320, 200);
+    check(view.csbState.runtime_viewport_source_session_ready &&
+              view.csbState.runtime_viewport_pixel_hash != 0u,
+          "live FM Towns render consumes the MINI.DAT source viewport callback");
     M11_GameView_Shutdown(&view);
     if (failures) return 1;
     printf("PASS: authentic CSB FM Towns %s MINI.DAT boots through M11\n",
