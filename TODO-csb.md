@@ -2523,10 +2523,23 @@ through C48 into the party square, then dispatches C49 to exercise the runtime
 F0216 callback, damage application, and persistent G0349 advancement. The
 Swamp Slime fixture verifies both poison-chance outcomes and the scheduled C75
 continuation. The existing source-phase test and C48/C49 damage regression
-pass. The original
-Atari Utility `MINI.DAT` is not present in the current `.firestaff` data paths,
-so original-media hit parity, poison behavior, death side effects, and
-cross-platform profile behavior still need an original-media run.
+pass. The original Atari Utility `MINI.DAT` was subsequently found in the
+user's local original-media archive and is exercised by the real-media test
+below. Death side effects, exact source-formula parity for this natural hit,
+and cross-platform gameplay remain unverified.
+
+## CSB Atari original-media C14 hit integration (2026-12-09)
+
+- The real-media Atari campaign test now advances the natural Wizard Eye C14
+  projectile from the original Utility `MINI.DAT` through its hit on the
+  leader. It checks that champion health decreases, poison dose increases, and
+  persistent G0349 changes; the observed run hit after 240 source ticks with
+  HP 602 to 559 and poison dose 0 to 15. The preceding test also verifies the
+  live C14 raster against the selected native M613 graphic.
+- The test proves a natural original-media projectile reaches and affects the
+  party in this controlled map placement. It does not yet compare each F0216/
+  F0217 random draw and damage result with a paired stock-game run, cover death
+  side effects, or establish parity for other projectile types and platforms.
 # F31 FM Towns object full-raster comparison
 
 The FM Towns F0115 object path now applies the authenticated F31 depth buckets,

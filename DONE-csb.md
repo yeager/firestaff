@@ -1817,3 +1817,18 @@ tests both render the selected native potion graphic and match all 69 visible
 pixels plus transparent pixels against the source crop, at `(79,119)` and
 `(79,117)` respectively. Full overlapping-pile comparison against a captured
 original F31 frame remains open.
+
+## CSB Atari original-media C14 party hit (2026-12-09)
+
+The original-media Atari campaign test now carries the natural Wizard Eye C14
+projectile through its party impact after validating the production F0115
+raster against the selected M613 source graphic. In the controlled placement,
+the projectile hit the leader after 240 source ticks, reducing health from 602
+to 559, increasing poison dose from 0 to 15, and advancing persistent G0349.
+The test records the projectile count at launch before the later impact ticks,
+so its report retains the original encounter evidence.
+
+This verifies an end-to-end natural hit using original Atari campaign media. It
+does not yet compare every F0216/F0217 draw and damage result with a paired
+stock-game run, cover death side effects, or establish parity for other
+projectile types or platforms.

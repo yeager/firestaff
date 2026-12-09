@@ -567,6 +567,7 @@ static int run_real_mini_ranged_projectile_probe(
     int chosen_direction = -1;
     uint16_t chosen_thing = THING_NONE;
     int chosen_type = -1;
+    unsigned int created_projectile_count;
     int level;
     int i;
 
@@ -669,6 +670,7 @@ static int run_real_mini_ranged_projectile_probe(
         csb_v1_runtime_cleanup(&runtime);
         return 1;
     }
+    created_projectile_count = (unsigned int)runtime.projectiles.count;
     {
         int raster_result = 0;
         for (i = 0; i < 32 && raster_result == 0; ++i) {
@@ -686,10 +688,47 @@ static int run_real_mini_ranged_projectile_probe(
             return 1;
         }
     }
+    {
+        const int champion_count = runtime.party_state.ChampionCount;
+        const int health_before = champion_count > 0
+            ? runtime.party_state.Champions[0].CurrentHealth : 0;
+        const int poison_before = champion_count > 0
+            ? runtime.party_state.Champions[0].PoisonDose : 0;
+        const uint32_t seed_before = runtime.csbwin_random_seed;
+        int impact_tick = -1;
+
+        for (i = 0; i < 512; ++i) {
+            if (csb_v1_runtime_tick_v1(&runtime) != 1) break;
+            if (champion_count > 0 &&
+                (runtime.party_state.Champions[0].CurrentHealth < health_before ||
+                 runtime.party_state.Champions[0].PoisonDose > poison_before)) {
+                impact_tick = i;
+                break;
+            }
+        }
+        if (impact_tick < 0 || !runtime.csbwin_random_seed_valid ||
+            runtime.csbwin_random_seed == seed_before) {
+            fprintf(stderr,
+                    "FAIL: original MINI.DAT ranged creature type %d C14 did not hit the leader within 512 source ticks (HP=%d->%d poison=%d->%d seed=%08x->%08x projectiles=%u)\n",
+                    chosen_type, health_before,
+                    champion_count > 0 ? runtime.party_state.Champions[0].CurrentHealth : 0,
+                    poison_before,
+                    champion_count > 0 ? runtime.party_state.Champions[0].PoisonDose : 0,
+                    seed_before, runtime.csbwin_random_seed,
+                    (unsigned int)runtime.projectiles.count);
+            csb_v1_runtime_cleanup(&runtime);
+            return 1;
+        }
+        printf("PASS: original MINI.DAT creature type %d C14 hit leader after %d source tick(s); HP=%d->%d poison=%d->%d G0349=%08x->%08x\n",
+               chosen_type, impact_tick + 1, health_before,
+               runtime.party_state.Champions[0].CurrentHealth,
+               poison_before, runtime.party_state.Champions[0].PoisonDose,
+               seed_before, runtime.csbwin_random_seed);
+    }
     printf("PASS: original MINI.DAT creature type %d at level %d (%d,%d) "
            "created %u source C14 projectile(s) while party was at %d,%d\n",
            chosen_type, chosen_level, chosen_x, chosen_y,
-           (unsigned int)runtime.projectiles.count, party_x, party_y);
+           created_projectile_count, party_x, party_y);
     csb_v1_runtime_cleanup(&runtime);
     return 0;
 }
