@@ -868,6 +868,9 @@ static void expect_amiga_native_d1c_mirror(M11_GameViewState *view,
     memset(with_mirror, 0, sizeof(with_mirror));
     M11_GameView_Draw(view, with_mirror, 320, 200);
     mirror = M11_AssetLoader_Load(&view->assetLoader, 346u);
+    expect_true(mirror && mirror->loaded && mirror->pixels &&
+                    mirror->width == 48u && mirror->height == 43u,
+                "A31M original GRAPHICS.DAT 346 matches Greatstone's 48x43 Champion Mirror front");
     layout_size = view->assetLoader.csbAmigaDataSize > 0
         ? (size_t)view->assetLoader.csbAmigaDataSize : 0u;
     layout = view->assetLoader.csbAmigaData;
