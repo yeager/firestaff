@@ -39,6 +39,23 @@
 #include <string.h>
 #include <stdio.h>
 
+int csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
+    int view_wall_index, uint8_t palette_map[16])
+{
+    static const uint8_t palette_d3[16] = {
+        0, 0, 12, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 1, 0, 2
+    };
+    static const uint8_t palette_d2[16] = {
+        0, 12, 1, 3, 4, 3, 6, 7, 5, 9, 10, 11, 0, 2, 14, 13
+    };
+    const uint8_t *source_palette;
+    if (!palette_map || view_wall_index < 0 || view_wall_index >= 15)
+        return 0;
+    source_palette = view_wall_index <= 6 ? palette_d3 : palette_d2;
+    memcpy(palette_map, source_palette, sizeof(palette_d2));
+    return 1;
+}
+
 static int csb_v1_viewport_draw_f31_door_panel_pc34(
     CSB_V1_ViewportConfig *cfg, const uint8_t *door_record,
     int door_state, int view_index)
@@ -4472,6 +4489,8 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
         cfg->floor_ornament_geometry_user_data = NULL;
         cfg->wall_ornament_geometry_callback = NULL;
         cfg->wall_ornament_geometry_user_data = NULL;
+        cfg->wall_ornament_palette_callback = NULL;
+        cfg->wall_ornament_palette_user_data = NULL;
         cfg->floor_ornament_ordinal_callback = NULL;
         cfg->floor_ornament_ordinal_user_data = NULL;
         return;
@@ -4529,6 +4548,10 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
         binding->wall_ornament_geometry_callback;
     cfg->wall_ornament_geometry_user_data =
         binding->wall_ornament_geometry_user_data;
+    cfg->wall_ornament_palette_callback =
+        binding->wall_ornament_palette_callback;
+    cfg->wall_ornament_palette_user_data =
+        binding->wall_ornament_palette_user_data;
     cfg->floor_ornament_ordinal_callback =
         binding->floor_ornament_ordinal_callback;
     cfg->floor_ornament_ordinal_user_data =
@@ -5368,6 +5391,10 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
         cfg->wall_ornament_geometry_callback;
     vp.wall_ornament_geometry_user_data =
         cfg->wall_ornament_geometry_user_data;
+    vp.wall_ornament_palette_callback =
+        cfg->wall_ornament_palette_callback;
+    vp.wall_ornament_palette_user_data =
+        cfg->wall_ornament_palette_user_data;
 
     /* Wire dungeon grid for CSB back-wall rendering (D3L2/D3R2/D2L2/D2R2).
      * The dungeon grid enables element-specific routing for CSB four-sided

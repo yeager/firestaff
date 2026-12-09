@@ -4679,6 +4679,15 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
     if (dm1_v1_wall_ornament_render_plan_pc34(
             result.wall_ornament_index, plan_view_wall_index,
             max_height, &plan) && plan.graphicIndex >= 0) {
+        if (state->wall_ornament_palette_callback) {
+            unsigned char palette_map[16];
+            if (state->wall_ornament_palette_callback(
+                    state->wall_ornament_palette_user_data,
+                    view_wall_index, palette_map)) {
+                memcpy(plan.paletteMap, palette_map, sizeof(plan.paletteMap));
+                plan.paletteMapValid = 1;
+            }
+        }
         const uint8_t *pixels = NULL;
         int gfx_w = 0, gfx_h = 0;
         if (state->graphic_provider_callback(

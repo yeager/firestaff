@@ -1454,6 +1454,13 @@ static int m11_csb_amiga_wall_ornament_geometry(
     return 1;
 }
 
+static int m11_csb_amiga_wall_ornament_palette(
+    void *user_data, int view_wall_index, unsigned char palette_map[16])
+{
+    return user_data && csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
+        view_wall_index, palette_map);
+}
+
 /* ReDMCSB DUNGEON.C F0172 publishes the selected native C02 while F0107
  * consumes M648. MEDIA020 uses G0203 and MEDIA720 resolves C1000..C1003
  * from selected C696 material. F31J's F0644 path remains closed. */
@@ -10108,6 +10115,9 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
     binding.wall_ornament_geometry_callback =
         m11_csb_amiga_wall_ornament_geometry;
     binding.wall_ornament_geometry_user_data = (void *)state;
+    binding.wall_ornament_palette_callback =
+        m11_csb_amiga_wall_ornament_palette;
+    binding.wall_ornament_palette_user_data = (void *)state;
     memset(&counts, 0, sizeof(counts));
     if (!csb_v1_boot_render_viewport_frame_pc34((void *)state->csbBootProfile,
             candidate, framebuffer_width, framebuffer_height, &binding,

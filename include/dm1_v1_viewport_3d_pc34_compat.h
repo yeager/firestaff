@@ -257,6 +257,11 @@ typedef int (*DM1_ViewportWallOrnamentGeometryCallback)(
     int *out_scale_x32, int *out_scale_y32,
     int *out_x, int *out_y);
 
+/* Optional platform-owned F0107 palette remap for native wall ornaments.
+ * Returns nonzero when palette_map should be applied to source pixels. */
+typedef int (*DM1_ViewportWallOrnamentPaletteCallback)(
+    void *user_data, int view_wall_index, unsigned char palette_map[16]);
+
 /* Wall set bitmap indices — from DUNVIEW.C G2107_WallSet[15] (I34E) */
 typedef enum {
     DM1_WALL_D0R = 0,
@@ -1067,6 +1072,9 @@ typedef struct {
     DM1_ViewportWallOrnamentGeometryCallback
         wall_ornament_geometry_callback;
     void *wall_ornament_geometry_user_data;
+    DM1_ViewportWallOrnamentPaletteCallback
+        wall_ornament_palette_callback;
+    void *wall_ornament_palette_user_data;
 
     /* Last D3L2/D3R2 source-ordered F0115/door/field runtime decision.
      * Metadata only: this does not claim original pixel parity or install

@@ -655,6 +655,9 @@ typedef struct CSB_V1_ViewportRuntimeDrawCounts {
     DM1_ViewportWallOrnamentGeometryCallback
         wall_ornament_geometry_callback;
     void *wall_ornament_geometry_user_data;
+    DM1_ViewportWallOrnamentPaletteCallback
+        wall_ornament_palette_callback;
+    void *wall_ornament_palette_user_data;
 
     /* Optional CSBgraphics.dat CustomBackgrounds bridge. The CSB boot layer
      * owns the plan/cache/skin-def bytes; the viewport can select a
@@ -730,6 +733,9 @@ typedef struct {
     DM1_ViewportWallOrnamentGeometryCallback
         wall_ornament_geometry_callback;
     void *wall_ornament_geometry_user_data;
+    DM1_ViewportWallOrnamentPaletteCallback
+        wall_ornament_palette_callback;
+    void *wall_ornament_palette_user_data;
     CSB_V1_ViewportFloorOrnamentOrdinalCallback
         floor_ornament_ordinal_callback;
     void *floor_ornament_ordinal_user_data;
@@ -1777,5 +1783,10 @@ int csb_v1_viewport_f0115_object_native_graphic_for_source_zone_pc34(
 
 int csb_v1_viewport_f0115_first_object_native_graphic_pc34(
     int thingType, int subtype);
+
+/* ReDMCSB MEDIA720 F0107 selects the native wall-ornament palette by
+ * Amiga view-wall index: D3 through index 6, D2 from index 7 onward. */
+int csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
+    int view_wall_index, uint8_t palette_map[16]);
 
 #endif
