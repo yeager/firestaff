@@ -18,6 +18,7 @@
 
 #include "csb_v1_runtime_pc34_compat.h"
 #include "dm1_v1_early_runtime_f0019_f0028_pc34_compat.h"
+#include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
 #include "dm1_v1_main_math_f0024_f0026_f0030_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_f0145_f0148_effective_group_owner_pc34_compat.h"
@@ -21795,15 +21796,186 @@ static int csb_v1_runtime_build_explosion_digest(
     return 1;
 }
 
+typedef struct {
+    uint16_t event_index;
+    CSB_V1_VariantId variant_id;
+} CSB_V1_F0216ImpactContext;
+
+/* ReDMCSB PROJEXPL.C F0216 receives the source C14 slot and consumes the
+ * common random stream only for impact branches that calculate an attack.
+ * CSB's live C14 mirror is not a DUNGEON.DAT allocation, so bind a one-entry
+ * temporary C14 projection to the already-dispatched C48/C49 event. */
+int csb_v1_runtime_projectile_impact_f0216_for_source(
+    const struct ProjectileInstance_Compat *projectile,
+    CSB_V1_VariantId variant_id,
+    uint16_t source_event_index,
+    int impact_target,
+    struct RngState_Compat *rng,
+    DM1ProjectileImpactReceipt_Compat *out_receipt)
+{
+    struct DungeonThings_Compat things;
+    struct DungeonProjectile_Compat source_projectile;
+    unsigned char raw_c14[8];
+    DM1_F0216ImpactReceiptPc34 receipt;
+    unsigned short source_thing;
+    DM1_F0216SourceProfilePc34 source_profile = DM1_F0216_SOURCE_LEGACY;
+    int media720_poison_bolt = 0;
+
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!projectile || !rng || source_event_index == 0xffffu ||
+        projectile->ownerKind != PROJECTILE_OWNER_CREATURE ||
+        projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL) {
+        return 0;
+    }
+    switch (variant_id) {
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+        /* ReDMCSB MEDIA722 includes A31E/A31M and A35E/A35M. */
+        source_profile = DM1_F0216_SOURCE_PC34;
+        break;
+    case CSB_V1_VARIANT_FMTOWNS_EN:
+    case CSB_V1_VARIANT_FMTOWNS_JA:
+        /* MEDIA720 includes F31E/F31J; MEDIA722 does not. */
+        media720_poison_bolt = 1;
+        break;
+    case CSB_V1_VARIANT_ST20_EN:
+    case CSB_V1_VARIANT_ST21_EN:
+    case CSB_V1_VARIANT_ST_F20J:
+    case CSB_V1_VARIANT_ST_F20E:
+        /* These CSB builds retain MEDIA029/020 projectile branches. */
+        break;
+    default:
+        return 0;
+    }
+    /* F0216 does not draw for walls, fluxcages, peer projectiles, or an
+     * OPEN_DOOR source. Other door impacts still use the source selector. */
+    if (impact_target != PROJECTILE_RESULT_HIT_CHAMPION &&
+        impact_target != PROJECTILE_RESULT_HIT_CREATURE &&
+        impact_target != PROJECTILE_RESULT_HIT_DOOR) {
+        return 1;
+    }
+
+    switch (projectile->projectileSubtype) {
+    case PROJECTILE_SUBTYPE_FIREBALL:
+    case PROJECTILE_SUBTYPE_SLIME:
+    case PROJECTILE_SUBTYPE_LIGHTNING_BOLT:
+    case PROJECTILE_SUBTYPE_HARM_NON_MATERIAL:
+    case PROJECTILE_SUBTYPE_OPEN_DOOR:
+    case PROJECTILE_SUBTYPE_POISON_BOLT:
+    case PROJECTILE_SUBTYPE_POISON_CLOUD:
+        break;
+    default:
+        return 0;
+    }
+    source_thing = (unsigned short)(0xff00u |
+                                     (unsigned short)projectile->projectileSubtype);
+    memset(&things, 0, sizeof(things));
+    memset(&source_projectile, 0, sizeof(source_projectile));
+    source_projectile.next = THING_ENDOFLIST;
+    source_projectile.slot = source_thing;
+    source_projectile.kineticEnergy = (unsigned char)projectile->kineticEnergy;
+    source_projectile.attack = (unsigned char)projectile->attack;
+    source_projectile.eventIndex = source_event_index;
+    raw_c14[0] = (unsigned char)(source_projectile.next & 0xffu);
+    raw_c14[1] = (unsigned char)(source_projectile.next >> 8);
+    raw_c14[2] = (unsigned char)(source_projectile.slot & 0xffu);
+    raw_c14[3] = (unsigned char)(source_projectile.slot >> 8);
+    raw_c14[4] = source_projectile.kineticEnergy;
+    raw_c14[5] = source_projectile.attack;
+    raw_c14[6] = (unsigned char)(source_projectile.eventIndex & 0xffu);
+    raw_c14[7] = (unsigned char)(source_projectile.eventIndex >> 8);
+    things.projectiles = &source_projectile;
+    things.projectileCount = 1;
+    things.rawThingData[THING_TYPE_PROJECTILE] = raw_c14;
+    things.thingCounts[THING_TYPE_PROJECTILE] = 1;
+    things.loaded = 1;
+    if (!dm1_v1_projectile_get_impact_attack_f0216_from_source_for_profile_pc34(
+            &things, &source_projectile, source_profile,
+            rng, &receipt)) {
+        return 0;
+    }
+    if (media720_poison_bolt &&
+        projectile->projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT) {
+        /* MEDIA720's F0216 return changed, while its lightning calculation
+         * remains MEDIA029's legacy multiply-by-five path. */
+        receipt.impactAttack = (source_projectile.kineticEnergy >> 4) + 1;
+    }
+    out_receipt->impactAttack = receipt.impactAttack;
+    out_receipt->poisonAttack = receipt.poisonAttack;
+    out_receipt->attackTypeCode = receipt.attackTypeCode;
+    return 1;
+}
+
+static int csb_v1_runtime_resolve_creature_projectile_impact_f0216(
+    void *opaque,
+    const struct ProjectileInstance_Compat *projectile,
+    int impact_target,
+    struct RngState_Compat *rng,
+    DM1ProjectileImpactReceipt_Compat *out_receipt)
+{
+    const CSB_V1_F0216ImpactContext *context =
+        (const CSB_V1_F0216ImpactContext *)opaque;
+    if (!context) return 0;
+    return csb_v1_runtime_projectile_impact_f0216_for_source(
+        projectile, context->variant_id, context->event_index,
+        impact_target, rng, out_receipt);
+}
+
+static int csb_v1_runtime_creature_projectile_has_f0216_source(
+    CSB_V1_VariantId variant_id,
+    const struct ProjectileInstance_Compat *projectile)
+{
+    switch (variant_id) {
+    case CSB_V1_VARIANT_ST20_EN:
+    case CSB_V1_VARIANT_ST21_EN:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+    case CSB_V1_VARIANT_ST_F20J:
+    case CSB_V1_VARIANT_ST_F20E:
+    case CSB_V1_VARIANT_FMTOWNS_EN:
+    case CSB_V1_VARIANT_FMTOWNS_JA:
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+        break;
+    default:
+        return 0;
+    }
+    if (!projectile ||
+        projectile->ownerKind != PROJECTILE_OWNER_CREATURE ||
+        projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL) {
+        return 0;
+    }
+    switch (projectile->projectileSubtype) {
+    case PROJECTILE_SUBTYPE_FIREBALL:
+    case PROJECTILE_SUBTYPE_SLIME:
+    case PROJECTILE_SUBTYPE_LIGHTNING_BOLT:
+    case PROJECTILE_SUBTYPE_HARM_NON_MATERIAL:
+    case PROJECTILE_SUBTYPE_OPEN_DOOR:
+    case PROJECTILE_SUBTYPE_POISON_BOLT:
+    case PROJECTILE_SUBTYPE_POISON_CLOUD:
+        return 1;
+    default:
+        /* C04 DSA object throws and non-spell C14s use their own C05 owner
+         * path; do not make them fail F0219's spell-source admission. */
+        return 0;
+    }
+}
+
 static void csb_v1_runtime_apply_projectile_move_timeline_record(
     CSB_V1_RuntimeProfile *profile,
-    const struct DM1_DispatchRecord_V1 *record)
+    const struct DM1_DispatchRecord_V1 *record,
+    uint16_t source_event_index)
 {
     struct ProjectileInstance_Compat *projectile;
     struct ProjectileInstance_Compat new_state;
     struct ProjectileTickResult_Compat tick_result;
     struct CellContentDigest_Compat digest;
     struct RngState_Compat rng;
+    CSB_V1_F0216ImpactContext impact_context;
+    int uses_shared_rng;
     int slot;
 
     if (!profile || !record) return;
@@ -21828,18 +22000,32 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
      * CSB's bounded runtime delegates the source projectile motion math to
      * M10 F0811, then owns only CSB real-format byte-map digesting and event
      * requeueing. */
-    F0730_COMBAT_RngInit_Compat(
-        &rng,
-        profile->dungeon_seed ^ profile->game_time ^
-            ((uint32_t)projectile->mapX << 8) ^
-            ((uint32_t)projectile->mapY << 16) ^
-            (uint32_t)(slot << 24));
-    if (!F0811_PROJECTILE_Advance_Compat(
-            projectile,
-            &digest,
-            profile->game_time,
+    uses_shared_rng = csb_v1_runtime_creature_projectile_has_f0216_source(
+            profile->variant_id, projectile) &&
+        profile->csbwin_random_seed_valid;
+    if (uses_shared_rng) {
+        rng.seed = profile->csbwin_random_seed;
+        impact_context.event_index = source_event_index;
+        impact_context.variant_id = profile->variant_id;
+    } else {
+        F0730_COMBAT_RngInit_Compat(
             &rng,
-            &new_state,
+            profile->dungeon_seed ^ profile->game_time ^
+                ((uint32_t)projectile->mapX << 8) ^
+                ((uint32_t)projectile->mapY << 16) ^
+                (uint32_t)(slot << 24));
+    }
+    if (uses_shared_rng &&
+        !F0219_PROJECTILE_ProcessEvents48To49ForSource_Compat(
+            projectile, &digest, profile->game_time,
+            profile->current_level, 0, &rng, &new_state, &tick_result,
+            csb_v1_runtime_resolve_creature_projectile_impact_f0216,
+            &impact_context)) {
+        (void)F0813_PROJECTILE_Despawn_Compat(&profile->projectiles, slot);
+        return;
+    }
+    if (!uses_shared_rng && !F0811_PROJECTILE_Advance_Compat(
+            projectile, &digest, profile->game_time, &rng, &new_state,
             &tick_result)) {
         (void)F0813_PROJECTILE_Despawn_Compat(&profile->projectiles, slot);
         return;
@@ -21886,7 +22072,7 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
             profile,
             &tick_result.outAction,
             projectile,
-            NULL);
+            uses_shared_rng ? &rng : NULL);
     } else if (tick_result.emittedCombatAction &&
                tick_result.outAction.kind ==
                    COMBAT_ACTION_APPLY_DAMAGE_CHAMPION) {
@@ -21894,6 +22080,10 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
             profile,
             &tick_result.outAction,
             &rng);
+    }
+    if (uses_shared_rng) {
+        profile->csbwin_random_seed = rng.seed;
+        profile->csbwin_random_seed_valid = 1;
     }
     if (!tick_result.despawn &&
         tick_result.resultKind == PROJECTILE_RESULT_FLEW &&
@@ -23432,7 +23622,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
         case DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS:
             csb_v1_runtime_apply_projectile_move_timeline_record(
                 profile,
-                record);
+                record,
+                event_indices[i]);
             break;
         case DM1_EVENT_EXPLOSION:
             csb_v1_runtime_apply_explosion_timeline_record(profile, record);

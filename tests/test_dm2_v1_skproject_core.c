@@ -5003,7 +5003,8 @@ static void test_skwin_core_symbol_batch_cycle8(void)
               table1d3ba0[0].w2 == 0u && table1d3ed5[0].w2 == 2u,
           "DM2_1031_07d6 receipt records remap");
 
-    /* DM2_CLICK_MAGICAL_MAP_AT validates map-chip click and computes target. */
+    /* DM2_CLICK_MAGICAL_MAP_AT validates map-chip clicks using each source
+     * variant's event id: DOS/SPX v5 use 0x55; SKWIN/SPX v4 use 0x96. */
     memset(item_record, 0, sizeof(item_record));
     item_record[4] = 0x00u;
     item_record[5] = 0x20u; /* bits 13-15 == 0x2 -> map chip */
@@ -5011,9 +5012,10 @@ static void test_skwin_core_symbol_batch_cycle8(void)
     memset(magical_map_tiles, 0, sizeof(magical_map_tiles));
     magical_map_tiles[66] = 0x20u; /* right of party facing north: (6,6) */
     CHECK(dm2_v1_skproject_click_magical_map_at(
-              100, 80, 0x55u, 1u, 0u, 0u, 0x1234u, item_record,
+              83, 65, DM2_V1_SKPROJECT_MAP_CLICK_DOS, 0x55u,
+              1u, 4u, 0u, 0u, 0x1234u, item_record,
               sizeof(item_record), minion_record, sizeof(minion_record),
-              50, 40, 10, 2, 10, 2, 0, 0, 0, 5, 6,
+              50, 40, 7, 1, 7, 1, 0, 0, 0, 5, 6,
               magical_map_tiles, sizeof(magical_map_tiles), 10, 10, NULL,
               &map_receipt) == 1,
           "DM2_CLICK_MAGICAL_MAP_AT accepts valid map-chip click");
@@ -5023,13 +5025,88 @@ static void test_skwin_core_symbol_batch_cycle8(void)
           "DM2_CLICK_MAGICAL_MAP_AT preserves forward/side source vector order");
 
     CHECK(dm2_v1_skproject_click_magical_map_at(
-              100, 80, 0x54u, 1u, 0u, 0u, 0x1234u, item_record,
+              83, 65, DM2_V1_SKPROJECT_MAP_CLICK_DOS, 0x55u,
+              0u, 4u, 0u, 0u, 0x1234u, item_record,
               sizeof(item_record), minion_record, sizeof(minion_record),
-              50, 40, 10, 2, 10, 2, 0, 0, 0, 5, 6, NULL, 0, 0,
+              50, 40, 7, 1, 7, 1, 0, 0, 0, 5, 6,
+              magical_map_tiles, sizeof(magical_map_tiles), 10, 10, NULL,
+              &map_receipt) == 0,
+          "DM2_CLICK_MAGICAL_MAP_AT rejects a party without an active hero");
+    CHECK(!map_receipt.valid && map_receipt.blocked_missing_hero &&
+              !map_receipt.blocked_invalid_hero,
+          "DM2_CLICK_MAGICAL_MAP_AT distinguishes a missing active hero");
+
+    CHECK(dm2_v1_skproject_click_magical_map_at(
+              83, 65, DM2_V1_SKPROJECT_MAP_CLICK_DOS, 0x55u,
+              5u, 4u, 0u, 0u, 0x1234u, item_record,
+              sizeof(item_record), minion_record, sizeof(minion_record),
+              50, 40, 7, 1, 7, 1, 0, 0, 0, 5, 6,
+              magical_map_tiles, sizeof(magical_map_tiles), 10, 10, NULL,
+              &map_receipt) == 0,
+          "DM2_CLICK_MAGICAL_MAP_AT rejects a hero above the party count");
+    CHECK(!map_receipt.valid && map_receipt.blocked_invalid_hero &&
+              !map_receipt.blocked_missing_hero,
+          "DM2_CLICK_MAGICAL_MAP_AT records an invalid source hero");
+
+    CHECK(dm2_v1_skproject_click_magical_map_at(
+              83, 65, DM2_V1_SKPROJECT_MAP_CLICK_DOS, 0x55u,
+              1u, (uint8_t)(DM2_MAX_HEROES + 1u), 0u, 0u, 0x1234u,
+              item_record, sizeof(item_record), minion_record,
+              sizeof(minion_record), 50, 40, 7, 1, 7, 1, 0, 0, 0, 5,
+              6, magical_map_tiles, sizeof(magical_map_tiles), 10, 10,
+              NULL, &map_receipt) == 0,
+          "DM2_CLICK_MAGICAL_MAP_AT rejects a party above the source limit");
+    CHECK(!map_receipt.valid && map_receipt.blocked_invalid_hero &&
+              !map_receipt.blocked_missing_hero,
+          "DM2_CLICK_MAGICAL_MAP_AT records an invalid party size");
+
+    CHECK(dm2_v1_skproject_click_magical_map_at(
+              83, 65, DM2_V1_SKPROJECT_MAP_CLICK_SKWIN, 0x96u,
+              1u, 4u, 0u, 0u, 0x1234u, item_record,
+              sizeof(item_record), minion_record, sizeof(minion_record),
+              50, 40, 7, 1, 7, 1, 0, 0, 0, 5, 6,
+              magical_map_tiles, sizeof(magical_map_tiles), 10, 10, NULL,
+              &map_receipt) == 1,
+          "SKWIN magical-map event 0x96 is accepted");
+
+    CHECK(dm2_v1_skproject_click_magical_map_at(
+              83, 65, DM2_V1_SKPROJECT_MAP_CLICK_SPX_V4, 0x96u,
+              1u, 4u, 0u, 0u, 0x1234u, item_record,
+              sizeof(item_record), minion_record, sizeof(minion_record),
+              50, 40, 7, 1, 7, 1, 0, 0, 0, 5, 6,
+              magical_map_tiles, sizeof(magical_map_tiles), 10, 10, NULL,
+              &map_receipt) == 1,
+          "SPX v4 magical-map event 0x96 is accepted");
+
+    CHECK(dm2_v1_skproject_click_magical_map_at(
+              83, 65, DM2_V1_SKPROJECT_MAP_CLICK_SPX_V5, 0x55u,
+              1u, 4u, 0u, 0u, 0x1234u, item_record,
+              sizeof(item_record), minion_record, sizeof(minion_record),
+              50, 40, 7, 1, 7, 1, 0, 0, 0, 5, 6,
+              magical_map_tiles, sizeof(magical_map_tiles), 10, 10, NULL,
+              &map_receipt) == 1,
+          "SPX v5 magical-map event 0x55 is accepted");
+
+    CHECK(dm2_v1_skproject_click_magical_map_at(
+              83, 65, DM2_V1_SKPROJECT_MAP_CLICK_SPX_V4, 0x55u,
+              1u, 4u, 0u, 0u, 0x1234u, item_record,
+              sizeof(item_record), minion_record, sizeof(minion_record),
+              50, 40, 7, 1, 7, 1, 0, 0, 0, 5, 6, NULL, 0, 0,
               0, NULL, &map_receipt) == 0,
           "DM2_CLICK_MAGICAL_MAP_AT rejects wrong UI code");
     CHECK(!map_receipt.valid && map_receipt.blocked_not_magical_map,
           "DM2_CLICK_MAGICAL_MAP_AT receipt records wrong-code block");
+
+    CHECK(dm2_v1_skproject_click_magical_map_at(
+              83, 65, (DM2_V1_SkprojectMapClickVariant)99, 0x55u,
+              1u, 4u, 0u, 0u, 0x1234u, item_record,
+              sizeof(item_record), minion_record, sizeof(minion_record),
+              50, 40, 7, 1, 7, 1, 0, 0, 0, 5, 6,
+              magical_map_tiles, sizeof(magical_map_tiles), 10, 10, NULL,
+              &map_receipt) == 0,
+          "DM2_CLICK_MAGICAL_MAP_AT rejects an unknown source variant");
+    CHECK(!map_receipt.valid && map_receipt.blocked_invalid_variant,
+          "DM2_CLICK_MAGICAL_MAP_AT records unknown source variant");
 }
 
 static void fixture_querydb_wall_ornate_loader(

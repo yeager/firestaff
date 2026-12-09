@@ -1693,3 +1693,30 @@ cell occupant consumes the projectile, reduces the correct champion's health,
 records `MaximumDamageReceived`, and schedules the C12 HUD hide event. Natural
 original-media projectile hits, source G0349 draw parity, poison, death side
 effects, and cross-platform gameplay remain open.
+
+## CSB natural C04 projectile F0216 source adapter (2026-12-09)
+
+Natural creature-owned C14 movement now enters the source-aware F0219 path with
+the persistent G0349 seed. At impact, the C14 subtype is converted to the
+corresponding encoded spell Thing and wrapped in a temporary byte-matched C14
+record bound to the dispatched C48/C49 event index. The adapter selects
+F0216 source branches by CSB variant: Atari ST/F20E/F20J use the older branch;
+Amiga 3.1/3.5 use MEDIA722; FM Towns combines MEDIA720's poison-bolt return
+with the older lightning formula. It then commits the updated seed
+after F0219 damage handling. Champion and creature hits, plus ordinary door
+impacts, can resolve the source formula; free flight and other non-damage
+targets consume no F0216 draws. The general projectile path remains unchanged,
+including C04 DSA object throws and launcher projectiles whose associated C05
+ownership is not yet authenticated here.
+
+Verification: `csb_v1_runtime_tick_accumulator` includes an independent
+FM Towns lightning RNG oracle, Amiga 3.1/3.5 MEDIA722 lightning oracles,
+free-flight and variant-specific poison-bolt controls, and an invalid
+event-index rejection check. It passes alongside
+`csb_v1_atari_campaign_group_events_real`,
+`dm1_v1_projectile_impact_attack_f0216_pc34_compat`, and the F0219 synthetic
+source-phase test. The C04 integration fixture reaches its first C48 free-flight
+dispatch but does not cause an impact, so it does not verify end-to-end event
+index binding at the F0216 callback. Original Atari Utility `MINI.DAT` is absent
+from the available `.firestaff` paths, so this does not prove a natural
+original-media impact or cross-platform profile parity.

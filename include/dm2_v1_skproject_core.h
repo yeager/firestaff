@@ -762,8 +762,12 @@ typedef struct {
     int16_t input_x;
     int16_t input_y;
     uint16_t input_code;
+    uint8_t input_variant;
+    uint8_t source_curacthero;
+    uint8_t source_hero_count;
     uint16_t item_in_hand;
     uint8_t blocked_missing_hero;
+    uint8_t blocked_invalid_hero;
     uint8_t blocked_missing_item;
     uint8_t blocked_not_magical_map;
     uint8_t blocked_not_map_chip;
@@ -773,6 +777,7 @@ typedef struct {
     uint8_t blocked_invalid_tile;
     uint8_t blocked_invalid_hand;
     uint8_t blocked_invalid_direction;
+    uint8_t blocked_invalid_variant;
     uint8_t blocked_same_position;
     int16_t map_origin_x;
     int16_t map_origin_y;
@@ -792,6 +797,15 @@ typedef struct {
     uint8_t requested_update_right_panel;
     uint32_t receipt_hash;
 } DM2_V1_SkprojectUiMagicalMapClickReceipt;
+
+/* SKProject does not use one magical-map click event in every runtime:
+ * DOS/SPX v5 dispatch 0x55, while SKWIN/SPX v4 dispatch 0x96. */
+typedef enum {
+    DM2_V1_SKPROJECT_MAP_CLICK_DOS = 0,
+    DM2_V1_SKPROJECT_MAP_CLICK_SKWIN = 1,
+    DM2_V1_SKPROJECT_MAP_CLICK_SPX_V4 = 2,
+    DM2_V1_SKPROJECT_MAP_CLICK_SPX_V5 = 3
+} DM2_V1_SkprojectMapClickVariant;
 
 typedef struct {
     uint16_t button;
@@ -3334,11 +3348,15 @@ int dm2_v1_skproject_1031_07d6_remap_ui_tables(
     DM2_V1_SkprojectUiNodeRef *table1d3ed5,
     uint16_t table1d3ed5_count,
     DM2_V1_SkprojectUiTableRemapReceipt *out_receipt);
+/* source_curacthero is the one-based SKProject party.curacthero value;
+ * dm2_v1_runtime_get_active_champion_index() returns its zero-based index. */
 int dm2_v1_skproject_click_magical_map_at(
     int16_t click_x,
     int16_t click_y,
+    DM2_V1_SkprojectMapClickVariant variant,
     uint16_t ui_code,
-    uint8_t current_hero,
+    uint8_t source_curacthero,
+    uint8_t source_hero_count,
     uint8_t current_actmode,
     uint8_t party_dir,
     uint16_t item_in_hand,

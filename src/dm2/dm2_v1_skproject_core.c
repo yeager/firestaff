@@ -3739,15 +3739,20 @@ int dm2_v1_skproject_1031_07d6_remap_ui_tables(
     return 1;
 }
 
-/* SKULLWIN/c_1031.cpp:834 DM2_CLICK_MAGICAL_MAP_AT — bounded source receipt.
-   This covers active-hand validation, map-cell selection, direction-relative
-   target coordinates, and destination-tile admission. Other-level lookup and
-   the live record/map transaction still belong to the runtime owner. */
+/* SKULLWIN/c_1031.cpp:834, SKWIN/SkWinCore.cpp:24955,
+   SKWINSPX/src/v4/skuievnt.cpp:636, and
+   SKWINSPX/src/v5/SK1031.cpp:834 DM2_CLICK_MAGICAL_MAP_AT — bounded source
+   receipt. DOS/SPX v5 dispatch 0x55; SKWIN/SPX v4 dispatch 0x96. This covers
+   active-hand validation, map-cell selection, direction-relative target
+   coordinates, and destination-tile admission. Other-level lookup and the
+   live record/map transaction still belong to the runtime owner. */
 int dm2_v1_skproject_click_magical_map_at(
     int16_t click_x,
     int16_t click_y,
+    DM2_V1_SkprojectMapClickVariant variant,
     uint16_t ui_code,
-    uint8_t current_hero,
+    uint8_t source_curacthero,
+    uint8_t source_hero_count,
     uint8_t current_actmode,
     uint8_t party_dir,
     uint16_t item_in_hand,
@@ -3777,6 +3782,7 @@ int dm2_v1_skproject_click_magical_map_at(
     int32_t rx, ry, mod_x, mod_y, div, cell_x, cell_y;
     int16_t tile_x, tile_y;
     uint8_t tile, tile_type;
+    uint16_t expected_ui_code;
     size_t tile_index;
 
     (void)passage;
@@ -3786,9 +3792,27 @@ int dm2_v1_skproject_click_magical_map_at(
     receipt.input_x = click_x;
     receipt.input_y = click_y;
     receipt.input_code = ui_code;
+    receipt.input_variant = (uint8_t)variant;
+    receipt.source_curacthero = source_curacthero;
+    receipt.source_hero_count = source_hero_count;
     receipt.item_in_hand = item_in_hand;
     receipt.party_dir = party_dir;
-    if (current_hero == 0u) {
+    /* SKProject curacthero is one-based. M11's
+     * dm2_v1_runtime_get_active_champion_index() in
+     * src/dm2/dm2_v1_runtime.c:22932 is zero-based, so callers must convert
+     * its result before entering this source-shaped helper. */
+    if (source_hero_count == 0u) {
+        receipt.blocked_missing_hero = 1u;
+        *out_receipt = receipt;
+        return 0;
+    }
+    if (source_hero_count > DM2_MAX_HEROES ||
+        source_curacthero > source_hero_count) {
+        receipt.blocked_invalid_hero = 1u;
+        *out_receipt = receipt;
+        return 0;
+    }
+    if (source_curacthero == 0u) {
         receipt.blocked_missing_hero = 1u;
         *out_receipt = receipt;
         return 0;
@@ -3808,7 +3832,21 @@ int dm2_v1_skproject_click_magical_map_at(
         *out_receipt = receipt;
         return 0;
     }
-    if (ui_code != 0x55u) {
+    switch (variant) {
+    case DM2_V1_SKPROJECT_MAP_CLICK_DOS:
+    case DM2_V1_SKPROJECT_MAP_CLICK_SPX_V5:
+        expected_ui_code = 0x55u;
+        break;
+    case DM2_V1_SKPROJECT_MAP_CLICK_SKWIN:
+    case DM2_V1_SKPROJECT_MAP_CLICK_SPX_V4:
+        expected_ui_code = 0x96u;
+        break;
+    default:
+        receipt.blocked_invalid_variant = 1u;
+        *out_receipt = receipt;
+        return 0;
+    }
+    if (ui_code != expected_ui_code) {
         receipt.blocked_not_magical_map = 1u;
         *out_receipt = receipt;
         return 0;
