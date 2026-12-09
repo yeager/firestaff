@@ -4412,6 +4412,19 @@ int csb_v1_viewport_f0172_random_floor_ornament_allowed_pc34(
         (element == 1 || open_fake_wall_corridor);
 }
 
+int csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(int view_slot)
+{
+    /* ReDMCSB DUNVIEW.C G0191, MEDIA720: D3L2/D3R2/D3L/D3R use
+     * G0191[0]/[1]/[2]/[4], whose native bitmap increments are all zero.
+     * The nearby D3C entry is index 3 and increment 1; it is not one of
+     * these four side lanes. */
+    static const int offsets[] = {0, 0, 0, 0};
+    if (view_slot < 0 || view_slot >= (int)(sizeof(offsets) / sizeof(offsets[0]))) {
+        return -1;
+    }
+    return offsets[view_slot];
+}
+
 void csb_v1_viewport_apply_runtime_drawer_binding(
     CSB_V1_ViewportConfig *cfg,
     const CSB_V1_ViewportRuntimeDrawerBinding *binding)
@@ -5400,11 +5413,11 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
          cfg->floor_ornament_random_count > 0) &&
         cfg->floor_ornament_index_table) {
         enum { M616_FIRST_FLOOR_ORNAMENT = 385, VARIANTS_PER_ORNAMENT = 6 };
-        static const struct { int slot; int rel_depth; int rel_lateral; int view_offset; } fo_squares[] = {
-            {0, 3, -2, 0}, /* D3L2: G0206[2][0] */
-            {1, 3,  2, 1}, /* D3R2: G0206[2][1] */
-            {2, 3, -1, 2}, /* D3L:  G0206[2][2] */
-            {3, 3,  1, 3}, /* D3R:  G0206[2][3] */
+        static const struct { int slot; int rel_depth; int rel_lateral; } fo_squares[] = {
+            {0, 3, -2}, /* D3L2: G0206[2][0], G0191 increment 0 */
+            {1, 3,  2}, /* D3R2: G0206[2][1], G0191 increment 0 */
+            {2, 3, -1}, /* D3L:  G0206[2][2], G0191 increment 0 */
+            {3, 3,  1}, /* D3R:  G0206[2][3], G0191 increment 0 */
         };
         for (int fi = 0; fi < 4; fi++) {
             int16_t sq_x = 0, sq_y = 0;
@@ -5435,9 +5448,12 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
                         cfg->floor_ornament_index_table_count) {
                     int global_idx = (int)cfg->floor_ornament_index_table[
                         ordinal - 1];
+                    int view_offset =
+                        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(
+                            fo_squares[fi].slot);
                     int gfx = M616_FIRST_FLOOR_ORNAMENT +
                         global_idx * VARIANTS_PER_ORNAMENT +
-                        fo_squares[fi].view_offset;
+                        view_offset;
                     vp.floor_ornament_indices[fo_squares[fi].slot] =
                         (int16_t)gfx;
                 }

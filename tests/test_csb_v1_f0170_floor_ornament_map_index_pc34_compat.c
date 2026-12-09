@@ -48,6 +48,16 @@ int main(void)
         csb_v1_viewport_f0172_random_floor_ornament_allowed_pc34(0x48u), 0);
     expect_ordinal("teleporter state bit does not use F0170",
         csb_v1_viewport_f0172_random_floor_ornament_allowed_pc34(0xA8u), 0);
+    expect_ordinal("G0191 D3L2 native variant increment",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(0), 0);
+    expect_ordinal("G0191 D3R2 native variant increment",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(1), 0);
+    expect_ordinal("G0191 D3L native variant increment",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(2), 0);
+    expect_ordinal("G0191 D3R native variant increment",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(3), 0);
+    expect_ordinal("G0191 variant resolver rejects an unknown view slot",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(4), -1);
 
     if (failures != 0) {
         printf("FAIL csb_v1_f0170_floor_ornament_map_index_pc34_compat: %d failures\n",

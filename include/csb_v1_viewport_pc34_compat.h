@@ -690,6 +690,8 @@ int csb_v1_viewport_f0170_random_floor_ornament_ordinal_pc34(
     int random_ornament_count);
 int csb_v1_viewport_f0172_random_floor_ornament_allowed_pc34(
     uint8_t raw_square);
+/* F0172 native M616 variant increment for D3L2/D3R2/D3L/D3R slots 0..3. */
+int csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(int view_slot);
 
 typedef struct {
     CSB_V1_ViewportObjectSpriteDrawer object_sprite_drawer;
