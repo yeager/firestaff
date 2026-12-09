@@ -158,7 +158,7 @@ static int csb_v1_runtime_stage_csbwin_save_policy(
     CSB_V1_RuntimeProfile *candidate);
 static uint32_t csb_v1_runtime_fnv1a32(const uint8_t *bytes, size_t size);
 static uint32_t csb_v1_runtime_read_le32(const uint8_t *bytes);
-static int csb_v1_runtime_request_source_sound(
+int csb_v1_runtime_request_source_sound(
     CSB_V1_RuntimeProfile *profile, CsbV1AudioRequest *request);
 static int csb_v1_runtime_dsa_get_wing_talents(void *user,
                                                uint16_t fingerprint,
@@ -766,7 +766,7 @@ static int csb_v1_runtime_rotate_wall_cell_sensors(
     int cell);
 static uint16_t csb_v1_runtime_csbwin_item16_group_thing(
     uint16_t monster_index);
-static int csb_v1_runtime_request_source_sound(
+int csb_v1_runtime_request_source_sound(
     CSB_V1_RuntimeProfile *profile,
     CsbV1AudioRequest *request);
 
@@ -4937,7 +4937,7 @@ static int csb_v1_runtime_creature_movement_sound_index(int creature_type)
  * performs the division before multiplication; preserve that integer order.
  * The I34 branch below exists only for non-product ReDMCSB reference fixtures.
  */
-static int csb_v1_runtime_request_source_sound(
+int csb_v1_runtime_request_source_sound(
     CSB_V1_RuntimeProfile *profile,
     CsbV1AudioRequest *request)
 {
@@ -4955,6 +4955,22 @@ static int csb_v1_runtime_request_source_sound(
             csb_v1_audio_runtime_amiga_sound_spec(request->soundIndex);
         uint8_t left_volume, right_volume;
         if (!amiga_spec) return 0;
+        if (request->mode > CSB_V1_MODE_PLAY_IF_PRIORITIZED) {
+            struct DM1_Event_V1 event;
+            /* ReDMCSB SOUND.C F0064 schedules deferred requests before
+             * F0505 computes position gain; the due event carries its
+             * source position and re-enters F0064 next tick. */
+            memset(&event, 0, sizeof(event));
+            event.map_time = DM1_MAP_TIME_MAKE(
+                (uint32_t)profile->current_level,
+                profile->game_time + (uint32_t)request->mode - 1u);
+            event.type = DM1_EVENT_PLAY_SOUND;
+            event.priority = amiga_spec->priority;
+            event.b_mapX = (uint8_t)request->mapX;
+            event.b_mapY = (uint8_t)request->mapY;
+            event.c_cell = (uint8_t)request->soundIndex;
+            return csb_v1_runtime_add_timeline_event(profile, &event) >= 0;
+        }
         if (!csb_v1_audio_runtime_amiga_spatial_volume(
                 profile->party_x, profile->party_y, profile->party_dir,
                 request->mapX, request->mapY,
@@ -23408,13 +23424,21 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             {
                 CsbV1AudioRequest snd;
                 memset(&snd, 0, sizeof(snd));
-                /* ReDMCSB SOUND.C F0064:1537-1544 puts sound priority in
-                 * EVENT.A.Priority and sound index in EVENT.C.SoundIndex.
-                 * The F31 C.SoundIndex is record->cell here. */
+                /* ReDMCSB SOUND.C F0064:1537-1544 stores the scheduled
+                 * sound index in EVENT.C.SoundIndex. F31 and A31/A35 use
+                 * the same source field; PC reference fixtures use Priority. */
                 snd.soundIndex = (profile->variant_id ==
                                       CSB_V1_VARIANT_FMTOWNS_EN ||
                                   profile->variant_id ==
-                                      CSB_V1_VARIANT_FMTOWNS_JA)
+                                      CSB_V1_VARIANT_FMTOWNS_JA ||
+                                  profile->variant_id ==
+                                      CSB_V1_VARIANT_AMIGA31_EN ||
+                                  profile->variant_id ==
+                                      CSB_V1_VARIANT_AMIGA31_MULTI ||
+                                  profile->variant_id ==
+                                      CSB_V1_VARIANT_AMIGA35_EN ||
+                                  profile->variant_id ==
+                                      CSB_V1_VARIANT_AMIGA35_MULTI)
                     ? (int16_t)record->cell : (int16_t)record->aux0;
                 snd.mapX = (int16_t)record->mapX;
                 snd.mapY = (int16_t)record->mapY;

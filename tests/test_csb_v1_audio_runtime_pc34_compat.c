@@ -1,4 +1,5 @@
 #include "csb_v1_audio_runtime_pc34_compat.h"
+#include "csb_v1_runtime_pc34_compat.h"
 #include "asset_find_by_hash.h"
 
 #include <stdio.h>
@@ -339,6 +340,44 @@ static void test_amiga_stereo_queue(void)
           "immediate Amiga sound leaves both pending slots intact");
 }
 
+static void test_amiga_deferred_sound_request(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CsbV1AudioRequest request;
+    const struct DM1_Event_V1 *event;
+    int event_index;
+    memset(&request, 0, sizeof(request));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = CSB_V1_VARIANT_AMIGA31_EN;
+    profile.current_level = 2;
+    profile.game_time = 41u;
+    profile.party_x = 10;
+    profile.party_y = 10;
+    profile.party_dir = 0;
+    request.soundIndex = CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
+    request.mapX = 12;
+    request.mapY = 10;
+    request.mode = CSB_V1_MODE_PLAY_ONE_TICK_LATER;
+    CHECK(csb_v1_runtime_request_source_sound(&profile, &request) == 1,
+          "A31 F0064 accepts the one-tick-later sound request");
+    CHECK(profile.timeline_queue.eventCount == 1,
+          "A31 deferred sound stays in the source timeline until due");
+    event_index = profile.timeline_queue.eventCount > 0
+        ? profile.timeline_queue.timeline[0] : -1;
+    event = event_index >= 0
+        ? &profile.timeline_queue.events[event_index] : NULL;
+    CHECK(event && event->type == DM1_EVENT_PLAY_SOUND &&
+              event->map_time == DM1_MAP_TIME_MAKE(2, 42u) &&
+              event->priority == 10u && event->c_cell == request.soundIndex &&
+              event->b_mapX == 12u && event->b_mapY == 10u,
+          "A31 delayed event retains due time, priority, sound index and source square");
+    CHECK(profile.audio_runtime.totalCompletedPlays == 0u &&
+              profile.audio_runtime.amigaPendingSoundIndex[0] ==
+                  CSB_V1_SOUND_NONE,
+          "A31 deferred request does not play or enter the current tick queue");
+    csb_v1_runtime_cleanup(&profile);
+}
+
 static void test_immediate_clears_pending(void)
 {
     CsbV1AudioRuntime runtime;
@@ -467,6 +506,7 @@ int main(void)
     test_rejections();
     test_completed_play_history();
     test_amiga_stereo_queue();
+    test_amiga_deferred_sound_request();
     test_immediate_clears_pending();
     test_pending_priority_arbitration();
     test_flush_contract();

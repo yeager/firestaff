@@ -1319,6 +1319,10 @@ int csb_v1_f0026_main_get_bounded_value(
  * After this call, dungeon-layer accessors return ENDOF until
  * csb_v1_runtime_boot() is called again with a valid dungeon. */
 void csb_v1_runtime_cleanup(CSB_V1_RuntimeProfile *profile);
+/* ReDMCSB SOUND.C F0064 source-owned sound request. Platform variants retain
+ * their own spatial volume, delayed-event payload, and pending policy. */
+int csb_v1_runtime_request_source_sound(
+    CSB_V1_RuntimeProfile *profile, CsbV1AudioRequest *request);
 
 /* Copy the imported/loaded CSB party into the runtime profile.
  * This is intentionally a snapshot: UI/utility flow owns the source state,
