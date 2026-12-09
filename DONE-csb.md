@@ -1,3 +1,13 @@
+- 2026-12-09: Add Atari ST original-media D1C object receipts for DB6 armour
+  and DB7 clothing. The Utility `MINI.DAT` test follows each Thing through
+  F0141 ObjectInfo, the Atari G0237 aspect table, and G0209's native graphic,
+  then verifies that unlinking the Thing changes pixels in the reported live
+  object rectangle. DB6 `0x182b` is tested behind `0xd82a` and weapon `0x145b`
+  on map 6; DB7 `0x1c02` is tested behind `0x0d95` on map 5. This covers two
+  authentic chain entries and proves live-frame participation only; it is not
+  source-pixel or original-executable parity, complete DB6-DB9 coverage, or
+  proof of far-cell rendering. Test: `csb_v1_m11_launcher_handoff_boundary`.
+
 - 2026-12-09: Restore the Atari ST F0349 mouth animation layer. The source
   `MEDIA009` path draws C205/C206 directly at screen `(56,46)`, while Firestaff's
   Atari C232 renderer returned before the generic viewport-relative C545 layer.

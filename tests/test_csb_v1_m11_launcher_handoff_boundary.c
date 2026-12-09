@@ -3759,8 +3759,12 @@ static void expect_atari_mini_random_wall_ornament(
                 "Atari original MINI F0172 ordinal zero clears the random alcove");
 }
 
-static void expect_atari_mini_db7_clothing(M11_GameViewState *view,
-                                             const char *data_dir)
+static void expect_atari_mini_object_view(
+    M11_GameViewState *view, const char *data_dir, const char *label,
+    int level, int map_x, int map_y, int party_x, int party_y,
+    int party_dir, uint16_t thing_id, const uint16_t *expected_chain,
+    size_t expected_chain_count, int expected_type, int expected_info_index,
+    int expected_source_aspect)
 {
     char save_path[1024];
     uint8_t *save_bytes = NULL;
@@ -3771,55 +3775,66 @@ static void expect_atari_mini_db7_clothing(M11_GameViewState *view,
     CSB_V1_DungeonData *original;
     CSB_V1_F0141G0209ObjectInfoReceiptPc34 info;
     M11_Dm1FloorItemHostPresentationReceipt receipt;
-    unsigned char with_clothing[320 * 200];
-    unsigned char without_clothing[320 * 200];
-    const int level = 5, map_x = 25, map_y = 11;
-    const uint16_t clothing = 0x1c02u;
+    unsigned char with_object[320 * 200];
+    unsigned char without_object[320 * 200];
     const uint8_t *record;
     const uint8_t *aspect;
     const M11_AssetSlot *native;
     int old_level, old_x, old_y, old_dir, old_inventory, graphic_id;
     unsigned int changed_pixels = 0u;
     int source_contract = 0;
+    int cursor;
 
     if (!view || !data_dir ||
         snprintf(save_path, sizeof(save_path),
                  "%s/Chaos Strikes Back Utility.stx::MINI.DAT", data_dir) >=
                  (int)sizeof(save_path) ||
         !asset_read_virtual_path_alloc(save_path, &save_bytes, &save_size)) {
-        expect_skip("original Atari Utility MINI.DAT is unavailable for DB7 clothing");
+        expect_skip("original Atari Utility MINI.DAT is unavailable for object view");
         return;
     }
     candidate = (CSB_V1_DungeonData *)calloc(1u, sizeof(*candidate));
     if (!candidate || csb_v1_atari_save_load_dungeon_pc34_compat(
             save_bytes, save_size, candidate, &save_info) !=
             CSB_V1_ATARI_SAVE_OK) {
-        expect_true(0, "original Atari Utility MINI.DAT parses for DB7 clothing");
+        expect_true(0, "original Atari Utility MINI.DAT parses for object view");
         if (candidate) csb_v1_dungeon_free(candidate);
         free(candidate);
         free(save_bytes);
         return;
     }
     profile = (CSB_V1_BootProfile *)view->csbBootProfile;
-    record = csb_v1_dungeon_get_thing_record(candidate, clothing,
+    record = csb_v1_dungeon_get_thing_record(candidate, thing_id,
                                               NULL, NULL, NULL);
+    cursor = csb_v1_dungeon_get_first_thing(candidate, level, map_x, map_y);
+    source_contract = expected_chain && expected_chain_count > 0u;
+    for (size_t i = 0u; source_contract && i < expected_chain_count; ++i) {
+        if (cursor < 0 || cursor == CSB_THING_ENDOFLIST ||
+            cursor == CSB_THING_PARTY ||
+            (uint16_t)cursor != expected_chain[i]) {
+            source_contract = 0;
+            break;
+        }
+        cursor = csb_v1_dungeon_f0159_get_next_thing_pc34(
+            candidate, (uint16_t)cursor);
+    }
+    source_contract = source_contract && cursor == CSB_THING_ENDOFLIST;
     memset(&info, 0, sizeof(info));
     memset(&receipt, 0, sizeof(receipt));
-    source_contract = profile &&
+    source_contract = source_contract && profile &&
         indexed_frame_hash(save_bytes, save_size) == 0x0d225b7bu &&
-        csb_v1_dungeon_f0159_get_next_thing_pc34(candidate,
-            (uint16_t)csb_v1_dungeon_get_first_thing(candidate, level,
-                                                     map_x, map_y)) == clothing &&
         record &&
         csb_v1_dungeon_get_square_type(candidate, level, map_x, map_y) == 1 &&
-        csb_v1_dungeon_get_square_type(candidate, level, map_x, map_y + 1) == 1 &&
+        csb_v1_dungeon_get_square_type(candidate, level, party_x, party_y) == 1 &&
         view->csbAtariStObjectAspectsValid &&
         csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
-            candidate, clothing, &info) && info.valid &&
-        info.thing_type == 7 && info.object_info_index == 0 &&
-        view->csbAtariStObjectAspects[info.object_info_index] == 1;
+            candidate, thing_id, &info) && info.valid &&
+        info.thing_type == expected_type &&
+        info.object_info_index == expected_info_index &&
+        view->csbAtariStObjectAspects[info.object_info_index] ==
+            expected_source_aspect;
     if (source_contract) {
-        aspect = view->dm1NativeObjectAspects + 1 * 6;
+        aspect = view->dm1NativeObjectAspects + expected_source_aspect * 6;
         graphic_id = 360 + aspect[0];
         native = M11_AssetLoader_Load(&view->assetLoader, (unsigned)graphic_id);
         source_contract = native && native->loaded && native->pixels &&
@@ -3838,28 +3853,28 @@ static void expect_atari_mini_db7_clothing(M11_GameViewState *view,
         old_inventory = view->inventoryPanelActive;
         profile->runtime.dungeon_handle = candidate;
         profile->runtime.current_level = level;
-        profile->runtime.party_x = map_x;
-        profile->runtime.party_y = map_y + 1;
-        profile->runtime.party_dir = 0;
+        profile->runtime.party_x = party_x;
+        profile->runtime.party_y = party_y;
+        profile->runtime.party_dir = party_dir;
         view->inventoryPanelActive = 0;
         csb_v1_dungeon_set_current(candidate);
         csb_v1_dungeon_set_current_level(level);
-        memset(with_clothing, 0, sizeof(with_clothing));
-        M11_GameView_Draw(view, with_clothing, 320, 200);
+        memset(with_object, 0, sizeof(with_object));
+        M11_GameView_Draw(view, with_object, 320, 200);
         M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
         source_contract = receipt.valid && receipt.floorItemLane &&
             receipt.graphicsId == graphic_id &&
             receipt.assetWidth == native->width &&
             receipt.assetHeight == native->height;
         if (source_contract && csb_dungeon_move_thing_default(
-                clothing, map_x, map_y, -1, -1) == 0) {
-            memset(without_clothing, 0, sizeof(without_clothing));
-            M11_GameView_Draw(view, without_clothing, 320, 200);
+                thing_id, map_x, map_y, -1, -1) == 0) {
+            memset(without_object, 0, sizeof(without_object));
+            M11_GameView_Draw(view, without_object, 320, 200);
             for (int y = 0; y < receipt.destinationH; ++y)
                 for (int x = 0; x < receipt.destinationW; ++x) {
                     const size_t pixel = (size_t)(receipt.destinationY + y) *
                         320u + (size_t)(receipt.destinationX + x);
-                    if (with_clothing[pixel] != without_clothing[pixel])
+                    if (with_object[pixel] != without_object[pixel])
                         ++changed_pixels;
                 }
         }
@@ -3874,7 +3889,7 @@ static void expect_atari_mini_db7_clothing(M11_GameViewState *view,
     }
     expect_true(source_contract && receipt.valid && receipt.floorItemLane &&
                     receipt.graphicsId == graphic_id && changed_pixels > 0u,
-                "Atari original MINI DB7 clothing selects its G0209 graphic in D1C and changes the live frame");
+                label);
     csb_v1_dungeon_free(candidate);
     free(candidate);
     free(save_bytes);
@@ -4909,8 +4924,17 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                 "Atari ST ANIM.C handoff reaches a live native C127 mirror");
         }
         if (requested == M12_PRESENTATION_V1_ORIGINAL) {
+            static const uint16_t db7_chain[] = {0x0d95u, 0x1c02u};
+            static const uint16_t db6_chain[] = {0xd82au, 0x145bu, 0x182bu};
             expect_atari_mini_native_d1c_weapon(&view, data_dir);
-            expect_atari_mini_db7_clothing(&view, data_dir);
+            expect_atari_mini_object_view(&view, data_dir,
+                "Atari original MINI DB7 clothing selects its G0209 graphic in D1C and changes the live frame",
+                5, 25, 11, 25, 12, 0, 0x1c02u, db7_chain,
+                sizeof(db7_chain) / sizeof(db7_chain[0]), 7, 0, 1);
+            expect_atari_mini_object_view(&view, data_dir,
+                "Atari original MINI DB6 armour selects its G0209 graphic in D1C and changes the live frame",
+                6, 15, 22, 16, 22, 3, 0x182bu, db6_chain,
+                sizeof(db6_chain) / sizeof(db6_chain[0]), 6, 91, 24);
         }
         M11_GameView_Shutdown(&view);
         M12_StartupMenu_Destroy(&menu);
