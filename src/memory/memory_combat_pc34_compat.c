@@ -365,7 +365,19 @@ static int combat_champion_is_lucky(
         luckCur = champ->statisticLuck;
         luckMin = champ->statisticLuckMin;
         luckMax = champ->statisticLuckMax;
-        if (luckCur <= 0) {
+        if (champ->useLegacyF0308LuckRange) {
+            /* ReDMCSB CHAMPION.C F0308 MEDIA029 (S20/S21/F20/F31):
+             * M002_RANDOM uses the unsigned-byte current Luck as its range. */
+            const unsigned int range = (unsigned char)luckCur;
+            if (range == 0u) {
+                isLucky = 0;
+            } else {
+                unsigned int r = F0732_COMBAT_RngRandom_Compat(
+                    rng, (int)range);
+                if (outRngCalls) *outRngCalls += 1;
+                isLucky = (r > (unsigned int)percentage) ? 1 : 0;
+            }
+        } else if (luckCur <= 0) {
             /* ReDMCSB: CHAMPION.C F0308 lines 1146-1151, PC/I34E
              * MEDIA722 branch.  Luck <= 0 forces the non-lucky outcome
              * without drawing random(luck * 2). */
@@ -761,11 +773,13 @@ int F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
  *  Group C — Resolvers (F0735 champion→creature, F0736 creature→champion)
  * ========================================================== */
 
-int F0735_COMBAT_ResolveChampionMelee_Compat(
+static int f0735_combat_resolve_champion_melee_compat(
     struct CombatantChampionSnapshot_Compat* attacker,
     const struct WeaponProfile_Compat* weapon,
     const struct CombatantCreatureSnapshot_Compat* defender,
     struct RngState_Compat* rng,
+    CombatMeleeStrengthResolver_Compat strengthResolver,
+    void* strengthContext,
     struct CombatResult_Compat* out)
 {
     int doubledMapDifficulty;
@@ -865,7 +879,16 @@ int F0735_COMBAT_ResolveChampionMelee_Compat(
         out->hitLanded = 1;
         out->rawAttackRoll = rand1;
 
-        baseDamage = attacker->strengthActionHand;
+        if (strengthResolver) {
+            int strengthDraws = 0;
+            if (!strengthResolver(strengthContext, rng, &baseDamage,
+                                 &strengthDraws)) {
+                return 0;
+            }
+            out->rngCallCount += strengthDraws;
+        } else {
+            baseDamage = attacker->strengthActionHand;
+        }
         if (baseDamage == 0) {
             /* BUG0_81 weak-branch entry: uninitialised `damage` in original.
              * We deterministically set damage0 to 0 and walk the recovery arm. */
@@ -976,6 +999,32 @@ done:
     /* Explosion/smoke follow-up populates aux0 for future phase 14 use. */
     out->followupEventAux0 = AttackSize_ToExplosionAttack[0];
     return 1;
+}
+
+int F0735_COMBAT_ResolveChampionMelee_Compat(
+    struct CombatantChampionSnapshot_Compat* attacker,
+    const struct WeaponProfile_Compat* weapon,
+    const struct CombatantCreatureSnapshot_Compat* defender,
+    struct RngState_Compat* rng,
+    struct CombatResult_Compat* out)
+{
+    return f0735_combat_resolve_champion_melee_compat(
+        attacker, weapon, defender, rng, NULL, NULL, out);
+}
+
+int F0735_COMBAT_ResolveChampionMeleeWithStrength_Compat(
+    struct CombatantChampionSnapshot_Compat* attacker,
+    const struct WeaponProfile_Compat* weapon,
+    const struct CombatantCreatureSnapshot_Compat* defender,
+    struct RngState_Compat* rng,
+    CombatMeleeStrengthResolver_Compat strengthResolver,
+    void* strengthContext,
+    struct CombatResult_Compat* out)
+{
+    if (!strengthResolver) return 0;
+    return f0735_combat_resolve_champion_melee_compat(
+        attacker, weapon, defender, rng, strengthResolver,
+        strengthContext, out);
 }
 
 static int combat_resolve_creature_melee(

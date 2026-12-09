@@ -161,6 +161,10 @@ struct CombatantChampionSnapshot_Compat {
      * builds: F0307 observes every statistic as zero.  This is selected
      * from verified source media at world handoff, never from a user toggle. */
     int preserveMegamaxF0307Bug;
+    /* ReDMCSB CHAMPION.C F0308 MEDIA029 (including Atari/FMTowns) uses
+     * M002_RANDOM(Luck), while MEDIA722 uses M002_RANDOM((uint8_t)Luck << 1).
+     * Set from the authenticated CSB media variant; zero keeps PC/I34 rules. */
+    int useLegacyF0308LuckRange;
 };
 
 /*
@@ -337,6 +341,23 @@ int F0735_COMBAT_ResolveChampionMelee_Compat(
     const struct WeaponProfile_Compat* weapon,
     const struct CombatantCreatureSnapshot_Compat* defender,
     struct RngState_Compat* rng,
+    struct CombatResult_Compat* out);
+
+typedef int (*CombatMeleeStrengthResolver_Compat)(
+    void* context,
+    struct RngState_Compat* rng,
+    int* outStrength,
+    int* outRngCallCount);
+
+/* Variant for source runtimes where F0231 invokes F0312 only after the hit
+ * gate. The legacy entry above keeps callers with precomputed strength intact. */
+int F0735_COMBAT_ResolveChampionMeleeWithStrength_Compat(
+    struct CombatantChampionSnapshot_Compat* attacker,
+    const struct WeaponProfile_Compat* weapon,
+    const struct CombatantCreatureSnapshot_Compat* defender,
+    struct RngState_Compat* rng,
+    CombatMeleeStrengthResolver_Compat strengthResolver,
+    void* strengthContext,
     struct CombatResult_Compat* out);
 
 int F0736_COMBAT_ResolveCreatureMelee_Compat(

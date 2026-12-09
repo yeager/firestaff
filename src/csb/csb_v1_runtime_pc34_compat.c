@@ -9088,6 +9088,13 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
     out->preserveMegamaxF0307Bug =
         profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
         profile->variant_id == CSB_V1_VARIANT_ST21_EN;
+    out->useLegacyF0308LuckRange =
+        profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20J ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
     out->statisticLuck = csb_v1_runtime_stat_or_default(
         champion,
         CSB_V1_STAT_LUCK,
@@ -16885,6 +16892,39 @@ static int csb_v1_runtime_f0312_action_hand_strength(
     return strength;
 }
 
+typedef struct {
+    const CSB_V1_RuntimeProfile *profile;
+    int champion_index;
+    const CSB_V1_Champion *champion;
+    uint16_t action_thing;
+    const CSB_V1_RuntimeWeaponInfoPc34 *weapon_info;
+} CSB_V1_MeleeStrengthContextPc34;
+
+static int csb_v1_runtime_resolve_melee_strength_pc34(
+    void *context,
+    struct RngState_Compat *rng,
+    int *out_strength,
+    int *out_rng_call_count)
+{
+    const CSB_V1_MeleeStrengthContextPc34 *strength_context =
+        (const CSB_V1_MeleeStrengthContextPc34 *)context;
+    if (out_strength) *out_strength = 0;
+    if (out_rng_call_count) *out_rng_call_count = 0;
+    if (!strength_context || !out_strength || !out_rng_call_count || !rng ||
+        !strength_context->profile || !strength_context->champion) {
+        return 0;
+    }
+    *out_strength = csb_v1_runtime_f0312_action_hand_strength(
+        strength_context->profile,
+        strength_context->champion_index,
+        strength_context->champion,
+        strength_context->action_thing,
+        strength_context->weapon_info,
+        rng);
+    *out_rng_call_count = 1;
+    return 1;
+}
+
 static int csb_v1_runtime_potion_projectile_subtype(
     const CSB_V1_RuntimeProfile *profile,
     uint16_t thing,
@@ -19836,6 +19876,7 @@ int csb_v1_runtime_perform_melee_action(
     struct WeaponProfile_Compat weapon;
     struct CombatResult_Compat combat;
     struct RngState_Compat rng;
+    CSB_V1_MeleeStrengthContextPc34 strength_context;
     uint16_t action_thing;
     int dx = 0;
     int dy = 0;
@@ -19997,14 +20038,10 @@ int csb_v1_runtime_perform_melee_action(
             champion,
             CSB_V1_STAT_DEX,
             CSB_V1_STAT_CUR);
-        attacker.strengthActionHand =
-            csb_v1_runtime_f0312_action_hand_strength(
-                profile,
-                champion_index,
-                champion,
-                action_thing,
-                runtime_weapon_ptr,
-                &rng);
+        /* ReDMCSB PROJEXPL.C F0231 calls F0312 only after the dexterity and
+         * luck hit gate succeeds. Resolve it lazily there so misses do not
+         * consume the strength roll and the shared G0349 stream stays ordered. */
+        attacker.strengthActionHand = 0;
         attacker.skillLevelParry =
             csb_v1_runtime_imported_skill_level(champion, 7);
         attacker.skillLevelAction =
@@ -20021,6 +20058,13 @@ int csb_v1_runtime_perform_melee_action(
             champion,
             CSB_V1_STAT_LUCK,
             CSB_V1_STAT_MIN);
+        attacker.useLegacyF0308LuckRange =
+            profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST_F20J ||
+            profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+            profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+            profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
         attacker.wounds = champion->Wounds;
         csb_v1_runtime_build_melee_weapon_profile(
             action_index,
@@ -20028,11 +20072,18 @@ int csb_v1_runtime_perform_melee_action(
             runtime_weapon_ptr,
             &weapon);
 
-        if (!F0735_COMBAT_ResolveChampionMelee_Compat(
+        strength_context.profile = profile;
+        strength_context.champion_index = champion_index;
+        strength_context.champion = champion;
+        strength_context.action_thing = action_thing;
+        strength_context.weapon_info = runtime_weapon_ptr;
+        if (!F0735_COMBAT_ResolveChampionMeleeWithStrength_Compat(
                 &attacker,
                 &weapon,
                 &defender,
                 &rng,
+                csb_v1_runtime_resolve_melee_strength_pc34,
+                &strength_context,
                 &combat)) {
             return 1;
         }

@@ -8836,17 +8836,17 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
     CHECK(csb_v1_runtime_perform_melee_action(
               &profile, 0, DM1_ACTION_PUNCH, &result) == 1,
           "CSB melee action reaches the runtime owner");
-    /* F0229 selects an ordered melee target after one aligned-cell direction
-     * draw; F0312/F0231 then consume fourteen combat draws. BASE.C F0027 is
-     * the shared G0349 recurrence used by each macro. */
+    /* F0229 selects an ordered melee target without RNG. F0231 resolves its
+     * hit gate before calling F0312 for strength, then uses the shared BASE.C
+     * F0027/G0349 stream for damage. */
     for (i = 0; i < 15; ++i) {
         expected_random_seed =
             expected_random_seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
     }
     CHECK(expected_random_seed == UINT32_C(0x82b0b38f) &&
               profile.csbwin_random_seed == expected_random_seed &&
-              result.damage == 4 && result.creature_hp_after == 39,
-          "CSB F0312/F0231 uses 14 persistent G0349 draws and applies source damage");
+              result.damage == 1 && result.creature_hp_after == 42,
+          "CSB F0231 resolves the hit gate before F0312 and preserves its 15-draw G0349 stream");
     CHECK(result.performed && result.action_index == DM1_ACTION_PUNCH &&
               result.target_map_index == 0 && result.target_map_x == 1 &&
               result.target_map_y == 1,
@@ -8863,6 +8863,67 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
               &profile, 0, DM1_ACTION_PUNCH, &result) == 1 &&
               profile.csbwin_random_seed == expected_random_seed,
           "CSB melee with no target leaves the shared G0349 stream untouched");
+}
+
+static void test_csb_media029_f0308_luck_range(void)
+{
+    uint32_t seed;
+    int observed_variant_difference = 0;
+
+    printf("\n-- CSB MEDIA029 F0308 Luck range --\n");
+    for (seed = 1u; seed < 8192u && !observed_variant_difference; ++seed) {
+        struct CombatantChampionSnapshot_Compat towns_attacker;
+        struct CombatantChampionSnapshot_Compat iigs_attacker;
+        struct CombatantCreatureSnapshot_Compat defender;
+        struct WeaponProfile_Compat weapon;
+        struct CombatResult_Compat towns_result;
+        struct CombatResult_Compat iigs_result;
+        struct RngState_Compat towns_rng;
+        struct RngState_Compat iigs_rng;
+
+        memset(&towns_attacker, 0, sizeof(towns_attacker));
+        memset(&iigs_attacker, 0, sizeof(iigs_attacker));
+        memset(&defender, 0, sizeof(defender));
+        memset(&weapon, 0, sizeof(weapon));
+        memset(&towns_result, 0, sizeof(towns_result));
+        memset(&iigs_result, 0, sizeof(iigs_result));
+
+        towns_attacker.championIndex = 0;
+        towns_attacker.currentHealth = 100;
+        towns_attacker.dexterity = 0;
+        towns_attacker.strengthActionHand = 100;
+        towns_attacker.statisticLuck = 40;
+        towns_attacker.statisticLuckMax = 100;
+        towns_attacker.statisticLuckMin = 0;
+        towns_attacker.useLegacyF0308LuckRange = 1;
+        iigs_attacker = towns_attacker;
+        iigs_attacker.useLegacyF0308LuckRange = 0;
+
+        defender.creatureType = CREATURE_TYPE_GIANT_SCORPION;
+        defender.dexterity = 80;
+        defender.defense = 0;
+        defender.doubledMapDifficulty = 30;
+        defender.healthBefore = 200;
+        weapon.hitProbability = 0;
+        weapon.damageFactor = 32;
+
+        if (!F0730_COMBAT_RngInit_Compat(&towns_rng, seed) ||
+            !F0730_COMBAT_RngInit_Compat(&iigs_rng, seed) ||
+            !F0735_COMBAT_ResolveChampionMelee_Compat(
+                &towns_attacker, &weapon, &defender, &towns_rng,
+                &towns_result) ||
+            !F0735_COMBAT_ResolveChampionMelee_Compat(
+                &iigs_attacker, &weapon, &defender, &iigs_rng,
+                &iigs_result)) {
+            continue;
+        }
+        observed_variant_difference =
+            towns_attacker.statisticLuck != iigs_attacker.statisticLuck ||
+            towns_result.luckyHit != iigs_result.luckyHit ||
+            towns_result.damageApplied != iigs_result.damageApplied;
+    }
+    CHECK(observed_variant_difference,
+          "F31 MEDIA029 uses M002_RANDOM(Luck), distinct from MEDIA722's doubled range");
 }
 
 static void test_csbwin_resume_file_applies_runtime_handoff(void)
@@ -9910,6 +9971,7 @@ int main(void)
     test_csbwin_gameblock2_summary_applies_runtime_handoff();
     test_csbwin_item16_claims_live_ai_ownership();
     test_csb_melee_action_returns_native_hp_receipt();
+    test_csb_media029_f0308_luck_range();
     test_csbwin_resume_file_applies_runtime_handoff();
     test_csbwin_extended_resume_file_handoff();
     test_csbwin_core_save_export_roundtrips_runtime();

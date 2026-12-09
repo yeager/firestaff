@@ -3294,14 +3294,14 @@ int main(void)
                 if (group_record) hp_after = f31_group_total_hp(group_record);
                 draw_count_valid = f31_f0027_draw_count(
                     seed_before, seed_after, &draws);
-                CHECK(group_record && hp_after < hp_before,
-                      "F31 PUNCH's authentic F0231 roll damages the adjacent retail group");
+                CHECK(group_record && hp_after + 4u == hp_before,
+                      "F31 PUNCH's authentic F0231 roll applies its four-point hit to the adjacent retail group");
                 CHECK(seed_before == UINT32_C(0x00007ae3) &&
                           draw_count_valid &&
-                          draws == 15u &&
-                          seed_after == UINT32_C(0xab4756c8) &&
+                          draws == 16u &&
+                          seed_after == UINT32_C(0xfd81f133) &&
                           seed_after == f31_f0027_advance(seed_before, draws),
-                      "F31 melee commits exactly 15 persistent BASE.C F0027 draws");
+                      "F31 F0231 commits the source hit, strength and conditional damage draws to BASE.C F0027");
             }
         }
         CHECK(live_profile &&
@@ -4066,6 +4066,8 @@ int main(void)
             csb_v1_audio_runtime_pc34_sound_spec(17);
         uint32_t plays_before = runtime->audio_runtime.totalCompletedPlays;
         int16_t heard_index = -1;
+        uint32_t completed_sequence;
+        int heard_expected_pcm = 0;
         sound_event.map_time = DM1_MAP_TIME_MAKE(
             (uint32_t)runtime->current_level, runtime->game_time + 1u);
         sound_event.type = DM1_EVENT_PLAY_SOUND;
@@ -4091,12 +4093,20 @@ int main(void)
               "F31 C20 selects C.SoundIndex at its due tick, not A.Priority");
         memset(&tick_receipt, 0, sizeof(tick_receipt));
         CHECK(csb_v1_runtime_f0261_process_tick(runtime, &tick_receipt) &&
-                  runtime->audio_runtime.totalCompletedPlays > plays_before &&
-                  csb_v1_audio_runtime_completed_play_at(
-                      &runtime->audio_runtime,
-                      runtime->audio_runtime.totalCompletedPlays,
-                      &heard_index) && heard_index == 17,
-              "F31 C20 flushes its authenticated PCM selector after dispatch");
+                  runtime->audio_runtime.totalCompletedPlays > plays_before,
+              "F31 C20 flushes pending PCM after dispatch");
+        for (completed_sequence = plays_before + 1u;
+             completed_sequence <= runtime->audio_runtime.totalCompletedPlays;
+             ++completed_sequence) {
+            if (csb_v1_audio_runtime_completed_play_at(
+                    &runtime->audio_runtime, completed_sequence,
+                    &heard_index) && heard_index == 17) {
+                heard_expected_pcm = 1;
+                break;
+            }
+        }
+        CHECK(heard_expected_pcm,
+              "F31 C20 completes its authenticated C.SoundIndex PCM despite concurrent game sounds");
     }
 
     /* ReDMCSB COMMAND.C:426 maps C070 to viewport-relative C545 and

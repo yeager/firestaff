@@ -1638,6 +1638,21 @@ route and geometry receipt, not an unobscured final-pixel comparison or a claim
 of full Amiga viewport parity. A31, A35M, A35E, Atari, and FM Towns focused
 real-media handoff tests all pass.
 
+## CSB F31 melee RNG ordering and PCM receipt (2026-12-09)
+
+F31 PUNCH now resolves the F0231 dexterity/luck hit gate before invoking
+F0312 strength, matching `PROJEXPL.C:F0231`. The strength calculation is
+provided lazily to the shared combat resolver, so misses do not consume its
+random draw early. Authenticated F31 EN and JA M11 runs both damage the
+adjacent original Prison group and commit the same 16-draw F0027 sequence
+from `0x00007ae3` to `0xfd81f133`. The fixture's damage receipt and group HP
+delta are checked through the normal C696 pointer action. F31 F0308 now uses
+the MEDIA029 `M002_RANDOM(Luck)` range; the authenticated variant selects it
+from its media identity. The C20 audio test scans the newly completed PCM
+sequence for source `C.SoundIndex`, so concurrent gameplay sounds do not hide
+the injected event. Tests: `csb_v1_runtime_tick_accumulator` and both English
+and Japanese `csb_v1_fmtowns_*_m11_real_media_handoff`.
+
 ## CSB Atari player melee and active-group ownership (2026-12-09)
 
 The original-media Atari campaign test now drives M11's action portrait and
