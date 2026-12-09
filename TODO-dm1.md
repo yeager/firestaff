@@ -136,40 +136,35 @@ ring. Tick-controlled ordinary M11 input reaches the east pad `(24,17,d1)` and
 steps off onto the safe treasure square `(25,17)`. It contains the original
 Stormring, Flammitt and Dagger; the rendered floor-item click retrieves the
 Dagger. The southern ring edge `(22,19)` is a candidate exit, but its natural
-step-off from Zoooom remains unverified. A focused real-media regression starts
-from a test-only pose at `(22,19,d2)` and verifies six ordinary M11 steps
-through `(21,19)`, `(20,19)`, `(19,19)`, `(19,18)` and `(19,17)`. A separate
-route test uses three living test champions and a test-only zero-HP cheat for
-Wizard Eye group125; native death cleanup removes its blocking thing. The live
-group-aware planner then reaches Door125's east face `(8,23)` without clearing
-any other groups. Ordinary movement reaches the button, the rendered click
-triggers the native event, and ordinary movement crosses to `(6,23)`. This does
-not verify the natural Zoooom step-off or combat against group125. The separate
-side teleporter `(25,16)` lands at `(15,12)`, beside a stair back to Level 9; it
-does not establish the continuation. Natural Zoooom departure, ordinary
-combat, passage beyond the east doors and the lower-floor stair remain open.
-In a local follow-up after the test-only Door125 opening and crossing, the
-group-aware down-stair planner found no route; its terrain-only query reached
-candidate stair `(4,0)`. This follow-up starts from the same cheated pose and
-removes only group125, so remaining group blockers and the correct stair
-approach still need verification.
-PC34 resolves three map9 down-stair transitions to map10: `(4,0)`, `(18,24)`
-and `(23,24)`. In that same post-crossing state, only `(5,0)`, facing the
-`(4,0)` stair, had a terrain-only route from `(6,23)`; no live-group route
-reached any stair approach. One terrain route sample passes creature squares
-currently indexed as groups125 `(0,31)` and96 `(8,1)`. It does not prove these
-are the only blockers or identify the intended stair; verify the central
-Skeleton Key puzzle and the ordinary route before treating this as completion.
-PC34 group101 at `(23,6)` carries the original Skeleton Key (`0x28a5`); group125
-at `(15,21)` carries no item. A focused test-only pose/HP-cheat CTest verifies
-group101's native death drop and ordinary floor pickup. The key's natural
-acquisition route, combat, and use at the central stair remain unverified.
-An isolated native-melee test from the fresh mirror roster does not yet work:
-IAIDO's action menu opened, but the rendered row click did not advance the game
-tick. `actionIndex == 0xff` alone does not establish a missing action set; an
-empty action hand maps to source action set 2. Inspect IAIDO's actual action
-hand, selected rows, and pointer dispatch against a working campaign attack
-before claiming a real Skeleton Key fight.
+step-off from Zoooom remains unverified. A 2026-12-09 ABI audit invalidated
+the local Level 10 runtime-test results recorded below: the CTest executable
+and manual probes linked against `libfirestaff_m11.a` built from commit
+`138061b9aa`, while the test source came from a later tree that changed the
+layout of `M11_GameViewState`. Rebuild the library from the current source and
+rerun the original-media tests before claiming Zoooom movement, Door125
+combat/button traversal, Skeleton Key drop/pickup, the keyhole, or stair
+descent as runtime-verified. A local CMake reconfigure started a 2,281-step
+full rebuild and was stopped; `trv2` did not resolve from this host. No product
+bug is established by the stale test failures or passes.
+
+Source-only PC34 map data gives a candidate route after Door125 is opened:
+from `(6,23)`, follow the south/east perimeter via `(0,31)`, `(6,31)`,
+`(16,29)`, `(20,28)`, `(27,18)`, `(25,13)`, `(23,11)`, `(21,9)` and the
+already-open Door154 at `(21,8)` to the group-generator plate at `(21,7)`, then
+approach the wall sensor at `(22,6)`. Sensor48 there targets the closed fake
+wall `(23,7)`; Wizard Eye group101 at `(23,6)` is behind it and carries the
+original Skeleton Key (`0x28a5`). This matches the hintbook's P-to-Q button
+sequence. The route crosses multiple live groups and the generator plate, so
+it is a static candidate only; ordinary M11 movement and combat remain to be
+verified. Group125 at `(15,21)` blocks Door125's west approach and carries no
+item. The keyhole sensor47 at `(19,22)` targets the fake wall beside the
+central stair, but the test-only keyhole/stair runtime result also needs a
+current-build rerun.
+
+The separate side teleporter `(25,16)` was reported to land at `(15,12)`, beside
+a stair back to Level 9; that runtime result also needs current-build
+verification. Natural Zoooom departure, combat, passage beyond Door125, and the
+lower-floor stair remain open.
 The MOCAGH Level 10 hintbook says the key is beyond the eastern scorpion area
 and should be saved for Level 11.
 PC34 source data maps that lock: C004 sensor47 at `(19,22)` requires icon183

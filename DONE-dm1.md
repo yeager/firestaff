@@ -1,32 +1,33 @@
 ## PC34 Level 10 Door125 button behavior (2026-12-09)
 
-Focused real-media tests verify both Door125's button and a route to it. In
-the route test, a test-only pose starts at the southern Zoooom rim `(22,19,d2)`
-with three living test champions. A test-only zero-HP combat cheat removes
-Wizard Eye group125 through the native group-death cleanup. The live
-group-aware planner then reaches the east button face `(8,23)` without clearing
-any additional groups, and ordinary M11 movement follows that route. With the
-leader empty-handed, a rendered click in the original center-button zone queues
-the native door event; ordinary movement crosses the opened door to `(6,23)`.
-The focused route test passes against the local original PC34 archive. This
-does not verify a natural Zoooom step-off, natural combat against group125, or
-the route onward to the lower-floor stair; those remain in `TODO-dm1.md`.
+Focused real-media tests cover Door125's button and a route to it. They use a
+test-only pose at the southern Zoooom rim `(22,19,d2)` and a test-only zero-HP
+combat cheat for Wizard Eye group125, then exercise native group-death cleanup,
+the rendered button, and ordinary movement across the opened door to `(6,23)`.
+The local pass previously recorded for these tests is not currently accepted
+as runtime evidence: an ABI audit found that the test binary linked against
+`libfirestaff_m11.a` built from commit `138061b9aa`, while the test source came
+from a later tree that changed `M11_GameViewState` layout. Rebuild and rerun
+against current libraries before claiming this behavior verified. Natural
+Zoooom departure, ordinary combat against group125, and the onward route remain
+open in `TODO-dm1.md`.
 
 ## PC34 Level 10 Skeleton Key possession and pickup (2026-12-09)
 
 Original PC34 group101 at `(23,6)` is a Wizard Eye with the Skeleton Key in
 its possession slot (`0x28a5`, Junk subtype 16). This matches the MOCAGH FTL
-hintbook's Level 10 treasure #20. A focused real-media CTest uses an explicit
-test pose and lethal-HP cheat, then verifies native group-death cleanup drops
-the original key exactly once and an ordinary rendered floor-item click picks
-it up. Natural travel and combat to group101 remain open.
+hintbook's Level 10 treasure #20. A focused real-media CTest is implemented
+with an explicit test pose and lethal-HP cheat to check native group-death
+cleanup and ordinary rendered pickup. Its previously recorded local pass also
+needs rerunning against current libraries because of the stale M11 ABI noted
+above. Natural travel and combat to group101 remain open.
 
-The same focused test now follows the key through the original C004 sensor47
-at `(19,22)`: icon183 is required to open the fake wall at `(19,23)`. From the
-test-only approach pose `(20,22,d3)`, ordinary rendered input consumes the key,
-opens the wall, and ordinary M11 movement descends the central stair at
-`(18,24)` to map index10 `(18,24,d2)`. Natural travel to group101 and combat
-remain open.
+The same test is written to follow the key through original C004 sensor47 at
+`(19,22)`: icon183 is required to open the fake wall at `(19,23)`. From the
+test-only approach pose `(20,22,d3)`, rendered input uses the key and M11 input
+descends the central stair at `(18,24)` to map index10 `(18,24,d2)`. Its local
+runtime result needs rerunning against current libraries because of the stale
+M11 ABI noted above. Natural travel to group101 and combat remain open.
 
 ## PC34 Level 10 Snake corridor and Key of B branch (2026-12-08)
 
