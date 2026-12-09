@@ -1986,8 +1986,15 @@ void dm2_v1_draw_map_chip(
     case 5:   /* teleporter base */
         frame = 2;
         break;
-    case 2:   /* pitfall base; animated/state frame is an overlay */
+    case 2:   /* pitfall and its source state/animation frames */
         frame = 3;
+        if (room.ornament_word6 != 0u) {
+            ++frame;
+            if ((flags & 0x0002) != 0 && cb->get_gametick &&
+                (((uint32_t)cb->get_gametick(ctx) & 1u) != 0u)) {
+                ++frame;
+            }
+        }
         break;
     case 16:  /* door with button/door-bit state supplied by the summary */
     case 17:
