@@ -5,6 +5,13 @@
 #define FD_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Floor descent: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
 static int dm1fd_events(const M11_GameViewState *s,int map,int x,int y,uint32_t when,int effect)
 {int n=0;for(int i=0;i<s->world.timeline.count;i++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[i];if(e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==map&&e->mapX==x&&e->mapY==y&&e->fireAtTick==when&&e->aux1==effect)n++;}return n;}
+static int dm1fd_same_timeline_event(const struct TimelineEvent_Compat *a,const struct TimelineEvent_Compat *b)
+{return a->kind==b->kind&&a->fireAtTick==b->fireAtTick&&a->mapIndex==b->mapIndex&&a->mapX==b->mapX&&a->mapY==b->mapY&&a->cell==b->cell&&a->aux0==b->aux0&&a->aux1==b->aux1&&a->aux2==b->aux2&&a->aux3==b->aux3&&a->aux4==b->aux4;}
+static int dm1fd_timeline_event_is_new(const struct TimelineEvent_Compat *event,int eventIndex,const struct TimelineEvent_Compat *before,int beforeCount,const struct TimelineQueue_Compat *after)
+{int oldMatches=0,currentMatches=0;for(int i=0;i<beforeCount;i++)oldMatches+=dm1fd_same_timeline_event(event,&before[i]);for(int i=0;i<eventIndex;i++)currentMatches+=dm1fd_same_timeline_event(event,&after->events[i]);return currentMatches>=oldMatches;}
+/* ReDMCSB MOVESENS.C:F0276:1776-1785 resolves HOLD to SET/CLEAR before F0272 queues the square event. */
+static int dm1fd_sensor_event_effect_matches(int sensorEffect,int eventEffect)
+{return sensorEffect==DM1_EFFECT_HOLD?(eventEffect==DM1_EFFECT_SET||eventEffect==DM1_EFFECT_CLEAR):eventEffect==sensorEffect;}
 static void dm1fd_report_frontier(M11_GameViewState *s,int mapIndex)
 {
  const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[mapIndex];
@@ -88,11 +95,26 @@ static int dm1fd_walk_to_square(M11_GameViewState *s,int map,int x,int y)
 {
  static const int moves[6]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT};
  static const M12_MenuInput inputs[6]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_TURN_RIGHT,M12_MENU_INPUT_TURN_LEFT};
+ const int traceGArea=map==7&&getenv("FIRESTAFF_TEST_DM1_LEVEL9_G_CHAMBER_ENTRY_ONLY")!=NULL;
  for(int n=0;n<512&&(s->world.party.mapIndex!=map||s->world.party.mapX!=x||s->world.party.mapY!=y);n++){
   if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;int action=-1;if(!dm1fd_plan_square(s,map,x,y,&action,0))return 0;if(action<0)break;
-  struct MovementResult_Compat edge;struct PartyState_Compat p=s->world.party;if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&p,moves[action],&edge)||edge.newMapIndex!=map)return 0;int nx=edge.newMapX,ny=edge.newMapY,nd=edge.newDirection;
+  int fromX=s->world.party.mapX,fromY=s->world.party.mapY,fromDirection=s->world.party.direction;struct MovementResult_Compat edge;struct PartyState_Compat p=s->world.party;if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&p,moves[action],&edge)||edge.newMapIndex!=map)return 0;int nx=edge.newMapX,ny=edge.newMapY,nd=edge.newDirection;
   if(action<4){p.mapX=nx;p.mapY=ny;p.direction=nd;struct PostMoveResolution_Compat post;if(!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&p,s->world.gameTick,&post)||post.finalMapIndex!=map)return 0;nx=post.finalMapX;ny=post.finalMapY;nd=post.finalDirection;}
+  unsigned char beforeTiles[32*32];struct TimelineEvent_Compat beforeEvents[TIMELINE_QUEUE_CAPACITY];int beforeEventCount=0;uint32_t beforeTick=s->world.gameTick;
+  if(traceGArea){size_t bytes=(size_t)s->world.dungeon->maps[map].width*s->world.dungeon->maps[map].height;if(bytes>sizeof(beforeTiles))return 0;memcpy(beforeTiles,s->world.dungeon->tiles[map].squareData,bytes);beforeEventCount=s->world.timeline.count;if(beforeEventCount>TIMELINE_QUEUE_CAPACITY)return 0;memcpy(beforeEvents,s->world.timeline.events,(size_t)beforeEventCount*sizeof(beforeEvents[0]));}
   uint32_t tick=s->world.gameTick;if(M11_GameView_HandleInput(s,inputs[action])==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||!pose(s,map,nx,ny,nd)||!dm1wt_poison(s))return 0;
+  if(traceGArea){
+   const struct DungeonMapDesc_Compat *mapDesc=&s->world.dungeon->maps[map];
+   fprintf(stderr,"Map7 G edge%d from%d,%d,d%d to%d,%d,d%d tick%u->%u input%d\n",n,fromX,fromY,fromDirection,nx,ny,nd,beforeTick,s->world.gameTick,action);
+   unsigned short enteredThing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,map,nx,ny);int enteredGuard=0;
+   while(enteredThing!=THING_NONE&&enteredThing!=THING_ENDOFLIST&&enteredGuard++<128){
+    if(THING_GET_TYPE(enteredThing)==THING_TYPE_SENSOR){int si=THING_GET_INDEX(enteredThing);if(si<s->world.things->sensorCount){const struct DungeonSensor_Compat *enteredSensor=&s->world.things->sensors[si];if(enteredSensor->sensorType==3)fprintf(stderr,"Map7 G edge%d entered C001 sensor%d cell%d delay%d effect%d once%d target%d,%d\n",n,si,THING_GET_CELL(enteredThing),enteredSensor->value,enteredSensor->effect,enteredSensor->onceOnly,enteredSensor->targetMapX,enteredSensor->targetMapY);}}
+    enteredThing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,enteredThing);
+   }
+   for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *event=&s->world.timeline.events[q];if(event->kind==TIMELINE_EVENT_SQUARE_STATE&&event->mapIndex==map&&dm1fd_timeline_event_is_new(event,q,beforeEvents,beforeEventCount,&s->world.timeline))fprintf(stderr,"Map7 G edge%d new square event due%u target%d,%d effect%d cell%d aux=%d/%d/%d/%d\n",n,event->fireAtTick,event->mapX,event->mapY,event->aux1,event->cell,event->aux0,event->aux2,event->aux3,event->aux4);}
+   for(int tx=0;tx<mapDesc->width;tx++)for(int ty=0;ty<mapDesc->height;ty++){size_t offset=(size_t)tx*mapDesc->height+(size_t)ty;unsigned char old=beforeTiles[offset],now=s->world.dungeon->tiles[map].squareData[offset];if(old!=now)fprintf(stderr,"Map7 G edge%d tile%d,%d %02x->%02x\n",n,tx,ty,old,now);}
+   int aAction=-1,aReachable=dm1fd_plan_square(s,map,14,20,&aAction,0);fprintf(stderr,"Map7 G edge%d A-plate live reachability%d action%d party%d,%d,d%d\n",n,aReachable,aAction,s->world.party.mapX,s->world.party.mapY,s->world.party.direction);
+  }
  }
  return s->world.party.mapIndex==map&&s->world.party.mapX==x&&s->world.party.mapY==y;
 }
@@ -311,16 +333,25 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
    fprintf(stderr,"Map7 C001 route candidate%d at%d,%d walk%d groups%d tick%u->%u delay%d effect%d target%d,%d\n",
     selected,sx,sy,walked,groupsOnSensor,triggerTick,s->world.gameTick,sensor.value,sensor.effect,sensor.targetMapX,sensor.targetMapY);
    if(!walked)continue;
+   int sensorDueWait=0,matchingEvents=0,overBoundEvents=0;
    for(int q=0;q<s->world.timeline.count;q++){
     const struct TimelineEvent_Compat *event=&s->world.timeline.events[q];
     if(event->kind==TIMELINE_EVENT_SQUARE_STATE&&event->mapIndex==map7&&
-       event->mapX==sensor.targetMapX&&event->mapY==sensor.targetMapY)
+       event->mapX==sensor.targetMapX&&event->mapY==sensor.targetMapY&&
+       dm1fd_sensor_event_effect_matches(sensor.effect,event->aux1)){
+     int32_t remaining=(int32_t)(event->fireAtTick-s->world.gameTick);matchingEvents++;
+     if(remaining>0&&remaining<=1024&&remaining>sensorDueWait)sensorDueWait=remaining;
+     else if(remaining<=0&&sensorDueWait==0)sensorDueWait=1;
+     else if(remaining>1024){overBoundEvents++;fprintf(stderr,"Map7 C001 pending event exceeds wait bound target%d,%d due%u effect%d remaining%d bound1024\n",event->mapX,event->mapY,event->fireAtTick,event->aux1,remaining);}
      fprintf(stderr,"Map7 C001 pending matching target%d,%d due%u effect%d cell%d\n",
       event->mapX,event->mapY,event->fireAtTick,event->aux1,event->cell);
+     }
    }
-   int waitTicks=(int)sensor.value+1;if(waitTicks>16)waitTicks=16;
-   for(int wait=0;wait<waitTicks;wait++)
-    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+   fprintf(stderr,"Map7 C001 sensor%d resolved-effect pending events%d beyond bound%d wait ticks%d\n",selected,matchingEvents,overBoundEvents,sensorDueWait);
+   int advancedTicks=0;
+   for(;advancedTicks<sensorDueWait;advancedTicks++)
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED){fprintf(stderr,"Map7 C001 sensor%d idle tick ignored after%d/%d\n",selected,advancedTicks,sensorDueWait);break;}
+   fprintf(stderr,"Map7 C001 sensor%d actual wait ticks%d gameTick%u\n",selected,advancedTicks,s->world.gameTick);
    for(int x=0;x<s->world.dungeon->maps[map7].width;x++)
     for(int y=0;y<s->world.dungeon->maps[map7].height;y++){
      unsigned char old=beforeSensor[x*s->world.dungeon->maps[map7].height+y];

@@ -322,13 +322,16 @@ that activates a teleporter or opens another passage. Trace ordinary M11
 movement and record sensor-driven tile changes from the G area before judging
 the connection.
 
-2026-12-09 G-area trace instrumentation: the controlled PC34 probe now records
-C001 sensors on the chamber-entry square and the resulting map/timeline state.
-It then visits at most eight currently reachable C001 squares using ordinary
-M11 movement, recording linked groups on each plate, queued square-state
-effects, tile deltas and renewed reachability to A `(14,20)`. This is diagnostic
-instrumentation only: it does not prove a continuous natural route, and the
-current-source original-media runtime has not yet been run with this trace.
+2026-12-09 G-area trace instrumentation: the controlled PC34 probe records
+C001 sensors and square-state tile deltas after each ordinary M11 step in the
+G area, including newly queued event fields and renewed live reachability to A
+`(14,20)`. After visiting a reachable C001 it matches pending square events by
+map and target, accounting for HOLD resolving to SET or CLEAR, then waits to the
+recorded due tick (bounded to 1,024 ticks) before checking tile deltas and
+replanning. Out-of-bound events are reported as undrained. It still visits at
+most eight candidate C001 squares and remains diagnostic instrumentation, not
+proof of a continuous natural route. The current-source original-media runtime
+has not yet been run with this trace.
 
 2026-12-08 G-area follow-up: with a test-only cheat setting all 17 live Level 8
 groups' HP to zero, the party still uses ordinary M11 movement from the
