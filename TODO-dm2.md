@@ -3690,3 +3690,18 @@ source files byte-for-byte. The regression is registered as
 `dm2_v1_mac_open_game_real_media`. This confirms safe rejection and edition
 isolation only; authentic Macintosh save discovery, creation, and resume
 remain incomplete.
+
+2026-12-09 M12 CLI pointer mapping parity: source-rectangle test clicks
+were mapped against the launcher's global logical size after a game handoff,
+even though the active DM2 view had a separate 320x200 presentation. The
+New Game center `(115,65)` is now mapped through the active game presentation
+and drawable/window transforms. With authentic FM Towns data, the existing
+`m12_main_menu_dm2_only_real_media` regression passed through the M12 game
+menu, New Game and accepted runtime movement. A separate direct FM Towns CLI
+launch passed the same New Game source-rectangle click and reached active
+gameplay; debug reported `source-click=115,65 window-click=115,65`. This
+covers the scripted source-rectangle adapter at that presentation size. It
+does not prove physical mouse input, other drawable scales or every game's
+pointer path. Mega CD autodiscovery and a Mega CD CLI route remain
+unsupported; its authentic CUE/BIN loader receipts do not establish launch
+support.

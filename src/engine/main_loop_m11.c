@@ -1589,6 +1589,82 @@ static int m11_map_window_pointer_to_game_source(
     return 1;
 }
 
+static int m11_map_game_source_to_window(
+    const M11_GameViewState* gameView,
+    int sourceX,
+    int sourceY,
+    int* outWindowX,
+    int* outWindowY)
+{
+    int presentedX = sourceX;
+    int presentedY = sourceY;
+    int windowW = 0;
+    int windowH = 0;
+    int drawableW = 0;
+    int drawableH = 0;
+    int contentW = 0;
+    int contentH = 0;
+    int rectX = 0;
+    int rectY = 0;
+    int rectW = 0;
+    int rectH = 0;
+    int drawableX;
+    int drawableY;
+
+    if (!gameView || !outWindowX || !outWindowY) return 0;
+    (void)M11_MapSourcePointToPresentedForPresentation(
+        gameView->presentationMode, gameView->presentationWidth,
+        gameView->presentationHeight, &presentedX, &presentedY);
+    if (!M11_Render_GetWindowAndDrawableSize(
+            &windowW, &windowH, &drawableW, &drawableH) ||
+        windowW <= 0 || windowH <= 0 || drawableW <= 0 || drawableH <= 0 ||
+        gameView->presentationWidth <= 0 ||
+        gameView->presentationHeight <= 0 ||
+        presentedX < 0 || presentedY < 0 ||
+        presentedX >= gameView->presentationWidth ||
+        presentedY >= gameView->presentationHeight) {
+        return 0;
+    }
+    /* A game launched from M12 still shares the launcher's renderer. Its
+     * global logical content can remain 1920x1080 while this game is drawn
+     * into a 320x200 presentation. Mapping against renderer content then
+     * injects pointer events into the top-left fraction of the window (for
+     * example source 115,65 becomes window 19,20 at 320x200), outside the
+     * real source-owned menu hit rect. Use the active game presentation as
+     * the logical content for this source-space to window-space transform. */
+    contentW = gameView->presentationWidth;
+    contentH = gameView->presentationHeight;
+    if (contentW <= 0 || contentH <= 0 || presentedX < 0 || presentedY < 0 ||
+        presentedX >= contentW || presentedY >= contentH) {
+        return 0;
+    }
+    if (M11_Render_GetPresentationFillWindow()) {
+        if (M11_Render_ComputeFillWindowPresentationRect(
+                drawableW, drawableH,
+                &rectX, &rectY, &rectW, &rectH) != M11_RENDER_OK) {
+            return 0;
+        }
+    } else if (M11_Render_ComputeDrawablePresentationRect(
+                   windowW, windowH, drawableW, drawableH,
+                   contentW, contentH, M11_Render_GetScaleMode(),
+                   M11_Render_GetIntegerScaling(),
+                   M11_Render_GetDisplayAspectMode(),
+                   &rectX, &rectY, &rectW, &rectH) != M11_RENDER_OK) {
+        return 0;
+    }
+    if (rectW <= 0 || rectH <= 0) return 0;
+
+    /* Target the center of the presented pixel, then invert the same
+     * drawable-to-window transform used by SDL pointer dispatch. */
+    drawableX = rectX + (int)(((int64_t)(presentedX * 2 + 1) * rectW) /
+                              (2 * contentW));
+    drawableY = rectY + (int)(((int64_t)(presentedY * 2 + 1) * rectH) /
+                              (2 * contentH));
+    *outWindowX = (int)(((int64_t)drawableX * windowW) / drawableW);
+    *outWindowY = (int)(((int64_t)drawableY * windowH) / drawableH);
+    return 1;
+}
+
 static int m11_map_window_touch_to_game_source(
     const M11_GameViewState* gameView,
     int windowX,
@@ -12930,6 +13006,8 @@ static M12_MenuInput m11_next_script_input(const char** cursor,
         int y = 0;
         int w = 0;
         int h = 0;
+        int sourceX;
+        int sourceY;
         const int isQuit = strncmp(start, "click:dm2-quit",
                                    sizeof("click:dm2-quit") - 1U) == 0;
         char event[64];
@@ -12945,14 +13023,21 @@ static M12_MenuInput m11_next_script_input(const char** cursor,
             if (outWaitForDm2Menu) *outWaitForDm2Menu = 1;
             return M12_MENU_INPUT_NONE;
         }
-        x += w / 2;
-        y += h / 2;
+        sourceX = x + w / 2;
+        sourceY = y + h / 2;
+        if (!m11_map_game_source_to_window(
+                gameView, sourceX, sourceY, &x, &y)) {
+            *cursor = start;
+            if (outWaitForDm2Menu) *outWaitForDm2Menu = 1;
+            return M12_MENU_INPUT_NONE;
+        }
         (void)snprintf(event, sizeof(event), "click:%d:%d", x, y);
         if (debug) {
             fprintf(stderr,
-                    "firestaff: autotest dm2-%s source-rect=%d,%d %dx%d click=%d,%d\n",
+                    "firestaff: autotest dm2-%s source-rect=%d,%d %dx%d source-click=%d,%d window-click=%d,%d\n",
                     isQuit ? "quit" : "new-game",
-                    x - w / 2, y - h / 2, w, h, x, y);
+                    sourceX - w / 2, sourceY - h / 2, w, h,
+                    sourceX, sourceY, x, y);
         }
         (void)m11_push_script_event_token(event, strlen(event));
         return M12_MENU_INPUT_NONE;
