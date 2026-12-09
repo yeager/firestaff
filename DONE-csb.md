@@ -1690,9 +1690,11 @@ queues shared F0321 damage and wounds through the normal end-of-tick path.
 `csb_v1_runtime_tick_accumulator` passes paired controls: an empty party cell
 leaves health unchanged, while a hit with a dead champion preceding the living
 cell occupant consumes the projectile, reduces the correct champion's health,
-records `MaximumDamageReceived`, and schedules the C12 HUD hide event. Natural
-original-media projectile hits, source G0349 draw parity, poison, death side
-effects, and cross-platform gameplay remain open.
+records `MaximumDamageReceived`, and schedules the C12 HUD hide event. A
+synthetic C04 C48/C49 hit now reaches F0216 and advances persistent G0349. A
+Swamp Slime fixture verifies the source `SLIME` C14 subtype and both F0217
+champion-poison chance outcomes, including the C75 continuation. Original-media
+hit parity, death side effects, and cross-platform gameplay remain open.
 
 ## CSB natural C04 projectile F0216 source adapter (2026-12-09)
 
@@ -1702,17 +1704,21 @@ corresponding encoded spell Thing and wrapped in a temporary byte-matched C14
 record bound to the dispatched C48/C49 event index. The adapter selects
 F0216 source branches by CSB variant: Atari ST/F20E/F20J use the older branch;
 Amiga 3.1/3.5 use MEDIA722; FM Towns combines MEDIA720's poison-bolt return
-with the older lightning formula. It then commits the updated seed
-after F0219 damage handling. Champion and creature hits, plus ordinary door
-impacts, can resolve the source formula; free flight and other non-damage
-targets consume no F0216 draws. The general projectile path remains unchanged,
+with the older lightning formula. Swamp Slime C04 launch preserves the encoded
+`SLIME` Thing (`0xFF81`), and F0217 transfers its F0216 poison attack to the
+champion hit path, where the source M005(2) chance controls F0322 and C75. It
+then commits the updated seed after F0219 damage handling. Champion and
+creature hits, plus ordinary door impacts, can resolve the source formula; free
+flight and other non-damage targets consume no F0216 draws. The general
+projectile path remains unchanged,
 including C04 DSA object throws and launcher projectiles whose associated C05
 ownership is not yet authenticated here.
 
 Verification: `csb_v1_runtime_tick_accumulator` includes an independent
 FM Towns lightning RNG oracle, Amiga 3.1/3.5 MEDIA722 lightning oracles,
-free-flight and variant-specific poison-bolt controls, and an invalid
-event-index rejection check. It passes alongside
+free-flight and variant-specific poison-bolt controls, an invalid event-index
+rejection check, and a synthetic Swamp Slime C04/C48/C49 hit covering F0216
+slime RNG, both F0217 poison branches, and C75 scheduling. It passes alongside
 `csb_v1_atari_campaign_group_events_real`,
 `dm1_v1_projectile_impact_attack_f0216_pc34_compat`, and the F0219 synthetic
 source-phase test. The synthetic Red Dragon fixture carries a C04-created

@@ -4160,6 +4160,179 @@ static void test_csb_f0216_natural_projectile_source_adapter(void)
           "C04 DSA object projectiles are not misrouted into magical F0216");
 }
 
+static void test_csb_swamp_slime_creates_source_slime_thing(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    int launched = 0;
+    uint32_t candidate;
+
+    printf("\n-- CSB Swamp Slime C14 source Thing --\n");
+    for (candidate = 0; candidate < 256u && !launched; ++candidate) {
+        make_c38_giggler_steal_fixture(
+            &profile, &dungeon, raw, sizeof(raw), 41u);
+        raw[86] = CSB_CREATURE_TYPE_SWAMP_SLIME;
+        profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed =
+            test_c38_seed_before_f0228(candidate);
+        if (csb_v1_runtime_tick_v1(&profile) == 1 &&
+            profile.projectiles.count == 1) {
+            launched = 1;
+        }
+    }
+
+    CHECK(launched,
+          "Swamp Slime C38 reaches its ranged projectile branch for a source seed");
+    CHECK(launched && profile.projectiles.count == 1 &&
+              profile.projectiles.entries[0].ownerKind ==
+                  PROJECTILE_OWNER_CREATURE &&
+              profile.projectiles.entries[0].projectileCategory ==
+                  PROJECTILE_CATEGORY_MAGICAL &&
+              profile.projectiles.entries[0].projectileSubtype ==
+                  PROJECTILE_SUBTYPE_SLIME &&
+              profile.projectiles.entries[0].poisonAttack > 0,
+          "Swamp Slime maps to encoded SLIME 0xFF81, not POISON_BOLT 0xFF86");
+}
+
+static void test_csb_swamp_slime_c49_poison_effect(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct DM1_EventQueue_V1 projectile_only_queue;
+    struct DM1_Event_V1 first_move;
+    uint8_t raw[160];
+    uint32_t candidate;
+    uint32_t hit_time = 0;
+    uint16_t expected_poison_attack = 0;
+    int launched = 0;
+    int impacted = 0;
+    int poison_applied = 0;
+    int poison_missed = 0;
+
+    printf("\n-- CSB Swamp Slime F0217 champion poison --\n");
+    for (candidate = 0; candidate < 256u &&
+         !(poison_applied && poison_missed); ++candidate) {
+        int move_index;
+        int tick;
+        int reached_party = 0;
+        int current_impact = 0;
+
+        make_c38_giggler_steal_fixture(
+            &profile, &dungeon, raw, sizeof(raw), 41u);
+        raw[86] = CSB_CREATURE_TYPE_SWAMP_SLIME;
+        profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed =
+            test_c38_seed_before_f0228(candidate);
+        if (csb_v1_runtime_tick_v1(&profile) != 1 ||
+            profile.projectiles.count != 1 ||
+            profile.projectiles.entries[0].projectileSubtype !=
+                PROJECTILE_SUBTYPE_SLIME) {
+            continue;
+        }
+        launched = 1;
+        move_index = find_queued_event_type(
+            &profile, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS);
+        if (move_index < 0) continue;
+        first_move = profile.timeline_queue.events[move_index];
+        if (!dm1v1_event_queue_init(
+                &projectile_only_queue, profile.game_time) ||
+            dm1v1_event_add(&projectile_only_queue, &first_move) != 0) {
+            continue;
+        }
+        profile.timeline_queue = projectile_only_queue;
+
+        for (tick = 0; tick < 8 &&
+             profile.projectiles.entries[0].mapY != 2; ++tick) {
+            struct ProjectileInstance_Compat *projectile =
+                &profile.projectiles.entries[0];
+            profile.party_state.Champions[0].Cell =
+                (uint8_t)((projectile->cell + 2) & 3);
+            if (csb_v1_runtime_tick_v1(&profile) != 1) break;
+        }
+        reached_party = profile.projectiles.entries[0].mapY == 2;
+        if (!reached_party ||
+            count_queued_event_type(&profile, DM1_EVENT_MOVE_PROJECTILE) == 0) {
+            continue;
+        }
+
+        profile.party_state.Champions[0].Cell =
+            (uint8_t)profile.projectiles.entries[0].cell;
+        for (tick = 0; tick < 4; ++tick) {
+            const struct ProjectileInstance_Compat *projectile =
+                &profile.projectiles.entries[0];
+            const int expected_slot = projectile->slotIndex;
+            const int expected_map = projectile->mapIndex;
+            const int expected_x = projectile->mapX;
+            const int expected_y = projectile->mapY;
+            const int expected_cell = projectile->cell;
+            uint32_t expected_seed = profile.csbwin_random_seed;
+            int dispatch_index;
+
+            expected_poison_attack = (uint16_t)(
+                test_source_random(&expected_seed, 16) + 10);
+            hit_time = profile.game_time;
+            if (csb_v1_runtime_tick_v1(&profile) != 1) break;
+            for (dispatch_index = 0;
+                 dispatch_index < profile.last_timeline_dispatch.count;
+                 ++dispatch_index) {
+                const struct DM1_DispatchRecord_V1 *record =
+                    &profile.last_timeline_dispatch.records[dispatch_index];
+                if (record->eventType == DM1_EVENT_MOVE_PROJECTILE &&
+                    record->aux0 == expected_slot &&
+                    record->mapIndex == expected_map &&
+                    record->mapX == expected_x &&
+                    record->mapY == expected_y &&
+                    record->cell == expected_cell) {
+                    current_impact = 1;
+                    break;
+                }
+            }
+            if (current_impact) break;
+        }
+        if (!current_impact) continue;
+        impacted = 1;
+        if (profile.party_state.Champions[0].PoisonDose > 0) {
+            int poison_event = find_queued_event_type(
+                &profile, DM1_EVENT_POISON_CHAMPION);
+            poison_applied = 1;
+            CHECK(poison_event >= 0,
+                  "successful F0217 poison chance enqueues a C75 event");
+            if (poison_event >= 0) {
+                const struct DM1_Event_V1 *event =
+                    &profile.timeline_queue.events[poison_event];
+                CHECK(profile.party_state.Champions[0].PoisonDose ==
+                          expected_poison_attack,
+                      "F0216 SLIME poison uses its first M003(16) draw plus ten");
+                CHECK(profile.party_state.Champions[0].PoisonEventCount == 1u &&
+                          DM1_MAP_TIME_TIME(event->map_time) == hit_time + 36u &&
+                          event->priority == 0u &&
+                          event->c_effect ==
+                              (uint8_t)(expected_poison_attack - 1u) &&
+                          profile.csbwin_poison_event_attack[poison_event] ==
+                              expected_poison_attack - 1u,
+                      "F0217 poison chance schedules the authentic C75 continuation");
+            }
+        } else {
+            poison_missed = 1;
+            CHECK(profile.party_state.Champions[0].PoisonEventCount == 0u &&
+                      find_queued_event_type(
+                          &profile, DM1_EVENT_POISON_CHAMPION) < 0,
+                  "failed F0217 M005 poison chance leaves no C75 event");
+        }
+    }
+    CHECK(launched,
+          "Swamp Slime C04 naturally creates the source SLIME projectile");
+    CHECK(impacted,
+          "Swamp Slime C14 reaches the party and resolves its C49 impact");
+    CHECK(poison_applied,
+          "F0217 applies F0322 poison for a successful source chance");
+    CHECK(poison_missed,
+          "F0217 preserves the no-poison branch when M005 returns zero");
+}
+
 static void test_c38_attack_event_runs_while_group_approaches(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -10220,6 +10393,8 @@ int main(void)
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_red_dragon_launches_source_projectile();
     test_csb_f0216_natural_projectile_source_adapter();
+    test_csb_swamp_slime_creates_source_slime_thing();
+    test_csb_swamp_slime_c49_poison_effect();
     test_c38_attack_event_runs_while_group_approaches();
     test_c38_fleeing_group_uses_c5_flee_path();
     test_c38_source_projectile_random_branches();

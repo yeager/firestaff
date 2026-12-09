@@ -2485,7 +2485,9 @@ remain open.
   damage, `MaximumDamageReceived`, and the C12 HUD hide event. Natural
   C04-to-party C49 impacts now reach the source F0216 callback and apply
   damage in a synthetic Red Dragon integration fixture. Original-media hit
-  damage parity, poison, and death side effects remain unverified.
+  damage parity, original-media poison behavior, and death side effects remain
+  unverified. Synthetic F0217 coverage now verifies both champion-poison
+  outcomes and the C75 continuation after a Swamp Slime SLIME C14 hit.
 - ReDMCSB `PROJEXPL.C` F0216/F0217 consumes shared `BASE.C` G0349 for eligible
   projectile impacts. The natural C04-owned C14 route now reconstructs the
   encoded spell Thing from its validated subtype and binds a one-entry raw C14
@@ -2493,7 +2495,10 @@ remain open.
   selects source branches by variant: Atari ST/F20E/F20J use the older branch;
   Amiga 3.1/3.5 use MEDIA722; FM Towns uses MEDIA720's poison-bolt return with
   the older lightning formula. The persistent seed is committed
-  after F0219 and its damage side effects. The source callback is limited to
+  after F0219 and its damage side effects. Swamp Slime launches the source
+  `SLIME` pseudo-Thing (`0xFF81`), not `POISON_BOLT`; synthetic C04/C49 coverage
+  now checks the F0216 slime poison roll and F0217's conditional M005(2) before
+  F0322/C75. The source callback is limited to
   known magical C04 spell subtypes, so C04 DSA object throws and launcher
   projectiles retain the existing path until their C05 ownership can be
   byte-authenticated.
@@ -2503,7 +2508,9 @@ remain open.
 event index. The synthetic Red Dragon fixture carries a natural C04 fireball
 through C48 into the party square, then dispatches C49 to exercise the runtime
 F0216 callback, damage application, and persistent G0349 advancement. The
-existing source-phase test and C48/C49 damage regression pass. The original
+Swamp Slime fixture verifies both poison-chance outcomes and the scheduled C75
+continuation. The existing source-phase test and C48/C49 damage regression
+pass. The original
 Atari Utility `MINI.DAT` is not present in the current `.firestaff` data paths,
-so original-media hit parity, poison application, death side effects, and
+so original-media hit parity, poison behavior, death side effects, and
 cross-platform profile behavior still need an original-media run.

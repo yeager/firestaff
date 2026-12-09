@@ -12720,7 +12720,8 @@ static int csb_v1_runtime_apply_projectile_group_action(
 static int csb_v1_runtime_apply_projectile_champion_action(
     CSB_V1_RuntimeProfile *profile,
     const struct CombatAction_Compat *action,
-    struct RngState_Compat *rng)
+    struct RngState_Compat *rng,
+    int poison_attack)
 {
     CSB_V1_Champion *champion;
     struct CombatantChampionSnapshot_Compat defender;
@@ -12783,6 +12784,13 @@ static int csb_v1_runtime_apply_projectile_champion_action(
     profile->champion_pending_wounds[champion_index] = (uint16_t)(
         profile->champion_pending_wounds[champion_index] |
         (uint16_t)selected_wounds);
+    /* ReDMCSB PROJEXPL.C F0217 applies F0322 only after F0321 accepts the
+     * champion hit, then consumes M005_RANDOM(2) for the poison chance. */
+    if (poison_attack > 0 &&
+        F0732_COMBAT_RngRandom_Compat(rng, 2) != 0) {
+        csb_v1_runtime_apply_poison_attack_to_champion(
+            profile, champion_index, poison_attack);
+    }
     return 1;
 }
 
@@ -13168,7 +13176,9 @@ static int csb_v1_runtime_csb_monster_projectile_subtype(
         attack_type = COMBAT_ATTACK_FIRE;
         break;
     case CSB_PROJECTILE_POISON:
-        subtype = PROJECTILE_SUBTYPE_POISON_BOLT;
+        /* ReDMCSB GROUP.C F0207 creates the Swamp Slime C14 as the
+         * encoded SLIME Thing (0xFF81), not POISON_BOLT (0xFF86). */
+        subtype = PROJECTILE_SUBTYPE_SLIME;
         attack_type = COMBAT_ATTACK_NORMAL;
         poison = 1;
         break;
@@ -21799,6 +21809,7 @@ static int csb_v1_runtime_build_explosion_digest(
 typedef struct {
     uint16_t event_index;
     CSB_V1_VariantId variant_id;
+    int poison_attack;
 } CSB_V1_F0216ImpactContext;
 
 /* ReDMCSB PROJEXPL.C F0216 receives the source C14 slot and consumes the
@@ -21916,12 +21927,17 @@ static int csb_v1_runtime_resolve_creature_projectile_impact_f0216(
     struct RngState_Compat *rng,
     DM1ProjectileImpactReceipt_Compat *out_receipt)
 {
-    const CSB_V1_F0216ImpactContext *context =
-        (const CSB_V1_F0216ImpactContext *)opaque;
+    CSB_V1_F0216ImpactContext *context =
+        (CSB_V1_F0216ImpactContext *)opaque;
+    int resolved;
     if (!context) return 0;
-    return csb_v1_runtime_projectile_impact_f0216_for_source(
+    resolved = csb_v1_runtime_projectile_impact_f0216_for_source(
         projectile, context->variant_id, context->event_index,
         impact_target, rng, out_receipt);
+    if (resolved) {
+        context->poison_attack = out_receipt->poisonAttack;
+    }
+    return resolved;
 }
 
 static int csb_v1_runtime_creature_projectile_has_f0216_source(
@@ -22031,6 +22047,7 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
         rng.seed = profile->csbwin_random_seed;
         impact_context.event_index = source_event_index;
         impact_context.variant_id = profile->variant_id;
+        impact_context.poison_attack = 0;
     } else {
         F0730_COMBAT_RngInit_Compat(
             &rng,
@@ -22103,7 +22120,8 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
         (void)csb_v1_runtime_apply_projectile_champion_action(
             profile,
             &tick_result.outAction,
-            &rng);
+            &rng,
+            uses_shared_rng ? impact_context.poison_attack : 0);
     }
     if (uses_shared_rng) {
         profile->csbwin_random_seed = rng.seed;
