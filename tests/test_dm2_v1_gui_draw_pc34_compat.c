@@ -1,4 +1,5 @@
 #include "dm2_v1_gui_draw_pc34_compat.h"
+#include "dm2_v1_gui_vp_pc34_compat.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -652,6 +653,141 @@ static void test_draw_map_chip_null_cb(void) {
     dm2_v1_draw_map_chip(0, 0, 0, 0, 0, 0, 0, 0, NULL, NULL);
 }
 
+typedef struct {
+    uint8_t atlas[56u * 7u];
+    uint8_t destination[320u * 200u];
+    uint8_t palette[16];
+    uint8_t ornament_word6;
+    int32_t tick;
+    int16_t last_srcx;
+    int blit_count;
+} MapChipPitFixture;
+
+static void map_chip_pit_summary(void *ctx, void *out, int32_t heading,
+                                 int32_t x, int32_t y) {
+    MapChipPitFixture *fixture = (MapChipPitFixture *)ctx;
+    DM2_V1_StoneRoomSummary *room = (DM2_V1_StoneRoomSummary *)out;
+    (void)heading;
+    (void)x;
+    (void)y;
+    room->tile_type = 2;
+    room->ornament_word6 = fixture->ornament_word6;
+}
+
+static void map_chip_pit_atlas(void *ctx, int32_t cls, int32_t sub,
+                               void **pixels, void *palette) {
+    MapChipPitFixture *fixture = (MapChipPitFixture *)ctx;
+    (void)cls;
+    (void)sub;
+    *pixels = fixture->atlas;
+    memcpy(palette, fixture->palette, sizeof(fixture->palette));
+}
+
+static int16_t map_chip_pit_dimension(void *ctx) {
+    (void)ctx;
+    return 7;
+}
+
+static int16_t map_chip_pit_bmp_width(void *ctx, void *bmp) {
+    (void)ctx;
+    (void)bmp;
+    return 56;
+}
+
+static void *map_chip_pit_destination(void *ctx, int16_t dbidx) {
+    MapChipPitFixture *fixture = (MapChipPitFixture *)ctx;
+    (void)dbidx;
+    return fixture->destination;
+}
+
+static int16_t map_chip_pit_group_width(void *ctx, int32_t group) {
+    (void)ctx;
+    (void)group;
+    return 320;
+}
+
+static int32_t map_chip_pit_bpp(void *ctx, void *bmp) {
+    (void)ctx;
+    (void)bmp;
+    return 8;
+}
+
+static DM2_V1_Rect *map_chip_pit_clip(void *ctx, DM2_V1_Rect *out) {
+    (void)ctx;
+    out->x = 0;
+    out->y = 0;
+    out->w = 320;
+    out->h = 200;
+    return out;
+}
+
+static DM2_V1_Rect *map_chip_pit_offset(void *ctx, int32_t group,
+                                       DM2_V1_Rect *out,
+                                       DM2_V1_Rect *in) {
+    (void)ctx;
+    (void)group;
+    *out = *in;
+    return out;
+}
+
+static int32_t map_chip_pit_tick(void *ctx) {
+    return ((MapChipPitFixture *)ctx)->tick;
+}
+
+static void map_chip_pit_blit(void *ctx, void *src, void *dst,
+                              DM2_V1_Rect *rect, int16_t srcx,
+                              int16_t srcy, int16_t srcw, int16_t dstw,
+                              int16_t alpha, int32_t mode, int32_t srcbpp,
+                              int32_t dstbpp, void *palette) {
+    MapChipPitFixture *fixture = (MapChipPitFixture *)ctx;
+    (void)src;
+    (void)dst;
+    (void)rect;
+    (void)srcy;
+    (void)srcw;
+    (void)dstw;
+    (void)alpha;
+    (void)mode;
+    (void)srcbpp;
+    (void)dstbpp;
+    (void)palette;
+    fixture->last_srcx = srcx;
+    ++fixture->blit_count;
+}
+
+static int16_t map_chip_pit_draw_source_x(uint8_t ornament_word6,
+                                          int32_t flags, int32_t tick) {
+    DM2_V1_GuiDrawCallbacks cb;
+    MapChipPitFixture fixture;
+    memset(&cb, 0, sizeof(cb));
+    memset(&fixture, 0, sizeof(fixture));
+    fixture.ornament_word6 = ornament_word6;
+    fixture.tick = tick;
+    cb.summarize_stone_room = map_chip_pit_summary;
+    cb.query_4bpp_pict_buff = map_chip_pit_atlas;
+    cb.get_v1d274a = map_chip_pit_dimension;
+    cb.get_v1d274c = map_chip_pit_dimension;
+    cb.get_bmp_width = map_chip_pit_bmp_width;
+    cb.get_bmp = map_chip_pit_destination;
+    cb.get_button_group_width = map_chip_pit_group_width;
+    cb.get_bmp_bpp = map_chip_pit_bpp;
+    cb.get_magic_map_clip_rect = map_chip_pit_clip;
+    cb.offset_rect = map_chip_pit_offset;
+    cb.get_gametick = map_chip_pit_tick;
+    cb.blit = map_chip_pit_blit;
+
+    dm2_v1_draw_map_chip(0, 2, 3, 0, 20, 20, 0, flags, &cb, &fixture);
+    assert(fixture.blit_count == 1);
+    return fixture.last_srcx;
+}
+
+static void test_draw_map_chip_pit_state_frames(void) {
+    assert(map_chip_pit_draw_source_x(0u, 0, 0) == 3 * 7);
+    assert(map_chip_pit_draw_source_x(1u, 0, 0) == 4 * 7);
+    assert(map_chip_pit_draw_source_x(1u, 0x0002, 2) == 4 * 7);
+    assert(map_chip_pit_draw_source_x(1u, 0x0002, 3) == 5 * 7);
+}
+
 static void test_draw_majic_map_null_cb(void) {
     DM2_V1_DrawMajicMapReceipt r;
     memset(&r, 0xFF, sizeof(r));
@@ -883,6 +1019,7 @@ int main(void) {
     RUN(test_draw_item_survey_null_cb);
     RUN(test_draw_hand_action_icons_null_cb);
     RUN(test_draw_map_chip_null_cb);
+    RUN(test_draw_map_chip_pit_state_frames);
     RUN(test_draw_majic_map_null_cb);
     RUN(test_display_hint_new_line_null_cb);
     RUN(test_display_taken_item_name_null_cb);
