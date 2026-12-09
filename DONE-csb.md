@@ -8,6 +8,20 @@
   held-food consumption, all four live animation intervals, and complete HUD
   parity remain unverified.
 
+- 2026-12-09: Extend original-media Amiga floor-pit checks through D2, D1, and
+  D0. The A31M test mutates one corridor square in memory, then requires the
+  shared viewport renderer to select the original M756-M761 graphic, resolve
+  its corresponding C855-C863 anchor from the authenticated C696 layout, and
+  place visible nontransparent source pixels at that location. Edge-clipped
+  zones are compared only inside the viewport; pixels overwritten by later
+  source layers are not treated as pit mismatches. ReDMCSB `DUNVIEW.C:F0120-
+  F0127` and `COORD.C:F0635` are the source references. The top-level M11
+  production callback controls cover A31M D3L/D3R M754/C852/C854 routes. This
+  verifies shared-core source selection and visible pixel placement on A31M;
+  it does not establish full M11-wrapper parity at every depth, A35/Atari
+  parity, or a matched frame from the original executable. Test:
+  `csb_v1_amiga31_m12_m11_real_media_handoff`.
+
 - 2026-12-08: Verify F31 FM Towns F0349 food consumption against the original
   English and Japanese media. The regression selects an edible, mouth-allowed
   Thing from the authenticated DUNGEON.DAT table, assigns it to a controlled

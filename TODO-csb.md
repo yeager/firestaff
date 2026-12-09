@@ -143,12 +143,13 @@ pit graphic is checked against its exact decoded original pixels in the final
 framebuffer after only the in-memory dungeon square is changed to a pit. This
 closes the listed F31 pit drawing routes only; it is not a same-pose comparison
 against the original executable, nor proof of full FM Towns viewport or CSB
-parity. The A31M Amiga M11 production callback now verifies ordinary D3L
-M754/C852 pixels against original media. The shared F0104/F0105 path also
-checks the C049/C850-C851 and M754/C852-C854 route admissions and C696 anchors.
-Amiga D2-D0 pit routes, Atari ST viewport parity, same-pose original-renderer
-comparisons, and other CSB viewport routes remain open; see `DONE-csb.md` for
-the bounded Amiga result.
+parity. The A31M Amiga M11 production callback verifies ordinary D3L/D3R
+M754/C852/C854 pixels against original media. The shared renderer's
+original-media checks now also verify M756-M761 selection, C855-C863 geometry,
+and visible clipped pixels for D2-D0. This does not yet verify the top-level M11 callback
+at every depth or an original-executable matched frame. Atari ST viewport
+parity, same-pose original-renderer comparisons, A35 coverage, and other CSB
+viewport routes remain open; see `DONE-csb.md` for the bounded Amiga results.
 
 ## ReDMCSB F0349 mouth-route platform coverage (2026-12-07)
 
