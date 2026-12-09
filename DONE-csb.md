@@ -1756,3 +1756,21 @@ champion in its current cell. It verifies the runtime F0216 callback, damage,
 and persistent G0349 advancement. Original Atari Utility `MINI.DAT` is absent
 from the available `.firestaff` paths, so original-media hit parity, poison,
 death side effects, and cross-platform gameplay remain unverified.
+## CSB F31 FM Towns F0115 object depth and scale (2026-12-09)
+
+ReDMCSB `DUNVIEW.C:F0115` MEDIA671 assigns D1 objects view depth 1 and scales
+them to 21/32; D2 front-cell objects also use 21/32, while D2 back and farther
+objects use 14/32. The CSB overlay had been passing `forward - 1` and using the
+DM1 MEDIA721 five-bucket rule, which left D1 objects native-sized and selected
+the wrong pile-shift set. CSB placement now follows the F31 depth/scale rule,
+and the FM Towns M11 path uses `BLTSHRNK.C:F0129`'s six-bit shrink accumulator
+with source C10 transparency and authentic C2500 coordinates. Palette remap
+tables for FM Towns are not yet exposed by the media handoff, so exact object
+colors remain open.
+
+Verification: `csb_v1_viewport_phase3_rendering` covers D1, D2 back, and D2
+front scale/depth placement; `csb_v1_fmtowns_mini_resume_real` verifies the
+original F31 MINI.DAT map4 potion resolves through F0141/G0209 and reaches the
+live native F0115 sprite route. Both tests pass using the original FM Towns
+English archive. This is a geometry/source-route correction, not full raster
+parity.

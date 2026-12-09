@@ -2113,14 +2113,15 @@ static int csb_v1_viewport_object_source_scale_index(
     int depth_index,
     int relative_cell)
 {
-    int front_row = relative_cell >= 2;
-    int index;
-
+    /* ReDMCSB DUNVIEW.C F0115 MEDIA671 (F31): L2475 is the view depth
+     * 0..4, and the 21/32 bitmap covers all D1 cells plus the front half of
+     * D2. D2 back and farther objects use the 14/32 bitmap. This is the F31
+     * rule, not DM1 MEDIA721's five-cell scale table. */
     if (depth_index <= 0) return 0;
-    index = depth_index * 2 - (front_row ? 1 : 0);
-    if (index < 0) index = 0;
-    if (index > 4) index = 4;
-    return index;
+    if (depth_index == 1 || (depth_index == 2 && relative_cell >= 2)) {
+        return 1;
+    }
+    return 3;
 }
 
 static void csb_v1_viewport_object_pile_shift_indices(
@@ -2282,7 +2283,8 @@ int csb_v1_viewport_runtime_object_overlay_pile_placement(
     placement.sprite_viewport_y = DM1_VIEWPORT_SCREEN_Y;
     placement.sprite_viewport_w = DM1_VIEWPORT_WIDTH;
     placement.sprite_viewport_h = DM1_VIEWPORT_HEIGHT;
-    placement.sprite_depth_index = forward - 1;
+    /* ReDMCSB DUNVIEW.C:4807 maps D1C to L2475 view depth 1 (not zero). */
+    placement.sprite_depth_index = forward;
     placement.sprite_transparent_color = CSB_V1_F0115_TRANSPARENT_COLOR;
     placement.sprite_uses_f0791_blit = 1;
     if (placement.sprite_depth_index < 0) {
@@ -2290,7 +2292,7 @@ int csb_v1_viewport_runtime_object_overlay_pile_placement(
     }
     placement.pile_index = placement.sprite_pile_index;
     placement.object_scale_index =
-        csb_v1_viewport_object_source_scale_index(forward - 1,
+        csb_v1_viewport_object_source_scale_index(forward,
                                                   relative_cell);
     placement.shift_set = (placement.object_scale_index + 1) >> 1;
     if (placement.shift_set > 2) placement.shift_set = 2;

@@ -63,12 +63,12 @@
  *
  * Source of truth:
  *   - DMWeb DM X68000 edition page:
- *     https://dmweb.free.fr/games/dungeon-master/editions/x68000
+ *     http://dmweb.free.fr/games/dungeon-master/editions/x68000
  *     Japanese v3.0 line, 1990-01-26 release, HDM original
  *     (cannot boot without copy-protection sectors), cracked
  *     image, blank save disk.
  *   - DMWeb CSB X68000 edition page:
- *     https://dmweb.free.fr/games/chaos-strikes-back/editions/x68000
+ *     http://dmweb.free.fr/games/chaos-strikes-back/editions/x68000
  *     Japanese v3.1 HDM, same copy-protection scheme as DM
  *     (the same crack works because both games share the
  *     protection), blank save disk.

@@ -29,7 +29,7 @@
  *
  *   DMWeb Nexus Cheats/Hacks page also documents the
  *   "permanent spell effect" exploitation of the same BUG0_18
- *   silent drop (https://dmweb.free.fr/games/dungeon-master-nexus/
+ *   silent drop (http://dmweb.free.fr/games/dungeon-master-nexus/
  *   solutions/cheats-and-hacks/).
  *
  * Bug classification

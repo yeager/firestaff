@@ -2527,3 +2527,13 @@ pass. The original
 Atari Utility `MINI.DAT` is not present in the current `.firestaff` data paths,
 so original-media hit parity, poison behavior, death side effects, and
 cross-platform profile behavior still need an original-media run.
+# F31 FM Towns object palette remapping
+
+The FM Towns F0115 object path now applies the authenticated F31 depth buckets,
+C2500 placement, F0129 shrink sampling and C10 transparency to original native
+G0209 sprites. It currently leaves source color indices unchanged because the
+`OBJ2_COLORS` and `OBJ3_COLORS` tables aliased by ReDMCSB `FMTOWNS.H` are not
+decoded or bound by the media handoff. Recover those exact maps from the
+original source/build inputs or authenticated media, bind them to the selected
+FM Towns profile, and add an original-media pixel-crop comparison before
+claiming F31 object-color parity. See `DONE-csb.md` (2026-12-09).

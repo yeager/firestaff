@@ -1117,37 +1117,30 @@ static int m11_draw_item_sprite(const M11_GameViewState* state,
 static int m11_csb_blit_verified_native_object_slot(
     const M11_AssetSlot *slot, int native_graphic,
     unsigned char *framebuffer, int framebuffer_width, int framebuffer_height,
-    int draw_x, int draw_y, int draw_w, int draw_h, int mirror)
+    int draw_x, int draw_y, int draw_w, int draw_h, int mirror,
+    int transparent_color)
 {
     int flip;
-    int drawn = 0;
-    int y;
 
     if (!slot || !slot->loaded || !slot->pixels ||
         native_graphic < 498 || native_graphic > 583 ||
         slot->width == 0u || slot->height == 0u || !framebuffer ||
-        draw_w < (int)slot->width || draw_h < (int)slot->height ||
-        draw_x < 0 || draw_y < 0 ||
-        draw_x + (int)slot->width > framebuffer_width ||
-        draw_y + (int)slot->height > framebuffer_height) {
+        draw_w <= 0 || draw_h <= 0 || draw_x < 0 || draw_y < 0 ||
+        draw_x + draw_w > framebuffer_width ||
+        draw_y + draw_h > framebuffer_height) {
         return 0;
     }
     flip = mirror && (native_graphic == 498 || native_graphic == 563 ||
                       native_graphic == 578 || native_graphic == 580);
-    for (y = 0; y < (int)slot->height; ++y) {
-        int x;
-        for (x = 0; x < (int)slot->width; ++x) {
-            const unsigned char pixel =
-                slot->pixels[(size_t)y * slot->width + (size_t)x];
-            const int destination_x = flip
-                ? draw_x + (int)slot->width - 1 - x : draw_x + x;
-            if (pixel == 10u) continue;
-            framebuffer[(size_t)(draw_y + y) * framebuffer_width +
-                        (size_t)destination_x] = pixel;
-            ++drawn;
-        }
-    }
-    return drawn;
+    /* ReDMCSB BLTSHRNK.C F0129 uses this same six-bit shrink accumulator for
+     * F31's native G0209 object bitmaps. The FM Towns palette-remap tables
+     * are not decoded by the current media handoff, so retain the indexed
+     * source colors here while applying the source-owned geometry and C10
+     * transparency. */
+    return dm1_v1_f0129_blit_indexed_pc34(
+        slot->pixels, (int)slot->width, (int)slot->height,
+        framebuffer, framebuffer_width, framebuffer_height,
+        draw_x, draw_y, draw_w, draw_h, NULL, flip, transparent_color);
 }
 
 static int m11_draw_item_sprite_material(const M11_GameViewState* state,
@@ -59354,6 +59347,51 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         return 0;
     }
 
+    if (csb_native_graphic >= 0 && state->csbBootProfile &&
+        (((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id ==
+             CSB_V1_VARIANT_FMTOWNS_EN ||
+         ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id ==
+             CSB_V1_VARIANT_FMTOWNS_JA)) {
+        int zone_x = 0;
+        int zone_y = 0;
+        int scale_units = 32;
+        int source_scale_index = -1;
+
+        /* ReDMCSB DUNVIEW.C F0115 MEDIA671/F31 uses native art at view depth
+         * zero, C21=21/32 for D1 and the front half of D2, then C14=14/32.
+         * This predates DM1 MEDIA721's five-row, front/back scale buckets. */
+        if (depthIndex > 0) {
+            source_scale_index =
+                (depthIndex == 1 ||
+                 (depthIndex == 2 && relativeCell >= 2)) ? 1 : 3;
+            scale_units = dm1_viewport_3d_object_source_scale_units(
+                source_scale_index);
+        }
+        plan.scale_index = source_scale_index;
+        plan.scale_units = scale_units;
+        plan.shift_set = source_scale_index < 0
+            ? 0 : (source_scale_index + 1) >> 1;
+        dm1_viewport_3d_object_pile_shift_indices(
+            pileIndex, &plan.shift_x_index, &plan.shift_y_index);
+        plan.draw_w = (int)(((uint64_t)slot->width *
+                             (unsigned int)scale_units +
+                             (unsigned int)(scale_units >> 1)) >> 5);
+        plan.draw_h = (int)(((uint64_t)slot->height *
+                             (unsigned int)scale_units +
+                             (unsigned int)(scale_units >> 1)) >> 5);
+        if (plan.draw_w <= 0 || plan.draw_h <= 0 ||
+            !dm1_viewport_3d_c2500_object_raw_zone_point(
+                effectiveSourceZoneRow, relativeCell, &zone_x, &zone_y)) {
+            return 0;
+        }
+        plan.draw_x = M11_VIEWPORT_X + zone_x - (plan.draw_w / 2) +
+            dm1_viewport_3d_object_source_shift_value(
+                plan.shift_set, plan.shift_x_index);
+        plan.draw_y = M11_VIEWPORT_Y + zone_y - plan.draw_h +
+            dm1_viewport_3d_object_source_shift_value(
+                plan.shift_set, plan.shift_y_index);
+    }
+
     /* ReDMCSB DUNVIEW.C F0115 object blits use F0791 with C10
      * transparency for the C2500 source-zone paths.  CSB runtime object
      * records carry that material decision explicitly; DM1 callers pass
@@ -59369,7 +59407,8 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         const int drawn = m11_csb_blit_verified_native_object_slot(
             slot, csb_native_graphic, framebuffer, fbW, fbH,
             plan.draw_x, plan.draw_y, plan.draw_w, plan.draw_h,
-            plan.use_mirror ? 1 : 0) > 0;
+            plan.use_mirror ? 1 : 0,
+            effectiveTransparentColor) > 0;
         if (drawn) {
             s_m11_csb_last_object_sprite_receipt.valid = 1;
             s_m11_csb_last_object_sprite_receipt.x = plan.draw_x;

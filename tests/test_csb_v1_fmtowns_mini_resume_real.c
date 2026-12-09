@@ -274,6 +274,60 @@ int main(void)
           "bootstrapped MINI.DAT session accepts a source-owned turn");
     check(audit_original_f0172_ordinals(&view),
           "live FM Towns viewport matches ReDMCSB F0172 for original MINI.DAT maps");
+    {
+        CSB_V1_BootProfile *profile =
+            (CSB_V1_BootProfile *)view.csbBootProfile;
+        CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+        const int square = csb_v1_dungeon_get_raw_square(dungeon, 4, 23, 11);
+        int thing = csb_v1_dungeon_get_first_thing(dungeon, 4, 23, 11);
+        CSB_V1_F0141G0209ObjectInfoReceiptPc34 potion;
+        int found_potion = 0;
+        int guard = 0;
+
+        check(square >= 0 && (square & 0x10) != 0,
+              "authentic F31 MINI map4 (23,11) contains an object chain");
+        while (thing >= 0 && thing != THING_ENDOFLIST &&
+               thing != THING_NONE && guard++ < 64) {
+            int thing_type = -1;
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                dungeon, (uint16_t)thing, &thing_type, NULL, NULL);
+            if (!record) break;
+            if (thing_type == THING_TYPE_POTION &&
+                csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
+                    dungeon, (uint16_t)thing, &potion) &&
+                potion.valid && potion.thing_type == THING_TYPE_POTION &&
+                csb_v1_viewport_f0115_object_native_graphic_for_source_zone_pc34(
+                    potion.thing_type, potion.subtype, 2532) >= 498 &&
+                csb_v1_viewport_f0115_object_native_graphic_for_source_zone_pc34(
+                    potion.thing_type, potion.subtype, 2532) <= 583) {
+                found_potion = 1;
+                break;
+            }
+            thing = (int)csb_v1_dungeon_f0159_get_next_thing_pc34(
+                dungeon, (uint16_t)thing);
+        }
+        check(found_potion,
+              "authentic F31 MINI map4 (23,11) resolves a potion through F0141");
+        check(csb_v1_dungeon_get_raw_square(dungeon, 4, 23, 12) >= 0,
+              "authentic F31 MINI map4 (23,12) is a valid approach square");
+
+        profile->runtime.party_x = 23;
+        profile->runtime.party_y = 12;
+        profile->runtime.party_dir = 0;
+        view.world.party.mapIndex = 4;
+        view.world.party.mapX = 23;
+        view.world.party.mapY = 12;
+        view.world.party.direction = 0;
+        csb_v1_dungeon_set_current(dungeon);
+        csb_v1_dungeon_set_current_level(4);
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        check(view.csbState.runtime_viewport_source_session_ready &&
+                  view.csbState.runtime_object_sprite_drawn_count > 0 &&
+                  view.csbState.runtime_object_icon_drawn_count == 0 &&
+                  view.csbState.runtime_object_marker_drawn_count == 0,
+              "F31 live render uses native F0115 sprites without icon or marker substitution");
+    }
     memset(framebuffer, 0, sizeof(framebuffer));
     M11_GameView_Draw(&view, framebuffer, 320, 200);
     check(view.csbState.runtime_viewport_source_session_ready &&
