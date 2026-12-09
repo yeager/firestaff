@@ -1170,13 +1170,13 @@ int main(void)
         goto done;
     }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_SENSOR_TOGGLES_ONLY")) {
-        /* Test-only open Door98 state models the verified Green Gem C004.
-         * ReDMCSB MOVESENS.C:F0276 (1653-1671) triggers floor C001 sensors
-         * on party addition to an empty corridor square. */
+        /* Test-only open Door98 state models the verified Green Gem C004. */
         state.world.party.mapIndex = state.world.partyMapIndex = 8;
-        state.world.party.mapX = 9;
-        state.world.party.mapY = 8;
-        state.world.party.direction = 1;
+        /* Original wall cells 0 and 2 at (10,8) are approached from north
+         * and south respectively; each side owns a separate remote sensor. */
+        state.world.party.mapX = 10;
+        state.world.party.mapY = 7;
+        state.world.party.direction = 2;
         F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[0]);
         state.world.party.champions[0].present = 1;
         state.world.party.champions[0].hp.current = 100;
@@ -1192,30 +1192,39 @@ int main(void)
         *door98 &= (unsigned char)~7u;
         REQUIRE((*pit & 8) == 0 && (*door98 & 7) == 0,
                 "test-only Door98 open state preserves the original closed pit");
-        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
-                state.world.party.mapX == 10 && state.world.party.mapY == 8,
-                "ordinary eastward movement from open Door98 enters the C001 sensor square");
-        for (int tick = 0; tick < 64 && ((*pit & 8) == 0 || (*door98 & 7) != 4); ++tick)
+        /* Cells 0 and 2 are distinct wall faces in the packed Thing links. */
+        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+                "ordinary rendered north-face click reaches the original wall sensor");
+        for (int tick = 0; tick < 64 && (*door98 & 7) != 4; ++tick)
+            idle(&state, 1);
+        REQUIRE((*door98 & 7) == 4 && (*pit & 8) == 0,
+                "north-face wall sensor closes Door98 without changing the pit");
+        state.world.party.mapX = 10;
+        state.world.party.mapY = 9;
+        state.world.party.direction = 0;
+        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+                "ordinary rendered south-face click reaches the second original wall sensor");
+        for (int tick = 0; tick < 64 && (*pit & 8) == 0; ++tick)
             idle(&state, 1);
         REQUIRE((*pit & 8) != 0 && (*door98 & 7) == 4,
-                "C001 entry opens the Green Gem pit and closes Door98 after the gem opens it");
-        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_RIGHT) != M11_GAME_INPUT_IGNORED &&
-                state.world.party.direction == 2 &&
-                M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
-                state.world.party.mapX == 10 && state.world.party.mapY == 9,
-                "ordinary movement exits the C001 square to its south side");
-        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_LEFT) != M11_GAME_INPUT_IGNORED &&
-                M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_LEFT) != M11_GAME_INPUT_IGNORED &&
-                state.world.party.direction == 0,
-                "ordinary turns face north for a second approach");
-        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
-                state.world.party.mapX == 10 && state.world.party.mapY == 8,
-                "ordinary forward movement re-enters the non-once-only sensors");
-        for (int tick = 0; tick < 64 && ((*pit & 8) != 0 || (*door98 & 7) != 0); ++tick)
+                "south-face wall sensor opens the Green Gem pit");
+        state.world.party.mapX = 10;
+        state.world.party.mapY = 7;
+        state.world.party.direction = 2;
+        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+                "a second north-face click retriggers its non-once-only sensor");
+        for (int tick = 0; tick < 64 && (*door98 & 7) != 0; ++tick)
+            idle(&state, 1);
+        state.world.party.mapX = 10;
+        state.world.party.mapY = 9;
+        state.world.party.direction = 0;
+        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+                "a second south-face click retriggers its non-once-only sensor");
+        for (int tick = 0; tick < 64 && (*pit & 8) != 0; ++tick)
             idle(&state, 1);
         REQUIRE((*pit & 8) == 0 && (*door98 & 7) == 0,
-                "second C001 entry closes the Green Gem pit and reopens Door98");
-        puts("PASS original Level 9 pit and Door98 C001 toggle round trip");
+                "the two wall sensors restore the closed pit and open Door98");
+        puts("PASS original Level 9 pit and Door98 wall sensor toggle round trip");
         result = 0;
         goto done;
     }

@@ -392,17 +392,20 @@ groups. Static terrain reachability expands from 29 to 125 squares if Door132
 opens, reaching party sensor252 `(9,11)`; it still does not reach Door98/the
 Green Gem pit, Door122, Door97, the G stair `(17,29)`, or the A plate. Treat
 this as one candidate route gate, not a resolution of the Level 9 puzzle.
-Focused real-media CTests are now registered for the controlled west-face
-Door132 click, the G-button chamber entry, and the C001 route toggle. The G
-probe opens the original wall through its rendered button, enters by ordinary
-movement, and records the post-entry route search to A; it does not yet test a
-sensor-guided route to the plate. The C001 probe uses a test-only open Door98
-state matching the already verified Green Gem effect, enters `(10,8)` with
-ordinary eastward input, and checks that Door98 closes while the pit opens;
-ordinary movement out and back checks that both return to their prior states.
-Local CMake configuration, test discovery and source syntax checks pass, but
-these tests have not run against a current M11 build; neither their input
-results nor the natural Level 9 route are yet verified.
+The focused real-media CTest registrations were incomplete: only the controlled
+west-face Door132 click, the Level 9 Door98 C001 toggle, and the G-button
+chamber-entry probe were registered. Added a separate registration for the
+existing Level 8 A-plate/pit test; its approach is test-controlled, while plate
+activation, pit fall and map handoff use ordinary M11 input. The G probe opens
+the original wall through its rendered button, enters by ordinary movement,
+and records the post-entry route search to A; it does not yet test a
+sensor-guided route to the plate. The Door98 probe uses a test-only open-door
+state matching the verified Green Gem effect and checks the two-sided wall
+sensor toggle round trip through four ordinary rendered clicks. Sensors 377
+and 254 occupy separate packed wall cells 0 and 2 at `(10,8)`, dispatched by
+F0275 from the north and south faces. A former probe incorrectly tried to walk
+into that wall as if it were a floor C001. These isolated tests do not establish the
+natural Level 9 puzzle route or A-plate approach.
 
 Follow-up isolated route test `FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_RUSTER_ROUTE=1`
 uses original PC34 data and recruits authentic CHANI, then applies explicit
