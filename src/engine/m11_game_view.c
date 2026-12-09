@@ -6614,6 +6614,7 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
         int top;
         int drawn = 0;
         int source_chain_contains = 0;
+        int live_creature_projectile;
         int thing;
         int guard;
 
@@ -6628,13 +6629,17 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
         /* ReDMCSB F0115 admits only a live C14 thing in this square/cell.
          * The C14 Thing index is the runtime slot; validate that exact source
          * record and the source Slot/energy/attack before asking F0142. */
+        live_creature_projectile =
+            projectile->ownerKind == PROJECTILE_OWNER_CREATURE &&
+            (uint16_t)projectile->reserved1 == THING_NONE;
         projectile_thing = (uint16_t)((absolute_cell << 14) |
             (14u << 10) | (unsigned)projectile->slotIndex);
         record = csb_v1_dungeon_get_thing_record(
             dungeon, projectile_thing, &thing_type, NULL, &record_size);
         if (!record || thing_type != 14 || record_size < 8 ||
-            record[4] != (uint8_t)projectile->kineticEnergy ||
-            record[5] != (uint8_t)projectile->attack) {
+            ((record[4] != (uint8_t)projectile->kineticEnergy ||
+              record[5] != (uint8_t)projectile->attack) &&
+             !live_creature_projectile)) {
             if (state->debugMovementTraceEnabled) {
                 fprintf(stderr,
                     "firestaff: viewport game=csb platform=atari "
@@ -6665,7 +6670,7 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
                 dungeon, current);
             if (thing == 0xfffe || thing == 0xffff) break;
         }
-        if (!source_chain_contains) continue;
+        if (!source_chain_contains && !live_creature_projectile) continue;
 
         source_slot = (int)((uint16_t)record[2] |
                             ((uint16_t)record[3] << 8));
@@ -6717,6 +6722,16 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
                     }
                 }
             }
+            /* GROUP.C F0207 passes a C15 explosion pseudo-Thing as the
+             * source Slot for creature magic. The live host projectile keeps
+             * that source effect as its subtype while its imported C14 mirror
+             * can still contain the original free-slot value. */
+            if (!selector_resolved &&
+                live_creature_projectile) {
+                selector_resolved =
+                    csb_v1_atari_f0115_resolve_creature_projectile_selector(
+                        projectile->projectileSubtype, &selector);
+            }
             if (!selector_resolved) {
                 if (state->debugMovementTraceEnabled) {
                     fprintf(stderr,
@@ -6740,7 +6755,9 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
         input.party_direction = runtime->party_dir & 3;
         input.map_x = map_x;
         input.map_y = map_y;
-        input.kinetic_energy = record[4];
+        input.kinetic_energy =
+            live_creature_projectile
+                ? projectile->kineticEnergy : record[4];
         plan_result = csb_v1_atari_f0115_plan_projectile(&input, &plan);
         if (plan_result == CSB_V1_ATARI_F0115_PROJECTILE_NOT_VISIBLE) {
             continue;

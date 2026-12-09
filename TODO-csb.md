@@ -2460,3 +2460,18 @@ remain open.
   that the mirror pixels disappear. The archive data remains untouched.
 - This establishes the authentic Amiga renderer's source and geometry route;
   a matched stock-game capture and full Amiga mirror/HUD parity remain open.
+
+## CSB Atari F0115 natural monster projectile (2026-12-09)
+
+- ReDMCSB `GROUP.C` F0207 passes a C15 explosion pseudo-Thing to F0212 for
+  monster magic. The live runtime can retain an active creature projectile
+  while its imported C14 mirror still has stale free-slot bytes and is absent
+  from the raw square chain. Atari F0115 now uses that live runtime owner and
+  subtype to resolve the same F0142 C15 selector; other projectiles still
+  require their authenticated raw C14 chain and slot data.
+- The real-media Atari test launches a natural projectile from a C04 in the
+  original Utility MINI.DAT, then compares the production raster against the
+  selected original M613 bitmap and C558 plan. The native source image matched
+  all 19 nontransparent pixels, and disabling the runtime C14 suppresses the
+  draw. This verifies one natural poison bolt; other magical subtypes and a
+  paired stock-executable screenshot remain open.

@@ -7,11 +7,27 @@
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "asset_find_by_hash.h"
+#include "asset_loader_m11.h"
+#include "csb_v1_atari_f0115_projectile_plan.h"
+#include "csb_v1_dungeon_world_pc34_compat.h"
+#include "dm1_v1_viewport_3d_pc34_compat.h"
 
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+extern int M11_GameView_TestProbeCsbAtariF0115Projectile(
+    M11_GameViewState *state,
+    const CSB_V1_DungeonData *dungeon,
+    const CSB_V1_RuntimeProfile *runtime,
+    uint8_t *framebuffer,
+    int framebuffer_width,
+    int framebuffer_height,
+    int forward,
+    int side,
+    int view_square,
+    int view_cell);
 
 static int count_source_groups_on_level(const CSB_V1_DungeonData *dungeon,
                                         int level)
@@ -139,6 +155,284 @@ static int expect_original_group_type_and_cells(
     return 1;
 }
 
+static int render_expected_atari_projectile(
+    uint8_t framebuffer[320u * 200u], const M11_AssetSlot *asset,
+    const CSB_V1_AtariF0115ProjectilePlan *plan, const uint8_t *palette)
+{
+    const uint64_t x_step = ((uint64_t)asset->width << 16) /
+        (unsigned int)plan->draw_width_pixels;
+    const uint64_t y_step = ((uint64_t)asset->height << 16) /
+        (unsigned int)plan->draw_height;
+    const int left = 48 + plan->source_coordinate_x -
+        plan->draw_byte_width + 1;
+    const int top = 33 + plan->destination_center_y -
+        (plan->draw_height >> 1) + ((plan->draw_height & 1) == 0);
+    int changed = 0;
+    for (int y = 0; y < plan->draw_height; ++y) {
+        const int sample_y = plan->flip_vertical ? plan->draw_height - 1 - y : y;
+        const unsigned int source_y = (unsigned int)(
+            (y_step / 2u + 32767u + (uint64_t)sample_y * y_step) >> 16);
+        const int dy = top + y;
+        if (dy < 33 || dy >= 169 || source_y >= asset->height) continue;
+        for (int x = 0; x < plan->draw_width_pixels; ++x) {
+            const int sample_x = plan->flip_horizontal
+                ? plan->draw_width_pixels - 1 - x : x;
+            const unsigned int source_x = (unsigned int)(
+                (x_step / 2u + 32767u + (uint64_t)sample_x * x_step) >> 16);
+            const int dx = left + x;
+            unsigned char color;
+            if (dx < 48 || dx >= 272 || source_x >= asset->width) continue;
+            color = asset->pixels[source_y * asset->width + source_x];
+            if (palette) color = palette[color & 0x0fu];
+            if (color == 10u) continue;
+            framebuffer[(size_t)dy * 320u + (size_t)dx] = color;
+            ++changed;
+        }
+    }
+    return changed;
+}
+
+static int verify_natural_projectile_raster(
+    CSB_V1_BootProfile *asset_boot, CSB_V1_DungeonData *dungeon,
+    CSB_V1_RuntimeProfile *runtime)
+{
+    static const int forward_x[4] = {0, 1, 0, -1};
+    static const int forward_y[4] = {-1, 0, 1, 0};
+    static const int side_x[4] = {1, 0, -1, 0};
+    static const int side_y[4] = {0, 1, 0, -1};
+    M11_GameViewState *view = NULL;
+    uint8_t reserved[PROJECTILE_LIST_CAPACITY];
+    uint8_t metadata_frame[320u * 200u];
+    int result = 0;
+
+    if (!asset_boot || !asset_boot->graphics_path[0] || !dungeon || !runtime)
+        return -1;
+    view = (M11_GameViewState *)calloc(1u, sizeof(*view));
+    if (!view) return -1;
+    M11_GameView_Init(view);
+    if (!M11_AssetLoader_InitCsbAtariStFromFile(
+            &view->assetLoader, asset_boot->graphics_path)) {
+        fprintf(stderr, "FAIL: original Atari GRAPHICS.DAT did not open for natural C14 raster\n");
+        goto done;
+    }
+    view->active = 1;
+    view->assetsAvailable = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = asset_boot;
+    view->csbStartupExpectedPackageIdentity = 1u;
+    view->csbAtariStRuntimeHandoffComplete = 1u;
+
+    for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
+        reserved[i] = runtime->projectiles.entries[i].reserved3;
+        runtime->projectiles.entries[i].reserved3 = 0;
+    }
+    memset(metadata_frame, 0, sizeof(metadata_frame));
+    (void)M11_GameView_TestProbeCsbAtariF0115Projectile(
+        view, dungeon, runtime, metadata_frame, 320, 200, 0, 0, 9, 0);
+    for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+        runtime->projectiles.entries[i].reserved3 = reserved[i];
+    if (!view->csbAtariStObjectAspectsValid ||
+        !view->csbAtariStWeaponAspectsValid) {
+        fprintf(stderr, "FAIL: original Atari C559 object/weapon aspects did not initialize for C14 raster\n");
+        goto done;
+    }
+
+    for (int projectile_index = 0;
+         projectile_index < PROJECTILE_LIST_CAPACITY; ++projectile_index) {
+        struct ProjectileInstance_Compat *projectile =
+            &runtime->projectiles.entries[projectile_index];
+        uint8_t reserved[PROJECTILE_LIST_CAPACITY];
+        uint8_t actual[320u * 200u];
+        uint8_t expected[320u * 200u];
+        uint16_t projectile_thing;
+        const uint8_t *record;
+        unsigned int absolute_cell;
+        int record_type = -1;
+        int record_size = 0;
+        int source_slot;
+        int selector;
+        int forward;
+        int side;
+        if (projectile->reserved3 == 0 ||
+            projectile->mapIndex != runtime->current_level) continue;
+        absolute_cell = (unsigned int)projectile->cell & 3u;
+        projectile_thing = (uint16_t)((absolute_cell << 14) |
+            (14u << 10) | (unsigned int)projectile->slotIndex);
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, projectile_thing, &record_type, NULL, &record_size);
+        if (!record || record_type != 14 || record_size < 8 ||
+            ((record[4] != (uint8_t)projectile->kineticEnergy ||
+              record[5] != (uint8_t)projectile->attack) &&
+             !(projectile->ownerKind == PROJECTILE_OWNER_CREATURE &&
+               (uint16_t)projectile->reserved1 == THING_NONE))) continue;
+        /* Turn the test camera toward the authentic projectile.  The runtime
+         * party is stationary while this probe renders; camera orientation is
+         * independent of the projectile's source-authentic movement. */
+        {
+            const int dx = projectile->mapX - runtime->party_x;
+            const int dy = projectile->mapY - runtime->party_y;
+            if (dx == 1) runtime->party_dir = 1;
+            else if (dy == 1) runtime->party_dir = 2;
+            else if (dx == -1) runtime->party_dir = 3;
+            else if (dy == -1) runtime->party_dir = 0;
+            else continue;
+        }
+        source_slot = (int)((uint16_t)record[2] |
+                            ((uint16_t)record[3] << 8));
+        if ((((unsigned)source_slot >> 10) & 0x0fu) == 15u) {
+            if (!csb_v1_atari_f0115_resolve_f0142_selector(
+                    (uint16_t)source_slot, 0, 0, &selector)) continue;
+        } else if (projectile->ownerKind != PROJECTILE_OWNER_CREATURE ||
+                   (uint16_t)projectile->reserved1 != THING_NONE ||
+                   !csb_v1_atari_f0115_resolve_creature_projectile_selector(
+                       projectile->projectileSubtype, &selector)) continue;
+
+        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
+            if (i != projectile_index)
+                runtime->projectiles.entries[i].reserved3 = 0;
+        }
+        for (forward = 0; forward <= 3; ++forward) {
+            for (side = -1; side <= 1; ++side) {
+                const int map_x = runtime->party_x +
+                    forward_x[runtime->party_dir & 3] * forward +
+                    side_x[runtime->party_dir & 3] * side;
+                const int map_y = runtime->party_y +
+                    forward_y[runtime->party_dir & 3] * forward +
+                    side_y[runtime->party_dir & 3] * side;
+                const int view_cell =
+                    ((int)absolute_cell - (runtime->party_dir & 3) + 4) & 3;
+                const int view_square =
+                    dm1_viewport_3d_f0115_view_square_index(forward, side);
+                CSB_V1_AtariF0115ProjectileInput input;
+                CSB_V1_AtariF0115ProjectilePlan plan;
+                const M11_AssetSlot *asset;
+                const uint8_t *palette = NULL;
+                int expected_pixels;
+                int changed = 0;
+                if ((forward == 0 && side != 0) ||
+                    map_x != projectile->mapX || map_y != projectile->mapY ||
+                    view_square < 0) continue;
+                memset(&input, 0, sizeof(input));
+                input.c558 = view->csbAtariStCreatureC558;
+                input.c558_size = sizeof(view->csbAtariStCreatureC558);
+                input.f0142_selector = selector;
+                input.view_square = view_square;
+                input.view_cell = view_cell;
+                input.projectile_direction = projectile->direction & 3;
+                input.party_direction = runtime->party_dir & 3;
+                input.map_x = projectile->mapX;
+                input.map_y = projectile->mapY;
+                input.kinetic_energy =
+                    (projectile->ownerKind == PROJECTILE_OWNER_CREATURE &&
+                     (uint16_t)projectile->reserved1 == THING_NONE)
+                        ? projectile->kineticEnergy : record[4];
+                {
+                    const int plan_result =
+                        csb_v1_atari_f0115_plan_projectile(&input, &plan);
+                    if (plan_result != CSB_V1_ATARI_F0115_PROJECTILE_DRAW_PROJECTILE) continue;
+                }
+
+                memset(actual, 0x5a, sizeof(actual));
+                memset(expected, 0x5a, sizeof(expected));
+                (void)M11_GameView_TestProbeCsbAtariF0115Projectile(
+                    view, dungeon, runtime, actual, 320, 200, forward,
+                    side, view_square, view_cell);
+                asset = M11_AssetLoader_Load(
+                    &view->assetLoader, (unsigned int)plan.native_graphic_index);
+                if (!asset || !asset->loaded || !asset->pixels ||
+                    asset->width != (unsigned short)(plan.source_byte_width * 2) ||
+                    asset->height != plan.source_height) {
+                    fprintf(stderr, "FAIL: natural C14 selected missing original M613 bitmap %d\n",
+                            plan.native_graphic_index);
+                    result = -1;
+                    goto restore_projectiles;
+                }
+                if (plan.palette_change_index == 0)
+                    palette = view->dm1NativeObjectPalettes;
+                else if (plan.palette_change_index == 1)
+                    palette = view->dm1NativeObjectPalettes + 16;
+                expected_pixels = render_expected_atari_projectile(
+                    expected, asset, &plan, palette);
+                for (size_t i = 0u; i < sizeof(actual); ++i)
+                    if (actual[i] != 0x5au) ++changed;
+                if (expected_pixels == 0 || changed == 0 ||
+                    memcmp(actual, expected, sizeof(actual)) != 0) {
+                    fprintf(stderr,
+                        "FAIL: natural Atari C14 F0115 pixels differ from original M613 plan "
+                        "(slot=%d thing=0x%04x selector=%d square=%d cell=%d graphic=%d changed=%d expected=%d)\n",
+                        projectile_index, (unsigned int)projectile_thing,
+                        selector, view_square, view_cell,
+                        plan.native_graphic_index, changed, expected_pixels);
+                    result = -1;
+                    goto restore_projectiles;
+                }
+
+                projectile->reserved3 = 0;
+                memset(actual, 0x5a, sizeof(actual));
+                (void)M11_GameView_TestProbeCsbAtariF0115Projectile(
+                    view, dungeon, runtime, actual, 320, 200, forward,
+                    side, view_square, view_cell);
+                projectile->reserved3 = 1;
+                for (size_t i = 0u; i < sizeof(actual); ++i) {
+                    if (actual[i] != 0x5au) {
+                        fprintf(stderr, "FAIL: inactive natural C14 changed live F0115 pixels\n");
+                        result = -1;
+                        goto restore_projectiles;
+                    }
+                }
+                printf("PASS: authentic Atari C04 created live C14 0x%04x; live F0115 matched original M613 graphic %d (%d pixels), and rejected its inactive runtime entry\n",
+                       (unsigned int)projectile_thing,
+                       plan.native_graphic_index, expected_pixels);
+                result = 1;
+                goto restore_projectiles;
+            }
+        }
+restore_projectiles:
+        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+            runtime->projectiles.entries[i].reserved3 = reserved[i];
+        if (result != 0) break;
+    }
+    if (result == 0) {
+        for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
+            const struct ProjectileInstance_Compat *projectile =
+                &runtime->projectiles.entries[i];
+            if (projectile->reserved3) {
+                const unsigned int cell = (unsigned int)projectile->cell & 3u;
+                const uint16_t thing = (uint16_t)((cell << 14) |
+                    (14u << 10) | (unsigned int)projectile->slotIndex);
+                int type = -1;
+                int size = 0;
+                const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                    dungeon, thing, &type, NULL, &size);
+                fprintf(stderr,
+                    "DEBUG natural C14 slot=%d thing=0x%04x map=%d:%d,%d cell=%d dir=%d energy=%u attack=%u subtype=%d associated=0x%04x record=%d/%d source=0x%04x raw=%u/%u party=%d:%d,%d dir=%d\n",
+                    i, thing, projectile->mapIndex, projectile->mapX,
+                    projectile->mapY, projectile->cell, projectile->direction,
+                    projectile->kineticEnergy, projectile->attack,
+                    projectile->projectileSubtype,
+                    (unsigned int)(uint16_t)projectile->reserved1, type, size,
+                    record ? (unsigned int)((uint16_t)record[2] |
+                        ((uint16_t)record[3] << 8)) : 0u,
+                    record ? record[4] : 0u,
+                    record ? record[5] : 0u,
+                    runtime->current_level, runtime->party_x,
+                    runtime->party_y, runtime->party_dir);
+            }
+        }
+        fprintf(stderr, "FAIL: natural Atari C14 was not visible in an F0115 view cell before it expired\n");
+    }
+done:
+    if (view->assetLoader.initialized) M11_AssetLoader_Shutdown(&view->assetLoader);
+    /* This probe borrows the caller's stack boot profile. Do not let session
+     * teardown treat it as an owned profile or clear the process-global CSB
+     * runtime used by the rest of this integration test. */
+    view->csbBootProfile = NULL;
+    view->sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+    M11_GameView_Shutdown(view);
+    free(view);
+    return result;
+}
+
 static int find_adjacent_attackable_group(
     const CSB_V1_DungeonData *dungeon, int level,
     uint16_t *out_group_thing, int *out_group_x, int *out_group_y,
@@ -198,7 +492,8 @@ static int find_adjacent_attackable_group(
     return 0;
 }
 
-static int run_real_mini_ranged_projectile_probe(const char *save_path)
+static int run_real_mini_ranged_projectile_probe(
+    const char *save_path, CSB_V1_BootProfile *asset_boot)
 {
     CSB_V1_RuntimeProfile runtime;
     CSB_V1_DungeonData *dungeon;
@@ -207,6 +502,7 @@ static int run_real_mini_ranged_projectile_probe(const char *save_path)
     int chosen_y = -1;
     int party_x = -1;
     int party_y = -1;
+    int chosen_direction = -1;
     uint16_t chosen_thing = THING_NONE;
     int chosen_type = -1;
     int level;
@@ -263,6 +559,7 @@ static int run_real_mini_ranged_projectile_probe(const char *save_path)
                             chosen_y = y;
                             party_x = candidate_x;
                             party_y = candidate_y;
+                            chosen_direction = direction;
                             break;
                         }
                     }
@@ -280,10 +577,13 @@ static int run_real_mini_ranged_projectile_probe(const char *save_path)
     }
 
     runtime.current_level = chosen_level;
+    runtime.variant_id = CSB_V1_VARIANT_ST21_EN;
     runtime.party_x = party_x;
     runtime.party_y = party_y;
+    runtime.party_dir = (chosen_direction + 2) & 3;
     runtime.party_state.PartyMapX = party_x;
     runtime.party_state.PartyMapY = party_y;
+    runtime.party_state.PartyDirection = (uint8_t)runtime.party_dir;
     csb_v1_dungeon_set_current_level(chosen_level);
     if (csb_v1_runtime_f0195_group_add_all_active_groups(&runtime) < 1) {
         fprintf(stderr,
@@ -306,6 +606,23 @@ static int run_real_mini_ranged_projectile_probe(const char *save_path)
                 chosen_type, chosen_level, chosen_x, chosen_y);
         csb_v1_runtime_cleanup(&runtime);
         return 1;
+    }
+    {
+        int raster_result = 0;
+        for (i = 0; i < 32 && raster_result == 0; ++i) {
+            raster_result = verify_natural_projectile_raster(
+                asset_boot, dungeon, &runtime);
+            if (raster_result == 0 && csb_v1_runtime_tick_v1(&runtime) != 1) {
+                fprintf(stderr,
+                        "FAIL: original Atari runtime stopped while advancing its natural C14 to a visible cell\n");
+                csb_v1_runtime_cleanup(&runtime);
+                return 1;
+            }
+        }
+        if (raster_result != 1) {
+            csb_v1_runtime_cleanup(&runtime);
+            return 1;
+        }
     }
     printf("PASS: original MINI.DAT creature type %d at level %d (%d,%d) "
            "created %u source C14 projectile(s) while party was at %d,%d\n",
@@ -1186,7 +1503,7 @@ int main(int argc, char **argv)
     {
         const char *mini_path = getenv("FIRESTAFF_CSB_ATARI_MINI");
         if (mini_path && mini_path[0]) {
-            return run_real_mini_ranged_projectile_probe(mini_path);
+            return run_real_mini_ranged_projectile_probe(mini_path, &boot);
         }
     }
     return 0;

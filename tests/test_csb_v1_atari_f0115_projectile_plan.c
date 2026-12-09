@@ -6,6 +6,7 @@
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "m11_game_view.h"
 #include "asset_loader_m11.h"
+#include "memory_projectile_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -525,6 +526,42 @@ static int check_selector_resolution(void)
             fprintf(stderr, "F0142 selector mismatch at case %zu: got %d\n",
                     index, selector);
             return 0;
+        }
+    }
+    {
+        static const struct {
+            int subtype;
+            int expected;
+        } creature_cases[] = {
+            {PROJECTILE_SUBTYPE_FIREBALL, -11},
+            {PROJECTILE_SUBTYPE_SLIME, -13},
+            {PROJECTILE_SUBTYPE_LIGHTNING_BOLT, -4},
+            {PROJECTILE_SUBTYPE_HARM_NON_MATERIAL, -12},
+            {PROJECTILE_SUBTYPE_OPEN_DOOR, -12},
+            {PROJECTILE_SUBTYPE_POISON_BOLT, -14},
+            {PROJECTILE_SUBTYPE_POISON_CLOUD, -14}
+        };
+        for (index = 0u;
+             index < sizeof(creature_cases) / sizeof(creature_cases[0]);
+             ++index) {
+            int selector = 999;
+            if (!csb_v1_atari_f0115_resolve_creature_projectile_selector(
+                    creature_cases[index].subtype, &selector) ||
+                selector != creature_cases[index].expected) {
+                fprintf(stderr,
+                        "F0207 creature projectile selector mismatch at case %zu: got %d\n",
+                        index, selector);
+                return 0;
+            }
+        }
+        {
+            int selector = 999;
+            if (csb_v1_atari_f0115_resolve_creature_projectile_selector(
+                    PROJECTILE_SUBTYPE_SMOKE, &selector)) {
+                fprintf(stderr,
+                        "F0207 accepted an unsupported creature projectile subtype\n");
+                return 0;
+            }
         }
     }
     {

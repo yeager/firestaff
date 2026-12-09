@@ -77,6 +77,12 @@ int csb_v1_atari_f0115_resolve_f0142_selector(
     int object_aspect_index,
     int *out_selector);
 
+/* ReDMCSB GROUP.C F0207 passes a C15 explosion pseudo-Thing to F0212 for
+ * monster-launched magical projectiles. Resolve that effect's F0142 aspect
+ * when a host runtime has retained the subtype but not the original Slot. */
+int csb_v1_atari_f0115_resolve_creature_projectile_selector(
+    int projectile_subtype, int *out_selector);
+
 /* Returns DRAW_PROJECTILE/DRAW_OBJECT with a source-owned plan, NOT_VISIBLE
  * for F0115's zero-X G0218 cells, and INVALID for unsupported/malformed C558
  * or missing source state. C558 must be the authenticated G20E MEDIA020 item

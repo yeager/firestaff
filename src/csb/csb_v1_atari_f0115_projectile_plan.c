@@ -1,4 +1,5 @@
 #include "csb_v1_atari_f0115_projectile_plan.h"
+#include "memory_projectile_pc34_compat.h"
 
 #include <string.h>
 
@@ -127,6 +128,26 @@ int csb_v1_atari_f0115_resolve_f0142_selector(
     }
     *out_selector = selector;
     return 1;
+}
+
+int csb_v1_atari_f0115_resolve_creature_projectile_selector(
+    int projectile_subtype, int *out_selector)
+{
+    uint16_t source_thing;
+
+    if (!out_selector) return 0;
+    switch (projectile_subtype) {
+    case PROJECTILE_SUBTYPE_FIREBALL: source_thing = 0xff80u; break;
+    case PROJECTILE_SUBTYPE_SLIME: source_thing = 0xff81u; break;
+    case PROJECTILE_SUBTYPE_LIGHTNING_BOLT: source_thing = 0xff82u; break;
+    case PROJECTILE_SUBTYPE_HARM_NON_MATERIAL: source_thing = 0xff83u; break;
+    case PROJECTILE_SUBTYPE_OPEN_DOOR: source_thing = 0xff84u; break;
+    case PROJECTILE_SUBTYPE_POISON_BOLT: source_thing = 0xff86u; break;
+    case PROJECTILE_SUBTYPE_POISON_CLOUD: source_thing = 0xff87u; break;
+    default: return 0;
+    }
+    return csb_v1_atari_f0115_resolve_f0142_selector(
+        source_thing, 0, 0, out_selector);
 }
 
 int csb_v1_atari_f0115_plan_projectile(
