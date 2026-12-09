@@ -296,11 +296,11 @@ suite, use `-DBUILD_TESTING=ON` in a separate build directory, then build the
 specific test targets you need before running them with `ctest`.
 
 Building Firestaff requires CMake, a C11 compiler and SDL3. SDL3_ttf enables
-native UI fonts and is optional because the bitmap font remains available as a
-fallback. Linux install packages declare SDL3, Vorbis and Python runtime
-dependencies, and include SDL3_ttf only when the installed executable links
-to it. Debian and RPM package builds require Vorbis development files so
-their binaries include compressed Track 01 audio support. On Debian or
+native UI fonts and remains optional for local builds because the bitmap font
+is available as a fallback. Linux install packages include runtime
+dependencies for SDL3, SDL3_ttf, Vorbis and Python. Debian and RPM package
+builds require Vorbis development files so their binaries include compressed
+Track 01 audio support. On Debian or
 Ubuntu, install the runtime with the package manager so dependencies are
 resolved automatically. On macOS, install the libraries through Homebrew:
 

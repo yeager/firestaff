@@ -15,6 +15,8 @@ BuildRequires:  pkgconfig(vorbisfile)
 BuildRequires:  pkgconfig(zlib)
 BuildRequires:  python3
 Requires:       SDL3
+Requires:       SDL3_ttf
+Requires:       libvorbis
 Requires:       python3
 
 %description
