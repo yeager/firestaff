@@ -58,6 +58,20 @@ static void make_floorpit_layout(unsigned char layout[140], int big_endian)
     put(layout + 136, 0u); put(layout + 138, 126u);
 }
 
+static void make_amiga_object_layout(unsigned char layout[556])
+{
+    memset(layout, 0, 556u);
+    put16_be(layout, 0xfc0du);
+    put16_be(layout + 2, 1u);
+    put16_be(layout + 4, 2500u);
+    put16_be(layout + 6, 2567u);
+    /* F0635 type 0 centers a bitmap on the C2500 zone anchor. */
+    put16_be(layout + 8, 0u);
+    put16_be(layout + 10, 4u);
+    put16_be(layout + 12, 112u);
+    put16_be(layout + 14, 68u);
+}
+
 static void make_wall_text_fixture(CSB_V1_RuntimeProfile *runtime,
                                    CSB_V1_DungeonData *dungeon,
                                    unsigned char raw[128], int cell)
@@ -106,8 +120,10 @@ int main(void)
     unsigned char raw[128];
     unsigned char inventory_layout[260] = { 0 };
     unsigned char pit_layout[140], pit_layout_be[140];
+    unsigned char amiga_object_layout[556];
     CSB_V1_F31InventorySlotRectangle rectangles[30];
     int pit_x = -1, pit_y = -1;
+    int object_x = -1, object_y = -1;
     {
         const unsigned char packed[] = {
             'A', 0x1b, 'I', 'C', 'E', 'C', 'I', 'C', /* 1b,82,42,82 */
@@ -212,6 +228,16 @@ int main(void)
               pit_layout_be, sizeof(pit_layout_be), 851, 22, 10,
               &pit_x, &pit_y) && pit_x == 202 && pit_y == 66,
           "Amiga C696 C851 keeps its big-endian F0105 placement");
+    make_amiga_object_layout(amiga_object_layout);
+    check(csb_v1_media720_f0635_amiga_object_origin(
+              amiga_object_layout, sizeof(amiga_object_layout), 2500,
+              20, 10, 3, -2, &object_x, &object_y) &&
+          object_x == 105 && object_y == 61,
+          "Amiga MEDIA720 C2500 resolves big-endian C696 anchor and pile shift");
+    check(!csb_v1_media720_f0635_object_origin(
+              amiga_object_layout, sizeof(amiga_object_layout), 2500,
+              20, 10, 3, -2, &object_x, &object_y),
+          "Amiga C2500 geometry rejects little-endian F31 interpretation");
     put16(inventory_layout, 0xfc0d);
     put16(inventory_layout + 2, 2);
     put16(inventory_layout + 4, 105); put16(inventory_layout + 6, 105);

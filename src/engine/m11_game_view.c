@@ -10038,6 +10038,28 @@ static int m11_csb_amiga_floor_ornament_geometry(
         bitmap_width, bitmap_height, out_x, out_y);
 }
 
+static int m11_csb_amiga_object_geometry(
+    const M11_GameViewState *state, int zone_index,
+    int bitmap_width, int bitmap_height, int shift_x, int shift_y,
+    int *out_x, int *out_y)
+{
+    const M11_AssetLoader *loader;
+    CSB_V1_AmigaGraphicsItem layout_item;
+    if (!state || !(loader = &state->assetLoader)->csbAmigaData ||
+        loader->csbAmigaDataSize <= 0 ||
+        !csb_v1_amiga_graphics_item(loader->csbAmigaData,
+            (size_t)loader->csbAmigaDataSize, 696u, &layout_item) ||
+        layout_item.compressedByteCount != layout_item.decompressedByteCount ||
+        (size_t)layout_item.dataOffset > (size_t)loader->csbAmigaDataSize ||
+        (size_t)layout_item.decompressedByteCount >
+            (size_t)loader->csbAmigaDataSize - layout_item.dataOffset)
+        return 0;
+    return csb_v1_media720_f0635_amiga_object_origin(
+        loader->csbAmigaData + layout_item.dataOffset,
+        layout_item.decompressedByteCount, zone_index,
+        bitmap_width, bitmap_height, shift_x, shift_y, out_x, out_y);
+}
+
 /* ReDMCSB GAMELOOP.C calls F0128 each native Amiga game tick after F0094/
  * F0095 have loaded the active MAP.C floor and wall sets.  The PC34 terminal
  * receipt is intentionally not involved: A31/A35 have their own DMCSB2
@@ -59402,6 +59424,35 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         /* cfg.viewport_pixels already points at the source C003 aperture.
          * F0791 passes C2500 through F0635 in that local coordinate space;
          * adding the outer screen origin here shifts every object twice. */
+        plan.draw_x = zone_x;
+        plan.draw_y = zone_y;
+    }
+
+    if (csb_native_graphic >= 0 && state->csbBootProfile &&
+        m11_csb_is_amiga_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        (sourceZone & ~0x8000) >= 2500 &&
+        (sourceZone & ~0x8000) < 2900) {
+        int zone_x = 0;
+        int zone_y = 0;
+        /* ReDMCSB DUNVIEW.C F0115 MEDIA721 draws Amiga objects through
+         * C2500 and F0635. Keep the shared five-bucket scaling and pile
+         * offsets, but source the bitmap anchor from Amiga's BE C696 layout
+         * rather than PC34's hard-coded C2500 point table. */
+        if (relativeCell < 0 || relativeCell > 3 ||
+            effectiveSourceZoneRow < 0 || effectiveSourceZoneRow > 99 ||
+            plan.draw_w <= 0 || plan.draw_h <= 0 ||
+            !m11_csb_amiga_object_geometry(
+                state, 2500 + effectiveSourceZoneRow * 4 + relativeCell,
+                plan.draw_w, plan.draw_h,
+                dm1_viewport_3d_object_source_shift_value(
+                    plan.shift_set, plan.shift_x_index),
+                dm1_viewport_3d_object_source_shift_value(
+                    plan.shift_set, plan.shift_y_index),
+                &zone_x, &zone_y)) {
+            return 0;
+        }
+        /* The viewport buffer is already the local C003 aperture. */
         plan.draw_x = zone_x;
         plan.draw_y = zone_y;
     }

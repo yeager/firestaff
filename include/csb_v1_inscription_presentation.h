@@ -82,6 +82,12 @@ int csb_v1_media720_f0635_object_origin(
     const uint8_t *layout, size_t size, int zone_index,
     int bitmap_width, int bitmap_height, int shift_x, int shift_y,
     int *out_x, int *out_y);
+/* Big-endian C696 counterpart used by the original CSB Amiga MEDIA720
+ * C2500 object zones. */
+int csb_v1_media720_f0635_amiga_object_origin(
+    const uint8_t *layout, size_t size, int zone_index,
+    int bitmap_width, int bitmap_height, int shift_x, int shift_y,
+    int *out_x, int *out_y);
 
 /* ReDMCSB COORD.C F0635 native MEDIA720 floor-pit placement for C850/C851.
  * `big_endian` selects the original Amiga layout byte order; F31 is LE. */

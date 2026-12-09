@@ -172,6 +172,43 @@ static int verify_original_floor_ornament_zones(
     return placements == 81u && source_null == 18u;
 }
 
+static int verify_original_object_zones(
+    const unsigned char *graphics, size_t size)
+{
+    CSB_V1_AmigaGraphicsItem layout;
+    unsigned char pixels[640u * 400u];
+    uint16_t width = 0u, height = 0u;
+    unsigned int placements = 0u, source_null = 0u;
+    if (!csb_v1_amiga_graphics_item(graphics, size, 696u, &layout) ||
+        layout.compressedByteCount != layout.decompressedByteCount ||
+        (size_t)layout.dataOffset > size ||
+        (size_t)layout.decompressedByteCount > size - layout.dataOffset ||
+        !csb_v1_amiga_graphics_decode_item(graphics, size, 498u, pixels,
+            sizeof(pixels), &width, &height) || !width || !height)
+        return 0;
+    for (int row = 0; row < 100; ++row) {
+        for (int cell = 0; cell < 4; ++cell) {
+            int x = 0, y = 0;
+            if (csb_v1_media720_f0635_amiga_object_origin(
+                    graphics + layout.dataOffset,
+                    layout.decompressedByteCount, 2500 + row * 4 + cell,
+                    (int)width, (int)height, 0, 0, &x, &y)) {
+                ++placements;
+                if (x < -640 || x > 224 || y < -400 || y > 136) {
+                    fputs("FAIL: authentic Amiga C696 object anchor escaped viewport bounds\n",
+                          stderr);
+                    return 0;
+                }
+            } else {
+                ++source_null;
+            }
+        }
+    }
+    printf("PASS: original Amiga C696 resolves %u C2500 object placements; "
+           "%u source-null zones\n", placements, source_null);
+    return placements == 61u && source_null == 339u;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_CSB_AMIGA_ADF_ARCHIVE");
@@ -234,6 +271,7 @@ int main(void)
                                                       graphics.size) ||
         !verify_original_floor_ornament_zones(graphics.bytes,
                                                graphics.size) ||
+        !verify_original_object_zones(graphics.bytes, graphics.size) ||
         !decode_range(graphics.bytes, graphics.size, 385u, 438u, "floor") ||
         !decode_range(graphics.bytes, graphics.size, 439u, 453u, "door")) {
         free(graphics.bytes);

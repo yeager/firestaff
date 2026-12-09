@@ -367,6 +367,21 @@ int csb_v1_media720_f0635_object_origin(
     return 1;
 }
 
+int csb_v1_media720_f0635_amiga_object_origin(
+    const uint8_t *layout, size_t size, int zone_index,
+    int bitmap_width, int bitmap_height, int shift_x, int shift_y,
+    int *out_x, int *out_y)
+{
+    if (!media720_f0635_bitmap_anchor(
+            layout, size, 1, zone_index, bitmap_width, bitmap_height,
+            out_x, out_y)) return 0;
+    /* ReDMCSB F0791 seeds F0635 with the source pile offsets before applying
+     * the selected C2500 edge/center alignment. */
+    *out_x += shift_x;
+    *out_y += shift_y;
+    return 1;
+}
+
 int csb_v1_media720_f0635_floorpit_origin(
     const uint8_t *layout, size_t size, int big_endian, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y)
