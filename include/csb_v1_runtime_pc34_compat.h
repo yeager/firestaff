@@ -2276,6 +2276,17 @@ void csb_v1_runtime_tick(CSB_V1_RuntimeProfile *profile, uint32_t dt_ms);
  * game-over, victorious, or profile is NULL. */
 int csb_v1_runtime_tick_v1(CSB_V1_RuntimeProfile *profile);
 
+/* ReDMCSB PROJEXPL.C F0216 adapter for a natural CSB C04-owned C14. The
+ * event index binds the temporary raw C14 projection to its dispatched C48/
+ * C49 event; this does not accept champion-thrown or launcher projectiles. */
+int csb_v1_runtime_projectile_impact_f0216_for_source(
+    const struct ProjectileInstance_Compat *projectile,
+    CSB_V1_VariantId variant_id,
+    uint16_t source_event_index,
+    int impact_target,
+    struct RngState_Compat *rng,
+    DM1ProjectileImpactReceipt_Compat *out_receipt);
+
 /* Publish the source-owned F0337 palette row for the next GROUP.C F0200
  * visibility decision. Values outside the six original palette rows are
  * rejected rather than silently clamped. */

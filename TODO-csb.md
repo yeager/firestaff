@@ -2485,18 +2485,23 @@ remain open.
   damage, `MaximumDamageReceived`, and the C12 HUD hide event. Natural
   C04-to-party impacts, poison, death side effects, and exact source damage
   parity are still unverified.
-- ReDMCSB `PROJEXPL.C` F0216/F0217 consumes the shared `BASE.C` G0349 stream
-  for eligible projectile hits. F0216's C14-associated Thing subtype selects
-  the attack formula and draw order; slime, fireball/lightning, weapon, door,
-  and conditional champion-poison branches do not consume the same number of
-  draws. Free flight and early-return branches must leave the stream alone.
-- The CSB C48/C49 runtime path currently seeds a local F0811 RNG from dungeon
-  seed, tick, coordinates, and projectile slot, then applies generic F0321
-  damage without an authenticated F0216 source-impact callback. Its separate
-  F0218 current-square path does use persistent G0349, so do not treat that
-  coverage as proof of C48/C49 impact parity.
-- Next verification should use the authentic Atari Utility MINI.DAT's natural
-  C04-created C14, capture an eligible impact and associated raw C14 selector,
-  and assert exact G0349 draws and resulting damage/explosion against the
-  matching ReDMCSB branch. Add a no-impact/free-flight control proving zero
-  draws. Until then, projectile damage parity remains open across CSB ports.
+- ReDMCSB `PROJEXPL.C` F0216/F0217 consumes shared `BASE.C` G0349 for eligible
+  projectile impacts. The natural C04-owned C14 route now reconstructs the
+  encoded spell Thing from its validated subtype and binds a one-entry raw C14
+  projection to the dispatched C48/C49 event before calling F0216. The adapter
+  selects source branches by variant: Atari ST/F20E/F20J use the older branch;
+  Amiga 3.1/3.5 use MEDIA722; FM Towns uses MEDIA720's poison-bolt return with
+  the older lightning formula. The persistent seed is committed
+  after F0219 and its damage side effects. The source callback is limited to
+  known magical C04 spell subtypes, so C04 DSA object throws and launcher
+  projectiles retain the existing path until their C05 ownership can be
+  byte-authenticated.
+- Synthetic tests verify free flight consumes no F0216 draws, the FM Towns
+  lightning formula and G0349 order against an independent oracle, both
+  MEDIA720 and F20E poison-bolt returns, and rejection of an unbound C48/C49
+event index. The synthetic C04 fixture reaches a C48 free-flight dispatch;
+it does not reach an impact or verify event-index binding in the F0216 callback.
+The existing source-phase test and C48/C49 damage regression pass. The original
+Atari Utility `MINI.DAT` is not present in the current `.firestaff` data paths,
+so natural hit damage, poison application, death side effects, and platform
+specific F0216 variants still need an original-media run.

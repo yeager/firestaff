@@ -41,6 +41,12 @@ static uint32_t test_c38_seed_before_f0228(uint32_t post_direction_seed)
     return (post_direction_seed - 11u) * UINT32_C(0x697e59a5);
 }
 
+static int test_source_random(uint32_t *seed, int modulus)
+{
+    *seed = *seed * UINT32_C(0xbb40e62d) + 11u;
+    return (int)(((*seed >> 8) & 0xffffu) % (uint32_t)modulus);
+}
+
 #define CHECK(cond, msg) do { \
     if (cond) { passed++; printf("  PASS: %s\n", msg); } \
     else { failed++; printf("  FAIL: %s\n", msg); } \
@@ -3921,6 +3927,7 @@ static void test_c38_red_dragon_launches_source_projectile(void)
      * CSBWin Monster.cpp and therefore needs no synthetic fallback. */
     raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
     profile.party_state.Champions[0].CurrentHealth = 500;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
     profile.csbwin_random_seed_valid = 1;
     profile.csbwin_random_seed = test_c38_seed_before_f0228(25u); /* M003 and F0207 M005 pass after F0228. */
 
@@ -3955,6 +3962,154 @@ static void test_c38_red_dragon_launches_source_projectile(void)
           "C38 projectile queues owned C48 movement and C33/C38 source cadence");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 500,
           "ranged C38 does not substitute an immediate melee hit");
+    {
+        struct DM1_EventQueue_V1 projectile_only_queue;
+        struct DM1_Event_V1 first_move;
+        const int move_index = find_queued_event_type(
+            &profile, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS);
+        const uint32_t seed_before_impact = profile.csbwin_random_seed;
+        int saw_c48 = 0;
+        int tick;
+
+        CHECK(move_index >= 0,
+              "natural C04 C14 exposes its scheduled C48 source event");
+        if (move_index >= 0) {
+            first_move = profile.timeline_queue.events[move_index];
+            /* Keep this C04-created C14 and exact C48 event, but aim the
+             * controlled impact through the adjacent corridor at y=0. */
+            profile.party_y = 0;
+            profile.party_state.PartyMapY = 0;
+            profile.projectiles.entries[0].direction = 0;
+            CHECK(dm1v1_event_queue_init(
+                      &projectile_only_queue, profile.game_time) == 1 &&
+                      dm1v1_event_add(&projectile_only_queue, &first_move) == 0,
+                  "isolated integration queue retains the natural C48 event as source index zero");
+            profile.timeline_queue = projectile_only_queue;
+            for (tick = 0; tick < 12 && !saw_c48; ++tick) {
+                int dispatch_index;
+                if (csb_v1_runtime_tick_v1(&profile) != 1) break;
+                for (dispatch_index = 0;
+                     dispatch_index < profile.last_timeline_dispatch.count;
+                     ++dispatch_index) {
+                    if (profile.last_timeline_dispatch
+                            .records[dispatch_index].eventType ==
+                            DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) {
+                        saw_c48 = 1;
+                        break;
+                    }
+                }
+            }
+            CHECK(saw_c48,
+                  "natural C04 fireball dispatches its C48 event through the runtime timeline");
+            CHECK(saw_c48 && profile.csbwin_random_seed == seed_before_impact,
+                  "natural C48 free-flight steps leave persistent G0349 unchanged");
+        }
+    }
+}
+
+static void test_csb_f0216_natural_projectile_source_adapter(void)
+{
+    struct ProjectileInstance_Compat projectile;
+    struct RngState_Compat rng;
+    DM1ProjectileImpactReceipt_Compat receipt;
+    uint32_t expected_seed;
+    int attack;
+    int expected_attack;
+
+    printf("\n-- CSB F0216 natural projectile source adapter --\n");
+    memset(&projectile, 0, sizeof(projectile));
+    projectile.ownerKind = PROJECTILE_OWNER_CREATURE;
+    projectile.projectileCategory = PROJECTILE_CATEGORY_MAGICAL;
+    projectile.projectileSubtype = PROJECTILE_SUBTYPE_LIGHTNING_BOLT;
+    projectile.kineticEnergy = 73;
+    projectile.attack = 200;
+    rng.seed = 0x216u;
+    expected_seed = rng.seed;
+    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_FMTOWNS_EN, 19u,
+              PROJECTILE_RESULT_FLEW, &rng, &receipt) &&
+              rng.seed == expected_seed && receipt.impactAttack == 0,
+          "natural C14 free flight authenticates without consuming F0216 draws");
+
+    attack = test_source_random(&expected_seed, 16);
+    attack += test_source_random(&expected_seed, 16) + 10;
+    attack *= 5; /* F20E MEDIA029 lightning branch. */
+    attack = ((attack + projectile.kineticEnergy) >> 4) + 1;
+    attack += test_source_random(&expected_seed, (attack >> 1) + 1);
+    attack += test_source_random(&expected_seed, 4);
+    expected_attack = attack - (32 - (projectile.attack >> 3));
+    if ((attack >> 1) > expected_attack) expected_attack = attack >> 1;
+    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_FMTOWNS_EN, 19u,
+              PROJECTILE_RESULT_HIT_CHAMPION,
+              &rng, &receipt) && receipt.impactAttack == expected_attack &&
+              receipt.attackTypeCode == COMBAT_ATTACK_LIGHTNING &&
+              rng.seed == expected_seed,
+          "CSB legacy F0216 lightning formula and G0349 draw order match independent oracle");
+
+    rng.seed = 0x217u;
+    expected_seed = rng.seed;
+    attack = test_source_random(&expected_seed, 16);
+    attack += test_source_random(&expected_seed, 16) + 10;
+    attack = (attack << 4) + projectile.kineticEnergy;
+    attack = ((attack + projectile.kineticEnergy) >> 4) + 1;
+    attack += test_source_random(&expected_seed, (attack >> 1) + 1);
+    attack += test_source_random(&expected_seed, 4);
+    expected_attack = attack - (32 - (projectile.attack >> 3));
+    if ((attack >> 1) > expected_attack) expected_attack = attack >> 1;
+    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_AMIGA31_EN, 19u,
+              PROJECTILE_RESULT_HIT_CHAMPION, &rng, &receipt) &&
+              receipt.impactAttack == expected_attack &&
+              rng.seed == expected_seed,
+          "CSB Amiga 3.1 MEDIA722 selects its newer lightning formula by variant");
+
+    rng.seed = 0x218u;
+    expected_seed = rng.seed;
+    attack = test_source_random(&expected_seed, 16);
+    attack += test_source_random(&expected_seed, 16) + 10;
+    attack = (attack << 4) + projectile.kineticEnergy;
+    attack = ((attack + projectile.kineticEnergy) >> 4) + 1;
+    attack += test_source_random(&expected_seed, (attack >> 1) + 1);
+    attack += test_source_random(&expected_seed, 4);
+    expected_attack = attack - (32 - (projectile.attack >> 3));
+    if ((attack >> 1) > expected_attack) expected_attack = attack >> 1;
+    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_AMIGA35_EN, 19u,
+              PROJECTILE_RESULT_HIT_CHAMPION, &rng, &receipt) &&
+              receipt.impactAttack == expected_attack &&
+              rng.seed == expected_seed,
+          "CSB Amiga 3.5 MEDIA722 selects its newer lightning formula by variant");
+
+    projectile.projectileSubtype = PROJECTILE_SUBTYPE_POISON_BOLT;
+    projectile.kineticEnergy = 80;
+    rng.seed = 0x216u;
+    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_FMTOWNS_EN, 19u,
+              PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt) &&
+              receipt.impactAttack == 6 &&
+              receipt.poisonAttack == 80 && rng.seed == 0x216u,
+          "CSB FMTowns MEDIA720 poison bolt uses its special return without draws");
+    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_ST_F20E, 19u,
+              PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt) &&
+              receipt.impactAttack == 1 && receipt.poisonAttack == 80 &&
+              rng.seed == 0x216u,
+          "CSB F20E MEDIA020 poison bolt retains its legacy return");
+    CHECK(!csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_ST_F20E, 0xffffu,
+              PROJECTILE_RESULT_HIT_CREATURE,
+              &rng, &receipt),
+          "unbound C48/C49 event index rejects the temporary C14 source");
+    CHECK(!csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_REFERENCE_I34_EN, 19u,
+              PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt),
+          "reference-only CSB variant cannot select a product F0216 branch");
+    projectile.projectileCategory = PROJECTILE_CATEGORY_KINETIC;
+    CHECK(!csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_ST_F20E, 19u,
+              PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt),
+          "C04 DSA object projectiles are not misrouted into magical F0216");
 }
 
 static void test_c38_attack_event_runs_while_group_approaches(void)
@@ -10016,6 +10171,7 @@ int main(void)
     test_c38_poison_followup_and_c75_tick();
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_red_dragon_launches_source_projectile();
+    test_csb_f0216_natural_projectile_source_adapter();
     test_c38_attack_event_runs_while_group_approaches();
     test_c38_fleeing_group_uses_c5_flee_path();
     test_c38_source_projectile_random_branches();
