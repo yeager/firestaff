@@ -8,6 +8,15 @@
   held-food consumption, all four live animation intervals, and complete HUD
   parity remain unverified.
 
+- 2026-12-09: Extend the authentic Atari ST M11 combat test through a second
+  successful pointer-driven PUNCH. Between attempts it advances source idle
+  ticks, requires the champion action lock to expire, and confirms that the
+  original C04 group's HP decreases again. The original Atari ST 2.1 campaign
+  media test verifies two damage events against C04 `0x1003` (HP `411->399`
+  and `399->379`). This covers repeated melee input and the tested cooldown
+  route only; it does not establish general CSB combat or platform parity.
+  Test: `csb_v1_atari_campaign_group_events_real`.
+
 - 2026-12-09: Extend original-media Amiga floor-pit checks through D2, D1, and
   D0. The A31M test mutates one corridor square in memory, then requires the
   shared viewport renderer to select the original M756-M761 graphic, resolve

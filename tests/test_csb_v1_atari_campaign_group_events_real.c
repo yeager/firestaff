@@ -731,6 +731,7 @@ static int verify_authentic_player_melee_damage(
     int row_x, row_y, row_w, row_h;
     unsigned int hp_before = 0u;
     unsigned int hp_after = 0u;
+    int successful_damage_events = 0;
     uint16_t group_thing = THING_NONE;
     int group_x = -1;
     int group_y = -1;
@@ -841,6 +842,14 @@ static int verify_authentic_player_melee_damage(
             int wait_guard = 0;
             while (view.actionDisabledTicks[0] > 0 && wait_guard++ < 256)
                 (void)M11_GameView_AdvanceIdleTick(&view);
+            if (view.actionDisabledTicks[0] > 0) {
+                fputs("FAIL: authentic Atari CSB PUNCH cooldown did not expire through source idle ticks\n",
+                      stderr);
+                view.csbBootProfile = NULL;
+                view.active = 0;
+                M11_GameView_Shutdown(&view);
+                return 0;
+            }
         }
         group = csb_v1_dungeon_get_thing_record(
             dungeon, group_thing, &group_type, NULL, &group_size);
@@ -897,17 +906,22 @@ static int verify_authentic_player_melee_damage(
                     ((unsigned int)group[7 + creature * 2] << 8);
         }
         if (hp_after < hp_before) {
-            printf("PASS: authentic Atari M11 action-menu PUNCH reduced C04 0x%04x HP %u->%u through pointer input\n",
-                   (unsigned int)group_thing, hp_before, hp_after);
-            view.csbBootProfile = NULL;
-            view.active = 0;
-            M11_GameView_Shutdown(&view);
-            return 1;
+            ++successful_damage_events;
+            if (successful_damage_events >= 2) {
+                printf("PASS: authentic Atari M11 action-menu PUNCH caused %d damage events against C04 0x%04x through pointer input; latest HP %u->%u after source cooldowns\n",
+                       successful_damage_events,
+                       (unsigned int)group_thing, hp_before, hp_after);
+                view.csbBootProfile = NULL;
+                view.active = 0;
+                M11_GameView_Shutdown(&view);
+                return 1;
+            }
         }
     }
 
     fprintf(stderr,
-            "FAIL: authentic Atari C127 M11 PUNCH input did not reduce adjacent C04 HP (%u->%u)\n",
+            "FAIL: authentic Atari C127 M11 PUNCH input caused only %d damage events against adjacent C04 (latest HP %u->%u)\n",
+            successful_damage_events,
             hp_before, hp_after);
     view.csbBootProfile = NULL;
     view.active = 0;
