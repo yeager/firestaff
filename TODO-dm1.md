@@ -164,6 +164,11 @@ PC34 group101 at `(23,6)` carries the original Skeleton Key (`0x28a5`); group125
 at `(15,21)` carries no item. A focused test-only pose/HP-cheat CTest verifies
 group101's native death drop and ordinary floor pickup. The key's natural
 acquisition route, combat, and use at the central stair remain unverified.
+An isolated native-melee test from the fresh mirror roster does not yet work:
+recruited IAIDO has no usable action set (`actionIndex` is `0xff`), so rendered
+action-row input does not advance combat. Use a campaign state with the actual
+Katana equipped, or verify another native combat route before claiming a real
+Skeleton Key fight.
 The MOCAGH Level 10 hintbook says the key is beyond the eastern scorpion area
 and should be saved for Level 11.
 The north pocket does not establish a map-data defect. DMWeb says the Snake
