@@ -8560,6 +8560,14 @@ static int m11_csb_present_atari_st_entrance_micro_viewport(
     return result;
 }
 
+static int m11_csb_viewport_floor_ornament_ordinal(
+    void *user_data, int relative_forward, int relative_side)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    return M11_GameView_GetFloorOrnamentOrdinal(
+        state, relative_forward, relative_side);
+}
+
 static int m11_render_csb_boot_viewport(M11_GameViewState *state,
                                         unsigned char *framebuffer,
                                         int framebufferWidth,
@@ -8669,6 +8677,9 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
                   ->csbgraphics_palette_receipt_hash
             : 0u;
     drawer_binding.real_graphics_session = 1;
+    drawer_binding.floor_ornament_ordinal_callback =
+        m11_csb_viewport_floor_ornament_ordinal;
+    drawer_binding.floor_ornament_ordinal_user_data = state;
     drawer_binding.graphic_provider_callback = m11_csb_is_fmtowns_profile(profile)
         ? m11_csb_fmtowns_viewport_graphic_provider
         : m11_csb_viewport_graphic_provider;

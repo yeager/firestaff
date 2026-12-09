@@ -49,6 +49,23 @@ are still controlled triggers: the save has no pre-existing off-party C29-C41
 events, so this does not prove a natural save timeline or pit/stair/teleporter
 route.
 
+## CSB F0170 map-local floor ornament selection (2026-12-09)
+
+The live CSB D3 floor-ornament selector previously hard-coded map index zero
+in ReDMCSB `DUNGEON.C:F0169/F0170`'s `value2`. It also interpreted the shared
+`0x08` bit on pits and teleporters as random-ornament permission, although
+`F0172` only invokes `F0170` for corridors and open fake walls. The viewport
+now carries the active map index and uses a separately tested F0170 ordinal
+calculation for fallback callers. The live M11 route obtains `M558` through
+`M11_GameView_GetFloorOrnamentOrdinal`, preserving F0172 sensor overrides,
+including an explicit ordinal zero. A focused test locks map-zero/map-one
+vectors to the original source formula.
+
+Still open: original-media final-frame assertions for a nonzero or
+sensor-overridden `M558` ordinal, coverage of F0108 calls inside D3 and other
+view depths, and source-coordinate pixel comparisons. This change does not
+prove complete F0108 parity.
+
 ## ReDMCSB F0489 production cache parity (2026-12-07)
 
 The earlier statement that the live CSB renderer has no F0108/F0111 source

@@ -2196,6 +2196,7 @@ int csb_v1_boot_render_viewport_frame_pc34(
     }
     cfg.wall_set_index = profile->runtime.dungeon_handle->map_wall_set[
         profile->runtime.current_level];
+    cfg.dungeon_map_index = profile->runtime.current_level;
     /* ReDMCSB DUNVIEW.C F0108/F0128 reads the active MAP.C floor-ornament
      * selector table and dungeon seed. Bind the same authenticated level
      * metadata as the live wall set before drawing the aperture. */

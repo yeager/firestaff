@@ -4369,6 +4369,49 @@ void csb_v1_viewport_init(CSB_V1_ViewportConfig *cfg) {
     cfg->custom_background_room_num = -1;
 }
 
+int csb_v1_viewport_f0170_random_floor_ornament_ordinal_pc34(
+    int random_allowed,
+    int map_index,
+    int map_x,
+    int map_y,
+    int map_width,
+    int map_height,
+    uint16_t ornament_random_seed,
+    int random_ornament_count)
+{
+    uint32_t value1;
+    uint32_t value2;
+    uint32_t random_index;
+
+    if (!random_allowed || map_index < 0 || map_x < 0 || map_y < 0 ||
+        map_width <= 0 || map_height <= 0 || map_x >= map_width ||
+        map_y >= map_height || random_ornament_count <= 0) {
+        return 0;
+    }
+
+    /* ReDMCSB DUNGEON.C F0169/F0170: G0272_i_CurrentMapIndex is part of
+     * value2. Keep the arithmetic unsigned, matching the original 16-bit
+     * inputs promoted into its deterministic pseudorandom calculation. */
+    value1 = (uint32_t)(2000 + (map_x << 5) + map_y);
+    value2 = (uint32_t)(3000 + (map_index << 6) + map_width + map_height);
+    random_index = ((((value1 * UINT32_C(31417)) >> 1) +
+                     (value2 * UINT32_C(11)) +
+                     (uint32_t)ornament_random_seed) >> 2) % UINT32_C(30);
+    return random_index < (uint32_t)random_ornament_count
+        ? (int)random_index + 1
+        : 0;
+}
+
+int csb_v1_viewport_f0172_random_floor_ornament_allowed_pc34(
+    uint8_t raw_square)
+{
+    const int element = (raw_square >> 5) & 0x07;
+    const int open_fake_wall_corridor = element == 6 &&
+        (raw_square & 0x04u) != 0u;
+    return (raw_square & 0x08u) != 0u &&
+        (element == 1 || open_fake_wall_corridor);
+}
+
 void csb_v1_viewport_apply_runtime_drawer_binding(
     CSB_V1_ViewportConfig *cfg,
     const CSB_V1_ViewportRuntimeDrawerBinding *binding)
@@ -4416,6 +4459,8 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
         cfg->graphic_provider_user_data = NULL;
         cfg->wall_ornament_geometry_callback = NULL;
         cfg->wall_ornament_geometry_user_data = NULL;
+        cfg->floor_ornament_ordinal_callback = NULL;
+        cfg->floor_ornament_ordinal_user_data = NULL;
         return;
     }
     cfg->object_sprite_drawer = binding->object_sprite_drawer;
@@ -4467,6 +4512,10 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
         binding->wall_ornament_geometry_callback;
     cfg->wall_ornament_geometry_user_data =
         binding->wall_ornament_geometry_user_data;
+    cfg->floor_ornament_ordinal_callback =
+        binding->floor_ornament_ordinal_callback;
+    cfg->floor_ornament_ordinal_user_data =
+        binding->floor_ornament_ordinal_user_data;
 }
 
 void csb_v1_viewport_runtime_draw_counts_reset(
@@ -5340,14 +5389,15 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     dm1_viewport_3d_load_wall_set(&vp, cfg->wall_set_index, 0);
 
     /* Populate floor ornament indices for D3L2/D3R2/D3L/D3R from dungeon data.
-     * ReDMCSB DUNGEON.C F0172 computes random floor ornament ordinals via
-     * F0170; the CSB and DM1 dungeon formats share the same bitfield B
-     * map descriptor and ornament seed.
-     * Ordinal 0 = no ornament.  Ordinal 1..N maps through the per-map
-     * floor ornament index table to a global ornament index, then to a
-     * GRAPHICS.DAT index (M616 = 385 + globalIndex * 6 + viewOffset).
-     * Source: ReDMCSB DUNGEON.C F0172, F0170; DEFS.H M616 */
-    if (cfg->dungeon_grid && cfg->floor_ornament_random_count > 0 &&
+     * ReDMCSB DUNGEON.C F0172 calls F0170 only for corridors (including an
+     * open fake wall converted to a corridor). Pit and teleporter state bits
+     * share bit 0x08 but do not enter the random-ornament call. F0170's
+     * value2 includes the current map index. Ordinal 1..N maps through the
+     * current MAP.C selector table to M616 graphics.
+     * Source: ReDMCSB DUNGEON.C:2382-2404, 2630-2725; DEFS.H M616 */
+    if (cfg->dungeon_grid &&
+        (cfg->floor_ornament_ordinal_callback ||
+         cfg->floor_ornament_random_count > 0) &&
         cfg->floor_ornament_index_table) {
         enum { M616_FIRST_FLOOR_ORNAMENT = 385, VARIANTS_PER_ORNAMENT = 6 };
         static const struct { int slot; int rel_depth; int rel_lateral; int view_offset; } fo_squares[] = {
@@ -5364,22 +5414,32 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
             if (sq_x >= 0 && sq_x < cfg->dungeon_width &&
                 sq_y >= 0 && sq_y < cfg->dungeon_height) {
                 uint8_t sq = cfg->dungeon_grid[sq_y * cfg->dungeon_width + sq_x];
-                int elem = (sq >> 5) & 0x07;
-                if ((elem == 1 || elem == 2 || elem == 5) && (sq & 0x08)) {
-                    unsigned int v2 = (unsigned int)(3000 +
-                        (0 << 6) + cfg->dungeon_width + cfg->dungeon_height);
-                    int idx = (int)((((((unsigned int)(2000 + ((int)sq_x << 5) +
-                        (int)sq_y)) * 31417u) >> 1) + (v2 * 11u) +
-                        cfg->ornament_random_seed) >> 2) % 30;
-                    if (idx < cfg->floor_ornament_random_count &&
-                        idx < cfg->floor_ornament_index_table_count) {
-                        int global_idx = (int)cfg->floor_ornament_index_table[idx];
-                        int gfx = M616_FIRST_FLOOR_ORNAMENT +
-                            global_idx * VARIANTS_PER_ORNAMENT +
-                            fo_squares[fi].view_offset;
-                        vp.floor_ornament_indices[fo_squares[fi].slot] =
-                            (int16_t)gfx;
-                    }
+                int ordinal;
+                if (cfg->floor_ornament_ordinal_callback) {
+                    /* The live M11 callback returns F0172's completed M558
+                     * value, including explicit sensor overrides and zero. */
+                    ordinal = cfg->floor_ornament_ordinal_callback(
+                        cfg->floor_ornament_ordinal_user_data,
+                        fo_squares[fi].rel_depth,
+                        fo_squares[fi].rel_lateral);
+                } else {
+                    ordinal = csb_v1_viewport_f0170_random_floor_ornament_ordinal_pc34(
+                        csb_v1_viewport_f0172_random_floor_ornament_allowed_pc34(
+                            sq),
+                        cfg->dungeon_map_index,
+                        (int)sq_x, (int)sq_y, cfg->dungeon_width,
+                        cfg->dungeon_height, cfg->ornament_random_seed,
+                        cfg->floor_ornament_random_count);
+                }
+                if (ordinal > 0 && ordinal <=
+                        cfg->floor_ornament_index_table_count) {
+                    int global_idx = (int)cfg->floor_ornament_index_table[
+                        ordinal - 1];
+                    int gfx = M616_FIRST_FLOOR_ORNAMENT +
+                        global_idx * VARIANTS_PER_ORNAMENT +
+                        fo_squares[fi].view_offset;
+                    vp.floor_ornament_indices[fo_squares[fi].slot] =
+                        (int16_t)gfx;
                 }
             }
         }

@@ -496,6 +496,11 @@ typedef int (*CSB_V1_ViewportGroupSpriteDrawer)(
     uint8_t *screen_pixels,
     int screen_stride);
 
+typedef int (*CSB_V1_ViewportFloorOrnamentOrdinalCallback)(
+    void *user,
+    int relative_forward,
+    int relative_side);
+
 #define CSB_V1_VIEWPORT_RUNTIME_DRAWER_BINDING_TYPE_DEFINED 1
 typedef struct CSB_V1_ViewportRuntimeDrawerBinding {
     int src_x;
@@ -548,10 +553,14 @@ typedef struct CSB_V1_ViewportRuntimeDrawCounts {
     int dungeon_d3_closed_door_graphic[2];
     int dungeon_width;
     int dungeon_height;
+    int dungeon_map_index;
     int floor_ornament_random_count;
     const uint8_t *floor_ornament_index_table;
     int floor_ornament_index_table_count;
     uint16_t ornament_random_seed;
+    CSB_V1_ViewportFloorOrnamentOrdinalCallback
+        floor_ornament_ordinal_callback;
+    void *floor_ornament_ordinal_user_data;
 
     /* Optional live runtime overlays.  CSB V1 runtime owns these lists;
      * the viewport treats NULL as "no live projectile/explosion overlay". */
@@ -667,6 +676,21 @@ typedef struct CSB_V1_ViewportRuntimeDrawCounts {
     int custom_background_applied_count;
 } CSB_V1_ViewportConfig;
 
+/* ReDMCSB DUNGEON.C F0169/F0170: reproduce the map-local random floor
+ * ornament ordinal used by F0172. Returns a 1-based ordinal, or zero when
+ * no random ornament is assigned. */
+int csb_v1_viewport_f0170_random_floor_ornament_ordinal_pc34(
+    int random_allowed,
+    int map_index,
+    int map_x,
+    int map_y,
+    int map_width,
+    int map_height,
+    uint16_t ornament_random_seed,
+    int random_ornament_count);
+int csb_v1_viewport_f0172_random_floor_ornament_allowed_pc34(
+    uint8_t raw_square);
+
 typedef struct {
     CSB_V1_ViewportObjectSpriteDrawer object_sprite_drawer;
     void *object_sprite_user;
@@ -698,6 +722,9 @@ typedef struct {
     DM1_ViewportWallOrnamentGeometryCallback
         wall_ornament_geometry_callback;
     void *wall_ornament_geometry_user_data;
+    CSB_V1_ViewportFloorOrnamentOrdinalCallback
+        floor_ornament_ordinal_callback;
+    void *floor_ornament_ordinal_user_data;
 } CSB_V1_ViewportRuntimeDrawerBinding;
 
 typedef struct {
