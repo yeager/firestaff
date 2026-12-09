@@ -2478,16 +2478,23 @@ remain open.
 
 ## CSB projectile impact G0349 parity (2026-12-09)
 
+- The C48/C49 runtime now applies `COMBAT_ACTION_APPLY_DAMAGE_CHAMPION` to the
+  champion occupying the impacted party cell, using the shared F0321 damage
+  scaler and wound selector. A paired C49 fixture confirms that entering an
+  empty party cell leaves HP unchanged while an occupied cell consumes the
+  projectile and reduces champion HP. This closes the missing champion-action
+  application in this bounded route; natural C04-to-party impacts, poison,
+  death side effects, and exact source damage parity are still unverified.
 - ReDMCSB `PROJEXPL.C` F0216/F0217 consumes the shared `BASE.C` G0349 stream
   for eligible projectile hits. F0216's C14-associated Thing subtype selects
   the attack formula and draw order; slime, fireball/lightning, weapon, door,
   and conditional champion-poison branches do not consume the same number of
   draws. Free flight and early-return branches must leave the stream alone.
 - The CSB C48/C49 runtime path currently seeds a local F0811 RNG from dungeon
-  seed, tick, coordinates, and projectile slot, then applies damage without
-  an authenticated F0216 source-impact callback. Its separate F0218 current-
-  square path does use persistent G0349, so do not treat that coverage as
-  proof of C48/C49 impact parity.
+  seed, tick, coordinates, and projectile slot, then applies generic F0321
+  damage without an authenticated F0216 source-impact callback. Its separate
+  F0218 current-square path does use persistent G0349, so do not treat that
+  coverage as proof of C48/C49 impact parity.
 - Next verification should use the authentic Atari Utility MINI.DAT's natural
   C04-created C14, capture an eligible impact and associated raw C14 selector,
   and assert exact G0349 draws and resulting damage/explosion against the

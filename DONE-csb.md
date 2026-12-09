@@ -1679,3 +1679,15 @@ source timeline once. Verification passed for
 `csb_v1_f0176_f0178_group_cells_pc34_compat`, and
 `csb_v1_runtime_tick_accumulator`. This proves the exercised Atari PUNCH route
 and C11 re-enablement, not broad combat or cross-platform parity.
+
+## CSB C48/C49 champion projectile damage dispatch (2026-12-09)
+
+The C48/C49 path previously applied projectile combat actions only to C04
+groups; a champion-hit action was constructed and the projectile retired
+without changing champion health. The runtime now resolves the champion by
+the occupied party-cell ordinal and applies shared F0321 damage scaling and
+wound selection. `csb_v1_runtime_tick_accumulator` passes paired controls: a
+projectile entering an empty party cell leaves health unchanged, while a
+projectile entering the occupied cell is consumed and reduces champion health.
+Natural original-media projectile hits, source G0349 draw parity, poison,
+death side effects, and cross-platform gameplay remain open.

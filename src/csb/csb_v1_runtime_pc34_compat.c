@@ -12716,6 +12716,72 @@ static int csb_v1_runtime_apply_projectile_group_action(
     return 0;
 }
 
+static int csb_v1_runtime_apply_projectile_champion_action(
+    CSB_V1_RuntimeProfile *profile,
+    const struct CombatAction_Compat *action,
+    struct RngState_Compat *rng)
+{
+    CSB_V1_Champion *champion;
+    struct CombatantChampionSnapshot_Compat defender;
+    int champion_index = -1;
+    int scaled_attack = 0;
+    int selected_wounds = 0;
+    int i;
+
+    if (!profile || !action || !rng || !profile->party_state_valid ||
+        action->kind != COMBAT_ACTION_APPLY_DAMAGE_CHAMPION ||
+        action->rawAttackValue <= 0) {
+        return 0;
+    }
+
+    /* F0217 identifies the champion in the impacted party cell. The compact
+     * C48 action's cell ordinal is not necessarily the roster ordinal after
+     * champions have been rearranged. */
+    for (i = 0; i < profile->party_state.ChampionCount &&
+                i < CSB_V1_MAX_CHAMPIONS; ++i) {
+        if (profile->party_state.Champions[i].Cell ==
+            (uint8_t)(action->targetCell & 3)) {
+            champion_index = i;
+            break;
+        }
+    }
+    if (champion_index < 0 ||
+        !csb_v1_runtime_fill_defender_combat_snapshot(
+            profile, champion_index, &defender) ||
+        !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
+            action->attackTypeCode,
+            action->rawAttackValue,
+            action->allowedWounds,
+            &defender,
+            rng,
+            &scaled_attack,
+            NULL)) {
+        return 0;
+    }
+    if (scaled_attack <= 0) return 1;
+    if (!F0739c_COMBAT_SelectChampionWoundsF0321Rng_Compat(
+            scaled_attack,
+            action->allowedWounds,
+            &defender,
+            rng,
+            &selected_wounds,
+            NULL)) {
+        return 0;
+    }
+
+    champion = &profile->party_state.Champions[champion_index];
+    champion->Wounds = (uint16_t)(champion->Wounds |
+                                  (uint16_t)selected_wounds);
+    if (scaled_attack >= champion->CurrentHealth) {
+        champion->CurrentHealth = 0;
+        csb_v1_runtime_mark_champion_dead(profile, champion_index);
+    } else {
+        champion->CurrentHealth = (int16_t)(
+            champion->CurrentHealth - scaled_attack);
+    }
+    return 1;
+}
+
 static void csb_v1_runtime_schedule_projectile_group_reaction(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
@@ -21818,6 +21884,13 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
             &tick_result.outAction,
             projectile,
             NULL);
+    } else if (tick_result.emittedCombatAction &&
+               tick_result.outAction.kind ==
+                   COMBAT_ACTION_APPLY_DAMAGE_CHAMPION) {
+        (void)csb_v1_runtime_apply_projectile_champion_action(
+            profile,
+            &tick_result.outAction,
+            &rng);
     }
     if (!tick_result.despawn &&
         tick_result.resultKind == PROJECTILE_RESULT_FLEW &&
