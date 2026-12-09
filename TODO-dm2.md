@@ -5,16 +5,23 @@ stored tuple order. It retains SPX v4's source expression for its magical-map
 icon index; after the source byte-sized GDAT index conversion this is
 equivalent to the DOS/v5 expression. Focused callback tests check the source
 arguments and queried GDAT indices for all three variants. This fixes the
-helper-level DOS name-query mismatch only. Repository search still finds no
-production callback binding or live
-command-slot panel caller (the non-test call is inside the generic magic-map
-helper), and SPX v4 still has a separate right-panel draw flow. Bind the
-source command-slot state and draw lifecycle to the live DM2 panel, select the
-edition from authenticated launch data, and verify icon/name output for PC,
-Amiga, FM Towns and Macintosh before claiming feature parity. Source:
+helper-level DOS name-query mismatch only. SKProject's v5 draw loop uses the
+count in `ddat.v1e0b7a`, reads each command tuple from `ddat.v1e0b40`, and
+draws those command slots before the direction controls; the command rows are
+distinct from the four rune-filter buttons described in the retail manual for
+advanced magic maps. Do not bind the command-row callback to the rune-button
+count. Repository search still finds no production M11 callback binding or
+live command-slot panel caller (the non-test call is inside the generic
+magic-map helper), and SPX v4 still has a separate right-panel draw flow.
+Bind the source command-slot state and draw lifecycle to the live DM2 panel,
+select the edition from authenticated launch data, and verify icon/name output
+for PC, Amiga, FM Towns and Macintosh before claiming feature parity. Source:
+`SKWINSPX/src/v5/skguidrw.cpp:659-675,3869-3887`,
+`SKWINSPX/src/v5/skguidrw.cpp:5016-5036`,
 `SKWINDOS/dm2bya.cpp:2589-2604`,
 `SKWINSPX/src/v4/skguidrw.cpp:766-780`,
-`SKWINSPX/src/v5/skguidr5.cpp:694-711`.
+`SKWINSPX/src/v5/skguidr5.cpp:694-711`; UI behavior cross-check:
+`Dungeon Master II — The Legend of Skullkeep` manual, “Magick Map”.
 
 2026-12-09 source-native HUD startup receipt: DOS and Macintosh static M11
 plans contain six authenticated `INTERFACE_GENERAL/3` movement-arrow commands,
