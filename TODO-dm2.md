@@ -50,14 +50,19 @@ and Tobias Rebele
 (`http://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-dmdc2/`,
 `http://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-miriam-egas-and-daniel-dekkers/`,
 `http://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-tobias-rebele/`).
-Greatstone's Swoosh Construction Kit describes extracting maps and game
-resources from original dungeon data (`http://greatstone.free.fr/dm/`). Use
-those full-level diagrams to check authentic level topology and coordinates
-against the installed edition's parsed `DUNGEON.DAT`; they are not the
-runtime's moving 7x7 minion-map view and must not substitute for game content
-or prove that its GDAT-backed tile composition is implemented. Keep the
-renderer and click transaction gated on authentic runtime output and
-source-owned state.
+The DMDC2 page identifies its maps as exports from the PC edition's World
+Atlas and lists levels 1-8 and 10, with no level 9 entry; it therefore is a
+partial PC topology cross-check, not a complete level or edition oracle.
+Greatstone's Swoosh Construction Kit documents extracting maps and game
+resources from original dungeon data (`http://greatstone.free.fr/dm/`), and its
+DM2 catalogue lists `graphics.dat` resources for Amiga, FM-Towns, IBM PS/V,
+Macintosh, MegaCD, PC-9801, PC-9821, PC, and SegaCD. Use the published full-level
+diagrams to cross-check authenticated PC `DUNGEON.DAT` topology and
+coordinates, and Greatstone's catalogue to guide platform/resource identity
+checks. Neither substitutes for each installed edition's game content or
+proves that the runtime's moving 7x7 minion-map view and GDAT-backed tile
+composition are implemented. Keep the renderer and click transaction gated
+on authenticated runtime output and source-owned state.
 
 2026-12-09 SKProject command-slot source variants: `dm2_v1_draw_cmd_slot`
 now requires an explicit DOS/SPX-v4/SPX-v5 variant. The callback renderer
