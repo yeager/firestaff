@@ -789,6 +789,120 @@ int main(void)
         result = 0;
         goto done;
     }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_SKELETON_KEY")) {
+        /* Controlled original-PC34 NW chamber/keyhole mechanics. Starting
+         * poses and lethal HP are test cheats; the original wall sensor,
+         * group death/drop, floor pickup and C004 keyhole all use native M11.
+         * ReDMCSB MOVESENS.C:F0275 handles the rendered wall sensor;
+         * DUNGEON.C:F0141/G0237 maps Junk subtype16 to icon183. The FTL
+         * Adventurer's Handbook, Level 9 (p.29), lists the NW Vexirk key. */
+        int keyGroupX = -1, keyGroupY = -1;
+        unsigned char *nwWall = &state.world.dungeon->tiles[8].squareData[
+            2 * state.world.dungeon->maps[8].height + 1];
+        unsigned char *keyWall = &state.world.dungeon->tiles[8].squareData[
+            15 * state.world.dungeon->maps[8].height + 26];
+        for (int h = 0; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].hp.maximum = 100;
+            state.world.party.champions[h].mana.current = 100;
+            state.world.party.champions[h].mana.maximum = 100;
+        }
+        state.world.party.championCount = 3;
+        state.world.party.activeChampionIndex = 0;
+        REQUIRE(locate_group(&state, 74, &keyGroupX, &keyGroupY, NULL) == 8 &&
+                keyGroupX == 0 && keyGroupY == 1 &&
+                state.world.things->groups[74].creatureType == 14 &&
+                state.world.things->groups[74].slot == 0x284b &&
+                M11_GameView_GetObjectIconIndexForThing(&state, 0x284b) == 183 &&
+                state.dm1ObjectNames[183] &&
+                strcmp(state.dm1ObjectNames[183], "SKELETON KEY") == 0,
+                "original Level 9 NW Vexirk group74 carries its Skeleton Key");
+        REQUIRE((*nwWall >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
+                (*nwWall & 4u) == 0 &&
+                state.world.things->sensors[282].sensorType == 1 &&
+                state.world.things->sensors[282].onceOnly &&
+                state.world.things->sensors[282].targetMapX == 2 &&
+                state.world.things->sensors[282].targetMapY == 1,
+                "original NW sensor282 targets the closed chamber fake wall");
+        state.world.party.mapIndex = state.world.partyMapIndex = 8;
+        state.world.party.mapX = 3;
+        state.world.party.mapY = 2;
+        state.world.party.direction = 1;
+        M11_GameView_Draw(&state, frame, 320, 200);
+        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+                "ordinary rendered click activates the NW chamber sensor");
+        for (int tick = 0; tick < 16 && (*nwWall & 4u) == 0; ++tick)
+            REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                    "native NW fake-wall event advances");
+        REQUIRE((*nwWall & 4u) != 0,
+                "native sensor282 event opens the original NW fake wall");
+        unsigned short groupThing = head(&state, 8, keyGroupX, keyGroupY);
+        for (int n = 0; n < 128 && groupThing != THING_NONE &&
+             groupThing != THING_ENDOFLIST; ++n) {
+            if (THING_GET_TYPE(groupThing) == THING_TYPE_GROUP &&
+                THING_GET_INDEX(groupThing) == 74) break;
+            groupThing = F0512_DUNGEON_GetThingNext_Compat(state.world.things,
+                                                           groupThing);
+        }
+        REQUIRE(THING_GET_TYPE(groupThing) == THING_TYPE_GROUP &&
+                THING_GET_INDEX(groupThing) == 74,
+                "original NW Vexirk group thing remains linked to its square");
+        set_group_health_for_test(state.world.things, 74, 0);
+        REQUIRE(M11_GameView_ProbeCheckCreatureGroupDeathAndDrop(
+                    &state, groupThing, 8, keyGroupX, keyGroupY) &&
+                locate_group(&state, 74, NULL, NULL, NULL) < 0 &&
+                find_floor_thing(&state, 8, 0x284b, &keyGroupX, &keyGroupY) &&
+                keyGroupX == 0 && keyGroupY == 1 &&
+                key_owner_count(&state, 0x284b) == 1,
+                "native Vexirk death path drops the original Level 9 Skeleton Key once");
+        state.world.party.mapX = 1;
+        state.world.party.mapY = 1;
+        state.world.party.direction = 3;
+        {
+            M11_Dm1FloorItemHostPresentationReceipt receipt;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+            REQUIRE(receipt.valid && receipt.floorItemLane &&
+                    click(&state, receipt.destinationX + receipt.destinationW / 2,
+                          receipt.destinationY + receipt.destinationH / 2) &&
+                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) &
+                     0x3fffu) == 0x284b &&
+                    !find_floor_thing(&state, 8, 0x284b, NULL, NULL) &&
+                    key_owner_count(&state, 0x284b) == 1,
+                    "ordinary rendered floor-item input picks up the original Level 9 key");
+        }
+        REQUIRE(state.world.things->sensors[267].sensorType == 4 &&
+                state.world.things->sensors[267].sensorData == 183 &&
+                state.world.things->sensors[267].onceOnly &&
+                state.world.things->sensors[267].targetMapX == 15 &&
+                state.world.things->sensors[267].targetMapY == 26 &&
+                (*keyWall >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
+                (*keyWall & 4u) == 0,
+                "original sensor267 is the Skeleton-Key lock for fake wall15,26");
+        state.world.party.mapX = 14;
+        state.world.party.mapY = 25;
+        state.world.party.direction = 1;
+        M11_GameView_Draw(&state, frame, 320, 200);
+        {
+            int x, y, w, h;
+            REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state, &x, &y, &w, &h) &&
+                    click(&state, x + w / 2, 33 + y + h / 2),
+                    "ordinary rendered sensor267 keyhole click accepts the held Skeleton Key");
+        }
+        for (int tick = 0; tick < 16 && (*keyWall & 4u) == 0; ++tick)
+            REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                    "native Skeleton-Key lock event advances");
+        REQUIRE((*keyWall & 4u) != 0 &&
+                state.world.things->sensors[267].sensorType == 0 &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                key_owner_count(&state, 0x284b) == 0,
+                "native sensor267 consumes the Level 9 key and opens fake wall15,26");
+        puts("PASS controlled PC34 Level 9 NW Vexirk Skeleton Key drop, pickup and central lock");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_SKELETON_KEY")) {
         /* Greatstone dm_pc_34/dungeon.dat/map_10.html and the FTL hintbook's
          * Level 10 treasure #20 identify group101's original Skeleton Key.

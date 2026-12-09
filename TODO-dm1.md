@@ -55,12 +55,11 @@ button B: it is a once-only C001 click sensor targeting the closed fake wall
 not gameplay-verified; the earlier arrival survey found its approaches
 unreachable. The map census shows four downward stairs at `(10,5)`,
 `(14,17)`, `(16,27)` and `(19,29)`, plus VI potions at `(23,20)` and `(28,0)`;
-access and pickup are unverified. DMWeb's
-Level 9 main route requires the gem/pit sequence, fireball plates, Vexirk,
-Corbamite lock and RA Key before the exit. The Skeleton-Key wall at `(15,26)`
-is a separate locked chamber/shortcut and remains unverified; do not treat it
-as a prerequisite for the Level 9 exit without evidence from the original route.
-Solve the main route with real inputs and verify the natural descent. Level 9 entry recovery passes; its safe-area extent
+access and pickup are unverified. The Level 9 walkthrough sequence includes
+the gem/pit route, fireball plates, the NW Skeleton-Key chamber and central
+stair lock, the Corbamite riddle, and the RA Key before descending to Level 10.
+These steps and the natural descent remain to be verified in a continuous
+original-media replay. Level 9 entry recovery passes; its safe-area extent
 and later recovery remain untested. Also return to map7 to verify its Skeleton
 stairs, then finish the original levels through the natural FUSE/ending
 handoff. Save, audio, visual and other-edition parity remain separate open
@@ -369,13 +368,21 @@ uses only declared test-only party pose/HP/mana/Fire-skill setup and native
 Lo Ful Ir projectiles; group71 remains live south of D. Its presence does not
 block this north-side D route. The other closed map8 fakewalls include `(2,1)` and `(15,26)`;
 `(20,28)` is the B fakewall and opens normally. Sensor267 at `(15,25)` requires
-object icon `183` (the Skeleton Key) to open fakewall `(15,26)`. This is a
-separate Level 9 lock: the established PC34 Skeleton Key carrier is Wizard Eye
-group101 on map index9 (Level 10), at `(23,6)`, carrying Thing `0x28a5`. That
-Level 10 source record and the focused Level 10 key test do not establish a
-Level 9 key source or completion of the Level 9 exit. Trace any alternate
-Level 9 key source in the original data before claiming this chamber complete;
-keep the Level 9 main route independent unless the handbook confirms otherwise.
+object icon `183` (the Skeleton Key) to open fakewall `(15,26)`. The original
+PC34 census confirms map8 group74, a Vexirk at `(0,1)`, carries Thing `0x284b`,
+icon183 / `SKELETON KEY`; this matches treasure #10 in the FTL Adventurer's
+Handbook (Level 9, p.29), which says the northwest hidden-chamber Vexirk
+carries the key for this level's central stair. Group101 at `(23,6)` on map
+index9 is a separate Level 10 key instance. Original sensor282 at `(4,2)`
+opens NW fakewall `(2,1)`, and sensor267 at `(15,25)` is the once-only C004
+keyhole for fakewall `(15,26)`. The source census and NW chamber mechanics are confirmed. A focused
+original-media replay with controlled chamber/keyhole poses and test-only
+lethal HP now verifies the rendered sensor282 click, native Vexirk death/drop, normal key
+pickup, and sensor267 consumption/wall opening. Natural navigation to the
+chamber, live combat, the I-to-L route and central-stair handoff remain open.
+The [FTL Adventurer's Handbook, Level 9](https://mocagh.org/ftl/dm-hintbook1-alt.pdf#page=30)
+and [Gamer walkthrough, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/)
+place the Skeleton Key chamber at I and its central-stair lock at L.
 
 Source cross-check: ReDMCSB `DUNGEON.C` (map direction and object table) and
 `DEFS.H` (Stormring icon), plus the original PC34 `DUNGEON.DAT` linked item
