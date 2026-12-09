@@ -71,6 +71,16 @@ cmake --build "$HOME/.cache/firestaff-build/SDL3-build" --parallel
 sudo cmake --install "$HOME/.cache/firestaff-build/SDL3-build"
 sudo ldconfig
 
+# Build SDL3_ttf from source (match the SDL3 release used above)
+git clone --depth 1 --recurse-submodules --branch release-3.2.2 \
+  https://github.com/libsdl-org/SDL_ttf.git "$HOME/.cache/firestaff-build/SDL3_ttf"
+cmake -S "$HOME/.cache/firestaff-build/SDL3_ttf" -B "$HOME/.cache/firestaff-build/SDL3_ttf-build" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+  -DSDLTTF_VENDORED=ON -DSDLTTF_SAMPLES=OFF
+cmake --build "$HOME/.cache/firestaff-build/SDL3_ttf-build" --parallel
+sudo cmake --install "$HOME/.cache/firestaff-build/SDL3_ttf-build"
+sudo ldconfig
+
 # Build Firestaff
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 ninja -C build

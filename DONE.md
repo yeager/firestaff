@@ -1,5 +1,15 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-09 — Require and package desktop SDL3_ttf
+
+Desktop configuration now fails early when SDL3_ttf development files are
+missing; iOS and Android retain the bitmap fallback. macOS and Steam Deck
+AppImage packaging require and bundle the linked SDL3_ttf runtime library.
+Build instructions and the generated SPDX SBOM identify the dependency. The
+SPDX regression and shell syntax checks pass, and a local SDL3_ttf runtime
+probe initializes and shuts down the extracted Ubuntu runtime package. Full
+Firestaff and platform package builds remain unverified in this environment.
+
 ## 2026-12-08 — Declare SDL3_ttf package requirements
 
 Linux RPM metadata now declares the SDL3 and SDL3_ttf runtime packages and the

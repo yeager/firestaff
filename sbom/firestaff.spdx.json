@@ -49,6 +49,17 @@
       "versionInfo": "3.2.14"
     },
     {
+      "SPDXID": "SPDXRef-Package-SDL3_ttf",
+      "comment": "Required desktop runtime font rendering dependency (SDL3_ttf).",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/libsdl-org/SDL_ttf",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Zlib",
+      "licenseDeclared": "Zlib",
+      "name": "SDL3_ttf",
+      "versionInfo": "3.2.2"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Python",
       "comment": "Build-time interpreter for gettext and source-verification tools.",
       "copyrightText": "NOASSERTION",
@@ -90,6 +101,11 @@
     },
     {
       "relatedSpdxElement": "SPDXRef-Package-SDL",
+      "relationshipType": "DYNAMIC_LINK",
+      "spdxElementId": "SPDXRef-Package-Firestaff"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-SDL3_ttf",
       "relationshipType": "DYNAMIC_LINK",
       "spdxElementId": "SPDXRef-Package-Firestaff"
     },

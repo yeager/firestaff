@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- Declare SDL3_ttf as a required desktop runtime package and include it in
+  macOS and Steam Deck AppImage bundles. Desktop builds now fail during
+  configuration when its development files are missing; iOS and Android keep
+  the bitmap font fallback.
+
 - Restore PC34 creature direction selection and RNG ordering when following
   the current or last seen party position. Full-campaign verification
   remains open.

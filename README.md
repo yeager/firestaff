@@ -295,19 +295,17 @@ test-only game archives during configuration. To configure the full test
 suite, use `-DBUILD_TESTING=ON` in a separate build directory, then build the
 specific test targets you need before running them with `ctest`.
 
-Building Firestaff requires CMake, a C11 compiler and SDL3. SDL3_ttf enables
-native UI fonts and remains optional for local builds because the bitmap font
-is available as a fallback. Linux install packages include runtime
-dependencies for SDL3, SDL3_ttf, Vorbis and Python. Debian and RPM package
-builds require Vorbis development files so their binaries include compressed
-Track 01 audio support. On Debian or
-Ubuntu, install the runtime with the package manager so dependencies are
-resolved automatically. On macOS, install the libraries through Homebrew:
+Desktop builds require CMake, a C11 compiler, SDL3 and SDL3_ttf. Linux install
+packages include runtime dependencies for SDL3, SDL3_ttf, Vorbis and
+Python. Debian and RPM package builds require Vorbis development files so their
+binaries include compressed Track 01 audio support. On Debian or Ubuntu,
+install the runtime with the package manager so dependencies are resolved
+automatically. Source builds also need development packages (for example,
+`libsdl3-ttf-dev` on Debian-based distributions). On macOS, install the
+libraries through Homebrew:
 
 ```bash
-brew install sdl3
-# Optional: enable native UI fonts when configuring/building Firestaff.
-brew install sdl3_ttf
+brew install sdl3 sdl3_ttf
 ```
 
 Useful command-line options:

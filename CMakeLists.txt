@@ -5303,22 +5303,25 @@ if(NOT TARGET SDL3::SDL3 AND TARGET PkgConfig::SDL3)
     add_library(SDL3::SDL3 ALIAS PkgConfig::SDL3)
 endif()
 
-# Use a platform font for modern launcher/status text when SDL3_ttf is
-# installed. Keep it optional for cross-build targets (notably iOS/Android),
-# which retain the small deterministic bitmap fallback.
-find_package(SDL3_ttf QUIET CONFIG)
-if(NOT TARGET SDL3_ttf::SDL3_ttf AND PkgConfig_FOUND)
-    pkg_check_modules(SDL3_TTF QUIET IMPORTED_TARGET sdl3-ttf)
-    if(TARGET PkgConfig::SDL3_TTF)
-        add_library(SDL3_ttf::SDL3_ttf ALIAS PkgConfig::SDL3_TTF)
+# SDL3_ttf is required by desktop builds and their runtime packages. Mobile
+# builds keep the deterministic bitmap fallback because their toolchains do
+# not yet provide SDL3_ttf.
+if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(FIRESTAFF_HAVE_SDL3_TTF FALSE)
+    message(STATUS "SDL3_ttf is not used by this mobile target; using bitmap UI font fallback")
+else()
+    find_package(SDL3_ttf QUIET CONFIG)
+    if(NOT TARGET SDL3_ttf::SDL3_ttf AND PkgConfig_FOUND)
+        pkg_check_modules(SDL3_TTF QUIET IMPORTED_TARGET sdl3-ttf)
+        if(TARGET PkgConfig::SDL3_TTF)
+            add_library(SDL3_ttf::SDL3_ttf ALIAS PkgConfig::SDL3_TTF)
+        endif()
     endif()
-endif()
-if(TARGET SDL3_ttf::SDL3_ttf)
+    if(NOT TARGET SDL3_ttf::SDL3_ttf)
+        message(FATAL_ERROR "SDL3_ttf is required: install the SDL3_ttf development package (sdl3-ttf) before configuring Firestaff")
+    endif()
     message(STATUS "Found SDL3_ttf; enabling native UI fonts")
     set(FIRESTAFF_HAVE_SDL3_TTF TRUE)
-else()
-    message(STATUS "SDL3_ttf not found; using bitmap UI font fallback")
-    set(FIRESTAFF_HAVE_SDL3_TTF FALSE)
 endif()
 
 # Host playback-device preference is shared by M11 and independent DM2

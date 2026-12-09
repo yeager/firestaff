@@ -53,7 +53,7 @@ if [[ -z "$SDL3_LIB" || ! -f "$SDL3_LIB" ]]; then
   echo "Set SDL3_LIB=/path/to/libSDL3.so.0 or build on Linux with ldd support." >&2
   exit 1
 fi
-if [[ -n "$SDL3_TTF_LIB" && ! -f "$SDL3_TTF_LIB" ]]; then
+if [[ -z "$SDL3_TTF_LIB" || ! -f "$SDL3_TTF_LIB" ]]; then
   echo "SDL3_ttf runtime library does not exist: $SDL3_TTF_LIB" >&2
   exit 1
 fi
@@ -88,10 +88,8 @@ chmod 0755 "$APPDIR/usr/bin/firestaff_dungeon_studio"
 chmod 0755 "$APPDIR/usr/bin/firestaff_savegame_editor"
 cp -L "$SDL3_LIB" "$APPDIR/usr/lib/firestaff/libSDL3.so.0"
 chmod 0755 "$APPDIR/usr/lib/firestaff/libSDL3.so.0"
-if [[ -n "$SDL3_TTF_LIB" ]]; then
-  cp -L "$SDL3_TTF_LIB" "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
-  chmod 0755 "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
-fi
+cp -L "$SDL3_TTF_LIB" "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
+chmod 0755 "$APPDIR/usr/lib/firestaff/$(basename "$SDL3_TTF_LIB")"
 if [[ -n "$VORBISFILE_LIB" ]]; then
   cp -L "$VORBISFILE_LIB" "$APPDIR/usr/lib/firestaff/libvorbisfile.so.3"
   chmod 0755 "$APPDIR/usr/lib/firestaff/libvorbisfile.so.3"

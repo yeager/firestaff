@@ -48,7 +48,7 @@ if [[ -z "${SDL_DYLIB:-}" || ! -f "$SDL_DYLIB" ]]; then
   echo "Could not locate linked SDL3 dylib" >&2
   exit 1
 fi
-if [[ -n "${SDL_TTF_DYLIB:-}" && ! -f "$SDL_TTF_DYLIB" ]]; then
+if [[ -z "${SDL_TTF_DYLIB:-}" || ! -f "$SDL_TTF_DYLIB" ]]; then
   echo "Could not locate linked SDL3_ttf dylib: $SDL_TTF_DYLIB" >&2
   exit 1
 fi

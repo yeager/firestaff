@@ -66,6 +66,12 @@ def document() -> dict[str, object]:
         "SDL version",
     )
     sdl_version = sdl_tag.removeprefix("release-")
+    sdl_ttf_tag = require_match(
+        ROOT / ".github" / "workflows" / "verify.yml",
+        r"^  SDL3_TTF_TAG: (\S+)$",
+        "SDL3_ttf version",
+    )
+    sdl_ttf_version = sdl_ttf_tag.removeprefix("release-")
     firestaff = "SPDXRef-Package-Firestaff"
     return {
         "spdxVersion": "SPDX-2.3",
@@ -110,6 +116,14 @@ def document() -> dict[str, object]:
                 comment="Required host window, input, audio, and rendering dependency (SDL3).",
             ),
             package(
+                "SPDXRef-Package-SDL3_ttf",
+                "SDL3_ttf",
+                sdl_ttf_version,
+                "Zlib",
+                "https://github.com/libsdl-org/SDL_ttf",
+                comment="Required desktop runtime font rendering dependency (SDL3_ttf).",
+            ),
+            package(
                 "SPDXRef-Package-Python",
                 "Python",
                 "NOASSERTION",
@@ -137,6 +151,7 @@ def document() -> dict[str, object]:
         "relationships": [
             {"spdxElementId": firestaff, "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-miniz"},
             {"spdxElementId": firestaff, "relationshipType": "DYNAMIC_LINK", "relatedSpdxElement": "SPDXRef-Package-SDL"},
+            {"spdxElementId": firestaff, "relationshipType": "DYNAMIC_LINK", "relatedSpdxElement": "SPDXRef-Package-SDL3_ttf"},
             {"spdxElementId": "SPDXRef-Package-Python", "relationshipType": "BUILD_DEPENDENCY_OF", "relatedSpdxElement": firestaff},
             {"spdxElementId": "SPDXRef-Package-libvorbisfile", "relationshipType": "OPTIONAL_DEPENDENCY_OF", "relatedSpdxElement": firestaff},
             {"spdxElementId": "SPDXRef-Package-FFmpeg", "relationshipType": "OPTIONAL_DEPENDENCY_OF", "relatedSpdxElement": firestaff},

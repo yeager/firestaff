@@ -12,12 +12,13 @@
 - Ninja build system
 - System C compiler (clang on macOS, gcc on Linux)
 - SDL3 (release-3.2.14 or later)
+- SDL3_ttf (release-3.2.2 or later)
 - pkg-config
 
 ### macOS
 
 ```bash
-brew install cmake ninja sdl3 pkg-config
+brew install cmake ninja sdl3 sdl3_ttf pkg-config
 cmake -S . -B build -DCMAKE_C_COMPILER=cc -G Ninja
 ninja -C build
 ```
@@ -37,6 +38,16 @@ cmake -S "$HOME/.cache/firestaff-build/SDL3" -B "$HOME/.cache/firestaff-build/SD
   -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF
 cmake --build "$HOME/.cache/firestaff-build/SDL3-build" --parallel
 sudo cmake --install "$HOME/.cache/firestaff-build/SDL3-build"
+sudo ldconfig
+
+# Build SDL3_ttf from source (match the SDL3 release used above)
+git clone --depth 1 --recurse-submodules --branch release-3.2.2 \
+  https://github.com/libsdl-org/SDL_ttf.git "$HOME/.cache/firestaff-build/SDL3_ttf"
+cmake -S "$HOME/.cache/firestaff-build/SDL3_ttf" -B "$HOME/.cache/firestaff-build/SDL3_ttf-build" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+  -DSDLTTF_VENDORED=ON -DSDLTTF_SAMPLES=OFF
+cmake --build "$HOME/.cache/firestaff-build/SDL3_ttf-build" --parallel
+sudo cmake --install "$HOME/.cache/firestaff-build/SDL3_ttf-build"
 sudo ldconfig
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release

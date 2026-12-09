@@ -29,6 +29,8 @@ def main() -> int:
     assert packages["Firestaff"]["licenseDeclared"] == "MIT"
     assert packages["miniz"]["licenseDeclared"] == "MIT"
     assert packages["SDL"]["licenseDeclared"] == "Zlib"
+    assert packages["SDL3_ttf"]["versionInfo"] == "3.2.2"
+    assert packages["SDL3_ttf"]["licenseDeclared"] == "Zlib"
     serialized = SBOM.read_text(encoding="utf-8").lower()
     # The explanatory comment may name excluded categories; it must never
     # expose a local media location or enumerate original media files.
