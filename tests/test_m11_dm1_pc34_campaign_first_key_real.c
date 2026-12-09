@@ -268,6 +268,67 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map5_solid_corn_real.h"
 #include "dm1_pc34_map5_descend_real.h"
 #include "dm1_pc34_floor_descend_real.h"
+static void dm1fd_report_down_stair_blockers(M11_GameViewState *s,
+                                              int fromMap, int toMap)
+{
+    static const int moves[6] = {
+        MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD, MOVE_LEFT,
+        MOVE_TURN_RIGHT, MOVE_TURN_LEFT
+    };
+    struct PartyState_Compat savedParty;
+    int savedPartyMapIndex;
+    if (!s || fromMap < 0 || fromMap >= s->world.dungeon->header.mapCount)
+        return;
+    savedParty = s->world.party;
+    savedPartyMapIndex = s->world.partyMapIndex;
+    for (int step = 0; step < 128; ++step) {
+        int action = -1, stairX = -1, stairY = -1;
+        if (!dm1fd_plan_down_stair(s, fromMap, toMap, &action,
+                                   &stairX, &stairY, 1) ||
+            action < 0 || action >= 6) break;
+        struct PartyState_Compat edgeParty = s->world.party;
+        struct MovementResult_Compat edge;
+        if (!F0702_MOVEMENT_TryMove_Compat(
+                s->world.dungeon, &edgeParty, moves[action], &edge) ||
+            edge.newMapIndex != fromMap) break;
+        int nextX = edge.newMapX, nextY = edge.newMapY;
+        int nextDirection = edge.newDirection;
+        int fromX = s->world.party.mapX, fromY = s->world.party.mapY;
+        if (action < 4) {
+            edgeParty.mapIndex = fromMap;
+            edgeParty.mapX = nextX;
+            edgeParty.mapY = nextY;
+            edgeParty.direction = nextDirection;
+            struct PostMoveResolution_Compat post;
+            if (!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
+                    s->world.dungeon, s->world.things, &edgeParty,
+                    s->world.gameTick, &post) || post.finalMapIndex != fromMap)
+                break;
+            nextX = post.finalMapX;
+            nextY = post.finalMapY;
+            nextDirection = post.finalDirection;
+        }
+        int blocker = dm1m4_group(s, fromMap, nextX, nextY);
+        if (blocker >= 0)
+            fprintf(stderr,
+                "LEVEL9_E F-stair terrain route step%d from%d,%d,d%d blocked by group%d at%d,%d type%d hp%u stair%d,%d\n",
+                step, fromX, fromY, s->world.party.direction, blocker, nextX, nextY,
+                s->world.things->groups[blocker].creatureType,
+                s->world.things->groups[blocker].health[0], stairX, stairY);
+        s->world.party.mapIndex = s->world.partyMapIndex = fromMap;
+        s->world.party.mapX = nextX;
+        s->world.party.mapY = nextY;
+        s->world.party.direction = nextDirection;
+        if (nextX == stairX && nextY == stairY) {
+            fprintf(stderr,
+                "LEVEL9_E F-stair terrain route reaches stair%d,%d after%d steps\n",
+                stairX, stairY, step + 1);
+            break;
+        }
+    }
+    s->world.party = savedParty;
+    s->world.partyMapIndex = savedPartyMapIndex;
+}
 static int dm1fd_walk_to_square_probe_ignoring_groups(
     M11_GameViewState *s, int map, int goalX, int goalY)
 {
@@ -2073,9 +2134,12 @@ int main(void)
                                         puts("PASS Level 9 D wall opens and the party picks up its original Stormring");
                                         if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_BUTTON_FROM_D")) {
                                             unsigned short chest = 0xe405;
+                                            unsigned short gem = 0x2848;
+                                            int chestX = -1, chestY = -1;
                                             REQUIRE(chain_has(&state, 8, 28, 0,
                                                               chest) &&
-                                                    state.world.things->sensors[252].sensorType == 1,
+                                                    state.world.things->sensors[252].sensorType == 1 &&
+                                                    state.world.things->sensors[252].onceOnly,
                                                 "original E floor actuator begins armed with its PC34 chest at the hidden source tile");
                                             int approach = dm1fd_plan_square(
                                                 &state, 8, 9, 10, NULL, 0);
@@ -2084,12 +2148,60 @@ int main(void)
                                             REQUIRE(dm1fd_walk_to_square_with_test_refill(
                                                         &state, 8, 9, 10),
                                                 "ordinary M11 movement follows the live route from D to E");
-                                            REQUIRE(chain_has(&state, 8, 9, 7,
+                                            int eSensorStep = dm1fd_walk_to_square_with_test_refill(
+                                                &state, 8, 9, 11);
+                                            if (eSensorStep)
+                                                for (int wait = 0; wait < 4; ++wait)
+                                                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                        "native delay and floor sensor event ticks advance after E activation");
+                                            for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+                                                int gx = -1, gy = -1;
+                                                if (state.world.things->groups[gi].health[0] &&
+                                                    locate_group(&state, gi, &gx, &gy, NULL) == 8 &&
+                                                    gx >= 7 && gx <= 11 && gy >= 9 && gy <= 13)
+                                                    fprintf(stderr, "LEVEL9_E nearby group%d at%d,%d type%d hp%u\n",
+                                                        gi, gx, gy,
+                                                        state.world.things->groups[gi].creatureType,
+                                                        state.world.things->groups[gi].health[0]);
+                                            }
+                                            REQUIRE(eSensorStep &&
+                                                    pose(&state, 8, 9, 11,
+                                                         state.world.party.direction) &&
+                                                    chain_has(&state, 8, 9, 7,
                                                               chest) &&
                                                     !chain_has(&state, 8, 28, 0,
                                                                chest) &&
-                                                    state.world.things->sensors[252].sensorType == 0,
-                                                "ordinary movement triggers E's once-only floor actuator and moves the original chest to the pit");
+                                                    state.world.things->sensors[252].sensorType == 0 &&
+                                                    dm1cavern_owners(&state, gem) == 1,
+                                                "ordinary movement triggers E's once-only floor actuator and moves the original chest onto the Level 9 pit");
+                                            {
+                                                int stairAction = -1;
+                                                int stairX = -1, stairY = -1;
+                                                int terrainAction = -1;
+                                                int terrainX = -1, terrainY = -1;
+                                                int liveStair = dm1fd_plan_down_stair(
+                                                    &state, 8, 9, &stairAction,
+                                                    &stairX, &stairY, 0);
+                                                int terrainStair = dm1fd_plan_down_stair(
+                                                    &state, 8, 9, &terrainAction,
+                                                    &terrainX, &terrainY, 1);
+                                                fprintf(stderr,
+                                                    "LEVEL9_E F-stair census live%d target%d,%d firstAction%d terrainOnly%d terrainTarget%d,%d terrainAction%d from%d,%d,d%d pit%02x\n",
+                                                    liveStair, stairX, stairY,
+                                                    stairAction, terrainStair,
+                                                    terrainX, terrainY, terrainAction,
+                                                    state.world.party.mapX,
+                                                    state.world.party.mapY,
+                                                    state.world.party.direction,
+                                                    state.world.dungeon->tiles[8].squareData[
+                                                        9 * state.world.dungeon->maps[8].height + 7]);
+                                                if (!liveStair && terrainStair)
+                                                    dm1fd_report_down_stair_blockers(
+                                                        &state, 8, 9);
+                                            }
+                                            fprintf(stderr,
+                                                "LEVEL9_E verified sensor252 disabled; gem-owner-count%d chest-floor=%d,%d\n",
+                                                dm1cavern_owners(&state, gem), chestX, chestY);
                                             fprintf(stderr,
                                                 "LEVEL9_E from D chamber live route %d; floor actuator activated by ordinary movement\n",
                                                 approach);
@@ -2114,10 +2226,12 @@ int main(void)
                                                     unsigned char *gemDoor =
                                                         &state.world.dungeon->tiles[8].squareData[
                                                             9 * state.world.dungeon->maps[8].height + 8];
-                                                    fprintf(stderr,
-                                                        "LEVEL9_E pit9,7 tile%02x Door98 tile%02x state%d\n",
-                                                        *pit, *gemDoor,
-                                                        state.world.things->doors[98].button);
+                                                fprintf(stderr,
+                                                    "LEVEL9_E pit9,7 tile%02x Door98 tile%02x state%d chest-pit%d gem-pit%d\n",
+                                                    *pit, *gemDoor,
+                                                    state.world.things->doors[98].button,
+                                                    chain_has(&state, 8, 9, 7, chest),
+                                                    chain_has(&state, 8, 9, 7, gem));
                                                     for (size_t side = 0;
                                                          side < sizeof(pitNeighbors) /
                                                                     sizeof(pitNeighbors[0]);
