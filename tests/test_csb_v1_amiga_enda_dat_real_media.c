@@ -4,10 +4,33 @@
 #include "csb_v1_amiga_enda_dat.h"
 #include "csb_v1_amiga_enda_playback.h"
 #include "csb_v1_amiga_grf1.h"
+#include "csb_v1_amiga_enda_runtime.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+typedef struct {
+    uint32_t count;
+    int valid;
+} CSB_V1_AmigaEndaRuntimeSoundCheck;
+
+static void check_runtime_sound(void *context,
+                                const CSB_V1_AmigaEndaEvent *event)
+{
+    static const uint32_t offsets[3] = {43156u, 76452u, 80706u};
+    CSB_V1_AmigaEndaRuntimeSoundCheck *check =
+        (CSB_V1_AmigaEndaRuntimeSoundCheck *)context;
+    if (!check || !event || check->count >= 3u ||
+        event->record_offset != offsets[check->count] ||
+        event->sound_data_index != 1u || event->sample_offset != 4008u ||
+        event->sample_bytes != 3107u || event->left_volume != 0x44u ||
+        event->right_volume != 0x4cu) {
+        if (check) check->valid = 0;
+        return;
+    }
+    ++check->count;
+}
 
 int main(void)
 {
@@ -22,6 +45,8 @@ int main(void)
     CSB_V1_AmigaEndaPlayback playback;
     CSB_V1_AmigaEndaPlayback timing_playback;
     CSB_V1_AmigaEndaEvent event;
+    CSB_V1_AmigaEndaRuntime runtime;
+    CSB_V1_AmigaEndaRuntimeSoundCheck runtime_sounds = {0u, 1};
     uint8_t *mutated = NULL;
     uint8_t pixels[CSB_V1_AMIGA_GRF1_WIDTH * CSB_V1_AMIGA_GRF1_HEIGHT];
     uint32_t base_frames = 0u;
@@ -218,6 +243,42 @@ int main(void)
         free(data);
         fputs("FAIL: ENDA frame waits do not follow VBL attributes\n", stderr);
         return 1;
+    }
+
+    if (!csb_v1_amiga_enda_runtime_init(&runtime, data, size) ||
+        csb_v1_amiga_enda_runtime_advance(
+            &runtime, 1u, check_runtime_sound, &runtime_sounds) != 1 ||
+        runtime.base_frame_count != 1u || runtime.delta_frame_count != 0u ||
+        runtime.palette_event_count != 1u || runtime.pixels[0] > 15u) {
+        free(data);
+        fputs("FAIL: ENDA runtime did not apply its first palette and frame\n",
+              stderr);
+        return 1;
+    }
+    {
+        uint32_t ticks;
+        int result = 0;
+        for (ticks = 0u; ticks < 6000u && result != 2; ++ticks) {
+            result = csb_v1_amiga_enda_runtime_advance(
+                &runtime, 1u, check_runtime_sound, &runtime_sounds);
+            if (result < 0) {
+                free(data);
+                fputs("FAIL: ENDA runtime rejected authentic playback\n",
+                      stderr);
+                return 1;
+            }
+        }
+        if (result != 2 || !runtime.finished || runtime.base_frame_count != 2u ||
+            runtime.delta_frame_count != 424u ||
+            runtime.palette_event_count != 3u ||
+            runtime.sound_event_count != 3u || runtime_sounds.count != 3u ||
+            !runtime_sounds.valid || runtime.playback.loop_depth != 0u ||
+            runtime.breakable) {
+            free(data);
+            fputs("FAIL: ENDA runtime changed source frames, cues, or timing\n",
+                  stderr);
+            return 1;
+        }
     }
 
     /* Reject a cue that asks for an SD record absent from the source table. */

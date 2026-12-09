@@ -8213,6 +8213,9 @@ set(M11_SOURCES
     src/csb/csb_v1_fmtowns_graphics_dat.c
     src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_amiga_titl_dat.c
+    src/csb/csb_v1_amiga_enda_dat.c
+    src/csb/csb_v1_amiga_enda_playback.c
+    src/csb/csb_v1_amiga_enda_runtime.c
     src/dm1/dm1_v1_amiga_swsh.c
     src/dm1/dm1_v1_amiga_title_f0437.c
     src/dm1/dm1_v1_i34e_title_anim_pc34.c
@@ -64954,6 +64957,7 @@ add_executable(test_csb_v1_amiga_enda_dat_real_media
     tests/test_csb_v1_amiga_enda_dat_real_media.c
     src/csb/csb_v1_amiga_enda_dat.c
     src/csb/csb_v1_amiga_enda_playback.c
+    src/csb/csb_v1_amiga_enda_runtime.c
     src/csb/csb_v1_amiga_titl_dat.c)
 target_include_directories(test_csb_v1_amiga_enda_dat_real_media PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_csb_v1_amiga_enda_dat_real_media PRIVATE firestaff_m10)

@@ -69,6 +69,7 @@
 #include "dm2_v1_fmtowns_anim_stream.h"
 #include "csb_v1_atari_st_animation_assets.h"
 #include "csb_v1_atari_st_vblank.h"
+#include "csb_v1_amiga_enda_runtime.h"
 #include "csb_v1_f0128_entrance_runtime_consumer_pc34_compat.h"
 #include "csb_v1_startup_entrance_f0128_m11_handoff_pc34_compat.h"
 #include "csb_v1_csbwin_dsa_runtime_admission_pc34_compat.h"
@@ -1921,6 +1922,14 @@ typedef struct {
     int csbAmigaAppbSelectionActive;
     uint8_t csbAmigaTitlPixels[320 * 200];
     uint8_t csbAmigaTitlPalette[16][3];
+    /* ReDMCSB ENDGAME.C F0446 hands an Amiga victory to FTL_ENDA, then
+     * STARTUP2.C's animation program owns the final source raster. */
+    uint8_t *csbAmigaEndaBytes;
+    size_t csbAmigaEndaByteCount;
+    CSB_V1_AmigaEndaRuntime csbAmigaEndaRuntime;
+    int csbAmigaEndaActive;
+    int csbAmigaEndaFinished;
+    int csbAmigaEndaRejected;
     struct {
         int level_loaded;
         int current_level;

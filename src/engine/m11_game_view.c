@@ -374,7 +374,9 @@ static int m11_csb_dsa_overlay_material_current(
 static int m11_csb_original_save_runtime_receipt_current(
     const M11_GameViewState *state);
 static int m11_csb_activate_fmtowns_ending(M11_GameViewState *state);
+static int m11_csb_activate_amiga_ending(M11_GameViewState *state);
 static int m11_csb_is_fmtowns_profile(const CSB_V1_BootProfile *profile);
+static unsigned int m11_audio_source_fnv1a(const uint8_t *bytes, size_t count);
 static const char *m11_nexus_startup_render_blocker_message(
     const M11_GameViewState *state);
 
@@ -10524,6 +10526,104 @@ static int m11_csb_prepare_amiga_titl_handoff(M11_GameViewState *state)
     return 1;
 }
 
+/* ReDMCSB ENDGAME.C F0446 selects FTL_ENDA before AMIGINIT.C F0750 releases
+ * the game runtime. Bind only the authenticated ENDA member from the same
+ * selected Amiga disk/archive as GRAPHICS.DAT. */
+static int m11_csb_activate_amiga_ending(M11_GameViewState *state)
+{
+    static const char expected_md5[] = "9f2b73ff73ad0032810d79021c900ca9";
+    const CSB_V1_BootProfile *profile;
+    char path[FSP_PATH_MAX];
+    char md5[33];
+    uint8_t *bytes = NULL;
+    size_t byte_count = 0u;
+
+    if (!state || !state->gameWon || !state->csbBootProfile ||
+        state->csbAmigaEndaActive || state->csbAmigaEndaFinished ||
+        state->csbAmigaEndaRejected) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (!m11_csb_is_amiga_profile(profile)) return 0;
+    if (!m11_csb_amiga_program_locator(profile, "ENDA.DAT", path,
+                                       sizeof(path)) ||
+        !asset_file_md5_hex(path, md5) || strcmp(md5, expected_md5) != 0 ||
+        !(strstr(path, "::")
+              ? asset_read_virtual_path_alloc(path, &bytes, &byte_count)
+              : asset_read_path_alloc(path, &bytes, &byte_count)) ||
+        !bytes || byte_count == 0u || byte_count > 1024u * 1024u ||
+        !csb_v1_amiga_enda_runtime_init(
+            &state->csbAmigaEndaRuntime, bytes, byte_count)) {
+        free(bytes);
+        state->csbAmigaEndaRejected = 1;
+        m11_set_status(state, "CSB AMIGA", "ENDA.DAT NOT AUTHENTICATED");
+        snprintf(state->inspectTitle, sizeof(state->inspectTitle),
+                 "CSB ENDING UNAVAILABLE");
+        snprintf(state->inspectDetail, sizeof(state->inspectDetail),
+                 "THE SELECTED AMIGA MEDIA DOES NOT CONTAIN THE AUTHENTIC ENDA.DAT.");
+        m11_log_event(state, 9u,
+                      "CSB AMIGA ENDA rejected: missing, mismatched, or malformed media");
+        return 0;
+    }
+    state->csbAmigaEndaBytes = bytes;
+    state->csbAmigaEndaByteCount = byte_count;
+    state->csbAmigaEndaActive = 1;
+    m11_set_status(state, "CSB AMIGA", "ENDA.DAT");
+    snprintf(state->inspectTitle, sizeof(state->inspectTitle), "CSB ENDING");
+    snprintf(state->inspectDetail, sizeof(state->inspectDetail),
+             "AUTHENTIC AMIGA ENDA ANIMATION");
+    m11_log_event(state, 7u,
+                  "CSB AMIGA ENDA started (%u bytes, MD5 %.8s)",
+                  (unsigned int)byte_count, md5);
+    return 1;
+}
+
+static void m11_csb_play_amiga_enda_sound(
+    void *context, const CSB_V1_AmigaEndaEvent *event)
+{
+    M11_GameViewState *state = (M11_GameViewState *)context;
+    const uint8_t *sample;
+    if (!state || !event || !state->csbAmigaEndaBytes ||
+        event->sample_offset > state->csbAmigaEndaByteCount ||
+        (size_t)event->sample_bytes >
+            state->csbAmigaEndaByteCount - event->sample_offset) return;
+    sample = state->csbAmigaEndaBytes + event->sample_offset;
+    (void)M11_Audio_PlayCsbAmigaEndaPcm(
+        &state->audioState, (const int8_t *)sample, event->sample_bytes,
+        event->left_volume, event->right_volume,
+        m11_audio_source_fnv1a(sample, event->sample_bytes));
+    m11_log_event(state, 4u,
+                  "CSB AMIGA ENDA SO %u: %u bytes L%u R%u period %d",
+                  (unsigned int)event->sound_data_index,
+                  (unsigned int)event->sample_bytes,
+                  (unsigned int)event->left_volume,
+                  (unsigned int)event->right_volume, (int)event->period);
+}
+
+static int m11_csb_advance_amiga_enda(M11_GameViewState *state)
+{
+    int result;
+    if (!state || !state->csbAmigaEndaActive ||
+        state->csbAmigaEndaFinished) return 0;
+    result = csb_v1_amiga_enda_runtime_advance(
+        &state->csbAmigaEndaRuntime, 1u,
+        m11_csb_play_amiga_enda_sound, state);
+    if (result < 0) {
+        state->csbAmigaEndaActive = 0;
+        state->csbAmigaEndaRejected = 1;
+        m11_set_status(state, "CSB AMIGA", "ENDA PLAYBACK FAILED");
+        m11_log_event(state, 9u,
+                      "CSB AMIGA ENDA stopped: invalid frame, palette, or event");
+        return -1;
+    } else if (result == 2) {
+        state->csbAmigaEndaFinished = 1;
+        m11_log_event(state, 7u,
+                      "CSB AMIGA ENDA finished: %u base + %u delta frames, %u SO cues",
+                      (unsigned int)state->csbAmigaEndaRuntime.base_frame_count,
+                      (unsigned int)state->csbAmigaEndaRuntime.delta_frame_count,
+                      (unsigned int)state->csbAmigaEndaRuntime.sound_event_count);
+    }
+    return result;
+}
+
 static void m11_csb_advance_amiga_titl(M11_GameViewState *state,
                                         uint32_t elapsed_ms)
 {
@@ -10764,6 +10864,29 @@ static int m11_csb_present_amiga_titl_startup(M11_GameViewState *state,
     if (M11_Render_SetIndexedPaletteRgb4(rgb4) != M11_RENDER_OK) return 0;
     m11_csb_present_startup_raster(state->csbAmigaTitlPixels, framebuffer,
                                    framebuffer_width, framebuffer_height);
+    return 1;
+}
+
+static int m11_csb_present_amiga_enda(M11_GameViewState *state,
+                                      unsigned char *framebuffer,
+                                      int framebuffer_width,
+                                      int framebuffer_height)
+{
+    uint8_t rgb4[256][3];
+    int color;
+    if (!state || !framebuffer || !state->csbAmigaEndaActive ||
+        state->csbAmigaEndaRuntime.base_frame_count == 0u) return 0;
+    for (color = 0; color < 256; ++color) {
+        const uint8_t *rgb =
+            state->csbAmigaEndaRuntime.palette_rgb4[color & 15];
+        rgb4[color][0] = rgb[0];
+        rgb4[color][1] = rgb[1];
+        rgb4[color][2] = rgb[2];
+    }
+    if (M11_Render_SetIndexedPaletteRgb4(rgb4) != M11_RENDER_OK) return 0;
+    m11_csb_present_startup_raster(state->csbAmigaEndaRuntime.pixels,
+                                   framebuffer, framebuffer_width,
+                                   framebuffer_height);
     return 1;
 }
 
@@ -29208,12 +29331,16 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                         int t = dm1_v1_fmtowns_cd_track_for_event(3);
                         if (t > 0) m11_dm1_dispatch_fmtowns_cdda(state, t);
                     }
-                    /* ReDMCSB STARTUP2.C F0750: F31 releases the game
-                     * runtime, enables its screen and calls F2248 with the
-                     * retail ENDING.ANM.  Only the admitted Towns Game
-                     * owner may enter this path; PC34 victories keep their
-                     * own ENDGAME.C presentation. */
-                    (void)m11_csb_activate_fmtowns_ending(state);
+                    /* ReDMCSB ENDGAME.C F0446 sets FTL_ENDA before
+                     * AMIGINIT.C F0750 releases the Amiga runtime. F31
+                     * instead enters F2248 with ENDING.ANM. */
+                    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                        m11_csb_is_amiga_profile(
+                            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+                        (void)m11_csb_activate_amiga_ending(state);
+                    } else {
+                        (void)m11_csb_activate_fmtowns_ending(state);
+                    }
                 }
                 break;
             case EMIT_PARTY_DEAD:
@@ -29529,6 +29656,14 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
     free(state->csbAmigaTitlBytes);
     state->csbAmigaTitlBytes = NULL;
     state->csbAmigaTitlByteCount = 0u;
+    free(state->csbAmigaEndaBytes);
+    state->csbAmigaEndaBytes = NULL;
+    state->csbAmigaEndaByteCount = 0u;
+    memset(&state->csbAmigaEndaRuntime, 0,
+           sizeof(state->csbAmigaEndaRuntime));
+    state->csbAmigaEndaActive = 0;
+    state->csbAmigaEndaFinished = 0;
+    state->csbAmigaEndaRejected = 0;
     free(state->csbViewportFloorPixels);
     free(state->csbViewportCeilingPixels);
     state->csbViewportFloorPixels = NULL;
@@ -37146,6 +37281,25 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state) {
     /* F31 does not continue through PC34 ENDGAME.C's fuse replay once
      * STARTUP2.C F0750 has handed victory to the Towns animation program. */
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->gameWon) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (m11_csb_is_amiga_profile(profile)) {
+            if (!state->csbAmigaEndaActive &&
+                !state->csbAmigaEndaFinished &&
+                !state->csbAmigaEndaRejected) {
+                (void)m11_csb_activate_amiga_ending(state);
+            }
+            if (state->csbAmigaEndaActive &&
+                !state->csbAmigaEndaFinished) {
+                const int ending_result = m11_csb_advance_amiga_enda(state);
+                return ending_result > 0 ? M11_GAME_INPUT_REDRAW
+                                         : M11_GAME_INPUT_IGNORED;
+            }
+            /* A31/A35 victory belongs to FTL_ENDA. Do not fall through to
+             * the unrelated PC34 fuse/restart presentation on missing media
+             * or after the Amiga animation reaches DO. */
+            return M11_GAME_INPUT_IGNORED;
+        }
         if (m11_csb_activate_fmtowns_ending(state)) {
             return M11_GAME_INPUT_REDRAW;
         }
@@ -84251,6 +84405,16 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
          * public draw API is const for ordinary renderers; a live game view
          * is nevertheless mutable here and owns this CSB-only transaction. */
         M11_GameViewState *csb_state = (M11_GameViewState *)state;
+        if (m11_csb_present_amiga_enda(csb_state, framebuffer,
+                                       framebufferWidth,
+                                       framebufferHeight)) {
+            m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
+                                framebufferHeight);
+            g_drawState = NULL;
+            g_activeOriginalFont = NULL;
+            g_m11_font_scale_override = 0;
+            return;
+        }
         if ((state->csbState.startup_title_active ||
              state->csbFmtownsEndingActive) &&
             (m11_csb_present_fmtowns_utility(csb_state, framebuffer,

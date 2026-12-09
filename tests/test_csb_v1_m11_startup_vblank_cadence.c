@@ -211,6 +211,12 @@ int main(void) {
         profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 20u,
                         "Amiga startup follows the source 50 Hz VBlank cadence");
+        view.csbState.startup_title_active = 0;
+        view.csbAmigaEndaActive = 1;
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 20u,
+                        "CSB Amiga ending follows the source 50 Hz VBlank cadence");
+        view.csbAmigaEndaActive = 0;
+        view.csbState.startup_title_active = 1;
         profile.variant_id = CSB_V1_VARIANT_ST20_EN;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 20u,
                         "Atari ST startup follows the source 50 Hz VBlank cadence");

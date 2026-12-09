@@ -230,7 +230,8 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
     }
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         (gameView->csbState.startup_title_active ||
-         gameView->csbState.startup_entrance_active)) {
+         gameView->csbState.startup_entrance_active ||
+         gameView->csbAmigaEndaActive)) {
         const CSB_V1_BootProfile* profile =
             (const CSB_V1_BootProfile*)gameView->csbBootProfile;
         if (profile &&
