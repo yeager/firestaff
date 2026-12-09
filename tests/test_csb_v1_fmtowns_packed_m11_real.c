@@ -419,6 +419,8 @@ static int check_fmtowns_d2c_floor_ornament_render(
     binding.graphic_provider_user_data = &source;
     binding.floor_pit_geometry_callback = resolve_f31_c696_pit;
     binding.floor_pit_geometry_user_data = &source;
+    binding.floor_ornament_geometry_callback = resolve_f31_c696_pit;
+    binding.floor_ornament_geometry_user_data = &source;
 
     binding.floor_ornament_ordinal_callback = f31_d2c_test_ordinal;
     binding.floor_ornament_ordinal_user_data = &source;

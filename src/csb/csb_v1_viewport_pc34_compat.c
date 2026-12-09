@@ -4414,10 +4414,9 @@ int csb_v1_viewport_f0172_random_floor_ornament_allowed_pc34(
 
 int csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(int view_slot)
 {
-    /* ReDMCSB DUNVIEW.C G0191, MEDIA720: D3L2/D3R2/D3L/D3R use
-     * G0191[0]/[1]/[2]/[4], whose native bitmap increments are all zero.
-     * D2C uses G0191[6], increment three (DUNVIEW.C F0108). */
-    static const int offsets[] = {0, 0, 0, 0, 0, 0, 3};
+    /* ReDMCSB DUNVIEW.C G0191, MEDIA720 F0108 floor-view order:
+     * D3L2, D3R2, D3L, D3C, D3R, D2L, D2C, D2R, D1L, D1C, D1R. */
+    static const int offsets[] = {0, 0, 0, 1, 0, 2, 3, 2, 4, 5, 4};
     if (view_slot < 0 || view_slot >= (int)(sizeof(offsets) / sizeof(offsets[0]))) {
         return -1;
     }
@@ -4469,6 +4468,8 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
         cfg->v22_f0128_replacement_count = 0;
         cfg->graphic_provider_callback = NULL;
         cfg->graphic_provider_user_data = NULL;
+        cfg->floor_ornament_geometry_callback = NULL;
+        cfg->floor_ornament_geometry_user_data = NULL;
         cfg->wall_ornament_geometry_callback = NULL;
         cfg->wall_ornament_geometry_user_data = NULL;
         cfg->floor_ornament_ordinal_callback = NULL;
@@ -4520,6 +4521,10 @@ void csb_v1_viewport_apply_runtime_drawer_binding(
     cfg->graphic_provider_user_data = binding->graphic_provider_user_data;
     cfg->floor_pit_geometry_callback = binding->floor_pit_geometry_callback;
     cfg->floor_pit_geometry_user_data = binding->floor_pit_geometry_user_data;
+    cfg->floor_ornament_geometry_callback =
+        binding->floor_ornament_geometry_callback;
+    cfg->floor_ornament_geometry_user_data =
+        binding->floor_ornament_geometry_user_data;
     cfg->wall_ornament_geometry_callback =
         binding->wall_ornament_geometry_callback;
     cfg->wall_ornament_geometry_user_data =
@@ -5339,6 +5344,10 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     vp.graphic_provider_user_data = cfg->graphic_provider_user_data;
     vp.floor_pit_geometry_callback = cfg->floor_pit_geometry_callback;
     vp.floor_pit_geometry_user_data = cfg->floor_pit_geometry_user_data;
+    vp.floor_ornament_geometry_callback =
+        cfg->floor_ornament_geometry_callback;
+    vp.floor_ornament_geometry_user_data =
+        cfg->floor_ornament_geometry_user_data;
     vp.door_front_transaction_callback =
         csb_v1_viewport_f31_door_front_transaction_pc34;
     vp.door_front_transaction_user_data = cfg;
@@ -5400,7 +5409,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * Here we accept the index from config; 0 = default CSB wall set. */
     dm1_viewport_3d_load_wall_set(&vp, cfg->wall_set_index, 0);
 
-    /* Populate floor ornament indices for visible MEDIA720 F0108 lanes.
+    /* Populate all 11 MEDIA720 F0108 floor lanes from F0172/M558.
      * ReDMCSB DUNGEON.C F0172 calls F0170 only for corridors (including an
      * open fake wall converted to a corridor). Pit and teleporter state bits
      * share bit 0x08 but do not enter the random-ornament call. F0170's
@@ -5413,13 +5422,19 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
         cfg->floor_ornament_index_table) {
         enum { M616_FIRST_FLOOR_ORNAMENT = 385, VARIANTS_PER_ORNAMENT = 6 };
         static const struct { int slot; int rel_depth; int rel_lateral; } fo_squares[] = {
-            {0, 3, -2}, /* D3L2: G0206[2][0], G0191 increment 0 */
-            {1, 3,  2}, /* D3R2: G0206[2][1], G0191 increment 0 */
-            {2, 3, -1}, /* D3L:  G0206[2][2], G0191 increment 0 */
-            {3, 3,  1}, /* D3R:  G0206[2][3], G0191 increment 0 */
-            {6, 2,  0}, /* D2C: G0206[1][3], G0191 increment 3 */
+            {0, 3, -2}, /* D3L2: F0108 index 0, G0191 increment 0 */
+            {1, 3,  2}, /* D3R2: F0108 index 1, G0191 increment 0 */
+            {2, 3, -1}, /* D3L:  F0108 index 2, G0191 increment 0 */
+            {3, 3,  0}, /* D3C: F0108 index 3, G0191 increment 1 */
+            {4, 3,  1}, /* D3R: F0108 index 4, G0191 increment 0 */
+            {5, 2, -1}, /* D2L: F0108 index 5, G0191 increment 2 */
+            {6, 2,  0}, /* D2C: F0108 index 6, G0191 increment 3 */
+            {7, 2,  1}, /* D2R: F0108 index 7, G0191 increment 2 */
+            {8, 1, -1}, /* D1L: F0108 index 8, G0191 increment 4 */
+            {9, 1,  0}, /* D1C: F0108 index 9, G0191 increment 5 */
+            {10, 1, 1}, /* D1R: F0108 index 10, G0191 increment 4 */
         };
-        for (int fi = 0; fi < 5; fi++) {
+        for (int fi = 0; fi < 11; fi++) {
             int16_t sq_x = 0, sq_y = 0;
             dm1_viewport_3d_resolve_relative_map_xy(
                 party_dir, fo_squares[fi].rel_depth, fo_squares[fi].rel_lateral,

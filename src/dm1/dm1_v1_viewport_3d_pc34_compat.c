@@ -141,6 +141,9 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
     int graphic_index,
     int flipped,
     int zone_index);
+static void dm1_viewport_3d_draw_csb_f31_floor_ornament(
+    DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
+    int slot, int view_index, int flipped);
 static int dm1_viewport_3d_draw_floor_pit_zone(
     DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
     int map_x, int map_y, int visible_graphic, int invisible_graphic,
@@ -2185,6 +2188,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (center_result == 2 && d3c_element == DM1_VP_ELEMENT_PIT)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D3C, d3c_x, d3c_y, 51, 0, 0, 853);
+        if (center_result == 2)
+            dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                state, DM1_VIEW_SQUARE_D3C, 3, 3, 0);
         if (center_result == 0) {
             const int *left_frame = dm1_v1_g0166_table_pc34();
             const int *right_frame = dm1_v1_g0167_table_pc34();
@@ -2232,6 +2238,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D2L, d2l_x, d2l_y, 52, 58, 0, 855);
+        if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                state, DM1_VIEW_SQUARE_D2L, 5, 5, 0);
         if (!side_result && d2l_element == DM1_VP_ELEMENT_DOOR_FRONT) {
             const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2L);
             /* G2114 is an F0753 alias of M660/G2115.  F0121 writes its
@@ -2265,6 +2274,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D2R, d2r_x, d2r_y, 52, 58, 1, 857);
+        if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                state, DM1_VIEW_SQUARE_D2R, 7, 7, 1);
         if (!side_result && d2r_element == DM1_VP_ELEMENT_DOOR_FRONT) {
             const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2R);
             /* G2113 aliases M660/G2115 and F0120 uses G0175's D2R zone.
@@ -2295,15 +2307,10 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (center_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D2C, d2c_x, d2c_y, 53, 59, 0, 856);
-        /* ReDMCSB DUNVIEW.C F0121 draws F0108's D2C ornament after the
-         * floor pit and before F0115. F31 supplies its C1506 placement from
-         * C696; other source profiles leave this native callback unbound. */
-        if (center_result == 2 && state->floor_pit_geometry_callback &&
-            state->floor_ornament_indices[6] > 0) {
-            (void)dm1_viewport_3d_draw_native_zone_graphic(
-                state, DM1_VIEW_SQUARE_D2C,
-                state->floor_ornament_indices[6], 0, 1506);
-        }
+        /* F0108's F31 native geometry follows G0191's lane 6 selector. */
+        if (center_result == 2)
+            dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                state, DM1_VIEW_SQUARE_D2C, 6, 6, 0);
         if (center_result == 0) {
             const int *top_frame = dm1_v1_g0174_table_pc34();
             const int *left_frame = dm1_v1_g0168_table_pc34();
@@ -2359,6 +2366,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D1L, d1l_x, d1l_y, 54, 60, 0, 858);
+        if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                state, DM1_VIEW_SQUARE_D1L, 8, 8, 0);
         if (side_result == 0 && d1l_element == DM1_VP_ELEMENT_DOOR_FRONT) {
             const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1L);
             /* G2111 is F0753-aliases M659/G2112 and F0122 places it in
@@ -2392,6 +2402,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D1R, d1r_x, d1r_y, 54, 60, 1, 860);
+        if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                state, DM1_VIEW_SQUARE_D1R, 10, 10, 1);
         if (side_result == 0 && d1r_element == DM1_VP_ELEMENT_DOOR_FRONT) {
             const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1R);
             /* G2110 is the other F0753 alias of M659/G2112.  G0178 owns
@@ -2421,6 +2434,11 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (center_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D1C, d1c_x, d1c_y, 55, 61, 0, 859);
+        /* ReDMCSB F0124 calls F0108 for D1C after pit handling and before
+         * F0115. G0191 selects graphic increment 5 and C1509 for F31. */
+        if (center_result == 2)
+            dm1_viewport_3d_draw_csb_f31_floor_ornament(
+                state, DM1_VIEW_SQUARE_D1C, 9, 9, 0);
         if (center_result == 0) {
             const int *top_frame = dm1_v1_g0177_table_pc34();
             const int *left_frame = dm1_v1_g0170_table_pc34();
@@ -4205,7 +4223,7 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
     /* F31 F0104/F0105 uses native F0635 zones for floor-pit overlays.
      * Those source bitmaps must be blitted at their zone coordinates instead
      * of being cropped into the unrelated PC34 wall frame. */
-    if (state->floor_pit_geometry_callback &&
+    if ((state->floor_pit_geometry_callback &&
         ((graphic_index == 49 && (zone_index == 850 || zone_index == 851)) ||
          ((graphic_index == 52 || graphic_index == 58) &&
           (zone_index == 855 || zone_index == 857)) ||
@@ -4217,12 +4235,21 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
          ((graphic_index == 55 || graphic_index == 61) && zone_index == 859) ||
          ((graphic_index == 56 || graphic_index == 62) &&
           (zone_index == 861 || zone_index == 863)) ||
-         ((graphic_index == 57 || graphic_index == 63) && zone_index == 862) ||
-         (zone_index == 1506 && graphic_index >= 388 &&
-          graphic_index <= 436 && (graphic_index - 388) % 6 == 0))) {
+         ((graphic_index == 57 || graphic_index == 63) && zone_index == 862))) ||
+        (state->floor_ornament_geometry_callback &&
+          zone_index >= 1500 && zone_index <= 1510 &&
+          graphic_index >= 385 && graphic_index <= 436)) {
         int destination_x = 0, destination_y = 0;
-        if (!state->floor_pit_geometry_callback(
-                state->floor_pit_geometry_user_data, graphic_index,
+        DM1_ViewportFloorOrnamentGeometryCallback geometry =
+            zone_index >= 1500 && zone_index <= 1510
+                ? state->floor_ornament_geometry_callback
+                : state->floor_pit_geometry_callback;
+        void *geometry_user_data =
+            zone_index >= 1500 && zone_index <= 1510
+                ? state->floor_ornament_geometry_user_data
+                : state->floor_pit_geometry_user_data;
+        if (!geometry || !geometry(
+                geometry_user_data, graphic_index,
                 zone_index, width, height,
                 &destination_x, &destination_y) ||
             width <= 0 || height <= 0 || width > 224 || height > 136 ||
@@ -4262,6 +4289,21 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
         }
     }
     return 1;
+}
+
+static void dm1_viewport_3d_draw_csb_f31_floor_ornament(
+    DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
+    int slot, int view_index, int flipped)
+{
+    const int graphic = state ? state->floor_ornament_indices[slot] : 0;
+    if (!state || graphic <= 0) return;
+    if (state->floor_ornament_geometry_callback) {
+        (void)dm1_viewport_3d_draw_native_zone_graphic(
+            state, square, graphic, flipped, 1500 + view_index);
+    } else if (view_index == 0 || view_index == 1 || view_index == 2 ||
+               view_index == 4) {
+        (void)dm1_viewport_3d_draw_floor_ornament(state, square, graphic);
+    }
 }
 
 static int dm1_viewport_3d_draw_floor_pit_zone(
@@ -4354,9 +4396,9 @@ static void dm1_viewport_3d_draw_d3_side_square(
         element == DM1_VP_ELEMENT_STAIRS_SIDE ||
         element == DM1_VP_ELEMENT_DOOR_SIDE ||
         element == DM1_VP_ELEMENT_DOOR_FRONT) {
-        int ornament_slot = right ? 3 : 2;
-        (void)dm1_viewport_3d_draw_floor_ornament(
-            state, square, state->floor_ornament_indices[ornament_slot]);
+        int ornament_slot = right ? 4 : 2;
+        dm1_viewport_3d_draw_csb_f31_floor_ornament(
+            state, square, ornament_slot, ornament_slot, right);
     }
 
     if (element == DM1_VP_ELEMENT_DOOR_FRONT) {
@@ -4852,13 +4894,10 @@ void dm1_viewport_3d_draw_csb_back_wall(DM1_Viewport3DState *state,
          * ornament bitmap at the D3L2/D3R2 position.  Draws nothing when
          * floor_ornament_indices[] is zero (no ornament for this square).
          * Source: DUNVIEW.C:6282-6284 (F0676) · DUNVIEW.C:6349-6351 (F0677) */
-        int fo_idx = 0;
-        switch (square) {
-        case DM1_VIEW_SQUARE_D3L2: fo_idx = state->floor_ornament_indices[0]; break;
-        case DM1_VIEW_SQUARE_D3R2: fo_idx = state->floor_ornament_indices[1]; break;
-        default: break;
-        }
-        (void)dm1_viewport_3d_draw_floor_ornament(state, square, fo_idx);
+        dm1_viewport_3d_draw_csb_f31_floor_ornament(
+            state, square, square == DM1_VIEW_SQUARE_D3L2 ? 0 : 1,
+            square == DM1_VIEW_SQUARE_D3L2 ? 0 : 1,
+            square == DM1_VIEW_SQUARE_D3R2);
 
         /* F0115 creature/item/projectile/explosion pass.
          * ReDMCSB calls F0115 here with 0x3421/0x4312 for open cells, 0x0321/

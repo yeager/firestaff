@@ -640,6 +640,9 @@ typedef struct CSB_V1_ViewportRuntimeDrawCounts {
     void *graphic_provider_user_data;
     DM1_ViewportFloorPitGeometryCallback floor_pit_geometry_callback;
     void *floor_pit_geometry_user_data;
+    DM1_ViewportFloorOrnamentGeometryCallback
+        floor_ornament_geometry_callback;
+    void *floor_ornament_geometry_user_data;
     /* Legacy data-free field phase only. Live F0113 consumes the persisted
      * ReDMCSB G349 stream through field_random_state. */
     uint32_t field_animation_tick;
@@ -721,6 +724,9 @@ typedef struct {
     void *graphic_provider_user_data;
     DM1_ViewportFloorPitGeometryCallback floor_pit_geometry_callback;
     void *floor_pit_geometry_user_data;
+    DM1_ViewportFloorOrnamentGeometryCallback
+        floor_ornament_geometry_callback;
+    void *floor_ornament_geometry_user_data;
     DM1_ViewportWallOrnamentGeometryCallback
         wall_ornament_geometry_callback;
     void *wall_ornament_geometry_user_data;

@@ -1504,6 +1504,12 @@ static void m11_clear_csb_v1_message_area_source_owned(
 static int m11_csb_fmtowns_floor_pit_geometry(
     void *user_data, int graphic_index, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y);
+static int m11_csb_fmtowns_floor_ornament_geometry(
+    void *user_data, int graphic_index, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y);
+static int m11_csb_amiga_floor_ornament_geometry(
+    void *user_data, int graphic_index, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y);
 static int m11_csb_startup_package_identity_current(
     const M11_GameViewState *state);
 static int m11_count_source_action_menu_rows(
@@ -8744,6 +8750,9 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
         drawer_binding.floor_pit_geometry_callback =
             m11_csb_fmtowns_floor_pit_geometry;
         drawer_binding.floor_pit_geometry_user_data = state;
+        drawer_binding.floor_ornament_geometry_callback =
+            m11_csb_fmtowns_floor_ornament_geometry;
+        drawer_binding.floor_ornament_geometry_user_data = state;
     }
 
     if (!csb_v1_boot_render_viewport_frame_pc34(
@@ -9911,14 +9920,25 @@ static int m11_csb_fmtowns_floor_pit_geometry(
         !m11_csb_is_fmtowns_profile(profile) ||
         !(graphics = profile->fmtowns_graphics_bytes) ||
         !(graphics_size = profile->fmtowns_graphics_size)) return 0;
-    if (zone_index == 1506) {
-        return csb_v1_fmtowns_media720_floor_ornament_origin(
-            graphics, graphics_size, graphic_index, zone_index,
-            bitmap_width, bitmap_height, out_x, out_y);
-    }
     return csb_v1_fmtowns_media720_floorpit_origin(
         graphics, graphics_size, graphic_index, zone_index,
         bitmap_width, bitmap_height, out_x, out_y);
+}
+
+static int m11_csb_fmtowns_floor_ornament_geometry(
+    void *user_data, int graphic_index, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    const CSB_V1_BootProfile *profile;
+    if (!state ||
+        !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+        !m11_csb_is_fmtowns_profile(profile) ||
+        !profile->fmtowns_graphics_bytes || !profile->fmtowns_graphics_size)
+        return 0;
+    return csb_v1_fmtowns_media720_floor_ornament_origin(
+        profile->fmtowns_graphics_bytes, profile->fmtowns_graphics_size,
+        graphic_index, zone_index, bitmap_width, bitmap_height, out_x, out_y);
 }
 
 static int m11_csb_amiga_floor_pit_geometry(
@@ -9978,6 +9998,28 @@ static int m11_csb_amiga_floor_pit_geometry(
             UINT32_C(1) << (bit % 32u);
     }
     return 1;
+}
+
+static int m11_csb_amiga_floor_ornament_geometry(
+    void *user_data, int graphic_index, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    const M11_AssetLoader *loader;
+    CSB_V1_AmigaGraphicsItem layout_item;
+    if (!state || !(loader = &state->assetLoader)->csbAmigaData ||
+        loader->csbAmigaDataSize <= 0 ||
+        !csb_v1_amiga_graphics_item(loader->csbAmigaData,
+            (size_t)loader->csbAmigaDataSize, 696u, &layout_item) ||
+        layout_item.compressedByteCount != layout_item.decompressedByteCount ||
+        (size_t)layout_item.dataOffset > (size_t)loader->csbAmigaDataSize ||
+        (size_t)layout_item.decompressedByteCount >
+            (size_t)loader->csbAmigaDataSize - (size_t)layout_item.dataOffset)
+        return 0;
+    return csb_v1_media720_f0635_amiga_floor_ornament_origin(
+        loader->csbAmigaData + layout_item.dataOffset,
+        layout_item.decompressedByteCount, graphic_index, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
 }
 
 /* ReDMCSB GAMELOOP.C calls F0128 each native Amiga game tick after F0094/
@@ -10043,6 +10085,9 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
     binding.floor_pit_geometry_callback =
         m11_csb_amiga_floor_pit_geometry;
     binding.floor_pit_geometry_user_data = (void *)state;
+    binding.floor_ornament_geometry_callback =
+        m11_csb_amiga_floor_ornament_geometry;
+    binding.floor_ornament_geometry_user_data = (void *)state;
     binding.wall_ornament_geometry_callback =
         m11_csb_amiga_wall_ornament_geometry;
     binding.wall_ornament_geometry_user_data = (void *)state;

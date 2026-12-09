@@ -412,6 +412,34 @@ int csb_v1_fmtowns_media720_floorpit_origin(
     return resolved;
 }
 
+static int media720_f0635_floor_ornament_origin(
+    const uint8_t *layout, size_t layout_size, int big_endian,
+    int graphic_index, int zone_index, int bitmap_width, int bitmap_height,
+    int *out_x, int *out_y)
+{
+    static const int increments[11] = { 0, 0, 0, 1, 0, 2, 3, 2, 4, 5, 4 };
+    /* ReDMCSB DUNVIEW.C G0195, MEDIA720: selector-to-coordinate-set map. */
+    static const int coordinate_sets[9] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    int relative_zone, view_index, coordinate_set, selector, source_delta;
+
+    if (!layout || !out_x || !out_y || bitmap_width <= 0 ||
+        bitmap_height <= 0 || graphic_index < 385 ||
+        zone_index < 1500 || zone_index > 1532) return 0;
+    relative_zone = zone_index - 1500;
+    coordinate_set = relative_zone / 11;
+    view_index = relative_zone % 11;
+    if (coordinate_set >= 9 || view_index < 0 || view_index >= 11)
+        return 0;
+    source_delta = graphic_index - 385 - increments[view_index];
+    if (source_delta < 0 || source_delta % 6 != 0) return 0;
+    selector = source_delta / 6;
+    if (selector < 0 || selector >= 9 ||
+        coordinate_sets[selector] != coordinate_set) return 0;
+    return media720_f0635_bitmap_anchor(
+        layout, layout_size, big_endian, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
+}
+
 int csb_v1_fmtowns_media720_floor_ornament_origin(
     const uint8_t *graphics, size_t graphics_size, int graphic_index,
     int zone_index, int bitmap_width, int bitmap_height,
@@ -422,13 +450,8 @@ int csb_v1_fmtowns_media720_floor_ornament_origin(
     uint8_t *layout;
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     int resolved;
-
-    /* F31 MEDIA720 M616 uses six variants per selector. G0191's D2C
-     * increment is three, so only 388 + N*6 is valid at C1506. */
-    if (!graphics || graphics_size < table_offset + 2u || zone_index != 1506 ||
-        graphic_index < 388 || graphic_index > 436 ||
-        (graphic_index - 388) % 6 != 0 || bitmap_width <= 0 ||
-        bitmap_height <= 0 || !out_x || !out_y) return 0;
+    if (!graphics || graphics_size < table_offset + 2u || !out_x || !out_y)
+        return 0;
     layout_capacity = (size_t)graphics[table_offset] |
         ((size_t)graphics[table_offset + 1u] << 8);
     if (!layout_capacity || layout_capacity > graphics_size) return 0;
@@ -441,11 +464,20 @@ int csb_v1_fmtowns_media720_floor_ornament_origin(
         free(layout);
         return 0;
     }
-    resolved = media720_f0635_bitmap_anchor(
-        layout, receipt.stream_byte_count, 0, zone_index,
+    resolved = media720_f0635_floor_ornament_origin(
+        layout, receipt.stream_byte_count, 0, graphic_index, zone_index,
         bitmap_width, bitmap_height, out_x, out_y);
     free(layout);
     return resolved;
+}
+
+int csb_v1_media720_f0635_amiga_floor_ornament_origin(
+    const uint8_t *layout, size_t size, int graphic_index, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y)
+{
+    return media720_f0635_floor_ornament_origin(
+        layout, size, 1, graphic_index, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
 }
 
 int csb_v1_media720_f0635_amiga_floorpit_origin(
