@@ -148,6 +148,18 @@ not verify the natural Zoooom step-off or combat against group125. The separate
 side teleporter `(25,16)` lands at `(15,12)`, beside a stair back to Level 9; it
 does not establish the continuation. Natural Zoooom departure, ordinary
 combat, passage beyond the east doors and the lower-floor stair remain open.
+In a local follow-up after the test-only Door125 opening and crossing, the
+group-aware down-stair planner found no route; its terrain-only query reached
+candidate stair `(4,0)`. This follow-up starts from the same cheated pose and
+removes only group125, so remaining group blockers and the correct stair
+approach still need verification.
+PC34 resolves three map9 down-stair transitions to map10: `(4,0)`, `(18,24)`
+and `(23,24)`. In that same post-crossing state, only `(5,0)`, facing the
+`(4,0)` stair, had a terrain-only route from `(6,23)`; no live-group route
+reached any stair approach. One terrain route sample passes creature squares
+currently indexed as groups125 `(0,31)` and96 `(8,1)`. It does not prove these
+are the only blockers or identify the intended stair; verify the central
+Skeleton Key puzzle and the ordinary route before treating this as completion.
 The north pocket does not establish a map-data defect. DMWeb says the Snake
 exit is east; that wording has not yet been reconciled with the PC34 corridor.
 Keep the Snake's reset fields distinct from the Zoooom ride: the hintbook
