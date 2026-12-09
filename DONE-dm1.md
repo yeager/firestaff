@@ -12,6 +12,16 @@ The focused route test passes against the local original PC34 archive. This
 does not verify a natural Zoooom step-off, natural combat against group125, or
 the route onward to the lower-floor stair; those remain in `TODO-dm1.md`.
 
+## PC34 Level 10 Skeleton Key possession and pickup (2026-12-09)
+
+Original PC34 group101 at `(23,6)` is a Wizard Eye with the Skeleton Key in
+its possession slot (`0x28a5`, Junk subtype 16). This matches the MOCAGH FTL
+hintbook's Level 10 treasure #20. A focused real-media CTest uses an explicit
+test pose and lethal-HP cheat, then verifies native group-death cleanup drops
+the original key exactly once and an ordinary rendered floor-item click picks
+it up. It does not verify natural travel or combat to group101, nor the key's
+use at the central stair; those remain in `TODO-dm1.md`.
+
 ## PC34 Level 10 Snake corridor and Key of B branch (2026-12-08)
 
 Two focused real-media CTests cover the Level 10 Snake approach and combat

@@ -303,6 +303,78 @@ int main(void)
         result = 0;
         goto done;
     }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_SKELETON_KEY")) {
+        /* Greatstone dm_pc_34/dungeon.dat/map_10.html and the FTL hintbook's
+         * Level 10 treasure #20 identify group101's original Skeleton Key.
+         * Only the starting pose and lethal HP are test cheats; death cleanup
+         * and the rendered floor-item pickup run through the native M11 path. */
+        int keyGroupX = -1, keyGroupY = -1, keyX = -1, keyY = -1;
+        state.world.party.mapIndex = 9;
+        state.world.party.mapX = 23;
+        state.world.party.mapY = 7;
+        state.world.party.direction = 0;
+        for (int h = 0; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].hp.maximum = 100;
+            state.world.party.champions[h].mana.current = 100;
+            state.world.party.champions[h].mana.maximum = 100;
+        }
+        state.world.party.championCount = 3;
+        state.world.party.activeChampionIndex = 0;
+        REQUIRE(locate_group(&state, 101, &keyGroupX, &keyGroupY, NULL) == 9 &&
+                keyGroupX == 23 && keyGroupY == 6 &&
+                state.world.things->groups[101].creatureType == 3 &&
+                state.world.things->groups[101].health[0] == 200 &&
+                state.world.things->groups[101].slot == 0x28a5,
+                "the original Wizard Eye group101 carries the PC34 Skeleton Key at (23,6)");
+        int skeletonKeyIcon = M11_GameView_GetObjectIconIndexForThing(&state, 0x28a5);
+        REQUIRE(dm1_v1_dungeon_get_object_subtype_pc34(state.world.things, 0x28a5) == 16 &&
+                skeletonKeyIcon >= 0 && skeletonKeyIcon < 256 &&
+                state.dm1ObjectNames[skeletonKeyIcon] &&
+                strcmp(state.dm1ObjectNames[skeletonKeyIcon], "SKELETON KEY") == 0,
+                "group101's original possession record resolves to the Skeleton Key object");
+        unsigned short keyGroupThing = head(&state, 9, keyGroupX, keyGroupY);
+        for (int n = 0; n < 128 && keyGroupThing != THING_NONE &&
+             keyGroupThing != THING_ENDOFLIST; ++n) {
+            if (THING_GET_TYPE(keyGroupThing) == THING_TYPE_GROUP &&
+                THING_GET_INDEX(keyGroupThing) == 101) break;
+            keyGroupThing = F0512_DUNGEON_GetThingNext_Compat(state.world.things,
+                                                               keyGroupThing);
+        }
+        REQUIRE(THING_GET_TYPE(keyGroupThing) == THING_TYPE_GROUP &&
+                THING_GET_INDEX(keyGroupThing) == 101,
+                "the original Wizard Eye thing is linked on its source square");
+        set_group_health_for_test(state.world.things, 101, 0);
+        REQUIRE(M11_GameView_ProbeCheckCreatureGroupDeathAndDrop(
+                    &state, keyGroupThing, 9, keyGroupX, keyGroupY),
+                "test-only lethal HP invokes the native F0190 Wizard Eye death path");
+        REQUIRE(state.world.things->groups[101].slot == 0x28a5 &&
+                locate_group(&state, 101, NULL, NULL, NULL) < 0,
+                "native F0190 retires the Wizard Eye while preserving its source slot record");
+        REQUIRE(find_floor_thing(&state, 9, 0x28a5, &keyX, &keyY) &&
+                keyX == keyGroupX && keyY == keyGroupY &&
+                key_owner_count(&state, 0x28a5) == 1,
+                "native F0190 drops the original Skeleton Key once at the Wizard Eye square");
+        REQUIRE(pose(&state, 9, 23, 7, 0),
+                "test-only pickup pose faces the genuine floor key from its south approach");
+        {
+            M11_Dm1FloorItemHostPresentationReceipt receipt;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+            REQUIRE(receipt.valid && receipt.floorItemLane &&
+                    click(&state, receipt.destinationX + receipt.destinationW / 2,
+                          receipt.destinationY + receipt.destinationH / 2) &&
+                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) ==
+                        0x28a5 && !find_floor_thing(&state, 9, 0x28a5, NULL, NULL) &&
+                    key_owner_count(&state, 0x28a5) == 1,
+                    "ordinary rendered floor-item input picks up and owns the original Skeleton Key");
+        }
+        puts("PASS test-cheat group101 death, native Skeleton Key drop and ordinary pickup");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_DOOR125_ROUTE")) {
         state.world.party.mapIndex = 9;
         state.world.party.mapX = 22;

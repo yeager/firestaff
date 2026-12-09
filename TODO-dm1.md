@@ -160,6 +160,12 @@ reached any stair approach. One terrain route sample passes creature squares
 currently indexed as groups125 `(0,31)` and96 `(8,1)`. It does not prove these
 are the only blockers or identify the intended stair; verify the central
 Skeleton Key puzzle and the ordinary route before treating this as completion.
+PC34 group101 at `(23,6)` carries the original Skeleton Key (`0x28a5`); group125
+at `(15,21)` carries no item. A focused test-only pose/HP-cheat CTest verifies
+group101's native death drop and ordinary floor pickup. The key's natural
+acquisition route, combat, and use at the central stair remain unverified.
+The MOCAGH Level 10 hintbook says the key is beyond the eastern scorpion area
+and should be saved for Level 11.
 The north pocket does not establish a map-data defect. DMWeb says the Snake
 exit is east; that wording has not yet been reconciled with the PC34 corridor.
 Keep the Snake's reset fields distinct from the Zoooom ride: the hintbook
