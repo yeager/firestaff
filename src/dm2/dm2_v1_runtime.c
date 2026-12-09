@@ -26140,6 +26140,12 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != (DM2_ENGAGE_CAST_MISSILE + 1) &&
          request.cmd.action_id != (DM2_ENGAGE_WIELD_WEAPON + 1) &&
          request.cmd.action_id != 8 &&
+         /* SPX v4 skengage.cpp routes these original command IDs through
+          * PROCEED_LIGHT. The runtime adapter binds the light transaction
+          * below; rejecting them here made that owner unreachable. */
+         request.cmd.action_id != 6 &&
+         request.cmd.action_id != 0x26 &&
+         request.cmd.action_id != 0x27 &&
          request.cmd.action_id != (DM2_ENGAGE_SET_MINION_DEST + 1) &&
          request.cmd.action_id != (DM2_ENGAGE_RELEASE_MINION + 1) &&
          (!is_create_minion_action && !is_minion_missile_action)) ||

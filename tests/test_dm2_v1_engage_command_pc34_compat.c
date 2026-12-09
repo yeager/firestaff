@@ -186,12 +186,16 @@ static void test_release_minion(void)
     printf("  PASS: release_minion\n");
 }
 
+static int mock_queue_timer(void *ctx, uint8_t type, int16_t delay,
+                            uint32_t game_tick, int16_t map);
+
 static void test_epilogue_stamina(void)
 {
     DM2_V1_EngageCommandReceipt receipt;
     DM2_V1_EngageCommandRequest req = make_request(2); /* attack */
     req.cmd.power_random = 15;
     req.cmd.skill_exp = 8;
+    req.queue_timer_cb = mock_queue_timer;
     int r = dm2_v1_engage_command(&req, &receipt);
     assert(r == 1);
     assert(receipt.stamina_cost == 15);
@@ -292,6 +296,32 @@ static void test_light_with_callback(void)
     assert(receipt.light_toggled == 1);
     assert(receipt.fail_closed == 0);
     printf("  PASS: light_with_callback\n");
+}
+
+static void test_light_command_variants_with_callback(void)
+{
+    static const int16_t action_ids[] = {6, 0x26, 0x27};
+    DM2_V1_ProceedLightCallbacks cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.global_light = &mock_global_light;
+    cb.light_table = mock_light_table;
+    cb.light_table_size = 6;
+    cb.game_tick = 100;
+    cb.queue_light_timer = mock_queue_light_timer;
+    cb.recalc_light = mock_recalc_light;
+
+    for (size_t i = 0; i < sizeof(action_ids) / sizeof(action_ids[0]); ++i) {
+        DM2_V1_EngageCommandReceipt receipt;
+        DM2_V1_EngageCommandRequest req = make_request(action_ids[i]);
+        req.light_cb = &cb;
+        mock_global_light = 20;
+        mock_light_timer_queued = 0;
+        assert(dm2_v1_engage_command(&req, &receipt) == 1);
+        assert(receipt.light_toggled == 1);
+        assert(!receipt.fail_closed);
+        assert(mock_light_timer_queued);
+    }
+    printf("  PASS: light_command_variants_with_callback\n");
 }
 
 static void test_noop_action(void)
@@ -665,6 +695,7 @@ int main(void)
     test_epilogue_stamina();
     test_confuse_with_callback();
     test_light_with_callback();
+    test_light_command_variants_with_callback();
     test_noop_action();
     test_ability_enchantment();
     test_hero_act_enchantment();
