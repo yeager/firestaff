@@ -4679,7 +4679,45 @@ int main(void)
                         fallenChestX == 11 && fallenChestY == 2 &&
                         !chain_has(&state, 8, 9, 7, eChest),
                         "native E pit transfers the original chest to Level 10 (11,2)");
-                puts("PASS campaign reaches D, activates E and drops its original chest to Level 10");
+                REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 8, 10, 4) &&
+                        dm1fd_face_with_test_refill(&state, 2),
+                        "ordinary campaign movement reaches the east stair after dropping the chest");
+                REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) !=
+                            M11_GAME_INPUT_IGNORED && pose(&state, 9, 12, 0, 2) &&
+                        dm1wt_poison(&state),
+                        "ordinary M11 movement descends the east stair to Level 10");
+                REQUIRE(find_floor_thing(&state, 9, 0x2405u,
+                            &fallenChestX, &fallenChestY) &&
+                        fallenChestX == 11 && fallenChestY == 2,
+                        "the original Green Gem chest remains at its documented Level 10 landing");
+                if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) !=
+                        THING_NONE)
+                    REQUIRE(dm1gem_store(&state, frame),
+                            "ordinary inventory storage frees the leader hand for the Level 10 chest");
+                static const int chestSideDx[4] = {0, 1, 0, -1};
+                static const int chestSideDy[4] = {-1, 0, 1, 0};
+                static const int chestSideFacing[4] = {2, 3, 0, 1};
+                int chestPicked = 0;
+                for (int side = 0; side < 4 && !chestPicked; ++side) {
+                    if (!dm1fd_walk_to_square_with_test_refill(&state, 9,
+                            fallenChestX + chestSideDx[side],
+                            fallenChestY + chestSideDy[side]) ||
+                        !dm1fd_face_with_test_refill(&state, chestSideFacing[side]))
+                        continue;
+                    M11_Dm1FloorItemHostPresentationReceipt chestReceipt;
+                    M11_GameView_Draw(&state, frame, 320, 200);
+                    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&chestReceipt);
+                    int clicked = chestReceipt.valid && chestReceipt.floorItemLane &&
+                        dm1heal_click(&state, frame,
+                            chestReceipt.destinationX + chestReceipt.destinationW / 2,
+                            chestReceipt.destinationY + chestReceipt.destinationH / 2);
+                    chestPicked = clicked &&
+                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) &
+                         0x3fffu) == 0x2405u;
+                }
+                REQUIRE(chestPicked,
+                        "ordinary Level 10 movement and floor-item click pick up the original chest");
+                puts("PASS campaign reaches D, opens E pit, descends to Level 10 and picks up its original chest");
             }
             result = 0;
             goto done;

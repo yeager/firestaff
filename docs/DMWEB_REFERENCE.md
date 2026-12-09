@@ -10,8 +10,9 @@ passage and item chamber, where it collects the original Torch, Drumstick and
 Stormring. On this continuous route the original E actuator sensor252 has also
 fired through normal movement, moving its chest to the `(9,7)` pit. Its original
 south-face button opens the pit and native falling-item handling moves the
-chest to Level 10 `(11,2)`. Recovering the Green Gem and completing the return
-puzzle remain unverified.
+chest to Level 10 `(11,2)`. Ordinary movement descends the east stair and picks
+up the chest with its rendered floor-item input. The Green Gem remains inside;
+opening the chest and completing the return puzzle remain unverified.
 It has not yet verified Ian Clark's distinct
 far-north secret passage (sensor282) or eastward exit.
 

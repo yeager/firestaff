@@ -69,8 +69,10 @@ unverified. At this continuous-campaign checkpoint, ordinary movement has
 already consumed E's original sensor252: the original chest is on pit `(9,7)`
 instead of source `(28,0)`, and its Green Gem still has one owner. From the same
 campaign, the original wall button opens the pit and drops the chest to Level
-10 `(11,2)` through native falling-item resolution. Retrieving the Green Gem
-and completing the return puzzle remain open.
+10 `(11,2)` through native falling-item resolution. The party then descends
+the east stair, arrives at `(12,0)`, and picks up the original chest by its
+rendered floor-item lane. Opening the chest and retrieving the Green Gem remain
+open; the Green Gem return puzzle is also incomplete.
 Group70 blocks the route at Door122. The continuation pays for 38 real Lo Ful Ir casts, with
 normal Fire practice and only HP/mana refills as test cheats, defeats the live
 group, reaches Door122 at `(3,23)`, and opens it through its south button, then
@@ -78,11 +80,12 @@ opens Door132 from its east face and activates sensor351 from `(1,14)` facing
 south. Test movement enters the D item chamber and takes the original Torch,
 Drumstick and Stormring through ordinary pickup and inventory storage. Natural
 movement also triggers E's sensor252. The south-face pit-button click then
-opens the pit and sends its original chest to Level 10 `(11,2)`. The Green Gem
-has not yet been recovered. The registered campaign test verifies this
+opens the pit and sends its original chest to Level 10 `(11,2)`. Ordinary
+movement takes the east stair and the rendered floor-item click picks up the
+chest. Its Green Gem remains inside. The registered campaign test verifies this
 continuous sequence on the
 original PC34 archive. `m11_dm1_pc34_level9_campaign_ruster_to_d_testcheat_real`
-passes in 132 seconds. This proves combat and gate progression under test
+passes in 138 seconds. This proves combat and gate progression under test
 survival refills;
 a cheat-free survival/combat replay remains open. Axe is slow: its action
 receipts show frequent misses and small damage. A test-only Lo Zo cast also
