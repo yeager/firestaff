@@ -336,6 +336,20 @@ own accepted cast before projectile travel, so no Ruster damage, Door133 opening
 or stair progression was verified. The prototype cheat was removed; repair the
 cast receipt check before using this path as further playability evidence.
 
+2026-12-09 Door132 west-face route hypothesis: original PC34 map index8
+(human Level 9) terrain data gives a group-square-free route from the return
+stair `(10,5)` to `(6,12)`, immediately west of closed Door132 `(7,12)`.
+That door has its original button and a north/south-orientation bit of zero;
+from `(6,12)` facing east, ReDMCSB `DUNGEON.C` classifies the door as
+front-facing, and `CLIKVIEW.C:F0377` can toggle it with the normal button hit
+zone. The existing route probe tests only the east face `(8,12)` after a
+test-controlled Door122 approach, so a rendered west-face click from the return
+stair still needs runtime verification with the current M11 build and live
+groups. Static terrain reachability expands from 29 to 125 squares if Door132
+opens, reaching party sensor252 `(9,11)`; it still does not reach Door98/the
+Green Gem pit, Door122, Door97, the G stair `(17,29)`, or the A plate. Treat
+this as one candidate route gate, not a resolution of the Level 9 puzzle.
+
 Follow-up isolated route test `FIRESTAFF_TEST_DM1_LEVEL9_CHEAT_RUSTER_ROUTE=1`
 uses original PC34 data and recruits authentic CHANI, then applies explicit
 test-only party/HP/mana/Fire-skill setup. Nine ordinary Lo Ful Ir casts each
