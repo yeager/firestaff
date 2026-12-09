@@ -4416,9 +4416,8 @@ int csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(int view_slot)
 {
     /* ReDMCSB DUNVIEW.C G0191, MEDIA720: D3L2/D3R2/D3L/D3R use
      * G0191[0]/[1]/[2]/[4], whose native bitmap increments are all zero.
-     * The nearby D3C entry is index 3 and increment 1; it is not one of
-     * these four side lanes. */
-    static const int offsets[] = {0, 0, 0, 0};
+     * D2C uses G0191[6], increment three (DUNVIEW.C F0108). */
+    static const int offsets[] = {0, 0, 0, 0, 0, 0, 3};
     if (view_slot < 0 || view_slot >= (int)(sizeof(offsets) / sizeof(offsets[0]))) {
         return -1;
     }
@@ -5401,7 +5400,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * Here we accept the index from config; 0 = default CSB wall set. */
     dm1_viewport_3d_load_wall_set(&vp, cfg->wall_set_index, 0);
 
-    /* Populate floor ornament indices for D3L2/D3R2/D3L/D3R from dungeon data.
+    /* Populate floor ornament indices for visible MEDIA720 F0108 lanes.
      * ReDMCSB DUNGEON.C F0172 calls F0170 only for corridors (including an
      * open fake wall converted to a corridor). Pit and teleporter state bits
      * share bit 0x08 but do not enter the random-ornament call. F0170's
@@ -5418,8 +5417,9 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
             {1, 3,  2}, /* D3R2: G0206[2][1], G0191 increment 0 */
             {2, 3, -1}, /* D3L:  G0206[2][2], G0191 increment 0 */
             {3, 3,  1}, /* D3R:  G0206[2][3], G0191 increment 0 */
+            {6, 2,  0}, /* D2C: G0206[1][3], G0191 increment 3 */
         };
-        for (int fi = 0; fi < 4; fi++) {
+        for (int fi = 0; fi < 5; fi++) {
             int16_t sq_x = 0, sq_y = 0;
             dm1_viewport_3d_resolve_relative_map_xy(
                 party_dir, fo_squares[fi].rel_depth, fo_squares[fi].rel_lateral,

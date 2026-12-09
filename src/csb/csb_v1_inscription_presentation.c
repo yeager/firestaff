@@ -412,6 +412,42 @@ int csb_v1_fmtowns_media720_floorpit_origin(
     return resolved;
 }
 
+int csb_v1_fmtowns_media720_floor_ornament_origin(
+    const uint8_t *graphics, size_t graphics_size, int graphic_index,
+    int zone_index, int bitmap_width, int bitmap_height,
+    int *out_x, int *out_y)
+{
+    const size_t table_offset = 4u + 696u * 2u;
+    size_t layout_capacity;
+    uint8_t *layout;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int resolved;
+
+    /* F31 MEDIA720 M616 uses six variants per selector. G0191's D2C
+     * increment is three, so only 388 + N*6 is valid at C1506. */
+    if (!graphics || graphics_size < table_offset + 2u || zone_index != 1506 ||
+        graphic_index < 388 || graphic_index > 436 ||
+        (graphic_index - 388) % 6 != 0 || bitmap_width <= 0 ||
+        bitmap_height <= 0 || !out_x || !out_y) return 0;
+    layout_capacity = (size_t)graphics[table_offset] |
+        ((size_t)graphics[table_offset + 1u] << 8);
+    if (!layout_capacity || layout_capacity > graphics_size) return 0;
+    layout = (uint8_t *)malloc(layout_capacity);
+    if (!layout) return 0;
+    if (!csb_v1_fmtowns_graphics_copy_raw_item(
+            graphics, graphics_size, 696u, layout, layout_capacity,
+            &receipt) || !receipt.valid || !receipt.is_data_record ||
+        receipt.stream_byte_count != layout_capacity) {
+        free(layout);
+        return 0;
+    }
+    resolved = media720_f0635_bitmap_anchor(
+        layout, receipt.stream_byte_count, 0, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
+    free(layout);
+    return resolved;
+}
+
 int csb_v1_media720_f0635_amiga_floorpit_origin(
     const uint8_t *layout, size_t size, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y)

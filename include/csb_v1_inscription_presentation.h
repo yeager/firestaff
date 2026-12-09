@@ -91,6 +91,11 @@ int csb_v1_fmtowns_media720_floorpit_origin(
     const uint8_t *graphics, size_t graphics_size, int graphic_index,
     int zone_index, int bitmap_width, int bitmap_height,
     int *out_x, int *out_y);
+/* ReDMCSB COORD.C F0635 for the MEDIA720 F0108 D2C floor ornament zone. */
+int csb_v1_fmtowns_media720_floor_ornament_origin(
+    const uint8_t *graphics, size_t graphics_size, int graphic_index,
+    int zone_index, int bitmap_width, int bitmap_height,
+    int *out_x, int *out_y);
 
 /* F31J DUNGEON.C F0168's second pass.  The first F0168 pass represents each
  * source byte as two letters A..P (apart from literal separators/control

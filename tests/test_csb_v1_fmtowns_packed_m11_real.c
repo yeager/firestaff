@@ -14,6 +14,7 @@ typedef struct F31PitSource {
     const CSB_V1_BootProfile *profile;
     const M11_AssetSlot *bitmap;
     int graphic_index;
+    int test_ordinal;
     unsigned int bitmap_calls;
     unsigned int geometry_calls;
 } F31PitSource;
@@ -37,11 +38,72 @@ static int resolve_f31_c696_pit(void *user_data, int graphic_index,
 {
     F31PitSource *source = (F31PitSource *)user_data;
     if (!source || !source->profile) return 0;
+    if (zone_index == 1506) {
+        source->geometry_calls++;
+        return csb_v1_fmtowns_media720_floor_ornament_origin(
+            source->profile->fmtowns_graphics_bytes,
+            source->profile->fmtowns_graphics_size, graphic_index, zone_index,
+            width, height, x, y);
+    }
     source->geometry_calls++;
     return csb_v1_fmtowns_media720_floorpit_origin(
         source->profile->fmtowns_graphics_bytes,
         source->profile->fmtowns_graphics_size, graphic_index, zone_index,
         width, height, x, y);
+}
+
+static int f31_d2c_test_ordinal(void *user_data, int relative_forward,
+                                int relative_side)
+{
+    const F31PitSource *source = (const F31PitSource *)user_data;
+    if (!source || relative_forward != 2 || relative_side != 0) return 0;
+    return source->test_ordinal;
+}
+
+static uint16_t f31_le16(const uint8_t *bytes)
+{
+    return (uint16_t)bytes[0] | ((uint16_t)bytes[1] << 8);
+}
+
+/* Independent C696 zone decoder for the F0108 raster oracle. */
+static int expected_f31_d2c_ornament_origin(
+    const CSB_V1_BootProfile *profile, int width, int height,
+    int *out_x, int *out_y)
+{
+    uint8_t layout[10000];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    uint16_t ranges;
+    size_t records;
+    if (!profile || !out_x || !out_y || width <= 0 || height <= 0 ||
+        !csb_v1_fmtowns_graphics_copy_raw_item(
+            profile->fmtowns_graphics_bytes, profile->fmtowns_graphics_size,
+            696u, layout, sizeof(layout), &receipt) || !receipt.valid ||
+        receipt.stream_byte_count < 4u || f31_le16(layout) != 0xfc0du)
+        return 0;
+    ranges = f31_le16(layout + 2u);
+    if ((size_t)ranges > (receipt.stream_byte_count - 4u) / 4u) return 0;
+    records = 4u + (size_t)ranges * 4u;
+    for (uint16_t range = 0; range < ranges; ++range) {
+        uint16_t first = f31_le16(layout + 4u + (size_t)range * 4u);
+        uint16_t last = f31_le16(layout + 6u + (size_t)range * 4u);
+        if (last < first || (size_t)(last - first + 1u) >
+                (receipt.stream_byte_count - records) / 8u) return 0;
+        for (uint32_t index = first; index <= last; ++index, records += 8u) {
+            const uint8_t *record = layout + records;
+            const int type = f31_le16(record);
+            const int parent = f31_le16(record + 2u);
+            int anchor_x, anchor_y;
+            if (index != 1506u) continue;
+            if (parent != 4 || (type != 0 && type != 7)) return 0;
+            anchor_x = (int)(int16_t)f31_le16(record + 4u);
+            anchor_y = (int)(int16_t)f31_le16(record + 6u);
+            *out_x = anchor_x - ((width + 1) >> 1);
+            *out_y = type == 0 ? anchor_y - ((height + 1) >> 1)
+                               : anchor_y - (height - 1);
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static int check_fmtowns_inscription_anchors(
@@ -272,6 +334,140 @@ static int check_fmtowns_floor_pit_render(M11_GameViewState *view,
                    graphic, source_matches);
         }
     }
+    profile->runtime.current_level = old_level;
+    profile->runtime.party_x = old_x;
+    profile->runtime.party_y = old_y;
+    profile->runtime.party_dir = old_dir;
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(old_level);
+    return result;
+}
+
+static int check_fmtowns_d2c_floor_ornament_render(
+    M11_GameViewState *view, CSB_V1_BootProfile *profile)
+{
+    CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+    CSB_V1_ViewportRuntimeDrawerBinding binding;
+    CSB_V1_ViewportRuntimeDrawCounts draw_counts;
+    F31PitSource source;
+    unsigned char absent[320u * 200u], present[320u * 200u];
+    const M11_AssetSlot *bitmap;
+    int old_level, old_x, old_y, old_dir, original_count;
+    int map_x = 0, map_y = 0, party_x, party_y, direction;
+    int local_x = 0, local_y = 0, viewport_x = 0, viewport_y = 0;
+    int graphic, ordinal, result = 1;
+    unsigned int absent_matches = 0u, present_matches = 0u;
+
+    if (!view || !profile || !dungeon || dungeon->level_count <= 0 ||
+        dungeon->square_bytes != 1 ||
+        dungeon->level_widths[0] <= 3 || dungeon->level_heights[0] <= 13 ||
+        dungeon->map_floor_ornament_count[0] < 2) {
+        fputs("FAIL: F31 D2C F0108 fixture bounds\n", stderr);
+        return 0;
+    }
+    old_level = profile->runtime.current_level;
+    old_x = profile->runtime.party_x;
+    old_y = profile->runtime.party_y;
+    old_dir = profile->runtime.party_dir;
+    original_count = dungeon->map_random_floor_ornament_count[0];
+    party_x = 1;
+    party_y = 13;
+    direction = 1;
+    if (csb_v1_dungeon_f0150_get_relative_location_pc34(
+            direction, 2, 0, party_x, party_y, &map_x, &map_y) != 0 ||
+        map_x != 3 || map_y != 13) {
+        fputs("FAIL: F31 D2C F0108 fixture pose mapping\n", stderr);
+        return 0;
+    }
+    profile->runtime.current_level = 0;
+    profile->runtime.party_x = party_x;
+    profile->runtime.party_y = party_y;
+    profile->runtime.party_dir = direction;
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(0);
+    if (csb_v1_dungeon_get_raw_square(dungeon, 0, map_x, map_y) != 0xb4) {
+        fputs("FAIL: F31 D2C F0108 original square is not 0xb4\n", stderr);
+        result = 0;
+        goto restore;
+    }
+    ordinal = csb_v1_boot_floor_ornament_ordinal_pc34(profile, 2, 0);
+    if (ordinal != 2 || ordinal > dungeon->map_floor_ornament_count[0]) {
+        fprintf(stderr, "FAIL: F31 D2C F0108 M558 ordinal %d (expected 2)\n",
+                ordinal);
+        result = 0;
+        goto restore;
+    }
+    graphic = 385 + (int)dungeon->map_floor_ornament_indices[0][ordinal - 1] * 6 + 3;
+    bitmap = M11_AssetLoader_Load(&view->assetLoader, (unsigned int)graphic);
+    if (!bitmap || !bitmap->loaded || !bitmap->pixels ||
+        !expected_f31_d2c_ornament_origin(
+            profile, (int)bitmap->width, (int)bitmap->height,
+            &local_x, &local_y)) {
+        fprintf(stderr, "FAIL: authentic F31 D2C F0108 G%03d/C1506 source\n",
+                graphic);
+        result = 0;
+        goto restore;
+    }
+    csb_v1_boot_viewport_origin_pc34(profile, &viewport_x, &viewport_y);
+    memset(&binding, 0, sizeof(binding));
+    source.profile = profile;
+    source.bitmap = bitmap;
+    source.graphic_index = graphic;
+    source.bitmap_calls = source.geometry_calls = 0u;
+    binding.real_graphics_session = 1;
+    binding.graphic_provider_callback = provide_f31_pit_graphic;
+    binding.graphic_provider_user_data = &source;
+    binding.floor_pit_geometry_callback = resolve_f31_c696_pit;
+    binding.floor_pit_geometry_user_data = &source;
+
+    binding.floor_ornament_ordinal_callback = f31_d2c_test_ordinal;
+    binding.floor_ornament_ordinal_user_data = &source;
+    source.test_ordinal = 0;
+    memset(absent, 0, sizeof(absent));
+    memset(&draw_counts, 0, sizeof(draw_counts));
+    if (!csb_v1_boot_render_viewport_frame_pc34(
+            profile, absent, 320, 200, &binding, &draw_counts)) {
+        fputs("FAIL: F31 D2C F0108 empty-selector viewport render\n", stderr);
+        result = 0;
+        goto restore;
+    }
+    source.test_ordinal = ordinal;
+    memset(present, 0, sizeof(present));
+    memset(&draw_counts, 0, sizeof(draw_counts));
+    if (!csb_v1_boot_render_viewport_frame_pc34(
+            profile, present, 320, 200, &binding, &draw_counts)) {
+        fputs("FAIL: F31 D2C F0108 source viewport render\n", stderr);
+        result = 0;
+        goto restore;
+    }
+    for (unsigned int sy = 0u; sy < bitmap->height; ++sy) {
+        for (unsigned int sx = 0u; sx < bitmap->width; ++sx) {
+            const uint8_t color = bitmap->pixels[(size_t)sy * bitmap->width + sx];
+            const int screen_x = viewport_x + local_x + (int)sx;
+            const int screen_y = viewport_y + local_y + (int)sy;
+            if (color == 10u || screen_x < 0 || screen_x >= 320 ||
+                screen_y < 0 || screen_y >= 200) continue;
+            if (absent[(size_t)screen_y * 320u + (size_t)screen_x] == color)
+                ++absent_matches;
+            if (present[(size_t)screen_y * 320u + (size_t)screen_x] == color)
+                ++present_matches;
+        }
+    }
+    if (present_matches == 0u || present_matches <= absent_matches ||
+        source.bitmap_calls == 0u) {
+        fprintf(stderr,
+                "FAIL: F31 D2C F0108 did not rasterize source pixels "
+                "(absent=%u present=%u provider=%u)\n",
+                absent_matches, present_matches, source.bitmap_calls);
+        result = 0;
+    } else {
+        printf("PASS: original F31 D2C F0108 G%03d/C1506 rasterized %u pixels; "
+               "zero ordinal matched %u\n",
+               graphic, present_matches, absent_matches);
+    }
+
+restore:
+    dungeon->map_random_floor_ornament_count[0] = original_count;
     profile->runtime.current_level = old_level;
     profile->runtime.party_x = old_x;
     profile->runtime.party_y = old_y;
@@ -531,6 +727,11 @@ int main(void)
     puts("PASS: original F31 MINI.DAT party and dungeon loaded for inventory");
     if (!check_fmtowns_floor_pit_render(&view,
             (CSB_V1_BootProfile *)view.csbBootProfile)) {
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!check_fmtowns_d2c_floor_ornament_render(
+            &view, (CSB_V1_BootProfile *)view.csbBootProfile)) {
         M11_GameView_Shutdown(&view);
         return 1;
     }

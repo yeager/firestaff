@@ -9911,6 +9911,11 @@ static int m11_csb_fmtowns_floor_pit_geometry(
         !m11_csb_is_fmtowns_profile(profile) ||
         !(graphics = profile->fmtowns_graphics_bytes) ||
         !(graphics_size = profile->fmtowns_graphics_size)) return 0;
+    if (zone_index == 1506) {
+        return csb_v1_fmtowns_media720_floor_ornament_origin(
+            graphics, graphics_size, graphic_index, zone_index,
+            bitmap_width, bitmap_height, out_x, out_y);
+    }
     return csb_v1_fmtowns_media720_floorpit_origin(
         graphics, graphics_size, graphic_index, zone_index,
         bitmap_width, bitmap_height, out_x, out_y);

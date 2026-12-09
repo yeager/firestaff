@@ -2295,6 +2295,15 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (center_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D2C, d2c_x, d2c_y, 53, 59, 0, 856);
+        /* ReDMCSB DUNVIEW.C F0121 draws F0108's D2C ornament after the
+         * floor pit and before F0115. F31 supplies its C1506 placement from
+         * C696; other source profiles leave this native callback unbound. */
+        if (center_result == 2 && state->floor_pit_geometry_callback &&
+            state->floor_ornament_indices[6] > 0) {
+            (void)dm1_viewport_3d_draw_native_zone_graphic(
+                state, DM1_VIEW_SQUARE_D2C,
+                state->floor_ornament_indices[6], 0, 1506);
+        }
         if (center_result == 0) {
             const int *top_frame = dm1_v1_g0174_table_pc34();
             const int *left_frame = dm1_v1_g0168_table_pc34();
@@ -4208,7 +4217,9 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
          ((graphic_index == 55 || graphic_index == 61) && zone_index == 859) ||
          ((graphic_index == 56 || graphic_index == 62) &&
           (zone_index == 861 || zone_index == 863)) ||
-         ((graphic_index == 57 || graphic_index == 63) && zone_index == 862))) {
+         ((graphic_index == 57 || graphic_index == 63) && zone_index == 862) ||
+         (zone_index == 1506 && graphic_index >= 388 &&
+          graphic_index <= 436 && (graphic_index - 388) % 6 == 0))) {
         int destination_x = 0, destination_y = 0;
         if (!state->floor_pit_geometry_callback(
                 state->floor_pit_geometry_user_data, graphic_index,
