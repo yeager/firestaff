@@ -7762,19 +7762,24 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     profile.party_x = 0;
     profile.party_y = 1;
     profile.party_dir = CSB_V1_DIR_NORTH;
-    profile.champion_count = 2;
+    profile.champion_count = 3;
     profile.party_state_valid = 1;
-    profile.party_state.ChampionCount = 2;
+    profile.party_state.ChampionCount = 3;
     profile.party_state.LeaderIndex = 0;
     profile.leader_index = 0;
-    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].CurrentHealth = 0;
     profile.party_state.Champions[0].MaximumHealth = 100;
-    profile.party_state.Champions[0].Attributes = 0;
-    profile.party_state.Champions[0].Cell = 2;
+    profile.party_state.Champions[0].Attributes =
+        CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+    profile.party_state.Champions[0].Cell = 1;
     profile.party_state.Champions[1].CurrentHealth = 100;
     profile.party_state.Champions[1].MaximumHealth = 100;
     profile.party_state.Champions[1].Attributes = 0;
-    profile.party_state.Champions[1].Cell = 1;
+    profile.party_state.Champions[1].Cell = 2;
+    profile.party_state.Champions[2].CurrentHealth = 100;
+    profile.party_state.Champions[2].MaximumHealth = 100;
+    profile.party_state.Champions[2].Attributes = 0;
+    profile.party_state.Champions[2].Cell = 1;
     {
         struct ProjectileCreateInput_Compat projectile_input;
         struct TimelineEvent_Compat first_move;
@@ -7810,9 +7815,13 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
           "C49 projectile hitting an occupied party cell dispatches");
     CHECK(profile.projectiles.count == 0,
           "C49 party hit consumes the projectile");
-    CHECK(profile.party_state.Champions[0].CurrentHealth == 100 &&
-              profile.party_state.Champions[1].CurrentHealth < 100,
-          "C49 party hit applies damage to the champion occupying the hit cell, not the same roster index");
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 0 &&
+              profile.party_state.Champions[1].CurrentHealth == 100 &&
+              profile.party_state.Champions[2].CurrentHealth < 100,
+          "C49 party hit skips a dead roster entry and damages the living champion in the hit cell");
+    CHECK(profile.party_state.Champions[2].MaximumDamageReceived > 0 &&
+              profile.party_state.Champions[2].HideDamageReceivedEventIndex >= 0,
+          "C49 champion damage uses the pending-damage path and schedules its HUD hide event");
 
     make_real_format_sensor_dungeon(
         &dungeon,

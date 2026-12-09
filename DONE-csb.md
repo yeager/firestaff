@@ -1684,10 +1684,12 @@ and C11 re-enablement, not broad combat or cross-platform parity.
 
 The C48/C49 path previously applied projectile combat actions only to C04
 groups; a champion-hit action was constructed and the projectile retired
-without changing champion health. The runtime now resolves the champion by
-the occupied party-cell ordinal and applies shared F0321 damage scaling and
-wound selection. `csb_v1_runtime_tick_accumulator` passes paired controls: a
-projectile entering an empty party cell leaves health unchanged, while a
-projectile entering the occupied cell is consumed and reduces champion health.
-Natural original-media projectile hits, source G0349 draw parity, poison,
-death side effects, and cross-platform gameplay remain open.
+without changing champion health. The runtime now resolves the living
+champion by the occupied party-cell ordinal, skips dead roster entries, and
+queues shared F0321 damage and wounds through the normal end-of-tick path.
+`csb_v1_runtime_tick_accumulator` passes paired controls: an empty party cell
+leaves health unchanged, while a hit with a dead champion preceding the living
+cell occupant consumes the projectile, reduces the correct champion's health,
+records `MaximumDamageReceived`, and schedules the C12 HUD hide event. Natural
+original-media projectile hits, source G0349 draw parity, poison, death side
+effects, and cross-platform gameplay remain open.

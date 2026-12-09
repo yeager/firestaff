@@ -12740,7 +12740,10 @@ static int csb_v1_runtime_apply_projectile_champion_action(
     for (i = 0; i < profile->party_state.ChampionCount &&
                 i < CSB_V1_MAX_CHAMPIONS; ++i) {
         if (profile->party_state.Champions[i].Cell ==
-            (uint8_t)(action->targetCell & 3)) {
+                (uint8_t)(action->targetCell & 3) &&
+            profile->party_state.Champions[i].CurrentHealth > 0 &&
+            (profile->party_state.Champions[i].Attributes &
+             CSB_V1_CHAMPION_ATTRIBUTE_DEAD) == 0) {
             champion_index = i;
             break;
         }
@@ -12770,15 +12773,15 @@ static int csb_v1_runtime_apply_projectile_champion_action(
     }
 
     champion = &profile->party_state.Champions[champion_index];
-    champion->Wounds = (uint16_t)(champion->Wounds |
-                                  (uint16_t)selected_wounds);
-    if (scaled_attack >= champion->CurrentHealth) {
-        champion->CurrentHealth = 0;
-        csb_v1_runtime_mark_champion_dead(profile, champion_index);
-    } else {
-        champion->CurrentHealth = (int16_t)(
-            champion->CurrentHealth - scaled_attack);
+    if (scaled_attack > (int)(UINT16_MAX -
+                              profile->champion_pending_damage[champion_index])) {
+        return 0;
     }
+    profile->champion_pending_damage[champion_index] = (uint16_t)(
+        profile->champion_pending_damage[champion_index] + scaled_attack);
+    profile->champion_pending_wounds[champion_index] = (uint16_t)(
+        profile->champion_pending_wounds[champion_index] |
+        (uint16_t)selected_wounds);
     return 1;
 }
 

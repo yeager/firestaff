@@ -2479,12 +2479,12 @@ remain open.
 ## CSB projectile impact G0349 parity (2026-12-09)
 
 - The C48/C49 runtime now applies `COMBAT_ACTION_APPLY_DAMAGE_CHAMPION` to the
-  champion occupying the impacted party cell, using the shared F0321 damage
-  scaler and wound selector. A paired C49 fixture confirms that entering an
-  empty party cell leaves HP unchanged while an occupied cell consumes the
-  projectile and reduces champion HP. This closes the missing champion-action
-  application in this bounded route; natural C04-to-party impacts, poison,
-  death side effects, and exact source damage parity are still unverified.
+  living champion occupying the impacted party cell, skips dead roster entries,
+  and queues F0321 damage/wounds through the normal tick path. The C49 fixture
+  confirms empty-cell misses, roster/cell reordering with a dead champion, HP
+  damage, `MaximumDamageReceived`, and the C12 HUD hide event. Natural
+  C04-to-party impacts, poison, death side effects, and exact source damage
+  parity are still unverified.
 - ReDMCSB `PROJEXPL.C` F0216/F0217 consumes the shared `BASE.C` G0349 stream
   for eligible projectile hits. F0216's C14-associated Thing subtype selects
   the attack formula and draw order; slime, fireball/lightning, weapon, door,
