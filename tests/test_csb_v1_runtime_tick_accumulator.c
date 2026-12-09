@@ -3969,17 +3969,18 @@ static void test_c38_red_dragon_launches_source_projectile(void)
             &profile, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS);
         const uint32_t seed_before_impact = profile.csbwin_random_seed;
         int saw_c48 = 0;
+        int reached_party_square = 0;
+        int saw_c49 = 0;
         int tick;
 
         CHECK(move_index >= 0,
               "natural C04 C14 exposes its scheduled C48 source event");
         if (move_index >= 0) {
             first_move = profile.timeline_queue.events[move_index];
-            /* Keep this C04-created C14 and exact C48 event, but aim the
-             * controlled impact through the adjacent corridor at y=0. */
-            profile.party_y = 0;
-            profile.party_state.PartyMapY = 0;
-            profile.projectiles.entries[0].direction = 0;
+            /* Arrange a controlled C48 arrival in a different champion cell,
+             * then move the champion into the C14's current cell before C49.
+             * This exercises F0219's current-square encounter path. */
+            profile.party_state.Champions[0].Cell = 0;
             CHECK(dm1v1_event_queue_init(
                       &projectile_only_queue, profile.game_time) == 1 &&
                       dm1v1_event_add(&projectile_only_queue, &first_move) == 0,
@@ -4001,8 +4002,55 @@ static void test_c38_red_dragon_launches_source_projectile(void)
             }
             CHECK(saw_c48,
                   "natural C04 fireball dispatches its C48 event through the runtime timeline");
-            CHECK(saw_c48 && profile.csbwin_random_seed == seed_before_impact,
-                  "natural C48 free-flight steps leave persistent G0349 unchanged");
+            for (tick = 0; tick < 4 &&
+                 profile.projectiles.entries[0].mapY != 2; ++tick) {
+                if (csb_v1_runtime_tick_v1(&profile) != 1) break;
+                if (profile.last_timeline_dispatch.count > 0 &&
+                    profile.last_timeline_dispatch.records[0].eventType ==
+                        DM1_EVENT_MOVE_PROJECTILE) {
+                    saw_c49 = 1;
+                }
+            }
+            reached_party_square = profile.projectiles.entries[0].mapY == 2;
+            CHECK(reached_party_square && saw_c49 &&
+                      profile.csbwin_random_seed == seed_before_impact,
+                  "C48 enters the party square without impact or F0216 draws");
+            profile.party_state.Champions[0].Cell =
+                (uint8_t)profile.projectiles.entries[0].cell;
+            saw_c49 = 0;
+            for (tick = 0; tick < 4 && !saw_c49; ++tick) {
+                const int expected_slot =
+                    profile.projectiles.entries[0].slotIndex;
+                const int expected_map =
+                    profile.projectiles.entries[0].mapIndex;
+                const int expected_x = profile.projectiles.entries[0].mapX;
+                const int expected_y = profile.projectiles.entries[0].mapY;
+                const int expected_cell = profile.projectiles.entries[0].cell;
+                int dispatch_index;
+                if (csb_v1_runtime_tick_v1(&profile) != 1) break;
+                for (dispatch_index = 0;
+                     dispatch_index < profile.last_timeline_dispatch.count;
+                     ++dispatch_index) {
+                    const struct DM1_DispatchRecord_V1 *record =
+                        &profile.last_timeline_dispatch.records[dispatch_index];
+                    if (profile.last_timeline_dispatch
+                            .records[dispatch_index].eventType ==
+                            DM1_EVENT_MOVE_PROJECTILE &&
+                        record->aux0 == expected_slot &&
+                        record->mapIndex == expected_map &&
+                        record->mapX == expected_x &&
+                        record->mapY == expected_y &&
+                        record->cell == expected_cell) {
+                        saw_c49 = 1;
+                        break;
+                    }
+                }
+            }
+            CHECK(saw_c49,
+                  "natural C04 C14 requeues and dispatches its C49 event");
+            CHECK(saw_c49 && profile.party_state.Champions[0].CurrentHealth < 500 &&
+                      profile.csbwin_random_seed != seed_before_impact,
+                  "C49 current-square hit applies F0216 damage and advances persistent G0349");
         }
     }
 }

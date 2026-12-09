@@ -1715,8 +1715,9 @@ free-flight and variant-specific poison-bolt controls, and an invalid
 event-index rejection check. It passes alongside
 `csb_v1_atari_campaign_group_events_real`,
 `dm1_v1_projectile_impact_attack_f0216_pc34_compat`, and the F0219 synthetic
-source-phase test. The C04 integration fixture reaches its first C48 free-flight
-dispatch but does not cause an impact, so it does not verify end-to-end event
-index binding at the F0216 callback. Original Atari Utility `MINI.DAT` is absent
-from the available `.firestaff` paths, so this does not prove a natural
-original-media impact or cross-platform profile parity.
+source-phase test. The synthetic Red Dragon fixture carries a C04-created
+fireball through C48 into the party square, then dispatches C49 to hit the
+champion in its current cell. It verifies the runtime F0216 callback, damage,
+and persistent G0349 advancement. Original Atari Utility `MINI.DAT` is absent
+from the available `.firestaff` paths, so original-media hit parity, poison,
+death side effects, and cross-platform gameplay remain unverified.

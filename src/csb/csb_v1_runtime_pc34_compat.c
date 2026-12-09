@@ -22003,6 +22003,30 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
     uses_shared_rng = csb_v1_runtime_creature_projectile_has_f0216_source(
             profile->variant_id, projectile) &&
         profile->csbwin_random_seed_valid;
+    /* F0219 checks the live C14 cell before advancing a C49 event. The
+     * forward digest normally describes only the next square, so when a
+     * natural C04 spell has already entered the party square, publish that
+     * current-square champion occupancy as the one-square source view. This
+     * is only used for an eligible, non-grace C04 spell impact; the normal
+     * forward digest remains intact for movement and all other projectiles. */
+    if (uses_shared_rng && !projectile->firstMoveGraceFlag &&
+        profile->current_level == projectile->mapIndex &&
+        profile->party_x == projectile->mapX &&
+        profile->party_y == projectile->mapY) {
+        const int champion_cells =
+            csb_v1_runtime_party_champion_cell_mask(profile);
+        if (champion_cells & (1 << projectile->cell)) {
+            digest.destMapIndex = projectile->mapIndex;
+            digest.destMapX = projectile->mapX;
+            digest.destMapY = projectile->mapY;
+            digest.destSquareType = digest.sourceSquareType;
+            digest.destHasChampion = 1;
+            digest.destChampionCellMask = champion_cells;
+            digest.destPartyDirection = profile->party_dir & 3;
+            digest.destHasCreatureGroup = 0;
+            digest.destCreatureCellMask = 0;
+        }
+    }
     if (uses_shared_rng) {
         rng.seed = profile->csbwin_random_seed;
         impact_context.event_index = source_event_index;

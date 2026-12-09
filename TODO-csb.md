@@ -2483,8 +2483,9 @@ remain open.
   and queues F0321 damage/wounds through the normal tick path. The C49 fixture
   confirms empty-cell misses, roster/cell reordering with a dead champion, HP
   damage, `MaximumDamageReceived`, and the C12 HUD hide event. Natural
-  C04-to-party impacts, poison, death side effects, and exact source damage
-  parity are still unverified.
+  C04-to-party C49 impacts now reach the source F0216 callback and apply
+  damage in a synthetic Red Dragon integration fixture. Original-media hit
+  damage parity, poison, and death side effects remain unverified.
 - ReDMCSB `PROJEXPL.C` F0216/F0217 consumes shared `BASE.C` G0349 for eligible
   projectile impacts. The natural C04-owned C14 route now reconstructs the
   encoded spell Thing from its validated subtype and binds a one-entry raw C14
@@ -2499,9 +2500,10 @@ remain open.
 - Synthetic tests verify free flight consumes no F0216 draws, the FM Towns
   lightning formula and G0349 order against an independent oracle, both
   MEDIA720 and F20E poison-bolt returns, and rejection of an unbound C48/C49
-event index. The synthetic C04 fixture reaches a C48 free-flight dispatch;
-it does not reach an impact or verify event-index binding in the F0216 callback.
-The existing source-phase test and C48/C49 damage regression pass. The original
+event index. The synthetic Red Dragon fixture carries a natural C04 fireball
+through C48 into the party square, then dispatches C49 to exercise the runtime
+F0216 callback, damage application, and persistent G0349 advancement. The
+existing source-phase test and C48/C49 damage regression pass. The original
 Atari Utility `MINI.DAT` is not present in the current `.firestaff` data paths,
-so natural hit damage, poison application, death side effects, and platform
-specific F0216 variants still need an original-media run.
+so original-media hit parity, poison application, death side effects, and
+cross-platform profile behavior still need an original-media run.
