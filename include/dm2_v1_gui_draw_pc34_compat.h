@@ -321,6 +321,8 @@ typedef struct DM2_V1_GuiDrawCallbacks {
     bool (*query_magic_map_door_state)(void *ctx, int32_t x, int32_t y,
                                        uint8_t *button,
                                        uint8_t *door_bit13c);
+    bool (*query_magic_map_tile_direction)(void *ctx, int32_t x, int32_t y,
+                                           uint8_t *direction);
 
     /* ---- String helpers ---- */
     void *(*fmt_num)(void *ctx, int16_t val, int32_t flags, int32_t width);

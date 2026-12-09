@@ -1979,6 +1979,10 @@ void dm2_v1_draw_map_chip(
         frame = 0;
         break;
     case 1:   /* floor/pit base */
+        /* SKProject's type-1/raw-bit-0x08 route selects the per-level
+         * v1e03d4 graphics-set chip at frame zero. */
+        frame = (room.tile_flags & 0x0008u) != 0u ? 0 : 2;
+        break;
     case 5:   /* teleporter base */
         frame = 2;
         break;
@@ -2003,6 +2007,19 @@ void dm2_v1_draw_map_chip(
         }
         if (room.ornament_word6 == 0 || room.ornament_word6 == 5)
             frame += 4;
+        break;
+    case 18:  /* stairs facing with view direction */
+    case 19:
+        if (cb->query_magic_map_tile_direction) {
+            uint8_t tile_direction = 0xffu;
+            if (cb->query_magic_map_tile_direction(ctx, tile_x, tile_y,
+                    &tile_direction) && tile_direction < 4u) {
+                frame = (((int)tile_direction - heading) & 3);
+                if (room.ornament_word6 != 0u)
+                    frame = (frame + 2) & 3;
+                frame += 6;
+            }
+        }
         break;
     default:
         break;
