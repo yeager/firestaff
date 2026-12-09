@@ -1614,8 +1614,11 @@ delay. The source MINI.DAT starts with only the leader, so the test adds a
 second champion by cloning the authenticated leader record in memory. This
 controlled setup verifies ReDMCSB's split ownership: F0349 applies food to
 G0423 while F0298 removes the held item's weight from G0411. The source disk
-and save remain unchanged. `csb_v1_atari_f0349_mouth_route` passes against the
-original Atari package.
+and save remain unchanged. The test selects original food Thing `0xe893`
+(icon 174, map 0 at `(4,5)`) and compares the visible mouth icon pixels against
+the original GRAPHICS.DAT source. `csb_v1_atari_f0349_mouth_route` passes
+against the original Atari package. Natural multi-champion gameplay and the
+pickup-to-mouth sequence remain unverified.
 
 The F31 FM Towns real-media test also covers original C15 water and C13 mana
 potions through C545/F0349. It checks water/mana arithmetic, the 2048/900
