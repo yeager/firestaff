@@ -45,6 +45,8 @@ int main(void)
     DM2_V1_ViewportState viewport;
     DM2_V1_InterfacePalette interface_palette;
     uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    int source_native_hud;
+    int expected_static_command_count;
     int failures = 0;
     int expected_kind[DM2_V1_GDAT_HUD_M11_COMMAND_MAX] = {
         DM2_V1_GDAT_HUD_M11_COMMAND_TOP_BAR,
@@ -86,6 +88,12 @@ int main(void)
         free(graphics);
         return 1;
     }
+    source_native_hud = boot.platform == DM2_PLATFORM_PC_EN ||
+        boot.platform == DM2_PLATFORM_PC_FR ||
+        boot.platform == DM2_PLATFORM_MAC_EN ||
+        boot.platform == DM2_PLATFORM_MAC_FR;
+    expected_static_command_count = source_native_hud ? 6
+        : DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT;
     if (!dm2_v1_boot_gdat_hud_static_m11_command_plan(&boot, 0, &plan)) {
         fputs("FAIL: canonical HUD command layout was not source-bound\n", stderr);
         dm2_v1_gdat_hud_m11_command_plan_free(&plan);
@@ -114,24 +122,30 @@ int main(void)
         menu_hud_gdat.interface_palette_hash == 0u ||
         !menu_hud_gdat.hud_static_plan_ready ||
         menu_hud_gdat.hud_static_command_count !=
-            DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT ||
+            expected_static_command_count ||
         menu_hud_gdat.hud_static_plan_hash == 0u ||
         !menu_hud_gdat.hud_palette_ready ||
         menu_hud_gdat.receipt_hash == 0u) {
         fputs("FAIL: startup menu/HUD GDAT receipt was incomplete\n", stderr);
         ++failures;
     }
-    if (!plan.valid || plan.command_count !=
-            DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT ||
+    if (!plan.valid || plan.command_count != expected_static_command_count ||
         plan.command_hash == 0u) {
         ++failures;
     }
     for (int i = 0; i < plan.command_count; ++i) {
         const DM2_V1_GdatHudM11Command *command = &plan.commands[i];
-        if (command->kind != expected_kind[i] ||
-            (i < DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT &&
-             (command->gdat_category != DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
-                       command->gdat_index < 2 || command->gdat_index > 6)) ||
+        int command_contract_valid = source_native_hud
+            ? command->kind == DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW &&
+              command->destination_rect_id == (uint16_t)(40 + i) &&
+              command->gdat_category ==
+                  DM2_GDAT_CATEGORY_INTERFACE_GENERAL &&
+              command->gdat_index == 3 && command->gdat_field == 2 + i * 2
+            : command->kind == expected_kind[i] &&
+              command->gdat_category ==
+                  DM2_GDAT_CATEGORY_INTERFACE_GENERAL &&
+              command->gdat_index >= 2 && command->gdat_index <= 6;
+        if (!command_contract_valid ||
             command->width <= 0 || command->height <= 0 || !command->pixels ||
             command->format == DM2_IMG_FMT_UNKNOWN || command->raw_hash == 0u ||
             command->decoded_hash == 0u || command->decoded_hash !=
@@ -176,6 +190,7 @@ int main(void)
     memset(&party, 0, sizeof(party));
     memset(framebuffer, 0, sizeof(framebuffer));
     unexpected_fetches = 0;
+    party.status_hero_source_bound = source_native_hud;
     dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
     dm2_v1_viewport_set_hud_party(&viewport, &party);
     dm2_v1_viewport_set_asset_provider(&viewport, unexpected_asset_fetch, NULL);
@@ -187,30 +202,31 @@ int main(void)
     /* HUD names still use the separately source-gated dt07 font route. The
      * image-family proof below excludes that known no-draw lookup. */
     if (viewport.asset_hud_core_drawn_count !=
-            DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT ||
+            expected_static_command_count ||
         viewport.asset_hud_portrait_drawn_count != 0 ||
         viewport.gdat_hud_material_plan_consumed_count !=
-            DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT ||
+            expected_static_command_count ||
         viewport.fallback_hud_core_drawn_count != 0 ||
         viewport.fallback_hud_portrait_drawn_count != 0 ||
-        !viewport.last_hud_top_bar_material_request.valid ||
-        viewport.last_hud_top_bar_material_request.indexed_pixels !=
-            plan.commands[0].pixels ||
-        viewport.last_hud_top_bar_material_request.width !=
-            plan.commands[0].width ||
-        viewport.last_hud_top_bar_material_request.height !=
-            plan.commands[0].height ||
-        viewport.last_hud_top_bar_material_request.stride !=
-            plan.commands[0].width ||
-        !viewport.last_hud_status_panel_material_request.valid ||
-        viewport.last_hud_status_panel_material_request.indexed_pixels !=
-            plan.commands[DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT - 1].pixels ||
-        viewport.last_hud_status_panel_material_request.width !=
-            plan.commands[DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT - 1].width ||
-        viewport.last_hud_status_panel_material_request.height !=
-            plan.commands[DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT - 1].height ||
-        viewport.last_hud_status_panel_material_request.stride !=
-            plan.commands[DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT - 1].width) {
+        (!source_native_hud &&
+         (!viewport.last_hud_top_bar_material_request.valid ||
+          viewport.last_hud_top_bar_material_request.indexed_pixels !=
+              plan.commands[0].pixels ||
+          viewport.last_hud_top_bar_material_request.width !=
+              plan.commands[0].width ||
+          viewport.last_hud_top_bar_material_request.height !=
+              plan.commands[0].height ||
+          viewport.last_hud_top_bar_material_request.stride !=
+              plan.commands[0].width ||
+          !viewport.last_hud_status_panel_material_request.valid ||
+          viewport.last_hud_status_panel_material_request.indexed_pixels !=
+              plan.commands[DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT - 1].pixels ||
+          viewport.last_hud_status_panel_material_request.width !=
+              plan.commands[DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT - 1].width ||
+          viewport.last_hud_status_panel_material_request.height !=
+              plan.commands[DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT - 1].height ||
+          viewport.last_hud_status_panel_material_request.stride !=
+              plan.commands[DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT - 1].width))) {
         fputs("FAIL: HUD plan did not render directly from canonical GDAT material\n",
               stderr);
         fprintf(stderr, "core=%d portrait=%d consumed=%d fallback-core=%d fallback-portrait=%d callbacks=%d\n",
@@ -256,6 +272,14 @@ int main(void)
             party.champion_count = 1;
             party.leader_index = 0;
             party.champions[0].occupied = 1;
+            if (source_native_hud) {
+                party.status_hero_source_bound = 1;
+                party.status_hero_index = 0u;
+                party.champions[0].portrait_type_source_bound = 1;
+                party.champions[0].portrait_index = 0xffu;
+                party.champions[0].current_hp_source_bound = 1;
+                party.champions[0].current_hp = 100;
+            }
             memset(framebuffer, 0, sizeof(framebuffer));
             dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
             dm2_v1_viewport_set_hud_party(&viewport, &party);
@@ -335,6 +359,15 @@ int main(void)
                         viewport.hud_hand_action_source.palette_hash,
                         viewport.gdat_interface_palette_hash,
                         viewport.hud_hand_action_source.raw4_hash);
+                fprintf(stderr,
+                        "  plan: valid=%d commands=%d source-native=%d consumed=%d core=%d portrait=%d palette=%d callbacks=%d\n",
+                        plan.valid, plan.command_count,
+                        plan.source_native_layout,
+                        viewport.gdat_hud_material_plan_consumed_count,
+                        viewport.asset_hud_core_drawn_count,
+                        viewport.asset_hud_portrait_drawn_count,
+                        viewport.gdat_interface_palette_consumed_count,
+                        unexpected_fetches);
                 ++failures;
             }
             source.destination_rect.x++;

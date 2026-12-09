@@ -1,132 +1,132 @@
-# Unreleased
+# Firestaff v3.0.429
 
 ## User-facing changes
 
-- Restore CSB player melee damage against original Atari campaign groups. Resolve
+- `CSB player melee`: restore damage against original Atari campaign groups. Resolve
   active-group cells by the matching live group owner, and advance C11 action
   re-enablement on idle source ticks. The original-media campaign test now
   confirms a pointer-driven PUNCH reduces C04 HP from 411 to 399; broad combat
   and cross-platform parity remain open.
 
-- Declare SDL3_ttf as a required desktop runtime package and include it in
+- `SDL3_ttf packaging`: add it as a required desktop runtime package and include it in
   macOS and Steam Deck AppImage bundles. The AppImage now recursively bundles
   ELF dependencies. Debian and RPM packages declare the Pillow/Tk runtime needed
   by Artpack Studio. Desktop builds fail during configuration when SDL3_ttf
   development files are missing; iOS and Android keep the bitmap font fallback.
 
-- Restore PC34 creature direction selection and RNG ordering when following
+- `PC34 creature pursuit`: restore direction selection and RNG ordering when following
   the current or last seen party position. Full-campaign verification
   remains open.
 
-- Find authenticated PC34 END beside EUDATA as well as DATA, preserving the
+- `PC34 END lookup`: find authenticated END beside EUDATA as well as DATA, preserving the
   selected installation and rejecting invalid or ambiguous companions.
   RAR archives and RAR-based SFX are outside the current scope.
 
-- Sequence PC34 trapped FUSE through native timeline, drawing, sound and
+- `PC34 trapped FUSE`: add source-ordered timeline, drawing, sound and
   PIT waits, then play authenticated END frames, palettes and source PCM.
   Required END stays within the selected installation. Focused Release and
   sanitizer checks and local original-media SDL playback pass; the natural
   full-campaign ending and original-binary presentation remain unverified.
 
-- Keep raw C04 and active creature types synchronized during PC34 FUSE.
+- `PC34 FUSE creature state`: bind raw C04 and active creature types during FUSE.
   Prepare Chaos health and active position/direction once, preserving native
   storage fields through subsequent Order/Grey Lord morphs. Focused controls
   pass Release and leak-enabled ASan/UBSan; natural campaign ending verification remains open.
 
-- Retire other creature groups through native PC34 F0189 during trapped
+- `PC34 FUSE group retirement`: retire other creature groups through native F0189 during trapped
   FUSE, synchronizing raw health, floor links, active groups and reaction
   events without creating combat loot. Shared movement cleanup passes
   Release and ASan/UBSan regression checks. Natural campaign ending verification remains open.
 
-- Restore PC34 FUSE's native HNM creation, Chaos escape RNG, physical
+- `PC34 FUSE continuation`: restore native HNM creation, Chaos escape RNG, physical
   movement and continuation owners for English and multilingual editions.
   Order authenticated projectile, creature and explosion events by source
   type/priority while preserving C14 event indices. Natural campaign and
   ending verification remain incomplete.
 
-- Allow native explosion publication after more than 64 objects on a square.
+- `Native explosion publication`: admit lists with more than 64 objects on a square.
   Receipt validation now follows the complete physical list and rejects
   invalid cycles instead of truncating a valid long list.
 
-- Remove native fluxcage records from the party and Chaos squares during
+- `PC34 FUSE fluxcages`: remove native records from the party and Chaos squares during
   PC34 FUSE, preserving queued removal events and projectile event owners.
   Focused cleanup and existing action/clock/expiry controls pass Release and
   leak-enabled ASan/UBSan. The complete original campaign and final
   presentation remain unverified.
 
-- Keep creature movement and updates running when the host sensor-diagnostic
+- `Creature sensor events`: prevent a full host diagnostic list from stopping movement and event processing.
   list is full. Real sensor events continue to use the native timeline;
   diagnostic truncation no longer strands a living group. Release,
   leak-enabled ASan/UBSan and a controlled original-media comparison pass.
 
-- Resolve equipment skill bonuses from object icons instead of pool
+- `Equipment skill bonuses`: use object icons instead of pool
   subtypes. Firestaff, Sceptre and bonus necklaces receive their original
   modifiers; ordinary weapon subtypes 27/28 lose incorrect Firestaff bonuses.
   Focused M11/orchestrator regressions pass Release and ASan/UBSan.
 
-- Complete shield HIT as in the original English PC34 game: retain its
+- `PC34 shield HIT`: restore the original English behavior and retain its
   defense, stamina, XP and cooldown work without routing it through melee.
   The actual shield-menu regression passes Release and ASan/UBSan.
 
-- Preserve the original unused group HP word during partial deaths, instead
+- `PC34 group HP compaction`: retain the original unused HP word during partial deaths, instead
   of clearing the last slot before compaction. Baseline-distinguishing
   Release and ASan/UBSan tests pass; complete campaign parity remains open.
 
-- Keep the reduced creature-event queue length after partial group deaths.
+- `PC34 group-death event queue`: retain the reduced queue length after partial group deaths.
   Apply the original English PC34 C37 event repair for the admitted source
   program. Focused runtime tests pass Release and ASan/UBSan; complete
   campaign verification remains open.
 
-- Restore the original spare object-list capacity when starting normal or
+- `CSB dungeon object capacity`: restore the original spare object-list capacity when starting normal or
   bonus CSB dungeons. New floor placements can use the 300 reserved entries
   even when the on-disk list is full. Allocation failure preserves the
   current world. Complete original campaigns remain unverified.
 
-- Restore the CSB M11 query-world snapshot after fresh-game startup expands
+- `CSB M11 world snapshot`: restore it after fresh-game startup expands
   the verified dungeon's spare object list. Atari ST, Amiga 3.1/3.3 and FM
   Towns English/Japanese real-media handoffs pass; ordinary media and save
   parsing keep strict checksum validation.
 
-- Use edition-specific CSB projectile timing in actual C49 dispatch: Atari
+- `CSB C49 projectile timing`: apply edition-specific behavior in actual dispatch: Atari
   S20/S21 moves at full speed on every map; Amiga/F31 compares the source
   map with the party map. Synthetic runtime gates pass Release and
   ASan/UBSan; complete original campaigns remain unverified.
 
-- Use the source map for authenticated DM1 projectile requeue timing across
+- `DM1 projectile requeue`: use the source map for authenticated timing across
   maps, as in ReDMCSB F0219/F0267. Destination event ownership is preserved.
   The source-helper regression passes in Release and ASan/UBSan; original
   campaign and complete map-crossing verification remain open.
 
 ## Developer changes
 
-- Recover the trained primary caster before Creature Cavern fights and use
+- `DM1 primary caster recovery`: restore the trained caster before Creature Cavern fights and use
   live unoccupied retreat routes while retaining native event/owner checks.
   Original-data verification reaches Gem and Ra; Time's northern Trolin lure remains open.
-- Validate the original resource-trip Apple as consumed or uniquely carried
+- `DM1 resource-trip Apple`: bind its consumed or uniquely carried state
   when feeding chooses another genuine ration, retaining native payload,
   owner, raw/typed lifetime and mouth-nutrition checks.
 
-- Recheck native creature occupancy throughout the DM1 Copper campaign
+- `DM1 Copper campaign checks`: track native creature occupancy throughout the
   corridor and verify real blocker deaths and food before continuing. The
   current original-data campaign reaches Creature Cavern but remains failing.
 
-- Extend the original-data PC34 campaign through native map4 arrival with
+- `DM1 PC34 campaign replay`: add original-data coverage through native map4 arrival with
   all four released Worm groups alive and full group/event/item entry
   checks. The next Bow-approach frontier and complete campaign remain open.
-- Refresh startup catalog source references after the END main-loop change.
+- `Startup catalog references`: update source references after the END main-loop change.
   Allow 600 seconds for the original-data campaign check under load, keeping
   its full assertions and remaining-failure outcome.
 
-- Verify original PC34 Lo Vi Bro through the carried flask and real mouth
+- `DM1 Lo Vi Bro campaign replay`: add original-data checks through the carried flask and real mouth
   input, canceling only the selected champion's native poison chains.
   The campaign reaches the northern living-Worm ring; map4 remains open.
 
-- Extend the original English PC34 campaign test through Door55 and the
+- `DM1 Door55 campaign replay`: add original-data coverage through Door55 and the
   prisoner release using real formation and Vi inputs. Verify simultaneous
   Worm deaths and four exact source-predicted food owners. The return route
   remains blocked by a living Worm; map4 and full campaign remain unverified.
 
-- Use source F0216 attacks for native moving-creature projectile impacts,
+- `PC34 F0216 projectile impacts`: match source attacks for moving-creature impacts,
   preventing HNM direct damage to material creatures. Preserve C48's
   movement exemption, source-square direct damage/death effects, projectile-square
   explosions/drops and weapon retention. Add strict HP100 and focused PC34
@@ -135,36 +135,44 @@
   square while C15/C25 remains at the projectile square, preventing spurious
   initial party damage during these collisions.
 
-- Continue the English PC34 original-data campaign through Time's fourth Gold
+- `DM1 Time campaign replay`: add original-data coverage through Time's fourth Gold
   and map3's first Gold using a live eastern lure and collision-aware route.
   After native projectile fixes, use ordinary War Cry to clear the northern
   choke and follow a guard ahead instead of waiting behind it.
   The existing attempt budget and puzzle/ownership/survival checks remain.
   A later southern Worm-path stop still fails the full campaign test.
 
-- Update the original-PC34 campaign controller to count combat deaths during
+- `PC34 campaign controller`: update death counting during
   retreat/recovery, plan from post-gate creature positions and handle the
   actual guard on the Gold cell. The permanent replay passes Creature Cavern,
   Room Of The Gem and the Ra alcove; a later northern Time Is Of The Essence
   champion death still fails the full campaign test.
 
-- Replace stale menu-dimension source-string checks with original-PC34
+- `PC34 menu dimensions`: replace stale source-string checks with
   Draw tests for malformed cached C010 dimensions and valid-material
   recovery. The source check and existing IAIDO/Wand integration pass;
   renderer behavior is unchanged.
 
-- Keep generated CSB startup/resume fixtures in the task scratch directory
+- `CSB startup/resume fixtures`: store generated fixtures in the task scratch directory
   or test working directory. Rebuild consumers of the enlarged dungeon
   structure and preserve source/save parser behavior.
 
-- Correct inactive raw CSB group-cell access to interpret byte 4 as
+- `CSB inactive group cells`: correct byte 4 interpretation as
   CreatureType. Remove the unused teleporter whitelist and its unsupported
   parity claims; retain source-based runtime admission checks.
 
-- Correct excess-mana decay in the unused F0845 compatibility helper to
+- `F0845 excess-mana decay`: correct the unused compatibility helper to
   match ReDMCSB's one-point decrement. The active M11 path already applies
   that rule. Release and ASan/UBSan source tests distinguish the old helper
   from the correction; full campaign verification remains open.
+
+- `dm2_v1_boot_startup_menu_hud_gdat_receipt`: admit and authenticate the six
+  source-native DOS/Mac movement-arrow materials. DOS EN/FR real-data and Mac
+  startup regressions pass; full platform and gameplay parity remain open.
+
+- `dm2_v1_boot_startup_menu_hud_gdat_receipt`: admit and authenticate the six
+  source-native DOS/Mac movement-arrow materials. DOS EN/FR real-data and Mac
+  startup regressions pass; full platform and gameplay parity remain open.
 
 # Firestaff v3.0.427
 

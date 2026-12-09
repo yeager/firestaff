@@ -9378,6 +9378,8 @@ int dm2_v1_boot_startup_menu_hud_gdat_receipt(
     DM2_V1_InterfacePalette palette;
     DM2_V1_GdatHudM11CommandPlan hud;
     uint32_t hash = 2166136261u;
+    int source_native_hud;
+    int expected_hud_command_count;
     int i;
 
     if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
@@ -9427,12 +9429,32 @@ int dm2_v1_boot_startup_menu_hud_gdat_receipt(
         palette.hash != 0u;
     out_receipt->interface_palette_hash = palette.hash;
 
+    source_native_hud = dm2_v1_boot_gdat_hud_source_native_platform(
+        profile->platform);
+    expected_hud_command_count = source_native_hud ? 6
+        : DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT;
     memset(&hud, 0, sizeof(hud));
     out_receipt->hud_static_plan_ready =
         dm2_v1_boot_gdat_hud_static_m11_command_plan(profile, 0, &hud) &&
-        hud.valid && hud.command_count ==
-            DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT &&
+        hud.valid && hud.command_count == expected_hud_command_count &&
         hud.command_hash != 0u;
+    if (out_receipt->hud_static_plan_ready && source_native_hud) {
+        for (i = 0; i < 6; ++i) {
+            const DM2_V1_GdatHudM11Command *command = &hud.commands[i];
+            if (command->kind != DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW ||
+                command->destination_rect_id != (uint16_t)(40 + i) ||
+                command->gdat_category !=
+                    DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
+                command->gdat_index != 3 || command->gdat_field != 2 + i * 2 ||
+                !command->pixels || command->width != 29 ||
+                command->height != 23 || !command->raw_hash ||
+                !command->decoded_hash || !command->palette_hash ||
+                !command->material_receipt_hash) {
+                out_receipt->hud_static_plan_ready = 0;
+                break;
+            }
+        }
+    }
     out_receipt->hud_static_command_count = hud.command_count;
     out_receipt->hud_static_plan_hash = hud.command_hash;
     out_receipt->hud_palette_ready = out_receipt->hud_static_plan_ready;

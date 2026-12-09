@@ -701,6 +701,7 @@ int main(void)
     M11_GameViewState view;
     M11_GameLaunchSpec spec;
     DM2_V1_StartupMenuPointerLayout layout;
+    DM2_V1_BootStartupMenuHudGdatReceipt hud_receipt;
     DM2_V1_BootRuntimeReceipt runtime;
     unsigned char framebuffer[320u * 200u];
     int frame;
@@ -739,6 +740,19 @@ int main(void)
         M11_GameView_Shutdown(&view);
         return 1;
     }
+    memset(&hud_receipt, 0, sizeof(hud_receipt));
+    if (!dm2_v1_boot_startup_menu_hud_gdat_receipt(
+            (DM2_V1_BootProfile *)view.dm2BootProfile, &hud_receipt) ||
+        !hud_receipt.valid || !hud_receipt.hud_static_plan_ready ||
+        hud_receipt.hud_static_command_count != 6 ||
+        !hud_receipt.hud_palette_ready ||
+        hud_receipt.hud_static_plan_hash == 0u) {
+        fprintf(stderr,
+                "FAIL: Mac startup receipt did not admit its six source-native movement arrows\n");
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    puts("PASS: authentic Mac startup receipt admits all six source-native arrows");
     memset(&layout, 0, sizeof(layout));
     if (!dm2_v1_boot_startup_menu_pointer_layout(
             (DM2_V1_BootProfile *)view.dm2BootProfile, &layout) ||

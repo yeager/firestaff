@@ -16,6 +16,16 @@ Amiga, FM Towns and Macintosh before claiming feature parity. Source:
 `SKWINSPX/src/v4/skguidrw.cpp:766-780`,
 `SKWINSPX/src/v5/skguidr5.cpp:694-711`.
 
+2026-12-09 source-native HUD startup receipt: DOS and Macintosh static M11
+plans contain six authenticated `INTERFACE_GENERAL/3` movement-arrow commands,
+not the four generic chrome commands. The boot receipt now validates all six
+source ids, rectangle ids, dimensions, pixels, palettes and material receipts
+before marking that platform route ready. The authentic DOS EN/FR GDAT test
+renders all six arrows and exercises its RAW4 hand-action path; the Mac real
+media M11 test checks the same receipt before New Game. FM Towns and Amiga
+retain their separate receipt/runtime checks. This closes the false-negative
+receipt only; it does not claim complete HUD or gameplay parity.
+
 2026-12-04 saved magic-map empty-chain summary seam: the committed saved-grid
 collector now admits the existing source-bounded summaries for classes 0, 1,
 2, 5, 6, and 7 only when the candidate-owned `c_map` root is
