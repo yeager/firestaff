@@ -162,14 +162,14 @@ at `(15,21)` without a carried item. The keyhole sensor47 at `(19,22)` targets
 the fake wall beside the central stair, but the test-only keyhole/stair runtime
 result also needs a current-build rerun.
 
-ReDMCSB source clarifies the two triggers on this candidate route: sensor472 is
-a floor group generator (`C006`), which its floor-sensor handler deliberately
-skips during ordinary party movement; a timeline event enables it by changing
-the first disabled sensor on that square to `C006`. Once active, it can
-generate creatures according to the sensor's count/health/timing fields. The
-wall sensor48 is `C001`, a direct wall ornament click sensor; clicking its
-matching wall cell triggers its remote effect, which targets the fake wall at
-`(23,7)`. This confirms the hintbook sequence in source, not a live traversal.
+ReDMCSB source and the original PC34 data clarify both triggers: sensor472 is
+a floor group generator (`C006`) that does not activate merely because the
+party walks over `(21,7)`. A corridor event reaching that square spawns one
+Giant Scorpion with health multiplier 6; the sensor can re-enable after eight
+ticks, so repeated corridor events can spawn another. Sensor48 is a once-only
+`C001` wall ornament at `(22,6)`. From `(22,7)`, face north and click it; its
+SET effect opens fake wall `(23,7)` after one tick, leading toward group101.
+This confirms the hintbook sequence in source, not a live traversal.
 
 For a natural group101 fight, the source/test helpers suggest keeping the
 original Katana uniquely equipped by IAIDO, dragging IAIDO into party-relative
