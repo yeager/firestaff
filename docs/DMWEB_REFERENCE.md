@@ -6,7 +6,8 @@ Ian Clark [DM1 walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/
 describes the route from spinner C as west then north toward a far-north secret
 passage and east exit. The continuous PC34 replay continues from that initial
 west-then-north leg through Door122 and Door132 to D's separate sensor351
-passage and item chamber. It has not yet verified Ian Clark's distinct
+passage and item chamber, where it collects the original Torch, Drumstick and
+Stormring. It has not yet verified Ian Clark's distinct
 far-north secret passage (sensor282) or eastward exit.
 
 The **Dungeon Master Encyclopaedia** at <http://dmweb.free.fr/>
@@ -430,8 +431,10 @@ ST `START.PAK` wrapper and compressed executable. Those formats do not describe
 the plain DOS PC34 files used by the current DM1 campaign. The item-format page
 documents IMG5 as a four-plane 4bpp image format; it is relevant to the SNES
 asset track, while PC34 raster extraction uses its own IMG3 path. Existing
-mapfile, PAK, FTL and IMG5 implementation status remains tracked in the earlier
-sections of this document.
+mapfile, PAK and FTL implementation status remains tracked in the earlier
+sections of this document. The shared IMG5 decoder follows the published bit
+plane order and now rejects truncated or oversized buffers; its unit test covers
+the malformed-length cases.
 
 ### DM1 findings applied to the current Level 9 investigation
 

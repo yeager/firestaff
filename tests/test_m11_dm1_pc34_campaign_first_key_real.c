@@ -4606,7 +4606,21 @@ int main(void)
                 REQUIRE((*dWall & 4u) && dm1fd_walk_to_square_with_test_refill(
                             &state, 8, 1, 11),
                         "campaign enters the original D-room passage and reaches its item chamber");
-                puts("PASS campaign reaches D through Door122, Door132 and sensor351");
+                static const unsigned short dItems[3] = {0x1441, 0x687b, 0x5455};
+                for (int item = 0; item < 3; ++item) {
+                    REQUIRE(chain_has(&state, 8, 1, 11, dItems[item]) &&
+                            M11_GameView_HandleInput(
+                                &state, M12_MENU_INPUT_PICKUP_ITEM) !=
+                                M11_GAME_INPUT_IGNORED &&
+                            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                 &state) & 0x3fffu) == (dItems[item] & 0x3fffu) &&
+                            dm1cavern_owners(&state, dItems[item]) == 1,
+                            "ordinary campaign pickup uniquely acquires each original D-chamber item");
+                    if (item < 2)
+                        REQUIRE(dm1gem_store(&state, frame),
+                                "ordinary inventory storage makes room for the next D-chamber pickup");
+                }
+                puts("PASS campaign reaches D through Door122, Door132 and sensor351; takes all chamber items");
             }
             result = 0;
             goto done;

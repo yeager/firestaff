@@ -62,16 +62,18 @@ walkthrough, the party turns west at C, reaches `(0,30)`, then turns north and
 reaches `(0,27)`. The route continues on the main spine through Door122 `(3,22)`
 and Door132 `(7,12)` to D's north-button approach `(1,14)`. Native sensor351
 opens fakewall `(1,12)`, and ordinary movement enters the original item chamber
-at `(1,11)`. This verifies the D-room passage; the distinct far-north secret
+at `(1,11)` and picks up its Torch, Drumstick and Stormring through normal
+inventory inputs. This verifies the D-room passage; the distinct far-north secret
 passage (sensor282) and east exit from Ian Clark's walkthrough remain
 unverified. Group70 blocks the route at Door122. The continuation pays for 38 real Lo Ful Ir casts, with
 normal Fire practice and only HP/mana refills as test cheats, defeats the live
 group, reaches Door122 at `(3,23)`, and opens it through its south button, then
 opens Door132 from its east face and activates sensor351 from `(1,14)` facing
-south. Test movement enters the D item chamber. The registered campaign test
-verifies this continuous sequence on the
+south. Test movement enters the D item chamber and takes the original Torch,
+Drumstick and Stormring through ordinary pickup and inventory storage. The
+registered campaign test verifies this continuous sequence on the
 original PC34 archive. `m11_dm1_pc34_level9_campaign_ruster_to_d_testcheat_real`
-passes in 122 seconds. This proves combat and gate progression under test
+passes in 142 seconds. This proves combat and gate progression under test
 survival refills;
 a cheat-free survival/combat replay remains open. Axe is slow: its action
 receipts show frequent misses and small damage. A test-only Lo Zo cast also
