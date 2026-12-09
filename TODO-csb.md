@@ -1991,7 +1991,7 @@ development-only conversion evidence below.
   checks their disappearance after F0267. No mapped DB5 weapon uses Atari's
   native flip flag. The DB5 route is bounded to the listed D1C and D0C cells
   and first matching weapon per cell. Far view cells, complete mixed thing
-  chains, piles, and DB6–DB10 objects still need Atari-native draw coverage
+  chains, piles, DB6/DB10 objects, and broader DB7/DB8/DB9 classes still need Atari-native draw coverage
   and real-media receipts. Creature, projectile, explosion, and populated-
   alcove paths have since gained source-owned Atari passes as described in
   the dated F0115 entries above; their remaining encounter and pixel-parity
@@ -2316,6 +2316,14 @@ inside its reported destination rectangle. This adds one real-media DB9
 container route beside the existing DB5 and alcove receipts. It validates
 source asset selection and live-frame participation, not pixel-for-pixel parity
 with the stock Atari executable or all container classes and viewing cells.
+
+2026-12-09 CSB Atari original DB7 clothing frame receipt: Utility Disk
+`MINI.DAT` map 5 `(25,11)` contains DB7 Thing `0x1c02` behind a leading
+record. The original-media M11 check binds its F0141 ObjectInfo 0 -> Atari
+G0237 aspect 1 -> G0209 graphic, then verifies that the rendered D1C frame
+changes when that Thing is unlinked. This confirms source selection and live
+frame participation for one DB7 clothing instance; exact original-executable
+pixel parity and other DB7 objects/view cells remain open.
 
 2026-12-08 CSB Atari original DB8 potion pile: the authentic Utility Disk
 `MINI.DAT` map 0 cell `(12,30)` contains a leading non-potion record followed
