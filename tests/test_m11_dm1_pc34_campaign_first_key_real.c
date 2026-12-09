@@ -591,6 +591,48 @@ static int dm1fd_kill_group_with_native_fireball(M11_GameViewState *s,
     }
     return !group->health[0] && locate_group(s, groupIndex, NULL, NULL, NULL) != map;
 }
+static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
+                                                     unsigned char *fb,
+                                                     int map, int groupIndex)
+{
+    struct DungeonGroup_Compat *group;
+    if (!s || !fb || groupIndex < 0 ||
+        groupIndex >= s->world.things->groupCount) return 0;
+    group = &s->world.things->groups[groupIndex];
+    for (int shot = 0; shot < 96 && group->health[0]; ++shot) {
+        int gx = -1, gy = -1;
+        if (locate_group(s, groupIndex, &gx, &gy, NULL) != map) return 0;
+        for (int wait = 0; wait < 128; ++wait) {
+            int projectiles = 0;
+            for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot)
+                projectiles += s->world.projectiles.entries[slot].reserved3 != 0;
+            if (!projectiles && !s->actionDisabledTicks[0] &&
+                !s->dm1V1MovementPipeline.projectileDisabledMovementTicks) break;
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+        }
+        if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1 &&
+            !dm1fd_pursue_group_with_test_refill(s, map, groupIndex)) return 0;
+        if (locate_group(s, groupIndex, &gx, &gy, NULL) != map ||
+            abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1)
+            return 0;
+        int direction = gx > s->world.party.mapX ? 1 :
+                        gx < s->world.party.mapX ? 3 :
+                        gy > s->world.party.mapY ? 2 : 0;
+        if (!dm1fd_face_with_test_refill(s, direction)) return 0;
+        refill_party_for_test(s);
+        unsigned before = group->health[0];
+        unsigned fireSkill = (unsigned)M11_GameView_GetSkillLevel(s, 0,
+                                                                  DM1_SKILL_FIRE);
+        if (!dm1stairs_fireball(s, fb, 0)) return 0;
+        for (int tick = 0; tick < 16 && group->health[0] == before; ++tick)
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+        fprintf(stderr,
+            "CAMPAIGN_C_TO_D practiced Lo Ful Ir group%d shot%d Fire%d HP%u->%u pose%d,%d,d%d\n",
+            groupIndex, shot + 1, fireSkill, before, group->health[0],
+            s->world.party.mapX, s->world.party.mapY, s->world.party.direction);
+    }
+    return !group->health[0] && locate_group(s, groupIndex, NULL, NULL, NULL) != map;
+}
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -4438,6 +4480,62 @@ int main(void)
                          (int)((beforeSpinnerDirection + 2u) & 3u)),
                     "original C spinner turns the party through 180 degrees");
             puts("PASS campaign Ruster combat, Door133, B fakewall and C spinner");
+            if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_TO_D")) {
+                unsigned char *door122 = &state.world.dungeon->tiles[8].squareData[
+                    3 * state.world.dungeon->maps[8].height + 22];
+                int reachedDoor122 = dm1fd_walk_to_square_with_test_refill(
+                    &state, 8, 3, 23);
+                for (int encounter = 0; encounter < 8 && !reachedDoor122;
+                     ++encounter) {
+                    int blocker = -1, bestDistance = 1000;
+                    for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+                        int gx = -1, gy = -1;
+                        if (!state.world.things->groups[gi].health[0] ||
+                            locate_group(&state, gi, &gx, &gy, NULL) != 8)
+                            continue;
+                        int distance = abs(gx - state.world.party.mapX) +
+                                       abs(gy - state.world.party.mapY);
+                        if (distance < bestDistance) {
+                            bestDistance = distance;
+                            blocker = gi;
+                        }
+                    }
+                    if (blocker < 0) break;
+                    fprintf(stderr,
+                        "CAMPAIGN_C_TO_D engage nearest live group%d distance%d\n",
+                        blocker, bestDistance);
+                    if (!dm1fd_kill_group_with_practiced_fireball(
+                            &state, frame, 8, blocker)) break;
+                    reachedDoor122 = dm1fd_walk_to_square_with_test_refill(
+                        &state, 8, 3, 23);
+                }
+                fprintf(stderr,
+                    "CAMPAIGN_C_TO_D Door122 approach%d pose%u,%d,%d,d%d tile%02x groups:\n",
+                    reachedDoor122, state.world.party.mapIndex,
+                    state.world.party.mapX, state.world.party.mapY,
+                    state.world.party.direction, *door122);
+                for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+                    int gx = -1, gy = -1;
+                    if (state.world.things->groups[gi].health[0] &&
+                        locate_group(&state, gi, &gx, &gy, NULL) == 8)
+                        fprintf(stderr,
+                            "CAMPAIGN_C_TO_D live-group%d type%d at%d,%d HP%u\n",
+                            gi, state.world.things->groups[gi].creatureType,
+                            gx, gy, state.world.things->groups[gi].health[0]);
+                }
+                REQUIRE(reachedDoor122 && dm1fd_face_with_test_refill(&state, 0),
+                        "ordinary campaign movement reaches Door122 south button after spinner C");
+                M11_GameView_Draw(&state, frame, 320, 200);
+                REQUIRE((*door122 & 7u) == 4 &&
+                        dm1heal_click(&state, frame, 167, 81),
+                        "ordinary rendered input activates Door122's south button after campaign C");
+                for (int tick = 0; tick < 64 && (*door122 & 7u) != 0; ++tick)
+                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                            "native Door122 animation advances with test-only survival refills");
+                REQUIRE((*door122 & 7u) == 0,
+                        "native Door122 opens after campaign movement from spinner C");
+                puts("PASS campaign Ruster combat through Door122");
+            }
             result = 0;
             goto done;
         }

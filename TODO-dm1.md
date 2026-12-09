@@ -43,9 +43,11 @@ reach Door132 at `(7,12)`. A test-only HP/mana and party-pose cheat placed the
 party east of Door132; its real rendered button then opened it, and the normal
 live-group planner plus 19 ordinary movement inputs reached stair `(10,5)` and
 arrived at map index9 `(12,0,d2)`. This confirms the door and stair runtime,
-but not the natural Door132 puzzle route. The separate campaign-to-B probe
+but not the natural Door132 puzzle route. The continuous campaign-to-D probe
 below now defeats Ruster with normal Axe actions under test-only survival
-refills, opens Door133, and activates candidate-B sensor424.
+refills, opens Door133 and candidate-B sensor424, follows C's turn field,
+defeats the live group blocking the way to Door122 with practiced native
+Lo Ful Ir, and opens Door122 through its south button.
 
 2026-12-09 Level 9 Ruster progression: the full PC34 campaign reaches map8
 `(12,26,d2)` with the original Ruster group57 alive at 194 HP and carries its
@@ -55,9 +57,14 @@ and mana refills keep the party alive between attacks; no Ruster HP, position,
 or combat result is edited. After the fight, ordinary movement reaches
 Door133's west button, opens the original door, reaches candidate-B sensor424,
 and opens its original fakewall at `(20,28)`. Ordinary movement then proceeds
-through B to spinner C and its native 180-degree turn. A registered CTest now
-covers this continuous campaign-to-C route and labels the survival refills as
-a test cheat. This proves the real combat and gate progression under test refills;
+through B to spinner C and its native 180-degree turn. From C, the native route
+is blocked by group70. The continuation pays for 38 real Lo Ful Ir casts, with
+normal Fire practice and only HP/mana refills as test cheats, defeats the live
+group, reaches Door122 at `(3,23)`, and opens it through its south button. The
+registered campaign-to-D CTest verifies this continuous sequence on the
+original PC34 archive. `m11_dm1_pc34_level9_campaign_ruster_to_d_testcheat_real`
+passes in 145 seconds. This proves combat and gate progression under test
+survival refills;
 a cheat-free survival/combat replay remains open. Axe is slow: its action
 receipts show frequent misses and small damage. A test-only Lo Zo cast also
 uses normal keyboard rune input and the real cast zone from an artificial
@@ -520,8 +527,10 @@ G-stair census from the authentic F return, neither group-aware nor
 terrain-only movement reaches `(17,30)`, confirming that G must not be used as
 the assumed main continuation. The Handbook and Drrak Level 9 landmark list
 are consistent with treating the key chamber/central stair as a separate
-branch. The natural Level 9 entrance-to-B and B-to-D-to-E links, a natural
-route to the NW key chamber, and the complete Level 9/10 campaign remain open.
+branch. The campaign now connects the original entrance through Door122 under
+explicit HP/mana test survival refills. Cheat-free survival on this route,
+Door122-to-D, D-to-E, a route to the NW key chamber, and the complete Level
+9/10 campaign remain open.
 
 Separate authentic PC34 replays now cover two parts of the handbook's F/G
 sequence: the D-to-E-to-G replay ascends G and reaches the original Level 10
