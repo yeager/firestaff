@@ -44,9 +44,9 @@ transaction and rendered map are bound to authenticated platform input/data.
 2026-12-09 DM2 map-reference cross-check: DMWeb publishes full-level DM2
 maps generated with DMDC2 and alternate maps by Miriam Egas/Daniel Dekkers
 and Tobias Rebele
-(`https://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-dmdc2/`,
-`https://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-miriam-egas-and-daniel-dekkers/`,
-`https://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-tobias-rebele/`).
+(`http://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-dmdc2/`,
+`http://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-miriam-egas-and-daniel-dekkers/`,
+`http://dmweb.free.fr/games/dungeon-master-ii/solutions/maps-tobias-rebele/`).
 Greatstone's Swoosh Construction Kit describes extracting maps and game
 resources from original dungeon data (`http://greatstone.free.fr/dm/`). Use
 those full-level diagrams to check authentic level topology and coordinates
