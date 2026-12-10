@@ -8188,6 +8188,9 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     profile.party_state.Champions[2].MaximumHealth = 100;
     profile.party_state.Champions[2].Attributes = 0;
     profile.party_state.Champions[2].Cell = 1;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0x216u;
     {
         struct ProjectileCreateInput_Compat projectile_input;
         struct TimelineEvent_Compat first_move;
@@ -8208,6 +8211,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
         projectile_input.launcherStrength = 20;
         projectile_input.stepEnergy = 1;
         projectile_input.currentTick = (int)profile.game_time;
+        projectile_input.associatedThing = 0xff82;
         CHECK(F0810_PROJECTILE_Create_Compat(
                   &projectile_input,
                   &profile.projectiles,
@@ -8220,7 +8224,16 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C49 party-hit fixture advances to first move tick");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "C49 projectile hitting an occupied party cell dispatches");
+          "first C49 advances the launcher projectile into the party square");
+    CHECK(profile.projectiles.count == 1 &&
+              profile.projectiles.entries[0].mapX == 0 &&
+              profile.projectiles.entries[0].mapY == 1 &&
+              profile.projectiles.entries[0].cell == 1 &&
+              profile.party_state.Champions[2].CurrentHealth == 100 &&
+              profile.csbwin_random_seed == 0x216u,
+          "F0219 defers party collision and G0349 draws until the next C49");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "second C49 checks the launcher projectile in its current party square");
     CHECK(profile.projectiles.count == 0,
           "C49 party hit consumes the projectile");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 0 &&
@@ -8230,6 +8243,8 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     CHECK(profile.party_state.Champions[2].MaximumDamageReceived > 0 &&
               profile.party_state.Champions[2].HideDamageReceivedEventIndex >= 0,
           "C49 champion damage uses the pending-damage path and schedules its HUD hide event");
+    CHECK(profile.csbwin_random_seed != 0x216u,
+          "C49 launcher C15 hit consumes shared G0349 through F0216");
 
     make_real_format_sensor_dungeon(
         &dungeon,
