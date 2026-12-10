@@ -2597,6 +2597,23 @@ and cross-platform gameplay remain unverified.
   original-media combat encounter. Original-media F0213 damage/RNG comparison,
   a matched stock-game run, death side effects, and nonmaterial resistance
   integration remain open.
+
+## CSB C05 launcher projectile F0216 (2026-12-10)
+
+- C49 launcher projectiles associated with an ordinary C05 weapon now enter
+  F0216 when the association resolves to an in-bounds weapon record in the
+  loaded CSB `DUNGEON.DAT`. The source adapter derives the weapon type from the
+  authenticated C05 record, resolves its F0158 kinetic energy and F0140
+  weight, and rejects invalid records before consuming G0349. Existing C15
+  launcher associations continue to use their separate subtype validation.
+- `test_csb_v1_runtime_tick_accumulator` checks the source F0216 calculation
+  against an independent G0349 oracle, rejects a weapon index outside the
+  loaded table without advancing RNG, and drives a C05 launcher projectile
+  through C49 into the party to verify champion damage and shared G0349
+  advancement. The focused CSB runtime suite passes 1,162 assertions.
+- The C05 checks use a synthetic dungeon fixture with original-format Thing
+  records. A matched stock-game C05 combat comparison, an original-media C05
+  combat encounter, and platform-specific live combat parity remain open.
 # F31 FM Towns object full-raster comparison
 
 The FM Towns F0115 object path now applies the authenticated F31 depth buckets,

@@ -46,6 +46,7 @@
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
+#include "dm1_v1_throw_shoot_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_combat_pc34_compat.h"
 #include "firestaff/dm1/v1/G0492_pc34_compat.h"
@@ -21928,15 +21929,63 @@ static int csb_v1_runtime_apply_f0213_initial_burst(
 typedef struct {
     uint16_t event_index;
     CSB_V1_VariantId variant_id;
+    const CSB_V1_DungeonData *dungeon;
     int poison_attack;
 } CSB_V1_F0216ProjectileImpactContext;
+
+/* F0216's C05 branch reads the original weapon table through F0156, while
+ * F0140 also needs the same raw table for the weapon's weight. Bind only the
+ * authenticated C05 slice from the already-loaded CSB DUNGEON.DAT. */
+static int csb_v1_runtime_bind_f0216_weapon_source(
+    const CSB_V1_DungeonData *dungeon,
+    uint16_t associated_thing,
+    struct DungeonThings_Compat *things)
+{
+    const uint8_t *record;
+    int type = -1;
+    int index = -1;
+    int record_size = 0;
+    int base;
+    int count;
+    int weight;
+    DM1_WeaponInfo weapon_info;
+
+    if (!dungeon || !dungeon->raw_data || !things ||
+        THING_GET_TYPE(associated_thing) != THING_TYPE_WEAPON) {
+        return 0;
+    }
+    record = csb_v1_dungeon_get_thing_record(
+        dungeon, associated_thing, &type, &index, &record_size);
+    if (!record || type != THING_TYPE_WEAPON || index < 0 ||
+        record_size < 3 || index >= dungeon->thing_type_counts[type]) {
+        return 0;
+    }
+    base = dungeon->thing_data_bases[type];
+    count = dungeon->thing_type_counts[type];
+    if (base < 0 || count <= 0 ||
+        (size_t)base + (size_t)count * (size_t)record_size >
+            (size_t)dungeon->raw_size ||
+        record != dungeon->raw_data + base + index * record_size ||
+        !dm1_weapon_info_pc34(record[2] & 0x7fu, &weapon_info)) {
+        return 0;
+    }
+
+    things->rawThingData[type] = dungeon->raw_data + base;
+    things->thingCounts[type] = count;
+    things->loaded = 1;
+    /* F0140 must resolve the same authenticated C05 before F0216 is allowed
+     * to draw from G0349. This also fails closed on unsupported records. */
+    return dm1_v1_dungeon_get_object_weight_f0140_pc34(
+        things, associated_thing, &weight);
+}
 
 /* ReDMCSB PROJEXPL.C F0216 receives the source C14 slot and consumes the
  * common random stream only for impact branches that calculate an attack.
  * CSB's live C14 mirror is not a DUNGEON.DAT allocation, so bind a one-entry
  * temporary C14 projection to the already-dispatched C48/C49 event. */
-int csb_v1_runtime_projectile_impact_f0216_for_source(
+int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
     const struct ProjectileInstance_Compat *projectile,
+    const CSB_V1_DungeonData *dungeon,
     CSB_V1_VariantId variant_id,
     uint16_t source_event_index,
     int impact_target,
@@ -21951,11 +22000,14 @@ int csb_v1_runtime_projectile_impact_f0216_for_source(
     unsigned short associated_thing;
     DM1_F0216SourceProfilePc34 source_profile = DM1_F0216_SOURCE_LEGACY;
     int media720_poison_bolt = 0;
+    int c05_weapon_source = 0;
 
     if (!out_receipt) return 0;
     memset(out_receipt, 0, sizeof(*out_receipt));
     if (!projectile || !rng || source_event_index == 0xffffu ||
-        projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL) {
+        (projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL &&
+         !(projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER &&
+           projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC))) {
         return 0;
     }
     /* F0212 stores the caller's exact Thing in C14.Slot. Natural C04 spells
@@ -21969,8 +22021,12 @@ int csb_v1_runtime_projectile_impact_f0216_for_source(
             return 0;
         }
     } else if (projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER) {
-        if (associated_thing !=
-            (unsigned short)(0xff00u | projectile->projectileSubtype)) {
+        if (projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
+            projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
+            THING_GET_TYPE(associated_thing) == THING_TYPE_WEAPON) {
+            c05_weapon_source = 1;
+        } else if (associated_thing !=
+                   (unsigned short)(0xff00u | projectile->projectileSubtype)) {
             return 0;
         }
     } else {
@@ -22006,7 +22062,13 @@ int csb_v1_runtime_projectile_impact_f0216_for_source(
         return 1;
     }
 
-    switch (projectile->projectileSubtype) {
+    memset(&things, 0, sizeof(things));
+    if (c05_weapon_source) {
+        if (!dungeon || !csb_v1_runtime_bind_f0216_weapon_source(
+                            dungeon, associated_thing, &things)) {
+            return 0;
+        }
+    } else switch (projectile->projectileSubtype) {
     case PROJECTILE_SUBTYPE_FIREBALL:
     case PROJECTILE_SUBTYPE_SLIME:
     case PROJECTILE_SUBTYPE_LIGHTNING_BOLT:
@@ -22022,7 +22084,6 @@ int csb_v1_runtime_projectile_impact_f0216_for_source(
         ? associated_thing
         : (unsigned short)(0xff00u |
                            (unsigned short)projectile->projectileSubtype);
-    memset(&things, 0, sizeof(things));
     memset(&source_projectile, 0, sizeof(source_projectile));
     source_projectile.next = THING_ENDOFLIST;
     source_projectile.slot = source_thing;
@@ -22059,6 +22120,19 @@ int csb_v1_runtime_projectile_impact_f0216_for_source(
     return 1;
 }
 
+int csb_v1_runtime_projectile_impact_f0216_for_source(
+    const struct ProjectileInstance_Compat *projectile,
+    CSB_V1_VariantId variant_id,
+    uint16_t source_event_index,
+    int impact_target,
+    struct RngState_Compat *rng,
+    DM1ProjectileImpactReceipt_Compat *out_receipt)
+{
+    return csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+        projectile, NULL, variant_id, source_event_index, impact_target,
+        rng, out_receipt);
+}
+
 static int csb_v1_runtime_resolve_projectile_impact_f0216(
     void *opaque,
     const struct ProjectileInstance_Compat *projectile,
@@ -22070,8 +22144,8 @@ static int csb_v1_runtime_resolve_projectile_impact_f0216(
         (CSB_V1_F0216ProjectileImpactContext *)opaque;
     int resolved;
     if (!context) return 0;
-    resolved = csb_v1_runtime_projectile_impact_f0216_for_source(
-        projectile, context->variant_id, context->event_index,
+    resolved = csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+        projectile, context->dungeon, context->variant_id, context->event_index,
         impact_target, rng, out_receipt);
     if (resolved) {
         context->poison_attack = out_receipt->poisonAttack;
@@ -22081,7 +22155,8 @@ static int csb_v1_runtime_resolve_projectile_impact_f0216(
 
 static int csb_v1_runtime_projectile_has_f0216_source(
     CSB_V1_VariantId variant_id,
-    const struct ProjectileInstance_Compat *projectile)
+    const struct ProjectileInstance_Compat *projectile,
+    const CSB_V1_DungeonData *dungeon)
 {
     switch (variant_id) {
     case CSB_V1_VARIANT_ST20_EN:
@@ -22101,8 +22176,20 @@ static int csb_v1_runtime_projectile_has_f0216_source(
     if (!projectile ||
         (projectile->ownerKind != PROJECTILE_OWNER_CREATURE &&
          projectile->ownerKind != PROJECTILE_OWNER_LAUNCHER) ||
-        projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL) {
+        (projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL &&
+         !(projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER &&
+           projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC))) {
         return 0;
+    }
+    if (projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER &&
+        projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
+        projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
+        THING_GET_TYPE((unsigned short)projectile->reserved1) ==
+            THING_TYPE_WEAPON) {
+        struct DungeonThings_Compat things;
+        memset(&things, 0, sizeof(things));
+        return csb_v1_runtime_bind_f0216_weapon_source(
+            dungeon, (unsigned short)projectile->reserved1, &things);
     }
     switch (projectile->projectileSubtype) {
     case PROJECTILE_SUBTYPE_FIREBALL:
@@ -22159,7 +22246,7 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
      * M10 F0811, then owns only CSB real-format byte-map digesting and event
      * requeueing. */
     uses_shared_rng = csb_v1_runtime_projectile_has_f0216_source(
-            profile->variant_id, projectile) &&
+            profile->variant_id, projectile, profile->dungeon_handle) &&
         profile->csbwin_random_seed_valid;
     /* F0219 checks the live C14 cell before advancing a C49 event. The
      * forward digest normally describes only the next square, so when a
@@ -22189,6 +22276,7 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
         rng.seed = profile->csbwin_random_seed;
         impact_context.event_index = source_event_index;
         impact_context.variant_id = profile->variant_id;
+        impact_context.dungeon = profile->dungeon_handle;
         impact_context.poison_attack = 0;
     } else {
         F0730_COMBAT_RngInit_Compat(

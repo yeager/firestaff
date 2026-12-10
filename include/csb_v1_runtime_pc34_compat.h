@@ -2288,6 +2288,17 @@ int csb_v1_runtime_projectile_impact_f0216_for_source(
     struct RngState_Compat *rng,
     DM1ProjectileImpactReceipt_Compat *out_receipt);
 
+/* ReDMCSB PROJEXPL.C F0216 for C49 launcher projectiles whose associated
+ * C05 weapon must resolve from the loaded original CSB DUNGEON.DAT. */
+int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+    const struct ProjectileInstance_Compat *projectile,
+    const CSB_V1_DungeonData *dungeon,
+    CSB_V1_VariantId variant_id,
+    uint16_t source_event_index,
+    int impact_target,
+    struct RngState_Compat *rng,
+    DM1ProjectileImpactReceipt_Compat *out_receipt);
+
 /* Publish the source-owned F0337 palette row for the next GROUP.C F0200
  * visibility decision. Values outside the six original palette rows are
  * rejected rather than silently clamped. */

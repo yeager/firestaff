@@ -4095,6 +4095,8 @@ static void test_c38_red_dragon_launches_source_projectile(void)
 
 static void test_csb_f0216_natural_projectile_source_adapter(void)
 {
+    CSB_V1_DungeonData dungeon;
+    uint8_t dungeon_raw[128];
     struct ProjectileInstance_Compat projectile;
     struct RngState_Compat rng;
     DM1ProjectileImpactReceipt_Compat receipt;
@@ -4228,6 +4230,46 @@ static void test_csb_f0216_natural_projectile_source_adapter(void)
               &projectile, CSB_V1_VARIANT_ST_F20E, 19u,
               PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt),
           "C04 DSA object projectiles are not misrouted into magical F0216");
+
+    make_real_format_square_event_dungeon(
+        &dungeon, dungeon_raw, sizeof(dungeon_raw));
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 82;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    test_put_le16(dungeon_raw, 82, THING_ENDOFLIST);
+    dungeon_raw[84] = 0; /* Original C05 Weapon.Type: dagger metadata row. */
+    memset(&projectile, 0, sizeof(projectile));
+    projectile.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+    projectile.projectileCategory = PROJECTILE_CATEGORY_KINETIC;
+    projectile.projectileSubtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+    projectile.reserved1 = (int16_t)(THING_TYPE_WEAPON << 10);
+    projectile.kineticEnergy = 20;
+    projectile.attack = 20;
+    rng.seed = 0xC050u;
+    expected_seed = rng.seed;
+    /* ReDMCSB MEDIA529: F0158 type 0 has KineticEnergy=1; F0140 gives
+     * Weight=2 and F0216 adds half that weight before its common postlude. */
+    attack = 2;
+    attack = ((attack + projectile.kineticEnergy) >> 4) + 1;
+    attack += test_source_random(&expected_seed, (attack >> 1) + 1);
+    attack += test_source_random(&expected_seed, 4);
+    expected_attack = attack >> 1;
+    if (attack - (32 - (projectile.attack >> 3)) > expected_attack) {
+        expected_attack = attack - (32 - (projectile.attack >> 3));
+    }
+    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+              &projectile, &dungeon, CSB_V1_VARIANT_ST_F20E, 19u,
+              PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt) &&
+              receipt.impactAttack == expected_attack &&
+              receipt.attackTypeCode == COMBAT_ATTACK_BLUNT &&
+              rng.seed == expected_seed,
+          "C49 C05 weapon impact authenticates raw DUNGEON.DAT and matches F0158/F0140/F0216 draws");
+    projectile.reserved1 = (int16_t)((THING_TYPE_WEAPON << 10) | 1u);
+    rng.seed = 0xC050u;
+    CHECK(!csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+              &projectile, &dungeon, CSB_V1_VARIANT_ST_F20E, 19u,
+              PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt) &&
+              rng.seed == 0xC050u,
+          "C05 association outside the authenticated dungeon table is rejected before G0349");
 }
 
 static void test_csb_f0213_fire_resistance_uses_properties_nibble(void)
@@ -8183,7 +8225,6 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
           "C49 kept sharp arrow does not replace the square group chain");
     CHECK(test_get_le16(raw, 88) < 500u,
           "C49 creature hit writes projectile damage into GROUP.Health");
-
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -8326,6 +8367,70 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
           "C49 champion damage uses the pending-damage path and schedules its HUD hide event");
     CHECK(profile.csbwin_random_seed != 0x216u,
           "C49 launcher C15 hit consumes shared G0349 through F0216");
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 82;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    test_put_le16(raw, 82, THING_ENDOFLIST);
+    raw[84] = 0u; /* C05 weapon Type 0, resolved through F0158. */
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 1;
+    profile.party_dir = CSB_V1_DIR_NORTH;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.party_state.Champions[0].Attributes = 0;
+    profile.party_state.Champions[0].Cell = 1;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0xC050u;
+    {
+        struct ProjectileCreateInput_Compat projectile_input;
+        struct TimelineEvent_Compat first_move;
+        int projectile_slot = -1;
+        memset(&projectile_input, 0, sizeof(projectile_input));
+        memset(&first_move, 0, sizeof(first_move));
+        projectile_input.category = PROJECTILE_CATEGORY_KINETIC;
+        projectile_input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+        projectile_input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+        projectile_input.ownerIndex = 9;
+        projectile_input.mapIndex = 0;
+        projectile_input.mapX = 1;
+        projectile_input.mapY = 1;
+        projectile_input.cell = 0;
+        projectile_input.direction = 3;
+        projectile_input.kineticEnergy = 20;
+        projectile_input.attack = 20;
+        projectile_input.launcherStrength = 20;
+        projectile_input.stepEnergy = 1;
+        projectile_input.currentTick = (int)profile.game_time;
+        projectile_input.associatedThing = (int)(THING_TYPE_WEAPON << 10);
+        CHECK(F0810_PROJECTILE_Create_Compat(
+                  &projectile_input, &profile.projectiles,
+                  &projectile_slot, &first_move) == 1 && projectile_slot == 0,
+              "C49 C05 fixture creates a weapon-associated launcher projectile");
+        queue_projectile_move_event(&profile, &first_move);
+    }
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "first C49 moves the authenticated C05 projectile into the party square");
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 100 &&
+              profile.csbwin_random_seed == 0xC050u,
+          "C05 projectile defers champion collision and F0216 draws until current-square C49");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "second C49 resolves the authenticated C05 champion hit");
+    CHECK(profile.projectiles.count == 0 &&
+              profile.party_state.Champions[0].CurrentHealth < 100 &&
+              profile.csbwin_random_seed != 0xC050u,
+          "C05 F0216 applies champion damage and advances shared G0349");
 
     make_real_format_sensor_dungeon(
         &dungeon,
